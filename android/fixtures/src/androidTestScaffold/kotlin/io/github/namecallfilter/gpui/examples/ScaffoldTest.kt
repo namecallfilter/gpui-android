@@ -90,11 +90,12 @@ class ScaffoldTest {
 				val layout = text(scenario, "Layout").bounds
 				abs(mail.centerX() - layout.centerX()) <= 1 && layout.top > mail.bottom
 			}
-			tap(text(scenario, "Layout"))
+			click("Layout")
 			texts(scenario) { texts -> texts.any { it.text == "This window is expanded wide and expanded tall." } }
-			tap(text(scenario, "Mail"))
+			click("Mail")
 
-			tap(text(scenario, "Message 1"))
+			text(scenario, "Message 1")
+			click("Message 1")
 			val message = texts(scenario) { texts -> texts.any { it.text == "This is message 1." } }.first { it.text == "This is message 1." }
 			assertTrue("the message is beside the 96 dp rail and the 360 dp list", message.bounds.left >= now { dp(it, 96 + 360 + 24) })
 			assertTrue("the list is in sight", now { textView(it, "Message 2").isShown })
@@ -106,7 +107,8 @@ class ScaffoldTest {
 		await("the message to take the list's place") {
 			now { textViewOrNull(it, "Message 2")?.isShown == false && textViewOrNull(it, "This is message 1.")?.isShown == true }
 		}
-		assertEquals("the navigation is a bar again", text(scenario, "Mail").bounds.top, text(scenario, "Layout").bounds.top)
+		val shown = texts(scenario) { texts -> texts.any { it.text == "Mail" } }.associateBy { it.text }
+		assertEquals("the navigation is a bar again", shown["Mail"]?.bounds?.top, shown["Layout"]?.bounds?.top)
 		InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
 		await("back to close the message") {
 			now { textViewOrNull(it, "Message 2")?.isShown == true && textViewOrNull(it, "This is message 1.") == null }
@@ -120,6 +122,11 @@ class ScaffoldTest {
 			texts(scenario) { texts -> texts.any { it.text == INBOX } && texts.any { it.text == "Message 1" } }
 			check(scenario)
 		}
+	}
+
+	// The system bars resize a moment after the app's views do for a new density, and a touch can miss what they move.
+	private fun click(label: String) = now { activity ->
+		click(generateSequence(textView(activity, label)) { it.parent as? View }.first { it.isClickable }, label)
 	}
 
 	private fun dragSlowly(from: Text, dx: Int, held: () -> Unit = {}) {

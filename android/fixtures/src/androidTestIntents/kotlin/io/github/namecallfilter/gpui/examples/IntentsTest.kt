@@ -7,8 +7,10 @@ import android.content.ClipData
 import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.MediaStore
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import androidx.core.content.IntentCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -136,8 +138,11 @@ class IntentsTest {
 				awaitText(scenario, read)
 			}
 			ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-				tap(scenario, "Read it")
-				texts(scenario) { texts -> texts.any { it.text.startsWith("Read: ") && "SecurityException" in it.text } }
+				// Android 10 lets an app go on reading a file that it was only offered to keep.
+				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+					tap(scenario, "Read it")
+					texts(scenario) { texts -> texts.any { it.text.startsWith("Read: ") && "SecurityException" in it.text } }
+				}
 
 				pick(scenario, name)
 				tap(scenario, "Keep it")
@@ -161,7 +166,8 @@ class IntentsTest {
 			file = instrumentation.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(name)?.firstOrNull()
 			file != null
 		}
-		generateSequence(file) { it.parent }.first { it.isClickable }.click()
+		// Android 10's picker gives a file's row the click action without marking the row clickable.
+		generateSequence(file) { it.parent }.first { AccessibilityAction.ACTION_CLICK in it.actionList }.click()
 		awaitText(scenario, "Pick a file")
 	}
 
