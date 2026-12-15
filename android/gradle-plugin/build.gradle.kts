@@ -1,4 +1,5 @@
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
 	`kotlin-dsl`
@@ -15,6 +16,18 @@ mavenPublishing {
 }
 
 apply(from = "../publishing.gradle.kts")
+
+// Otherwise the published plugin needs at least the JDK that it was built with.
+java {
+	sourceCompatibility = JavaVersion.VERSION_17
+	targetCompatibility = JavaVersion.VERSION_17
+}
+
+kotlin {
+	compilerOptions {
+		jvmTarget = JvmTarget.JVM_17
+	}
+}
 
 dependencies {
 	// Bundle AGP and a newer Kotlin Gradle plugin (required by Coil in the host API); keep KGP runtimeOnly
