@@ -60,6 +60,12 @@ cd android && ./gradlew :fixtures:connectedAndroidTest -Pabis=x86_64
 
 - Rely on local emulator runs and the nightly API 29 / API 37 scheduled CI run instead of manually dispatching 30-minute Android CI runs (`gh workflow run ci.yml -f android=true`) on routine PRs.
 
+## Releasing
+
+- Bump the version in `Cargo.toml` (`[workspace.package]` and the workspace's own crates in `[workspace.dependencies]`) and in `android/publishing.gradle.kts`.
+- Rehearse it with `gh workflow run release.yml -f tag=vX.Y.Z`, a dry run by default.
+- Push the tag `vX.Y.Z` only when the user says to release. `.github/workflows/release.yml` then publishes the crates, the Maven artifacts if their secrets are set, and the GitHub Release; its header lists the secrets. Rerun it after a failure: it skips what is already published.
+
 ## Thread & Emulator Hygiene
 
 - Retire worker threads every 1 milestone or ~5–8 PRs to avoid context rot.

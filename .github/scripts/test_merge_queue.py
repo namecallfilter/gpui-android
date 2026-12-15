@@ -257,6 +257,9 @@ class ChangedChecksTest(unittest.TestCase):
         plan = classify_paths([".github/scripts/merge_queue.py", ".github/workflows/merge-queue.yml"])
         self.assertEqual(plan, CheckPlan(False, False, True, False))
 
+    def test_publish_script_runs_queue_tests(self) -> None:
+        self.assertTrue(classify_paths([".github/scripts/publish_crates.py"]).run_queue_tests)
+
     def test_changed_checks_script_runs_everything_and_affects_ci(self) -> None:
         plan = classify_paths([".github/scripts/changed_checks.py"])
         self.assertEqual(plan, CheckPlan(True, True, True, True))
