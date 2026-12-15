@@ -14,12 +14,6 @@ android {
 		versionCode = 1
 		versionName = "0.1.0"
 	}
-
-	// Lint finds the host's call that posts a notification in every app, but the host posts one only for an app that
-	// asks it to, which then holds POST_NOTIFICATIONS itself.
-	lint {
-		disable += "NotificationPermission"
-	}
 }
 
 gpui {
