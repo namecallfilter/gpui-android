@@ -52,7 +52,7 @@ cd android && ./gradlew :fixtures:connectedAndroidTest -Pabis=x86_64
 
 - Default to small (~100–400 LOC), independent PRs off `master` in parallel worktrees.
 - Never use branch prefixes (e.g., use `fix-focus-leak`, not `fix/focus-leak`). Use conventional commits and never add AI attribution (`Generated with ...`, `Co-Authored-By`, etc.).
-- Fill out every section of `.github/pull_request_template.md` in the PR body (`gh pr create --body` does not apply it); `lint-pr` fails a PR missing a section or a checked Risk Tier box.
+- Give every PR a conventional title, and fill out every section of `.github/pull_request_template.md` in its body with one Risk Tier box checked. `gh pr create --body` does not apply the template and no CI check catches a missing section, so check the PR yourself after you open it.
 - Only stack PRs (max 2–3 deep) when PR #2 strictly depends on PR #1. Add `Depends-On: #<pr>` to the dependent PR body so the merge queue enforces bottom-up merge order.
 - Merging uses the in-repo merge queue (`.github/workflows/merge-queue.yml` + `.github/scripts/merge_queue.py`) triggered by GitHub native Auto-Merge: once review has converged, click **Enable auto-merge** or run `gh pr merge <pr> --auto --merge` to enter the queue; disable auto-merge (`gh pr merge <pr> --disable-auto`) to dequeue. The queue waits for PR CI without polling, fast-paths PRs already up to date with `master`, batches up to 5 PRs with parallel `rust`/`host` checks and automatic bisection on failure, retargets stacked PRs before branch deletion, and closes linked issues.
 
@@ -68,6 +68,6 @@ cd android && ./gradlew :fixtures:connectedAndroidTest -Pabis=x86_64
 
 ## Issues & Upstream GPUI Sync
 
-- **Filing issues:** Always use `bash .github/scripts/new-issue.sh` (never raw `gh issue create`). Every issue must have a conventional title, a `type:*` label, at least one `area:*` label (except `type:docs`), a milestone or `--backlog`, and `## Problem`/`## Scope` + `## Acceptance Criteria`.
+- **Filing issues:** Always use `bash .github/scripts/new-issue.sh` (never raw `gh issue create`), as only the script checks an issue. Every issue must have a conventional title, a `type:*` label, at least one `area:*` label (except `type:docs`), a milestone or `--backlog`, and `## Problem`/`## Scope` + `## Acceptance Criteria`.
 - **Tracking status:** Use GitHub Projects v2 workflows (linking PRs with `Closes #<n>`) rather than status labels.
 - **Syncing upstream GPUI:** Sync per upstream release (not per commit) using `bash scripts/upstream-diff.sh [from_ref] [to_ref]`, updating the adapted files' upstream header comments and the `gpui-native` crate docs' compatibility section alongside any ported APIs.
