@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -8,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import androidx.annotation.RequiresPermission
 import org.json.JSONObject
 
 internal class Notifications(private val context: Context) {
@@ -33,6 +35,8 @@ internal class Notifications(private val context: Context) {
 		manager.createNotificationChannel(channel)
 	}
 
+	// Without the annotation, lint fails every app that depends on the host and does not declare the permission.
+	@RequiresPermission(Manifest.permission.POST_NOTIFICATIONS)
 	private fun post(arguments: JSONObject): String {
 		val id = arguments.getString("channel")
 		// Android silently drops notifications when the app or channel is disabled, so check explicitly.

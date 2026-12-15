@@ -29,6 +29,9 @@ abstract class CargoNdk : DefaultTask() {
 	abstract val abis: ListProperty<String>
 
 	@get:Internal
+	abstract val ndk: DirectoryProperty
+
+	@get:Internal
 	abstract val workingDir: DirectoryProperty
 
 	@get:OutputDirectory
@@ -48,6 +51,7 @@ abstract class CargoNdk : DefaultTask() {
 		jniLibs.get().asFile.deleteRecursively()
 		exec.exec {
 			workingDir = this@CargoNdk.workingDir.get().asFile
+			environment("ANDROID_NDK_HOME", ndk.get().asFile.path)
 			commandLine(
 				listOf("cargo", "ndk", "--platform", platform.get().toString()) + abis.get().flatMap { listOf("-t", it) } + listOf("-o", jniLibs.get().asFile.path) +
 					listOf("build", "-p", cargoPackage.get()) + profile,
