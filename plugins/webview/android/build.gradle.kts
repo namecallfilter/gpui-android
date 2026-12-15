@@ -1,5 +1,6 @@
 plugins {
 	id("com.android.library")
+	id("com.vanniktech.maven.publish")
 }
 
 // The Android half of the `gpui-native-webview` crate, which the app's Android build depends on.
@@ -15,6 +16,17 @@ android {
 		checkOnly += "NewApi"
 	}
 }
+
+mavenPublishing {
+	publishToMavenCentral()
+	signAllPublications()
+	pom {
+		name = "gpui-native webview"
+		description = "The Android half of the gpui-native-webview plugin."
+	}
+}
+
+apply(from = "../../../android/publishing.gradle.kts")
 
 dependencies {
 	implementation(project(":host"))

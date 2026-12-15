@@ -2,7 +2,19 @@ import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 
 plugins {
 	`kotlin-dsl`
+	id("com.vanniktech.maven.publish") version "0.37.0"
 }
+
+mavenPublishing {
+	publishToMavenCentral()
+	signAllPublications()
+	pom {
+		name = "gpui-native Gradle plugin"
+		description = "Builds an Android app's Rust library with Cargo and packages it into the app."
+	}
+}
+
+apply(from = "../publishing.gradle.kts")
 
 dependencies {
 	// Bundle AGP and a newer Kotlin Gradle plugin (required by Coil in the host API); keep KGP runtimeOnly
