@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Point
 import android.graphics.Rect
+import android.os.Build
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -37,11 +38,17 @@ class DesktopTest {
 	@Test
 	fun aShortcutNeedsNothingFocusedAndItsKeysAreNotAndroids() = unfocused { scenario ->
 		val shortcuts = shortcutsLeftToAndroid(scenario)
-		press(KeyEvent.KEYCODE_ENTER, CTRL)
-		says(scenario, "Sent")
 		press(KeyEvent.KEYCODE_K, CTRL)
 		press(KeyEvent.KEYCODE_D, CTRL)
 		says(scenario, "Discarded")
+		// Before Android 13, an Enter that leaves touch mode only focuses the first stop, even with Ctrl held, and no view
+		// is given it.
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+			press(KeyEvent.KEYCODE_ENTER, CTRL)
+			focused(scenario, "To")
+		}
+		press(KeyEvent.KEYCODE_ENTER, CTRL)
+		says(scenario, "Sent")
 		// Android is left the first key once the second is not the next of the shortcut, and then the second.
 		press(KeyEvent.KEYCODE_K, CTRL)
 		press(KeyEvent.KEYCODE_B, CTRL)

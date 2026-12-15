@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui.examples
 
 import android.Manifest
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -28,6 +29,7 @@ import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.FixMethodOrder
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,6 +44,15 @@ class BackgroundTest {
 	private val context = instrumentation.targetContext
 	private val work = WorkManager.getInstance(context)
 	private val notifications = context.getSystemService(NotificationManager::class.java)
+
+	// Otherwise Android notes a new active window only from an event of a window that already has focus, and
+	// `rootInActiveWindow` can go on being a window that closed.
+	@Before
+	fun followTheFocusedWindow() {
+		val info = instrumentation.uiAutomation.serviceInfo
+		info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+		instrumentation.uiAutomation.serviceInfo = info
+	}
 
 	@After
 	fun clear() {
