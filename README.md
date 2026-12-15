@@ -1,233 +1,85 @@
 # gpui-native
 
-A Rust UI engine for Android with [GPUI](https://www.gpui.rs)'s programming model and API, rendered with real Android
-`View`s. Your app's state, rendering and diffing run in Rust on a thread of their own. Android's main thread applies the
-changes to its views, lays them out and draws them.
+Build Android apps in Rust using the [GPUI](https://www.gpui.rs) programming model and native Android views.
 
-gpui-native is early work: every crate is version `0.0.0` and unpublished, and there is no semver promise yet. The
-`gpui-native` crate's docs are the guide: what GPUI code can expect from it today, stability and the wire version, and
-networking. Build them with `cargo doc -p gpui-native --all-features --open`.
+The [Hello example](examples/hello/src/lib.rs) uses the
+[`components` and `material-symbols` features](examples/hello/Cargo.toml) to display a Material 3 button with an icon.
 
-## How it works
-
-```text
- gpui-app thread (Rust)                         Android main thread
-┌───────────────────────────────┐    batch    ┌────────────────────────────────────────┐
-│ your entities and views       │ ──────────▶ │ host (Kotlin) applies it to Views      │
-│ render → diff → write a batch │             │ layout (Rust, Taffy) runs in onMeasure │
-│ effects, tasks, timers        │ ◀────────── │ Android draws the Views                │
-└───────────────────────────────┘    events   └────────────────────────────────────────┘
+```rust
+Button::filled("say-hello", "Say hello")
+    .icon(SEND.svg())
+    .button_size(ButtonSize::Medium)
+    .on_click(
+        cx.listener(|hello, _, _, cx| {
+            hello.hellos += 1;
+            cx.notify();
+        }),
+    )
 ```
 
-- **Two threads that never wait for each other.** Your code runs on the `gpui-app` thread. A slow render costs that
-  thread time, not frames: lists keep scrolling, and transitions, driven values, sticky headers and the predictive back
-  gesture keep running on the main thread while the app is busy.
-- **A binary wire protocol.** Each render's changes to the view tree cross to the main thread as one batch of ops
-  (`gpui-native-wire`), so the host only ever shows a complete tree. The batch carries a version, and the host refuses
-  a library built for another one.
-- **Real Android views, no renderer of its own.** Elements become `View`s, apart from those that only lay out their
-  children. There is no bundled Skia or Impeller and no JavaScript runtime: accessibility services, autofill, the IME,
-  ripples and Android Studio's Layout Inspector work through Android's own view machinery.
-- **GPUI's API.** Entities, `Render`, `div()` and Tailwind-style styling, `list` and `uniform_list` (each an Android
-  `RecyclerView`), focus, actions and animations follow GPUI 0.2.2. An API that isn't implemented is absent, a compile
-  error rather than a silent no-op.
+gpui-native implements a subset of GPUI 0.2.2. Apps have one window, and some styles have no visible effect yet.
+The project is unpublished and the API can change between commits.
 
-| Supported | |
-| --- | --- |
-| Android | API 29 (Android 10) and later. Nightly CI runs the device tests on API 29 and API 37 |
-| ABIs | `arm64-v8a` and `x86_64` |
-| Rust | stable, edition 2024 |
-| NDK | r28 or later, the first that links for 16 KB pages |
+## Quick start
 
-## Quickstart
+Install stable Rust with `rustup`, JDK 17 or later, and the Android SDK with Platform 37 and NDK r28 or later.
+Set `ANDROID_HOME` to the SDK directory.
 
-You need the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
-[`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), JDK 17 or later, and the Android SDK with an NDK of r28 or later,
-named by `ANDROID_HOME` or by `sdk.dir` in `local.properties`.
+Connect a device or start an emulator running Android 10 (API 29) or later. Clone this repository, then create
+and install a counter app from the repository root.
 
 ```sh
-rustup target add aarch64-linux-android x86_64-linux-android
-cargo install cargo-ndk
+rustup target add aarch64-linux-android
+rustup target add x86_64-linux-android
+cargo install cargo-ndk --locked
 
-git clone https://github.com/namecallfilter/gpui-native
-cd gpui-native
-cargo run -p gpui-native-cli -- new ../my-app   # or `cargo install --path crates/gpui-native-cli`, then `gpui-native new ../my-app`
+cargo run -p gpui-native-cli -- new ../my-app
 cd ../my-app
-cargo test                                      # the app's headless tests
-./gradlew installDebug                          # builds the library and the app, and installs it on the connected device
-./gradlew installDebug -Pabis=x86_64            # the same, building the library for an emulator alone
-./gradlew connectedDebugAndroidTest             # the app's device tests
+cargo test
+./gradlew installDebug
 ```
 
-Then open `my-app` from the launcher: a count and a button that adds one to it. `gpui-native new <path>` names the app
-after the directory and builds the engine and the host from the checkout it was run from, so keep that checkout next to
-your app and move it to a new commit on purpose.
+Open **my-app** and tap **Add one**. The count should change from 0 to 1. The
+[counter and its headless test](crates/gpui-native-cli/template/src/lib.rs) are in your app’s `src/lib.rs`.
 
-### What the app is made of
+Gradle builds for `arm64-v8a` and `x86_64` by default. For an `x86_64` emulator, add `-Pabis=x86_64` to skip
+the ARM build. On Windows, use `.\gradlew.bat` in place of `./gradlew`.
 
-`src/lib.rs` is a Rust `cdylib`. It depends on the `gpui-native` crate under the name `gpui`, so GPUI's `use` lines and
-macros work. Turn on Material 3 components and Material Symbols with the crate's features, on the line that
-`gpui-native new` wrote with the checkout's path:
+Keep the checkout in place. The generated app stores its absolute path in `Cargo.toml` and `settings.gradle.kts`
+so the Rust engine, Android host and Gradle plugin build from the same commit.
 
-```toml
-[dependencies]
-gpui = { package = "gpui-native", path = "../gpui-native/crates/gpui-native", features = ["components", "material-symbols"] }
+## Architecture
 
-[dev-dependencies]
-gpui = { package = "gpui-native", path = "../gpui-native/crates/gpui-native", features = ["test-support"] }
+```mermaid
+sequenceDiagram
+    participant App as gpui-app (Rust)
+    participant Host as Android main thread
+
+    Host-)App: Click on “Add one”
+    Note over App: Update state<br/>Render and diff
+    App-)Host: Binary batch via JNI
+    Note over Host: GpuiView (Kotlin)<br/>applies the batch
+    Host--)App: Batch applied
+    Note over Host: Taffy (Rust)<br/>computes layout
+    Note over Host: Android draws<br/>native views
 ```
 
-`components` adds `gpui::components`, `material-symbols` adds `gpui::material_symbols`, and `test-support` adds
-`gpui::native::TestApp` for headless tests. The library's `main` runs `Application::new().run(...)`, and
-`gpui::native::android_entry!(main)` names it as the entry point.
-
-`app/` is the Android app. The Gradle plugin `io.github.namecallfilter.gpui` builds the library with `cargo ndk` for
-the variant's `minSdk` and the ABIs of `-Pabis` (default `arm64-v8a,x86_64`), with Cargo's release profile for a
-variant that isn't debuggable, and packages it into the APK:
-
-```kotlin
-// app/build.gradle.kts
-plugins {
-	id("com.android.application")
-	id("io.github.namecallfilter.gpui")
-}
-
-gpui {
-	cargoPackage = "my-app"
-}
-
-dependencies {
-	implementation("io.github.namecallfilter.gpui:host")
-}
-```
-
-`settings.gradle.kts` includes the checkout's `android/gradle-plugin` and `android/` builds, so the host comes from the
-same commit as the library. The manifest's `io.github.namecallfilter.gpui.library` meta-data names the library that
-`GpuiActivity` loads. [examples/](examples/README.md) has six standalone apps to take it from there.
-
-## Trade-offs
-
-- **Against Jetpack Compose.** Compose is Kotlin on the main thread, and draws its own UI tree inside one Android view.
-  gpui-native is Rust on its own thread, with a real view for each element that needs one. On the benchmark below it
-  holds 120 Hz like Compose, but its APK carries a Rust library of about 2.6 MB and its main thread does more in each
-  frame.
-  Compose is the platform's toolkit, published and stable. gpui-native is neither yet.
-- **Against React Native.** The closest model: native views driven from a thread other than the main one. gpui-native
-  ships no JavaScript engine. The app is one Rust library, and the API is GPUI's. React Native also targets iOS.
-- **Against Flutter.** Flutter brings its own engine and renderer and draws every pixel. gpui-native draws nothing
-  itself: what Android does for its views, such as accessibility, autofill and the IME, it does for gpui-native's.
-  Flutter also targets iOS, the web and desktops.
-- **What it costs.** Android only. GPUI's API is implemented in part. No published releases: an app depends on a
-  checkout.
-
-## Benchmarks
-
-Release builds of the same four screens in gpui-native and Jetpack Compose, on a Pixel 11 Pro on Android 17 (API 37) at
-120 Hz, built from `b8499e29` on 10 December 2026. Ranges are over the screens measured, and start times are medians
-of 10 starts. They were measured with scripts that [benchmarks/](benchmarks/README.md), a Jetpack Macrobenchmark suite,
-has since replaced; its README has how to run it.
-
-| | gpui-native | Compose |
-| --- | --- | --- |
-| Cold start, `am start -W` (`hello`, `chat`, `feed`, `form`) | 76–84 ms* | 92–100 ms |
-| Warm start | 30–38 ms | 32–38 ms |
-| First frame with content, from `bindApplication` (`hello`, `chat`) | 62, 56 ms | 54, 52 ms |
-| Frame time while scrolling, p99 (`chat`, `feed`, `form`) | 7–8 ms | 5–6 ms |
-| Janky frames while scrolling | 0.00–0.05% | 0.00–0.08% |
-| `Choreographer#doFrame` on the main thread, mean (`chat`, `feed`) | 2.1, 2.4 ms | 1.3, 1.7 ms |
-| PSS after scrolling | 125.7–139.3 MB | 136.2–141.5 MB |
-| Peak RSS after scrolling | 146.8–174.5 MB | 141.0–152.0 MB |
-| Views in the window | 54–92 | 8 |
-| APK, `arm64-v8a` | 3.58–3.65 MB | 1.31–2.03 MB |
-
-\* In this run gpui-native's cold start ended at an empty frame, and its content came 4 to 8 ms after Compose's.
-Since [#483](https://github.com/namecallfilter/gpui-native/issues/483), its first frame waits for its content, so `am`
-counts the start up to the content. These numbers predate that change.
-
-Both keep up with 120 Hz while scrolling. No frame missed the app's deadline while scrolling, animating, tapping or
-sliding the keyboard; in a cold start of `hello`, 5 of 20 frames did. About 2.6 MB of each gpui-native APK is its Rust
-library.
+When the [Kotlin host](android/host) attaches, the [Rust engine](crates/gpui-native-core) sends the full tree.
+Later [batches](crates/gpui-native-wire) carry changes and commands. The host acknowledges each batch after
+updating the [layout tree](crates/gpui-native-layout) and native views, before measurement and drawing.
 
 ## Documentation
 
-| | |
-| --- | --- |
-| `cargo doc -p gpui-native --all-features --open` | The guide: quick start, features, GPUI compatibility, stability and the wire version, networking |
-| [examples/README.md](examples/README.md) | Six standalone apps, and how to build and run them |
-| [plugins/README.md](plugins/README.md) | Writing and using a plugin: a Rust crate and an Android library that ship together |
-| [benchmarks/README.md](benchmarks/README.md) | The Macrobenchmark suite against Compose, and how to run it |
+From the repository root, run `cargo doc -p gpui-native --all-features --open` for the API guide, including Cargo
+features, GPUI compatibility, the wire protocol and networking.
 
-## Crates and directories
-
-| Crate | Path | |
-| --- | --- | --- |
-| `gpui-native` | `crates/gpui-native` | What an app depends on, as `gpui`. Features `components`, `material-symbols`, `test-support` |
-| `gpui-native-core` | `crates/gpui-native-core` | The engine: GPUI's API, the app thread, rendering and diffing, the JNI bridge |
-| `gpui-native-components` | `crates/gpui-native-components` | Material 3 Expressive components, theme and navigator, and Material Symbols |
-| `gpui-native-wire` | `crates/gpui-native-wire` | The binary protocol between the engine and the host |
-| `gpui-native-layout` | `crates/gpui-native-layout` | The Taffy layout that the host runs on the main thread |
-| `gpui-native-preview` | `crates/gpui-native-preview` | Draws an app's screen as an SVG on a desktop |
-| `gpui-native-cli` | `crates/gpui-native-cli` | `gpui-native new` and the app template |
-| `gpui-native-webview`, `gpui-native-video` | `plugins/` | First-party plugins: a `WebView` and a Media3 player |
-
-`android/host` is the Kotlin host (`GpuiActivity`, `GpuiView`, `GpuiHost`), `android/gradle-plugin` the Gradle
-plugin, `android/fixtures` builds each fixture as an app with its device tests, `examples/` has the standalone example
-apps, and `benchmarks/` has the gpui-native and Compose apps that the benchmarks compare, and the benchmarks.
-
-## Fixtures
-
-Each directory in `fixtures/` is a test app whose `src/lib.rs` opens with what it shows. `android/fixtures` builds each
-as a flavor of its own:
-
-```sh
-cd android
-./gradlew :fixtures:installCounterDebug                # builds the counter's library and app, and installs it
-./gradlew :fixtures:installCounterDebug -Pabis=x86_64  # the same, for an emulator alone
-./gradlew :fixtures:connectedAndroidTest               # every fixture's device tests on the connected device
-```
-
-| Topic | Fixtures |
-| --- | --- |
-| Start here | `hello`, `counter`, `queue`, `touch` |
-| Lists and scrolling | `list`, `chat`, `feed`, `sections`, `lanes`, `pager`, `tasks`, `scroll`, `form`, `bars` |
-| Text, images and drawing | `text`, `paragraphs`, `fonts`, `images`, `icons`, `canvas`, `shapes`, `morph`, `effects`, `decoration`, `elevation`, `palette` |
-| Layout | `layout`, `measure`, `visibility`, `overflow`, `transform`, `reflow`, `environment`, `targets` |
-| Input and focus | `input`, `fields`, `focus`, `gestures`, `drag`, `ripple`, `desktop`, `login`, `accessibility` |
-| Animation | `animation`, `transition`, `values`, `presence` |
-| Material components and navigation | `gallery`, `scaffold`, `navigation`, `back`, `overlay` |
-| Android integration | `bridge`, `primitives`, `intents`, `background`, `storage`, `lifecycle`, `locale`, `hybrid` |
-| Plugins | `webview`, `video` |
-
-## Testing and debugging
-
-- **Headless tests.** `test_tag("add-one")` names an element. With the `test-support` feature, `gpui::native::TestApp`
-  runs the app without Android, finds nodes by tag and sends them clicks, text and scrolls.
-- **Device tests.** The tag is also the view's tag and its accessibility node's resource name, so UI Automator's
-  `By.res("add-one")` and `View.findViewWithTag("add-one")` find the same element.
-- **Desktop preview.** `gpui-native-preview` draws the app's screen as an SVG, laid out by the host's own layout:
-  `cargo run -p gpui-native-preview --example counter > counter.svg`.
-- **Why a view rendered.** `cx.log_renders(true)` logs each render and what caused it to logcat under the tag `gpui`,
-  and a test reads the same from `AppExt::last_renders`.
-- **Layout Inspector.** In a debug build each view has a `gpuiName` attribute, such as `counter::Counter #add-one`, and
-  `gpuiNode`, its node's id.
-- **Crash reports.** A Rust panic reaches `GpuiHost.onPanic` as a `RustPanic`, which by default goes to the thread's
-  uncaught-exception handler, so Crashlytics and Sentry report it as a crash. In a release build each frame is an
-  offset into the library, which the NDK's `llvm-symbolizer` turns back into a name with the unstripped library from
-  `target/`: keep that library for every build you ship.
-
-## Contributing
-
-[AGENTS.md](AGENTS.md) has the repository's layout, branching and review rules. Before a pull request, run the checks CI
-runs:
-
-```sh
-bash .github/scripts/rust-checks.sh   # rustfmt, clippy for the host and for Android, rustdoc, cargo test
-bash .github/scripts/host-checks.sh   # the host's and the Gradle plugin's unit tests, Android lint
-cd android && ./gradlew :fixtures:connectedAndroidTest -Pabis=x86_64   # device tests, on an emulator
-```
+- [Run an example](examples/README.md), such as the Material 3 catalog, chat app or media player.
+- [Write a plugin](plugins/README.md) to embed native views such as a WebView or video player.
+- [Browse the fixtures](fixtures) for small apps that test individual features.
+- [Run the benchmarks](benchmarks/README.md) to compare gpui-native with Jetpack Compose.
+- [Read the contributor guide](AGENTS.md) for the repository layout, local checks and pull request guidelines.
 
 ## License
 
-Apache-2.0. Parts of the API surface are adapted from GPUI, which is also Apache-2.0. The components crate
-adapts parts of Compose Material 3 and of graphics-shapes, both of which are Apache-2.0 too, and has Google's Material
-Symbols, which are Apache-2.0 as well. Each adapted file names its upstream source in a header comment.
+[Apache-2.0](LICENSE). The project includes code adapted from GPUI, Compose Material 3 and graphics-shapes, plus
+Google’s Material Symbols.
