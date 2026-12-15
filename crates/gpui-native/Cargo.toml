@@ -5,6 +5,7 @@ description = "GPUI's API shape for Android, rendered with real Android views."
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/gpui-native"
 readme.workspace = true
 keywords.workspace = true
 categories.workspace = true

@@ -5,6 +5,7 @@ description = "Material 3 Expressive components for gpui-native apps."
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/gpui-native-components"
 readme.workspace = true
 keywords.workspace = true
 categories.workspace = true

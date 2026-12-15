@@ -5,9 +5,11 @@ description = "A gpui-native plugin that plays a video with Media3's ExoPlayer a
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/gpui-native-video"
 readme.workspace = true
 keywords.workspace = true
 categories.workspace = true
+exclude = ["/android"]
 
 [dependencies]
 gpui.workspace = true

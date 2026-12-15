@@ -5,6 +5,7 @@ description = "The engine of gpui-native, which apps take through the gpui-nativ
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/gpui-native-core"
 readme.workspace = true
 keywords.workspace = true
 categories.workspace = true
@@ -179,6 +180,9 @@ gpui-native-layout.workspace = true
 jni.workspace = true
 libc.workspace = true
 resvg.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
 
 [lints]
 workspace = true

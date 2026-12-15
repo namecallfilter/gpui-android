@@ -2,6 +2,7 @@
 name = "gpui-native-cli"
 version.workspace = true
 description = "`gpui-native new`, which makes a new gpui-native app."
+# An app that it makes builds the engine, the host and the Gradle plugin from the checkout that it is built from.
 publish = false
 edition.workspace = true
 license.workspace = true

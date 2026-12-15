@@ -2,10 +2,13 @@
 name = "gpui-native-preview"
 version.workspace = true
 description = "Draws a gpui-native app's screen as an SVG on a desktop, without Android."
-publish = false
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/gpui-native-preview"
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
 gpui = { workspace = true, features = ["test-support"] }

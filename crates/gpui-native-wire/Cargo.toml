@@ -5,6 +5,7 @@ description = "The binary protocol between the gpui-native engine and its host."
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/gpui-native-wire"
 readme.workspace = true
 keywords.workspace = true
 categories.workspace = true
