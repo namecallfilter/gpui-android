@@ -106,7 +106,8 @@
 //! Until version 1.0, a new minor version, such as `0.2.0`, can change the API or the wire format,
 //! and any commit between two releases can. An app that `gpui-native new` makes treats a commit as
 //! the version: its `Cargo.toml` depends on a checkout's `crates/gpui-native` by path, and its
-//! Gradle settings include the same checkout's `android/` builds.
+//! Gradle settings include the same checkout's `android/` builds. An app that takes the crate from
+//! crates.io includes those builds from a checkout of the same release's tag, such as `v0.1.0`.
 //!
 //! The library and the host speak a binary format, the wire, which `gpui-native-wire` defines and
 //! `gpui_native_wire::WIRE_VERSION` numbers, so they must come from the same release or commit:
@@ -119,7 +120,7 @@
 //!   does not tell two commits of `master` apart.
 //! - A prop id, node kind or op code that is removed is never reused.
 //!
-//! A release therefore ships the crates, the host AAR and the Gradle plugin together.
+//! A release's tag therefore covers the crates, the host and the Gradle plugin together.
 //!
 //! # Networking
 //!
