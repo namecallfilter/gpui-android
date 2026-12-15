@@ -1051,6 +1051,20 @@ def _is_transient_merge_error(err: str) -> bool:
     )
 
 
+def _withdrawal_reason(entry: BatchEntry, pr: PullRequest) -> str | None:
+    if pr.state != "open":
+        return "closed"
+    if pr.head_sha != entry.head_sha:
+        return "head_changed"
+    if pr.draft:
+        return "draft"
+    if pr.base_ref != "master":
+        return "retargeted"
+    if not pr.auto_merge_enabled:
+        return "auto_merge_disabled"
+    return None
+
+
 def run_land(
     gh: GitHubClient,
     git: GitClient,
@@ -1071,6 +1085,28 @@ def run_land(
 
     bisect_next = parse_pr_csv(bisect_next_raw)
     short_base = base_sha[:7]
+
+    def withdraw(remaining: list[BatchEntry], invalid: dict[int, str]) -> str:
+        for entry in remaining:
+            why = invalid.get(entry.number)
+            if why in ("auto_merge_disabled", "draft", "retargeted"):
+                gh.set_status(entry.head_sha, "failure", f"Withdrawn from merge queue ({why})")
+            elif why is None:
+                gh.set_status(entry.head_sha, "pending", "Batch membership changed; re-testing")
+
+        if len(batch) > 1 or bisect_next or more_waiting or _has_other_queued_prs(gh, {e.number for e in batch}):
+            inputs = {"bisect_prs": format_pr_csv(bisect_next)} if (len(batch) == 1 and bisect_next) else None
+            gh.dispatch_workflow(QUEUE_WORKFLOW_FILE, "master", inputs)
+        return "withdrawn"
+
+    # Before reading the check results, which say nothing about a commit pushed since the batch was planned.
+    invalid = {
+        entry.number: reason
+        for entry in batch
+        if (reason := _withdrawal_reason(entry, gh.get_pr(entry.number)))
+    }
+    if invalid:
+        return withdraw(batch, invalid)
 
     if action == "test":
         job_results = {
@@ -1133,35 +1169,6 @@ def run_land(
         gh.dispatch_workflow(QUEUE_WORKFLOW_FILE, "master")
         return "master_moved"
 
-    # Re-verify every PR in the batch before releasing any required `merge-queue` status.
-    invalid_entries: list[tuple[BatchEntry, str]] = []
-    for entry in batch:
-        pr = gh.get_pr(entry.number)
-        if pr.state != "open":
-            invalid_entries.append((entry, "closed"))
-        elif pr.draft:
-            invalid_entries.append((entry, "draft"))
-        elif pr.base_ref != "master":
-            invalid_entries.append((entry, "retargeted"))
-        elif pr.head_sha != entry.head_sha:
-            invalid_entries.append((entry, "head_changed"))
-        elif not pr.auto_merge_enabled:
-            invalid_entries.append((entry, "auto_merge_disabled"))
-
-    if invalid_entries:
-        invalid_map = {entry.number: why for entry, why in invalid_entries}
-        for entry in batch:
-            why = invalid_map.get(entry.number)
-            if why in ("auto_merge_disabled", "draft", "retargeted"):
-                gh.set_status(entry.head_sha, "failure", f"Withdrawn from merge queue ({why})")
-            elif why is None:
-                gh.set_status(entry.head_sha, "pending", "Batch membership changed; re-testing")
-
-        if len(batch) > 1 or bisect_next or more_waiting or _has_other_queued_prs(gh, {e.number for e in batch}):
-            inputs = {"bisect_prs": format_pr_csv(bisect_next)} if (len(batch) == 1 and bisect_next) else None
-            gh.dispatch_workflow(QUEUE_WORKFLOW_FILE, "master", inputs)
-        return "withdrawn"
-
     # Release `merge-queue` status and merge PRs strictly one by one in tested order.
     expected_master = base_sha
     merged_entries: list[BatchEntry] = []
@@ -1175,6 +1182,10 @@ def run_land(
                     gh.set_status(remaining.head_sha, "pending", "master updated mid-batch; re-testing")
                 gh.dispatch_workflow(QUEUE_WORKFLOW_FILE, "master")
                 return "master_moved"
+
+            if reason := _withdrawal_reason(entry, gh.get_pr(entry.number)):
+                _ensure_master_ci(gh, latest_master)
+                return withdraw(batch[idx:], {entry.number: reason})
 
         # Mark this PR green ONLY right when it is its turn to merge, keeping later PRs in
         # the batch blocked on `merge-queue = pending` so GitHub auto-merge cannot reorder them.
@@ -1192,6 +1203,11 @@ def run_land(
             if current_pr.merged:
                 merged_ok = True
                 break
+
+            if reason := _withdrawal_reason(entry, current_pr):
+                if merged_entries:
+                    _ensure_master_ci(gh, git.fetch_master())
+                return withdraw(batch[idx:], {entry.number: reason})
 
             latest_master = git.fetch_master()
             if latest_master != expected_master:

@@ -46,6 +46,7 @@ QUEUE_TEST_RE = re.compile(
     r"\.github/scripts/changed_checks\.py"
     r"|\.github/scripts/merge_queue\.py"
     r"|\.github/scripts/test_merge_queue\.py"
+    r"|\.github/scripts/(?:test_)?publish_crates\.py"
     r"|\.github/workflows/merge-queue\.yml"
     r"|\.github/workflows/ci\.yml"
     r")$"

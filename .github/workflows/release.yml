@@ -1,0 +1,92 @@
+name: Release
+
+# Secrets:
+#   CARGO_REGISTRY_TOKEN  A crates.io API token with the `publish-new` and `publish-update` scopes. crates.io's
+#                         trusted publishing cannot replace it yet: a crate's first version needs a token.
+# For Maven Central, which a release without these skips:
+#   MAVEN_CENTRAL_USERNAME, MAVEN_CENTRAL_PASSWORD  A user token of central.sonatype.com.
+#   MAVEN_SIGNING_KEY                               `gpg --export-secret-keys --armor <key id>`.
+#   MAVEN_SIGNING_KEY_PASSWORD                      Only for a key that has one.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag to release, such as v0.1.0. A dry run does not need it to exist yet.
+        required: true
+      dry_run:
+        description: Build everything from the selected branch and publish nothing
+        type: boolean
+        default: true
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+  REF: ${{ inputs.dry_run && github.ref || format('refs/tags/{0}', inputs.tag || github.ref_name) }}
+
+jobs:
+  crates:
+    runs-on: ubuntu-latest
+    # The first release waits about 20 minutes for crates.io's limit on new crates.
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      - run: python3 .github/scripts/publish_crates.py "$TAG" --dry-run
+      - if: ${{ !inputs.dry_run }}
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: python3 .github/scripts/publish_crates.py "$TAG"
+
+  github-release:
+    needs: crates
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release view "$TAG" || gh release create "$TAG" --verify-tag --generate-notes
+
+  maven:
+    needs: crates
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+      - working-directory: android
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.MAVEN_SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.MAVEN_SIGNING_KEY_PASSWORD }}
+          TASK: ${{ inputs.dry_run && 'publishToMavenLocal' || 'publishAndReleaseToMavenCentral' }}
+        run: |
+          # A step's `if` cannot read `secrets`.
+          if [[ -z "$ORG_GRADLE_PROJECT_mavenCentralUsername" ]]; then
+            echo "Maven Central secrets not configured; skipping Maven publish"
+            exit 0
+          fi
+          version="${TAG#v}"
+          if ! grep -qxF "version = \"$version\"" publishing.gradle.kts; then
+            echo "::error::Tag $TAG does not match the version in android/publishing.gradle.kts"
+            exit 1
+          fi
+          released() {
+            curl -sfI "https://repo1.maven.org/maven2/io/github/namecallfilter/gpui/$1/$version/$1-$version.pom"
+          }
+          released host || ./gradlew ":host:$TASK" ":video:$TASK" ":webview:$TASK"
+          released gradle-plugin || ./gradlew -p gradle-plugin "$TASK"
