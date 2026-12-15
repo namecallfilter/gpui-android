@@ -1,5 +1,6 @@
 plugins {
 	id("com.android.library")
+	id("com.vanniktech.maven.publish")
 }
 
 android {
@@ -15,6 +16,17 @@ android {
 		checkOnly += "NewApi"
 	}
 }
+
+mavenPublishing {
+	publishToMavenCentral()
+	signAllPublications()
+	pom {
+		name = "gpui-native host"
+		description = "The Android view host and runtime of gpui-native apps."
+	}
+}
+
+apply(from = "../publishing.gradle.kts")
 
 dependencies {
 	// An app's methods and streams are suspending functions and flows.

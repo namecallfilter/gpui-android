@@ -1,7 +1,32 @@
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
 	`kotlin-dsl`
+	id("com.vanniktech.maven.publish") version "0.37.0"
+}
+
+mavenPublishing {
+	publishToMavenCentral()
+	signAllPublications()
+	pom {
+		name = "gpui-native Gradle plugin"
+		description = "Builds an Android app's Rust library with Cargo and packages it into the app."
+	}
+}
+
+apply(from = "../publishing.gradle.kts")
+
+// Otherwise the published plugin needs at least the JDK that it was built with.
+java {
+	sourceCompatibility = JavaVersion.VERSION_17
+	targetCompatibility = JavaVersion.VERSION_17
+}
+
+kotlin {
+	compilerOptions {
+		jvmTarget = JvmTarget.JVM_17
+	}
 }
 
 dependencies {
