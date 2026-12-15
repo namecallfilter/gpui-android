@@ -516,6 +516,80 @@ class PlanAndLandTest(unittest.TestCase):
         self.assertEqual(gh.closed_issues, [100, 200])
         self.assertEqual(gh.dispatched, [("ci.yml", "master", None)])
 
+    def test_failed_checks_do_not_eject_a_replacement_commit(self) -> None:
+        pr = make_pr(1)
+        gh = FakeGitHub(prs={1: pr})
+        git = FakeGit()
+
+        outcome = mq.run_land(
+            gh=gh,
+            git=git,
+            action="test",
+            base_sha=git.master_sha,
+            expected_tree_sha=git.master_tree,
+            batch=[mq.BatchEntry(1, "a" * 40, pr.head_ref)],
+            rust_result="failure",
+            host_result="success",
+            queue_tests_result="skipped",
+            more_waiting=False,
+        )
+        self.assertEqual(outcome, "withdrawn")
+        self.assertEqual(gh.disabled_auto_merge, [])
+        self.assertEqual(gh.comments, [])
+
+    def test_refused_merge_does_not_eject_a_replacement_commit(self) -> None:
+        pr = make_pr(1)
+        gh = FakeGitHub(prs={1: pr}, merge_behavior={1: [(False, "Head branch was modified.")]})
+        git = FakeGit()
+
+        def push_on_green(sha: str, state: str, desc: str) -> None:
+            if state == "success":
+                gh.prs[1] = make_pr(1, head_sha="a" * 40)
+
+        gh.on_status_callback = push_on_green
+
+        outcome = mq.run_land(
+            gh=gh,
+            git=git,
+            action="fast_merge",
+            base_sha=git.master_sha,
+            expected_tree_sha=git.master_tree,
+            batch=[mq.BatchEntry(1, pr.head_sha, pr.head_ref)],
+            rust_result="skipped",
+            host_result="skipped",
+            queue_tests_result="skipped",
+            more_waiting=False,
+        )
+        self.assertEqual(outcome, "withdrawn")
+        self.assertEqual(gh.disabled_auto_merge, [])
+        self.assertEqual(gh.comments, [])
+
+    def test_land_respects_withdrawal_while_an_earlier_pr_merges(self) -> None:
+        prs = [make_pr(number) for number in (1, 2, 3)]
+        gh = FakeGitHub(
+            prs={pr.number: pr for pr in prs},
+            on_merge_callback=lambda number, sha: gh.disable_auto_merge(2),
+        )
+        git = FakeGit()
+
+        outcome = mq.run_land(
+            gh=gh,
+            git=git,
+            action="test",
+            base_sha=git.master_sha,
+            expected_tree_sha=git.master_tree,
+            batch=[mq.BatchEntry(pr.number, pr.head_sha, pr.head_ref) for pr in prs],
+            rust_result="success",
+            host_result="success",
+            queue_tests_result="skipped",
+            more_waiting=False,
+        )
+        self.assertEqual(outcome, "withdrawn")
+        self.assertEqual([number for number, _, _ in gh.merged_prs], [1])
+        self.assertNotIn(f"status:{prs[1].head_sha}:success", gh.action_log)
+        self.assertEqual(gh.action_log[-2:], [f"status:{prs[1].head_sha}:failure", f"status:{prs[2].head_sha}:pending"])
+        self.assertEqual(gh.dispatched, [("ci.yml", "master", None), ("merge-queue.yml", "master", None)])
+
     def test_land_handles_native_auto_merge_winning_race_without_duplicate_master_ci(self) -> None:
         pr1 = make_pr(1, head_ref="feat-1")
         git = FakeGit(master_sha="m0" * 20, master_tree="tree123")
