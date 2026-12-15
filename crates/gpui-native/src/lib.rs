@@ -11,10 +11,10 @@
 //!
 //! ```toml
 //! [dependencies]
-//! gpui = { package = "gpui-native", path = "../gpui-native/crates/gpui-native", features = ["components"] }
+//! gpui = { package = "gpui-native", version = "0.1", features = ["components"] }
 //!
 //! [dev-dependencies]
-//! gpui = { package = "gpui-native", path = "../gpui-native/crates/gpui-native", features = ["test-support"] }
+//! gpui = { package = "gpui-native", version = "0.1", features = ["test-support"] }
 //! ```
 //!
 //! # Quick start
@@ -103,14 +103,14 @@
 //!
 //! # Stability and the wire version
 //!
-//! Every crate is version `0.0.0` and unpublished, and so are the host AAR and the Gradle plugin,
-//! so there is no semver promise yet: any commit can change the API, behavior or the wire
-//! format. An app treats a commit as the version, as `gpui-native new` sets it up: its
-//! `Cargo.toml` depends on a checkout's `crates/gpui-native` by path, and its Gradle settings
-//! include the same checkout's `android/` builds.
+//! Until version 1.0, a new minor version, such as `0.2.0`, can change the API or the wire format,
+//! and any commit between two releases can. An app that `gpui-native new` makes treats a commit as
+//! the version: its `Cargo.toml` depends on a checkout's `crates/gpui-native` by path, and its
+//! Gradle settings include the same checkout's `android/` builds. An app that takes the crate from
+//! crates.io includes those builds from a checkout of the same release's tag, such as `v0.1.0`.
 //!
 //! The library and the host speak a binary format, the wire, which `gpui-native-wire` defines and
-//! `gpui_native_wire::WIRE_VERSION` numbers, so they must come from the same commit:
+//! `gpui_native_wire::WIRE_VERSION` numbers, so they must come from the same release or commit:
 //!
 //! - The host's `GpuiView.load` refuses a library of another wire version, with an
 //!   `IllegalStateException` before the app starts, and `Batch::parse` refuses a batch of another
@@ -120,7 +120,7 @@
 //!   does not tell two commits of `master` apart.
 //! - A prop id, node kind or op code that is removed is never reused.
 //!
-//! A release therefore ships the crates, the host AAR and the Gradle plugin together.
+//! A release's tag therefore covers the crates, the host and the Gradle plugin together.
 //!
 //! # Networking
 //!
@@ -155,8 +155,9 @@
 //!
 //! - `gpui-native-wire` is the protocol between the engine and the Android host, with which a test
 //!   reads the batches of a `TestApp`, and `gpui-native-layout` is the layout that the host runs.
-//! - `gpui-native-cli` is `gpui-native new`, which makes an app, and `gpui-native-preview` draws an
-//!   app's screen as an SVG on a desktop. Both are used from a checkout of gpui-native.
+//! - `gpui-native-preview` draws an app's screen as an SVG on a desktop.
+//! - `gpui-native-cli` is `gpui-native new`, which makes an app. It is not on crates.io, and is
+//!   run from a checkout of gpui-native.
 
 pub use gpui::*;
 #[cfg(feature = "components")]

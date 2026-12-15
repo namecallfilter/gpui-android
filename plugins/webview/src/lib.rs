@@ -1,8 +1,10 @@
 //! A web page in an Android `WebView`.
 //!
-//! This is a gpui-native plugin, as `plugins/README.md` describes: a Rust crate that an app depends on,
-//! and the Android library in `android/`, which the app's Android build depends on and which
-//! registers the factory of the view as the app's library loads.
+//! This is a gpui-native plugin, as [`plugins/README.md`](https://github.com/namecallfilter/gpui-native/blob/master/plugins/README.md)
+//! describes: a Rust crate that an app depends on, and the Android library in the repository's
+//! [`plugins/webview/android`](https://github.com/namecallfilter/gpui-native/tree/master/plugins/webview/android),
+//! which the app's Android build depends on and which registers the factory of the view as the
+//! app's library loads.
 
 use gpui::native::{NativeView, native_view};
 use serde::Serialize;

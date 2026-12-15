@@ -5,6 +5,7 @@ description = "The main-thread layout tree of gpui-native: wire batches in, view
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/gpui-native-layout"
 readme.workspace = true
 keywords.workspace = true
 categories.workspace = true

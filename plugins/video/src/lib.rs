@@ -1,8 +1,10 @@
 //! A video that Media3's `ExoPlayer` plays on the host, shown in Media3 `PlayerView`s.
 //!
-//! This is a gpui-native plugin, as `plugins/README.md` describes: a Rust crate that an app depends on,
-//! and the Android library in `android/`, which the app's Android build depends on and which
-//! registers its views, methods and stream as the app's library loads.
+//! This is a gpui-native plugin, as [`plugins/README.md`](https://github.com/namecallfilter/gpui-native/blob/master/plugins/README.md)
+//! describes: a Rust crate that an app depends on, and the Android library in the repository's
+//! [`plugins/video/android`](https://github.com/namecallfilter/gpui-native/tree/master/plugins/video/android),
+//! which the app's Android build depends on and which registers its views, methods and stream as
+//! the app's library loads.
 //!
 //! ```
 //! use gpui::native::HostItems;

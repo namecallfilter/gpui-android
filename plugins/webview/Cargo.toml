@@ -5,9 +5,11 @@ description = "A gpui-native plugin that shows a web page in an Android WebView.
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/gpui-native-webview"
 readme.workspace = true
 keywords.workspace = true
 categories.workspace = true
+exclude = ["/android"]
 
 [dependencies]
 gpui.workspace = true
