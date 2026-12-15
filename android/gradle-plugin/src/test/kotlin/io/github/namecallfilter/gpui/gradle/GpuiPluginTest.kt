@@ -100,6 +100,40 @@ class GpuiPluginTest {
 		assertEquals(2, cargoRuns().size)
 	}
 
+	@Test
+	fun cargoBuildsWithTheNewestNdkOfAnSdkWithoutTheOneThatAgpDefaultsTo() {
+		val sdk = writeSdk("29.0.9", "29.0.14206865", "100.0.1")
+		sdk.resolve("ndk/101.0.1").mkdirs()
+		sdk.resolve("ndk/latest").mkdirs()
+
+		build("cargoDebug")
+
+		assertEquals(sdk.resolve("ndk/100.0.1"), cargoNdk())
+	}
+
+	@Test
+	fun cargoBuildsWithTheNdkThatTheAppNames() {
+		val sdk = writeSdk("29.0.14206865", "30.0.16248370")
+		project.root.resolve("build.gradle.kts").appendText("\nandroid.ndkVersion = \"29.0.14206865\"\n")
+
+		build("cargoDebug")
+
+		assertEquals(sdk.resolve("ndk/29.0.14206865"), cargoNdk())
+	}
+
+	private fun writeSdk(vararg ndks: String): File {
+		val sdk = project.newFolder("sdk")
+		for (version in ndks) {
+			val ndk = sdk.resolve("ndk/$version")
+			ndk.resolve("toolchains").mkdirs()
+			ndk.resolve("source.properties").writeText("Pkg.Revision = $version\n")
+		}
+		project.newFile("local.properties").writeText("sdk.dir=${sdk.invariantSeparatorsPath}\n")
+		return sdk
+	}
+
+	private fun cargoNdk() = File(fakeCargo.resolveSibling("ndk.txt").readText())
+
 	private fun build(vararg arguments: String): BuildResult {
 		val environment = System.getenv().toMutableMap()
 		val path = environment.keys.first { it.equals("PATH", ignoreCase = true) }
