@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for how droidsim.py reads a run's report and the marks that split the device tests."""
+"""Unit tests for how droidsim.py reads a run's report, and which tests it runs in which order."""
 
 from __future__ import annotations
 
@@ -92,6 +92,30 @@ class PartitionTests(unittest.TestCase):
                 droidsim.partition(Path(directory)),
                 (["counter", "gallery", "text"], ["form", "gallery", "text"]),
             )
+
+
+class ScheduleTests(unittest.TestCase):
+    def test_a_large_suite_is_split_and_the_runs_with_the_most_tests_go_first(self) -> None:
+        suites = {"Counter": 3, "Gallery": 2 * droidsim.TESTS_PER_RUN + 1, "Text": droidsim.TESTS_PER_RUN}
+        with tempfile.TemporaryDirectory() as directory:
+            for name, count in suites.items():
+                suite = Path(directory, f"androidTest{name}", "kotlin")
+                suite.mkdir(parents=True)
+                (suite / f"{name}Test.kt").write_text("\t@Test\n\tfun a() {}\n" * count, encoding="utf-8")
+            runs = droidsim.schedule(list(map(str.lower, suites)), sources=Path(directory))
+            shards = [droidsim.schedule(list(map(str.lower, suites)), (k, 3), Path(directory)) for k in (1, 2, 3)]
+        self.assertEqual(
+            [(run.name, run.arguments()) for run in runs],
+            [
+                ("text", []),
+                ("gallery-1-of-3", ["-e", "numShards", "3", "-e", "shardIndex", "0"]),
+                ("gallery-2-of-3", ["-e", "numShards", "3", "-e", "shardIndex", "1"]),
+                ("gallery-3-of-3", ["-e", "numShards", "3", "-e", "shardIndex", "2"]),
+                ("counter", []),
+            ],
+        )
+        self.assertEqual([len(shard) for shard in shards], [2, 2, 1])
+        self.assertEqual({run for shard in shards for run in shard}, set(runs))
 
 
 if __name__ == "__main__":
