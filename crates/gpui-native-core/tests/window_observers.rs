@@ -1,4 +1,4 @@
-//! Observers and subscribers made with `observe_in` and `subscribe_in` are given the app's window
+//! Observers and subscribers made with `observe_in` and `subscribe_in` are given their window
 //! when the turn that notified or emitted has returned, whether a listener of the window made the
 //! change, or a task, or the host, and even if they were made before the window was open.
 

@@ -354,6 +354,7 @@ pub fn native_attach<'local>(
 			});
 			main.send(HostEvent::Attached {
 				attachment: id,
+				window: None,
 				environment: screen.environment(),
 			});
 			Ok(id.0.cast_signed())

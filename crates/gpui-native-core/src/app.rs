@@ -10,6 +10,7 @@
 mod async_context;
 mod context;
 mod entity_map;
+mod windows;
 
 use std::any::{Any, TypeId, type_name};
 use std::borrow::BorrowMut;
@@ -29,6 +30,8 @@ use entity_map::{Accessed, EntityMap};
 pub use entity_map::{AnyEntity, AnyWeakEntity, Entity, EntityId, WeakEntity};
 use gpui_native_wire::{BatchSeq, ClickSource, Header, NodeId, PointerPhase, ValueId};
 use gpui_util::collections::{FxHashMap, FxHashSet};
+use windows::{AppWindow, WindowSlot, Windows};
+pub(crate) use windows::{RenderState, WindowId};
 
 use crate::element::index;
 use crate::event_targets::EventTargets;
@@ -37,8 +40,8 @@ use crate::listeners::ElementListener;
 use crate::native::{
 	ActivityState, AppExt, AppMethods, BackEvent, Base, Clipboard, ContentFiles, DismissAction,
 	DoubleTapEvent, DragEnded, Environment, FrameIds, HostMethod, HostRequests, LongPressEvent,
-	Notifier, NotifySource, OpenUrl, RangeAction, RefreshEvent, ReorderEvent, Settled, TextReport,
-	ValueIds, ViewRender,
+	Notifier, NotifySource, OpenUrl, RangeAction, RefreshEvent, ReorderEvent, SetFullscreen,
+	Settled, TextReport, ValueIds, ViewRender,
 };
 use crate::subscription::SubscriberSet;
 use crate::svg_renderer::SvgRenderer;
@@ -170,31 +173,12 @@ pub struct App {
 	pub(crate) content_files: Arc<dyn ContentFiles>,
 	svg_renderer: SvgRenderer,
 	entities: EntityMap,
-	window: WindowSlot,
-	/// Whether the host's window has input focus. It is here as well as in the window so that a
-	/// window opened later starts with it.
-	window_active: bool,
-	/// What the host last told of its view and its screen, here for the same reason.
-	environment: Environment,
-	/// Where the Activity that shows the window is in its lifecycle. It is here as well as in the
-	/// window so that a window opened later starts with it.
-	activity: ActivityState,
-	/// It is here and not in the window so that a `notify` reaches it while the window is with an
-	/// event listener.
-	pub(crate) render_state: RenderState,
-	/// The entities that the render of a view has read or updated, and that are not released. A
-	/// `notify` of any other entity leaves the window as it is.
-	tracked_entities: FxHashSet<EntityId>,
-	/// The entities that the views the window shows read in their last renders, which the app
-	/// observes.
-	read_entities: FxHashSet<EntityId>,
-	/// Those of `tracked_entities` that notified since the window was last rendered, and what
-	/// notified each first. The next render is of the views that read or updated one of them when
-	/// they were last rendered.
-	pub(crate) notified: FxHashMap<EntityId, NotifySource>,
+	pub(crate) windows: Windows,
+	/// Whether the host was last told to hide the system bars.
+	told_fullscreen: bool,
 	/// The effect whose handlers are running.
 	notifier: Notifier,
-	/// The views that the last render rendered, in the order it rendered them.
+	/// The views that the last render of a window rendered, in the order it rendered them.
 	pub(crate) renders: Vec<ViewRender>,
 	pub(crate) debugging: Debugging,
 	/// Whether the event being dispatched goes on to the listeners of the next element out.
@@ -244,25 +228,6 @@ pub(crate) struct Debugging {
 	pub(crate) name_nodes: bool,
 }
 
-/// How the window as it was last rendered stands to the state of the app.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum RenderState {
-	UpToDate,
-	/// The views that are out of date are rendered again at the end of a turn, once the host is
-	/// ready for a batch.
-	Invalidated,
-	Rendering,
-}
-
-enum WindowSlot {
-	/// `open_window` has not been called.
-	Closed,
-	Open(Box<Presentation>),
-	/// The window is with the code that is building its root view, rendering it or handling one
-	/// of its events.
-	Leased,
-}
-
 impl App {
 	/// `this` is the cell that the caller puts the app in.
 	pub(crate) fn new_app(
@@ -280,14 +245,8 @@ impl App {
 			clipboard,
 			content_files,
 			entities: EntityMap::new(),
-			window: WindowSlot::Closed,
-			window_active: false,
-			environment: Environment::default(),
-			activity: ActivityState::Stopped,
-			render_state: RenderState::UpToDate,
-			tracked_entities: FxHashSet::default(),
-			read_entities: FxHashSet::default(),
-			notified: FxHashMap::default(),
+			windows: Windows::default(),
+			told_fullscreen: false,
 			notifier: Notifier::default(),
 			renders: Vec::new(),
 			debugging: Debugging {
@@ -311,38 +270,41 @@ impl App {
 		}
 	}
 
-	/// Opens the app's window with the root view returned by the given function.
+	/// Opens a new window with the root view returned by the given function.
 	/// The function is invoked with a `Window`, which can be used to interact with window-specific
 	/// functionality.
 	///
-	/// The window is the one the host shows the app in, so an app has only one.
+	/// The window is shown by the host's view that asks for the one called
+	/// [`WindowOptions::name`], and is rendered once there is one. An app can have several windows
+	/// open at once, each in a view of its own, and they stay open for as long as the app runs.
 	///
 	/// # Errors
 	///
-	/// Fails if the app already has its window.
+	/// Fails if a window with that name is already open.
 	pub fn open_window<V: Render>(
-		&mut self,
-		#[expect(
-			clippy::needless_pass_by_value,
-			reason = "GPUI's signature, and the options have no fields to consume yet"
-		)]
-		options: WindowOptions,
+		&mut self, options: WindowOptions,
 		build_root_view: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
 	) -> anyhow::Result<WindowHandle<V>> {
-		let WindowOptions {} = options;
-		if !matches!(self.window, WindowSlot::Closed) {
-			bail!("the app already has its window, and the host shows only one");
+		let WindowOptions { name } = options;
+		let id = self.windows.named(name.as_ref());
+		let state = &mut self.windows[id];
+		if !matches!(state.slot, WindowSlot::Closed) {
+			match name {
+				Some(name) => bail!("the app already has a window called {name:?}"),
+				None => bail!("the app already has a window with no name"),
+			}
 		}
-		// The slot is `Leased` while `build_root_view` runs, so an `open_window` call inside it
-		// gets the error above.
-		self.window = WindowSlot::Leased;
-		let mut window = Window::new(self.window_active, self.environment.clone());
-		window.activity = self.activity;
+		// The slot is `Leased` while `build_root_view` runs, so an `open_window` call for the same
+		// name inside it gets the error above.
+		state.slot = WindowSlot::Leased;
+		let mut window = Window::new(id, state.active, state.environment.clone());
+		window.activity = state.activity;
 		let root_view = build_root_view(&mut window, self);
 		self.entities.assert_valid_context(&root_view);
 		window.set_root(root_view.into());
-		self.window = WindowSlot::Open(Box::new(Presentation::new(window)));
-		self.render_state = RenderState::Invalidated;
+		let state = &mut self.windows[id];
+		state.slot = WindowSlot::Open(Box::new(Presentation::new(window)));
+		state.render_state = RenderState::Invalidated;
 		Ok(WindowHandle::new())
 	}
 
@@ -512,13 +474,28 @@ impl App {
 			.detach_and_log_err(self);
 	}
 
-	/// Has the host make the window fullscreen or not, if the app toggled that since this was last
-	/// called.
+	/// Has the host hide the system bars if a window on screen is fullscreen and show them if none is,
+	/// if that changed. While no window's Activity is resumed they stay as they are until the app
+	/// toggles one: the windows of an Activity that comes or goes start and stop one by one, but all
+	/// of them before it is resumed and after it is paused.
 	pub(crate) fn tell_fullscreen(&mut self) {
-		if let WindowSlot::Open(presentation) = &mut self.window
-			&& let Some(set_fullscreen) = presentation.window_mut().set_fullscreen.take()
-		{
-			self.tell_host(&set_fullscreen);
+		let is_resumed = |window: &AppWindow| window.activity.is_resumed();
+		let is_on_screen = |window: &AppWindow| window.activity.is_started();
+		let any_resumed = self.windows.iter().any(is_resumed);
+		let any_on_screen = self.windows.iter().any(is_on_screen);
+		let mut toggled = false;
+		let mut fullscreen = false;
+		for state in self.windows.iter_mut() {
+			let counts = !any_on_screen || is_on_screen(state);
+			if let WindowSlot::Open(presentation) = &mut state.slot {
+				let window = presentation.window_mut();
+				toggled |= mem::take(&mut window.fullscreen_toggled);
+				fullscreen |= counts && window.is_fullscreen();
+			}
+		}
+		if fullscreen != self.told_fullscreen && (toggled || any_resumed) {
+			self.told_fullscreen = fullscreen;
+			self.tell_host(&SetFullscreen { fullscreen });
 		}
 	}
 
@@ -529,13 +506,14 @@ impl App {
 
 	/// Tell GPUI that an entity has changed and observers of it should be notified.
 	///
-	/// At the end of the turn the window renders again the views that read or updated the entity
+	/// At the end of the turn each window renders again the views that read or updated the entity
 	/// when they were last rendered, a view's own entity being one it updates. The other views
 	/// keep what they show.
 	///
-	/// A call made while the window is rendering tells no observer and is followed by no other
-	/// render. It reaches only the views that this render has yet to come to, so a view that
-	/// updates a view inside it while rendering shows that view as the update left it.
+	/// A call made while a window is rendering tells no observer and is followed by no other
+	/// render of that window. There it reaches only the views that this render has yet to come to,
+	/// so a view that updates a view inside it while rendering shows that view as the update left
+	/// it.
 	#[track_caller]
 	pub fn notify(&mut self, entity_id: EntityId) {
 		self.notify_from(entity_id, self.notifier.source(Location::caller()));
@@ -543,15 +521,12 @@ impl App {
 
 	/// Does what [`notify`](Self::notify) does, with `source` as what notified the entity.
 	pub(crate) fn notify_from(&mut self, entity_id: EntityId, source: NotifySource) {
-		let reaches_a_view = self.tracked_entities.contains(&entity_id);
-		if reaches_a_view {
-			self.notified.entry(entity_id).or_insert(source);
+		for window in self.windows.iter_mut() {
+			window.notify(entity_id, source);
 		}
-		if self.render_state == RenderState::Rendering {
+		let mut windows = self.windows.iter();
+		if windows.any(|window| window.render_state == RenderState::Rendering) {
 			return;
-		}
-		if reaches_a_view {
-			self.render_state = RenderState::Invalidated;
 		}
 		if self.pending_notifications.insert(entity_id) {
 			self.pending_effects
@@ -559,13 +534,12 @@ impl App {
 		}
 	}
 
-	/// Puts every view that the window shows out of date, so that the end of the turn renders
+	/// Puts every view that the windows show out of date, so that the end of the turn renders
 	/// them all again. No observer is told.
 	pub fn refresh_windows(&mut self) {
-		for &entity in &self.tracked_entities {
-			self.notified.entry(entity).or_insert(NotifySource::Refresh);
+		for window in self.windows.iter_mut() {
+			window.refresh();
 		}
-		self.render_state = RenderState::Invalidated;
 	}
 
 	/// Check whether a global of the given type has been assigned.
@@ -794,13 +768,19 @@ impl App {
 	/// See [`crate::Action`] for more information on how actions work.
 	///
 	/// It is dispatched once the code that runs now has returned, on the element that has focus then.
+	/// Of several windows, the active one is the one with that element, or the first whose Android
+	/// window has input focus if no element has focus.
 	pub fn dispatch_action(&mut self, action: &dyn Action) {
 		let action = action.boxed_clone();
 		self.defer(move |cx| {
-			let focus = cx.with_presentation(|presentation, _| {
+			let Some(window) = cx.windows.active() else {
+				key_dispatch::dispatch_global_action(action.as_any(), cx);
+				return;
+			};
+			let focus = cx.with_presentation(window, |presentation, _| {
 				presentation.window_mut().focus_state().target().cloned()
 			});
-			cx.run_action(&*action, focus.flatten().as_ref());
+			cx.run_action(window, &*action, focus.flatten().as_ref());
 		});
 	}
 
@@ -819,33 +799,39 @@ impl App {
 		self.propagate_event = true;
 	}
 
-	/// Runs the listeners of `action` with focus on the element that tracks `focus`, or only the app's
-	/// own if it has no window.
-	pub(crate) fn run_action(&mut self, action: &dyn Action, focus: Option<&WeakFocusHandle>) {
-		let ran = self.with_presentation(|presentation, cx| {
+	/// Runs the listeners of `action` in `window` with focus on the element that tracks `focus`.
+	pub(crate) fn run_action(
+		&mut self, window: WindowId, action: &dyn Action, focus: Option<&WeakFocusHandle>,
+	) {
+		self.with_presentation(window, |presentation, cx| {
 			let node = presentation.key_node(focus);
 			key_dispatch::dispatch_action(action, node, presentation, cx);
-		});
-		if ran.is_none() {
-			key_dispatch::dispatch_global_action(action.as_any(), self);
-		}
+		})
+		.expect("an action is dispatched in an open window, once no other code has it");
 	}
 
 	/// Gives the key that went down to the app's bindings and its key listeners, and answers the host
-	/// once it is known whether one used it.
-	pub(crate) fn key_down(&mut self, key: OfferedKey) {
-		self.with_presentation(|presentation, cx| key_dispatch::key_down(key, presentation, cx))
-			.expect("a host has a key to offer only once it shows the app's window");
+	/// once it is known whether one used it. A window that is not open yet uses none: its host knows
+	/// only which keys the windows that are could use.
+	pub(crate) fn key_down(&mut self, window: WindowId, key: OfferedKey) {
+		let id = key.id;
+		let offered = self.with_presentation(window, |presentation, cx| {
+			key_dispatch::key_down(key, presentation, cx);
+		});
+		if offered.is_none() {
+			self.keys.unused(id);
+		}
 	}
 
-	pub(crate) fn key_up(&mut self, event: &KeyUpEvent) {
-		self.with_presentation(|presentation, cx| key_dispatch::key_up(event, presentation, cx))
-			.expect("a host has a key to tell of only once it shows the app's window");
+	pub(crate) fn key_up(&mut self, window: WindowId, event: &KeyUpEvent) {
+		self.with_presentation(window, |presentation, cx| {
+			key_dispatch::key_up(event, presentation, cx);
+		});
 	}
 
 	/// Has the keys that wait for the rest of a binding wait no longer.
-	pub(crate) fn flush_pending_keys(&mut self) {
-		self.with_presentation(key_dispatch::flush_pending)
+	pub(crate) fn flush_pending_keys(&mut self, window: WindowId) {
+		self.with_presentation(window, key_dispatch::flush_pending)
 			.expect("a key waits only in an app that has its window");
 	}
 
@@ -861,11 +847,12 @@ impl App {
 	/// Panics if `node` is not clickable there, which is a bug in the host: it reports
 	/// clicks only on the nodes it was told are clickable.
 	pub(crate) fn click(
-		&mut self, node: NodeId, source: ClickSource, shown: Option<&EventTargets>,
+		&mut self, window: WindowId, node: NodeId, source: ClickSource,
+		shown: Option<&EventTargets>,
 	) {
 		let event = ClickEvent { source };
 		self.propagate_event = true;
-		self.with_presentation(|presentation, cx| {
+		self.with_presentation(window, |presentation, cx| {
 			let (window, rendered) = presentation.window_and_event_targets();
 			for listeners in shown.unwrap_or(rendered).click_path(node) {
 				for listener in &listeners.click {
@@ -890,10 +877,11 @@ impl App {
 	/// Panics if `node` has no listener for it there, which is a bug in the host: it reports long
 	/// presses only on the nodes it was told are long pressable.
 	pub(crate) fn long_press(
-		&mut self, node: NodeId, event: LongPressEvent, shown: Option<&EventTargets>,
+		&mut self, window: WindowId, node: NodeId, event: LongPressEvent,
+		shown: Option<&EventTargets>,
 	) {
 		self.propagate_event = true;
-		self.with_presentation(|presentation, cx| {
+		self.with_presentation(window, |presentation, cx| {
 			let (window, rendered) = presentation.window_and_event_targets();
 			let listeners = shown.unwrap_or(rendered).long_pressed(node);
 			dispatch(listeners.long_press.iter(), &event, window, cx);
@@ -912,10 +900,11 @@ impl App {
 	/// Panics if `node` has no listener for it there, which is a bug in the host: it reports double
 	/// taps only on the nodes it was told are double tappable.
 	pub(crate) fn double_tap(
-		&mut self, node: NodeId, event: DoubleTapEvent, shown: Option<&EventTargets>,
+		&mut self, window: WindowId, node: NodeId, event: DoubleTapEvent,
+		shown: Option<&EventTargets>,
 	) {
 		self.propagate_event = true;
-		self.with_presentation(|presentation, cx| {
+		self.with_presentation(window, |presentation, cx| {
 			let (window, rendered) = presentation.window_and_event_targets();
 			let listeners = shown.unwrap_or(rendered).double_tapped(node);
 			dispatch(listeners.double_tap.iter(), &event, window, cx);
@@ -933,8 +922,10 @@ impl App {
 	///
 	/// Panics if `node` has no listener for it there, which is a bug in the host: it reports taps
 	/// on the ranges only of the texts it was given ranges of.
-	pub(crate) fn text_click(&mut self, node: NodeId, range: usize, shown: Option<&EventTargets>) {
-		self.with_presentation(|presentation, cx| {
+	pub(crate) fn text_click(
+		&mut self, window: WindowId, node: NodeId, range: usize, shown: Option<&EventTargets>,
+	) {
+		self.with_presentation(window, |presentation, cx| {
 			let (window, rendered) = presentation.window_and_event_targets();
 			let listener = shown.unwrap_or(rendered).text_clicked(node);
 			listener.call(&range, window, cx);
@@ -952,8 +943,10 @@ impl App {
 	///
 	/// Panics if `node` has no refresh listener there, which is a bug in the host: it reports pulls
 	/// only of the lists it was told the user can pull.
-	pub(crate) fn list_refresh(&mut self, node: NodeId, shown: Option<&EventTargets>) {
-		self.with_presentation(|presentation, cx| {
+	pub(crate) fn list_refresh(
+		&mut self, window: WindowId, node: NodeId, shown: Option<&EventTargets>,
+	) {
+		self.with_presentation(window, |presentation, cx| {
 			let (window, rendered) = presentation.window_and_event_targets();
 			let listener = shown.unwrap_or(rendered).pulled_to_refresh(node);
 			listener.call(&RefreshEvent, window, cx);
@@ -974,9 +967,10 @@ impl App {
 	/// Panics if `node` has no reorder listener there, which is a bug in the host: it reports drags
 	/// only of the lists it was told the user can reorder.
 	pub(crate) fn list_reorder(
-		&mut self, node: NodeId, version: u32, from: u32, to: u32, shown: Option<&EventTargets>,
+		&mut self, window: WindowId, node: NodeId, version: u32, from: u32, to: u32,
+		shown: Option<&EventTargets>,
 	) {
-		self.with_presentation(|presentation, cx| {
+		self.with_presentation(window, |presentation, cx| {
 			if !presentation
 				.tree_mut()
 				.reorder_list(node, version, from, to)
@@ -1004,9 +998,11 @@ impl App {
 	///
 	/// Panics if `node` has no listener for it there, which is a bug in the host: it reports the
 	/// hover only of the nodes it was told to.
-	pub(crate) fn hover(&mut self, node: NodeId, hovered: bool, shown: Option<&EventTargets>) {
+	pub(crate) fn hover(
+		&mut self, window: WindowId, node: NodeId, hovered: bool, shown: Option<&EventTargets>,
+	) {
 		self.propagate_event = true;
-		self.with_presentation(|presentation, cx| {
+		self.with_presentation(window, |presentation, cx| {
 			let (window, rendered) = presentation.window_and_event_targets();
 			let listeners = shown.unwrap_or(rendered).hovered(node);
 			dispatch(listeners.hover.iter(), &hovered, window, cx);
@@ -1019,12 +1015,14 @@ impl App {
 	///
 	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
 	/// was last rendered.
-	pub(crate) fn outside_click(&mut self, node: NodeId, shown: Option<&EventTargets>) {
+	pub(crate) fn outside_click(
+		&mut self, window: WindowId, node: NodeId, shown: Option<&EventTargets>,
+	) {
 		let event = ClickEvent {
 			source: ClickSource::Touch,
 		};
 		self.propagate_event = true;
-		self.with_presentation(|presentation, cx| {
+		self.with_presentation(window, |presentation, cx| {
 			let (window, rendered) = presentation.window_and_event_targets();
 			if let Some(listeners) = shown.unwrap_or(rendered).clicked_outside(node) {
 				dispatch(listeners.click_outside.iter(), &event, window, cx);
@@ -1044,10 +1042,11 @@ impl App {
 	/// Panics if `node` has no listener for it there, which is a bug in the host: it reports
 	/// range actions only on the nodes it was told are adjustable.
 	pub(crate) fn range_action(
-		&mut self, node: NodeId, action: RangeAction, shown: Option<&EventTargets>,
+		&mut self, window: WindowId, node: NodeId, action: RangeAction,
+		shown: Option<&EventTargets>,
 	) {
 		self.propagate_event = true;
-		self.with_presentation(|presentation, cx| {
+		self.with_presentation(window, |presentation, cx| {
 			let (window, rendered) = presentation.window_and_event_targets();
 			let listeners = shown.unwrap_or(rendered).adjusted(node);
 			dispatch(listeners.range_action.iter(), &action, window, cx);
@@ -1065,9 +1064,11 @@ impl App {
 	///
 	/// Panics if `node` has no listener for it there, which is a bug in the host: it reports
 	/// dismisses only on the nodes it was told are dismissable.
-	pub(crate) fn dismiss_action(&mut self, node: NodeId, shown: Option<&EventTargets>) {
+	pub(crate) fn dismiss_action(
+		&mut self, window: WindowId, node: NodeId, shown: Option<&EventTargets>,
+	) {
 		self.propagate_event = true;
-		self.with_presentation(|presentation, cx| {
+		self.with_presentation(window, |presentation, cx| {
 			let (window, rendered) = presentation.window_and_event_targets();
 			let listeners = shown.unwrap_or(rendered).dismissed(node);
 			dispatch(listeners.dismiss_action.iter(), &DismissAction, window, cx);
@@ -1086,10 +1087,11 @@ impl App {
 	/// Panics if `node` has no listener for its frame there, which is a bug in the host: it
 	/// reports the frames only of the nodes it was told to.
 	pub(crate) fn laid_out(
-		&mut self, node: NodeId, bounds: Bounds<Pixels>, shown: Option<&EventTargets>,
+		&mut self, window: WindowId, node: NodeId, bounds: Bounds<Pixels>,
+		shown: Option<&EventTargets>,
 	) {
 		self.propagate_event = true;
-		self.with_presentation(|presentation, cx| {
+		self.with_presentation(window, |presentation, cx| {
 			let (window, rendered) = presentation.window_and_event_targets();
 			let listeners = shown.unwrap_or(rendered).laid_out(node);
 			dispatch(listeners.layout.iter(), &bounds, window, cx);
@@ -1107,9 +1109,11 @@ impl App {
 	///
 	/// Panics if `node` has no listener for back there, which is a bug in the host: it reports
 	/// back only on the nodes it was told have back listeners.
-	pub(crate) fn back(&mut self, node: NodeId, event: BackEvent, shown: Option<&EventTargets>) {
+	pub(crate) fn back(
+		&mut self, window: WindowId, node: NodeId, event: BackEvent, shown: Option<&EventTargets>,
+	) {
 		self.propagate_event = true;
-		self.with_presentation(|presentation, cx| {
+		self.with_presentation(window, |presentation, cx| {
 			let (window, rendered) = presentation.window_and_event_targets();
 			let listeners = shown.unwrap_or(rendered).backed(node);
 			dispatch(listeners.back.iter(), &event, window, cx);
@@ -1136,13 +1140,13 @@ impl App {
 	/// Panics if `node` has no listener for the mouse there, which is a bug in the host: it
 	/// reports a pointer only on the nodes it was told to.
 	pub(crate) fn pointer(
-		&mut self, node: Option<NodeId>, phase: PointerPhase, position: Point<Pixels>,
-		shown: Option<&EventTargets>,
+		&mut self, window: WindowId, node: Option<NodeId>, phase: PointerPhase,
+		position: Point<Pixels>, shown: Option<&EventTargets>,
 	) {
 		let button = MouseButton::Left;
 		let modifiers = Modifiers::none();
 		self.propagate_event = true;
-		self.with_presentation(|presentation, cx| {
+		self.with_presentation(window, |presentation, cx| {
 			let (window, rendered) = presentation.window_and_event_targets();
 			let targets = shown.unwrap_or(rendered);
 			match phase {
@@ -1193,9 +1197,11 @@ impl App {
 	/// Has `record` record in the tree what the host told of its views, and notifies the view
 	/// that it returns: one that gave a node its element, and that renders something else for
 	/// what the host told.
-	pub(crate) fn host_told(&mut self, record: impl FnOnce(&mut Tree) -> Option<EntityId>) {
+	pub(crate) fn host_told(
+		&mut self, window: WindowId, record: impl FnOnce(&mut Tree) -> Option<EntityId>,
+	) {
 		let view = self
-			.with_presentation(|presentation, _| record(presentation.tree_mut()))
+			.with_presentation(window, |presentation, _| record(presentation.tree_mut()))
 			.expect("a host has views to tell of only once the app has opened its window");
 		if let Some(view) = view {
 			self.notify_from(view, NotifySource::Host);
@@ -1208,9 +1214,9 @@ impl App {
 	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
 	/// was last rendered.
 	pub(crate) fn focus_moved_on_host(
-		&mut self, node: Option<NodeId>, shown: Option<&EventTargets>,
+		&mut self, window: WindowId, node: Option<NodeId>, shown: Option<&EventTargets>,
 	) {
-		self.with_presentation(|presentation, cx| {
+		self.with_presentation(window, |presentation, cx| {
 			presentation.focus_moved_on_host(node, shown, cx);
 		})
 		.expect("a host has views to focus only once the app has opened its window");
@@ -1218,32 +1224,34 @@ impl App {
 
 	/// Records whether the host's window has input focus, and tells the window's activation
 	/// observers if that changed.
-	pub(crate) fn window_activated(&mut self, active: bool) {
-		self.window_active = active;
-		self.with_presentation(|presentation, cx| presentation.window_mut().set_active(active, cx));
+	pub(crate) fn window_activated(&mut self, window: WindowId, active: bool) {
+		self.windows[window].active = active;
+		self.with_presentation(window, |presentation, cx| {
+			presentation.window_mut().set_active(active, cx);
+		});
 	}
 
 	/// Records what the host told of its view and its screen, and renders every view again if it
 	/// changed.
-	pub(crate) fn environment_changed(&mut self, environment: Environment) {
-		self.environment = environment.clone();
-		self.with_presentation(|presentation, cx| {
+	pub(crate) fn environment_changed(&mut self, window: WindowId, environment: Environment) {
+		self.windows[window].environment = environment.clone();
+		self.with_presentation(window, |presentation, cx| {
 			presentation.window_mut().set_environment(environment, cx);
 		});
 	}
 
 	/// Records where the Activity that shows the window is in its lifecycle, and tells the window's
 	/// observers of what that changed.
-	pub(crate) fn activity_changed(&mut self, activity: ActivityState) {
-		self.activity = activity;
-		self.with_presentation(|presentation, cx| {
+	pub(crate) fn activity_changed(&mut self, window: WindowId, activity: ActivityState) {
+		self.windows[window].activity = activity;
+		self.with_presentation(window, |presentation, cx| {
 			presentation.window_mut().set_activity(activity, cx);
 		});
 	}
 
 	/// Records that the host drew a frame at `time`, and renders again for it the views that asked.
-	pub(crate) fn frame_drawn(&mut self, time: Duration) {
-		self.with_presentation(|presentation, cx| {
+	pub(crate) fn frame_drawn(&mut self, window: WindowId, time: Duration) {
+		self.with_presentation(window, |presentation, cx| {
 			for view in presentation.window_mut().frame_drawn(time) {
 				cx.notify_from(view, NotifySource::AnimationFrame);
 			}
@@ -1253,15 +1261,17 @@ impl App {
 
 	/// Records where the host has the list `node`, and tells the scroll handler of the state that
 	/// the list shows.
-	pub(crate) fn list_scrolled(&mut self, node: NodeId, scrolled: ListScrolled) {
-		self.with_presentation(|presentation, cx| presentation.list_scrolled(cx, node, scrolled))
-			.expect("a host has views to tell of only once the app has opened its window");
+	pub(crate) fn list_scrolled(&mut self, window: WindowId, node: NodeId, scrolled: ListScrolled) {
+		self.with_presentation(window, |presentation, cx| {
+			presentation.list_scrolled(cx, node, scrolled);
+		})
+		.expect("a host has views to tell of only once the app has opened its window");
 	}
 
 	/// Records what the host told of the text of the text input `node`, and tells the input's
 	/// state.
-	pub(crate) fn text_reported(&mut self, node: NodeId, report: TextReport) {
-		self.with_presentation(|presentation, cx| {
+	pub(crate) fn text_reported(&mut self, window: WindowId, node: NodeId, report: TextReport) {
+		self.with_presentation(window, |presentation, cx| {
 			if let Some(input) = presentation.tree_mut().text_input(node) {
 				input.reported(report, cx);
 			}
@@ -1271,8 +1281,10 @@ impl App {
 
 	/// Records that the host moved the driven value `value` to `number` when `seq` was the last
 	/// batch it had applied, and tells the value, unless the app has set it since.
-	pub(crate) fn value_changed(&mut self, value: ValueId, number: f32, seq: BatchSeq) {
-		self.with_presentation(|presentation, cx| {
+	pub(crate) fn value_changed(
+		&mut self, window: WindowId, value: ValueId, number: f32, seq: BatchSeq,
+	) {
+		self.with_presentation(window, |presentation, cx| {
 			let values = presentation.tree_mut().values_mut();
 			values.changed(value, number, seq, cx);
 		})
@@ -1280,8 +1292,10 @@ impl App {
 	}
 
 	/// Records that the animation `token` of the driven value `value` ended as `settled` says.
-	pub(crate) fn value_settled(&mut self, value: ValueId, token: u32, settled: Settled) {
-		self.with_presentation(|presentation, cx| {
+	pub(crate) fn value_settled(
+		&mut self, window: WindowId, value: ValueId, token: u32, settled: Settled,
+	) {
+		self.with_presentation(window, |presentation, cx| {
 			let values = presentation.tree_mut().values_mut();
 			values.settled(value, token, settled, cx);
 		})
@@ -1290,8 +1304,10 @@ impl App {
 
 	/// Records that a drag of the driven value `value` ended as `ended` says, when `seq` was the
 	/// last batch the host applied.
-	pub(crate) fn drag_ended(&mut self, value: ValueId, ended: DragEnded, seq: BatchSeq) {
-		self.with_presentation(|presentation, cx| {
+	pub(crate) fn drag_ended(
+		&mut self, window: WindowId, value: ValueId, ended: DragEnded, seq: BatchSeq,
+	) {
+		self.with_presentation(window, |presentation, cx| {
 			presentation
 				.tree_mut()
 				.values_mut()
@@ -1302,16 +1318,20 @@ impl App {
 
 	/// Records that the host detached, which tells the window's driven values and the elements
 	/// that its focus was inside.
-	pub(crate) fn host_detached(&mut self) {
-		self.with_presentation(Presentation::host_detached);
+	pub(crate) fn host_detached(&mut self, window: WindowId) {
+		self.with_presentation(window, Presentation::host_detached);
 	}
 
 	/// Renders the views that are out of date if anything invalidated the window, and returns the
 	/// batch that takes a host from `base` to what was rendered. Returns `None` if the host
 	/// already shows it, or the app has not opened its window.
-	pub(crate) fn render(&mut self, header: Header, base: Base) -> Option<Rendered> {
-		self.with_presentation(|presentation, cx| presentation.batch(cx, header, base))
-			.flatten()
+	pub(crate) fn render(
+		&mut self, window: WindowId, header: Header, base: Base,
+	) -> Option<Rendered> {
+		self.with_presentation(window, |presentation, cx| {
+			presentation.batch(cx, header, base)
+		})
+		.flatten()
 	}
 
 	/// Runs the effects that are pending and the ones they cause, oldest first, up to
@@ -1321,10 +1341,14 @@ impl App {
 		for _ in 0..EFFECTS_PER_TURN {
 			self.release_dropped_entities();
 			let Some(effect) = self.pending_effects.pop_front() else {
-				let moved = self.with_presentation(|presentation, cx| {
-					presentation.window_mut().dispatch_focus_event(cx)
-				});
-				if moved == Some(true) {
+				let mut moved = false;
+				for window in self.windows.ids() {
+					let told = self.with_presentation(window, |presentation, cx| {
+						presentation.window_mut().dispatch_focus_event(cx)
+					});
+					moved |= told == Some(true);
+				}
+				if moved {
 					continue;
 				}
 				return;
@@ -1385,7 +1409,9 @@ impl App {
 				break;
 			}
 			for (entity_id, mut entity) in dropped {
-				self.tracked_entities.remove(&entity_id);
+				for window in self.windows.iter_mut() {
+					window.released(entity_id);
+				}
 				drop(self.observers.remove(entity_id));
 				drop(self.event_listeners.remove(entity_id));
 				for release_callback in self.release_listeners.remove(entity_id) {
@@ -1395,21 +1421,21 @@ impl App {
 		}
 	}
 
-	/// Runs `f` with the window and what the host shows for it, or returns `None` if the app has
-	/// not opened its window or the window is leased.
+	/// Runs `f` with `window` and what its host shows for it, or returns `None` if the app has
+	/// not opened the window or it is leased.
 	fn with_presentation<R>(
-		&mut self, f: impl FnOnce(&mut Presentation, &mut App) -> R,
+		&mut self, window: WindowId, f: impl FnOnce(&mut Presentation, &mut App) -> R,
 	) -> Option<R> {
 		// `f` needs `&mut Window` and `&mut App` at once, so the window leaves the app while `f`
 		// runs. Meanwhile the slot is `Leased`, and `open_window` returns its error.
-		match mem::replace(&mut self.window, WindowSlot::Leased) {
+		match mem::replace(&mut self.windows[window].slot, WindowSlot::Leased) {
 			WindowSlot::Open(mut presentation) => {
 				let result = f(&mut presentation, self);
-				self.window = WindowSlot::Open(presentation);
+				self.windows[window].slot = WindowSlot::Open(presentation);
 				Some(result)
 			}
 			slot @ (WindowSlot::Closed | WindowSlot::Leased) => {
-				self.window = slot;
+				self.windows[window].slot = slot;
 				None
 			}
 		}
@@ -1428,10 +1454,11 @@ impl App {
 		self.entities.read_untracked(entity)
 	}
 
-	/// Whether the app observes the entity: it has an observer, or a view that the window shows
+	/// Whether the app observes the entity: it has an observer, or a view that a window shows
 	/// read it in its last render. A view that only updated it does not observe it.
 	pub(crate) fn is_observed(&self, entity: EntityId) -> bool {
-		self.read_entities.contains(&entity) || self.observers.has_subscribers(entity)
+		self.windows.iter().any(|window| window.reads(entity))
+			|| self.observers.has_subscribers(entity)
 	}
 
 	/// Records that the render in progress renders a view, and logs it if the app asked.
@@ -1442,12 +1469,6 @@ impl App {
 		self.renders.push(render);
 	}
 
-	/// Makes `read` the entities that the views the window shows read in their last renders.
-	pub(crate) fn set_read_entities(&mut self, read: impl IntoIterator<Item = EntityId>) {
-		self.read_entities.clear();
-		self.read_entities.extend(read);
-	}
-
 	/// Starts a record of the entities that are read or updated from here on, for the view that
 	/// is about to be rendered. An entity goes to the record that was started last and is not
 	/// yet taken.
@@ -1455,15 +1476,15 @@ impl App {
 		self.entities.record_accessed();
 	}
 
-	/// Ends the record that was started last and returns it. From here on a `notify` of an
-	/// entity in it invalidates the window.
+	/// Ends the record that was started last, for a view of `window`, and returns it. From here on a
+	/// `notify` of an entity in it invalidates the window.
 	///
 	/// # Panics
 	///
 	/// Panics if no record is being kept.
-	pub(crate) fn take_accessed_entities(&mut self) -> Accessed {
+	pub(crate) fn take_accessed_entities(&mut self, window: WindowId) -> Accessed {
 		let accessed = self.entities.take_accessed();
-		self.tracked_entities.extend(&accessed.entities);
+		self.windows[window].track(accessed.entities.iter().copied());
 		accessed
 	}
 

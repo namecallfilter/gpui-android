@@ -129,7 +129,7 @@ impl EventQueue {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum State {
 	/// Where the pointer is while it is down, or while it hovers.
-	Pointer,
+	Pointer(AttachmentId),
 	/// How far a node is scrolled.
 	Scroll(AttachmentId, NodeId),
 	/// Which rows of a list the host wants.
@@ -154,9 +154,10 @@ impl State {
 	fn reported_by(message: &Message) -> Option<Self> {
 		match *message {
 			Message::Host(HostEvent::Pointer {
+				attachment,
 				phase: PointerPhase::Move | PointerPhase::Hover,
 				..
-			}) => Some(Self::Pointer),
+			}) => Some(Self::Pointer(attachment)),
 			Message::Host(HostEvent::Scroll {
 				attachment, node, ..
 			}) => Some(Self::Scroll(attachment, node)),
@@ -185,6 +186,35 @@ impl State {
 				attachment, value, ..
 			}) => Some(Self::Value(attachment, value)),
 			Message::Host(_) | Message::Task(_) | Message::HostGone => None,
+		}
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use gpui_native_wire::BatchSeq;
+
+	use super::*;
+
+	#[test]
+	fn only_a_move_of_the_same_hosts_pointer_replaces_the_one_before_it() {
+		let (sender, mut queue) = event_queue();
+		let moved = |attachment, x| HostEvent::Pointer {
+			attachment: AttachmentId(attachment),
+			seq: BatchSeq(1),
+			node: None,
+			phase: PointerPhase::Move,
+			x,
+			y: 0.,
+		};
+		for (attachment, x) in [(1, 1.), (1, 2.), (2, 3.), (1, 4.)] {
+			sender.send(moved(attachment, x)).unwrap();
+		}
+		for expected in [moved(1, 2.), moved(2, 3.), moved(1, 4.)] {
+			let Message::Host(event) = queue.recv() else {
+				panic!("the host sent only events");
+			};
+			assert_eq!(event, expected);
 		}
 	}
 }

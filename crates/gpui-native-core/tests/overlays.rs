@@ -365,6 +365,7 @@ fn a_new_host_focuses_a_modal_overlay_that_is_shown_and_focus_still_goes_back() 
 
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	let sent = batches(&mut app).concat();
@@ -404,6 +405,7 @@ fn a_modal_overlay_in_a_hidden_element_takes_focus_only_while_the_element_is_sho
 
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	let sent = batches(&mut app).concat();
@@ -464,6 +466,7 @@ fn focus_in_an_overlay_inside_a_modal_one_goes_back_when_the_modal_one_goes_on_a
 	app.focus_changed(Some(NodeId(7)));
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	assert_eq!(focused(&mut app, &page), "inner");

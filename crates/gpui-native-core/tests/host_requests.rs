@@ -106,6 +106,7 @@ fn a_call_goes_on_while_one_host_detaches_and_another_attaches() {
 	});
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	assert_eq!(app.take_host_requests(), [], "the call goes on as it was");

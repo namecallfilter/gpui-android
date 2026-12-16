@@ -432,7 +432,7 @@ impl Tree {
 		}
 		self.nodes
 			.delete(&mut self.removed, writer, &mut focus_moves);
-		cx.set_read_entities(self.nodes.read_entities());
+		cx.windows[window.id()].set_read_entities(self.nodes.read_entities());
 		let shown = mem::replace(&mut self.event_targets, event_targets);
 		focus_moves.apply(
 			&mut self.nodes,
@@ -889,7 +889,7 @@ impl Commit<'_> {
 				} => {
 					let states = self.window.end_render();
 					let reads_focus = self.window.focus_state().end_reads(reads_around);
-					let accessed = self.cx.take_accessed_entities();
+					let accessed = self.cx.take_accessed_entities(self.window.id());
 					RenderedView {
 						view,
 						text,
@@ -938,7 +938,7 @@ impl Commit<'_> {
 
 	/// Why `view` is out of date, or `None` if it would render what it rendered last.
 	fn render_cause(&self, view: &RenderedView) -> Option<RenderCause> {
-		let notified = &self.cx.notified;
+		let notified = &self.cx.windows[self.window.id()].notified;
 		let mut notifications: Vec<Notification> = view
 			.accessed_entities
 			.iter()

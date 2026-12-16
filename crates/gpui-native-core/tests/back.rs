@@ -165,6 +165,7 @@ fn a_new_host_is_given_the_back_handlers_in_the_order_they_were_given_listeners(
 	});
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	let handlers: Vec<String> = batches(&mut app)
@@ -214,6 +215,7 @@ fn a_finish_that_the_host_has_yet_to_be_sent_does_not_reach_the_next_host() {
 	});
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	app.send(HostEvent::Applied {

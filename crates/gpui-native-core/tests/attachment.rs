@@ -39,6 +39,7 @@ fn applied(attachment: u32, seq: u32) -> HostEvent {
 fn attached(attachment: u32) -> HostEvent {
 	HostEvent::Attached {
 		attachment: AttachmentId(attachment),
+		window: None,
 		environment: Environment::default(),
 	}
 }

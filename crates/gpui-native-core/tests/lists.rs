@@ -703,6 +703,7 @@ fn a_host_that_attaches_later_is_given_the_rows_that_the_last_one_wanted() {
 	});
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	assert_eq!(batches(&mut app), [[
@@ -744,6 +745,7 @@ fn a_host_that_attaches_later_is_told_to_scroll_the_list_to_where_it_was() {
 	});
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	assert_eq!(
@@ -854,6 +856,7 @@ fn an_app_that_is_behind_is_told_of_the_last_rows_that_the_host_asked_for() {
 
 	send(HostEvent::Attached {
 		attachment: ATTACHMENT,
+		window: None,
 		environment: Environment::default(),
 	});
 	batches
@@ -1071,6 +1074,7 @@ fn a_host_that_attaches_later_is_given_the_header_of_the_rows_that_the_last_one_
 	});
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	assert_eq!(batches(&mut app), [[

@@ -454,7 +454,7 @@ fn opening_a_second_window_is_an_error() {
 
 	let second =
 		app.update(|cx| cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Hello)));
-	assert!(second.is_err(), "the host shows one window");
+	assert!(second.is_err(), "a host asks for a window by its name");
 
 	let mut app = TestApp::new();
 	let nested = app.update(|cx| {
@@ -468,7 +468,7 @@ fn opening_a_second_window_is_an_error() {
 	});
 	assert!(
 		nested.is_err(),
-		"the window being opened is already the app's window"
+		"the window being opened already has that name"
 	);
 }
 

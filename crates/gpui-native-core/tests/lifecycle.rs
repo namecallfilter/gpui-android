@@ -105,6 +105,7 @@ fn a_new_host_starts_stopped_and_a_host_that_is_gone_starts_and_resumes_nothing(
 
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	app.send(HostEvent::Started {

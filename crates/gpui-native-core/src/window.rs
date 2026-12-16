@@ -11,31 +11,35 @@ use element_states::RenderingView;
 use gpui_native_wire::{self as wire, BatchWriter, DisplayListBuf, Header, NodeId};
 use gpui_util::collections::FxHashSet;
 
-use crate::app::RenderState;
+use crate::app::{RenderState, WindowId};
 use crate::elements::{AnimationState, RenderAnimation};
 use crate::event_targets::EventTargets;
 use crate::focus::{ActivationObserver, WindowFocus};
 use crate::image_location::ImageLocation;
 use crate::native::{
-	ActivityState, Base, Environment, NotifySource, SetFullscreen, SystemBars, TraceSection,
-	Transform, TransformedDrawing,
+	ActivityState, Base, Environment, NotifySource, SystemBars, TraceSection, Transform,
+	TransformedDrawing,
 };
 use crate::node_props::{REM_SIZE, rgba, solid};
 use crate::subscription::SubscriberSet;
 use crate::tree::{ListScrolled, Tree};
 use crate::{
 	Action, AnyElement, AnyView, App, Background, BorderStyle, Bounds, Context, Corners, Edges,
-	ElementId, Entity, EntityId, FocusHandle, Hsla, Path, Pixels, Point, Size, WeakFocusHandle,
-	transparent_black,
+	ElementId, Entity, EntityId, FocusHandle, Hsla, Path, Pixels, Point, SharedString, Size,
+	WeakFocusHandle, transparent_black,
 };
 
 /// The variables that can be configured when creating a new window.
 ///
 /// GPUI's options describe a desktop window: its bounds, titlebar, decorations and display. On
-/// Android the window is the host Activity's and those have no effect, so there are no options
-/// yet.
+/// Android the window is a view in the host's Activity and those have no effect, so the one option
+/// is which view that is.
 #[derive(Debug, Default, Clone)]
-pub struct WindowOptions {}
+pub struct WindowOptions {
+	/// The name by which the host's view asks for the window, or `None` for the window that a view
+	/// shows that asks for none by name.
+	pub name: Option<SharedString>,
+}
 
 /// The appearance of the window, as defined by the operating system.
 ///
@@ -57,6 +61,7 @@ pub(crate) type AppearanceObserver = Box<dyn FnMut(&mut Window, &mut App) -> boo
 
 /// Holds the state for a specific window.
 pub struct Window {
+	id: WindowId,
 	root: Option<AnyView>,
 	focus: WindowFocus,
 	environment: Environment,
@@ -71,8 +76,8 @@ pub struct Window {
 	pub(crate) system_bars: SystemBars,
 	/// Whether the app has the system bars hidden.
 	fullscreen: bool,
-	/// What the host is asked when the turn ends, if the app toggled `fullscreen` in it.
-	pub(crate) set_fullscreen: Option<SetFullscreen>,
+	/// Whether the app toggled `fullscreen` since the host was last told of it.
+	pub(crate) fullscreen_toggled: bool,
 	/// What the canvas whose closures are running has drawn so far.
 	drawing: Option<DisplayListBuf>,
 	/// Where the host loads the images from that the canvas being drawn draws, until the tree
@@ -163,6 +168,7 @@ pub struct ContentMask<P: Clone + Debug + Default + PartialEq> {
 impl Debug for Window {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
 		f.debug_struct("Window")
+			.field("id", &self.id)
 			.field("root", &self.root)
 			.field("focus", &self.focus)
 			.field("environment", &self.environment)
@@ -170,7 +176,7 @@ impl Debug for Window {
 			.field("finishing_activity", &self.finishing_activity)
 			.field("system_bars", &self.system_bars)
 			.field("fullscreen", &self.fullscreen)
-			.field("set_fullscreen", &self.set_fullscreen)
+			.field("fullscreen_toggled", &self.fullscreen_toggled)
 			.field("drawing", &self.drawing)
 			.field("canvas_images", &self.canvas_images)
 			.field("frames", &self.frames)
@@ -182,8 +188,9 @@ impl Debug for Window {
 
 impl Window {
 	/// A window that has input focus if `active`, in `environment`.
-	pub(crate) fn new(active: bool, environment: Environment) -> Self {
+	pub(crate) fn new(id: WindowId, active: bool, environment: Environment) -> Self {
 		Self {
+			id,
 			root: None,
 			focus: WindowFocus::new(active),
 			environment,
@@ -197,11 +204,15 @@ impl Window {
 			finishing_activity: false,
 			system_bars: SystemBars::default(),
 			fullscreen: false,
-			set_fullscreen: None,
+			fullscreen_toggled: false,
 			frames: AnimationFrames::default(),
 			rendering: Vec::new(),
 			element_ids: Vec::new(),
 		}
+	}
+
+	pub(crate) fn id(&self) -> WindowId {
+		self.id
 	}
 
 	pub(crate) fn set_root(&mut self, root: AnyView) {
@@ -413,8 +424,9 @@ impl Window {
 	/// It is dispatched once the code that runs now has returned, on the element that has focus now, as
 	/// [`InteractiveElement::on_action`](crate::InteractiveElement::on_action) says.
 	pub fn dispatch_action(&mut self, action: Box<dyn Action>, cx: &mut App) {
+		let window = self.id;
 		let focus = self.focus.target().cloned();
-		cx.defer(move |cx| cx.run_action(&*action, focus.as_ref()));
+		cx.defer(move |cx| cx.run_action(window, &*action, focus.as_ref()));
 	}
 
 	/// Returns whether this window is focused by the operating system (receiving key events).
@@ -470,14 +482,13 @@ impl Window {
 	/// Toggle full screen status on the current window at the platform level.
 	///
 	/// A fullscreen window has the system bars hidden until the app toggles it back, in each
-	/// Activity that shows it. The user can still swipe from an edge to see them for a while. The
+	/// Activity that shows it, whatever other windows are on screen with it. The user can still
+	/// swipe from an edge to see them for a while. The
 	/// [safe area](crate::native::WindowExt::safe_area_insets) is then what the display cutout alone
 	/// covers, and stays that while the user sees the bars.
 	pub fn toggle_fullscreen(&mut self) {
 		self.fullscreen = !self.fullscreen;
-		self.set_fullscreen = Some(SetFullscreen {
-			fullscreen: self.fullscreen,
-		});
+		self.fullscreen_toggled = true;
 	}
 
 	/// Returns whether or not the window is currently fullscreen, as the app last toggled it.
@@ -535,7 +546,7 @@ impl Window {
 		let appearance_changed = environment.appearance != self.environment.appearance;
 		let locales_changed = environment.locales != self.environment.locales;
 		self.environment = environment;
-		cx.refresh_windows();
+		cx.windows[self.id].refresh();
 		if appearance_changed {
 			let observers = self.appearance_observers.clone();
 			observers.retain((), |observer| observer(self, cx));
@@ -851,6 +862,11 @@ impl Presentation {
 		(&mut self.window, self.tree.event_targets())
 	}
 
+	/// Whether an element of the window has focus, as far as the app knows.
+	pub(crate) fn has_focus(&self) -> bool {
+		self.focused_node.is_some() || self.window.focus.target().is_some()
+	}
+
 	/// The node that a key reaches first.
 	pub(crate) fn focused_key_node(&self) -> Option<NodeId> {
 		self.key_node(self.window.focus.target())
@@ -939,21 +955,24 @@ impl Presentation {
 	/// until a batch focuses one, so when no element tracks the focused handle, nothing has focus.
 	pub(crate) fn batch(&mut self, cx: &mut App, header: Header, base: Base) -> Option<Rendered> {
 		let Self { window, tree, .. } = self;
+		let state = &mut cx.windows[window.id];
 		for view in tree.views_to_render() {
-			cx.notified
+			state
+				.notified
 				.entry(view)
 				.or_insert(NotifySource::ListOrScroll);
-			cx.render_state = RenderState::Invalidated;
+			state.render_state = RenderState::Invalidated;
 		}
 		let focus_changed = window.focus.take_changed();
 		if focus_changed {
-			cx.render_state = RenderState::Invalidated;
+			state.render_state = RenderState::Invalidated;
 		}
+		let render_state = state.render_state;
 		if base == Base::Nothing {
 			window.frames.attached();
 		}
 		if base == Base::LastBatch
-			&& cx.render_state == RenderState::UpToDate
+			&& render_state == RenderState::UpToDate
 			&& !tree.has_scroll_requests()
 			&& !tree.has_refreshes_to_answer()
 			&& !tree.values_mut().has_changes(cx)
@@ -972,9 +991,9 @@ impl Presentation {
 		let tracked_before = tracking(window, tree);
 		let mut writer = BatchWriter::new(Vec::new(), header);
 		let mut shown = None;
-		if cx.render_state == RenderState::Invalidated {
+		if render_state == RenderState::Invalidated {
 			let _section = TraceSection::begin(c"gpui:render");
-			cx.render_state = RenderState::Rendering;
+			cx.windows[window.id].render_state = RenderState::Rendering;
 			cx.renders.clear();
 			// The handle is the element's own, as a view's is that a render puts in its tree.
 			let root = window
@@ -985,9 +1004,11 @@ impl Presentation {
 			window
 				.focus
 				.rendered(tree.event_targets().focusables(), tree.tab_order());
-			cx.keys.rendered(tree.event_targets().listen_to_keys());
-			cx.notified.clear();
-			cx.render_state = RenderState::UpToDate;
+			cx.keys
+				.rendered(window.id, tree.event_targets().listen_to_keys());
+			let state = &mut cx.windows[window.id];
+			state.notified.clear();
+			state.render_state = RenderState::UpToDate;
 		}
 		window.frames.batched();
 		if base == Base::Nothing {

@@ -21,7 +21,7 @@ use crate::native::{
 };
 use crate::{
 	App, AssetSource, Bounds, ForegroundExecutor, KeyDownEvent, KeyUpEvent, Keystroke,
-	OperatingSystem, Pixels,
+	OperatingSystem, Pixels, SharedString,
 };
 
 /// How long [`TestApp::block_on`] waits for another thread before it gives the test up.
@@ -29,7 +29,11 @@ const STALLED: Duration = Duration::from_secs(60);
 
 /// A headless app for tests: its host shows nothing and keeps each batch for the test to read.
 ///
-/// The host checks every batch as a real one does, and panics on one a real host would refuse
+/// A test attaches a host for each other window of the app by [`send`](Self::send)ing
+/// [`HostEvent::Attached`]. What it has the user do is then on the host that attached last, or the
+/// one that it chose since with [`use_host`](Self::use_host).
+///
+/// Each host checks every batch as a real one does, and panics on one a real host would refuse
 /// or should never be sent. The app names no nodes until the test has it
 /// [`name_nodes`](crate::native::AppExt::name_nodes), so that its batches are the same in a debug
 /// and a release build.
@@ -45,14 +49,16 @@ pub struct TestApp {
 	/// The tasks of the foreground executor that can make progress.
 	tasks: Receiver<Runnable>,
 	batches: Vec<Vec<u8>>,
-	attached: Option<Attached>,
+	/// The hosts that are attached, the one that the user acts on last.
+	attached: Vec<Attached>,
 	acknowledges: bool,
 }
 
-/// What the attached host has been sent.
+/// What an attached host has been sent.
 #[derive(Debug)]
 struct Attached {
 	id: AttachmentId,
+	window: Option<SharedString>,
 	tree: LayoutTree,
 	last_seq: Option<BatchSeq>,
 	outstanding: Option<BatchSeq>,
@@ -96,9 +102,9 @@ impl Host for ChannelHost {
 }
 
 impl TestApp {
-	/// Creates an app with a host attached as [`AttachmentId`] 1 in the default
-	/// [`Environment`], which reports every batch applied as soon as the turn that submitted it
-	/// ends.
+	/// Creates an app with a host attached as [`AttachmentId`] 1 in the default [`Environment`], for
+	/// the window that has no name, which reports every batch applied as soon as the turn that
+	/// submitted it ends.
 	#[must_use]
 	pub fn new() -> Self {
 		Self::with_assets(())
@@ -131,19 +137,20 @@ impl TestApp {
 			keys: 0,
 			tasks,
 			batches: Vec::new(),
-			attached: None,
+			attached: Vec::new(),
 			acknowledges: true,
 		};
 		app.update(|cx| cx.name_nodes(false));
 		app.send(HostEvent::Attached {
 			attachment: AttachmentId(1),
+			window: None,
 			environment: Environment::default(),
 		});
 		app
 	}
 
-	/// Runs `f` as one turn: when it returns, the effects it left are flushed, the window is
-	/// rendered if anything invalidated it and the host is sent what changed.
+	/// Runs `f` as one turn: when it returns, the effects it left are flushed, each window is
+	/// rendered if anything invalidated it and its host is sent what changed.
 	///
 	/// Effects that the turn leaves are flushed in further turns, as they are when no host event
 	/// is waiting, and so are the tasks of the foreground executor that can make progress run.
@@ -156,16 +163,30 @@ impl TestApp {
 
 	/// Runs the turn that `event` starts, as if the host had sent it.
 	///
-	/// An `Attached` or `Detached` event also changes which host the batches are checked
+	/// An `Attached` or `Detached` event also changes which hosts the batches are checked
 	/// against.
 	///
 	/// # Panics
 	///
 	/// Panics if a batch the engine submits is one a host would refuse, is not the next batch of
-	/// the attached host, or is sent while that host still has one to report.
+	/// the attached host that it is for, or is sent while that host still has one to report.
 	pub fn send(&mut self, event: HostEvent) {
 		self.deliver(event);
 		self.run_until_parked();
+	}
+
+	/// Makes the host `attachment` the one that the user acts on from here on, and that
+	/// [`find_tag`](Self::find_tag) looks in.
+	///
+	/// # Panics
+	///
+	/// Panics if that host is not attached.
+	pub fn use_host(&mut self, attachment: AttachmentId) {
+		let mut attached = self.attached.iter();
+		let index = attached
+			.position(|attached| attached.id == attachment)
+			.expect("the host that a test uses is attached");
+		self.attached[index..].rotate_left(1);
 	}
 
 	/// Clicks the view of `node` by touch, as the host has it, which is as the last batch
@@ -177,7 +198,7 @@ impl TestApp {
 	pub fn click(&mut self, node: NodeId) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("a click is on a view of the host that is attached");
 		self.send(HostEvent::Click {
 			attachment: attached.id,
@@ -197,7 +218,7 @@ impl TestApp {
 	pub fn long_press(&mut self, node: NodeId, x: f32, y: f32) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("a long press is on a view of the host that is attached");
 		self.send(HostEvent::LongPress {
 			attachment: attached.id,
@@ -219,7 +240,7 @@ impl TestApp {
 	pub fn double_tap(&mut self, node: NodeId, x: f32, y: f32) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("a double tap is on a view of the host that is attached");
 		self.send(HostEvent::DoubleTap {
 			attachment: attached.id,
@@ -240,7 +261,7 @@ impl TestApp {
 	pub fn click_text(&mut self, node: NodeId, range: u32) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("a tap is on a view of the host that is attached");
 		self.send(HostEvent::TextClick {
 			attachment: attached.id,
@@ -260,7 +281,7 @@ impl TestApp {
 	pub fn refresh_list(&mut self, node: NodeId) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("a pull is of a list of the host that is attached");
 		self.send(HostEvent::ListRefresh {
 			attachment: attached.id,
@@ -279,7 +300,7 @@ impl TestApp {
 	pub fn reorder_list(&mut self, node: NodeId, version: u32, from: u32, to: u32) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("a drag is in a list of the host that is attached");
 		self.send(HostEvent::ListReorder {
 			attachment: attached.id,
@@ -300,7 +321,7 @@ impl TestApp {
 	pub fn click_outside(&mut self, node: NodeId) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("a touch is on a view of the host that is attached");
 		self.send(HostEvent::OutsideClick {
 			attachment: attached.id,
@@ -318,7 +339,7 @@ impl TestApp {
 	pub fn range_action(&mut self, node: NodeId, action: RangeAction) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("a range action is on a view of the host that is attached");
 		self.send(HostEvent::RangeAction {
 			attachment: attached.id,
@@ -337,7 +358,7 @@ impl TestApp {
 	pub fn dismiss_action(&mut self, node: NodeId) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("a dismiss is of a view of the host that is attached");
 		self.send(HostEvent::DismissAction {
 			attachment: attached.id,
@@ -355,7 +376,7 @@ impl TestApp {
 	pub fn laid_out(&mut self, node: NodeId, bounds: Bounds<Pixels>) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("a frame is of a view of the host that is attached");
 		self.send(HostEvent::Layout {
 			attachment: attached.id,
@@ -398,7 +419,7 @@ impl TestApp {
 	fn send_back(&mut self, node: NodeId, BackEvent { gesture, settled }: BackEvent) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("back is taken for a view of the host that is attached");
 		self.send(HostEvent::Back {
 			attachment: attached.id,
@@ -419,7 +440,7 @@ impl TestApp {
 	pub fn pointer(&mut self, node: Option<NodeId>, phase: PointerPhase, x: f32, y: f32) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("a pointer is on the view of the host that is attached");
 		self.send(HostEvent::Pointer {
 			attachment: attached.id,
@@ -440,7 +461,7 @@ impl TestApp {
 	pub fn hover(&mut self, node: NodeId, hovered: bool) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("a mouse hovers over a view of the host that is attached");
 		self.send(HostEvent::Hover {
 			attachment: attached.id,
@@ -459,7 +480,7 @@ impl TestApp {
 	pub fn scroll(&mut self, node: NodeId, x: f32, y: f32) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("a scroll is of a view of the host that is attached");
 		self.send(HostEvent::Scroll {
 			attachment: attached.id,
@@ -477,7 +498,7 @@ impl TestApp {
 	pub fn canvas_size(&mut self, node: NodeId, width: f32, height: f32) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("a canvas size is of a view of the host that is attached");
 		self.send(HostEvent::CanvasSize {
 			attachment: attached.id,
@@ -495,7 +516,7 @@ impl TestApp {
 	pub fn image_load(&mut self, node: NodeId, source: &str, load: ImageLoad) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("an image is loaded for a view of the host that is attached");
 		self.send(HostEvent::ImageLoad {
 			attachment: attached.id,
@@ -514,7 +535,7 @@ impl TestApp {
 	pub fn list_range(&mut self, node: NodeId, version: u32, rows: Range<u32>) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("rows are wanted by the host that is attached");
 		self.send(HostEvent::ListRange {
 			attachment: attached.id,
@@ -551,7 +572,7 @@ impl TestApp {
 	) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("a list is scrolled by the host that is attached");
 		self.send(HostEvent::ListScroll {
 			attachment: attached.id,
@@ -573,7 +594,7 @@ impl TestApp {
 	pub fn release_row(&mut self, node: NodeId, row: NodeId) {
 		let attached = self
 			.attached
-			.as_mut()
+			.last_mut()
 			.expect("a row is let go of by the host that is attached");
 		attached.tree.release_row(node, row);
 		let attachment = attached.id;
@@ -593,7 +614,7 @@ impl TestApp {
 	pub fn focus_changed(&mut self, node: Option<NodeId>) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("focus moves among the views of the host that is attached");
 		self.send(HostEvent::FocusChanged {
 			attachment: attached.id,
@@ -610,7 +631,7 @@ impl TestApp {
 	pub fn activity_resumed(&mut self, resumed: bool) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("the Activity of the host that is attached is resumed or paused");
 		let attachment = attached.id;
 		self.send(if resumed {
@@ -628,7 +649,7 @@ impl TestApp {
 	pub fn activity_started(&mut self, started: bool) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("the Activity of the host that is attached is started or stopped");
 		let attachment = attached.id;
 		self.send(if started {
@@ -646,7 +667,7 @@ impl TestApp {
 	pub fn frame(&mut self, time: Duration) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("the host that is attached draws the frame");
 		self.send(HostEvent::Frame {
 			attachment: attached.id,
@@ -662,7 +683,7 @@ impl TestApp {
 	pub fn window_active(&mut self, active: bool) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("the window of the host that is attached has focus or not");
 		self.send(HostEvent::WindowActive {
 			attachment: attached.id,
@@ -680,7 +701,7 @@ impl TestApp {
 	pub fn edit_text(&mut self, node: NodeId, revision: u32, text: &str) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("the user edits a view of the host that is attached");
 		let end = u32::try_from(text.encode_utf16().count())
 			.expect("a text on the wire is shorter than 4 GiB");
@@ -704,7 +725,7 @@ impl TestApp {
 	pub fn select_text(&mut self, node: NodeId, revision: u32, selection: Range<u32>) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("the user selects in a view of the host that is attached");
 		self.send(HostEvent::SelectionChanged {
 			attachment: attached.id,
@@ -724,7 +745,7 @@ impl TestApp {
 	pub fn value_changed(&mut self, value: ValueId, number: f32) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("the host that is attached moves its values");
 		self.send(HostEvent::ValueChanged {
 			attachment: attached.id,
@@ -742,7 +763,7 @@ impl TestApp {
 	pub fn value_settled(&mut self, value: ValueId, token: u32, settled: Settled) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("the host that is attached moves its values");
 		self.send(HostEvent::ValueSettled {
 			attachment: attached.id,
@@ -761,7 +782,7 @@ impl TestApp {
 	pub fn drag_ended(&mut self, value: ValueId, ended: DragEnded) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("the host that is attached runs its drags");
 		self.send(HostEvent::DragEnded {
 			attachment: attached.id,
@@ -780,7 +801,7 @@ impl TestApp {
 	pub fn submit_text(&mut self, node: NodeId, revision: u32, text: &str) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("the user submits in a view of the host that is attached");
 		self.send(HostEvent::Submit {
 			attachment: attached.id,
@@ -799,7 +820,7 @@ impl TestApp {
 	pub fn environment_changed(&mut self, environment: Environment) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("the view of the host that is attached changed");
 		self.send(HostEvent::Environment {
 			attachment: attached.id,
@@ -812,11 +833,11 @@ impl TestApp {
 	///
 	/// # Panics
 	///
-	/// Panics if no host is attached, `keystroke` does not parse, or the app has no window.
+	/// Panics if no host is attached, or `keystroke` does not parse.
 	pub fn key_down(&mut self, keystroke: &str) -> KeyId {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("a key goes down in the window of the host that is attached");
 		self.keys += 1;
 		let key = KeyId(self.keys);
@@ -836,11 +857,11 @@ impl TestApp {
 	///
 	/// # Panics
 	///
-	/// Panics if no host is attached, `keystroke` does not parse, or the app has no window.
+	/// Panics if no host is attached, or `keystroke` does not parse.
 	pub fn key_up(&mut self, keystroke: &str) {
 		let attached = self
 			.attached
-			.as_ref()
+			.last()
 			.expect("a key comes up in the window of the host that is attached");
 		self.send(HostEvent::KeyUp {
 			attachment: attached.id,
@@ -867,7 +888,7 @@ impl TestApp {
 		self.acknowledges = false;
 	}
 
-	/// Returns the batches submitted since the last call, oldest first.
+	/// Returns the batches submitted since the last call, to whichever host, oldest first.
 	pub fn take_batches(&mut self) -> Vec<Vec<u8>> {
 		mem::take(&mut self.batches)
 	}
@@ -881,7 +902,7 @@ impl TestApp {
 	/// Panics if more than one node has it.
 	#[must_use]
 	pub fn find_tag(&self, tag: &str) -> Option<NodeId> {
-		let tags = &self.attached.as_ref()?.tags;
+		let tags = &self.attached.last()?.tags;
 		let mut tagged = tags.iter().filter(|(_, given)| *given == tag);
 		let (&node, _) = tagged.next()?;
 		assert!(
@@ -957,10 +978,13 @@ impl TestApp {
 		match event {
 			HostEvent::Attached {
 				attachment,
+				ref window,
 				ref environment,
 			} => {
-				self.attached = Some(Attached {
+				self.attached.retain(|attached| attached.window != *window);
+				self.attached.push(Attached {
 					id: attachment,
+					window: window.clone(),
 					tree: LayoutTree::new(environment.scale_factor),
 					last_seq: None,
 					outstanding: None,
@@ -969,12 +993,11 @@ impl TestApp {
 				});
 			}
 			HostEvent::Detached { attachment } => {
-				self.attached.take_if(|attached| attached.id == attachment);
+				self.attached.retain(|attached| attached.id != attachment);
 			}
 			HostEvent::Applied { attachment, seq } => {
-				if let Some(attached) = &mut self.attached
-					&& attached.id == attachment
-				{
+				let mut attached = self.attached.iter_mut();
+				if let Some(attached) = attached.find(|attached| attached.id == attachment) {
 					let reported = attached
 						.outstanding
 						.take_if(|outstanding| *outstanding == seq);
@@ -1031,9 +1054,9 @@ impl TestApp {
 		let header = batch.header();
 		let attached = self
 			.attached
-			.as_mut()
-			.filter(|attached| attached.id == header.attachment)
-			.expect("the engine sends batches only to the host that is attached");
+			.iter_mut()
+			.find(|attached| attached.id == header.attachment)
+			.expect("the engine sends batches only to the hosts that are attached");
 		assert_eq!(
 			attached.outstanding, None,
 			"the engine waits for a batch to be applied before it sends the next"

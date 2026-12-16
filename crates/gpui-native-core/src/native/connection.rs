@@ -61,6 +61,7 @@ pub(crate) struct Connection {
 /// let attachment = AttachmentId(1);
 /// event_sender.send(HostEvent::Attached {
 /// 	attachment,
+/// 	window: None,
 /// 	environment: Environment::default(),
 /// })?;
 /// let _whole_screen = batches.recv()?;

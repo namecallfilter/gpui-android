@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use async_task::Runnable;
 
+use crate::app::WindowId;
 use crate::element::index;
 use crate::event_targets::EventTargets;
 use crate::key_dispatch::OfferedKey;
@@ -31,8 +32,8 @@ pub(crate) struct Engine {
 	/// find the app gone once the engine is dropped.
 	app: Rc<RefCell<App>>,
 	host: Box<dyn Host>,
-	/// The host that is shown the window, if one is attached.
-	attachment: Option<Attachment>,
+	/// The hosts that are attached, each of which is shown another window.
+	attachments: Vec<Attachment>,
 }
 
 impl Engine {
@@ -55,12 +56,12 @@ impl Engine {
 				))
 			}),
 			host,
-			attachment: None,
+			attachments: Vec::new(),
 		}
 	}
 
-	/// Runs `f` as one turn. When it returns, the effects it left are flushed, the window is
-	/// rendered if anything invalidated it, and the host is sent one batch if that render changed
+	/// Runs `f` as one turn. When it returns, the effects it left are flushed, each window is
+	/// rendered if anything invalidated it, and its host is sent one batch if that render changed
 	/// the tree and the host is ready for it.
 	pub(crate) fn turn<R>(&mut self, f: impl FnOnce(&mut App) -> R) -> R {
 		let timer = TurnTimer::start(c"gpui:turn");
@@ -84,41 +85,47 @@ impl Engine {
 		self.app.borrow().has_pending_effects()
 	}
 
-	/// Runs the turn that `event` starts. An event from a host that is no longer the one attached
-	/// is dropped.
+	/// Runs the turn that `event` starts. An event from a host that is no longer attached is
+	/// dropped.
 	#[expect(clippy::too_many_lines, reason = "one short arm for each host event")]
 	pub(crate) fn handle(&mut self, event: HostEvent) {
 		let timer = TurnTimer::start(c"gpui:event");
 		match event {
 			HostEvent::Attached {
 				attachment,
+				window,
 				environment,
 			} => {
-				self.attachment = Some(Attachment::new(attachment));
 				let mut app = self.app.borrow_mut();
-				app.window_activated(false);
-				app.environment_changed(environment);
-				app.activity_changed(ActivityState::Stopped);
+				let window = app.windows.named(window.as_ref());
+				self.attachments.retain(|other| other.window() != window);
+				self.attachments.push(Attachment::new(attachment, window));
+				app.window_activated(window, false);
+				app.environment_changed(window, environment);
+				app.activity_changed(window, ActivityState::Stopped);
 			}
 			HostEvent::Environment {
 				attachment,
 				environment,
-			} => self.told_by(attachment, |app| app.environment_changed(environment)),
+			} => self.told_by(attachment, |app, window| {
+				app.environment_changed(window, environment);
+			}),
 			HostEvent::Detached { attachment } => {
 				let detached = self
-					.attachment
-					.take_if(|current| current.id() == attachment);
-				if detached.is_some() {
+					.attachments
+					.extract_if(.., |current| current.id() == attachment)
+					.next();
+				if let Some(detached) = detached {
+					let window = detached.window();
 					let mut app = self.app.borrow_mut();
-					app.window_activated(false);
-					app.activity_changed(ActivityState::Stopped);
-					app.host_detached();
+					app.window_activated(window, false);
+					app.activity_changed(window, ActivityState::Stopped);
+					app.host_detached(window);
 				}
 			}
 			HostEvent::Applied { attachment, seq } => {
-				if let Some(current) = &mut self.attachment
-					&& current.id() == attachment
-				{
+				let mut attachments = self.attachments.iter_mut();
+				if let Some(current) = attachments.find(|current| current.id() == attachment) {
 					current.applied(seq);
 				}
 			}
@@ -127,7 +134,9 @@ impl Engine {
 				seq,
 				node,
 				source,
-			} => self.on_views(attachment, seq, |app, shown| app.click(node, source, shown)),
+			} => self.on_views(attachment, seq, |app, window, shown| {
+				app.click(window, node, source, shown);
+			}),
 			HostEvent::LongPress {
 				attachment,
 				seq,
@@ -140,8 +149,8 @@ impl Engine {
 					source,
 					position: (source == ClickSource::Touch).then(|| point(px(x), px(y))),
 				};
-				self.on_views(attachment, seq, |app, shown| {
-					app.long_press(node, event, shown);
+				self.on_views(attachment, seq, |app, window, shown| {
+					app.long_press(window, node, event, shown);
 				});
 			}
 			HostEvent::DoubleTap {
@@ -154,8 +163,8 @@ impl Engine {
 				let event = DoubleTapEvent {
 					position: point(px(x), px(y)),
 				};
-				self.on_views(attachment, seq, |app, shown| {
-					app.double_tap(node, event, shown);
+				self.on_views(attachment, seq, |app, window, shown| {
+					app.double_tap(window, node, event, shown);
 				});
 			}
 			HostEvent::TextClick {
@@ -163,14 +172,16 @@ impl Engine {
 				seq,
 				node,
 				range,
-			} => self.on_views(attachment, seq, |app, shown| {
-				app.text_click(node, index(range), shown);
+			} => self.on_views(attachment, seq, |app, window, shown| {
+				app.text_click(window, node, index(range), shown);
 			}),
 			HostEvent::ListRefresh {
 				attachment,
 				seq,
 				node,
-			} => self.on_views(attachment, seq, |app, shown| app.list_refresh(node, shown)),
+			} => self.on_views(attachment, seq, |app, window, shown| {
+				app.list_refresh(window, node, shown);
+			}),
 			HostEvent::ListReorder {
 				attachment,
 				seq,
@@ -178,36 +189,38 @@ impl Engine {
 				version,
 				from,
 				to,
-			} => self.on_views(attachment, seq, |app, shown| {
-				app.list_reorder(node, version, from, to, shown);
+			} => self.on_views(attachment, seq, |app, window, shown| {
+				app.list_reorder(window, node, version, from, to, shown);
 			}),
 			HostEvent::Hover {
 				attachment,
 				seq,
 				node,
 				hovered,
-			} => self.on_views(attachment, seq, |app, shown| {
-				app.hover(node, hovered, shown);
+			} => self.on_views(attachment, seq, |app, window, shown| {
+				app.hover(window, node, hovered, shown);
 			}),
 			HostEvent::OutsideClick {
 				attachment,
 				seq,
 				node,
-			} => self.on_views(attachment, seq, |app, shown| app.outside_click(node, shown)),
+			} => self.on_views(attachment, seq, |app, window, shown| {
+				app.outside_click(window, node, shown);
+			}),
 			HostEvent::RangeAction {
 				attachment,
 				seq,
 				node,
 				action,
-			} => self.on_views(attachment, seq, |app, shown| {
-				app.range_action(node, action, shown);
+			} => self.on_views(attachment, seq, |app, window, shown| {
+				app.range_action(window, node, action, shown);
 			}),
 			HostEvent::DismissAction {
 				attachment,
 				seq,
 				node,
-			} => self.on_views(attachment, seq, |app, shown| {
-				app.dismiss_action(node, shown);
+			} => self.on_views(attachment, seq, |app, window, shown| {
+				app.dismiss_action(window, node, shown);
 			}),
 			HostEvent::Layout {
 				attachment,
@@ -219,8 +232,8 @@ impl Engine {
 				height,
 			} => {
 				let bounds = Bounds::new(point(px(x), px(y)), size(px(width), px(height)));
-				self.on_views(attachment, seq, |app, shown| {
-					app.laid_out(node, bounds, shown);
+				self.on_views(attachment, seq, |app, window, shown| {
+					app.laid_out(window, node, bounds, shown);
 				});
 			}
 			HostEvent::Back {
@@ -229,8 +242,8 @@ impl Engine {
 				node,
 				gesture,
 				settled,
-			} => self.on_views(attachment, seq, |app, shown| {
-				app.back(node, BackEvent { gesture, settled }, shown);
+			} => self.on_views(attachment, seq, |app, window, shown| {
+				app.back(window, node, BackEvent { gesture, settled }, shown);
 			}),
 			HostEvent::Pointer {
 				attachment,
@@ -241,8 +254,8 @@ impl Engine {
 				y,
 			} => {
 				let position = point(px(x), px(y));
-				self.on_views(attachment, seq, |app, shown| {
-					app.pointer(node, phase, position, shown);
+				self.on_views(attachment, seq, |app, window, shown| {
+					app.pointer(window, node, phase, position, shown);
 				});
 			}
 			HostEvent::Scroll {
@@ -252,8 +265,8 @@ impl Engine {
 				y,
 			} => {
 				let scrolled = point(px(x), px(y));
-				self.told_by(attachment, |app| {
-					app.host_told(|tree| tree.scrolled(node, scrolled));
+				self.told_by(attachment, |app, window| {
+					app.host_told(window, |tree| tree.scrolled(node, scrolled));
 				});
 			}
 			HostEvent::CanvasSize {
@@ -263,8 +276,8 @@ impl Engine {
 				height,
 			} => {
 				let laid_out = size(px(width), px(height));
-				self.told_by(attachment, |app| {
-					app.host_told(|tree| tree.canvas_sized(node, laid_out));
+				self.told_by(attachment, |app, window| {
+					app.host_told(window, |tree| tree.canvas_sized(node, laid_out));
 				});
 			}
 			HostEvent::ImageLoad {
@@ -272,8 +285,8 @@ impl Engine {
 				node,
 				source,
 				load,
-			} => self.told_by(attachment, |app| {
-				app.host_told(|tree| tree.image_load(node, &source, load));
+			} => self.told_by(attachment, |app, window| {
+				app.host_told(window, |tree| tree.image_load(node, &source, load));
 			}),
 			HostEvent::ListRange {
 				attachment,
@@ -281,8 +294,8 @@ impl Engine {
 				version,
 				start,
 				end,
-			} => self.told_by(attachment, |app| {
-				app.host_told(|tree| tree.list_range(node, version, start..end));
+			} => self.told_by(attachment, |app, window| {
+				app.host_told(window, |tree| tree.list_range(node, version, start..end));
 			}),
 			HostEvent::ListScroll {
 				attachment,
@@ -299,7 +312,9 @@ impl Engine {
 					offset: px(offset),
 					at_start,
 				};
-				self.told_by(attachment, |app| app.list_scrolled(node, scrolled));
+				self.told_by(attachment, |app, window| {
+					app.list_scrolled(window, node, scrolled);
+				});
 			}
 			HostEvent::FocusChanged {
 				attachment,
@@ -310,39 +325,41 @@ impl Engine {
 				attachment,
 				key,
 				event,
-			} => self.told_by(attachment, |app| {
-				app.key_down(OfferedKey { id: key, event });
+			} => self.told_by(attachment, |app, window| {
+				app.key_down(window, OfferedKey { id: key, event });
 			}),
 			HostEvent::KeyUp { attachment, event } => {
-				self.told_by(attachment, |app| app.key_up(&event));
+				self.told_by(attachment, |app, window| app.key_up(window, &event));
 			}
 			HostEvent::WindowActive { attachment, active } => {
-				self.told_by(attachment, |app| app.window_activated(active));
+				self.told_by(attachment, |app, window| {
+					app.window_activated(window, active);
+				});
 			}
 			HostEvent::Started { attachment } | HostEvent::Paused { attachment } => {
-				self.told_by(attachment, |app| {
-					app.activity_changed(ActivityState::Started);
+				self.told_by(attachment, |app, window| {
+					app.activity_changed(window, ActivityState::Started);
 				});
 			}
 			HostEvent::Resumed { attachment } => {
-				self.told_by(attachment, |app| {
-					app.activity_changed(ActivityState::Resumed);
+				self.told_by(attachment, |app, window| {
+					app.activity_changed(window, ActivityState::Resumed);
 				});
 			}
 			HostEvent::Stopped { attachment } => {
-				self.told_by(attachment, |app| {
-					app.activity_changed(ActivityState::Stopped);
+				self.told_by(attachment, |app, window| {
+					app.activity_changed(window, ActivityState::Stopped);
 				});
 			}
 			HostEvent::Frame { attachment, time } => {
-				self.told_by(attachment, |app| app.frame_drawn(time));
+				self.told_by(attachment, |app, window| app.frame_drawn(window, time));
 			}
 			HostEvent::RowReleased {
 				attachment,
 				node,
 				row,
-			} => self.told_by(attachment, |app| {
-				app.host_told(|tree| tree.row_released(node, row));
+			} => self.told_by(attachment, |app, window| {
+				app.host_told(window, |tree| tree.row_released(node, row));
 			}),
 			HostEvent::TextChanged {
 				attachment,
@@ -360,7 +377,9 @@ impl Engine {
 						selection: selection.into(),
 					},
 				};
-				self.told_by(attachment, |app| app.text_reported(node, report));
+				self.told_by(attachment, |app, window| {
+					app.text_reported(window, node, report);
+				});
 			}
 			HostEvent::SelectionChanged {
 				attachment,
@@ -374,7 +393,9 @@ impl Engine {
 					revision,
 					change: TextChange::Selected(selection.into()),
 				};
-				self.told_by(attachment, |app| app.text_reported(node, report));
+				self.told_by(attachment, |app, window| {
+					app.text_reported(window, node, report);
+				});
 			}
 			HostEvent::Submit {
 				attachment,
@@ -388,26 +409,34 @@ impl Engine {
 					revision,
 					change: TextChange::Submitted(text),
 				};
-				self.told_by(attachment, |app| app.text_reported(node, report));
+				self.told_by(attachment, |app, window| {
+					app.text_reported(window, node, report);
+				});
 			}
 			HostEvent::ValueChanged {
 				attachment,
 				seq,
 				value,
 				number,
-			} => self.told_by(attachment, |app| app.value_changed(value, number, seq)),
+			} => self.told_by(attachment, |app, window| {
+				app.value_changed(window, value, number, seq);
+			}),
 			HostEvent::ValueSettled {
 				attachment,
 				value,
 				token,
 				settled,
-			} => self.told_by(attachment, |app| app.value_settled(value, token, settled)),
+			} => self.told_by(attachment, |app, window| {
+				app.value_settled(window, value, token, settled);
+			}),
 			HostEvent::DragEnded {
 				attachment,
 				seq,
 				value,
 				ended,
-			} => self.told_by(attachment, |app| app.drag_ended(value, ended, seq)),
+			} => self.told_by(attachment, |app, window| {
+				app.drag_ended(window, value, ended, seq);
+			}),
 			HostEvent::Reply { request, value } => {
 				let app = self.app.borrow();
 				app.host_requests.end(request, Some(Ok(value)));
@@ -432,61 +461,66 @@ impl Engine {
 		self.finish_turn(timer);
 	}
 
-	/// Has `handle` handle an event on the views that the host `attachment` showed when `seq` was
-	/// the last batch it applied, unless another host is the one attached by now. `handle` is
+	/// Has `handle` handle an event on the views of the window that the host `attachment` showed
+	/// when `seq` was the last batch it applied, unless the host is no longer attached. `handle` is
 	/// given the event targets of those views, or `None` if they are the window's.
 	fn on_views(
 		&self, attachment: AttachmentId, seq: BatchSeq,
-		handle: impl FnOnce(&mut App, Option<&EventTargets>),
+		handle: impl FnOnce(&mut App, WindowId, Option<&EventTargets>),
 	) {
-		if let Some(current) = &self.attachment
-			&& current.id() == attachment
-		{
-			handle(&mut self.app.borrow_mut(), current.shown(seq));
+		if let Some(current) = self.attached(attachment) {
+			let mut app = self.app.borrow_mut();
+			handle(&mut app, current.window(), current.shown(seq));
 		}
 	}
 
 	/// Records that the host `attachment` has input focus on the view of `node`, or on none, unless
-	/// another host is the one attached by now or the host was sent a batch after `seq` that moves
-	/// focus.
+	/// the host is no longer attached or was sent a batch after `seq` that moves focus.
 	fn focus_changed(&self, attachment: AttachmentId, seq: BatchSeq, node: Option<NodeId>) {
-		if let Some(current) = &self.attachment
-			&& current.id() == attachment
+		if let Some(current) = self.attached(attachment)
 			&& !current.moved_focus_after(seq)
 		{
 			self.app
 				.borrow_mut()
-				.focus_moved_on_host(node, current.shown(seq));
+				.focus_moved_on_host(current.window(), node, current.shown(seq));
 		}
 	}
 
-	/// Has `record` record in the app what the host `attachment` told of its views, unless
-	/// another host is the one attached by now.
-	fn told_by(&self, attachment: AttachmentId, record: impl FnOnce(&mut App)) {
-		if let Some(current) = &self.attachment
-			&& current.id() == attachment
-		{
-			record(&mut self.app.borrow_mut());
+	/// Has `record` record in the app what the host `attachment` told of its views of the window it
+	/// is given, unless the host is no longer attached.
+	fn told_by(&self, attachment: AttachmentId, record: impl FnOnce(&mut App, WindowId)) {
+		if let Some(current) = self.attached(attachment) {
+			record(&mut self.app.borrow_mut(), current.window());
 		}
 	}
 
-	/// Flushes the effects, renders the window if anything invalidated it, sends the host the
+	fn attached(&self, id: AttachmentId) -> Option<&Attachment> {
+		self.attachments
+			.iter()
+			.find(|attachment| attachment.id() == id)
+	}
+
+	/// Flushes the effects, renders each window if anything invalidated it, sends its host the
 	/// batch of what changed, releases the entities whose last handle the render dropped, gives the
 	/// host what the app asks and answers its Android code, the keys that the app could use and its
 	/// answers for those it was offered, and tells the host how long the turn that `timer` times took.
 	///
-	/// With no host attached, or while the host has a batch it has not applied, nothing is
-	/// rendered and the window stays invalidated, so the changes of every turn until then go out
-	/// as one batch.
+	/// With no host attached for it, or while that host has a batch it has not applied, a window is
+	/// not rendered and stays invalidated, so the changes of every turn until then go out as one
+	/// batch.
 	fn finish_turn(&mut self, timer: TurnTimer) {
 		let mut app = self.app.borrow_mut();
 		app.flush_effects();
-		if let Some(attachment) = &mut self.attachment
-			&& let Some((header, base)) = attachment.next_batch()
-			&& let Some(rendered) = app.render(header, base)
-		{
-			self.host.submit(rendered.batch);
-			attachment.sent(rendered.shown, rendered.moves_focus);
+		// The render of one window can put another out of date, so there are as many rounds as hosts.
+		for _ in 0..self.attachments.len() {
+			for attachment in &mut self.attachments {
+				if let Some((header, base)) = attachment.next_batch()
+					&& let Some(rendered) = app.render(attachment.window(), header, base)
+				{
+					self.host.submit(rendered.batch);
+					attachment.sent(rendered.shown, rendered.moves_focus);
+				}
+			}
 		}
 		app.release_dropped_entities();
 		app.tell_fullscreen();
@@ -507,7 +541,7 @@ impl Debug for Engine {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
 		f.debug_struct("Engine")
 			.field("app", &self.app)
-			.field("attachment", &self.attachment)
+			.field("attachments", &self.attachments)
 			.finish_non_exhaustive()
 	}
 }

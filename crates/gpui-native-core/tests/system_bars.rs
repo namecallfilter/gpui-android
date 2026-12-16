@@ -89,6 +89,7 @@ fn bars_that_the_app_gives_no_icons_keep_the_themes_and_a_new_host_is_told_nothi
 	});
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	assert_eq!(icons(&mut app), [Vec::<String>::new(), Vec::new()]);
@@ -140,6 +141,7 @@ fn a_host_that_attaches_later_is_given_the_icons_without_the_app_giving_them_aga
 	});
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: dark(),
 	});
 	assert_eq!(icons(&mut app), [[op(

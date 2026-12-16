@@ -137,6 +137,7 @@ fn another_host_is_given_the_value_before_the_node_that_presses_it() {
 	});
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	let ops = batches(&mut app).concat();

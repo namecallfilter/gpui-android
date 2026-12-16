@@ -74,7 +74,7 @@ impl AppContext for AsyncApp {
 }
 
 impl AsyncApp {
-	/// Schedules the window to be rendered again: every view that it shows is rendered when the
+	/// Schedules the windows to be rendered again: every view that they show is rendered when the
 	/// turn ends, also the views that nothing has put out of date. No observer is told.
 	///
 	/// # Panics

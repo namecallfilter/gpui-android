@@ -231,6 +231,7 @@ fn a_host_tells_of_its_environment_as_it_attaches_and_a_host_that_is_gone_tells_
 	});
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: phone(),
 	});
 	let shown = batches(&mut app).concat();
@@ -413,6 +414,7 @@ fn an_app_that_is_behind_is_told_of_the_last_environment_that_it_missed() {
 
 	send(HostEvent::Attached {
 		attachment: ATTACHMENT,
+		window: None,
 		environment: Environment::default(),
 	});
 	assert_eq!(logged(), "rendered at 0px");

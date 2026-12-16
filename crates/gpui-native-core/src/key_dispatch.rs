@@ -12,7 +12,7 @@ use gpui_native_wire::NodeId;
 use gpui_util::collections::FxHashMap;
 use smallvec::SmallVec;
 
-use crate::app::dispatch;
+use crate::app::{WindowId, dispatch};
 use crate::keymap::Keymap;
 use crate::listeners::{ElementListener, KeyListeners};
 use crate::native::{KeyClaims, KeyId};
@@ -33,9 +33,8 @@ pub(crate) struct KeyDispatch {
 	keymap: Keymap,
 	/// The app's own listeners of each type of action, in the order they were added.
 	action_listeners: FxHashMap<TypeId, Vec<Rc<ActionListener>>>,
-	/// Whether an element listens to keys in the window as it was last rendered, or `None` before it
-	/// has been.
-	listens: Option<bool>,
+	/// Whether an element listens to keys in each window that has been rendered, as it last was.
+	listens: FxHashMap<WindowId, bool>,
 	/// Whether the keys that the app could use have changed since the host was told of them.
 	claims_changed: bool,
 	pending: Option<PendingKeys>,
@@ -46,6 +45,7 @@ pub(crate) struct KeyDispatch {
 /// The keys that went down so far of a binding that has more.
 struct PendingKeys {
 	keys: Vec<OfferedKey>,
+	window: WindowId,
 	focus: Option<WeakFocusHandle>,
 	_timer: Task<()>,
 }
@@ -86,18 +86,19 @@ impl KeyDispatch {
 			.push(Rc::new(listener));
 	}
 
-	/// Records whether an element of the window that was just rendered listens to keys.
-	pub(crate) fn rendered(&mut self, listens: bool) {
-		self.claims_changed |= self.listens != Some(listens);
-		self.listens = Some(listens);
+	/// Records whether an element of `window`, which was just rendered, listens to keys.
+	pub(crate) fn rendered(&mut self, window: WindowId, listens: bool) {
+		self.claims_changed |= self.listens.insert(window, listens) != Some(listens);
 	}
 
 	/// The keys that the app could use, if they have changed since this last returned them. An app
 	/// that has rendered no window could use none.
 	pub(crate) fn take_changed_claims(&mut self) -> Option<KeyClaims> {
-		let listens = self.listens?;
+		if self.listens.is_empty() {
+			return None;
+		}
 		mem::take(&mut self.claims_changed).then(|| {
-			if listens {
+			if self.listens.values().any(|listens| *listens) {
 				KeyClaims::All
 			} else {
 				KeyClaims::Only(self.keymap.keystrokes().cloned().collect())
@@ -108,6 +109,10 @@ impl KeyDispatch {
 	/// What became of each key since this last returned them: whether the app used it.
 	pub(crate) fn take_answers(&mut self) -> Vec<(KeyId, bool)> {
 		mem::take(&mut self.answers)
+	}
+
+	pub(crate) fn unused(&mut self, key: KeyId) {
+		self.answers.push((key, false));
 	}
 
 	fn used(&mut self, keys: impl IntoIterator<Item = OfferedKey>) {
@@ -129,10 +134,11 @@ impl Debug for KeyDispatch {
 /// has focus and those around it. While a binding has more keys than went down so far, they wait
 /// for the next one, or for [`PENDING`] to pass.
 pub(crate) fn key_down(key: OfferedKey, presentation: &mut Presentation, cx: &mut App) {
+	let window = presentation.window_mut().id();
 	let focus = presentation.window_mut().focus_state().target().cloned();
 	let mut keys = Vec::new();
 	if let Some(pending) = cx.keys.pending.take() {
-		if pending.focus.is_some() && pending.focus != focus {
+		if pending.window != window || (pending.focus.is_some() && pending.focus != focus) {
 			cx.keys.used(pending.keys);
 		} else {
 			keys = pending.keys;
@@ -145,10 +151,11 @@ pub(crate) fn key_down(key: OfferedKey, presentation: &mut Presentation, cx: &mu
 		if pending {
 			let timer = cx.spawn(async move |cx| {
 				cx.background_executor().timer(PENDING).await;
-				cx.update(App::flush_pending_keys);
+				cx.update(|cx| cx.flush_pending_keys(window));
 			});
 			cx.keys.pending = Some(PendingKeys {
 				keys,
+				window,
 				focus,
 				_timer: timer,
 			});
