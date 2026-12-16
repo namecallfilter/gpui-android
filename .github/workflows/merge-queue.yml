@@ -97,10 +97,11 @@ jobs:
           --base-sha "$BASE_SHA"
           --tree-sha "$TREE_SHA"
           --batch-json "$BATCH_JSON"
-      - run: rustup toolchain install stable --profile minimal --component clippy --no-self-update --target aarch64-linux-android --target x86_64-linux-android
+      - run: rustup toolchain install stable --profile minimal --component clippy --no-self-update --target aarch64-linux-android
       - run: rustup toolchain install nightly --profile minimal --component rustfmt --no-self-update
       - uses: Swatinem/rust-cache@v2
         with:
+          shared-key: rust-checks
           save-if: false
       - run: |
           set -o pipefail
@@ -147,6 +148,11 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-host-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-host-
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-build-${{ hashFiles('android/**', 'plugins/*/android/**') }}
+          restore-keys: gradle-build-
       - run: |
           set -o pipefail
           bash .github/scripts/host-checks.sh 2>&1 | tee "$RUNNER_TEMP/host.log"

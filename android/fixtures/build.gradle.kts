@@ -1,3 +1,4 @@
+import com.android.build.api.variant.HostTestBuilder
 import io.github.namecallfilter.gpui.gradle.CargoNdk
 
 plugins {
@@ -103,6 +104,10 @@ val compileDebugAndroidTestKotlin = tasks.register("compileDebugAndroidTestKotli
 }
 
 androidComponents {
+	// The examples have no unit tests, which lint would analyze all the same.
+	beforeVariants { variant ->
+		variant.hostTests.getValue(HostTestBuilder.UNIT_TEST_TYPE).enable = false
+	}
 	onVariants { variant ->
 		val variantName = variant.name.replaceFirstChar(Char::uppercase)
 		if (variant.buildType == "debug") {

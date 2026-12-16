@@ -27,8 +27,8 @@ bash .github/scripts/rust-checks.sh
 # Equivalent individual commands:
 # cargo +nightly fmt --all -- --check
 # cargo clippy --workspace --all-targets --all-features -- -D warnings
-# cargo clippy --workspace -- -D warnings
-# cargo clippy --workspace --target aarch64-linux-android -- -D warnings -A clippy::missing_const_for_thread_local
+# cargo clippy -p gpui-native -p gpui-native-core -p gpui-native-components -p gpui-native-video -p gpui-native-webview -- -D warnings
+# cargo clippy --workspace --exclude 'fixture_*' --exclude gpui-native-cli --exclude gpui-native-preview --target aarch64-linux-android -- -D warnings -A clippy::missing_const_for_thread_local
 # RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace
 # cargo test --workspace --all-features
 
@@ -38,7 +38,10 @@ bash .github/scripts/host-checks.sh
 # ./gradlew :host:testDebugUnitTest :gradle-plugin:test
 # ./gradlew :host:lintDebug :fixtures:lintDebug :fixtures:compileDebugAndroidTestKotlin --continue --quiet
 
-# Local emulator tests (when touching android/host, JNI, or UI behavior)
+# Device tests (when touching android/host, JNI, or UI behavior)
+# On DroidSim, without an emulator: every API 37 test but those marked @EmulatorOnly. On Windows it needs WSL.
+python .github/scripts/droidsim.py [suite ...]
+# On a running emulator: all of them
 cd android && ./gradlew :fixtures:connectedAndroidTest -Pabis=x86_64
 ```
 
