@@ -534,8 +534,7 @@ impl Dial {
 					settled.await;
 				}
 				cx.background_executor().timer(SWITCH_DELAY).await;
-				// An app that has quit has no picker to move on.
-				let _quit = state.update(cx, |state, cx| {
+				state.update(cx, |state, cx| {
 					state.set_selection(TimePickerSelectionMode::Minute, cx);
 				});
 			})

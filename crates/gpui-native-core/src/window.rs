@@ -370,7 +370,7 @@ impl Window {
 	///
 	/// When the element that has focus is removed, nothing has focus. When it is shown by a new
 	/// view, such as after the Activity is created again, that view is focused.
-	pub fn focus(&mut self, handle: &FocusHandle) {
+	pub fn focus(&mut self, handle: &FocusHandle, _cx: &mut App) {
 		self.focus.focus(handle);
 	}
 
@@ -378,7 +378,7 @@ impl Window {
 	///
 	/// The host takes focus from the view that has it at the end of the turn, whether or not
 	/// that view's element tracks a handle.
-	pub fn blur(&mut self) {
+	pub fn blur(&mut self, _cx: &mut App) {
 		self.focus.blur();
 	}
 
@@ -392,9 +392,9 @@ impl Window {
 	///
 	/// The Tab key needs no call to this: the host moves focus by itself, and to the elements that
 	/// Android can focus and that are no tab stop too, unless `tab_stop(false)` keeps it from them.
-	pub fn focus_next(&mut self) {
+	pub fn focus_next(&mut self, cx: &mut App) {
 		if let Some(handle) = self.focus.next_tab_stop() {
-			self.focus(&handle);
+			self.focus(&handle, cx);
 		}
 	}
 
@@ -402,9 +402,9 @@ impl Window {
 	///
 	/// The tab stops are those that [`focus_next`](Self::focus_next) moves through. Before the
 	/// first comes the last, which is also the one before where nothing is focused.
-	pub fn focus_prev(&mut self) {
+	pub fn focus_prev(&mut self, cx: &mut App) {
 		if let Some(handle) = self.focus.prev_tab_stop() {
-			self.focus(&handle);
+			self.focus(&handle, cx);
 		}
 	}
 

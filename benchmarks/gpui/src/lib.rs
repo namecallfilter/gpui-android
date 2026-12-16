@@ -150,7 +150,7 @@ fn follow_intents(cx: &mut App) {
 			let screen = Screen::of_link(intent?.data.as_deref());
 			match &bench {
 				Some(bench) => bench.update(cx, |bench, cx| bench.show(screen, cx))?,
-				None => bench = Some(cx.update(|cx| open(screen, cx))??.downgrade()),
+				None => bench = Some(cx.update(|cx| open(screen, cx))?.downgrade()),
 			}
 		}
 		Ok(())

@@ -164,8 +164,8 @@ fn act(app: &mut TestApp, form: &Entity<Form>, act: Act) {
 	app.click(BUTTON);
 }
 
-fn focus_a(form: &mut Form, window: &mut Window, _: &mut Context<Form>) {
-	form.a.focus(window);
+fn focus_a(form: &mut Form, window: &mut Window, cx: &mut Context<Form>) {
+	form.a.focus(window, cx);
 }
 
 fn renders(app: &mut TestApp, form: &Entity<Form>) -> usize {
@@ -200,8 +200,8 @@ fn a_handle_the_app_focuses_is_focused_at_once_and_the_host_focuses_its_view() {
 	let form = open(&mut app, status);
 	app.take_batches();
 
-	act(&mut app, &form, |form, window, _| {
-		form.a.focus(window);
+	act(&mut app, &form, |form, window, cx| {
+		form.a.focus(window, cx);
 		form.heard.push(if form.a.is_focused(window) {
 			"a is focused"
 		} else {
@@ -326,7 +326,7 @@ fn blurring_a_window_with_nothing_focused_renders_nothing_again() {
 	app.take_batches();
 	let before = renders(&mut app, &form);
 
-	act(&mut app, &form, |_, window, _| window.blur());
+	act(&mut app, &form, |_, window, cx| window.blur(cx));
 	assert_eq!(batches(&mut app), [[format!("Blur {{ node: {ROOT:?} }}")]]);
 	assert_eq!(renders(&mut app, &form), before);
 }
@@ -338,7 +338,7 @@ fn blurring_the_window_takes_focus_from_every_view() {
 	act(&mut app, &form, focus_a);
 	app.take_batches();
 
-	act(&mut app, &form, |_, window, _| window.blur());
+	act(&mut app, &form, |_, window, cx| window.blur(cx));
 	assert_eq!(batches(&mut app), [[
 		status_text("none inactive"),
 		format!("Blur {{ node: {ROOT:?} }}")
@@ -354,7 +354,7 @@ fn focusing_a_handle_that_no_element_tracks_takes_focus_from_every_view() {
 	act(&mut app, &form, |form, window, cx| {
 		let untracked = cx.focus_handle();
 		form.c = Some(untracked.clone());
-		untracked.focus(window);
+		untracked.focus(window, cx);
 	});
 	assert_eq!(batches(&mut app), [[format!("Blur {{ node: {ROOT:?} }}")]]);
 }
@@ -422,7 +422,7 @@ fn a_report_from_before_the_host_applied_a_batch_that_moves_focus_is_dropped() {
 		"a is focused in the app, as it is on the host once it applied batch 2"
 	);
 
-	act(&mut app, &form, |_, window, _| window.blur());
+	act(&mut app, &form, |_, window, cx| window.blur(cx));
 	app.take_batches();
 	app.focus_changed(Some(B));
 	app.send(applied(3));
@@ -535,7 +535,7 @@ fn a_released_handle_is_not_focused() {
 	});
 	act(&mut app, &form, |form, window, cx| {
 		let c = cx.focus_handle();
-		c.focus(window);
+		c.focus(window, cx);
 		form.c = Some(c);
 		cx.notify();
 	});
@@ -567,7 +567,7 @@ fn a_handle_contains_itself_and_those_of_the_elements_inside_its_element() {
 	});
 
 	act(&mut app, &form, |form, window, cx| {
-		form.b.focus(window);
+		form.b.focus(window, cx);
 		let untracked = cx.focus_handle();
 		let answers = [
 			untracked.contains(&untracked, window),
@@ -601,7 +601,7 @@ fn a_handle_contains_those_of_the_elements_in_an_overlay_declared_inside_its_ele
 	});
 
 	act(&mut app, &form, |form, window, cx| {
-		form.b.focus(window);
+		form.b.focus(window, cx);
 		form.heard.push(
 			if form.a.contains_focused(window, cx) && form.a.contains(&form.b, window) {
 				"a contains b"
@@ -611,6 +611,28 @@ fn a_handle_contains_those_of_the_elements_in_an_overlay_declared_inside_its_ele
 		);
 	});
 	assert_eq!(heard(&mut app, &form), ["a contains b"]);
+}
+
+#[test]
+fn a_handle_is_rendered_while_an_element_that_the_window_shows_tracks_it() {
+	let check: Act = |form, window, _| {
+		form.heard.push(if form.b.is_rendered(window) {
+			"b is rendered"
+		} else {
+			"b is not rendered"
+		});
+	};
+	let mut app = TestApp::new();
+	let form = open(&mut app, fields);
+	act(&mut app, &form, check);
+
+	show(&mut app, &form, |form, _| vec![field("a", &form.a)]);
+	act(&mut app, &form, check);
+
+	assert_eq!(heard(&mut app, &form), [
+		"b is rendered",
+		"b is not rendered"
+	]);
 }
 
 #[test]
@@ -676,9 +698,9 @@ fn focus_that_a_focus_listener_moves_is_heard_before_the_turn_ends() {
 	app.hold_acknowledgements();
 
 	act(&mut app, &form, |form, window, cx| {
-		cx.on_focus(&form.a, window, |form, window, _| form.b.focus(window))
+		cx.on_focus(&form.a, window, |form, window, cx| form.b.focus(window, cx))
 			.detach();
-		form.a.focus(window);
+		form.a.focus(window, cx);
 	});
 	assert_eq!(heard(&mut app, &form), [
 		"a focused",
@@ -711,10 +733,10 @@ fn focus_listeners_hear_of_focus_in_an_active_window() {
 fn a_new_host_is_told_to_focus_what_has_focus_and_nothing_else() {
 	let mut app = TestApp::new();
 	let form = open(&mut app, fields);
-	act(&mut app, &form, |form, window, _| {
-		form.b.focus(window);
-		window.blur();
-		form.a.focus(window);
+	act(&mut app, &form, |form, window, cx| {
+		form.b.focus(window, cx);
+		window.blur(cx);
+		form.a.focus(window, cx);
 	});
 	app.take_batches();
 
@@ -742,7 +764,7 @@ fn a_new_host_is_not_told_to_focus_anything_when_nothing_has_focus() {
 	let mut app = TestApp::new();
 	let form = open(&mut app, fields);
 	act(&mut app, &form, focus_a);
-	act(&mut app, &form, |_, window, _| window.blur());
+	act(&mut app, &form, |_, window, cx| window.blur(cx));
 	app.take_batches();
 
 	app.send(HostEvent::Detached {

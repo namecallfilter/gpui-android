@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use gpui::native::{AppExt, ReadPreference, WritePreference};
-use gpui::{Context, EventEmitter};
+use gpui::{Context, EventEmitter, TaskExt as _};
 
 use crate::article::{self, Article};
 

@@ -198,21 +198,27 @@ fn a_task_detached_to_log_its_error_logs_it_with_the_place_that_detached_it() {
 	let mut app = TestApp::new();
 
 	app.update(|cx| {
-		let failing: Task<Result<(), &str>> =
-			cx.foreground_executor().spawn(async { Err("out of tea") });
+		let executor = cx.foreground_executor();
+		let error = || anyhow::anyhow!("no leaves").context("out of tea");
+		let failing: Task<anyhow::Result<()>> = executor.spawn(async move { Err(error()) });
 		failing.detach_and_log_err(cx);
+		let failing: Task<anyhow::Result<()>> = executor.spawn(async move { Err(error()) });
+		failing.detach_and_log_err_with_backtrace(cx);
 	});
 
 	let logged = LOGGED
 		.0
 		.lock()
 		.expect("no test panics while it holds the lock");
-	assert!(
-		logged
-			.iter()
-			.any(|message| message.contains("out of tea") && message.contains(file!())),
-		"the error and this file are in one of the messages logged: {logged:?}"
-	);
+	let ours: Vec<&String> = logged
+		.iter()
+		.filter(|message| message.starts_with(file!()))
+		.collect();
+	let [plain, with_backtrace] = ours[..] else {
+		panic!("each task's error is logged once with this file: {logged:?}");
+	};
+	assert!(plain.ends_with(": out of tea: no leaves"), "{plain}");
+	assert!(with_backtrace.contains("Caused by:"), "{with_backtrace}");
 }
 
 /// The host of an app that opens no window, and so renders nothing.

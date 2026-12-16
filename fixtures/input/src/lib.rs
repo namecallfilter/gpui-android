@@ -70,7 +70,8 @@ impl Render for Form {
 		let notes = self.notes.read(cx).text().lines().count();
 		let date = self.date.read(cx).text();
 		let focus_message = cx.listener(|form: &mut Self, _: &ClickEvent, window, cx| {
-			form.message.read(cx).focus_handle().focus(window);
+			let message = form.message.read(cx).focus_handle().clone();
+			message.focus(window, cx);
 		});
 		let insert_smiley = cx.listener(|form: &mut Self, _: &ClickEvent, _, cx| {
 			form.message.update(cx, |message, cx| {
@@ -90,7 +91,7 @@ impl Render for Form {
 				.update(cx, |date, cx| date.replace_text(FIRST_DATE, cx));
 			form.sent.clear();
 			form.edits = 0;
-			window.blur();
+			window.blur(cx);
 			cx.notify();
 		});
 		div()

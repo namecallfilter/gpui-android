@@ -440,6 +440,7 @@ impl Tree {
 			&shown,
 			&self.event_targets,
 			window,
+			cx,
 		);
 		shown
 	}

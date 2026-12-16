@@ -1,5 +1,5 @@
 // Adapted from gpui 0.2.2, `src/gpui.rs` and `src/app.rs`: `AppContext`, `BorrowAppContext`,
-// `Flatten`, `EventEmitter`, `Effect` and how each one is applied, the callback aliases,
+// `EventEmitter`, `Effect` and how each one is applied, the callback aliases,
 // `App::observe`, `subscribe`, `observe_release`, `defer`, `notify`, the globals,
 // `release_dropped_entities`, `foreground_executor`, `background_executor`, `asset_source`,
 // `to_async`, `spawn`, `stop_propagation`, `propagate` and `focus_handle`, and the signatures of
@@ -48,7 +48,8 @@ use crate::{
 	Action, ActionBuildError, AssetSource, BackgroundExecutor, Bounds, ClickEvent, ClipboardItem,
 	FocusHandle, ForegroundExecutor, Global, KeyBinding, KeyUpEvent, Modifiers, MouseButton,
 	MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Render, SharedString,
-	Subscription, Task, TextSystem, WeakFocusHandle, Window, WindowHandle, WindowOptions, action,
+	Subscription, Task, TaskExt as _, TextSystem, WeakFocusHandle, Window, WindowHandle,
+	WindowOptions, action,
 };
 
 /// The effects one turn flushes before it leaves the rest to the next turn, so that effects that
@@ -62,30 +63,24 @@ type ReleaseListener = Box<dyn FnOnce(&mut dyn Any, &mut App) + 'static>;
 /// The context trait, allows the different contexts in GPUI to be used
 /// interchangeably for certain operations.
 pub trait AppContext {
-	/// The result type for this context, used for async contexts that
-	/// can't hold a direct reference to the application context.
-	type Result<T>;
-
 	/// Create a new entity in the app context.
 	#[expect(
+		clippy::new_ret_no_self,
 		clippy::wrong_self_convention,
 		reason = "`App::new` is an ubiquitous function for creating entities"
 	)]
-	fn new<T: 'static>(
-		&mut self, build_entity: impl FnOnce(&mut Context<T>) -> T,
-	) -> Self::Result<Entity<T>>;
+	fn new<T: 'static>(&mut self, build_entity: impl FnOnce(&mut Context<T>) -> T) -> Entity<T>;
 
 	/// Update a entity in the app context.
+	#[track_caller]
 	fn update_entity<T, R>(
 		&mut self, handle: &Entity<T>, update: impl FnOnce(&mut T, &mut Context<T>) -> R,
-	) -> Self::Result<R>
+	) -> R
 	where
 		T: 'static;
 
 	/// Read a entity from the app context.
-	fn read_entity<T, R>(
-		&self, handle: &Entity<T>, read: impl FnOnce(&T, &App) -> R,
-	) -> Self::Result<R>
+	fn read_entity<T, R>(&self, handle: &Entity<T>, read: impl FnOnce(&T, &App) -> R) -> R
 	where
 		T: 'static;
 
@@ -93,28 +88,6 @@ pub trait AppContext {
 	fn background_spawn<R>(&self, future: impl Future<Output = R> + Send + 'static) -> Task<R>
 	where
 		R: Send + 'static;
-}
-
-/// A flatten equivalent for anyhow `Result`s.
-pub trait Flatten<T> {
-	/// Convert this type into a simple `Result<T>`.
-	///
-	/// # Errors
-	///
-	/// Returns the error of the outer result, or else of the inner one.
-	fn flatten(self) -> anyhow::Result<T>;
-}
-
-impl<T> Flatten<T> for anyhow::Result<anyhow::Result<T>> {
-	fn flatten(self) -> anyhow::Result<T> {
-		self?
-	}
-}
-
-impl<T> Flatten<T> for anyhow::Result<T> {
-	fn flatten(self) -> anyhow::Result<T> {
-		self
-	}
 }
 
 /// A trait for tying together the types of a GPUI entity and the events it can
@@ -395,7 +368,7 @@ impl App {
 		W: 'static,
 	{
 		let handle = entity.downgrade();
-		let (subscription, activate) = self.observers.insert(
+		let (subscription, activate) = self.observers.insert_pending(
 			entity.entity_id(),
 			Box::new(move |cx| handle.upgrade().is_some_and(|entity| on_notify(entity, cx))),
 		);
@@ -429,7 +402,7 @@ impl App {
 		Evt: 'static,
 	{
 		let handle = entity.downgrade();
-		let (subscription, activate) = self.event_listeners.insert(
+		let (subscription, activate) = self.event_listeners.insert_pending(
 			entity.entity_id(),
 			(
 				TypeId::of::<Evt>(),
@@ -461,7 +434,7 @@ impl App {
 	fn new_release_listener<T: 'static>(
 		&self, entity_id: EntityId, on_release: impl FnOnce(&mut T, &mut App) + 'static,
 	) -> Subscription {
-		let (subscription, activate) = self.release_listeners.insert(
+		self.release_listeners.insert(
 			entity_id,
 			Box::new(move |entity, cx| {
 				let entity = entity
@@ -469,9 +442,7 @@ impl App {
 					.expect("a release listener is called only with the entity it is stored under");
 				on_release(entity, cx);
 			}),
-		);
-		activate();
-		subscription
+		)
 	}
 
 	/// Schedules the given function to be run at the end of the current effect cycle, allowing
@@ -664,7 +635,7 @@ impl App {
 	pub fn observe_global<G: Global>(
 		&mut self, mut f: impl FnMut(&mut Self) + 'static,
 	) -> Subscription {
-		let (subscription, activate) = self.global_observers.insert(
+		let (subscription, activate) = self.global_observers.insert_pending(
 			TypeId::of::<G>(),
 			Box::new(move |cx| {
 				f(cx);
@@ -752,9 +723,9 @@ impl App {
 	/// 		count.update(cx, |count, cx| {
 	/// 			*count = loaded;
 	/// 			cx.notify();
-	/// 		})
+	/// 		});
 	/// 	})
-	/// 	.detach_and_log_err(cx);
+	/// 	.detach();
 	/// }
 	/// ```
 	pub fn spawn<AsyncFn, R>(&self, f: AsyncFn) -> Task<R>
@@ -790,8 +761,11 @@ impl App {
 	/// Register a global handler for actions invoked via the keyboard. These handlers are run at
 	/// the end of the bubble phase for actions, and so will only be invoked if there are no other
 	/// handlers or if they called `cx.propagate()`.
-	pub fn on_action<A: Action>(&mut self, listener: impl Fn(&A, &mut Self) + 'static) {
+	pub fn on_action<A: Action>(
+		&mut self, listener: impl Fn(&A, &mut Self) + 'static,
+	) -> &mut Self {
 		self.keys.on_action(listener);
+		self
 	}
 
 	/// Build an action from some arbitrary data, typically a keymap entry.
@@ -1502,8 +1476,6 @@ impl App {
 }
 
 impl AppContext for App {
-	type Result<T> = T;
-
 	/// Builds an entity that is owned by the application.
 	///
 	/// The given function will be invoked with a [`Context`] and must return an object

@@ -93,7 +93,7 @@ impl RenderOnce for TimeInput {
 			fields.follow(&self.state, auto_advance, cx)
 		});
 		if let Some(focus) = focus {
-			window.focus(&focus);
+			window.focus(&focus, cx);
 		}
 		let hour = field(
 			TimePickerSelectionMode::Hour,

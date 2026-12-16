@@ -40,8 +40,8 @@ impl HostMethod for CheckPermissions<'_> {
 /// # Examples
 ///
 /// ```
-/// use gpui::App;
 /// use gpui::native::{AppExt, PermissionStatus, RequestPermissions};
+/// use gpui::{App, TaskExt as _};
 ///
 /// const CAMERA: &str = "android.permission.CAMERA";
 ///
@@ -182,15 +182,15 @@ impl HostMethod for Share<'_> {
 /// # Examples
 ///
 /// ```
-/// use gpui::App;
 /// use gpui::native::{AppExt, Intents};
+/// use gpui::{App, TaskExt as _};
 ///
 /// fn follow_links(cx: &App) {
 /// 	let mut intents = cx.open_host_stream(&Intents);
 /// 	cx.spawn(async move |cx| {
 /// 		while let Some(intent) = intents.next().await {
 /// 			if let Some(link) = intent?.data {
-/// 				cx.update(|_cx| { /* Show what `link` names. */ })?;
+/// 				cx.update(|_cx| { /* Show what `link` names. */ });
 /// 			}
 /// 		}
 /// 		anyhow::Ok(())

@@ -721,7 +721,8 @@ fn an_input_tracks_its_state_s_focus_handle_unless_given_another() {
 	app.take_batches();
 
 	act(&mut app, &chat, |chat, window, cx| {
-		chat.state.read(cx).focus_handle().focus(window);
+		let state = chat.state.read(cx).focus_handle().clone();
+		state.focus(window, cx);
 	});
 	assert_eq!(batches(&mut app), [[format!(
 		"Focus {{ node: {INPUT:?} }}"
@@ -734,7 +735,9 @@ fn an_input_tracks_its_state_s_focus_handle_unless_given_another() {
 		});
 	});
 	app.take_batches();
-	act(&mut app, &chat, |chat, window, _| chat.other.focus(window));
+	act(&mut app, &chat, |chat, window, cx| {
+		chat.other.focus(window, cx);
+	});
 	assert_eq!(batches(&mut app), [[format!(
 		"Focus {{ node: {INPUT:?} }}"
 	)]]);

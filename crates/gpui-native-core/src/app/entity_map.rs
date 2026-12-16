@@ -17,7 +17,7 @@ use gpui_util::collections::FxHashSet;
 use parking_lot::{RwLock, RwLockUpgradableReadGuard};
 use slotmap::{KeyData, SecondaryMap, SlotMap, new_key_type};
 
-use crate::{App, AppContext, Context, Flatten};
+use crate::{App, AppContext, Context};
 
 new_key_type! {
 	/// A unique identifier for a entity across the application.
@@ -380,27 +380,26 @@ impl<T: 'static> Entity<T> {
 	}
 
 	/// Read the entity referenced by this handle with the given function.
-	pub fn read_with<R, C: AppContext>(
-		&self, cx: &C, f: impl FnOnce(&T, &App) -> R,
-	) -> C::Result<R> {
+	pub fn read_with<R, C: AppContext>(&self, cx: &C, f: impl FnOnce(&T, &App) -> R) -> R {
 		cx.read_entity(self, f)
 	}
 
 	/// Updates the entity referenced by this handle with the given function.
+	#[track_caller]
 	pub fn update<R, C: AppContext>(
 		&self, cx: &mut C, update: impl FnOnce(&mut T, &mut Context<T>) -> R,
-	) -> C::Result<R> {
+	) -> R {
 		cx.update_entity(self, update)
 	}
 
 	/// Replaces the entity referenced by this handle with the given value and notifies.
 	#[track_caller]
-	pub fn write<C: AppContext>(&self, cx: &mut C, value: T) -> C::Result<()> {
+	pub fn write<C: AppContext>(&self, cx: &mut C, value: T) {
 		let location = Location::caller();
 		self.update(cx, |entity, cx| {
 			*entity = value;
 			cx.notify_at(location);
-		})
+		});
 	}
 }
 
@@ -599,8 +598,7 @@ impl<T: 'static> WeakEntity<T> {
 	///
 	/// # Errors
 	///
-	/// Fails if the entity has been released, or `cx` is a context that can outlive the app and
-	/// the app is gone.
+	/// Fails if the entity has been released, as every entity is once the app is gone.
 	///
 	/// # Panics
 	///
@@ -611,15 +609,11 @@ impl<T: 'static> WeakEntity<T> {
 	) -> anyhow::Result<R>
 	where
 		C: AppContext,
-		anyhow::Result<C::Result<R>>: Flatten<R>,
 	{
 		use anyhow::Context as _;
 
-		Flatten::flatten(
-			self.upgrade()
-				.context("entity released")
-				.map(|this| cx.update_entity(&this, update)),
-		)
+		let entity = self.upgrade().context("entity released")?;
+		Ok(cx.update_entity(&entity, update))
 	}
 
 	/// Reads the entity referenced by this handle with the given function if
@@ -628,8 +622,7 @@ impl<T: 'static> WeakEntity<T> {
 	///
 	/// # Errors
 	///
-	/// Fails if the entity has been released, or `cx` is a context that can outlive the app and
-	/// the app is gone.
+	/// Fails if the entity has been released, as every entity is once the app is gone.
 	///
 	/// # Panics
 	///
@@ -638,15 +631,11 @@ impl<T: 'static> WeakEntity<T> {
 	pub fn read_with<C, R>(&self, cx: &C, read: impl FnOnce(&T, &App) -> R) -> anyhow::Result<R>
 	where
 		C: AppContext,
-		anyhow::Result<C::Result<R>>: Flatten<R>,
 	{
 		use anyhow::Context as _;
 
-		Flatten::flatten(
-			self.upgrade()
-				.context("entity released")
-				.map(|this| cx.read_entity(&this, read)),
-		)
+		let entity = self.upgrade().context("entity released")?;
+		Ok(cx.read_entity(&entity, read))
 	}
 
 	/// Create a new weak entity that can never be upgraded.

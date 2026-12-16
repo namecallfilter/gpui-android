@@ -29,8 +29,8 @@ use crate::native::AppCallId;
 /// # Examples
 ///
 /// ```
-/// use gpui::App;
 /// use gpui::native::{AppExt, HostMethod};
+/// use gpui::{App, TaskExt as _};
 /// use serde::{Deserialize, Serialize};
 ///
 /// /// Asks the user a question, and returns whether they said yes.
@@ -51,7 +51,7 @@ use crate::native::AppCallId;
 /// 	});
 /// 	cx.spawn(async move |cx| {
 /// 		if confirmed.await? {
-/// 			cx.update(|_cx| { /* Delete it. */ })?;
+/// 			cx.update(|_cx| { /* Delete it. */ });
 /// 		}
 /// 		anyhow::Ok(())
 /// 	})

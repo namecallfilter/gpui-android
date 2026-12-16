@@ -9,8 +9,8 @@ use batches::batches;
 use gpui::native::{NodeId, TestApp, overlay};
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, Div, Entity, FocusHandle, ListAlignment, ListState, Window, WindowOptions, div,
-	list, px,
+	AnyElement, App, Div, Entity, FocusHandle, ListAlignment, ListState, Window, WindowOptions,
+	div, list, px,
 };
 
 const NAMES: [&str; 5] = ["a", "b", "c", "d", "e"];
@@ -22,7 +22,7 @@ struct Screen {
 	handles: [FocusHandle; 5],
 	list: ListState,
 	build: fn(&Screen) -> Vec<AnyElement>,
-	go: fn(&Screen, &mut Window),
+	go: fn(&Screen, &mut Window, &mut App),
 	/// The name of the handle that had focus once `go` had moved it.
 	focused: Option<&'static str>,
 }
@@ -30,7 +30,7 @@ struct Screen {
 impl Render for Screen {
 	fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let go = cx.listener(|screen, _, window, cx| {
-			(screen.go)(screen, window);
+			(screen.go)(screen, window, cx);
 			let focused = window.focused(cx);
 			let mut named = iter::zip(NAMES, &screen.handles);
 			let named = named.find(|(_, handle)| focused.as_ref() == Some(*handle));
@@ -65,7 +65,7 @@ fn open(app: &mut TestApp, build: fn(&Screen) -> Vec<AnyElement>) -> Entity<Scre
 			handles: NAMES.map(|_| cx.focus_handle()),
 			list: ListState::new(2, ListAlignment::Top, px(100.)),
 			build,
-			go: |_, _| {},
+			go: |_, _, _| {},
 			focused: None,
 		});
 		let root = screen.clone();
@@ -77,7 +77,7 @@ fn open(app: &mut TestApp, build: fn(&Screen) -> Vec<AnyElement>) -> Entity<Scre
 
 /// Moves focus with `go`, and returns the name of the handle that has it then.
 fn after(
-	app: &mut TestApp, screen: &Entity<Screen>, go: fn(&Screen, &mut Window),
+	app: &mut TestApp, screen: &Entity<Screen>, go: fn(&Screen, &mut Window, &mut App),
 ) -> Option<&'static str> {
 	app.update(|cx| screen.update(cx, |screen, _| screen.go = go));
 	app.click(BUTTON);
@@ -85,11 +85,11 @@ fn after(
 }
 
 fn next(app: &mut TestApp, screen: &Entity<Screen>) -> Option<&'static str> {
-	after(app, screen, |_, window| window.focus_next())
+	after(app, screen, |_, window, cx| window.focus_next(cx))
 }
 
 fn prev(app: &mut TestApp, screen: &Entity<Screen>) -> Option<&'static str> {
-	after(app, screen, |_, window| window.focus_prev())
+	after(app, screen, |_, window, cx| window.focus_prev(cx))
 }
 
 /// Checks that from nothing focused, `focus_next` goes through `order` and back to its start, and
@@ -98,7 +98,7 @@ fn assert_order(app: &mut TestApp, screen: &Entity<Screen>, order: &[&'static st
 	for name in order.iter().chain(order.first()) {
 		assert_eq!(next(app, screen), Some(*name), "next, in {order:?}");
 	}
-	after(app, screen, |_, window| window.blur());
+	after(app, screen, |_, window, cx| window.blur(cx));
 	for name in order.iter().rev().chain(order.last()) {
 		assert_eq!(prev(app, screen), Some(*name), "prev, in {order:?}");
 	}
@@ -130,14 +130,14 @@ fn an_element_that_is_no_tab_stop_is_passed_over_and_is_where_focus_goes_on_from
 		]
 	});
 	assert_order(&mut app, &screen, &["a", "c"]);
-	let from_b = |screen: &Screen, window: &mut Window| {
-		screen.handle("b").focus(window);
-		window.focus_next();
+	let from_b = |screen: &Screen, window: &mut Window, cx: &mut App| {
+		screen.handle("b").focus(window, cx);
+		window.focus_next(cx);
 	};
 	assert_eq!(after(&mut app, &screen, from_b), Some("c"));
-	let from_b = |screen: &Screen, window: &mut Window| {
-		screen.handle("b").focus(window);
-		window.focus_prev();
+	let from_b = |screen: &Screen, window: &mut Window, cx: &mut App| {
+		screen.handle("b").focus(window, cx);
+		window.focus_prev(cx);
 	};
 	assert_eq!(after(&mut app, &screen, from_b), Some("a"));
 }
@@ -161,9 +161,9 @@ fn the_stops_of_a_group_come_together_at_its_index_after_those_that_are_in_none(
 		]
 	});
 	assert_order(&mut app, &screen, &["d", "c", "b", "a"]);
-	let into_the_group = |screen: &Screen, window: &mut Window| {
-		screen.handle("e").focus(window);
-		window.focus_next();
+	let into_the_group = |screen: &Screen, window: &mut Window, cx: &mut App| {
+		screen.handle("e").focus(window, cx);
+		window.focus_next(cx);
 	};
 	assert_eq!(after(&mut app, &screen, into_the_group), Some("c"));
 }
@@ -223,7 +223,7 @@ fn focus_stays_in_a_modal_overlay_and_what_is_above_it() {
 			modal.into_any_element(),
 		]
 	});
-	after(&mut app, &screen, |_, window| window.blur());
+	after(&mut app, &screen, |_, window, cx| window.blur(cx));
 	assert_order(&mut app, &screen, &["b", "c"]);
 }
 
@@ -255,8 +255,8 @@ fn with_no_tab_stop_focus_stays_where_it_is() {
 		vec![screen.tracks("a").into_any_element()]
 	});
 	assert_eq!(next(&mut app, &screen), None);
-	after(&mut app, &screen, |screen, window| {
-		screen.handle("a").focus(window);
+	after(&mut app, &screen, |screen, window, cx| {
+		screen.handle("a").focus(window, cx);
 	});
 	assert_eq!(prev(&mut app, &screen), Some("a"));
 }

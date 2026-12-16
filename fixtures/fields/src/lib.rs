@@ -216,13 +216,14 @@ impl Fields {
 					fields.veil.update(cx, |veil, cx| veil.set(0., cx));
 					fields.hidden = false;
 					fields.settings = START;
-					window.blur();
+					window.blur(cx);
 					cx.notify();
 				},
 			)))
 			.child(button("focus", "Focus").on_click(cx.listener(
 				|fields: &mut Self, _: &ClickEvent, window, cx| {
-					fields.code.read(cx).focus_handle().focus(window);
+					let code = fields.code.read(cx).focus_handle().clone();
+					code.focus(window, cx);
 				},
 			)))
 			.child(button("hide", "Hide").on_click(cx.listener(
@@ -250,21 +251,24 @@ impl Fields {
 			button("hide-focus-other", "Hide and focus other").on_click(cx.listener(
 				|fields: &mut Self, _: &ClickEvent, window, cx| {
 					fields.hidden = true;
-					fields.other.read(cx).focus_handle().focus(window);
+					let other = fields.other.read(cx).focus_handle().clone();
+					other.focus(window, cx);
 					cx.notify();
 				},
 			)),
 			button("read-only-focus-other", "Read only and focus other").on_click(cx.listener(
 				|fields: &mut Self, _: &ClickEvent, window, cx| {
 					fields.settings.read_only = true;
-					fields.other.read(cx).focus_handle().focus(window);
+					let other = fields.other.read(cx).focus_handle().clone();
+					other.focus(window, cx);
 					cx.notify();
 				},
 			)),
 			button("disable-focus-other", "Disable and focus other").on_click(cx.listener(
 				|fields: &mut Self, _: &ClickEvent, window, cx| {
 					fields.settings.disabled = true;
-					fields.other.read(cx).focus_handle().focus(window);
+					let other = fields.other.read(cx).focus_handle().clone();
+					other.focus(window, cx);
 					cx.notify();
 				},
 			)),
@@ -272,8 +276,9 @@ impl Fields {
 				|fields: &mut Self, _: &ClickEvent, window, cx| {
 					fields.settings.disabled = true;
 					// Focusing the handle that has focus asks nothing of the host.
-					window.blur();
-					fields.code.read(cx).focus_handle().focus(window);
+					window.blur(cx);
+					let code = fields.code.read(cx).focus_handle().clone();
+					code.focus(window, cx);
 					cx.notify();
 				},
 			)),

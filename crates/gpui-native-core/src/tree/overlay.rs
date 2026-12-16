@@ -4,7 +4,7 @@ use gpui_native_wire::NodeId;
 
 use super::{Node, Nodes};
 use crate::event_targets::EventTargets;
-use crate::{FocusHandle, WeakFocusHandle, Window};
+use crate::{App, FocusHandle, WeakFocusHandle, Window};
 
 /// What the tree keeps of an overlay.
 #[derive(Debug)]
@@ -97,7 +97,7 @@ impl FocusMoves {
 	/// topmost.
 	pub(super) fn apply(
 		mut self, nodes: &mut Nodes, root: NodeId, before: &EventTargets, after: &EventTargets,
-		window: &mut Window,
+		window: &mut Window, cx: &mut App,
 	) {
 		// The overlays that stay shown, and those that are shown and were not, with their order.
 		let mut stack = Vec::new();
@@ -140,8 +140,8 @@ impl FocusMoves {
 			}
 			if is_inside(window.focus_state().target(), id, before) {
 				match modal.return_to.as_ref().and_then(WeakFocusHandle::upgrade) {
-					Some(handle) => window.focus(&handle),
-					None => window.blur(),
+					Some(handle) => window.focus(&handle, cx),
+					None => window.blur(cx),
 				}
 			}
 		}
@@ -164,7 +164,7 @@ impl FocusMoves {
 					modal.return_to = shown.take();
 				} else {
 					modal.return_to = focus.target().cloned();
-					window.focus(&modal.handle);
+					window.focus(&modal.handle, cx);
 				}
 			}
 			stack.insert(index.unwrap_or(stack.len()), (order, id));

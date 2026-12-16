@@ -1,9 +1,9 @@
-// `BackgroundExecutor`, `ForegroundExecutor` and `Task` have the names, signatures and doc comments
+// `BackgroundExecutor`, `ForegroundExecutor`, `Task` and `TaskExt` have the names, signatures and doc comments
 // of gpui 0.2.2's, from `src/executor.rs`. How a task reaches the app thread, the thread pool and
 // the timers are written for this engine.
 
 use std::collections::BTreeMap;
-use std::fmt::{self, Debug, Formatter};
+use std::fmt::{self, Debug, Display, Formatter};
 use std::marker::PhantomData;
 use std::num::NonZero;
 use std::panic::Location;
@@ -238,15 +238,38 @@ impl<T> Task<T> {
 	}
 }
 
-impl<E, T> Task<Result<T, E>>
+/// Extension trait for `Task<Result<T, E>>` that adds `detach_and_log_err` with an `&App` context.
+///
+/// This trait is automatically implemented for all `Task<Result<T, E>>` types.
+pub trait TaskExt<T, E> {
+	/// Run the task to completion in the background and log any errors that occur.
+	fn detach_and_log_err(self, cx: &App);
+
+	/// Like [`Self::detach_and_log_err`], but uses `{:?}` formatting on failure so
+	/// [`anyhow::Error`] values emit their full backtrace. Prefer `detach_and_log_err` unless a
+	/// backtrace is wanted.
+	fn detach_and_log_err_with_backtrace(self, cx: &App);
+}
+
+impl<T, E> TaskExt<T, E> for Task<Result<T, E>>
 where
 	T: 'static,
-	E: 'static + Debug,
+	E: 'static + Display + Debug,
 {
-	/// Run the task to completion in the background and log any
-	/// errors that occur.
 	#[track_caller]
-	pub fn detach_and_log_err(self, cx: &App) {
+	fn detach_and_log_err(self, cx: &App) {
+		let location = Location::caller();
+		cx.foreground_executor()
+			.spawn(async move {
+				if let Err(error) = self.await {
+					log::error!("{location}: {error:#}");
+				}
+			})
+			.detach();
+	}
+
+	#[track_caller]
+	fn detach_and_log_err_with_backtrace(self, cx: &App) {
 		let location = Location::caller();
 		cx.foreground_executor()
 			.spawn(async move {
