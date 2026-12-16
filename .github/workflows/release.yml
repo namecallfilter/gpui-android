@@ -67,6 +67,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.REF }}
+      # ubuntu-26.04 defaults to JDK 25, which breaks AGP's Dokka javadoc task.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
       - working-directory: android
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
@@ -88,5 +93,5 @@ jobs:
           released() {
             curl -sfI "https://repo1.maven.org/maven2/io/github/namecallfilter/gpui/$1/$version/$1-$version.pom"
           }
-          released host || ./gradlew ":host:$TASK" ":video:$TASK" ":webview:$TASK"
-          released gradle-plugin || ./gradlew -p gradle-plugin "$TASK"
+          released host || ./gradlew --stacktrace ":host:$TASK" ":video:$TASK" ":webview:$TASK"
+          released gradle-plugin || ./gradlew --stacktrace -p gradle-plugin "$TASK"
