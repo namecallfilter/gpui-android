@@ -13,13 +13,12 @@ use gpui::{
 };
 use gpui_native_components::{ColorScheme, Colors, Theme, TypeStyleExt};
 
+#[gpui::native::main]
 fn main() {
 	Application::new().with_assets(Icons).run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 mod badges;
 mod bottom_sheets;

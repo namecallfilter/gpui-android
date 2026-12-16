@@ -21,7 +21,7 @@ use crate::native::{
 	self, Clipboard, ContentFiles, EventSender, Fonts, Host, HostRequest, KeyClaims, KeyId,
 };
 
-// SAFETY: `android_entry!` is what defines this symbol, as a safe function of this signature.
+// SAFETY: `#[gpui::native::main]` is what defines this symbol, as a safe function of this signature.
 unsafe extern "Rust" {
 	safe fn gpui_native_android_main();
 }
@@ -284,7 +284,7 @@ pub(super) fn start(vm: JavaVM, class: Global<JClass<'static>>) -> AppThread {
 				queue,
 			);
 			gpui_native_android_main();
-			panic!("the function given to `android_entry!` returned without running an app");
+			panic!("the function marked `#[gpui::native::main]` returned without running an app");
 		})
 		.expect("the process can start one more thread");
 	AppThread {

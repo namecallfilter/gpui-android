@@ -32,13 +32,12 @@ const RED: &str = "file:///android_asset/red.png";
 const GREEN: &str = "file:///android_asset/green.png";
 const BLUE: &str = "file:///android_asset/blue.png";
 
+#[gpui::native::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 /// The app's one screen.
 #[derive(Debug)]

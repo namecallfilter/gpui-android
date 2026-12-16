@@ -23,6 +23,7 @@ from urllib.request import urlopen
 CRATES = (
     "gpui-native-wire",
     "gpui-native-layout",
+    "gpui-native-macros",
     "gpui-native-core",
     "gpui-native-components",
     "gpui-native",

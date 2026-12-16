@@ -16,13 +16,12 @@ use gpui_native_components::{
 };
 use serde::{Deserialize, Serialize};
 
+#[gpui::native::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 const MESSAGES: u32 = 40;
 const CONTACTS: u32 = 5;

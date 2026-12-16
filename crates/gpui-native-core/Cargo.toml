@@ -153,6 +153,7 @@ derive_more = { workspace = true, features = ["add", "add_assign", "deref", "der
 futures-channel.workspace = true
 futures-core.workspace = true
 gpui-native-layout = { workspace = true, optional = true }
+gpui-native-macros.workspace = true
 gpui-native-wire.workspace = true
 gpui_macros.workspace = true
 http.workspace = true

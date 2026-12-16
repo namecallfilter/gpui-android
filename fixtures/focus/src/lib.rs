@@ -10,13 +10,12 @@ use gpui::{
 	WindowHandle, WindowOptions, div, rgb, white,
 };
 
+#[gpui::native::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 const NOTES: usize = 2;
 const FOCUSED: u32 = 0x6d_6f78;

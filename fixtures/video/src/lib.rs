@@ -16,13 +16,12 @@ use gpui::{
 use gpui_native_video::{Media, Playback, Player};
 use serde::de::DeserializeOwned;
 
+#[gpui::native::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 /// The width of the video while it is large, in dp, which with the padding around it fits a
 /// phone screen 320 dp wide.

@@ -17,13 +17,12 @@ use gpui::{
 	black, div, img, px, rgb, white,
 };
 
+#[gpui::native::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 /// The permission that the app asks for.
 pub const CONTACTS: &str = "android.permission.READ_CONTACTS";

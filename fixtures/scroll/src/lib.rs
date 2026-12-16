@@ -24,13 +24,12 @@ const CHIPS_SCROLLBAR: u32 = 0xf2_b8_b5;
 const ROWS_SCROLLBAR: u32 = 0x8a_b4_f8;
 const GLIDE: Duration = Duration::from_millis(500);
 
+#[gpui::native::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 /// The app's one screen.
 #[derive(Debug)]

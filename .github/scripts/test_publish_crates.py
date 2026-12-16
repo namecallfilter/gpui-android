@@ -68,7 +68,7 @@ class PublishCratesTest(unittest.TestCase):
         registry = FakeRegistry(burst=5)
         self.assertEqual(self.run_main(registry, "v0.1.0"), 0)
         self.assertEqual(registry.published, set(pc.CRATES))
-        self.assertEqual(len(registry.sleeps), 3)
+        self.assertEqual(len(registry.sleeps), 4)
         for seconds in registry.sleeps:
             self.assertAlmostEqual(seconds, 605, delta=5)
         self.assertEqual([arg for arg in registry.runs[-1] if arg in pc.CRATES], ["gpui-native-preview"])

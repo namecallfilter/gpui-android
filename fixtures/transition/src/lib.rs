@@ -33,13 +33,12 @@ impl AssetSource for Icons {
 	}
 }
 
+#[gpui::native::main]
 fn main() {
 	Application::new().with_assets(Icons).run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 const GRAY: u32 = 0xdd_dddd;
 const RED: u32 = 0xc0_3030;

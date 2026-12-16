@@ -831,6 +831,7 @@ dependencies = [
  "futures-core",
  "gpui-macros",
  "gpui-native-layout",
+ "gpui-native-macros",
  "gpui-native-wire",
  "gpui_collections",
  "gpui_refineable",
@@ -859,6 +860,10 @@ dependencies = [
  "taffy",
  "thiserror",
 ]
+
+[[package]]
+name = "gpui-native-macros"
+version = "0.1.0"
 
 [[package]]
 name = "gpui-native-preview"

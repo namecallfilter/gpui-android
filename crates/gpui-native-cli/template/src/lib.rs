@@ -7,13 +7,12 @@ use gpui::{
 	App, Application, ClickEvent, Result, Window, WindowHandle, WindowOptions, div, rgb, white,
 };
 
+#[gpui::native::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 /// The app's one screen.
 #[derive(Debug, Default)]

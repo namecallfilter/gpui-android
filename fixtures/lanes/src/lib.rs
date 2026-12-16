@@ -18,13 +18,12 @@ const CARD_GAP: f32 = 8.;
 const STRIP: f32 = 96.;
 const TILE_MARGIN: f32 = 4.;
 
+#[gpui::native::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 fn tile_height(index: usize) -> f32 {
 	const HEIGHTS: [f32; 4] = [40., 60., 80., 100.];

@@ -17,13 +17,12 @@ use gpui::{
 	canvas, div, linear_color_stop, linear_gradient, outline, point, px, rgb, size, white,
 };
 
+#[gpui::native::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 const RED: u32 = 0xff_0000;
 const BLUE: u32 = 0x00_00ff;

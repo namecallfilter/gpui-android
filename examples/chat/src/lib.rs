@@ -24,13 +24,12 @@ use crate::conversation::Conversation;
 use crate::inbox::Inbox;
 use crate::thread::Thread;
 
+#[gpui::native::main]
 fn main() {
 	Application::new().with_assets(MaterialSymbols).run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 /// A screen of the app.
 #[derive(Debug, Clone, PartialEq)]

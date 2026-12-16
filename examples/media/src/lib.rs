@@ -19,13 +19,12 @@ use gpui::{App, Application, Result, WindowHandle, WindowOptions};
 pub use crate::icons::Assets;
 pub use crate::root::Root;
 
+#[gpui::native::main]
 fn main() {
 	Application::new().with_assets(Assets).run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 /// Gives the app Material's expressive theme in the system's colors, and opens its window.
 ///

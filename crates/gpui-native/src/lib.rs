@@ -37,7 +37,7 @@
 //! ```
 //!
 //! The app's library is a `cdylib` whose `main` runs the [`Application`], and
-//! [`native::android_entry!`] names `main` as the entry point that the host calls:
+//! [`#[gpui::native::main]`](native::main) makes `main` the entry point that the host calls:
 //!
 //! ```no_run
 //! use gpui::prelude::*;
@@ -51,14 +51,13 @@
 //! 	}
 //! }
 //!
+//! #[gpui::native::main]
 //! fn main() {
 //! 	Application::new().run(|cx| {
 //! 		cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Hello))
 //! 			.expect("the app has no window yet");
 //! 	});
 //! }
-//!
-//! gpui::native::android_entry!(main);
 //! ```
 //!
 //! The repository's `examples/` has six standalone apps, and `fixtures/` a test app for each

@@ -15,13 +15,12 @@ pub const START: usize = 300;
 /// The post that the third button brings into full sight.
 pub const REVEALED: usize = 150;
 
+#[gpui::native::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 /// The app's one screen.
 #[derive(Debug)]
