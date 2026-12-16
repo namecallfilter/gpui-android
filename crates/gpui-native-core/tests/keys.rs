@@ -72,7 +72,7 @@ fn open(
 		cx.bind_keys(bindings);
 		cx.open_window(WindowOptions::default(), |window, cx| {
 			let handle = cx.focus_handle();
-			window.focus(&handle);
+			window.focus(&handle, cx);
 			cx.new(|_| Screen {
 				handle,
 				log: screen_log,

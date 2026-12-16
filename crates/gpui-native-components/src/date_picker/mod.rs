@@ -221,7 +221,8 @@ fn header(
 			.on_click(move |_, window, cx| {
 				state.update(cx, |state, cx| state.set_display_mode(other, window, cx));
 				if other == DisplayMode::Input {
-					window.focus(state.read(cx).input().read(cx).focus_handle());
+					let input = state.read(cx).input().read(cx).focus_handle().clone();
+					window.focus(&input, cx);
 				}
 			})
 	});

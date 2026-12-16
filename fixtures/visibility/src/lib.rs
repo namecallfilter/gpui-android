@@ -51,7 +51,7 @@ impl Render for Boxes {
 		});
 		let focus = cx.listener(|boxes: &mut Self, _: &ClickEvent, window, cx| {
 			boxes.focusings += 1;
-			boxes.middle.focus(window);
+			boxes.middle.focus(window, cx);
 			cx.notify();
 		});
 		let shown = if self.hidden { "hidden" } else { "shown" };

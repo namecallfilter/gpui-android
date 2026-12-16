@@ -87,8 +87,7 @@ impl AppMethods {
 				let value = value.and_then(|value| {
 					serde_json::to_string(&value).context("what the method returned has no JSON")
 				});
-				// With the app gone there is nobody left to answer for.
-				let _: anyhow::Result<()> = cx.update(|cx| {
+				cx.update(|cx| {
 					cx.methods.running.remove(&call);
 					cx.host_requests.answer(call, value);
 				});

@@ -92,12 +92,12 @@ impl Render for Mail {
 			.child(
 				item("Next stop")
 					.tab_stop(false)
-					.on_click(|_, window, _| window.focus_next()),
+					.on_click(|_, window, cx| window.focus_next(cx)),
 			)
 			.child(
 				item("Previous stop")
 					.tab_stop(false)
-					.on_click(|_, window, _| window.focus_prev()),
+					.on_click(|_, window, cx| window.focus_prev(cx)),
 			)
 			.child(
 				item("Say keys")

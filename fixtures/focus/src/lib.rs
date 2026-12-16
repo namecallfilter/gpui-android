@@ -46,10 +46,10 @@ impl Render for Form {
 		} else {
 			"inactive"
 		};
-		let focus_email = cx.listener(|form: &mut Self, _: &ClickEvent, window, _| {
-			form.fields[1].1.focus(window);
+		let focus_email = cx.listener(|form: &mut Self, _: &ClickEvent, window, cx| {
+			form.fields[1].1.focus(window, cx);
 		});
-		let clear_focus = cx.listener(|_: &mut Self, _: &ClickEvent, window, _| window.blur());
+		let clear_focus = cx.listener(|_: &mut Self, _: &ClickEvent, window, cx| window.blur(cx));
 		let lock_notes = cx.listener(|form: &mut Self, _: &ClickEvent, _, cx| {
 			form.notes_locked = !form.notes_locked;
 			cx.notify();

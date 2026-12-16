@@ -6,7 +6,7 @@ use gpui::native::{
 	AppCallId, AppExt, AppMethod, AttachmentId, HostEvent, HostMethod, HostRequest, RequestId,
 	TestApp,
 };
-use gpui::{App, Task};
+use gpui::{App, Task, TaskExt as _};
 use serde::{Deserialize, Serialize};
 
 const CALL: AppCallId = AppCallId(7);

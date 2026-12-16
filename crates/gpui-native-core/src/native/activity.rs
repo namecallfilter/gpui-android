@@ -95,13 +95,11 @@ fn observe<T: 'static>(
 	mut callback: impl FnMut(&mut T, &mut Window, &mut Context<T>) + 'static,
 ) -> Subscription {
 	let view = cx.weak_entity();
-	let (subscription, activate) = observers.insert(
+	observers.insert(
 		(),
 		Box::new(move |window, cx| {
 			view.update(cx, |view, cx| callback(view, window, cx))
 				.is_ok()
 		}),
-	);
-	activate();
-	subscription
+	)
 }

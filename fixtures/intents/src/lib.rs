@@ -156,7 +156,7 @@ impl Screen {
 	fn show_kept_after(call: HostCall<()>, cx: &mut Context<Self>) {
 		cx.spawn(async move |screen, cx| {
 			let kept = match call.await {
-				Ok(()) => cx.update(|cx| cx.call_host(&KeptContent))?.await,
+				Ok(()) => cx.update(|cx| cx.call_host(&KeptContent)).await,
 				Err(error) => Err(error),
 			};
 			screen.update(cx, |screen, cx| {

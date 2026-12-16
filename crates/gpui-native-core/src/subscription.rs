@@ -45,11 +45,17 @@ where
 		})))
 	}
 
-	/// Inserts a new [`Subscription`] for the given `emitter_key`. By default, subscriptions
-	/// are inert, meaning that they won't be listed when calling [`SubscriberSet::remove`] or
-	/// [`SubscriberSet::retain`]. This method returns a tuple of a [`Subscription`] and an
-	/// `impl FnOnce`, and you can use the latter to activate the [`Subscription`].
-	pub(crate) fn insert(
+	/// Inserts an immediately active subscription for the given emitter.
+	pub(crate) fn insert(&self, emitter_key: EmitterKey, callback: Callback) -> Subscription {
+		let (subscription, activate) = self.insert_pending(emitter_key, callback);
+		activate();
+		subscription
+	}
+
+	/// Inserts a pending subscription and returns its handle and activation function.
+	///
+	/// Pending callbacks are skipped by `retain` and excluded from `remove` until activated.
+	pub(crate) fn insert_pending(
 		&self, emitter_key: EmitterKey, callback: Callback,
 	) -> (Subscription, impl FnOnce() + use<EmitterKey, Callback>) {
 		let mut state = self.0.borrow_mut();
@@ -104,18 +110,19 @@ where
 	/// If the callback returns false, the subscriber is removed.
 	///
 	/// The set is not borrowed while `f` runs, so `f` can subscribe and can drop subscriptions,
-	/// that of the callback it was given among them.
+	/// that of the callback it was given among them. It is not called for what it subscribes.
 	pub(crate) fn retain<F>(&self, emitter: EmitterKey, mut f: F)
 	where
 		F: FnMut(&mut Callback) -> bool,
 	{
 		let mut next_subscriber_id = 0;
+		let end = self.0.borrow().next_subscriber_id;
 		loop {
 			let next = self
 				.0
 				.borrow_mut()
 				.subscribers
-				.range_mut((emitter, next_subscriber_id)..=(emitter, usize::MAX))
+				.range_mut((emitter, next_subscriber_id)..(emitter, end))
 				.filter(|(_, subscriber)| subscriber.active)
 				.find_map(|(&key, subscriber)| Some((key, subscriber.callback.take()?)));
 			let Some((key, mut callback)) = next else {
@@ -189,5 +196,50 @@ impl Drop for Subscription {
 impl Debug for Subscription {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
 		f.debug_struct("Subscription").finish()
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn a_callback_subscribed_while_the_set_is_told_is_first_called_the_next_time() {
+		let subscribers = SubscriberSet::new();
+		subscribers.insert(1, 10).detach();
+		let (second, activate_second) = subscribers.insert_pending(1, 20);
+		let mut called = Vec::new();
+
+		subscribers.retain(1, |callback| {
+			called.push(*callback);
+			subscribers.insert(1, 30).detach();
+			true
+		});
+		activate_second();
+		second.detach();
+
+		assert_eq!(called, [10]);
+		let left: Vec<i32> = subscribers.remove(1).into_iter().collect();
+		assert_eq!(left, [10, 20, 30]);
+	}
+
+	#[test]
+	fn activating_a_subscription_dropped_while_the_set_is_told_does_not_bring_it_back() {
+		let subscribers = SubscriberSet::new();
+		subscribers.insert(1, 10).detach();
+		let mut second = Some(subscribers.insert_pending(1, 20));
+		let mut called = Vec::new();
+
+		subscribers.retain(1, |callback| {
+			called.push(*callback);
+			let (subscription, activate) = second.take().expect("only the first is active");
+			drop(subscription);
+			activate();
+			true
+		});
+
+		assert_eq!(called, [10]);
+		let left: Vec<i32> = subscribers.remove(1).into_iter().collect();
+		assert_eq!(left, [10]);
 	}
 }

@@ -11,15 +11,15 @@ use crate::native::HostStream;
 /// # Examples
 ///
 /// ```
-/// use gpui::App;
 /// use gpui::native::{AppExt, MemoryTrim, MemoryTrims};
+/// use gpui::{App, TaskExt as _};
 ///
 /// fn trim_caches(cx: &App) {
 /// 	let mut trims = cx.open_host_stream(&MemoryTrims);
 /// 	cx.spawn(async move |cx| {
 /// 		while let Some(trim) = trims.next().await {
 /// 			if trim? >= MemoryTrim::Background {
-/// 				cx.update(|_cx| { /* Empty the caches. */ })?;
+/// 				cx.update(|_cx| { /* Empty the caches. */ });
 /// 			}
 /// 		}
 /// 		anyhow::Ok(())

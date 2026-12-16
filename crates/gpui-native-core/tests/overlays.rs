@@ -106,8 +106,8 @@ fn hide(page: &mut Page, _: &mut Window, cx: &mut Context<Page>) {
 	cx.notify();
 }
 
-fn focus_field(page: &mut Page, window: &mut Window, _: &mut Context<Page>) {
-	page.field.focus(window);
+fn focus_field(page: &mut Page, window: &mut Window, cx: &mut Context<Page>) {
+	page.field.focus(window, cx);
 }
 
 fn focus(node: NodeId) -> String {
@@ -340,7 +340,7 @@ fn an_element_focused_in_the_turn_that_shows_a_modal_overlay_keeps_focus() {
 
 	act(&mut app, &page, |page, window, cx| {
 		show(page, window, cx);
-		page.inner.focus(window);
+		page.inner.focus(window, cx);
 	});
 	let sent = batches(&mut app).concat();
 	assert!(sent.contains(&focus(INNER)), "{sent:?}");
@@ -510,7 +510,9 @@ fn a_modal_overlay_beneath_a_shown_one_that_goes_with_focus_in_it_leaves_focus_t
 	let page = open(&mut app, both);
 	act(&mut app, &page, focus_field);
 	act(&mut app, &page, show);
-	act(&mut app, &page, |page, window, _| page.inner.focus(window));
+	act(&mut app, &page, |page, window, cx| {
+		page.inner.focus(window, cx);
+	});
 	app.take_batches();
 
 	act(&mut app, &page, |page, _, cx| {
@@ -664,7 +666,7 @@ fn an_element_focused_in_the_upper_of_two_modal_overlays_shown_at_once_keeps_foc
 
 	act(&mut app, &page, |page, window, cx| {
 		show(page, window, cx);
-		page.inner.focus(window);
+		page.inner.focus(window, cx);
 	});
 	let sent = batches(&mut app).concat();
 	assert!(sent.contains(&focus(NodeId(9))), "{sent:?}");
@@ -702,7 +704,7 @@ fn closing_a_modal_menu_shown_with_its_dialog_gives_focus_to_the_dialog() {
 	act(&mut app, &page, focus_field);
 	act(&mut app, &page, |page, window, cx| {
 		show(page, window, cx);
-		page.inner.focus(window);
+		page.inner.focus(window, cx);
 	});
 	assert_eq!(focused(&mut app, &page), "inner");
 	app.take_batches();
@@ -739,7 +741,7 @@ fn a_modal_overlay_that_replaces_another_with_an_element_in_it_focused_gives_foc
 
 	act(&mut app, &page, |page, window, cx| {
 		page.build = second;
-		page.inner.focus(window);
+		page.inner.focus(window, cx);
 		cx.notify();
 	});
 	assert_eq!(focused(&mut app, &page), "inner");

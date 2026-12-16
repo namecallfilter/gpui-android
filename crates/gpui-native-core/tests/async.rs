@@ -68,16 +68,16 @@ fn a_spawned_future_reaches_the_app_after_it_has_waited() {
 	let task = app.update(|cx| {
 		cx.spawn(async move |cx| {
 			let sent = receiver.await.expect("the test sends a value");
-			let made = cx.new(|_| sent)?;
-			let sum = made.read_with(cx, |made, _| *made)? + kept.read_with(cx, |kept, _| *kept)?;
-			kept.update(cx, |kept, _| *kept = sum)?;
+			let made = cx.new(|_| sent);
+			let sum = made.read_with(cx, |made, _| *made) + kept.read_with(cx, |kept, _| *kept);
+			kept.update(cx, |kept, _| *kept = sum);
 			let doubled = cx.spawn(async move |cx| cx.update(|cx| *kept.read(cx) * 2));
 			doubled.await
 		})
 	});
 	sender.send(2).expect("the future is waiting");
 
-	assert_eq!(app.block_on(task).expect("the app is alive"), 6);
+	assert_eq!(app.block_on(task), 6);
 }
 
 #[test]
@@ -105,18 +105,18 @@ fn what_a_future_changes_is_flushed_and_rendered_when_its_turn_ends() {
 		let renders = Rc::clone(&renders);
 		let observed = Rc::clone(&observed);
 		cx.spawn(async move |cx| {
-			woken.await?;
+			woken.await.expect("the test wakes the future");
 			for _ in 0..2 {
 				counter.update(cx, |counter, cx| {
 					counter.count += 1;
 					cx.notify();
-				})?;
+				});
 			}
-			anyhow::Ok((observed.get(), renders.get()))
+			(observed.get(), renders.get())
 		})
 	});
 	sender.send(()).expect("the future is waiting");
-	let in_the_turn = app.block_on(task).expect("the app is alive");
+	let in_the_turn = app.block_on(task);
 
 	assert_eq!(
 		in_the_turn,
@@ -131,52 +131,25 @@ fn what_a_future_changes_is_flushed_and_rendered_when_its_turn_ends() {
 }
 
 #[test]
-fn an_async_app_that_outlives_the_app_returns_errors() {
+#[should_panic(expected = "app was released before async operation completed")]
+fn an_async_app_that_outlives_the_app_panics() {
 	let mut app = TestApp::new();
-	let (mut cx, entity, emitter) =
-		app.update(|cx| (cx.to_async(), cx.new(|_| 1_u32), cx.new(|_| Emitter)));
+	let cx = app.update(|cx| cx.to_async());
 	drop(app);
 
-	let subscribed = cx.subscribe(&emitter, |_, _: &Changed, _| ());
-	let results = [
-		("update", cx.update(|_| ()).is_err()),
-		("new", cx.new(|_| ()).is_err()),
-		("update_entity", entity.update(&mut cx, |_, _| ()).is_err()),
-		("read_entity", entity.read_with(&cx, |_, _| ()).is_err()),
-		("refresh", cx.refresh().is_err()),
-		("subscribe", subscribed.is_err()),
-		("has_global", cx.has_global::<Volume>().is_err()),
-		("read_global", cx.read_global(|_: &Volume, _| ()).is_err()),
-		(
-			"try_read_global",
-			cx.try_read_global(|_: &Volume, _| ()).is_none(),
-		),
-		(
-			"try_read_default_global",
-			cx.try_read_default_global(|_: &Volume, _| ()).is_err(),
-		),
-		(
-			"update_global",
-			cx.update_global(|_: &mut Volume, _| ()).is_err(),
-		),
-	];
-	assert_eq!(
-		results,
-		[
-			("update", true),
-			("new", true),
-			("update_entity", true),
-			("read_entity", true),
-			("refresh", true),
-			("subscribe", true),
-			("has_global", true),
-			("read_global", true),
-			("try_read_global", true),
-			("try_read_default_global", true),
-			("update_global", true)
-		],
-		"each method that reaches the app says whether it returned an error"
-	);
+	cx.update(|_| ());
+}
+
+#[test]
+fn a_weak_handle_returns_an_error_through_an_async_app_that_outlives_the_app() {
+	let mut app = TestApp::new();
+	let (mut cx, entity) = app.update(|cx| (cx.to_async(), cx.new(|_| 1_u32)));
+	let weak = entity.downgrade();
+	drop(app);
+
+	let updated = weak.update(&mut cx, |_, _| ());
+	let read = weak.read_with(&cx, |_, _| ());
+	assert_eq!((updated.is_err(), read.is_err()), (true, true));
 }
 
 #[test]
@@ -187,7 +160,7 @@ fn an_update_inside_an_update_panics() {
 	app.update(|cx| {
 		cx.spawn(async move |cx| {
 			let clone = cx.clone();
-			cx.update(|_| clone.update(|_| ()))
+			cx.update(|_| clone.update(|_| ()));
 		})
 		.detach();
 	});
@@ -201,7 +174,7 @@ fn a_read_through_an_async_app_inside_a_callback_that_has_the_app_panics() {
 	app.update(|cx| {
 		let entity = cx.new(|_| 1_u32);
 		let async_cx = cx.to_async();
-		let _: gpui::Result<u32> = entity.read_with(&async_cx, |count, _| *count);
+		entity.read_with(&async_cx, |count, _| *count);
 	});
 }
 
@@ -212,18 +185,18 @@ fn a_future_reads_a_global_as_the_app_has_it() {
 
 	let task = app.update(|cx| {
 		cx.spawn(async move |cx| {
-			anyhow::Ok((
-				cx.has_global::<Volume>()?,
-				cx.has_global::<Muted>()?,
-				cx.read_global(|volume: &Volume, cx| (volume.0, cx.has_global::<Muted>()))?,
+			(
+				cx.has_global::<Volume>(),
+				cx.has_global::<Muted>(),
+				cx.read_global(|volume: &Volume, cx| (volume.0, cx.has_global::<Muted>())),
 				cx.try_read_global(|volume: &Volume, _| volume.0),
 				cx.try_read_global(|muted: &Muted, _| muted.0),
-			))
+			)
 		})
 	});
 
 	assert_eq!(
-		app.block_on(task).expect("the app is alive"),
+		app.block_on(task),
 		(true, false, (3, false), Some(3), None),
 		"whether each global is assigned, the one that is as it is read with the app at hand, \
 		 and what a read that can find none returns for each"
@@ -241,10 +214,10 @@ fn a_global_is_read_through_an_async_app_inside_a_read() {
 	let inner = cx.clone();
 	let read = cx.read_global(|volume: &Volume, _| {
 		let again = inner.try_read_global(|volume: &Volume, _| volume.0);
-		(volume.0, again, inner.has_global::<Muted>().ok())
+		(volume.0, again, inner.has_global::<Muted>())
 	});
 
-	assert_eq!(read.expect("the app is alive"), (3, Some(3), Some(false)));
+	assert_eq!(read, (3, Some(3), false));
 }
 
 #[test]
@@ -253,7 +226,7 @@ fn reading_a_global_that_was_never_set_through_an_async_app_panics() {
 	let mut app = TestApp::new();
 	let cx = app.update(|cx| cx.to_async());
 
-	let _: gpui::Result<u32> = cx.read_global(|volume: &Volume, _| volume.0);
+	cx.read_global(|volume: &Volume, _| volume.0);
 }
 
 #[test]
@@ -273,12 +246,12 @@ fn a_future_updates_a_global_and_its_observers_are_told_when_the_turn_ends() {
 			let returned = cx.update_global(|volume: &mut Volume, cx| {
 				volume.0 += 1;
 				(volume.0, cx.has_global::<Volume>())
-			})?;
-			let read = cx.read_global(|volume: &Volume, _| volume.0)?;
-			anyhow::Ok((returned, read, observed.get()))
+			});
+			let read = cx.read_global(|volume: &Volume, _| volume.0);
+			(returned, read, observed.get())
 		})
 	});
-	let in_the_turn = app.block_on(task).expect("the app is alive");
+	let in_the_turn = app.block_on(task);
 
 	assert_eq!(
 		in_the_turn,
@@ -306,17 +279,15 @@ fn reading_a_default_global_through_an_async_app_assigns_the_default_only_to_one
 
 	let task = app.update(|cx| {
 		cx.spawn(async move |cx| {
-			anyhow::Ok((
-				cx.try_read_default_global(|volume: &Volume, _| volume.0)?,
-				cx.try_read_default_global(|muted: &Muted, cx| {
-					(muted.0, cx.has_global::<Muted>())
-				})?,
-			))
+			(
+				cx.read_default_global(|volume: &Volume, _| volume.0),
+				cx.read_default_global(|muted: &Muted, cx| (muted.0, cx.has_global::<Muted>())),
+			)
 		})
 	});
 
 	assert_eq!(
-		app.block_on(task).expect("the app is alive"),
+		app.block_on(task),
 		(3, (false, true)),
 		"the global that was set keeps its value, and the other is read as its default, which \
 		 the app then has"
@@ -340,12 +311,12 @@ fn a_subscription_made_through_an_async_app_is_told_of_events_until_it_is_droppe
 		cx.spawn(async move |cx| {
 			let subscription = cx.subscribe(&emitter, move |_, changed: &Changed, _| {
 				heard.borrow_mut().push(changed.0);
-			})?;
-			emitter.update(cx, |_, cx| cx.emit(Changed(1)))?;
-			anyhow::Ok(subscription)
+			});
+			emitter.update(cx, |_, cx| cx.emit(Changed(1)));
+			subscription
 		})
 	});
-	let subscription = app.block_on(task).expect("the app is alive");
+	let subscription = app.block_on(task);
 	app.update(|cx| emitter.update(cx, |_, cx| cx.emit(Changed(2))));
 	drop(subscription);
 	app.update(|cx| emitter.update(cx, |_, cx| cx.emit(Changed(3))));
@@ -405,7 +376,7 @@ fn the_callback_of_on_drop_is_not_run_once_its_entity_is_released_or_the_app_is_
 
 	let of_released = cx.on_drop(&released.downgrade(), log("the entity is released"));
 	drop(released);
-	drop(of_released);
+	app.update(|_| drop(of_released));
 	let of_kept = cx.on_drop(&kept.downgrade(), log("the app is gone"));
 	drop(app);
 	drop(of_kept);
@@ -444,11 +415,11 @@ fn a_refresh_renders_every_view_again_when_the_turn_ends_and_tells_no_observer()
 		let frame_renders = Rc::clone(&frame_renders);
 		let counter_renders = Rc::clone(&counter_renders);
 		cx.spawn(async move |cx| {
-			cx.refresh()?;
-			anyhow::Ok((frame_renders.get(), counter_renders.get()))
+			cx.refresh();
+			(frame_renders.get(), counter_renders.get())
 		})
 	});
-	let in_the_turn = app.block_on(task).expect("the app is alive");
+	let in_the_turn = app.block_on(task);
 
 	assert_eq!(in_the_turn, before, "a refresh renders nothing by itself");
 	assert_eq!(

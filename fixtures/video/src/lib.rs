@@ -271,9 +271,11 @@ impl Render for Video {
 					.p(px(12.))
 					.bg(rgb(0x58_65f2))
 					.child("Focus caption")
-					.on_click(cx.listener(|video: &mut Video, _: &ClickEvent, window, _| {
-						video.caption.focus(window);
-					})),
+					.on_click(
+						cx.listener(|video: &mut Video, _: &ClickEvent, window, cx| {
+							video.caption.focus(window, cx);
+						}),
+					),
 			)
 			.child(self.player_buttons(cx))
 			.child(button(cx, "reopen", "Reopen at 1 s", Self::reopen))

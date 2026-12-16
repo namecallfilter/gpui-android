@@ -123,8 +123,8 @@ impl FocusHandle {
 	/// Moves the focus to the element associated with this handle.
 	///
 	/// See [`Window::focus`].
-	pub fn focus(&self, window: &mut Window) {
-		window.focus(self);
+	pub fn focus(&self, window: &mut Window, cx: &mut App) {
+		window.focus(self, cx);
 	}
 
 	/// Obtains whether the element associated with this handle is currently focused.
@@ -167,6 +167,13 @@ impl FocusHandle {
 		window
 			.focus_state()
 			.contains(&self.downgrade(), &other.downgrade())
+	}
+
+	/// Obtains whether the element associated with this handle is part of the most recently
+	/// rendered frame.
+	#[must_use]
+	pub fn is_rendered(&self, window: &Window) -> bool {
+		window.focus_state().is_rendered(&self.downgrade())
 	}
 }
 
@@ -278,6 +285,13 @@ impl WindowFocus {
 			next = rendered[at].parent;
 		}
 		false
+	}
+
+	/// Whether an element tracked the handle when the window was last rendered.
+	pub(crate) fn is_rendered(&self, handle: &WeakFocusHandle) -> bool {
+		self.rendered
+			.iter()
+			.any(|focusable| focusable.handle == *handle)
 	}
 
 	pub(crate) fn is_active(&self) -> bool {

@@ -198,9 +198,9 @@ impl Settings {
 			let input = settings.name.state.read(cx).focus_handle().clone();
 			let editing = !input.is_focused(window);
 			if editing {
-				input.focus(window);
+				input.focus(window, cx);
 			} else {
-				window.blur();
+				window.blur(cx);
 			}
 			let editing = if editing { "on" } else { "off" };
 			settings.status = format!("Editing name {editing}").into();

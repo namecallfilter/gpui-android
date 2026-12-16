@@ -71,11 +71,11 @@ impl HostMethod for DeleteNotificationChannel<'_> {
 /// # Examples
 ///
 /// ```
-/// use gpui::App;
 /// use gpui::native::{
 /// 	AppExt, CreateNotificationChannel, NotificationImportance, NotificationStatus,
 /// 	PostNotification,
 /// };
+/// use gpui::{App, TaskExt as _};
 ///
 /// fn message_received(cx: &App) {
 /// 	let channel = cx.call_host(&CreateNotificationChannel {

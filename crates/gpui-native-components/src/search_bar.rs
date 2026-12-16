@@ -186,7 +186,7 @@ impl RenderOnce for SearchBar {
 			mem::replace(&mut coupling.expanded, expanded)
 		});
 		if was_expanded && !expanded && field.is_focused(window) {
-			window.blur();
+			window.blur(cx);
 		}
 
 		let theme = Theme::global(cx);

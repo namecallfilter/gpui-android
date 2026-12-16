@@ -5,7 +5,7 @@ use gpui::native::{
 	AppExt, CreateNotificationChannel, Intents, NotificationImportance, NotificationStatus,
 	PostNotification, RequestPermissions,
 };
-use gpui::{App, Entity, Result, Task, WeakEntity};
+use gpui::{App, Entity, Result, Task, TaskExt as _, WeakEntity};
 
 use crate::Screen;
 use crate::conversation::{Body, Conversation, ConversationId};
@@ -84,7 +84,7 @@ pub fn simulate(
 				text,
 				link: Some(&link(id)),
 			})
-		})?;
+		});
 		Ok(posted.await?)
 	})
 }

@@ -91,8 +91,8 @@ impl<'app, T: 'static> Context<'app, T> {
 	/// Observe another entity for changes to its state, as tracked by [`Context::notify`].
 	///
 	/// The callback is given the app's window, as the effects of a turn are flushed once its
-	/// listeners have returned. If the window is not there then, the callback is not called and
-	/// the subscription ends, as in GPUI.
+	/// listeners have returned. If the window is not there then, the callback is not called for
+	/// that change.
 	pub fn observe_in<V2>(
 		&mut self, observed: &Entity<V2>, _window: &mut Window,
 		mut on_notify: impl FnMut(&mut T, Entity<V2>, &mut Window, &mut Context<T>) + 'static,
@@ -102,15 +102,15 @@ impl<'app, T: 'static> Context<'app, T> {
 	{
 		let this = self.weak_entity();
 		self.app.observe_internal(observed, move |observed, cx| {
+			let Some(this) = this.upgrade() else {
+				return false;
+			};
 			cx.with_presentation(|presentation, cx| {
-				this.upgrade().is_some_and(|this| {
-					this.update(cx, |this, cx| {
-						on_notify(this, observed, presentation.window_mut(), cx);
-					});
-					true
-				})
-			})
-			.unwrap_or(false)
+				this.update(cx, |this, cx| {
+					on_notify(this, observed, presentation.window_mut(), cx);
+				});
+			});
+			true
 		})
 	}
 
@@ -149,7 +149,7 @@ impl<'app, T: 'static> Context<'app, T> {
 	/// The callback is invoked with a reference to the current view, a handle to the emitting
 	/// entity, the event, the app's window and the context for the entity, as the effects of a
 	/// turn are flushed once its listeners have returned. If the window is not there then, the
-	/// callback is not called and the subscription ends, as in GPUI.
+	/// callback is not called for that event.
 	pub fn subscribe_in<Emitter, Evt>(
 		&mut self, emitter: &Entity<Emitter>, _window: &Window,
 		mut on_event: impl FnMut(&mut T, &Entity<Emitter>, &Evt, &mut Window, &mut Context<T>) + 'static,
@@ -161,15 +161,15 @@ impl<'app, T: 'static> Context<'app, T> {
 		let this = self.weak_entity();
 		self.app
 			.subscribe_internal(emitter, move |emitter, event, cx| {
+				let Some(this) = this.upgrade() else {
+					return false;
+				};
 				cx.with_presentation(|presentation, cx| {
-					this.upgrade().is_some_and(|this| {
-						this.update(cx, |this, cx| {
-							on_event(this, &emitter, event, presentation.window_mut(), cx);
-						});
-						true
-					})
-				})
-				.unwrap_or(false)
+					this.update(cx, |this, cx| {
+						on_event(this, &emitter, event, presentation.window_mut(), cx);
+					});
+				});
+				true
 			})
 	}
 
@@ -214,7 +214,7 @@ impl<'app, T: 'static> Context<'app, T> {
 		&mut self, mut f: impl FnMut(&mut T, &mut Context<T>) + 'static,
 	) -> Subscription {
 		let this = self.weak_entity();
-		let (subscription, activate) = self.app.global_observers.insert(
+		let (subscription, activate) = self.app.global_observers.insert_pending(
 			TypeId::of::<G>(),
 			Box::new(move |cx| {
 				if let Some(this) = this.upgrade() {
@@ -237,15 +237,13 @@ impl<'app, T: 'static> Context<'app, T> {
 		mut callback: impl FnMut(&mut T, &mut Window, &mut Context<T>) + 'static,
 	) -> Subscription {
 		let view = self.weak_entity();
-		let (subscription, activate) = window.focus_state().activation_observers().insert(
+		window.focus_state().activation_observers().insert(
 			(),
 			Box::new(move |window, cx| {
 				view.update(cx, |view, cx| callback(view, window, cx))
 					.is_ok()
 			}),
-		);
-		activate();
-		subscription
+		)
 	}
 
 	/// Register a callback to be invoked when the window's appearance changes.
@@ -256,15 +254,13 @@ impl<'app, T: 'static> Context<'app, T> {
 		mut callback: impl FnMut(&mut T, &mut Window, &mut Context<T>) + 'static,
 	) -> Subscription {
 		let view = self.weak_entity();
-		let (subscription, activate) = window.appearance_observers().insert(
+		window.appearance_observers().insert(
 			(),
 			Box::new(move |window, cx| {
 				view.update(cx, |view, cx| callback(view, window, cx))
 					.is_ok()
 			}),
-		);
-		activate();
-		subscription
+		)
 	}
 
 	/// Register a listener to be called when the given focus handle receives focus.
@@ -279,7 +275,7 @@ impl<'app, T: 'static> Context<'app, T> {
 	) -> Subscription {
 		let view = self.weak_entity();
 		let handle = handle.downgrade();
-		let (subscription, activate) = window.focus_state().listeners().insert(
+		let (subscription, activate) = window.focus_state().listeners().insert_pending(
 			(),
 			Box::new(move |event: &FocusEvent, window, cx| {
 				view.update(cx, |view, cx| {
@@ -308,7 +304,7 @@ impl<'app, T: 'static> Context<'app, T> {
 	) -> Subscription {
 		let view = self.weak_entity();
 		let handle = handle.downgrade();
-		let (subscription, activate) = window.focus_state().listeners().insert(
+		let (subscription, activate) = window.focus_state().listeners().insert_pending(
 			(),
 			Box::new(move |event: &FocusEvent, window, cx| {
 				view.update(cx, |view, cx| {
@@ -398,8 +394,6 @@ impl<'app, T: 'static> Context<'app, T> {
 }
 
 impl<T> AppContext for Context<'_, T> {
-	type Result<U> = U;
-
 	fn new<U: 'static>(&mut self, build_entity: impl FnOnce(&mut Context<U>) -> U) -> Entity<U> {
 		self.app.new(build_entity)
 	}

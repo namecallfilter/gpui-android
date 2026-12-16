@@ -129,13 +129,13 @@ impl Inbox {
 }
 
 async fn check(inbox: Entity<Inbox>, cx: &mut AsyncApp) -> Result<i32> {
-	inbox.update(cx, |inbox, cx| inbox.show_check("Checking", cx))?;
+	inbox.update(cx, |inbox, cx| inbox.show_check("Checking", cx));
 	let stopped = cx.on_drop(&inbox.downgrade(), |inbox, cx| {
 		inbox.show_check("Check stopped", cx);
 	});
 	cx.background_executor().timer(CHECK).await;
 	stopped.abort();
-	inbox.update(cx, |inbox, cx| inbox.show_check("Checked", cx))?;
+	inbox.update(cx, |inbox, cx| inbox.show_check("Checked", cx));
 	receive(inbox, "Found by a check".to_owned(), None, cx).await
 }
 
@@ -147,7 +147,7 @@ async fn receive(
 		inbox.last = format!("{text}: not posted yet").into();
 		cx.notify();
 		inbox.count
-	})?;
+	});
 	let post = cx.update(|cx| {
 		cx.call_host(&PostNotification {
 			id: count,
@@ -156,7 +156,7 @@ async fn receive(
 			text: &text,
 			link: link.as_deref(),
 		})
-	})?;
+	});
 	let posted = match post.await? {
 		NotificationStatus::Posted => "posted",
 		NotificationStatus::Blocked => "not allowed to post",
@@ -164,7 +164,7 @@ async fn receive(
 	inbox.update(cx, |inbox, cx| {
 		inbox.last = format!("{text}: {posted}").into();
 		cx.notify();
-	})?;
+	});
 	Ok(count)
 }
 

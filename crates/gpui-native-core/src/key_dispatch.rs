@@ -145,8 +145,7 @@ pub(crate) fn key_down(key: OfferedKey, presentation: &mut Presentation, cx: &mu
 		if pending {
 			let timer = cx.spawn(async move |cx| {
 				cx.background_executor().timer(PENDING).await;
-				cx.update(App::flush_pending_keys)
-					.expect("the app runs the task");
+				cx.update(App::flush_pending_keys);
 			});
 			cx.keys.pending = Some(PendingKeys {
 				keys,

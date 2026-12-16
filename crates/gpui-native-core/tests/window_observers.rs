@@ -47,7 +47,7 @@ impl Watch {
 			watch
 				.log
 				.push(format!("notified {}", counter.read(cx).count));
-			window.focus(&watch.focus);
+			window.focus(&watch.focus, cx);
 		})
 		.detach();
 		cx.subscribe_in(&counter, window, |watch, _, changed: &Changed, _, _| {
