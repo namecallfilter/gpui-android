@@ -22,8 +22,8 @@ use crate::native::{
 	DrivenValue, ListElement, ListLayout, ListStateExt, NamedValues, RefreshEvent, ReorderEvent,
 };
 use crate::{
-	AnyElement, App, Element, ElementId, Entity, Interactivity, IntoElement, Pixels,
-	StyleRefinement, Styled, Window,
+	AnyElement, App, Element, ElementId, Entity, Interactivity, Pixels, StyleRefinement, Styled,
+	Window,
 };
 
 /// Construct a new list element.
@@ -144,14 +144,6 @@ impl Element for List {
 			render: self.render_items,
 			layout: self.layout,
 		}))
-	}
-}
-
-impl IntoElement for List {
-	type Element = Self;
-
-	fn into_element(self) -> Self::Element {
-		self
 	}
 }
 

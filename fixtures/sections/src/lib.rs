@@ -125,7 +125,7 @@ impl Render for Sections {
 					.track_scroll(self.items.clone())
 					.lanes(self.lanes)
 					.sticky_headers((0..SECTIONS).map(header))
-					.flex_grow(),
+					.flex_grow_1(),
 			)
 	}
 }

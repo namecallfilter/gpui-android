@@ -93,27 +93,11 @@ impl Element for AnyView {
 	}
 }
 
-impl IntoElement for AnyView {
-	type Element = Self;
-
-	fn into_element(self) -> Self::Element {
-		self
-	}
-}
-
 impl<V: Render> Sealed for Entity<V> {}
 
 impl<V: Render> Element for Entity<V> {
 	fn into_any(self) -> AnyElement {
 		AnyView::from(self).into_any()
-	}
-}
-
-impl<V: Render> IntoElement for Entity<V> {
-	type Element = Self;
-
-	fn into_element(self) -> Self::Element {
-		self
 	}
 }
 

@@ -105,7 +105,7 @@ impl Render for Tasks {
 				list(self.list.clone(), tasks)
 					.animated()
 					.on_reorder(reorder)
-					.flex_grow(),
+					.flex_grow_1(),
 			)
 	}
 }

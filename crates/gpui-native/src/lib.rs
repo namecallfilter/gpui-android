@@ -84,7 +84,10 @@
 //!   and the tab order, animations, assets, and the tasks and timers of the two executors have
 //!   GPUI's names and signatures.
 //! - **Accepted, with no effect yet:** every [`Styled`] method compiles and is stored in the
-//!   style, but the host is sent only the parts of a style that it lays out or draws.
+//!   style, but the host is sent only the parts of a style that it lays out or draws. It is sent
+//!   no inset shadow, cuts a text that has `text_ellipsis_start` or `text_ellipsis_middle` at its
+//!   end, and lays out a grid's tracks as `grid_cols` and `grid_rows` do whatever their minimum
+//!   size.
 //! - **Different:** an element becomes an Android view, not painted quads, so there is no
 //!   `paint` or `Scene`, and [`canvas`] (or [`native::driven_canvas`]) is the only custom drawing.
 //!   [`Element`] is sealed: an app composes with [`RenderOnce`] and views rather than writing an

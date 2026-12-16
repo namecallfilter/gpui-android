@@ -270,7 +270,7 @@ impl Button {
 		let container = div()
 			.id(self.id.clone())
 			.flex()
-			.flex_grow()
+			.flex_grow_1()
 			.min_w(px(0.))
 			.items_center()
 			.justify_center()

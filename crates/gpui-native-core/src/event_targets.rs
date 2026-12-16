@@ -1,8 +1,9 @@
 use std::iter;
 use std::rc::Rc;
 
-use collections::{FxHashMap, IndexMap};
 use gpui_native_wire::{NodeId, PointerEvents};
+use gpui_util::collections::{FxBuildHasher, FxHashMap};
+use indexmap::IndexMap;
 
 use crate::focus::Focusable;
 use crate::listeners::{ElementListener, KeyListeners, Listeners};
@@ -21,7 +22,7 @@ use crate::{KeyContext, WeakFocusHandle};
 /// The targets are kept in the order they were inserted, which is the order their views are
 /// painted: an element before those in it and those after it.
 #[derive(Debug, Default)]
-pub(crate) struct EventTargets(IndexMap<NodeId, Entry>);
+pub(crate) struct EventTargets(IndexMap<NodeId, Entry, FxBuildHasher>);
 
 #[derive(Debug)]
 struct Entry {

@@ -19,10 +19,9 @@ use crate::native::{
 use crate::node_props::{Focus, GroupFeedback, Press};
 use crate::tab_order::TabPlace;
 use crate::{
-	Action, AnyElement, App, ClickEvent, Element, ElementId, Entity, FocusHandle, IntoElement,
-	KeyContext, KeyDownEvent, KeyUpEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
-	MouseUpEvent, Overflow, ParentElement, Pixels, Point, SharedString, StyleRefinement, Styled,
-	Window, point, px,
+	Action, AnyElement, App, ClickEvent, Element, ElementId, Entity, FocusHandle, KeyContext,
+	KeyDownEvent, KeyUpEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow,
+	ParentElement, Pixels, Point, SharedString, StyleRefinement, Styled, Window, point, px,
 };
 
 /// Construct a new [`Div`] element.
@@ -647,14 +646,6 @@ impl Element for Div {
 	}
 }
 
-impl IntoElement for Div {
-	type Element = Self;
-
-	fn into_element(self) -> Self::Element {
-		self
-	}
-}
-
 /// A wrapper around an element, produced after assigning an `ElementId`.
 #[derive(Debug)]
 pub struct Stateful<E> {
@@ -691,14 +682,6 @@ impl<E> Sealed for Stateful<E> {}
 impl<E: Element> Element for Stateful<E> {
 	fn into_any(self) -> AnyElement {
 		self.element.into_any()
-	}
-}
-
-impl<E: Element> IntoElement for Stateful<E> {
-	type Element = Self;
-
-	fn into_element(self) -> Self::Element {
-		self
 	}
 }
 

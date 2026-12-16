@@ -6,10 +6,10 @@ use std::mem;
 use std::panic::Location;
 use std::time::Duration;
 
-use collections::FxHashSet;
 pub(crate) use element_states::ElementStates;
 use element_states::RenderingView;
 use gpui_native_wire::{self as wire, BatchWriter, DisplayListBuf, Header, NodeId};
+use gpui_util::collections::FxHashSet;
 
 use crate::app::RenderState;
 use crate::elements::{AnimationState, RenderAnimation};

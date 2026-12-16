@@ -33,16 +33,13 @@ impl InheritedText {
 		let color_binding = bindings
 			.iter()
 			.find(|binding| binding.prop() == PropId::TextColor);
-		let gives_color = style.text.as_ref().is_some_and(|text| text.color.is_some())
-			|| color_transition.is_some()
-			|| color_binding.is_some();
-		if style.text.is_none() && !gives_color {
+		let gives_color =
+			style.text.color.is_some() || color_transition.is_some() || color_binding.is_some();
+		if !style.text.is_some() && !gives_color {
 			return None;
 		}
 		let mut text = self.clone();
-		if let Some(refinement) = &style.text {
-			text.style.refine(refinement);
-		}
+		text.style.refine(&style.text);
 		if gives_color {
 			text.color_transition = color_transition;
 			text.color_binding = color_binding.cloned();

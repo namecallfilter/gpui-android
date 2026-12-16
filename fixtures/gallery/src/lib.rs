@@ -273,7 +273,7 @@ impl Render for Gallery {
 			.child(
 				div()
 					.id(("body", self.chosen))
-					.flex_grow()
+					.flex_grow_1()
 					.overflow_y_scroll()
 					.child(self.shown.clone()),
 			)

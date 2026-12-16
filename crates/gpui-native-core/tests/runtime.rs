@@ -183,7 +183,7 @@ fn a_new_node_sends_only_props_that_differ_from_the_default_style() {
 				.block()
 				.flex_row()
 				.w_auto()
-				.flex_grow()
+				.flex_grow_1()
 				.into_any_element()
 		},
 	});
@@ -799,23 +799,20 @@ fn a_notify_during_a_component_render_does_not_render_again() {
 }
 
 #[test]
-fn an_empty_element_is_a_node_with_the_default_style() {
+fn an_empty_element_takes_its_place_among_its_siblings_and_no_room() {
 	let mut app = TestApp::new();
 	open(&mut app, Screen {
 		build: || div().child(Empty).child("a").into_any_element(),
 	});
-	assert_eq!(
-		ops(&mut app),
-		[
-			"Create { node: NodeId(0), kind: Container }",
-			"Create { node: NodeId(1), kind: Container }",
-			"Create { node: NodeId(2), kind: Text }",
-			"SetProps { node: NodeId(2), props: [Set(Text(\"a\"))] }",
-			"SetChildren { node: NodeId(0), children: [NodeId(1), NodeId(2)] }",
-			"SetRoot { node: NodeId(0) }",
-		],
-		"the empty element takes its place among its siblings"
-	);
+	assert_eq!(ops(&mut app), [
+		"Create { node: NodeId(0), kind: Container }",
+		"Create { node: NodeId(1), kind: Container }",
+		"SetProps { node: NodeId(1), props: [Set(Display(None))] }",
+		"Create { node: NodeId(2), kind: Text }",
+		"SetProps { node: NodeId(2), props: [Set(Text(\"a\"))] }",
+		"SetChildren { node: NodeId(0), children: [NodeId(1), NodeId(2)] }",
+		"SetRoot { node: NodeId(0) }",
+	]);
 }
 
 #[test]
@@ -827,6 +824,7 @@ fn the_render_derive_renders_the_empty_element() {
 	open(&mut app, Blank);
 	assert_eq!(ops(&mut app), [
 		"Create { node: NodeId(0), kind: Container }",
+		"SetProps { node: NodeId(0), props: [Set(Display(None))] }",
 		"SetRoot { node: NodeId(0) }",
 	]);
 }

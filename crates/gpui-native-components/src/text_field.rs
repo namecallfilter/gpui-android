@@ -371,7 +371,7 @@ impl RenderOnce for TextField {
 			div()
 				.flex()
 				.flex_col()
-				.flex_grow()
+				.flex_grow_1()
 				.min_w(px(0.))
 				.pt(placement.above)
 				.child(container)

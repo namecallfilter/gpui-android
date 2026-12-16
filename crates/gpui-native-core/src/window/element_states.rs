@@ -3,7 +3,7 @@ use std::collections::hash_map::Entry;
 use std::fmt::{self, Debug, Formatter};
 use std::iter;
 
-use collections::HashMap;
+use gpui_util::collections::FxHashMap;
 
 use crate::{ElementId, EntityId};
 
@@ -15,7 +15,7 @@ type Key = (Vec<ElementId>, TypeId);
 /// animations, and each state that [`Window::use_keyed_state`](crate::Window::use_keyed_state)
 /// gave.
 #[derive(Default)]
-pub(crate) struct ElementStates(HashMap<Key, Box<dyn Any>>);
+pub(crate) struct ElementStates(FxHashMap<Key, Box<dyn Any>>);
 
 impl Debug for ElementStates {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {

@@ -148,7 +148,6 @@ required-features = ["test-support"]
 [dependencies]
 anyhow.workspace = true
 async-task.workspace = true
-collections.workspace = true
 derive_more = { workspace = true, features = ["add", "add_assign", "deref", "deref_mut", "from_str", "mul", "mul_assign", "not"] }
 futures-channel.workspace = true
 futures-core.workspace = true
@@ -156,8 +155,11 @@ gpui-native-layout = { workspace = true, optional = true }
 gpui-native-macros.workspace = true
 gpui-native-wire.workspace = true
 gpui_macros.workspace = true
+gpui_shared_string.workspace = true
+gpui_util.workspace = true
 http.workspace = true
 image.workspace = true
+indexmap.workspace = true
 inventory.workspace = true
 log.workspace = true
 parking_lot.workspace = true

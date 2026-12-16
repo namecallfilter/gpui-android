@@ -4,8 +4,8 @@ mod binding;
 mod context;
 
 pub use binding::KeyBinding;
-use collections::HashSet;
 pub use context::{ContextEntry, KeyBindingContextPredicate, KeyContext};
+use gpui_util::collections::FxHashSet;
 use smallvec::SmallVec;
 
 use crate::{AsKeystroke, Keystroke, is_no_action};
@@ -82,7 +82,7 @@ impl Keymap {
 			first_binding_index.get_or_insert(ix);
 		}
 
-		let mut pending = HashSet::default();
+		let mut pending = FxHashSet::default();
 		for (ix, binding) in pending_bindings.into_iter().rev() {
 			if let Some(binding_ix) = first_binding_index
 				&& binding_ix > ix

@@ -90,7 +90,7 @@ impl Render for Pager {
 		let pages = list(self.pages.clone(), |index, _, _| page(index))
 			.paged()
 			.when(!self.vertical, ListElement::horizontal)
-			.flex_grow();
+			.flex_grow_1();
 		div()
 			.flex()
 			.flex_col()

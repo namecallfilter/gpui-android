@@ -7,8 +7,7 @@ use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement, PaintCanvas};
 use crate::native::Transitioned;
 use crate::{
-	AnyElement, App, Bounds, Element, Interactivity, IntoElement, Pixels, StyleRefinement, Styled,
-	Window,
+	AnyElement, App, Bounds, Element, Interactivity, Pixels, StyleRefinement, Styled, Window,
 };
 
 /// Construct a canvas element with the given paint callback.
@@ -82,13 +81,5 @@ impl<T: 'static> Element for Canvas<T> {
 			interactivity: self.interactivity,
 			paint: self.paint,
 		}))
-	}
-}
-
-impl<T: 'static> IntoElement for Canvas<T> {
-	type Element = Self;
-
-	fn into_element(self) -> Self::Element {
-		self
 	}
 }

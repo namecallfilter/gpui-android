@@ -4,8 +4,8 @@ use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
 use crate::listeners::ElementListener;
 use crate::{
-	AnyElement, App, ClickEvent, Element, InteractiveElement, Interactivity, IntoElement,
-	ParentElement, Pixels, Size, StyleRefinement, Styled, Window,
+	AnyElement, App, ClickEvent, Element, InteractiveElement, Interactivity, ParentElement, Pixels,
+	Size, StyleRefinement, Styled, Window,
 };
 
 /// An element whose children the host shows in a layer above the window's content, such as a
@@ -197,13 +197,5 @@ impl Sealed for Overlay {}
 impl Element for Overlay {
 	fn into_any(self) -> AnyElement {
 		AnyElement(ElementKind::Node(NodeElement::Overlay(self)))
-	}
-}
-
-impl IntoElement for Overlay {
-	type Element = Self;
-
-	fn into_element(self) -> Self::Element {
-		self
 	}
 }

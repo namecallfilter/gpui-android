@@ -217,7 +217,7 @@ impl RenderOnce for ListItem {
 		let container = div()
 			.id(self.id)
 			.flex()
-			.flex_grow()
+			.flex_grow_1()
 			.min_w(px(0.))
 			.map(|container| {
 				if three_lines {

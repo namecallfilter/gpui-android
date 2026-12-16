@@ -24,11 +24,11 @@ use std::time::Duration;
 
 use anyhow::bail;
 pub use async_context::AsyncApp;
-use collections::{FxHashMap, FxHashSet};
 pub use context::Context;
 use entity_map::{Accessed, EntityMap};
 pub use entity_map::{AnyEntity, AnyWeakEntity, Entity, EntityId, WeakEntity};
 use gpui_native_wire::{BatchSeq, ClickSource, Header, NodeId, PointerPhase, ValueId};
+use gpui_util::collections::{FxHashMap, FxHashSet};
 
 use crate::element::index;
 use crate::event_targets::EventTargets;

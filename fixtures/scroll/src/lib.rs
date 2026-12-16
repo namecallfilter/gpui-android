@@ -108,7 +108,7 @@ impl Render for Scroll {
 				div()
 					.id("rows")
 					.group("rows")
-					.flex_grow()
+					.flex_grow_1()
 					.overflow_y_scroll()
 					.scrollbar_color(rgb(ROWS_SCROLLBAR))
 					.track_scroll(&self.rows)

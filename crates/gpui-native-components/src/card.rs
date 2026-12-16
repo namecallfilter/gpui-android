@@ -155,7 +155,7 @@ impl RenderOnce for Card {
 			.flex()
 			.flex_col()
 			.items_start()
-			.flex_grow()
+			.flex_grow_1()
 			.min_w(px(0.))
 			.rounded(theme.shapes.medium)
 			// Cut to the container's shape, as upstream's surface clips its content.

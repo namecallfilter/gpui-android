@@ -105,7 +105,7 @@ impl Render for Feed {
 			.child(
 				list(self.list.clone(), posts)
 					.on_refresh(cx.listener(|feed, _: &RefreshEvent, _, _| feed.bring_new()))
-					.flex_grow(),
+					.flex_grow_1(),
 			)
 	}
 }

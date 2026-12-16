@@ -473,9 +473,7 @@ impl RenderOnce for ToggleFloatingActionButton {
 		let swapped = ICON_SWAP.next_up();
 		let icon = |mut icon: Svg, opacity: [(f32, f32); 2]| {
 			// Upstream's `animateIcon` tints the icon over any color of its own.
-			if let Some(text) = icon.style().text.as_mut() {
-				text.color = None;
-			}
+			icon.text_style().color = None;
 			icon.absolute()
 				.size_full()
 				.bind(

@@ -248,11 +248,3 @@ impl Element for UniformList {
 		}))
 	}
 }
-
-impl IntoElement for UniformList {
-	type Element = Self;
-
-	fn into_element(self) -> Self::Element {
-		self
-	}
-}

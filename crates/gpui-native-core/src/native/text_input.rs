@@ -10,7 +10,7 @@ use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement, index};
 use crate::{
 	AnyElement, App, Context, Element, Entity, EventEmitter, FocusHandle, HighlightStyle, Hsla,
-	InteractiveElement, Interactivity, IntoElement, SharedString, StyleRefinement, Styled,
+	InteractiveElement, Interactivity, SharedString, StyleRefinement, Styled,
 };
 
 /// The text of a [`text_input`] and what is selected of it, which the user and the app both
@@ -411,14 +411,6 @@ impl Sealed for TextInput {}
 impl Element for TextInput {
 	fn into_any(self) -> AnyElement {
 		AnyElement(ElementKind::Node(NodeElement::TextInput(Box::new(self))))
-	}
-}
-
-impl IntoElement for TextInput {
-	type Element = Self;
-
-	fn into_element(self) -> Self::Element {
-		self
 	}
 }
 

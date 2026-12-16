@@ -163,7 +163,7 @@ impl Render for Chat {
 						button("Latest", cx.listener(|chat, _, _, _| chat.show_latest()))
 					})),
 			)
-			.child(list(self.messages.clone(), messages).flex_grow())
+			.child(list(self.messages.clone(), messages).flex_grow_1())
 	}
 }
 

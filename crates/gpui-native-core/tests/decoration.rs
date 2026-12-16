@@ -173,23 +173,16 @@ fn an_element_sends_the_shape_it_is_cut_to_and_resets_it_once_it_is_not() {
 }
 
 #[test]
-fn an_element_sends_its_shadows_in_the_order_it_gives_them() {
+fn an_element_sends_the_shadows_it_casts_in_the_order_it_gives_them() {
 	let props = set_props(|| {
 		div()
 			.map(|mut element| {
 				element.style().box_shadow = Some(vec![
-					BoxShadow {
-						color: hsla(0., 0., 0., 0.5),
-						offset: point(px(1.), px(2.)),
-						blur_radius: px(3.),
-						spread_radius: px(-1.),
-					},
-					BoxShadow {
-						color: hsla(0., 0., 1., 1.),
-						offset: point(px(0.), px(-4.)),
-						blur_radius: px(0.),
-						spread_radius: px(2.),
-					},
+					BoxShadow::new(px(1.), px(2.), hsla(0., 0., 0., 0.5))
+						.blur_radius(px(3.))
+						.spread_radius(px(-1.)),
+					BoxShadow::new(px(5.), px(5.), hsla(0., 0., 0., 1.)).inset(),
+					BoxShadow::new(px(0.), px(-4.), hsla(0., 0., 1., 1.)).spread_radius(px(2.)),
 				]);
 				element
 			})

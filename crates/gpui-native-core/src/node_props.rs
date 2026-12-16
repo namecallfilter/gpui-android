@@ -1444,8 +1444,8 @@ impl StyleProps {
 			max_width: length(style.max_size.width),
 			max_height: length(style.max_size.height),
 			aspect_ratio: style.aspect_ratio,
-			grid_columns: style.grid_cols,
-			grid_rows: style.grid_rows,
+			grid_columns: style.grid_cols.map(|template| template.repeat),
+			grid_rows: style.grid_rows.map(|template| template.repeat),
 			grid_column: grid_line(style.grid_location.as_ref().map(|at| &at.column)),
 			grid_row: grid_line(style.grid_location.as_ref().map(|at| &at.row)),
 			position: match style.position {
@@ -1717,7 +1717,7 @@ fn grid_line(line: Option<&Range<GridPlacement>>) -> Range<wire::GridPlacement> 
 
 fn box_shadows(shadows: &[BoxShadow]) -> wire::BoxShadowsBuf {
 	let mut lowered = wire::BoxShadowsBuf::default();
-	for shadow in shadows {
+	for shadow in shadows.iter().filter(|shadow| !shadow.inset) {
 		lowered.push(&wire::BoxShadow {
 			color: rgba(shadow.color),
 			offset_x: shadow.offset.x.into(),

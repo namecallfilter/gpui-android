@@ -2,8 +2,8 @@
 
 use std::iter;
 
-use collections::HashMap;
 use gpui_native_wire::NodeId;
+use gpui_util::collections::FxHashMap;
 
 use super::{Lowered, Nodes};
 use crate::{ElementId, EntityId};
@@ -19,8 +19,8 @@ pub(super) enum Key<'element> {
 /// Where the nodes that have a key were among their siblings.
 #[derive(Default)]
 struct Keyed {
-	by_id: HashMap<ElementId, usize>,
-	by_view: HashMap<EntityId, usize>,
+	by_id: FxHashMap<ElementId, usize>,
+	by_view: FxHashMap<EntityId, usize>,
 }
 
 /// The nodes that a parent had for its children, which its children are given where they fit.
