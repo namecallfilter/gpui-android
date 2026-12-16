@@ -23,7 +23,9 @@
 //! ```
 //!
 //! A player also plays HLS, live or recorded. [`Playback::live`] says where it is in a live stream,
-//! and [`Player::playback`] asks for that again as it plays on.
+//! and [`Player::playback`] asks for that again as it plays on. [`Player::video_tracks`] lists a
+//! stream's qualities, of which [`Player::select_video`] picks one, and [`Player::metadata`] gives
+//! its ID3 tags.
 
 use std::fmt::{self, Debug, Formatter};
 use std::time::Duration;
@@ -31,6 +33,12 @@ use std::time::Duration;
 use gpui::native::{AppExt, HostCall, HostItems, HostMethod, HostStream, NativeView, native_view};
 use gpui::{App, Global};
 use serde::{Deserialize, Serialize, Serializer};
+
+mod metadata;
+mod tracks;
+
+pub use metadata::{Id3Frame, TimedMetadata};
+pub use tracks::{VideoSelection, VideoTrack};
 
 /// The name that the plugin's Android library registers the factory of a player's views as.
 pub const NATIVE_VIEW: &str = "io.github.namecallfilter.gpui.video.player";
@@ -53,6 +61,11 @@ pub struct Media<'a> {
 	/// How much of the video the player loads ahead, or `None` for as much as the app's Android
 	/// code has its players load, which is Media3's own choice unless the app makes another.
 	pub buffering: Option<Buffering>,
+	/// The schemes of the event messages, or `emsg` boxes, that hold ID3 tags in the fMP4 segments of
+	/// an HLS stream, for [`Player::metadata`] to give with those of
+	/// `https://aomedia.org/emsg/ID3` and `https://developer.apple.com/streaming/emsg-id3`, which
+	/// need no naming. The ID3 tags of MPEG-TS segments need none either.
+	pub id3_emsg_schemes: &'a [&'a str],
 }
 
 impl<'a> Media<'a> {
@@ -64,6 +77,7 @@ impl<'a> Media<'a> {
 			looping: false,
 			playing: false,
 			buffering: None,
+			id3_emsg_schemes: &[],
 		}
 	}
 }
@@ -75,12 +89,14 @@ impl Debug for Media<'_> {
 			looping,
 			playing,
 			buffering,
+			id3_emsg_schemes,
 		} = self;
 		f.debug_struct("Media")
 			.field("uri", &"[redacted]")
 			.field("looping", looping)
 			.field("playing", playing)
 			.field("buffering", buffering)
+			.field("id3_emsg_schemes", id3_emsg_schemes)
 			.finish()
 	}
 }
@@ -282,6 +298,35 @@ impl Player {
 		cx.call_host(&CurrentPlayback { player: self.id })
 	}
 
+	/// The tracks of the player's video, again at each change of them or of which play, until the
+	/// player closes. There are none until the player has read the video.
+	pub fn video_tracks(self, cx: &App) -> HostItems<Vec<VideoTrack>> {
+		cx.open_host_stream(&VideoTracks { player: self.id })
+	}
+
+	/// Has the player play `selection` of its video's tracks, or fails if the video has no such
+	/// track that the phone can play.
+	///
+	/// In an HLS stream another track comes with the next segment that the player loads, after what
+	/// it has loaded by then, so playback does not stop. How soon that is depends on how far ahead
+	/// the player loads, which [`Media::buffering`] says. Nothing is loaded again, but for the last
+	/// segment of a stream without `EXT-X-INDEPENDENT-SEGMENTS`. A track that fails to load is left
+	/// to what Media3 picks for a minute. Turning the video off or on again can load what plays next
+	/// again, and a stream whose segments have both video and audio still loads the video while it
+	/// is off.
+	pub fn select_video(self, cx: &App, selection: VideoSelection) -> HostCall<()> {
+		cx.call_host(&SelectVideo {
+			player: self.id,
+			selection,
+		})
+	}
+
+	/// The ID3 tags of the player's stream, each as the player comes to it, until the player closes.
+	/// Every one is given, however fast they come.
+	pub fn metadata(self, cx: &App) -> HostItems<TimedMetadata> {
+		cx.open_host_stream(&Metadata { player: self.id })
+	}
+
 	/// Plays the video at `speed` times its own speed, at its own pitch. Media3 takes a speed above
 	/// 0, and fails the call for another.
 	pub fn set_speed(self, cx: &App, speed: f32) -> HostCall<()> {
@@ -384,4 +429,38 @@ impl HostMethod for CurrentPlayback {
 	type Output = Playback;
 
 	const NAME: &'static str = "io.github.namecallfilter.gpui.video.current_playback";
+}
+
+#[derive(Serialize)]
+struct VideoTracks {
+	player: u64,
+}
+
+impl HostStream for VideoTracks {
+	type Item = Vec<VideoTrack>;
+
+	const NAME: &'static str = "io.github.namecallfilter.gpui.video.video_tracks";
+}
+
+#[derive(Serialize)]
+struct SelectVideo {
+	player: u64,
+	selection: VideoSelection,
+}
+
+impl HostMethod for SelectVideo {
+	type Output = ();
+
+	const NAME: &'static str = "io.github.namecallfilter.gpui.video.select_video";
+}
+
+#[derive(Serialize)]
+struct Metadata {
+	player: u64,
+}
+
+impl HostStream for Metadata {
+	type Item = TimedMetadata;
+
+	const NAME: &'static str = "io.github.namecallfilter.gpui.video.metadata";
 }

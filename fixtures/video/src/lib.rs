@@ -1,7 +1,7 @@
 //! Exercises the `gpui-native-video` Media3 player plugin alongside custom native views
 //! (`"poster"` and `"caption"`), dynamic width/padding layout, focus tracking, Android media
-//! session controls, keep-screen-on, picture-in-picture, replacing the player instance, and a
-//! player that cannot read its video.
+//! session controls, keep-screen-on, picture-in-picture, replacing the player instance, a player
+//! that cannot read its video, and an HLS stream with two qualities and timed metadata.
 
 use std::time::Duration;
 
@@ -14,7 +14,10 @@ use gpui::{
 	App, Application, ClickEvent, FocusHandle, Result, SharedString, Task, Window, WindowHandle,
 	WindowOptions, div, px, rgb, white,
 };
-use gpui_native_video::{Media, Playback, PlaybackState as PlayerState, Player};
+use gpui_native_video::{
+	Buffering, Id3Frame, Media, Playback, PlaybackState as PlayerState, Player, TimedMetadata,
+	VideoSelection, VideoTrack,
+};
 use serde::de::DeserializeOwned;
 
 #[gpui::native::main]
@@ -39,10 +42,24 @@ const VIDEO: Media<'static> = Media {
 	playing: true,
 	..Media::new("asset:///quadrants.mp4")
 };
+/// Each of its segments of a second has an ID3 tag with the segment's number. It is loaded a little
+/// ahead, so that another quality comes soon after the app picks it.
+const STREAM: Media<'static> = Media {
+	looping: true,
+	playing: true,
+	buffering: Some(Buffering {
+		min: Duration::from_secs(2),
+		max: Duration::from_secs(2),
+		for_playback: Duration::from_millis(500),
+		after_rebuffer: Duration::from_secs(1),
+	}),
+	id3_emsg_schemes: &["urn:example:id3"],
+	..Media::new("asset:///stream/stream.m3u8")
+};
 
 struct Opened {
 	player: Player,
-	_playback: Task<()>,
+	_followed: [Task<()>; 3],
 }
 
 impl Opened {
@@ -50,7 +67,13 @@ impl Opened {
 		let (player, playback) = Player::open(cx, media);
 		Self {
 			player,
-			_playback: follow(cx, playback, Video::played),
+			_followed: [
+				follow(cx, playback, Video::played),
+				follow(cx, player.video_tracks(cx), |video, tracks, _| {
+					video.controls.tracks = tracks;
+				}),
+				follow(cx, player.metadata(cx), Video::came_to),
+			],
 		}
 	}
 }
@@ -59,6 +82,8 @@ struct Controls {
 	opened: Opened,
 	playing: bool,
 	status: SharedString,
+	tracks: Vec<VideoTrack>,
+	segment: SharedString,
 	in_picture_in_picture: bool,
 	pops_out_on_leaving: bool,
 	_followed: [Task<()>; 2],
@@ -87,6 +112,8 @@ impl Video {
 				opened,
 				playing: false,
 				status: SharedString::default(),
+				tracks: Vec::new(),
+				segment: SharedString::default(),
 				in_picture_in_picture: false,
 				pops_out_on_leaving: false,
 				_followed: [
@@ -135,6 +162,25 @@ impl Video {
 		self.pop_out_on_leaving(cx);
 	}
 
+	fn came_to(&mut self, metadata: TimedMetadata, _cx: &mut Context<Self>) {
+		for frame in metadata.frames {
+			if let Id3Frame::Text { values, .. } = frame {
+				self.controls.segment = format!("Segment {}", values.join(", ")).into();
+			}
+		}
+	}
+
+	fn select(&self, cx: &App, selection: VideoSelection) {
+		tell(cx, self.controls.opened.player.select_video(cx, selection));
+	}
+
+	fn select_smallest(&mut self, cx: &mut Context<Self>) {
+		let tracks = &self.controls.tracks;
+		if let Some(smallest) = tracks.iter().min_by_key(|track| track.height) {
+			self.select(cx, VideoSelection::Track(smallest.id.clone()));
+		}
+	}
+
 	fn reopen(&mut self, cx: &mut Context<Self>) {
 		let opened = Opened::new(cx, &Media {
 			playing: false,
@@ -146,6 +192,34 @@ impl Video {
 
 	fn open_missing(&mut self, cx: &mut Context<Self>) {
 		self.controls.opened = Opened::new(cx, &Media::new("asset:///missing.mp4"));
+	}
+
+	fn open_stream(&mut self, cx: &mut Context<Self>) {
+		self.controls.opened = Opened::new(cx, &STREAM);
+	}
+
+	fn stream_controls(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+		let tracks = self.controls.tracks.iter();
+		let heights = tracks
+			.filter(|track| track.selected)
+			.filter_map(|track| track.height);
+		let plays: Vec<_> = heights.map(|height| format!("{height}p")).collect();
+		div()
+			.flex()
+			.flex_wrap()
+			.items_center()
+			.gap(px(16.))
+			.child(button(cx, "stream", "Open stream", Self::open_stream))
+			.child(button(cx, "smallest", "Smallest", Self::select_smallest))
+			.child(button(cx, "audio", "Audio only", |video, cx| {
+				video.select(cx, VideoSelection::Off);
+			}))
+			.child(if plays.is_empty() {
+				"Plays no video".to_owned()
+			} else {
+				format!("Plays {}", plays.join(" or "))
+			})
+			.child(self.controls.segment.clone())
 	}
 
 	fn pop_out_on_leaving(&self, cx: &App) {
@@ -301,6 +375,7 @@ impl Render for Video {
 					.child(button(cx, "missing", "Open missing", Self::open_missing))
 					.child(self.controls.status.clone()),
 			)
+			.child(self.stream_controls(cx))
 	}
 }
 

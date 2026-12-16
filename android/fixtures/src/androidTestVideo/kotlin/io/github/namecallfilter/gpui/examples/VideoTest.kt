@@ -11,6 +11,7 @@ import android.view.View.MeasureSpec
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.media3.common.PlaybackException
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -319,6 +320,28 @@ class VideoTest {
 		}
 	}
 
+	@Test
+	fun aStreamPlaysTheQualityThatTheAppPicksAndThenItsAudioAndTellsTheAppOfItsId3Tags() {
+		show { scenario ->
+			onActivity(scenario) { click(it, "Open stream") }
+			shown(scenario, "Plays 72p or 144p")
+			val player = awaitValue(scenario) { player(it).player as ExoPlayer? }
+			await(scenario) { player.isPlaying && player.isCurrentMediaItemSeekable }
+			shown(scenario, *Array(SEGMENTS) { "Segment $it" })
+
+			onActivity(scenario) { click(it, "Smallest") }
+			shown(scenario, "Plays 72p")
+			await(scenario) { player.videoFormat?.height == 72 }
+
+			onActivity(scenario) { click(it, "Audio only") }
+			shown(scenario, "Plays no video")
+			await(scenario) { player.isPlaying && player.videoFormat == null && player.audioFormat != null }
+
+			onActivity(scenario) { click(it, "Reopen at 1 s") }
+			shown(scenario, "Ready")
+		}
+	}
+
 	private fun fillsPictureInPicture(scenario: ActivityScenario<GpuiActivity>) {
 		val (width, height) = awaitValue(scenario) { activity ->
 			val window = activity.window.decorView
@@ -453,6 +476,8 @@ class VideoTest {
 		const val FRAME = 8
 
 		const val REOPENED_AT = 1000L
+
+		const val SEGMENTS = 12
 
 		val RED = 0xffff0000.toInt()
 		val GREEN = 0xff00ff00.toInt()
