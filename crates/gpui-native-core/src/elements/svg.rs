@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/elements/svg.rs`.
+// Adapted from gpui 0.3.0, `src/elements/svg.rs`.
 
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
@@ -8,16 +8,25 @@ use crate::{
 
 /// An SVG element.
 ///
-/// It shows an SVG asset of the app in one color, the text color of its own style, and nothing
-/// if its style gives it none. The SVG is scaled until it is as wide as the element, keeps its
-/// proportions, and is in the middle of the element. It is cut to the element.
+/// It shows an SVG asset of the app, or the SVG it is given, in one color, the text color of its
+/// own style, and nothing if its style gives it none. The SVG is scaled until it is as wide as the
+/// element, keeps its proportions, and is in the middle of the element. It is cut to the element.
 ///
 /// An SVG has no size of its own: an element whose style leaves its width or its height auto is
 /// as large along it as its parent makes it.
 #[derive(Debug)]
 pub struct Svg {
 	interactivity: Interactivity,
-	path: Option<SharedString>,
+	source: Option<SvgSource>,
+}
+
+/// Where the document of an [`Svg`] is.
+#[derive(Debug)]
+pub(crate) enum SvgSource {
+	/// The asset of the app at this path.
+	Asset(SharedString),
+	/// The document itself.
+	Document(SharedString),
 }
 
 /// Create a new SVG element.
@@ -25,7 +34,7 @@ pub struct Svg {
 pub fn svg() -> Svg {
 	Svg {
 		interactivity: Interactivity::default(),
-		path: None,
+		source: None,
 	}
 }
 
@@ -37,7 +46,23 @@ impl Svg {
 	/// not UTF-8, as a compressed `.svgz` is not, shows nothing.
 	#[must_use]
 	pub fn path(mut self, path: impl Into<SharedString>) -> Self {
-		self.path = Some(path.into());
+		self.source = Some(SvgSource::Asset(path.into()));
+		self
+	}
+
+	/// Set the raw SVG data for this element.
+	/// The SVG will be rendered directly from the provided bytes.
+	///
+	/// What [`path`](Self::path) says of an asset holds for it.
+	#[must_use]
+	pub fn data(mut self, data: &[u8]) -> Self {
+		self.source = match str::from_utf8(data) {
+			Ok(document) => Some(SvgSource::Document(document.into())),
+			Err(error) => {
+				log::error!("the data of an SVG is not UTF-8 text: {error}");
+				None
+			}
+		};
 		self
 	}
 }
@@ -60,7 +85,7 @@ impl Element for Svg {
 	fn into_any(self) -> AnyElement {
 		AnyElement(ElementKind::Node(NodeElement::Svg {
 			interactivity: self.interactivity,
-			path: self.path,
+			source: self.source,
 		}))
 	}
 }

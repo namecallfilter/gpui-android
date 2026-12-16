@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/app/entity_map.rs`.
+// Adapted from gpui 0.3.0, `src/app/entity_map.rs`.
 
 use std::any::{Any, TypeId, type_name};
 use std::cell::RefCell;

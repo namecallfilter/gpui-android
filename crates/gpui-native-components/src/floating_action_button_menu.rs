@@ -19,12 +19,13 @@
 use std::fmt;
 
 use gpui::native::{
-	AccessibleElement, Bound, DrivenElement, DrivenValue, RippleElement, Settled, StyledExt, Timing,
+	AccessibleElement, Bound, Corner, DrivenElement, DrivenValue, RippleElement, Settled,
+	StyledExt, Timing,
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, ClickEvent, Corner, Div, ElementId, Entity, Hsla, ReadGlobal, SharedString,
-	Stateful, StyleRefinement, Svg, Task, Window, div, px, relative,
+	AnyElement, App, ClickEvent, Div, ElementId, Entity, Hsla, ReadGlobal, SharedString, Stateful,
+	StyleRefinement, Svg, Task, Window, div, px, relative,
 };
 
 use crate::interactive::ChangeHandler;

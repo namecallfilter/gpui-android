@@ -10,14 +10,14 @@ use std::thread;
 use std::time::Duration;
 
 use gpui::native::{
-	self, Animated, AttachmentId, BatchSeq, Bound, DragEnded, DrivenElement, DrivenValue, Edge,
-	Environment, Host, HostEvent, NodeId, PointerPhase, Repeat, Settled, StyledExt, TestApp,
+	self, Animated, AttachmentId, BatchSeq, Bound, Corner, DragEnded, DrivenElement, DrivenValue,
+	Edge, Environment, Host, HostEvent, NodeId, PointerPhase, Repeat, Settled, StyledExt, TestApp,
 	Timing, TransitionElement, ValueId,
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, Application, Axis, Corner, Entity, MouseButton, Subscription, Window,
-	WindowOptions, black, div, px, relative, white,
+	AnyElement, App, Application, Axis, Entity, MouseButton, Subscription, Window, WindowOptions,
+	black, div, px, relative, white,
 };
 
 /// Shows what `build` makes of the value it holds, and counts its renders.
@@ -244,9 +244,9 @@ fn a_prop_that_is_bound_has_no_other_value_until_it_is_unbound() {
 /// start and length `border_gap` gives together.
 #[cfg(debug_assertions)]
 mod a_debug_build_panics_on_a_bound_prop_that_the_style_gives_a_value {
-	use gpui::native::{Bound, DrivenElement, Edge, StyledExt, TestApp};
+	use gpui::native::{Bound, Corner, DrivenElement, Edge, StyledExt, TestApp};
 	use gpui::prelude::*;
-	use gpui::{Axis, Corner, Div, div, px};
+	use gpui::{Axis, Div, div, px};
 
 	use super::open;
 

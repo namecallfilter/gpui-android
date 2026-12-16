@@ -306,9 +306,11 @@ fn ellipse_length(width: f32, height: f32) -> f32 {
 }
 
 fn stroke() -> PathBuilder {
-	let options = StrokeOptions::default()
-		.with_line_width(STROKE)
-		.with_line_cap(LineCap::Round);
+	let options = StrokeOptions {
+		line_width: STROKE,
+		line_cap: LineCap::Round,
+		..StrokeOptions::default()
+	};
 	PathBuilder::default().with_style(PathStyle::Stroke(options))
 }
 

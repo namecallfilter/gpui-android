@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use super::{Animated, Drag, Pinch, Timing};
 use crate::node_props::{definite_length, dp, finite_scale, opacity, rgba};
 use crate::{
-	AbsoluteLength, App, Axis, Context, Corner, DefiniteLength, Entity, Hsla, InteractiveElement,
+	AbsoluteLength, App, Axis, Context, DefiniteLength, Entity, Hsla, InteractiveElement,
 	ListState, ScrollHandle, StyleRefinement, Task,
 };
 
@@ -571,6 +571,15 @@ pub enum Edge {
 	Right,
 	Bottom,
 	Left,
+}
+
+/// One corner of an element, whose radius [`Bound::corner_radius`] drives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Corner {
+	TopLeft,
+	TopRight,
+	BottomRight,
+	BottomLeft,
 }
 
 /// A prop that a value can drive.

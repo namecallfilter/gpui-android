@@ -208,10 +208,12 @@ fn gap(bounds: Bounds<Pixels>) -> f32 {
 
 /// A stroke with round caps of the circle as wide as `bounds`, at their top left, from `start` to
 /// `end` of the way around it, clockwise from its top.
-fn arc(bounds: Bounds<Pixels>, start: f32, end: f32) -> Path<Pixels> {
-	let options = StrokeOptions::default()
-		.with_line_width(STROKE_WIDTH)
-		.with_line_cap(LineCap::Round);
+fn arc(bounds: Bounds<Pixels>, start: f32, end: f32) -> Path {
+	let options = StrokeOptions {
+		line_width: STROKE_WIDTH,
+		line_cap: LineCap::Round,
+		..StrokeOptions::default()
+	};
 	let mut builder = PathBuilder::default()
 		.with_style(PathStyle::Stroke(options))
 		.trim(start, end);

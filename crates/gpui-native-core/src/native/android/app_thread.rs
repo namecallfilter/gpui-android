@@ -188,9 +188,7 @@ impl Clipboard for Bridge {
 	}
 
 	fn write(&self, item: ClipboardItem) {
-		let text = item
-			.text()
-			.expect("an item has an entry, and every entry is a string");
+		let text = item.text().unwrap_or_default();
 		self.vm
 			.attach_current_thread(|env| {
 				let text = env.new_string(text)?;

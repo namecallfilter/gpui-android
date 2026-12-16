@@ -555,7 +555,7 @@ impl Window {
 	/// # Panics
 	///
 	/// Panics outside of a canvas's closures.
-	pub fn paint_path(&mut self, path: Path<Pixels>, color: impl Into<Background>) {
+	pub fn paint_path(&mut self, path: Path, color: impl Into<Background>) {
 		path.paint(&color.into(), self.drawing());
 	}
 

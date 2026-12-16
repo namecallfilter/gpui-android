@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/element.rs`.
+// Adapted from gpui 0.3.0, `src/element.rs`, and `src/view.rs` for `ViewElement`.
 
 //! Elements describe what a view shows. They are built by [`Render::render`] on every render and
 //! are only descriptions: the engine compares them with the tree of native views it keeps and
@@ -10,7 +10,7 @@ use std::ops::Range;
 
 use gpui_native_wire::NodeKind;
 
-use crate::elements::RenderAnimation;
+use crate::elements::{RenderAnimation, SvgSource};
 use crate::native::{DrivenPaint, ListLayout, Overlay, TextInput};
 use crate::util::FluentBuilder;
 use crate::{
@@ -151,7 +151,7 @@ pub(crate) enum NodeElement {
 	},
 	Svg {
 		interactivity: Interactivity,
-		path: Option<SharedString>,
+		source: Option<SvgSource>,
 	},
 	TextInput(Box<TextInput>),
 	/// A view that the factory the app registered as `name` makes on the host, which the host gives

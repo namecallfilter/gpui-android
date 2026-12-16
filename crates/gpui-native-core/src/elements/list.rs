@@ -1,5 +1,5 @@
 // `list`, `List`, `ListState`, `ListAlignment`, `ListOffset` and `ListScrollEvent` take their
-// names, their signatures and parts of their doc comments from gpui 0.2.2, `src/elements/list.rs`,
+// names, their signatures and parts of their doc comments from gpui 0.3.0, `src/elements/list.rs`,
 // and `ScrollTop::after_splice` does what `ListState::splice` does there to where a list is
 // scrolled to.
 // The rest is written for this engine.
@@ -449,6 +449,14 @@ impl ListState {
 		state.scroll_top = Some(top);
 		state.reveal = None;
 		state.each_list(|changes| changes.scroll = Some(ScrollRequest::To(top)));
+	}
+
+	/// Scroll the list to the very end (past the last item).
+	pub fn scroll_to_end(&self) {
+		self.scroll_to(ListOffset {
+			item_ix: self.item_count(),
+			offset_in_item: Pixels::ZERO,
+		});
 	}
 
 	/// Scroll the list to the given item, such that the item is fully visible.

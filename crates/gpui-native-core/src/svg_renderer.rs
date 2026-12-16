@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/svg_renderer.rs`.
+// Adapted from gpui 0.3.0, `src/svg_renderer.rs`.
 
 use std::sync::Arc;
 

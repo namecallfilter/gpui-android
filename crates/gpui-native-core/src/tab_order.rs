@@ -1,5 +1,5 @@
 // The order of the tab stops, and how the next one and the one before are found, are adapted from
-// gpui 0.2.2, `src/tab_stop.rs`. The order is built for this engine.
+// gpui 0.3.0, `src/tab_stop.rs`. The order is built for this engine.
 
 use crate::{FocusHandle, WeakFocusHandle};
 

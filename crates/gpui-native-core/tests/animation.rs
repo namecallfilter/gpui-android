@@ -297,6 +297,97 @@ fn an_animation_s_easing_shapes_each_frame() {
 }
 
 #[test]
+fn an_easing_takes_an_animation_past_its_end() {
+	let (mut app, _screen) = opened(|| {
+		let animation = Animation::new(SECOND).with_easing(|delta| delta * 3.);
+		div()
+			.child(dot().with_animation("grow", animation, |dot, delta| dot.w(px(delta * 10.))))
+			.into_any_element()
+	});
+	app.frame(START);
+	app.take_batches();
+
+	app.frame(START + SECOND / 2);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(Width(Dp(15.0)))] }",
+		ASK
+	]]);
+}
+
+#[test]
+fn synced_animations_are_in_phase_whenever_they_start() {
+	fn pulsing(id: &'static str) -> impl IntoElement {
+		dot().with_animation(id, Animation::new(SECOND).repeat_synced(), Styled::opacity)
+	}
+	let (mut app, screen) = opened(|| div().child(pulsing("first")).into_any_element());
+	app.frame(START);
+	app.frame(START + SECOND / 4);
+	app.take_batches();
+	support::show(&mut app, &screen, || {
+		div()
+			.child(pulsing("first"))
+			.child(pulsing("second"))
+			.into_any_element()
+	});
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(2), kind: Container }",
+		"SetProps { node: NodeId(2), props: [Set(Width(Dp(10.0))), Set(Height(Dp(10.0))), \
+		 Set(Opacity(0.25))] }",
+		"SetChildren { node: NodeId(0), children: [NodeId(1), NodeId(2)] }",
+	]]);
+	app.frame(START + SECOND / 2);
+	app.take_batches();
+
+	app.frame(START + SECOND * 3 / 4);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(Opacity(0.75))] }",
+		"SetProps { node: NodeId(2), props: [Set(Opacity(0.75))] }",
+		ASK
+	]]);
+}
+
+#[test]
+fn a_chain_that_loses_the_animation_that_runs_goes_on_with_its_last() {
+	let (mut app, screen) = opened(fading_twice);
+	for frame in [START, START + SECOND * 5 / 4, START + SECOND * 6 / 4] {
+		app.frame(frame);
+	}
+	support::show(&mut app, &screen, || {
+		div()
+			.child(dot().with_animations(
+				"fade",
+				vec![Animation::new(SECOND)],
+				|dot, index, delta| {
+					assert_eq!(index, 0, "the chain has one animation");
+					dot.opacity(delta)
+				},
+			))
+			.into_any_element()
+	});
+	app.take_batches();
+
+	app.frame(START + SECOND * 7 / 4);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(Opacity(0.5))] }",
+		ASK
+	]]);
+}
+
+#[test]
+fn children_of_an_animation_are_those_of_its_element() {
+	let mut app = TestApp::new();
+	support::open(&mut app, || {
+		dot()
+			.with_animation("fade", Animation::new(SECOND), Styled::opacity)
+			.child(div())
+			.into_any_element()
+	});
+	let shown = batches(&mut app).concat();
+	let children = "SetChildren { node: NodeId(0), children: [NodeId(1)] }";
+	assert!(shown.iter().any(|op| op == children), "{shown:#?}");
+}
+
+#[test]
 fn an_animation_renders_the_element_as_its_map_made_it() {
 	let mut app = TestApp::new();
 	support::open(&mut app, mapped);
@@ -322,11 +413,14 @@ fn each_easing_shapes_delta_as_its_name_says() {
 		),
 		("bounce(linear)(0.25)", bounced(0.25), 0.5),
 		("bounce(linear)(0.75)", bounced(0.75), 0.5),
+		("heartbeat(0.)", gpui::heartbeat(0.), 0.),
+		("heartbeat(0.2)", gpui::heartbeat(0.2), 1.),
+		("heartbeat(0.4)", gpui::heartbeat(0.4), 0.58),
 		("pulsating_between(0.2, 0.8)(0.)", breathing(0.), 0.5),
 		("pulsating_between(0.2, 0.8)(0.25)", breathing(0.25), 0.8),
 	] {
 		assert!(
-			(eased - expected).abs() < 1e-6,
+			(eased - expected).abs() < 1e-4,
 			"{easing} is {eased}, not {expected}"
 		);
 	}

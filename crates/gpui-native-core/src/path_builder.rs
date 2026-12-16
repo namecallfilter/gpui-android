@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/path_builder.rs`.
+// Adapted from gpui 0.3.0, `src/path_builder.rs`.
 
 mod affine;
 mod arc;
@@ -33,38 +33,10 @@ pub struct FillOptions {
 	pub fill_rule: FillRule,
 }
 
-impl FillOptions {
-	/// The rule a fill has unless it is given another.
-	pub const DEFAULT_FILL_RULE: FillRule = FillRule::EvenOdd;
-
-	/// A fill with the even-odd rule.
-	#[must_use]
-	pub const fn even_odd() -> Self {
-		Self {
-			fill_rule: FillRule::EvenOdd,
-		}
-	}
-
-	/// A fill with the non-zero rule.
-	#[must_use]
-	pub const fn non_zero() -> Self {
-		Self {
-			fill_rule: FillRule::NonZero,
-		}
-	}
-
-	/// These options with `fill_rule`.
-	#[must_use]
-	pub const fn with_fill_rule(mut self, fill_rule: FillRule) -> Self {
-		self.fill_rule = fill_rule;
-		self
-	}
-}
-
 impl Default for FillOptions {
 	fn default() -> Self {
 		Self {
-			fill_rule: Self::DEFAULT_FILL_RULE,
+			fill_rule: FillRule::EvenOdd,
 		}
 	}
 }
@@ -83,52 +55,13 @@ pub struct StrokeOptions {
 	pub miter_limit: f32,
 }
 
-impl StrokeOptions {
-	/// The cap a stroke has unless it is given another.
-	pub const DEFAULT_LINE_CAP: LineCap = LineCap::Butt;
-	/// The join a stroke has unless it is given another.
-	pub const DEFAULT_LINE_JOIN: LineJoin = LineJoin::Miter;
-	/// The width a stroke has unless it is given another.
-	pub const DEFAULT_LINE_WIDTH: f32 = 1.;
-	/// The miter limit a stroke has unless it is given another.
-	pub const DEFAULT_MITER_LIMIT: f32 = 4.;
-
-	/// These options with `width`.
-	#[must_use]
-	pub const fn with_line_width(mut self, width: f32) -> Self {
-		self.line_width = width;
-		self
-	}
-
-	/// These options with `cap` at both ends.
-	#[must_use]
-	pub const fn with_line_cap(mut self, cap: LineCap) -> Self {
-		self.line_cap = cap;
-		self
-	}
-
-	/// These options with `join`.
-	#[must_use]
-	pub const fn with_line_join(mut self, join: LineJoin) -> Self {
-		self.line_join = join;
-		self
-	}
-
-	/// These options with `limit`.
-	#[must_use]
-	pub const fn with_miter_limit(mut self, limit: f32) -> Self {
-		self.miter_limit = limit;
-		self
-	}
-}
-
 impl Default for StrokeOptions {
 	fn default() -> Self {
 		Self {
-			line_cap: Self::DEFAULT_LINE_CAP,
-			line_join: Self::DEFAULT_LINE_JOIN,
-			line_width: Self::DEFAULT_LINE_WIDTH,
-			miter_limit: Self::DEFAULT_MITER_LIMIT,
+			line_cap: LineCap::Butt,
+			line_join: LineJoin::Miter,
+			line_width: 1.,
+			miter_limit: 4.,
 		}
 	}
 }
@@ -200,7 +133,10 @@ impl PathBuilder {
 	#[must_use]
 	pub fn stroke(width: Pixels) -> Self {
 		Self {
-			style: PathStyle::Stroke(StrokeOptions::default().with_line_width(width.into())),
+			style: PathStyle::Stroke(StrokeOptions {
+				line_width: width.into(),
+				..StrokeOptions::default()
+			}),
 			..Self::default()
 		}
 	}
@@ -219,7 +155,8 @@ impl PathBuilder {
 
 	/// Sets the dash array of the [`PathBuilder`]: lengths that are drawn and left out in turn,
 	/// starting with one that is drawn. An odd number of them is repeated: 5, 3, 2 is 5, 3, 2, 5,
-	/// 3, 2. A stroke with no lengths, a negative one or ones that add up to nothing is solid.
+	/// 3, 2. A stroke with no lengths, a negative one or ones that add up to nothing is solid. Fills
+	/// ignore it.
 	///
 	/// See [MDN](https://developer.mozilla.org/en-US/docs/Web/SVG/Reference/Attribute/stroke-dasharray).
 	#[must_use]
@@ -356,7 +293,7 @@ impl PathBuilder {
 	///
 	/// Fails if a point, length or factor of the path is infinite or not a number, or if a stroke
 	/// is narrower than nothing or has a miter limit of less than 1.
-	pub fn build(self) -> Result<Path<Pixels>, PathError> {
+	pub fn build(self) -> Result<Path, PathError> {
 		let Self {
 			mut segments,
 			transform,
@@ -439,11 +376,11 @@ impl StrokeTrim for PathBuilder {
 /// A path of lines and curves, filled or stroked, that [`Window::paint_path`](crate::Window)
 /// paints. A [`PathBuilder`] builds it.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Path<P: Clone + Debug + Default + PartialEq> {
+pub struct Path {
 	segments: Vec<Segment>,
 	outline: Outline,
 	/// What the path covers, which a gradient that paints it spans.
-	bounds: Bounds<P>,
+	bounds: Bounds<Pixels>,
 }
 
 /// How a path's segments are drawn.
@@ -456,13 +393,13 @@ enum Outline {
 	},
 }
 
-impl Path<Pixels> {
+impl Path {
 	/// The inside of the path, by its fill rule, in a box `view_box` big, as an element is cut to
 	/// it: nothing if that has no area.
 	pub(crate) fn clip_shape(&self, view_box: Size<Pixels>) -> wire::OutlineBuf {
 		let rule = match self.outline {
 			Outline::Fill(rule) => rule,
-			Outline::Stroke { .. } => FillOptions::DEFAULT_FILL_RULE,
+			Outline::Stroke { .. } => FillOptions::default().fill_rule,
 		};
 		let (width, height) = (f32::from(view_box.width), f32::from(view_box.height));
 		if width > 0. && height > 0. {
@@ -672,16 +609,17 @@ mod tests {
 			builder.line_to(point(px(1.), px(0.)));
 			builder.build().map(|_| ())
 		};
-		let options = StrokeOptions::default();
-		assert_eq!(
-			built(options.with_line_width(-1.)),
-			Err(PathError::OutOfRange)
-		);
-		assert_eq!(
-			built(options.with_miter_limit(0.5)),
-			Err(PathError::OutOfRange)
-		);
-		assert_eq!(built(options.with_miter_limit(1.)), Ok(()));
+		let narrow = StrokeOptions {
+			line_width: -1.,
+			..StrokeOptions::default()
+		};
+		assert_eq!(built(narrow), Err(PathError::OutOfRange));
+		let limited = |miter_limit| StrokeOptions {
+			miter_limit,
+			..StrokeOptions::default()
+		};
+		assert_eq!(built(limited(0.5)), Err(PathError::OutOfRange));
+		assert_eq!(built(limited(1.)), Ok(()));
 	}
 
 	#[test]

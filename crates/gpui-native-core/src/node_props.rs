@@ -1791,7 +1791,9 @@ pub(crate) fn solid(background: &Background) -> wire::Rgba {
 pub(crate) fn gradient(background: &Background) -> Option<wire::Gradient> {
 	let angle_or_radius = background.gradient_angle_or_pattern_height;
 	let (kind, angle, radius) = match background.tag {
-		BackgroundTag::Solid | BackgroundTag::PatternSlash => return None,
+		BackgroundTag::Solid | BackgroundTag::PatternSlash | BackgroundTag::Checkerboard => {
+			return None;
+		}
 		BackgroundTag::LinearGradient => (wire::GradientKind::Linear, angle_or_radius, 0.),
 		BackgroundTag::RadialGradient => (wire::GradientKind::Radial, 0., angle_or_radius),
 	};

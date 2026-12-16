@@ -101,7 +101,7 @@ impl Render for List {
 			)
 			.child(
 				uniform_list("rows", self.rows, rows)
-					.track_scroll(self.rows_handle.clone())
+					.track_scroll(&self.rows_handle)
 					.flex_grow_1(),
 			)
 	}

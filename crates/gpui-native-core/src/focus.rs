@@ -1,4 +1,4 @@
-// `FocusHandle`, `WeakFocusHandle` and their methods are adapted from gpui 0.2.2, `src/window.rs`.
+// `FocusHandle`, `WeakFocusHandle` and their methods are adapted from gpui 0.3.0, `src/window.rs`.
 // How a window keeps its focus and moves the host's is written for this engine.
 
 use std::cell::Cell;

@@ -56,7 +56,7 @@ use crate::{App, Entity};
 /// 			x,
 /// 			y,
 /// 		} = self;
-/// 		img("picture.jpg")
+/// 		img("file:///android_asset/picture.jpg")
 /// 			.pinch(
 /// 				Pinch::new()
 /// 					.scale(scale, 1.0..=8.)

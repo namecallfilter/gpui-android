@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/scene.rs`.
+// Adapted from gpui 0.3.0, `src/scene.rs`.
 
 use serde::{Deserialize, Serialize};
 

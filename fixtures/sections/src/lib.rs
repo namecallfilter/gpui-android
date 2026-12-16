@@ -122,7 +122,7 @@ impl Render for Sections {
 			)
 			.child(
 				uniform_list("items", SECTIONS * (ROWS + 1), items)
-					.track_scroll(self.items.clone())
+					.track_scroll(&self.items)
 					.lanes(self.lanes)
 					.sticky_headers((0..SECTIONS).map(header))
 					.flex_grow_1(),

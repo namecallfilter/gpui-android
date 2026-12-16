@@ -41,7 +41,7 @@ fn red(size: fn(gpui::Canvas<()>) -> gpui::Canvas<()>) -> AnyElement {
 }
 
 /// A path that fills `bounds`.
-fn rectangle(bounds: Bounds<Pixels>) -> Path<Pixels> {
+fn rectangle(bounds: Bounds<Pixels>) -> Path {
 	let mut builder = PathBuilder::fill();
 	builder.add_polygon(
 		&[
@@ -235,10 +235,12 @@ fn clips_transforms_and_the_strokes_in_them_are_drawn_in_order() {
 						scale: size(2., 3.),
 					};
 					window.with_transform(transform, |window| {
-						let options = StrokeOptions::default()
-							.with_line_width(2.)
-							.with_line_cap(LineCap::Round)
-							.with_line_join(LineJoin::Bevel);
+						let options = StrokeOptions {
+							line_width: 2.,
+							line_cap: LineCap::Round,
+							line_join: LineJoin::Bevel,
+							..StrokeOptions::default()
+						};
 						let mut builder = PathBuilder::stroke(px(2.))
 							.with_style(PathStyle::Stroke(options))
 							.dash_array(&[px(4.)])
@@ -380,7 +382,7 @@ fn a_quad_is_drawn_with_its_bounds_corners_background_and_border() {
 					BorderStyle::Solid,
 				));
 				window.paint_quad(fill(area, rgb(0x00_ff00)).background(gradient));
-				window.paint_quad(fill(area, pattern_slash(rgb(0xff_0000).into(), 1., 2.)));
+				window.paint_quad(fill(area, pattern_slash(rgb(0xff_0000), 1., 2.)));
 			},
 		);
 		painted.w(px(40.)).h(px(30.)).into_any_element()

@@ -11,7 +11,7 @@ pub trait ClippedElement: InteractiveElement {
 	/// it. Its shadows are those of its box, and are not cut, and it takes touches in all of its
 	/// bounds.
 	#[must_use]
-	fn clip_path(mut self, path: &Path<Pixels>, view_box: Size<Pixels>) -> Self {
+	fn clip_path(mut self, path: &Path, view_box: Size<Pixels>) -> Self {
 		self.interactivity().clip_shape = Some(path.clip_shape(view_box));
 		self
 	}

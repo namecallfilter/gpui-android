@@ -1,6 +1,7 @@
-// `StyledText` is adapted from gpui 0.2.2, `src/elements/text.rs`. The rest is written for this
+// `StyledText` is adapted from gpui 0.3.0, `src/elements/text.rs`. The rest is written for this
 // engine.
 
+use std::borrow::Cow;
 use std::mem;
 use std::ops::Range;
 
@@ -31,6 +32,14 @@ impl IntoElement for String {
 	}
 }
 
+impl IntoElement for Cow<'static, str> {
+	type Element = SharedString;
+
+	fn into_element(self) -> Self::Element {
+		self.into()
+	}
+}
+
 impl Sealed for SharedString {}
 
 impl Element for SharedString {
@@ -49,6 +58,7 @@ pub struct StyledText {
 	text: SharedString,
 	runs: Option<Vec<TextRun>>,
 	delayed_highlights: Option<Vec<(Range<usize>, HighlightStyle)>>,
+	delayed_font_family_overrides: Option<Vec<(Range<usize>, SharedString)>>,
 	inline_images: InlineImages,
 	/// Whether a long press selects a word of the text, as
 	/// [`StyledTextExt::selectable`](crate::native::StyledTextExt::selectable) says.
@@ -62,6 +72,7 @@ impl StyledText {
 			text: text.into(),
 			runs: None,
 			delayed_highlights: None,
+			delayed_font_family_overrides: None,
 			inline_images: Vec::new(),
 			selectable: false,
 		}
@@ -189,6 +200,61 @@ impl StyledText {
 		runs
 	}
 
+	/// Override the font family for specific byte ranges of the text.
+	///
+	/// This is resolved lazily when the text is rendered, so the overrides are applied
+	/// on top of the inherited text style from the parent element.
+	/// Can be combined with [`with_highlights`](Self::with_highlights).
+	///
+	/// The overrides must be sorted by range start and non-overlapping.
+	/// Each override range must fall on character boundaries.
+	#[must_use]
+	pub fn with_font_family_overrides(
+		mut self, overrides: impl IntoIterator<Item = (Range<usize>, SharedString)>,
+	) -> Self {
+		self.delayed_font_family_overrides = Some(
+			overrides
+				.into_iter()
+				.inspect(|(range, _)| {
+					debug_assert!(self.text.is_char_boundary(range.start));
+					debug_assert!(self.text.is_char_boundary(range.end));
+				})
+				.collect(),
+		);
+		self
+	}
+
+	/// `runs`, split where an override starts or ends within one.
+	fn with_families(
+		runs: Vec<TextRun>, mut overrides: &[(Range<usize>, SharedString)],
+	) -> Vec<TextRun> {
+		let mut overridden = Vec::with_capacity(runs.len());
+		let mut ix = 0;
+		for run in runs {
+			let run_end = ix + run.len;
+			while ix < run_end {
+				while let Some(((range, _), rest)) = overrides.split_first()
+					&& range.end <= ix
+				{
+					overrides = rest;
+				}
+				let mut part = run.clone();
+				let part_end = match overrides.first() {
+					Some((range, family)) if range.start <= ix => {
+						part.font.family = family.clone();
+						range.end
+					}
+					Some((range, _)) => range.start,
+					None => run_end,
+				};
+				part.len = part_end.min(run_end) - ix;
+				ix += part.len;
+				overridden.push(part);
+			}
+		}
+		overridden
+	}
+
 	/// Set the text runs for this piece of text.
 	///
 	/// # Panics
@@ -211,10 +277,14 @@ impl StyledText {
 	pub(crate) fn into_runs(
 		self, inherited: &TextStyle,
 	) -> (SharedString, Option<Vec<TextRun>>, InlineImages) {
-		let runs = self.runs.or_else(|| {
+		let mut runs = self.runs.or_else(|| {
 			let highlights = self.delayed_highlights?;
 			Some(Self::compute_runs(&self.text, inherited, highlights))
 		});
+		if let Some(overrides) = self.delayed_font_family_overrides {
+			let whole = runs.unwrap_or_else(|| vec![inherited.to_run(self.text.len())]);
+			runs = Some(Self::with_families(whole, &overrides));
+		}
 		(self.text, runs, self.inline_images)
 	}
 }

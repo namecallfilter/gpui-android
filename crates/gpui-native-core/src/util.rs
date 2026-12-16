@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/util.rs`.
+// Adapted from gpui 0.3.0, `src/util.rs`.
 
 //! What GPUI takes from its `util` crate and hands to an app, and the [`FluentBuilder`] of the
 //! [prelude](crate::prelude).

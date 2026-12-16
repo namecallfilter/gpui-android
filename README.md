@@ -17,7 +17,7 @@ Button::filled("say-hello", "Say hello")
     )
 ```
 
-gpui-native implements a subset of GPUI 0.2.2. Apps have one window, and some styles have no visible effect yet.
+gpui-native implements a subset of GPUI 0.3.0. Apps have one window, and some styles have no visible effect yet.
 Until version 1.0, the API can change between minor versions.
 
 ## Quick start

@@ -1,5 +1,5 @@
 // `Interactivity`, `InteractiveElement`, `StatefulInteractiveElement`, `Stateful` and `ScrollHandle`
-// are adapted from gpui 0.2.2, `src/elements/div.rs`. The rest is written for this engine.
+// are adapted from gpui 0.3.0, `src/elements/div.rs`. The rest is written for this engine.
 
 use std::any::{Any, TypeId};
 use std::cell::RefCell;

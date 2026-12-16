@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/interactive.rs`: the key and mouse events, `MouseButton`,
+// Adapted from gpui 0.3.0, `src/interactive.rs`: the key and mouse events, `MouseButton`,
 // `NavigationDirection`, and `ClickEvent`'s name, `is_keyboard` and what its default is.
 
 use gpui_native_wire::ClickSource;
@@ -43,6 +43,14 @@ pub struct MouseDownEvent {
 	pub first_mouse: bool,
 }
 
+impl MouseDownEvent {
+	/// Returns true if this mouse down event should focus the element.
+	#[must_use]
+	pub fn is_focusing(&self) -> bool {
+		self.button == MouseButton::Left
+	}
+}
+
 /// A mouse up event from the platform.
 ///
 /// The mouse is the first finger of a touch, which releases the left button when it lifts.
@@ -59,6 +67,14 @@ pub struct MouseUpEvent {
 
 	/// The number of times the button has been clicked.
 	pub click_count: usize,
+}
+
+impl MouseUpEvent {
+	/// Returns true if this mouse up event should focus the element.
+	#[must_use]
+	pub fn is_focusing(&self) -> bool {
+		self.button == MouseButton::Left
+	}
 }
 
 /// A click event, generated when an element is tapped, or is activated from a keyboard or by an

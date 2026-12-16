@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/asset_cache.rs`.
+// Adapted from gpui 0.3.0, `src/asset_cache.rs`.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

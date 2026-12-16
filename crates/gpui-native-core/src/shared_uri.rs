@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/shared_uri.rs`.
+// Adapted from gpui 0.3.0, `src/shared_uri.rs`.
 
 use std::fmt::{self, Debug, Display, Formatter};
 

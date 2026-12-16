@@ -1,4 +1,4 @@
-// `AnyView`'s name, conversions and public methods are adapted from gpui 0.2.2, `src/view.rs`. How a
+// `AnyView`'s name, conversions and public methods are adapted from gpui 0.3.0, `src/view.rs`. How a
 // view is rendered and kept is written for this engine.
 
 use std::any::{TypeId, type_name};

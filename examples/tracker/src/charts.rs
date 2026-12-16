@@ -342,17 +342,19 @@ fn add_curve(builder: &mut PathBuilder, points: &[Point<Pixels>], tangents: &[f3
 	}
 }
 
-fn line(points: &[Point<Pixels>], tangents: &[f32]) -> Path<Pixels> {
-	let options = StrokeOptions::default()
-		.with_line_width(3.)
-		.with_line_cap(LineCap::Round);
+fn line(points: &[Point<Pixels>], tangents: &[f32]) -> Path {
+	let options = StrokeOptions {
+		line_width: 3.,
+		line_cap: LineCap::Round,
+		..StrokeOptions::default()
+	};
 	let mut line = PathBuilder::fill().with_style(PathStyle::Stroke(options));
 	line.move_to(points[0]);
 	add_curve(&mut line, points, tangents);
 	built(line)
 }
 
-fn area(points: &[Point<Pixels>], tangents: &[f32], bottom: Pixels) -> Path<Pixels> {
+fn area(points: &[Point<Pixels>], tangents: &[f32], bottom: Pixels) -> Path {
 	let (first, last) = (points[0], points[points.len() - 1]);
 	let mut area = PathBuilder::fill();
 	area.move_to(point(first.x, bottom));
@@ -363,10 +365,12 @@ fn area(points: &[Point<Pixels>], tangents: &[f32], bottom: Pixels) -> Path<Pixe
 	built(area)
 }
 
-fn ring(center: Point<Pixels>, radius: Pixels, shown: f32) -> Path<Pixels> {
-	let options = StrokeOptions::default()
-		.with_line_width(RING_WIDTH)
-		.with_line_cap(LineCap::Round);
+fn ring(center: Point<Pixels>, radius: Pixels, shown: f32) -> Path {
+	let options = StrokeOptions {
+		line_width: RING_WIDTH,
+		line_cap: LineCap::Round,
+		..StrokeOptions::default()
+	};
 	let mut ring = PathBuilder::fill()
 		.with_style(PathStyle::Stroke(options))
 		.trim(0., shown);
@@ -393,7 +397,7 @@ fn circle(builder: &mut PathBuilder, center: Point<Pixels>, radius: Pixels) {
 	builder.close();
 }
 
-fn built(builder: PathBuilder) -> Path<Pixels> {
+fn built(builder: PathBuilder) -> Path {
 	builder
 		.build()
 		.expect("the charts' paths are of finite numbers")

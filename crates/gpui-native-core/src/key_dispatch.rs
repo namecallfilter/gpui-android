@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/key_dispatch.rs` and `src/window.rs`: how the keys typed are matched
+// Adapted from gpui 0.3.0, `src/key_dispatch.rs` and `src/window.rs`: how the keys typed are matched
 // with the bindings, and in which order an action and a key reach their listeners. What the host is
 // told of a key is written for this engine.
 

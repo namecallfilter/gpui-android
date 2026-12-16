@@ -9,7 +9,7 @@ use gpui::native::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, Background, BoxShadow, Overflow, Path, PathBuilder, Pixels, div, hsla,
+	AnyElement, Background, BoxShadow, Overflow, Path, PathBuilder, checkerboard, div, hsla,
 	linear_color_stop, linear_gradient, pattern_slash, point, px, rems, rgb, size,
 };
 
@@ -82,7 +82,8 @@ fn a_gradient_with_a_number_that_is_not_finite_and_a_pattern_fill_nothing() {
 		div()
 			.child(div().bg(red_to_blue(f32::NAN, 0., 1.)))
 			.child(div().bg(red_to_blue(0., 0., f32::INFINITY)))
-			.child(div().bg(pattern_slash(rgb(0xff_0000).into(), 1., 2.)))
+			.child(div().bg(pattern_slash(rgb(0xff_0000), 1., 2.)))
+			.child(div().bg(checkerboard(rgb(0xff_0000), 2.)))
 			.into_any_element()
 	});
 	assert_eq!(props, Vec::<String>::new());
@@ -130,7 +131,7 @@ fn a_pressed_element_shows_a_color_and_keeps_its_background_where_it_would_show_
 }
 
 /// A triangle 10 wide and 20 high.
-fn triangle(mut builder: PathBuilder) -> Path<Pixels> {
+fn triangle(mut builder: PathBuilder) -> Path {
 	builder.move_to(point(px(0.), px(0.)));
 	builder.line_to(point(px(10.), px(0.)));
 	builder.line_to(point(px(10.), px(20.)));

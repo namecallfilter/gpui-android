@@ -8,13 +8,13 @@ use gpui::material_symbols::{
 	FULLSCREEN, FULLSCREEN_EXIT, KEYBOARD_ARROW_DOWN, PAUSE, PLAY_ARROW, SKIP_NEXT, SKIP_PREVIOUS,
 };
 use gpui::native::{
-	AccessibleElement, AppExt, BackHandlingElement, Bound, Drag, DragBound, DragEnded,
+	AccessibleElement, AppExt, BackHandlingElement, Bound, Corner, Drag, DragBound, DragEnded,
 	DrivenElement, DrivenValue, Edge, NativeView, RippleElement, Role, SafeAreaElement,
 	ScreenOrientation, Sides, StyledExt, WindowExt, radial_gradient,
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, Axis, Corner, Div, Entity, Hsla, ObjectFit, Pixels, ReadGlobal, Stateful,
+	AnyElement, App, Axis, Div, Entity, Hsla, ObjectFit, Pixels, ReadGlobal, Stateful,
 	Subscription, Task, Window, black, div, img, linear_color_stop, linear_gradient, point, px,
 	relative, rgb, svg, transparent_black, white,
 };

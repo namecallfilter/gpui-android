@@ -27,7 +27,6 @@ gpui-native-wire = { path = "crates/gpui-native-wire", version = "0.1.0" }
 gpui_macros = { package = "gpui-macros", version = "0.3.0" }
 gpui_shared_string = "0.3.0"
 gpui_util = "0.3.0"
-http = "1.6.0"
 image = { version = "0.25.10", default-features = false }
 indexmap = "2.14.2"
 inventory = "0.3.25"

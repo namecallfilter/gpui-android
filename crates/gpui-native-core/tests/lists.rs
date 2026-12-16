@@ -63,7 +63,7 @@ impl Render for Feed {
 			.when(self.staggered, ListElement::staggered)
 			.when(self.paged, ListElement::paged)
 			.sticky_headers(self.sticky.iter().copied())
-			.track_scroll(self.handle.clone());
+			.track_scroll(&self.handle);
 		div().children((!self.hidden).then_some(list))
 	}
 }
@@ -893,6 +893,7 @@ fn a_list_reveals_the_row_that_its_handle_is_asked_to_scroll_to_where_the_strate
 		(ScrollStrategy::Top, "Start"),
 		(ScrollStrategy::Center, "Center"),
 		(ScrollStrategy::Bottom, "End"),
+		(ScrollStrategy::Nearest, "Nearest"),
 	];
 	for (version, (strategy, at)) in (2..).zip(strategies) {
 		app.update(|_| handle.scroll_to_item(40, strategy));
@@ -904,9 +905,13 @@ fn a_list_reveals_the_row_that_its_handle_is_asked_to_scroll_to_where_the_strate
 	app.update(|_| handle.scroll_to_item(usize::MAX, ScrollStrategy::Top));
 	assert_eq!(
 		batches(&mut app),
-		[["ListReveal { node: NodeId(1), version: 5, row: 100, at: Start }"]],
+		[["ListReveal { node: NodeId(1), version: 6, row: 100, at: Start }"]],
 		"an item past the last is the end of the list"
 	);
+	app.update(|_| handle.scroll_to_bottom());
+	assert_eq!(batches(&mut app), [[
+		"ListReveal { node: NodeId(1), version: 7, row: 100, at: End }"
+	]]);
 	change(&mut app, &feed, |_| {});
 	assert_eq!(
 		batches(&mut app),
@@ -960,7 +965,7 @@ impl Render for Twins {
 			});
 			uniform_list(id, 100, render_rows)
 				.row_height_estimate(px(96.))
-				.track_scroll(self.handle.clone())
+				.track_scroll(&self.handle)
 		};
 		div().child(list("first")).child(list("second"))
 	}

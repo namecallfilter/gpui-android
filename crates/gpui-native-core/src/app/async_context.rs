@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/app/async_context.rs`.
+// Adapted from gpui 0.3.0, `src/app/async_context.rs`.
 
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
