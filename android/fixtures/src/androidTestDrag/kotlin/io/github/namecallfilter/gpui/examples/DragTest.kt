@@ -164,6 +164,73 @@ class DragTest {
 	}
 
 	@Test
+	fun aSheetDrawnAtHalfItsSizeThatItsListMovesFollowsTheFingerOnTheScreen() {
+		show { scenario ->
+			shrink(scenario)
+			open(scenario)
+			val ends = ends(scenario)
+			val finger = Finger(text(scenario, "Item 1"))
+			finger.moveBy(0f, SLOP)
+			val from = finger.y
+			val start = sheetY(scenario)
+			for (dp in listOf(16f, 16f, 16f, -8f, -8f)) {
+				finger.moveBy(0f, dp * DP)
+				assertEquals("the sheet is as far down as the finger", start + (finger.y - from) / SHRUNK, sheetY(scenario), 1.5f)
+			}
+			finger.rest()
+			finger.lift()
+			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
+		}
+	}
+
+	@Test
+	fun aListDrawnAtHalfItsSizeThatOpensTheSheetFlingsAtTheFingersSpeedInTheList() {
+		show { scenario ->
+			shrink(scenario)
+			open(scenario)
+			val flung = onActivity(scenario) { activity ->
+				IntArray(1).also { flung ->
+					items(activity).onFlingListener = object : RecyclerView.OnFlingListener() {
+						override fun onFling(velocityX: Int, velocityY: Int): Boolean {
+							flung[0] = velocityY
+							return true
+						}
+					}
+				}
+			}
+			val finger = Finger(text(scenario, "Item 1"))
+			finger.moveBy(0f, SLOP)
+			finger.moveBy(0f, 28f * DP)
+			finger.rest()
+			// The sheet opens on the last step but one, so it still moves the list in the 100 ms that Android takes the speed
+			// from, all of them at the one speed.
+			finger.drift(-320f, 48f)
+			until("the list flings") { flung[0] != 0 }
+			val speed = 320f * DP / SHRUNK
+			assertEquals("the list flings at the finger's speed", speed, flung[0].toFloat(), speed * 0.05f)
+		}
+	}
+
+	@Test
+	fun rowsDrawnAtHalfTheirSizePullTheHeaderOutAsFarAsTheFingerOnTheScreen() {
+		show { scenario ->
+			shrink(scenario)
+			val ends = ends(scenario)
+			val finger = Finger(text(scenario, "Row 1"))
+			finger.moveBy(0f, SLOP)
+			val from = finger.y
+			val start = headerShown(scenario)
+			for (dp in listOf(8f, 8f, 8f, -8f, -8f)) {
+				finger.moveBy(0f, dp * DP)
+				assertEquals("the rows are as far down as the finger", start + (finger.y - from) / SHRUNK, headerShown(scenario), 1.5f)
+			}
+			finger.rest()
+			finger.lift()
+			awaitEnded(scenario, ends + 1, "Header settled on 0 at 0.00")
+		}
+	}
+
+	@Test
 	fun aVolumeSliderDrawnAtHalfItsSizeIsFullAsFarAsTheFingerOnTheScreen() {
 		show { scenario ->
 			shrink(scenario)

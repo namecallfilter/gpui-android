@@ -240,8 +240,6 @@ internal class Drags(context: Context, private val host: Host, private val value
 	fun preFlingNested(view: View): Boolean {
 		val held = scrolls[view]?.held?.takeIf { it.holding } ?: return false
 		if (held.number == contentBound(held.drag)) return false
-		// Use host VelocityTracker instead of the child's velocity: RecyclerView/NestedScrollView mix
-		// window-space nested scroll offsets into local-space touch coordinates when scaled.
 		release(held, speed(lifted, held.fromHost, horizontal = false))
 		return true
 	}
@@ -416,6 +414,16 @@ private fun fromHost(view: View): Matrix? {
 	}
 	if (toHost.isIdentity) return null
 	return Matrix().takeIf { toHost.invert(it) }
+}
+
+// androidx measures how far a nested scroll moves a RecyclerView or NestedScrollView with getLocationInWindow, and the view
+// takes that off its touches. Those are in its own pixels, which a scaled ancestor draws at another size than the window's.
+// From the finger, the movement is right even if the scroll scales or turns the view too.
+internal fun locationFromFinger(view: View, touch: MotionEvent, location: IntArray) {
+	val finger = floatArrayOf(touch.rawX, touch.rawY)
+	Matrix().also(view::transformMatrixToLocal).mapPoints(finger)
+	location[0] = Math.round(-finger[0])
+	location[1] = Math.round(-finger[1])
 }
 
 // RecyclerView dispatches nested scroll even when its items don't fill the viewport; ScrollYView only when scrollable.
