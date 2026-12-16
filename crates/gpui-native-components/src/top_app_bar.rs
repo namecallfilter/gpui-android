@@ -564,8 +564,9 @@ impl TopAppBarScroll {
 
 	/// A bar that collapses as the element that tracks `handle` scrolls down, and expands as soon
 	/// as it scrolls back up, as Compose's `enterAlwaysScrollBehavior` has it. A small bar
-	/// collapses out of sight, and a medium or large bar to its top row. A one-row bar takes its
-	/// scrolled color while the element is scrolled from its top.
+	/// collapses out of sight, and a medium or large bar to its top row. The bar expands too when
+	/// the app takes the element to its top, or leaves it too little content to scroll. A one-row
+	/// bar takes its scrolled color while the element is scrolled from its top.
 	pub fn enter_always(handle: &ScrollHandle, cx: &mut Context<Self>) -> Self {
 		Self {
 			offset: cx.new(|cx| DrivenValue::scroll_offset(handle, Axis::Vertical, cx)),

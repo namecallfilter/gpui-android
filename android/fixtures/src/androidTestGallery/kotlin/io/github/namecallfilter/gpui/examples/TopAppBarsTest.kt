@@ -63,6 +63,18 @@ class TopAppBarsTest {
 	}
 
 	@Test
+	fun aBarOverAListComesBackAsTheAppTakesTheListToItsTopOrLeavesItTooFewLinesToScroll() {
+		show("List, enter always") {
+			for (action in listOf("Go to the top", "Keep one line")) {
+				scroll(8 * STEP) { list(it) }
+				awaitBar("the bar is all out", 0f)
+				now { activity -> described(activity, action).performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null) }
+				awaitBar("the bar is back after $action", 64f, ::underTheBar)
+			}
+		}
+	}
+
+	@Test
 	fun aMediumBarOverAListThatOpensAtItsEndIsCollapsedFromItsFirstFrameAndExpandsAsTheListComesBackToItsStart() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Top app bars")

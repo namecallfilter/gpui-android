@@ -48,8 +48,9 @@ pub enum ValueSource {
 	/// in dp, from the batch that names it on.
 	ScrollOffset { axis: Axis },
 	/// The host adds each distance in dp that the node whose `ScrollValues` names it scrolls along
-	/// `axis`, positive as the content moves up or left, and keeps the sum from `min` to `max`.
-	/// They are finite, and `min` is no more than `max`.
+	/// `axis`, positive as the content moves up or left, and keeps the sum from `min` to `max`, and
+	/// no further above `min` than the node is scrolled from its start. They are finite, and `min`
+	/// is no more than `max`.
 	ScrollMovement { axis: Axis, min: f32, max: f32 },
 	/// The host moves it to 1 with `press` while a node whose `PressValues` names it is pressed,
 	/// and back to 0 with `release` once none is. It starts at 0, whatever number it is created

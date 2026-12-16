@@ -99,7 +99,32 @@ class BarsTest {
 	}
 
 	@Test
-	fun theToolBarDoesNotFollowAJumpOfThePageThatTheAppAsksFor() {
+	fun theListsBarComesBackAsTheAppTakesTheListToItsTop() {
+		show { scenario ->
+			val count = line(scenario).substringAfter("messages: ")
+			scrollListDown(scenario)
+			onActivity(scenario) { click(it, "Top") }
+			await(scenario, "the bar is in") { element(it, "Bar").translationY == 0f }
+			// The list shows a blank at its top until the app gives it the views of a message that was far out of sight.
+			texts(scenario) { texts ->
+				val first = texts.filter { it.text.startsWith("Message ") }.minByOrNull { it.bounds.top }
+				first?.text == "Message $count" && texts.any { "bar out: 0," in it.text }
+			}
+		}
+	}
+
+	@Test
+	fun theListsBarComesBackAsTheAppClearsTheListWhoseMessagesFadeOut() {
+		show { scenario ->
+			scrollListDown(scenario)
+			onActivity(scenario) { click(it, "Clear") }
+			await(scenario, "the bar is in") { element(it, "Bar").translationY == 0f }
+			texts(scenario) { texts -> texts.any { it.text.endsWith("bar out: 0, messages: 0") } }
+		}
+	}
+
+	@Test
+	fun theToolBarComesBackAsTheAppTakesThePageToItsTop() {
 		show { scenario ->
 			val texts = texts(scenario) { true }
 			drag(texts.named("Line 6"), texts.named("Line 2"))
@@ -111,7 +136,7 @@ class BarsTest {
 			await(scenario, "the header is back as the page is at its top") { activity ->
 				page(activity).scrollY == 0 && element(activity, "Header").alpha == 1f
 			}
-			assertTrue("the page was taken to its top, not scrolled by the user", onActivity(scenario) { out(it, "Tools") })
+			assertEquals("the tool bar is in", 0f, onActivity(scenario) { element(it, "Tools").translationY })
 		}
 	}
 
@@ -244,13 +269,19 @@ class BarsTest {
 
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			val texts = texts(scenario) { texts -> texts.any { it.text == "Top" } && texts.any { it.text.startsWith("Message ") } }
+			val texts = texts(scenario) { texts ->
+				texts.any { it.text == "Top" } && texts.any { it.text.startsWith("Message ") || it.text == "Fill" }
+			}
 			// A test that untracked the page can have left it so.
 			if (texts.any { it.text == "Track" }) {
 				onActivity(scenario) { click(it, "Track") }
 				texts(scenario) { texts -> texts.any { it.text == "Untrack" } }
 				// The page goes to its handle on the layout that the batch with "Untrack" asks for.
 				await(scenario, "the page is laid out tracking its handle") { !it.window.decorView.isLayoutRequested }
+			}
+			if (texts.any { it.text == "Fill" }) {
+				onActivity(scenario) { click(it, "Fill") }
+				texts(scenario) { texts -> texts.any { it.text.startsWith("Message ") } }
 			}
 			// "Top" asks for a jump that only a move of the page or the notes shows taken. One left untaken stays on the
 			// page's handle, and goes to the page when a test that untracks it tracks it again.

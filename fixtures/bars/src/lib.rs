@@ -5,11 +5,12 @@
 use std::thread;
 use std::time::Duration;
 
-use gpui::native::{Bound, DrivenElement, DrivenValue, SafeAreaElement};
+use gpui::native::{Bound, DrivenElement, DrivenValue, ListElement, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Axis, Div, Entity, ListAlignment, ListState, Result, ScrollHandle, Window,
-	WindowHandle, WindowOptions, div, list, point, px, rgb, transparent_black, white,
+	App, Application, Axis, Div, Entity, ListAlignment, ListOffset, ListState, Result,
+	ScrollHandle, Stateful, Window, WindowHandle, WindowOptions, div, list, point, px, rgb,
+	transparent_black, white,
 };
 
 #[gpui::native::main]
@@ -70,6 +71,7 @@ impl Render for Bars {
 		let messages = list(self.messages.clone(), move |item, _, _| {
 			row(format!("Message {}", count - item)).into_any_element()
 		})
+		.animated()
 		.size_full();
 		let gauge = div()
 			.h(px(GAUGE))
@@ -112,6 +114,7 @@ impl Render for Bars {
 						|bars: &mut Self, _, _, _| {
 							bars.page.set_offset(point(px(0.), px(0.)));
 							bars.notes.set_offset(point(px(0.), px(0.)));
+							bars.messages.scroll_to(ListOffset::default());
 						},
 					)))
 					.child(div().id("end").child("End").on_click(cx.listener(
@@ -126,6 +129,7 @@ impl Render for Bars {
 							bars.messages.splice(0..0, 1);
 						},
 					)))
+					.child(clear(count, cx))
 					.child(
 						div()
 							.id("track")
@@ -144,6 +148,18 @@ impl Render for Bars {
 					.child(bar("Bar").bottom_0().bind(&self.bar, slide())),
 			)
 	}
+}
+
+fn clear(count: usize, cx: &mut Context<Bars>) -> Stateful<Div> {
+	div()
+		.id("clear")
+		.child(if count == 0 { "Fill" } else { "Clear" })
+		.on_click(cx.listener(|bars, _, _, cx| {
+			let shown = bars.count;
+			bars.count = if shown == 0 { MESSAGES } else { 0 };
+			bars.messages.splice(0..shown, bars.count);
+			cx.notify();
+		}))
 }
 
 fn notes(handle: &ScrollHandle, scrolled: &Entity<DrivenValue>) -> Div {

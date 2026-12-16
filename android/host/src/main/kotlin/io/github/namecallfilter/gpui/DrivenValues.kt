@@ -241,11 +241,12 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		for (value in moved) {
 			val scroll = value.scroll!!
 			val range = scroll.range
+			val offset = host.scrollOffset(node, scroll.axis)
 			if (range == null) {
-				moveTo(value, host.scrollOffset(node, scroll.axis))
+				moveTo(value, offset)
 			} else {
 				val distance = if (scroll.axis == Wire.Axis.HORIZONTAL) dx else dy
-				moveTo(value, (value.number + distance).coerceIn(range))
+				moveTo(value, movedNumber(value.number, distance, offset, range))
 			}
 		}
 		wake()
@@ -633,3 +634,8 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		return Stops(node, prop, value, inputs, outputs)
 	}
 }
+
+// A jump, or content that shrinks, reports no distance. Held only to its range, a value that hides a header would still
+// hide it with the content at its start, where no scroll is left to bring it back.
+internal fun movedNumber(number: Float, distance: Float, offset: Float, range: ClosedFloatingPointRange<Float>): Float =
+	minOf(number + distance, range.start + offset).coerceIn(range)
