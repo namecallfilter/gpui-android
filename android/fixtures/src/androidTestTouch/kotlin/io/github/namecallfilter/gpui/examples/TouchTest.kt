@@ -21,6 +21,8 @@ class TouchTest {
 			touch(pad, MotionEvent.ACTION_DOWN, down)
 			showing(scenario, "Down at", pad)
 
+			// 25 ms spacing avoids Android's 20 ms touch-resampling window.
+			SystemClock.sleep(25)
 			touch(stillThePad, MotionEvent.ACTION_MOVE, down)
 			showing(scenario, "Move to", stillThePad)
 
@@ -69,6 +71,8 @@ class TouchTest {
 
 			fingers(second(MotionEvent.ACTION_POINTER_DOWN), down, 0 to pad, 1 to outside)
 			fingers(second(MotionEvent.ACTION_POINTER_UP), down, 0 to pad, 1 to outside)
+			// 25 ms spacing avoids Android's 20 ms touch-resampling window.
+			SystemClock.sleep(25)
 			touch(stillThePad, MotionEvent.ACTION_MOVE, down)
 			showing(scenario, "Move to", stillThePad)
 

@@ -37,6 +37,7 @@ class BackTest {
 
 	// Android shows a gesture's progress to a callback from Android 14 on.
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@EmulatorOnly(Needs.BACK_GESTURE)
 	@Test
 	fun aBackGestureSaysItIsOneAndTheBackKeyAfterItDoesNot() = byGestures { scenario ->
 		val pages = reset(scenario)
@@ -51,10 +52,12 @@ class BackTest {
 	}
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@EmulatorOnly(Needs.BACK_GESTURE)
 	@Test
 	fun aBackGestureSlidesTheSheetOffTheSideItComesFromAndBackClosesItOnceItIsOff() = slideOffEachSide()
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@EmulatorOnly(Needs.BACK_GESTURE)
 	@Test
 	fun aBackGestureSlidesTheSheetOffTheSideItComesFromInAnAppShownFromRightToLeft() = inArabic(::slideOffEachSide)
 
@@ -69,6 +72,7 @@ class BackTest {
 	}
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@EmulatorOnly(Needs.BACK_GESTURE)
 	@Test
 	fun aCancelledBackGestureSlidesTheSheetBackAndTheNextStartsFromThere() = byGestures { scenario ->
 		withAnimators(scenario) {
@@ -90,6 +94,7 @@ class BackTest {
 	}
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@EmulatorOnly(Needs.BACK_GESTURE)
 	@Test
 	fun aBackGestureWhoseSheetClosesBeforeItEndsGoesNowhere() = byGestures { scenario ->
 		withAnimators(scenario) {
@@ -117,6 +122,7 @@ class BackTest {
 	}
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@EmulatorOnly(Needs.BACK_GESTURE)
 	@Test
 	fun aBackGestureUnderWayAsTheAppsViewDetachesLeavesTheSheetWhereItRests() = byGestures { scenario ->
 		withAnimators(scenario) {
@@ -136,6 +142,7 @@ class BackTest {
 	}
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@EmulatorOnly(Needs.BACK_GESTURE)
 	@Test
 	fun theAppTakesTheSheetOverFromABackGestureThatThenGoesNowhere() = byGestures { scenario ->
 		withAnimators(scenario) {
@@ -156,6 +163,7 @@ class BackTest {
 	}
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@EmulatorOnly(Needs.BACK_GESTURE)
 	@Test
 	fun aBackGestureWhosePageAValueHidesBeforeItEndsGoesNowhere() = byGestures { scenario ->
 		withAnimators(scenario) {
@@ -179,6 +187,7 @@ class BackTest {
 	}
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@EmulatorOnly(Needs.BACK_GESTURE)
 	@Test
 	fun aBackGestureWhoseSheetClosesAsItSettlesGoesNowhere() = byGestures { scenario ->
 		withAnimators(scenario, durationScale = SLOW) {
@@ -201,6 +210,7 @@ class BackTest {
 
 	// The host stops taking back once it shows no page that takes it, and Android calls the gesture off then.
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@EmulatorOnly(Needs.BACK_GESTURE)
 	@Test
 	fun aBackGestureWhoseOnlyPageAValueHidesSlidesThePageBack() = byGestures { scenario ->
 		withAnimators(scenario) {
@@ -219,6 +229,7 @@ class BackTest {
 
 	// A gesture whose value hides the page it slides as it settles has settled before the page is hidden.
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@EmulatorOnly(Needs.BACK_GESTURE)
 	@Test
 	fun aBackGestureThatSlidesItsPageOffAndSoHidesItGoesToIt() = byGestures { scenario ->
 		withAnimators(scenario) {
@@ -259,6 +270,7 @@ class BackTest {
 	}
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@EmulatorOnly(Needs.BACK_GESTURE)
 	@Test
 	fun aBackGestureThatSlidesTheCardOffSaysItSettledItAtTheNumberTheAppHasThoughNothingObservesIt() = byGestures { scenario ->
 		withAnimators(scenario) {
@@ -292,6 +304,7 @@ class BackTest {
 	}
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@EmulatorOnly(Needs.BACK_GESTURE)
 	@Test
 	fun aBackGestureThatStartsWhileTheCardSlidesInMovesNothingAndTheAppSlidesTheCardOff() = byGestures { scenario ->
 		withAnimators(scenario) {
@@ -403,6 +416,7 @@ class BackTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.OTHER_APPS)
 	@Test
 	fun anActivityWhoseAppASecondActivityInAnotherTaskTookShowsItAgainWhenItsTaskComesBackAfterTheSecondStopped() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->

@@ -68,6 +68,7 @@ class ExposedDropdownMenusTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun typingInTheEditableFieldOpensTheFruitsThatHoldWhatIsTypedAndKeepsItsKeyboard() {
 		show { scenario ->

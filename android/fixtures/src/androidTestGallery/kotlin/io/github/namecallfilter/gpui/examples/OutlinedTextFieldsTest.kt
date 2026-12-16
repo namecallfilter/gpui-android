@@ -98,6 +98,7 @@ class OutlinedTextFieldsTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.ACCESSIBILITY_SERVICES)
 	@Test
 	fun eachFieldIsOneNodeThatTellsItsLabelAndSupportingText() {
 		show { scenario ->

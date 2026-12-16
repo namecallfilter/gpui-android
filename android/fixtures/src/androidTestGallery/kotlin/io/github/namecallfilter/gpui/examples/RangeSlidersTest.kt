@@ -83,6 +83,7 @@ class RangeSlidersTest {
 	}
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+	@EmulatorOnly(Needs.APP_LOCALE)
 	@Test
 	fun aRangeSliderRunsFromItsRightInAnAppShownFromRightToLeft() = inArabic {
 		show { scenario ->

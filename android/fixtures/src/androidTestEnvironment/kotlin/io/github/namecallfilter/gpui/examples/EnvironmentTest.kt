@@ -147,6 +147,7 @@ class EnvironmentTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun gpuiActivityKeepsItsViewItsSizeUnderTheKeyboardAndTellsTheAppHowFarItCoversIt() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -190,6 +191,7 @@ class EnvironmentTest {
 			}
 		}
 	}
+
 
 	@Test
 	fun rotatingTellsTheAppItsNewSizeInTheSameActivity() {
@@ -249,6 +251,7 @@ class EnvironmentTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.ACCESSIBILITY_SERVICES)
 	@Test
 	fun touchExplorationTurningOnAndOffReachesTheApp() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -260,6 +263,7 @@ class EnvironmentTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.DEVICE_SETTINGS)
 	@Test
 	fun aNewFontScaleShowsTextAtTheNewSizeInTheSameActivity() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -274,6 +278,7 @@ class EnvironmentTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.DEVICE_SETTINGS)
 	@Test
 	fun aNewDensityIsTheScaleInTheSameActivity() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -300,6 +305,7 @@ class EnvironmentTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.SYSTEM_BARS)
 	@Test
 	fun edgeToEdgeTheSafeAreaIsWhatTheSystemBarsCoverAndPadsTheRoot() {
 		ActivityScenario.launch(EdgeToEdgeActivity::class.java).use { scenario ->
@@ -328,6 +334,7 @@ class EnvironmentTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.SYSTEM_BARS)
 	@Test
 	fun edgeToEdgeTheRightOfTheSafeAreaIsWhatTheBarsCoverOfTheView() {
 		if (navigationMode != THREE_BUTTON_MODE) {
@@ -353,6 +360,7 @@ class EnvironmentTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.SYSTEM_BARS)
 	@Test
 	fun theSafeAreaHasWhatTheDisplaysCutoutCoversWhereNoBarIs() {
 		if (cutoutShape.isEmpty()) {
@@ -378,6 +386,7 @@ class EnvironmentTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.SYSTEM_BARS)
 	@Test
 	fun edgeToEdgeEachFrameIsPaddedByTheSafeAreaItIsDrawnIn() {
 		ActivityScenario.launch(EdgeToEdgeActivity::class.java).use { scenario ->
@@ -422,6 +431,7 @@ class EnvironmentTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun edgeToEdgeTheKeyboardInsetIsHowFarTheKeyboardCoversTheView() {
 		ActivityScenario.launch(EdgeToEdgeActivity::class.java).use { scenario ->
@@ -439,6 +449,7 @@ class EnvironmentTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.SYSTEM_BARS)
 	@Test
 	fun hiddenSystemBarsLeaveTheSafeAreaWithTheDisplaysCutoutInEachActivityUntilTheyShow() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -465,6 +476,7 @@ class EnvironmentTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.DEVICE_SETTINGS)
 	@Test
 	fun theScreenIsLockedToLandscapeInEachActivityUntilTheAppUnlocksIt() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->

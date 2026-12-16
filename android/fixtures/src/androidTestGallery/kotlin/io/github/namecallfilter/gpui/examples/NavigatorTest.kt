@@ -70,6 +70,7 @@ class NavigatorTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun aNoteOnAScreenThatAnotherCoversGivesUpFocusAndTheKeyboardAndAfterAPopNothingHasFocus() {
 		show { scenario ->
@@ -118,6 +119,7 @@ class NavigatorTest {
 
 	// Android shows a gesture's progress to a callback from Android 14 on.
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@EmulatorOnly(Needs.BACK_GESTURE)
 	@Test
 	fun aBackGestureScalesTheTopScreenDownOverTheOneUnderItAndPopsItOnceItCompletes() = byGestures { scenario ->
 		withAnimators(scenario) {
@@ -134,6 +136,7 @@ class NavigatorTest {
 	}
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@EmulatorOnly(Needs.BACK_GESTURE)
 	@Test
 	fun aCancelledBackGestureLeavesTheTopScreenShownAloneAndItStillTakesBack() = byGestures { scenario ->
 		withAnimators(scenario) {

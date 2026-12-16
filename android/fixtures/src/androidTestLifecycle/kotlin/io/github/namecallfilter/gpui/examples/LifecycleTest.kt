@@ -26,6 +26,7 @@ import org.junit.runner.RunWith
 class LifecycleTest {
 	private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
+	@EmulatorOnly(Needs.OTHER_APPS)
 	@Test
 	fun anActivityMadeAfterAndroidDestroyedTheLastFindsWhatItShowedWhereItWas() {
 		val note = "kept ${SystemClock.uptimeMillis() % 1000}"
@@ -84,6 +85,7 @@ class LifecycleTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.OTHER_APPS)
 	@Test
 	fun theAppHearsWhenItsActivityIsStoppedAndStartedAndWhenAndroidAsksItToFreeMemory() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -148,6 +150,7 @@ class LifecycleTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.OTHER_APPS)
 	@Test
 	fun aViewAttachedAgainWhileItsActivityIsPausedTellsTheAppNothingUntilItIsResumed() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->

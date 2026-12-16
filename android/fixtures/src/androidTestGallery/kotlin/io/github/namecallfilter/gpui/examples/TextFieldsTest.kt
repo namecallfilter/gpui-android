@@ -20,6 +20,7 @@ import kotlin.math.abs
 
 @RunWith(AndroidJUnit4::class)
 class TextFieldsTest {
+	@EmulatorOnly(Needs.ACCESSIBILITY_SERVICES)
 	@Test
 	fun eachFieldIsOneNodeThatTellsItsLabelPlaceholderSupportingTextAndError() {
 		show { scenario ->
@@ -136,6 +137,7 @@ class TextFieldsTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun showingAndHidingAFocusedPasswordKeepsItsTextCursorAndKeyboard() {
 		show { scenario ->

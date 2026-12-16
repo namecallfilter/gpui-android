@@ -91,6 +91,7 @@ class AnimationTest {
 
 	// Pre-API 33 Android can deliver battery-saver broadcasts before WindowManager updates animators;
 	// stop the spinner first so layout passes don't report the scale independently.
+	@EmulatorOnly(Needs.HARDWARE)
 	@Test
 	fun batterySaverTurningAnimatorsOffAndOnReachesTheApp() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->

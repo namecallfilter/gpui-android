@@ -62,6 +62,7 @@ class SnackbarsTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.ACCESSIBILITY_SERVICES)
 	@Test
 	fun aScreenReaderIsToldOfASnackbarAsItAppearsAndIsOfferedToDismissIt() {
 		val automation = instrumentation.uiAutomation
@@ -89,6 +90,7 @@ class SnackbarsTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.APP_LOCALE)
 	@Test
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
 	fun theSnackbarAndItsDismissButtonAreNamedInTheLocaleThatTheAppIsShownIn() {

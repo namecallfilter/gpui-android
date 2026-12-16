@@ -235,6 +235,7 @@ class ScrollTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.APP_LOCALE)
 	@Test
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
 	fun aFlingTakesChipsShownFromRightToLeftToTheNextChipOnTheirLeft() = inArabic {

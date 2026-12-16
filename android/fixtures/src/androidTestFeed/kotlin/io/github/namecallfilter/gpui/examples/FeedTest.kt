@@ -106,7 +106,8 @@ class FeedTest {
 			scenario.onActivity { list(it).scrollBy(0, -list(it).height / 3) }
 			val top = onActivity(scenario) { slotOf(it).top }
 			tap(start[REVEAL])
-			shown(scenario) { atRest(scenario) }
+			// A post that the host was told to reveal would move within a few frames.
+			SystemClock.sleep(500)
 			assertEquals("a post in full sight stays where it is", top, onActivity(scenario) { slotOf(it).top })
 		}
 	}
@@ -130,7 +131,6 @@ class FeedTest {
 			assertTrue("${rows[0].text} is newer than ${start.rows[0].text}", rows[0].number > start.rows[0].number)
 
 			pull(rows[0], (40 * density).toInt())
-			shown(scenario) { atRest(scenario) }
 			// A pull that the host told the app of would bring a post within a few frames.
 			SystemClock.sleep(500)
 			assertEquals("a short pull brings no post", start.count + 1, shown(scenario) { true }.count)
@@ -152,7 +152,7 @@ class FeedTest {
 	}
 
 	private fun shown(scenario: ActivityScenario<GpuiActivity>, ready: (List<Text>) -> Boolean): List<Text> =
-		texts(scenario, { rowsShown(it) && !list(it).isLayoutRequested }) { it.size > 4 && ready(it) }
+		texts(scenario, { rowsShown(it) && atRest(it) }) { it.size > 4 && ready(it) }
 
 	private fun pull(from: Text, by: Int) {
 		val down = SystemClock.uptimeMillis()

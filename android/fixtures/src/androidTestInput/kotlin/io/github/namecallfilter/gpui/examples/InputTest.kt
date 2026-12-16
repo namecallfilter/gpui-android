@@ -233,6 +233,7 @@ class InputTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun theAppsFocusShowsTheKeyboard() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -245,6 +246,7 @@ class InputTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun theMessageKeepsFocusAndTheKeyboardAsTheBoxAroundItComesToOutlineIt() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -286,6 +288,7 @@ class InputTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun theAppsFocusWhileADialogHasFocusShowsTheKeyboardOnceTheDialogIsGone() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -305,6 +308,7 @@ class InputTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun aNewActivityHasTheTextAndTheFocusOfTheLast() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -329,6 +333,7 @@ class InputTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun aFieldTappedLowInTheFormComesIntoSightAboveTheKeyboard() = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 		withAnimators(scenario) {
@@ -369,6 +374,7 @@ class InputTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun theButtonsAtTheBottomStayAboveTheKeyboardWhileItMoves() = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 		withAnimators(scenario) {
@@ -410,6 +416,7 @@ class InputTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun aViewTakenOutOfItsWindowWhileTheKeyboardGoesHasTheButtonsAboveTheBarsOnceItIsBack() = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 		withAnimators(scenario) {

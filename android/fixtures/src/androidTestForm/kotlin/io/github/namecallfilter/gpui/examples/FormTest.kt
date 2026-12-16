@@ -14,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
+@EmulatorOnly(Needs.KEYBOARD)
 @RunWith(AndroidJUnit4::class)
 class FormTest {
 	@Test

@@ -29,6 +29,7 @@ import kotlin.math.roundToInt
 
 @RunWith(AndroidJUnit4::class)
 class VideoTest {
+	@EmulatorOnly(Needs.VIDEO_AND_WEB)
 	@Test
 	fun theVideoPlaysInTheViewThatTheAppsFactoryMakes() {
 		show { scenario ->
@@ -36,6 +37,7 @@ class VideoTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.VIDEO_AND_WEB)
 	@Test
 	fun aChangeInTheAppsStateResizesTheViewAndTheVideoFillsIt() {
 		show { scenario ->
@@ -46,6 +48,7 @@ class VideoTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.VIDEO_AND_WEB)
 	@Test
 	fun aNewActivityHasTheFactoryMakeTheViewAgainAndItShowsTheVideo() {
 		show { scenario ->
@@ -61,6 +64,7 @@ class VideoTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.VIDEO_AND_WEB)
 	@Test
 	fun aHostThatGoesWithABatchOutstandingIsFollowedByOneThatMakesTheViewAtItsNewSize() {
 		show { scenario ->
@@ -115,6 +119,7 @@ class VideoTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.VIDEO_AND_WEB)
 	@Test
 	fun aViewThatAnotherFactoryMakesTakesTheVideosPlaceAndIsAsHighAsItMeasuresAtTheWidthTheAppGivesIt() {
 		show { scenario ->
@@ -133,6 +138,7 @@ class VideoTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.VIDEO_AND_WEB)
 	@Test
 	fun aFrameThatTheAppPutsAroundTheVideoTakesItsRoomFromTheVideosView() {
 		show { scenario ->
@@ -213,6 +219,7 @@ class VideoTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.VIDEO_AND_WEB)
 	@Test
 	fun theVideoPlaysOnAloneInPictureInPictureAndTheAppComesBackWhole() {
 		show { scenario ->
@@ -229,6 +236,7 @@ class VideoTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.VIDEO_AND_WEB)
 	@Test
 	fun leavingTheAppGoesIntoPictureInPictureOnlyWhileTheAppAsksForThatAndTheVideoPlays() {
 		show { scenario ->

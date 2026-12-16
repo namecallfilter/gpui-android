@@ -175,6 +175,7 @@ class NavigationRailsTest {
 
 	// Android shows a gesture's progress to a callback from Android 14 on.
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@EmulatorOnly(Needs.BACK_GESTURE)
 	@Test
 	fun aBackGestureFromTheLeftWidensAndShortensTheModalRailAndCollapsesItOnceItCompletes() = byGestures { scenario ->
 		choose("Navigation rails")
@@ -194,6 +195,7 @@ class NavigationRailsTest {
 	}
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@EmulatorOnly(Needs.BACK_GESTURE)
 	@Test
 	fun aBackGestureFromTheRightNarrowsTheModalRailAndOneThatIsCancelledLeavesItAsItWas() = byGestures { scenario ->
 		choose("Navigation rails")

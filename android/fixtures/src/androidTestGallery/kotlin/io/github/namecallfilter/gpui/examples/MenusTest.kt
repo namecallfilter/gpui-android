@@ -85,6 +85,7 @@ class MenusTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.SYSTEM_BARS)
 	@Test
 	fun aLongMenuIsKeptInsideTheSafeAreaAndScrollsToItsLastItem() {
 		show { scenario ->

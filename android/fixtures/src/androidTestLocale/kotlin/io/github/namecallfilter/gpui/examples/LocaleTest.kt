@@ -27,6 +27,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
+@EmulatorOnly(Needs.APP_LOCALE)
 @RunWith(AndroidJUnit4::class)
 class LocaleTest {
 	@After

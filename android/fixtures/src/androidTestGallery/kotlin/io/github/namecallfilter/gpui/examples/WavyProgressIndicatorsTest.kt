@@ -114,6 +114,7 @@ class WavyProgressIndicatorsTest {
 	}
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+	@EmulatorOnly(Needs.APP_LOCALE)
 	@Test
 	fun theLinearIndicatorsAreTurnedHalfATurnInAnAppShownFromRightToLeftAndTheCircularOnesAreNot() = inArabic {
 		ActivityScenario.launch(GpuiActivity::class.java).use {

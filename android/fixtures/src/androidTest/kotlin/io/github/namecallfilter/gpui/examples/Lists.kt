@@ -5,7 +5,7 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import androidx.test.core.app.ActivityScenario
+import androidx.recyclerview.widget.RecyclerView
 import io.github.namecallfilter.gpui.GpuiActivity
 import io.github.namecallfilter.gpui.GpuiView
 
@@ -26,11 +26,9 @@ internal fun given(activity: GpuiActivity): Boolean = host(activity.findViewById
 
 internal fun rowsShown(activity: GpuiActivity): Boolean = given(activity) && slots(activity).all { it.childCount > 0 }
 
-internal fun atRest(scenario: ActivityScenario<GpuiActivity>): Boolean {
-	val top = { onActivity(scenario) { activity -> slots(activity).firstOrNull()?.let { it.getChildAt(0) to it.top } } }
-	val before = top()
-	SystemClock.sleep(100)
-	return before == top()
+internal fun atRest(activity: GpuiActivity): Boolean {
+	val list = list(activity) as RecyclerView
+	return list.scrollState == RecyclerView.SCROLL_STATE_IDLE && !list.isLayoutRequested
 }
 
 // Synthetic 50 ms timestamps preserve fling velocity even if event dispatch stalls on a slow device.

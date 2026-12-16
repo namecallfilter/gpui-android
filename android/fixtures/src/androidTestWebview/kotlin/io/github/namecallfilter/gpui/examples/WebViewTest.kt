@@ -10,6 +10,7 @@ import org.junit.Assert.assertSame
 import org.junit.Test
 import org.junit.runner.RunWith
 
+@EmulatorOnly(Needs.VIDEO_AND_WEB)
 @RunWith(AndroidJUnit4::class)
 class WebViewTest {
 	@Test

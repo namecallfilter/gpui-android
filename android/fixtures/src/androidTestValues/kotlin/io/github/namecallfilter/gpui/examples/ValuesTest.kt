@@ -115,6 +115,7 @@ class ValuesTest {
 	}
 
 	// Android forwards NaN duration scale to animators (making them instant); verify host matches.
+	@EmulatorOnly(Needs.DEVICE_SETTINGS)
 	@Test
 	fun atADurationScaleOfNaNASlideCompletesAtOnce() {
 		show { scenario ->
@@ -356,6 +357,7 @@ class ValuesTest {
 	}
 
 	// Starts spinner while battery saver is on so idle waits don't hang on an active frame loop.
+	@EmulatorOnly(Needs.HARDWARE)
 	@Test
 	fun aSpinnerStandsAtAWholeTurnInBatterySaverAndTurnsAgainOnceItIsOff() {
 		show { scenario ->

@@ -55,6 +55,7 @@ class ToolbarsTest {
 		now { activity -> for (fab in FABS) near("$fab's height, collapsed", 80, described(activity, fab).height, activity) }
 	}
 
+	@EmulatorOnly(Needs.ACCESSIBILITY_SERVICES)
 	@Test
 	fun whileTouchExplorationIsOnTheFloatingToolbarsStayExpandedWithTheSwitchOff() = show {
 		withTouchExploration {

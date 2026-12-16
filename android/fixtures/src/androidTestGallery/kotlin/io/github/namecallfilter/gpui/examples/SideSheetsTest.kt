@@ -97,6 +97,7 @@ class SideSheetsTest {
 
 	// Android shows a gesture's progress to a callback from Android 14 on.
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@EmulatorOnly(Needs.BACK_GESTURE)
 	@Test
 	fun aBackGestureFromTheRightWidensAndShortensTheModalSheetAndClosesItOnceItCompletes() = byGestures { scenario ->
 		choose("Side sheets")
@@ -113,6 +114,7 @@ class SideSheetsTest {
 	}
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+	@EmulatorOnly(Needs.APP_LOCALE)
 	@Test
 	fun fromRightToLeftTheModalSheetOpensAtTheLeftEdge() = inArabic {
 		show { scenario ->

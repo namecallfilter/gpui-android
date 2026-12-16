@@ -33,6 +33,7 @@ class TopAppBarsTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.ACCESSIBILITY_SERVICES)
 	@Test
 	fun theMediumBarCollapsesToItsTopRowAndScreenReadersReadItAsOneLabelHoweverFarItHasCollapsed() {
 		show("Medium, exit until collapsed") {

@@ -32,6 +32,7 @@ class LoginTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.OTHER_APPS)
 	@Test
 	fun aSignInWithAPasskeyEndsAsTheCredentialManagerSays() {
 		// Before Android 14 the Credential Manager is Google Play services', whose version on an emulator image may be too old.

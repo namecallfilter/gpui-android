@@ -61,6 +61,7 @@ class BackgroundTest {
 		shell("cmd statusbar collapse")
 	}
 
+	@EmulatorOnly(Needs.OTHER_APPS)
 	@Test
 	fun aCheckStartsTheAppWithNoActivityAndTheUserThenLetsItPost() {
 		assertFalse("the app has not started", appRuns())
@@ -99,6 +100,7 @@ class BackgroundTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.OTHER_APPS)
 	@Test
 	fun aTapOnANotificationOpensTheActivityThatTheAppHasOrANewOneWithItsLink() {
 		allow()

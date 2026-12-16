@@ -97,6 +97,7 @@ class FieldsTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun aReadOnlyCodeShowsNoKeyboard() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -122,6 +123,7 @@ class FieldsTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun aDisabledCodeGivesUpFocusAndTakesNone() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -137,6 +139,7 @@ class FieldsTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun aCodeDisabledAsTheAppFocusesItAgainGivesUpFocusAndTheOtherInputTakesNone() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -145,6 +148,7 @@ class FieldsTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun hidingAnElementThatTheFocusedCodeIsInTakesItsFocusAndTheKeyboard() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -160,6 +164,7 @@ class FieldsTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun aValueThatHidesAnElementThatTheFocusedCodeIsInTakesItsFocusAndTheKeyboard() = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 		withAnimators(scenario) {
@@ -175,6 +180,7 @@ class FieldsTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun aBatchThatChangesNoFocusAfterOneThatHidTheFocusedCodeLeavesTheKeyboardAsTheUserLeftIt() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -202,6 +208,7 @@ class FieldsTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun aKeyboardShownWhileNothingHasFocusGoesWithoutTheApp() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -227,6 +234,7 @@ class FieldsTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun theKeyboardGoesAsFocusLeavesTheCodeForNothingWithoutTheApp() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -239,20 +247,24 @@ class FieldsTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun hidingTheFocusedCodeAsTheOtherInputTakesFocusLeavesTheKeyboardUpForIt() =
 		keyboardStaysUpAsTheOtherInputTakesFocus({ !code(it).isShown }) { click(it, "Hide and focus other") }
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun makingTheFocusedCodeReadOnlyAsTheOtherInputTakesFocusLeavesTheKeyboardUpForIt() =
 		keyboardStaysUpAsTheOtherInputTakesFocus({ !code(it).onCheckIsTextEditor() }) {
 			click(it, "Read only and focus other")
 		}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun disablingTheFocusedCodeAsTheOtherInputTakesFocusLeavesTheKeyboardUpForIt() =
 		keyboardStaysUpAsTheOtherInputTakesFocus({ !code(it).isEnabled }) { click(it, "Disable and focus other") }
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun theKeyboardsNextActionMovingFocusToTheOtherInputWithoutTheAppLeavesTheKeyboardUpForIt() =
 		keyboardStaysUpAsTheOtherInputTakesFocus({ !code(it).isFocused }) {
