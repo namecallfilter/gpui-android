@@ -691,7 +691,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		wantedStart = start
 		wantedEnd = past
 		// Report the new wanted range before releasing rows, otherwise Rust would re-emit released rows it still thinks are wanted.
-		Bridge.nativeListRange(node, version, start, past)
+		Bridge.nativeListRange(host.attachmentId, node, version, start, past)
 		releaseUnwanted()
 	}
 
@@ -726,14 +726,14 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		val drag = reorder.drag
 		val firstOfApp = drag?.ofApp(first) ?: first
 		val endOfApp = drag?.coverEnd(first, end) ?: end
-		Bridge.nativeListScroll(node, version, firstOfApp, endOfApp, offset / resources.displayMetrics.density, atStart)
+		Bridge.nativeListScroll(host.attachmentId, node, version, firstOfApp, endOfApp, offset / resources.displayMetrics.density, atStart)
 	}
 
 	// Must match header_before in crates/gpui-native-core/src/tree/list.rs.
 	private fun wants(index: Int): Boolean =
 		index >= wantedStart && index < wantedEnd || index < wantedStart && wantedStart < wantedEnd && index == headerOf(wantedStart)
 
-	private fun release(row: View) = Bridge.nativeRowReleased(node, (row as NodeView).node)
+	private fun release(row: View) = Bridge.nativeRowReleased(host.attachmentId, node, (row as NodeView).node)
 
 	// Remove immediately so touches cannot hit a row whose node Rust may delete before the next layout pass.
 	private fun detach(row: View) {

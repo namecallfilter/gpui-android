@@ -9,9 +9,6 @@ internal object Bridge {
 	// are not delayed by an extra frame when a view invalidates between frames.
 	private val mainThread = Handler.createAsync(Looper.getMainLooper())
 
-	// Main thread only.
-	var host: GpuiView? = null
-
 	private val requests by lazy {
 		HostRequests(object : HostRequests.Answers {
 			override fun reply(request: Long, value: String) = nativeReply(request, value)
@@ -37,9 +34,10 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeWireVersion(): Int
 
-	// Returns the attachment id; parameters match nativeEnvironment.
+	// Returns the attachment id, which every function about that view takes first; parameters match nativeEnvironment.
 	@JvmStatic
 	external fun nativeAttach(
+		window: String?,
 		width: Float,
 		height: Float,
 		density: Float,
@@ -65,101 +63,102 @@ internal object Bridge {
 	): Int
 
 	@JvmStatic
-	external fun nativeDetach()
+	external fun nativeDetach(attachment: Int)
 
-	// Validates batch for the current attachment and extracts layout props.
+	// Validates batch for the attachment and extracts layout props.
 	@JvmStatic
-	external fun nativeApply(batch: ByteArray)
-
-	@JvmStatic
-	external fun nativeApplied(seq: Int)
+	external fun nativeApply(attachment: Int, batch: ByteArray)
 
 	@JvmStatic
-	external fun nativeClick(seq: Int, node: Int, source: Int)
+	external fun nativeApplied(attachment: Int, seq: Int)
+
+	@JvmStatic
+	external fun nativeClick(attachment: Int, seq: Int, node: Int, source: Int)
 
 	// (x, y) are in host dp when source is touch.
 	@JvmStatic
-	external fun nativeLongPress(seq: Int, node: Int, source: Int, x: Float, y: Float)
+	external fun nativeLongPress(attachment: Int, seq: Int, node: Int, source: Int, x: Float, y: Float)
 
 	// (x, y) are in host dp.
 	@JvmStatic
-	external fun nativeDoubleTap(seq: Int, node: Int, x: Float, y: Float)
+	external fun nativeDoubleTap(attachment: Int, seq: Int, node: Int, x: Float, y: Float)
 
 	@JvmStatic
-	external fun nativeTextClick(seq: Int, node: Int, range: Int)
+	external fun nativeTextClick(attachment: Int, seq: Int, node: Int, range: Int)
 
 	@JvmStatic
-	external fun nativeListRefresh(seq: Int, node: Int)
+	external fun nativeListRefresh(attachment: Int, seq: Int, node: Int)
 
 	@JvmStatic
-	external fun nativeListReorder(seq: Int, node: Int, version: Int, from: Int, to: Int)
+	external fun nativeListReorder(attachment: Int, seq: Int, node: Int, version: Int, from: Int, to: Int)
 
 	@JvmStatic
-	external fun nativeOutsideClick(seq: Int, node: Int)
+	external fun nativeOutsideClick(attachment: Int, seq: Int, node: Int)
 
 	@JvmStatic
-	external fun nativeBack(seq: Int, node: Int, gesture: Boolean, settled: Boolean)
+	external fun nativeBack(attachment: Int, seq: Int, node: Int, gesture: Boolean, settled: Boolean)
 
 	// value is only read for set-value actions.
 	@JvmStatic
-	external fun nativeAccessibilityAction(seq: Int, node: Int, action: Int, value: Float)
+	external fun nativeAccessibilityAction(attachment: Int, seq: Int, node: Int, action: Int, value: Float)
 
 	// Coordinates and size are in dp, relative to parent's top-left before parent scroll.
 	@JvmStatic
-	external fun nativeLaidOut(seq: Int, node: Int, x: Float, y: Float, width: Float, height: Float)
+	external fun nativeLaidOut(attachment: Int, seq: Int, node: Int, x: Float, y: Float, width: Float, height: Float)
 
 	// (x, y) in host dp; node is -1 when no target owns the event.
 	@JvmStatic
-	external fun nativePointer(seq: Int, node: Int, phase: Int, x: Float, y: Float)
+	external fun nativePointer(attachment: Int, seq: Int, node: Int, phase: Int, x: Float, y: Float)
 
 	@JvmStatic
-	external fun nativeHover(seq: Int, node: Int, hovered: Boolean)
+	external fun nativeHover(attachment: Int, seq: Int, node: Int, hovered: Boolean)
 
 	// (x, y) scroll offsets in dp.
 	@JvmStatic
-	external fun nativeScroll(node: Int, x: Float, y: Float)
+	external fun nativeScroll(attachment: Int, node: Int, x: Float, y: Float)
 
 	// Dimensions in dp.
 	@JvmStatic
-	external fun nativeCanvasSize(node: Int, width: Float, height: Float)
+	external fun nativeCanvasSize(attachment: Int, node: Int, width: Float, height: Float)
 
 	@JvmStatic
-	external fun nativeImageLoad(node: Int, source: String, load: Int)
+	external fun nativeImageLoad(attachment: Int, node: Int, source: String, load: Int)
 
 	@JvmStatic
-	external fun nativeListRange(node: Int, version: Int, start: Int, end: Int)
+	external fun nativeListRange(attachment: Int, node: Int, version: Int, start: Int, end: Int)
 
 	// offset is in dp above the list start for row `first`.
 	@JvmStatic
-	external fun nativeListScroll(node: Int, version: Int, first: Int, end: Int, offset: Float, atStart: Boolean)
+	external fun nativeListScroll(attachment: Int, node: Int, version: Int, first: Int, end: Int, offset: Float, atStart: Boolean)
 
 	// node is -1 when focus leaves all host views.
 	@JvmStatic
-	external fun nativeFocusChanged(seq: Int, node: Int)
+	external fun nativeFocusChanged(attachment: Int, seq: Int, node: Int)
 
 	// plain: Unicode char with only shift/numlock; typed: with all active modifiers (0 if none).
 	// Returns the request id echoed by keyAnswered, or 0 if Rust ignores the key.
 	@JvmStatic
-	external fun nativeKeyDown(code: Int, meta: Int, plain: Int, typed: Int, held: Boolean, waits: Boolean): Int
+	external fun nativeKeyDown(attachment: Int, code: Int, meta: Int, plain: Int, typed: Int, held: Boolean, waits: Boolean): Int
 
 	@JvmStatic
-	external fun nativeKeyUp(code: Int, meta: Int, plain: Int, typed: Int)
+	external fun nativeKeyUp(attachment: Int, code: Int, meta: Int, plain: Int, typed: Int)
 
 	@JvmStatic
-	external fun nativeValueChanged(seq: Int, value: Int, number: Float)
+	external fun nativeValueChanged(attachment: Int, seq: Int, value: Int, number: Float)
 
 	@JvmStatic
-	external fun nativeValueSettled(value: Int, token: Int, completed: Boolean, number: Float)
+	external fun nativeValueSettled(attachment: Int, value: Int, token: Int, completed: Boolean, number: Float)
 
 	// snap is NO_SNAP if the drag did not settle on a snap point.
 	@JvmStatic
-	external fun nativeDragEnded(seq: Int, value: Int, cancelled: Boolean, snap: Int, number: Float)
+	external fun nativeDragEnded(attachment: Int, seq: Int, value: Int, cancelled: Boolean, snap: Int, number: Float)
 
 	// Dimensions/insets are in px. In RTL, x is measured from the right edge so `left` is the start inset.
 	// firstDayOfWeek: 1 (Monday)..7 (Sunday); today: LocalDate.toEpochDay().
 	// Returns whether any node's padding changed and requires relayout.
 	@JvmStatic
 	external fun nativeEnvironment(
+		attachment: Int,
 		width: Float,
 		height: Float,
 		density: Float,
@@ -187,52 +186,52 @@ internal object Bridge {
 	// Per-frame IME overlap in px (distinct from nativeEnvironment's target keyboard height during IME animations).
 	// Returns whether any node's padding changed and requires relayout.
 	@JvmStatic
-	external fun nativeKeyboard(keyboard: Float): Boolean
+	external fun nativeKeyboard(attachment: Int, keyboard: Float): Boolean
 
 	@JvmStatic
-	external fun nativeActivityResumed(resumed: Boolean)
+	external fun nativeActivityResumed(attachment: Int, resumed: Boolean)
 
 	@JvmStatic
-	external fun nativeActivityStarted(started: Boolean)
+	external fun nativeActivityStarted(attachment: Int, started: Boolean)
 
 	@JvmStatic
-	external fun nativeWindowActive(active: Boolean)
+	external fun nativeWindowActive(attachment: Int, active: Boolean)
 
 	// Returns [turnCount, totalNs, maxNs] since the last call.
 	@JvmStatic
 	external fun nativeTurnTimes(): LongArray
 
 	@JvmStatic
-	external fun nativeFrame(time: Long)
+	external fun nativeFrame(attachment: Int, time: Long)
 
 	// UTF-16 code unit offsets for [start, end); also marks node for re-measure.
 	@JvmStatic
-	external fun nativeTextChanged(seq: Int, node: Int, revision: Int, text: String, start: Int, end: Int)
+	external fun nativeTextChanged(attachment: Int, seq: Int, node: Int, revision: Int, text: String, start: Int, end: Int)
 
 	// UTF-16 code unit offsets for [start, end).
 	@JvmStatic
-	external fun nativeSelectionChanged(seq: Int, node: Int, revision: Int, start: Int, end: Int)
+	external fun nativeSelectionChanged(attachment: Int, seq: Int, node: Int, revision: Int, start: Int, end: Int)
 
 	@JvmStatic
-	external fun nativeSubmit(seq: Int, node: Int, revision: Int, text: String)
+	external fun nativeSubmit(attachment: Int, seq: Int, node: Int, revision: Int, text: String)
 
 	@JvmStatic
-	external fun nativeRowReleased(node: Int, row: Int)
+	external fun nativeRowReleased(attachment: Int, node: Int, row: Int)
 
 	// Returns whether the intrinsic image size changed layout and requires relayout.
 	@JvmStatic
-	external fun nativeImageSize(node: Int, width: Float, height: Float): Boolean
+	external fun nativeImageSize(attachment: Int, node: Int, width: Float, height: Float): Boolean
 
 	@JvmStatic
-	external fun nativeMeasureAgain(node: Int)
+	external fun nativeMeasureAgain(attachment: Int, node: Int)
 
 	// Temporarily overrides a layout prop until a batch resets or replaces it; requires relayout.
 	@JvmStatic
-	external fun nativeShowLayout(node: Int, prop: Int, tag: Int, value: Float)
+	external fun nativeShowLayout(attachment: Int, node: Int, prop: Int, tag: Int, value: Float)
 
 	// Little-endian stream of (nodeId, propId, propValue) entries in SetProps wire format, or null if none.
 	@JvmStatic
-	external fun nativeFrameLengths(): ByteArray?
+	external fun nativeFrameLengths(attachment: Int): ByteArray?
 
 	// 1-byte alpha coverage mask, row-major from top, scaled to `width` px; height follows SVG aspect ratio.
 	@JvmStatic
@@ -249,11 +248,11 @@ internal object Bridge {
 	// NaN width/height means unbounded. Writes [x, y, w, h] px into frames at index 4 * nodeId,
 	// invoking GpuiView.measureNode, scrollContent, and insets callbacks via JNI.
 	@JvmStatic
-	external fun nativeLayout(width: Float, height: Float, host: GpuiView, frames: FloatArray)
+	external fun nativeLayout(attachment: Int, width: Float, height: Float, host: GpuiView, frames: FloatArray)
 
 	// Lays out a single list row constrained to `across` px; returns main-axis length including margins in px.
 	@JvmStatic
-	external fun nativeLayoutRow(row: Int, across: Float, host: GpuiView, frames: FloatArray): Float
+	external fun nativeLayoutRow(attachment: Int, row: Int, across: Float, host: GpuiView, frames: FloatArray): Float
 
 	@JvmStatic
 	external fun nativeReply(request: Long, value: String)
@@ -324,18 +323,18 @@ internal object Bridge {
 		}
 		mainThread.post {
 			Fonts.add(fonts)
-			host?.fontsAdded(fonts.mapTo(HashSet()) { it.first.family })
+			GpuiView.fontsAdded(fonts.mapTo(HashSet()) { it.first.family })
 		}
 		return null
 	}
 
 	@JvmStatic
 	fun keyAnswered(key: Int, used: Boolean) {
-		mainThread.post { host?.keys?.answered(key, used) }
+		mainThread.post { GpuiView.keyAnswered(key, used) }
 	}
 
 	@JvmStatic
 	fun submit(batch: ByteArray) {
-		mainThread.post { host?.submit(batch) }
+		mainThread.post { GpuiView.submit(batch) }
 	}
 }
