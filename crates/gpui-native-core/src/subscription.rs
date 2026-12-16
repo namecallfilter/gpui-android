@@ -1,4 +1,4 @@
-// `Subscription` is adapted from gpui 0.2.2, `src/subscription.rs`. `SubscriberSet` has the
+// `Subscription` is adapted from gpui 0.3.0, `src/subscription.rs`. `SubscriberSet` has the
 // interface of the one there and is written for this engine.
 
 use std::cell::RefCell;

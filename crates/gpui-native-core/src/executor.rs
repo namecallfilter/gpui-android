@@ -1,6 +1,6 @@
-// `BackgroundExecutor`, `ForegroundExecutor`, `Task` and `TaskExt` have the names, signatures and doc comments
-// of gpui 0.2.2's, from `src/executor.rs`. How a task reaches the app thread, the thread pool and
-// the timers are written for this engine.
+// `BackgroundExecutor`, `ForegroundExecutor`, `Task` and `TaskExt` have the names, signatures and
+// doc comments of gpui 0.3.0's, from `src/executor.rs`. How a task reaches the app thread, the
+// thread pool and the timers are written for this engine.
 
 use std::collections::BTreeMap;
 use std::fmt::{self, Debug, Display, Formatter};

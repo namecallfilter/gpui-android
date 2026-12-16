@@ -1,5 +1,5 @@
 // `list`, `List`, `ListState`, `ListAlignment`, `ListOffset` and `ListScrollEvent` take their
-// names, their signatures and parts of their doc comments from gpui 0.2.2, `src/elements/list.rs`,
+// names, their signatures and parts of their doc comments from gpui 0.3.0, `src/elements/list.rs`,
 // and `ScrollTop::after_splice` does what `ListState::splice` does there to where a list is
 // scrolled to.
 // The rest is written for this engine.

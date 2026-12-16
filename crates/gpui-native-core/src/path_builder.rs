@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/path_builder.rs`.
+// Adapted from gpui 0.3.0, `src/path_builder.rs`.
 
 mod affine;
 mod arc;

@@ -1,4 +1,4 @@
-// `StyledText` is adapted from gpui 0.2.2, `src/elements/text.rs`. The rest is written for this
+// `StyledText` is adapted from gpui 0.3.0, `src/elements/text.rs`. The rest is written for this
 // engine.
 
 use std::borrow::Cow;

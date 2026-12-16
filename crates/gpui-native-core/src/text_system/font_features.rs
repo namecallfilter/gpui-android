@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/text_system/font_features.rs`.
+// Adapted from gpui 0.3.0, `src/text_system/font_features.rs`.
 
 #![expect(
 	clippy::pedantic,

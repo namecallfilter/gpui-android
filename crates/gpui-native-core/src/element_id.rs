@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/window.rs`.
+// Adapted from gpui 0.3.0, `src/window.rs`.
 
 use std::panic::Location;
 use std::sync::Arc;

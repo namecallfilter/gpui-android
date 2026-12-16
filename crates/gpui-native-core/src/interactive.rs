@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/interactive.rs`: the key and mouse events, `MouseButton`,
+// Adapted from gpui 0.3.0, `src/interactive.rs`: the key and mouse events, `MouseButton`,
 // `NavigationDirection`, and `ClickEvent`'s name, `is_keyboard` and what its default is.
 
 use gpui_native_wire::ClickSource;

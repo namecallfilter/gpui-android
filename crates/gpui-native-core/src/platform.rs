@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/platform.rs`.
+// Adapted from gpui 0.3.0, `src/platform.rs`.
 
 #![expect(
 	clippy::doc_paragraphs_missing_punctuation,

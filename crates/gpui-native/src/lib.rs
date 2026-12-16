@@ -76,7 +76,7 @@
 //!
 //! # Compatibility with GPUI
 //!
-//! The API follows GPUI 0.2.2. An API that is not implemented is absent, so code that uses it
+//! The API follows GPUI 0.3.0. An API that is not implemented is absent, so code that uses it
 //! fails to compile rather than doing nothing.
 //!
 //! - **The same:** the geometry, color and style value types, [`Styled`] and its helper methods,
@@ -85,17 +85,22 @@
 //!   GPUI's names and signatures.
 //! - **Accepted, with no effect yet:** every [`Styled`] method compiles and is stored in the
 //!   style, but the host is sent only the parts of a style that it lays out or draws. It is sent
-//!   no inset shadow, cuts a text that has `text_ellipsis_start` or `text_ellipsis_middle` at its
-//!   end, and lays out a grid's tracks as `grid_cols` and `grid_rows` do whatever their minimum
-//!   size.
+//!   no inset shadow, no [`pattern_slash`] or [`checkerboard`], no `font_features` and no
+//!   `scrollbar_width`, cuts a text that has `text_ellipsis_start` or `text_ellipsis_middle` at
+//!   its end, and lays out a grid's tracks as `grid_cols` and `grid_rows` do whatever their
+//!   minimum size.
 //! - **Different:** an element becomes an Android view, not painted quads, so there is no
 //!   `paint` or `Scene`, and [`canvas`] (or [`native::driven_canvas`]) is the only custom drawing.
 //!   [`Element`] is sealed: an app composes with [`RenderOnce`] and views rather than writing an
-//!   element. There is one window, the host's `Activity`, and the window's size, scale and
-//!   appearance are those of the host's view and its screen. [`list`] and [`uniform_list`] are
-//!   each a `RecyclerView`, and the host scrolls them.
+//!   element. [`Application::new`] takes no platform, as it builds the app for the host that the
+//!   calling thread is connected to. There is one window, the host's `Activity`, so
+//!   [`App::open_window`] returns it at once rather than as a [`Task`], and the window's size,
+//!   scale and appearance are those of the host's view and its screen. [`list`] and
+//!   [`uniform_list`] are each a `RecyclerView`, and the host scrolls them.
 //! - **Absent:** among others, `anchored` and `deferred`, which [overlays](native::overlay) take
-//!   the place of, tooltips, drag and drop, the scroll wheel, the text system but
+//!   the place of, the `aria_` methods, which [`native::AccessibleElement`] takes the place of,
+//!   `with_spring`, which [`native::Timing::spring`] takes the place of, cached views, task
+//!   priorities, tooltips, drag and drop, the scroll wheel and touch events, the text system but
 //!   [`TextSystem::add_fonts`], menus, and the platform services but the clipboard's text and
 //!   [`App::open_url`].
 //!

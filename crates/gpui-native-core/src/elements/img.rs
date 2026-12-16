@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/elements/img.rs`.
+// Adapted from gpui 0.3.0, `src/elements/img.rs`.
 
 use std::fmt::{self, Debug, Formatter};
 use std::path::{Path, PathBuf};

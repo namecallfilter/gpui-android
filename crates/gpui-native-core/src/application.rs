@@ -1,5 +1,5 @@
-// The name and the signatures of `new`, `with_assets` and `run` are GPUI 0.2.2's, from
-// `src/app.rs`.
+// `Application`'s name and the signatures of `with_assets` and `run` are adapted from gpui 0.3.0,
+// `src/app.rs`. The rest is written for this engine.
 
 use std::fmt::{self, Debug, Formatter};
 use std::sync::Arc;

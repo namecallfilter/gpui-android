@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/elements/svg.rs`.
+// Adapted from gpui 0.3.0, `src/elements/svg.rs`.
 
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};

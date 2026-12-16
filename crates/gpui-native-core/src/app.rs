@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/gpui.rs` and `src/app.rs`: `AppContext`, `BorrowAppContext`,
+// Adapted from gpui 0.3.0, `src/gpui.rs` and `src/app.rs`: `AppContext`, `BorrowAppContext`,
 // `EventEmitter`, `Effect` and how each one is applied, the callback aliases,
 // `App::observe`, `subscribe`, `observe_release`, `defer`, `notify`, the globals,
 // `release_dropped_entities`, `foreground_executor`, `background_executor`, `asset_source`,

@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/app/context.rs`.
+// Adapted from gpui 0.3.0, `src/app/context.rs`.
 
 use std::any::TypeId;
 use std::borrow::{Borrow, BorrowMut};

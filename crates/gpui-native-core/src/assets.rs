@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/assets.rs`.
+// Adapted from gpui 0.3.0, `src/assets.rs`.
 
 use std::borrow::Cow;
 use std::fmt::{self, Debug, Formatter};

@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/prelude.rs`.
+// Adapted from gpui 0.3.0, `src/prelude.rs`.
 
 //! The GPUI prelude is a collection of traits and types that are widely used
 //! throughout the library. It is recommended to import this prelude into your

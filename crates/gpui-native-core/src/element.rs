@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/element.rs`.
+// Adapted from gpui 0.3.0, `src/element.rs`, and `src/view.rs` for `ViewElement`.
 
 //! Elements describe what a view shows. They are built by [`Render::render`] on every render and
 //! are only descriptions: the engine compares them with the tree of native views it keeps and

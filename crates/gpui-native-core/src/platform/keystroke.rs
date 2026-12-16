@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/platform/keystroke.rs`.
+// Adapted from gpui 0.3.0, `src/platform/keystroke.rs`.
 
 #![expect(
 	clippy::default_trait_access,

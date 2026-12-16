@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/styled.rs`.
+// Adapted from gpui 0.3.0, `src/styled.rs`.
 
 #![expect(
 	clippy::pedantic,

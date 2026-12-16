@@ -1,5 +1,5 @@
 // `uniform_list`, `UniformList`, `UniformListScrollHandle` and `ScrollStrategy` take their names,
-// their signatures and parts of their doc comments from gpui 0.2.2, `src/elements/uniform_list.rs`.
+// their signatures and parts of their doc comments from gpui 0.3.0, `src/elements/uniform_list.rs`.
 // The rest is written for this engine.
 
 use std::cell::RefCell;

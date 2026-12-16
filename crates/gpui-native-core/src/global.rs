@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/global.rs`.
+// Adapted from gpui 0.3.0, `src/global.rs`.
 
 use crate::{App, BorrowAppContext};
 

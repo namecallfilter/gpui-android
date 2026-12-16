@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/action.rs`.
+// Adapted from gpui 0.3.0, `src/action.rs`.
 
 use std::any::{Any, TypeId};
 use std::error::Error;

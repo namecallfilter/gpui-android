@@ -1,4 +1,4 @@
-// Adapted from gpui 0.2.2, `src/keymap/binding.rs`.
+// Adapted from gpui 0.3.0, `src/keymap/binding.rs`.
 
 use std::fmt::{self, Debug, Formatter};
 use std::rc::Rc;
