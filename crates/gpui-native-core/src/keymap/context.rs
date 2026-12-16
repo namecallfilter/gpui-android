@@ -8,7 +8,6 @@
 	clippy::must_use_candidate,
 	clippy::redundant_else,
 	clippy::semicolon_if_nothing_returned,
-	clippy::uninlined_format_args,
 	clippy::unnecessary_wraps,
 	reason = "vendored from GPUI; kept close to upstream"
 )]
@@ -44,6 +43,20 @@ impl<'a> TryFrom<&'a str> for KeyContext {
 }
 
 impl KeyContext {
+	/// Initializes a key context with the supplied host operating system.
+	pub fn new_with_defaults(os: crate::OperatingSystem) -> Self {
+		let mut context = Self::default();
+		context.set("os", match os {
+			crate::OperatingSystem::Mac => "macos",
+			crate::OperatingSystem::Linux | crate::OperatingSystem::FreeBsd => "linux",
+			crate::OperatingSystem::Windows => "windows",
+			crate::OperatingSystem::Ios => "ios",
+			crate::OperatingSystem::Android => "android",
+			crate::OperatingSystem::Unknown => "unknown",
+		});
+		context
+	}
+
 	/// Returns the primary context entry (usually the name of the component)
 	pub fn primary(&self) -> Option<&ContextEntry> {
 		self.0.iter().find(|p| p.value.is_none())
@@ -197,13 +210,20 @@ pub enum KeyBindingContextPredicate {
 impl Display for KeyBindingContextPredicate {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
 		match self {
-			Self::Identifier(name) => write!(f, "{}", name),
-			Self::Equal(left, right) => write!(f, "{} == {}", left, right),
-			Self::NotEqual(left, right) => write!(f, "{} != {}", left, right),
-			Self::Not(pred) => write!(f, "!{}", pred),
-			Self::Descendant(parent, child) => write!(f, "{} > {}", parent, child),
-			Self::And(left, right) => write!(f, "({} && {})", left, right),
-			Self::Or(left, right) => write!(f, "({} || {})", left, right),
+			Self::Identifier(name) => write!(f, "{name}"),
+			Self::Equal(left, right) => write!(f, "{left} == {right}"),
+			Self::NotEqual(left, right) => write!(f, "{left} != {right}"),
+			Self::Descendant(parent, child) => write!(f, "{parent} > {child}"),
+			Self::Not(pred) => match pred.as_ref() {
+				Self::Identifier(name) => write!(f, "!{name}"),
+				_ => write!(f, "!({pred})"),
+			},
+			Self::And(..) => self.fmt_joined(f, " && ", LogicalOperator::And, |node| {
+				matches!(node, Self::Or(..))
+			}),
+			Self::Or(..) => self.fmt_joined(f, " || ", LogicalOperator::Or, |node| {
+				matches!(node, Self::And(..))
+			}),
 		}
 	}
 }
@@ -259,6 +279,11 @@ impl KeyBindingContextPredicate {
 	}
 
 	/// Eval a predicate against a set of contexts, arranged from lowest to highest.
+	pub fn eval(&self, contexts: &[KeyContext]) -> bool {
+		self.eval_inner(contexts, contexts)
+	}
+
+	/// Eval a predicate against `contexts`, the outer ones of `all_contexts`.
 	pub fn eval_inner(&self, contexts: &[KeyContext], all_contexts: &[KeyContext]) -> bool {
 		let Some(context) = contexts.last() else {
 			return false;
@@ -397,6 +422,45 @@ impl KeyBindingContextPredicate {
 			bail!("operands of != must be identifiers");
 		}
 	}
+
+	fn fmt_joined(
+		&self, f: &mut fmt::Formatter<'_>, separator: &str, operator: LogicalOperator,
+		needs_parens: impl Fn(&Self) -> bool + Copy,
+	) -> fmt::Result {
+		let mut first = true;
+		self.fmt_joined_inner(f, separator, operator, needs_parens, &mut first)
+	}
+
+	fn fmt_joined_inner(
+		&self, f: &mut fmt::Formatter<'_>, separator: &str, operator: LogicalOperator,
+		needs_parens: impl Fn(&Self) -> bool + Copy, first: &mut bool,
+	) -> fmt::Result {
+		match (operator, self) {
+			(LogicalOperator::And, Self::And(left, right))
+			| (LogicalOperator::Or, Self::Or(left, right)) => {
+				left.fmt_joined_inner(f, separator, operator, needs_parens, first)?;
+				right.fmt_joined_inner(f, separator, operator, needs_parens, first)
+			}
+			(_, node) => {
+				if !*first {
+					f.write_str(separator)?;
+				}
+				*first = false;
+
+				if needs_parens(node) {
+					write!(f, "({node})")
+				} else {
+					write!(f, "{node}")
+				}
+			}
+		}
+	}
+}
+
+#[derive(Clone, Copy)]
+enum LogicalOperator {
+	And,
+	Or,
 }
 
 const PRECEDENCE_CHILD: u32 = 1;
@@ -418,4 +482,85 @@ fn skip_whitespace(source: &str) -> &str {
 		.find(|c: char| !c.is_whitespace())
 		.unwrap_or(source.len());
 	&source[len..]
+}
+
+#[cfg(test)]
+mod tests {
+	use super::KeyBindingContextPredicate::{
+		And, Descendant, Equal, Identifier, Not, NotEqual, Or,
+	};
+	use super::*;
+
+	#[test]
+	fn test_context_display() {
+		fn ident(s: &str) -> KeyBindingContextPredicate {
+			Identifier(SharedString::new(s))
+		}
+		fn eq(a: &str, b: &str) -> KeyBindingContextPredicate {
+			Equal(SharedString::new(a), SharedString::new(b))
+		}
+		fn not_eq(a: &str, b: &str) -> KeyBindingContextPredicate {
+			NotEqual(SharedString::new(a), SharedString::new(b))
+		}
+		fn and(
+			a: KeyBindingContextPredicate, b: KeyBindingContextPredicate,
+		) -> KeyBindingContextPredicate {
+			And(Box::new(a), Box::new(b))
+		}
+		fn or(
+			a: KeyBindingContextPredicate, b: KeyBindingContextPredicate,
+		) -> KeyBindingContextPredicate {
+			Or(Box::new(a), Box::new(b))
+		}
+		fn descendant(
+			a: KeyBindingContextPredicate, b: KeyBindingContextPredicate,
+		) -> KeyBindingContextPredicate {
+			Descendant(Box::new(a), Box::new(b))
+		}
+		fn not(a: KeyBindingContextPredicate) -> KeyBindingContextPredicate {
+			Not(Box::new(a))
+		}
+
+		let test_cases = [
+			(ident("a"), "a"),
+			(eq("a", "b"), "a == b"),
+			(not_eq("a", "b"), "a != b"),
+			(descendant(ident("a"), ident("b")), "a > b"),
+			(not(ident("a")), "!a"),
+			(not_eq("a", "b"), "a != b"),
+			(descendant(ident("a"), ident("b")), "a > b"),
+			(not(and(ident("a"), ident("b"))), "!(a && b)"),
+			(not(or(ident("a"), ident("b"))), "!(a || b)"),
+			(and(ident("a"), ident("b")), "a && b"),
+			(and(and(ident("a"), ident("b")), ident("c")), "a && b && c"),
+			(or(ident("a"), ident("b")), "a || b"),
+			(or(or(ident("a"), ident("b")), ident("c")), "a || b || c"),
+			(or(ident("a"), and(ident("b"), ident("c"))), "a || (b && c)"),
+			(
+				and(
+					and(
+						and(ident("a"), eq("b", "c")),
+						not(descendant(ident("d"), ident("e"))),
+					),
+					eq("f", "g"),
+				),
+				"a && b == c && !(d > e) && f == g",
+			),
+			(
+				and(and(ident("a"), or(ident("b"), ident("c"))), ident("d")),
+				"a && (b || c) && d",
+			),
+			(
+				or(or(ident("a"), and(ident("b"), ident("c"))), ident("d")),
+				"a || (b && c) || d",
+			),
+		];
+
+		for (predicate, expected) in test_cases {
+			let actual = predicate.to_string();
+			assert_eq!(actual, expected);
+			let parsed = KeyBindingContextPredicate::parse(&actual).unwrap();
+			assert_eq!(parsed, predicate);
+		}
+	}
 }

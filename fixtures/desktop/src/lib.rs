@@ -113,7 +113,10 @@ impl Render for Mail {
 					})),
 			);
 		let says_key = cx.listener(|mail, event: &KeyDownEvent, _, cx| {
-			mail.say(format!("Key {}", event.keystroke.unparse()), cx);
+			mail.say(
+				format!("Key {}", event.keystroke.unparse(cx.platform_info().os)),
+				cx,
+			);
 		});
 		div()
 			.flex()

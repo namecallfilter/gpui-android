@@ -47,9 +47,9 @@ use crate::window::{Presentation, Rendered};
 use crate::{
 	Action, ActionBuildError, AssetSource, BackgroundExecutor, Bounds, ClickEvent, ClipboardItem,
 	FocusHandle, ForegroundExecutor, Global, KeyBinding, KeyUpEvent, Modifiers, MouseButton,
-	MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Render, SharedString,
-	Subscription, Task, TaskExt as _, TextSystem, WeakFocusHandle, Window, WindowHandle,
-	WindowOptions, action,
+	MouseDownEvent, MouseMoveEvent, MouseUpEvent, OperatingSystem, Pixels, PlatformInfo,
+	PlatformTarget, Point, Render, SharedString, Subscription, Task, TaskExt as _, TextSystem,
+	WeakFocusHandle, Window, WindowHandle, WindowOptions, action,
 };
 
 /// The effects one turn flushes before it leaves the rest to the next turn, so that effects that
@@ -465,6 +465,17 @@ impl App {
 	#[must_use]
 	pub fn text_system(&self) -> &Arc<TextSystem> {
 		&self.text_system
+	}
+
+	/// Returns the host OS and application target reported by the backend.
+	///
+	/// The OS is Android in the headless tests too, which run the app as its host would.
+	#[must_use]
+	pub const fn platform_info(&self) -> PlatformInfo {
+		PlatformInfo {
+			os: OperatingSystem::Android,
+			target: PlatformTarget::Native,
+		}
 	}
 
 	/// Writes data to the platform clipboard.

@@ -6,7 +6,7 @@ use std::fmt::{self, Debug, Display, Formatter};
 
 use anyhow::Result;
 pub use gpui_macros::{Action, register_action};
-pub use no_action::{NoAction, is_no_action};
+pub use no_action::{NoAction, Unbind, is_no_action, is_unbind};
 use schemars::{Schema, SchemaGenerator};
 use serde_json::{Value, json};
 
@@ -27,7 +27,7 @@ use serde_json::{Value, json};
 macro_rules! actions {
 	($namespace:path, [ $( $(#[$attr:meta])* $name:ident),* $(,)? ]) => {
 		$(
-			#[derive(::std::clone::Clone, ::std::cmp::PartialEq, ::std::default::Default, ::std::fmt::Debug, gpui::Action)]
+			#[derive(::std::clone::Clone, ::std::cmp::PartialEq, ::std::default::Default, ::std::fmt::Debug, $crate::Action)]
 			#[action(namespace = $namespace)]
 			$(#[$attr])*
 			pub struct $name;
@@ -35,7 +35,7 @@ macro_rules! actions {
 	};
 	([ $( $(#[$attr:meta])* $name:ident),* $(,)? ]) => {
 		$(
-			#[derive(::std::clone::Clone, ::std::cmp::PartialEq, ::std::default::Default, ::std::fmt::Debug, gpui::Action)]
+			#[derive(::std::clone::Clone, ::std::cmp::PartialEq, ::std::default::Default, ::std::fmt::Debug, $crate::Action)]
 			$(#[$attr])*
 			pub struct $name;
 		)*
@@ -169,13 +169,13 @@ pub enum ActionBuildError {
 	/// Indicates that an action with this name has not been registered.
 	NotFound {
 		/// Name of the action that was not found.
-		name: String,
+		name: Box<str>,
 	},
 	/// Indicates that an error occurred while building the action, typically a JSON deserialization
 	/// error.
 	BuildError {
 		/// Name of the action that was attempting to be built.
-		name: String,
+		name: Box<str>,
 		/// Error that occurred while building the action.
 		error: anyhow::Error,
 	},
@@ -233,19 +233,18 @@ pub(crate) fn build_action(
 		.into_iter()
 		.map(|builder| builder.0())
 		.find(|action| action.name == name || action.deprecated_aliases.contains(&name))
-		.ok_or_else(|| ActionBuildError::NotFound {
-			name: name.to_owned(),
-		})?;
+		.ok_or_else(|| ActionBuildError::NotFound { name: name.into() })?;
 	(registered.build)(params.unwrap_or_else(|| json!({}))).map_err(|error| {
 		ActionBuildError::BuildError {
-			name: name.to_owned(),
+			name: name.into(),
 			error,
 		}
 	})
 }
 
 mod no_action {
-	use std::any::Any as _;
+	use schemars::JsonSchema;
+	use serde::Deserialize;
 
 	actions!(zed, [
 		/// Action with special handling which unbinds the keybinding this is associated with,
@@ -253,9 +252,29 @@ mod no_action {
 		NoAction
 	]);
 
+	/// Action with special handling which unbinds later bindings for the same keystrokes when they
+	/// dispatch the named action, regardless of that action's context.
+	///
+	/// In keymap JSON this is written as:
+	///
+	/// `["zed::Unbind", "editor::NewLine"]`.
+	#[expect(
+		clippy::unsafe_derive_deserialize,
+		reason = "the unsafe code is what `inventory` registers the action with"
+	)]
+	#[derive(Clone, Debug, PartialEq, Deserialize, JsonSchema, gpui::Action)]
+	#[action(namespace = zed)]
+	pub struct Unbind(pub gpui::SharedString);
+
 	/// Returns whether or not this action represents a removed key binding.
 	#[must_use]
 	pub fn is_no_action(action: &dyn gpui::Action) -> bool {
-		action.as_any().type_id() == NoAction.type_id()
+		action.as_any().is::<NoAction>()
+	}
+
+	/// Returns whether or not this action represents an unbind marker.
+	#[must_use]
+	pub fn is_unbind(action: &dyn gpui::Action) -> bool {
+		action.as_any().is::<Unbind>()
 	}
 }

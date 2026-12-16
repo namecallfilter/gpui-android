@@ -7,11 +7,13 @@
 )]
 
 mod keystroke;
+mod platform_info;
 
 use std::hash::{Hash, Hasher};
 
 use gpui_util::collections::FxHasher;
 pub use keystroke::*;
+pub use platform_info::*;
 use serde::{Deserialize, Serialize};
 
 /// The style of the cursor (pointer)

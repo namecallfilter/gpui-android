@@ -8,12 +8,21 @@ pub use context::{ContextEntry, KeyBindingContextPredicate, KeyContext};
 use gpui_util::collections::FxHashSet;
 use smallvec::SmallVec;
 
-use crate::{AsKeystroke, Keystroke, is_no_action};
+use crate::{AsKeystroke, Keystroke, Unbind, is_no_action, is_unbind};
 
 /// A collection of key bindings for the user's application.
 #[derive(Debug, Default)]
 pub(crate) struct Keymap {
 	bindings: Vec<KeyBinding>,
+}
+
+fn binding_is_unbound(disabled_binding: &KeyBinding, binding: &KeyBinding) -> bool {
+	disabled_binding.keystrokes() == binding.keystrokes()
+		&& disabled_binding
+			.action()
+			.as_any()
+			.downcast_ref::<Unbind>()
+			.is_some_and(|unbind| unbind.0.as_ref() == binding.action().name())
 }
 
 impl Keymap {
@@ -43,8 +52,8 @@ impl Keymap {
 	/// In the case of multiple bindings at the same depth, the ones added to the keymap later take
 	/// precedence. User bindings are added after built-in bindings so that they take precedence.
 	///
-	/// If a binding is disabled with [`NoAction`](crate::NoAction) it will not be returned.
-	/// Disabled bindings are evaluated with the same precedence rules so you can disable a rule in
+	/// If a binding is disabled with [`NoAction`](crate::NoAction) or [`Unbind`] it will not be
+	/// returned. Disabled bindings are evaluated with the same precedence rules so you can disable a rule in
 	/// a given context only.
 	pub(crate) fn bindings_for_input(
 		&self, input: &[impl AsKeystroke], context_stack: &[KeyContext],
@@ -73,10 +82,21 @@ impl Keymap {
 
 		let mut bindings: SmallVec<[_; 1]> = SmallVec::new();
 		let mut first_binding_index = None;
+		let mut unbound_bindings: Vec<&KeyBinding> = Vec::new();
 
 		for (_, ix, binding) in matched_bindings {
 			if is_no_action(binding.action()) {
 				break;
+			}
+			if is_unbind(binding.action()) {
+				unbound_bindings.push(binding);
+				continue;
+			}
+			if unbound_bindings
+				.iter()
+				.any(|disabled_binding| binding_is_unbound(disabled_binding, binding))
+			{
+				continue;
 			}
 			bindings.push(binding.clone());
 			first_binding_index.get_or_insert(ix);
@@ -89,7 +109,7 @@ impl Keymap {
 			{
 				continue;
 			}
-			if is_no_action(binding.action()) {
+			if is_no_action(binding.action()) || is_unbind(binding.action()) {
 				pending.remove(binding.keystrokes());
 				continue;
 			}

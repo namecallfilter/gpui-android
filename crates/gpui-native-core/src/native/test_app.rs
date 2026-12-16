@@ -20,7 +20,8 @@ use crate::native::{
 	KeyClaims, KeyId, RangeAction, Settled,
 };
 use crate::{
-	App, AssetSource, Bounds, ForegroundExecutor, KeyDownEvent, KeyUpEvent, Keystroke, Pixels,
+	App, AssetSource, Bounds, ForegroundExecutor, KeyDownEvent, KeyUpEvent, Keystroke,
+	OperatingSystem, Pixels,
 };
 
 /// How long [`TestApp::block_on`] waits for another thread before it gives the test up.
@@ -806,7 +807,7 @@ impl TestApp {
 		});
 	}
 
-	/// Presses the key of `keystroke`, which [`Keystroke::parse`] reads, and offers it to the app
+	/// Presses the key of `keystroke`, which [`Keystroke::parse_with_os`] reads, and offers it to the app
 	/// whether or not it is one that the app could use. Returns what the app's answer calls it.
 	///
 	/// # Panics
@@ -823,14 +824,15 @@ impl TestApp {
 			attachment: attached.id,
 			key,
 			event: KeyDownEvent {
-				keystroke: Keystroke::parse(keystroke).expect("the test names a key"),
+				keystroke: Keystroke::parse_with_os(keystroke, OperatingSystem::Android)
+					.expect("the test names a key"),
 				is_held: false,
 			},
 		});
 		key
 	}
 
-	/// Lets go of the key of `keystroke`, which [`Keystroke::parse`] reads.
+	/// Lets go of the key of `keystroke`, which [`Keystroke::parse_with_os`] reads.
 	///
 	/// # Panics
 	///
@@ -843,7 +845,8 @@ impl TestApp {
 		self.send(HostEvent::KeyUp {
 			attachment: attached.id,
 			event: KeyUpEvent {
-				keystroke: Keystroke::parse(keystroke).expect("the test names a key"),
+				keystroke: Keystroke::parse_with_os(keystroke, OperatingSystem::Android)
+					.expect("the test names a key"),
 			},
 		});
 	}

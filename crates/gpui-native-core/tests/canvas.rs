@@ -380,7 +380,7 @@ fn a_quad_is_drawn_with_its_bounds_corners_background_and_border() {
 					BorderStyle::Solid,
 				));
 				window.paint_quad(fill(area, rgb(0x00_ff00)).background(gradient));
-				window.paint_quad(fill(area, pattern_slash(rgb(0xff_0000).into(), 1., 2.)));
+				window.paint_quad(fill(area, pattern_slash(rgb(0xff_0000), 1., 2.)));
 			},
 		);
 		painted.w(px(40.)).h(px(30.)).into_any_element()

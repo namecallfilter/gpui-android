@@ -9,7 +9,7 @@ use gpui::native::{AttachmentId, BatchSeq, HostEvent, KeyClaims, NodeId, TestApp
 use gpui::prelude::*;
 use gpui::{
 	Action, ActionBuildError, AnyElement, App, Div, FocusHandle, KeyBinding, Keystroke, NoAction,
-	Window, WindowOptions, actions, div,
+	OperatingSystem, Unbind, Window, WindowOptions, actions, div,
 };
 use serde::Deserialize;
 use serde_json::json;
@@ -188,6 +188,54 @@ fn the_binding_of_the_innermost_context_goes_first_and_then_the_one_added_last()
 	assert_eq!(press(&mut app, &log, "d"), (vec![false], ran(&[])));
 }
 
+#[test]
+fn an_unbind_takes_only_the_action_it_names_from_its_keys() {
+	let mut app = TestApp::new();
+	let bindings = vec![
+		KeyBinding::new("a", GoTo { line: 1 }, None),
+		KeyBinding::new("a", Save, None),
+		KeyBinding::new("b", Save, None),
+		KeyBinding::new("a", Unbind("keys::Save".into()), None),
+	];
+	let log = open(&mut app, bindings, |screen, focused| {
+		focused
+			.on_action::<GoTo>(screen.logs("go"))
+			.on_action::<Save>(screen.logs("save"))
+			.into_any_element()
+	});
+	assert_eq!(press(&mut app, &log, "a"), (vec![true], ran(&["go"])));
+	assert_eq!(press(&mut app, &log, "b"), (vec![true], ran(&["save"])));
+}
+
+#[test]
+fn the_secondary_modifier_is_the_one_of_the_operating_system() {
+	let save = |os| Keystroke::parse_with_os("secondary-shift-s", os).expect("it is a key");
+	let on_android = save(OperatingSystem::Android);
+	assert_eq!(on_android.unparse(OperatingSystem::Android), "ctrl-shift-s");
+	assert_eq!(
+		on_android.display(OperatingSystem::Android).to_string(),
+		"ctrl-shift-S"
+	);
+	let on_mac = save(OperatingSystem::Mac);
+	assert_eq!(on_mac.unparse(OperatingSystem::Mac), "cmd-shift-s");
+	assert_eq!(on_mac.display(OperatingSystem::Mac).to_string(), "⌘⇧S");
+	assert!(Keystroke::parse("secondary-s").is_err());
+
+	TestApp::new().update(|cx| {
+		let load =
+			|keystrokes: &str| KeyBinding::load(keystrokes, Box::new(Save), None, false, None, cx);
+		let chord = load("secondary-k s").expect("the keys parse");
+		let keystrokes = chord.keystrokes().iter();
+		assert_eq!(
+			keystrokes
+				.map(|key| key.unparse(cx.platform_info().os))
+				.collect::<Vec<_>>(),
+			["ctrl-k", "s"]
+		);
+		assert!(load("secondary-a-b").is_err());
+	});
+}
+
 fn chord(app: &mut TestApp) -> Log {
 	let bindings = vec![
 		KeyBinding::new("ctrl-k ctrl-s", Save, None),
@@ -308,7 +356,7 @@ fn the_host_is_told_which_keys_the_app_could_use() {
 			.when(!listens, |focused| focused.on_key_up(|_, _, _| {}))
 			.into_any_element()
 	});
-	let keys = |names: &[&str]| {
+	let keys = |names: &[&'static str]| {
 		let parsed = names.iter().map(|name| Keystroke::parse(name));
 		KeyClaims::Only(
 			parsed
@@ -318,7 +366,8 @@ fn the_host_is_told_which_keys_the_app_could_use() {
 	};
 	let claims = app.take_key_claims().expect("the app has its window");
 	assert_eq!(claims, keys(&["ctrl-k", "ctrl-s"]));
-	let claims_key = |name| claims.claim(&Keystroke::parse(name).expect("the name is a key"));
+	let claims_key =
+		|name: &'static str| claims.claim(&Keystroke::parse(name).expect("the name is a key"));
 	assert!(claims_key("ctrl-s"));
 	assert!(!claims_key("s"));
 
@@ -386,7 +435,7 @@ fn an_action_is_built_from_its_name_and_its_data() {
 		);
 		let unknown = cx.build_action("keys::Open", None);
 		assert!(
-			matches!(unknown, Err(ActionBuildError::NotFound { name }) if name == "keys::Open")
+			matches!(unknown, Err(ActionBuildError::NotFound { name }) if &*name == "keys::Open")
 		);
 		let no_line = cx.build_action("keys::GoTo", None);
 		assert!(matches!(no_line, Err(ActionBuildError::BuildError { .. })));

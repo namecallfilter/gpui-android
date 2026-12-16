@@ -87,11 +87,12 @@ fn printed(code: i32) -> Option<char> {
 #[cfg(test)]
 mod tests {
 	use super::*;
+	use crate::OperatingSystem;
 
 	const CAPS_LOCK: i32 = 0x10_0000;
 
 	/// The keystroke of the key `code` with `meta` down, which types `plain` and `typed`, written as
-	/// `Keystroke::parse` reads it, with the character that it types after an arrow.
+	/// `Keystroke::parse_with_os` reads it, with the character that it types after an arrow.
 	fn keystroke(code: i32, meta: i32, plain: Option<char>, typed: Option<char>) -> Option<String> {
 		let typed_as =
 			|typed: Option<char>| typed.map_or(0, |typed| u32::from(typed).cast_signed());
@@ -103,7 +104,10 @@ mod tests {
 		};
 		let keystroke = key.keystroke()?;
 		let typed = keystroke.key_char.as_deref().unwrap_or_default();
-		Some(format!("{}->{typed}", keystroke.unparse()))
+		Some(format!(
+			"{}->{typed}",
+			keystroke.unparse(OperatingSystem::Android)
+		))
 	}
 
 	#[test]
