@@ -636,7 +636,8 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	// Returns Float.MAX_VALUE when row 0 is scrolled out of the laid-out window so scroll bindings clamp to their top stop.
 	fun offset(): Float {
-		if (childCount == 0) return 0f
+		// The view's own `childCount` has the removed rows that still fade out too.
+		if (rowLayout.childCount == 0) return 0f
 		val first = rowLayout.findViewByPosition(0) ?: return Float.MAX_VALUE
 		return max(-startOf(first), 0) / resources.displayMetrics.density
 	}

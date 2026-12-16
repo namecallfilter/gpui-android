@@ -5,11 +5,11 @@
 use std::thread;
 use std::time::Duration;
 
-use gpui::native::{Bound, DrivenElement, DrivenValue, SafeAreaElement};
+use gpui::native::{Bound, DrivenElement, DrivenValue, ListElement, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Axis, Div, Entity, ListAlignment, ListOffset, ListState, Result,
-	ScrollHandle, Window, WindowHandle, WindowOptions, div, list, point, px, rgb,
+	ScrollHandle, Stateful, Window, WindowHandle, WindowOptions, div, list, point, px, rgb,
 	transparent_black, white,
 };
 
@@ -25,7 +25,6 @@ const BLUE: u32 = 0x3b_6ea5;
 const PAGE: f32 = 280.;
 const LINES: usize = 30;
 const MESSAGES: usize = 40;
-const FEW: usize = 2;
 const LINE: f32 = 40.;
 const FADE: f32 = 80.;
 const BAR: f32 = 40.;
@@ -72,6 +71,7 @@ impl Render for Bars {
 		let messages = list(self.messages.clone(), move |item, _, _| {
 			row(format!("Message {}", count - item)).into_any_element()
 		})
+		.animated()
 		.size_full();
 		let gauge = div()
 			.h(px(GAUGE))
@@ -129,18 +129,7 @@ impl Render for Bars {
 							bars.messages.splice(0..0, 1);
 						},
 					)))
-					.child(
-						div()
-							.id("count")
-							.child(if count > FEW { "Few" } else { "Many" })
-							.on_click(cx.listener(|bars: &mut Self, _, _, cx| {
-								let shown = bars.count;
-								bars.count = if shown > FEW { FEW } else { MESSAGES };
-								let kept = shown.min(FEW);
-								bars.messages.splice(kept..shown, bars.count - kept);
-								cx.notify();
-							})),
-					)
+					.child(clear(count, cx))
 					.child(
 						div()
 							.id("track")
@@ -159,6 +148,18 @@ impl Render for Bars {
 					.child(bar("Bar").bottom_0().bind(&self.bar, slide())),
 			)
 	}
+}
+
+fn clear(count: usize, cx: &mut Context<Bars>) -> Stateful<Div> {
+	div()
+		.id("clear")
+		.child(if count == 0 { "Fill" } else { "Clear" })
+		.on_click(cx.listener(|bars, _, _, cx| {
+			let shown = bars.count;
+			bars.count = if shown == 0 { MESSAGES } else { 0 };
+			bars.messages.splice(0..shown, bars.count);
+			cx.notify();
+		}))
 }
 
 fn notes(handle: &ScrollHandle, scrolled: &Entity<DrivenValue>) -> Div {
