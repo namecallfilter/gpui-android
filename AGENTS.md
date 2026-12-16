@@ -5,6 +5,7 @@
 - `crates/gpui-native` — `gpui-native`, the crate apps depend on as `gpui`: re-exports the engine, with `components`, `material-symbols` and `test-support` features; its crate docs are the user guide (quick start, GPUI compatibility, stability and wire version, networking); update their compatibility section in the same PR that changes GPUI-facing behavior
 - `crates/gpui-native-core` — core Rust UI engine, reconciler, and JNI bridge
 - `crates/gpui-native-layout` — Taffy layout wrapper
+- `crates/gpui-native-macros` — the `#[gpui::native::main]` attribute, which makes a function the app's entry point on Android
 - `crates/gpui-native-wire` — Rust <-> Android wire protocol
 - `crates/gpui-native-components` — Material 3 UI components, and Material Symbols behind its `material-symbols` feature
 - `crates/gpui-native-preview` — draws an app's screen as an SVG on a desktop

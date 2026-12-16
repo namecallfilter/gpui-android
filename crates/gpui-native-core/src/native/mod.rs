@@ -1,6 +1,6 @@
 //! Android-specific extensions and host integration beyond GPUI's cross-platform API.
 //!
-//! - **Host & bridge:** the [`Host`] boundary, [`android_entry!`], [`HostMethod`]/[`HostStream`]
+//! - **Host & bridge:** the [`Host`] boundary, [`main`](macro@main), [`HostMethod`]/[`HostStream`]
 //!   calls to Kotlin, [`AppMethod`] callbacks from Kotlin, [`NativeView`] embeds, and `TestApp`
 //!   (with `test-support`).
 //! - **Elements & styling:** [`text_input`], [`overlay`], [`InlineImage`], [`InlineElement`],
@@ -109,6 +109,36 @@ pub use focus_within::FocusWithinElement;
 pub(crate) use frame_handle::FrameIds;
 pub use frame_handle::{FrameElement, FrameHandle, FrameLength};
 pub use gestures::{DoubleTapEvent, GestureElement, LongPressEvent};
+/// Makes a function the app's entry point on Android: the host runs it once per process, on the
+/// app thread.
+///
+/// The function creates the [`Application`](crate::Application) and runs it, as `main` does on
+/// desktop, so it does not return. The app's crate is built as a `cdylib`, which the host's
+/// `Activity` loads by name. A library without an entry point fails to load, with an
+/// `UnsatisfiedLinkError` that names `gpui_native_android_main`.
+///
+/// ```no_run
+/// use gpui::Application;
+///
+/// #[gpui::native::main]
+/// fn main() {
+/// 	Application::new().run(|_cx| {
+/// 		// Open the app's window.
+/// 	});
+/// }
+/// ```
+///
+/// A library that takes this crate for Android alone adds the attribute there alone. Its function
+/// is `pub`, as the library itself does not use it on another platform:
+///
+/// ```
+/// #[cfg_attr(target_os = "android", gpui::native::main)]
+/// pub fn app() {
+/// 	// Run the app.
+/// }
+/// ```
+#[doc(inline)]
+pub use gpui_native_macros::main;
 pub use gpui_native_wire::{
 	AnchorAlign, AnchorSide, AttachmentId, BatchSeq, ClickSource, ImageCachePolicy, ImageLoad,
 	LiveRegion, NodeId, PointerPhase, Repeat, Role, Sides, SystemBarIcons, Toggled, ValueId,

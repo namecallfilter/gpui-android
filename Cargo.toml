@@ -23,6 +23,7 @@ futures-core = "0.3.34"
 gpui = { package = "gpui-native-core", path = "crates/gpui-native-core", version = "0.1.0" }
 gpui-native-components = { path = "crates/gpui-native-components", version = "0.1.0" }
 gpui-native-layout = { path = "crates/gpui-native-layout", version = "0.1.0" }
+gpui-native-macros = { path = "crates/gpui-native-macros", version = "0.1.0" }
 gpui-native-wire = { path = "crates/gpui-native-wire", version = "0.1.0" }
 gpui_macros = { package = "gpui-macros", version = "0.2.2" }
 http = "1.6.0"
