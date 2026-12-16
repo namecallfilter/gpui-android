@@ -22,6 +22,8 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 internal interface ScrollNode : ParentView {
+	val host: GpuiView
+
 	override val content: ScrollContent
 
 	var target: ScrollTarget?
@@ -70,7 +72,7 @@ internal class ScrollContent(context: Context) : NodeContent(context) {
 }
 
 // Uses Android's ScrollView style for its scrollbar; framework themes give NestedScrollView no style.
-internal class ScrollYView(context: Context, override val node: Int, private val host: GpuiView) :
+internal class ScrollYView(context: Context, override val node: Int, override val host: GpuiView) :
 	NestedScrollView(context, null, android.R.attr.scrollViewStyle),
 	ScrollNode {
 	class InspectionCompanion : NodeInspection<ScrollYView>()
@@ -167,7 +169,7 @@ internal class ScrollYView(context: Context, override val node: Int, private val
 
 // HorizontalScrollView always scrolls from the left and flips its offset in RTL on attach.
 // Force LTR here, keep RTL on content, and track offsetX from the logical start edge.
-internal class ScrollXView(context: Context, override val node: Int, private val host: GpuiView) :
+internal class ScrollXView(context: Context, override val node: Int, override val host: GpuiView) :
 	HorizontalScrollView(context),
 	ScrollNode {
 	class InspectionCompanion : NodeInspection<ScrollXView>()
@@ -437,8 +439,8 @@ private fun <V> scrolled(view: V, host: GpuiView, dx: Int, dy: Int) where V : Vi
 
 private fun <V> reportScroll(view: V) where V : View, V : ScrollNode {
 	val density = view.resources.displayMetrics.density
-	Bridge.nativeScroll(view.node, view.offsetX / density, view.scrollY / density)
+	Bridge.nativeScroll(view.host.attachmentId, view.node, view.offsetX / density, view.scrollY / density)
 	// A fling scrolls the view as it is drawn, after the frame's other work: an overlay anchored in it is placed again
 	// before it is drawn.
-	Bridge.host?.scrolled()
+	view.host.scrolled()
 }

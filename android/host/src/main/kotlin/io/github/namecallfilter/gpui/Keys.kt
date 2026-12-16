@@ -1,12 +1,11 @@
 package io.github.namecallfilter.gpui
 
 import android.view.KeyEvent
-import android.view.View
 import android.view.inputmethod.InputMethodManager
 
 // Offers hardware keys to Rust asynchronously: claims them immediately during dispatch, then
 // re-dispatches unhandled keys back to Android in order via InputMethodManager.
-internal class Keys(private val host: View) {
+internal class Keys(private val host: GpuiView) {
 	private class Offered(val id: Int, val event: KeyEvent, var used: Boolean?)
 
 	private val offered = ArrayDeque<Offered>()
@@ -22,7 +21,7 @@ internal class Keys(private val host: View) {
 		when (event.action) {
 			KeyEvent.ACTION_DOWN -> {
 				val waits = offered.isNotEmpty() || givenBack.isNotEmpty()
-				val id = Bridge.nativeKeyDown(code, event.metaState, plain, event.unicodeChar, event.repeatCount > 0, waits)
+				val id = Bridge.nativeKeyDown(host.attachmentId, code, event.metaState, plain, event.unicodeChar, event.repeatCount > 0, waits)
 				if (id == NOT_OFFERED) {
 					used.remove(code)
 					return false
@@ -30,7 +29,7 @@ internal class Keys(private val host: View) {
 				offered.add(Offered(id, event, null))
 			}
 			KeyEvent.ACTION_UP -> {
-				Bridge.nativeKeyUp(code, event.metaState, plain, event.unicodeChar)
+				Bridge.nativeKeyUp(host.attachmentId, code, event.metaState, plain, event.unicodeChar)
 				val downWaits = offered.any { it.event.keyCode == code } || givenBack.any { it.keyCode == code }
 				if (!downWaits) return used.remove(code)
 				offered.add(Offered(NOT_OFFERED, event, false))
@@ -48,8 +47,10 @@ internal class Keys(private val host: View) {
 		return offer(event).also { if (it) captured.add(code) }
 	}
 
+	fun awaits(id: Int) = offered.any { it.id == id }
+
 	fun answered(id: Int, used: Boolean) {
-		offered.find { it.id == id }?.used = used
+		offered.first { it.id == id }.used = used
 		settle()
 	}
 

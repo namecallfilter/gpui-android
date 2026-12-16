@@ -93,9 +93,16 @@
 //!   `paint` or `Scene`, and [`canvas`] (or [`native::driven_canvas`]) is the only custom drawing.
 //!   [`Element`] is sealed: an app composes with [`RenderOnce`] and views rather than writing an
 //!   element. [`Application::new`] takes no platform, as it builds the app for the host that the
-//!   calling thread is connected to. There is one window, the host's `Activity`, so
+//!   calling thread is connected to. A window is what a `GpuiView` of the host shows, so
 //!   [`App::open_window`] returns it at once rather than as a [`Task`], and the window's size,
-//!   scale and appearance are those of the host's view and its screen. [`list`] and
+//!   scale and appearance are those of that view and its screen. [`WindowOptions`] has only the
+//!   window's [`name`](WindowOptions::name): `GpuiActivity` shows the window that has none, and
+//!   `GpuiView(context, "player")` the one called `"player"`. Windows of different names can be
+//!   on screen at once, in one `Activity` or several, each with its own views, focus and input,
+//!   and removing a `GpuiView` leaves the others as they are. An app cannot close a window: it
+//!   stays open, with its state, while no `GpuiView` shows it. A key pressed while nothing in the
+//!   `Activity` has focus goes to the window whose `GpuiView` was added last, and a scroll handle,
+//!   list state, text input state or driven value is for the elements of one window. [`list`] and
 //!   [`uniform_list`] are each a `RecyclerView`, and the host scrolls them.
 //! - **Absent:** among others, `anchored` and `deferred`, which [overlays](native::overlay) take
 //!   the place of, the `aria_` methods, which [`native::AccessibleElement`] takes the place of,

@@ -22,7 +22,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-internal class CanvasNodeView(context: Context, override val node: Int, private val animatedImages: AnimatedImages) :
+internal class CanvasNodeView(context: Context, override val node: Int, private val host: GpuiView) :
 	View(context), DrawingView {
 	class InspectionCompanion : NodeInspection<CanvasNodeView>()
 
@@ -50,7 +50,7 @@ internal class CanvasNodeView(context: Context, override val node: Int, private 
 		for (image in gone) images.remove(image)?.detach()
 		for (image in value) {
 			if (image in images || image.source.isEmpty()) continue
-			val loaded = LoadedImage(this, animatedImages, image.source, Size.ORIGINAL) { _, drawable ->
+			val loaded = LoadedImage(this, host.animatedImages, image.source, Size.ORIGINAL) { _, drawable ->
 				drawable.callback = this
 				// Mutate before setting colorFilter so shared resource drawables are not tinted globally.
 				if (image.grayscale) drawable.mutate().colorFilter = GRAY
@@ -109,7 +109,7 @@ internal class CanvasNodeView(context: Context, override val node: Int, private 
 		if (drawnAt || reported) return
 		reportedWidth = w
 		reportedHeight = h
-		Bridge.nativeCanvasSize(node, w / density, h / density)
+		Bridge.nativeCanvasSize(host.attachmentId, node, w / density, h / density)
 	}
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }

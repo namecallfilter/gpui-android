@@ -30,7 +30,7 @@ thread_local! {
 		RefCell::new(MainThread {
 			app: None,
 			attachments: 0,
-			attached: None,
+			attached: Vec::new(),
 			keys: 0,
 		})
 	};
@@ -41,15 +41,18 @@ struct MainThread {
 	app: Option<AppThread>,
 	/// How many attachments there have been. The last one's id is this number.
 	attachments: u32,
-	attached: Option<Attached>,
+	/// The hosts that are attached now, each for a window of its own.
+	attached: Vec<Attached>,
 	/// How many keys the app has been offered. The last one's id is this number.
 	keys: u32,
 }
 
 impl MainThread {
-	fn attached(&mut self) -> &mut Attached {
+	fn attached(&mut self, attachment: jint) -> &mut Attached {
+		let id = AttachmentId(attachment.cast_unsigned());
 		self.attached
-			.as_mut()
+			.iter_mut()
+			.find(|attached| attached.id == id)
 			.expect("the host calls this only while it is attached")
 	}
 
@@ -76,7 +79,7 @@ impl MainThread {
 	}
 }
 
-/// The host that is attached now.
+/// A host that is attached now.
 struct Attached {
 	id: AttachmentId,
 	tree: LayoutTree,
@@ -299,16 +302,17 @@ fn names<const N: usize>(
 	Ok(names.try_into().expect("N strings were read"))
 }
 
-/// Attaches a host whose view and screen are as [`native_environment`] takes them, and returns
-/// the id of the new attachment.
+/// Attaches a host that shows the window called `window`, or the one with no name if that is null,
+/// and whose view and screen are as [`native_environment`] takes them. Returns the id of the new
+/// attachment, which each native that is of one host takes first.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_attach<'local>(
-	mut env: EnvUnowned<'local>, class: JClass<'local>, width: jfloat, height: jfloat,
-	density: jfloat, font_scale: jfloat, duration_scale: jfloat, interactive_timeout: jint,
-	non_interactive_timeout: jint, touch_exploration: jboolean, top: jfloat, right: jfloat,
-	bottom: jfloat, left: jfloat, keyboard: jfloat, dialog_width: jfloat, dark: jboolean,
-	palette: JIntArray<'local>, rtl: jboolean, locales: JString<'local>,
-	host_strings: JObjectArray<'local, JString<'local>>,
+	mut env: EnvUnowned<'local>, class: JClass<'local>, window: JString<'local>, width: jfloat,
+	height: jfloat, density: jfloat, font_scale: jfloat, duration_scale: jfloat,
+	interactive_timeout: jint, non_interactive_timeout: jint, touch_exploration: jboolean,
+	top: jfloat, right: jfloat, bottom: jfloat, left: jfloat, keyboard: jfloat,
+	dialog_width: jfloat, dark: jboolean, palette: JIntArray<'local>, rtl: jboolean,
+	locales: JString<'local>, host_strings: JObjectArray<'local, JString<'local>>,
 	calendar: JObjectArray<'local, JString<'local>>, first_day_of_week: jint, today: jlong,
 ) -> jint {
 	env.with_env_no_catch(|env| -> Result<jint> {
@@ -336,6 +340,11 @@ pub fn native_attach<'local>(
 			host_strings: read_host_strings(env, &host_strings)?,
 			host_calendar: read_host_calendar(env, &calendar, first_day_of_week, today)?,
 		};
+		let window = if window.is_null() {
+			None
+		} else {
+			Some(window.try_to_string(env)?.into())
+		};
 		MAIN_THREAD.with_borrow_mut(|main| {
 			main.start(env, &class)?;
 			main.attachments = main
@@ -346,7 +355,7 @@ pub fn native_attach<'local>(
 			let mut tree = LayoutTree::new(density);
 			tree.set_safe_area(screen.safe_area);
 			tree.set_keyboard(screen.keyboard);
-			main.attached = Some(Attached {
+			main.attached.push(Attached {
 				id,
 				tree,
 				frames: Vec::new(),
@@ -354,7 +363,7 @@ pub fn native_attach<'local>(
 			});
 			main.send(HostEvent::Attached {
 				attachment: id,
-				window: None,
+				window,
 				environment: screen.environment(),
 			});
 			Ok(id.0.cast_signed())
@@ -364,20 +373,21 @@ pub fn native_attach<'local>(
 }
 
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
-pub fn native_detach<'local>(_env: EnvUnowned<'local>, _class: JClass<'local>) {
+pub fn native_detach<'local>(_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint) {
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
-		main.attached = None;
+		let attachment = main.attached(attachment).id;
+		main.attached.retain(|attached| attached.id != attachment);
 		main.send(HostEvent::Detached { attachment });
 	});
 }
 
-/// Checks `batch`, which is written for the current attachment, and takes its layout props. The
+/// Checks `batch`, which is written for `attachment`, and takes its layout props. The
 /// host then gives the same ops to its views, and the props that the batch stopped from following
 /// frames, which [`native_frame_lengths`] gives it.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_apply<'local>(
-	mut env: EnvUnowned<'local>, _class: JClass<'local>, batch: JByteArray<'local>,
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint,
+	batch: JByteArray<'local>,
 ) {
 	env.with_env_no_catch(|env| -> Result<()> {
 		let bytes = env.convert_byte_array(&batch)?;
@@ -385,11 +395,11 @@ pub fn native_apply<'local>(
 		MAIN_THREAD.with_borrow_mut(|main| {
 			let Attached {
 				id, tree, followed, ..
-			} = main.attached();
+			} = main.attached(attachment);
 			assert_eq!(
 				batch.header().attachment,
 				*id,
-				"the host drops a batch written for an earlier attachment"
+				"the host applies only a batch written for its own attachment"
 			);
 			tree.apply(&batch)
 				.expect("the engine writes batches that leave one well-formed tree");
@@ -401,9 +411,11 @@ pub fn native_apply<'local>(
 }
 
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
-pub fn native_applied<'local>(_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint) {
+pub fn native_applied<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint,
+) {
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		let seq = BatchSeq(seq.cast_unsigned());
 		main.send(HostEvent::Applied { attachment, seq });
 	});
@@ -413,11 +425,12 @@ pub fn native_applied<'local>(_env: EnvUnowned<'local>, _class: JClass<'local>, 
 /// `seq` was the last batch applied.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_click<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, source: jint,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
+	source: jint,
 ) {
 	let source = click_source(source);
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		main.send(HostEvent::Click {
 			attachment,
 			seq: BatchSeq(seq.cast_unsigned()),
@@ -432,12 +445,12 @@ pub fn native_click<'local>(
 /// host's view, in dp, if it is a touch.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_long_press<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, source: jint,
-	x: jfloat, y: jfloat,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
+	source: jint, x: jfloat, y: jfloat,
 ) {
 	let source = click_source(source);
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		main.send(HostEvent::LongPress {
 			attachment,
 			seq: BatchSeq(seq.cast_unsigned()),
@@ -453,10 +466,11 @@ pub fn native_long_press<'local>(
 /// applied, with a finger that came down for the second tap at (`x`, `y`) in the host's view, in dp.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_double_tap<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, x: jfloat, y: jfloat,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
+	x: jfloat, y: jfloat,
 ) {
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		main.send(HostEvent::DoubleTap {
 			attachment,
 			seq: BatchSeq(seq.cast_unsigned()),
@@ -471,10 +485,11 @@ pub fn native_double_tap<'local>(
 /// ranges, of the text `node` when `seq` was the last batch applied.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_text_click<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, range: jint,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
+	range: jint,
 ) {
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		main.send(HostEvent::TextClick {
 			attachment,
 			seq: BatchSeq(seq.cast_unsigned()),
@@ -488,10 +503,10 @@ pub fn native_text_click<'local>(
 /// when `seq` was the last batch applied.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_list_refresh<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
 ) {
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		main.send(HostEvent::ListRefresh {
 			attachment,
 			seq: BatchSeq(seq.cast_unsigned()),
@@ -504,11 +519,11 @@ pub fn native_list_refresh<'local>(
 /// it there, when `seq` was the last batch applied and the list was as of `version`.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_list_reorder<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, version: jint,
-	from: jint, to: jint,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
+	version: jint, from: jint, to: jint,
 ) {
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		main.send(HostEvent::ListReorder {
 			attachment,
 			seq: BatchSeq(seq.cast_unsigned()),
@@ -531,10 +546,10 @@ fn click_source(code: jint) -> ClickSource {
 /// children when `seq` was the last batch applied.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_outside_click<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
 ) {
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		main.send(HostEvent::OutsideClick {
 			attachment,
 			seq: BatchSeq(seq.cast_unsigned()),
@@ -547,11 +562,11 @@ pub fn native_outside_click<'local>(
 /// end of a predictive back gesture if `gesture`, which settled the node's back value if `settled`.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_back<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, gesture: jboolean,
-	settled: jboolean,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
+	gesture: jboolean, settled: jboolean,
 ) {
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		main.send(HostEvent::Back {
 			attachment,
 			seq: BatchSeq(seq.cast_unsigned()),
@@ -567,8 +582,8 @@ pub fn native_back<'local>(
 /// is the value to set, which is read only for a set.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_accessibility_action<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, action: jint,
-	value: jfloat,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
+	action: jint, value: jfloat,
 ) {
 	let action = u8::try_from(action)
 		.ok()
@@ -579,7 +594,7 @@ pub fn native_accessibility_action<'local>(
 	let seq = BatchSeq(seq.cast_unsigned());
 	let node = NodeId(node.cast_unsigned());
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		let range = |action| HostEvent::RangeAction {
 			attachment,
 			seq,
@@ -603,11 +618,11 @@ pub fn native_accessibility_action<'local>(
 /// `y` dp down of the top left of the node it is in, when `seq` was the last batch applied.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_laid_out<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, x: jfloat, y: jfloat,
-	width: jfloat, height: jfloat,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
+	x: jfloat, y: jfloat, width: jfloat, height: jfloat,
 ) {
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		main.send(HostEvent::Layout {
 			attachment,
 			seq: BatchSeq(seq.cast_unsigned()),
@@ -625,15 +640,15 @@ pub fn native_laid_out<'local>(
 /// the phase is reported on, or -1 for none.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_pointer<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, phase: jint,
-	x: jfloat, y: jfloat,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
+	phase: jint, x: jfloat, y: jfloat,
 ) {
 	let phase = u8::try_from(phase)
 		.ok()
 		.and_then(PointerPhase::from_code)
 		.expect("the host has the pointer phases of the wire version it checked when it loaded");
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		main.send(HostEvent::Pointer {
 			attachment,
 			seq: BatchSeq(seq.cast_unsigned()),
@@ -649,10 +664,11 @@ pub fn native_pointer<'local>(
 /// stopped if not, when `seq` was the last batch applied.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_hover<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, hovered: jboolean,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
+	hovered: jboolean,
 ) {
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		main.send(HostEvent::Hover {
 			attachment,
 			seq: BatchSeq(seq.cast_unsigned()),
@@ -666,10 +682,11 @@ pub fn native_hover<'local>(
 /// up of where they start.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_scroll<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, node: jint, x: jfloat, y: jfloat,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, node: jint, x: jfloat,
+	y: jfloat,
 ) {
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		main.send(HostEvent::Scroll {
 			attachment,
 			node: NodeId(node.cast_unsigned()),
@@ -682,10 +699,11 @@ pub fn native_scroll<'local>(
 /// Tells the app that the view of the canvas `node` is laid out `width` by `height` dp.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_canvas_size<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, node: jint, width: jfloat, height: jfloat,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, node: jint, width: jfloat,
+	height: jfloat,
 ) {
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		main.send(HostEvent::CanvasSize {
 			attachment,
 			node: NodeId(node.cast_unsigned()),
@@ -699,8 +717,8 @@ pub fn native_canvas_size<'local>(
 /// code of an [`ImageLoad`].
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_image_load<'local>(
-	mut env: EnvUnowned<'local>, _class: JClass<'local>, node: jint, source: JString<'local>,
-	load: jint,
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, node: jint,
+	source: JString<'local>, load: jint,
 ) {
 	let load = u8::try_from(load)
 		.ok()
@@ -709,7 +727,7 @@ pub fn native_image_load<'local>(
 	env.with_env_no_catch(|env| -> Result<()> {
 		let source = source.try_to_string(env)?;
 		MAIN_THREAD.with_borrow_mut(|main| {
-			let attachment = main.attached().id;
+			let attachment = main.attached(attachment).id;
 			main.send(HostEvent::ImageLoad {
 				attachment,
 				node: NodeId(node.cast_unsigned()),
@@ -726,11 +744,11 @@ pub fn native_image_load<'local>(
 /// the list `node`, which it has as it is after the splice that gave it `version`.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_list_range<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, node: jint, version: jint, start: jint,
-	end: jint,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, node: jint, version: jint,
+	start: jint, end: jint,
 ) {
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		main.send(HostEvent::ListRange {
 			attachment,
 			node: NodeId(node.cast_unsigned()),
@@ -746,11 +764,11 @@ pub fn native_list_range<'local>(
 /// `offset` dp above the top of the list, and whether the list is at its start.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_list_scroll<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, node: jint, version: jint, first: jint,
-	end: jint, offset: jfloat, at_start: jboolean,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, node: jint, version: jint,
+	first: jint, end: jint, offset: jfloat, at_start: jboolean,
 ) {
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		main.send(HostEvent::ListScroll {
 			attachment,
 			node: NodeId(node.cast_unsigned()),
@@ -767,10 +785,10 @@ pub fn native_list_scroll<'local>(
 /// it is -1, when `seq` was the last batch applied.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_focus_changed<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
 ) {
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		main.send(HostEvent::FocusChanged {
 			attachment,
 			seq: BatchSeq(seq.cast_unsigned()),
@@ -784,8 +802,8 @@ pub fn native_focus_changed<'local>(
 /// before it. Returns the id that `Bridge.keyAnswered` calls the key, or 0 if the app is not offered it.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_key_down<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, code: jint, meta: jint, plain: jint,
-	typed: jint, held: jboolean, waits: jboolean,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, code: jint, meta: jint,
+	plain: jint, typed: jint, held: jboolean, waits: jboolean,
 ) -> jint {
 	let key = AndroidKey {
 		code,
@@ -804,7 +822,7 @@ pub fn native_key_down<'local>(
 			.keys
 			.checked_add(1)
 			.expect("fewer than 2^32 keys go down in the life of a process");
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		main.send(HostEvent::KeyDown {
 			attachment,
 			key: KeyId(main.keys),
@@ -821,8 +839,8 @@ pub fn native_key_down<'local>(
 /// [`AndroidKey`] has them.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_key_up<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, code: jint, meta: jint, plain: jint,
-	typed: jint,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, code: jint, meta: jint,
+	plain: jint, typed: jint,
 ) {
 	let key = AndroidKey {
 		code,
@@ -833,7 +851,7 @@ pub fn native_key_up<'local>(
 	MAIN_THREAD.with_borrow_mut(|main| {
 		let listens = *main.app().key_claims.lock() == KeyClaims::All;
 		if listens && let Some(keystroke) = key.keystroke() {
-			let attachment = main.attached().id;
+			let attachment = main.attached(attachment).id;
 			main.send(HostEvent::KeyUp {
 				attachment,
 				event: KeyUpEvent { keystroke },
@@ -846,10 +864,11 @@ pub fn native_key_up<'local>(
 /// batch applied.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_value_changed<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, value: jint, number: jfloat,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, value: jint,
+	number: jfloat,
 ) {
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		main.send(HostEvent::ValueChanged {
 			attachment,
 			seq: BatchSeq(seq.cast_unsigned()),
@@ -863,11 +882,11 @@ pub fn native_value_changed<'local>(
 /// `number`, which is the animation's target if `completed`.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_value_settled<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, value: jint, token: jint,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, value: jint, token: jint,
 	completed: jboolean, number: jfloat,
 ) {
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		let settled = if completed {
 			Settled::Completed(number)
 		} else {
@@ -886,11 +905,11 @@ pub fn native_value_settled<'local>(
 /// applied: at `number`, on the snap point at `snap` if it is not -1, or cancelled there.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_drag_ended<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, value: jint, cancelled: jboolean,
-	snap: jint, number: jfloat,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, value: jint,
+	cancelled: jboolean, snap: jint, number: jfloat,
 ) {
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		let ended = if cancelled {
 			DragEnded::Cancelled(number)
 		} else {
@@ -929,12 +948,12 @@ pub fn native_drag_ended<'local>(
 /// A host whose density, font scale, layout direction or locales change attaches again instead.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_environment<'local>(
-	mut env: EnvUnowned<'local>, _class: JClass<'local>, width: jfloat, height: jfloat,
-	density: jfloat, font_scale: jfloat, duration_scale: jfloat, interactive_timeout: jint,
-	non_interactive_timeout: jint, touch_exploration: jboolean, top: jfloat, right: jfloat,
-	bottom: jfloat, left: jfloat, keyboard: jfloat, dialog_width: jfloat, dark: jboolean,
-	palette: JIntArray<'local>, rtl: jboolean, locales: JString<'local>,
-	host_strings: JObjectArray<'local, JString<'local>>,
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, width: jfloat,
+	height: jfloat, density: jfloat, font_scale: jfloat, duration_scale: jfloat,
+	interactive_timeout: jint, non_interactive_timeout: jint, touch_exploration: jboolean,
+	top: jfloat, right: jfloat, bottom: jfloat, left: jfloat, keyboard: jfloat,
+	dialog_width: jfloat, dark: jboolean, palette: JIntArray<'local>, rtl: jboolean,
+	locales: JString<'local>, host_strings: JObjectArray<'local, JString<'local>>,
 	calendar: JObjectArray<'local, JString<'local>>, first_day_of_week: jint, today: jlong,
 ) -> jboolean {
 	env.with_env_no_catch(|env| -> Result<jboolean> {
@@ -963,7 +982,7 @@ pub fn native_environment<'local>(
 			host_calendar: read_host_calendar(env, &calendar, first_day_of_week, today)?,
 		};
 		Ok(MAIN_THREAD.with_borrow_mut(|main| {
-			let attached = main.attached();
+			let attached = main.attached(attachment);
 			let padded_anew = attached.tree.set_safe_area(screen.safe_area);
 			let attachment = attached.id;
 			main.send(HostEvent::Environment {
@@ -983,18 +1002,18 @@ pub fn native_environment<'local>(
 /// Returns whether that pads a node differently, which is when the host lays its views out again.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_keyboard<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, keyboard: jfloat,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, keyboard: jfloat,
 ) -> jboolean {
-	MAIN_THREAD.with_borrow_mut(|main| main.attached().tree.set_keyboard(keyboard))
+	MAIN_THREAD.with_borrow_mut(|main| main.attached(attachment).tree.set_keyboard(keyboard))
 }
 
 /// Tells the app that the Activity that shows the host was resumed, or paused if not `resumed`.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_activity_resumed<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, resumed: jboolean,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, resumed: jboolean,
 ) {
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		main.send(if resumed {
 			HostEvent::Resumed { attachment }
 		} else {
@@ -1006,10 +1025,10 @@ pub fn native_activity_resumed<'local>(
 /// Tells the app that the Activity that shows the host was started, or stopped if not `started`.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_activity_started<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, started: jboolean,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, started: jboolean,
 ) {
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		main.send(if started {
 			HostEvent::Started { attachment }
 		} else {
@@ -1038,9 +1057,11 @@ pub fn native_turn_times<'local>(
 /// Tells the app that the host drew a frame at `time`, in nanoseconds, as Android's
 /// `Choreographer` tells.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
-pub fn native_frame<'local>(_env: EnvUnowned<'local>, _class: JClass<'local>, time: jlong) {
+pub fn native_frame<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, time: jlong,
+) {
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		// `Choreographer` counts from boot, so its time is never negative.
 		let time = Duration::from_nanos(time.cast_unsigned());
 		main.send(HostEvent::Frame { attachment, time });
@@ -1050,10 +1071,10 @@ pub fn native_frame<'local>(_env: EnvUnowned<'local>, _class: JClass<'local>, ti
 /// Tells the app that the host's window gained input focus, or lost it if not `active`.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_window_active<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, active: jboolean,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, active: jboolean,
 ) {
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		main.send(HostEvent::WindowActive { attachment, active });
 	});
 }
@@ -1062,11 +1083,11 @@ pub fn native_window_active<'local>(
 /// app.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_row_released<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, node: jint, row: jint,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, node: jint, row: jint,
 ) {
 	MAIN_THREAD.with_borrow_mut(|main| {
 		let (node, row) = (NodeId(node.cast_unsigned()), NodeId(row.cast_unsigned()));
-		let attached = main.attached();
+		let attached = main.attached(attachment);
 		attached.tree.release_row(node, row);
 		let attachment = attached.id;
 		main.send(HostEvent::RowReleased {
@@ -1082,14 +1103,14 @@ pub fn native_row_released<'local>(
 /// `end` selected, when `seq` was the last batch applied.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_text_changed<'local>(
-	mut env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, revision: jint,
-	text: JString<'local>, start: jint, end: jint,
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
+	revision: jint, text: JString<'local>, start: jint, end: jint,
 ) {
 	env.with_env_no_catch(|env| -> Result<()> {
 		let text = text.try_to_string(env)?;
 		MAIN_THREAD.with_borrow_mut(|main| {
 			let node = NodeId(node.cast_unsigned());
-			let attached = main.attached();
+			let attached = main.attached(attachment);
 			attached.tree.measure_again(node);
 			let attachment = attached.id;
 			main.send(HostEvent::TextChanged {
@@ -1110,11 +1131,11 @@ pub fn native_text_changed<'local>(
 /// the text input `node`, whose revision is `revision`, when `seq` was the last batch applied.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_selection_changed<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, revision: jint,
-	start: jint, end: jint,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
+	revision: jint, start: jint, end: jint,
 ) {
 	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached().id;
+		let attachment = main.attached(attachment).id;
 		main.send(HostEvent::SelectionChanged {
 			attachment,
 			seq: BatchSeq(seq.cast_unsigned()),
@@ -1129,13 +1150,13 @@ pub fn native_selection_changed<'local>(
 /// `node` when `seq` was the last batch applied.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_submit<'local>(
-	mut env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, revision: jint,
-	text: JString<'local>,
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
+	revision: jint, text: JString<'local>,
 ) {
 	env.with_env_no_catch(|env| -> Result<()> {
 		let text = text.try_to_string(env)?;
 		MAIN_THREAD.with_borrow_mut(|main| {
-			let attachment = main.attached().id;
+			let attachment = main.attached(attachment).id;
 			main.send(HostEvent::Submit {
 				attachment,
 				seq: BatchSeq(seq.cast_unsigned()),
@@ -1266,22 +1287,25 @@ fn send_text(mut env: EnvUnowned<'_>, text: &JString<'_>, event: impl FnOnce(Str
 /// out again.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_image_size<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, node: jint, width: jfloat, height: jfloat,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, node: jint, width: jfloat,
+	height: jfloat,
 ) -> jboolean {
 	MAIN_THREAD.with_borrow_mut(|main| {
 		let node = NodeId(node.cast_unsigned());
 		let size = Size { width, height };
-		main.attached().tree.set_image_size(node, size)
+		main.attached(attachment).tree.set_image_size(node, size)
 	})
 }
 
 /// Records that what the view of the native view node `node` shows has changed size, so that the
 /// next layout measures the node again.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
-pub fn native_measure_again<'local>(_env: EnvUnowned<'local>, _class: JClass<'local>, node: jint) {
+pub fn native_measure_again<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, node: jint,
+) {
 	MAIN_THREAD.with_borrow_mut(|main| {
 		let node = NodeId(node.cast_unsigned());
-		main.attached().tree.measure_again(node);
+		main.attached(attachment).tree.measure_again(node);
 	});
 }
 
@@ -1290,8 +1314,8 @@ pub fn native_measure_again<'local>(_env: EnvUnowned<'local>, _class: JClass<'lo
 /// it. The host then lays its views out again.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_show_layout<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, node: jint, prop: jint, tag: jint,
-	value: jfloat,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, node: jint, prop: jint,
+	tag: jint, value: jfloat,
 ) {
 	let id = u16::try_from(prop)
 		.ok()
@@ -1330,7 +1354,7 @@ pub fn native_show_layout<'local>(
 		_ => panic!("the host shows only the layout props that a transition moves, not {id:?}"),
 	};
 	MAIN_THREAD.with_borrow_mut(|main| {
-		main.attached()
+		main.attached(attachment)
 			.tree
 			.show(NodeId(node.cast_unsigned()), prop);
 	});
@@ -1342,11 +1366,11 @@ pub fn native_show_layout<'local>(
 /// node and then the prop's id and its value, as a `SetProps` op has them.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_frame_lengths<'local>(
-	mut env: EnvUnowned<'local>, _class: JClass<'local>,
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint,
 ) -> JByteArray<'local> {
 	env.with_env_no_catch(|env| -> Result<JByteArray<'local>> {
 		MAIN_THREAD.with_borrow_mut(|main| {
-			let followed = &mut main.attached().followed;
+			let followed = &mut main.attached(attachment).followed;
 			if followed.is_empty() {
 				return Ok(JByteArray::default());
 			}
@@ -1434,12 +1458,12 @@ pub fn native_image_frame<'local>(
 /// and show another value are kept for [`native_frame_lengths`].
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_layout<'local>(
-	mut env: EnvUnowned<'local>, _class: JClass<'local>, width: jfloat, height: jfloat,
-	host: JObject<'local>, frames: JFloatArray<'local>,
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, width: jfloat,
+	height: jfloat, host: JObject<'local>, frames: JFloatArray<'local>,
 ) {
 	env.with_env_no_catch(|env| -> Result<()> {
 		MAIN_THREAD.with_borrow_mut(|main| {
-			let attached = main.attached();
+			let attached = main.attached(attachment);
 			let bound = |length: f32| (!length.is_nan()).then_some(length);
 			let available = Size {
 				width: bound(width),
@@ -1461,12 +1485,12 @@ pub fn native_layout<'local>(
 /// take along the list.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_layout_row<'local>(
-	mut env: EnvUnowned<'local>, _class: JClass<'local>, row: jint, across: jfloat,
-	host: JObject<'local>, frames: JFloatArray<'local>,
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, row: jint,
+	across: jfloat, host: JObject<'local>, frames: JFloatArray<'local>,
 ) -> jfloat {
 	env.with_env_no_catch(|env| -> Result<jfloat> {
 		MAIN_THREAD.with_borrow_mut(|main| {
-			let attached = main.attached();
+			let attached = main.attached(attachment);
 			let row = NodeId(row.cast_unsigned());
 			let along = attached.tree.compute_row(row, across, |node, constraints| {
 				measure(env, &host, node, constraints)

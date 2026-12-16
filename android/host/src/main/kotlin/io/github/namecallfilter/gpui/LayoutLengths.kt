@@ -2,7 +2,7 @@ package io.github.namecallfilter.gpui
 
 import kotlin.math.max
 
-internal class LayoutLengths {
+internal class LayoutLengths(private val attachment: Int) {
 	private val tags = IntArray(COUNT) { defaultTagAt(it) }
 	private val lengths = FloatArray(COUNT)
 	private val laidOutTags = tags.copyOf()
@@ -77,7 +77,7 @@ internal class LayoutLengths {
 		if (laidOutTags[index] == tag && laidOutLengths[index] == length) return false
 		laidOutTags[index] = tag
 		laidOutLengths[index] = length
-		Bridge.nativeShowLayout(node, prop, tag, length)
+		Bridge.nativeShowLayout(attachment, node, prop, tag, length)
 		return true
 	}
 

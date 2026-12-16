@@ -51,16 +51,27 @@ import org.json.JSONObject
 /**
  * Renders the Rust application loaded by [load] as a tree of native Android views.
  *
- * Only one [GpuiView] hosts the app at a time across the process. A view takes ownership on its
- * first layout in a window (detaching any previous host) and hands it back to the most recently
- * active view in a started Activity when detached.
+ * Shows the window that the app opened with the name [windowName], or with no name if that is `null`.
+ * Several views can show the app at once, each another of its windows, in one Activity or in several.
+ *
+ * Only one [GpuiView] hosts a window at a time across the process. A view takes ownership of its
+ * window on its first layout (detaching the window's previous host) and hands it back to the most
+ * recently active view of that window in a started Activity when detached. The views of other
+ * windows are left as they are.
+ *
+ * While nothing in an Activity has input focus, a hardware key goes to the window whose view was
+ * added last. A view cannot be inside a native view of another [GpuiView].
  *
  * When attached to a newly created window, the first draw is held until the app applies its first
  * batch (or for up to 1 second) so the Android starting window remains visible instead of flashing
  * an empty frame.
  */
-class GpuiView(context: Context) : ViewGroup(context) {
+class GpuiView @JvmOverloads constructor(context: Context, val windowName: String? = null) : ViewGroup(context) {
 	private var attachment: Int? = null
+
+	// Outlives `attachment` in detach(), which still reports how gestures and animations ended.
+	internal var attachmentId = 0
+		private set
 
 	private var applied = 0
 
@@ -142,7 +153,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		val padded = padKeyboard(keyboardMoving ?: environment!!.keyboard)
 		val root = root
 		if ((reported || padded) && root != null) {
-			traced("gpui:layout") { Bridge.nativeLayout(spaceWidth, spaceHeight, this, frames) }
+			traced("gpui:layout") { Bridge.nativeLayout(attachmentId, spaceWidth, spaceHeight, this, frames) }
 			placeAll(root)
 		}
 	}
@@ -281,7 +292,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			keyboardPadded = keyboard
 			overlays.follow()
 		}
-		return Bridge.nativeKeyboard(keyboard)
+		return Bridge.nativeKeyboard(attachmentId, keyboard)
 	}
 
 	private var root: Int? = null
@@ -337,7 +348,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun measureIn(node: Int, prop: Int, tag: Int) {
 			if (LayoutLengths.has(prop)) {
-				val lengths = layoutLengths[node] ?: LayoutLengths().also { layoutLengths.put(node, it) }
+				val lengths = layoutLengths[node] ?: LayoutLengths(attachmentId).also { layoutLengths.put(node, it) }
 				return lengths.bindIn(prop, tag)
 			}
 			val translation = translations[node] ?: Translation().also { translations.put(node, it) }
@@ -355,13 +366,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			return offset / resources.displayMetrics.density
 		}
 
-		override fun report(value: Int, number: Float) = Bridge.nativeValueChanged(applied, value, number)
+		override fun report(value: Int, number: Float) = Bridge.nativeValueChanged(attachmentId, applied, value, number)
 
 		override fun settled(value: Int, token: Int, completed: Boolean, number: Float) =
-			Bridge.nativeValueSettled(value, token, completed, number)
+			Bridge.nativeValueSettled(attachmentId, value, token, completed, number)
 
 		override fun dragEnded(value: Int, cancelled: Boolean, snap: Int, number: Float) =
-			Bridge.nativeDragEnded(applied, value, cancelled, snap, number)
+			Bridge.nativeDragEnded(attachmentId, applied, value, cancelled, snap, number)
 	})
 
 	private val touchHost = object : Drags.Host {
@@ -388,16 +399,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			return at
 		}
 
-		override fun click(node: Int, source: Int) = Bridge.nativeClick(applied, node, source)
+		override fun click(node: Int, source: Int) = Bridge.nativeClick(attachmentId, applied, node, source)
 
 		override fun longPress(node: Int, source: Int, x: Float, y: Float) {
 			val density = resources.displayMetrics.density
-			Bridge.nativeLongPress(applied, node, source, fromStart(x) / density, y / density)
+			Bridge.nativeLongPress(attachmentId, applied, node, source, fromStart(x) / density, y / density)
 		}
 
 		override fun doubleTap(node: Int, x: Float, y: Float) {
 			val density = resources.displayMetrics.density
-			Bridge.nativeDoubleTap(applied, node, fromStart(x) / density, y / density)
+			Bridge.nativeDoubleTap(attachmentId, applied, node, fromStart(x) / density, y / density)
 		}
 	})
 
@@ -418,13 +429,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			propsOf(node) { showState(state) }
 		}
 
-		override fun report(node: Int, hovered: Boolean) = Bridge.nativeHover(applied, node, hovered)
+		override fun report(node: Int, hovered: Boolean) = Bridge.nativeHover(attachmentId, applied, node, hovered)
 
 		override fun move(x: Float, y: Float) {
 			val node = pointerTarget(x, y, moved = true)
 			if (node == NO_NODE) return
 			val density = resources.displayMetrics.density
-			Bridge.nativePointer(applied, node, Wire.PointerPhase.HOVER, fromStart(x) / density, y / density)
+			Bridge.nativePointer(attachmentId, applied, node, Wire.PointerPhase.HOVER, fromStart(x) / density, y / density)
 		}
 	})
 
@@ -474,13 +485,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	}
 
 	private fun reattach() {
-		if (attachment != null || !started || !isLaidOut || Bridge.host?.started == true) return
+		if (attachment != null || !started || !isLaidOut || hostOf(windowName)?.started == true) return
 		attach()
 	}
 
 	private fun attach() {
-		Bridge.host?.detach()
-		Bridge.host = this
+		hostOf(windowName)?.detach()
 		inWindows.remove(this)
 		inWindows.add(this)
 		activity()?.let {
@@ -496,16 +506,17 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		val environment = environment()
 		this.environment = environment
 		keyboardPadded = environment.keyboard
-		attachment = with(environment) {
+		attachmentId = with(environment) {
 			Bridge.nativeAttach(
-				width, height, density, fontScale, durationScale, interactiveTimeout, nonInteractiveTimeout,
+				windowName, width, height, density, fontScale, durationScale, interactiveTimeout, nonInteractiveTimeout,
 				touchExploration, top, right, bottom, left, keyboard, dialogWidth, dark, palette?.toIntArray(), rtl, locales,
 				hostStrings.toTypedArray(), calendar.toTypedArray(), firstDayOfWeek, today,
 			)
 		}
-		if (hasWindowFocus()) Bridge.nativeWindowActive(true)
-		if (started) Bridge.nativeActivityStarted(true)
-		if (resumed) Bridge.nativeActivityResumed(true)
+		attachment = attachmentId
+		if (hasWindowFocus()) Bridge.nativeWindowActive(attachmentId, true)
+		if (started) Bridge.nativeActivityStarted(attachmentId, true)
+		if (resumed) Bridge.nativeActivityResumed(attachmentId, true)
 	}
 
 	override fun onDetachedFromWindow() {
@@ -539,7 +550,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
 		super.onWindowFocusChanged(hasWindowFocus)
 		if (attachment == null) return
-		Bridge.nativeWindowActive(hasWindowFocus)
+		Bridge.nativeWindowActive(attachmentId, hasWindowFocus)
 		if (!hasWindowFocus) keys.clear()
 		// Below Android 13 there is no listener for accessibility timeout changes made in Settings.
 		if (hasWindowFocus && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) reportAndLayOut()
@@ -597,7 +608,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		this.environment = environment
 		return with(environment) {
 			Bridge.nativeEnvironment(
-				width, height, density, fontScale, durationScale, interactiveTimeout, nonInteractiveTimeout,
+				attachmentId, width, height, density, fontScale, durationScale, interactiveTimeout, nonInteractiveTimeout,
 				touchExploration, top, right, bottom, left, keyboard, dialogWidth, dark, palette?.toIntArray(), rtl, locales,
 				hostStrings.toTypedArray(), calendar.toTypedArray(), firstDayOfWeek, today,
 			)
@@ -682,7 +693,6 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	internal fun detach() {
 		if (attachment == null) return
 		attachment = null
-		Bridge.host = null
 		// Flush end notifications for gestures and animations before nativeDetach tears down the host.
 		backStart = null
 		taps.settle()
@@ -692,7 +702,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		drivenValues.finish()
 		backGesture = null
 		backSettle = null
-		Bridge.nativeDetach()
+		Bridge.nativeDetach(attachmentId)
 		keys.clear()
 		// Clear before removing views so detach-triggered unpresses do not write to removed nodes.
 		viewStates.clear()
@@ -726,7 +736,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		takeBack?.invoke(false)
 	}
 
-	internal fun submit(batch: ByteArray) {
+	private fun submit(batch: ByteArray) {
 		Choreographer.getInstance().postFrameCallback { time ->
 			if (holdsBatches()) held = batch else applyBatch(batch, time)
 		}
@@ -817,7 +827,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		val node = pointerTarget(pointerAt.x, pointerAt.y, phase == Wire.PointerPhase.MOVE)
 		if (node == NO_NODE && !lifted) return
 		val density = resources.displayMetrics.density
-		Bridge.nativePointer(applied, node, phase, fromStart(pointerAt.x) / density, pointerAt.y / density)
+		Bridge.nativePointer(attachmentId, applied, node, phase, fromStart(pointerAt.x) / density, pointerAt.y / density)
 	}
 
 	private fun fromStart(x: Float) = if (rtl) width - x else x
@@ -838,7 +848,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		if (pointer == MotionEvent.INVALID_POINTER_ID) return
 		pointer = MotionEvent.INVALID_POINTER_ID
 		val density = resources.displayMetrics.density
-		Bridge.nativePointer(applied, NO_NODE, Wire.PointerPhase.CANCEL, fromStart(pointerAt.x) / density, pointerAt.y / density)
+		Bridge.nativePointer(attachmentId, applied, NO_NODE, Wire.PointerPhase.CANCEL, fromStart(pointerAt.x) / density, pointerAt.y / density)
 	}
 
 	private fun pointerTarget(x: Float, y: Float, moved: Boolean): Int {
@@ -911,7 +921,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		if (parent.touchDelegate !is TouchTargets) parent.touchDelegate = TouchTargets(parent, this)
 	}
 
-	internal fun outsideClick(node: Int) = Bridge.nativeOutsideClick(applied, node)
+	internal fun outsideClick(node: Int) = Bridge.nativeOutsideClick(attachmentId, applied, node)
 
 	internal fun scrolled() = overlays.follow()
 
@@ -970,10 +980,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	internal fun accessibilityAction(dispatch: () -> Boolean): Boolean = clicking(Wire.ClickSource.ACCESSIBILITY, dispatch)
 
 	internal fun rangeAction(node: Int, action: Int, value: Float) =
-		Bridge.nativeAccessibilityAction(applied, node, action, value)
+		Bridge.nativeAccessibilityAction(attachmentId, applied, node, action, value)
 
 	internal fun dismissAction(node: Int) =
-		Bridge.nativeAccessibilityAction(applied, node, Wire.AccessibilityAction.DISMISS, 0f)
+		Bridge.nativeAccessibilityAction(attachmentId, applied, node, Wire.AccessibilityAction.DISMISS, 0f)
 
 	private inline fun <T> traced(name: String, block: () -> T): T {
 		Trace.beginSection(name)
@@ -993,11 +1003,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	private fun apply(batch: ByteArray, frameTime: Long?) {
 		val buffer = ByteBuffer.wrap(batch).order(ByteOrder.LITTLE_ENDIAN)
-		buffer.position(Int.SIZE_BYTES) // Skip wire version (verified in load()).
+		buffer.position(ATTACHMENT_AT) // Skip wire version (verified in load()).
 		if (buffer.getInt() != attachment) return
 		val seq = buffer.getInt()
 
-		traced("gpui:decode") { Bridge.nativeApply(batch) }
+		traced("gpui:decode") { Bridge.nativeApply(attachmentId, batch) }
 		// Block descendant focus during mutations so removing/blurring the focused view does not
 		// cause Android to auto-focus an arbitrary sibling before an explicit Focus op runs.
 		applying = true
@@ -1123,7 +1133,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		if (frames.size < 4 * nodes.size) frames = FloatArray(8 * nodes.size)
 		requestLayout()
 		applied = seq
-		Bridge.nativeApplied(seq)
+		Bridge.nativeApplied(attachmentId, seq)
 		if (asksFrame) frameAsked(frameTime)
 		for (report in editedInBatch) report()
 		editedInBatch.clear()
@@ -1135,14 +1145,14 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private fun frameAsked(frameTime: Long?) {
 		when {
 			!started -> frameWaits = true
-			frameTime != null -> Bridge.nativeFrame(frameTime)
+			frameTime != null -> Bridge.nativeFrame(attachmentId, frameTime)
 			else -> tellNextFrame()
 		}
 	}
 
 	private fun tellNextFrame() {
 		val asked = attachment
-		Choreographer.getInstance().postFrameCallback { if (attachment == asked) Bridge.nativeFrame(it) }
+		Choreographer.getInstance().postFrameCallback { if (attachment == asked) Bridge.nativeFrame(attachmentId, it) }
 	}
 
 	private fun backNode(): Int? {
@@ -1192,13 +1202,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			backSettle = moving
 			val held = drivenValues.endBack(moving.value, moving.side) {
 				if (backSettle === moving) backSettle = null
-				Bridge.nativeBack(applied, moving.node, gesture = true, settled = true)
+				Bridge.nativeBack(attachmentId, applied, moving.node, gesture = true, settled = true)
 			}
 			if (!held) backSettle = null
 			return true
 		}
 		val node = backNode() ?: return false
-		Bridge.nativeBack(applied, node, gesture, settled = false)
+		Bridge.nativeBack(attachmentId, applied, node, gesture, settled = false)
 		return true
 	}
 
@@ -1241,11 +1251,15 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	private fun activityStarted(started: Boolean) {
 		drivenValues.started = started
-		if (attachment != null) Bridge.nativeActivityStarted(started)
+		if (attachment != null) Bridge.nativeActivityStarted(attachmentId, started)
 		if (started && frameWaits) {
 			frameWaits = false
 			tellNextFrame()
 		}
+	}
+
+	private fun activityResumed(resumed: Boolean) {
+		if (attachment != null) Bridge.nativeActivityResumed(attachmentId, resumed)
 	}
 
 	private fun activity(): Activity? {
@@ -1285,7 +1299,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		val node = (view as? NodeView)?.node ?: NO_NODE
 		if (!always && node == reportedFocus) return
 		reportedFocus = node
-		Bridge.nativeFocusChanged(applied, node)
+		Bridge.nativeFocusChanged(attachmentId, applied, node)
 	}
 
 	private fun highlightFocus() {
@@ -1525,7 +1539,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private fun createView(node: Int, kind: Int) {
 		val view = when (kind) {
 			Wire.NodeKind.CONTAINER -> ContainerView(context, node, drags)
-			Wire.NodeKind.TEXT -> TextNodeView(context, node, animatedImages) { range -> Bridge.nativeTextClick(applied, node, range) }
+			Wire.NodeKind.TEXT -> TextNodeView(context, node, animatedImages) { range -> Bridge.nativeTextClick(attachmentId, applied, node, range) }
 			Wire.NodeKind.SCROLL_X -> ScrollXView(context, node, this)
 			Wire.NodeKind.SCROLL_Y -> ScrollYView(context, node, this)
 			Wire.NodeKind.LIST -> ListView(context, node, this)
@@ -1533,7 +1547,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			Wire.NodeKind.SVG -> SvgNodeView(context, node)
 			Wire.NodeKind.TEXT_INPUT -> TextInputView(context, node, this)
 			Wire.NodeKind.NATIVE_VIEW -> NativeSlotView(context, node, this)
-			Wire.NodeKind.CANVAS -> CanvasNodeView(context, node, animatedImages)
+			Wire.NodeKind.CANVAS -> CanvasNodeView(context, node, this)
 			Wire.NodeKind.OVERLAY -> OverlayView(context, node, this)
 			else -> throw IllegalArgumentException("unknown node kind $kind")
 		}
@@ -1600,16 +1614,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			else -> throw IllegalArgumentException("node $node is not measured")
 		}
 
-	internal fun pulledToRefresh(node: Int) = Bridge.nativeListRefresh(applied, node)
+	internal fun pulledToRefresh(node: Int) = Bridge.nativeListRefresh(attachmentId, applied, node)
 
-	internal fun reordered(node: Int, version: Int, from: Int, to: Int) = Bridge.nativeListReorder(applied, node, version, from, to)
+	internal fun reordered(node: Int, version: Int, from: Int, to: Int) = Bridge.nativeListReorder(attachmentId, applied, node, version, from, to)
 
 	internal fun scrolled(node: Int, dx: Int, dy: Int) {
 		val density = resources.displayMetrics.density
 		drivenValues.scrolled(node, dx / density, dy / density)
 	}
 
-	internal fun fontsAdded(families: Set<String>) {
+	private fun fontsAdded(families: Set<String>) {
 		for ((node, view) in nodes.withIndex()) {
 			if (view is CanvasNodeView) view.invalidate()
 			if (view is TextNodeView && view.fontsAdded(families) || view is TextInputView && view.fontsAdded(families)) {
@@ -1622,7 +1636,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	internal fun debugName(node: Int): String? = debugNames[node]
 
 	internal fun measureAgain(node: Int) {
-		if (attachment != null) Bridge.nativeMeasureAgain(node)
+		if (attachment != null) Bridge.nativeMeasureAgain(attachmentId, node)
 	}
 
 	// JNI callback from nativeLayout/nativeLayoutRow.
@@ -1650,17 +1664,17 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			editedInBatch.add { textEdited(node, revision, text, start, end) }
 			return
 		}
-		Bridge.nativeTextChanged(applied, node, revision, text, start, end)
+		Bridge.nativeTextChanged(attachmentId, applied, node, revision, text, start, end)
 		requestLayout()
 	}
 
 	internal fun textSelected(node: Int, revision: Int, start: Int, end: Int) =
-		Bridge.nativeSelectionChanged(applied, node, revision, start, end)
+		Bridge.nativeSelectionChanged(attachmentId, applied, node, revision, start, end)
 
-	internal fun textSubmitted(node: Int, revision: Int, text: String) = Bridge.nativeSubmit(applied, node, revision, text)
+	internal fun textSubmitted(node: Int, revision: Int, text: String) = Bridge.nativeSubmit(attachmentId, applied, node, revision, text)
 
 	internal fun imageLoaded(node: Int, width: Int, height: Int) {
-		if (Bridge.nativeImageSize(node, width.toFloat(), height.toFloat())) requestLayout()
+		if (Bridge.nativeImageSize(attachmentId, node, width.toFloat(), height.toFloat())) requestLayout()
 	}
 
 	override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -1670,7 +1684,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		if (root != null) {
 			spaceWidth = available(widthMeasureSpec)
 			spaceHeight = available(heightMeasureSpec)
-			traced("gpui:layout") { Bridge.nativeLayout(spaceWidth, spaceHeight, this, frames) }
+			traced("gpui:layout") { Bridge.nativeLayout(attachmentId, spaceWidth, spaceHeight, this, frames) }
 			width = frames[4 * root + 2]
 			height = frames[4 * root + 3]
 		}
@@ -1694,7 +1708,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private fun placeAll(root: Int) {
 		placeOnce(root)
 		if (shownWhilePlacing) {
-			traced("gpui:layout again") { Bridge.nativeLayout(spaceWidth, spaceHeight, this, frames) }
+			traced("gpui:layout again") { Bridge.nativeLayout(attachmentId, spaceWidth, spaceHeight, this, frames) }
 			placeOnce(root)
 			if (shownWhilePlacing) postOnAnimation { requestLayout() }
 		}
@@ -1720,7 +1734,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	// Re-lays out once if frame-driven lengths or auto-size measurements resolved during the first pass,
 	// since RecyclerView lays out rows inside measure where requestLayout() cannot propagate back.
 	internal fun layoutRow(row: Int, across: Int): Int {
-		val layOut = { Bridge.nativeLayoutRow(row, across.toFloat(), this, frames) }
+		val layOut = { Bridge.nativeLayoutRow(attachmentId, row, across.toFloat(), this, frames) }
 		var along = traced("gpui:layout row", layOut)
 		if (showFrameLengths() or moveToAutoSizes(row)) {
 			along = traced("gpui:layout row again", layOut)
@@ -1730,7 +1744,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	}
 
 	private fun showFrameLengths(): Boolean {
-		val shown = Bridge.nativeFrameLengths() ?: return false
+		val shown = Bridge.nativeFrameLengths(attachmentId) ?: return false
 		val buffer = ByteBuffer.wrap(shown).order(ByteOrder.LITTLE_ENDIAN)
 		var laidOutAtOnce = false
 		while (buffer.hasRemaining()) propsOf(buffer.getInt()) { if (follow(buffer)) laidOutAtOnce = true }
@@ -1815,7 +1829,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		frames.copyInto(reported, 0, at, at + 4)
 		val density = resources.displayMetrics.density
 		val (x, y, width, height) = reported
-		Bridge.nativeLaidOut(applied, node, x / density, y / density, width / density, height / density)
+		Bridge.nativeLaidOut(attachmentId, applied, node, x / density, y / density, width / density, height / density)
 	}
 
 	private fun available(measureSpec: Int): Float =
@@ -2135,7 +2149,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			if (laysOut(prop, viewOrNull) && lengths.layOut(node, prop)) viewOrNull?.requestLayout()
 		}
 
-		private fun lengths(): LayoutLengths = layoutLengths[node] ?: LayoutLengths().also { layoutLengths.put(node, it) }
+		private fun lengths(): LayoutLengths = layoutLengths[node] ?: LayoutLengths(attachmentId).also { layoutLengths.put(node, it) }
 
 		fun follow(buffer: ByteBuffer): Boolean {
 			reader.read(buffer.getShort().toInt() and 0xFFFF, buffer)
@@ -2839,6 +2853,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		private const val FIRST_DRAW_HOLD = 1_000L
 
+		// A batch starts with the wire version.
+		private const val ATTACHMENT_AT = Int.SIZE_BYTES
+
 		private val BORDER_WIDTHS = Wire.PropId.BORDER_TOP_WIDTH..Wire.PropId.BORDER_LEFT_WIDTH
 
 		// Props handled purely by layout (plus debugName) that do not require materializing a container View.
@@ -2876,7 +2893,22 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		internal fun activityResumed(activity: Activity, resumed: Boolean) {
-			if (Bridge.host?.activity() === activity) Bridge.nativeActivityResumed(resumed)
+			for (view in inWindows) if (view.activity() === activity) view.activityResumed(resumed)
+		}
+
+		private fun hostOf(window: String?) = inWindows.find { it.attachment != null && it.windowName == window }
+
+		internal fun submit(batch: ByteArray) {
+			val attachment = ByteBuffer.wrap(batch).order(ByteOrder.LITTLE_ENDIAN).getInt(ATTACHMENT_AT)
+			inWindows.find { it.attachment == attachment }?.submit(batch)
+		}
+
+		internal fun fontsAdded(families: Set<String>) {
+			for (view in inWindows) view.fontsAdded(families)
+		}
+
+		internal fun keyAnswered(key: Int, used: Boolean) {
+			inWindows.find { it.keys.awaits(key) }?.keys?.answered(key, used)
 		}
 
 		private fun handOff() {

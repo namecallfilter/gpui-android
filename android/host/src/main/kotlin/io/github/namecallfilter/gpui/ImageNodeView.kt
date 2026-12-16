@@ -102,7 +102,7 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 
 	private fun report(load: Int) {
 		this.load = load
-		if (reportsLoad) Bridge.nativeImageLoad(node, source, load)
+		if (reportsLoad) Bridge.nativeImageLoad(host.attachmentId, node, source, load)
 	}
 
 	override fun onAttachedToWindow() {
