@@ -7,7 +7,8 @@ use gpui::native::{HostEvent, HostRequest, RequestId, TestApp};
 use gpui::prelude::*;
 use gpui::{Window, WindowOptions};
 use gpui_native_video::{
-	Buffering, LivePosition, Media, NATIVE_VIEW, Playback, PlaybackError, PlaybackState, Player,
+	Buffering, Id3Frame, LivePosition, Media, NATIVE_VIEW, Playback, PlaybackError, PlaybackState,
+	Player, TimedMetadata, VideoSelection, VideoTrack,
 };
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
@@ -25,7 +26,7 @@ fn a_player_is_open_while_its_playback_is_kept_and_tells_where_it_is() {
 		name: "io.github.namecallfilter.gpui.video.playback",
 		arguments: concat!(
 			r#"{"player":1,"uri":"asset:///quadrants.mp4","looping":true,"playing":false,"#,
-			r#""buffering":null}"#
+			r#""buffering":null,"id3_emsg_schemes":[]}"#
 		)
 		.to_owned(),
 	}]);
@@ -122,7 +123,102 @@ fn a_player_is_asked_what_it_does_now_and_tells_of_its_live_edge_and_its_error()
 }
 
 #[test]
-fn media_says_how_much_to_buffer_and_its_debug_output_redacts_its_uri() {
+fn a_player_tells_of_its_tracks() {
+	let mut app = TestApp::new();
+	let mut tracks = app.update(|cx| Player::open(cx, &MEDIA).0.video_tracks(cx));
+	let request = opened(&mut app, "io.github.namecallfilter.gpui.video.video_tracks");
+	app.send(HostEvent::StreamItem {
+		request,
+		value: concat!(
+			r#"[{"id":"main:0","width":1280,"height":720,"frame_rate":59.94,"bitrate":3000000,"#,
+			r#""codecs":"avc1.64001f","supported":true,"selected":true},"#,
+			r#"{"id":"main:1","supported":false,"selected":false}]"#
+		)
+		.to_owned(),
+	});
+	assert_eq!(
+		app.block_on(async move { tracks.next().await }),
+		Some(Ok(vec![
+			VideoTrack {
+				id: "main:0".to_owned(),
+				width: Some(1280),
+				height: Some(720),
+				frame_rate: Some(59.94),
+				bitrate: Some(3_000_000),
+				codecs: Some("avc1.64001f".to_owned()),
+				supported: true,
+				selected: true,
+			},
+			VideoTrack {
+				id: "main:1".to_owned(),
+				width: None,
+				height: None,
+				frame_rate: None,
+				bitrate: None,
+				codecs: None,
+				supported: false,
+				selected: false,
+			},
+		]))
+	);
+}
+
+#[test]
+fn a_player_tells_of_the_id3_frames_that_it_comes_to() {
+	let mut app = TestApp::new();
+	let mut metadata = app.update(|cx| Player::open(cx, &MEDIA).0.metadata(cx));
+	let request = opened(&mut app, "io.github.namecallfilter.gpui.video.metadata");
+	app.send(HostEvent::StreamItem {
+		request,
+		value: concat!(
+			r#"{"position_millis":1250,"frames":["#,
+			r#"{"text":{"id":"TXXX","description":"segment","values":["a","b"]}},"#,
+			r#"{"text":{"id":"TIT2","values":["c"]}},"#,
+			r#"{"private":{"owner":"example.com","data":[0,127,255]}}]}"#
+		)
+		.to_owned(),
+	});
+	assert_eq!(
+		app.block_on(async move { metadata.next().await }),
+		Some(Ok(TimedMetadata {
+			position: Duration::from_millis(1250),
+			frames: vec![
+				Id3Frame::Text {
+					id: "TXXX".to_owned(),
+					description: Some("segment".to_owned()),
+					values: vec!["a".to_owned(), "b".to_owned()],
+				},
+				Id3Frame::Text {
+					id: "TIT2".to_owned(),
+					description: None,
+					values: vec!["c".to_owned()],
+				},
+				Id3Frame::Private {
+					owner: "example.com".to_owned(),
+					data: vec![0, 127, 255],
+				},
+			],
+		}))
+	);
+}
+
+/// The request for the stream named `name` that the app opened of its first player.
+fn opened(app: &mut TestApp, name: &str) -> RequestId {
+	app.take_host_requests()
+		.into_iter()
+		.find_map(|request| match request {
+			HostRequest::OpenStream {
+				request,
+				name: opened,
+				arguments,
+			} if opened == name && arguments == r#"{"player":1}"# => Some(request),
+			_ => None,
+		})
+		.expect("the app opens the stream")
+}
+
+#[test]
+fn media_says_how_much_to_buffer_and_where_its_id3_is_and_its_debug_output_redacts_its_uri() {
 	let media = Media {
 		buffering: Some(Buffering {
 			min: Duration::from_secs(4),
@@ -130,13 +226,15 @@ fn media_says_how_much_to_buffer_and_its_debug_output_redacts_its_uri() {
 			for_playback: Duration::from_millis(500),
 			after_rebuffer: Duration::from_secs(2),
 		}),
+		id3_emsg_schemes: &["urn:example:id3"],
 		..Media::new("https://example.com/live.m3u8?token=super-secret-value")
 	};
 	assert_eq!(
 		format!("{media:?}"),
 		concat!(
 			r#"Media { uri: "[redacted]", looping: false, playing: false, "#,
-			"buffering: Some(Buffering { min: 4s, max: 20s, for_playback: 500ms, after_rebuffer: 2s }) }"
+			"buffering: Some(Buffering { min: 4s, max: 20s, for_playback: 500ms, after_rebuffer: 2s }), ",
+			r#"id3_emsg_schemes: ["urn:example:id3"] }"#
 		)
 	);
 
@@ -148,7 +246,8 @@ fn media_says_how_much_to_buffer_and_its_debug_output_redacts_its_uri() {
 	assert!(
 		arguments.ends_with(concat!(
 			r#""buffering":{"min_millis":4000,"max_millis":20000,"#,
-			r#""for_playback_millis":500,"after_rebuffer_millis":2000}}"#
+			r#""for_playback_millis":500,"after_rebuffer_millis":2000},"#,
+			r#""id3_emsg_schemes":["urn:example:id3"]}"#
 		)),
 		"{arguments}"
 	);
@@ -171,6 +270,9 @@ fn each_player_names_itself_by_its_own_id_in_its_views_and_its_methods() {
 			player.set_speed(cx, 1.5),
 			player.seek_to_live(cx),
 			player.prepare(cx),
+			player.select_video(cx, VideoSelection::Auto),
+			player.select_video(cx, VideoSelection::Track("main:1".to_owned())),
+			player.select_video(cx, VideoSelection::Off),
 		]
 	});
 	let arguments: Vec<_> = app
@@ -189,6 +291,9 @@ fn each_player_names_itself_by_its_own_id_in_its_views_and_its_methods() {
 		r#"io.github.namecallfilter.gpui.video.set_speed {"player":2,"speed":1.5}"#,
 		r#"io.github.namecallfilter.gpui.video.seek_to_live {"player":2}"#,
 		r#"io.github.namecallfilter.gpui.video.prepare {"player":2}"#,
+		r#"io.github.namecallfilter.gpui.video.select_video {"player":2,"selection":"auto"}"#,
+		r#"io.github.namecallfilter.gpui.video.select_video {"player":2,"selection":{"track":"main:1"}}"#,
+		r#"io.github.namecallfilter.gpui.video.select_video {"player":2,"selection":"off"}"#,
 	]);
 	assert_eq!(player.id(), 2);
 
