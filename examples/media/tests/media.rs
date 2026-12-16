@@ -218,7 +218,10 @@ fn an_episode_plays_on_from_where_it_had_played_to() {
 	media.requests();
 	media.stream_item(
 		PLAYBACK,
-		r#"{"playing":true,"ended":false,"position_millis":0,"duration_millis":60000}"#,
+		concat!(
+			r#"{"playing":true,"is_playing":true,"state":"ready","position_millis":0,"#,
+			r#""buffered_millis":60000,"duration_millis":60000,"speed":1}"#
+		),
 	);
 	thread::sleep(Duration::from_millis(100));
 	media.tap_tag("episode-0");
@@ -270,7 +273,10 @@ fn an_episode_that_ends_plays_the_next_in_the_queue() {
 
 	media.stream_item(
 		PLAYBACK,
-		r#"{"playing":true,"ended":true,"position_millis":59950,"duration_millis":60000}"#,
+		concat!(
+			r#"{"playing":true,"is_playing":false,"state":"ended","position_millis":59950,"#,
+			r#""buffered_millis":60000,"duration_millis":60000,"speed":1}"#
+		),
 	);
 	let requests = media.requests();
 	assert!(plays(&requests), "{requests:#?}");

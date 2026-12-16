@@ -10,6 +10,7 @@ import android.view.View
 import android.view.View.MeasureSpec
 import android.view.ViewGroup
 import android.widget.TextView
+import androidx.media3.common.PlaybackException
 import androidx.media3.ui.PlayerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -304,6 +305,17 @@ class VideoTest {
 				val player = player(activity).player
 				player != null && player !== closed && !player.playWhenReady && player.currentPosition == REOPENED_AT
 			}
+			shown(scenario, "Ready")
+		}
+	}
+
+	@Test
+	fun aPlayerThatCannotReadItsVideoTellsTheAppWhyAndAnotherPlaysAfterIt() {
+		show { scenario ->
+			onActivity(scenario) { click(it, "Open missing") }
+			shown(scenario, "Error ${PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND}")
+			onActivity(scenario) { click(it, "Reopen at 1 s") }
+			shown(scenario, "Ready")
 		}
 	}
 

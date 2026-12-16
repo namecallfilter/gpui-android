@@ -32,4 +32,9 @@ dependencies {
 	implementation(project(":host"))
 	api("androidx.media3:media3-exoplayer:1.11.1")
 	api("androidx.media3:media3-ui:1.11.1")
+	// ExoPlayer's default media source factory finds it by itself.
+	implementation("androidx.media3:media3-exoplayer-hls:1.11.1")
+	testImplementation("androidx.media3:media3-test-utils-robolectric:1.11.1")
+	testImplementation("junit:junit:4.13.2")
+	testImplementation("org.robolectric:robolectric:4.18.1")
 }

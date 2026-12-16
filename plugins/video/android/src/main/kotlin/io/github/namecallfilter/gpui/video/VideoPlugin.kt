@@ -1,10 +1,11 @@
 package io.github.namecallfilter.gpui.video
 
 import android.content.Context
-import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import io.github.namecallfilter.gpui.GpuiHost
 import io.github.namecallfilter.gpui.GpuiPlugin
@@ -19,43 +20,41 @@ import org.json.JSONObject
 /** Registers the stream that opens each player of the `gpui_native_video` crate, its methods, and the factory of its views. */
 class VideoPlugin : GpuiPlugin {
 	override fun register(context: Context) {
-		GpuiHost.registerStream("$PREFIX.playback") { playback(context, it) }
+		GpuiHost.registerStream("$PREFIX.playback") { openPlayer(context, it) }
 		GpuiHost.registerMethod("$PREFIX.set_playing") { Players.open(it).playWhenReady = it.getBoolean("playing") }
 		GpuiHost.registerMethod("$PREFIX.seek_to") { Players.open(it).seekTo(it.getLong("millis")) }
+		GpuiHost.registerMethod("$PREFIX.seek_to_live") { Players.open(it).seekToDefaultPosition() }
+		GpuiHost.registerMethod("$PREFIX.prepare") { Players.open(it).prepare() }
+		GpuiHost.registerMethod("$PREFIX.current_playback") { playback(Players.open(it)) }
 		GpuiHost.registerMethod("$PREFIX.set_speed") { Players.open(it).setPlaybackSpeed(it.getDouble("speed").toFloat()) }
 		GpuiView.registerNativeView("$PREFIX.player", Views)
 	}
 
-	private fun playback(context: Context, arguments: JSONObject): Flow<JSONObject> {
-		val id = arguments.getLong("player")
+	internal fun openPlayer(context: Context, arguments: JSONObject): Flow<JSONObject> {
+		val media = MediaContext(arguments.getLong("player"), arguments.getString("uri"))
 		// The flow's block runs in a later message than this, after a method that the app called in the turn it opened
 		// the player, so the player is open from here.
-		val player = playerBuilder(context).build().apply {
-			setMediaItem(MediaItem.fromUri(arguments.getString("uri")))
+		val builder = playerBuilder(context)
+		dataSourceFactory?.let { builder.setMediaSourceFactory(DefaultMediaSourceFactory(it(media))) }
+		arguments.optJSONObject("buffering")?.let { builder.setLoadControl(loadControl(it)) }
+		val player = builder.build().apply {
+			setMediaItem(MediaItem.fromUri(media.uri))
 			repeatMode = if (arguments.getBoolean("looping")) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
 			playWhenReady = arguments.getBoolean("playing")
 			prepare()
 		}
-		Players.opened(id, player)
+		Players.opened(media.playerId, player)
 		return callbackFlow {
-			val tell = {
-				val playback = JSONObject()
-					.put("playing", player.playWhenReady)
-					.put("ended", player.playbackState == Player.STATE_ENDED)
-					.put("position_millis", player.currentPosition)
-				if (player.duration != C.TIME_UNSET) playback.put("duration_millis", player.duration)
-				trySend(playback)
-			}
 			val listener = object : Player.Listener {
 				override fun onEvents(player: Player, events: Player.Events) {
-					tell()
+					trySend(playback(player))
 				}
 			}
 			player.addListener(listener)
-			tell()
+			trySend(playback(player))
 			awaitClose {
 				player.removeListener(listener)
-				Players.closed(id)
+				Players.closed(media.playerId)
 				player.release()
 			}
 		}.conflate()
@@ -132,5 +131,13 @@ class VideoPlugin : GpuiPlugin {
 		 */
 		@JvmStatic
 		var playerBuilder: (Context) -> ExoPlayer.Builder = { ExoPlayer.Builder(it) }
+
+		/**
+		 * Makes what each player that the app opens loads its media with, such as an HLS stream's playlists and segments, to
+		 * add headers to the requests or to leave some of them out of the player's estimate of the bandwidth. It takes the
+		 * place of a media source factory that [playerBuilder] sets.
+		 */
+		@JvmStatic
+		var dataSourceFactory: ((MediaContext) -> DataSource.Factory)? = null
 	}
 }

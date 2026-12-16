@@ -1,6 +1,7 @@
 //! Exercises the `gpui-native-video` Media3 player plugin alongside custom native views
 //! (`"poster"` and `"caption"`), dynamic width/padding layout, focus tracking, Android media
-//! session controls, keep-screen-on, picture-in-picture, and replacing the player instance.
+//! session controls, keep-screen-on, picture-in-picture, replacing the player instance, and a
+//! player that cannot read its video.
 
 use std::time::Duration;
 
@@ -10,10 +11,10 @@ use gpui::native::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, ClickEvent, FocusHandle, Result, Task, Window, WindowHandle, WindowOptions,
-	div, px, rgb, white,
+	App, Application, ClickEvent, FocusHandle, Result, SharedString, Task, Window, WindowHandle,
+	WindowOptions, div, px, rgb, white,
 };
-use gpui_native_video::{Media, Playback, Player};
+use gpui_native_video::{Media, Playback, PlaybackState as PlayerState, Player};
 use serde::de::DeserializeOwned;
 
 #[gpui::native::main]
@@ -34,9 +35,9 @@ const RATIO: f32 = 16. / 9.;
 /// Where in the video a player that the app opens again starts.
 pub const REOPENED_AT: Duration = Duration::from_secs(1);
 const VIDEO: Media<'static> = Media {
-	uri: "asset:///quadrants.mp4",
 	looping: true,
 	playing: true,
+	..Media::new("asset:///quadrants.mp4")
 };
 
 struct Opened {
@@ -57,6 +58,7 @@ impl Opened {
 struct Controls {
 	opened: Opened,
 	playing: bool,
+	status: SharedString,
 	in_picture_in_picture: bool,
 	pops_out_on_leaving: bool,
 	_followed: [Task<()>; 2],
@@ -84,6 +86,7 @@ impl Video {
 			controls: Controls {
 				opened,
 				playing: false,
+				status: SharedString::default(),
 				in_picture_in_picture: false,
 				pops_out_on_leaving: false,
 				_followed: [
@@ -109,6 +112,13 @@ impl Video {
 
 	fn played(&mut self, playback: Playback, cx: &mut Context<Self>) {
 		self.controls.playing = playback.playing;
+		self.controls.status = match (playback.error, playback.state) {
+			(Some(error), _) => format!("Error {}", error.code).into(),
+			(None, PlayerState::Idle) => "Idle".into(),
+			(None, PlayerState::Buffering) => "Buffering".into(),
+			(None, PlayerState::Ready) => "Ready".into(),
+			(None, PlayerState::Ended) => "Ended".into(),
+		};
 		cx.set_media_session(Some(&MediaSession {
 			title: "Quadrants".into(),
 			artist: "gpui-native".into(),
@@ -132,6 +142,10 @@ impl Video {
 		});
 		tell(cx, opened.player.seek_to(cx, REOPENED_AT));
 		self.controls.opened = opened;
+	}
+
+	fn open_missing(&mut self, cx: &mut Context<Self>) {
+		self.controls.opened = Opened::new(cx, &Media::new("asset:///missing.mp4"));
 	}
 
 	fn pop_out_on_leaving(&self, cx: &App) {
@@ -278,7 +292,15 @@ impl Render for Video {
 					),
 			)
 			.child(self.player_buttons(cx))
-			.child(button(cx, "reopen", "Reopen at 1 s", Self::reopen))
+			.child(
+				div()
+					.flex()
+					.items_center()
+					.gap_x(px(16.))
+					.child(button(cx, "reopen", "Reopen at 1 s", Self::reopen))
+					.child(button(cx, "missing", "Open missing", Self::open_missing))
+					.child(self.controls.status.clone()),
+			)
 	}
 }
 
