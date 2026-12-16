@@ -229,6 +229,7 @@ fn a_click_from_a_host_that_is_no_longer_attached_is_dropped() {
 	let clicks = open(&mut app, remove_alice);
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 
@@ -320,6 +321,7 @@ fn a_click_passes_the_elements_that_have_no_listener_on_its_way_out() {
 
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	app.click(NodeId(3));
@@ -366,6 +368,7 @@ fn a_new_host_clicks_the_nodes_by_the_ids_its_first_batch_gave_them() {
 
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	assert_eq!(batches(&mut app), [[

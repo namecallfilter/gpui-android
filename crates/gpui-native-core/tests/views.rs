@@ -506,6 +506,7 @@ fn a_host_that_attaches_later_is_sent_the_views_as_they_are_and_none_is_rendered
 
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 

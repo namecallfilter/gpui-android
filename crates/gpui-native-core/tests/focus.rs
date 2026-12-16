@@ -438,6 +438,7 @@ fn a_report_from_a_host_that_is_gone_is_dropped() {
 	open(&mut app, status);
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	app.take_batches();
@@ -652,6 +653,7 @@ fn the_window_is_active_while_the_host_says_its_window_has_focus() {
 	app.window_active(true);
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	assert_eq!(
@@ -745,6 +747,7 @@ fn a_new_host_is_told_to_focus_what_has_focus_and_nothing_else() {
 	});
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	let sent = batches(&mut app);
@@ -772,6 +775,7 @@ fn a_new_host_is_not_told_to_focus_anything_when_nothing_has_focus() {
 	});
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	let sent = batches(&mut app);
@@ -800,6 +804,7 @@ fn a_new_host_has_nothing_focused_when_no_element_tracks_the_focused_handle() {
 	});
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	app.window_active(true);

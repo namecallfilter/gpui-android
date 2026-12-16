@@ -90,22 +90,23 @@ impl<'app, T: 'static> Context<'app, T> {
 
 	/// Observe another entity for changes to its state, as tracked by [`Context::notify`].
 	///
-	/// The callback is given the app's window, as the effects of a turn are flushed once its
+	/// The callback is given `window`, as the effects of a turn are flushed once its
 	/// listeners have returned. If the window is not there then, the callback is not called for
 	/// that change.
 	pub fn observe_in<V2>(
-		&mut self, observed: &Entity<V2>, _window: &mut Window,
+		&mut self, observed: &Entity<V2>, window: &mut Window,
 		mut on_notify: impl FnMut(&mut T, Entity<V2>, &mut Window, &mut Context<T>) + 'static,
 	) -> Subscription
 	where
 		V2: 'static,
 	{
+		let window = window.id();
 		let this = self.weak_entity();
 		self.app.observe_internal(observed, move |observed, cx| {
 			let Some(this) = this.upgrade() else {
 				return false;
 			};
-			cx.with_presentation(|presentation, cx| {
+			cx.with_presentation(window, |presentation, cx| {
 				this.update(cx, |this, cx| {
 					on_notify(this, observed, presentation.window_mut(), cx);
 				});
@@ -147,24 +148,25 @@ impl<'app, T: 'static> Context<'app, T> {
 	/// Subscribe to events emitted by another entity.
 	///
 	/// The callback is invoked with a reference to the current view, a handle to the emitting
-	/// entity, the event, the app's window and the context for the entity, as the effects of a
+	/// entity, the event, `window` and the context for the entity, as the effects of a
 	/// turn are flushed once its listeners have returned. If the window is not there then, the
 	/// callback is not called for that event.
 	pub fn subscribe_in<Emitter, Evt>(
-		&mut self, emitter: &Entity<Emitter>, _window: &Window,
+		&mut self, emitter: &Entity<Emitter>, window: &Window,
 		mut on_event: impl FnMut(&mut T, &Entity<Emitter>, &Evt, &mut Window, &mut Context<T>) + 'static,
 	) -> Subscription
 	where
 		Emitter: EventEmitter<Evt>,
 		Evt: 'static,
 	{
+		let window = window.id();
 		let this = self.weak_entity();
 		self.app
 			.subscribe_internal(emitter, move |emitter, event, cx| {
 				let Some(this) = this.upgrade() else {
 					return false;
 				};
-				cx.with_presentation(|presentation, cx| {
+				cx.with_presentation(window, |presentation, cx| {
 					this.update(cx, |this, cx| {
 						on_event(this, &emitter, event, presentation.window_mut(), cx);
 					});

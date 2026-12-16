@@ -196,6 +196,7 @@ fn an_element_is_told_focus_left_it_when_the_host_that_had_focus_detaches() {
 
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	assert_eq!(focus(&mut app, &screen, None), Vec::<String>::new());

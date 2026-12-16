@@ -39,6 +39,7 @@ fn call(app: &mut TestApp, name: &str, arguments: &str) -> Vec<HostRequest> {
 fn assert_shows(app: &mut TestApp, lines: [&str; 2]) {
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	let mut texts = Vec::new();

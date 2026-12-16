@@ -144,6 +144,7 @@ fn a_host_that_attaches_again_is_sent_no_entrance() {
 	support::show(&mut app, &screen, with_card);
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	let ops = ops(&mut app);

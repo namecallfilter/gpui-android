@@ -503,6 +503,7 @@ fn an_effect_made_while_rendering_runs_without_another_event_from_the_host() {
 	event_sender
 		.send(HostEvent::Attached {
 			attachment: AttachmentId(1),
+			window: None,
 			environment: Environment::default(),
 		})
 		.expect("the app runs until the events end");
@@ -620,6 +621,7 @@ fn effects_that_cause_effects_without_end_leave_room_for_the_hosts_events() {
 
 	send(HostEvent::Attached {
 		attachment: ATTACHMENT,
+		window: None,
 		environment: Environment::default(),
 	});
 	let (seq, _) = next_batch();

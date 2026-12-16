@@ -195,6 +195,7 @@ fn another_host_has_a_movement_value_at_the_last_number_the_app_had_and_the_scro
 	});
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	assert_eq!(batches(&mut app), [[

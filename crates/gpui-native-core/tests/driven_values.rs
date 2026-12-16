@@ -785,6 +785,7 @@ fn a_host_that_attaches_is_given_every_value_the_app_holds_at_the_app_s_number()
 
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	assert_eq!(batches::batches(&mut app), [[
@@ -809,6 +810,7 @@ fn a_value_dropped_while_no_host_is_attached_is_not_given_to_the_next() {
 
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	assert_eq!(batches::batches(&mut app), [[
@@ -931,6 +933,7 @@ fn a_looping_value_is_given_to_each_host_with_its_period_and_how_it_repeats() {
 	});
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	assert_eq!(
@@ -1114,6 +1117,7 @@ fn a_host_that_attaches_is_given_an_animation_that_no_host_was_given_and_not_one
 	assert_eq!(completed.get(), Some(Settled::Completed(1.)));
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	let attached = [
@@ -1132,6 +1136,7 @@ fn a_host_that_attaches_is_given_an_animation_that_no_host_was_given_and_not_one
 	let waiting = animate(&mut app, &value, 0.);
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(3),
+		window: None,
 		environment: Environment::default(),
 	});
 	assert_eq!(
@@ -1164,6 +1169,7 @@ fn an_animation_that_a_host_detached_without_telling_of_never_reached_it() {
 	assert_eq!(lost.get(), Some(Settled::Interrupted(0.)));
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	assert_eq!(
@@ -1329,6 +1335,7 @@ fn a_host_that_attaches_is_told_that_the_app_observes_a_value_a_shown_view_read(
 
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	let ops = batches::batches(&mut app).concat();
@@ -1413,6 +1420,7 @@ fn an_app_that_is_behind_is_told_of_the_last_number_of_a_value_that_it_missed() 
 
 	send(HostEvent::Attached {
 		attachment: ATTACHMENT,
+		window: None,
 		environment: Environment::default(),
 	});
 	assert_eq!(logged(), "rendered at 0");

@@ -1,13 +1,16 @@
 use gpui_native_wire::{AttachmentId, BatchSeq, Header};
 
+use crate::app::WindowId;
 use crate::event_targets::EventTargets;
 
 const FIRST: BatchSeq = BatchSeq(1);
 
-/// The host that is attached, and how far it is through the batches it was sent.
+/// A host that is attached, and how far it is through the batches it was sent.
 #[derive(Debug)]
 pub(crate) struct Attachment {
 	id: AttachmentId,
+	/// The window that the host shows.
+	window: WindowId,
 	next_seq: BatchSeq,
 	/// The batch the host has been sent and has not yet reported applied.
 	outstanding: Option<Outstanding>,
@@ -33,9 +36,10 @@ pub(crate) enum Base {
 }
 
 impl Attachment {
-	pub(crate) fn new(id: AttachmentId) -> Self {
+	pub(crate) fn new(id: AttachmentId, window: WindowId) -> Self {
 		Self {
 			id,
+			window,
 			next_seq: FIRST,
 			outstanding: None,
 			moved_focus: BatchSeq(0),
@@ -44,6 +48,10 @@ impl Attachment {
 
 	pub(crate) fn id(&self) -> AttachmentId {
 		self.id
+	}
+
+	pub(crate) fn window(&self) -> WindowId {
+		self.window
 	}
 
 	/// The header of the next batch and what it builds on, or `None` while the host has not

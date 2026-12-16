@@ -372,6 +372,7 @@ fn an_app_that_is_behind_is_told_of_the_last_of_the_frames_of_an_element_that_it
 
 	send(HostEvent::Attached {
 		attachment: ATTACHMENT,
+		window: None,
 		environment: Environment::default(),
 	});
 	batches

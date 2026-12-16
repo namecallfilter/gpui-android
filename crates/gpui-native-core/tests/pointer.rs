@@ -520,6 +520,7 @@ fn an_app_that_is_behind_is_told_of_the_last_of_the_moves_it_missed_and_of_every
 
 	send(HostEvent::Attached {
 		attachment: ATTACHMENT,
+		window: None,
 		environment: Environment::default(),
 	});
 	batches

@@ -153,6 +153,7 @@ fn a_host_that_attaches_later_is_sent_the_native_view_to_make_again() {
 	});
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	assert_eq!(

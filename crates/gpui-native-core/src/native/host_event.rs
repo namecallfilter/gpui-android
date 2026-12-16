@@ -8,21 +8,25 @@ use gpui_native_wire::{
 use crate::native::{
 	AppCallId, DragEnded, Environment, HostError, KeyId, RangeAction, RequestId, Settled,
 };
-use crate::{KeyDownEvent, KeyUpEvent};
+use crate::{KeyDownEvent, KeyUpEvent, SharedString};
 
 /// What a host tells the engine. Each event starts a turn on the app thread.
 ///
-/// Every event but the last six names the attachment it comes from, and one from an attachment that is
-/// no longer the current one is dropped. Those six are of the calls that the app and its Android code
-/// make of each other, which need no attachment and outlive them: four answer a
+/// Every event but the last six names the attachment it comes from, which is of one window, and one
+/// from an attachment that has ended is dropped. Those six are of the calls that the app and its
+/// Android code make of each other, which need no attachment and outlive them: four answer a
 /// [`HostRequest`](crate::native::HostRequest), and are dropped if the app has dropped the request.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum HostEvent {
-	/// A host with no views yet is ready to show the app in `environment`. It replaces any host
-	/// attached before, and its first batch builds the whole tree.
+	/// A host with no views yet is ready to show a window in `environment`. It replaces the host
+	/// attached for that window before, if there is one, and its first batch builds the whole tree.
+	/// The hosts of other windows stay attached.
 	Attached {
 		attachment: AttachmentId,
+		/// The [`name`](crate::WindowOptions::name) of the window. The host is sent nothing until
+		/// the app opens the window.
+		window: Option<SharedString>,
 		environment: Environment,
 	},
 	/// What the host's view is and the screen it is on changed to `environment`. The app is not
@@ -31,7 +35,7 @@ pub enum HostEvent {
 		attachment: AttachmentId,
 		environment: Environment,
 	},
-	/// The host is gone. Nothing is rendered until another attaches.
+	/// The host is gone. Its window is not rendered until another attaches for it.
 	Detached { attachment: AttachmentId },
 	/// The host applied batch `seq`, so the next one can be sent.
 	Applied {
@@ -276,20 +280,20 @@ pub enum HostEvent {
 	},
 	/// The host's window gained input focus, or lost it. A host reports it when that changes,
 	/// and once it attaches if its window has focus then. Until then, and once the host
-	/// detaches, the app's window is not active.
+	/// detaches, its window is not active.
 	WindowActive {
 		attachment: AttachmentId,
 		active: bool,
 	},
 	/// The Activity that shows the host was resumed. A host reports it when that happens, and once
-	/// it attaches if its Activity is resumed then. Until then, and once the host detaches, the
-	/// app's window is paused.
+	/// it attaches if its Activity is resumed then. Until then, and once the host detaches, its
+	/// window is paused.
 	Resumed { attachment: AttachmentId },
 	/// The Activity that shows the host was paused.
 	Paused { attachment: AttachmentId },
 	/// The Activity that shows the host was started, so that it is visible. A host reports it when
 	/// that happens, and once it attaches if its Activity is started then. Until then, and once the
-	/// host detaches, the app's window is stopped.
+	/// host detaches, its window is stopped.
 	Started { attachment: AttachmentId },
 	/// The Activity that shows the host was stopped, so that it is no longer visible.
 	Stopped { attachment: AttachmentId },

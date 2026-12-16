@@ -169,8 +169,8 @@ pub trait AppExt: Sealed {
 	/// ```
 	fn open_content(&self, uri: &str) -> Task<io::Result<File>>;
 
-	/// The views that the window's last render rendered, in the order it rendered them, each with
-	/// why. It is empty until the window is first rendered, and a turn that renders nothing leaves it
+	/// The views that the last render of a window rendered, in the order it rendered them, each with
+	/// why. It is empty until a window is first rendered, and a turn that renders nothing leaves it
 	/// as it was.
 	///
 	/// # Examples

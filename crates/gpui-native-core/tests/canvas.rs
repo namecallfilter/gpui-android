@@ -735,6 +735,7 @@ fn an_app_that_is_behind_draws_a_canvas_only_at_the_last_of_the_sizes_it_missed(
 
 	send(HostEvent::Attached {
 		attachment: ATTACHMENT,
+		window: None,
 		environment: Environment::default(),
 	});
 	batches

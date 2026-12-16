@@ -547,6 +547,7 @@ fn a_host_that_attaches_while_an_animation_runs_is_asked_for_a_frame_and_it_runs
 	});
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	let shown = batches(&mut app).concat();
@@ -568,6 +569,7 @@ fn a_frame_that_a_host_no_longer_attached_tells_of_is_ignored() {
 	});
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	app.take_batches();
@@ -632,6 +634,7 @@ fn an_animation_that_the_render_for_a_host_that_attaches_shows_starts_at_the_nex
 	});
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	app.send(applied(2, 1));

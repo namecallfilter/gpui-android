@@ -427,6 +427,7 @@ fn a_host_that_attaches_later_is_given_what_takes_the_place_of_an_image() {
 
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		window: None,
 		environment: Environment::default(),
 	});
 	assert_eq!(batches::batches(&mut app).concat()[..5], [
