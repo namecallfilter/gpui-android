@@ -38,12 +38,14 @@ jobs:
       - id: changes
         run: python3 .github/scripts/changed_checks.py --event "${{ github.event_name }}"
       - if: steps.changes.outputs.run_rust == 'true'
-        run: rustup toolchain install stable --profile minimal --component clippy --no-self-update --target aarch64-linux-android --target x86_64-linux-android
+        run: rustup toolchain install stable --profile minimal --component clippy --no-self-update --target aarch64-linux-android
       - if: steps.changes.outputs.run_rust == 'true'
         run: rustup toolchain install nightly --profile minimal --component rustfmt --no-self-update
       - if: steps.changes.outputs.run_rust == 'true'
         uses: Swatinem/rust-cache@v2
         with:
+          # The key otherwise has the job's name, and the merge queue's job never finds this one's copy.
+          shared-key: rust-checks
           # A copy saved by every pull request fills the repository's 10 GB of caches, and GitHub
           # then drops the ones read least recently: the nightly job's. A pull request reads
           # master's.
@@ -71,7 +73,19 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-host-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-host-
+      # What Gradle built in master's last run, of which a pull request builds only what it changes. Master itself
+      # looks up the key alone and builds everything, so a copy never carries over what an older one had.
       - if: steps.changes.outputs.run_host == 'true'
+        uses: actions/cache/restore@v6
+        id: gradle-build
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-build-${{ hashFiles('android/**', 'plugins/*/android/**') }}
+          restore-keys: gradle-build-
+          lookup-only: ${{ github.ref == 'refs/heads/master' }}
+      - if: steps.changes.outputs.run_host == 'true'
+        env:
+          FIXTURE_LINT: ${{ steps.changes.outputs.fixture_lint }}
         run: bash .github/scripts/host-checks.sh
       # A copy saved by every pull request fills the repository's 10 GB of caches. A pull request
       # reads master's.
@@ -82,6 +96,11 @@ jobs:
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper
           key: ${{ steps.gradle.outputs.cache-primary-key }}
+      - if: steps.changes.outputs.run_host == 'true' && github.ref == 'refs/heads/master' && steps.gradle-build.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: ${{ steps.gradle-build.outputs.cache-primary-key }}
 
   queue-tests:
     runs-on: ubuntu-latest
@@ -100,12 +119,16 @@ jobs:
     runs-on: ubuntu-latest
     # The device tests are written on API 37. DroidSim runs most of them there, and an emulator the
     # ones marked `@EmulatorOnly`. The nightly run also runs them all on the minimum, API 29. Each
-    # device has its own runner.
+    # device has its own runner. DroidSim has four, as one runs no more than one simulator at a time.
     strategy:
       fail-fast: false
       matrix:
-        device: ${{ fromJSON(inputs.api_level && format('["{0}"]', inputs.api_level) || github.event_name == 'schedule' && '["droidsim", "37.0", "29"]' || '["droidsim", "37.0"]') }}
-    # A run takes about 25 minutes. Device tests have stood still in one for an hour.
+        include: >-
+          ${{ fromJSON(inputs.api_level && format('[{{"device": "{0}"}}]', inputs.api_level) || format('[{0}
+          {{"device": "droidsim", "shard": "1/4"}}, {{"device": "droidsim", "shard": "2/4"}},
+          {{"device": "droidsim", "shard": "3/4"}}, {{"device": "droidsim", "shard": "4/4"}},
+          {{"device": "37.0"}}]', github.event_name == 'schedule' && '{"device": "29"},' || '')) }}
+    # The longest run, on API 29, takes about 40 minutes. Device tests have stood still in one for an hour.
     timeout-minutes: 60
     env:
       # Each example's debug library is copied three times on its way into an APK. With full debug
@@ -125,7 +148,6 @@ jobs:
           # The jobs share one copy, and the one on API 29 builds all that the others do.
           save-if: ${{ github.ref == 'refs/heads/master' && matrix.device == '29' }}
       - run: cargo install cargo-ndk --locked --version 4.1.2
-      - run: echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
       - uses: actions/cache/restore@v6
         id: gradle
         with:
@@ -135,8 +157,9 @@ jobs:
           key: gradle-android-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-android-
       # One release app shows that the engine and the host build for release, for the ABI a phone
-      # runs. The examples differ in little else, and packaging each one takes half a minute.
-      - if: matrix.device != 'droidsim'
+      # runs. The examples differ in little else, and packaging each one takes half a minute. Only the first device's
+      # job builds it: in the nightly run the one that saves the caches, in others one of DroidSim's, which end first.
+      - if: strategy.job-index == 0
         id: release
         run: ./gradlew :fixtures:assembleVideoRelease -Pabis=arm64-v8a
         working-directory: android
@@ -146,7 +169,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends libegl1 libgles2 libgl1-mesa-dri
       - if: matrix.device == 'droidsim'
-        run: python3 .github/scripts/droidsim.py
+        run: python3 .github/scripts/droidsim.py --shard ${{ matrix.shard }}
       # Lets the emulator use the runner's KVM.
       - if: matrix.device != 'droidsim'
         run: |
@@ -190,7 +213,7 @@ jobs:
       - if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
-          name: device-test-results-${{ matrix.device }}-${{ github.run_attempt }}
+          name: device-test-results-${{ matrix.device }}-${{ strategy.job-index }}-${{ github.run_attempt }}
           path: |
             android/fixtures/build/outputs/androidTest-results
             android/fixtures/build/outputs/droidsim

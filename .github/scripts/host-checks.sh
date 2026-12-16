@@ -8,4 +8,6 @@ cd android
 # throws on an older phone. Lint checks the host's calls and the device tests' against it. The
 # device tests are otherwise compiled only by a run on an emulator, which no pull request starts.
 # Without the 1600 lines that name each task, the end of the output is what failed.
-./gradlew :host:lintDebug :fixtures:lintDebug :fixtures:compileDebugAndroidTestKotlin --continue --quiet
+# On a pull request, CI names the fixtures to lint. The tests of every fixture are compiled, as a change to the host can
+# break any of them.
+./gradlew :host:lintDebug ${FIXTURE_LINT:-:fixtures:lintDebug} :fixtures:compileDebugAndroidTestKotlin --continue --quiet

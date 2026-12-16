@@ -63,6 +63,13 @@ CI_SENSITIVE_RE = re.compile(
     r")$"
 )
 
+# The fixtures that stand for all of them in a pull request's lint: a plain one, the largest, one with a Compose view
+# and those of the plugins.
+SAMPLE_FIXTURES = ("Gallery", "Hello", "Hybrid", "Video", "Webview")
+
+LIBRARY_SOURCE_RE = re.compile(r"^(?:android/host|plugins/[^/]+/android)/src/")
+FIXTURE_SOURCE_RE = re.compile(r"^android/fixtures/src/(?:main|androidTest|(?:androidTest)?(?P<fixture>[^/]+))/")
+
 
 @dataclass(frozen=True)
 class CheckPlan:
@@ -87,6 +94,22 @@ def classify_paths(paths: Iterable[str]) -> CheckPlan:
         run_queue_tests=any(QUEUE_TEST_RE.match(p) for p in cleaned),
         affects_ci=any(CI_SENSITIVE_RE.match(p) for p in cleaned),
     )
+
+
+def fixture_lint_tasks(paths: Iterable[str]) -> list[str]:
+    """Name the Gradle tasks that lint a pull request's fixtures.
+
+    Lint checks which Android version a fixture's own calls need, and a change to the host or a plugin seldom alters
+    that. But it makes Gradle lint every fixture again, which takes longer than all the other host checks.
+    """
+    fixtures = set(SAMPLE_FIXTURES)
+    for path in paths:
+        if source := FIXTURE_SOURCE_RE.match(path):
+            if name := source["fixture"]:
+                fixtures.add(name[0].upper() + name[1:])
+        elif not LIBRARY_SOURCE_RE.match(path) and not HOST_SKIP_RE.match(path):
+            return [":fixtures:lintDebug"]
+    return [f":fixtures:lint{name}Debug" for name in sorted(fixtures)]
 
 
 def git_changed_paths(base_ref: str, head_ref: str, cwd: str | None = None) -> list[str]:
@@ -137,14 +160,18 @@ def main(argv: list[str] | None = None) -> int:
             run_queue_tests=True,
             affects_ci=False,
         )
+        fixture_lint = [":fixtures:lintDebug"]
     else:
-        plan = classify_git_diff(args.base, args.head)
+        paths = git_changed_paths(args.base, args.head)
+        plan = classify_paths(paths)
+        fixture_lint = fixture_lint_tasks(paths)
 
     lines = [
         f"run_rust={_format_bool(plan.run_rust)}",
         f"run_host={_format_bool(plan.run_host)}",
         f"run_queue_tests={_format_bool(plan.run_queue_tests)}",
         f"affects_ci={_format_bool(plan.affects_ci)}",
+        f"fixture_lint={' '.join(fixture_lint)}",
     ]
 
     if args.github_output:

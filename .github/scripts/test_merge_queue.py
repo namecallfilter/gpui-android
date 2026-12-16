@@ -20,7 +20,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from changed_checks import CheckPlan, classify_paths  # noqa: E402
+from changed_checks import SAMPLE_FIXTURES, CheckPlan, classify_paths, fixture_lint_tasks  # noqa: E402
 import merge_queue as mq  # noqa: E402
 
 
@@ -266,6 +266,38 @@ class ChangedChecksTest(unittest.TestCase):
 
     def test_empty_diff_skips_all(self) -> None:
         self.assertEqual(classify_paths([]), CheckPlan(False, False, False, False))
+
+    def test_lint_checks_the_changed_fixtures_and_the_sample_when_only_sources_change(self) -> None:
+        paths = [
+            "android/host/src/main/kotlin/Host.kt",
+            "android/fixtures/src/androidTest/kotlin/Gestures.kt",
+            "android/fixtures/src/androidTestDrag/kotlin/DragTest.kt",
+            "android/fixtures/src/androidTestHello/kotlin/HelloTest.kt",
+            "android/fixtures/src/bridge/kotlin/BridgeApp.kt",
+            "plugins/video/android/src/main/kotlin/Video.kt",
+            "crates/gpui-native-core/src/lib.rs",
+        ]
+        self.assertEqual(
+            fixture_lint_tasks(paths),
+            [f":fixtures:lint{name}Debug" for name in sorted({"Bridge", "Drag", *SAMPLE_FIXTURES})],
+        )
+
+    def test_lint_checks_every_fixture_when_its_build_or_the_checks_change(self) -> None:
+        for path in (
+            "android/fixtures/build.gradle.kts",
+            "android/host/build.gradle.kts",
+            "android/gradle.properties",
+            ".github/scripts/changed_checks.py",
+            ".github/workflows/ci.yml",
+        ):
+            with self.subTest(path):
+                paths = ["android/host/src/main/kotlin/Host.kt", path]
+                self.assertEqual(fixture_lint_tasks(paths), [":fixtures:lintDebug"])
+
+    def test_the_sample_fixtures_exist(self) -> None:
+        build = (SCRIPT_DIR.parents[1] / "android/fixtures/build.gradle.kts").read_text(encoding="utf-8")
+        for name in SAMPLE_FIXTURES:
+            self.assertIn(f'"{name.lower()}"', build)
 
 
 class ParsingAndOrderingTest(unittest.TestCase):
