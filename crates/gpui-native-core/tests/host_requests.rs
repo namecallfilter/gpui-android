@@ -510,6 +510,17 @@ fn passkeys_are_made_and_signed_in_with_as_the_host_has_them() {
 }
 
 #[test]
+fn the_debug_output_of_a_sign_in_redacts_the_signed_response() {
+	let signed = PasskeySignIn::Signed {
+		response_json: "super-secret-value".to_owned(),
+	};
+	assert_eq!(
+		format!("{signed:?}"),
+		r#"Signed { response_json: "[redacted]" }"#
+	);
+}
+
+#[test]
 fn state_is_kept_and_restored_as_the_host_has_it() {
 	let keep = SaveState { state: Some("a") };
 	answered(&keep, "gpui.save_state", r#"{"state":"a"}"#, "null");
@@ -599,6 +610,29 @@ fn storage_is_asked_for_as_the_host_has_it() {
 		"gpui.write_secret",
 		r#"{"key":"a","value":null}"#,
 		"null",
+	);
+}
+
+#[test]
+fn the_debug_output_of_a_secret_to_write_redacts_its_value() {
+	let write = WriteSecret {
+		key: "token",
+		value: Some("super-secret-value"),
+	};
+	let output = format!("{write:?}");
+	assert!(!output.contains("super-secret-value"), "{output}");
+	assert_eq!(
+		output,
+		r#"WriteSecret { key: "token", value: Some("[redacted]") }"#
+	);
+
+	let remove = WriteSecret {
+		key: "token",
+		value: None,
+	};
+	assert_eq!(
+		format!("{remove:?}"),
+		r#"WriteSecret { key: "token", value: None }"#
 	);
 }
 
