@@ -41,6 +41,7 @@ import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.widget.ImageView
 import android.widget.PopupWindow
 import coil3.size.Size
@@ -261,9 +262,19 @@ internal class TextNodeView(
 
 	override fun verifyDrawable(who: Drawable): Boolean = super.verifyDrawable(who) || images.any { it.loaded?.drawable === who }
 
+	// DroidSim's dump-views reads this off the view and never asks for its node. Set rather than overridden, it would
+	// send services an event for each change and be in every event of this view.
+	override fun getContentDescription(): CharSequence? = text.ifEmpty { null }
+
 	// Keeps the underlying text of inline-image runs as the accessible label.
 	override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
 		super.onInitializeAccessibilityNodeInfo(info)
+		// View fills these in from contentDescription, but services are told the words only as the node's text.
+		info.contentDescription = null
+		info.movementGranularities = 0
+		info.removeAction(AccessibilityAction.ACTION_SET_SELECTION)
+		info.removeAction(AccessibilityAction.ACTION_NEXT_AT_MOVEMENT_GRANULARITY)
+		info.removeAction(AccessibilityAction.ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY)
 		info.text = accessibleText ?: run {
 			if (clickable.isEmpty()) return@run text
 			val spanned = SpannableString(text)

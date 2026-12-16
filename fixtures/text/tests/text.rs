@@ -34,7 +34,7 @@ fn texts(bytes: &[u8]) -> Vec<Vec<Prop<'_>>> {
 			texts.push(style.collect::<Vec<_>>());
 		}
 	}
-	assert_eq!(texts.len(), 48, "the screen has forty-eight texts");
+	assert_eq!(texts.len(), 49, "the screen has forty-nine texts");
 	texts
 }
 
@@ -129,7 +129,8 @@ fn each_text_is_sent_the_style_it_is_given() {
 			Prop::LetterSpacing(0.5 / 11.),
 		]);
 	}
-	assert_eq!(texts[47], [Prop::TextWrap(false)]);
+	assert_eq!(texts[47], []);
+	assert_eq!(texts[48], [Prop::TextWrap(false)]);
 }
 
 #[test]
@@ -199,6 +200,7 @@ fn the_button_gives_texts_another_style_other_words_or_other_runs_and_takes_them
 		 Some(InlineImage { source: \"file:///android_asset/green.png\", width: 16.0, height: 16.0 \
 		 }) }]))] }",
 		"SetProps { node: NodeId(88), props: [Set(LetterSpacing(0.125))] }",
+		"SetProps { node: NodeId(96), props: [Reset(Text)] }",
 	]);
 	assert_eq!(restyle(), [
 		"SetProps { node: NodeId(36), props: [Reset(FontWeight)] }",
@@ -213,5 +215,6 @@ fn the_button_gives_texts_another_style_other_words_or_other_runs_and_takes_them
 		 Some(InlineImage { source: \"file:///android_asset/red.png\", width: 16.0, height: 16.0 }) \
 		 }]))] }",
 		"SetProps { node: NodeId(88), props: [Reset(LetterSpacing)] }",
+		"SetProps { node: NodeId(96), props: [Set(Text(\"Emptied\"))] }",
 	]);
 }

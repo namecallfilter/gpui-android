@@ -101,6 +101,16 @@ class ParagraphsTest {
 		}
 	}
 
+	@Test
+	fun theViewOfAMentionIsDescribedByItsWordsAndItsNodeTellsThemOnlyWithTheirSpan() {
+		show { scenario, _ ->
+			val (description, info) = onActivity(scenario) { textView(it, MENTION).run { contentDescription to createAccessibilityNodeInfo() } }
+			assertEquals(MENTION, description?.toString())
+			assertEquals(1, (info.text as Spanned).getSpans(0, info.text.length, ClickableSpan::class.java).size)
+			assertNull(info.contentDescription)
+		}
+	}
+
 	@EmulatorOnly(Needs.OTHER_APPS)
 	@Test
 	fun aLongPressSelectsTheWordUnderTheFingerAndATapOnTheTextEndsTheSelection() {
