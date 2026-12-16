@@ -122,8 +122,8 @@ jobs:
         with:
           # A failing device test is no reason to compile everything again in the next run.
           cache-on-failure: true
-          # DroidSim's job builds less than the emulators', which read the same copy.
-          save-if: ${{ github.ref == 'refs/heads/master' && matrix.device != 'droidsim' }}
+          # The jobs share one copy, and the one on API 29 builds all that the others do.
+          save-if: ${{ github.ref == 'refs/heads/master' && matrix.device == '29' }}
       - run: cargo install cargo-ndk --locked --version 4.1.2
       - run: echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
       - uses: actions/cache/restore@v6
@@ -196,7 +196,7 @@ jobs:
             android/fixtures/build/outputs/droidsim
           retention-days: 14
       # Saved after failed device tests too: a run on the emulator seldom passes every one of them.
-      - if: (success() || failure()) && steps.release.outcome == 'success' && github.ref == 'refs/heads/master' && steps.gradle.outputs.cache-hit != 'true'
+      - if: (success() || failure()) && steps.release.outcome == 'success' && matrix.device == '29' && github.ref == 'refs/heads/master' && steps.gradle.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: |

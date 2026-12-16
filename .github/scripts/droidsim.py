@@ -126,6 +126,13 @@ def install_cli() -> Path:
     return cli
 
 
+def gradle_arguments() -> list[str]:
+    """Read what Gradle passes to the test runner in its own runs, such as the time limit of a test."""
+    script = (FIXTURES / "build.gradle.kts").read_text(encoding="utf-8")
+    arguments = re.findall(r'testInstrumentationRunnerArguments\["(.+?)"\] = "(.+?)"', script)
+    return [word for name, value in arguments for word in ("-e", name, value)]
+
+
 def run_suite(cli: Path, suite: str) -> Report:
     instance = f"gpui-native-{suite}-{os.getpid()}"
     apks = FIXTURES / "build/outputs/apk"
@@ -151,6 +158,7 @@ def run_suite(cli: Path, suite: str) -> Report:
                     return Report(problems=[f"{apk} was not installed: {installed}".rstrip()])
             output = apksim(
                 *("am", "--instance", instance, "instrument", "-w", "-r", "--timeout", "900"),
+                *gradle_arguments(),
                 *("-e", "notAnnotation", EMULATOR_ONLY, f"{PACKAGE}.{suite}.test"),
             )
         finally:
