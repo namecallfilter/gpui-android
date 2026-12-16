@@ -8,13 +8,12 @@ use gpui::native::{SafeAreaElement, native_view};
 use gpui::prelude::*;
 use gpui::{App, Application, Result, Window, WindowHandle, WindowOptions, div, px, rgb, white};
 
+#[gpui::native::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 /// The text above the Compose view.
 pub const ABOVE: &str = "Above the Compose view";

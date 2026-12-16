@@ -39,13 +39,12 @@ use crate::library::{Library, LibraryEvent};
 use crate::lightbox::{Close, Lightbox};
 use crate::reader::{Reader, ReaderEvent};
 
+#[gpui::native::main]
 fn main() {
 	Application::new().with_assets(MaterialSymbols).run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 /// How a story, or its picture, fades in over what was on the screen: in 250 ms, with Material's
 /// emphasized decelerate easing.

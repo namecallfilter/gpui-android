@@ -22,13 +22,12 @@ use crate::detail::Detail;
 use crate::home::Home;
 use crate::theme::ThemeSheet;
 
+#[gpui::native::main]
 fn main() {
 	Application::new().with_assets(MaterialSymbols).run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Route {

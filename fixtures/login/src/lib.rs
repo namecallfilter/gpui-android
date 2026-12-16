@@ -11,13 +11,12 @@ use gpui::{
 	WindowOptions, black, div, px, rgb, white,
 };
 
+#[gpui::native::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 /// The WebAuthn `PublicKeyCredentialCreationOptions` that the app makes a passkey with.
 pub const CREATION: &str = r#"{"challenge":"Z3B1aS1uYXRpdmUtZXhhbXBsZQ","rp":{"id":"example.com","name":"Example"},"user":{"id":"dXNlcg","name":"user@example.com","displayName":"User"},"pubKeyCredParams":[{"type":"public-key","alg":-7},{"type":"public-key","alg":-257}],"authenticatorSelection":{"residentKey":"required","userVerification":"preferred"}}"#;

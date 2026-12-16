@@ -12,13 +12,12 @@ use gpui::{
 };
 use serde::{Deserialize, Serialize};
 
+#[gpui::native::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 /// The level that the app waits for, in percent.
 pub const CHARGED: u32 = 80;

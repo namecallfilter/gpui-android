@@ -204,5 +204,9 @@ pub use window_controls::ScreenOrientation;
 pub(crate) use window_controls::SetFullscreen;
 pub use window_ext::{TimedContent, WindowExt};
 
+#[expect(
+	deprecated,
+	reason = "apps that still use the macro reach it by this path"
+)]
 #[doc(inline)]
 pub use crate::__android_entry as android_entry;

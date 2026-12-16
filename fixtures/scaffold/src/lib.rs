@@ -19,13 +19,12 @@ use gpui_native_components::{
 /// How many messages the inbox has at first.
 pub const MESSAGES: usize = 8;
 
+#[gpui::native::main]
 fn main() {
 	Application::new().with_assets(MaterialSymbols).run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Destination {

@@ -16,13 +16,12 @@ pub const PAGES: usize = 10;
 
 const COLORS: [u32; 3] = [0x58_65f2, 0x23_a559, 0xf0_b232];
 
+#[gpui::native::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 /// The app's one screen.
 #[derive(Debug)]

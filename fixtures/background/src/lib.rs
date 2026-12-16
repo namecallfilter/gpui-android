@@ -15,13 +15,12 @@ use gpui::{
 };
 use serde::{Deserialize, Serialize};
 
+#[gpui::native::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 /// The permission to post notifications, which Android has from Android 13 on.
 pub const NOTIFICATIONS: &str = "android.permission.POST_NOTIFICATIONS";

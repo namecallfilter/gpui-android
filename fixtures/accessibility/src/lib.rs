@@ -14,13 +14,12 @@ use gpui::{
 	WindowHandle, WindowOptions, div, px, relative, rgb, white,
 };
 
+#[gpui::native::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 const VOLUMES: RangeInclusive<f32> = 0.0..=100.0;
 const VOLUME_STEP: f32 = 5.;

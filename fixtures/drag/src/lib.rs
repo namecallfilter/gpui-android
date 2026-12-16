@@ -17,13 +17,12 @@ use gpui::{
 	relative, rgb, transparent_black, white,
 };
 
+#[gpui::native::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 const GRAY: u32 = 0xdd_dddd;
 const RED: u32 = 0xc0_3030;

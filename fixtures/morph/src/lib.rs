@@ -19,13 +19,12 @@ use gpui::{
 };
 use image::{Frame, RgbaImage};
 
+#[gpui::native::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 const RED: u32 = 0xff_0000;
 const GREEN: u32 = 0x00_aa00;

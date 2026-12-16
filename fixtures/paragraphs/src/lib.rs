@@ -11,13 +11,12 @@ use gpui::{
 	StyledText, UnderlineStyle, Window, WindowHandle, WindowOptions, div, px, rgb, size, white,
 };
 
+#[gpui::native::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 const SQUARE: &str = "data:image/png;base64,\
                       iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOISP0EAALIAbDfJSJbAAAAAElFTkSuQmCC";

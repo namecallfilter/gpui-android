@@ -6,13 +6,12 @@ use gpui::prelude::*;
 use gpui::{App, Application, Result, Window, WindowHandle, WindowOptions, div, rgb};
 use gpui_native_webview::web_view;
 
+#[gpui::native::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 /// The titles of the pages that the buttons load, in their order.
 pub const PAGES: [&str; 2] = ["One", "Two"];

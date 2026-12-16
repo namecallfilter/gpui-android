@@ -25,13 +25,12 @@ use crate::chat::Chat;
 use crate::hello::Hello;
 use crate::news::News;
 
+#[gpui::native::main]
 fn main() {
 	Application::new()
 		.with_assets(MaterialSymbols)
 		.run(follow_intents);
 }
-
-gpui::native::android_entry!(main);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Screen {

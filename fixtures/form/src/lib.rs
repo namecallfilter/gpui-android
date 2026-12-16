@@ -12,13 +12,12 @@ use gpui::{
 	Window, WindowHandle, WindowOptions, black, div, list, px, rgb, uniform_list, white,
 };
 
+#[gpui::native::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 const ROWS: usize = 100;
 const ENTRIES: usize = 30;

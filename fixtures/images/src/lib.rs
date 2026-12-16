@@ -36,13 +36,12 @@ const SAVED: &str = "/data/data/io.github.namecallfilter.gpui.images/files/flag 
 // Non-URI embedded resource path so img() resolves to no image source.
 const NOTHING: &str = "images/nothing.png";
 
+#[gpui::native::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 /// The app's one screen.
 #[derive(Debug)]

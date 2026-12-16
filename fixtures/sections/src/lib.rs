@@ -22,13 +22,12 @@ pub const REVEALED: usize = 10;
 /// How many lanes the first button lays the list out in, when it is in one.
 pub const LANES: u16 = 3;
 
+#[gpui::native::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 /// The item of the list that is the header of `section`.
 #[must_use]

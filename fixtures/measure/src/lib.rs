@@ -19,13 +19,12 @@ const ROWS: usize = 3;
 const BAR: f32 = 24.;
 const MOVE: Duration = Duration::from_millis(600);
 
+#[gpui::native::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 /// The app's one screen.
 #[derive(Debug)]

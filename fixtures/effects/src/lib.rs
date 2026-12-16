@@ -18,13 +18,12 @@ const GREEN: u32 = 0x30_a050;
 const VIEW_BOX: Size<Pixels> = size(px(10.), px(10.));
 const BLUR: Pixels = px(6.);
 
+#[gpui::native::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 /// The app's one screen.
 #[derive(Debug)]

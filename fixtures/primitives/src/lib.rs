@@ -10,13 +10,12 @@ use gpui::{
 	WindowOptions, black, div, px, rgb, white,
 };
 
+#[gpui::native::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 const PAGE: &str = "https://example.com/gpui";
 

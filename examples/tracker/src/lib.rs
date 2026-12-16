@@ -38,13 +38,12 @@ use crate::journal::{Entry, Goals, Journal, Period};
 use crate::metric::Metric;
 use crate::profile::Profile;
 
+#[gpui::native::main]
 fn main() {
 	Application::new().with_assets(MaterialSymbols).run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
-
-gpui::native::android_entry!(main);
 
 /// A tab of the app's navigation.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
