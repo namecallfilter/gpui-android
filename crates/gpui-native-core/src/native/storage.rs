@@ -3,6 +3,7 @@
 //! and one at a time, in the order the app called them, so a read returns what a write before it
 //! wrote.
 
+use std::fmt::{self, Debug, Formatter};
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -96,10 +97,19 @@ impl HostMethod for ReadSecret<'_> {
 /// [`no_backup`](Dirs::no_backup) directory. So it is not backed up, and is lost with the app's data.
 /// It is for a token or a password, which the app can get again: a secret that the user would miss
 /// belongs on a server.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct WriteSecret<'a> {
 	pub key: &'a str,
 	pub value: Option<&'a str>,
+}
+
+impl Debug for WriteSecret<'_> {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.debug_struct("WriteSecret")
+			.field("key", &self.key)
+			.field("value", &self.value.map(|_| "[redacted]"))
+			.finish()
+	}
 }
 
 impl HostMethod for WriteSecret<'_> {

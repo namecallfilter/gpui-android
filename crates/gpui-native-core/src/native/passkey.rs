@@ -8,6 +8,8 @@
 //! `androidx.credentials:credentials-play-services-auth`. A call that fails otherwise fails with the
 //! Credential Manager's exception.
 
+use std::fmt::{self, Debug, Formatter};
+
 use serde::{Deserialize, Serialize};
 
 use crate::native::HostMethod;
@@ -41,7 +43,7 @@ impl HostMethod for GetPasskey<'_> {
 }
 
 /// How a [`GetPasskey`] ended.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Deserialize)]
 #[serde(tag = "outcome", rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum PasskeySignIn {
@@ -52,4 +54,17 @@ pub enum PasskeySignIn {
 	Cancelled,
 	/// The Credential Manager has no passkey for the website to offer, so no sheet showed.
 	NoPasskey,
+}
+
+impl Debug for PasskeySignIn {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		match self {
+			Self::Signed { response_json: _ } => f
+				.debug_struct("Signed")
+				.field("response_json", &"[redacted]")
+				.finish(),
+			Self::Cancelled => f.write_str("Cancelled"),
+			Self::NoPasskey => f.write_str("NoPasskey"),
+		}
+	}
 }
