@@ -1,6 +1,6 @@
 // Applied by each project that publishes to Maven Central, the Gradle plugin's own build included.
 group = "io.github.namecallfilter.gpui"
-version = "0.1.0"
+version = "0.2.0"
 
 val repository = "github.com/namecallfilter/gpui-native"
 
