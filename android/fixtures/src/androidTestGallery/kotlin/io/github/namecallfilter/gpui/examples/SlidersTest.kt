@@ -84,6 +84,7 @@ class SlidersTest {
 	fun aDraggedSliderHasItsThumbUnderTheFingerWhileTheAppThreadIsBlocked() {
 		inBaseline(::show) { scenario ->
 			val track = track(scenario, SLIDER)
+			awaitThumb(track, x(track, 0.5f), 4f)
 			val block = texts(scenario) { texts -> texts.any { it.text == "Block" } }.first { it.text == "Block" }
 			val clicked = SystemClock.uptimeMillis()
 			tap(block)
