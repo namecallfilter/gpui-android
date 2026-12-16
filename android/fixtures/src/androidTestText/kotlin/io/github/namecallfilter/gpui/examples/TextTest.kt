@@ -12,6 +12,7 @@ import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -402,6 +403,38 @@ class TextTest {
 	}
 
 	@Test
+	fun aTextsViewIsDescribedByItsWordsAsTheyChangeAndItsNodeTellsThemOnlyAsItsText() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val changed = listOf(BOLD_WITH_OTHER_WORDS_WHEN_RESTYLED, EMPTY_WHEN_RESTYLED, SWAPPED)
+			val restyle = texts(scenario, ::laidOut) { true }[RESTYLE]
+			fun described() = onActivity(scenario) { activity -> changed.map { views(activity)[it].contentDescription?.toString() } }
+			val before = listOf("SPHINX OF BLACK QUARTZ", "Emptied", "Swap :red:")
+			assertEquals(before, described())
+
+			tap(restyle)
+			await("the texts to change") { described() == listOf("Sphinx of black quartz", null, "Swapped :green:") }
+			tap(restyle)
+			await("the texts to be as they were") { described() == before }
+
+			val offered = setOf(
+				AccessibilityNodeInfo.ACTION_SET_SELECTION,
+				AccessibilityNodeInfo.ACTION_NEXT_AT_MOVEMENT_GRANULARITY,
+				AccessibilityNodeInfo.ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY,
+			)
+			scenario.onActivity { activity ->
+				for (view in views(activity)) {
+					val info = view.createAccessibilityNodeInfo()
+					val text = info.text.toString()
+					assertEquals(text, view.contentDescription?.toString())
+					assertNull("the node of $text has a description too", info.contentDescription)
+					assertEquals("the node of $text is moved through", 0, info.movementGranularities)
+					assertEquals("the actions of $text", emptySet<Int>(), info.actionList.map { it.id }.toSet() intersect offered)
+				}
+			}
+		}
+	}
+
+	@Test
 	fun nothingIsDrawnInThePlaceOfAnImageUntilItIsLoaded() {
 		Gate.close()
 		try {
@@ -761,7 +794,7 @@ class TextTest {
 	}
 
 	private companion object {
-		const val TEXTS = 48
+		const val TEXTS = 49
 
 		const val RESTYLE = 0
 		const val REGULAR = 1
@@ -810,7 +843,8 @@ class TextTest {
 
 		val SPACED_LABELS = 44..46
 
-		const val OVERHANGING = 47
+		const val EMPTY_WHEN_RESTYLED = 47
+		const val OVERHANGING = 48
 
 		val IMAGES = listOf(
 			IMAGE_IN_LINE to Color.RED,

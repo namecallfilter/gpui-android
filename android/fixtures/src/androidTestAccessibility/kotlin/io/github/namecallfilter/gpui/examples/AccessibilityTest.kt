@@ -26,6 +26,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -407,6 +408,36 @@ class AccessibilityTest {
 				5_000,
 			)
 			assertTrue(event.contentChangeTypes and AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE != 0)
+		}
+	}
+
+	@Test
+	fun anEventFromATextInTheStatusLineHasNoDescriptionThatWouldTellItsWordsAgain() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startUnchecked(scenario)
+			val (described, event) = onActivity(scenario) { activity ->
+				val text = textView(activity, "Status: Remember me off")
+				@Suppress("DEPRECATION") // Its replacement, a constructor, came in API 30.
+				val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+				text.onInitializeAccessibilityEvent(event)
+				text.contentDescription to event.contentDescription
+			}
+			assertEquals("Status: Remember me off", described?.toString())
+			assertNull(event)
+		}
+	}
+
+	@Test
+	fun theLabelOfABoxIsToldForItAndEachTextInItIsToldByItsWords() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startSizeSlider(scenario)
+			val (box, text) = onActivity(scenario) { activity ->
+				val box = textSize(activity)
+				val text = checkNotNull(labelled(box.getChildAt(0), "Sample line 1")) { "the box shows no sample" }
+				box.createAccessibilityNodeInfo() to text.createAccessibilityNodeInfo()
+			}
+			assertEquals(listOf("Text size", null), listOf(box.contentDescription?.toString(), box.text?.toString()))
+			assertEquals(listOf(null, "Sample line 1"), listOf(text.contentDescription?.toString(), text.text?.toString()))
 		}
 	}
 

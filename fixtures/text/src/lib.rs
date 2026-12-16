@@ -1,6 +1,6 @@
 //! Text in each of the styles an app can give it or a part of it, texts with images in the place
-//! of parts of them, and texts that a button gives another style, other words, other parts or
-//! other images. Last, a line of more words than fit across a phone is in the middle of the screen.
+//! of parts of them, and texts that a button gives another style, other words, no words, other
+//! parts or other images. Last, a line of more words than fit across a phone is in the middle of the screen.
 
 use std::ops::Range;
 use std::path::Path;
@@ -75,6 +75,7 @@ impl Render for Text {
 			.child(self.restyled_images())
 			.child(self.restyled_spacing())
 			.children(spaced_labels())
+			.child(div().child(if self.restyled { "" } else { "Emptied" }))
 			.child(overhanging())
 	}
 }
