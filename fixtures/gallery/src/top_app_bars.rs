@@ -1,8 +1,8 @@
 use gpui::native::{BackHandlingElement, Overlay, SafeAreaElement, Sides, overlay};
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, AnyView, App, Div, Entity, ListAlignment, ListState, ReadGlobal, ScrollHandle,
-	Window, div, list, px, svg,
+	AnyElement, AnyView, App, Div, Entity, ListAlignment, ListOffset, ListState, ReadGlobal,
+	ScrollHandle, Window, div, list, px, svg,
 };
 use gpui_native_components::{Button, IconButton, Theme, TopAppBar, TopAppBarScroll};
 
@@ -118,6 +118,23 @@ impl TopAppBars {
 }
 
 impl Open {
+	fn list_actions(&self) -> Vec<IconButton> {
+		if self.example != Example::List {
+			return Vec::new();
+		}
+		let (top, few) = (self.list.clone(), self.list.clone());
+		vec![
+			IconButton::standard(
+				"top",
+				"Go to the top",
+				svg().path("icons/arrow_drop_down.svg"),
+			)
+			.on_click(move |_, _, _| top.scroll_to(ListOffset::default())),
+			IconButton::standard("few", "Keep one line", svg().path("icons/edit.svg"))
+				.on_click(move |_, _, _| few.splice(2..few.item_count(), 0)),
+		]
+	}
+
 	fn screen(&self, window: &Window, cx: &mut Context<TopAppBars>) -> Overlay {
 		let scheme = Theme::global(cx).colors.scheme(window);
 		let close = IconButton::standard("close", "Close", svg().path("icons/close.svg"))
@@ -131,6 +148,7 @@ impl Open {
 			.example
 			.bar()
 			.navigation_icon(close)
+			.actions(self.list_actions())
 			.action(search)
 			.scroll(&self.scroll);
 		let expanded = bar.expanded_height();

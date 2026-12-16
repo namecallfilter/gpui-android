@@ -148,7 +148,10 @@ impl DrivenValue {
 	///
 	/// The user's scrolls move it, as do those that accessibility services make and those that
 	/// bring a focused view into sight. A jump to where the handle asks does not, nor a scroll
-	/// that a change in the size of the element's content makes.
+	/// that a change in the size of the element's content makes, but each leaves the value no
+	/// further above the start of `range` than the element is then scrolled from its start. So a
+	/// bar that slides out as the value grows is back at once when the app takes the element to
+	/// its start, or leaves it too little content to scroll.
 	///
 	/// The handle holds the value until the handle is dropped. The scrolls of an element that
 	/// tracks the handle move it, and it stands still while no element that scrolls tracks the
@@ -172,7 +175,10 @@ impl DrivenValue {
 	///
 	/// The user's scrolls move it, as do those that accessibility services make and those that
 	/// bring a focused view into sight. A [`scroll_to`](ListState::scroll_to) of the state does
-	/// not, nor items that come and go, so a [`splice`](ListState::splice) does not move it.
+	/// not, nor items that come and go, as in a [`splice`](ListState::splice), but each leaves the
+	/// value no further above the start of `range` than the list is then scrolled from its top, as
+	/// [`list_offset`](Self::list_offset) has it. So a bar that slides out as the value grows is
+	/// back at once when the app takes the list to its top, or leaves it too few items to scroll.
 	///
 	/// The state holds the value until the state is dropped. The scrolls of a list that shows the
 	/// state move it, and it stands still while no list does.

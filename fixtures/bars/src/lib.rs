@@ -8,8 +8,9 @@ use std::time::Duration;
 use gpui::native::{Bound, DrivenElement, DrivenValue, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Axis, Div, Entity, ListAlignment, ListState, Result, ScrollHandle, Window,
-	WindowHandle, WindowOptions, div, list, point, px, rgb, transparent_black, white,
+	App, Application, Axis, Div, Entity, ListAlignment, ListOffset, ListState, Result,
+	ScrollHandle, Window, WindowHandle, WindowOptions, div, list, point, px, rgb,
+	transparent_black, white,
 };
 
 #[gpui::native::main]
@@ -24,6 +25,7 @@ const BLUE: u32 = 0x3b_6ea5;
 const PAGE: f32 = 280.;
 const LINES: usize = 30;
 const MESSAGES: usize = 40;
+const FEW: usize = 2;
 const LINE: f32 = 40.;
 const FADE: f32 = 80.;
 const BAR: f32 = 40.;
@@ -112,6 +114,7 @@ impl Render for Bars {
 						|bars: &mut Self, _, _, _| {
 							bars.page.set_offset(point(px(0.), px(0.)));
 							bars.notes.set_offset(point(px(0.), px(0.)));
+							bars.messages.scroll_to(ListOffset::default());
 						},
 					)))
 					.child(div().id("end").child("End").on_click(cx.listener(
@@ -126,6 +129,18 @@ impl Render for Bars {
 							bars.messages.splice(0..0, 1);
 						},
 					)))
+					.child(
+						div()
+							.id("count")
+							.child(if count > FEW { "Few" } else { "Many" })
+							.on_click(cx.listener(|bars: &mut Self, _, _, cx| {
+								let shown = bars.count;
+								bars.count = if shown > FEW { FEW } else { MESSAGES };
+								let kept = shown.min(FEW);
+								bars.messages.splice(kept..shown, bars.count - kept);
+								cx.notify();
+							})),
+					)
 					.child(
 						div()
 							.id("track")
