@@ -14,66 +14,199 @@
 //! /// Opens a player of the app's intro, which plays at once, and an element that shows it.
 //! fn intro(cx: &mut App) -> (Player, HostItems<Playback>) {
 //! 	let (player, playback) = Player::open(cx, &Media {
-//! 		uri: "asset:///intro.mp4",
-//! 		looping: false,
 //! 		playing: true,
+//! 		..Media::new("asset:///intro.mp4")
 //! 	});
 //! 	let _view = player.view().w(px(320.)).h(px(180.));
 //! 	(player, playback)
 //! }
 //! ```
+//!
+//! A player also plays HLS, live or recorded. [`Playback::live`] says where it is in a live stream,
+//! and [`Player::playback`] asks for that again as it plays on.
 
+use std::fmt::{self, Debug, Formatter};
 use std::time::Duration;
 
 use gpui::native::{AppExt, HostCall, HostItems, HostMethod, HostStream, NativeView, native_view};
 use gpui::{App, Global};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 
 /// The name that the plugin's Android library registers the factory of a player's views as.
 pub const NATIVE_VIEW: &str = "io.github.namecallfilter.gpui.video.player";
 
 /// A video that a player plays, and how.
-#[derive(Debug, Clone, Copy, Serialize)]
+///
+/// Its `Debug` output leaves the URI out, as the URI of a stream can hold a token. Media3 logs the
+/// errors of every player itself, and one that a playlist or a `file:` URI causes can quote it. An
+/// app that has to keep that out of Android's log sets a logger of its own with Media3's
+/// `Log.setLogger`.
+#[derive(Clone, Copy, Serialize)]
 pub struct Media<'a> {
 	/// Where Media3 loads the video from, such as `asset:///intro.mp4` for an asset of the app or
-	/// an `https:` URL.
+	/// an `https:` URL. One whose path ends in `.m3u8` is an HLS playlist.
 	pub uri: &'a str,
 	/// Whether the player plays the video from the start again when it ends.
 	pub looping: bool,
 	/// Whether the player plays the video as soon as it can.
 	pub playing: bool,
+	/// How much of the video the player loads ahead, or `None` for as much as the app's Android
+	/// code has its players load, which is Media3's own choice unless the app makes another.
+	pub buffering: Option<Buffering>,
 }
 
-/// What a player does, as it tells the app at each change.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+impl<'a> Media<'a> {
+	/// The video at `uri`, which a player opens paused, plays once and loads ahead as Media3 does.
+	#[must_use]
+	pub const fn new(uri: &'a str) -> Self {
+		Self {
+			uri,
+			looping: false,
+			playing: false,
+			buffering: None,
+		}
+	}
+}
+
+impl Debug for Media<'_> {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		let Self {
+			uri: _,
+			looping,
+			playing,
+			buffering,
+		} = self;
+		f.debug_struct("Media")
+			.field("uri", &"[redacted]")
+			.field("looping", looping)
+			.field("playing", playing)
+			.field("buffering", buffering)
+			.finish()
+	}
+}
+
+/// How much of a video a player loads ahead of where it plays.
+///
+/// Media3 takes a `for_playback` and an `after_rebuffer` of at most `min`, and a `min` of at most
+/// `max`. With others the stream that [`Player::open`] returned fails.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Buffering {
+	/// The player loads more once it has less than this.
+	#[serde(rename = "min_millis", serialize_with = "as_millis")]
+	pub min: Duration,
+	/// The player stops loading once it has this.
+	#[serde(rename = "max_millis", serialize_with = "as_millis")]
+	pub max: Duration,
+	/// What the player has to have before it plays, at first and after it is moved.
+	#[serde(rename = "for_playback_millis", serialize_with = "as_millis")]
+	pub for_playback: Duration,
+	/// What the player has to have before it plays on after it ran out.
+	#[serde(rename = "after_rebuffer_millis", serialize_with = "as_millis")]
+	pub after_rebuffer: Duration,
+}
+
+fn as_millis<S: Serializer>(duration: &Duration, serializer: S) -> Result<S::Ok, S::Error> {
+	serializer.serialize_u128(duration.as_millis())
+}
+
+/// What a player does, as it tells the app at each change and as [`Player::playback`] asks it.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(from = "PlaybackMillis")]
 pub struct Playback {
 	/// Whether it plays, or plays once it can, rather than being paused.
 	pub playing: bool,
+	/// Whether the video moves on now, which it does not while the player is paused or loads what
+	/// it plays next.
+	pub is_playing: bool,
+	/// What it does with the video.
+	pub state: PlaybackState,
 	/// Whether it has played to the end of the video, where it stays until it is moved. Where it
 	/// is then may be short of how long the video is.
 	pub ended: bool,
-	/// Where it is in the video.
+	/// Where it is in the video. In a live stream this is from the start of what the stream still
+	/// has, which moves on as the stream does.
 	pub position: Duration,
+	/// Where in the video what it has loaded ends, from where `position` is.
+	pub buffered: Duration,
 	/// How long the video is, which is not known until the player has read it.
 	pub duration: Option<Duration>,
+	/// How many times the video's own speed it plays at.
+	pub speed: f32,
+	/// Where it is in a live stream that says when it was recorded, or `None` in any other video.
+	pub live: Option<LivePosition>,
+	/// Why it stopped, until [`Player::prepare`] has it try again.
+	pub error: Option<PlaybackError>,
+}
+
+/// What a player does with its video.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlaybackState {
+	/// Nothing, as it stopped with an error.
+	Idle,
+	/// It loads what it needs before it can play.
+	Buffering,
+	/// It has enough of the video to play.
+	Ready,
+	/// It has played to the end.
+	Ended,
+}
+
+/// Where a player is in a live stream.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct LivePosition {
+	/// How far it is behind the live edge, by the phone's clock.
+	pub offset: Duration,
+	/// When the moment at position zero was recorded, as the time since the Unix epoch. Adding
+	/// [`Playback::position`] gives when the moment that plays was.
+	pub window_start_epoch: Option<Duration>,
+}
+
+/// Why a player stopped.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
+pub struct PlaybackError {
+	/// The code of Media3's `PlaybackException`, such as 2004 for `ERROR_CODE_IO_BAD_HTTP_STATUS`.
+	pub code: i32,
+	/// What failed, for a log: the name of the code, and Media3's and Java's names of what caused
+	/// it. It has no part of the media's URI.
+	pub message: String,
 }
 
 #[derive(Deserialize)]
 struct PlaybackMillis {
 	playing: bool,
-	ended: bool,
+	is_playing: bool,
+	state: PlaybackState,
 	position_millis: u64,
+	buffered_millis: u64,
 	duration_millis: Option<u64>,
+	speed: f32,
+	live: Option<LiveMillis>,
+	error: Option<PlaybackError>,
+}
+
+#[derive(Deserialize)]
+struct LiveMillis {
+	offset_millis: u64,
+	window_start_epoch_millis: Option<u64>,
 }
 
 impl From<PlaybackMillis> for Playback {
 	fn from(playback: PlaybackMillis) -> Self {
 		Self {
 			playing: playback.playing,
-			ended: playback.ended,
+			is_playing: playback.is_playing,
+			state: playback.state,
+			ended: playback.state == PlaybackState::Ended,
 			position: Duration::from_millis(playback.position_millis),
+			buffered: Duration::from_millis(playback.buffered_millis),
 			duration: playback.duration_millis.map(Duration::from_millis),
+			speed: playback.speed,
+			live: playback.live.map(|live| LivePosition {
+				offset: Duration::from_millis(live.offset_millis),
+				window_start_epoch: live.window_start_epoch_millis.map(Duration::from_millis),
+			}),
+			error: playback.error,
 		}
 	}
 }
@@ -99,6 +232,13 @@ impl Player {
 		(player, playback)
 	}
 
+	/// The id that the app's Android code knows the player by, in the `MediaContext` that it gives
+	/// `VideoPlugin.dataSourceFactory`.
+	#[must_use]
+	pub fn id(self) -> u64 {
+		self.id
+	}
+
 	/// An element that shows the player's video, in a Media3 `PlayerView` with no controls. The
 	/// views of several elements can show one player: the last to be attached to a window shows
 	/// its video.
@@ -121,6 +261,25 @@ impl Player {
 			player: self.id,
 			millis: position.as_millis(),
 		})
+	}
+
+	/// Moves the player to where Media3 starts the video: a little behind the live edge of a live
+	/// stream, and the start of any other video.
+	pub fn seek_to_live(self, cx: &App) -> HostCall<()> {
+		cx.call_host(&SeekToLive { player: self.id })
+	}
+
+	/// Has a player that stopped with a [`PlaybackError`] try again from where it is, and does
+	/// nothing to another. One that a live stream has left behind, whose code is 1002, first has to
+	/// [`seek_to_live`](Self::seek_to_live).
+	pub fn prepare(self, cx: &App) -> HostCall<()> {
+		cx.call_host(&Prepare { player: self.id })
+	}
+
+	/// Asks the player what it does now. The stream that [`open`](Self::open) returned gives a
+	/// [`Playback`] only when something changes, and not as the position moves on.
+	pub fn playback(self, cx: &App) -> HostCall<Playback> {
+		cx.call_host(&CurrentPlayback { player: self.id })
 	}
 
 	/// Plays the video at `speed` times its own speed, at its own pitch. Media3 takes a speed above
@@ -192,4 +351,37 @@ impl HostMethod for SetSpeed {
 	type Output = ();
 
 	const NAME: &'static str = "io.github.namecallfilter.gpui.video.set_speed";
+}
+
+#[derive(Serialize)]
+struct SeekToLive {
+	player: u64,
+}
+
+impl HostMethod for SeekToLive {
+	type Output = ();
+
+	const NAME: &'static str = "io.github.namecallfilter.gpui.video.seek_to_live";
+}
+
+#[derive(Serialize)]
+struct Prepare {
+	player: u64,
+}
+
+impl HostMethod for Prepare {
+	type Output = ();
+
+	const NAME: &'static str = "io.github.namecallfilter.gpui.video.prepare";
+}
+
+#[derive(Serialize)]
+struct CurrentPlayback {
+	player: u64,
+}
+
+impl HostMethod for CurrentPlayback {
+	type Output = Playback;
+
+	const NAME: &'static str = "io.github.namecallfilter.gpui.video.current_playback";
 }

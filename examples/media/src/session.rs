@@ -79,9 +79,8 @@ struct Current {
 impl Current {
 	fn open(episode: EpisodeId, playing: bool, cx: &mut Context<Session>) -> Self {
 		let (player, playback) = Player::open(cx, &Media {
-			uri: SAMPLE,
-			looping: false,
 			playing,
+			..Media::new(SAMPLE)
 		});
 		Self {
 			episode,
@@ -94,11 +93,13 @@ impl Current {
 	}
 
 	fn duration(&self) -> Option<Duration> {
-		self.told.and_then(|(playback, _)| playback.duration)
+		self.told
+			.as_ref()
+			.and_then(|(playback, _)| playback.duration)
 	}
 
 	fn position(&self, speed: Speed) -> Duration {
-		let Some((playback, at)) = self.told else {
+		let Some((playback, at)) = &self.told else {
 			return Duration::ZERO;
 		};
 		let position = if playback.playing && !playback.ended {
@@ -110,7 +111,9 @@ impl Current {
 	}
 
 	fn ended(&self) -> bool {
-		self.told.is_some_and(|(playback, _)| playback.ended)
+		self.told
+			.as_ref()
+			.is_some_and(|(playback, _)| playback.ended)
 	}
 }
 
@@ -182,7 +185,11 @@ impl Session {
 	#[must_use]
 	pub fn is_playing(&self) -> bool {
 		self.current.as_ref().is_some_and(|current| {
-			current.told.is_some_and(|(playback, _)| playback.playing) && !current.ended()
+			current
+				.told
+				.as_ref()
+				.is_some_and(|(playback, _)| playback.playing)
+				&& !current.ended()
 		})
 	}
 
