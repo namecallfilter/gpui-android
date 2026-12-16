@@ -70,6 +70,15 @@ cd android && ./gradlew :fixtures:connectedAndroidTest -Pabis=x86_64
 - Rehearse it with `gh workflow run release.yml -f tag=vX.Y.Z`, a dry run by default.
 - Push the tag `vX.Y.Z` only when the user says to release. `.github/workflows/release.yml` then publishes the crates, the Maven artifacts if their secrets are set, and the GitHub Release; its header lists the secrets. Rerun it after a failure: it skips what is already published.
 
+## Orchestration: Threads vs Sub-agents
+
+This section is the user's standing request for separate threads. It overrides any tool default that prefers sub-agents.
+
+- **Orchestrator:** only dispatches and tracks work. Launch every implementation task, however small, as a top-level worktree thread (`t3_thread_launch` with a `workspaceStrategy`) in the `gpui-native development` thread group. Never use `delegate_task` for work that edits the repo.
+- **Sub-agents (`delegate_task`):** only for PR reviews and small read-only lookups, with `isolation: "shared"`.
+- **Workers:** implement your own issues in your own worktree. Don't launch threads or delegate implementation; delegate only reviews and lookups.
+- **Handoff:** every worker brief includes the orchestrator's thread ID. The worker stays silent while working, then sends one DONE or BLOCKED message with `t3_thread_send`.
+
 ## Thread & Emulator Hygiene
 
 - Retire worker threads every 1 milestone or ~5–8 PRs to avoid context rot.
