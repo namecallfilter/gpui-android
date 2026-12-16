@@ -1,0 +1,441 @@
+//! A page is a stream that the host opens a `WebView` for and destroys it with, and its views and
+//! methods name it by the id that the plugin gave it. Nothing secret is in what a value's `Debug`
+//! writes.
+
+use std::collections::BTreeMap;
+use std::fmt::Debug;
+
+use gpui::native::{HostError, HostEvent, HostRequest, RequestId, TestApp};
+use gpui::prelude::*;
+use gpui::{App, Window, WindowOptions};
+use gpui_native_webview::{
+	Cookies, PageEvent, UrlRule, WebPage, WebPageOptions, clear_browsing_data, cookies, set_cookie,
+};
+use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use serde_json::{Value, json};
+
+const SECRET: &str = "s3cret";
+
+/// What the app asked of the host since the last time, as the name and the arguments of each.
+fn asked(app: &mut TestApp) -> Vec<(RequestId, &'static str, Value)> {
+	app.take_host_requests()
+		.into_iter()
+		.map(|request| match request {
+			HostRequest::Call {
+				request,
+				name,
+				arguments,
+			}
+			| HostRequest::OpenStream {
+				request,
+				name,
+				arguments,
+			} => {
+				let name = name
+					.strip_prefix("io.github.namecallfilter.gpui.webview.")
+					.expect("the plugin's names have its prefix");
+				let arguments = serde_json::from_str(&arguments).expect("the arguments are JSON");
+				(request, name, arguments)
+			}
+			other => panic!("the app made another request: {other:?}"),
+		})
+		.collect()
+}
+
+/// Has the app `call` the host, and answers it with `reply`.
+fn answer<C: Future<Output = Result<T, HostError>> + 'static, T: 'static>(
+	app: &mut TestApp, reply: &str, call: impl FnOnce(&App) -> C,
+) -> (&'static str, Value, Result<T, HostError>) {
+	let call = app.update(|cx| call(cx));
+	let (request, name, arguments) = asked(app).pop().expect("the app called the host");
+	app.send(HostEvent::Reply {
+		request,
+		value: reply.to_owned(),
+	});
+	(name, arguments, app.block_on(call))
+}
+
+#[test]
+fn a_page_is_opened_as_its_options_say_and_closed_as_the_app_drops_its_events() {
+	let mut app = TestApp::new();
+	let (_, events) = app.update(|cx| {
+		WebPage::open(cx, &WebPageOptions {
+			url: "https://example.com/login?next=1#top",
+			user_agent: Some("app/1"),
+			dom_storage: true,
+			block_urls: &[
+				UrlRule::Endpoint("https://example.com/callback"),
+				UrlRule::Prefix("myapp:"),
+			],
+			observe_requests: &[UrlRule::Contains("/api/")],
+		})
+	});
+	assert_eq!(asked(&mut app), [(
+		RequestId(1),
+		"events",
+		json!({
+			"page": 1,
+			"url": "https://example.com/login?next=1#top",
+			"user_agent": "app/1",
+			"dom_storage": true,
+			"block_urls": [{"endpoint": "https://example.com/callback"}, {"prefix": "myapp:"}],
+			"observe_requests": [{"contains": "/api/"}],
+		})
+	)]);
+
+	drop(events);
+	app.update(|_| {});
+	assert_eq!(app.take_host_requests(), [HostRequest::Cancel {
+		request: RequestId(1)
+	}]);
+}
+
+#[test]
+fn a_page_has_no_dom_storage_and_no_rules_unless_the_app_says_so() {
+	let mut app = TestApp::new();
+	let _page = app.update(|cx| {
+		WebPage::open(cx, &WebPageOptions {
+			url: "https://example.com/",
+			..WebPageOptions::default()
+		})
+	});
+	let (_, _, arguments) = asked(&mut app).pop().expect("the app opened the page");
+	assert_eq!(
+		arguments,
+		json!({
+			"page": 1,
+			"url": "https://example.com/",
+			"user_agent": null,
+			"dom_storage": false,
+			"block_urls": [],
+			"observe_requests": [],
+		})
+	);
+}
+
+#[test]
+fn the_events_are_those_that_the_host_tells_of() {
+	let url = || "https://example.com/a?b=1#c".to_owned();
+	let told = [
+		(
+			json!({"event": "navigating", "url": url()}),
+			PageEvent::Navigating { url: url() },
+		),
+		(
+			json!({"event": "navigation_blocked", "url": url(), "main_frame": true}),
+			PageEvent::NavigationBlocked {
+				url: url(),
+				main_frame: true,
+			},
+		),
+		(
+			json!({"event": "started", "url": url()}),
+			PageEvent::Started { url: url() },
+		),
+		(
+			json!({"event": "visited", "url": url()}),
+			PageEvent::Visited { url: url() },
+		),
+		(
+			json!({"event": "finished", "url": url()}),
+			PageEvent::Finished { url: url() },
+		),
+		(
+			json!({"event": "failed", "url": url(), "code": -2, "description": "net::ERR"}),
+			PageEvent::Failed {
+				url: url(),
+				code: -2,
+				description: "net::ERR".to_owned(),
+			},
+		),
+		(
+			json!({"event": "http_error", "url": url(), "status": 404}),
+			PageEvent::HttpError {
+				url: url(),
+				status: 404,
+			},
+		),
+		(
+			json!({"event": "requested", "url": url(), "method": "GET", "headers": {"X-Id": "1"}}),
+			PageEvent::Requested {
+				url: url(),
+				method: "GET".to_owned(),
+				headers: BTreeMap::from([("X-Id".to_owned(), "1".to_owned())]),
+			},
+		),
+		(
+			json!({"event": "renderer_gone", "crashed": true}),
+			PageEvent::RendererGone { crashed: true },
+		),
+	];
+
+	let mut app = TestApp::new();
+	let (_, mut events) = app.update(|cx| WebPage::open(cx, &WebPageOptions::default()));
+	let request = RequestId(1);
+	for (value, _) in &told {
+		app.send(HostEvent::StreamItem {
+			request,
+			value: value.to_string(),
+		});
+	}
+	app.send(HostEvent::StreamEnded { request });
+
+	let events = app.block_on(async move {
+		let mut all = Vec::new();
+		while let Some(event) = events.next().await {
+			all.push(event.expect("the event is one of the crate's"));
+		}
+		all
+	});
+	assert_eq!(events, told.map(|(_, event)| event));
+}
+
+#[test]
+fn each_page_names_itself_in_its_methods() {
+	let mut app = TestApp::new();
+	let (_first, (page, _second)) = app.update(|cx| {
+		let options = WebPageOptions::default();
+		(WebPage::open(cx, &options), WebPage::open(cx, &options))
+	});
+	asked(&mut app);
+
+	let none = Ok(());
+	assert_eq!(
+		answer(&mut app, "null", |cx| page.load(cx, "https://example.com/")),
+		(
+			"load",
+			json!({"page": 2, "url": "https://example.com/"}),
+			none.clone()
+		)
+	);
+	let on_page = json!({"page": 2});
+	assert_eq!(
+		answer(&mut app, "null", |cx| page.reload(cx)),
+		("reload", on_page.clone(), none.clone())
+	);
+	assert_eq!(
+		answer(&mut app, "null", |cx| page.stop(cx)),
+		("stop", on_page.clone(), none.clone())
+	);
+	assert_eq!(
+		answer(&mut app, "null", |cx| page.go_back(cx)),
+		("go_back", on_page.clone(), none)
+	);
+	assert_eq!(
+		answer(&mut app, "true", |cx| page.can_go_back(cx)),
+		("can_go_back", on_page, Ok(true))
+	);
+}
+
+#[test]
+fn a_script_returns_the_json_that_the_web_view_wrote() {
+	let mut app = TestApp::new();
+	let (page, _events) = app.update(|cx| WebPage::open(cx, &WebPageOptions::default()));
+	asked(&mut app);
+
+	let mut evaluate = |written: &str| {
+		let reply = json!(written).to_string();
+		answer(&mut app, &reply, |cx| page.evaluate_javascript(cx, "value"))
+	};
+	assert_eq!(
+		evaluate(r#"{"title":"Home","open":[1,2.5]}"#),
+		(
+			"evaluate_javascript",
+			json!({"page": 1, "script": "value"}),
+			Ok(json!({"title": "Home", "open": [1, 2.5]}))
+		)
+	);
+	assert_eq!(evaluate("\"null\"").2, Ok(json!("null")));
+	assert_eq!(evaluate("null").2, Ok(Value::Null));
+}
+
+#[test]
+fn the_cookies_are_read_by_name_set_and_cleared() {
+	let mut app = TestApp::new();
+	let url = "https://example.com/";
+
+	let (name, arguments, read) = answer(&mut app, r#""id=a=b; flag; theme=dark""#, |cx| {
+		cookies(cx, url)
+	});
+	assert_eq!((name, arguments), ("cookies", json!({"url": url})));
+	let read = read.expect("the host answered");
+	assert_eq!(read.iter().collect::<Vec<_>>(), [
+		("id", "a=b"),
+		("", "flag"),
+		("theme", "dark")
+	]);
+	assert_eq!(read.get("theme"), Some("dark"));
+	assert_eq!(read.get("none"), None);
+	assert_eq!(read.header(), "id=a=b; flag; theme=dark");
+
+	let (_, _, none) = answer(&mut app, "null", |cx| cookies(cx, url));
+	let none = none.expect("the host answered");
+	assert_eq!((none.iter().count(), none.header()), (0, ""));
+
+	assert_eq!(
+		answer(&mut app, "null", |cx| set_cookie(cx, url, "id=1; Secure")),
+		(
+			"set_cookie",
+			json!({"url": url, "cookie": "id=1; Secure"}),
+			Ok(())
+		)
+	);
+	assert_eq!(
+		answer(&mut app, "null", clear_browsing_data),
+		("clear_browsing_data", Value::Null, Ok(()))
+	);
+}
+
+#[test]
+fn a_view_is_sent_the_page_that_it_shows() {
+	let mut app = TestApp::new();
+	let (page, _events) = app.update(|cx| WebPage::open(cx, &WebPageOptions::default()));
+	app.update(|cx| {
+		cx.open_window(WindowOptions::default(), move |_, cx| {
+			cx.new(|_| Shows(page))
+		})
+	})
+	.expect("the app has no window yet");
+	let mut sent = Vec::new();
+	for bytes in app.take_batches() {
+		let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+		for op in batch.ops() {
+			if let Op::SetProps { props, .. } = op {
+				sent.extend(props.filter_map(|change| match change {
+					PropChange::Set(
+						Prop::NativeViewName(value) | Prop::NativeViewArguments(value),
+					) => Some(value.to_owned()),
+					_ => None,
+				}));
+			}
+		}
+	}
+	assert_eq!(sent, [
+		"io.github.namecallfilter.gpui.webview.page",
+		r#"{"page":1}"#
+	]);
+}
+
+struct Shows(WebPage);
+
+impl Render for Shows {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		self.0.view()
+	}
+}
+
+#[test]
+fn nothing_secret_is_in_the_debug_of_a_value() {
+	let secret = || format!("https://example.com/{SECRET}?{SECRET}#{SECRET}");
+	let url = secret();
+	let rules = [
+		UrlRule::Endpoint(&url),
+		UrlRule::Prefix(&url),
+		UrlRule::Contains(&url),
+	];
+	assert_hidden(
+		&WebPageOptions {
+			url: &url,
+			user_agent: Some(SECRET),
+			dom_storage: true,
+			block_urls: &rules,
+			observe_requests: &rules,
+		},
+		"WebPageOptions { url: [redacted], user_agent: Some([redacted]), dom_storage: true, \
+		 block_urls: [Endpoint([redacted]), Prefix([redacted]), Contains([redacted])], \
+		 observe_requests: [Endpoint([redacted]), Prefix([redacted]), Contains([redacted])] }",
+	);
+
+	for (event, shown) in [
+		(
+			PageEvent::Navigating { url: secret() },
+			"Navigating { url: [redacted] }",
+		),
+		(
+			PageEvent::NavigationBlocked {
+				url: secret(),
+				main_frame: true,
+			},
+			"NavigationBlocked { url: [redacted], main_frame: true }",
+		),
+		(
+			PageEvent::Started { url: secret() },
+			"Started { url: [redacted] }",
+		),
+		(
+			PageEvent::Visited { url: secret() },
+			"Visited { url: [redacted] }",
+		),
+		(
+			PageEvent::Finished { url: secret() },
+			"Finished { url: [redacted] }",
+		),
+		(
+			PageEvent::Failed {
+				url: secret(),
+				code: -2,
+				description: "net::ERR".to_owned(),
+			},
+			"Failed { url: [redacted], code: -2, description: \"net::ERR\" }",
+		),
+		(
+			PageEvent::HttpError {
+				url: secret(),
+				status: 404,
+			},
+			"HttpError { url: [redacted], status: 404 }",
+		),
+		(
+			PageEvent::Requested {
+				url: secret(),
+				method: "GET".to_owned(),
+				headers: BTreeMap::from([(SECRET.to_owned(), SECRET.to_owned())]),
+			},
+			"Requested { url: [redacted], method: \"GET\", headers: [redacted] }",
+		),
+	] {
+		assert_hidden(&event, shown);
+	}
+
+	let read = Cookies::from(Some(format!("{SECRET}={SECRET}")));
+	assert_eq!(read.get(SECRET), Some(SECRET));
+	assert_hidden(&read, "Cookies([redacted])");
+}
+
+#[test]
+fn nothing_secret_is_in_the_debug_of_a_call_or_in_its_error() {
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		let (page, events) = WebPage::open(cx, &WebPageOptions {
+			url: SECRET,
+			..WebPageOptions::default()
+		});
+		assert_hidden(&events, "HostItems { request: RequestId(1), .. }");
+		assert_hidden(
+			&page.load(cx, SECRET),
+			"HostCall(HostItems { request: RequestId(2), .. })",
+		);
+		assert_hidden(
+			&cookies(cx, SECRET),
+			"HostCall(HostItems { request: RequestId(3), .. })",
+		);
+		assert_hidden(
+			&set_cookie(cx, SECRET, SECRET),
+			"HostCall(HostItems { request: RequestId(4), .. })",
+		);
+	});
+	app.take_host_requests();
+
+	let (page, _events) = app.update(|cx| WebPage::open(cx, &WebPageOptions::default()));
+	asked(&mut app);
+	let reply = json!(format!("\"{SECRET}")).to_string();
+	let (.., value) = answer(&mut app, &reply, |cx| page.evaluate_javascript(cx, SECRET));
+	let error = value.expect_err("the value is cut short");
+	assert!(matches!(error, HostError::Value(_)));
+	assert!(!format!("{error} {error:?}").contains(SECRET), "{error}");
+}
+
+fn assert_hidden(value: &impl Debug, shown: &str) {
+	assert_eq!(format!("{value:?}"), shown);
+	assert!(!format!("{value:#?}").contains(SECRET));
+}

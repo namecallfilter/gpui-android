@@ -1,7 +1,7 @@
 [package]
 name = "gpui-native-webview"
 version.workspace = true
-description = "A gpui-native plugin that shows a web page in an Android WebView."
+description = "A gpui-native plugin that shows web pages in Android WebViews."
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -14,6 +14,7 @@ exclude = ["/android"]
 [dependencies]
 gpui.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }

@@ -1,0 +1,263 @@
+use std::fmt::{self, Debug, Formatter};
+
+use gpui::native::{
+	AppExt, HostCall, HostError, HostItems, HostMethod, HostStream, NativeView, native_view,
+};
+use gpui::{App, Global};
+use serde::Serialize;
+use serde_json::Value;
+
+use crate::{PageEvent, Redacted};
+
+/// The name that the plugin's Android library registers the factory of a page's views as.
+const PAGE_VIEW: &str = "io.github.namecallfilter.gpui.webview.page";
+
+/// How a [`WebPage`] is opened.
+#[derive(Clone, Copy, Default, Serialize)]
+pub struct WebPageOptions<'a> {
+	/// What the page loads first.
+	pub url: &'a str,
+	/// What the page says it is in its `User-Agent` header and to its scripts, or `None` for what
+	/// the `WebView` says.
+	pub user_agent: Option<&'a str>,
+	/// Whether the page's scripts have DOM storage, such as `localStorage`, which many sites do not
+	/// work without.
+	pub dom_storage: bool,
+	/// The URLs that the page is kept from going to, which are those that any of these rules match.
+	/// Each is told of with a [`PageEvent::NavigationBlocked`].
+	///
+	/// Android asks before the page follows a link, a script or a redirect to a URL. It does not ask
+	/// about one that the app itself loads, or about a form that is sent with `POST`, though it asks
+	/// about where the answer redirects the page to. Of a frame within the page it asks only about
+	/// URLs that are not `http:` or `https:`, so no rule keeps a frame from a web page.
+	pub block_urls: &'a [UrlRule<'a>],
+	/// The URLs whose requests the app is told of with a [`PageEvent::Requested`], which are those
+	/// that any of these rules match. The `WebView` goes on with the requests as it does with others.
+	pub observe_requests: &'a [UrlRule<'a>],
+}
+
+impl Debug for WebPageOptions<'_> {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.debug_struct("WebPageOptions")
+			.field("url", &Redacted)
+			.field("user_agent", &self.user_agent.map(|_| Redacted))
+			.field("dom_storage", &self.dom_storage)
+			.field("block_urls", &self.block_urls)
+			.field("observe_requests", &self.observe_requests)
+			.finish()
+	}
+}
+
+/// Which URLs an option of a [`WebPage`] is about.
+///
+/// A rule is compared, letter by letter, with the whole URL as the `WebView` writes it, with its query
+/// and its fragment. The `WebView` writes the scheme and host of a web URL in lower case and gives it a
+/// path, so that `https://Example.com` is `https://example.com/`.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum UrlRule<'a> {
+	/// This URL, alone or with any query or fragment after it. It is the rule for a redirect URI:
+	/// `https://example.com/callback` matches `https://example.com/callback?code=1` and
+	/// `https://example.com/callback#token=1`, but not `https://example.com/callback-help`.
+	Endpoint(&'a str),
+	/// The URLs that start with this. `https://example.com/` matches every page of the host, where
+	/// `https://example.com` would match those of `example.com.evil.test` as well, `myapp:` matches
+	/// every URL of the scheme, and an empty prefix matches every URL.
+	Prefix(&'a str),
+	/// The URLs that have this anywhere in them, such as `#access_token=`.
+	Contains(&'a str),
+}
+
+impl Debug for UrlRule<'_> {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		let rule = match self {
+			Self::Endpoint(_) => "Endpoint",
+			Self::Prefix(_) => "Prefix",
+			Self::Contains(_) => "Contains",
+		};
+		f.debug_tuple(rule).field(&Redacted).finish()
+	}
+}
+
+/// A web page on the host, which is open while the [`PageEvent`] stream that [`WebPage::open`]
+/// returned is: the host makes the page's `WebView` as the stream opens, and destroys it, with
+/// whatever it is loading, as the stream closes.
+///
+/// The page stays as it is while no element shows it and as Android makes the Activity again, with
+/// its history, what the user typed and what its scripts hold. The calls of its methods fail once it
+/// is closed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct WebPage {
+	id: u64,
+}
+
+impl WebPage {
+	/// Opens a page as `options` say, and returns it with the stream of its events, which keeps the
+	/// page open for as long as the app keeps the stream. The page runs its JavaScript.
+	pub fn open(cx: &mut App, options: &WebPageOptions<'_>) -> (Self, HostItems<PageEvent>) {
+		let pages = cx.default_global::<Pages>();
+		pages.last += 1;
+		let page = Self { id: pages.last };
+		let events = cx.open_host_stream(&Open {
+			page: page.id,
+			options,
+		});
+		(page, events)
+	}
+
+	/// An element that shows the page. If several elements show one page, the last to be attached to
+	/// a window has it.
+	///
+	/// The element is as large as its style makes it, and its style gives it a height, as that of a
+	/// [`web_view`](crate::web_view) does.
+	#[must_use]
+	pub fn view(self) -> NativeView {
+		native_view(PAGE_VIEW).arguments(&PageArguments { page: self.id })
+	}
+
+	/// Starts to load `url` in the page.
+	pub fn load(self, cx: &App, url: &str) -> HostCall<()> {
+		cx.call_host(&Load { page: self.id, url })
+	}
+
+	/// Starts to load the page's document again.
+	pub fn reload(self, cx: &App) -> HostCall<()> {
+		cx.call_host(&Reload { page: self.id })
+	}
+
+	/// Stops what the page is loading.
+	pub fn stop(self, cx: &App) -> HostCall<()> {
+		cx.call_host(&Stop { page: self.id })
+	}
+
+	/// Takes the page back to the one before it in its history, if there is one. The `WebView` passes
+	/// over those that a script moved on from before the user touched them.
+	pub fn go_back(self, cx: &App) -> HostCall<()> {
+		cx.call_host(&GoBack { page: self.id })
+	}
+
+	/// Returns whether the page's history has a page that [`go_back`](Self::go_back) takes it to.
+	pub fn can_go_back(self, cx: &App) -> HostCall<bool> {
+		cx.call_host(&CanGoBack { page: self.id })
+	}
+
+	/// Runs `script` in the page's document, and returns the value of its last expression.
+	///
+	/// The value is `null` if the script gives `undefined`, does not parse or throws. A promise is not
+	/// waited for, and gives `{}`. The `WebView` writes the value as JSON by rules of its own, under
+	/// which a `Date` is a number of seconds. A script that needs those of `JSON.stringify` calls it
+	/// itself, and its value is then that string.
+	///
+	/// The call is made at once, and dropping what this returns gives up its value, though the script
+	/// may run all the same.
+	///
+	/// # Errors
+	///
+	/// Returns the error that the host failed the call with, such as when the page is closed before
+	/// the script returns.
+	pub fn evaluate_javascript(
+		self, cx: &App, script: &str,
+	) -> impl Future<Output = Result<Value, HostError>> + use<> {
+		let json = cx.call_host(&EvaluateJavascript {
+			page: self.id,
+			script,
+		});
+		async move {
+			serde_json::from_str(&json.await?).map_err(|error| HostError::Value(error.to_string()))
+		}
+	}
+}
+
+#[derive(Default)]
+struct Pages {
+	last: u64,
+}
+
+impl Global for Pages {}
+
+#[derive(Serialize)]
+struct PageArguments {
+	page: u64,
+}
+
+#[derive(Serialize)]
+struct Open<'a> {
+	page: u64,
+	#[serde(flatten)]
+	options: &'a WebPageOptions<'a>,
+}
+
+impl HostStream for Open<'_> {
+	type Item = PageEvent;
+
+	const NAME: &'static str = "io.github.namecallfilter.gpui.webview.events";
+}
+
+#[derive(Serialize)]
+struct Load<'a> {
+	page: u64,
+	url: &'a str,
+}
+
+impl HostMethod for Load<'_> {
+	type Output = ();
+
+	const NAME: &'static str = "io.github.namecallfilter.gpui.webview.load";
+}
+
+#[derive(Serialize)]
+struct Reload {
+	page: u64,
+}
+
+impl HostMethod for Reload {
+	type Output = ();
+
+	const NAME: &'static str = "io.github.namecallfilter.gpui.webview.reload";
+}
+
+#[derive(Serialize)]
+struct Stop {
+	page: u64,
+}
+
+impl HostMethod for Stop {
+	type Output = ();
+
+	const NAME: &'static str = "io.github.namecallfilter.gpui.webview.stop";
+}
+
+#[derive(Serialize)]
+struct GoBack {
+	page: u64,
+}
+
+impl HostMethod for GoBack {
+	type Output = ();
+
+	const NAME: &'static str = "io.github.namecallfilter.gpui.webview.go_back";
+}
+
+#[derive(Serialize)]
+struct CanGoBack {
+	page: u64,
+}
+
+impl HostMethod for CanGoBack {
+	type Output = bool;
+
+	const NAME: &'static str = "io.github.namecallfilter.gpui.webview.can_go_back";
+}
+
+#[derive(Serialize)]
+struct EvaluateJavascript<'a> {
+	page: u64,
+	script: &'a str,
+}
+
+impl HostMethod for EvaluateJavascript<'_> {
+	type Output = String;
+
+	const NAME: &'static str = "io.github.namecallfilter.gpui.webview.evaluate_javascript";
+}

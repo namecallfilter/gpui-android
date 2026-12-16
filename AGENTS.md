@@ -36,7 +36,7 @@ bash .github/scripts/rust-checks.sh
 # Android host checks (matches .github/scripts/host-checks.sh)
 bash .github/scripts/host-checks.sh
 # Equivalent individual commands (from android/):
-# ./gradlew :host:testDebugUnitTest :gradle-plugin:test
+# ./gradlew :host:testDebugUnitTest :webview:testDebugUnitTest :gradle-plugin:test
 # ./gradlew :host:lintDebug :fixtures:lintDebug :fixtures:compileDebugAndroidTestKotlin --continue --quiet
 
 # Device tests (when touching android/host, JNI, or UI behavior)

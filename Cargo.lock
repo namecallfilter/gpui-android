@@ -893,6 +893,7 @@ dependencies = [
  "gpui-native-core",
  "gpui-native-wire",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
