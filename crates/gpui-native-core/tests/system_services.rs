@@ -41,6 +41,8 @@ fn a_string_with_no_metadata_is_the_same_item_however_it_is_made() {
 	let item = ClipboardItem::new_string(text());
 
 	assert_eq!(item.metadata(), None);
+	assert_eq!(item.text(), Some(text()));
+	assert_eq!(ClipboardItem::new_string(String::new()).text(), None);
 	assert_eq!(ClipboardItem::from(text()), item);
 	assert_eq!(
 		ClipboardItem::from(ClipboardEntry::from(ClipboardString::new(text()))),

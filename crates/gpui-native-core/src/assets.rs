@@ -87,25 +87,21 @@ impl RenderImage {
 			.map(|frame| frame.buffer().as_raw().as_slice())
 	}
 
-	/// Get the size of this image, in pixels.
-	///
-	/// # Panics
-	///
-	/// Panics if the image has no such frame.
+	/// Get the size of this image, in pixels, which is none if the image has no such frame.
 	#[must_use]
 	pub fn size(&self, frame_index: usize) -> Size<DevicePixels> {
-		let (width, height) = self.data[frame_index].buffer().dimensions();
-		size(width.into(), height.into())
+		self.data.get(frame_index).map_or_default(|frame| {
+			let (width, height) = frame.buffer().dimensions();
+			size(width.into(), height.into())
+		})
 	}
 
-	/// Get how long this frame is shown for.
-	///
-	/// # Panics
-	///
-	/// Panics if the image has no such frame.
+	/// Get how long this frame is shown for, which is 100 ms if the image has no such frame.
 	#[must_use]
 	pub fn delay(&self, frame_index: usize) -> Delay {
-		self.data[frame_index].delay()
+		self.data
+			.get(frame_index)
+			.map_or(Delay::from_numer_denom_ms(100, 1), Frame::delay)
 	}
 
 	/// Get the number of frames for this image.
@@ -121,5 +117,19 @@ impl Debug for RenderImage {
 			.field("id", &self.id)
 			.field("frames", &self.data.len())
 			.finish_non_exhaustive()
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn empty_render_image_does_not_panic() {
+		let image = RenderImage::new(SmallVec::new());
+		assert_eq!(image.frame_count(), 0);
+		assert_eq!(image.size(0), Size::default());
+		assert_eq!(image.as_bytes(0), None);
+		assert_eq!(image.delay(0), Delay::from_numer_denom_ms(100, 1));
 	}
 }

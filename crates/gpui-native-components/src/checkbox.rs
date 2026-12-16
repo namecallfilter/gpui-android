@@ -211,12 +211,14 @@ fn floored(width: f32, scale_factor: f32) -> f32 {
 
 /// The check in the box in `bounds`, `width` dp wide with square caps, drawn `fraction` of the way
 /// from its left end.
-fn check_path(bounds: Bounds<Pixels>, fraction: f32, width: f32) -> Path<Pixels> {
+fn check_path(bounds: Bounds<Pixels>, fraction: f32, width: f32) -> Path {
 	let size = f32::from(bounds.size.width);
 	let at = |x: f32, y: f32| bounds.origin + point(px(x * size), px(y * size));
-	let options = StrokeOptions::default()
-		.with_line_width(width)
-		.with_line_cap(LineCap::Square);
+	let options = StrokeOptions {
+		line_width: width,
+		line_cap: LineCap::Square,
+		..StrokeOptions::default()
+	};
 	let mut builder = PathBuilder::default()
 		.with_style(PathStyle::Stroke(options))
 		.trim(0., fraction);

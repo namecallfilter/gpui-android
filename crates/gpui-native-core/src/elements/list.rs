@@ -451,6 +451,14 @@ impl ListState {
 		state.each_list(|changes| changes.scroll = Some(ScrollRequest::To(top)));
 	}
 
+	/// Scroll the list to the very end (past the last item).
+	pub fn scroll_to_end(&self) {
+		self.scroll_to(ListOffset {
+			item_ix: self.item_count(),
+			offset_in_item: Pixels::ZERO,
+		});
+	}
+
 	/// Scroll the list to the given item, such that the item is fully visible.
 	///
 	/// The host scrolls each list that shows this state with the next update of the screen, as

@@ -55,7 +55,10 @@ fn inline_elements_in_any_order_take_their_places_among_the_text_s_inline_images
 		let image = |source| InlineImage::new(source, size(px(40.), px(20.)));
 		let element = |label| InlineElement::new(div().child(label), size(px(40.), px(20.)));
 		StyledText::new(":a: [b] :c: [d]")
-			.with_inline_images([(0..3, image("a.png")), (8..11, image("c.png"))])
+			.with_inline_images([
+				(0..3, image("file:///a.png")),
+				(8..11, image("file:///c.png")),
+			])
 			.with_inline_elements([(12..15, element("d")), (4..7, element("b"))])
 			.into_any_element()
 	});
@@ -71,7 +74,11 @@ fn inline_elements_in_any_order_take_their_places_among_the_text_s_inline_images
 			&source[..source.find('"').expect("a source ends")]
 		})
 		.collect();
-	assert_eq!(sources, ["a.png", "", "c.png", ""], "{runs}");
+	assert_eq!(
+		sources,
+		["file:///a.png", "", "file:///c.png", ""],
+		"{runs}"
+	);
 	let at: Vec<&str> = ops
 		.iter()
 		.filter_map(|op| op.split("Set(InlineAt(").nth(1))
@@ -82,7 +89,7 @@ fn inline_elements_in_any_order_take_their_places_among_the_text_s_inline_images
 #[test]
 #[should_panic(expected = "invalid inline image 2..5")]
 fn an_inline_element_over_an_inline_image_panics() {
-	let image = InlineImage::new("a.png", size(px(40.), px(20.)));
+	let image = InlineImage::new("file:///a.png", size(px(40.), px(20.)));
 	let element = InlineElement::new(div().child("b"), size(px(40.), px(20.)));
 	let _ = StyledText::new(":a: [b]")
 		.with_inline_images([(0..3, image)])

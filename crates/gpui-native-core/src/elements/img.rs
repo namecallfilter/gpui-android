@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use gpui_native_wire::{ImageCachePolicy, ImageLoad};
-use http::Uri;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC};
 
 use crate::element::seal::Sealed;
@@ -60,10 +59,14 @@ fn file_uri(path: &str) -> SharedString {
 	format!("file://{path}").into()
 }
 
+/// Whether `uri` starts with a scheme, as RFC 3986 has one.
 fn is_uri(uri: &str) -> bool {
-	use std::str::FromStr;
-
-	Uri::from_str(uri).is_ok()
+	uri.split_once(':').is_some_and(|(scheme, _)| {
+		scheme.starts_with(|first: char| first.is_ascii_alphabetic())
+			&& scheme
+				.chars()
+				.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
+	})
 }
 
 impl From<SharedUri> for ImageSource {
@@ -243,11 +246,9 @@ pub struct Img {
 /// `file`, `content`, `android.resource` and `data` or a path that names a file, or from the
 /// absolute path of a file. An [`Image`] or a [`RenderImage`] is shown from the app's memory.
 ///
-/// A string is a URI if it parses as one, as in GPUI: one with a scheme and a host, a path that
-/// starts with a slash, or a host alone, such as `cat.png`. Any other string, which includes one
-/// with a space or another character that a URI cannot have, names an embedded resource. Give a URI
-/// with no host, such as `file:///android_asset/cat.png`, as a [`SharedUri`], and the path of a file
-/// as a [`Path`].
+/// A string is a URI if it starts with a scheme, such as `file:///android_asset/cat.png`. Any
+/// other string, such as `cat.png`, names an embedded resource. Give the path of a file as a
+/// [`Path`].
 #[must_use]
 pub fn img(source: impl Into<ImageSource>) -> Img {
 	Img {

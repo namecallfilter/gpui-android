@@ -9,8 +9,8 @@ use gpui::native::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, Background, BoxShadow, Overflow, Path, PathBuilder, Pixels, checkerboard, div,
-	hsla, linear_color_stop, linear_gradient, pattern_slash, point, px, rems, rgb, size,
+	AnyElement, Background, BoxShadow, Overflow, Path, PathBuilder, checkerboard, div, hsla,
+	linear_color_stop, linear_gradient, pattern_slash, point, px, rems, rgb, size,
 };
 
 /// The `SetProps` of each node of `build`'s tree when it is first shown.
@@ -131,7 +131,7 @@ fn a_pressed_element_shows_a_color_and_keeps_its_background_where_it_would_show_
 }
 
 /// A triangle 10 wide and 20 high.
-fn triangle(mut builder: PathBuilder) -> Path<Pixels> {
+fn triangle(mut builder: PathBuilder) -> Path {
 	builder.move_to(point(px(0.), px(0.)));
 	builder.line_to(point(px(10.), px(0.)));
 	builder.line_to(point(px(10.), px(20.)));

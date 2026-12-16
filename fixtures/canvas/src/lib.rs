@@ -9,10 +9,10 @@ use gpui::native::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Bounds, ContentMask, Corners, Div, Edges, FillOptions, FontWeight, LineCap,
-	ObjectFit, Path, PathBuilder, PathStyle, Pixels, RenderImage, Result, Stateful, StrokeOptions,
-	TextAlign, TextStyle, Window, WindowHandle, WindowOptions, black, canvas, div, fill,
-	linear_color_stop, linear_gradient, point, px, rgb, size, white,
+	App, Application, Bounds, ContentMask, Corners, Div, Edges, FillOptions, FillRule, FontWeight,
+	LineCap, ObjectFit, Path, PathBuilder, PathStyle, Pixels, RenderImage, Result, Stateful,
+	StrokeOptions, TextAlign, TextStyle, Window, WindowHandle, WindowOptions, black, canvas, div,
+	fill, linear_color_stop, linear_gradient, point, px, rgb, size, white,
 };
 use image::{Frame, RgbaImage};
 
@@ -146,9 +146,11 @@ fn showcase(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 		window.paint_path(built(square), rgb(0x22_2222));
 	});
 
-	let options = StrokeOptions::default()
-		.with_line_width(4.)
-		.with_line_cap(LineCap::Round);
+	let options = StrokeOptions {
+		line_width: 4.,
+		line_cap: LineCap::Round,
+		..StrokeOptions::default()
+	};
 	let mut ring = PathBuilder::fill()
 		.with_style(PathStyle::Stroke(options))
 		.trim(0., 0.75);
@@ -167,7 +169,9 @@ fn showcase(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 		let (sin, cos) = (turn - 90.).to_radians().sin_cos();
 		point(star_center.x + px(18. * cos), star_center.y + px(18. * sin))
 	});
-	let mut star = PathBuilder::fill().with_style(PathStyle::Fill(FillOptions::non_zero()));
+	let mut star = PathBuilder::fill().with_style(PathStyle::Fill(FillOptions {
+		fill_rule: FillRule::NonZero,
+	}));
 	star.add_polygon(&tips, true);
 	window.paint_path(built(star), rgb(0xff_cc00));
 	let mut outline = PathBuilder::stroke(px(3.));
@@ -222,7 +226,7 @@ fn swatch() -> RenderImage {
 	RenderImage::new(vec![Frame::new(image)])
 }
 
-fn rectangle(bounds: Bounds<Pixels>) -> Path<Pixels> {
+fn rectangle(bounds: Bounds<Pixels>) -> Path {
 	let mut builder = PathBuilder::fill();
 	let corners = [
 		bounds.origin,
@@ -234,7 +238,7 @@ fn rectangle(bounds: Bounds<Pixels>) -> Path<Pixels> {
 	built(builder)
 }
 
-fn built(builder: PathBuilder) -> Path<Pixels> {
+fn built(builder: PathBuilder) -> Path {
 	builder
 		.build()
 		.expect("the app's paths are of finite numbers")

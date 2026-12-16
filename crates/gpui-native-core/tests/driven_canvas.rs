@@ -48,7 +48,7 @@ fn open(app: &mut TestApp, build: fn(&Entity<DrivenValue>) -> AnyElement) -> Ent
 /// the canvas's size. Each end of an interval is drawn as tall as its neighbor is wide.
 fn bars(
 	value: &Entity<DrivenValue>, stops: impl 'static + FnOnce(Size<Pixels>) -> DrawingStops<f32>,
-) -> Canvas<Path<Pixels>> {
+) -> Canvas<Path> {
 	driven_canvas(
 		value,
 		stops,
@@ -69,7 +69,7 @@ fn bars(
 }
 
 /// Bars at the numbers -1, 1 and 3, 10, 20 and 30 wide, whatever the canvas's size.
-fn three_bars(value: &Entity<DrivenValue>) -> Canvas<Path<Pixels>> {
+fn three_bars(value: &Entity<DrivenValue>) -> Canvas<Path> {
 	bars(value, |_| {
 		DrawingStops::new((-1., 10.), (1., 20.), CubicBezier::EASE)
 			.then((3., 30.), CubicBezier::LINEAR)
@@ -78,7 +78,7 @@ fn three_bars(value: &Entity<DrivenValue>) -> Canvas<Path<Pixels>> {
 
 /// Two bars, 10 and 20 wide, at 0 and at a fortieth of the canvas's width, which the host reports
 /// before the canvas builds them.
-fn bars_to_a_fortieth(value: &Entity<DrivenValue>) -> Canvas<Path<Pixels>> {
+fn bars_to_a_fortieth(value: &Entity<DrivenValue>) -> Canvas<Path> {
 	bars(value, |size| {
 		assert!(
 			size.width > px(0.),
@@ -336,7 +336,7 @@ fn open_two(
 /// A canvas that two values move through red shapes, with stops along at -1, 1 and 3 and across
 /// at 0 and 2. Each corner of a cell is drawn with the stop and the neighbor of each of its ends
 /// as corners of its shape.
-fn quads(along: &Entity<DrivenValue>, across: &Entity<DrivenValue>) -> Canvas<Path<Pixels>> {
+fn quads(along: &Entity<DrivenValue>, across: &Entity<DrivenValue>) -> Canvas<Path> {
 	driven_canvas2(
 		along,
 		across,

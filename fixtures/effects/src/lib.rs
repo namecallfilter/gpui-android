@@ -134,7 +134,7 @@ fn blue(percentage: f32) -> LinearColorStop {
 	linear_color_stop(rgb(BLUE), percentage)
 }
 
-fn diamond() -> Path<Pixels> {
+fn diamond() -> Path {
 	let corners = |corners: [(f32, f32); 4]| corners.map(|(x, y)| point(px(x), px(y)));
 	let mut builder = PathBuilder::fill();
 	builder.add_polygon(&corners([(5., 0.), (10., 5.), (5., 10.), (0., 5.)]), true);

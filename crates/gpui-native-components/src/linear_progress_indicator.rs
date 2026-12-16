@@ -319,9 +319,11 @@ fn bar(bounds: Bounds<Pixels>, start: f32, end: f32, color: Rgba, window: &mut W
 	};
 	let inside = |fraction: f32| (fraction * width).clamp(reach, width - reach);
 	let (from, to) = (inside(start), inside(end));
-	let options = StrokeOptions::default()
-		.with_line_width(height)
-		.with_line_cap(cap);
+	let options = StrokeOptions {
+		line_width: height,
+		line_cap: cap,
+		..StrokeOptions::default()
+	};
 	let mut builder = PathBuilder::default().with_style(PathStyle::Stroke(options));
 	builder.move_to(bounds.origin + point(px(from), px(height / 2.)));
 	builder.line_to(bounds.origin + point(px(to), px(height / 2.)));

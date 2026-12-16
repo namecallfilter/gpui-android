@@ -8,11 +8,19 @@
 	reason = "vendored from GPUI; kept close to upstream"
 )]
 
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 /// The OpenType features that can be configured for a given font.
-#[derive(Default, Clone, Eq, PartialEq, Hash)]
+#[derive(Clone, Eq, PartialEq, Hash)]
 pub struct FontFeatures(pub Arc<Vec<(String, u32)>>);
+
+impl Default for FontFeatures {
+	/// Shares one empty list, since a default `TextStyle` is built many times per frame.
+	fn default() -> Self {
+		static EMPTY: LazyLock<Arc<Vec<(String, u32)>>> = LazyLock::new(Arc::default);
+		Self(Arc::clone(&EMPTY))
+	}
+}
 
 impl FontFeatures {
 	/// Disables `calt`.

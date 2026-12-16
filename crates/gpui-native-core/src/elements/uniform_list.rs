@@ -97,6 +97,9 @@ pub enum ScrollStrategy {
 	/// May not be possible if there's not enough list items above the item scrolled to:
 	/// in this case, the element will be placed at the closest possible position.
 	Bottom,
+	/// If the element is not visible, place it at the top of the list's viewport if it is above
+	/// the visible elements, and at the bottom if it is below them.
+	Nearest,
 }
 
 /// The item that a list was last asked to scroll to, and where to place it.
@@ -128,6 +131,11 @@ impl UniformListScrollHandle {
 		*self.0.borrow_mut() = Some(ItemRequest { ix, strategy });
 	}
 
+	/// Scroll to the bottom of the list.
+	pub fn scroll_to_bottom(&self) {
+		self.scroll_to_item(usize::MAX, ScrollStrategy::Bottom);
+	}
+
 	/// What the list, of `rows` rows, was last asked to scroll to and has yet to be sent.
 	pub(crate) fn request(&self, rows: u32) -> Option<ScrollRequest> {
 		let request = *self.0.borrow();
@@ -148,6 +156,7 @@ impl ItemRequest {
 			ScrollStrategy::Top => wire::RevealAt::Start,
 			ScrollStrategy::Center => wire::RevealAt::Center,
 			ScrollStrategy::Bottom => wire::RevealAt::End,
+			ScrollStrategy::Nearest => wire::RevealAt::Nearest,
 		};
 		ScrollRequest::Reveal {
 			row: row_count(self.ix.min(index(rows))),
@@ -159,8 +168,8 @@ impl ItemRequest {
 impl UniformList {
 	/// Track and render scroll state of this list with reference to the given scroll handle.
 	#[must_use]
-	pub fn track_scroll(mut self, handle: UniformListScrollHandle) -> Self {
-		self.scroll_handle = Some(handle);
+	pub fn track_scroll(mut self, handle: &UniformListScrollHandle) -> Self {
+		self.scroll_handle = Some(handle.clone());
 		self
 	}
 }

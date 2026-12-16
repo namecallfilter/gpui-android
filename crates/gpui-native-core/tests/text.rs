@@ -328,6 +328,40 @@ fn a_highlight_is_a_run_of_the_style_its_text_inherits_with_the_highlight_over_i
 }
 
 #[test]
+fn a_font_family_override_is_over_its_bytes_whatever_the_runs_are() {
+	check_runs(
+		|| {
+			let highlights = [(0..4, HighlightStyle::from(FontWeight::BOLD))];
+			StyledText::new("bold and not")
+				.with_highlights(highlights)
+				.with_font_family_overrides([(2..6, "serif".into()), (9..12, "mono".into())])
+				.into_any_element()
+		},
+		|runs| {
+			assert_eq!(runs, [
+				TextRun {
+					font_weight: Some(700.),
+					..TextRun::new(0, 2)
+				},
+				TextRun {
+					font_weight: Some(700.),
+					font_family: Some("serif"),
+					..TextRun::new(2, 4)
+				},
+				TextRun {
+					font_family: Some("serif"),
+					..TextRun::new(4, 6)
+				},
+				TextRun {
+					font_family: Some("mono"),
+					..TextRun::new(9, 12)
+				},
+			]);
+		},
+	);
+}
+
+#[test]
 fn highlights_over_a_default_style_are_runs_of_that_style() {
 	check_runs(
 		|| {

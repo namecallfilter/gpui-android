@@ -10,7 +10,7 @@ use std::ops::Range;
 
 use gpui_native_wire::NodeKind;
 
-use crate::elements::RenderAnimation;
+use crate::elements::{RenderAnimation, SvgSource};
 use crate::native::{DrivenPaint, ListLayout, Overlay, TextInput};
 use crate::util::FluentBuilder;
 use crate::{
@@ -151,7 +151,7 @@ pub(crate) enum NodeElement {
 	},
 	Svg {
 		interactivity: Interactivity,
-		path: Option<SharedString>,
+		source: Option<SvgSource>,
 	},
 	TextInput(Box<TextInput>),
 	/// A view that the factory the app registered as `name` makes on the host, which the host gives

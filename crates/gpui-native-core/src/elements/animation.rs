@@ -8,7 +8,7 @@ pub use easing::*;
 
 use crate::element::{ElementKind, seal};
 use crate::window::DrawnFrame;
-use crate::{AnyElement, Element, ElementId, IntoElement};
+use crate::{AnyElement, Element, ElementId, IntoElement, ParentElement};
 
 /// An animation that can be applied to an element.
 #[derive(Clone)]
@@ -17,8 +17,10 @@ pub struct Animation {
 	pub duration: Duration,
 	/// Whether to repeat this animation when it finishes.
 	pub oneshot: bool,
-	/// A function that takes a delta between 0 and 1 and returns a new delta
-	/// between 0 and 1 based on the given easing function.
+	/// Whether to derive the phase from a shared clock. See [`Animation::repeat_synced`].
+	pub synced: bool,
+	/// A function that maps normalized time to an animated value.
+	/// The result may exceed 0..1 for easing functions that overshoot.
 	pub easing: Rc<dyn Fn(f32) -> f32>,
 }
 
@@ -30,6 +32,7 @@ impl Animation {
 		Self {
 			duration,
 			oneshot: true,
+			synced: false,
 			easing: Rc::new(linear),
 		}
 	}
@@ -42,9 +45,19 @@ impl Animation {
 		self
 	}
 
-	/// Set the easing function to use for this animation.
-	/// The easing function will take a time delta between 0 and 1 and return a new delta
-	/// between 0 and 1.
+	/// Set the animation to loop when it finishes, phase-locked to a clock shared by the whole
+	/// window.
+	#[must_use]
+	pub fn repeat_synced(mut self) -> Self {
+		self.oneshot = false;
+		self.synced = true;
+		self
+	}
+
+	/// Sets the easing function used to map normalized time to an animated value.
+	///
+	/// The output is not clamped, allowing physical easing functions such as
+	/// springs to overshoot.
 	#[must_use]
 	pub fn with_easing(mut self, easing: impl Fn(f32) -> f32 + 'static) -> Self {
 		self.easing = Rc::new(easing);
@@ -57,6 +70,7 @@ impl Debug for Animation {
 		f.debug_struct("Animation")
 			.field("duration", &self.duration)
 			.field("oneshot", &self.oneshot)
+			.field("synced", &self.synced)
 			.finish_non_exhaustive()
 	}
 }
@@ -130,6 +144,12 @@ impl<E> AnimationElement<E> {
 	}
 }
 
+impl<E: ParentElement> ParentElement for AnimationElement<E> {
+	fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+		self.element.extend(elements);
+	}
+}
+
 impl<E: Debug> Debug for AnimationElement<E> {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
 		f.debug_struct("AnimationElement")
@@ -195,8 +215,8 @@ impl RenderAnimation {
 	/// its first run.
 	///
 	/// An animation that has not started starts at `frame` if `frame` is new, and is rendered at
-	/// its start until then. While `scale`, the animator duration scale, is 0, it stands still at
-	/// once.
+	/// its start until then, or in the phase of the clock if it is synced. While `scale`, the
+	/// animator duration scale, is 0, it stands still at once.
 	///
 	/// # Panics
 	///
@@ -212,6 +232,8 @@ impl RenderAnimation {
 			return self.stand(state);
 		}
 		let last = self.animations.len() - 1;
+		// The chain can be shorter than on the render that handed off to this index.
+		state.animation_ix = state.animation_ix.min(last);
 		let animation_ix = state.animation_ix;
 		let animation = &self.animations[animation_ix];
 		if let (Run::Waiting, Some(frame)) = (state.run, frame.filter(|frame| frame.new)) {
@@ -223,6 +245,15 @@ impl RenderAnimation {
 			(Run::Ended, _) => {
 				delta = 1.0;
 				done = true;
+			}
+			(Run::Waiting | Run::Since(_), Some(frame))
+				if animation.synced && !animation.duration.is_zero() =>
+			{
+				// Reduce modulo the duration before f32 conversion, which loses sub-second
+				// precision at scale.
+				let phase = frame.time.as_nanos() % animation.duration.as_nanos();
+				delta = Duration::from_nanos_u128(phase).as_secs_f32()
+					/ animation.duration.as_secs_f32();
 			}
 			(Run::Since(start), Some(frame)) => {
 				// The animation clock never goes back.
@@ -254,12 +285,6 @@ impl RenderAnimation {
 			(Run::Waiting | Run::Since(_), _) => {}
 		}
 		let delta = (animation.easing)(delta);
-
-		debug_assert!(
-			(0.0..=1.0).contains(&delta),
-			"delta should always be between 0 and 1"
-		);
-
 		((self.render)(animation_ix, delta), done)
 	}
 
@@ -268,6 +293,7 @@ impl RenderAnimation {
 	/// new frame once they are on unless it has no duration.
 	fn stand(self, state: &mut AnimationState) -> (AnyElement, bool) {
 		let last = self.animations.len() - 1;
+		state.animation_ix = state.animation_ix.min(last);
 		while state.animation_ix < last && self.animations[state.animation_ix].oneshot {
 			state.animation_ix += 1;
 		}
@@ -333,6 +359,16 @@ mod easing {
 				easing((1.0 - delta) * 2.0)
 			}
 		}
+	}
+
+	/// A heartbeat: a strong beat, a weaker one, then a rest. Starts and ends at 0 and peaks at 1.
+	#[must_use]
+	pub fn heartbeat(delta: f32) -> f32 {
+		let beat = |center: f32, width: f32, height: f32| {
+			let x = (delta - center) / width;
+			height * (-x * x).exp()
+		};
+		beat(0.2, 0.06, 1.0) + beat(0.4, 0.05, 0.58)
 	}
 
 	/// A custom easing function for pulsating alpha that slows down as it approaches 0.1.

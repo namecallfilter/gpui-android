@@ -1,6 +1,7 @@
 // Adapted from gpui 0.2.2, `src/window.rs`.
 
 use std::panic::Location;
+use std::sync::Arc;
 
 use crate::{EntityId, SharedString};
 
@@ -38,6 +39,12 @@ fn integer(id: usize) -> u64 {
 	u64::try_from(id).expect("a `usize` fits in a `u64` on every supported target")
 }
 
+impl From<u64> for ElementId {
+	fn from(id: u64) -> Self {
+		Self::Integer(id)
+	}
+}
+
 impl From<usize> for ElementId {
 	fn from(id: usize) -> Self {
 		Self::Integer(integer(id))
@@ -56,21 +63,33 @@ impl From<SharedString> for ElementId {
 	}
 }
 
+impl From<String> for ElementId {
+	fn from(name: String) -> Self {
+		Self::Name(name.into())
+	}
+}
+
+impl From<Arc<str>> for ElementId {
+	fn from(name: Arc<str>) -> Self {
+		Self::Name(name.into())
+	}
+}
+
 impl From<&'static str> for ElementId {
 	fn from(name: &'static str) -> Self {
-		Self::Name(name.into())
+		Self::Name(SharedString::new_static(name))
 	}
 }
 
 impl From<(&'static str, EntityId)> for ElementId {
 	fn from((name, id): (&'static str, EntityId)) -> Self {
-		Self::NamedInteger(name.into(), id.as_u64())
+		Self::NamedInteger(SharedString::new_static(name), id.as_u64())
 	}
 }
 
 impl From<(&'static str, usize)> for ElementId {
 	fn from((name, id): (&'static str, usize)) -> Self {
-		Self::named_usize(name, id)
+		Self::named_usize(SharedString::new_static(name), id)
 	}
 }
 
@@ -82,12 +101,12 @@ impl From<(SharedString, usize)> for ElementId {
 
 impl From<(&'static str, u64)> for ElementId {
 	fn from((name, id): (&'static str, u64)) -> Self {
-		Self::NamedInteger(name.into(), id)
+		Self::NamedInteger(SharedString::new_static(name), id)
 	}
 }
 
 impl From<(&'static str, u32)> for ElementId {
 	fn from((name, id): (&'static str, u32)) -> Self {
-		Self::NamedInteger(name.into(), id.into())
+		Self::NamedInteger(SharedString::new_static(name), id.into())
 	}
 }

@@ -57,13 +57,13 @@ fn an_image_is_sent_its_style_and_how_it_is_shown_where_that_is_not_the_default(
 	);
 
 	let ops = shown(|| {
-		img("/cat.png")
+		img("file:///cat.png")
 			.grayscale(true)
 			.grayscale(false)
 			.into_any_element()
 	});
 	assert_eq!(
-		ops[1], "SetProps { node: NodeId(0), props: [Set(ImageSource(\"/cat.png\"))] }",
+		ops[1], "SetProps { node: NodeId(0), props: [Set(ImageSource(\"file:///cat.png\"))] }",
 		"an image that is no longer to be in gray is in color"
 	);
 }
@@ -72,27 +72,43 @@ fn an_image_is_sent_its_style_and_how_it_is_shown_where_that_is_not_the_default(
 fn each_way_to_fit_an_image_is_sent_as_itself() {
 	let fits: [(Build, &str); 5] = [
 		(
-			|| img("/a").object_fit(ObjectFit::Fill).into_any_element(),
+			|| {
+				img("file:///a")
+					.object_fit(ObjectFit::Fill)
+					.into_any_element()
+			},
 			"Set(ObjectFit(Fill))",
 		),
 		(
-			|| img("/a").object_fit(ObjectFit::Contain).into_any_element(),
-			"Set(ImageSource(\"/a\"))]",
+			|| {
+				img("file:///a")
+					.object_fit(ObjectFit::Contain)
+					.into_any_element()
+			},
+			"Set(ImageSource(\"file:///a\"))]",
 		),
 		(
-			|| img("/a").object_fit(ObjectFit::Cover).into_any_element(),
+			|| {
+				img("file:///a")
+					.object_fit(ObjectFit::Cover)
+					.into_any_element()
+			},
 			"Set(ObjectFit(Cover))",
 		),
 		(
 			|| {
-				img("/a")
+				img("file:///a")
 					.object_fit(ObjectFit::ScaleDown)
 					.into_any_element()
 			},
 			"Set(ObjectFit(ScaleDown))",
 		),
 		(
-			|| img("/a").object_fit(ObjectFit::None).into_any_element(),
+			|| {
+				img("file:///a")
+					.object_fit(ObjectFit::None)
+					.into_any_element()
+			},
 			"Set(ObjectFit(None))",
 		),
 	];
@@ -110,19 +126,19 @@ fn an_image_is_sent_where_it_is_kept_before_where_it_is_loaded_from() {
 	let policies: [(Build, &str); 4] = [
 		(
 			|| kept(ImageCachePolicy::MemoryAndDisk),
-			"[Set(ImageSource(\"/a\"))]",
+			"[Set(ImageSource(\"file:///a\"))]",
 		),
 		(
 			|| kept(ImageCachePolicy::Memory),
-			"[Set(ImageCachePolicy(Memory)), Set(ImageSource(\"/a\"))]",
+			"[Set(ImageCachePolicy(Memory)), Set(ImageSource(\"file:///a\"))]",
 		),
 		(
 			|| kept(ImageCachePolicy::Disk),
-			"[Set(ImageCachePolicy(Disk)), Set(ImageSource(\"/a\"))]",
+			"[Set(ImageCachePolicy(Disk)), Set(ImageSource(\"file:///a\"))]",
 		),
 		(
 			|| kept(ImageCachePolicy::None),
-			"[Set(ImageCachePolicy(None)), Set(ImageSource(\"/a\"))]",
+			"[Set(ImageCachePolicy(None)), Set(ImageSource(\"file:///a\"))]",
 		),
 	];
 	for (build, sent) in policies {
@@ -132,7 +148,7 @@ fn an_image_is_sent_where_it_is_kept_before_where_it_is_loaded_from() {
 }
 
 fn kept(policy: ImageCachePolicy) -> AnyElement {
-	img("/a").cache_policy(policy).into_any_element()
+	img("file:///a").cache_policy(policy).into_any_element()
 }
 
 /// Shows an element the first time it is rendered, and nothing from then on.
@@ -226,7 +242,7 @@ fn an_embedded_image_is_sent_no_source() {
 }
 
 #[test]
-fn a_string_is_a_uri_if_it_parses_as_one() {
+fn a_string_is_a_uri_if_it_starts_with_a_scheme() {
 	let uri = |uri: &'static str| ImageSource::Resource(Resource::Uri(SharedUri::from(uri)));
 	let embedded = |path: &'static str| ImageSource::Resource(Resource::Embedded(path.into()));
 	let cases = [
@@ -234,13 +250,13 @@ fn a_string_is_a_uri_if_it_parses_as_one() {
 			"https://example.com/cat.png",
 			uri("https://example.com/cat.png"),
 		),
-		("/data/cat.png", uri("/data/cat.png")),
-		("cat.png", uri("cat.png")),
+		("/data/cat.png", embedded("/data/cat.png")),
+		("cat.png", embedded("cat.png")),
 		("images/cat.png", embedded("images/cat.png")),
-		("/data/my cat.png", embedded("/data/my cat.png")),
+		("images/cat:1.png", embedded("images/cat:1.png")),
 		(
 			"file:///android_asset/cat.png",
-			embedded("file:///android_asset/cat.png"),
+			uri("file:///android_asset/cat.png"),
 		),
 	];
 	for (string, source) in cases {
@@ -310,34 +326,34 @@ fn replaced(uri: &'static str) -> AnyElement {
 #[test]
 fn an_image_holds_what_takes_its_place_until_it_is_loaded() {
 	let mut app = TestApp::new();
-	support::open(&mut app, || replaced("/cat.png"));
+	support::open(&mut app, || replaced("file:///cat.png"));
 	assert_eq!(
 		batches::batches(&mut app),
 		[[
 			"Create { node: NodeId(0), kind: Image }",
-			"SetProps { node: NodeId(0), props: [Set(ImageSource(\"/cat.png\")), \
+			"SetProps { node: NodeId(0), props: [Set(ImageSource(\"file:///cat.png\")), \
 			 Set(ReportsImageLoad(true))] }",
 			"SetRoot { node: NodeId(0) }",
 		]],
 		"nothing takes the place of an image that may be loaded in no time"
 	);
 
-	app.image_load(NodeId(0), "/cat.png", ImageLoad::Loading);
+	app.image_load(NodeId(0), "file:///cat.png", ImageLoad::Loading);
 	assert_eq!(batches::batches(&mut app), [[
 		"Create { node: NodeId(1), kind: Text }",
 		"SetProps { node: NodeId(1), props: [Set(Text(\"loading\"))] }",
 		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
 	]]);
 
-	app.image_load(NodeId(0), "/cat.png", ImageLoad::Loading);
+	app.image_load(NodeId(0), "file:///cat.png", ImageLoad::Loading);
 	assert_eq!(batches::batches(&mut app), Vec::<Vec<String>>::new());
 
-	app.image_load(NodeId(0), "/cat.png", ImageLoad::Failed);
+	app.image_load(NodeId(0), "file:///cat.png", ImageLoad::Failed);
 	assert_eq!(batches::batches(&mut app), [[
 		"SetProps { node: NodeId(1), props: [Set(Text(\"no cat\"))] }"
 	]]);
 
-	app.image_load(NodeId(0), "/cat.png", ImageLoad::Loaded);
+	app.image_load(NodeId(0), "file:///cat.png", ImageLoad::Loaded);
 	assert_eq!(batches::batches(&mut app), [[
 		"SetChildren { node: NodeId(0), children: [] }",
 		"Delete { node: NodeId(1) }",
@@ -351,7 +367,7 @@ fn a_view_is_not_rendered_again_for_an_image_that_nothing_took_the_place_of() {
 	impl Render for Counted {
 		fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
 			self.0.set(self.0.get() + 1);
-			replaced("/cat.png")
+			replaced("file:///cat.png")
 		}
 	}
 
@@ -365,27 +381,27 @@ fn a_view_is_not_rendered_again_for_an_image_that_nothing_took_the_place_of() {
 		.expect("the app has no window yet");
 	});
 
-	app.image_load(NodeId(0), "/cat.png", ImageLoad::Loaded);
+	app.image_load(NodeId(0), "file:///cat.png", ImageLoad::Loaded);
 	assert_eq!(renders.get(), 1);
-	app.image_load(NodeId(0), "/cat.png", ImageLoad::Failed);
+	app.image_load(NodeId(0), "file:///cat.png", ImageLoad::Failed);
 	assert_eq!(renders.get(), 2);
 }
 
 #[test]
 fn an_image_that_is_given_another_source_loses_what_took_its_place() {
 	let mut app = TestApp::new();
-	let screen = support::open(&mut app, || replaced("/cat.png"));
-	app.image_load(NodeId(0), "/cat.png", ImageLoad::Failed);
+	let screen = support::open(&mut app, || replaced("file:///cat.png"));
+	app.image_load(NodeId(0), "file:///cat.png", ImageLoad::Failed);
 	app.take_batches();
 
-	support::show(&mut app, &screen, || replaced("/dog.png"));
+	support::show(&mut app, &screen, || replaced("file:///dog.png"));
 	assert_eq!(batches::batches(&mut app), [[
-		"SetProps { node: NodeId(0), props: [Set(ImageSource(\"/dog.png\"))] }",
+		"SetProps { node: NodeId(0), props: [Set(ImageSource(\"file:///dog.png\"))] }",
 		"SetChildren { node: NodeId(0), children: [] }",
 		"Delete { node: NodeId(1) }",
 	]]);
 
-	app.image_load(NodeId(0), "/cat.png", ImageLoad::Failed);
+	app.image_load(NodeId(0), "file:///cat.png", ImageLoad::Failed);
 	assert_eq!(
 		batches::batches(&mut app),
 		Vec::<Vec<String>>::new(),
@@ -405,8 +421,8 @@ fn an_image_that_the_host_is_given_nowhere_to_load_from_shows_its_fallback_at_on
 #[test]
 fn a_host_that_attaches_later_is_given_what_takes_the_place_of_an_image() {
 	let mut app = TestApp::new();
-	support::open(&mut app, || replaced("/cat.png"));
-	app.image_load(NodeId(0), "/cat.png", ImageLoad::Failed);
+	support::open(&mut app, || replaced("file:///cat.png"));
+	app.image_load(NodeId(0), "file:///cat.png", ImageLoad::Failed);
 	app.take_batches();
 
 	app.send(HostEvent::Attached {
@@ -415,14 +431,14 @@ fn a_host_that_attaches_later_is_given_what_takes_the_place_of_an_image() {
 	});
 	assert_eq!(batches::batches(&mut app).concat()[..5], [
 		"Create { node: NodeId(0), kind: Image }",
-		"SetProps { node: NodeId(0), props: [Set(ImageSource(\"/cat.png\")), \
+		"SetProps { node: NodeId(0), props: [Set(ImageSource(\"file:///cat.png\")), \
 			 Set(ReportsImageLoad(true))] }",
 		"Create { node: NodeId(1), kind: Text }",
 		"SetProps { node: NodeId(1), props: [Set(Text(\"no cat\"))] }",
 		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
 	]);
 
-	app.image_load(NodeId(0), "/cat.png", ImageLoad::Loaded);
+	app.image_load(NodeId(0), "file:///cat.png", ImageLoad::Loaded);
 	assert_eq!(batches::batches(&mut app), [[
 		"SetChildren { node: NodeId(0), children: [] }",
 		"Delete { node: NodeId(1) }",
@@ -434,16 +450,16 @@ fn images_with_ids_keep_their_nodes_when_they_change_places() {
 	let mut app = TestApp::new();
 	let screen = support::open(&mut app, || {
 		div()
-			.child(img("/cat.png").id("cat").grayscale(true))
-			.child(img("/dog.png").id("dog"))
+			.child(img("file:///cat.png").id("cat").grayscale(true))
+			.child(img("file:///dog.png").id("dog"))
 			.into_any_element()
 	});
 	app.take_batches();
 
 	support::show(&mut app, &screen, || {
 		div()
-			.child(img("/dog.png").id("dog"))
-			.child(img("/cat.png").id("cat").grayscale(true))
+			.child(img("file:///dog.png").id("dog"))
+			.child(img("file:///cat.png").id("cat").grayscale(true))
 			.into_any_element()
 	});
 	assert_eq!(batches::batches(&mut app), [[
@@ -465,7 +481,7 @@ fn an_image_with_an_id_is_clicked() {
 	let ops = batches::batches(&mut app).concat();
 	assert_eq!(
 		ops[1],
-		"SetProps { node: NodeId(0), props: [Set(Clickable(true)), Set(ImageSource(\"/cat.png\"))] }"
+		"SetProps { node: NodeId(0), props: [Set(Clickable(true)), Set(ImageSource(\"file:///cat.png\"))] }"
 	);
 
 	app.click(NodeId(0));
@@ -478,7 +494,7 @@ struct Clicked(Rc<Cell<u32>>);
 impl Render for Clicked {
 	fn render(&mut self, _window: &mut gpui::Window, _cx: &mut Context<Self>) -> impl IntoElement {
 		let clicks = Rc::clone(&self.0);
-		img("/cat.png")
+		img("file:///cat.png")
 			.id("cat")
 			.on_click(move |_, _, _| clicks.set(clicks.get() + 1))
 	}

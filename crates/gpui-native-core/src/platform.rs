@@ -1,7 +1,6 @@
 // Adapted from gpui 0.2.2, `src/platform.rs`.
 
 #![expect(
-	clippy::derivable_impls,
 	clippy::doc_paragraphs_missing_punctuation,
 	reason = "vendored from GPUI; kept close to upstream"
 )]
@@ -17,9 +16,10 @@ pub use platform_info::*;
 use serde::{Deserialize, Serialize};
 
 /// The style of the cursor (pointer)
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Copy, Clone, Default, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum CursorStyle {
 	/// The default cursor
+	#[default]
 	Arrow,
 
 	/// A text input cursor
@@ -101,21 +101,13 @@ pub enum CursorStyle {
 	/// A cursor indicating that the operation will result in a context menu
 	/// corresponds to the CSS cursor value `context-menu`
 	ContextualMenu,
-
-	/// Hide the cursor
-	None,
-}
-
-impl Default for CursorStyle {
-	fn default() -> Self {
-		Self::Arrow
-	}
 }
 
 /// A clipboard item that should be copied to the clipboard
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ClipboardItem {
-	entries: Vec<ClipboardEntry>,
+	/// The entries in this clipboard item.
+	pub entries: Vec<ClipboardEntry>,
 }
 
 /// What a [`ClipboardItem`] holds.
@@ -160,19 +152,21 @@ impl ClipboardItem {
 	}
 
 	/// Concatenates together all the [`ClipboardString`] entries in the item.
-	/// Returns None if there were no [`ClipboardString`] entries.
+	/// Returns None if there is no text in them.
 	#[must_use]
 	pub fn text(&self) -> Option<String> {
 		let mut answer = String::new();
-		let mut any_entries = false;
 
 		for entry in &self.entries {
 			let ClipboardEntry::String(ClipboardString { text, metadata: _ }) = entry;
 			answer.push_str(text);
-			any_entries = true;
 		}
 
-		if any_entries { Some(answer) } else { None }
+		if answer.is_empty() {
+			None
+		} else {
+			Some(answer)
+		}
 	}
 
 	/// If this item is one `ClipboardEntry::String`, returns its metadata.
@@ -225,8 +219,10 @@ impl From<String> for ClipboardItem {
 /// A clipboard item that should be copied to the clipboard
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ClipboardString {
-	text: String,
-	metadata: Option<String>,
+	/// The text content.
+	pub text: String,
+	/// Optional metadata associated with this clipboard string.
+	pub metadata: Option<String>,
 }
 
 impl ClipboardString {
@@ -302,6 +298,10 @@ pub enum ImageFormat {
 	Bmp,
 	/// .tif or .tiff
 	Tiff,
+	/// .ico
+	Ico,
+	/// Netpbm image formats (.pbm, .ppm, .pgm).
+	Pnm,
 }
 
 impl ImageFormat {
@@ -316,10 +316,28 @@ impl ImageFormat {
 			Self::Svg => "image/svg+xml",
 			Self::Bmp => "image/bmp",
 			Self::Tiff => "image/tiff",
+			Self::Ico => "image/ico",
+			Self::Pnm => "image/x-portable-anymap",
 		}
 	}
 
-	/// Returns the `ImageFormat` for the given mime type
+	/// Returns the file extension for this image format (without leading dot).
+	#[must_use]
+	pub const fn extension(self) -> &'static str {
+		match self {
+			Self::Png => "png",
+			Self::Jpeg => "jpg",
+			Self::Webp => "webp",
+			Self::Gif => "gif",
+			Self::Svg => "svg",
+			Self::Bmp => "bmp",
+			Self::Tiff => "tiff",
+			Self::Ico => "ico",
+			Self::Pnm => "pnm",
+		}
+	}
+
+	/// Returns the `ImageFormat` for the given mime type, including known aliases.
 	#[must_use]
 	pub fn from_mime_type(mime_type: &str) -> Option<Self> {
 		match mime_type {
@@ -330,6 +348,8 @@ impl ImageFormat {
 			"image/svg+xml" => Some(Self::Svg),
 			"image/bmp" => Some(Self::Bmp),
 			"image/tiff" | "image/tif" => Some(Self::Tiff),
+			"image/ico" => Some(Self::Ico),
+			"image/x-portable-anymap" => Some(Self::Pnm),
 			_ => None,
 		}
 	}
@@ -337,7 +357,8 @@ impl ImageFormat {
 
 /// An image, with a format and certain bytes
 ///
-/// The host decodes it, and goes by its bytes for the format they are in.
+/// The host decodes it, and goes by its bytes for the format they are in. Android has no decoder
+/// for [`ImageFormat::Tiff`] and [`ImageFormat::Pnm`], which fail to load.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Image {
 	/// The image format the bytes represent (e.g. PNG)
@@ -345,7 +366,7 @@ pub struct Image {
 	/// The raw image bytes
 	pub bytes: Vec<u8>,
 	/// The unique ID for the image
-	id: u64,
+	pub id: u64,
 }
 
 impl Hash for Image {

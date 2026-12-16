@@ -488,14 +488,19 @@ fn a_list_is_scrolled_to_where_its_state_is_asked_to_scroll_to() {
 		)]]);
 	}
 
+	app.update(|_| state.scroll_to_end());
+	assert_eq!(batches(&mut app), [[
+		"ListScrollTo { node: NodeId(1), version: 6, row: 100, offset: 0.0 }"
+	]]);
+
 	attach_another(&mut app, 1);
 	assert_eq!(
 		batches(&mut app),
 		[[
 			"Create { node: NodeId(0), kind: Container }",
 			"Create { node: NodeId(1), kind: List }",
-			"ListSplice { node: NodeId(1), version: 5, start: 0, removed: 0, inserted: 100 }",
-			"ListScrollTo { node: NodeId(1), version: 6, row: 100, offset: 0.0 }",
+			"ListSplice { node: NodeId(1), version: 6, start: 0, removed: 0, inserted: 100 }",
+			"ListScrollTo { node: NodeId(1), version: 7, row: 100, offset: 0.0 }",
 			"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
 			"SetRoot { node: NodeId(0) }",
 		]],

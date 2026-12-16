@@ -30,7 +30,7 @@ const MISSING: &str = "file:///android_asset/missing.png";
 const SERVED: &str = "http://127.0.0.1:8317/flag.png";
 const SERVED_LATE: &str = "http://127.0.0.1:8318/flag.png";
 
-// Written by the device test; passed via Path::new because the space and '#' are not a valid URI.
+// Written by the device test; passed via Path::new because it has no scheme.
 const SAVED: &str = "/data/data/io.github.namecallfilter.gpui.images/files/flag #1.png";
 
 // Non-URI embedded resource path so img() resolves to no image source.

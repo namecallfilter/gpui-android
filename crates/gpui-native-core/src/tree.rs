@@ -25,7 +25,7 @@ use refineable::Refineable;
 use values::HostValues;
 
 use crate::element::{ElementKind, NodeElement, PaintCanvas, RenderRows, RowCount, index};
-use crate::elements::TextClicks;
+use crate::elements::{SvgSource, TextClicks};
 use crate::event_targets::{EventTarget, EventTargets};
 use crate::listeners::Listeners;
 use crate::native::{
@@ -1045,16 +1045,19 @@ impl Commit<'_> {
 			} => self.reconcile_image(existing, interactivity, &source, &style, text, around),
 			NodeElement::Svg {
 				interactivity,
-				path,
+				source,
 			} => {
 				let color = interactivity.base_style.text.color;
 				let bound = interactivity
 					.bindings
 					.iter()
 					.any(ElementBinding::binds_text_color);
-				let document = path
+				let document = source
 					.filter(|_| color.is_some() || bound)
-					.and_then(|path| self.cx.svg_document(path));
+					.and_then(|source| match source {
+						SvgSource::Asset(path) => self.cx.svg_document(path),
+						SvgSource::Document(document) => Some(document),
+					});
 				let shown = |props: NodeProps, _: &TextStyle| match document {
 					Some(document) => props.with_svg(document, color),
 					None => props,
