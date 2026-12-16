@@ -127,7 +127,7 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 	 */
 	fun playToTheEnd() {
 		for (position in 1_000 until player.duration step 1_000) {
-			play(player).untilPosition(/* mediaItemIndex= */ 0, position)
+			play(player).untilPositionAtLeast(position)
 			player.pause()
 			until { !player.isLoading }
 		}
