@@ -246,7 +246,7 @@ impl RenderOnce for SplitButton {
 			);
 		let buttons = div()
 			.flex()
-			.flex_grow()
+			.flex_grow_1()
 			.gap_x(px(BETWEEN_SPACE))
 			.child(leading_container)
 			.child(trailing_container);

@@ -5,7 +5,7 @@ use gpui::native::{SafeAreaElement, StyledExt};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, BoxShadow, Div, MouseButton, Result, Window, WindowHandle, WindowOptions,
-	black, div, point, px, relative, rgb, transparent_black, white,
+	black, div, px, relative, rgb, transparent_black, white,
 };
 
 #[gpui::native::main]
@@ -103,12 +103,7 @@ impl Render for Transforms {
 					labelled("Shadowed", BLUE)
 						.size(px(40.))
 						.translate_y(px(if self.lowered { 30. } else { 20. }))
-						.shadow(vec![BoxShadow {
-							color: black(),
-							offset: point(px(0.), px(10.)),
-							blur_radius: px(0.),
-							spread_radius: px(0.),
-						}]),
+						.shadow(vec![BoxShadow::new(px(0.), px(10.), black())]),
 				),
 			)
 			.child(

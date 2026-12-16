@@ -63,7 +63,7 @@ impl Render for Touch {
 			.text_color(white())
 			.child(self.last.clone())
 			.child(div().pt_4().child("Outside the pad"))
-			.child(div().flex_grow())
+			.child(div().flex_grow_1())
 			.child(div().pt_4().child(pad))
 	}
 }

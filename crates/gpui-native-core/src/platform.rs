@@ -10,7 +10,7 @@ mod keystroke;
 
 use std::hash::{Hash, Hasher};
 
-use collections::FxHasher;
+use gpui_util::collections::FxHasher;
 pub use keystroke::*;
 use serde::{Deserialize, Serialize};
 

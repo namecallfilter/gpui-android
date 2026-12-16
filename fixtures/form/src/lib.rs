@@ -80,7 +80,7 @@ impl Render for Form {
 							}))
 							.child("Add"),
 					)
-					.child(list(self.log.clone(), entries).flex_grow()),
+					.child(list(self.log.clone(), entries).flex_grow_1()),
 			)
 			.child(uniform_list("fields", ROWS, rows).flex_1())
 	}

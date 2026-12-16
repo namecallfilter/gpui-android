@@ -16,7 +16,6 @@ android_logger = { version = "0.15.1", default-features = false }
 anyhow = "1.0.105"
 async-task = "4.8.0"
 backtrace = "0.3.77"
-collections = { package = "gpui_collections", version = "0.2.2" }
 derive_more = "2.1.1"
 futures-channel = "0.3.34"
 futures-core = "0.3.34"
@@ -25,16 +24,19 @@ gpui-native-components = { path = "crates/gpui-native-components", version = "0.
 gpui-native-layout = { path = "crates/gpui-native-layout", version = "0.1.0" }
 gpui-native-macros = { path = "crates/gpui-native-macros", version = "0.1.0" }
 gpui-native-wire = { path = "crates/gpui-native-wire", version = "0.1.0" }
-gpui_macros = { package = "gpui-macros", version = "0.2.2" }
+gpui_macros = { package = "gpui-macros", version = "0.3.0" }
+gpui_shared_string = "0.3.0"
+gpui_util = "0.3.0"
 http = "1.6.0"
 image = { version = "0.25.10", default-features = false }
+indexmap = "2.14.2"
 inventory = "0.3.25"
 jni = "0.22.4"
 libc = "0.2.191"
 log = "0.4.35"
 parking_lot = "0.13.0"
 percent-encoding = "2.3.2"
-refineable = { package = "gpui_refineable", version = "0.2.2" }
+refineable = { package = "gpui_refineable", version = "0.3.0" }
 resvg = { version = "0.50.0", default-features = false }
 schemars = { version = "1.2.3", default-features = false, features = ["std"] }
 serde = { version = "1.0.230", features = ["derive", "rc"] }

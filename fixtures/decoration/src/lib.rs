@@ -8,7 +8,7 @@ use gpui::native::{Edge, GroupFocusElement, SafeAreaElement, StyledExt};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, BoxShadow, ClickEvent, Div, Result, Window, WindowHandle, WindowOptions,
-	black, div, point, px, rgb, transparent_black, uniform_list, white,
+	black, div, px, rgb, transparent_black, uniform_list, white,
 };
 
 #[gpui::native::main]
@@ -239,12 +239,9 @@ fn shadowed(label: &'static str, left: f32, top: f32, shadow: BoxShadow) -> Div 
 }
 
 fn shadow(x: f32, y: f32, blur: f32, spread: f32) -> BoxShadow {
-	BoxShadow {
-		color: black(),
-		offset: point(px(x), px(y)),
-		blur_radius: px(blur),
-		spread_radius: px(spread),
-	}
+	BoxShadow::new(px(x), px(y), black())
+		.blur_radius(px(blur))
+		.spread_radius(px(spread))
 }
 
 /// Opens the app's window, with the box that a click fades faded and the one that the button raises

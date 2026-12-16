@@ -8,8 +8,8 @@ use std::mem;
 use std::rc::Rc;
 use std::time::Duration;
 
-use collections::FxHashMap;
 use gpui_native_wire::NodeId;
+use gpui_util::collections::FxHashMap;
 use smallvec::SmallVec;
 
 use crate::app::dispatch;

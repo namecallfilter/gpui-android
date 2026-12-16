@@ -151,7 +151,7 @@ impl Parts {
 		let container = div()
 			.id(self.id)
 			.flex()
-			.flex_grow()
+			.flex_grow_1()
 			.min_w(px(0.))
 			.items_center()
 			.min_h(px(CONTAINER_HEIGHT))
@@ -192,7 +192,7 @@ impl Parts {
 			.children(slot(self.leading, colors.leading, opening))
 			.child(
 				div()
-					.flex_grow()
+					.flex_grow_1()
 					.min_w(px(0.))
 					.ml(px(spacing.before_label))
 					.mr(px(spacing.after_label))

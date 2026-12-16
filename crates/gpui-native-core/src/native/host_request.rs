@@ -10,9 +10,9 @@ use std::rc::Rc;
 use std::task::{Context, Poll, ready};
 use std::{future, mem};
 
-use collections::FxHashMap;
 use futures_channel::mpsc::{self, UnboundedReceiver, UnboundedSender};
 use futures_core::Stream;
+use gpui_util::collections::FxHashMap;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use thiserror::Error;

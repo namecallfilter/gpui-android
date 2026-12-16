@@ -11,11 +11,11 @@ use std::ops::Range;
 use std::{iter, mem, vec};
 
 use canvas::Canvas;
-use collections::FxHashSet;
 use gpui_native_wire::{
 	AnimatedValues, Axis, BatchWriter, DisplayListBuf, ImageLoad, ListAlignment, NodeId, NodeKind,
 	Rows,
 };
+use gpui_util::collections::FxHashSet;
 use inherited_text::InheritedText;
 use list::List;
 pub(crate) use list::ListScrolled;
@@ -1046,8 +1046,7 @@ impl Commit<'_> {
 				interactivity,
 				path,
 			} => {
-				let style = interactivity.base_style.text.as_ref();
-				let color = style.and_then(|style| style.color);
+				let color = interactivity.base_style.text.color;
 				let bound = interactivity
 					.bindings
 					.iter()

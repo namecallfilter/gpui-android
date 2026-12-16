@@ -140,14 +140,6 @@ impl<E: Debug> Debug for AnimationElement<E> {
 	}
 }
 
-impl<E: IntoElement + 'static> IntoElement for AnimationElement<E> {
-	type Element = Self;
-
-	fn into_element(self) -> Self::Element {
-		self
-	}
-}
-
 impl<E: IntoElement + 'static> seal::Sealed for AnimationElement<E> {}
 
 impl<E: IntoElement + 'static> Element for AnimationElement<E> {

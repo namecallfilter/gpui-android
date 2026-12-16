@@ -5,7 +5,7 @@
 use std::rc::Rc;
 
 use anyhow::{Context as _, anyhow};
-use collections::FxHashMap;
+use gpui_util::collections::FxHashMap;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 

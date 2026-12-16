@@ -56,12 +56,16 @@ impl Render for Lanes {
 					.flex_none()
 					.h(px(STRIP)),
 			)
-			.child(uniform_list("tiles", TILES, tiles).lanes(LANES).flex_grow())
+			.child(
+				uniform_list("tiles", TILES, tiles)
+					.lanes(LANES)
+					.flex_grow_1(),
+			)
 			.child(
 				uniform_list("notes", TILES, notes)
 					.lanes(LANES)
 					.staggered()
-					.flex_grow(),
+					.flex_grow_1(),
 			)
 	}
 }

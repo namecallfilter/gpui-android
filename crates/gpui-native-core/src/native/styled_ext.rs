@@ -144,9 +144,7 @@ pub trait StyledExt: Styled {
 	/// This value cascades to its child elements.
 	#[must_use]
 	fn letter_spacing(mut self, spacing: impl Into<DefiniteLength>) -> Self {
-		self.text_style()
-			.get_or_insert_with(Default::default)
-			.letter_spacing = Some(spacing.into());
+		self.text_style().letter_spacing = Some(spacing.into());
 		self
 	}
 }

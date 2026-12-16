@@ -23,14 +23,6 @@ impl Element for &'static str {
 	}
 }
 
-impl IntoElement for &'static str {
-	type Element = Self;
-
-	fn into_element(self) -> Self::Element {
-		self
-	}
-}
-
 impl IntoElement for String {
 	type Element = SharedString;
 
@@ -44,14 +36,6 @@ impl Sealed for SharedString {}
 impl Element for SharedString {
 	fn into_any(self) -> AnyElement {
 		StyledText::new(self).into_any()
-	}
-}
-
-impl IntoElement for SharedString {
-	type Element = Self;
-
-	fn into_element(self) -> Self::Element {
-		self
 	}
 }
 
@@ -243,14 +227,6 @@ impl Element for StyledText {
 	}
 }
 
-impl IntoElement for StyledText {
-	type Element = Self;
-
-	fn into_element(self) -> Self::Element {
-		self
-	}
-}
-
 /// A text whose parts a tap clicks, as the links of a paragraph are.
 #[derive(Debug)]
 pub struct InteractiveText {
@@ -318,13 +294,5 @@ impl Sealed for InteractiveText {}
 impl Element for InteractiveText {
 	fn into_any(self) -> AnyElement {
 		AnyElement(ElementKind::Node(NodeElement::InteractiveText(self)))
-	}
-}
-
-impl IntoElement for InteractiveText {
-	type Element = Self;
-
-	fn into_element(self) -> Self::Element {
-		self
 	}
 }

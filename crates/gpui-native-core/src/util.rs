@@ -8,7 +8,7 @@
 	reason = "vendored from GPUI; kept close to upstream"
 )]
 
-pub use crate::deferred::Deferred;
+pub use gpui_util::Deferred;
 
 /// A helper trait for building complex objects with imperative conditionals in a fluent style.
 pub trait FluentBuilder {

@@ -3,8 +3,7 @@
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
 use crate::{
-	AnyElement, Element, InteractiveElement, Interactivity, IntoElement, SharedString,
-	StyleRefinement, Styled,
+	AnyElement, Element, InteractiveElement, Interactivity, SharedString, StyleRefinement, Styled,
 };
 
 /// An SVG element.
@@ -63,13 +62,5 @@ impl Element for Svg {
 			interactivity: self.interactivity,
 			path: self.path,
 		}))
-	}
-}
-
-impl IntoElement for Svg {
-	type Element = Self;
-
-	fn into_element(self) -> Self::Element {
-		self
 	}
 }

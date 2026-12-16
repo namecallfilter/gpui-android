@@ -3,8 +3,7 @@ use serde::Serialize;
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
 use crate::{
-	AnyElement, Element, InteractiveElement, Interactivity, IntoElement, SharedString,
-	StyleRefinement, Styled,
+	AnyElement, Element, InteractiveElement, Interactivity, SharedString, StyleRefinement, Styled,
 };
 
 /// An element that shows a view which the app's own Android code makes, such as a video player.
@@ -107,13 +106,5 @@ impl Element for NativeView {
 			name: self.name,
 			arguments: self.arguments,
 		}))
-	}
-}
-
-impl IntoElement for NativeView {
-	type Element = Self;
-
-	fn into_element(self) -> Self::Element {
-		self
 	}
 }

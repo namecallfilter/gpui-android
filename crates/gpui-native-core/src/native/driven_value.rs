@@ -868,7 +868,7 @@ impl BoundProp {
 			Self::Rotate => style.rotate.is_some(),
 			Self::Background => style.background.is_some(),
 			Self::BorderColor => style.border_color.is_some(),
-			Self::TextColor => style.text.as_ref().is_some_and(|text| text.color.is_some()),
+			Self::TextColor => style.text.color.is_some(),
 			Self::CornerRadius(Corner::TopLeft) => style.corner_radii.top_left.is_some(),
 			Self::CornerRadius(Corner::TopRight) => style.corner_radii.top_right.is_some(),
 			Self::CornerRadius(Corner::BottomRight) => style.corner_radii.bottom_right.is_some(),

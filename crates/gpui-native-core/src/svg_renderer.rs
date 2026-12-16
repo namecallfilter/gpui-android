@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use collections::FxHashMap;
+use gpui_util::collections::FxHashMap;
 #[cfg(any(target_os = "android", test))]
 use resvg::tiny_skia::{Pixmap, Transform};
 #[cfg(any(target_os = "android", test))]

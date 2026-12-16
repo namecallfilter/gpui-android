@@ -12,8 +12,8 @@ use std::sync::atomic::{AtomicU64, AtomicUsize};
 use std::sync::{Arc, Weak};
 use std::{mem, ptr};
 
-use collections::FxHashSet;
 use derive_more::{Deref, DerefMut};
+use gpui_util::collections::FxHashSet;
 use parking_lot::{RwLock, RwLockUpgradableReadGuard};
 use slotmap::{KeyData, SecondaryMap, SlotMap, new_key_type};
 

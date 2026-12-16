@@ -124,9 +124,7 @@ fn decoration_helpers_set_the_visual_fields() {
 
 #[test]
 fn text_helpers_set_the_text_style() {
-	let text = panel_style()
-		.text
-		.expect("the text helpers create the text style");
+	let text = panel_style().text;
 
 	assert_eq!(
 		text.color,

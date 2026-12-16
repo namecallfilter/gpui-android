@@ -10,7 +10,7 @@ use std::hash::{Hash, Hasher};
 use std::ops::Range;
 use std::{iter, mem};
 
-use collections::HashSet;
+use gpui_util::collections::FxHashSet;
 use refineable::Refineable;
 use serde::{Deserialize, Serialize};
 
@@ -130,6 +130,29 @@ impl ObjectFit {
 	}
 }
 
+/// The minimum size of a column or row in a grid layout
+#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Default, Serialize, Deserialize)]
+pub enum GridTemplateMinSize {
+	/// The column or row size may be 0
+	#[default]
+	Zero,
+	/// The column or row size can be determined by the min content
+	MinContent,
+	/// The column or row size can be determined by the max content
+	MaxContent,
+}
+
+/// A simplified representation of the grid-template-* value
+#[derive(
+	Copy, Clone, Refineable, PartialEq, Eq, PartialOrd, Ord, Debug, Default, Serialize, Deserialize,
+)]
+pub struct GridTemplate {
+	/// How this template directive should be repeated
+	pub repeat: u16,
+	/// The minimum size in the repeat(<>, minmax(_, 1fr)) equation
+	pub min_size: GridTemplateMinSize,
+}
+
 /// The CSS styling that can be applied to an element via the `Styled` trait
 #[derive(Clone, Refineable, Debug)]
 #[refineable(Debug, PartialEq, Serialize, Deserialize)]
@@ -238,6 +261,7 @@ pub struct Style {
 	pub box_shadow: Vec<BoxShadow>,
 
 	/// The text style of this element
+	#[refineable]
 	pub text: TextStyleRefinement,
 
 	/// The mouse cursor style shown when the mouse pointer is over an element.
@@ -247,12 +271,12 @@ pub struct Style {
 	pub opacity: Option<f32>,
 
 	/// The grid columns of this element
-	/// Equivalent to the Tailwind `grid-cols-<number>`
-	pub grid_cols: Option<u16>,
+	/// Roughly equivalent to the Tailwind `grid-cols-<number>`
+	pub grid_cols: Option<GridTemplate>,
 
 	/// The row span of this element
 	/// Equivalent to the Tailwind `grid-rows-<number>`
-	pub grid_rows: Option<u16>,
+	pub grid_rows: Option<GridTemplate>,
 
 	/// The grid location of this element
 	pub grid_location: Option<GridLocation>,
@@ -332,6 +356,45 @@ pub struct BoxShadow {
 	pub blur_radius: Pixels,
 	/// How much should the shadow spread?
 	pub spread_radius: Pixels,
+	/// Whether this is an inset shadow (drawn inside the element's bounds).
+	pub inset: bool,
+}
+
+impl BoxShadow {
+	/// Creates a new [`BoxShadow`] with the given offset and color, matching the order
+	/// of the CSS `box-shadow` property. Use the builder methods to set blur radius,
+	/// spread radius, and inset.
+	#[must_use]
+	pub fn new(offset_x: Pixels, offset_y: Pixels, color: Hsla) -> Self {
+		Self {
+			color,
+			offset: point(offset_x, offset_y),
+			blur_radius: px(0.),
+			spread_radius: px(0.),
+			inset: false,
+		}
+	}
+
+	/// Sets the shadow blur radius.
+	#[must_use]
+	pub fn blur_radius(mut self, blur_radius: Pixels) -> Self {
+		self.blur_radius = blur_radius;
+		self
+	}
+
+	/// Sets the shadow spread radius.
+	#[must_use]
+	pub fn spread_radius(mut self, spread_radius: Pixels) -> Self {
+		self.spread_radius = spread_radius;
+		self
+	}
+
+	/// Marks the shadow as inset (drawn inside the element's bounds).
+	#[must_use]
+	pub fn inset(mut self) -> Self {
+		self.inset = true;
+		self
+	}
 }
 
 /// How to handle whitespace in text
@@ -347,9 +410,17 @@ pub enum WhiteSpace {
 /// How to truncate text that overflows the width of the element
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TextOverflow {
-	/// Truncate the text when it doesn't fit, and represent this truncation by displaying the
-	/// provided string.
+	/// Truncate the text at the end when it doesn't fit, and represent this truncation by
+	/// displaying the provided string (e.g., "very long te…").
 	Truncate(SharedString),
+	/// Truncate the text at the start when it doesn't fit, and represent this truncation by
+	/// displaying the provided string at the beginning (e.g., "…ong text here").
+	/// Typically more adequate for file paths where the end is more important than the beginning.
+	TruncateStart(SharedString),
+	/// Truncate the text in the middle when it doesn't fit, preserving both the start and end
+	/// of the string (e.g., "long fi…name.rs"). Useful for filenames where both the prefix
+	/// and the extension are important context.
+	TruncateMiddle(SharedString),
 }
 
 /// How to align text within the element
@@ -808,7 +879,7 @@ pub fn combine_highlights(
 	endpoints.sort_unstable_by_key(|(position, ..)| *position);
 	let mut endpoints = endpoints.into_iter().peekable();
 
-	let mut active_styles = HashSet::default();
+	let mut active_styles = FxHashSet::default();
 	let mut ix = 0;
 	iter::from_fn(move || {
 		while let Some((endpoint_ix, highlight_id, is_start)) = endpoints.peek() {
@@ -1136,6 +1207,23 @@ mod tests {
 		assert_eq!(
 			style_c, expected_style,
 			"Blending styles should blend properties where possible and override all others"
+		);
+	}
+
+	#[test]
+	fn test_text_style_refinement() {
+		let mut style = Style::default();
+		style.refine(&StyleRefinement::default().text_size(px(20.0)));
+		style.refine(&StyleRefinement::default().font_weight(FontWeight::SEMIBOLD));
+
+		assert_eq!(
+			Some(AbsoluteLength::from(px(20.0))),
+			style.text_style().unwrap().font_size
+		);
+
+		assert_eq!(
+			Some(FontWeight::SEMIBOLD),
+			style.text_style().unwrap().font_weight
 		);
 	}
 

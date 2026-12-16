@@ -338,7 +338,7 @@ impl RenderOnce for ExtendedFloatingActionButton {
 			Layout::Moving { .. } => MINIMUM_INTERACTIVE_SIZE,
 		};
 		let container = raised(self.id, Raised::fab(&scheme), self.on_click)
-			.flex_grow()
+			.flex_grow_1()
 			.min_w(px(0.))
 			.min_h(px(self.size.extended_height()))
 			.overflow_hidden()

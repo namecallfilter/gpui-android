@@ -129,7 +129,7 @@ impl RenderOnce for NavigationDrawerItem {
 		let row = div()
 			.id(self.id)
 			.flex()
-			.flex_grow()
+			.flex_grow_1()
 			.items_center()
 			.min_w(px(0.))
 			.min_h(px(HEIGHT))

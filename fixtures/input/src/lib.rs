@@ -107,7 +107,7 @@ impl Render for Form {
 					.id("form")
 					.flex()
 					.flex_col()
-					.flex_grow()
+					.flex_grow_1()
 					.overflow_y_scroll()
 					.child(format!("Message: {message}"))
 					.child(format!("Sent: {}", self.sent.join(", ")))

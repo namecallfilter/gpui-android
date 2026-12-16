@@ -15,8 +15,8 @@ use crate::native::{DrivenPaint, ListLayout, Overlay, TextInput};
 use crate::util::FluentBuilder;
 use crate::{
 	AnyView, App, Bounds, Context, ElementId, ImageSource, ImageStyle, InteractiveText,
-	Interactivity, ListState, Overflow, Pixels, SharedString, StyledText, UniformListScrollHandle,
-	Window,
+	Interactivity, ListState, Overflow, Pixels, SharedString, Styled, StyledText,
+	UniformListScrollHandle, Window, div,
 };
 
 pub(crate) mod seal {
@@ -29,9 +29,17 @@ pub(crate) mod seal {
 ///
 /// GPUI's elements lay themselves out and paint. Here the host does both with native views, so
 /// this trait has no layout or paint methods and cannot be implemented outside this crate.
-pub trait Element: 'static + IntoElement + seal::Sealed {
+pub trait Element: 'static + Sized + seal::Sealed {
 	/// Convert this element into a dynamically-typed [`AnyElement`].
 	fn into_any(self) -> AnyElement;
+}
+
+impl<T: Element> IntoElement for T {
+	type Element = Self;
+
+	fn into_element(self) -> Self::Element {
+		self
+	}
 }
 
 /// Implemented by any type that can be converted into an element.
@@ -82,7 +90,7 @@ pub trait ParentElement {
 	where
 		Self: Sized,
 	{
-		self.extend(iter::once(child.into_element().into_any()));
+		self.extend(iter::once(child.into_any_element()));
 		self
 	}
 
@@ -353,55 +361,32 @@ impl Element for AnyElement {
 	}
 }
 
-impl IntoElement for AnyElement {
-	type Element = Self;
-
-	fn into_element(self) -> Self::Element {
-		self
-	}
-
-	fn into_any_element(self) -> AnyElement {
-		self
-	}
-}
-
 /// An element for rendering components. An implementation detail of the [`IntoElement`] derive
 /// macro for [`RenderOnce`].
 #[doc(hidden)]
 #[derive(Debug)]
-pub struct Component<C: RenderOnce> {
-	component: C,
+pub struct ViewElement<V: RenderOnce> {
+	view: V,
 }
 
-impl<C: RenderOnce> Component<C> {
-	/// Create a new component from the given `RenderOnce` type.
-	pub fn new(component: C) -> Self {
-		Self { component }
+impl<V: RenderOnce> ViewElement<V> {
+	/// Wraps a component as an element.
+	pub fn new(view: V) -> Self {
+		Self { view }
 	}
 }
 
-impl<C: RenderOnce> seal::Sealed for Component<C> {}
+impl<V: RenderOnce> seal::Sealed for ViewElement<V> {}
 
-impl<C: RenderOnce> Element for Component<C> {
+impl<V: RenderOnce> Element for ViewElement<V> {
 	fn into_any(self) -> AnyElement {
-		let render = |window: &mut Window, cx: &mut App| {
-			self.component.render(window, cx).into_any_element()
-		};
+		let render =
+			|window: &mut Window, cx: &mut App| self.view.render(window, cx).into_any_element();
 		AnyElement(ElementKind::Component(RenderComponent(Box::new(render))))
 	}
 }
 
-impl<C: RenderOnce> IntoElement for Component<C> {
-	type Element = Self;
-
-	fn into_element(self) -> Self::Element {
-		self
-	}
-}
-
-/// The empty element, which renders nothing.
-///
-/// It still takes a place among its siblings, as a view with no size.
+/// The empty element, which renders nothing and takes no room in layout.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Empty;
 
@@ -409,19 +394,7 @@ impl seal::Sealed for Empty {}
 
 impl Element for Empty {
 	fn into_any(self) -> AnyElement {
-		AnyElement(ElementKind::Node(NodeElement::Div {
-			interactivity: Interactivity::default(),
-			children: Vec::new(),
-			inline_at: None,
-		}))
-	}
-}
-
-impl IntoElement for Empty {
-	type Element = Self;
-
-	fn into_element(self) -> Self::Element {
-		self
+		div().hidden().into_any()
 	}
 }
 

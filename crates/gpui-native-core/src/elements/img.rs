@@ -12,8 +12,8 @@ use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
 use crate::image_location::{ImageData, ImageLocation};
 use crate::{
-	AnyElement, Element, Image, InteractiveElement, Interactivity, IntoElement, ObjectFit,
-	RenderImage, Resource, SharedString, SharedUri, Stateful, StyleRefinement, Styled,
+	AnyElement, Element, Image, InteractiveElement, Interactivity, ObjectFit, RenderImage,
+	Resource, SharedString, SharedUri, Stateful, StyleRefinement, Styled,
 };
 
 /// A source of image content.
@@ -278,13 +278,5 @@ impl Element for Img {
 			source: self.source,
 			style: self.style,
 		}))
-	}
-}
-
-impl IntoElement for Img {
-	type Element = Self;
-
-	fn into_element(self) -> Self::Element {
-		self
 	}
 }

@@ -125,7 +125,7 @@ impl Render for Measure {
 						row.child(self.render_bar(edge))
 					})
 			}))
-			.child(uniform_list("rows", ROWS, rows).flex_grow())
+			.child(uniform_list("rows", ROWS, rows).flex_grow_1())
 	}
 }
 
