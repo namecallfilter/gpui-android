@@ -131,6 +131,18 @@ internal class ScrollYView(context: Context, override val node: Int, private val
 
 	override fun startNestedScroll(axes: Int, type: Int) = !fitsOnDown && super.startNestedScroll(axes, type)
 
+	private var touch: MotionEvent? = null
+
+	override fun onTouchEvent(ev: MotionEvent): Boolean {
+		touch = ev
+		return super.onTouchEvent(ev).also { touch = null }
+	}
+
+	override fun getLocationInWindow(outLocation: IntArray) {
+		val touch = touch ?: return super.getLocationInWindow(outLocation)
+		locationFromFinger(this, touch, outLocation)
+	}
+
 	override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
 		if (ev.actionMasked == MotionEvent.ACTION_DOWN) glide.stop()
 		return super.dispatchTouchEvent(ev)

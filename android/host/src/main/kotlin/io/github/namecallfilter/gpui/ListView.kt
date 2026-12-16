@@ -46,6 +46,18 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		host.tabOrder.arrange(views, from, direction)
 	}
 
+	private var touch: MotionEvent? = null
+
+	override fun onTouchEvent(e: MotionEvent): Boolean {
+		touch = e
+		return super.onTouchEvent(e).also { touch = null }
+	}
+
+	override fun getLocationInWindow(outLocation: IntArray) {
+		val touch = touch ?: return super.getLocationInWindow(outLocation)
+		locationFromFinger(this, touch, outLocation)
+	}
+
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
 	override fun dispatchDraw(canvas: Canvas) = dispatchDrawInBounds(canvas) {
