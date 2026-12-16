@@ -515,7 +515,10 @@ class InputTest {
 
 	// Skip clicking reset if already at initial state to avoid racing a no-op batch.
 	private fun startOver(scenario: ActivityScenario<GpuiActivity>) {
-		val shown = texts(scenario, { inputs(it).size == INPUTS }) { it.size == TEXTS }.take(STATUS).map { it.text }
+		// The app shows the date for a moment as it was before its input masked it.
+		val shown = texts(scenario, { inputs(it).size == INPUTS }) { texts ->
+			texts.size == TEXTS && texts.none { it.text == UNMASKED_DATE_STATUS }
+		}.take(STATUS).map { it.text }
 		if (shown != START || !onActivity(scenario, ::cleared)) scenario.onActivity { click(it, "Start over") }
 		status(scenario, *START.toTypedArray(), settled = ::cleared)
 	}
@@ -610,6 +613,7 @@ class InputTest {
 
 		const val FIRST_DATE = "01/01/2000"
 		const val FIRST_DATE_STATUS = "Date: $FIRST_DATE"
+		const val UNMASKED_DATE_STATUS = "Date: 01012000"
 
 		val START = listOf("Message: ", "Sent: ", "Password: 0 characters", "Notes: 0 lines", "Message edits: 0", FIRST_DATE_STATUS)
 
