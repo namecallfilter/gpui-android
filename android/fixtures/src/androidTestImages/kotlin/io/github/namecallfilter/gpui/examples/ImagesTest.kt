@@ -70,6 +70,7 @@ class ImagesTest {
 		assertDp(0, 0, read { images -> Size(images[MISSING]) })
 	}
 
+	@EmulatorOnly(Needs.ANDROID_FILES)
 	@Test
 	fun anImageAtAPathIsLoadedFromTheFileThere() {
 		val (size, red) = read { images -> Size(images[SAVED]) to Drawn(images[SAVED]).at(5, 10) }

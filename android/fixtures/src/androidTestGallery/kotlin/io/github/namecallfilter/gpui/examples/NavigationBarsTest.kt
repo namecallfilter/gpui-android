@@ -85,6 +85,7 @@ class NavigationBarsTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.SYSTEM_BARS)
 	@Test
 	fun eachBarIsPaddedAtItsBottomByTheSafeArea() {
 		show { scenario ->

@@ -36,7 +36,7 @@ class ListTest {
 
 			fling(start.last(), start.first())
 
-			val rows = shown(scenario) { atRest(scenario) }.rows
+			val rows = shown(scenario) { true }.rows
 			val first = rows.first().text.removePrefix("Row ").toInt()
 			assertTrue("the list was flung to row $first", first > start.size)
 			assertEquals(rows.indices.map { "Row ${first + it}" }, rows.map { it.text })
@@ -181,5 +181,5 @@ class ListTest {
 	}
 
 	private fun shown(scenario: ActivityScenario<GpuiActivity>, ready: (List<Text>) -> Boolean): List<Text> =
-		texts(scenario, ::rowsShown) { it.size > 3 && ready(it) }
+		texts(scenario, { rowsShown(it) && atRest(it) }) { it.size > 3 && ready(it) }
 }

@@ -151,7 +151,7 @@ class SectionsTest {
 
 	private fun span(scenario: ActivityScenario<GpuiActivity>, text: String): Span {
 		await("the list to show $text at rest") {
-			onActivity(scenario) { shown(it) && !list(it).isLayoutRequested && textViewOrNull(it, text) != null } && atRest(scenario)
+			onActivity(scenario) { shown(it) && atRest(it) && textViewOrNull(it, text) != null }
 		}
 		return onActivity(scenario) { span(it, text) }
 	}

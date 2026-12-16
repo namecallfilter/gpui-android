@@ -60,6 +60,7 @@ class BridgeTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.HARDWARE)
 	@Test
 	fun aCallGoesOnWhileTheActivityIsStoppedAndMadeAgain() {
 		battery(42)
@@ -77,6 +78,7 @@ class BridgeTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.HARDWARE)
 	@Test
 	fun aStreamGoesOnAcrossActivitiesUntilTheAppDropsIt() {
 		battery(42)
@@ -94,6 +96,7 @@ class BridgeTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.HARDWARE)
 	@Test
 	fun aCallThatTheAppDropsIsCancelled() {
 		battery(42)
@@ -106,6 +109,7 @@ class BridgeTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.ANDROID_FILES)
 	@Test
 	fun aPanicIsTheUncaughtExceptionOfTheThreadThatPanickedWithRustsMessageAndTheStackDownToTheThreadsStart() {
 		val crashes = LinkedBlockingQueue<Throwable>()

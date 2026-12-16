@@ -97,6 +97,7 @@ class DatePickersTest {
 	}
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+	@EmulatorOnly(Needs.APP_LOCALE)
 	@Test
 	fun fromRightToLeftTheWeekAndTheArrowsRunFromTheRight() = inArabic {
 		show { scenario ->

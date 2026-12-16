@@ -29,11 +29,11 @@ class ChatTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val start = started(scenario)
 			scenario.onActivity { list(it).scrollBy(0, -5_000) }
-			val reading = shown(scenario) { it.rows.last().text != "Message ${START - 1}" && atRest(scenario) }.rows
+			val reading = shown(scenario) { it.rows.last().text != "Message ${START - 1}" }.rows
 
 			tap(start[OLDER])
 
-			val after = shown(scenario) { it.count == START + BROUGHT && atRest(scenario) }.rows
+			val after = shown(scenario) { it.count == START + BROUGHT }.rows
 			assertEquals(reading, after)
 
 			scenario.onActivity { list(it).scrollBy(0, 1_000) }
@@ -65,7 +65,7 @@ class ChatTest {
 			}
 			tap(start[STREAM])
 
-			val rows = shown(scenario) { it[STREAM].text == "Stream" && atRest(scenario) }
+			val rows = shown(scenario) { it[STREAM].text == "Stream" }
 			assertEquals("Message ${rows.count - 1}", rows.rows.last().text)
 			assertInOrder(rows.rows)
 			assertAtItsEnd(scenario)
@@ -81,7 +81,6 @@ class ChatTest {
 
 			fling(start.rows.first(), start.rows.last())
 
-			texts(scenario) { atRest(scenario) }
 			val flung = shown(scenario) { true }
 			val last = flung.rows.last().number
 			assertTrue("the log was flung to message $last", last < START - start.rows.size)
@@ -106,7 +105,7 @@ class ChatTest {
 			fling(start.rows.first(), start.rows.last())
 			tap(latest)
 
-			val back = shown(scenario) { texts -> texts.none { it.text == "Latest" } && atRest(scenario) }.rows
+			val back = shown(scenario) { texts -> texts.none { it.text == "Latest" } }.rows
 			assertEquals("Message ${START - 1}", back.last().text)
 			assertInOrder(back)
 			assertAtItsEnd(scenario)
@@ -137,7 +136,6 @@ class ChatTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			started(scenario)
 			scenario.onActivity { list(it).scrollBy(0, -5_050) }
-			texts(scenario) { atRest(scenario) }
 			shown(scenario) { it.rows.last().text != "Message ${START - 1}" }
 			// All but a little of the highest message in sight goes above the top of the log, which is
 			// more of it than a blank is high. The log then goes a little way on and less of it back,
@@ -219,7 +217,7 @@ class ChatTest {
 			texts.none { it.text == "Latest" }
 
 	private fun shown(scenario: ActivityScenario<GpuiActivity>, ready: (List<Text>) -> Boolean): List<Text> =
-		texts(scenario, ::rowsShown) { it.rows.isNotEmpty() && ready(it) }
+		texts(scenario, { rowsShown(it) && atRest(it) }) { it.rows.isNotEmpty() && ready(it) }
 
 	private companion object {
 		const val START = 10_000

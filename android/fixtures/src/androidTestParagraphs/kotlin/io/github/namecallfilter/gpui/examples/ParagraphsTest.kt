@@ -101,6 +101,7 @@ class ParagraphsTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.OTHER_APPS)
 	@Test
 	fun aLongPressSelectsTheWordUnderTheFingerAndATapOnTheTextEndsTheSelection() {
 		show { scenario, texts ->
@@ -118,6 +119,7 @@ class ParagraphsTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.OTHER_APPS)
 	@Test
 	fun theStartHandleOfASelectionMovesItsStartToTheLineAbove() {
 		show { scenario, texts ->
@@ -138,6 +140,7 @@ class ParagraphsTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.OTHER_APPS)
 	@Test
 	fun selectAllCopiesAnImageAsTheTextOfItsRange() {
 		show { scenario, texts ->

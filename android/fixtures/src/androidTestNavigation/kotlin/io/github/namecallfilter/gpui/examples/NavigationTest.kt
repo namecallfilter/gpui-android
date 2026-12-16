@@ -49,6 +49,7 @@ class NavigationTest {
 
 	// Android shows a gesture's progress to a callback from Android 14 on.
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@EmulatorOnly(Needs.BACK_GESTURE)
 	@Test
 	fun aBackGestureMovesTheScreenThatALinkOpenedOutOverTheScreenUnderIt() = byGestures { scenario ->
 		reset(scenario)
@@ -139,9 +140,10 @@ class NavigationTest {
 	private fun reset(scenario: ActivityScenario<GpuiActivity>) {
 		open("contacts/1")
 		awaitTop(scenario, "Contact 1")
-		for (tab in listOf("notes", "contacts", "inbox")) open(tab)
-		awaitSaved(scenario, """{"tab":0,"stacks":[["Inbox"],["Contacts"],["Notes"]]}""")
-		awaitTop(scenario, "Messages")
+		for ((tab, title) in listOf("notes" to "Your notes", "contacts" to "People", "inbox" to "Messages")) {
+			open(tab)
+			awaitTop(scenario, title)
+		}
 	}
 
 	private fun link(path: String) = Intent(Intent.ACTION_VIEW, Uri.parse("gpui-navigation://$path")).setPackage(context.packageName)

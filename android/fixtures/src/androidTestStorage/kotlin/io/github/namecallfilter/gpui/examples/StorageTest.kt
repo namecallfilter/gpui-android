@@ -64,7 +64,11 @@ class StorageTest {
 	private fun awaitText(scenario: ActivityScenario<GpuiActivity>, text: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == text } }.first { it.text == text }
 
-	private fun tap(scenario: ActivityScenario<GpuiActivity>, button: String) = tap(awaitText(scenario, button))
+	// The directories push the buttons down once the app has read them.
+	private fun tap(scenario: ActivityScenario<GpuiActivity>, button: String) {
+		texts(scenario) { texts -> texts.any { it.text.startsWith("External cache: ") } }
+		tap(awaitText(scenario, button))
+	}
 
 	private companion object {
 		val NOTE = Regex("Note: Note \\d+")

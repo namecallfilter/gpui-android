@@ -30,7 +30,7 @@ class CounterTest {
 	@Test
 	fun tappingAButtonChangesTheCount() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			val (_, addOne, reset) = startingFromZero(scenario)
+			val (addOne, reset) = startingFromZero(scenario)
 			tap(addOne)
 			showing(scenario, 1)
 			tap(addOne)
@@ -43,7 +43,7 @@ class CounterTest {
 	@Test
 	fun tapsMadeFasterThanTheScreenIsUpdatedAreAllCounted() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			val (_, addOne) = startingFromZero(scenario)
+			val (addOne) = startingFromZero(scenario)
 			repeat(25) { tap(addOne) }
 			showing(scenario, 25)
 		}
@@ -52,7 +52,7 @@ class CounterTest {
 	@Test
 	fun aTapWhoseFingerComesDownBeforeTheLastTapIsDoneIsCounted() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			val (_, addOne) = startingFromZero(scenario)
+			val (addOne) = startingFromZero(scenario)
 			val first = SystemClock.uptimeMillis()
 			val second = first + 1
 			// The main thread reads input before each message it runs, so it can take in the second
@@ -71,7 +71,7 @@ class CounterTest {
 	@Test
 	fun tapsMadeWholeBeforeTheLastTapIsDoneAreEachCountedInTurn() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			val (_, addOne) = startingFromZero(scenario)
+			val (addOne) = startingFromZero(scenario)
 			val first = SystemClock.uptimeMillis()
 			// The second tap waits whole for the first to be done, and the third finger for the second.
 			scenario.onActivity { activity ->
@@ -90,7 +90,7 @@ class CounterTest {
 	@Test
 	fun aViewThatLeavesItsWindowWhileATouchWaitsTakesTheTouchesAfterItComesBack() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			val (_, addOne) = startingFromZero(scenario)
+			val (addOne) = startingFromZero(scenario)
 			val first = SystemClock.uptimeMillis()
 			scenario.onActivity { activity ->
 				dispatchTouch(activity, MotionEvent.ACTION_DOWN, first, addOne)
@@ -99,7 +99,7 @@ class CounterTest {
 				reattach(activity)
 			}
 			// Android drops the click that the first tap posted as the view leaves its window.
-			tap(showing(scenario, 0)[1])
+			tap(showing(scenario, 0).addOne)
 			showing(scenario, 1)
 		}
 	}
@@ -107,7 +107,7 @@ class CounterTest {
 	@Test
 	fun aSecondFingersTapThatComesDownBeforeItsLastTapIsDoneIsCounted() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			val (_, addOne, reset) = startingFromZero(scenario)
+			val (addOne, reset) = startingFromZero(scenario)
 			val down = SystemClock.uptimeMillis()
 			val secondDown = MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
 			val secondUp = MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
@@ -128,10 +128,10 @@ class CounterTest {
 	@Test
 	fun aNewActivityShowsTheCountAndItsButtonsWork() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			tap(startingFromZero(scenario)[1])
+			tap(startingFromZero(scenario).addOne)
 			showing(scenario, 1)
 			scenario.recreate()
-			tap(showing(scenario, 1)[1])
+			tap(showing(scenario, 1).addOne)
 			showing(scenario, 2)
 		}
 	}
@@ -139,7 +139,7 @@ class CounterTest {
 	@Test
 	fun aButtonShowsItsActiveBackgroundWhileAFingerIsOnIt() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			val (_, addOne) = startingFromZero(scenario)
+			val (addOne) = startingFromZero(scenario)
 			val color = { onActivity(scenario) { color(it, "Add one") } }
 			assertEquals(0xFF5865F2.toInt(), color())
 
@@ -179,7 +179,7 @@ class CounterTest {
 	@Test
 	fun aClickIsShownAsMadeByATouchAKeyboardOrAnAccessibilityService() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			val (_, addOne) = startingFromZero(scenario)
+			val (addOne) = startingFromZero(scenario)
 
 			scenario.onActivity { click(it, "Add one") }
 			showing(scenario, 1, "accessibility")
@@ -306,13 +306,16 @@ class CounterTest {
 		return screen.getPixel(x, y).also { screen.recycle() }
 	}
 
-	private fun startingFromZero(scenario: ActivityScenario<GpuiActivity>): List<Text> {
-		tap(texts(scenario) { it.size == 4 }[2])
+	private data class Buttons(val addOne: Text, val reset: Text)
+
+	private fun startingFromZero(scenario: ActivityScenario<GpuiActivity>): Buttons {
+		tap(texts(scenario) { texts -> texts.any { it.text == "Reset" } }.single { it.text == "Reset" })
 		return showing(scenario, 0)
 	}
 
-	private fun showing(scenario: ActivityScenario<GpuiActivity>, count: Int, source: String = "touch"): List<Text> =
-		texts(scenario) {
-			it.map(Text::text) == listOf("Count: $count", "Add one", "Reset", "Last click: $source")
-		}
+	private fun showing(scenario: ActivityScenario<GpuiActivity>, count: Int, source: String = "touch"): Buttons {
+		val labels = listOf("Count: $count", "Last click: $source", "Add one", "Reset")
+		val shown = texts(scenario) { texts -> texts.map(Text::text).containsAll(labels) }
+		return Buttons(shown.single { it.text == "Add one" }, shown.single { it.text == "Reset" })
+	}
 }

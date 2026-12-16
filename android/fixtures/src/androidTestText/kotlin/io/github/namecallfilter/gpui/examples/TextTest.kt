@@ -283,6 +283,7 @@ class TextTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.DEVICE_SETTINGS)
 	@Test
 	fun textIsAsLargeAsTheFontScaleOfTheSystemMakesItWhenThatChanges() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -566,6 +567,7 @@ class TextTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.DEVICE_SETTINGS)
 	@Test
 	fun anImageKeepsItsSizeWhenTheFontScaleOfTheSystemChanges() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->

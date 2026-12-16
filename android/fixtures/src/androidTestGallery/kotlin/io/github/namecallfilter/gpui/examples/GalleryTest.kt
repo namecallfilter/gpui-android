@@ -30,6 +30,7 @@ class GalleryTest {
 		nightMode.restore()
 	}
 
+	@EmulatorOnly(Needs.DEVICE_SETTINGS)
 	@Test
 	fun eachRoleIsItsToneOfTheSystemPaletteAndNightModeGivesTheDarkOnes() {
 		assumeTrue("Android has a system palette from Android 12 on", Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)

@@ -25,6 +25,7 @@ private const val SLOWER = 10
 
 @RunWith(AndroidJUnit4::class)
 class TasksTest {
+	@EmulatorOnly(Needs.ACCESSIBILITY_SERVICES)
 	@Test
 	fun aRemovedTaskFadesWhereItWasHiddenFromServicesAndThenGoes() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->

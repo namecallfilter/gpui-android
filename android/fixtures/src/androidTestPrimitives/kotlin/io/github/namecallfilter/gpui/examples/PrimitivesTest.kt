@@ -71,6 +71,7 @@ class PrimitivesTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.HARDWARE)
 	@Test
 	fun theDeviceVibratesForHapticFeedback() {
 		assumeTrue("the device has a vibrator", app.getSystemService(Vibrator::class.java).hasVibrator())

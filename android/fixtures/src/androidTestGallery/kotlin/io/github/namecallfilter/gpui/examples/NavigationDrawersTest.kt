@@ -107,6 +107,7 @@ class NavigationDrawersTest {
 
 	// Android shows a gesture's progress to a callback from Android 14 on.
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@EmulatorOnly(Needs.BACK_GESTURE)
 	@Test
 	fun aBackGestureFromTheLeftWidensAndShortensTheModalDrawersSheetAndClosesItOnceItCompletes() = byGestures { scenario ->
 		choose("Navigation drawers")
@@ -123,6 +124,7 @@ class NavigationDrawersTest {
 	}
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+	@EmulatorOnly(Needs.APP_LOCALE)
 	@Test
 	fun fromRightToLeftTheModalDrawerOpensAtTheRightEdgeAndADragLeftOpensIt() = inArabic {
 		show { scenario ->

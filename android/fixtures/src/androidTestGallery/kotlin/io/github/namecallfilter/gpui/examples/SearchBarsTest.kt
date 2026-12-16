@@ -20,6 +20,7 @@ import kotlin.math.ceil
 class SearchBarsTest {
 	private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun aTapOnTheFieldExpandsTheSearchBarWithEveryFruitUnderTheFieldAndTellsScreenReadersOfThem() {
 		show { scenario ->
@@ -37,6 +38,7 @@ class SearchBarsTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun typingKeepsTheFruitsWithItAndATapOnOnePutsItInTheFieldAndCollapsesTheSearchBar() {
 		show { scenario ->
@@ -49,6 +51,7 @@ class SearchBarsTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun theSearchKeySearchesForWhatIsTypedAndCollapsesTheSearchBar() {
 		show { scenario ->
@@ -61,6 +64,7 @@ class SearchBarsTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun backHidesTheKeyboardAndThenCollapsesTheSearchBar() {
 		show { scenario ->
@@ -73,6 +77,7 @@ class SearchBarsTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.APP_LOCALE)
 	@Test
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
 	fun theMagnifyingGlassIsAtTheRightOfTheFieldInAnAppShownFromRightToLeft() = inArabic {

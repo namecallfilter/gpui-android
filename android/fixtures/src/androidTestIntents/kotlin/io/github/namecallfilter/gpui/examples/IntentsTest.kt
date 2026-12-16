@@ -29,6 +29,7 @@ class IntentsTest {
 	private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
 	// Single test that mutates runtime permission; revoking it kills the instrumentation process.
+	@EmulatorOnly(Needs.OTHER_APPS)
 	@Test
 	fun theUserIsAskedForAPermissionAcrossActivitiesUntilTheyGrantIt() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -53,6 +54,7 @@ class IntentsTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.OTHER_APPS)
 	@Test
 	fun theResultOfAPickerReachesTheAppOnceItsActivityWasMadeAgain() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -66,6 +68,7 @@ class IntentsTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.OTHER_APPS)
 	@Test
 	fun aRequestFailsOnceItsActivityFinishes() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -113,6 +116,7 @@ class IntentsTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.OTHER_APPS)
 	@Test
 	fun aPickedFileIsReadAndCanBeReadOnceItsActivityFinishesIfTheAppKeptIt() {
 		val resolver = instrumentation.targetContext.contentResolver

@@ -37,6 +37,7 @@ import kotlin.math.roundToInt
 class OverlayTest {
 	private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun aModalDialogOverAFocusedFieldTakesItsFocusTouchesAndKeysAndGivesFocusBack() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -70,6 +71,7 @@ class OverlayTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun theDialogsFieldIsTypedInAboveTheKeyboardAndBackClosesTheDialog() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -102,6 +104,7 @@ class OverlayTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun aNewActivityFocusesTheDialogThatIsOpenAndFocusStillGoesBack() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -437,6 +440,7 @@ class OverlayTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun theLowMenuIsKeptItsMarginAboveTheKeyboard() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -452,6 +456,7 @@ class OverlayTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
 	fun theLowMenuFollowsTheKeyboardInEachFrameAsItGoesWithNothingFocused() {
 		assumeTrue("the keyboard moves in frames from Android 11", Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)

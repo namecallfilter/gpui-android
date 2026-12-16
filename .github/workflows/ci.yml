@@ -7,11 +7,11 @@ on:
   workflow_dispatch:
     inputs:
       android:
-        description: Run the device tests on an emulator
+        description: Run the device tests
         type: boolean
         default: false
       api_level:
-        description: The emulator's Android API level, if not the one the device tests are written on
+        description: Run every device test on an emulator of this Android API level, such as 37.0, and none on DroidSim
       target:
         description: The emulator's system image for that API level, such as google_apis
   # 2:17 AM EST. GitHub delays the runs scheduled for the start of an hour, and drops some.
@@ -98,12 +98,13 @@ jobs:
   android:
     if: github.event_name == 'schedule' || inputs.android
     runs-on: ubuntu-latest
-    # The nightly run tests on the level that the device tests are written on and on the minimum,
-    # API 29, each on its own runner. A run started by hand tests on the level it asks for.
+    # The device tests are written on API 37. DroidSim runs most of them there, and an emulator the
+    # ones marked `@EmulatorOnly`. The nightly run also runs them all on the minimum, API 29. Each
+    # device has its own runner.
     strategy:
       fail-fast: false
       matrix:
-        api_level: ${{ fromJSON(github.event_name == 'schedule' && '["37.0", "29"]' || format('["{0}"]', inputs.api_level || '37.0')) }}
+        device: ${{ fromJSON(inputs.api_level && format('["{0}"]', inputs.api_level) || github.event_name == 'schedule' && '["droidsim", "37.0", "29"]' || '["droidsim", "37.0"]') }}
     # A run takes about 25 minutes. Device tests have stood still in one for an hour.
     timeout-minutes: 60
     env:
@@ -121,7 +122,8 @@ jobs:
         with:
           # A failing device test is no reason to compile everything again in the next run.
           cache-on-failure: true
-          save-if: ${{ github.ref == 'refs/heads/master' }}
+          # The jobs share one copy, and the one on API 29 builds all that the others do.
+          save-if: ${{ github.ref == 'refs/heads/master' && matrix.device == '29' }}
       - run: cargo install cargo-ndk --locked --version 4.1.2
       - run: echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
       - uses: actions/cache/restore@v6
@@ -134,21 +136,31 @@ jobs:
           restore-keys: gradle-android-
       # One release app shows that the engine and the host build for release, for the ABI a phone
       # runs. The examples differ in little else, and packaging each one takes half a minute.
-      - id: release
+      - if: matrix.device != 'droidsim'
+        id: release
         run: ./gradlew :fixtures:assembleVideoRelease -Pabis=arm64-v8a
         working-directory: android
+      # Without EGL, which the runner's image lacks, DroidSim draws no shadow, blur, ripple or rounded clip.
+      - if: matrix.device == 'droidsim'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends libegl1 libgles2 libgl1-mesa-dri
+      - if: matrix.device == 'droidsim'
+        run: python3 .github/scripts/droidsim.py
       # Lets the emulator use the runner's KVM.
-      - run: |
+      - if: matrix.device != 'droidsim'
+        run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
+      - if: matrix.device != 'droidsim'
+        uses: reactivecircus/android-emulator-runner@v2
         with:
           # The image of the emulators that the device tests are written on. The emulator of the API 35
           # default image often shows a video's frames as black, on its screen as in screenshots. API 29
           # has no image of 16 KB pages.
-          api-level: ${{ matrix.api_level }}
-          target: ${{ inputs.target || (matrix.api_level == '29' && 'google_apis' || 'google_apis_ps16k') }}
+          api-level: ${{ matrix.device }}
+          target: ${{ inputs.target || (matrix.device == '29' && 'google_apis' || 'google_apis_ps16k') }}
           arch: x86_64
           # Without a profile the emulator's screen is 320 px wide at density 1 and has no navigation
           # bar, so a form does not fit above the keyboard and no inset is at the bottom. A profile
@@ -170,19 +182,21 @@ jobs:
             adb shell wm size
             adb shell wm density
             adb shell "dumpsys window displays | grep -E 'type=(statusBars|navigationBars) frame' | sort -u"
-            ./gradlew :fixtures:connectedAndroidTest -Pabis=x86_64 --continue
+            tests="${{ matrix.device == '37.0' && !inputs.api_level && '$(python3 ../.github/scripts/droidsim.py --emulator-args)' || ':fixtures:connectedAndroidTest' }}" && ./gradlew $tests -Pabis=x86_64 --continue
       # The job's log has each failure's message and no more. Gradle keeps the emulator's log from the
       # start of each test to its end, which says what the host and System UI did in a test that failed.
       # A job that reaches its time limit is cancelled. A run's second attempt cannot upload under the
-      # first one's name, nor one level's job under the other's.
+      # first one's name, nor one device's job under another's.
       - if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
-          name: device-test-results-${{ matrix.api_level }}-${{ github.run_attempt }}
-          path: android/fixtures/build/outputs/androidTest-results
+          name: device-test-results-${{ matrix.device }}-${{ github.run_attempt }}
+          path: |
+            android/fixtures/build/outputs/androidTest-results
+            android/fixtures/build/outputs/droidsim
           retention-days: 14
       # Saved after failed device tests too: a run on the emulator seldom passes every one of them.
-      - if: (success() || failure()) && steps.release.outcome == 'success' && github.ref == 'refs/heads/master' && steps.gradle.outputs.cache-hit != 'true'
+      - if: (success() || failure()) && steps.release.outcome == 'success' && matrix.device == '29' && github.ref == 'refs/heads/master' && steps.gradle.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: |

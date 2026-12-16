@@ -101,6 +101,7 @@ class FontsTest {
 		assertEquals(default("Unknown"), widths().getValue("Unknown"), SLACK)
 	}
 
+	@EmulatorOnly(Needs.ANDROID_FILES)
 	@Test
 	fun theHostWarnsOnceOfTheFontsThatTheApkHoldsCompressed() {
 		// Each activity makes a view of its own, so a second view that read the fonts again would warn again.
@@ -117,6 +118,7 @@ class FontsTest {
 		)
 	}
 
+	@EmulatorOnly(Needs.ANDROID_FILES)
 	@Test
 	fun aFontWhoseNamesReadButThatAndroidCannotBuildOrMakeAFamilyOfIsLeftOutWithAWarning() {
 		assertEquals("Regular, in the family's other regular font", 7 * EM, widths().getValue("Regular"), SLACK)

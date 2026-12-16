@@ -47,6 +47,7 @@ class AccessibilityTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.ACCESSIBILITY_SERVICES)
 	@Test
 	fun turningTheLastNotificationOffTellsServicesThatTheCheckboxForAllOfThemChanged() {
 		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
@@ -150,6 +151,7 @@ class AccessibilityTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.ACCESSIBILITY_SERVICES)
 	@Test
 	fun theSliderIsToldAsMutedOrFullAtItsEndsAndServicesAreToldOfEachChange() {
 		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
@@ -210,6 +212,7 @@ class AccessibilityTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.ACCESSIBILITY_SERVICES)
 	@Test
 	fun aServiceScrollsASliderThatScrollsDownAndIsToldHowFarItScrolls() {
 		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
@@ -312,6 +315,7 @@ class AccessibilityTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.ACCESSIBILITY_SERVICES)
 	@Test
 	fun aUnitThatBecomesChosenTellsServicesItsNewState() {
 		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
@@ -333,6 +337,7 @@ class AccessibilityTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.APP_LOCALE)
 	@Test
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
 	fun whatTheHostSaysOfItsOwnIsInTheLocaleThatTheAppIsShownIn() {
@@ -360,6 +365,7 @@ class AccessibilityTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.ACCESSIBILITY_SERVICES)
 	@Test
 	fun aTabThatBecomesChosenTellsServicesItWasSelected() {
 		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
@@ -379,6 +385,7 @@ class AccessibilityTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.ACCESSIBILITY_SERVICES)
 	@Test
 	fun theStatusLineIsALiveRegionThatTellsServicesWhenItsTextChanges() {
 		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
@@ -572,6 +579,7 @@ class AccessibilityTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.ACCESSIBILITY_SERVICES)
 	@Test
 	fun aChangeOfOnlyTheNameInputsLabelIsToldToServices() {
 		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
@@ -597,6 +605,7 @@ class AccessibilityTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.ACCESSIBILITY_SERVICES)
 	@Test
 	fun aRequiredNameThatIsEmptiedIsInErrorAndTheInputTellsServicesSoItself() {
 		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
@@ -657,6 +666,7 @@ class AccessibilityTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.ACCESSIBILITY_SERVICES)
 	@Test
 	fun theCardPreviewAndTheButtonInItAreNotSeenByServices() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -675,6 +685,7 @@ class AccessibilityTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.ACCESSIBILITY_SERVICES)
 	@Test
 	fun theExpandedSectionIsAPaneThatTellsServicesWhenItAppearsAndGoes() {
 		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation

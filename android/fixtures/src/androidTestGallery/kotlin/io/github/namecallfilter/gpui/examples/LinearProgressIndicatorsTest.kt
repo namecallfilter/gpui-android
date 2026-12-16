@@ -36,6 +36,7 @@ class LinearProgressIndicatorsTest {
 	}
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+	@EmulatorOnly(Needs.APP_LOCALE)
 	@Test
 	fun anIndicatorStrokesItsProgressFromItsRightInAnAppShownFromRightToLeft() = inArabic {
 		ActivityScenario.launch(GpuiActivity::class.java).use {

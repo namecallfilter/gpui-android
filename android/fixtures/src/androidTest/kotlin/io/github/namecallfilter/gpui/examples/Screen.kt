@@ -292,6 +292,8 @@ internal fun <A : Activity> unfocus(scenario: ActivityScenario<A>) {
 // InputDispatcher keeps routing touches to the IME window while it slides out, even after insets report it hidden.
 internal fun <A : Activity> awaitKeyboardGone(scenario: ActivityScenario<A>) {
 	await("the keyboard to go") { !onActivity(scenario) { keyboardShown(it.window.decorView) } }
+	// DroidSim has no input method, whose window could take touches.
+	if (shell("settings get secure default_input_method").trim() == "null") return
 	val deadline = SystemClock.uptimeMillis() + 10_000
 	while (true) {
 		val windows = shell("dumpsys input").lines().filter { DISPATCHED_WINDOW.containsMatchIn(it) }

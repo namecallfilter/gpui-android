@@ -143,6 +143,7 @@ class SlidersTest {
 	}
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+	@EmulatorOnly(Needs.APP_LOCALE)
 	@Test
 	fun aSliderFillsFromItsRightInAnAppShownFromRightToLeft() = inArabic {
 		inBaseline(::show) { scenario ->

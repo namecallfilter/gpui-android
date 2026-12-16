@@ -80,6 +80,7 @@ class ScaffoldTest {
 		texts(scenario) { texts -> texts.any { it.text == "9 in the inbox, 0 archived" } }
 	}
 
+	@EmulatorOnly(Needs.DEVICE_SETTINGS)
 	@Test
 	fun inAWideWindowTheNavigationIsARailAndAMessageIsBesideTheListWhichItReplacesOnAPhone() = show { scenario ->
 		val density = shell("wm density").lineSequence().firstOrNull { it.startsWith("Override density: ") }?.substringAfter(": ")?.trim()

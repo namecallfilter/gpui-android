@@ -570,6 +570,7 @@ class DragTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.DEVICE_SETTINGS)
 	@Test
 	fun aNewFontScaleWhileTheSheetIsHeldSettlesItAndTheHostShowsItThere() {
 		restoringFontScale {
@@ -587,6 +588,7 @@ class DragTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.DEVICE_SETTINGS)
 	@Test
 	fun aNewFontScaleWhileTheListHoldsTheSheetSettlesItAndTheNextHostShowsItThere() {
 		restoringFontScale {

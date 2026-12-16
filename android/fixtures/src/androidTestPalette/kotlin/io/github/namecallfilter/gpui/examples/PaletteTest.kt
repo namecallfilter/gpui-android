@@ -36,6 +36,7 @@ class PaletteTest {
 	}
 
 	// Updates theme_customization_overlay_packages (recreating the Activity); ignores slow SystemUI restoration (>30 s on busy emulators).
+	@EmulatorOnly(Needs.DEVICE_SETTINGS)
 	@Test(timeout = 300_000)
 	fun aNewSystemPaletteReachesTheApp() {
 		assumeTrue("Android has a system palette from Android 12 on", Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
