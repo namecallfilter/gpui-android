@@ -1,0 +1,178 @@
+package io.github.namecallfilter.gpui.webview
+
+import android.content.Context
+import android.content.MutableContextWrapper
+import android.graphics.Bitmap
+import android.view.ViewGroup
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import io.github.namecallfilter.gpui.NativeViewFactory
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.SendChannel
+import org.json.JSONObject
+
+/**
+ * A page of the Rust crate's `WebPage::open`. Its WebView outlives the views that show it, so its context is that of the
+ * Activity that shows it only while one does.
+ */
+internal class WebPage(private val application: Context, arguments: JSONObject, events: SendChannel<JSONObject>) {
+	private val context = MutableContextWrapper(application)
+	private val evaluations = SupervisorJob()
+
+	val web = WebView(context).apply {
+		webViewClient = Client(arguments, events)
+		settings.javaScriptEnabled = true
+		settings.domStorageEnabled = arguments.getBoolean("dom_storage")
+		if (!arguments.isNull("user_agent")) settings.userAgentString = arguments.getString("user_agent")
+		loadUrl(arguments.getString("url"))
+	}
+
+	/** Runs [script] and returns the JSON of its value, or throws once the page is closed, as the WebView then never answers. */
+	suspend fun evaluate(script: String): String {
+		val value = CompletableDeferred<String>(evaluations)
+		web.evaluateJavascript(script) { value.complete(it) }
+		return value.await()
+	}
+
+	fun showIn(view: ViewGroup?) {
+		val parent = web.parent as ViewGroup?
+		if (parent === view) return
+		parent?.removeView(web)
+		context.baseContext = view?.context ?: application
+		view?.addView(web)
+	}
+
+	fun close() {
+		evaluations.cancel(CancellationException("the web page was closed"))
+		web.stopLoading()
+		showIn(null)
+		web.loadUrl("about:blank")
+		web.destroy()
+	}
+
+	private class Client(arguments: JSONObject, private val events: SendChannel<JSONObject>) : WebViewClient() {
+		private val blocked = UrlRule.list(arguments.getJSONArray("block_urls"))
+		private val observed = UrlRule.list(arguments.getJSONArray("observe_requests"))
+
+		override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+			val url = request.url.toString()
+			if (blocked.any { it.matches(url) }) {
+				tell("navigation_blocked", url) { put("main_frame", request.isForMainFrame) }
+				return true
+			}
+			if (request.isForMainFrame) tell("navigating", url)
+			return false
+		}
+
+		override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) = tell("started", url)
+
+		override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) = tell("visited", url)
+
+		override fun onPageFinished(view: WebView, url: String) = tell("finished", url)
+
+		override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+			if (!request.isForMainFrame) return
+			tell("failed", request.url.toString()) {
+				put("code", error.errorCode)
+				put("description", error.description.toString())
+			}
+		}
+
+		override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+			if (request.isForMainFrame) tell("http_error", request.url.toString()) { put("status", response.statusCode) }
+		}
+
+		// Android calls this on threads of its own.
+		override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+			val url = request.url.toString()
+			if (observed.any { it.matches(url) }) {
+				tell("requested", url) {
+					put("method", request.method)
+					put("headers", JSONObject(request.requestHeaders as Map<*, *>))
+				}
+			}
+			return null
+		}
+
+		// Android ends the app unless this returns true. The end of the events closes the page, whose WebView can show
+		// nothing more.
+		override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+			events.trySend(JSONObject().put("event", "renderer_gone").put("crashed", detail.didCrash()))
+			events.close()
+			return true
+		}
+
+		private fun tell(event: String, url: String, more: JSONObject.() -> Unit = {}) {
+			events.trySend(JSONObject().put("event", event).put("url", url).apply(more))
+		}
+	}
+}
+
+/** The pages that are open, and the views in windows that show them. Main-thread only. */
+internal object WebPages {
+	private val open = HashMap<Long, WebPage>()
+	private val inWindows = ArrayList<WebPageView>()
+
+	fun open(arguments: JSONObject): WebPage {
+		val id = arguments.getLong("page")
+		return checkNotNull(open[id]) { "web page $id is not open" }
+	}
+
+	fun opened(id: Long, page: WebPage) {
+		open[id] = page
+		place(id)
+	}
+
+	fun closed(id: Long) {
+		open.remove(id)?.close()
+	}
+
+	fun attached(view: WebPageView) {
+		inWindows += view
+		place(view.shows)
+	}
+
+	fun detached(view: WebPageView) {
+		inWindows -= view
+		place(view.shows)
+	}
+
+	fun show(view: WebPageView, id: Long) {
+		val before = view.shows
+		view.shows = id
+		place(before)
+		place(id)
+	}
+
+	// A WebView has one parent: the view that was last attached to a window, of those that show the page.
+	private fun place(id: Long) {
+		open[id]?.showIn(inWindows.lastOrNull { it.shows == id })
+	}
+}
+
+internal class WebPageView(context: Context) : FrameLayout(context) {
+	var shows = 0L
+
+	override fun onAttachedToWindow() {
+		super.onAttachedToWindow()
+		WebPages.attached(this)
+	}
+
+	override fun onDetachedFromWindow() {
+		WebPages.detached(this)
+		super.onDetachedFromWindow()
+	}
+}
+
+internal object WebPageViews : NativeViewFactory<WebPageView> {
+	override fun create(context: Context) = WebPageView(context)
+
+	override fun update(view: WebPageView, arguments: JSONObject) = WebPages.show(view, arguments.getLong("page"))
+}

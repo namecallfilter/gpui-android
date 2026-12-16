@@ -30,4 +30,7 @@ apply(from = "../../../android/publishing.gradle.kts")
 
 dependencies {
 	implementation(project(":host"))
+	testImplementation("junit:junit:4.13.2")
+	// Android's own `org.json` only throws in the tests that run on the build machine.
+	testImplementation("org.json:json:20250517")
 }
