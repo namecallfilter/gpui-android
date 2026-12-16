@@ -2,19 +2,22 @@ package io.github.namecallfilter.gpui.video
 
 import android.media.MediaCodecInfo.CodecProfileLevel
 import android.os.Looper
+import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.datasource.ByteArrayDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.RenderersFactory
 import androidx.media3.exoplayer.analytics.DefaultAnalyticsCollector
+import androidx.media3.test.utils.FakeAudioRenderer
 import androidx.media3.test.utils.FakeClock
 import androidx.media3.test.utils.robolectric.CapturingRenderersFactory
 import androidx.media3.test.utils.robolectric.RobolectricUtil.runMainLooperUntil
 import androidx.media3.test.utils.robolectric.ShadowMediaCodecConfig
-import androidx.media3.test.utils.robolectric.ShadowMediaCodecConfig.CODEC_INFO_AAC
 import androidx.media3.test.utils.robolectric.ShadowMediaCodecConfig.CODEC_INFO_AVC
 import androidx.media3.test.utils.robolectric.ShadowMediaCodecConfig.CodecInfo
+import androidx.media3.test.utils.robolectric.TestPlayerRunHelper.play
 import com.google.common.collect.ImmutableList
 import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.CoroutineScope
@@ -29,16 +32,13 @@ import org.junit.rules.ExternalResource
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.shadows.ShadowMediaCodec.CodecConfig
-
-private const val AAC_FRAME_SAMPLES = 1024
 
 /** The files of the video fixture's stream: 12 segments of a second each in two qualities. */
 internal val STREAM = listOf("stream.m3u8", "72p.m3u8", "72p.mp4", "144p.m3u8", "144p.mp4").associateWith { name ->
 	checkNotNull(Stream::class.java.getResource("/stream/$name")).readBytes()
 }
 
-/** Has the phone decode the stream's videos, which are of H.264's baseline profile, but not others, and its audio. */
+/** Has the phone decode the stream's videos, which are of H.264's baseline profile, but not others. */
 class Decoders : ExternalResource() {
 	private val codecs = ShadowMediaCodecConfig.withNoDefaultSupportedCodecs()
 
@@ -50,12 +50,6 @@ class Decoders : ExternalResource() {
 			level = CodecProfileLevel.AVCLevel3
 		}
 		codecs.addDecoders(CodecInfo("baseline", MimeTypes.VIDEO_H264, ImmutableList.of(baseline), CODEC_INFO_AVC.colorFormats))
-		// Media3's own has no output, so a player that has decoded all that is loaded is not ready.
-		val silence = CodecConfig(/* inputBufferSize= */ 20_000, /* outputBufferSize= */ 20_000) { frame, output ->
-			frame.position(frame.limit())
-			output.put(ByteArray(AAC_FRAME_SAMPLES * Short.SIZE_BYTES))
-		}
-		codecs.addCodec(CODEC_INFO_AAC, /* isEncoder= */ false, silence)
 	}
 }
 
@@ -71,7 +65,7 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 	/** Follow what the plugin tells of the player, its playback first. */
 	val follows = ArrayList<Job>()
 
-	lateinit var player: Player
+	lateinit var player: ExoPlayer
 		private set
 
 	lateinit var playback: List<JSONObject>
@@ -83,10 +77,17 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 			val analytics = object : DefaultAnalyticsCollector(clock) {
 				override fun setPlayer(player: Player, looper: Looper) {
 					super.setPlayer(player, looper)
-					this@Stream.player = player
+					this@Stream.player = player as ExoPlayer
 				}
 			}
-			ExoPlayer.Builder(context, CapturingRenderersFactory(context, clock)).setClock(clock).setAnalyticsCollector(analytics)
+			// Robolectric's `AudioTrack` has played what is written to it at once, so a player of real audio is ahead of the clock.
+			val renderers = RenderersFactory { handler, video, audio, text, metadata ->
+				CapturingRenderersFactory(context, clock).createRenderers(handler, video, audio, text, metadata)
+					.filter { it.trackType != C.TRACK_TYPE_AUDIO }
+					.plus(FakeAudioRenderer(clock.createHandler(handler.looper, /* callback= */ null), audio))
+					.toTypedArray()
+			}
+			ExoPlayer.Builder(context, renderers).setClock(clock).setAnalyticsCollector(analytics)
 		}
 		VideoPlugin.dataSourceFactory = {
 			ResolvingDataSource.Factory({ ByteArrayDataSource { files.getValue(checkNotNull(it.lastPathSegment)) } }) { spec ->
@@ -118,6 +119,20 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 		runMainLooperUntil(done)
 	} catch (_: TimeoutException) {
 		throw AssertionError("the player loaded $loaded and is ${playback.lastOrNull()}", player.playerError)
+	}
+
+	/**
+	 * Plays to the end a second at a time, and has what is loading end after each. The player's clock does not wait for the
+	 * thread that loads, so a player that plays on can run out of what is loaded.
+	 */
+	fun playToTheEnd() {
+		for (position in 1_000 until player.duration step 1_000) {
+			play(player).untilPosition(/* mediaItemIndex= */ 0, position)
+			player.pause()
+			until { !player.isLoading }
+		}
+		player.play()
+		until { playback.last().getString("state") == "ended" }
 	}
 
 	private fun arguments() = JSONObject().put("player", 1)
