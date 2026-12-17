@@ -11,7 +11,7 @@ use std::ops::Range;
 use gpui_native_wire::NodeKind;
 
 use crate::elements::{RenderAnimation, SvgSource};
-use crate::native::{DrivenPaint, ListLayout, Overlay, TextInput};
+use crate::native::{DrivenPaint, ListLayout, LiveText, Overlay, TextInput};
 use crate::util::FluentBuilder;
 use crate::{
 	AnyView, App, Bounds, Context, ElementId, ImageSource, ImageStyle, InteractiveText,
@@ -137,6 +137,8 @@ pub(crate) enum NodeElement {
 	},
 	Text(StyledText),
 	InteractiveText(InteractiveText),
+	/// A text whose node shows the live text's text as it changes.
+	LiveText(LiveText),
 	/// A list of rows. `render` renders those of them that the host asks for.
 	List {
 		interactivity: Interactivity,
@@ -257,7 +259,7 @@ impl NodeElement {
 					NodeKind::Container
 				}
 			}
-			Self::Text(_) | Self::InteractiveText(_) => NodeKind::Text,
+			Self::Text(_) | Self::InteractiveText(_) | Self::LiveText(_) => NodeKind::Text,
 			Self::List { .. } => NodeKind::List,
 			Self::Img { .. } => NodeKind::Image,
 			Self::Svg { .. } => NodeKind::Svg,
@@ -279,7 +281,7 @@ impl NodeElement {
 			Self::TextInput(input) => input.interactivity.element_id.as_ref(),
 			Self::Overlay(overlay) => overlay.interactivity.element_id.as_ref(),
 			Self::InteractiveText(text) => Some(text.id()),
-			Self::Text(_) => None,
+			Self::Text(_) | Self::LiveText(_) => None,
 		}
 	}
 }

@@ -3,10 +3,11 @@
 //! - **Host & bridge:** the [`Host`] boundary, [`main`](macro@main), [`HostMethod`]/[`HostStream`]
 //!   calls to Kotlin, [`AppMethod`] callbacks from Kotlin, [`NativeView`] embeds, and `TestApp`
 //!   (with `test-support`).
-//! - **Elements & styling:** [`text_input`], [`overlay`], [`InlineImage`], [`InlineElement`],
-//!   [`ClippedElement`], [`StyledExt`] (blur, transforms, scrollbar colors), [`radial_gradient`],
-//!   [`AccessibleElement`], [`RippleElement`], [`TouchTargetElement`], [`FrameElement`] /
-//!   [`FrameHandle`], [`MeasuredElement`], and [`SafeAreaElement`] / [`KeyboardAvoidingElement`].
+//! - **Elements & styling:** [`text_input`], [`LiveText`], [`overlay`], [`InlineImage`],
+//!   [`InlineElement`], [`ClippedElement`], [`StyledExt`] (blur, transforms, scrollbar colors),
+//!   [`radial_gradient`], [`AccessibleElement`], [`RippleElement`], [`TouchTargetElement`],
+//!   [`FrameElement`] / [`FrameHandle`], [`MeasuredElement`], and [`SafeAreaElement`] /
+//!   [`KeyboardAvoidingElement`].
 //! - **Motion & gestures:** [`DrivenValue`], [`DrivenElement`], [`driven_canvas`] /
 //!   [`driven_canvas2`], [`TransitionElement`], [`Drag`], [`Pinch`], [`GestureElement`] (long press
 //!   and double tap), [`ScrollSnapElement`], [`ScrollHandleExt`], and [`BackHandlingElement`].
@@ -52,6 +53,7 @@ mod intents;
 mod keyboard;
 mod keys;
 mod list_element;
+mod live_text;
 mod measured_element;
 mod media_session;
 mod memory_trims;
@@ -164,6 +166,8 @@ pub use keyboard::KeyboardAvoidingElement;
 pub use keys::{KeyClaims, KeyId};
 pub(crate) use list_element::ListLayout;
 pub use list_element::{ListElement, ListStateExt, RefreshEvent, ReorderEvent};
+pub use live_text::LiveText;
+pub(crate) use live_text::TextBinding;
 pub use measured_element::MeasuredElement;
 pub use media_session::{MediaAction, MediaSession, PlaybackState};
 pub use memory_trims::{MemoryTrim, MemoryTrims};

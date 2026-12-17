@@ -7,6 +7,7 @@ mod tab_stops;
 mod values;
 
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::ops::Range;
 use std::{iter, mem, vec};
 
@@ -29,9 +30,9 @@ use crate::elements::{SvgSource, TextClicks};
 use crate::event_targets::{EventTarget, EventTargets};
 use crate::listeners::Listeners;
 use crate::native::{
-	Accessibility, DrivenValue, ElementBinding, FrameHandle, InputNode, ListLayout, NamedValues,
-	NodeBinding, Notification, Overlay as OverlayElement, RenderCause, TextInputState, Timing,
-	ViewRender,
+	Accessibility, DrivenValue, ElementBinding, FrameHandle, InputNode, ListLayout, LiveText,
+	NamedValues, NodeBinding, Notification, Overlay as OverlayElement, RenderCause, TextBinding,
+	TextInputState, Timing, ViewRender,
 };
 use crate::node_props::NodeProps;
 use crate::tab_order::TabOrder;
@@ -76,6 +77,8 @@ struct Nodes {
 	lists: Vec<NodeId>,
 	/// The nodes that are overlays.
 	overlays: Vec<NodeId>,
+	/// The nodes that show live texts.
+	live_texts: BTreeSet<NodeId>,
 }
 
 #[derive(Debug)]
@@ -99,6 +102,8 @@ struct Node {
 	image_load: Option<ImageLoad>,
 	/// Present on a text input once it shows a state.
 	input: Option<InputNode>,
+	/// Present on a text that shows a live text.
+	live_text: Option<TextBinding>,
 	/// Present on an overlay.
 	overlay: Option<Overlay>,
 	/// The handle that the element is focused by if it can be focused and tracks none.
@@ -282,6 +287,8 @@ enum Held {
 	Rows(RowCount, RenderRows),
 	/// The state of a text input, whose text the node is given.
 	Input(Entity<TextInputState>),
+	/// What a text keeps of the live text it shows, if it shows one.
+	Text(Option<TextBinding>),
 	/// An overlay's children, and the order and the handle that the overlay keeps once they are
 	/// placed.
 	Overlay {
@@ -462,6 +469,37 @@ impl Tree {
 	/// The driven values that the host has.
 	pub(crate) fn values_mut(&mut self) -> &mut HostValues {
 		&mut self.values
+	}
+
+	/// Whether a live text that a node shows changed since the node was given its text.
+	pub(crate) fn has_live_text_changes(&self, cx: &App) -> bool {
+		let mut bound = self.nodes.live_texts.iter();
+		bound.any(|&id| self.nodes.get(id).live_text().is_outdated(cx))
+	}
+
+	/// Gives each node the text of the live text it shows if that changed since the node was given
+	/// its text, and writes the op that does the same on the host.
+	pub(crate) fn write_live_texts(&mut self, writer: &mut BatchWriter, cx: &App) {
+		let Self {
+			nodes,
+			default_props,
+			..
+		} = self;
+		let Nodes {
+			slots, live_texts, ..
+		} = nodes;
+		for &id in &*live_texts {
+			let node = slots[slot_index(id)].as_mut();
+			let node = node.expect("a node that shows a live text is in the tree");
+			let Some(text) = node.live_text_mut().take_change(cx) else {
+				continue;
+			};
+			let props = node.props.clone().with_replaced_text(text);
+			if let Some(changes) = props.changes_from(&node.props, default_props) {
+				writer.set_props(id, changes);
+			}
+			node.props = props;
+		}
 	}
 
 	/// Records that the host has `node` scrolled by `scrolled`: its children are that far left
@@ -1025,6 +1063,7 @@ impl Commit<'_> {
 				let (element_id, styled, clicks) = interactive.into_parts();
 				self.reconcile_text(existing, Some(element_id), styled, clicks, text, around)
 			}
+			NodeElement::LiveText(live) => self.reconcile_live_text(existing, live, text, around),
 			NodeElement::List {
 				interactivity,
 				rows,
@@ -1100,8 +1139,8 @@ impl Commit<'_> {
 		}
 	}
 
-	/// Does what [`reconcile`](Self::reconcile) does for a text, which holds nothing, and is the
-	/// target of the taps on its ranges if `clicks` gives it any.
+	/// Does what [`reconcile`](Self::reconcile) does for a text, which holds no live text, and is
+	/// the target of the taps on its ranges if `clicks` gives it any.
 	fn reconcile_text<'update>(
 		&mut self, existing: Option<NodeId>, element_id: Option<ElementId>, styled: StyledText,
 		clicks: Option<TextClicks>, text: Cow<'update, InheritedText>, mut around: Around<'update>,
@@ -1135,10 +1174,25 @@ impl Commit<'_> {
 		}
 		Made {
 			id,
-			held: Held::Nothing,
+			held: Held::Text(None),
 			group: None,
 			text,
 			around,
+		}
+	}
+
+	/// Does what [`reconcile`](Self::reconcile) does for a text that shows `live`, which holds what
+	/// its node keeps of it.
+	fn reconcile_live_text<'update>(
+		&mut self, existing: Option<NodeId>, live: LiveText, text: Cow<'update, InheritedText>,
+		around: Around<'update>,
+	) -> Made<'update> {
+		let (binding, shown) = TextBinding::new(live, self.cx);
+		let styled = StyledText::new(shown);
+		let made = self.reconcile_text(existing, None, styled, None, text, around);
+		Made {
+			held: Held::Text(Some(binding)),
+			..made
 		}
 	}
 
@@ -1458,6 +1512,7 @@ impl Commit<'_> {
 				let node = &mut self.nodes.get_mut(id).input;
 				InputNode::reconcile(node, id, &state, self.writer, self.cx);
 			}
+			Held::Text(binding) => self.nodes.bind_text(id, binding),
 			Held::Overlay {
 				children,
 				order,
@@ -1672,6 +1727,7 @@ impl Commit<'_> {
 			canvas: (kind == NodeKind::Canvas).then(Canvas::default),
 			image_load: None,
 			input: None,
+			live_text: None,
 			overlay: None,
 			focus_handle: None,
 			group: None,
@@ -1848,6 +1904,18 @@ impl Node {
 			.expect("a node of the kind is a canvas")
 	}
 
+	fn live_text(&self) -> &TextBinding {
+		self.live_text
+			.as_ref()
+			.expect("a node is listed as showing a live text while it does")
+	}
+
+	fn live_text_mut(&mut self) -> &mut TextBinding {
+		self.live_text
+			.as_mut()
+			.expect("a node is listed as showing a live text while it does")
+	}
+
 	/// The view that the node has the place of, or else the id of the element it shows.
 	fn key(&self) -> Option<Key<'_>> {
 		match self.views.last() {
@@ -1907,7 +1975,20 @@ impl Nodes {
 		if node.kind == NodeKind::Overlay {
 			self.overlays.push(id);
 		}
+		if node.live_text.is_some() {
+			self.live_texts.insert(id);
+		}
 		self.slots[slot_index(id)] = Some(node);
+	}
+
+	/// Has the text `id` show the live text of `binding`, or none.
+	fn bind_text(&mut self, id: NodeId, binding: Option<TextBinding>) {
+		if binding.is_some() {
+			self.live_texts.insert(id);
+		} else {
+			self.live_texts.remove(&id);
+		}
+		self.get_mut(id).live_text = binding;
 	}
 
 	fn insert_slot(&mut self) -> NodeId {
@@ -1943,6 +2024,9 @@ impl Nodes {
 			}
 			if node.list.is_some() {
 				self.lists.retain(|&list| list != id);
+			}
+			if node.live_text.is_some() {
+				self.live_texts.remove(&id);
 			}
 			removed.extend(node.inside());
 		}

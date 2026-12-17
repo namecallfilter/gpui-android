@@ -94,6 +94,10 @@ name = "list_states"
 required-features = ["test-support"]
 
 [[test]]
+name = "live_texts"
+required-features = ["test-support"]
+
+[[test]]
 name = "list_scroll"
 required-features = ["test-support"]
 
