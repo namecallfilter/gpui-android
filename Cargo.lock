@@ -792,7 +792,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-native"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "gpui-native-components",
  "gpui-native-core",
@@ -800,7 +800,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-native-cli"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "gpui-native",
@@ -809,7 +809,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-native-components"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "futures-channel",
  "gpui-native-core",
@@ -820,7 +820,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-native-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "android_logger",
  "anyhow",
@@ -855,7 +855,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-native-layout"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "gpui-native-wire",
  "taffy",
@@ -864,11 +864,11 @@ dependencies = [
 
 [[package]]
 name = "gpui-native-macros"
-version = "0.3.0"
+version = "0.4.0"
 
 [[package]]
 name = "gpui-native-preview"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "fixture_counter",
  "gpui-native-core",
@@ -879,7 +879,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-native-video"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "gpui-native-core",
  "gpui-native-wire",
@@ -888,7 +888,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-native-webview"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "gpui-native-core",
  "gpui-native-wire",
@@ -898,7 +898,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-native-wire"
-version = "0.3.0"
+version = "0.4.0"
 
 [[package]]
 name = "gpui_derive_refineable"
