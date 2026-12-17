@@ -900,6 +900,14 @@ impl NodeProps {
 		self
 	}
 
+	/// These props with `text` in place of their text, for a text node in one style with no
+	/// clickable ranges or images, whose props a text of any length leaves the same but for the
+	/// text, as a [`LiveText`](crate::native::LiveText)'s are.
+	pub(crate) fn with_replaced_text(mut self, text: SharedString) -> Self {
+		self.text.text = text;
+		self
+	}
+
 	/// These props for a text input that `input` describes, whose state has `text` and whose text
 	/// is in `style`. The input's text itself reaches the host by `SetText`, and only its runs by
 	/// these props.

@@ -942,11 +942,11 @@ impl Presentation {
 	}
 
 	/// Renders the views that are out of date if the window was invalidated or focus changed, and
-	/// returns the batch that takes a host from `base` to what was rendered, scrolls what a
-	/// handle was asked to, moves focus, gives the system bars the icons the app gave them, and
-	/// finishes the Activity if the app asked to, unless the host has just attached: the Activity
-	/// that the app asked to finish is then gone. Returns `None` if the host already shows all of
-	/// it.
+	/// returns the batch that takes a host from `base` to what was rendered, with the texts of the
+	/// live texts its nodes show as they now are, scrolls what a handle was asked to, moves focus,
+	/// gives the system bars the icons the app gave them, and finishes the Activity if the app
+	/// asked to, unless the host has just attached: the Activity that the app asked to finish is
+	/// then gone. Returns `None` if the host already shows all of it.
 	///
 	/// The batch focuses the view of the element that tracks the focused handle when the app
 	/// moved focus, when that element has a view the host has not focused, and when the host has
@@ -976,6 +976,7 @@ impl Presentation {
 			&& !tree.has_scroll_requests()
 			&& !tree.has_refreshes_to_answer()
 			&& !tree.values_mut().has_changes(cx)
+			&& !tree.has_live_text_changes(cx)
 			&& !window.focus.has_request()
 			&& !window.finishing_activity
 			&& !window.system_bars.changed()
@@ -1010,6 +1011,7 @@ impl Presentation {
 			state.notified.clear();
 			state.render_state = RenderState::UpToDate;
 		}
+		tree.write_live_texts(&mut writer, cx);
 		window.frames.batched();
 		if base == Base::Nothing {
 			// The ops so far change a tree this host does not have. The ops that build the tree
