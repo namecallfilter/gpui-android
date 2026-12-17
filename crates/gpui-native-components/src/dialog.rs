@@ -158,7 +158,8 @@ impl AlertDialog {
 	}
 
 	/// The text which presents the details regarding the dialog's purpose. Text in it is in the
-	/// dialog's text color and type style.
+	/// dialog's text color and type style. It is as wide as its content, but no wider than the
+	/// dialog inside its padding.
 	pub fn text(mut self, text: impl IntoElement) -> Self {
 		self.text = Some(text.into_any_element());
 		self
@@ -198,6 +199,7 @@ impl RenderOnce for AlertDialog {
 		});
 		let text = self.text.map(|text| {
 			aligned(div(), AlignSelf::Start)
+				.max_w_full()
 				.min_h(px(0.))
 				.overflow_hidden()
 				.mb(px(TEXT_SPACE))

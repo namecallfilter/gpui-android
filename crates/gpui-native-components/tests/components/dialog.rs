@@ -5,10 +5,10 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use gpui::native::{Environment, NodeId, TestApp};
+use gpui::native::{Environment, NodeId, TestApp, TextInputState};
 use gpui::prelude::*;
-use gpui::{AnyElement, App, Div, Edges, div, px, size, svg};
-use gpui_native_components::{AlertDialog, BasicAlertDialog, DismissRequest};
+use gpui::{AnyElement, App, Div, Edges, Entity, div, px, size, svg};
+use gpui_native_components::{AlertDialog, BasicAlertDialog, DismissRequest, TextField};
 use gpui_native_wire::{DefiniteLength, Length, Overflow, Prop, Rgba, Sides};
 
 use crate::support::{self, Icons, frames_in};
@@ -272,6 +272,28 @@ fn buttons_that_do_not_fit_side_by_side_wrap_with_the_confirm_button_on_top() {
 		[0., 0., 272., 80.],
 		[72., 0., 200., 40.],
 		[92., 40., 180., 40.],
+	]);
+}
+
+#[test]
+fn a_text_field_in_the_text_fits_across_a_phone_s_dialog() {
+	let phone = window(360.);
+	let mut app = TestApp::new();
+	app.environment_changed(phone.clone());
+	let state: Entity<TextInputState> = app.update(|cx| cx.new(TextInputState::new));
+	support::open(&mut app, move || {
+		AlertDialog::new(|_, _, _| {}, button(60.))
+			.text(TextField::outlined("name", &state).label("Name"))
+			.into_any_element()
+	});
+	let frames = frames_in(&support::batch(&mut app), 50., &phone);
+	// The dialog is the preferred dialog width, 320 dp, which leaves 272 dp between its 24 dp
+	// paddings. The dialog, its container, the text's box and the field.
+	assert_eq!(frames[1..5], [
+		[20., 312., 320., 176.],
+		[0., 0., 320., 176.],
+		[24., 24., 272., 64.],
+		[0., 0., 272., 64.],
 	]);
 }
 
