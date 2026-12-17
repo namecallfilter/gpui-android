@@ -31,7 +31,7 @@ use gpui::{
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
 use crate::{ColorScheme, MotionScheme, Theme, TypeStyleExt, Typography};
 
-const MIN_WIDTH: f32 = 280.;
+const DEFAULT_WIDTH: f32 = 280.;
 const MIN_HEIGHT: f32 = 56.;
 const TEXT_FIELD_PADDING: f32 = 16.;
 const WITH_LABEL_VERTICAL_PADDING: f32 = 8.;
@@ -57,11 +57,13 @@ const TEXT_SELECTION_BACKGROUND_OPACITY: f32 = 0.4;
 /// filled field, and in a gap in the outline along the top of an outlined one. It moves and
 /// changes color with the theme's motion as the field takes or loses focus or text.
 ///
-/// A text field takes up a box at least 280 dp wide and 48 dp tall. Its container fills the box's
-/// width, is at least 56 dp tall and grows with the text, and its supporting text is under it. An
-/// outlined field with a label has half a line of `body_small` above its container, which its
-/// minimized label reaches into. The style the app gives the text field is the box's, as
-/// [the crate's docs](crate) say.
+/// A text field takes up a box at least 48 dp wide and tall, which is 280 dp wide unless its parent
+/// or the app's style sizes it, so that it fits a narrower parent that stretches it across, such
+/// as an [`AlertDialog`](crate::AlertDialog)'s text on a phone, or a row that is short of room.
+/// Its container fills the box's width, is at least 56 dp tall and grows with the text, and its
+/// supporting text is under it. An outlined field with a label has half a line of `body_small`
+/// above its container, which its minimized label reaches into. The style the app gives the text
+/// field is the box's, as [the crate's docs](crate) say.
 ///
 /// An icon is any element, centered over the input in a box 48 dp wide. A text in an icon's place
 /// is in Material's icon color, and an `svg` is in its own text color, as GPUI's are.
@@ -367,11 +369,12 @@ impl RenderOnce for TextField {
 				.accessibility(Accessibility::hidden)
 				.child(text)
 		});
-		interactive_box(&self.style, MIN_WIDTH, window).child(
+		interactive_box(&self.style, MINIMUM_INTERACTIVE_SIZE, window).child(
 			div()
 				.flex()
 				.flex_col()
 				.flex_grow_1()
+				.w(px(DEFAULT_WIDTH))
 				.min_w(px(0.))
 				.pt(placement.above)
 				.child(container)

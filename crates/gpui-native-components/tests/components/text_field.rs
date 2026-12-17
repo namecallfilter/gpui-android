@@ -2,15 +2,16 @@
 //! multi-line one's top padding, between its icons. It is minimized into the line under a filled
 //! field's top padding, and onto an outlined field's top edge at the start of its padding, where a
 //! gap in the outline as wide as the minimized label is open from the first frame. A disabled field
-//! is drawn disabled even when it is in error. An icon that comes in takes a node of its own.
+//! is drawn disabled even when it is in error. An icon that comes in takes a node of its own. A
+//! field is 280 dp wide unless its parent or its own width sizes it.
 
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use gpui::native::{Environment, NodeId, TestApp, TextInputState};
+use gpui::native::{AccessibleElement, Environment, NodeId, TestApp, TextInputState};
 use gpui::prelude::*;
-use gpui::{Entity, div};
+use gpui::{Div, Entity, div, px, size};
 use gpui_native_components::TextField;
 use gpui_native_layout::{LayoutTree, Size};
 use gpui_native_wire::{Batch, DefiniteLength, Length, Prop, Rgba};
@@ -141,6 +142,53 @@ fn moves_gap(props: &[Prop<'_>]) -> bool {
 	props.iter().any(|prop| {
 		matches!(prop, Prop::Transitions(transitions) if format!("{transitions:?}").contains("BorderGapLength"))
 	})
+}
+
+/// How wide `parent`, on a screen 360 dp wide, lays out the outlined field that `field` makes.
+fn laid_out_width(parent: fn() -> Div, field: fn(TextField) -> TextField) -> f32 {
+	let mut app = TestApp::new();
+	let state: Entity<TextInputState> = app.update(|cx| cx.new(TextInputState::new));
+	support::open(&mut app, move || {
+		parent()
+			.test_tag("parent")
+			.child(field(TextField::outlined("name", &state).label("Name")))
+			.into_any_element()
+	});
+	let batches = [support::batch(&mut app)];
+	let parent = support::tagged(&batches, "parent");
+	let batch = Batch::parse(&batches[0]).expect("the engine writes well-formed batches");
+	let [field] = support::children(batch.ops())[&parent][..] else {
+		panic!("the parent holds only the field");
+	};
+	let screen = Environment {
+		viewport_size: size(px(360.), px(800.)),
+		..Environment::default()
+	};
+	support::window_frames(&batches, 50., &screen)[&field][2]
+}
+
+#[test]
+fn a_field_is_280_dp_wide_unless_its_parent_or_its_own_width_sizes_it() {
+	let at_own_width = || div().flex().flex_col().items_start();
+	assert_eq!(laid_out_width(at_own_width, |field| field), 280.);
+	assert_eq!(
+		laid_out_width(|| div().flex().flex_col().w(px(200.)), |field| field),
+		200.,
+		"a narrower column stretches it across"
+	);
+	assert_eq!(
+		laid_out_width(|| div().flex().w(px(200.)), |field| field),
+		200.,
+		"a narrower row shrinks it"
+	);
+	assert_eq!(
+		laid_out_width(at_own_width, |field| field.w(px(200.))),
+		200.
+	);
+	assert_eq!(
+		laid_out_width(at_own_width, |field| field.w(px(320.))),
+		320.
+	);
 }
 
 #[test]
