@@ -3,16 +3,17 @@
 //! session controls, keep-screen-on, picture-in-picture, replacing the player instance, a player
 //! that cannot read its video, and an HLS stream with two qualities and timed metadata.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::native::{
-	AppExt, HostCall, HostItems, MediaAction, MediaSession, PlaybackState, SafeAreaElement,
-	native_view,
+	AppExt, HostCall, HostItems, MeasuredElement, MediaAction, MediaSession, PictureInPicture,
+	PlaybackState, SafeAreaElement, native_view,
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, ClickEvent, FocusHandle, Result, SharedString, Task, Window, WindowHandle,
-	WindowOptions, div, px, rgb, white,
+	App, Application, Bounds, ClickEvent, FocusHandle, Image, ImageFormat, Pixels, Result,
+	SharedString, Task, Window, WindowHandle, WindowOptions, div, px, rgb, white,
 };
 use gpui_native_video::{
 	Buffering, Id3Frame, Media, Playback, PlaybackState as PlayerState, Player, TimedMetadata,
@@ -35,6 +36,8 @@ pub const SMALL: f32 = 200.;
 /// The padding that frames the video, in dp.
 pub const FRAME: f32 = 8.;
 const RATIO: f32 = 16. / 9.;
+/// The media session's artwork, 16 by 9 pixels of one color, which the app has in memory.
+const ARTWORK: &[u8] = include_bytes!("artwork.png");
 /// Where in the video a player that the app opens again starts.
 pub const REOPENED_AT: Duration = Duration::from_secs(1);
 const VIDEO: Media<'static> = Media {
@@ -86,6 +89,8 @@ struct Controls {
 	segment: SharedString,
 	in_picture_in_picture: bool,
 	pops_out_on_leaving: bool,
+	/// Where the video and its frame are in the window, once the host has laid them out.
+	video_bounds: Option<Bounds<Pixels>>,
 	_followed: [Task<()>; 2],
 }
 
@@ -95,6 +100,7 @@ pub struct Video {
 	poster: bool,
 	framed: bool,
 	caption: FocusHandle,
+	artwork: Arc<Image>,
 	controls: Controls,
 }
 
@@ -108,6 +114,7 @@ impl Video {
 			poster: false,
 			framed: false,
 			caption: cx.focus_handle(),
+			artwork: Arc::new(Image::from_bytes(ImageFormat::Png, ARTWORK.to_vec())),
 			controls: Controls {
 				opened,
 				playing: false,
@@ -116,6 +123,7 @@ impl Video {
 				segment: SharedString::default(),
 				in_picture_in_picture: false,
 				pops_out_on_leaving: false,
+				video_bounds: None,
 				_followed: [
 					follow(cx, picture_in_picture, |video, shown, _| {
 						video.controls.in_picture_in_picture = shown;
@@ -149,6 +157,7 @@ impl Video {
 		cx.set_media_session(Some(&MediaSession {
 			title: "Quadrants".into(),
 			artist: "gpui-native".into(),
+			artwork: Some(Arc::clone(&self.artwork).into()),
 			duration: playback.duration,
 			state: if playback.playing {
 				PlaybackState::Playing
@@ -222,9 +231,16 @@ impl Video {
 			.child(self.controls.segment.clone())
 	}
 
+	fn picture_in_picture(&self) -> PictureInPicture {
+		PictureInPicture {
+			aspect_ratio: RATIO,
+			source_rect_hint: self.controls.video_bounds,
+		}
+	}
+
 	fn pop_out_on_leaving(&self, cx: &App) {
 		let pops_out = self.controls.playing && self.controls.pops_out_on_leaving;
-		cx.set_picture_in_picture_on_leave(pops_out.then_some(RATIO));
+		cx.set_picture_in_picture_on_leave(pops_out.then(|| self.picture_in_picture()));
 	}
 
 	fn player_buttons(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -245,9 +261,9 @@ impl Video {
 					tell(cx, player.set_playing(cx, !video.controls.playing));
 				},
 			))
-			.child(button(cx, "pop-out", "Pop out", |_, cx| {
+			.child(button(cx, "pop-out", "Pop out", |video, cx| {
 				cx.foreground_executor()
-					.spawn(cx.enter_picture_in_picture(RATIO))
+					.spawn(cx.enter_picture_in_picture(video.picture_in_picture()))
 					.detach_and_log_err(cx);
 			}))
 			.child(button(
@@ -299,10 +315,17 @@ impl Render for Video {
 		};
 		if self.controls.in_picture_in_picture {
 			// The video is where it is in the tree on the whole screen, which keeps its Android view.
-			return div().size_full().child(div().child(video.w_full()));
+			return div()
+				.size_full()
+				.child(div().id("video").child(video.w_full()));
 		}
 		let video = video.w(px(if self.large { LARGE } else { SMALL }));
 		let frame = px(if self.framed { FRAME } else { 0. });
+		// The root is the whole window, so where its child is in it is where it is in the window.
+		let laid_out = cx.listener(|video: &mut Self, bounds: &Bounds<Pixels>, _, cx| {
+			video.controls.video_bounds = Some(*bounds);
+			video.pop_out_on_leaving(cx);
+		});
 		div()
 			.flex()
 			.flex_col()
@@ -317,7 +340,12 @@ impl Render for Video {
 			// that a change of padding alone lays the video's view out again, so nothing else may: the
 			// video is in a block, which does not measure a view whose size its style decides, and always
 			// has its background, as a view's first background asks for a layout.
-			.child(div().child(video.p(frame).bg(white())))
+			.child(
+				div()
+					.id("video")
+					.on_layout(laid_out)
+					.child(video.p(frame).bg(white())),
+			)
 			.child(
 				div()
 					.flex()

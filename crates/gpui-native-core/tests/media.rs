@@ -4,12 +4,14 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
-use gpui::App;
 use gpui::native::{
-	AppExt, HostEvent, HostRequest, MediaAction, MediaSession, PlaybackState, TestApp,
+	AppExt, HostEvent, HostRequest, MediaAction, MediaSession, PictureInPicture, PlaybackState,
+	TestApp,
 };
+use gpui::{App, Bounds, Image, ImageFormat, point, px, size};
 
 /// What `ask` asks the host for, by name and with its arguments.
 fn asked(ask: impl FnOnce(&App)) -> Vec<(&'static str, String)> {
@@ -35,19 +37,23 @@ fn asked(ask: impl FnOnce(&App)) -> Vec<(&'static str, String)> {
 fn the_host_is_asked_to_enter_picture_in_picture_on_leaving_or_not() {
 	assert_eq!(
 		asked(|cx| {
-			cx.set_picture_in_picture_on_leave(Some(1.5));
+			cx.set_picture_in_picture_on_leave(Some(PictureInPicture {
+				aspect_ratio: 1.5,
+				source_rect_hint: Some(Bounds::new(
+					point(px(16.), px(24.)),
+					size(px(320.), px(180.)),
+				)),
+			}));
 			cx.set_picture_in_picture_on_leave(None);
 		}),
 		[
-			(
-				"gpui.set_picture_in_picture_on_leave",
-				r#"{"aspect_ratio":1.5}"#.to_owned()
+			concat!(
+				r#"{"picture":{"aspect_ratio":1.5,"source_rect_hint":"#,
+				r#"{"origin":{"x":16.0,"y":24.0},"size":{"width":320.0,"height":180.0}}}}"#
 			),
-			(
-				"gpui.set_picture_in_picture_on_leave",
-				r#"{"aspect_ratio":null}"#.to_owned()
-			),
+			r#"{"picture":null}"#,
 		]
+		.map(|arguments| { ("gpui.set_picture_in_picture_on_leave", arguments.to_owned(),) })
 	);
 }
 
@@ -72,7 +78,10 @@ fn entering_picture_in_picture_returns_whether_android_took_the_app_there() {
 	else {
 		panic!("the host is asked for picture-in-picture, not {requests:?}");
 	};
-	assert_eq!(arguments, r#"{"aspect_ratio":1.5}"#);
+	assert_eq!(
+		arguments,
+		r#"{"picture":{"aspect_ratio":1.5,"source_rect_hint":null}}"#
+	);
 
 	app.send(HostEvent::Reply {
 		request: *request,
@@ -87,6 +96,7 @@ fn the_host_is_told_of_the_media_that_plays_and_of_its_end() {
 	let film = MediaSession {
 		title: "Film".into(),
 		artist: "Studio".into(),
+		artwork: Some("https://example.com/film.png".into()),
 		duration: Some(Duration::from_secs(90)),
 		state: PlaybackState::Playing,
 		position: Duration::from_millis(1_500),
@@ -98,23 +108,71 @@ fn the_host_is_told_of_the_media_that_plays_and_of_its_end() {
 		asked(|cx| {
 			cx.set_media_session(Some(&film));
 			cx.set_media_session(Some(&MediaSession::default()));
+			cx.set_media_session(Some(&MediaSession {
+				artwork: Some("embedded.png".into()),
+				..MediaSession::default()
+			}));
 			cx.set_media_session(None);
 		}),
 		[
 			concat!(
 				r#"{"session":{"title":"Film","artist":"Studio","duration":{"secs":90,"nanos":0},"#,
 				r#""state":"playing","position":{"secs":1,"nanos":500000000},"speed":2.0,"#,
-				r#""has_next":true,"has_previous":false}}"#
+				r#""has_next":true,"has_previous":false},"artwork":"https://example.com/film.png"}"#
 			),
 			concat!(
 				r#"{"session":{"title":"","artist":"","duration":null,"#,
 				r#""state":"paused","position":{"secs":0,"nanos":0},"speed":1.0,"#,
-				r#""has_next":false,"has_previous":false}}"#
+				r#""has_next":false,"has_previous":false},"artwork":null}"#
 			),
-			r#"{"session":null}"#,
+			concat!(
+				r#"{"session":{"title":"","artist":"","duration":null,"#,
+				r#""state":"paused","position":{"secs":0,"nanos":0},"speed":1.0,"#,
+				r#""has_next":false,"has_previous":false},"artwork":null}"#
+			),
+			r#"{"session":null,"artwork":null}"#,
 		]
 		.map(|arguments| ("gpui.set_media_session", arguments.to_owned()))
 	);
+}
+
+#[test]
+fn artwork_in_memory_is_held_for_the_host_until_it_has_been_told_of_it() {
+	let cover = Arc::new(Image::from_bytes(ImageFormat::Png, b"a cover".to_vec()));
+	let held = Arc::downgrade(&cover);
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		cx.set_media_session(Some(&MediaSession {
+			artwork: Some(cover.into()),
+			..MediaSession::default()
+		}));
+	});
+	let requests = app.take_host_requests();
+	let [
+		HostRequest::Call {
+			request,
+			name: "gpui.set_media_session",
+			arguments,
+		},
+	] = &requests[..]
+	else {
+		panic!("the host is told of the session, not {requests:?}");
+	};
+	assert!(
+		arguments.contains(r#""artwork":"gpui-image:encoded/"#),
+		"{arguments}"
+	);
+	assert!(
+		held.strong_count() > 0,
+		"the host reads it while it is told"
+	);
+
+	app.send(HostEvent::Reply {
+		request: *request,
+		value: "null".to_owned(),
+	});
+
+	assert_eq!(held.strong_count(), 0, "the host has read it");
 }
 
 #[test]

@@ -427,9 +427,11 @@ impl Session {
 			return;
 		};
 		let episode = current.episode.episode();
+		let show = current.episode.show();
 		cx.set_media_session(Some(&MediaSession {
 			title: episode.title.into(),
-			artist: current.episode.show().title.into(),
+			artist: show.title.into(),
+			artwork: Some(show.cover().into()),
 			duration: current.duration(),
 			state: if self.is_playing() {
 				PlaybackState::Playing
@@ -450,7 +452,7 @@ impl Session {
 				.is_some_and(|episode| episode.show().format == Format::Video);
 		cx.set_keep_screen_on(video_plays);
 		cx.set_picture_in_picture_on_leave(
-			(video_plays && self.picture_in_picture_on_leave).then_some(VIDEO_RATIO),
+			(video_plays && self.picture_in_picture_on_leave).then_some(VIDEO_RATIO.into()),
 		);
 	}
 }
