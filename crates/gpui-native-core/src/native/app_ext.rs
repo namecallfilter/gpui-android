@@ -8,17 +8,18 @@ use crate::native::media_session::{MediaAction, MediaActions, MediaSession, SetM
 use crate::native::picture_in_picture::{
 	EnterPictureInPicture, PictureInPicture, PictureInPictureChanges, SetPictureInPictureOnLeave,
 };
+use crate::native::selection::Selection;
 use crate::native::system_method::{
 	HapticFeedback, OpenCustomTab, PerformHapticFeedback, PrefetchImage, ShowToast, ToastDuration,
 };
 use crate::native::window_controls::{ScreenOrientation, SetKeepScreenOn, SetScreenOrientation};
 use crate::native::{AppMethod, HostCall, HostItems, HostMethod, HostStream, ViewRender};
-use crate::{App, ImageSource, Task, TaskExt as _};
+use crate::{App, Entity, ImageSource, Subscription, Task, TaskExt as _};
 
 /// What this engine adds to [`App`]: calls to and from its own Android code, Custom Tabs, haptic feedback,
 /// toasts, images that are loaded ahead, whether the screen stays on and which way up it is,
-/// picture-in-picture, the media session, the files behind `content` URIs, and which views the window
-/// rendered and why.
+/// picture-in-picture, the media session, the files behind `content` URIs, which views the window
+/// rendered and why, and observers of a part of an entity.
 pub trait AppExt: Sealed {
 	/// Calls `method` on Android's main thread, once the turn that this is called in ends. The
 	/// methods that an app calls are started in the order it called them.
@@ -198,6 +199,22 @@ pub trait AppExt: Sealed {
 	/// build names its nodes until the app says otherwise, and a release build and a `TestApp` do
 	/// not.
 	fn name_nodes(&mut self, name: bool);
+
+	/// Observe the part of `entity` that `select` takes from it: at each notify of `entity`, as
+	/// [`App::observe`] is, `on_change` is called with the part if it differs from what `select`
+	/// took the time before. Returns a subscription and persists until the subscription is
+	/// dropped.
+	///
+	/// The part is first taken now, so `on_change` is not called for it. The notifies of a turn are
+	/// told of once, after it, so a turn that changes the part and changes it back calls nothing.
+	///
+	/// # Panics
+	///
+	/// Panics if `entity` is being updated.
+	fn observe_selected<W: 'static, S: PartialEq + 'static>(
+		&mut self, entity: &Entity<W>, select: impl Fn(&W, &App) -> S + 'static,
+		on_change: impl FnMut(Entity<W>, &S, &mut App) + 'static,
+	) -> Subscription;
 }
 
 impl Sealed for App {}
@@ -305,5 +322,17 @@ impl AppExt for App {
 
 	fn name_nodes(&mut self, name: bool) {
 		self.debugging.name_nodes = name;
+	}
+
+	fn observe_selected<W: 'static, S: PartialEq + 'static>(
+		&mut self, entity: &Entity<W>, select: impl Fn(&W, &App) -> S + 'static,
+		mut on_change: impl FnMut(Entity<W>, &S, &mut App) + 'static,
+	) -> Subscription {
+		let mut selection = Selection::new(entity, select, self);
+		self.observe(entity, move |entity, cx| {
+			if let Some(selected) = selection.changed(&entity, cx) {
+				on_change(entity, selected, cx);
+			}
+		})
 	}
 }

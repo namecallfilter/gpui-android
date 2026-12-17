@@ -1,10 +1,11 @@
 //! What a desktop window has none of: hearing when the Activity that shows the window is resumed and
 //! paused, started and stopped, and when the user's locales change.
 
+use super::selection::Selection;
 use crate::element::seal::Sealed;
 use crate::focus::ActivationObserver;
 use crate::subscription::SubscriberSet;
-use crate::{Context, Subscription, Window};
+use crate::{App, Context, Entity, Subscription, Window};
 
 /// Where the Activity that shows the window is in its lifecycle, as the host last said, from the
 /// least to the most in front of the user. A window that no Activity shows is stopped.
@@ -28,7 +29,8 @@ impl ActivityState {
 	}
 }
 
-/// What this engine adds to [`Context`]: the Activity that shows the window and the user's locales.
+/// What this engine adds to [`Context`]: the Activity that shows the window, the user's locales, and
+/// observers of a part of an entity.
 pub trait ContextExt<T>: Sealed {
 	/// Register a callback to be invoked when the Activity that shows the window is resumed or
 	/// paused, which [`WindowExt::is_activity_resumed`](super::WindowExt::is_activity_resumed)
@@ -62,6 +64,78 @@ pub trait ContextExt<T>: Sealed {
 		&self, window: &mut Window,
 		callback: impl FnMut(&mut T, &mut Window, &mut Context<T>) + 'static,
 	) -> Subscription;
+
+	/// Observe the part of `entity` that `select` takes from it: at each notify of `entity`, as
+	/// [`Context::observe`] is, `on_change` is called with the part if it differs from what
+	/// `select` took the time before. Returns a subscription and persists until the subscription
+	/// is dropped or this entity is released.
+	///
+	/// The part is first taken now, so `on_change` is not called for it. The notifies of a turn are
+	/// told of once, after it, so a turn that changes the part and changes it back calls nothing.
+	///
+	/// A view whose render reads `entity` is rendered again at each notify of it, so a view that
+	/// is to be rendered only for the part keeps the part in its own state and notifies itself
+	/// from `on_change`.
+	///
+	/// # Panics
+	///
+	/// Panics if `entity` is being updated.
+	///
+	/// # Examples
+	///
+	/// ```
+	/// use gpui::native::ContextExt;
+	/// use gpui::prelude::*;
+	/// use gpui::{App, Entity, SharedString, Subscription, Window, div};
+	///
+	/// struct Inbox {
+	/// 	unread: usize,
+	/// 	messages: Vec<SharedString>,
+	/// }
+	///
+	/// /// Shows how many messages are unread, and is not rendered for a change to the messages
+	/// /// that leaves that as it was.
+	/// struct UnreadBadge {
+	/// 	unread: usize,
+	/// 	_inbox: Subscription,
+	/// }
+	///
+	/// impl UnreadBadge {
+	/// 	fn new(inbox: &Entity<Inbox>, cx: &mut Context<Self>) -> Self {
+	/// 		let unread = |inbox: &Inbox, _: &App| inbox.unread;
+	/// 		Self {
+	/// 			unread: inbox.read(cx).unread,
+	/// 			_inbox: cx.observe_selected(inbox, unread, |badge, _, unread, cx| {
+	/// 				badge.unread = *unread;
+	/// 				cx.notify();
+	/// 			}),
+	/// 		}
+	/// 	}
+	/// }
+	///
+	/// impl Render for UnreadBadge {
+	/// 	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+	/// 		div().child(self.unread.to_string())
+	/// 	}
+	/// }
+	/// ```
+	fn observe_selected<W: 'static, S: PartialEq + 'static>(
+		&mut self, entity: &Entity<W>, select: impl Fn(&W, &App) -> S + 'static,
+		on_change: impl FnMut(&mut T, Entity<W>, &S, &mut Context<T>) + 'static,
+	) -> Subscription;
+
+	/// Observe the part of `entity` that `select` takes from it, as
+	/// [`observe_selected`](Self::observe_selected) does, with `on_change` given `window` as
+	/// [`Context::observe_in`] gives it.
+	///
+	/// # Panics
+	///
+	/// Panics if `entity` is being updated.
+	fn observe_selected_in<W: 'static, S: PartialEq + 'static>(
+		&mut self, entity: &Entity<W>, window: &mut Window,
+		select: impl Fn(&W, &App) -> S + 'static,
+		on_change: impl FnMut(&mut T, Entity<W>, &S, &mut Window, &mut Context<T>) + 'static,
+	) -> Subscription;
 }
 
 impl<T> Sealed for Context<'_, T> {}
@@ -86,6 +160,31 @@ impl<T: 'static> ContextExt<T> for Context<'_, T> {
 		callback: impl FnMut(&mut T, &mut Window, &mut Context<T>) + 'static,
 	) -> Subscription {
 		observe(self, &window.locale_observers, callback)
+	}
+
+	fn observe_selected<W: 'static, S: PartialEq + 'static>(
+		&mut self, entity: &Entity<W>, select: impl Fn(&W, &App) -> S + 'static,
+		mut on_change: impl FnMut(&mut T, Entity<W>, &S, &mut Context<T>) + 'static,
+	) -> Subscription {
+		let mut selection = Selection::new(entity, select, self);
+		self.observe(entity, move |this, entity, cx| {
+			if let Some(selected) = selection.changed(&entity, cx) {
+				on_change(this, entity, selected, cx);
+			}
+		})
+	}
+
+	fn observe_selected_in<W: 'static, S: PartialEq + 'static>(
+		&mut self, entity: &Entity<W>, window: &mut Window,
+		select: impl Fn(&W, &App) -> S + 'static,
+		mut on_change: impl FnMut(&mut T, Entity<W>, &S, &mut Window, &mut Context<T>) + 'static,
+	) -> Subscription {
+		let mut selection = Selection::new(entity, select, self);
+		self.observe_in(entity, window, move |this, entity, window, cx| {
+			if let Some(selected) = selection.changed(&entity, cx) {
+				on_change(this, entity, selected, window, cx);
+			}
+		})
 	}
 }
 

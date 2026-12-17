@@ -42,6 +42,10 @@ name = "window_observers"
 required-features = ["test-support"]
 
 [[test]]
+name = "selected_observers"
+required-features = ["test-support"]
+
+[[test]]
 name = "async"
 required-features = ["test-support"]
 
