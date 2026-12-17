@@ -79,6 +79,10 @@ impl Look {
 		self.displayed && !self.hidden
 	}
 
+	pub(crate) fn text(&self) -> &str {
+		&self.text
+	}
+
 	/// The lines that the text is broken into: one for each of its own, each broken again where
 	/// a word would pass `wrap_width` if the text wraps and that is given. A word longer than
 	/// that has a line of its own.

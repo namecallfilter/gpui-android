@@ -1,51 +1,96 @@
-//! Shows a gpui-native app's screen on a desktop, without Android: the app runs in a
-//! [`TestApp`], and [`Preview::svg`] draws what it sent its host as an SVG document, which a
-//! browser opens and a test can compare.
+//! Shows a gpui-native app's screen on a desktop, without Android, and acts on it as a user does:
+//! the app runs in a [`TestApp`], [`Preview::svg`] draws what it sent its host as an SVG document,
+//! which a browser opens and a test can compare, and [`Preview::png`] as a PNG image.
+//! [`Preview::tree`] gives the nodes that the screen shows, where they are and what they are to the
+//! user, and [`Preview::tap`] and the methods beside it act on them, with the events a host would
+//! send.
 //!
 //! The screen is laid out by the layout that the host runs, at one device pixel to the dp. Each
-//! node's background, border, corners, opacity and text are drawn, and a node that is hidden or
-//! not displayed is not. Text is measured with an average width for each character, so its lines
-//! can break elsewhere than on a device, and it is drawn at the start of each line, upright, plain
-//! and whole, in a sans-serif font. Images, SVGs, canvases, native views, list rows, overlays,
-//! shadows, gradients, transforms and the runs of a text are not drawn, and a prop that a driven
+//! node's background, border, corners, opacity and text are drawn, as is a text input's text, and
+//! a node that is hidden or not displayed is not. Overlays are drawn above the window's content,
+//! the one mounted last on top, with their children where their layout puts them: an anchored
+//! one's are not moved against the node it is anchored to. Text is measured with an average width
+//! for each character, so its lines can break elsewhere than on a device, and it is drawn at the
+//! start of each line, upright, plain and whole, in a sans-serif font, which is Roboto in a PNG.
+//! Images, SVGs, canvases, native views, list rows, shadows, gradients, transforms, the hint of a
+//! text input and the runs of a text are not drawn, nothing is scrolled, and a prop that a driven
 //! value moves keeps the value it was set to.
+//!
+//! A tap reaches what it would on a device that showed the screen as it is drawn, though a small
+//! node's touch target is not widened as a device widens it.
 //!
 //! ```
 //! use gpui::prelude::*;
 //! use gpui::{Window, WindowOptions, div, rgb};
 //! use gpui_native_preview::Preview;
 //!
-//! struct Screen;
+//! struct Counter {
+//! 	count: u32,
+//! }
 //!
-//! impl Render for Screen {
-//! 	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-//! 		div().size_full().bg(rgb(0x1e_1f22)).child("Hello")
+//! impl Render for Counter {
+//! 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+//! 		let add = cx.listener(|counter: &mut Self, _, _, cx| {
+//! 			counter.count += 1;
+//! 			cx.notify();
+//! 		});
+//! 		let count = format!("Count: {}", self.count);
+//! 		div()
+//! 			.size_full()
+//! 			.bg(rgb(0x1e_1f22))
+//! 			.child(div().id("add").on_click(add).child(count))
 //! 	}
 //! }
 //!
 //! let mut preview = Preview::new(200., 100.);
 //! preview
 //! 	.app()
-//! 	.update(|cx| cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Screen)))
+//! 	.update(|cx| {
+//! 		cx.open_window(WindowOptions::default(), |_, cx| {
+//! 			cx.new(|_| Counter { count: 0 })
+//! 		})
+//! 	})
 //! 	.expect("the app has no window yet");
-//! assert!(preview.svg().contains(">Hello</text>"));
+//! assert!(preview.svg().contains(">Count: 0</text>"));
+//!
+//! preview.tap_text("Count: 0")?;
+//!
+//! let tree = preview.tree().expect("the app has a window");
+//! assert!(
+//! 	tree.find(|node| node.text.as_deref() == Some("Count: 1"))
+//! 		.is_some()
+//! );
+//! assert!(preview.png(2.).starts_with(b"\x89PNG"));
+//! # Ok::<(), gpui_native_preview::Error>(())
 //! ```
 
+mod error;
 mod look;
+mod png;
 mod scene;
+mod screen;
+mod semantics;
+mod view_node;
 
 use gpui::native::{Environment, TestApp};
 use gpui::{px, size};
 use gpui_native_layout::Size;
 use gpui_native_wire::Batch;
+pub use gpui_native_wire::{NodeId, NodeKind, Role, Toggled};
 
+pub use crate::error::{Error, Query};
 use crate::scene::Scene;
+use crate::screen::{Screen, Touch};
+pub use crate::view_node::{Rect, ViewNode};
 
-/// An app on a screen of a given size, whose screen can be drawn as an SVG document at any time.
+/// An app on a screen of a given size, whose screen can be drawn and acted on at any time.
+///
+/// Each method draws or acts on the screen as the app last left it: what it sent its host since
+/// is applied first.
 pub struct Preview {
 	app: TestApp,
 	scene: Scene,
-	screen: Size<f32>,
+	size: Size<f32>,
 }
 
 impl Preview {
@@ -60,7 +105,7 @@ impl Preview {
 		Self {
 			app,
 			scene: Scene::default(),
-			screen: Size { width, height },
+			size: Size { width, height },
 		}
 	}
 
@@ -70,17 +115,193 @@ impl Preview {
 		&mut self.app
 	}
 
-	/// Draws the screen as the app last left it, as an SVG document as large as the screen.
+	/// Draws the screen as an SVG document as large as the screen.
 	///
 	/// # Panics
 	///
 	/// Panics if the app sent a batch that is not well formed.
 	#[must_use]
 	pub fn svg(&mut self) -> String {
+		self.apply_batches();
+		self.scene.svg(self.size)
+	}
+
+	/// Draws the screen as [`svg`](Self::svg) does, as a PNG image with `scale` pixels to the dp.
+	///
+	/// # Panics
+	///
+	/// Panics if the app sent a batch that is not well formed, if `scale` is not above 0, or if the
+	/// screen is too large to draw at that scale.
+	#[must_use]
+	pub fn png(&mut self, scale: f32) -> Vec<u8> {
+		png::encode(&self.svg(), scale)
+	}
+
+	/// The nodes that the screen shows, from its root, where [`svg`](Self::svg) draws them, or
+	/// `None` if it shows none. Its [`Display`](std::fmt::Display) writes them as text, one to a
+	/// line.
+	///
+	/// # Panics
+	///
+	/// Panics if the app sent a batch that is not well formed.
+	#[must_use]
+	pub fn tree(&mut self) -> Option<ViewNode> {
+		self.screen().map(|screen| screen.tree)
+	}
+
+	/// Taps the screen at (`x`, `y`), in dp from its top left corner, as a user would.
+	///
+	/// The tap clicks the top node there that is clickable. A tap outside an overlay that is not
+	/// modal is reported to it, and goes on to what is beneath it. A tap outside the topmost modal
+	/// overlay is reported to it alone.
+	///
+	/// # Errors
+	///
+	/// Returns [`Error::NothingAt`] if the tap would reach nothing that takes it.
+	///
+	/// # Panics
+	///
+	/// Panics if the app sent a batch that is not well formed.
+	pub fn tap(&mut self, x: f32, y: f32) -> Result<(), Error> {
+		let touches = self
+			.screen()
+			.map_or_else(Vec::new, |screen| screen.touches(x, y));
+		if touches.is_empty() {
+			return Err(Error::NothingAt { x, y });
+		}
+		self.send(&touches);
+		Ok(())
+	}
+
+	/// Taps the middle of the node whose test tag is `tag`, as [`tap`](Self::tap) does.
+	///
+	/// # Errors
+	///
+	/// Returns [`Error::NotFound`] if no node on the screen has the tag, and
+	/// [`Error::NotClickable`] if the tap would click neither that node nor a node it is in.
+	///
+	/// # Panics
+	///
+	/// Panics if the app sent a batch that is not well formed.
+	pub fn tap_tag(&mut self, tag: &str) -> Result<(), Error> {
+		self.tap_node(Query::Tag(tag.to_owned()))
+	}
+
+	/// Taps the middle of the first text or text input, depth first, whose text is `text`, as
+	/// [`tap_tag`](Self::tap_tag) does.
+	///
+	/// # Errors
+	///
+	/// As [`tap_tag`](Self::tap_tag).
+	///
+	/// # Panics
+	///
+	/// Panics if the app sent a batch that is not well formed.
+	pub fn tap_text(&mut self, text: &str) -> Result<(), Error> {
+		self.tap_node(Query::Text(text.to_owned()))
+	}
+
+	/// Taps the middle of the first node, depth first, whose accessibility label is `label`, as
+	/// [`tap_tag`](Self::tap_tag) does.
+	///
+	/// # Errors
+	///
+	/// As [`tap_tag`](Self::tap_tag).
+	///
+	/// # Panics
+	///
+	/// Panics if the app sent a batch that is not well formed.
+	pub fn tap_label(&mut self, label: &str) -> Result<(), Error> {
+		self.tap_node(Query::Label(label.to_owned()))
+	}
+
+	/// Has the user edit the text of the text input whose test tag is `tag`, or of the first text
+	/// input in the node that has it, to `text`, with the cursor at its end.
+	///
+	/// # Errors
+	///
+	/// Returns [`Error::NotFound`] if no node on the screen has the tag, and
+	/// [`Error::NotEditable`] if it is no text input and has none in it, or the input is disabled
+	/// or read only.
+	///
+	/// # Panics
+	///
+	/// Panics if the app sent a batch that is not well formed.
+	pub fn enter_text(&mut self, tag: &str, text: &str) -> Result<(), Error> {
+		let query = Query::Tag(tag.to_owned());
+		let Some(screen) = self.screen() else {
+			return Err(Error::NotFound(query));
+		};
+		let Some(tagged) = screen.tree.find(|node| query.matches(node)) else {
+			return Err(Error::NotFound(query));
+		};
+		let input = tagged
+			.find(|node| node.kind == NodeKind::TextInput)
+			.ok_or(Error::NotEditable(tagged.id))?;
+		let revision = self
+			.scene
+			.edit(input.id, text)
+			.ok_or(Error::NotEditable(input.id))?;
+		self.app.edit_text(input.id, revision, text);
+		Ok(())
+	}
+
+	/// Has the user go back, as with the back button: to the node shown with a back handler that
+	/// was given last, but for those beneath a modal overlay.
+	///
+	/// # Errors
+	///
+	/// Returns [`Error::NoBackHandler`] if no node on the screen takes back.
+	///
+	/// # Panics
+	///
+	/// Panics if the app sent a batch that is not well formed.
+	pub fn back(&mut self) -> Result<(), Error> {
+		let node = self
+			.screen()
+			.and_then(|screen| screen.back_handler())
+			.ok_or(Error::NoBackHandler)?;
+		self.app.back(node, false);
+		Ok(())
+	}
+
+	fn tap_node(&mut self, query: Query) -> Result<(), Error> {
+		let Some(screen) = self.screen() else {
+			return Err(Error::NotFound(query));
+		};
+		let Some(node) = screen.tree.find(|node| query.matches(node)) else {
+			return Err(Error::NotFound(query));
+		};
+		let (x, y) = node.bounds.center();
+		let touches = screen.touches(x, y);
+		let clicks_node = touches
+			.iter()
+			.any(|&touch| matches!(touch, Touch::Click(clicked) if screen.holds(clicked, node.id)));
+		if !clicks_node {
+			return Err(Error::NotClickable(node.id));
+		}
+		self.send(&touches);
+		Ok(())
+	}
+
+	fn send(&mut self, touches: &[Touch]) {
+		for &touch in touches {
+			match touch {
+				Touch::Click(node) => self.app.click(node),
+				Touch::Outside(overlay) => self.app.click_outside(overlay),
+			}
+		}
+	}
+
+	fn screen(&mut self) -> Option<Screen> {
+		self.apply_batches();
+		self.scene.screen(self.size)
+	}
+
+	fn apply_batches(&mut self) {
 		for bytes in self.app.take_batches() {
 			let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
 			self.scene.apply(&batch);
 		}
-		self.scene.svg(self.screen)
 	}
 }
