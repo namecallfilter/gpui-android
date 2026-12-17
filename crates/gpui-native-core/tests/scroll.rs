@@ -1,10 +1,13 @@
 //! An element that scrolls is a view that the host scrolls: the app is told how far, and a handle
 //! asks the host for another offset. The color of its scrollbar reaches the host too.
 
+mod batches;
+
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::Duration;
 
+use batches::batches;
 use gpui::native::{
 	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, NodeId, PointerPhase,
 	ScrollHandleExt, ScrollSnapElement, StyledExt, TestApp, Timing,
@@ -14,7 +17,6 @@ use gpui::{
 	AnyElement, Application, Entity, MouseButton, ScrollHandle, Window, WindowOptions, div, point,
 	px, rgb,
 };
-use gpui_native_wire::Batch;
 
 /// Renders whatever `build` returns, and counts how often.
 struct Scroller {
@@ -61,15 +63,6 @@ fn handle(app: &mut TestApp, scroller: &Entity<Scroller>) -> ScrollHandle {
 
 fn renders(app: &mut TestApp, scroller: &Entity<Scroller>) -> usize {
 	app.update(|cx| scroller.read(cx).renders)
-}
-
-/// The ops of each batch submitted since the last call.
-fn batches(app: &mut TestApp) -> Vec<Vec<String>> {
-	let ops = |bytes: &Vec<u8>| {
-		let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
-		batch.ops().map(|op| format!("{op:?}")).collect()
-	};
-	app.take_batches().iter().map(ops).collect()
 }
 
 /// A list that is node 1 and scrolls up and down, with a handle that tracks it.

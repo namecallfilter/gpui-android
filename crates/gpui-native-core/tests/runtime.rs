@@ -10,7 +10,7 @@ use gpui::{
 	AnyElement, AnyEntity, AnyWeakEntity, App, Empty, Entity, SharedString, WeakEntity, Window,
 	WindowOptions, div, px, relative, rems, rgb,
 };
-use gpui_native_wire::{Batch, BatchSeq};
+use gpui_native_wire::{Batch, BatchSeq, Op};
 use support::{Screen, show};
 
 struct Hello;
@@ -66,7 +66,12 @@ fn batch(app: &mut TestApp) -> (BatchSeq, Vec<String>) {
 		panic!("expected one batch, got {}", batches.len());
 	};
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
-	let ops = batch.ops().map(|op| format!("{op:?}")).collect();
+	// `system_bars.rs` checks the icons that the first batch gives the system bars.
+	let ops = batch
+		.ops()
+		.filter(|op| !matches!(op, Op::SetSystemBarIcons { .. }))
+		.map(|op| format!("{op:?}"))
+		.collect();
 	(batch.header().seq, ops)
 }
 

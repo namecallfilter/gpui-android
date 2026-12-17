@@ -2,15 +2,13 @@
 //! later: those that the app gave a bar, and for a bar that it gave none, those that show on a
 //! surface of the window's appearance.
 
-mod batches;
-
-use batches::batches;
 use gpui::native::{
 	AccessibleElement, AttachmentId, Environment, HostEvent, NodeId, SystemBarIcons, TestApp,
 	WindowExt,
 };
 use gpui::prelude::*;
 use gpui::{Window, WindowAppearance, WindowOptions, div};
+use gpui_native_wire::{Batch, Op};
 
 /// Gives the status bar light icons once "status" is clicked, and the navigation bar dark icons
 /// once "navigation" is.
@@ -55,14 +53,15 @@ fn environment(appearance: WindowAppearance) -> Environment {
 
 /// The system bar ops of each batch submitted since the last call.
 fn icons(app: &mut TestApp) -> Vec<Vec<String>> {
-	batches(app)
-		.into_iter()
-		.map(|ops| {
-			ops.into_iter()
-				.filter(|op| op.starts_with("SetSystemBarIcons"))
-				.collect()
-		})
-		.collect()
+	let icons = |bytes: &Vec<u8>| {
+		let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+		batch
+			.ops()
+			.filter(|op| matches!(op, Op::SetSystemBarIcons { .. }))
+			.map(|op| format!("{op:?}"))
+			.collect()
+	};
+	app.take_batches().iter().map(icons).collect()
 }
 
 fn op(status: SystemBarIcons, navigation: SystemBarIcons) -> String {
