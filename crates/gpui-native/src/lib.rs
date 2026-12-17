@@ -11,10 +11,10 @@
 //!
 //! ```toml
 //! [dependencies]
-//! gpui = { package = "gpui-native", version = "0.3", features = ["components"] }
+//! gpui = { package = "gpui-native", version = "0.4", features = ["components"] }
 //!
 //! [dev-dependencies]
-//! gpui = { package = "gpui-native", version = "0.3", features = ["test-support"] }
+//! gpui = { package = "gpui-native", version = "0.4", features = ["test-support"] }
 //! ```
 //!
 //! # Quick start
