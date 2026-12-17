@@ -67,6 +67,7 @@ mod ripple;
 mod saved_state;
 mod scroll_handle_ext;
 mod scroll_snap;
+mod selection;
 mod storage;
 mod styled_ext;
 mod system_bars;
