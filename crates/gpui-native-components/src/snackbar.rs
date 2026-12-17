@@ -276,7 +276,8 @@ pub enum SnackbarResult {
 /// theme's `body_medium`, before its action and its dismiss button, in an `inverse_surface`
 /// container 6 dp above what is beneath it. The container is as wide as there is room for, up to
 /// 600 dp and its padding, and at least 48 dp tall, and the message wraps where it is too long for
-/// a line. A touch beside the snackbar goes to what is beneath it.
+/// a line. A touch beside the snackbar goes to what is beneath it. An [inline](Self::inline) host
+/// is laid out by its parent instead, as one above a bottom bar outside a scaffold is.
 ///
 /// A snackbar fades in and grows from 80% of its size as it appears, and fades out and shrinks as
 /// it goes, while the next one appears in its place. It is dismissed once it has been shown for its
@@ -370,9 +371,76 @@ impl SnackbarHost {
 		}
 	}
 
-	/// The host laid out where its parent puts it, as wide as the parent and as tall as its
-	/// snackbar and its margin, which the parent keeps clear of the safe area and the keyboard.
-	pub(crate) fn inline(mut self) -> Self {
+	/// Lays the host out where its parent puts it, in place of the overlay at the bottom of the
+	/// window, as a [`Scaffold`](crate::Scaffold) lays out its own. The host is as wide as its
+	/// parent and as tall as its snackbar and the 12 dp margin around it, with the snackbar at its
+	/// bottom, and is 24 dp tall while it shows none, so it belongs in a layer over the content
+	/// rather than among the content's children. The parent keeps it clear of the safe area and the
+	/// on-screen keyboard.
+	///
+	/// This shows the snackbars above a bottom bar of the app's own, outside a scaffold, as in an
+	/// edge-to-edge screen whose content is drawn under the status bar: the layer is over the bottom
+	/// of the content, just above the bar, which pads itself by the safe area at the bottom of the
+	/// window, and the layer is padded by the safe area at its left and right. While the keyboard
+	/// is up it covers the bar, and may cover the snackbars too, unless the app leaves the bar out
+	/// meanwhile and has the layer reach the bottom of the window, padded there by the safe area and
+	/// avoiding the keyboard, as a scaffold does.
+	///
+	/// # Examples
+	///
+	/// ```
+	/// use gpui::native::{SafeAreaElement, Sides};
+	/// use gpui::prelude::*;
+	/// use gpui::{Entity, Window, div, px, svg};
+	/// use gpui_native_components::{
+	/// 	ShortNavigationBar, ShortNavigationBarItem, SnackbarHost, SnackbarHostState,
+	/// };
+	///
+	/// struct Feed {
+	/// 	snackbars: Entity<SnackbarHostState>,
+	/// }
+	///
+	/// impl Render for Feed {
+	/// 	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+	/// 		let snackbars = SnackbarHost::new(
+	/// 			"snackbars",
+	/// 			self.snackbars.clone(),
+	/// 			svg().path("icons/close.svg"),
+	/// 		)
+	/// 		.inline();
+	/// 		let bar = ShortNavigationBar::new().items(["Home", "Saved"].map(|label| {
+	/// 			ShortNavigationBarItem::new(
+	/// 				label,
+	/// 				label,
+	/// 				svg().path("icons/home.svg"),
+	/// 				label == "Home",
+	/// 			)
+	/// 		}));
+	/// 		div()
+	/// 			.flex()
+	/// 			.flex_col()
+	/// 			.size_full()
+	/// 			.child(
+	/// 				div()
+	/// 					.relative()
+	/// 					.flex_1()
+	/// 					.min_h(px(0.))
+	/// 					.child(div().id("stories").size_full().overflow_y_scroll())
+	/// 					.child(
+	/// 						div()
+	/// 							.absolute()
+	/// 							.left_0()
+	/// 							.right_0()
+	/// 							.bottom_0()
+	/// 							.safe_area_padding_at(Sides::LEFT | Sides::RIGHT)
+	/// 							.child(snackbars),
+	/// 					),
+	/// 			)
+	/// 			.child(bar)
+	/// 	}
+	/// }
+	/// ```
+	pub fn inline(mut self) -> Self {
 		self.inline = true;
 		self
 	}

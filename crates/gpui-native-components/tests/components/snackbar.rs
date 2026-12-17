@@ -1,13 +1,14 @@
 //! A snackbar host shows its state's snackbars one at a time, in order, at the bottom of the
-//! window, drawn with Compose's tokens and the theme's colors, and each snackbar tells the app what
-//! ended it: its action, a dismiss or its time. Dropping its task takes it away.
+//! window, or where the app lays an inline host out, drawn with Compose's tokens and the theme's
+//! colors, and each snackbar tells the app what ended it: its action, a dismiss or its time.
+//! Dropping its task takes it away.
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use gpui::native::{Environment, NodeId, Role, TestApp};
+use gpui::native::{AccessibleElement, Environment, NodeId, Role, SafeAreaElement, Sides, TestApp};
 use gpui::prelude::*;
-use gpui::{Entity, Task, px, size, svg};
+use gpui::{Edges, Entity, Task, div, px, size, svg};
 use gpui_native_components::{
 	SnackbarDuration, SnackbarHost, SnackbarHostState, SnackbarResult, SnackbarVisuals,
 };
@@ -284,6 +285,72 @@ fn a_snackbar_is_centered_12_dp_inside_the_bottom_of_the_window_and_at_most_600_
 		),
 		[192., 740., 616., 48.]
 	);
+}
+
+#[test]
+fn an_inline_host_over_the_content_shows_its_snackbars_12_dp_above_a_bottom_bar_of_the_app_s_own() {
+	let environment = Environment {
+		safe_area: Edges {
+			top: px(24.),
+			right: px(0.),
+			bottom: px(16.),
+			left: px(0.),
+		},
+		..window(400.)
+	};
+	let mut app = TestApp::with_assets(Icons);
+	app.environment_changed(environment.clone());
+	let state = app.update(|cx| cx.new(|_| SnackbarHostState::default()));
+	let host = state.clone();
+	support::open(&mut app, move || {
+		let snackbars =
+			SnackbarHost::new("snackbars", host.clone(), svg().path("add.svg")).inline();
+		div()
+			.flex()
+			.flex_col()
+			.w(px(400.))
+			.h(px(800.))
+			.child(
+				div().relative().flex_1().min_h(px(0.)).child(
+					div()
+						.absolute()
+						.left_0()
+						.right_0()
+						.bottom_0()
+						.safe_area_padding_at(Sides::LEFT | Sides::RIGHT)
+						.child(snackbars),
+				),
+			)
+			.child(
+				div()
+					.test_tag("bottom bar")
+					.safe_area_padding_at(Sides::BOTTOM)
+					.child(div().h(px(80.))),
+			)
+			.into_any_element()
+	});
+	let mut batches = app.take_batches();
+	let _shown = show(&mut app, &state, indefinite("Draft saved"));
+	batches.push(support::batch(&mut app));
+
+	let frames = support::window_frames(&batches, 100., &environment);
+	let bar = frames[&support::tagged(&batches, "bottom bar")];
+	assert_eq!(bar, [0., 800. - 16. - 80., 400., 16. + 80.]);
+	let snackbars = support::live_with(&batches, &Prop::LiveRegion(LiveRegion::Polite));
+	let [snackbar] = snackbars[..] else {
+		panic!("one snackbar is shown: {snackbars:?}");
+	};
+	assert_eq!(frames[&snackbar], [12., bar[1] - 12. - 48., 376., 48.]);
+	let overlays = batches.iter().any(|bytes| {
+		let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+		batch.ops().any(|op| {
+			matches!(op, Op::Create {
+				kind: NodeKind::Overlay,
+				..
+			})
+		})
+	});
+	assert!(!overlays, "the app places the inline host itself");
 }
 
 #[test]

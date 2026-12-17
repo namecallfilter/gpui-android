@@ -232,6 +232,26 @@ fn a_bottom_bar_is_under_the_content_in_place_of_the_navigation() {
 }
 
 #[test]
+fn without_a_button_a_snackbar_is_12_dp_above_the_bottom_bar() {
+	let mut shown = Shown::new(400., 800., 0., |snackbars| {
+		Scaffold::new()
+			.bottom_bar(div().test_tag("bottom bar").w_full().h(px(80.)))
+			.snackbar_host(SnackbarHost::new(
+				"snackbars",
+				snackbars.clone(),
+				svg().path("add.svg"),
+			))
+	});
+	shown.show_snackbar();
+	let snackbars = support::live_with(&shown.batches, &Prop::LiveRegion(LiveRegion::Polite));
+	let [snackbar] = snackbars[..] else {
+		panic!("one snackbar is shown: {snackbars:?}");
+	};
+	let bar = shown.tagged("bottom bar");
+	assert_eq!(shown.frame(snackbar), [12., bar[1] - 12. - 48., 376., 48.]);
+}
+
+#[test]
 fn the_button_is_at_the_start_in_the_middle_or_at_the_end_of_the_content() {
 	let at = |position: FabPosition| {
 		let shown = Shown::new(400., 800., 0., move |snackbars| {
