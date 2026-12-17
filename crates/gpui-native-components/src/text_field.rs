@@ -31,7 +31,7 @@ use gpui::{
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
 use crate::{ColorScheme, MotionScheme, Theme, TypeStyleExt, Typography};
 
-const DEFAULT_WIDTH: f32 = 280.;
+const MIN_WIDTH: f32 = 280.;
 const MIN_HEIGHT: f32 = 56.;
 const TEXT_FIELD_PADDING: f32 = 16.;
 const WITH_LABEL_VERTICAL_PADDING: f32 = 8.;
@@ -57,8 +57,9 @@ const TEXT_SELECTION_BACKGROUND_OPACITY: f32 = 0.4;
 /// filled field, and in a gap in the outline along the top of an outlined one. It moves and
 /// changes color with the theme's motion as the field takes or loses focus or text.
 ///
-/// A text field takes up a box at least 48 dp wide and tall, which is 280 dp wide unless its parent
-/// or the app's style sizes it, so that it fits a narrower parent that stretches it across, such
+/// A text field takes up a box at least 48 dp wide and tall. A box as wide as its content is at
+/// least 280 dp wide, and wider for a longer text, but one that its parent or the app's style
+/// sizes can be narrower, so that the field fits a narrower parent that stretches it across, such
 /// as an [`AlertDialog`](crate::AlertDialog)'s text on a phone, or a row that is short of room.
 /// Its container fills the box's width, is at least 56 dp tall and grows with the text, and its
 /// supporting text is under it. An outlined field with a label has half a line of `body_small`
@@ -374,9 +375,12 @@ impl RenderOnce for TextField {
 				.flex()
 				.flex_col()
 				.flex_grow_1()
-				.w(px(DEFAULT_WIDTH))
 				.min_w(px(0.))
 				.pt(placement.above)
+				// Upstream's least width gives way to a parent that sizes the field narrower, as a
+				// min-width does not: this empty line makes the content at least that wide, and is
+				// no wider than the field.
+				.child(div().w(px(MIN_WIDTH)).max_w_full())
 				.child(container)
 				.children(supporting),
 		)

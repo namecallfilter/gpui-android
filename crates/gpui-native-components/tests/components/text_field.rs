@@ -3,7 +3,7 @@
 //! field's top padding, and onto an outlined field's top edge at the start of its padding, where a
 //! gap in the outline as wide as the minimized label is open from the first frame. A disabled field
 //! is drawn disabled even when it is in error. An icon that comes in takes a node of its own. A
-//! field is 280 dp wide unless its parent or its own width sizes it.
+//! field is at least 280 dp wide unless its parent or its own width sizes it.
 
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
@@ -144,8 +144,9 @@ fn moves_gap(props: &[Prop<'_>]) -> bool {
 	})
 }
 
-/// How wide `parent`, on a screen 360 dp wide, lays out the outlined field that `field` makes.
-fn laid_out_width(parent: fn() -> Div, field: fn(TextField) -> TextField) -> f32 {
+/// How wide `parent`, on a screen 360 dp wide, lays out the outlined field that `field` makes,
+/// where each text and the input are `text_width` dp wide.
+fn laid_out_width(parent: fn() -> Div, field: fn(TextField) -> TextField, text_width: f32) -> f32 {
 	let mut app = TestApp::new();
 	let state: Entity<TextInputState> = app.update(|cx| cx.new(TextInputState::new));
 	support::open(&mut app, move || {
@@ -164,29 +165,36 @@ fn laid_out_width(parent: fn() -> Div, field: fn(TextField) -> TextField) -> f32
 		viewport_size: size(px(360.), px(800.)),
 		..Environment::default()
 	};
-	support::window_frames(&batches, 50., &screen)[&field][2]
+	support::window_frames(&batches, text_width, &screen)[&field][2]
 }
 
 #[test]
-fn a_field_is_280_dp_wide_unless_its_parent_or_its_own_width_sizes_it() {
+fn a_field_is_at_least_280_dp_wide_unless_its_parent_or_its_own_width_sizes_it() {
 	let at_own_width = || div().flex().flex_col().items_start();
-	assert_eq!(laid_out_width(at_own_width, |field| field), 280.);
+	let unstyled = |field: TextField| field;
+	assert_eq!(laid_out_width(at_own_width, unstyled, 50.), 280.);
+	// The input and its 16 dp paddings.
 	assert_eq!(
-		laid_out_width(|| div().flex().flex_col().w(px(200.)), |field| field),
+		laid_out_width(at_own_width, unstyled, 500.),
+		532.,
+		"a longer text widens it"
+	);
+	assert_eq!(
+		laid_out_width(|| div().flex().flex_col().w(px(200.)), unstyled, 50.),
 		200.,
 		"a narrower column stretches it across"
 	);
 	assert_eq!(
-		laid_out_width(|| div().flex().w(px(200.)), |field| field),
+		laid_out_width(|| div().flex().w(px(200.)), unstyled, 50.),
 		200.,
 		"a narrower row shrinks it"
 	);
 	assert_eq!(
-		laid_out_width(at_own_width, |field| field.w(px(200.))),
+		laid_out_width(at_own_width, |field| field.w(px(200.)), 50.),
 		200.
 	);
 	assert_eq!(
-		laid_out_width(at_own_width, |field| field.w(px(320.))),
+		laid_out_width(at_own_width, |field| field.w(px(320.)), 50.),
 		320.
 	);
 }
