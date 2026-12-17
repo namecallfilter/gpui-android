@@ -1,7 +1,7 @@
 [package]
 name = "gpui-native-preview"
 version.workspace = true
-description = "Draws a gpui-native app's screen as an SVG on a desktop, without Android."
+description = "Draws a gpui-native app's screen as an SVG or a PNG on a desktop, and taps it, without Android."
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -14,10 +14,11 @@ categories.workspace = true
 gpui = { workspace = true, features = ["test-support"] }
 gpui-native-layout.workspace = true
 gpui-native-wire.workspace = true
+resvg = { workspace = true, features = ["text"] }
+thiserror.workspace = true
 
 [dev-dependencies]
 counter = { package = "fixture_counter", path = "../../fixtures/counter" }
-resvg.workspace = true
 
 [lints]
 workspace = true
