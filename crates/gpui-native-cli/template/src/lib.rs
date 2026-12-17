@@ -1,7 +1,8 @@
 //! A gpui-native app: a count and a button that adds one to it. Both have test tags, which tests
 //! find them by.
 
-use gpui::native::{AccessibleElement, SafeAreaElement};
+use gpui::native::SystemBarIcons;
+use gpui::native::prelude::*;
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Result, Window, WindowHandle, WindowOptions, div, rgb, white,
@@ -60,7 +61,10 @@ impl Render for Counter {
 ///
 /// Returns an error if the app already has a window.
 pub fn open(cx: &mut App) -> Result<WindowHandle<Counter>> {
-	cx.open_window(WindowOptions::default(), |_, cx| {
+	cx.open_window(WindowOptions::default(), |window, cx| {
+		// The screen is dark in the system's light mode too.
+		window.set_status_bar_icons(SystemBarIcons::Light);
+		window.set_navigation_bar_icons(SystemBarIcons::Light);
 		cx.new(|_| Counter::default())
 	})
 }

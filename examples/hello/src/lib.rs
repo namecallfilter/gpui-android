@@ -1,14 +1,12 @@
 //! A gpui-native starter: a greeting in Material 3 Expressive, in the system's colors, light or
 //! dark as the system is, with a button that says hello and counts how many times it has.
 
-use gpui::components::{Button, ButtonSize, Theme, TypeStyleExt};
+use gpui::components::prelude::*;
+use gpui::components::{Button, ButtonSize, Theme};
 use gpui::material_symbols::{MaterialSymbols, SEND};
-use gpui::native::{SafeAreaElement, SystemBarIcons, WindowExt};
+use gpui::native::prelude::*;
 use gpui::prelude::*;
-use gpui::{
-	App, Application, ReadGlobal, Result, Window, WindowAppearance, WindowHandle, WindowOptions,
-	div, px,
-};
+use gpui::{App, Application, ReadGlobal, Result, Window, WindowHandle, WindowOptions, div, px};
 
 #[gpui::native::main]
 fn main() {
@@ -25,14 +23,6 @@ pub struct Hello {
 
 impl Render for Hello {
 	fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-		// The screen draws under the system bars, so their icons must show on its surface.
-		let icons = match window.appearance() {
-			WindowAppearance::Light | WindowAppearance::VibrantLight => SystemBarIcons::Dark,
-			WindowAppearance::Dark | WindowAppearance::VibrantDark => SystemBarIcons::Light,
-		};
-		window.set_status_bar_icons(icons);
-		window.set_navigation_bar_icons(icons);
-
 		let theme = Theme::global(cx);
 		let colors = theme.colors.scheme(window);
 		let type_scale = &theme.typography;

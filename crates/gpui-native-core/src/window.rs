@@ -979,7 +979,7 @@ impl Presentation {
 			&& !tree.has_live_text_changes(cx)
 			&& !window.focus.has_request()
 			&& !window.finishing_activity
-			&& !window.system_bars.changed()
+			&& !window.system_bars.changed(window.environment.appearance)
 			&& !window.frames.asks()
 		{
 			window.frames.batched();
@@ -1046,7 +1046,9 @@ impl Presentation {
 			window.frames.awaited = true;
 		}
 		let root = tree.root().expect("a window that was rendered has a root");
-		window.system_bars.write(&mut writer, root, base);
+		window
+			.system_bars
+			.write(&mut writer, root, base, window.environment.appearance);
 		if mem::take(&mut window.finishing_activity) && base == Base::LastBatch {
 			writer.finish_activity(root);
 		}

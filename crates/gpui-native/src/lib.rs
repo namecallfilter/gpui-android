@@ -113,7 +113,9 @@
 //!
 //! What GPUI does not have, such as the bridge to the host's Kotlin, native views, overlays,
 //! safe areas and test tags, is in [`native`]. Each file of `gpui-native-core` that is adapted
-//! from GPUI names its upstream file in a header comment.
+//! from GPUI names its upstream file in a header comment. [`prelude`] stays GPUI's own, and
+//! `use gpui::native::prelude::*;` beside it brings the methods that [`native`]'s traits add into
+//! scope, as `use gpui::components::prelude::*;` does those of the components.
 //!
 //! # Stability and the wire version
 //!

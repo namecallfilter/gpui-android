@@ -13,11 +13,10 @@ mod thread;
 
 use gpui::components::{Navigator, Route, Theme};
 use gpui::material_symbols::MaterialSymbols;
-use gpui::native::{SystemBarIcons, WindowExt};
 use gpui::prelude::*;
 use gpui::{
-	AnyView, App, Application, Entity, ReadGlobal, Result, Subscription, Task, Window,
-	WindowAppearance, WindowHandle, WindowOptions, div,
+	AnyView, App, Application, Entity, ReadGlobal, Result, Task, Window, WindowHandle,
+	WindowOptions, div,
 };
 
 use crate::conversation::Conversation;
@@ -51,11 +50,10 @@ impl Route for Screen {
 pub struct Chat {
 	navigator: Entity<Navigator<Screen>>,
 	_links: Task<Result<()>>,
-	_appearance: Subscription,
 }
 
 impl Chat {
-	fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+	fn new(cx: &mut Context<Self>) -> Self {
 		let conversations = sample::conversations(cx);
 		let screens = conversations.clone();
 		let navigator = cx.new(|cx| {
@@ -68,9 +66,6 @@ impl Chat {
 		Self {
 			_links: notification::follow_links(navigator.downgrade(), &conversations, cx),
 			navigator,
-			_appearance: cx.observe_window_appearance(window, |_, window, _| {
-				follow_appearance(window);
-			}),
 		}
 	}
 }
@@ -99,15 +94,6 @@ fn view(
 	}
 }
 
-fn follow_appearance(window: &mut Window) {
-	let icons = match window.appearance() {
-		WindowAppearance::Light | WindowAppearance::VibrantLight => SystemBarIcons::Dark,
-		WindowAppearance::Dark | WindowAppearance::VibrantDark => SystemBarIcons::Light,
-	};
-	window.set_status_bar_icons(icons);
-	window.set_navigation_bar_icons(icons);
-}
-
 /// Gives the app Material's theme with the system's colors, creates the channel of its
 /// notifications, and opens its window on the inbox.
 ///
@@ -117,8 +103,5 @@ fn follow_appearance(window: &mut Window) {
 pub fn open(cx: &mut App) -> Result<WindowHandle<Chat>> {
 	Theme::set(Theme::default(), cx);
 	notification::create_channel(cx);
-	cx.open_window(WindowOptions::default(), |window, cx| {
-		follow_appearance(window);
-		cx.new(|cx| Chat::new(window, cx))
-	})
+	cx.open_window(WindowOptions::default(), |_, cx| cx.new(Chat::new))
 }

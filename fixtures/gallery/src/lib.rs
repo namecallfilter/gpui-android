@@ -1,15 +1,15 @@
 //! Material 3 theme and component gallery fixture.
 //!
 //! Switches between baseline and system color schemes, displays each component section in a
-//! scrollable tab row, and updates system bar icon polarity with window appearance.
+//! scrollable tab row, and leaves the system bars the icons of the window's appearance.
 
 use std::borrow::Cow;
 
-use gpui::native::{SafeAreaElement, SystemBarIcons, WindowExt};
+use gpui::native::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
 	AnyView, App, Application, AssetSource, Div, ElementId, ReadGlobal, Result, SharedString,
-	Subscription, Window, WindowAppearance, WindowHandle, WindowOptions, div, px,
+	Window, WindowHandle, WindowOptions, div, px,
 };
 use gpui_native_components::{ColorScheme, Colors, Theme, TypeStyleExt};
 
@@ -190,7 +190,6 @@ fn labelled(control: impl IntoElement, label: &'static str) -> Div {
 pub struct Gallery {
 	chosen: usize,
 	shown: AnyView,
-	_appearance: Subscription,
 }
 
 impl Gallery {
@@ -288,22 +287,9 @@ impl Render for Gallery {
 pub fn open(cx: &mut App) -> Result<WindowHandle<Gallery>> {
 	Theme::set(Theme::default(), cx);
 	cx.open_window(WindowOptions::default(), |window, cx| {
-		follow_appearance(window);
 		cx.new(|cx| Gallery {
 			chosen: 0,
 			shown: (SECTIONS[0].view)(window, cx),
-			_appearance: cx.observe_window_appearance(window, |_, window, _| {
-				follow_appearance(window);
-			}),
 		})
 	})
-}
-
-fn follow_appearance(window: &mut Window) {
-	let icons = match window.appearance() {
-		WindowAppearance::Light | WindowAppearance::VibrantLight => SystemBarIcons::Dark,
-		WindowAppearance::Dark | WindowAppearance::VibrantDark => SystemBarIcons::Light,
-	};
-	window.set_status_bar_icons(icons);
-	window.set_navigation_bar_icons(icons);
 }
