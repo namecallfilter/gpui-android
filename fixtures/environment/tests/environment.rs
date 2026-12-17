@@ -61,6 +61,8 @@ fn the_screen_shows_the_environment_and_turns_dark_with_the_system() {
 		white_text(7, "Timeouts: 10.00 s to read, 30.00 s to act"),
 		white_text(8, "Touch exploration: on"),
 		"SetProps { node: NodeId(9), props: [Set(TextColor(Rgba(0xffffffff)))] }".to_owned(),
+		"SetSystemBarIcons { node: NodeId(0), status: Some(Light), navigation: Some(Light) }"
+			.to_owned(),
 	]);
 
 	app.environment_changed(Environment {

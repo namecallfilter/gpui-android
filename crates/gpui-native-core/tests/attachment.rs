@@ -98,6 +98,7 @@ fn nothing_is_rendered_with_no_host_and_the_next_host_is_sent_the_screen_as_it_i
 			"SetProps { node: NodeId(1), props: [Set(Text(\"c\"))] }",
 			"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
 			"SetRoot { node: NodeId(0) }",
+			"SetSystemBarIcons { node: NodeId(0), status: Some(Dark), navigation: Some(Dark) }",
 		],
 		"the screen is rendered once and built as it is, not as the last host saw it"
 	);
@@ -289,8 +290,8 @@ fn a_host_that_attaches_before_the_window_opens_is_sent_it_when_it_does() {
 	assert_eq!(first, header(2, 1));
 	assert_eq!(
 		ops.len(),
-		5,
-		"two nodes, the text, the child list, the root"
+		6,
+		"two nodes, the text, the child list, the root, the system bars' icons"
 	);
 }
 

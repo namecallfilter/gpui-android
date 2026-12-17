@@ -1,127 +1,151 @@
-//! The icons that the app gives the system bars reach the host when they change, and again a host
-//! that attaches later.
+//! The icons of the system bars reach the host when they change, and again a host that attaches
+//! later: those that the app gave a bar, and for a bar that it gave none, those that show on a
+//! surface of the window's appearance.
 
-mod batches;
-
-use batches::batches;
 use gpui::native::{
-	AttachmentId, Environment, HostEvent, NodeId, SystemBarIcons, TestApp, WindowExt,
+	AccessibleElement, AttachmentId, Environment, HostEvent, NodeId, SystemBarIcons, TestApp,
+	WindowExt,
 };
 use gpui::prelude::*;
-use gpui::{Subscription, Window, WindowAppearance, WindowOptions, div};
+use gpui::{Window, WindowAppearance, WindowOptions, div};
+use gpui_native_wire::{Batch, Op};
 
-/// Gives the status bar icons that show on a surface as light or as dark as the system's mode,
-/// and the navigation bar light icons once it is clicked.
-struct Screen {
-	_appearance: Subscription,
-}
+/// Gives the status bar light icons once "status" is clicked, and the navigation bar dark icons
+/// once "navigation" is.
+struct Screen;
 
 impl Render for Screen {
 	fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
 		div()
-			.id("screen")
-			.on_click(|_, window, _| window.set_navigation_bar_icons(SystemBarIcons::Light))
+			.child(
+				div()
+					.id("status")
+					.test_tag("status")
+					.on_click(|_, window, _| window.set_status_bar_icons(SystemBarIcons::Light)),
+			)
+			.child(
+				div()
+					.id("navigation")
+					.test_tag("navigation")
+					.on_click(|_, window, _| window.set_navigation_bar_icons(SystemBarIcons::Dark)),
+			)
 	}
-}
-
-/// Gives the system bars no icons.
-struct Plain;
-
-impl Render for Plain {
-	fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-		div()
-	}
-}
-
-fn follow_appearance(window: &mut Window) {
-	window.set_status_bar_icons(match window.appearance() {
-		WindowAppearance::Light | WindowAppearance::VibrantLight => SystemBarIcons::Dark,
-		WindowAppearance::Dark | WindowAppearance::VibrantDark => SystemBarIcons::Light,
-	});
 }
 
 fn open(app: &mut TestApp) {
 	app.update(|cx| {
-		cx.open_window(WindowOptions::default(), |window, cx| {
-			follow_appearance(window);
-			cx.new(|cx| Screen {
-				_appearance: cx.observe_window_appearance(window, |_, window, _| {
-					follow_appearance(window);
-				}),
-			})
-		})
-		.expect("the app has no window yet");
+		cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Screen))
+			.expect("the app has no window yet");
 	});
 }
 
-fn dark() -> Environment {
+fn click(app: &mut TestApp, tag: &str) {
+	let node = app.find_tag(tag).expect("the screen has the button");
+	app.click(node);
+}
+
+fn environment(appearance: WindowAppearance) -> Environment {
 	Environment {
-		appearance: WindowAppearance::Dark,
+		appearance,
 		..Environment::default()
 	}
 }
 
 /// The system bar ops of each batch submitted since the last call.
 fn icons(app: &mut TestApp) -> Vec<Vec<String>> {
-	batches(app)
-		.into_iter()
-		.map(|ops| {
-			ops.into_iter()
-				.filter(|op| op.starts_with("SetSystemBarIcons"))
-				.collect()
-		})
-		.collect()
+	let icons = |bytes: &Vec<u8>| {
+		let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+		batch
+			.ops()
+			.filter(|op| matches!(op, Op::SetSystemBarIcons { .. }))
+			.map(|op| format!("{op:?}"))
+			.collect()
+	};
+	app.take_batches().iter().map(icons).collect()
 }
 
-fn op(status: Option<SystemBarIcons>, navigation: Option<SystemBarIcons>) -> String {
+fn op(status: SystemBarIcons, navigation: SystemBarIcons) -> String {
 	format!(
-		"SetSystemBarIcons {{ node: {:?}, status: {status:?}, navigation: {navigation:?} }}",
-		NodeId(0)
+		"SetSystemBarIcons {{ node: {:?}, status: {:?}, navigation: {:?} }}",
+		NodeId(0),
+		Some(status),
+		Some(navigation)
 	)
 }
 
 #[test]
-fn bars_that_the_app_gives_no_icons_keep_the_themes_and_a_new_host_is_told_nothing() {
-	let mut app = TestApp::new();
-	app.update(|cx| {
-		cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Plain))
-			.expect("the app has no window yet");
-	});
-	app.send(HostEvent::Attached {
-		attachment: AttachmentId(2),
-		window: None,
-		environment: Environment::default(),
-	});
-	assert_eq!(icons(&mut app), [Vec::<String>::new(), Vec::new()]);
-}
-
-#[test]
-fn icons_given_as_the_window_opens_go_out_in_its_first_batch_and_each_bar_apart() {
+fn bars_that_the_app_gives_no_icons_have_those_that_show_on_the_appearance_as_it_changes() {
 	let mut app = TestApp::new();
 	open(&mut app);
-	assert_eq!(icons(&mut app), [[op(Some(SystemBarIcons::Dark), None)]]);
-
-	app.click(NodeId(0));
 	assert_eq!(icons(&mut app), [[op(
-		Some(SystemBarIcons::Dark),
-		Some(SystemBarIcons::Light)
+		SystemBarIcons::Dark,
+		SystemBarIcons::Dark
+	)]]);
+
+	app.environment_changed(environment(WindowAppearance::Dark));
+	assert_eq!(icons(&mut app), [[op(
+		SystemBarIcons::Light,
+		SystemBarIcons::Light
+	)]]);
+
+	app.environment_changed(environment(WindowAppearance::Light));
+	assert_eq!(icons(&mut app), [[op(
+		SystemBarIcons::Dark,
+		SystemBarIcons::Dark
 	)]]);
 }
 
 #[test]
-fn the_icons_go_out_when_the_app_changes_them_and_only_then() {
+fn icons_that_the_app_gives_a_bar_stay_as_the_appearance_changes() {
 	let mut app = TestApp::new();
 	open(&mut app);
-	app.click(NodeId(0));
 	app.take_batches();
 
-	app.environment_changed(dark());
+	click(&mut app, "status");
 	assert_eq!(icons(&mut app), [[op(
-		Some(SystemBarIcons::Light),
-		Some(SystemBarIcons::Light)
+		SystemBarIcons::Light,
+		SystemBarIcons::Dark
 	)]]);
 
-	app.click(NodeId(0));
+	app.environment_changed(environment(WindowAppearance::Dark));
+	assert_eq!(
+		icons(&mut app),
+		[[op(SystemBarIcons::Light, SystemBarIcons::Light)]],
+		"the navigation bar, which the app gave no icons, follows the appearance"
+	);
+
+	click(&mut app, "navigation");
+	assert_eq!(icons(&mut app), [[op(
+		SystemBarIcons::Light,
+		SystemBarIcons::Dark
+	)]]);
+
+	app.environment_changed(environment(WindowAppearance::Light));
+	assert!(
+		icons(&mut app).concat().is_empty(),
+		"both bars keep the icons that the app gave them"
+	);
+}
+
+#[test]
+fn the_icons_go_out_when_they_change_and_only_then() {
+	let mut app = TestApp::new();
+	open(&mut app);
+	app.take_batches();
+
+	click(&mut app, "navigation");
+	assert!(
+		app.take_batches().is_empty(),
+		"the dark icons that the app gives the navigation bar are those it has in the light"
+	);
+
+	click(&mut app, "status");
+	assert_eq!(icons(&mut app), [[op(
+		SystemBarIcons::Light,
+		SystemBarIcons::Dark
+	)]]);
+
+	click(&mut app, "status");
 	assert!(
 		app.take_batches().is_empty(),
 		"icons the bar has are not sent again"
@@ -129,11 +153,11 @@ fn the_icons_go_out_when_the_app_changes_them_and_only_then() {
 }
 
 #[test]
-fn a_host_that_attaches_later_is_given_the_icons_without_the_app_giving_them_again() {
+fn a_host_that_attaches_later_is_given_the_icons_of_its_appearance_without_the_app_giving_them_again()
+ {
 	let mut app = TestApp::new();
 	open(&mut app);
-	app.click(NodeId(0));
-	app.environment_changed(dark());
+	click(&mut app, "navigation");
 	app.take_batches();
 
 	app.send(HostEvent::Detached {
@@ -142,10 +166,10 @@ fn a_host_that_attaches_later_is_given_the_icons_without_the_app_giving_them_aga
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: dark(),
+		environment: environment(WindowAppearance::Dark),
 	});
 	assert_eq!(icons(&mut app), [[op(
-		Some(SystemBarIcons::Light),
-		Some(SystemBarIcons::Light)
+		SystemBarIcons::Light,
+		SystemBarIcons::Dark
 	)]]);
 }

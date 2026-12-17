@@ -29,7 +29,8 @@ android {
 	// Each example is an app of its own, whose library is the Cargo package in `fixtures/<example>`.
 	// Android draws the theme's window background before an example's first frame, and its scrollbars
 	// and, before Android 12, the glow at the end of a scroll in the theme's colors.
-	// The window is drawn under the system bars. So an example whose root is white takes a light
+	// The window is drawn under the system bars, whose icons are the theme's until the app's first
+	// batch gives them those of the system's mode. So an example whose root is white takes a light
 	// theme with dark icons on the status bar, and `environment`, `gallery` and `scaffold`, whose
 	// roots are light in light mode, one that is light, with dark icons, in light mode.
 	val white = setOf("animation", "back", "background", "bars", "bridge", "canvas", "decoration", "drag", "effects", "elevation", "form", "fonts", "gestures", "icons", "images", "intents", "layout", "lifecycle", "locale", "measure", "morph", "navigation", "overflow", "overlay", "palette", "paragraphs", "presence", "primitives", "reflow", "ripple", "login", "shapes", "storage", "targets", "text", "transform", "values", "visibility", "hybrid", "webview")

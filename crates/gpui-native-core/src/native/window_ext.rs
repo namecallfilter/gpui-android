@@ -21,21 +21,20 @@ pub trait WindowExt: Sealed {
 	fn finish_activity(&mut self);
 
 	/// Gives the status bar `icons` at the end of the turn, and for the rest of the window's
-	/// life. Until the app gives it some, the status bar has the icons that the Activity's theme
-	/// gives it, as its `android:windowLightStatusBar` says.
+	/// life. Until the app gives it some, the status bar has the icons that show on a surface of
+	/// the window's [`appearance`](Window::appearance): dark icons while it is light and light
+	/// icons while it is dark, which change as it does.
 	///
 	/// The app draws under the bar, so only the app knows what the icons are shown on. An app
-	/// that follows the system's dark mode gives them from [`appearance`](Window::appearance) as
-	/// it opens the window and again in
-	/// [`observe_window_appearance`](crate::Context::observe_window_appearance). A new Activity
-	/// that shows the window is given them again with the first batch it applies, and shows its
-	/// theme's icons until then.
+	/// whose surface there does not follow the appearance, such as one that keeps a dark theme in
+	/// the system's light mode, gives the bar its icons. A new Activity that shows the window is
+	/// given them again with the first batch it applies, and shows its theme's icons until then.
 	fn set_status_bar_icons(&mut self, icons: SystemBarIcons);
 
 	/// Gives the navigation bar `icons`, as
 	/// [`set_status_bar_icons`](Self::set_status_bar_icons) gives the status bar its icons. Until
-	/// the app gives it some, the navigation bar has the icons that the Activity's theme gives it,
-	/// as its `android:windowLightNavigationBar` says.
+	/// the app gives it some, the navigation bar has the icons that show on a surface of the
+	/// window's appearance, as the status bar has.
 	fn set_navigation_bar_icons(&mut self, icons: SystemBarIcons);
 
 	/// Whether an Activity shows the window and is resumed, from Android's `onResume` to its

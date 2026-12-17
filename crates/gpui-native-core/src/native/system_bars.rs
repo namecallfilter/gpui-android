@@ -1,39 +1,60 @@
-use std::mem;
-
 use gpui_native_wire::{BatchWriter, NodeId, SystemBarIcons};
 
+use crate::WindowAppearance;
 use crate::native::Base;
 
-/// The icons that the app gave each system bar. A bar that it gave none has those that the
-/// Activity's theme gives it.
+/// The icons of the system bars: those that the app gave a bar, or those that show on a surface of
+/// the window's appearance.
 #[derive(Debug, Default)]
 pub(crate) struct SystemBars {
 	status: Option<SystemBarIcons>,
 	navigation: Option<SystemBarIcons>,
-	/// Whether the app changed them since the last batch.
-	changed: bool,
+	/// The icons that the host was last sent.
+	sent: Option<Icons>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Icons {
+	status: SystemBarIcons,
+	navigation: SystemBarIcons,
 }
 
 impl SystemBars {
 	pub(crate) fn set_status(&mut self, icons: SystemBarIcons) {
-		self.changed |= self.status.replace(icons) != Some(icons);
+		self.status = Some(icons);
 	}
 
 	pub(crate) fn set_navigation(&mut self, icons: SystemBarIcons) {
-		self.changed |= self.navigation.replace(icons) != Some(icons);
+		self.navigation = Some(icons);
 	}
 
-	pub(crate) fn changed(&self) -> bool {
-		self.changed
+	/// Whether the bars' icons in a window of `appearance` are not those that the host was last
+	/// sent.
+	pub(crate) fn changed(&self, appearance: WindowAppearance) -> bool {
+		self.sent != Some(self.icons(appearance))
 	}
 
-	/// Sends them to the host in a batch that takes it from `base`, where the window's root is
-	/// `root`: when the app changed them, and when the host has just attached, as its Activity's
-	/// bars have their theme's icons.
-	pub(crate) fn write(&mut self, writer: &mut BatchWriter, root: NodeId, base: Base) {
-		let given = self.status.is_some() || self.navigation.is_some();
-		if mem::take(&mut self.changed) || (base == Base::Nothing && given) {
-			writer.set_system_bar_icons(root, self.status, self.navigation);
+	/// Sends the bars' icons in a window of `appearance` to the host in a batch that takes it from
+	/// `base`, where the window's root is `root`: when they changed, and when the host has just
+	/// attached, as its Activity's bars have their theme's icons.
+	pub(crate) fn write(
+		&mut self, writer: &mut BatchWriter, root: NodeId, base: Base, appearance: WindowAppearance,
+	) {
+		let icons = self.icons(appearance);
+		if base == Base::Nothing || self.sent != Some(icons) {
+			writer.set_system_bar_icons(root, Some(icons.status), Some(icons.navigation));
+			self.sent = Some(icons);
+		}
+	}
+
+	fn icons(&self, appearance: WindowAppearance) -> Icons {
+		let contrasting = match appearance {
+			WindowAppearance::Light | WindowAppearance::VibrantLight => SystemBarIcons::Dark,
+			WindowAppearance::Dark | WindowAppearance::VibrantDark => SystemBarIcons::Light,
+		};
+		Icons {
+			status: self.status.unwrap_or(contrasting),
+			navigation: self.navigation.unwrap_or(contrasting),
 		}
 	}
 }

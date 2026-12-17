@@ -22,11 +22,11 @@ use gpui::components::{
 use gpui::material_symbols::{
 	ACCOUNT_CIRCLE, ADD, ADD_CIRCLE, CLOSE, HOME, MaterialSymbols, REFRESH,
 };
-use gpui::native::{AppExt, RestoredState, SaveState, SystemBarIcons, WindowExt};
+use gpui::native::{AppExt, RestoredState, SaveState, WindowExt};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Entity, ReadGlobal, Result, ScrollHandle, SharedString, Subscription, Task,
-	Window, WindowAppearance, WindowHandle, WindowOptions, div,
+	Window, WindowHandle, WindowOptions, div,
 };
 use serde::{Deserialize, Serialize};
 
@@ -223,7 +223,6 @@ impl Tracker {
 
 impl Render for Tracker {
 	fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-		follow_appearance(window);
 		// The host tells the window what day it is only after the window opens, and again when the
 		// date changes, and a render is all that follows either.
 		let today = Day(window.host_calendar().today);
@@ -289,15 +288,6 @@ fn restore(cx: &mut Context<Tracker>) -> Task<Result<()>> {
 			}
 		})
 	})
-}
-
-fn follow_appearance(window: &mut Window) {
-	let icons = match window.appearance() {
-		WindowAppearance::Light | WindowAppearance::VibrantLight => SystemBarIcons::Dark,
-		WindowAppearance::Dark | WindowAppearance::VibrantDark => SystemBarIcons::Light,
-	};
-	window.set_status_bar_icons(icons);
-	window.set_navigation_bar_icons(icons);
 }
 
 /// Gives the app Material's theme with the system's colors, and opens its window on the dashboard,
