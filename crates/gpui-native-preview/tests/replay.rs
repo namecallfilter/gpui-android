@@ -49,22 +49,25 @@ fn a_tap_that_clicks_nothing_is_refused() {
 	);
 	assert_eq!(
 		Error::NotFound(Query::Label("Add".to_owned())).to_string(),
-		"no node on the screen has the label \"Add\""
+		"no node on the screen that a user can reach has the label \"Add\""
 	);
 
 	assert_eq!(text_of(&mut preview, "count"), "Count: 0");
 }
 
-/// A button, with an overlay above it.
+/// A button, with the overlays `above` over it, each mounted after those before it.
 struct Page {
-	above: Above,
+	above: Vec<Above>,
 	clicked: Vec<&'static str>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum Above {
-	/// A menu that is not modal, which shows an item.
+	/// A menu that is not modal, which shows an item and closes on a touch outside it.
 	Menu,
+	/// The menu, with a submenu declared in its item, which is not modal either and shows an item
+	/// of its own.
+	MenuWithSubmenu,
 	/// A modal dialog, which shows an OK button.
 	Dialog,
 }
@@ -77,44 +80,59 @@ impl Render for Page {
 				cx.notify();
 			})
 		};
-		let menu = overlay()
-			.on_click_outside(record("outside the menu"))
-			.child(
-				div()
-					.id("item")
-					.mt(px(200.))
-					.on_click(record("item"))
-					.child("Item"),
-			);
-		let dialog = overlay()
-			.modal()
-			.flex()
-			.items_center()
-			.justify_center()
-			.bg(rgba(0x0000_0080))
-			.on_click_outside(record("outside the dialog"))
-			.child(
-				div()
-					.id("ok")
-					.w(px(100.))
-					.on_click(record("ok"))
-					.child("OK"),
-			);
 		let beneath = div()
 			.id("beneath")
 			.test_tag("beneath")
 			.h(px(100.))
 			.on_click(record("beneath"))
 			.child("Beneath");
-		let page = div().size_full().child(beneath);
-		match self.above {
-			Above::Menu => page.child(menu),
-			Above::Dialog => page.child(dialog),
+		let mut page = div().size_full().child(beneath);
+		for &above in &self.above {
+			let overlay = match above {
+				Above::Menu | Above::MenuWithSubmenu => {
+					let close = cx.listener(|page: &mut Self, _: &ClickEvent, _, cx| {
+						page.clicked.push("outside the menu");
+						page.above.retain(|&above| above == Above::Dialog);
+						cx.notify();
+					});
+					let subitem = div()
+						.id("subitem")
+						.mt(px(300.))
+						.on_click(record("subitem"))
+						.child("Subitem");
+					let item = div()
+						.id("item")
+						.mt(px(200.))
+						.on_click(record("item"))
+						.child("Item")
+						.when(above == Above::MenuWithSubmenu, |item| {
+							item.child(overlay().child(subitem))
+						});
+					overlay().on_click_outside(close).id("menu").child(item)
+				}
+				Above::Dialog => overlay()
+					.modal()
+					.flex()
+					.items_center()
+					.justify_center()
+					.bg(rgba(0x0000_0080))
+					.on_click_outside(record("outside the dialog"))
+					.id("dialog")
+					.child(
+						div()
+							.id("ok")
+							.w(px(100.))
+							.on_click(record("ok"))
+							.child("OK"),
+					),
+			};
+			page = page.child(overlay);
 		}
+		page
 	}
 }
 
-fn page(above: Above) -> (Preview, Entity<Page>) {
+fn page(above: Vec<Above>) -> (Preview, Entity<Page>) {
 	open(|_| Page {
 		above,
 		clicked: Vec::new(),
@@ -129,7 +147,7 @@ fn clicked(preview: &mut Preview, page: &Entity<Page>) -> Vec<&'static str> {
 
 #[test]
 fn a_modal_overlay_takes_every_tap_and_is_drawn_above() {
-	let (mut preview, page) = page(Above::Dialog);
+	let (mut preview, page) = page(vec![Above::Dialog]);
 	assert!(preview.svg().contains(">OK</text>"));
 
 	preview
@@ -137,12 +155,9 @@ fn a_modal_overlay_takes_every_tap_and_is_drawn_above() {
 		.expect("the dialog takes a tap outside it");
 	assert_eq!(clicked(&mut preview, &page), ["outside the dialog"]);
 
-	let beneath = find(&mut preview, |node| {
-		node.test_tag.as_deref() == Some("beneath")
-	});
 	assert_eq!(
 		preview.tap_tag("beneath"),
-		Err(Error::NotClickable(beneath.id))
+		Err(Error::NotFound(Query::Tag("beneath".to_owned())))
 	);
 	preview
 		.tap_text("OK")
@@ -152,7 +167,12 @@ fn a_modal_overlay_takes_every_tap_and_is_drawn_above() {
 
 #[test]
 fn a_tap_outside_an_overlay_that_is_not_modal_goes_on_beneath() {
-	let (mut preview, page) = page(Above::Menu);
+	let (mut preview, page) = page(vec![Above::Menu]);
+
+	preview
+		.tap_text("Item")
+		.expect("the menu's item takes a tap");
+	assert_eq!(clicked(&mut preview, &page), ["item"]);
 
 	preview
 		.tap(10., 10.)
@@ -161,23 +181,54 @@ fn a_tap_outside_an_overlay_that_is_not_modal_goes_on_beneath() {
 		"outside the menu",
 		"beneath"
 	]);
-
-	preview
-		.tap_text("Item")
-		.expect("the menu's item takes a tap");
-	assert_eq!(clicked(&mut preview, &page), ["item"]);
 }
 
-/// A field for a name, which the screen greets and a button clears, a disabled field, a checkbox,
-/// and a button that is disabled.
+#[test]
+fn a_tap_on_an_overlay_beneath_a_modal_one_is_outside_both() {
+	let (mut preview, page) = page(vec![Above::Menu, Above::Dialog]);
+	let item = find(&mut preview, |node| node.text.as_deref() == Some("Item"));
+
+	assert_eq!(
+		preview.tap_text("Item"),
+		Err(Error::NotFound(Query::Text("Item".to_owned())))
+	);
+	let (x, y) = item.bounds.center();
+	preview
+		.tap(x, y)
+		.expect("the dialog takes a tap outside it");
+
+	assert_eq!(clicked(&mut preview, &page), [
+		"outside the menu",
+		"outside the dialog"
+	]);
+}
+
+#[test]
+fn a_tap_whose_node_goes_as_the_tap_goes_down_clicks_nothing() {
+	let (mut preview, page) = page(vec![Above::MenuWithSubmenu]);
+
+	preview
+		.tap_text("Subitem")
+		.expect("the submenu's item takes a tap");
+
+	assert_eq!(
+		clicked(&mut preview, &page),
+		["outside the menu"],
+		"the menu closes, and the submenu with it, before the tap ends"
+	);
+}
+
+/// A field for a name in a row that is clickable, which the screen greets and a button clears, a
+/// disabled field, a checkbox, and a button that is disabled.
 struct Form {
 	name: Entity<TextInputState>,
 	locked: Entity<TextInputState>,
 	subscribed: bool,
+	row_clicked: bool,
 }
 
 impl Render for Form {
-	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+	fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let toggle = cx.listener(|form: &mut Self, _: &ClickEvent, _, cx| {
 			form.subscribed = !form.subscribed;
 			cx.notify();
@@ -185,14 +236,30 @@ impl Render for Form {
 		let clear = cx.listener(|form: &mut Self, _: &ClickEvent, _, cx| {
 			form.name.update(cx, |name, cx| name.set_text("", cx));
 		});
+		let click_row = cx.listener(|form: &mut Self, _: &ClickEvent, _, cx| {
+			form.row_clicked = true;
+			cx.notify();
+		});
 		let subscribed = self.subscribed;
-		let greeting = format!("Hello, {}", self.name.read(cx).text());
+		let name = self.name.read(cx);
+		let greeting = format!("Hello, {}", name.text());
+		let focus = if name.focus_handle().is_focused(window) {
+			"The name has focus"
+		} else {
+			"The name has no focus"
+		};
+		let row = div()
+			.id("name-row")
+			.test_tag("name")
+			.on_click(click_row)
+			.child(text_input(&self.name).w_full());
 		div()
 			.flex()
 			.flex_col()
 			.size_full()
-			.child(div().test_tag("name").child(text_input(&self.name)))
+			.child(row)
 			.child(greeting)
+			.child(focus)
 			.child(div().id("clear").on_click(clear).child("Clear"))
 			.child(text_input(&self.locked).test_tag("locked").disabled(true))
 			.child(
@@ -218,7 +285,23 @@ fn form() -> (Preview, Entity<Form>) {
 		name: cx.new(TextInputState::new),
 		locked: cx.new(TextInputState::new),
 		subscribed: false,
+		row_clicked: false,
 	})
+}
+
+#[test]
+fn a_tap_on_a_text_input_focuses_it_and_clicks_nothing_beneath() {
+	let (mut preview, form) = form();
+
+	preview
+		.tap_tag("name")
+		.expect("the name field in the row takes a tap");
+
+	find(&mut preview, |node| {
+		node.text.as_deref() == Some("The name has focus")
+	});
+	let row_clicked = preview.app().update(|cx| form.read(cx).row_clicked);
+	assert!(!row_clicked, "the field keeps the tap from its row");
 }
 
 #[test]

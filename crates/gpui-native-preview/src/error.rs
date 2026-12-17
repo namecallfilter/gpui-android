@@ -41,12 +41,15 @@ impl Display for Query {
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 #[non_exhaustive]
 pub enum Error {
-	#[error("no node on the screen has the {0}")]
+	#[error("no node on the screen that a user can reach has the {0}")]
 	NotFound(Query),
-	#[error("a tap at ({x}, {y}) reaches nothing that takes it")]
+	#[error("a tap at ({x}, {y}) has the host report nothing")]
 	NothingAt { x: f32, y: f32 },
-	/// A tap in the middle of the node would reach neither it nor a node that it is in.
-	#[error("a tap in the middle of node {} reaches neither it nor a node it is in", .0.0)]
+	/// A tap in the middle of the node would reach neither it, nor a node in it, nor one it is in.
+	#[error(
+		"a tap in the middle of node {} reaches neither it, nor a node in it, nor one it is in",
+		.0.0
+	)]
 	NotClickable(NodeId),
 	/// The node is no text input that the user can edit, and has none in it.
 	#[error("node {} is no text input that the user can edit, and has none in it", .0.0)]

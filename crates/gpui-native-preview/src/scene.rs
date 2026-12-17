@@ -5,7 +5,7 @@ use gpui_native_layout::{Constraint, Frame, LayoutTree, Size};
 use gpui_native_wire::{Batch, NodeId, NodeKind, Op, Prop, PropChange, PropId};
 
 use crate::look::Look;
-use crate::screen::{BackHandler, Overlay, Screen};
+use crate::screen::{BackHandler, Overlay, Screen, Takes};
 use crate::semantics::Semantics;
 use crate::view_node::{Rect, ViewNode};
 
@@ -120,9 +120,14 @@ impl Scene {
 			scene: self,
 			frames: &frames,
 			back_handlers: Vec::new(),
+			takes: HashMap::new(),
 		};
 		let tree = shown.view(self.root?, (0., 0.), None)?;
-		let back_handlers = shown.back_handlers;
+		let Shown {
+			back_handlers,
+			takes,
+			..
+		} = shown;
 		let overlays = self.overlays().into_iter().map(|node| Overlay {
 			node,
 			modal: self.nodes[&node].semantics.modal,
@@ -131,6 +136,7 @@ impl Scene {
 			tree,
 			overlays: overlays.collect(),
 			back_handlers,
+			takes,
 		})
 	}
 
@@ -230,6 +236,7 @@ struct Shown<'scene> {
 	scene: &'scene Scene,
 	frames: &'scene HashMap<NodeId, Frame>,
 	back_handlers: Vec<BackHandler>,
+	takes: HashMap<NodeId, Takes>,
 }
 
 impl Shown<'_> {
@@ -261,6 +268,9 @@ impl Shown<'_> {
 				order,
 				overlay,
 			});
+		}
+		if let Some(takes) = semantics.takes(*kind) {
+			self.takes.insert(id, takes);
 		}
 		let mut shown_children = Vec::new();
 		for &child in children {

@@ -1,4 +1,6 @@
-use gpui_native_wire::{Prop, PropId, Role, Toggled};
+use gpui_native_wire::{NodeKind, Prop, PropId, Role, Toggled};
+
+use crate::screen::Takes;
 
 /// What a node is apart from how it looks: what finds it, what an accessibility service tells of
 /// it, and which input it takes.
@@ -17,6 +19,8 @@ pub(crate) struct Semantics {
 	pub(crate) back_handler: Option<u32>,
 	pub(crate) modal: bool,
 	pub(crate) overlay_order: u32,
+	occludes: bool,
+	selectable: bool,
 	input_disabled: bool,
 	read_only: bool,
 }
@@ -34,6 +38,8 @@ impl Default for Semantics {
 			back_handler: None,
 			modal: false,
 			overlay_order: 0,
+			occludes: false,
+			selectable: false,
 			input_disabled: false,
 			read_only: false,
 		};
@@ -57,9 +63,25 @@ impl Semantics {
 			Prop::BackHandler(order) => self.back_handler = order,
 			Prop::OverlayModal(modal) => self.modal = modal,
 			Prop::OverlayOrder(order) => self.overlay_order = order,
+			Prop::Occlude(occludes) => self.occludes = occludes,
+			Prop::Selectable(selectable) => self.selectable = selectable,
 			Prop::InputDisabled(disabled) => self.input_disabled = disabled,
 			Prop::ReadOnly(read_only) => self.read_only = read_only,
 			_ => {}
+		}
+	}
+
+	/// What a node of `kind` that has these semantics does with a touch on it, if it takes one
+	/// and so keeps it from what is beneath.
+	pub(crate) fn takes(&self, kind: NodeKind) -> Option<Takes> {
+		if self.clickable {
+			Some(Takes::Click)
+		} else if kind == NodeKind::TextInput && !self.input_disabled {
+			Some(Takes::Focus)
+		} else if self.occludes || self.selectable || kind.scrolls() {
+			Some(Takes::Nothing)
+		} else {
+			None
 		}
 	}
 
