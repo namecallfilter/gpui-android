@@ -40,8 +40,7 @@ class VideoTracksTest {
 
 			stream.select(track("main:0"))
 			stream.until { selected(tracks) == listOf("main:0") }
-			stream.player.play()
-			stream.until { stream.playback.last().getString("state") == "ended" }
+			stream.playToTheEnd()
 
 			val segments = stream.loaded.filter { (name, position) -> name.endsWith(".mp4") && position > 0 }
 			val (before, after) = segments.partition { it.first == "144p.mp4" }

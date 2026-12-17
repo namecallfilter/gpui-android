@@ -6,7 +6,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 internal object Wire {
-	const val VERSION = 19
+	const val VERSION = 20
 	const val PROP_END = 0
 	const val PROP_RESET = 0x8000
 	const val PROP_BIND = 0x4000

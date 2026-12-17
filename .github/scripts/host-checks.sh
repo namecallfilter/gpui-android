@@ -3,7 +3,7 @@ set -euxo pipefail
 cd android
 
 # The Gradle plugin's tests build apps with a stand-in for Cargo that they compile with `rustc`.
-./gradlew :host:testDebugUnitTest :webview:testDebugUnitTest :gradle-plugin:test
+./gradlew :host:testDebugUnitTest :video:testDebugUnitTest :webview:testDebugUnitTest :gradle-plugin:test
 # Kotlin compiles a call to a method that is newer than the minimum Android version, and the call
 # throws on an older phone. Lint checks the host's calls and the device tests' against it. The
 # device tests are otherwise compiled only by a run on an emulator, which no pull request starts.
