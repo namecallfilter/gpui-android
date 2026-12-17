@@ -13,7 +13,7 @@
 //! - **Android platform & services:** [`ContextExt`] (Activity lifecycle), [`Environment`],
 //!   [`SystemPalette`], [`SystemBarIcons`], [`ScreenOrientation`], [`HapticFeedback`],
 //!   [`ToastDuration`], [`Intents`] (permissions, pickers, share), [`ContentFiles`],
-//!   notifications, [`MediaSession`], picture-in-picture, [`HostCalendar`], passkeys,
+//!   notifications, [`MediaSession`], [`PictureInPicture`], [`HostCalendar`], passkeys,
 //!   storage/preferences/secrets, [`SaveState`]/[`RestoredState`], and [`MemoryTrims`].
 
 mod accessibility;
@@ -174,6 +174,7 @@ pub use notifications::{
 pub(crate) use overlay::Anchor;
 pub use overlay::{Overlay, overlay};
 pub use passkey::{CreatePasskey, GetPasskey, PasskeySignIn};
+pub use picture_in_picture::PictureInPicture;
 pub(crate) use pinch::NodePinch;
 pub use pinch::Pinch;
 pub(crate) use queue::Message;

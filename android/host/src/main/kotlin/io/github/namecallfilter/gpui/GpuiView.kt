@@ -2898,6 +2898,9 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 		private fun hostOf(window: String?) = inWindows.find { it.attachment != null && it.windowName == window }
 
+		// Attaching moves a view to the end before it gives the Activity the app's window controls.
+		internal fun lastAttachedIn(activity: Activity) = inWindows.lastOrNull { it.activity() === activity }
+
 		internal fun submit(batch: ByteArray) {
 			val attachment = ByteBuffer.wrap(batch).order(ByteOrder.LITTLE_ENDIAN).getInt(ATTACHMENT_AT)
 			inWindows.find { it.attachment == attachment }?.submit(batch)

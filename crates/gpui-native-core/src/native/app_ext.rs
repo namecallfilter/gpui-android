@@ -6,14 +6,14 @@ use crate::element::seal::Sealed;
 use crate::image_location::ImageLocation;
 use crate::native::media_session::{MediaAction, MediaActions, MediaSession, SetMediaSession};
 use crate::native::picture_in_picture::{
-	EnterPictureInPicture, PictureInPictureChanges, SetPictureInPictureOnLeave,
+	EnterPictureInPicture, PictureInPicture, PictureInPictureChanges, SetPictureInPictureOnLeave,
 };
 use crate::native::system_method::{
 	HapticFeedback, OpenCustomTab, PerformHapticFeedback, PrefetchImage, ShowToast, ToastDuration,
 };
 use crate::native::window_controls::{ScreenOrientation, SetKeepScreenOn, SetScreenOrientation};
 use crate::native::{AppMethod, HostCall, HostItems, HostMethod, HostStream, ViewRender};
-use crate::{App, ImageSource, Task};
+use crate::{App, ImageSource, Task, TaskExt as _};
 
 /// What this engine adds to [`App`]: calls to and from its own Android code, Custom Tabs, haptic feedback,
 /// toasts, images that are loaded ahead, whether the screen stays on and which way up it is,
@@ -95,15 +95,14 @@ pub trait AppExt: Sealed {
 	#[track_caller]
 	fn set_screen_orientation(&self, orientation: Option<ScreenOrientation>);
 
-	/// Shows the app in picture-in-picture, in a small window over the other apps that is
-	/// `aspect_ratio` times as wide as it is high, or as near to that as Android allows, from 1:2.39 to
-	/// 2.39:1.
+	/// Shows the app in picture-in-picture, in a small window over the other apps, as `picture`
+	/// says: an aspect ratio alone, or a [`PictureInPicture`] with where the video is in the window.
 	///
 	/// The call returns whether Android took the app there. It does not on a device that has no
 	/// picture-in-picture, as some with little memory have none, and for a user who turned it off for
 	/// the app. The call fails if the Activity is not in front or its manifest entry does not set
 	/// `android:supportsPictureInPicture="true"`.
-	fn enter_picture_in_picture(&self, aspect_ratio: f32) -> HostCall<bool>;
+	fn enter_picture_in_picture(&self, picture: impl Into<PictureInPicture>) -> HostCall<bool>;
 
 	/// Has Android show the app in picture-in-picture, as
 	/// [`enter_picture_in_picture`](Self::enter_picture_in_picture) does, when the user leaves it for the
@@ -112,7 +111,7 @@ pub trait AppExt: Sealed {
 	///
 	/// An app sets it while it plays a video, and not while the video is paused.
 	#[track_caller]
-	fn set_picture_in_picture_on_leave(&self, aspect_ratio: Option<f32>);
+	fn set_picture_in_picture_on_leave(&self, picture: Option<PictureInPicture>);
 
 	/// Opens a stream of whether the app is shown in picture-in-picture: first whether it is now, and
 	/// then each change.
@@ -251,12 +250,14 @@ impl AppExt for App {
 		self.tell_host(&SetScreenOrientation { orientation });
 	}
 
-	fn enter_picture_in_picture(&self, aspect_ratio: f32) -> HostCall<bool> {
-		self.call_host(&EnterPictureInPicture { aspect_ratio })
+	fn enter_picture_in_picture(&self, picture: impl Into<PictureInPicture>) -> HostCall<bool> {
+		self.call_host(&EnterPictureInPicture {
+			picture: picture.into(),
+		})
 	}
 
-	fn set_picture_in_picture_on_leave(&self, aspect_ratio: Option<f32>) {
-		self.tell_host(&SetPictureInPictureOnLeave { aspect_ratio });
+	fn set_picture_in_picture_on_leave(&self, picture: Option<PictureInPicture>) {
+		self.tell_host(&SetPictureInPictureOnLeave { picture });
 	}
 
 	fn picture_in_picture_changes(&self) -> HostItems<bool> {
@@ -264,7 +265,23 @@ impl AppExt for App {
 	}
 
 	fn set_media_session(&self, session: Option<&MediaSession>) {
-		self.tell_host(&SetMediaSession { session });
+		let artwork = session
+			.and_then(|session| session.artwork.as_ref())
+			.map(ImageSource::location)
+			.filter(|artwork| !artwork.uri().is_empty());
+		let call = self.call_host(&SetMediaSession {
+			session,
+			artwork: artwork.as_ref().map(|artwork| artwork.uri().as_ref()),
+		});
+		// The host loads the artwork before it returns, and reads an image in memory only while
+		// the app holds it.
+		self.foreground_executor()
+			.spawn(async move {
+				let told = call.await;
+				drop(artwork);
+				told
+			})
+			.detach_and_log_err(self);
 	}
 
 	fn media_actions(&self) -> HostItems<MediaAction> {

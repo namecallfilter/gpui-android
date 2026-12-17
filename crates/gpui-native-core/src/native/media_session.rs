@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use crate::SharedString;
 use crate::native::{HostMethod, HostStream};
+use crate::{ImageSource, SharedString};
 
 /// What the app plays, as it tells Android with
 /// [`AppExt::set_media_session`](super::AppExt::set_media_session).
@@ -14,6 +14,14 @@ use crate::native::{HostMethod, HostStream};
 pub struct MediaSession {
 	pub title: SharedString,
 	pub artist: SharedString,
+	/// The image that Android shows with the media, as in its media controls and on the lock
+	/// screen, or `None` for none.
+	///
+	/// The host loads it as it loads an [`img`](crate::img)'s, from a URI, a path or the app's
+	/// memory, at about the size that Android shows it, and loads it again only once the app gives
+	/// another image. Android shows none while it loads, and none for an embedded resource.
+	#[serde(skip)]
+	pub artwork: Option<ImageSource>,
 	/// How long the media is, or `None` if that is not known or it has no end, as a live stream has
 	/// none. The user can seek only in media whose duration is given.
 	pub duration: Option<Duration>,
@@ -35,6 +43,7 @@ impl Default for MediaSession {
 		Self {
 			title: SharedString::default(),
 			artist: SharedString::default(),
+			artwork: None,
 			duration: None,
 			state: PlaybackState::Paused,
 			position: Duration::ZERO,
@@ -72,6 +81,9 @@ pub enum MediaAction {
 #[derive(Serialize)]
 pub(super) struct SetMediaSession<'a> {
 	pub(super) session: Option<&'a MediaSession>,
+	/// The URI that the host loads the session's artwork from, if it has artwork there is a URI
+	/// of.
+	pub(super) artwork: Option<&'a str>,
 }
 
 impl HostMethod for SetMediaSession<'_> {

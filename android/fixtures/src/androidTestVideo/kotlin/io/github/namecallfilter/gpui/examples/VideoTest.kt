@@ -20,6 +20,7 @@ import androidx.test.runner.lifecycle.Stage
 import io.github.namecallfilter.gpui.GpuiActivity
 import io.github.namecallfilter.gpui.GpuiHost
 import io.github.namecallfilter.gpui.GpuiView
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
@@ -279,6 +280,8 @@ class VideoTest {
 				metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) == "Quadrants" &&
 					metadata.getLong(MediaMetadata.METADATA_KEY_DURATION) == player.duration && state() == PlaybackState.STATE_PLAYING
 			}
+			val artwork = awaitValue(scenario) { session.metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART) }
+			assertEquals("the artwork that the app has in memory", ARTWORK, artwork.getPixel(artwork.width / 2, artwork.height / 2))
 
 			session.transportControls.pause()
 			shown(scenario, "Play")
@@ -483,5 +486,6 @@ class VideoTest {
 		val GREEN = 0xff00ff00.toInt()
 		val BLUE = 0xff0000ff.toInt()
 		val YELLOW = 0xffffff00.toInt()
+		val ARTWORK = 0xffe67e22.toInt()
 	}
 }
