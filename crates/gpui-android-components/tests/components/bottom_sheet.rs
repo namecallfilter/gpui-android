@@ -279,7 +279,7 @@ fn a_sheet_is_drawn_with_compose_s_tokens_at_the_bottom_of_the_window() {
 #[test]
 fn a_sheet_is_drawn_in_the_app_s_container_color() {
 	let mut shown = Showing::open(300.);
-	let ops = shown.change(|sheets| sheets.container_color = Some(rgb(0x00ff00).into()));
+	let ops = shown.change(|sheets| sheets.container_color = Some(rgb(0x00_ff00).into()));
 	let container = props_of(&ops, shown.container);
 	assert!(
 		container.contains("Set(Background(Rgba(0x00ff00ff)))"),

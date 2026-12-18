@@ -544,9 +544,7 @@ impl RenderOnce for ModalBottomSheet {
 			.safe_area_padding_at(Sides::BOTTOM)
 			.avoid_keyboard()
 			.when_some(scaled, |content, scaled| {
-				content
-					.bind(&back, Bound::scale_y(scaled.content_scale_y()))
-					.bind(&back, Bound::translate_y(scaled.content_translate_y()))
+				scaled.shrink_content(content, &back)
 			})
 			.children(drag_handle)
 			.children(children);
@@ -558,10 +556,7 @@ impl RenderOnce for ModalBottomSheet {
 			.bg(container_color.unwrap_or_else(|| scheme.surface_container_low.into()))
 			.text_color(scheme.on_surface)
 			.when_some(scaled, |container, scaled| {
-				container
-					.bind(&back, Bound::scale_x(scaled.scale_x()))
-					.bind(&back, Bound::scale_y(scaled.scale_y()))
-					.bind(&back, Bound::translate_y(scaled.translate_y()))
+				scaled.shrink_sheet(container, &back)
 			})
 			.child(content);
 		let laid_out = state.clone();
@@ -701,6 +696,22 @@ impl BackScale {
 			origin_below: top + height / 2.,
 			height,
 		}
+	}
+
+	/// Binds the sheet's container to the back value `back`, so that the gesture shrinks it.
+	fn shrink_sheet(self, container: Div, back: &Entity<DrivenValue>) -> Div {
+		container
+			.bind(back, Bound::scale_x(self.scale_x()))
+			.bind(back, Bound::scale_y(self.scale_y()))
+			.bind(back, Bound::translate_y(self.translate_y()))
+	}
+
+	/// Binds the sheet's content to the back value `back`, so that it keeps its proportions as the
+	/// gesture shrinks the sheet.
+	fn shrink_content(self, content: Div, back: &Entity<DrivenValue>) -> Div {
+		content
+			.bind(back, Bound::scale_y(self.content_scale_y()))
+			.bind(back, Bound::translate_y(self.content_translate_y()))
 	}
 
 	fn scale_x(self) -> impl Iterator<Item = (f32, f32)> {
