@@ -653,6 +653,11 @@ props! {
 	/// across all of them, as its sticky headers do, in ascending order. The rows after one fill
 	/// the lanes from the first again. Only a list in more than one lane reads it.
 	ListFullSpanRows = 634 => RowIndices<'text> = RowIndices::NONE,
+	/// What the host knows a native view node's view by. A node that the host shows with the key of
+	/// another native view node that has a view of the same factory, which is still shown or was
+	/// deleted in the same batch, takes that view, rather than having the factory make one, wherever
+	/// it is in the window. An empty one is none.
+	NativeViewKey = 635 => &'text str = "",
 }
 
 pub(crate) const END: u16 = 0;

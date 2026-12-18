@@ -1125,11 +1125,9 @@ impl Commit<'_> {
 			}
 			NodeElement::NativeView {
 				interactivity,
-				name,
-				arguments,
+				view,
 			} => {
-				let shown =
-					|props: NodeProps, _: &InheritedText| props.with_native_view(name, arguments);
+				let shown = |props: NodeProps, _: &InheritedText| props.with_native_view(view);
 				self.interactive(existing, kind, interactivity, shown, text, around)
 			}
 			NodeElement::Overlay(element) => {

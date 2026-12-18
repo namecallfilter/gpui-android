@@ -12,11 +12,12 @@ use gpui_android_wire::NodeKind;
 
 use crate::android::{DrivenPaint, ListLayout, LiveText, Overlay, TextInput};
 use crate::elements::{RenderAnimation, SvgSource};
+use crate::node_props::NativeViewProps;
 use crate::util::FluentBuilder;
 use crate::{
 	AnyView, App, Bounds, Context, ElementId, ImageSource, ImageStyle, InteractiveText,
-	Interactivity, ListState, Overflow, Pixels, SharedString, Styled, StyledText,
-	UniformListScrollHandle, Window, div,
+	Interactivity, ListState, Overflow, Pixels, Styled, StyledText, UniformListScrollHandle,
+	Window, div,
 };
 
 pub(crate) mod seal {
@@ -156,12 +157,11 @@ pub(crate) enum NodeElement {
 		source: Option<SvgSource>,
 	},
 	TextInput(Box<TextInput>),
-	/// A view that the factory the app registered as `name` makes on the host, which the host gives
-	/// the JSON object `arguments`.
+	/// A view that the factory the app registered as `view.name` makes on the host, which the host
+	/// gives the JSON object `view.arguments`.
 	NativeView {
 		interactivity: Interactivity,
-		name: SharedString,
-		arguments: SharedString,
+		view: NativeViewProps,
 	},
 	/// An overlay, whose children the host shows in a layer above the window's content.
 	Overlay(Overlay),

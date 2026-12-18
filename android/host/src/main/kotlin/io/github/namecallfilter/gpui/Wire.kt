@@ -264,6 +264,7 @@ internal object Wire {
 		const val DRAG_HANDLE = 632
 		const val LIST_REFRESH_LABEL = 633
 		const val LIST_FULL_SPAN_ROWS = 634
+		const val NATIVE_VIEW_KEY = 635
 	}
 
 	object LengthTag {
@@ -1506,6 +1507,7 @@ internal object Wire {
 		abstract fun dragHandle(value: Boolean)
 		abstract fun listRefreshLabel(value: String)
 		abstract fun listFullSpanRows(value: IntArray)
+		abstract fun nativeViewKey(value: String)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -1696,6 +1698,7 @@ internal object Wire {
 				PropId.DRAG_HANDLE -> dragHandle(buffer.get().toInt() != 0)
 				PropId.LIST_REFRESH_LABEL -> listRefreshLabel(readString(buffer))
 				PropId.LIST_FULL_SPAN_ROWS -> listFullSpanRows(IntArray(buffer.getInt()) { buffer.getInt() })
+				PropId.NATIVE_VIEW_KEY -> nativeViewKey(readString(buffer))
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1889,6 +1892,7 @@ internal object Wire {
 				PropId.DRAG_HANDLE -> dragHandle(false)
 				PropId.LIST_REFRESH_LABEL -> listRefreshLabel("")
 				PropId.LIST_FULL_SPAN_ROWS -> listFullSpanRows(IntArray(0))
+				PropId.NATIVE_VIEW_KEY -> nativeViewKey("")
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -2081,6 +2085,7 @@ internal object Wire {
 			dragHandle(false)
 			listRefreshLabel("")
 			listFullSpanRows(IntArray(0))
+			nativeViewKey("")
 		}
 	}
 

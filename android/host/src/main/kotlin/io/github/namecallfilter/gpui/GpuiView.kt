@@ -208,6 +208,10 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 	private val rowLists = SparseArray<ListView>()
 
+	// The slot that last showed the view of each key, which may be deleted in the batch being applied, so that
+	// a slot shown with that key takes the view rather than having its factory make one.
+	private val keyedNativeViews = HashMap<String, NativeSlotView>()
+
 	private val children = ArrayList<IntArray?>()
 
 	private val parents = SparseIntArray()
@@ -743,6 +747,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		backValues.clear()
 		rowLists.clear()
 		children.clear()
+		keyedNativeViews.clear()
 		parents.clear()
 		tabOrder.clear()
 		focusShownOtherwise.clear()
@@ -1192,6 +1197,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 				else -> throw IllegalArgumentException("unknown op $op")
 			}
 		}
+		if (keyedNativeViews.isNotEmpty()) dropUntakenNativeViews()
 		showFrameLengths()
 		for (index in 0 until shownInBatch.size()) {
 			val node = shownInBatch.keyAt(index)
@@ -1408,6 +1414,22 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		return true
 	}
 
+	internal fun keptNativeView(key: String): NativeSlotView? =
+		if (key.isEmpty()) null else keyedNativeViews[key]?.takeIf { it.key == key }
+
+	internal fun keepNativeView(slot: NativeSlotView) {
+		keyedNativeViews[slot.key] = slot
+	}
+
+	// A view that no slot took in the batch goes with the slot that was deleted.
+	private fun dropUntakenNativeViews() {
+		keyedNativeViews.entries.removeAll { (key, slot) ->
+			val deleted = nodes.getOrNull(slot.node) !== slot
+			if (deleted) slot.removeAllViews()
+			deleted || slot.key != key
+		}
+	}
+
 	private fun containerOf(view: View): View? = view.parent as? View ?: rowLists[(view as NodeView).node]
 
 	private fun delete(node: Int) {
@@ -1518,7 +1540,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 				view.glide.stop()
 			}
 			is ListView -> view.stopScroll()
-			is NativeSlotView -> view.removeAllViews()
+			is NativeSlotView -> if (view.key.isEmpty()) view.removeAllViews()
 		}
 		if (view is ViewGroup) for (index in 0 until view.childCount) still(view.getChildAt(index))
 	}
@@ -2896,6 +2918,10 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 		override fun nativeViewArguments(value: String) {
 			(view as? NativeSlotView)?.arguments = value
+		}
+
+		override fun nativeViewKey(value: String) {
+			(view as? NativeSlotView)?.key = value
 		}
 
 		override fun displayList(value: Wire.DisplayList) {
