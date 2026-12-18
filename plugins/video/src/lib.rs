@@ -107,6 +107,10 @@ pub struct Media<'a> {
 	/// The buttons of the player's notification, of the lock screen and of headphones control it,
 	/// and its [`Playback`] tells the app what they did. While no view shows the player, it still
 	/// decodes the video, which [`Player::select_video`] with [`VideoSelection::Off`] stops.
+	///
+	/// From Android 12 an app starts a foreground service only while the user sees it, so the app
+	/// opens such a player then: one that it opens in the background, such as for the next episode
+	/// once the last has ended, plays without the service, for as long as Android keeps the app.
 	pub background: Option<Background<'a>>,
 }
 
