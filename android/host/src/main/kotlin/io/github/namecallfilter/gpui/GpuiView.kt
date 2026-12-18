@@ -2038,6 +2038,16 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 		override fun translateY(tag: Int, value: Float) = set { it.translateY(tag, value) }
 
+		override fun translateXRelativeTo(value: Float?) = translateRelativeTo(x = true, value)
+
+		override fun translateYRelativeTo(value: Float?) = translateRelativeTo(x = false, value)
+
+		private fun translateRelativeTo(x: Boolean, value: Float?) {
+			val translation = translations[node] ?: if (value == null) return else Translation().also { translations.put(node, it) }
+			if (x) translation.xRelativeTo = value else translation.yRelativeTo = value
+			transform { translation.moveBy(it, resources.displayMetrics.density, rtl) }
+		}
+
 		override fun scaleX(value: Float) = set { it.scaleX(value) }
 
 		override fun scaleY(value: Float) = set { it.scaleY(value) }
@@ -2189,7 +2199,15 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		private fun lengths(): LayoutLengths = layoutLengths[node] ?: LayoutLengths(attachmentId).also { layoutLengths.put(node, it) }
 
 		fun follow(buffer: ByteBuffer): Boolean {
-			reader.read(buffer.getShort().toInt() and 0xFFFF, buffer)
+			val followed = buffer.getShort().toInt() and 0xFFFF
+			when (followed) {
+				// No transition moves these.
+				Wire.PropId.TRANSLATE_X_RELATIVE_TO, Wire.PropId.TRANSLATE_Y_RELATIVE_TO, Wire.PropId.LIST_REFRESH_OFFSET -> {
+					read(followed, buffer)
+					return false
+				}
+			}
+			reader.read(followed, buffer)
 			if (viewOrNull?.isLaidOut == true && !shownAtOnce[node]) {
 				setRead()
 				return false
@@ -3074,6 +3092,10 @@ private class Translation {
 	var yTag = Wire.LengthTag.DP
 	var y = 0f
 
+	// The lengths in dp that a fraction is of, where not the view's own width or height.
+	var xRelativeTo: Float? = null
+	var yRelativeTo: Float? = null
+
 	fun measureIn(x: Boolean, tag: Int, target: Float): UnitChange {
 		val change = if (x) unitChange(xTag, this.x, tag, target) else unitChange(yTag, y, tag, target)
 		if (change != UnitChange.KEEP) if (x) xTag = tag else yTag = tag
@@ -3081,13 +3103,16 @@ private class Translation {
 	}
 
 	fun moveBy(view: View, density: Float, rtl: Boolean) {
-		val along = pixels(xTag, x, view.width, density)
+		val along = pixels(xTag, x, xRelativeTo, view.width, density)
 		view.translationX = if (rtl) -along else along
-		view.translationY = pixels(yTag, y, view.height, density)
+		view.translationY = pixels(yTag, y, yRelativeTo, view.height, density)
 	}
 
-	private fun pixels(tag: Int, length: Float, size: Int, density: Float): Float =
-		if (tag == Wire.LengthTag.FRACTION) length * size else length * density
+	private fun pixels(tag: Int, length: Float, relativeTo: Float?, size: Int, density: Float): Float = when {
+		tag != Wire.LengthTag.FRACTION -> length * density
+		relativeTo != null -> length * relativeTo * density
+		else -> length * size
+	}
 }
 
 private data class Environment(

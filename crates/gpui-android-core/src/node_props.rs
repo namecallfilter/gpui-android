@@ -1270,6 +1270,9 @@ impl NodeProps {
 			PropId::SafeAreaPadding => Prop::SafeAreaPadding(*safe_area_padding),
 			PropId::TranslateX => Prop::TranslateX(style.translate_x),
 			PropId::TranslateY => Prop::TranslateY(style.translate_y),
+			// An element gives these only through frame lengths.
+			PropId::TranslateXRelativeTo => Prop::TranslateXRelativeTo(None),
+			PropId::TranslateYRelativeTo => Prop::TranslateYRelativeTo(None),
 			PropId::ScaleX => Prop::ScaleX(style.scale_x),
 			PropId::ScaleY => Prop::ScaleY(style.scale_y),
 			PropId::Rotation => Prop::Rotation(style.rotation),

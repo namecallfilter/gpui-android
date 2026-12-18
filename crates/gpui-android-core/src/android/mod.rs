@@ -116,8 +116,8 @@ pub(crate) use driven_value::{Command, ElementBinding, NamedValues, NodeBinding,
 pub(crate) use engine::Engine;
 pub use environment::{Environment, LayoutDirection, SafeAreaElement};
 pub use focus_within::FocusWithinElement;
-pub(crate) use frame_handle::FrameIds;
 pub use frame_handle::{FrameElement, FrameHandle, FrameLength};
+pub(crate) use frame_handle::{FrameIds, follow_in};
 pub use gestures::{DoubleTapEvent, GestureElement, LongPressEvent};
 /// Makes a function the app's entry point on Android: the host runs it once per process, on the
 /// app thread.

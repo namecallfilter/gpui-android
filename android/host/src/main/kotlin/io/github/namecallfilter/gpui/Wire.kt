@@ -184,6 +184,8 @@ internal object Wire {
 		const val SAFE_AREA_PADDING = 204
 		const val TRANSLATE_X = 205
 		const val TRANSLATE_Y = 206
+		const val TRANSLATE_X_RELATIVE_TO = 227
+		const val TRANSLATE_Y_RELATIVE_TO = 228
 		const val SCALE_X = 207
 		const val SCALE_Y = 208
 		const val ROTATION = 209
@@ -1338,6 +1340,8 @@ internal object Wire {
 		abstract fun safeAreaPadding(value: Int)
 		abstract fun translateX(tag: Int, value: Float)
 		abstract fun translateY(tag: Int, value: Float)
+		abstract fun translateXRelativeTo(value: Float?)
+		abstract fun translateYRelativeTo(value: Float?)
 		abstract fun scaleX(value: Float)
 		abstract fun scaleY(value: Float)
 		abstract fun rotation(value: Float)
@@ -1522,6 +1526,8 @@ internal object Wire {
 				PropId.SAFE_AREA_PADDING -> safeAreaPadding(buffer.get().toInt())
 				PropId.TRANSLATE_X -> readLength(buffer) { tag, value -> translateX(tag, value) }
 				PropId.TRANSLATE_Y -> readLength(buffer) { tag, value -> translateY(tag, value) }
+				PropId.TRANSLATE_X_RELATIVE_TO -> translateXRelativeTo(if (buffer.get().toInt() != 0) buffer.getFloat() else null)
+				PropId.TRANSLATE_Y_RELATIVE_TO -> translateYRelativeTo(if (buffer.get().toInt() != 0) buffer.getFloat() else null)
 				PropId.SCALE_X -> scaleX(buffer.getFloat())
 				PropId.SCALE_Y -> scaleY(buffer.getFloat())
 				PropId.ROTATION -> rotation(buffer.getFloat())
@@ -1709,6 +1715,8 @@ internal object Wire {
 				PropId.SAFE_AREA_PADDING -> safeAreaPadding(0)
 				PropId.TRANSLATE_X -> translateX(1, 0.0f)
 				PropId.TRANSLATE_Y -> translateY(1, 0.0f)
+				PropId.TRANSLATE_X_RELATIVE_TO -> translateXRelativeTo(null)
+				PropId.TRANSLATE_Y_RELATIVE_TO -> translateYRelativeTo(null)
 				PropId.SCALE_X -> scaleX(1.0f)
 				PropId.SCALE_Y -> scaleY(1.0f)
 				PropId.ROTATION -> rotation(0.0f)
@@ -1895,6 +1903,8 @@ internal object Wire {
 			safeAreaPadding(0)
 			translateX(1, 0.0f)
 			translateY(1, 0.0f)
+			translateXRelativeTo(null)
+			translateYRelativeTo(null)
 			scaleX(1.0f)
 			scaleY(1.0f)
 			rotation(0.0f)

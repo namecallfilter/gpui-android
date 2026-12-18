@@ -20,6 +20,9 @@ struct Own {
 	translate_x: Option<DefiniteLength>,
 	translate_y: Option<DefiniteLength>,
 	border_gap_length: Option<f32>,
+	translate_x_relative_to: Option<f32>,
+	translate_y_relative_to: Option<f32>,
+	list_refresh_offset: Option<f32>,
 }
 
 /// A prop of a node that follows a frame, at `scale` times its `quantity` plus `offset` dp.
@@ -43,7 +46,10 @@ enum Following {
 	Height,
 	TranslateX,
 	TranslateY,
+	TranslateXRelativeTo,
+	TranslateYRelativeTo,
 	BorderGapLength,
+	ListRefreshOffset,
 }
 
 impl FrameProps {
@@ -156,9 +162,21 @@ impl Own {
 				self.translate_y = Some(length);
 				Some(Following::TranslateY)
 			}
+			Prop::TranslateXRelativeTo(length) => {
+				self.translate_x_relative_to = length;
+				Some(Following::TranslateXRelativeTo)
+			}
+			Prop::TranslateYRelativeTo(length) => {
+				self.translate_y_relative_to = length;
+				Some(Following::TranslateYRelativeTo)
+			}
 			Prop::BorderGapLength(length) => {
 				self.border_gap_length = Some(length);
 				Some(Following::BorderGapLength)
+			}
+			Prop::ListRefreshOffset(offset) => {
+				self.list_refresh_offset = Some(offset);
+				Some(Following::ListRefreshOffset)
 			}
 			_ => None,
 		}
@@ -171,9 +189,18 @@ impl Own {
 			Following::Height => self.height.map_or_else(default, Prop::Height),
 			Following::TranslateX => self.translate_x.map_or_else(default, Prop::TranslateX),
 			Following::TranslateY => self.translate_y.map_or_else(default, Prop::TranslateY),
+			Following::TranslateXRelativeTo => {
+				Prop::TranslateXRelativeTo(self.translate_x_relative_to)
+			}
+			Following::TranslateYRelativeTo => {
+				Prop::TranslateYRelativeTo(self.translate_y_relative_to)
+			}
 			Following::BorderGapLength => self
 				.border_gap_length
 				.map_or_else(default, Prop::BorderGapLength),
+			Following::ListRefreshOffset => self
+				.list_refresh_offset
+				.map_or_else(default, Prop::ListRefreshOffset),
 		}
 	}
 }
@@ -198,7 +225,10 @@ impl Following {
 			PropId::Height => Some(Self::Height),
 			PropId::TranslateX => Some(Self::TranslateX),
 			PropId::TranslateY => Some(Self::TranslateY),
+			PropId::TranslateXRelativeTo => Some(Self::TranslateXRelativeTo),
+			PropId::TranslateYRelativeTo => Some(Self::TranslateYRelativeTo),
 			PropId::BorderGapLength => Some(Self::BorderGapLength),
+			PropId::ListRefreshOffset => Some(Self::ListRefreshOffset),
 			_ => None,
 		}
 	}
@@ -213,7 +243,10 @@ impl Following {
 			Self::Height => PropId::Height,
 			Self::TranslateX => PropId::TranslateX,
 			Self::TranslateY => PropId::TranslateY,
+			Self::TranslateXRelativeTo => PropId::TranslateXRelativeTo,
+			Self::TranslateYRelativeTo => PropId::TranslateYRelativeTo,
 			Self::BorderGapLength => PropId::BorderGapLength,
+			Self::ListRefreshOffset => PropId::ListRefreshOffset,
 		}
 	}
 
@@ -223,7 +256,10 @@ impl Following {
 			Self::Height => Prop::Height(Length::Dp(dp)),
 			Self::TranslateX => Prop::TranslateX(DefiniteLength::Dp(dp)),
 			Self::TranslateY => Prop::TranslateY(DefiniteLength::Dp(dp)),
+			Self::TranslateXRelativeTo => Prop::TranslateXRelativeTo(Some(dp)),
+			Self::TranslateYRelativeTo => Prop::TranslateYRelativeTo(Some(dp)),
 			Self::BorderGapLength => Prop::BorderGapLength(dp),
+			Self::ListRefreshOffset => Prop::ListRefreshOffset(dp),
 		}
 	}
 }

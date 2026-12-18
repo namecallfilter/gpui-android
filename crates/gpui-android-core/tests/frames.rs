@@ -4,9 +4,14 @@
 mod batches;
 
 use batches::batches;
-use gpui::android::{Bound, DrivenElement, DrivenValue, FrameElement, FrameHandle, TestApp};
+use gpui::android::{
+	Bound, DrivenElement, DrivenValue, FrameElement, FrameHandle, ListElement, TestApp,
+};
 use gpui::prelude::*;
-use gpui::{AnyElement, Entity, Window, WindowOptions, div, px};
+use gpui::{
+	AnyElement, App, Entity, ListAlignment, ListState, Window, WindowOptions, div, list, px,
+	relative,
+};
 
 /// Two tabs that track `first` and `second`, then the element that `indicator` makes.
 struct Tabs {
@@ -135,4 +140,80 @@ fn a_debug_build_panics_on_a_bound_prop_that_takes_a_length_from_a_frame() {
 		cx.open_window(WindowOptions::default(), |_, _| shown)
 			.expect("the app has no window yet");
 	});
+}
+
+/// A header that tracks `header`, and an element that slides up by the header's height as
+/// `hidden` goes from 0 to 1.
+struct SlidByHeader {
+	header: FrameHandle,
+	hidden: Entity<DrivenValue>,
+}
+
+impl Render for SlidByHeader {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		let slide = Bound::translate_y([(0., relative(0.)), (1., relative(-1.))]);
+		div().child(div().track_frame(&self.header)).child(
+			div()
+				.translate_y_relative_to(self.header.height())
+				.bind(&self.hidden, slide),
+		)
+	}
+}
+
+#[test]
+fn a_bound_translation_s_fractions_are_of_the_frame_length_it_is_relative_to() {
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		let shown = cx.new(|cx| SlidByHeader {
+			header: FrameHandle::new(cx),
+			hidden: cx.new(|cx| DrivenValue::free(0., cx)),
+		});
+		cx.open_window(WindowOptions::default(), |_, _| shown)
+			.expect("the app has no window yet");
+	});
+	let sent = batches(&mut app).concat();
+	let slid = "SetProps { node: NodeId(2), props: [Bind(Binding { value: ValueId(0), mapping: \
+	            Stops([(0.0, TranslateY(Fraction(0.0))), (1.0, TranslateY(Fraction(-1.0)))]) }), \
+	            Set(FrameLengths([FrameLength { prop: TranslateYRelativeTo, frame: FrameId(0), \
+	            quantity: Height, scale: 1.0, offset: 0.0 }]))] }";
+	assert!(sent.iter().any(|line| line == slid), "{slid} in {sent:#?}");
+}
+
+/// A header that tracks `header` over a list whose indicator that it refreshes comes down from
+/// 8 dp below the header.
+struct RefreshedUnderHeader {
+	header: FrameHandle,
+	state: ListState,
+}
+
+impl Render for RefreshedUnderHeader {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		let item = |item, _: &mut Window, _: &mut App| format!("item {item}").into_any_element();
+		div()
+			.child(
+				list(self.state.clone(), item).refresh_offset_frame(self.header.height() + px(8.)),
+			)
+			.child(div().track_frame(&self.header))
+	}
+}
+
+#[test]
+fn a_list_s_refresh_offset_takes_its_length_from_a_frame() {
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		let shown = cx.new(|cx| RefreshedUnderHeader {
+			header: FrameHandle::new(cx),
+			state: ListState::new(1, ListAlignment::Top, px(0.)),
+		});
+		cx.open_window(WindowOptions::default(), |_, _| shown)
+			.expect("the app has no window yet");
+	});
+	let sent = batches(&mut app).concat();
+	let followed = "SetProps { node: NodeId(1), props: [Set(FrameLengths([FrameLength { prop: \
+	                ListRefreshOffset, frame: FrameId(0), quantity: Height, scale: 1.0, offset: \
+	                8.0 }]))] }";
+	assert!(
+		sent.iter().any(|line| line == followed),
+		"{followed} in {sent:#?}"
+	);
 }

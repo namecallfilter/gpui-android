@@ -342,11 +342,21 @@ props! {
 	/// node's padding.
 	SafeAreaPadding = 204 => Sides = Sides::NONE,
 	/// How far right of its frame a node is drawn. A fraction is of the node's own width, which
-	/// the host reads on each layout. A node's transform does not change its frame, so it does not
-	/// change the layout; a touch goes to where the node is drawn.
+	/// the host reads on each layout, or of the length that
+	/// [`TranslateXRelativeTo`](Self::TranslateXRelativeTo) gives. A node's transform does not
+	/// change its frame, so it does not change the layout; a touch goes to where the node is drawn.
 	TranslateX = 205 => DefiniteLength = DefiniteLength::Dp(0.),
-	/// How far down from its frame a node is drawn. A fraction is of the node's own height.
+	/// How far down from its frame a node is drawn. A fraction is of the node's own height, or of
+	/// the length that [`TranslateYRelativeTo`](Self::TranslateYRelativeTo) gives.
 	TranslateY = 206 => DefiniteLength = DefiniteLength::Dp(0.),
+	/// The length in dp that a fraction of a node's [`TranslateX`](Self::TranslateX) is of,
+	/// whether a batch, a transition or a driven value gives the fraction. None is the node's own
+	/// width.
+	TranslateXRelativeTo = 227 => Option<f32> = None,
+	/// The length in dp that a fraction of a node's [`TranslateY`](Self::TranslateY) is of, as
+	/// [`TranslateXRelativeTo`](Self::TranslateXRelativeTo) is for `TranslateX`. None is the
+	/// node's own height.
+	TranslateYRelativeTo = 228 => Option<f32> = None,
 	/// How many times its width a node is drawn, about its center, or, if the node is an anchored
 	/// overlay or a child of one, about the point of the overlay's content that
 	/// [`AnchorSide`](Self::AnchorSide) says.
@@ -655,6 +665,14 @@ impl Value<'_> for PropId {
 				code,
 			},
 		})
+	}
+}
+
+impl Prop<'_> {
+	/// Writes the prop's id and its value to `out`, as an entry of a
+	/// [`SetProps`](crate::Op::SetProps) op that sets it.
+	pub fn write_entry(self, out: &mut Vec<u8>) {
+		PropChange::Set(self).write(out);
 	}
 }
 

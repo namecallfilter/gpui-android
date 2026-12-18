@@ -14,7 +14,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use gpui_android_wire::{self as wire, ValueId};
 
 use crate::android::{
-	DrivenValue, ListElement, ListLayout, ListStateExt, NamedValues, RefreshEvent, ReorderEvent,
+	DrivenValue, FrameLength, ListElement, ListLayout, ListStateExt, NamedValues, RefreshEvent,
+	ReorderEvent, follow_in,
 };
 use crate::element::seal::Sealed;
 use crate::element::{
@@ -115,6 +116,15 @@ impl ListElement for List {
 
 	fn refresh_offset(mut self, offset: Pixels) -> Self {
 		self.layout.refresh_offset = offset;
+		self
+	}
+
+	fn refresh_offset_frame(mut self, offset: FrameLength) -> Self {
+		follow_in(
+			&mut self.interactivity,
+			wire::PropId::ListRefreshOffset,
+			offset,
+		);
 		self
 	}
 
