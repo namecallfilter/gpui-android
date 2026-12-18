@@ -511,6 +511,123 @@ fn a_list_is_scrolled_to_where_its_state_is_asked_to_scroll_to() {
 }
 
 #[test]
+fn a_list_glides_to_where_its_state_is_asked_to_animate_a_scroll_to_and_the_state_follows_the_host()
+{
+	let mut app = TestApp::new();
+	let state = ListState::new(100, ListAlignment::Top, px(0.));
+	let events = scroll_events(&state);
+	open(&mut app, &state);
+	app.list_scroll(LIST, 1, 10..22, 0.);
+	app.take_batches();
+
+	app.update(|_| state.animate_scroll_to(offset(40, 12.5)));
+	assert_eq!(batches(&mut app), [[
+		"ListAnimateScrollTo { node: NodeId(1), version: 2, row: 40, offset: 12.5 }",
+	]]);
+	assert_eq!(state.logical_scroll_top(), offset(40, 12.5));
+
+	app.list_scroll(LIST, 2, 25..37, 3.);
+	assert_eq!(
+		state.logical_scroll_top(),
+		offset(25, 3.),
+		"the host tells where the list is as it moves"
+	);
+	app.list_scroll(LIST, 2, 40..52, 12.5);
+	assert_eq!(state.logical_scroll_top(), offset(40, 12.5));
+	let told: Vec<_> = events
+		.borrow()
+		.iter()
+		.map(|event| event.visible_range.clone())
+		.collect();
+	assert_eq!(told, [10..22, 25..37, 40..52]);
+
+	app.update(|_| state.animate_scroll_to_end());
+	assert_eq!(batches(&mut app), [[
+		"ListAnimateScrollTo { node: NodeId(1), version: 3, row: 100, offset: 0.0 }"
+	]]);
+	app.update(|_| state.animate_scroll_to_reveal_item(usize::MAX));
+	assert_eq!(batches(&mut app), [[
+		"ListAnimateReveal { node: NodeId(1), version: 4, row: 100, at: Nearest }"
+	]]);
+
+	attach_another(&mut app, 1);
+	assert_eq!(
+		batches(&mut app).concat()[3],
+		"ListScrollTo { node: NodeId(1), version: 5, row: 100, offset: 0.0 }",
+		"a host that comes later jumps to where the list was asked to go"
+	);
+}
+
+#[test]
+fn an_animated_scroll_back_to_the_top_leaves_the_state_at_its_start() {
+	let mut app = TestApp::new();
+	let state = ListState::new(100, ListAlignment::Top, px(0.));
+	let events = scroll_events(&state);
+	open(&mut app, &state);
+	app.list_scroll(LIST, 1, 60..72, 4.);
+	app.take_batches();
+
+	app.update(|_| state.animate_scroll_to(ListOffset::default()));
+	assert_eq!(batches(&mut app), [[
+		"ListAnimateScrollTo { node: NodeId(1), version: 2, row: 0, offset: 0.0 }",
+	]]);
+	app.list_scroll(LIST, 2, 20..32, 8.);
+	app.list_at_start(LIST, 2, 0..12);
+	assert_eq!(state.logical_scroll_top(), offset(0, 0.));
+	assert_eq!(
+		events.borrow().last().map(|event| event.is_scrolled),
+		Some(false)
+	);
+}
+
+#[test]
+fn a_list_glides_once_it_is_spliced_to_where_the_splices_leave_what_was_asked_for() {
+	let mut app = TestApp::new();
+	let state = ListState::new(100, ListAlignment::Top, px(0.));
+	open(&mut app, &state);
+	app.take_batches();
+
+	app.update(|_| {
+		state.animate_scroll_to(offset(40, 12.5));
+		state.splice(0..0, 10);
+	});
+	assert_eq!(batches(&mut app), [[
+		"ListSplice { node: NodeId(1), version: 2, start: 0, removed: 0, inserted: 10 }",
+		"ListAnimateScrollTo { node: NodeId(1), version: 3, row: 50, offset: 12.5 }",
+	]]);
+
+	app.update(|_| {
+		state.animate_scroll_to_reveal_item(40);
+		state.splice(0..0, 10);
+	});
+	assert_eq!(batches(&mut app), [[
+		"ListSplice { node: NodeId(1), version: 4, start: 0, removed: 0, inserted: 10 }",
+		"ListAnimateReveal { node: NodeId(1), version: 5, row: 50, at: Nearest }",
+	]]);
+}
+
+#[test]
+fn a_list_that_starts_to_show_a_state_asked_to_animate_a_scroll_goes_there_at_once() {
+	let mut app = TestApp::new();
+	let state = ListState::new(100, ListAlignment::Top, px(0.));
+	state.animate_scroll_to(offset(40, 12.5));
+	open(&mut app, &state);
+	assert_eq!(
+		batches(&mut app).concat().last().map(String::as_str),
+		Some("ListScrollTo { node: NodeId(1), version: 2, row: 40, offset: 12.5 }")
+	);
+
+	let mut app = TestApp::new();
+	let state = ListState::new(100, ListAlignment::Top, px(0.));
+	state.animate_scroll_to_reveal_item(40);
+	open(&mut app, &state);
+	assert_eq!(
+		batches(&mut app).concat().last().map(String::as_str),
+		Some("ListReveal { node: NodeId(1), version: 2, row: 40, at: Nearest }")
+	);
+}
+
+#[test]
 fn a_list_is_scrolled_once_it_is_spliced_to_where_the_splices_leave_what_was_asked_for() {
 	let mut app = TestApp::new();
 	let state = ListState::new(100, ListAlignment::Top, px(0.));

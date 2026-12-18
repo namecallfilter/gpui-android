@@ -443,7 +443,7 @@ internal fun animations(scenario: ActivityScenario<GpuiActivity>, on: Boolean) {
 internal fun withAnimators(scenario: ActivityScenario<GpuiActivity>, durationScale: Int = 1, test: () -> Unit) {
 	val scale = shell("settings get global animator_duration_scale").trim()
 	shell("settings put global animator_duration_scale $durationScale")
-	awaitAnimators(scenario, on = true)
+	awaitAnimators(scenario, on = durationScale != 0)
 	try {
 		test()
 	} finally {

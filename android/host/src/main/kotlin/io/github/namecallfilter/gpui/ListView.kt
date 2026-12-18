@@ -16,6 +16,7 @@ import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.LinearSmoothScroller
 import androidx.recyclerview.widget.PagerSnapHelper
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
@@ -76,6 +77,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private var wantedStart = 0
 	private var wantedEnd = 0
 	private val target = ListTarget()
+	private var glide: Glide? = null
 
 	private var toldVersion = 0
 	private var toldFirst = 0
@@ -419,6 +421,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		versioned(version)
 		count += inserted - removed
 		target.splice(start, removed, inserted)
+		moveGlide { it.after(start, removed, inserted) }
 		val new = if (start in wantedStart..wantedEnd) min(inserted, wantedEnd - wantedStart) else 0
 		wantedEnd = min(wantedEnd, start) + new
 		wantedStart = min(wantedStart, wantedEnd)
@@ -457,6 +460,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	fun moveRows(from: Int, to: Int) {
 		target.moveRow(from, to)
+		moveGlide { it.afterMove(from, to) }
 		val after = SparseArray<View>(rows.size())
 		for (index in 0 until rows.size()) after.put(movedRow(rows.keyAt(index), from, to), rows.valueAt(index))
 		rows = after
@@ -468,16 +472,17 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		this.version = version
 	}
 
-	fun scrollTo(version: Int, row: Int, offset: Float) {
+	fun scrollTo(version: Int, row: Int, offset: Float, animated: Boolean) {
 		versioned(version)
 		stopScroll()
-		target.scrollTo(row, (offset * resources.displayMetrics.density).roundToInt())
+		val px = (offset * resources.displayMetrics.density).roundToInt()
+		if (animated && DurationScale.current() != 0f) target.glideTo(ListTarget.Row(row, px)) else target.scrollTo(row, px)
 	}
 
-	fun reveal(version: Int, row: Int, at: Int) {
+	fun reveal(version: Int, row: Int, at: Int, animated: Boolean) {
 		versioned(version)
 		stopScroll()
-		target.reveal(row, at)
+		if (animated && DurationScale.current() != 0f) target.glideTo(ListTarget.Reveal(row, at, moving = false)) else target.reveal(row, at)
 	}
 
 	fun scrollToStart(version: Int) {
@@ -496,6 +501,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	// Anchors on the first visible non-blank row so late-arriving nodes don't shift visible rows,
 	// unless resizing would push the focused row out of sight (let LinearLayoutManager keep focus visible).
 	private fun place() {
+		target.glide?.let { return approach(it) }
 		val next = target.next(count)
 		if (losesFocusedRow(next)) return
 		when (next) {
@@ -522,14 +528,65 @@ internal class ListView(context: Context, override val node: Int, private val ho
 			}
 			target.move(at)
 		}
-		scrollRowTo(
-			row,
-			when (at) {
-				Wire.RevealAt.START -> 0
-				Wire.RevealAt.CENTER -> (length - rowLength) / 2
-				else -> length - rowLength
-			},
-		)
+		scrollRowTo(row, revealedStart(at, rowLength, length))
+	}
+
+	private fun revealedStart(at: Int, rowLength: Int, listLength: Int) = when (at) {
+		Wire.RevealAt.START -> 0
+		Wire.RevealAt.CENTER -> (listLength - rowLength) / 2
+		else -> listLength - rowLength
+	}
+
+	// LinearSmoothScroller moves at a fixed speed, so a row many screens away would take seconds to reach: jump to a few
+	// screens short of it first.
+	private fun approach(place: ListTarget.Asked) {
+		val row = min(place.row, count - 1)
+		val inSight = rowsInSight()
+		val reach = max(inSight.last - inSight.first + 1, 1) * GLIDE_SCREENS
+		when {
+			row > inSight.last + reach -> scrollRowTo(row - reach, 0)
+			row < inSight.first - reach -> scrollRowTo(row + reach, 0)
+			else -> keepRowInSight()
+		}
+	}
+
+	private fun startGlide(place: ListTarget.Asked) {
+		if (count == 0) return
+		val glide = Glide(place)
+		glide.targetPosition = min(place.row, count - 1)
+		this.glide = glide
+		rowLayout.startSmoothScroll(glide)
+	}
+
+	// A glide that is past its seek phase scrolls a set distance, which a splice leaves as it is.
+	private fun moveGlide(move: (ListTarget.Asked) -> ListTarget.Asked) {
+		val glide = glide?.takeIf { it.isRunning } ?: return
+		glide.place = move(glide.place)
+		glide.targetPosition = min(glide.place.row, count - 1)
+	}
+
+	// Where the row of `place`, `rowLength` long and `start` from the start of a list `listLength` long, ends up. A row
+	// past the last stands for the end of the last, as `ListTarget.End` does.
+	private fun glidedStart(place: ListTarget.Asked, start: Int, rowLength: Int, listLength: Int): Int {
+		if (place is ListTarget.Row && place.row < count) return -place.offset
+		if (start >= 0 && start + rowLength <= listLength) return start
+		val at = when {
+			place !is ListTarget.Reveal -> Wire.RevealAt.END
+			place.at != Wire.RevealAt.NEAREST -> place.at
+			start < 0 || rowLength > listLength -> Wire.RevealAt.START
+			else -> Wire.RevealAt.END
+		}
+		return revealedStart(at, rowLength, listLength)
+	}
+
+	private inner class Glide(var place: ListTarget.Asked) : LinearSmoothScroller(context) {
+		// LinearSmoothScroller measures from the left, which is a horizontal list's end in a right-to-left locale.
+		override fun calculateDtToFit(viewStart: Int, viewEnd: Int, boxStart: Int, boxEnd: Int, snapPreference: Int): Int {
+			val mirrored = horizontal && host.rtl
+			val start = if (mirrored) boxEnd - viewEnd else viewStart - boxStart
+			val shift = glidedStart(place, start, viewEnd - viewStart, boxEnd - boxStart) - start
+			return if (mirrored) -shift else shift
+		}
 	}
 
 	private fun lengthOf(row: Int): Int {
@@ -573,6 +630,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		moved.clear()
 		laidOutLength = length
 		target.laidOut(count) { rows[it] != null }
+		target.startGlide()?.let(::startGlide)
 	}
 
 	private val length get() = if (horizontal) width else height
@@ -649,6 +707,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	}
 
 	override fun stopScroll() {
+		glide = null
 		super.stopScroll()
 		// PagerSnapHelper kicks off a settle scroll when stopScroll transitions to IDLE; call again to actually stop.
 		if (scrollState != SCROLL_STATE_IDLE) super.stopScroll()
@@ -656,6 +715,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	override fun onScrollStateChanged(state: Int) {
 		super.onScrollStateChanged(state)
+		if (state != SCROLL_STATE_SETTLING) glide = null
 		when (state) {
 			// RecyclerView only calls requestDisallowInterceptTouchEvent once it actually scrolls, which
 			// would let an ancestor drag steal touches when dragging at a scroll boundary.
@@ -673,11 +733,18 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		}
 		if (along != 0) target.scrolled()
 		rowsMoved()
-		// Scroll-linked values on lists always bind along the vertical channel regardless of list orientation.
-		host.scrolled(node, 0, along)
+		// Scroll-linked values on lists always bind along the vertical channel regardless of list orientation. Like a jump,
+		// a glide moves no movement value.
+		host.scrolled(node, 0, if (glide != null && scrollState == SCROLL_STATE_SETTLING) 0 else along)
 	}
 
 	private fun rowsMoved() {
+		val inSight = rowsInSight()
+		askForRows(inSight.first, inSight.last + 1)
+		tellOfScroll(inSight.first, inSight.last + 1)
+	}
+
+	private fun rowsInSight(): IntRange {
 		// StaggeredGridLayoutManager does not order child views by adapter position.
 		var first = Int.MAX_VALUE
 		var end = 0
@@ -688,9 +755,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 			first = min(first, row)
 			end = max(end, row + 1)
 		}
-		val start = if (end > 0) first else 0
-		askForRows(start, end)
-		tellOfScroll(start, end)
+		return (if (end > 0) first else 0) until end
 	}
 
 	private fun askForRows(first: Int, end: Int) {
@@ -754,6 +819,10 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	}
 
 	private class Slot(view: RowView) : ViewHolder(view)
+
+	private companion object {
+		const val GLIDE_SCREENS = 3
+	}
 }
 
 internal class RowView(context: Context, private val list: ListView, private val host: GpuiView) :

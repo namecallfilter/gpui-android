@@ -2,11 +2,12 @@ use fixture_list::{FEW, MANY, MIDDLE};
 use gpui::android::{NodeId, TestApp};
 use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
-// The root is node 0. Before the list come a text in an element, and two buttons with a text each
-// in an element.
+// The root is node 0. Before the list come a text in an element, and three buttons with a text
+// each in an element.
 const RESIZE: NodeId = NodeId(4);
 const TO_MIDDLE: NodeId = NodeId(6);
-const LIST: NodeId = NodeId(8);
+const TO_TOP: NodeId = NodeId(8);
+const LIST: NodeId = NodeId(10);
 
 // Each row is a container node plus its text node.
 fn row(nth: u32) -> NodeId {
@@ -38,6 +39,9 @@ fn changes(app: &mut TestApp) -> Vec<String> {
 				Op::ListReveal { row, at, .. } => {
 					changes.push(format!("row {row} revealed at {at:?}"));
 				}
+				Op::ListAnimateReveal { row, at, .. } => {
+					changes.push(format!("row {row} glided to at {at:?}"));
+				}
 				_ => {}
 			}
 		}
@@ -54,6 +58,7 @@ fn the_list_gives_the_host_the_rows_it_asks_for_and_says_which_was_clicked() {
 		"No row clicked yet".to_owned(),
 		format!("Show {FEW} rows"),
 		"Middle".to_owned(),
+		"Top".to_owned(),
 		format!("0 rows out and {MANY} in at 0"),
 	]);
 
@@ -109,4 +114,16 @@ fn the_second_button_brings_the_middle_row_or_the_last_of_a_short_list_to_the_mi
 	app.take_batches();
 	app.click(TO_MIDDLE);
 	assert_eq!(changes(&mut app), [format!("row {FEW} revealed at Center")]);
+}
+
+#[test]
+fn the_third_button_glides_the_list_to_its_first_row() {
+	let mut app = TestApp::new();
+	app.update(fixture_list::open)
+		.expect("the app has no window yet");
+	app.list_range(LIST, 1, 4_000..4_012);
+	app.take_batches();
+
+	app.click(TO_TOP);
+	assert_eq!(changes(&mut app), ["row 0 glided to at Start"]);
 }

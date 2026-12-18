@@ -1070,17 +1070,19 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 						list.giveRow(start + offset, nodes[row]!!)
 					}
 				}
-				Wire.OpCode.LIST_SCROLL_TO -> {
+				Wire.OpCode.LIST_SCROLL_TO, Wire.OpCode.LIST_ANIMATE_SCROLL_TO -> {
 					val version = buffer.getInt()
 					val row = buffer.getInt()
-					(nodes[node] as ListView).scrollTo(version, row, buffer.getFloat())
+					val animated = op == Wire.OpCode.LIST_ANIMATE_SCROLL_TO
+					(nodes[node] as ListView).scrollTo(version, row, buffer.getFloat(), animated)
 				}
 				Wire.OpCode.LIST_SCROLL_TO_START -> (nodes[node] as ListView).scrollToStart(buffer.getInt())
 				Wire.OpCode.LIST_WANTED -> (nodes[node] as ListView).want(buffer.getInt(), buffer.getInt())
-				Wire.OpCode.LIST_REVEAL -> {
+				Wire.OpCode.LIST_REVEAL, Wire.OpCode.LIST_ANIMATE_REVEAL -> {
 					val version = buffer.getInt()
 					val row = buffer.getInt()
-					(nodes[node] as ListView).reveal(version, row, buffer.get().toInt())
+					val animated = op == Wire.OpCode.LIST_ANIMATE_REVEAL
+					(nodes[node] as ListView).reveal(version, row, buffer.get().toInt(), animated)
 				}
 				Wire.OpCode.LIST_REFRESHED -> (nodes[node] as ListView).refresh.refreshed()
 				Wire.OpCode.LIST_MOVE -> {

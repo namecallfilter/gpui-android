@@ -286,9 +286,9 @@ impl List {
 		};
 		let first = match request {
 			Some(ScrollRequest::Start) => start(),
-			Some(ScrollRequest::To(top)) => top.row,
+			Some(ScrollRequest::To { top, .. }) => top.row,
 			Some(ScrollRequest::Reveal { row, .. }) if self.wanted.contains(&row) => return false,
-			Some(ScrollRequest::Reveal { row, at }) => {
+			Some(ScrollRequest::Reveal { row, at, .. }) => {
 				let before_end = (row + 1).saturating_sub(rows);
 				match at {
 					RevealAt::Start => row,
@@ -327,17 +327,36 @@ impl List {
 		let shown = self.shown.as_ref().and_then(Shown::take_scroll_request);
 		let handle = || self.handle.as_ref()?.take_request(self.count);
 		let request = shown.or_else(|| self.handle_request.take()).or_else(handle);
-		self.scroll_top = match request {
-			Some(ScrollRequest::Start) => None,
-			Some(ScrollRequest::To(top)) => Some(top),
-			Some(ScrollRequest::Reveal { row, at }) => {
-				let version = self.ask();
-				writer.list_reveal(id, version, row, at);
-				return;
+		match request {
+			Some(ScrollRequest::Start) => {
+				self.scroll_top = None;
+				self.ask_to_scroll(id, writer);
 			}
-			None => return,
-		};
-		self.ask_to_scroll(id, writer);
+			Some(ScrollRequest::To {
+				top,
+				animated: false,
+			}) => {
+				self.scroll_top = Some(top);
+				self.ask_to_scroll(id, writer);
+			}
+			Some(ScrollRequest::To {
+				top,
+				animated: true,
+			}) => {
+				self.scroll_top = Some(top);
+				let version = self.ask();
+				writer.list_animate_scroll_to(id, version, top.row, top.offset.into());
+			}
+			Some(ScrollRequest::Reveal { row, at, animated }) => {
+				let version = self.ask();
+				if animated {
+					writer.list_animate_reveal(id, version, row, at);
+				} else {
+					writer.list_reveal(id, version, row, at);
+				}
+			}
+			None => {}
+		}
 	}
 
 	fn ask_to_scroll(&mut self, id: NodeId, writer: &mut BatchWriter) {

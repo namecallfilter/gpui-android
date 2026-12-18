@@ -120,6 +120,8 @@ wire_enum! {
 		ListReveal = 52,
 		ListRefreshed = 53,
 		ListMove = 54,
+		ListAnimateScrollTo = 55,
+		ListAnimateReveal = 56,
 		CreateValue = 70,
 		DeleteValue = 71,
 		SetValue = 72,
@@ -231,6 +233,18 @@ pub enum Op<'batch> {
 		row: u32,
 		offset: f32,
 	},
+	/// Scrolls the list as [`ListScrollTo`](Self::ListScrollTo) does, but from where it is, a frame
+	/// at a time, and makes `version` the list's version. The host starts the scroll as it lays the
+	/// batch out, tells where the list is as it moves, and stops it when a touch goes down on the
+	/// list, the list is scrolled otherwise, or a later op scrolls it. Each `ListSplice` until it
+	/// stops moves the row as it moves one that `ListScrollTo` asks for. While the system's
+	/// settings turn animations off, the host runs it as `ListScrollTo`.
+	ListAnimateScrollTo {
+		node: NodeId,
+		version: u32,
+		row: u32,
+		offset: f32,
+	},
 	/// Scrolls the list to its start, with its first row at its top or, if it is aligned to its
 	/// bottom, its last row at its bottom, and makes `version` the list's version. The list stays
 	/// at its start, whatever rows come or go, until it is scrolled or asked to scroll elsewhere:
@@ -248,6 +262,14 @@ pub enum Op<'batch> {
 	/// first. Each `ListSplice` until then moves the row as it moves one that
 	/// [`ListScrollTo`](Self::ListScrollTo) asks for.
 	ListReveal {
+		node: NodeId,
+		version: u32,
+		row: u32,
+		at: RevealAt,
+	},
+	/// Brings the row into sight as [`ListReveal`](Self::ListReveal) does, but from where the list
+	/// is, a frame at a time, as [`ListAnimateScrollTo`](Self::ListAnimateScrollTo) scrolls it.
+	ListAnimateReveal {
 		node: NodeId,
 		version: u32,
 		row: u32,
@@ -394,6 +416,12 @@ impl<'batch> Op<'batch> {
 				row: reader.u32()?,
 				offset: reader.f32()?,
 			},
+			OpCode::ListAnimateScrollTo => Self::ListAnimateScrollTo {
+				node,
+				version: reader.u32()?,
+				row: reader.u32()?,
+				offset: reader.f32()?,
+			},
 			OpCode::ListScrollToStart => Self::ListScrollToStart {
 				node,
 				version: reader.u32()?,
@@ -404,6 +432,12 @@ impl<'batch> Op<'batch> {
 				end: reader.u32()?,
 			},
 			OpCode::ListReveal => Self::ListReveal {
+				node,
+				version: reader.u32()?,
+				row: reader.u32()?,
+				at: RevealAt::read(reader)?,
+			},
+			OpCode::ListAnimateReveal => Self::ListAnimateReveal {
 				node,
 				version: reader.u32()?,
 				row: reader.u32()?,

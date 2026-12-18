@@ -254,7 +254,10 @@ impl LayoutTree {
 					}
 					list.rows.move_row(from, to);
 				}
-				Op::ListScrollTo { node, row, .. } | Op::ListReveal { node, row, .. } => {
+				Op::ListScrollTo { node, row, .. }
+				| Op::ListAnimateScrollTo { node, row, .. }
+				| Op::ListReveal { node, row, .. }
+				| Op::ListAnimateReveal { node, row, .. } => {
 					if row > self.nodes.list_mut(node)?.count {
 						return Err(ApplyError::RowsOutOfRange { node });
 					}

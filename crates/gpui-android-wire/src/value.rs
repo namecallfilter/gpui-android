@@ -451,7 +451,8 @@ wire_enum! {
 }
 
 wire_enum! {
-	/// Where a `ListReveal` op has a list put the row that it brings into full sight.
+	/// Where a `ListReveal` or `ListAnimateReveal` op has a list put the row that it brings into
+	/// full sight.
 	pub enum RevealAt {
 		/// At the start of the list if the row comes before the rows in sight, is cut off at the
 		/// start or is longer than the list, and at the end otherwise.

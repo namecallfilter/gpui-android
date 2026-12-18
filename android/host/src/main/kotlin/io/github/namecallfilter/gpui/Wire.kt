@@ -34,6 +34,8 @@ internal object Wire {
 		const val LIST_REVEAL = 52
 		const val LIST_REFRESHED = 53
 		const val LIST_MOVE = 54
+		const val LIST_ANIMATE_SCROLL_TO = 55
+		const val LIST_ANIMATE_REVEAL = 56
 		const val CREATE_VALUE = 70
 		const val DELETE_VALUE = 71
 		const val SET_VALUE = 72

@@ -6,34 +6,40 @@ internal class ListTarget {
 	// Kept until the target row's real node is laid out (placeholders have estimated heights).
 	private var asked: Asked? = null
 
+	// Kept from the batch that asks for a smooth scroll until the list is laid out and starts it.
+	var glide: Asked? = null
+		private set
+
 	var atStart = true
 
 	val asking: Boolean get() = asked != null
 
-	// Must match ScrollTop::after in crates/gpui-android-core/src/elements/list.rs.
 	fun splice(start: Int, removed: Int, inserted: Int) {
-		val asked = asked ?: return
-		if (asked.row < start) return
-		val gone = asked.row - start < removed
-		val row = if (gone) start else asked.row - removed + inserted
-		this.asked = when (asked) {
-			is Row -> Row(row, if (gone) 0 else asked.offset)
-			is Reveal -> asked.copy(row = row)
-		}
+		asked = asked?.after(start, removed, inserted)
+		glide = glide?.after(start, removed, inserted)
 	}
 
 	fun moveRow(from: Int, to: Int) {
-		splice(from, 1, 0)
-		splice(to, 0, 1)
+		asked = asked?.afterMove(from, to)
+		glide = glide?.afterMove(from, to)
 	}
 
 	fun scrollTo(row: Int, offset: Int) {
 		asked = Row(row, offset)
+		glide = null
 	}
 
 	fun reveal(row: Int, at: Int) {
 		asked = Reveal(row, at, moving = false)
+		glide = null
 	}
+
+	fun glideTo(place: Asked) {
+		asked = null
+		glide = place
+	}
+
+	fun startGlide(): Asked? = glide.also { glide = null }
 
 	fun move(at: Int) {
 		asked = (asked as? Reveal)?.copy(at = at, moving = true)
@@ -41,6 +47,7 @@ internal class ListTarget {
 
 	fun scrollToStart() {
 		asked = null
+		glide = null
 		atStart = true
 	}
 
@@ -63,6 +70,19 @@ internal class ListTarget {
 
 	sealed interface Asked : Place {
 		val row: Int
+
+		// Must match ScrollTop::after in crates/gpui-android-core/src/elements/list.rs.
+		fun after(start: Int, removed: Int, inserted: Int): Asked {
+			if (row < start) return this
+			val gone = row - start < removed
+			val row = if (gone) start else row - removed + inserted
+			return when (this) {
+				is Row -> Row(row, if (gone) 0 else offset)
+				is Reveal -> copy(row = row)
+			}
+		}
+
+		fun afterMove(from: Int, to: Int): Asked = after(from, 1, 0).after(to, 0, 1)
 	}
 
 	data class Row(override val row: Int, val offset: Int) : Asked
