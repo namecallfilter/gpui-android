@@ -4,6 +4,8 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewTreeObserver
+import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -13,6 +15,9 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 @RunWith(AndroidJUnit4::class)
 class FeedTest {
@@ -149,12 +154,46 @@ class FeedTest {
 			val (drawn, middle) = onActivity(scenario) { Drawn(list(it)) to (list(it).width / density / 2).toInt() }
 			lift(start.rows[0], by, down)
 
-			// A pull this far takes the indicator to its lowest, 96 dp down, so its 40 dp circle is centered 76 dp lower.
-			val center = REFRESH_OFFSET + 76
-			assertEquals(hex(REFRESH_CONTAINER_COLOR), hex(drawn.at(middle, center)))
-			val circle = (-10..10).flatMap { dx -> (-10..10).map { dy -> drawn.at(middle + dx, center + dy) } }
-			assertTrue("the spinner is drawn in ${hex(REFRESH_COLOR)}", REFRESH_COLOR in circle)
-			assertNotEquals("the circle comes down from the offset", hex(REFRESH_CONTAINER_COLOR), hex(drawn.at(middle, 76)))
+			// A pull this far takes the indicator to its lowest, 96 dp down, so its 48 dp circle is centered 72 dp lower.
+			val center = REFRESH_OFFSET + 72
+			assertEquals(hex(REFRESH_COLOR), hex(drawn.at(middle, center)))
+			assertEquals("the circle is drawn around the indicator", hex(REFRESH_CONTAINER_COLOR), hex(drawn.at(middle, center + 21)))
+			// Pulled half again as far as letting go refreshes from, the indicator is a soft burst turned back three quarters of
+			// a turn: its ten points, 18 dp out, every 36 degrees from its right, and its valleys, 13 dp out, between them.
+			val around = (0 until 360 step 18).map { degrees ->
+				val angle = Math.toRadians(degrees.toDouble())
+				hex(drawn.at(middle + (16 * cos(angle)).roundToInt(), center + (16 * sin(angle)).roundToInt()))
+			}
+			assertEquals(List(10) { listOf(hex(REFRESH_COLOR), hex(REFRESH_CONTAINER_COLOR)) }.flatten(), around)
+			assertNotEquals("the circle comes down from the offset", hex(REFRESH_CONTAINER_COLOR), hex(drawn.at(middle, 72)))
+		}
+	}
+
+	@Test
+	fun theIndicatorGoesOnceThePullIsAnsweredAndThenTheFeedIsDrawnNoMore() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+			val density = onActivity(scenario) { it.resources.displayMetrics.density }
+
+			pull(start.rows[0], (240 * density).toInt())
+
+			shown(scenario) { it.count == start.count + 1 }
+			// While the feed refreshes, the indicator rests 64 dp down, so its 48 dp circle spans the 48 dp above that.
+			await("the indicator to go and the new post to come in") {
+				onActivity(scenario) { activity ->
+					val list = list(activity) as RecyclerView
+					val drawn = Drawn(list)
+					val middle = (list.width / density / 2).toInt()
+					!list.isAnimating &&
+						(REFRESH_OFFSET + 16..REFRESH_OFFSET + 64).none { drawn.at(middle, it) in listOf(REFRESH_COLOR, REFRESH_CONTAINER_COLOR) }
+				}
+			}
+			var draws = 0
+			val counting = ViewTreeObserver.OnDrawListener { draws++ }
+			scenario.onActivity { list(it).viewTreeObserver.addOnDrawListener(counting) }
+			SystemClock.sleep(500)
+			scenario.onActivity { list(it).viewTreeObserver.removeOnDrawListener(counting) }
+			assertTrue("the window was drawn $draws times in half a second after the indicator went", draws < 5)
 		}
 	}
 

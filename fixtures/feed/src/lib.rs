@@ -17,9 +17,9 @@ pub const START: usize = 300;
 pub const REVEALED: usize = 150;
 /// How far below the feed's top it shows that it refreshes.
 pub const REFRESH_OFFSET: Pixels = px(48.);
-/// The color of the arrow and the spinner that show that the feed refreshes.
+/// The color of the loading indicator that shows that the feed refreshes.
 pub const REFRESH_COLOR: u32 = 0x58_65f2;
-/// The color of the circle that shows that the feed refreshes.
+/// The color of the circle that the loading indicator is on.
 pub const REFRESH_CONTAINER_COLOR: u32 = 0x2b_2d31;
 
 #[gpui::android::main]

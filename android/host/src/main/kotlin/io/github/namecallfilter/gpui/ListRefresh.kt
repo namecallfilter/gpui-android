@@ -3,14 +3,12 @@ package io.github.namecallfilter.gpui
 import android.animation.ValueAnimator
 import android.content.res.Configuration
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.drawable.Drawable
-import android.os.SystemClock
+import android.os.Build
 import android.view.View
+import android.view.animation.AnimationUtils
 import android.widget.EdgeEffect
 import androidx.recyclerview.widget.RecyclerView
-import androidx.swiperefreshlayout.widget.CircularProgressDrawable
 import kotlin.math.max
 import kotlin.math.min
 
@@ -39,35 +37,17 @@ internal class ListRefresh(private val list: RecyclerView, private val report: (
 
 	private val density = list.resources.displayMetrics.density
 	private val rest = 64 * density
-	private val diameter = 40 * density
+	private val side = 48 * density
 	private var offset = 0f
 	private var givenColor: Int? = null
 	private var givenContainerColor: Int? = null
 	private var pulled = 0f
 	private var travel = 0f
 	private var settling: ValueAnimator? = null
-
-	// Drawable holds its Callback weakly, so keep a strong reference on ListRefresh.
-	private val redraw = object : Drawable.Callback {
-		override fun invalidateDrawable(who: Drawable) = list.invalidate()
-
-		override fun scheduleDrawable(who: Drawable, what: Runnable, `when`: Long) {
-			list.postDelayed(what, `when` - SystemClock.uptimeMillis())
-		}
-
-		override fun unscheduleDrawable(who: Drawable, what: Runnable) {
-			list.removeCallbacks(what)
-		}
-	}
-
-	private val spinner = CircularProgressDrawable(list.context).apply {
-		setStyle(CircularProgressDrawable.DEFAULT)
-		callback = redraw
-	}
-
-	private val circle = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-		setShadowLayer(3.5f * density, 0f, 1.75f * density, 0x1E000000)
-	}
+	private var spinning: Spinning? = null
+	private var crossfading: ValueAnimator? = null
+	private val indicator = LoadingIndicator(side)
+	private val container = Paint(Paint.ANTI_ALIAS_FLAG)
 
 	val edge: EdgeEffect = object : EdgeEffect(list.context) {
 		override fun onPull(deltaDistance: Float) {
@@ -93,13 +73,11 @@ internal class ListRefresh(private val list: RecyclerView, private val report: (
 
 	init {
 		list.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-			override fun onViewAttachedToWindow(view: View) {
-				if (state.shown) spinner.start()
-			}
+			override fun onViewAttachedToWindow(view: View) {}
 
 			override fun onViewDetachedFromWindow(view: View) {
-				spinner.stop()
 				settling?.end()
+				crossfading?.end()
 			}
 		})
 	}
@@ -109,13 +87,9 @@ internal class ListRefresh(private val list: RecyclerView, private val report: (
 		val before = pulled
 		pulled = max(pulled + delta * list.height, 0f)
 		settling?.cancel()
+		spinning = null
 		// Match SwipeRefreshLayout's 0.5x drag rate.
 		travel = min(pulled / 2, rest * 1.5f)
-		val far = min(travel / rest, 1f)
-		spinner.arrowEnabled = true
-		spinner.setArrowScale(far)
-		spinner.setStartEndTrim(0f, 0.8f * far)
-		spinner.progressRotation = 0.5f * far
 		list.invalidate()
 		return (pulled - before) / list.height
 	}
@@ -157,14 +131,21 @@ internal class ListRefresh(private val list: RecyclerView, private val report: (
 
 	private fun show() {
 		if (state.shown) {
-			if (!spinner.isRunning) {
-				spinner.arrowEnabled = false
-				spinner.start()
-			}
+			if (spinning == null || travel == 0f) spin()
 			settle(rest)
 		} else if (pulled == 0f) {
-			spinner.stop()
 			settle(0f)
+		}
+	}
+
+	private fun spin() {
+		spinning = Spinning(travel / rest, AnimationUtils.currentAnimationTimeMillis())
+		crossfading?.cancel()
+		crossfading = ValueAnimator.ofFloat(0f, 1f).apply {
+			duration = CROSSFADE_MS
+			interpolator = crossfade
+			addUpdateListener { list.invalidate() }
+			start()
 		}
 	}
 
@@ -185,29 +166,59 @@ internal class ListRefresh(private val list: RecyclerView, private val report: (
 		if (travel <= 0f) return
 		// GpuiActivity handles uiMode changes itself, so the theme can turn dark under a list that stays.
 		val dark = list.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-		circle.color = givenContainerColor ?: if (dark) DARK_CONTAINER else LIGHT_CONTAINER
-		val color = givenColor ?: if (dark) DARK_COLOR else LIGHT_COLOR
-		if (spinner.colorSchemeColors.singleOrNull() != color) {
-			spinner.setColorSchemeColors(color)
-			// CircularProgressDrawable paints its colors at its own alpha, not theirs.
-			spinner.alpha = Color.alpha(color)
-		}
-		val radius = diameter / 2
+		container.color = givenContainerColor ?: defaultContainerColor(dark)
+		val color = givenColor ?: defaultColor(dark)
+		val radius = side / 2
 		val x = list.width / 2f
 		val y = offset + travel - radius
 		val saved = canvas.save()
 		canvas.clipRect(0f, offset, list.width.toFloat(), list.height.toFloat())
-		canvas.drawCircle(x, y, radius, circle)
-		spinner.setBounds((x - radius).toInt(), (y - radius).toInt(), (x + radius).toInt(), (y + radius).toInt())
-		spinner.draw(canvas)
+		canvas.drawCircle(x, y, radius, container)
+		val spinning = spinning
+		if (spinning == null) {
+			indicator.drawPulled(canvas, x, y, color, 1f, travel / rest)
+		} else {
+			val crossfading = crossfading
+			val shown = if (crossfading?.isRunning == true) crossfading.animatedValue as Float else 1f
+			if (shown < 1f) indicator.drawPulled(canvas, x, y, color, 1 - shown, spinning.pulled)
+			indicator.drawSpinning(canvas, x, y, color, shown, Spin(spinning.advance(), spinning.pulled))
+			if (DurationScale.current() != 0f) list.postInvalidateOnAnimation()
+		}
 		canvas.restoreToCount(saved)
 	}
 
+	// The roles of the components crate's default theme: of the system's palette, or of Material's baseline without one.
+	private fun defaultContainerColor(dark: Boolean) = when {
+		Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+			list.context.getColor(if (dark) android.R.color.system_accent1_700 else android.R.color.system_accent1_100)
+		dark -> PRIMARY_30
+		else -> PRIMARY_90
+	}
+
+	private fun defaultColor(dark: Boolean) = when {
+		Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+			list.context.getColor(if (dark) android.R.color.system_accent1_100 else android.R.color.system_accent1_900)
+		dark -> PRIMARY_90
+		else -> PRIMARY_30
+	}
+
+	// How far the indicator is into its spin, from where a pull of `pulled` left it.
+	private class Spinning(val pulled: Float, private var at: Long) {
+		private var ms = 0f
+
+		// Spins on to the frame's time at the animator duration scale, and stands still while animators are off.
+		fun advance(): Float {
+			val now = AnimationUtils.currentAnimationTimeMillis()
+			val scale = DurationScale.current()
+			if (scale != 0f) ms += (now - at) / scale
+			at = now
+			return ms
+		}
+	}
+
 	private companion object {
-		// SwipeRefreshLayout's circle and CircularProgressDrawable's arrow and spinner.
-		const val LIGHT_CONTAINER = 0xFFFAFAFA.toInt()
-		const val LIGHT_COLOR = 0xFF000000.toInt()
-		const val DARK_CONTAINER = 0xFF2D2D2D.toInt()
-		const val DARK_COLOR = 0xFFFAFAFA.toInt()
+		// Material's baseline primary palette, in tones 90 and 30.
+		const val PRIMARY_90 = 0xFFEADDFF.toInt()
+		const val PRIMARY_30 = 0xFF4F378B.toInt()
 	}
 }

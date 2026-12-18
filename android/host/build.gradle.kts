@@ -37,8 +37,8 @@ dependencies {
 	// Passkeys. Before Android 14 it needs `credentials-play-services-auth`, which an app that wants passkeys there adds.
 	implementation("androidx.credentials:credentials:1.6.0")
 	implementation("androidx.recyclerview:recyclerview:1.4.0")
-	// The spinner that a list shows while it refreshes, which Android's own pull to refresh draws.
-	implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
+	// The shapes that Material's loading indicator morphs through as a list is pulled to refresh and while it refreshes.
+	implementation("androidx.graphics:graphics-shapes:1.0.1")
 	// An app sets up the image loader that the host uses through Coil's own API.
 	api("io.coil-kt.coil3:coil:3.6.3")
 	// Coil finds the decoder of animated images in this by itself, also in an image loader that the app sets up.
