@@ -12,11 +12,12 @@ categories.workspace = true
 
 [features]
 # Adds `material_symbols`, the Material Symbols built into the app's library.
-material-symbols = []
+material-symbols = ["dep:gpui-android-material-symbols"]
 
 [dependencies]
 futures-channel.workspace = true
 gpui.workspace = true
+gpui-android-material-symbols = { workspace = true, optional = true }
 percent-encoding.workspace = true
 
 [dev-dependencies]

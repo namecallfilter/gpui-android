@@ -70,8 +70,8 @@
 //!
 //! - `components`: `gpui::components`, the Material 3 Expressive components of
 //!   `gpui-android-components`.
-//! - `material-symbols`: `gpui::material_symbols`, the Material Symbols that
-//!   `gpui-android-components` builds into the app's library. It turns on `components`.
+//! - `material-symbols`: `gpui::material_symbols`, the Material Symbols of
+//!   `gpui-android-material-symbols`, built into the app's library. It turns on `components`.
 //! - `test-support`: `gpui::android::TestApp`, a headless app whose batches a test reads back.
 //!
 //! # Compatibility with GPUI

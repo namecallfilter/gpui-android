@@ -65,10 +65,11 @@ class PublishCratesTest(unittest.TestCase):
             return pc.main(list(argv))
 
     def test_waits_out_the_rate_limit_and_continues_with_the_remaining_crates(self) -> None:
-        registry = FakeRegistry(burst=5)
+        burst = 5
+        registry = FakeRegistry(burst=burst)
         self.assertEqual(self.run_main(registry, "v0.1.0"), 0)
         self.assertEqual(registry.published, set(pc.CRATES))
-        self.assertEqual(len(registry.sleeps), 4)
+        self.assertEqual(len(registry.sleeps), len(pc.CRATES) - burst)
         for seconds in registry.sleeps:
             self.assertAlmostEqual(seconds, 605, delta=5)
         self.assertEqual([arg for arg in registry.runs[-1] if arg in pc.CRATES], ["gpui-android-preview"])

@@ -1,0 +1,17 @@
+[package]
+name = "gpui-android-material-symbols"
+version.workspace = true
+description = "Google's Material Symbols for gpui-android apps, built into the app's library."
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/gpui-android-material-symbols"
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+gpui.workspace = true
+
+[lints]
+workspace = true

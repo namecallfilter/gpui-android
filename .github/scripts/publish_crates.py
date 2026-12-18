@@ -25,6 +25,7 @@ CRATES = (
     "gpui-android-layout",
     "gpui-android-macros",
     "gpui-android-core",
+    "gpui-android-material-symbols",
     "gpui-android-components",
     "gpui-android",
     "gpui-android-video",

@@ -112,8 +112,9 @@
 //!
 //! # Features
 //!
-//! - `material-symbols`: enables the `material_symbols` module, every Material Symbol, of which
-//!   the app's library keeps those the app uses, for use as component icons.
+//! - `material-symbols`: enables the `material_symbols` module, the `gpui-android-material-symbols`
+//!   crate: every Material Symbol, of which the app's library keeps those the app uses, for use as
+//!   component icons.
 
 mod badge;
 mod bottom_sheet;
@@ -142,8 +143,6 @@ mod linear_wavy_progress_indicator;
 mod list_detail_pane_scaffold;
 mod list_item;
 mod loading_indicator;
-#[cfg(feature = "material-symbols")]
-pub mod material_symbols;
 mod menu;
 mod motion;
 mod navigation_drawer;
@@ -204,6 +203,8 @@ pub use floating_action_button_menu::{
 	FloatingActionButtonMenu, FloatingActionButtonMenuItem, HorizontalAlignment,
 	ToggleFloatingActionButton,
 };
+#[cfg(feature = "material-symbols")]
+pub use gpui_android_material_symbols as material_symbols;
 pub use icon_button::{IconButton, IconButtonWidthOption};
 pub use linear_progress_indicator::LinearProgressIndicator;
 pub use linear_wavy_progress_indicator::LinearWavyProgressIndicator;

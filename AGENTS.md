@@ -8,6 +8,7 @@
 - `crates/gpui-android-macros` — the `#[gpui::android::main]` attribute, which makes a function the app's entry point on Android
 - `crates/gpui-android-wire` — Rust <-> Android wire protocol
 - `crates/gpui-android-components` — Material 3 UI components, and Material Symbols behind its `material-symbols` feature
+- `crates/gpui-android-material-symbols` — the Material Symbols: `generate.sh` writes `symbols.tsv`, of which `build.rs` makes a constant for each symbol
 - `crates/gpui-android-preview` — draws an app's screen as an SVG on a desktop
 - `crates/gpui-android-cli` — `gpui-android new`, which makes an app outside this repo from `crates/gpui-android-cli/template`
 - `android/host` — Kotlin Android view host and runtime
