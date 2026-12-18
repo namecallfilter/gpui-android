@@ -9,6 +9,7 @@
 - `crates/gpui-android-wire` — Rust <-> Android wire protocol
 - `crates/gpui-android-components` — Material 3 UI components, and Material Symbols behind its `material-symbols` feature
 - `crates/gpui-android-preview` — draws an app's screen as an SVG on a desktop
+- `crates/gpui-android-wasm` — WASM mode: the Android library that runs an app built for `wasm32-unknown-unknown` in an interpreter and loads each new build in its place; `fixtures/wasm` is its guest
 - `crates/gpui-android-cli` — `gpui-android new`, which makes an app outside this repo from `crates/gpui-android-cli/template`
 - `android/host` — Kotlin Android view host and runtime
 - `android/fixtures` & `fixtures/*` — test apps (Cargo packages `fixture_<name>`) and their instrumented Android tests

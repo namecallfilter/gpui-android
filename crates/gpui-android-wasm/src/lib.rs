@@ -1,0 +1,73 @@
+//! Runs a gpui-android app built for `wasm32-unknown-unknown` on Android, and replaces it with a new
+//! build of it while it runs, which keeps what the app keeps with
+//! [`SaveState`](gpui::android::SaveState): WASM mode.
+//!
+//! The app's state, rendering and diffing run in its module, the guest that
+//! [`gpui::android::wasm`] describes, in [Wasmi](https://github.com/wasmi-labs/wasmi), an
+//! interpreter, which needs no memory that is both writable and executable, as Android's security
+//! policy forbids to apps. The rest runs as it does for an app built for Android: Taffy lays the
+//! views out and `resvg` rasterizes SVGs in this crate's library, and the Kotlin host shows the
+//! views, draws their text in its fonts and runs the app's own Android code.
+//!
+//! # WASM mode
+//!
+//! In place of its own library, an app in WASM mode packages this crate's,
+//! `libgpui_android_wasm.so`, which is built for Android as an app's is, in a workspace that
+//! depends on this crate (`cargo ndk build -p gpui-android-wasm`), and has its module as an asset,
+//! which is built from the
+//! same crate as its library would be
+//! (`cargo build -p my_app --target wasm32-unknown-unknown --release`). The manifest names both:
+//!
+//! ```xml
+//! <meta-data android:name="io.github.namecallfilter.gpui.library" android:value="gpui_android_wasm" />
+//! <meta-data android:name="io.github.namecallfilter.gpui.wasm" android:value="my_app.wasm" />
+//! ```
+//!
+//! As the app starts, the host copies the asset out of the APK and loads it with [`LoadModule`].
+//!
+//! # Loading a new build
+//!
+//! A debuggable app loads in its place the module at `files/gpui/dev.wasm` in its data directory,
+//! if it was written there after the app was installed, and loads each module that is written
+//! there from then on, once the file is closed or moved there, as `adb` can for a debuggable app:
+//!
+//! ```sh
+//! adb push target/wasm32-unknown-unknown/debug/my_app.wasm /data/local/tmp/my_app.wasm
+//! adb shell run-as com.example.app sh -c 'mkdir -p files/gpui &&
+//!     cp /data/local/tmp/my_app.wasm files/gpui/dev.wasm.part &&
+//!     mv files/gpui/dev.wasm.part files/gpui/dev.wasm'
+//! ```
+//!
+//! The views are then attached again to the new module's app, whose
+//! [`RestoredState`](gpui::android::RestoredState) returns the state that the app before it last
+//! kept. A module that cannot be loaded is logged, and the app that runs goes on.
+//!
+//! # Caveats
+//!
+//! - The app and its dependencies build for `wasm32-unknown-unknown`, which has no threads, files,
+//!   sockets or clock of its own: the background executor runs its tasks on the app's one thread,
+//!   and time is the host's. The app asks its Android code for what the platform has, such as HTTP
+//!   and web sockets, with a [`HostMethod`](gpui::android::HostMethod) or a
+//!   [`HostStream`](gpui::android::HostStream).
+//! - The app has none of the device's fonts, clipboard or content files, and the host cannot read
+//!   the images that the app has in memory, as [`gpui::android::wasm`] says. Fonts that the app adds
+//!   while it runs are not drawn, so it puts them in its assets.
+//! - The interpreter runs the app's code several times slower than an app built for Android.
+//! - A guest that traps, as it does when it panics, ends the process, as a panic of an app built for
+//!   Android does.
+//! - Google Play forbids an app to download executable code from anywhere but Google Play, but for
+//!   code that runs in an interpreter that reaches Android's APIs indirectly, which itself must not
+//!   let the app break Google Play's policies: see its
+//!   [Device and Network Abuse policy](https://support.google.com/googleplay/android-developer/answer/16559646).
+//!   This crate loads modules from the APK, and from `adb` in a debuggable app alone.
+
+mod guest;
+mod runtime;
+
+pub use runtime::{LoadModule, run};
+
+#[cfg(target_os = "android")]
+#[gpui::android::main]
+fn main() {
+	run();
+}

@@ -179,6 +179,8 @@
 //! - `gpui-android-wire` is the protocol between the engine and the Android host, with which a test
 //!   reads the batches of a `TestApp`, and `gpui-android-layout` is the layout that the host runs.
 //! - `gpui-android-preview` draws an app's screen as an SVG on a desktop.
+//! - `gpui-android-wasm` runs an app built for `wasm32-unknown-unknown` on Android, in an
+//!   interpreter, and loads each new build of it in its place while it runs.
 //! - `gpui-android-cli` is `gpui-android new`, which makes an app. It is not on crates.io, and is
 //!   run from a checkout of gpui-android.
 

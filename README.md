@@ -146,6 +146,8 @@ docs).
 
 - [Run an example](examples/README.md), such as the Material 3 catalog, chat app or media player.
 - [Write a plugin](plugins/README.md) to embed native views such as a WebView or video player.
+- [Run an app in WASM mode](crates/gpui-android-wasm/src/lib.rs), built for `wasm32-unknown-unknown` and run in an
+  interpreter, to load each new build into the running app.
 - [Browse the fixtures](fixtures) for small apps that test individual features.
 - [Run the benchmarks](benchmarks/README.md) to compare gpui-android with Jetpack Compose.
 - [Read the contributor guide](AGENTS.md) for the repository layout, local checks and pull request guidelines.

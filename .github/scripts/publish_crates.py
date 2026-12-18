@@ -29,6 +29,7 @@ CRATES = (
     "gpui-android",
     "gpui-android-video",
     "gpui-android-webview",
+    "gpui-android-wasm",
     "gpui-android-preview",
 )
 

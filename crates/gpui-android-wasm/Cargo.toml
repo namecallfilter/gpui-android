@@ -1,0 +1,29 @@
+[package]
+name = "gpui-android-wasm"
+version.workspace = true
+description = "Runs a gpui-android app built for wasm32-unknown-unknown on Android, in an interpreter, and replaces it with a new build while it runs."
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/gpui-android-wasm"
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+# On Android the crate is the app's library: its entry point runs the app's module.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui.workspace = true
+log.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+wasmi.workspace = true
+
+[dev-dependencies]
+gpui-android-wire.workspace = true
+
+[lints]
+workspace = true
