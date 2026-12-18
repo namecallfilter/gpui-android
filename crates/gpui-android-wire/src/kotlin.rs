@@ -27,6 +27,7 @@ use crate::pinch::Pinch;
 use crate::pointer_phase::PointerPhase;
 use crate::prop::{self, PropChange, PropId};
 use crate::system_bar_icons::SystemBarIcons;
+use crate::text_paint::{ColorStop, TextPaint, TextPaintKind, TextShadow};
 use crate::text_runs::{InlineImage, TextRange, TextRun};
 use crate::timing::{Timing, TimingKind};
 use crate::transition::Transition;
@@ -84,6 +85,7 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("Paint", PaintTag::VARIANTS),
 	("PathSegment", SegmentTag::VARIANTS),
 	("GradientKind", GradientKind::VARIANTS),
+	("TextPaintKind", TextPaintKind::VARIANTS),
 	("TimingKind", TimingKind::VARIANTS),
 	("TravelUnit", TravelUnit::VARIANTS),
 	("DragKind", DragKind::VARIANTS),
@@ -127,6 +129,12 @@ enum Kind {
 	TextRanges,
 	/// The `InlineImage` class that [`text_runs`] writes.
 	InlineImage,
+	/// The `TextPaint` class that [`text_runs`] writes.
+	TextPaint,
+	/// A list of the `ColorStop` class that [`text_runs`] writes.
+	ColorStops,
+	/// A list of the `TextShadow` class that [`text_runs`] writes.
+	TextShadows,
 	/// A list of the `BoxShadow` class that [`box_shadows`] writes.
 	BoxShadows,
 	/// Whole numbers, as an `IntArray`: the ids of driven values or the indices of rows.
@@ -220,7 +228,8 @@ impl One {
 			| "TextAlign" | "ObjectFit" | "InputType" | "ImeAction" | "Role" | "Toggled"
 			| "LiveRegion" | "LineCap" | "LineJoin" | "TimingKind" | "AnchorSide"
 			| "AnchorAlign" | "FrameQuantity" | "Axis" | "TravelUnit" | "DragKind"
-			| "ContentScroll" | "Sides" | "ImageCachePolicy" | "GradientKind" | "FillRule" => Kind::Code,
+			| "ContentScroll" | "Sides" | "ImageCachePolicy" | "GradientKind" | "FillRule"
+			| "TextPaintKind" => Kind::Code,
 			"u32" | "i32" | "ValueId" | "FrameId" => Kind::Count,
 			"f32" | "NonNegative" => Kind::Float,
 			"Rgba" => Kind::Rgba,
@@ -228,6 +237,9 @@ impl One {
 			"TextRuns<'text>" => Kind::TextRuns,
 			"TextRanges<'text>" => Kind::TextRanges,
 			"InlineImage<'text>" => Kind::InlineImage,
+			"TextPaint<'text>" => Kind::TextPaint,
+			"ColorStops<'text>" => Kind::ColorStops,
+			"TextShadows<'text>" => Kind::TextShadows,
 			"BoxShadows<'text>" => Kind::BoxShadows,
 			"ValueIds<'text>" | "RowIndices<'text>" => Kind::Ints,
 			"Transitions<'text>" => Kind::Transitions,
@@ -260,6 +272,9 @@ impl One {
 			Kind::TextRuns => "List<TextRun>",
 			Kind::TextRanges => "List<TextRange>",
 			Kind::InlineImage => "InlineImage",
+			Kind::TextPaint => "TextPaint",
+			Kind::ColorStops => "List<ColorStop>",
+			Kind::TextShadows => "List<TextShadow>",
 			Kind::BoxShadows => "List<BoxShadow>",
 			Kind::Ints => "IntArray",
 			Kind::Transitions => "List<Transition>",
@@ -290,6 +305,9 @@ impl One {
 			Kind::TextRuns => "readTextRuns(buffer)",
 			Kind::TextRanges => "readTextRanges(buffer)",
 			Kind::InlineImage => "readInlineImage(buffer)",
+			Kind::TextPaint => "readTextPaint(buffer)",
+			Kind::ColorStops => "readColorStops(buffer)",
+			Kind::TextShadows => "readTextShadows(buffer)",
 			Kind::BoxShadows => "readBoxShadows(buffer)",
 			Kind::Ints => "IntArray(buffer.getInt()) { buffer.getInt() }",
 			Kind::Transitions => "readTransitions(buffer)",
@@ -369,7 +387,9 @@ impl One {
 				);
 				"AnimatedValues.NONE".to_owned()
 			}
-			Kind::InlineImage => panic!("write the Kotlin for an inline image that is a default"),
+			Kind::InlineImage | Kind::TextPaint | Kind::ColorStops | Kind::TextShadows => {
+				panic!("write the Kotlin for a part of a run that is a default")
+			}
 			Kind::ValueRange => panic!("write the Kotlin for a range that is a default"),
 			Kind::Timing => panic!("write the Kotlin for a timing that is a default"),
 			Kind::Drag => panic!("write the Kotlin for a drag that is a default"),
@@ -498,15 +518,38 @@ fn text_runs() -> String {
 		&["An image that is drawn in the place of a part of a text, [width] by [height] dp."],
 		InlineImage::FIELDS,
 	);
+	let paint = class(
+		"TextPaint",
+		&[
+			"What the letters of a run are filled with in the place of its color, over the box the run",
+			"takes on its lines: a gradient, placed as a [Gradient] is, or the image at [source], which",
+			"covers the box.",
+		],
+		TextPaint::FIELDS,
+	);
+	let stop = class(
+		"ColorStop",
+		&["The color [color] at [at] along a gradient."],
+		ColorStop::FIELDS,
+	);
+	let shadow = class(
+		"TextShadow",
+		&["A shadow that the letters of a run cast, with its lengths in dp."],
+		TextShadow::FIELDS,
+	);
 	let range = class(
 		"TextRange",
 		&["A part of a text, from [start] to [end] in UTF-16 code units."],
 		TextRange::FIELDS,
 	);
 	format!(
-		"{run}{image}{range}\n\
+		"{run}{image}{paint}{stop}{shadow}{range}\n\
 		 \tprivate fun readTextRuns(buffer: ByteBuffer): List<TextRun> =\n\
 		 \t\tList(buffer.getInt()) {{ readTextRun(buffer) }}\n\n\
+		 \tprivate fun readColorStops(buffer: ByteBuffer): List<ColorStop> =\n\
+		 \t\tList(buffer.getInt()) {{ readColorStop(buffer) }}\n\n\
+		 \tprivate fun readTextShadows(buffer: ByteBuffer): List<TextShadow> =\n\
+		 \t\tList(buffer.getInt()) {{ readTextShadow(buffer) }}\n\n\
 		 \tprivate fun readTextRanges(buffer: ByteBuffer): List<TextRange> =\n\
 		 \t\tList(buffer.getInt()) {{ readTextRange(buffer) }}\n"
 	)

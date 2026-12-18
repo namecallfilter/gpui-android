@@ -28,6 +28,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
@@ -579,6 +580,71 @@ class TextTest {
 	}
 
 	@Test
+	fun aGradientFillsTheLettersOfItsRunFromItsStartToItsEnd() {
+		val (first, last) = read { views ->
+			val ink = Ink(views[LINEAR_PAINT])
+			val letters = ink.columns(0 until ink.width, 0 until ink.height)
+			ink.color(letters.first) to ink.color(letters.last)
+		}
+		assertTrue("the first letter is red, not #${Integer.toHexString(first)}", Color.red(first) > 200 && Color.blue(first) < 80)
+		assertTrue("the last letter is blue, not #${Integer.toHexString(last)}", Color.blue(last) > 200 && Color.red(last) < 80)
+	}
+
+	@Test
+	fun aRadialGradientFillsTheLettersOfItsRunOutFromItsCenter() {
+		val (middle, side) = read { views ->
+			val ink = Ink(views[RADIAL_PAINT])
+			val letters = (0 until ink.width).flatMap { x -> (0 until ink.height).map { y -> x to y } }
+				.filter { (x, y) -> Color.alpha(ink.pixel(x, y)) == 255 }
+			val middle = letters.minBy { (x, y) -> hypot(x - ink.width / 2f, y - ink.height / 2f) }
+			ink.pixel(middle.first, middle.second) to ink.color(letters.minOf { it.first })
+		}
+		assertTrue("the letters in the middle are red, not #${Integer.toHexString(middle)}", Color.red(middle) > Color.blue(middle))
+		assertTrue("the letters at the side are blue, not #${Integer.toHexString(side)}", Color.blue(side) > 200 && Color.red(side) < 80)
+	}
+
+	@Test
+	fun anImageFillsTheLettersOfItsRunOnceItIsLoaded() {
+		val black = read(::imagesDrawn) { views -> Ink(views[IMAGE_PAINT]).box(Color.BLACK) }
+		assertNull("no letter is still black", black)
+	}
+
+	@Test
+	fun eachShadowIsDrawnWhereItsOffsetPutsItUnderTheLettersAndPastTheTextsEdges() {
+		val (letters, shadows) = read { views ->
+			val ink = inkAround(views[SHADOWED], 8)
+			ink.box(Color.BLACK)!! to (ink.box(Color.RED)!! to ink.box(Color.BLUE)!!)
+		}
+		val (red, blue) = shadows
+		assertNear("the red shadow reaches 2 dp right of the letters", (letters.right + dp(2)).toFloat(), red.right)
+		assertNear("the red shadow reaches 2 dp below the letters", (letters.bottom + dp(2)).toFloat(), red.bottom)
+		assertNear("the blue shadow reaches 2 dp left of the letters", (letters.left - dp(2)).toFloat(), blue.left)
+		assertNear("the blue shadow reaches 2 dp above the letters", (letters.top - dp(2)).toFloat(), blue.top)
+	}
+
+	@Test
+	fun aPaintedRunHasItsBackgroundBehindItInItsOwnColorAndCastsAShadowOfItsOwnColor() {
+		val (top, shadowed) = read { views ->
+			val ink = Ink(views[BACKED])
+			(0 until ink.width - 1).map { ink.pixel(it, 0) }.toSet() to (ink.box(Color.RED) != null)
+		}
+		assertEquals("the top of the background is yellow", setOf(Color.YELLOW), top)
+		assertTrue("the letters cast a red shadow", shadowed)
+	}
+
+	@Test
+	fun aRunThatGoesOnToTheNextLineHasItsBackgroundAndShadowUnderItsLettersOnTheFirst() {
+		val (background, shadow, width) = read { views ->
+			val view = views[WRAPPED_RUN]
+			val drawn = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
+			val firstLine = Ink(Bitmap.createBitmap(drawn, 0, 0, drawn.width, drawn.height / 2))
+			Triple(firstLine.box(Color.YELLOW)!!, firstLine.box(Color.RED)!!, view.width)
+		}
+		assertTrue("the background stops at the end of the line's letters: $background in $width", background.right < width - dp(8))
+		assertTrue("the shadow starts under the run, not before it: $shadow, $background", shadow.left >= background.left)
+	}
+
+	@Test
 	fun aTextThatDoesNotWrapInTheMiddleOfAColumnTooNarrowForItIsAsWideAsItsWordsAndOverhangsBothSides() {
 		val (sides, widths) = read { views ->
 			val view = views[OVERHANGING]
@@ -742,6 +808,13 @@ class TextTest {
 		return paint.measureText(text)
 	}
 
+	private fun inkAround(view: View, room: Int): Ink {
+		val edge = dp(room)
+		val bitmap = Bitmap.createBitmap(view.width + 2 * edge, view.height + 2 * edge, Bitmap.Config.ARGB_8888)
+		(view.parent as View).draw(Canvas(bitmap).apply { translate(edge - view.left.toFloat(), edge - view.top.toFloat()) })
+		return Ink(bitmap)
+	}
+
 	private fun dp(value: Int): Int =
 		(value * InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density).roundToInt()
 
@@ -780,16 +853,12 @@ class TextTest {
 	private fun lineHeight(text: View, size: Float, multiple: Float): Int =
 		(multiple * TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, text.resources.displayMetrics)).roundToInt()
 
-	private class Ink(view: View) {
-		val width = view.width
-		val height = view.height
-		private val pixels = IntArray(width * height)
+	private class Ink(bitmap: Bitmap) {
+		constructor(view: View) : this(Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) })
 
-		init {
-			val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-			view.draw(Canvas(bitmap))
-			bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
-		}
+		val width = bitmap.width
+		val height = bitmap.height
+		private val pixels = IntArray(width * height).also { bitmap.getPixels(it, 0, width, 0, 0, width, height) }
 
 		fun pixel(column: Int, row: Int): Int = pixels[row * width + column]
 
@@ -841,7 +910,7 @@ class TextTest {
 	}
 
 	private companion object {
-		const val TEXTS = 53
+		const val TEXTS = 59
 
 		const val RESTYLE = 0
 		const val REGULAR = 1
@@ -896,6 +965,12 @@ class TextTest {
 		const val FONT_SCALED_IMAGE = 50
 		const val BADGE = 51
 		const val OVERLAID = 52
+		const val LINEAR_PAINT = 53
+		const val RADIAL_PAINT = 54
+		const val IMAGE_PAINT = 55
+		const val SHADOWED = 56
+		const val BACKED = 57
+		const val WRAPPED_RUN = 58
 
 		val IMAGES = listOf(
 			IMAGE_IN_LINE to Color.RED,
@@ -910,6 +985,7 @@ class TextTest {
 			BADGE to Color.RED,
 			OVERLAID to Color.BLUE,
 			OVERLAID to Color.GREEN,
+			IMAGE_PAINT to Color.GREEN,
 		)
 
 		const val RED = "file:///android_asset/red.png"

@@ -96,6 +96,7 @@ internal class TextNodeView(
 	private var content: SpannableString? = null
 
 	private var images = emptyList<InlineImage>()
+	private var painted = emptyList<PaintedRun>()
 	private var building = false
 	private val imageBackground = Paint()
 	override var weight = 400f
@@ -255,6 +256,8 @@ internal class TextNodeView(
 	override fun onDraw(canvas: Canvas) {
 		val layout = layoutFor(width)
 		canvas.translate(drawnFrom(layout), 0f)
+		val content = content()
+		for (run in painted) run.drawUnder(canvas, content, paint)
 		val selection = selection
 		if (selection == null) layout.draw(canvas) else layout.draw(canvas, selection.path(layout), highlight, 0)
 	}
@@ -262,16 +265,19 @@ internal class TextNodeView(
 	override fun onAttachedToWindow() {
 		super.onAttachedToWindow()
 		for (image in images) image.loaded?.attach()
+		for (run in painted) run.loaded?.attach()
 	}
 
 	override fun onDetachedFromWindow() {
 		removeCallbacks(longPress)
 		selection?.close()
 		for (image in images) image.loaded?.detach()
+		for (run in painted) run.loaded?.detach()
 		super.onDetachedFromWindow()
 	}
 
-	override fun verifyDrawable(who: Drawable): Boolean = super.verifyDrawable(who) || images.any { it.loaded?.drawable === who }
+	override fun verifyDrawable(who: Drawable): Boolean =
+		super.verifyDrawable(who) || images.any { it.loaded?.drawable === who } || painted.any { it.loaded?.drawable === who }
 
 	// DroidSim's dump-views reads this off the view and never asks for its node. Set rather than overridden, it would
 	// send services an event for each change and be in every event of this view.
@@ -599,8 +605,10 @@ internal class TextNodeView(
 		// StaticLayout only paints paint.bgColor behind text styled by a span.
 		if (background != 0) spanned.setSpan(BackgroundColorSpan(background), 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
 		val images = ArrayList<InlineImage>()
-		// Reuse unchanged inline images so animated drawables keep playing without reloading.
+		val painted = ArrayList<PaintedRun>()
+		// Reuse unchanged inline images and paints so animated drawables keep playing without reloading.
 		val before = this.images.toMutableList()
+		val paintedBefore = this.painted.toMutableList()
 		var taken = 0
 		var base: InlineImage? = null
 		var imageEnd = -1
@@ -619,10 +627,23 @@ internal class TextNodeView(
 				images.add(image)
 				taken += run.end - run.start - OBJECT_REPLACEMENT.length
 			}
-			spanned.setSpan(image ?: runSpan(run, this), start, run.end - taken, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+			val style = image ?: runSpan(run, this)
+			spanned.setSpan(style, start, run.end - taken, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+			if (image == null && (run.paint != null || run.shadows.isNotEmpty())) {
+				val paint = paintedBefore.find { it.paint == run.paint && it.shadows == run.shadows }?.also(paintedBefore::remove)
+					?: PaintedRun(this, animatedImages, run.paint, run.shadows).also { if (isAttachedToWindow) it.loaded?.attach() }
+				paint.style = style
+				paint.start = start
+				paint.end = run.end - taken
+				paint.background = run.textBackground?.let(::argb) ?: background
+				painted.add(paint)
+				spanned.setSpan(paint, start, run.end - taken, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+			}
 		}
 		for (image in before) image.loaded?.detach()
+		for (run in paintedBefore) run.loaded?.detach()
 		this.images = images
+		this.painted = painted
 		content = spanned
 		building = false
 		spanned
@@ -648,7 +669,11 @@ internal class TextNodeView(
 				.setMaxLines(maxLines)
 				.setEllipsize(if (ellipsis) TextUtils.TruncateAt.END else null)
 				.build()
-				.also { layout = it }
+				.also { layout ->
+					this.layout = layout
+					val shownEnd = shownEnd(layout)
+					for (run in painted) run.laidOut(layout, shownEnd)
+				}
 	}
 
 	private fun imageSized() {

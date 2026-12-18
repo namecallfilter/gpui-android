@@ -14,7 +14,7 @@ use gpui_util::collections::FxHashSet;
 use refineable::Refineable;
 use serde::{Deserialize, Serialize};
 
-use crate::android::Edge;
+use crate::android::{Edge, TextPaint, TextShadow};
 use crate::{
 	AbsoluteLength, Background, BorderStyle, Bounds, Corners, CornersRefinement, CursorStyle,
 	DefiniteLength, DevicePixels, Edges, EdgesRefinement, Font, FontFallbacks, FontFeatures,
@@ -578,13 +578,15 @@ impl TextStyle {
 			background_color: self.background_color,
 			underline: self.underline,
 			strikethrough: self.strikethrough,
+			paint: None,
+			shadows: Vec::new(),
 		}
 	}
 }
 
 /// A highlight style to apply, similar to a `TextStyle` except
 /// for a single font, uniformly sized and spaced text.
-#[derive(Copy, Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct HighlightStyle {
 	/// The color of the text
 	pub color: Option<Hsla>,
@@ -606,6 +608,16 @@ pub struct HighlightStyle {
 
 	/// Similar to the CSS `opacity` property, this will cause the text to be less vibrant.
 	pub fade_out: Option<f32>,
+
+	/// What the letters are filled with in the place of the color, of which only the opacity is
+	/// kept. A [`StyledText`](crate::StyledText)'s highlights draw it, and
+	/// [`TextStyle::highlight`] leaves it out of the style it makes.
+	pub paint: Option<TextPaint>,
+
+	/// The shadows that the letters cast, the first over the others, as CSS's `text-shadow`
+	/// lists them, which a [`StyledText`](crate::StyledText)'s highlights draw, and
+	/// [`TextStyle::highlight`] leaves out of the style it makes.
+	pub shadows: Vec<TextShadow>,
 }
 
 impl Eq for HighlightStyle {}
@@ -621,6 +633,8 @@ impl Hash for HighlightStyle {
 		state.write_u32(u32::from_be_bytes(
 			self.fade_out.map(|f| f.to_be_bytes()).unwrap_or_default(),
 		));
+		self.paint.hash(state);
+		self.shadows.hash(state);
 	}
 }
 
@@ -780,6 +794,8 @@ impl From<&TextStyle> for HighlightStyle {
 			underline: other.underline,
 			strikethrough: other.strikethrough,
 			fade_out: None,
+			paint: None,
+			shadows: Vec::new(),
 		}
 	}
 }
@@ -821,6 +837,12 @@ impl HighlightStyle {
 						.unwrap_or(source_fade)
 				})
 				.or(self.fade_out),
+			paint: other.paint.or(self.paint),
+			shadows: if other.shadows.is_empty() {
+				self.shadows
+			} else {
+				other.shadows
+			},
 		}
 	}
 }
@@ -879,7 +901,7 @@ pub fn combine_highlights(
 	endpoints.sort_unstable_by_key(|(position, ..)| *position);
 	let mut endpoints = endpoints.into_iter().peekable();
 
-	let mut active_styles = FxHashSet::default();
+	let mut active_styles: FxHashSet<usize> = FxHashSet::default();
 	let mut ix = 0;
 	iter::from_fn(move || {
 		while let Some((endpoint_ix, highlight_id, is_start)) = endpoints.peek() {
@@ -888,7 +910,7 @@ pub fn combine_highlights(
 				let current_style = active_styles
 					.iter()
 					.fold(HighlightStyle::default(), |acc, highlight_id| {
-						acc.highlight(highlights[*highlight_id])
+						acc.highlight(highlights[*highlight_id].clone())
 					});
 				return Some((prev_index..ix, current_style));
 			}
@@ -1152,10 +1174,12 @@ mod tests {
 				color: Some(red()),
 				wavy: true,
 			}),
+			paint: None,
+			shadows: Vec::new(),
 		};
-		let expected_style = style_b;
+		let expected_style = style_b.clone();
 
-		let style_a = style_a.highlight(style_b);
+		let style_a = style_a.highlight(style_b.clone());
 		assert_eq!(
 			style_a, expected_style,
 			"Blending an empty style with another style should return the other style"
@@ -1184,6 +1208,8 @@ mod tests {
 				color: None,
 				wavy: false,
 			}),
+			paint: None,
+			shadows: Vec::new(),
 		};
 
 		let expected_style = HighlightStyle {
@@ -1201,6 +1227,8 @@ mod tests {
 				color: None,
 				wavy: false,
 			}),
+			paint: None,
+			shadows: Vec::new(),
 		};
 
 		let style_c = style_c.highlight(style_d);

@@ -21,7 +21,7 @@ pub use font_fallbacks::*;
 pub use font_features::*;
 use serde::{Deserialize, Serialize};
 
-use crate::android::Fonts;
+use crate::android::{Fonts, TextPaint, TextShadow};
 use crate::{Hsla, SharedString, StrikethroughStyle, UnderlineStyle};
 
 /// The degree of blackness or stroke thickness of a font. This value ranges from 100.0 to 900.0,
@@ -123,6 +123,11 @@ pub struct TextRun {
 	pub underline: Option<UnderlineStyle>,
 	/// The strikethrough style (if any)
 	pub strikethrough: Option<StrikethroughStyle>,
+	/// What the letters are filled with in the place of the color, of which only the opacity is
+	/// kept (if any).
+	pub paint: Option<TextPaint>,
+	/// The shadows that the letters cast, the first over the others.
+	pub shadows: Vec<TextShadow>,
 }
 
 /// The configuration details for identifying a specific font.

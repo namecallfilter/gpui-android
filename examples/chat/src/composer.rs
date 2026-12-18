@@ -84,7 +84,7 @@ impl Render for Composer {
 		};
 		let highlights = mention::mentions(&text, &names)
 			.into_iter()
-			.map(|range| (range, highlight));
+			.map(|range| (range, highlight.clone()));
 		let suggestions = mention::typing(&text).map(|(_, typed)| {
 			let members = conversation.members().iter().filter(|person| {
 				person

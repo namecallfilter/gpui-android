@@ -1,18 +1,19 @@
 //! Image fixture exercising Android assets, HTTP, file-path, in-memory, inline, and animated
-//! images across sizing, `ObjectFit`, grayscale, clipping, loading/fallback, and prefetching.
+//! images across sizing, `ObjectFit`, grayscale, clipping, loading/fallback, and prefetching, and
+//! an animated image that fills the letters of a word.
 
 use std::ops::Range;
 use std::path::Path;
 use std::sync::Arc;
 
 use gpui::android::{
-	AppExt, ImageCachePolicy, ImageElement, InlineImage, SafeAreaElement, StyledTextExt,
+	AppExt, ImageCachePolicy, ImageElement, InlineImage, SafeAreaElement, StyledTextExt, TextPaint,
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Div, Image, ImageFormat, Img, MouseButton, ObjectFit, RenderImage, Result,
-	SharedUri, StyledText, Window, WindowHandle, WindowOptions, blue, div, green, img, px, size,
-	uniform_list, white,
+	App, Application, Div, FontWeight, HighlightStyle, Image, ImageFormat, Img, MouseButton,
+	ObjectFit, RenderImage, Result, SharedUri, StyledText, Window, WindowHandle, WindowOptions,
+	blue, div, green, img, px, size, uniform_list, white,
 };
 use image::{Delay, Frame, Rgba, RgbaImage};
 
@@ -179,7 +180,14 @@ fn blink() -> RenderImage {
 fn presses(presses: u32) -> StyledText {
 	const BLINK: &str = ":blink:";
 	let blink = InlineImage::new(SharedUri::from(BLINK_GIF), size(px(40.), px(20.)));
+	let blinking = HighlightStyle {
+		font_weight: Some(FontWeight::BLACK),
+		paint: Some(TextPaint::image(SharedUri::from(BLINK_WEBP))),
+		..HighlightStyle::default()
+	};
+	let word = BLINK.len() + 1..BLINK.len() + 8;
 	StyledText::new(format!("{BLINK} Pressed {presses}"))
+		.with_highlights([(word, blinking)])
 		.with_inline_images([(0..BLINK.len(), blink)])
 }
 

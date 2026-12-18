@@ -510,6 +510,12 @@ internal object Wire {
 		const val RADIAL = 1
 	}
 
+	object TextPaintKind {
+		const val LINEAR = 0
+		const val RADIAL = 1
+		const val IMAGE = 2
+	}
+
 	object TimingKind {
 		const val TWEEN = 0
 		const val SPRING = 1
@@ -553,6 +559,8 @@ internal object Wire {
 		val underline: Boolean?,
 		val strikethrough: Boolean?,
 		val image: InlineImage?,
+		val paint: TextPaint?,
+		val shadows: List<TextShadow>,
 	)
 
 	internal fun readTextRun(buffer: ByteBuffer) =
@@ -567,6 +575,8 @@ internal object Wire {
 			if (buffer.get().toInt() != 0) buffer.get().toInt() != 0 else null,
 			if (buffer.get().toInt() != 0) buffer.get().toInt() != 0 else null,
 			if (buffer.get().toInt() != 0) readInlineImage(buffer) else null,
+			if (buffer.get().toInt() != 0) readTextPaint(buffer) else null,
+			readTextShadows(buffer),
 		)
 
 	/**
@@ -592,6 +602,66 @@ internal object Wire {
 		)
 
 	/**
+	 * What the letters of a run are filled with in the place of its color, over the box the run
+	 * takes on its lines: a gradient, placed as a [Gradient] is, or the image at [source], which
+	 * covers the box.
+	 */
+	data class TextPaint(
+		val kind: Int,
+		val angle: Float,
+		val centerX: Float,
+		val centerY: Float,
+		val radius: Float,
+		val repeat: Boolean,
+		val stops: List<ColorStop>,
+		val source: String,
+	)
+
+	internal fun readTextPaint(buffer: ByteBuffer) =
+		TextPaint(
+			buffer.get().toInt(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.get().toInt() != 0,
+			readColorStops(buffer),
+			readString(buffer),
+		)
+
+	/**
+	 * The color [color] at [at] along a gradient.
+	 */
+	data class ColorStop(
+		val at: Float,
+		val color: Int,
+	)
+
+	internal fun readColorStop(buffer: ByteBuffer) =
+		ColorStop(
+			buffer.getFloat(),
+			buffer.getInt(),
+		)
+
+	/**
+	 * A shadow that the letters of a run cast, with its lengths in dp.
+	 */
+	data class TextShadow(
+		val color: Int,
+		val offsetX: Float,
+		val offsetY: Float,
+		val blur: Float,
+	)
+
+	internal fun readTextShadow(buffer: ByteBuffer) =
+		TextShadow(
+			buffer.getInt(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+		)
+
+	/**
 	 * A part of a text, from [start] to [end] in UTF-16 code units.
 	 */
 	data class TextRange(
@@ -607,6 +677,12 @@ internal object Wire {
 
 	private fun readTextRuns(buffer: ByteBuffer): List<TextRun> =
 		List(buffer.getInt()) { readTextRun(buffer) }
+
+	private fun readColorStops(buffer: ByteBuffer): List<ColorStop> =
+		List(buffer.getInt()) { readColorStop(buffer) }
+
+	private fun readTextShadows(buffer: ByteBuffer): List<TextShadow> =
+		List(buffer.getInt()) { readTextShadow(buffer) }
 
 	private fun readTextRanges(buffer: ByteBuffer): List<TextRange> =
 		List(buffer.getInt()) { readTextRange(buffer) }

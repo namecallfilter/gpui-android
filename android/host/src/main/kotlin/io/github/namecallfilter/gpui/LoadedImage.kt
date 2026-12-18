@@ -8,6 +8,7 @@ import coil3.asDrawable
 import coil3.request.CachePolicy
 import coil3.request.Disposable
 import coil3.request.ImageRequest
+import coil3.request.allowHardware
 import coil3.size.Size
 
 internal class LoadedImage(
@@ -15,6 +16,8 @@ internal class LoadedImage(
 	private val animatedImages: AnimatedImages,
 	private val uri: String,
 	private val size: Size,
+	// A drawable is drawn into a Bitmap's software Canvas only if it holds no hardware bitmap.
+	private val software: Boolean = false,
 	private val failed: () -> Unit = {},
 	private val loaded: (Image, Drawable) -> Unit,
 ) {
@@ -35,6 +38,7 @@ internal class LoadedImage(
 				animatedImages.add(drawable, view)
 				loaded(image, drawable)
 			})
+		if (software) request.allowHardware(false)
 		if (cachePolicy == Wire.ImageCachePolicy.DISK || cachePolicy == Wire.ImageCachePolicy.NONE) {
 			request.memoryCachePolicy(CachePolicy.DISABLED)
 		}

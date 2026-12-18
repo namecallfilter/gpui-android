@@ -249,8 +249,8 @@ fn an_input_s_mask_and_its_highlights_reach_the_host_in_utf_16_code_units_of_its
 	assert_eq!(batches(&mut app), [[format!(
 		"SetProps {{ node: {INPUT:?}, props: [Set(TextRuns([TextRun {{ start: 1, end: 4, \
 		 text_color: None, text_background: None, font_weight: Some(700.0), font_italic: None, \
-		 font_family: None, underline: None, strikethrough: None, image: None }}])), \
-		 Reset(InputMask)] }}"
+		 font_family: None, underline: None, strikethrough: None, image: None, paint: None, shadows: \
+		 [] }}])), Reset(InputMask)] }}"
 	)]]);
 }
 

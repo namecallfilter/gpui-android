@@ -274,6 +274,12 @@ class ImagesTest {
 	}
 
 	@Test
+	fun anAnimatedImageThatFillsLettersPlaysOverAndOverInThem() = whileAnimated { scenario ->
+		val (x, y) = onActivity(scenario) { inPaintedLetters(pressed(it)) }
+		for (color in listOf(Color.RED, Color.BLUE, Color.RED, Color.BLUE)) awaitShown(scenario, color, x, y, view = ::pressed)
+	}
+
+	@Test
 	fun animatedImagesPlayOnlyWhileTheyAreInSight() = whileAnimated { scenario ->
 		scenario.onActivity { scroll(it).scrollTo(0, (100 * it.resources.displayMetrics.density).toInt()) }
 		awaitPlaying(0, "scrolled out of sight")
@@ -334,6 +340,15 @@ class ImagesTest {
 	private fun pressed(activity: GpuiActivity): View {
 		val parent = images(activity)[GIF].parent as ViewGroup
 		return (0 until parent.childCount).map(parent::getChildAt).single { !isImage(it) }
+	}
+
+	// A point of the painted word whose pixel, and those a dp above and below it, are each wholly of a frame's color.
+	private fun inPaintedLetters(view: View): Pair<Int, Int> {
+		val drawn = Drawn(view)
+		val density = view.resources.displayMetrics.density
+		val frames = setOf(Color.RED, Color.BLUE)
+		val points = (PAINTED_FROM until (view.width / density).toInt()).flatMap { x -> (1 until (view.height / density).toInt() - 1).map { x to it } }
+		return points.first { (x, y) -> drawn.at(x to y - 1, x to y, x to y + 1).all { it in frames } }
 	}
 
 	private fun whileServed(port: Int, answer: CountDownLatch = CountDownLatch(0), test: () -> Unit) {
@@ -440,7 +455,10 @@ class ImagesTest {
 		const val FRAMES = 24
 		const val IMAGES = 25
 
-		const val ANIMATED = 4
+		const val ANIMATED = 5
+
+		// Where the painted word starts in the pressed text, past its image and the space after it.
+		const val PAINTED_FROM = 44
 
 		const val CLEAR = 0
 
