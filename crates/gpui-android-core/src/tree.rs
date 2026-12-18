@@ -491,10 +491,12 @@ impl Tree {
 		for &id in &*live_texts {
 			let node = slots[slot_index(id)].as_mut();
 			let node = node.expect("a node that shows a live text is in the tree");
-			let Some(text) = node.live_text_mut().take_change(cx) else {
+			let Some(shown) = node.live_text_mut().take_change(cx) else {
 				continue;
 			};
-			let props = node.props.clone().with_replaced_text(text);
+			let props = (node.props.clone())
+				.with_replaced_text(shown.text)
+				.with_accessibility_label(shown.accessibility_label);
 			if let Some(changes) = props.changes_from(&node.props, default_props) {
 				writer.set_props(id, changes);
 			}
@@ -1145,20 +1147,12 @@ impl Commit<'_> {
 		&mut self, existing: Option<NodeId>, element_id: Option<ElementId>, styled: StyledText,
 		clicks: Option<TextClicks>, text: Cow<'update, InheritedText>, mut around: Around<'update>,
 	) -> Made<'update> {
-		let kind = NodeKind::Text;
-		let mut transitions = Vec::new();
-		let mut bindings = Vec::new();
-		text.move_node(kind, &mut transitions, &mut bindings);
 		let (ranges, listener) = match clicks {
 			Some(TextClicks { ranges, listener }) => (ranges, Some(listener)),
 			None => (Vec::new(), None),
 		};
-		let props = self
-			.default_props
-			.with_text(styled, &ranges, &text.style)
-			.with_transitions(&transitions)
-			.with_bindings(bindings);
-		let id = self.node(existing, kind, element_id, props);
+		let props = self.text_props(styled, &ranges, &text);
+		let id = self.node(existing, NodeKind::Text, element_id, props);
 		if let Some(listener) = listener {
 			let target = EventTarget {
 				listeners: Listeners {
@@ -1188,12 +1182,31 @@ impl Commit<'_> {
 		around: Around<'update>,
 	) -> Made<'update> {
 		let (binding, shown) = TextBinding::new(live, self.cx);
-		let styled = StyledText::new(shown);
-		let made = self.reconcile_text(existing, None, styled, None, text, around);
+		let props = self
+			.text_props(StyledText::new(shown.text), &[], &text)
+			.with_accessibility_label(shown.accessibility_label);
+		let id = self.node(existing, NodeKind::Text, None, props);
 		Made {
+			id,
 			held: Held::Text(Some(binding)),
-			..made
+			group: None,
+			text,
+			around,
 		}
+	}
+
+	/// The props of a text node that shows `styled`, whose `clickable` ranges are tapped, in what
+	/// `text` has it inherit.
+	fn text_props(
+		&self, styled: StyledText, clickable: &[Range<usize>], text: &InheritedText,
+	) -> NodeProps {
+		let mut transitions = Vec::new();
+		let mut bindings = Vec::new();
+		text.move_node(NodeKind::Text, &mut transitions, &mut bindings);
+		self.default_props
+			.with_text(styled, clickable, &text.style)
+			.with_transitions(&transitions)
+			.with_bindings(bindings)
 	}
 
 	/// Does what [`reconcile`](Self::reconcile) does for an image, which holds what is shown in its

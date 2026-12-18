@@ -35,6 +35,10 @@ use crate::{AnyElement, App, Element, Entity, SharedString};
 /// 	}
 /// }
 /// ```
+///
+/// A live text can also carry an [accessibility label](Self::set_accessibility_label), which
+/// screen readers speak in place of a compact text, such as "2.3 seconds behind" for `2.3s`. It
+/// reaches the host with the text, and so with no render either.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct LiveText {
 	current: Entity<Current>,
@@ -42,10 +46,18 @@ pub struct LiveText {
 
 #[derive(Debug)]
 struct Current {
-	text: SharedString,
-	/// Counts the changes of the text, which a node compares with the count it was given the text
+	shown: Shown,
+	/// Counts the changes of what is shown, which a node compares with the count it was given it
 	/// at. Only inequality is asked of it, so it wraps.
 	revision: u32,
+}
+
+/// What the node of a live text shows: its text, and what accessibility services read in its
+/// place, which is nothing if empty.
+#[derive(Debug, Clone)]
+pub(crate) struct Shown {
+	pub(crate) text: SharedString,
+	pub(crate) accessibility_label: SharedString,
 }
 
 /// What a text node keeps of the live text it shows: the text, and the revision of it that the
@@ -62,7 +74,10 @@ impl LiveText {
 		use crate::AppContext as _;
 
 		let current = Current {
-			text: text.into(),
+			shown: Shown {
+				text: text.into(),
+				accessibility_label: SharedString::default(),
+			},
 			revision: 0,
 		};
 		Self {
@@ -74,7 +89,7 @@ impl LiveText {
 	/// changes, as one that reads an entity is. A view that only shows it is not.
 	#[must_use]
 	pub fn get(&self, cx: &App) -> SharedString {
-		self.current.read(cx).text.clone()
+		self.current.read(cx).shown.text.clone()
 	}
 
 	/// Changes the text to `text`, unless it is that already. The elements that show it have it on
@@ -82,13 +97,33 @@ impl LiveText {
 	/// rendered again.
 	pub fn set(&self, text: impl Into<SharedString>, cx: &mut App) {
 		let text = text.into();
-		if cx.read_untracked(&self.current).text == text {
+		if cx.read_untracked(&self.current).shown.text == text {
 			return;
 		}
 		self.current.update(cx, |current, cx| {
-			current.text = text;
+			current.shown.text = text;
 			current.revision = current.revision.wrapping_add(1);
 			cx.notify();
+		});
+	}
+
+	/// Changes what accessibility services read in place of the text to `label`, unless it is
+	/// that already. An empty label is none, and services then read the text, as they do until a
+	/// label is set. The label stays as the text changes, so one that describes the text is set
+	/// again with it: the two, set in the same update, reach the host in one change. No view is
+	/// rendered again for it.
+	///
+	/// The label is that of the text's own node. A [label](crate::android::Accessibility::label)
+	/// on an element around the text is read in place of all the text in that element, this
+	/// label too.
+	pub fn set_accessibility_label(&self, label: impl Into<SharedString>, cx: &mut App) {
+		let label = label.into();
+		if cx.read_untracked(&self.current).shown.accessibility_label == label {
+			return;
+		}
+		self.current.update(cx, |current, _| {
+			current.shown.accessibility_label = label;
+			current.revision = current.revision.wrapping_add(1);
 		});
 	}
 }
@@ -102,10 +137,10 @@ impl Element for LiveText {
 }
 
 impl TextBinding {
-	/// Binds a node to `text`, and returns the text the node shows now.
-	pub(crate) fn new(text: LiveText, cx: &App) -> (Self, SharedString) {
+	/// Binds a node to `text`, and returns what the node shows now.
+	pub(crate) fn new(text: LiveText, cx: &App) -> (Self, Shown) {
 		let current = cx.read_untracked(&text.current);
-		let shown = current.text.clone();
+		let shown = current.shown.clone();
 		let revision = current.revision;
 		(Self { text, revision }, shown)
 	}
@@ -115,14 +150,14 @@ impl TextBinding {
 		cx.read_untracked(&self.text.current).revision != self.revision
 	}
 
-	/// The text that the node is to show now, if it changed since the node was given it, which
-	/// the node is then taken to have.
-	pub(crate) fn take_change(&mut self, cx: &App) -> Option<SharedString> {
+	/// What the node is to show now, if it changed since the node was given it, which the node is
+	/// then taken to have.
+	pub(crate) fn take_change(&mut self, cx: &App) -> Option<Shown> {
 		let current = cx.read_untracked(&self.text.current);
 		if current.revision == self.revision {
 			return None;
 		}
 		self.revision = current.revision;
-		Some(current.text.clone())
+		Some(current.shown.clone())
 	}
 }

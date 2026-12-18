@@ -208,6 +208,12 @@ pub trait AppExt: Sealed {
 	/// The part is first taken now, so `on_change` is not called for it. The notifies of a turn are
 	/// told of once, after it, so a turn that changes the part and changes it back calls nothing.
 	///
+	/// A render tracks the entities it reads: a view whose `render` calls `entity.read(cx)` is
+	/// rendered again at each notify of `entity`, whatever `select` takes. A view that is to be
+	/// rendered only for the part keeps the part in its own state, is notified of it from
+	/// `on_change`, and does not read `entity` in `render`, as in the example of
+	/// [`ContextExt::observe_selected`](super::ContextExt::observe_selected).
+	///
 	/// # Panics
 	///
 	/// Panics if `entity` is being updated.
