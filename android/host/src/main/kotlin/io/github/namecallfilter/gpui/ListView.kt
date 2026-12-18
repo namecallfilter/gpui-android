@@ -579,6 +579,14 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		return revealedStart(at, rowLength, listLength)
 	}
 
+	private fun landGlide(place: ListTarget.Asked) {
+		when (place) {
+			is ListTarget.Row -> target.scrollTo(place.row, place.offset)
+			is ListTarget.Reveal -> target.reveal(place.row, place.at)
+		}
+		requestLayout()
+	}
+
 	private inner class Glide(var place: ListTarget.Asked) : LinearSmoothScroller(context) {
 		// LinearSmoothScroller measures from the left, which is a horizontal list's end in a right-to-left locale.
 		override fun calculateDtToFit(viewStart: Int, viewEnd: Int, boxStart: Int, boxEnd: Int, snapPreference: Int): Int {
@@ -586,6 +594,12 @@ internal class ListView(context: Context, override val node: Int, private val ho
 			val start = if (mirrored) boxEnd - viewEnd else viewStart - boxStart
 			val shift = glidedStart(place, start, viewEnd - viewStart, boxEnd - boxStart) - start
 			return if (mirrored) -shift else shift
+		}
+
+		// A glide with nothing to scroll stops without leaving SCROLL_STATE_IDLE, so onScrollStateChanged never hears of it.
+		override fun onStop() {
+			super.onStop()
+			if (glide === this && scrollState != SCROLL_STATE_SETTLING) glide = null
 		}
 	}
 
@@ -715,6 +729,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	override fun onScrollStateChanged(state: Int) {
 		super.onScrollStateChanged(state)
+		// The glide measured its last stretch to blanks of estimated length that may since have got their nodes: the jump
+		// to its place lands exactly once the row's node is laid out.
+		if (state == SCROLL_STATE_IDLE) glide?.let { landGlide(it.place) }
 		if (state != SCROLL_STATE_SETTLING) glide = null
 		when (state) {
 			// RecyclerView only calls requestDisallowInterceptTouchEvent once it actually scrolls, which
