@@ -59,6 +59,10 @@ pub trait ListElement: Sealed {
 	/// shows that until the app has handled the call, and then for as long as the list is
 	/// [refreshing](Self::refreshing). A list that shows it is not pulled again.
 	///
+	/// The list shows it with Material's loading indicator on a circle, as a contained
+	/// `gpui::components::LoadingIndicator` draws it: a pull morphs a circle into a soft burst and
+	/// turns it back, and while the list refreshes, it morphs through Material's shapes and turns.
+	///
 	/// # Panics
 	///
 	/// When the list is rendered, panics if it is [horizontal](Self::horizontal): the host pulls
@@ -83,14 +87,17 @@ pub trait ListElement: Sealed {
 	#[must_use]
 	fn refresh_offset(self, offset: Pixels) -> Self;
 
-	/// Have the indicator that the list [refreshes](Self::on_refresh) draw its arrow and its
-	/// spinner in `color`. The default is black, or near white while the system's theme is dark.
+	/// Have the indicator that the list [refreshes](Self::on_refresh) draw its shape in `color`.
+	/// The default is the on primary container color of the default `gpui::components` theme, in
+	/// its light or dark scheme as the system's theme is: from the system's palette, or Material's
+	/// baseline where the device has none.
 	#[must_use]
 	fn refresh_color(self, color: impl Into<Hsla>) -> Self;
 
 	/// Have the indicator that the list [refreshes](Self::on_refresh) draw the circle that its
-	/// arrow and its spinner are on in `color`. The default is near white, or a dark gray while the
-	/// system's theme is dark.
+	/// shape is on in `color`. The default is the primary container color of the default
+	/// `gpui::components` theme, in its light or dark scheme as the system's theme is: from the
+	/// system's palette, or Material's baseline where the device has none.
 	#[must_use]
 	fn refresh_container_color(self, color: impl Into<Hsla>) -> Self;
 
