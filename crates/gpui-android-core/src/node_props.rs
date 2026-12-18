@@ -290,6 +290,10 @@ pub(crate) struct ListProps {
 	pub(crate) staggered: bool,
 	pub(crate) refreshable: bool,
 	pub(crate) refreshing: bool,
+	/// How far below the top of the list, in dp, the indicator that it refreshes comes down from.
+	pub(crate) refresh_offset: f32,
+	pub(crate) refresh_color: Option<wire::Rgba>,
+	pub(crate) refresh_container_color: Option<wire::Rgba>,
 	pub(crate) paged: bool,
 	pub(crate) animated: bool,
 	pub(crate) reorderable: bool,
@@ -651,6 +655,9 @@ impl NodeProps {
 		self.list.staggered = layout.staggered;
 		self.list.refreshable = refreshable;
 		self.list.refreshing = layout.refreshing;
+		self.list.refresh_offset = layout.refresh_offset.into();
+		self.list.refresh_color = layout.refresh_color.map(rgba);
+		self.list.refresh_container_color = layout.refresh_container_color.map(rgba);
 		self.list.paged = layout.paged;
 		self.list.animated = layout.animated;
 		self.sticky_headers = layout.sticky_headers;
@@ -1325,6 +1332,11 @@ impl NodeProps {
 			PropId::ListStaggered => Prop::ListStaggered(list.staggered),
 			PropId::ListRefreshable => Prop::ListRefreshable(list.refreshable),
 			PropId::ListRefreshing => Prop::ListRefreshing(list.refreshing),
+			PropId::ListRefreshOffset => Prop::ListRefreshOffset(list.refresh_offset),
+			PropId::ListRefreshColor => Prop::ListRefreshColor(list.refresh_color),
+			PropId::ListRefreshContainerColor => {
+				Prop::ListRefreshContainerColor(list.refresh_container_color)
+			}
 			PropId::ListStickyHeaders => Prop::ListStickyHeaders(sticky_headers.as_records()),
 			PropId::ListPaged => Prop::ListPaged(list.paged),
 			PropId::ListAnimated => Prop::ListAnimated(list.animated),
@@ -1353,6 +1365,9 @@ impl Default for NodeProps {
 				staggered: false,
 				refreshable: false,
 				refreshing: false,
+				refresh_offset: 0.,
+				refresh_color: None,
+				refresh_container_color: None,
 				paged: false,
 				animated: false,
 				reorderable: false,

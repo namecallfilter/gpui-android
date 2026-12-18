@@ -253,6 +253,9 @@ internal object Wire {
 		const val LIST_REORDERABLE = 625
 		const val SCROLL_SNAP_OFFSETS = 626
 		const val REPORTS_LAYOUT_IN_WINDOW = 627
+		const val LIST_REFRESH_OFFSET = 628
+		const val LIST_REFRESH_COLOR = 629
+		const val LIST_REFRESH_CONTAINER_COLOR = 630
 	}
 
 	object LengthTag {
@@ -1402,6 +1405,9 @@ internal object Wire {
 		abstract fun listReorderable(value: Boolean)
 		abstract fun scrollSnapOffsets(value: FloatArray)
 		abstract fun reportsLayoutInWindow(value: Boolean)
+		abstract fun listRefreshOffset(value: Float)
+		abstract fun listRefreshColor(rgba: Int?)
+		abstract fun listRefreshContainerColor(rgba: Int?)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -1582,6 +1588,9 @@ internal object Wire {
 				PropId.LIST_REORDERABLE -> listReorderable(buffer.get().toInt() != 0)
 				PropId.SCROLL_SNAP_OFFSETS -> scrollSnapOffsets(FloatArray(buffer.getInt()) { buffer.getFloat() })
 				PropId.REPORTS_LAYOUT_IN_WINDOW -> reportsLayoutInWindow(buffer.get().toInt() != 0)
+				PropId.LIST_REFRESH_OFFSET -> listRefreshOffset(buffer.getFloat())
+				PropId.LIST_REFRESH_COLOR -> listRefreshColor(if (buffer.get().toInt() != 0) buffer.getInt() else null)
+				PropId.LIST_REFRESH_CONTAINER_COLOR -> listRefreshContainerColor(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1765,6 +1774,9 @@ internal object Wire {
 				PropId.LIST_REORDERABLE -> listReorderable(false)
 				PropId.SCROLL_SNAP_OFFSETS -> scrollSnapOffsets(FloatArray(0))
 				PropId.REPORTS_LAYOUT_IN_WINDOW -> reportsLayoutInWindow(false)
+				PropId.LIST_REFRESH_OFFSET -> listRefreshOffset(0.0f)
+				PropId.LIST_REFRESH_COLOR -> listRefreshColor(null)
+				PropId.LIST_REFRESH_CONTAINER_COLOR -> listRefreshContainerColor(null)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1947,6 +1959,9 @@ internal object Wire {
 			listReorderable(false)
 			scrollSnapOffsets(FloatArray(0))
 			reportsLayoutInWindow(false)
+			listRefreshOffset(0.0f)
+			listRefreshColor(null)
+			listRefreshContainerColor(null)
 		}
 	}
 

@@ -1,12 +1,13 @@
 //! A gpui-android app that shows a feed: a few hundred posts with the newest at the top, a button
 //! that brings a new one, a button that hides the one at the top of those in sight and a button
 //! that brings post [`REVEALED`] into full sight. Pulling the feed down from its top brings a new
-//! one too.
+//! one too, and shows that the feed refreshes [`REFRESH_OFFSET`] below its top, in
+//! [`REFRESH_COLOR`] on [`REFRESH_CONTAINER_COLOR`].
 
 use gpui::android::{ListElement, RefreshEvent, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, Application, ClickEvent, ListAlignment, ListState, Result, Window,
+	AnyElement, App, Application, ClickEvent, ListAlignment, ListState, Pixels, Result, Window,
 	WindowHandle, WindowOptions, div, list, px, rgb, white,
 };
 
@@ -14,6 +15,12 @@ use gpui::{
 pub const START: usize = 300;
 /// The post that the third button brings into full sight.
 pub const REVEALED: usize = 150;
+/// How far below the feed's top it shows that it refreshes.
+pub const REFRESH_OFFSET: Pixels = px(48.);
+/// The color of the arrow and the spinner that show that the feed refreshes.
+pub const REFRESH_COLOR: u32 = 0x58_65f2;
+/// The color of the circle that shows that the feed refreshes.
+pub const REFRESH_CONTAINER_COLOR: u32 = 0x2b_2d31;
 
 #[gpui::android::main]
 fn main() {
@@ -105,6 +112,9 @@ impl Render for Feed {
 			.child(
 				list(self.list.clone(), posts)
 					.on_refresh(cx.listener(|feed, _: &RefreshEvent, _, _| feed.bring_new()))
+					.refresh_offset(REFRESH_OFFSET)
+					.refresh_color(rgb(REFRESH_COLOR))
+					.refresh_container_color(rgb(REFRESH_CONTAINER_COLOR))
 					.flex_grow_1(),
 			)
 	}

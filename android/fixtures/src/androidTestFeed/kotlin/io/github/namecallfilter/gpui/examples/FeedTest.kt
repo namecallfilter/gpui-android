@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -137,6 +138,28 @@ class FeedTest {
 		}
 	}
 
+	@Test
+	fun aPullShowsThatTheFeedRefreshesInItsColorsBelowItsOffset() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+			val density = onActivity(scenario) { it.resources.displayMetrics.density }
+			val by = (240 * density).toInt()
+
+			val down = hold(start.rows[0], by)
+			val (drawn, middle) = onActivity(scenario) { Drawn(list(it)) to (list(it).width / density / 2).toInt() }
+			lift(start.rows[0], by, down)
+
+			// A pull this far takes the indicator to its lowest, 96 dp down, so its 40 dp circle is centered 76 dp lower.
+			val center = REFRESH_OFFSET + 76
+			assertEquals(hex(REFRESH_CONTAINER_COLOR), hex(drawn.at(middle, center)))
+			val circle = (-10..10).flatMap { dx -> (-10..10).map { dy -> drawn.at(middle + dx, center + dy) } }
+			assertTrue("the spinner is drawn in ${hex(REFRESH_COLOR)}", REFRESH_COLOR in circle)
+			assertNotEquals("the circle comes down from the offset", hex(REFRESH_CONTAINER_COLOR), hex(drawn.at(middle, 76)))
+		}
+	}
+
+	private fun hex(color: Int) = Integer.toHexString(color)
+
 	private val List<Text>.count: Int get() = this[0].text.removeSuffix(" posts").toInt()
 
 	private val List<Text>.rows: List<Text> get() = drop(4)
@@ -154,7 +177,10 @@ class FeedTest {
 	private fun shown(scenario: ActivityScenario<GpuiActivity>, ready: (List<Text>) -> Boolean): List<Text> =
 		texts(scenario, { rowsShown(it) && atRest(it) }) { it.size > 4 && ready(it) }
 
-	private fun pull(from: Text, by: Int) {
+	private fun pull(from: Text, by: Int) = lift(from, by, hold(from, by))
+
+	// Returns when the finger went down.
+	private fun hold(from: Text, by: Int): Long {
 		val down = SystemClock.uptimeMillis()
 		touch(from, MotionEvent.ACTION_DOWN, down)
 		val x = from.bounds.exactCenterX()
@@ -167,6 +193,12 @@ class FeedTest {
 			inject(event)
 			event.recycle()
 		}
+		return down
+	}
+
+	private fun lift(from: Text, by: Int, down: Long) {
+		val x = from.bounds.exactCenterX()
+		val y = from.bounds.exactCenterY()
 		val up = MotionEvent.obtain(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, x, y + by, 0)
 		up.source = InputDevice.SOURCE_TOUCHSCREEN
 		inject(up)
@@ -179,5 +211,10 @@ class FeedTest {
 		const val REVEAL = 3
 
 		const val POST = "Post 150"
+
+		// The feed fixture's REFRESH_OFFSET in dp, REFRESH_COLOR and REFRESH_CONTAINER_COLOR.
+		const val REFRESH_OFFSET = 48
+		const val REFRESH_COLOR = 0xFF5865F2.toInt()
+		const val REFRESH_CONTAINER_COLOR = 0xFF2B2D31.toInt()
 	}
 }
