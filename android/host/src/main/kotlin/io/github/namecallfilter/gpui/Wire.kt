@@ -349,6 +349,7 @@ internal object Wire {
 	object FrameQuantity {
 		const val LEFT = 0
 		const val WIDTH = 1
+		const val HEIGHT = 2
 	}
 
 	object ListAlignment {

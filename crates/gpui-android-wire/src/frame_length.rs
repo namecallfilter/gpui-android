@@ -26,12 +26,14 @@ wire_enum! {
 		/// the length, each where it is laid out.
 		Left = 0,
 		Width = 1,
+		Height = 2,
 	}
 }
 
 wire_struct! {
 	/// A prop of a node whose length is `scale` times a quantity of another node's laid-out frame,
-	/// plus `offset` dp. The prop is `Width`, `TranslateX` or `BorderGapLength`.
+	/// plus `offset` dp. The prop is `Width`, `Height`, `TranslateX`, `TranslateY` or
+	/// `BorderGapLength`.
 	FrameLength {
 		prop: PropId,
 		frame: FrameId,

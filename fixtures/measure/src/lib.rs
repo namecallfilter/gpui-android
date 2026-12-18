@@ -1,6 +1,7 @@
 //! Exercises `on_layout` frame reporting on a resizable box and `uniform_list` rows, toggling
 //! measurement, host-driven `FrameHandle` bars that follow or detach from the box's frame under
-//! transitions, and `on_layout_in_window` on a box in a strip that scrolls.
+//! transitions, bars that follow the height of a header whose title grows, and
+//! `on_layout_in_window` on a box in a strip that scrolls.
 
 use std::ops::Range;
 use std::time::Duration;
@@ -19,6 +20,10 @@ const ROWS: usize = 3;
 const BAR: f32 = 24.;
 const MOVE: Duration = Duration::from_millis(600);
 const STRIP: f32 = 64.;
+const TITLE: &str = "Header";
+const LONG_TITLE: &str = "Header\nover two lines";
+/// Room for the header with its long title.
+const HEADER_ROOM: f32 = 64.;
 
 #[gpui::android::main]
 fn main() {
@@ -37,6 +42,8 @@ pub struct Measure {
 	rows: [Option<Bounds<Pixels>>; ROWS],
 	box_frame: FrameHandle,
 	bar: Bar,
+	header_frame: FrameHandle,
+	long_title: bool,
 	placed: Option<Bounds<Pixels>>,
 }
 
@@ -149,6 +156,7 @@ impl Render for Measure {
 					)
 					.child(div().h(px(2. * STRIP))),
 			)
+			.child(self.render_header(cx))
 			.child(uniform_list("rows", ROWS, rows).flex_grow_1())
 	}
 }
@@ -217,6 +225,51 @@ impl Measure {
 			})
 	}
 
+	/// A header that tracks [`header_frame`](Self::header_frame), whose title a tap makes longer
+	/// or shorter, and beside it a bar as tall as the header and one drawn under it.
+	fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
+		let bar = || div().w(px(BAR)).bg(rgb(0xe0_6c2f));
+		div()
+			.relative()
+			.h(px(HEADER_ROOM))
+			.child(
+				div()
+					.id("header")
+					.absolute()
+					.top_0()
+					.left_0()
+					.w_1_2()
+					.p(px(4.))
+					.bg(rgb(0x3b_6ea5))
+					.text_color(white())
+					.track_frame(&self.header_frame)
+					.on_click(cx.listener(|measure: &mut Self, _, _, cx| {
+						measure.long_title = !measure.long_title;
+						cx.notify();
+					}))
+					.child(if self.long_title { LONG_TITLE } else { TITLE }),
+			)
+			.child(
+				div()
+					.absolute()
+					.top_0()
+					.right_0()
+					.flex()
+					.gap_x(px(8.))
+					.child(
+						bar()
+							.h_frame(self.header_frame.height())
+							.accessibility(|a| a.label("As tall as the header")),
+					)
+					.child(
+						bar()
+							.h(px(4.))
+							.translate_y_frame(self.header_frame.height())
+							.accessibility(|a| a.label("Under the header")),
+					),
+			)
+	}
+
 	fn row(&self, row: usize, cx: &mut Context<Self>) -> AnyElement {
 		let measured = cx.listener(move |measure: &mut Self, frame: &Bounds<Pixels>, _, cx| {
 			measure.rows[row] = Some(*frame);
@@ -272,6 +325,8 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Measure>> {
 			rows: [None; ROWS],
 			box_frame: FrameHandle::new(cx),
 			bar: Bar::Following,
+			header_frame: FrameHandle::new(cx),
+			long_title: false,
 			placed: None,
 		})
 	})

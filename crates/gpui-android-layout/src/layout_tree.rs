@@ -666,14 +666,14 @@ impl LayoutTree {
 	/// A prop follows the frame of the node that its id names: of the nodes laid out with it, by
 	/// the same [`compute`](Self::compute) or [`compute_row`](Self::compute_row) and inside the
 	/// same root, overlay or row, the last in tree order whose
-	/// [`TrackedFrame`](PropId::TrackedFrame) is that id. A layout prop, `Width`, follows it only
-	/// where its length can move no frame that an id names: the prop's node or a node around it is
-	/// absolutely positioned, and the nearest such node neither is nor holds a node that an id
-	/// names. A prop that follows no frame shows its own value.
+	/// [`TrackedFrame`](PropId::TrackedFrame) is that id. A layout prop, `Width` or `Height`,
+	/// follows it only where its length can move no frame that an id names: the prop's node or a
+	/// node around it is absolutely positioned, and the nearest such node neither is nor holds a
+	/// node that an id names. A prop that follows no frame shows its own value.
 	///
-	/// A host that shows a `Width` at once lays the tree out again and resolves again. That layout
-	/// moves no frame that an id names, so the second resolution shows no `Width`: only drawn
-	/// props, whose node's left edge it moved.
+	/// A host that shows a layout prop at once lays the tree out again and resolves again. That
+	/// layout moves no frame that an id names, so the second resolution shows no layout prop: only
+	/// drawn props, whose node's left edge it moved.
 	///
 	/// # Panics
 	///
@@ -1226,6 +1226,7 @@ impl Nodes {
 		};
 		let pixels = match followed.quantity {
 			FrameQuantity::Width => layout(source).size.width,
+			FrameQuantity::Height => layout(source).size.height,
 			FrameQuantity::Left => {
 				let left = |id| {
 					self.laid_out_with(id)

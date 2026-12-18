@@ -8,9 +8,10 @@ use crate::{App, InteractiveElement, Pixels};
 /// their lengths from, as CSS's `anchor()` and `anchor-size()` take them from an anchor's box.
 ///
 /// An element tracks the handle with [`track_frame`](FrameElement::track_frame), and another
-/// element follows its frame with a length that [`width`](Self::width) or [`left`](Self::left)
-/// makes, given to [`w_frame`](FrameElement::w_frame),
-/// [`translate_x_frame`](FrameElement::translate_x_frame) or
+/// element follows its frame with a length that [`width`](Self::width), [`height`](Self::height)
+/// or [`left`](Self::left) makes, given to [`w_frame`](FrameElement::w_frame),
+/// [`h_frame`](FrameElement::h_frame), [`translate_x_frame`](FrameElement::translate_x_frame),
+/// [`translate_y_frame`](FrameElement::translate_y_frame) or
 /// [`border_gap_length_frame`](FrameElement::border_gap_length_frame).
 ///
 /// The host gives the prop its length in the layout that first lays out both elements, before it
@@ -18,9 +19,11 @@ use crate::{App, InteractiveElement, Pixels};
 /// render gives the prop: a change moves under the prop's transition. The frame is that of the
 /// element that the handle names: of the elements that track it and are laid out with the prop's,
 /// in the same window, the same overlay or the same row of a list, the last in tree order. A
-/// width follows it only where it can move no frame that a handle names: the element or one
-/// around it is absolutely positioned, and the nearest such element neither is nor holds one that
-/// a handle names. The layout that the width then takes is laid out again in the same frame.
+/// width or a height follows it only where it can move no frame that a handle names: the element
+/// or one around it is absolutely positioned, and the nearest such element neither is nor holds
+/// one that a handle names. The layout that the width or height then takes is laid out again in
+/// the same frame. So a height follows a frame whose text grows with the system's font scale in
+/// the layout that grows it.
 /// Until it has a length, and while it follows no frame, the prop shows the value that the
 /// element gives it otherwise, which is its default if it gives none.
 ///
@@ -50,10 +53,18 @@ pub trait FrameElement: InteractiveElement {
 		self
 	}
 
-	/// Has the element's width be `length`, which is one of a frame's [width](FrameHandle::width).
+	/// Has the element's width be `length`, which is one of a frame's [width](FrameHandle::width)
+	/// or [height](FrameHandle::height).
 	#[must_use]
 	fn w_frame(self, length: FrameLength) -> Self {
 		follow(self, PropId::Width, length)
+	}
+
+	/// Has the element's height be `length`, which is one of a frame's
+	/// [width](FrameHandle::width) or [height](FrameHandle::height).
+	#[must_use]
+	fn h_frame(self, length: FrameLength) -> Self {
+		follow(self, PropId::Height, length)
 	}
 
 	/// Has how far right of where it is laid out the element is drawn, as
@@ -61,6 +72,13 @@ pub trait FrameElement: InteractiveElement {
 	#[must_use]
 	fn translate_x_frame(self, length: FrameLength) -> Self {
 		follow(self, PropId::TranslateX, length)
+	}
+
+	/// Has how far down from where it is laid out the element is drawn, as
+	/// [`translate_y`](super::StyledExt::translate_y) gives it, be `length`.
+	#[must_use]
+	fn translate_y_frame(self, length: FrameLength) -> Self {
+		follow(self, PropId::TranslateY, length)
 	}
 
 	/// Has how long the [gap](super::StyledExt::border_gap) in the element's border is be
@@ -101,6 +119,12 @@ impl FrameHandle {
 	#[must_use]
 	pub fn width(self) -> FrameLength {
 		self.length(FrameQuantity::Width)
+	}
+
+	/// The height of the frame.
+	#[must_use]
+	pub fn height(self) -> FrameLength {
+		self.length(FrameQuantity::Height)
 	}
 
 	/// How far right the frame's left edge is of the left edge of the element whose prop takes

@@ -2196,8 +2196,9 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			val length = reader.channels[0]
 			transitions.stop(node, prop)
 			when {
-				prop == Wire.PropId.TRANSLATE_X ->
-					(translations[node] ?: Translation().also { translations.put(node, it) }).measureIn(true, reader.tag, length)
+				prop == Wire.PropId.TRANSLATE_X || prop == Wire.PropId.TRANSLATE_Y ->
+					(translations[node] ?: Translation().also { translations.put(node, it) })
+						.measureIn(prop == Wire.PropId.TRANSLATE_X, reader.tag, length)
 				LayoutLengths.has(prop) -> lengths().measureIn(prop, reader.tag, length)
 			}
 			show(prop, reader.channels)

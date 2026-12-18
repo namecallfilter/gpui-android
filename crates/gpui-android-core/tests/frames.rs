@@ -62,6 +62,24 @@ fn each_handle_names_its_own_frame_and_each_length_is_its_prop_quantity_scale_an
 }
 
 #[test]
+fn a_height_and_a_translation_down_take_their_lengths_from_a_frame_s_height() {
+	let sent = sent(|tabs| {
+		div()
+			.h_frame(tabs.first.height())
+			.translate_y_frame(tabs.second.height() + px(8.))
+			.into_any_element()
+	});
+	let followed = "SetProps { node: NodeId(3), props: [Set(FrameLengths([FrameLength { prop: \
+	                Height, frame: FrameId(0), quantity: Height, scale: 1.0, offset: 0.0 }, \
+	                FrameLength { prop: TranslateY, frame: FrameId(1), quantity: Height, scale: \
+	                1.0, offset: 8.0 }]))] }";
+	assert!(
+		sent.iter().any(|line| line == followed),
+		"{followed} in {sent:#?}"
+	);
+}
+
+#[test]
 fn a_later_length_for_a_prop_replaces_the_earlier_one() {
 	let sent = sent(|tabs| {
 		div()
