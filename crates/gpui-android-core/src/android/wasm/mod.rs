@@ -44,8 +44,10 @@
 //! host_log(level: u32, message: *const u8, len: usize)        a record of the `log` crate, from 1 for an error to 5 for a trace
 //! ```
 //!
-//! Text is UTF-8. A pointer and its length are of the guest's memory, which the host reads before
-//! the import returns and does not write. A panic logs its message as an error, and then traps.
+//! In WebAssembly a pointer, a `usize`, a `u32` and a `bool`, 0 or 1, are an `i32`, and a `u64` is
+//! an `i64`. Text is UTF-8. A pointer and its length are of the guest's memory, which the host
+//! reads before the import returns and does not write. A panic logs its message as an error, and
+//! then traps.
 //!
 //! A guest has none of the device's fonts, clipboard or content files, but the defaults of
 //! [`Host`](super::Host), and its host cannot read the images that the app has in memory.
