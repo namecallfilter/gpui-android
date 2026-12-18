@@ -151,7 +151,7 @@ impl Opened {
 				self.blocked = format!("Blocked: {url}, main frame {main_frame}").into();
 			}
 			PageEvent::Started { .. } => self.loaded = "Loading".into(),
-			PageEvent::Visited { url } => self.visited = format!("Visited: {url}").into(),
+			PageEvent::Visited { url, .. } => self.visited = format!("Visited: {url}").into(),
 			PageEvent::Finished { .. } if self.loaded == "Loading" => self.loaded = "Loaded".into(),
 			PageEvent::Failed { description, .. } => {
 				self.loaded = format!("Failed: {description}").into();

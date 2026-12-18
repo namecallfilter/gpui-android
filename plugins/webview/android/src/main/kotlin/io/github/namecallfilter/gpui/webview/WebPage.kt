@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui.webview
 
+import android.app.Presentation
 import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.MutableContextWrapper
@@ -8,9 +9,14 @@ import android.content.res.Configuration.UI_MODE_NIGHT_MASK
 import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import android.content.res.Resources
 import android.graphics.Bitmap
+import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
+import android.media.ImageReader
 import android.os.Build
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+import android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -44,6 +50,8 @@ internal class WebPage(
 	private val application = opener.applicationContext
 	private val context = PageContext(opener)
 	private val evaluations = SupervisorJob()
+	private val headless = arguments.getBoolean("headless")
+	private var offscreen: Offscreen? = null
 	private val systemTheme = object : ComponentCallbacks {
 		override fun onConfigurationChanged(newConfig: Configuration) = showTheme()
 
@@ -95,19 +103,27 @@ internal class WebPage(
 		return value.await()
 	}
 
-	fun showIn(view: ViewGroup?) {
-		val parent = web.parent as ViewGroup?
-		if (parent === view) return
-		parent?.removeView(web)
-		context.baseContext = view?.context ?: application
-		view?.addView(web)
+	fun showIn(view: ViewGroup?) = put(view ?: offscreen(), view?.context ?: application)
+
+	private fun offscreen(): ViewGroup? {
+		if (!headless) return null
+		return (offscreen ?: Offscreen(application).also { offscreen = it }).view
+	}
+
+	private fun put(parent: ViewGroup?, base: Context) {
+		val before = web.parent as ViewGroup?
+		if (before === parent) return
+		before?.removeView(web)
+		context.baseContext = base
+		parent?.addView(web)
 	}
 
 	fun close() {
 		application.unregisterComponentCallbacks(systemTheme)
 		evaluations.cancel(CancellationException("the web page was closed"))
 		web.stopLoading()
-		showIn(null)
+		put(null, application)
+		offscreen?.close()
 		web.loadUrl("about:blank")
 		web.destroy()
 	}
@@ -128,7 +144,8 @@ internal class WebPage(
 
 		override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) = tell("started", url)
 
-		override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) = tell("visited", url)
+		override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) =
+			tell("visited", url) { put("can_go_back", view.canGoBack()) }
 
 		override fun onPageFinished(view: WebView, url: String) = tell("finished", url)
 
@@ -181,6 +198,34 @@ private class PageContext(base: Context) : MutableContextWrapper(base) {
 	override fun getTheme(): Resources.Theme = resources.newTheme().apply {
 		setTo(baseContext.theme)
 		applyStyle(if (isDark) R.style.GpuiWebPageDark else R.style.GpuiWebPageLight, true)
+	}
+}
+
+/**
+ * The window of a headless page that no view shows: on a display of the app's own, as large as the screen, whose frames
+ * nobody sees. A WebView in no window has no size, and Chromium hides its documents and gives them no animation frames.
+ */
+private class Offscreen(context: Context) {
+	private val screen = context.resources.displayMetrics
+	private val frames = ImageReader.newInstance(screen.widthPixels, screen.heightPixels, PixelFormat.RGBA_8888, 2)
+	private val display = context.getSystemService(DisplayManager::class.java).createVirtualDisplay(
+		"gpui-webview-headless", screen.widthPixels, screen.heightPixels, screen.densityDpi, frames.surface, 0,
+	)
+	private val presentation = Presentation(context, display.display)
+	val view = FrameLayout(presentation.context)
+
+	init {
+		// The display draws no more frames once all of the reader's images are taken.
+		frames.setOnImageAvailableListener({ it.acquireLatestImage()?.close() }, null)
+		presentation.window?.addFlags(FLAG_NOT_FOCUSABLE or FLAG_NOT_TOUCHABLE)
+		presentation.setContentView(view)
+		presentation.show()
+	}
+
+	fun close() {
+		presentation.dismiss()
+		display.release()
+		frames.close()
 	}
 }
 

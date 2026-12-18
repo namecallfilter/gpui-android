@@ -3,6 +3,8 @@ package io.github.namecallfilter.gpui.webview
 import android.app.Activity
 import android.content.Context
 import android.content.MutableContextWrapper
+import android.hardware.display.DisplayManager
+import android.os.Looper
 import android.view.View
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -11,6 +13,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -65,8 +69,49 @@ class WebPageTest {
 		page.close()
 	}
 
+	@Test
+	fun aHeadlessPageIsInAWindowOfItsOwnWhileNoViewShowsIt() {
+		val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+		val displays = activity.getSystemService(DisplayManager::class.java)
+		val page = WebPage(activity, arguments().put("headless", true), Channel(), Job())
+
+		page.showIn(null)
+		idle()
+		assertTrue(page.web.isAttachedToWindow)
+		assertEquals(2, displays.displays.size)
+		assertSame(activity.application, (page.web.context as MutableContextWrapper).baseContext)
+
+		val view = FrameLayout(activity).also(activity::setContentView)
+		page.showIn(view)
+		assertSame(view, page.web.parent)
+		page.showIn(null)
+		idle()
+		assertTrue(page.web.isAttachedToWindow)
+		assertNotSame(view, page.web.parent)
+
+		page.close()
+		assertFalse(page.web.isAttachedToWindow)
+		assertEquals(1, displays.displays.size)
+	}
+
+	@Test
+	fun aVisitTellsWhetherThePageCanThenGoBack() {
+		val events = Channel<JSONObject>(Channel.UNLIMITED)
+		val page = WebPage(RuntimeEnvironment.getApplication(), arguments(), events, Job())
+		val web = shadowOf(page.web)
+
+		web.setCanGoBack(true)
+		web.webViewClient.doUpdateVisitedHistory(page.web, "https://example.com/next", false)
+
+		val visited = events.tryReceive().getOrThrow()
+		assertEquals("visited", visited.getString("event"))
+		assertTrue(visited.getBoolean("can_go_back"))
+	}
+
+	private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
 	private fun arguments() = JSONObject(
-		"""{"page":1,"url":"https://example.com/","user_agent":null,"dom_storage":true,"block_urls":[],"observe_requests":[],"theme":"system","background_color":null}""",
+		"""{"page":1,"url":"https://example.com/","user_agent":null,"dom_storage":true,"block_urls":[],"observe_requests":[],"theme":"system","background_color":null,"headless":false}""",
 	)
 
 	/** Whether the page is dark where Chromium reads it: in its context's theme, and in `forceDark` before Android 13. */
