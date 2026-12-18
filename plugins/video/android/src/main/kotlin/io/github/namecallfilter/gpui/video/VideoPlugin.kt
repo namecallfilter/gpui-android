@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -47,10 +49,10 @@ class VideoPlugin : GpuiPlugin {
 		GpuiView.registerNativeView("$PREFIX.player", Views)
 	}
 
-	internal fun openPlayer(context: Context, arguments: JSONObject): Flow<JSONObject> {
+	// The player is open from the message that opens its stream, before any method that the app called after it, and
+	// released even if the app dropped the stream in the turn that it opened it.
+	internal fun openPlayer(context: Context, arguments: JSONObject): Flow<JSONObject> = flow {
 		val media = MediaContext(arguments.getLong("player"), arguments.getString("uri"))
-		// The flow's block runs in a later message than this, after a method that the app called in the turn it opened
-		// the player, so the player is open from here.
 		val selector = VideoTrackSelector(context)
 		val builder = playerBuilder(context).setTrackSelector(selector)
 		val dataSources = dataSourceFactory?.invoke(media)
@@ -71,20 +73,23 @@ class VideoPlugin : GpuiPlugin {
 			prepare()
 		}
 		Players.opened(media.playerId, OpenPlayer(player, selector))
-		return callbackFlow {
-			val listener = object : Player.Listener {
-				override fun onEvents(player: Player, events: Player.Events) {
+		try {
+			emitAll(
+				callbackFlow {
+					val listener = object : Player.Listener {
+						override fun onEvents(player: Player, events: Player.Events) {
+							trySend(playback(player))
+						}
+					}
+					player.addListener(listener)
 					trySend(playback(player))
-				}
-			}
-			player.addListener(listener)
-			trySend(playback(player))
-			awaitClose {
-				player.removeListener(listener)
-				Players.closed(media.playerId)
-				player.release()
-			}
-		}.conflate()
+					awaitClose { player.removeListener(listener) }
+				}.conflate(),
+			)
+		} finally {
+			Players.closed(media.playerId)
+			player.release()
+		}
 	}
 
 	internal fun videoTracks(arguments: JSONObject): Flow<JSONArray> {

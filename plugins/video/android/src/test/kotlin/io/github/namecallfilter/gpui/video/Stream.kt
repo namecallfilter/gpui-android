@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui.video
 
 import android.media.MediaCodecInfo.CodecProfileLevel
+import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
@@ -71,7 +72,11 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 	lateinit var playback: List<JSONObject>
 		private set
 
-	fun open(playing: Boolean, schemes: List<String> = emptyList()) = apply {
+	/**
+	 * Opens the player, and runs [inTheSameTurn] in the next message, as a method that the app calls in the turn that it
+	 * opens the player runs.
+	 */
+	fun open(playing: Boolean, schemes: List<String> = emptyList(), inTheSameTurn: () -> Unit = {}) = apply {
 		VideoPlugin.playerBuilder = { context ->
 			val clock = FakeClock(/* isAutoAdvancing= */ true)
 			val analytics = object : DefaultAnalyticsCollector(clock) {
@@ -106,12 +111,14 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 			.put("playing", playing)
 			.put("buffering", buffering)
 			.put("id3_emsg_schemes", JSONArray(schemes))
-		playback = collect(plugin.openPlayer(RuntimeEnvironment.getApplication(), arguments))
+		playback = collect { plugin.openPlayer(RuntimeEnvironment.getApplication(), arguments) }
+		Handler(Looper.getMainLooper()).post(inTheSameTurn)
+		until { ::player.isInitialized }
 	}
 
-	fun tracks() = collect(plugin.videoTracks(arguments()))
+	fun tracks() = collect { plugin.videoTracks(arguments()) }
 
-	fun metadata() = collect(plugin.metadata(arguments()))
+	fun metadata() = collect { plugin.metadata(arguments()) }
 
 	fun select(selection: Any) = plugin.selectVideo(arguments().put("selection", selection))
 
@@ -140,12 +147,13 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 	/** Closes the player, as the app does by dropping its playback. */
 	fun closePlayer() = follows.first().cancel()
 
-	private fun <T> collect(flow: Flow<T>): List<T> =
-		ArrayList<T>().also { items -> follows += scope.launch { flow.collect(items::add) } }
+	private fun <T> collect(open: () -> Flow<T>): List<T> =
+		ArrayList<T>().also { items -> follows += scope.launch { open().collect(items::add) } }
 
 	override fun close() {
 		VideoPlugin.playerBuilder = playerBuilder
 		VideoPlugin.dataSourceFactory = null
 		scope.cancel()
+		until { follows.all(Job::isCompleted) }
 	}
 }
