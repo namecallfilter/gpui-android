@@ -1,9 +1,9 @@
 //! Tabs show the navigator of the selected tab and keep the others mounted, invisible. They take
 //! back that nothing in the selected tab takes, which selects the first tab, while another tab is
 //! selected, and a deep link selects the tab whose stack starts with the bottom of the link's
-//! stack.
+//! stack. Lazy tabs make each tab other than the first only once something reaches it.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -61,6 +61,12 @@ struct Opened {
 	ops: Vec<String>,
 }
 
+#[derive(Clone, Copy)]
+enum Making {
+	AtOnce,
+	Lazily,
+}
+
 fn open(app: &mut TestApp) -> Opened {
 	open_with(app, |page, cx| cx.new(|_| Shows(page)).into())
 }
@@ -68,13 +74,32 @@ fn open(app: &mut TestApp) -> Opened {
 fn open_with(
 	app: &mut TestApp, view: impl Fn(Page, &mut Context<Navigator<Page>>) -> AnyView + 'static,
 ) -> Opened {
+	open_making(app, Making::AtOnce, view)
+}
+
+/// Lazy tabs, and the routes whose views they have made, in the order they made them.
+fn open_lazy(app: &mut TestApp) -> (Opened, Rc<RefCell<Vec<Page>>>) {
+	let made = Rc::new(RefCell::new(Vec::new()));
+	let making = Rc::clone(&made);
+	let opened = open_making(app, Making::Lazily, move |page, cx| {
+		making.borrow_mut().push(page);
+		cx.new(|_| Shows(page)).into()
+	});
+	(opened, made)
+}
+
+fn open_making(
+	app: &mut TestApp, making: Making,
+	view: impl Fn(Page, &mut Context<Navigator<Page>>) -> AnyView + 'static,
+) -> Opened {
 	let tabs = app.update(|cx| {
 		let tabs = cx.new(|cx| {
-			TabNavigator::new(
-				[Page::Inbox, Page::Contacts, Page::Notes],
-				move |&page, cx| view(page, cx),
-				cx,
-			)
+			let roots = [Page::Inbox, Page::Contacts, Page::Notes];
+			let view = move |&page: &Page, cx: &mut Context<Navigator<Page>>| view(page, cx);
+			match making {
+				Making::AtOnce => TabNavigator::new(roots, view, cx),
+				Making::Lazily => TabNavigator::lazy(roots, view, cx),
+			}
 		});
 		let root = tabs.clone();
 		cx.open_window(WindowOptions::default(), |_, _| root)
@@ -113,7 +138,7 @@ fn change(
 
 fn push(app: &mut TestApp, tabs: &Entity<Tabs>, index: usize, page: Page) -> Vec<String> {
 	app.update(|cx| {
-		let tab = tabs.read(cx).tabs()[index].clone();
+		let tab = tabs.update(cx, |tabs, cx| tabs.tab(index, cx));
 		tab.update(cx, |navigator, cx| navigator.push(page, cx));
 	});
 	support::ops(app)
@@ -121,7 +146,11 @@ fn push(app: &mut TestApp, tabs: &Entity<Tabs>, index: usize, page: Page) -> Vec
 
 fn routes(app: &mut TestApp, tabs: &Entity<Tabs>, index: usize) -> Vec<Page> {
 	app.update(|cx| {
-		tabs.read(cx).tabs()[index]
+		tabs.read(cx)
+			.tabs()
+			.nth(index)
+			.flatten()
+			.expect("the tab is made")
 			.read(cx)
 			.routes()
 			.copied()
@@ -255,7 +284,7 @@ fn the_selected_tabs_navigator_takes_back_before_the_tabs_while_its_stack_has_mo
 	assert!(outranks_the_tabs(&ops, back), "{ops:#?}");
 
 	app.update(|cx| {
-		let tab = tabs.read(cx).tabs()[1].clone();
+		let tab = tabs.update(cx, |tabs, cx| tabs.tab(1, cx));
 		tab.update(cx, Navigator::pop);
 	});
 	let popped = support::ops(&mut app);
@@ -366,4 +395,96 @@ fn each_tab_keeps_its_stack_and_its_screens_while_another_is_shown() {
 		Page::Contacts,
 		Page::Contact(3)
 	]);
+}
+
+#[test]
+fn lazy_tabs_make_only_the_first_tab_at_once_and_mount_nothing_in_the_others() {
+	let mut app = TestApp::new();
+	let (
+		Opened {
+			tabs,
+			contacts,
+			notes,
+			ops,
+			..
+		},
+		made,
+	) = open_lazy(&mut app);
+	assert_eq!(*made.borrow(), [Page::Inbox]);
+	assert!(shows(&ops, "Inbox"), "{ops:#?}");
+	for page in ["Contacts", "Notes"] {
+		assert!(!shows(&ops, page), "{ops:#?}");
+	}
+	for waiting in [contacts, notes] {
+		let children = format!("SetChildren {{ node: {waiting:?}, ");
+		assert!(!ops.iter().any(|op| op.starts_with(&children)), "{ops:#?}");
+	}
+	let made_tabs: Vec<bool> =
+		app.update(|cx| tabs.read(cx).tabs().map(|tab| tab.is_some()).collect());
+	assert_eq!(made_tabs, [true, false, false]);
+}
+
+#[test]
+fn selecting_a_lazy_tab_makes_it_once_and_it_keeps_its_stack_while_another_is_shown() {
+	let mut app = TestApp::new();
+	let (Opened { tabs, contacts, .. }, made) = open_lazy(&mut app);
+	let mut ops = change(&mut app, &tabs, |tabs, cx| tabs.select(1, cx));
+	assert_eq!(*made.borrow(), [Page::Inbox, Page::Contacts]);
+	assert!(shows(&ops, "Contacts"), "{ops:#?}");
+	assert!(
+		props_of(&ops, contacts).contains("Reset(Hidden)"),
+		"{ops:#?}"
+	);
+
+	ops.extend(push(&mut app, &tabs, 1, Page::Contact(3)));
+	for index in [0, 1, 0, 1] {
+		ops.extend(change(&mut app, &tabs, |tabs, cx| tabs.select(index, cx)));
+	}
+	assert_eq!(*made.borrow(), [
+		Page::Inbox,
+		Page::Contacts,
+		Page::Contact(3)
+	]);
+	assert!(!ops.iter().any(|op| op.starts_with("Delete")), "{ops:#?}");
+	assert_eq!(routes(&mut app, &tabs, 1), [
+		Page::Contacts,
+		Page::Contact(3)
+	]);
+	assert!(app.update(|cx| tabs.read(cx).tabs().nth(2).flatten().is_none()));
+}
+
+#[test]
+fn a_deep_link_into_a_lazy_tab_makes_the_tab_and_sets_its_stack() {
+	let mut app = TestApp::new();
+	let (Opened { tabs, .. }, made) = open_lazy(&mut app);
+	let mut opened = false;
+	let ops = change(&mut app, &tabs, |tabs, cx| {
+		opened = tabs.open(Page::Contact(3), cx);
+	});
+	assert!(opened);
+	assert_eq!(app.update(|cx| tabs.read(cx).selected()), 1);
+	assert_eq!(*made.borrow(), [
+		Page::Inbox,
+		Page::Contacts,
+		Page::Contact(3)
+	]);
+	assert_eq!(routes(&mut app, &tabs, 1), [
+		Page::Contacts,
+		Page::Contact(3)
+	]);
+	assert!(shows(&ops, "Contact(3)"), "{ops:#?}");
+	assert!(!shows(&ops, "Notes"), "{ops:#?}");
+}
+
+#[test]
+fn reaching_a_lazy_tab_makes_and_mounts_it_without_selecting_it() {
+	let mut app = TestApp::new();
+	let (Opened { tabs, notes, .. }, made) = open_lazy(&mut app);
+	let ops = change(&mut app, &tabs, |tabs, cx| {
+		tabs.tab(2, cx);
+	});
+	assert_eq!(*made.borrow(), [Page::Inbox, Page::Notes]);
+	assert_eq!(app.update(|cx| tabs.read(cx).selected()), 0);
+	assert!(shows(&ops, "Notes"), "{ops:#?}");
+	assert!(!props_of(&ops, notes).contains("Reset(Hidden)"), "{ops:#?}");
 }
