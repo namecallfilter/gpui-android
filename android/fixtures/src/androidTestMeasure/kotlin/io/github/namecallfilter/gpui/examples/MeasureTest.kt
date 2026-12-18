@@ -187,6 +187,8 @@ class MeasureTest {
 				scrollStrip(scenario, strip, 2 * STRIP)
 				val short = movedAsFar(scenario, TITLE)
 				tap(scenario, TITLE)
+				// A scroll before the header grows moves the value no further than the header was tall.
+				followed(scenario, LONG_TITLE)
 				scrollStrip(scenario, strip, 0f)
 				scrollStrip(scenario, strip, 2 * STRIP)
 				val long = movedAsFar(scenario, LONG_TITLE)
