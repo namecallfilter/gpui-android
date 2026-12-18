@@ -425,6 +425,9 @@ impl SheetState {
 /// Accessibility services see only the sheet while it is shown, as for a dialog, and are told it
 /// is a pane titled "Bottom Sheet", in the user's language, unless the app gives it another title with
 /// [`pane_title`](Self::pane_title).
+///
+/// The sheet is drawn in the theme's `surface_container_low`, unless the app gives it another
+/// color with [`container_color`](Self::container_color).
 #[derive(IntoElement)]
 #[must_use]
 pub struct ModalBottomSheet {
@@ -432,6 +435,7 @@ pub struct ModalBottomSheet {
 	on_dismiss_request: DismissHandler,
 	pane_title: Option<SharedString>,
 	drag_handle: bool,
+	container_color: Option<Hsla>,
 	children: Vec<AnyElement>,
 }
 
@@ -441,6 +445,7 @@ impl fmt::Debug for ModalBottomSheet {
 			.field("state", &self.state)
 			.field("pane_title", &self.pane_title)
 			.field("drag_handle", &self.drag_handle)
+			.field("container_color", &self.container_color)
 			.finish_non_exhaustive()
 	}
 }
@@ -458,6 +463,7 @@ impl ModalBottomSheet {
 			on_dismiss_request: Rc::new(on_dismiss_request),
 			pane_title: None,
 			drag_handle: true,
+			container_color: None,
 			children: Vec::new(),
 		}
 	}
@@ -480,6 +486,14 @@ impl ModalBottomSheet {
 		self.drag_handle = shown;
 		self
 	}
+
+	/// The color the sheet is drawn in, in place of the theme's `surface_container_low`, such as
+	/// another surface container tone that sets the cards in it apart. Its content stays in the
+	/// theme's `on_surface`.
+	pub fn container_color(mut self, color: impl Into<Hsla>) -> Self {
+		self.container_color = Some(color.into());
+		self
+	}
 }
 
 impl ParentElement for ModalBottomSheet {
@@ -495,6 +509,7 @@ impl RenderOnce for ModalBottomSheet {
 			on_dismiss_request,
 			pane_title,
 			drag_handle: has_drag_handle,
+			container_color,
 			children,
 		} = self;
 		let key = ("modal-bottom-sheet", state.entity_id().as_u64());
@@ -529,9 +544,7 @@ impl RenderOnce for ModalBottomSheet {
 			.safe_area_padding_at(Sides::BOTTOM)
 			.avoid_keyboard()
 			.when_some(scaled, |content, scaled| {
-				content
-					.bind(&back, Bound::scale_y(scaled.content_scale_y()))
-					.bind(&back, Bound::translate_y(scaled.content_translate_y()))
+				scaled.shrink_content(content, &back)
 			})
 			.children(drag_handle)
 			.children(children);
@@ -540,13 +553,10 @@ impl RenderOnce for ModalBottomSheet {
 			.flex_col()
 			.min_h(px(0.))
 			.rounded_t(corner)
-			.bg(scheme.surface_container_low)
+			.bg(container_color.unwrap_or_else(|| scheme.surface_container_low.into()))
 			.text_color(scheme.on_surface)
 			.when_some(scaled, |container, scaled| {
-				container
-					.bind(&back, Bound::scale_x(scaled.scale_x()))
-					.bind(&back, Bound::scale_y(scaled.scale_y()))
-					.bind(&back, Bound::translate_y(scaled.translate_y()))
+				scaled.shrink_sheet(container, &back)
 			})
 			.child(content);
 		let laid_out = state.clone();
@@ -686,6 +696,22 @@ impl BackScale {
 			origin_below: top + height / 2.,
 			height,
 		}
+	}
+
+	/// Binds the sheet's container to the back value `back`, so that the gesture shrinks it.
+	fn shrink_sheet(self, container: Div, back: &Entity<DrivenValue>) -> Div {
+		container
+			.bind(back, Bound::scale_x(self.scale_x()))
+			.bind(back, Bound::scale_y(self.scale_y()))
+			.bind(back, Bound::translate_y(self.translate_y()))
+	}
+
+	/// Binds the sheet's content to the back value `back`, so that it keeps its proportions as the
+	/// gesture shrinks the sheet.
+	fn shrink_content(self, content: Div, back: &Entity<DrivenValue>) -> Div {
+		content
+			.bind(back, Bound::scale_y(self.content_scale_y()))
+			.bind(back, Bound::translate_y(self.content_translate_y()))
 	}
 
 	fn scale_x(self) -> impl Iterator<Item = (f32, f32)> {

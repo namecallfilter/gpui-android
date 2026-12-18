@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 use gpui::android::{DragEnded, Environment, NodeId, Settled, TestApp, ValueId};
 use gpui::prelude::*;
-use gpui::{Bounds, Entity, Window, WindowOptions, div, point, px, size};
+use gpui::{Bounds, Entity, Hsla, Window, WindowOptions, div, point, px, rgb, size};
 use gpui_android_components::{
 	ColorScheme, Colors, DismissRequest, ModalBottomSheet, SheetState, SheetValue, Theme,
 };
@@ -29,6 +29,7 @@ struct Sheets {
 	state: Entity<SheetState>,
 	shown: bool,
 	content: f32,
+	container_color: Option<Hsla>,
 	requests: Rc<RefCell<Vec<DismissRequest>>>,
 }
 
@@ -41,6 +42,7 @@ impl Render for Sheets {
 					requests.borrow_mut().push(*request);
 				})
 				.pane_title("Sheet")
+				.when_some(self.container_color, ModalBottomSheet::container_color)
 				.child(div().h(px(self.content))),
 			)
 		})
@@ -83,6 +85,7 @@ impl Showing {
 				state: state.clone(),
 				shown: true,
 				content,
+				container_color: None,
 				requests: Rc::clone(&requests),
 			});
 			let root = sheets.clone();
@@ -270,6 +273,17 @@ fn a_sheet_is_drawn_with_compose_s_tokens_at_the_bottom_of_the_window() {
 			"Set(Width(Dp(32.0))), Set(Height(Dp(4.0))), Set(Background(Rgba(0x49454fff)))"
 		)),
 		"{ops:#?}"
+	);
+}
+
+#[test]
+fn a_sheet_is_drawn_in_the_app_s_container_color() {
+	let mut shown = Showing::open(300.);
+	let ops = shown.change(|sheets| sheets.container_color = Some(rgb(0x00_ff00).into()));
+	let container = props_of(&ops, shown.container);
+	assert!(
+		container.contains("Set(Background(Rgba(0x00ff00ff)))"),
+		"{container}"
 	);
 }
 
