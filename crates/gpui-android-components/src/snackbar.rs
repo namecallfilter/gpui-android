@@ -23,13 +23,13 @@ use std::{fmt, iter};
 
 use futures_channel::oneshot;
 use gpui::android::{
-	AccessibleElement, Animated, KeyboardAvoidingElement, LiveRegion, SafeAreaElement, StyledExt,
-	TimedContent, TransitionElement, WindowExt, overlay,
+	AccessibleElement, Animated, KeyboardAvoidingElement, LiveRegion, MeasuredElement,
+	SafeAreaElement, Sides, StyledExt, TimedContent, TransitionElement, WindowExt, overlay,
 };
 use gpui::prelude::*;
 use gpui::{
-	App, AsyncApp, ElementId, Entity, ReadGlobal, SharedString, Svg, Task, WeakEntity, Window, div,
-	px,
+	AnyElement, App, AsyncApp, ElementId, Entity, Pixels, ReadGlobal, SharedString, Svg, Task,
+	WeakEntity, Window, div, px,
 };
 
 use crate::{Button, IconButton, Theme, TypeStyleExt};
@@ -276,8 +276,9 @@ pub enum SnackbarResult {
 /// theme's `body_medium`, before its action and its dismiss button, in an `inverse_surface`
 /// container 6 dp above what is beneath it. The container is as wide as there is room for, up to
 /// 600 dp and its padding, and at least 48 dp tall, and the message wraps where it is too long for
-/// a line. A touch beside the snackbar goes to what is beneath it. An [inline](Self::inline) host
-/// is laid out by its parent instead, as one above a bottom bar outside a scaffold is.
+/// a line. A touch beside the snackbar goes to what is beneath it. A host that a
+/// [`ShortNavigationBar`](crate::ShortNavigationBar) holds shows its snackbars 12 dp above the bar
+/// instead, and an [inline](Self::inline) host is laid out by its parent, as a scaffold's is.
 ///
 /// A snackbar fades in and grows from 80% of its size as it appears, and fades out and shrinks as
 /// it goes, while the next one appears in its place. It is dismissed once it has been shown for its
@@ -342,9 +343,18 @@ pub struct SnackbarHost {
 	id: ElementId,
 	state: Entity<SnackbarHostState>,
 	dismiss_icon: Svg,
-	/// Whether the host is laid out where its parent puts it, as a scaffold's is, and not in an
-	/// overlay at the bottom of the window.
-	inline: bool,
+	placement: Placement,
+}
+
+/// Where a [`SnackbarHost`] shows its snackbars.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Placement {
+	/// In an overlay at the bottom of the window.
+	Window,
+	/// Where its parent lays it out, as a scaffold's is.
+	Inline,
+	/// In an overlay, above a bar whose top is `bar` above the bottom of the window.
+	Above { bar: Pixels },
 }
 
 impl fmt::Debug for SnackbarHost {
@@ -367,7 +377,7 @@ impl SnackbarHost {
 			id: id.into(),
 			state,
 			dismiss_icon,
-			inline: false,
+			placement: Placement::Window,
 		}
 	}
 
@@ -384,7 +394,9 @@ impl SnackbarHost {
 	/// window, and the layer is padded by the safe area at its left and right. While the keyboard
 	/// is up it covers the bar, and may cover the snackbars too, unless the app leaves the bar out
 	/// meanwhile and has the layer reach the bottom of the window, padded there by the safe area and
-	/// avoiding the keyboard, as a scaffold does.
+	/// avoiding the keyboard, as a scaffold does. A
+	/// [`ShortNavigationBar`](crate::ShortNavigationBar) places a host above itself, given with
+	/// [`snackbar_host`](crate::ShortNavigationBar::snackbar_host).
 	///
 	/// # Examples
 	///
@@ -392,9 +404,7 @@ impl SnackbarHost {
 	/// use gpui::android::{SafeAreaElement, Sides};
 	/// use gpui::prelude::*;
 	/// use gpui::{Entity, Window, div, px, svg};
-	/// use gpui_android_components::{
-	/// 	ShortNavigationBar, ShortNavigationBarItem, SnackbarHost, SnackbarHostState,
-	/// };
+	/// use gpui_android_components::{SnackbarHost, SnackbarHostState};
 	///
 	/// struct Feed {
 	/// 	snackbars: Entity<SnackbarHostState>,
@@ -408,14 +418,9 @@ impl SnackbarHost {
 	/// 			svg().path("icons/close.svg"),
 	/// 		)
 	/// 		.inline();
-	/// 		let bar = ShortNavigationBar::new().items(["Home", "Saved"].map(|label| {
-	/// 			ShortNavigationBarItem::new(
-	/// 				label,
-	/// 				label,
-	/// 				svg().path("icons/home.svg"),
-	/// 				label == "Home",
-	/// 			)
-	/// 		}));
+	/// 		let bar = div()
+	/// 			.safe_area_padding_at(Sides::LEFT | Sides::RIGHT | Sides::BOTTOM)
+	/// 			.child(div().h(px(80.)).child("Bottom bar"));
 	/// 		div()
 	/// 			.flex()
 	/// 			.flex_col()
@@ -441,10 +446,40 @@ impl SnackbarHost {
 	/// }
 	/// ```
 	pub fn inline(mut self) -> Self {
-		self.inline = true;
+		self.placement = Placement::Inline;
 		self
 	}
+
+	/// Has `bar`, a bar at the bottom of the window, hold the host, which shows its snackbars in an
+	/// overlay 12 dp above the bar's top, or above the keyboard while it is higher. The host is
+	/// shown once the bar is laid out, and follows it as it moves.
+	pub(crate) fn above<E: ParentElement + MeasuredElement>(
+		mut self, bar: E, window: &mut Window, cx: &mut App,
+	) -> E {
+		let laid_out = window.use_keyed_state(self.id.clone(), cx, |_, _| BarTop(None));
+		let top = laid_out.read(cx).0;
+		let bar = bar.on_layout_in_window(move |bounds, window, cx| {
+			let above = window.viewport_size().height - bounds.top();
+			laid_out.update(cx, |top, cx| {
+				if top.0 != Some(above) {
+					top.0 = Some(above);
+					cx.notify();
+				}
+			});
+		});
+		match top {
+			Some(bar_top) => {
+				self.placement = Placement::Above { bar: bar_top };
+				bar.child(self)
+			}
+			None => bar,
+		}
+	}
 }
+
+/// How far above the bottom of the window the host laid out the top of the bar that holds a
+/// snackbar host, once it has.
+struct BarTop(Option<Pixels>);
 
 /// Dismisses the snackbar that a host shows once its time is up, as upstream's `LaunchedEffect`
 /// keyed on the snackbar does.
@@ -463,7 +498,7 @@ impl RenderOnce for SnackbarHost {
 			id,
 			state,
 			dismiss_icon,
-			inline,
+			placement,
 		} = self;
 		let shown = state
 			.read(cx)
@@ -549,11 +584,27 @@ impl RenderOnce for SnackbarHost {
 				})
 				.children(dismiss_button)
 		});
-		if inline {
-			holding(div().id(id), snackbar).into_any_element()
-		} else {
-			let host = overlay().id(id).safe_area_padding().avoid_keyboard();
-			holding(host, snackbar).into_any_element()
+		placement.holding(id, snackbar, window)
+	}
+}
+
+impl Placement {
+	fn holding(
+		self, id: ElementId, snackbar: Option<impl IntoElement>, window: &Window,
+	) -> AnyElement {
+		match self {
+			Self::Window => {
+				let host = overlay().id(id).safe_area_padding().avoid_keyboard();
+				holding(host, snackbar).into_any_element()
+			}
+			Self::Inline => holding(div().id(id), snackbar).into_any_element(),
+			Self::Above { bar } => {
+				let host = overlay()
+					.id(id)
+					.safe_area_padding_at(Sides::TOP | Sides::LEFT | Sides::RIGHT);
+				let bottom = bar.max(window.keyboard_inset()) + px(MARGIN);
+				holding(host, snackbar).pb(bottom).into_any_element()
+			}
 		}
 	}
 }
