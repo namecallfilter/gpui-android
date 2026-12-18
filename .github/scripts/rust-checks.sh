@@ -14,6 +14,7 @@ cargo clippy -p gpui-android -p gpui-android-core -p gpui-android-components -p 
 cargo clippy --workspace --exclude 'fixture_*' --exclude gpui-android-cli --exclude gpui-android-preview --target aarch64-linux-android -- -D warnings -A clippy::missing_const_for_thread_local
 # What an app builds for `wasm32-unknown-unknown`, to run as the guest of a native host. The guest's own code is built for
 # that target alone.
+rustup target add wasm32-unknown-unknown
 cargo clippy -p gpui-android -p gpui-android-core -p gpui-android-components -p hello --target wasm32-unknown-unknown -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace
 cargo test --workspace --all-features
