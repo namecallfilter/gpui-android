@@ -2753,6 +2753,10 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			(view as? ListView)?.refresh?.containerColor(rgba?.let { argb(it) })
 		}
 
+		override fun listRefreshLabel(value: String) {
+			(view as? ListView)?.refresh?.label = value
+		}
+
 		override fun listStickyHeaders(value: IntArray) {
 			(view as? ListView)?.stick(value)
 		}

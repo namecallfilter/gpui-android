@@ -260,6 +260,7 @@ internal object Wire {
 		const val LIST_REFRESH_CONTAINER_COLOR = 630
 		const val LIST_REORDERABLE_ROWS = 631
 		const val DRAG_HANDLE = 632
+		const val LIST_REFRESH_LABEL = 633
 	}
 
 	object LengthTag {
@@ -1423,6 +1424,7 @@ internal object Wire {
 		abstract fun listRefreshContainerColor(rgba: Int?)
 		abstract fun listReorderableRows(value: IntArray)
 		abstract fun dragHandle(value: Boolean)
+		abstract fun listRefreshLabel(value: String)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -1610,6 +1612,7 @@ internal object Wire {
 				PropId.LIST_REFRESH_CONTAINER_COLOR -> listRefreshContainerColor(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.LIST_REORDERABLE_ROWS -> listReorderableRows(IntArray(buffer.getInt()) { buffer.getInt() })
 				PropId.DRAG_HANDLE -> dragHandle(buffer.get().toInt() != 0)
+				PropId.LIST_REFRESH_LABEL -> listRefreshLabel(readString(buffer))
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1800,6 +1803,7 @@ internal object Wire {
 				PropId.LIST_REFRESH_CONTAINER_COLOR -> listRefreshContainerColor(null)
 				PropId.LIST_REORDERABLE_ROWS -> listReorderableRows(IntArray(0))
 				PropId.DRAG_HANDLE -> dragHandle(false)
+				PropId.LIST_REFRESH_LABEL -> listRefreshLabel("")
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1989,6 +1993,7 @@ internal object Wire {
 			listRefreshContainerColor(null)
 			listReorderableRows(IntArray(0))
 			dragHandle(false)
+			listRefreshLabel("")
 		}
 	}
 

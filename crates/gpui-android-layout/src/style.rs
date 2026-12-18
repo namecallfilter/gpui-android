@@ -128,6 +128,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::ListRefreshOffset(_)
 		| Prop::ListRefreshColor(_)
 		| Prop::ListRefreshContainerColor(_)
+		| Prop::ListRefreshLabel(_)
 		| Prop::ListStickyHeaders(_)
 		| Prop::ListAnimated(_)
 		| Prop::ListReorderable(_)

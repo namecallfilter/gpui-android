@@ -5,9 +5,11 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewTreeObserver
+import android.view.accessibility.AccessibilityEvent
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,6 +17,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -197,6 +200,34 @@ class FeedTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.ACCESSIBILITY_SERVICES)
+	@Test
+	fun servicesAreToldOnceThatTheFeedRefreshesEachTimeItIsPulled() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+			val by = (240 * onActivity(scenario) { it.resources.displayMetrics.density }).toInt()
+			val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+			val announced = CopyOnWriteArrayList<String>()
+			automation.setOnAccessibilityEventListener { event ->
+				if (event.eventType == AccessibilityEvent.TYPE_ANNOUNCEMENT) announced += event.text.joinToString()
+			}
+			try {
+				servicesOn(scenario)
+				pull(start.rows[0], by)
+				val rows = shown(scenario) { it.count == start.count + 1 }.rows
+				pull(rows[0], by)
+				shown(scenario) { it.count == start.count + 2 }
+
+				await("the second refresh to be announced") { announced.size >= 2 }
+				// A refresh that went on being announced would be heard again within a few frames.
+				SystemClock.sleep(500)
+				assertEquals(listOf(REFRESH_LABEL, REFRESH_LABEL), announced.toList())
+			} finally {
+				automation.setOnAccessibilityEventListener(null)
+			}
+		}
+	}
+
 	private fun hex(color: Int) = Integer.toHexString(color)
 
 	private val List<Text>.count: Int get() = this[0].text.removeSuffix(" posts").toInt()
@@ -251,9 +282,10 @@ class FeedTest {
 
 		const val POST = "Post 150"
 
-		// The feed fixture's REFRESH_OFFSET in dp, REFRESH_COLOR and REFRESH_CONTAINER_COLOR.
+		// The feed fixture's REFRESH_OFFSET in dp, REFRESH_COLOR, REFRESH_CONTAINER_COLOR and REFRESH_LABEL.
 		const val REFRESH_OFFSET = 48
 		const val REFRESH_COLOR = 0xFF5865F2.toInt()
 		const val REFRESH_CONTAINER_COLOR = 0xFF2B2D31.toInt()
+		const val REFRESH_LABEL = "Bringing new posts"
 	}
 }
