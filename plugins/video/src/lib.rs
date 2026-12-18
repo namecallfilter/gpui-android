@@ -118,10 +118,11 @@ impl Debug for Media<'_> {
 /// How a player's sound goes with the sound of other apps and with the phone's outputs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 pub struct Audio {
-	/// Whether the player takes Android's audio focus as it plays, for which other apps' media
-	/// pauses, and gives way with it: it pauses as another app's media plays, and plays quieter or
-	/// pauses for as long as a notification's sound or a call needs the focus. A player of a video
-	/// without sound, such as one that loops behind the app's screen, leaves the focus to others.
+	/// Whether the player takes Android's audio focus as it plays, for which other apps' media and
+	/// the app's other players that take it pause, and gives way with it: it pauses as another
+	/// takes the focus, and plays quieter or pauses for as long as a notification's sound or a call
+	/// needs it. A player of a video without sound, such as one that loops behind the app's screen,
+	/// is better without it, as it takes the focus all the same.
 	pub focus: bool,
 	/// Whether the player pauses as its sound is about to come out of the phone's speaker, as the
 	/// headphones that it plays in are unplugged or disconnect.
@@ -158,8 +159,8 @@ fn as_millis<S: Serializer>(duration: &Duration, serializer: S) -> Result<S::Ok,
 pub struct Playback {
 	/// Whether it plays, or plays once it can, rather than being paused.
 	pub playing: bool,
-	/// Whether the video moves on now, which it does not while the player is paused or loads what
-	/// it plays next.
+	/// Whether the video moves on now, which it does not while the player is paused, loads what it
+	/// plays next or has given its [`Audio::focus`] away for a while, as for a call.
 	pub is_playing: bool,
 	/// What it does with the video.
 	pub state: PlaybackState,
