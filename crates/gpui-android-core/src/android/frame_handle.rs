@@ -1,6 +1,6 @@
 use std::ops::Add;
 
-use gpui_android_wire::{self as wire, FrameId, FrameQuantity, PropId};
+use gpui_android_wire::{self as wire, FrameId, FrameQuantity, PropId, ValueSource};
 
 use crate::{App, InteractiveElement, Interactivity, Pixels};
 
@@ -10,12 +10,15 @@ use crate::{App, InteractiveElement, Interactivity, Pixels};
 /// An element tracks the handle with [`track_frame`](FrameElement::track_frame), and another
 /// element follows its frame with a length that [`width`](Self::width), [`height`](Self::height)
 /// or [`left`](Self::left) makes, given to [`w_frame`](FrameElement::w_frame),
-/// [`h_frame`](FrameElement::h_frame), [`translate_x_frame`](FrameElement::translate_x_frame),
+/// [`h_frame`](FrameElement::h_frame), [`pt_frame`](FrameElement::pt_frame) and the other
+/// paddings, [`translate_x_frame`](FrameElement::translate_x_frame),
 /// [`translate_y_frame`](FrameElement::translate_y_frame),
 /// [`translate_x_relative_to`](FrameElement::translate_x_relative_to),
 /// [`translate_y_relative_to`](FrameElement::translate_y_relative_to),
 /// [`border_gap_length_frame`](FrameElement::border_gap_length_frame) or a list's
-/// [`refresh_offset_frame`](super::ListElement::refresh_offset_frame).
+/// [`refresh_offset_frame`](super::ListElement::refresh_offset_frame). A
+/// [`list_movement`](super::DrivenValue::list_movement) or a
+/// [`scroll_movement`](super::DrivenValue::scroll_movement) can range up to such a length too.
 ///
 /// The host gives the prop its length in the layout that first lays out both elements, before it
 /// draws the frame, and again after each layout that moves the frame, as it shows a value that a
@@ -24,12 +27,12 @@ use crate::{App, InteractiveElement, Interactivity, Pixels};
 /// in the same window, the same overlay or the same row of a list, the last in tree order. An
 /// element in a row of a list that no element in the row tracks the handle for takes a width or
 /// a height from the frame that the handle names where the list is laid out, as the host last
-/// laid it out, so a row can follow a header that floats over the list. A width or a height
-/// follows it only where it can move no frame that a handle names: the element or one around it
-/// is absolutely positioned, or the frame is outside its row, and the nearest such element, or
-/// else the row, neither is nor holds one that a handle names. The layout that the width or
-/// height then takes is laid out again in the same frame. So a height follows a frame whose text
-/// grows with the system's font scale in the layout that grows it.
+/// laid it out, so a row can follow a header that floats over the list. A width, a height or a
+/// padding follows it only where it can move no frame that a handle names: the element or one
+/// around it is absolutely positioned, or the frame is outside its row, and the nearest such
+/// element, or else the row, neither is nor holds one that a handle names. The layout that the
+/// width, height or padding then takes is laid out again in the same frame. So a height follows a
+/// frame whose text grows with the system's font scale in the layout that grows it.
 /// Until it has a length, and while it follows no frame, the prop shows the value that the
 /// element gives it otherwise, which is its default if it gives none.
 ///
@@ -71,6 +74,35 @@ pub trait FrameElement: InteractiveElement {
 	#[must_use]
 	fn h_frame(self, length: FrameLength) -> Self {
 		follow(self, PropId::Height, length)
+	}
+
+	/// Has the padding at the element's top be `length`, which is one of a frame's
+	/// [width](FrameHandle::width) or [height](FrameHandle::height). So the content under a
+	/// header that floats over it starts below the header, as the header's height changes.
+	#[must_use]
+	fn pt_frame(self, length: FrameLength) -> Self {
+		follow(self, PropId::PaddingTop, length)
+	}
+
+	/// Has the padding at the element's right be `length`, as [`pt_frame`](Self::pt_frame) has
+	/// it at the top.
+	#[must_use]
+	fn pr_frame(self, length: FrameLength) -> Self {
+		follow(self, PropId::PaddingRight, length)
+	}
+
+	/// Has the padding at the element's bottom be `length`, as [`pt_frame`](Self::pt_frame) has
+	/// it at the top.
+	#[must_use]
+	fn pb_frame(self, length: FrameLength) -> Self {
+		follow(self, PropId::PaddingBottom, length)
+	}
+
+	/// Has the padding at the element's left be `length`, as [`pt_frame`](Self::pt_frame) has it
+	/// at the top.
+	#[must_use]
+	fn pl_frame(self, length: FrameLength) -> Self {
+		follow(self, PropId::PaddingLeft, length)
 	}
 
 	/// Has how far right of where it is laid out the element is drawn, as
@@ -189,6 +221,17 @@ impl FrameLength {
 			scale: self.scale * scale,
 			offset: self.offset * scale,
 			..self
+		}
+	}
+
+	/// The source of a value that scrolls along `axis` move from 0 to this length.
+	pub(super) fn scroll_movement(self, axis: wire::Axis) -> ValueSource {
+		ValueSource::ScrollMovementToFrame {
+			axis,
+			frame: self.frame,
+			quantity: self.quantity,
+			scale: self.scale,
+			offset: self.offset.into(),
 		}
 	}
 

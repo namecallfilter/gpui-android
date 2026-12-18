@@ -177,6 +177,29 @@ class MeasureTest {
 	}
 
 	@Test
+	fun aBarThatTheStripMovesGoesNoFurtherThanTheHeaderIsTallAsItsTitleGrows() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			shortTitle(scenario)
+			// The box that finds the strip is out of sight once the strip goes past it.
+			val strip = strip(scenario)
+			try {
+				scrollStrip(scenario, strip, 0f)
+				scrollStrip(scenario, strip, 2 * STRIP)
+				val short = movedAsFar(scenario, TITLE)
+				tap(scenario, TITLE)
+				// A scroll before the header grows moves the value no further than the header was tall.
+				followed(scenario, LONG_TITLE)
+				scrollStrip(scenario, strip, 0f)
+				scrollStrip(scenario, strip, 2 * STRIP)
+				val long = movedAsFar(scenario, LONG_TITLE)
+				assertTrue("the header grows from ${short.header} to ${long.header}", long.header > short.header)
+			} finally {
+				scrollStrip(scenario, strip, 0f)
+			}
+		}
+	}
+
+	@Test
 	fun theBoxInTheStripSaysWhereItIsDrawnInTheWindowAsAPictureInPictureHintIsMeasured() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val placed = placed(scenario) { true }
@@ -205,12 +228,25 @@ class MeasureTest {
 		private val under = described(activity, UNDER)
 		private val listed = described(activity, IN_A_LIST)
 		private val slid = described(activity, SLID)
+		private val padded = described(activity, PADDED)
+		private val moved = described(activity, MOVED)
 
-		fun heights() = Heights(header.height, tall.height, under.translationY, listed.height, slid.translationY)
+		fun heights() =
+			Heights(header.height, tall.height, under.translationY, listed.height, slid.translationY, padded.top, moved.translationY)
 	}
 
-	private data class Heights(val header: Int, val tall: Int, val under: Float, val listed: Int, val slid: Float) {
-		val followed get() = header > 0 && abs(tall - header) <= 1 && abs(under - header) <= 1 && abs(listed - header) <= 1
+	private data class Heights(
+		val header: Int,
+		val tall: Int,
+		val under: Float,
+		val listed: Int,
+		val slid: Float,
+		val padded: Int,
+		val moved: Float,
+	) {
+		val followed get() =
+			header > 0 && abs(tall - header) <= 1 && abs(under - header) <= 1 && abs(listed - header) <= 1 && abs(padded - header) <= 1
+		val movedAsFar get() = header > 0 && abs(moved - header) <= 1
 		val slidHalfway get() = header > 0 && abs(slid - header / 2f) <= 1
 	}
 
@@ -226,6 +262,9 @@ class MeasureTest {
 	private fun slidHalfway(scenario: ActivityScenario<GpuiActivity>, title: String): Heights =
 		heights(scenario, title, "the bar that the strip slides to go half as far as the header is tall", Heights::slidHalfway)
 
+	private fun movedAsFar(scenario: ActivityScenario<GpuiActivity>, title: String): Heights =
+		heights(scenario, title, "the bar that the strip moves to go as far as the header is tall", Heights::movedAsFar)
+
 	private fun heights(scenario: ActivityScenario<GpuiActivity>, title: String, what: String, ready: (Heights) -> Boolean): Heights {
 		texts(scenario, ::laidOut) { texts -> texts.any { it.text == title } }
 		var heights: Heights? = null
@@ -236,12 +275,17 @@ class MeasureTest {
 		return heights!!
 	}
 
-	private fun scrollStrip(scenario: ActivityScenario<GpuiActivity>, dp: Float) {
+	private fun scrollStrip(scenario: ActivityScenario<GpuiActivity>, dp: Float) = scrollStrip(scenario, strip(scenario), dp)
+
+	private fun strip(scenario: ActivityScenario<GpuiActivity>): View {
 		val box = placed(scenario) { true }
-		onActivity(scenario) { activity ->
-			val strip = ancestors(element(activity, box.text)).first { it.canScrollVertically(1) || it.canScrollVertically(-1) }
-			strip.scrollTo(0, (dp * strip.resources.displayMetrics.density).roundToInt())
+		return onActivity(scenario) { activity ->
+			ancestors(element(activity, box.text)).first { it.canScrollVertically(1) || it.canScrollVertically(-1) }
 		}
+	}
+
+	private fun scrollStrip(scenario: ActivityScenario<GpuiActivity>, strip: View, dp: Float) {
+		onActivity(scenario) { strip.scrollTo(0, (dp * strip.resources.displayMetrics.density).roundToInt()) }
 	}
 
 	// "null" is a font scale that the system has not been given.
@@ -370,6 +414,8 @@ class MeasureTest {
 		const val UNDER = "Under the header"
 		const val IN_A_LIST = "As tall as the header, in a list"
 		const val SLID = "Slid under the header"
+		const val PADDED = "Padded under the header"
+		const val MOVED = "Moved as far as the header is tall"
 
 		// The measure fixture's STRIP in dp.
 		const val STRIP = 64f

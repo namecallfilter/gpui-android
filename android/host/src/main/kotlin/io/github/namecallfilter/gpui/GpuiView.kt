@@ -1770,6 +1770,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	}
 
 	private fun showFrameLengths(): Boolean {
+		Bridge.nativeValueRanges(attachmentId)?.let { drivenValues.ranges(ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN)) }
 		val shown = Bridge.nativeFrameLengths(attachmentId) ?: return false
 		val buffer = ByteBuffer.wrap(shown).order(ByteOrder.LITTLE_ENDIAN)
 		var laidOutAtOnce = false

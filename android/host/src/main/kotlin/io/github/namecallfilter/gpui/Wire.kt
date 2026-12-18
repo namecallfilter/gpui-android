@@ -64,6 +64,7 @@ internal object Wire {
 		const val SCROLL_MOVEMENT = 3
 		const val PRESSED = 4
 		const val BACK = 5
+		const val SCROLL_MOVEMENT_TO_FRAME = 6
 	}
 
 	object Axis {

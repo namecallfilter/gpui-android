@@ -17,6 +17,10 @@ pub(crate) struct FrameProps {
 struct Own {
 	width: Option<Length>,
 	height: Option<Length>,
+	padding_top: Option<DefiniteLength>,
+	padding_right: Option<DefiniteLength>,
+	padding_bottom: Option<DefiniteLength>,
+	padding_left: Option<DefiniteLength>,
 	translate_x: Option<DefiniteLength>,
 	translate_y: Option<DefiniteLength>,
 	border_gap_length: Option<f32>,
@@ -25,18 +29,24 @@ struct Own {
 	list_refresh_offset: Option<f32>,
 }
 
-/// A prop of a node that follows a frame, at `scale` times its `quantity` plus `offset` dp.
+/// A prop of a node that follows a frame.
 #[derive(Debug)]
 pub(crate) struct Followed {
 	prop: Following,
-	pub(crate) frame: FrameId,
+	pub(crate) from: FromFrame,
 	/// The node whose frame the prop follows, if it follows one.
 	pub(crate) source: Option<NodeId>,
-	pub(crate) quantity: FrameQuantity,
-	scale: f32,
-	offset: f32,
 	/// The value that the host was last told the prop shows.
 	shown: Prop<'static>,
+}
+
+/// A length that is `scale` times `quantity` of the frame that `frame` names, plus `offset` dp.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct FromFrame {
+	pub(crate) frame: FrameId,
+	pub(crate) quantity: FrameQuantity,
+	pub(crate) scale: f32,
+	pub(crate) offset: f32,
 }
 
 /// A prop that can follow a frame.
@@ -44,6 +54,10 @@ pub(crate) struct Followed {
 enum Following {
 	Width,
 	Height,
+	PaddingTop,
+	PaddingRight,
+	PaddingBottom,
+	PaddingLeft,
 	TranslateX,
 	TranslateY,
 	TranslateXRelativeTo,
@@ -124,11 +138,13 @@ impl FrameProps {
 			let was = self.follows.iter().find(|was| was.prop == following);
 			follows.push(Followed {
 				prop: following,
-				frame: length.frame,
+				from: FromFrame {
+					frame: length.frame,
+					quantity: length.quantity,
+					scale: length.scale,
+					offset: length.offset,
+				},
 				source: None,
-				quantity: length.quantity,
-				scale: length.scale,
-				offset: length.offset,
 				shown: was.map_or_else(|| self.own.get(following), |was| was.shown),
 			});
 		}
@@ -153,6 +169,22 @@ impl Own {
 			Prop::Height(length) => {
 				self.height = Some(length);
 				Some(Following::Height)
+			}
+			Prop::PaddingTop(length) => {
+				self.padding_top = Some(length);
+				Some(Following::PaddingTop)
+			}
+			Prop::PaddingRight(length) => {
+				self.padding_right = Some(length);
+				Some(Following::PaddingRight)
+			}
+			Prop::PaddingBottom(length) => {
+				self.padding_bottom = Some(length);
+				Some(Following::PaddingBottom)
+			}
+			Prop::PaddingLeft(length) => {
+				self.padding_left = Some(length);
+				Some(Following::PaddingLeft)
 			}
 			Prop::TranslateX(length) => {
 				self.translate_x = Some(length);
@@ -187,6 +219,12 @@ impl Own {
 		match prop {
 			Following::Width => self.width.map_or_else(default, Prop::Width),
 			Following::Height => self.height.map_or_else(default, Prop::Height),
+			Following::PaddingTop => self.padding_top.map_or_else(default, Prop::PaddingTop),
+			Following::PaddingRight => self.padding_right.map_or_else(default, Prop::PaddingRight),
+			Following::PaddingBottom => self
+				.padding_bottom
+				.map_or_else(default, Prop::PaddingBottom),
+			Following::PaddingLeft => self.padding_left.map_or_else(default, Prop::PaddingLeft),
 			Following::TranslateX => self.translate_x.map_or_else(default, Prop::TranslateX),
 			Following::TranslateY => self.translate_y.map_or_else(default, Prop::TranslateY),
 			Following::TranslateXRelativeTo => {
@@ -210,9 +248,11 @@ impl Followed {
 	pub(crate) fn lays_out(&self) -> bool {
 		self.prop.lays_out()
 	}
+}
 
-	/// The length in dp that the prop takes from a frame whose quantity is `pixels`, laid out with
-	/// `density` pixels to the dp.
+impl FromFrame {
+	/// The length in dp from a frame whose quantity is `pixels`, laid out with `density` pixels to
+	/// the dp.
 	pub(crate) fn length(&self, pixels: f32, density: f32) -> f32 {
 		self.scale * pixels / density + self.offset
 	}
@@ -223,6 +263,10 @@ impl Following {
 		match prop {
 			PropId::Width => Some(Self::Width),
 			PropId::Height => Some(Self::Height),
+			PropId::PaddingTop => Some(Self::PaddingTop),
+			PropId::PaddingRight => Some(Self::PaddingRight),
+			PropId::PaddingBottom => Some(Self::PaddingBottom),
+			PropId::PaddingLeft => Some(Self::PaddingLeft),
 			PropId::TranslateX => Some(Self::TranslateX),
 			PropId::TranslateY => Some(Self::TranslateY),
 			PropId::TranslateXRelativeTo => Some(Self::TranslateXRelativeTo),
@@ -234,13 +278,25 @@ impl Following {
 	}
 
 	fn lays_out(self) -> bool {
-		matches!(self, Self::Width | Self::Height)
+		matches!(
+			self,
+			Self::Width
+				| Self::Height
+				| Self::PaddingTop
+				| Self::PaddingRight
+				| Self::PaddingBottom
+				| Self::PaddingLeft
+		)
 	}
 
 	fn id(self) -> PropId {
 		match self {
 			Self::Width => PropId::Width,
 			Self::Height => PropId::Height,
+			Self::PaddingTop => PropId::PaddingTop,
+			Self::PaddingRight => PropId::PaddingRight,
+			Self::PaddingBottom => PropId::PaddingBottom,
+			Self::PaddingLeft => PropId::PaddingLeft,
 			Self::TranslateX => PropId::TranslateX,
 			Self::TranslateY => PropId::TranslateY,
 			Self::TranslateXRelativeTo => PropId::TranslateXRelativeTo,
@@ -254,6 +310,10 @@ impl Following {
 		match self {
 			Self::Width => Prop::Width(Length::Dp(dp)),
 			Self::Height => Prop::Height(Length::Dp(dp)),
+			Self::PaddingTop => Prop::PaddingTop(DefiniteLength::Dp(dp)),
+			Self::PaddingRight => Prop::PaddingRight(DefiniteLength::Dp(dp)),
+			Self::PaddingBottom => Prop::PaddingBottom(DefiniteLength::Dp(dp)),
+			Self::PaddingLeft => Prop::PaddingLeft(DefiniteLength::Dp(dp)),
 			Self::TranslateX => Prop::TranslateX(DefiniteLength::Dp(dp)),
 			Self::TranslateY => Prop::TranslateY(DefiniteLength::Dp(dp)),
 			Self::TranslateXRelativeTo => Prop::TranslateXRelativeTo(Some(dp)),

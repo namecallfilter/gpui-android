@@ -4,15 +4,31 @@ use std::collections::hash_map::Entry;
 use gpui_android_wire::{NodeId, Pinch, Prop, PropChange, PropId, ValueId, ValueIds, ValueSource};
 
 use crate::apply_error::ApplyError;
+use crate::followed::FromFrame;
 
 /// The driven values that a host has, and the props of each node that name one: the props bound
 /// to a value, the values that its scrolls move and that it presses, the values that it drags and
 /// pinches, and the value that its back gesture moves.
 #[derive(Debug, Default)]
 pub(crate) struct Values {
-	values: HashMap<ValueId, Value>,
+	by_id: HashMap<ValueId, Value>,
 	/// The props of each node that name a value, once for each value they name.
 	uses: HashMap<NodeId, Vec<(PropId, ValueId)>>,
+	/// The values whose range follows a frame, in the order they were created.
+	ranges: Vec<FrameRange>,
+}
+
+/// A value that scrolls move within a range from 0 to a length that follows a frame.
+#[derive(Debug)]
+pub(crate) struct FrameRange {
+	pub(crate) value: ValueId,
+	pub(crate) from: FromFrame,
+	/// The node whose scrolls move the value, if a node's do.
+	pub(crate) reader: Option<NodeId>,
+	/// The node whose frame the range follows, if it follows one.
+	pub(crate) source: Option<NodeId>,
+	/// The length that the host was last told the range goes to.
+	shown: f32,
 }
 
 #[derive(Debug)]
@@ -24,21 +40,65 @@ struct Value {
 
 impl Values {
 	pub(crate) fn create(&mut self, value: ValueId, source: ValueSource) -> Result<(), ApplyError> {
-		match self.values.entry(value) {
+		match self.by_id.entry(value) {
 			Entry::Occupied(_) => Err(ApplyError::ValueReused { value }),
 			Entry::Vacant(entry) => {
 				entry.insert(Value { uses: 0, source });
+				if let ValueSource::ScrollMovementToFrame {
+					frame,
+					quantity,
+					scale,
+					offset,
+					..
+				} = source
+				{
+					self.ranges.push(FrameRange {
+						value,
+						from: FromFrame {
+							frame,
+							quantity,
+							scale,
+							offset,
+						},
+						reader: None,
+						source: None,
+						shown: 0.,
+					});
+				}
 				Ok(())
 			}
 		}
 	}
 
 	pub(crate) fn delete(&mut self, value: ValueId) -> Result<(), ApplyError> {
-		match self.values.remove(&value) {
+		match self.by_id.remove(&value) {
 			None => Err(ApplyError::ValueMissing { value }),
-			Some(Value { uses: 0, .. }) => Ok(()),
+			Some(Value { uses: 0, .. }) => {
+				self.ranges.retain(|range| range.value != value);
+				Ok(())
+			}
 			Some(_) => Err(ApplyError::ValueDeletedInUse { value }),
 		}
+	}
+
+	/// Has each value whose range follows a frame follow the frame that `source` finds for the
+	/// node whose `ScrollValues` names it, of several the one with the lowest id, if one does.
+	pub(crate) fn refollow(
+		&mut self, mut source: impl FnMut(NodeId, &FromFrame) -> Option<NodeId>,
+	) {
+		let Self { uses, ranges, .. } = self;
+		for range in ranges {
+			range.reader = uses
+				.iter()
+				.filter(|(_, names)| names.contains(&(PropId::ScrollValues, range.value)))
+				.map(|(&node, _)| node)
+				.min();
+			range.source = range.reader.and_then(|reader| source(reader, &range.from));
+		}
+	}
+
+	pub(crate) fn ranges_mut(&mut self) -> &mut [FrameRange] {
+		&mut self.ranges
 	}
 
 	pub(crate) fn get(&self, value: ValueId) -> Result<(), ApplyError> {
@@ -77,7 +137,9 @@ impl Values {
 			match (prop, self.value(value)?.source) {
 				(
 					PropId::ScrollValues,
-					ValueSource::ScrollOffset { .. } | ValueSource::ScrollMovement { .. },
+					ValueSource::ScrollOffset { .. }
+					| ValueSource::ScrollMovement { .. }
+					| ValueSource::ScrollMovementToFrame { .. },
 				)
 				| (PropId::PressValues, ValueSource::Pressed { .. }) => {}
 				(PropId::ScrollValues, _) => {
@@ -99,11 +161,11 @@ impl Values {
 		if named.peek().is_none() && (self.uses.is_empty() || !self.uses.contains_key(&node)) {
 			return Ok(());
 		}
-		let Self { values, uses } = self;
+		let Self { by_id, uses, .. } = self;
 		let node_uses = uses.entry(node).or_default();
 		node_uses.retain(|&(naming, value)| {
 			if naming == prop {
-				values
+				by_id
 					.get_mut(&value)
 					.expect("a value that a prop names exists")
 					.uses -= 1;
@@ -112,7 +174,7 @@ impl Values {
 		});
 		for value in named {
 			node_uses.push((prop, value));
-			values
+			by_id
 				.get_mut(&value)
 				.expect("the value was checked above")
 				.uses += 1;
@@ -124,9 +186,9 @@ impl Values {
 	}
 
 	pub(crate) fn forget(&mut self, node: NodeId) {
-		let Self { values, uses } = self;
+		let Self { by_id, uses, .. } = self;
 		for (_, value) in uses.remove(&node).into_iter().flatten() {
-			values
+			by_id
 				.get_mut(&value)
 				.expect("a value that a prop names exists")
 				.uses -= 1;
@@ -141,8 +203,21 @@ impl Values {
 	}
 
 	fn value(&self, value: ValueId) -> Result<&Value, ApplyError> {
-		self.values
+		self.by_id
 			.get(&value)
 			.ok_or(ApplyError::ValueMissing { value })
+	}
+}
+
+impl FrameRange {
+	/// Records that the range goes to `length` dp, and returns whether that changed.
+	pub(crate) fn show(&mut self, length: f32) -> bool {
+		#[expect(
+			clippy::float_cmp,
+			reason = "the host is told a length again only if it is another number"
+		)]
+		let changed = length != self.shown;
+		self.shown = length;
+		changed
 	}
 }

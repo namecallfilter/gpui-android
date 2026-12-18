@@ -4,7 +4,7 @@ use std::{iter, mem};
 
 use gpui_android_wire::{
 	Axis, Batch, FrameId, FrameQuantity, NodeId, NodeIds, NodeKind, Op, Prop, PropChange, PropId,
-	Props, Rows, Sides,
+	Props, Rows, Sides, ValueId,
 };
 use taffy::{
 	AvailableSpace, Dimension, Display, ExpandedDimension, ExpandedLengthPercentage,
@@ -12,7 +12,7 @@ use taffy::{
 };
 
 use crate::apply_error::ApplyError;
-use crate::followed::{Followed, FrameProps};
+use crate::followed::{Followed, FrameProps, FromFrame};
 use crate::geometry::{Constraint, Frame, Insets, Size};
 use crate::style::{self, Effect};
 use crate::values::Values;
@@ -674,10 +674,10 @@ impl LayoutTree {
 	/// [`TrackedFrame`](PropId::TrackedFrame) is that id. A `Width` or `Height` that a prop in a
 	/// row takes from a frame that no node in the row names is of the frame that the id names
 	/// where the row's list is laid out, and so on out, as it was last laid out. A layout prop,
-	/// `Width` or `Height`, follows it only where its length can move no frame that an id names:
-	/// the prop's node or a node around it is absolutely positioned, or the frame is outside its
-	/// row, and the nearest such node, or else the row, neither is nor holds a node that an id
-	/// names. A prop that follows no frame shows its own value.
+	/// `Width`, `Height` or a padding, follows it only where its length can move no frame that an
+	/// id names: the prop's node or a node around it is absolutely positioned, or the frame is
+	/// outside its row, and the nearest such node, or else the row, neither is nor holds a node
+	/// that an id names. A prop that follows no frame shows its own value.
 	///
 	/// A host that shows a layout prop at once lays the tree out again and resolves again. That
 	/// layout moves no frame that an id names, so the second resolution shows no layout prop: only
@@ -701,7 +701,8 @@ impl LayoutTree {
 		for &reader in &*laid_out {
 			for (index, followed) in nodes.live(reader).frame_props.follows().iter().enumerate() {
 				if let Some(source) = followed.source {
-					let length = nodes.followed_length(taffy, reader, source, followed, *density);
+					let length =
+						nodes.followed_length(taffy, reader, source, &followed.from, *density);
 					resolved.push((reader, index, length));
 				}
 			}
@@ -715,7 +716,7 @@ impl LayoutTree {
 			let source = followed
 				.source
 				.expect("a prop that follows a frame outside its row follows one");
-			let length = nodes.followed_length(taffy, reader, source, followed, *density);
+			let length = nodes.followed_length(taffy, reader, source, &followed.from, *density);
 			resolved.push((reader, index, length));
 		}
 		for &(reader, index, length) in &*resolved {
@@ -737,6 +738,7 @@ impl LayoutTree {
 			named,
 			sources,
 			outer_follows,
+			values,
 			..
 		} = self;
 		named.clear();
@@ -774,6 +776,50 @@ impl LayoutTree {
 				.follow_source(index, source)
 			{
 				restores.push((reader, own));
+			}
+		}
+		values.refollow(|reader, from| {
+			nodes
+				.named_source(named, reader, from)
+				.map(|(source, _)| source)
+		});
+	}
+
+	/// Resolves the length that the range of each driven value that follows a frame goes to, from
+	/// the frame of the node that its id names for the node whose scrolls move the value, as
+	/// [`resolve_frame_lengths`](Self::resolve_frame_lengths) has it for a drawn prop of that
+	/// node, and passes each value whose length changed to `ranged`, with that node and the length. A value is resolved
+	/// only once both nodes are laid out, by the last layout if the frame is in the same root,
+	/// overlay or row. A value that follows no frame keeps the length it had.
+	///
+	/// # Panics
+	///
+	/// May panic if an earlier [`apply`](Self::apply) failed.
+	pub fn resolve_value_ranges(&mut self, mut ranged: impl FnMut(ValueId, NodeId, f32)) {
+		let Self {
+			taffy,
+			nodes,
+			root,
+			density,
+			laid_out,
+			values,
+			..
+		} = self;
+		for range in values.ranges_mut() {
+			let (Some(reader), Some(source)) = (range.reader, range.source) else {
+				continue;
+			};
+			let laid_out_now = if nodes.laid_out_in(source) == nodes.laid_out_in(reader) {
+				laid_out.contains(&reader)
+			} else {
+				Some(nodes.top(reader)) == *root
+			};
+			if !laid_out_now {
+				continue;
+			}
+			let length = nodes.followed_length(taffy, reader, source, &range.from, *density);
+			if range.show(length) {
+				ranged(range.value, reader, length);
 			}
 		}
 	}
@@ -1222,20 +1268,7 @@ impl Nodes {
 		reader: NodeId, followed: &Followed,
 	) -> Option<NodeId> {
 		let row = self.laid_out_in(reader);
-		let mut scope = row;
-		let source = loop {
-			if let Some(&source) = named.get(&(scope, followed.frame)) {
-				break source;
-			}
-			let Place::RowOf(list) = self.live(scope).place else {
-				return None;
-			};
-			// A row is laid out apart from its list, so their left edges are not compared.
-			if followed.quantity == FrameQuantity::Left {
-				return None;
-			}
-			scope = self.laid_out_in(list);
-		};
+		let (source, scope) = self.named_source(named, reader, &followed.from)?;
 		if followed.lays_out() {
 			let style = |id: NodeId| {
 				taffy
@@ -1257,11 +1290,32 @@ impl Nodes {
 		Some(source)
 	}
 
-	/// The length, in dp, that `followed`, a prop of `reader`, takes from the frame of `source`, a
+	/// The node whose frame `from`, a length of `reader`, takes its length from, if a node's
+	/// frame is named for it, and the root, overlay or row that the node is laid out in.
+	fn named_source(
+		&self, named: &HashMap<(NodeId, FrameId), NodeId>, reader: NodeId, from: &FromFrame,
+	) -> Option<(NodeId, NodeId)> {
+		let mut scope = self.laid_out_in(reader);
+		loop {
+			if let Some(&source) = named.get(&(scope, from.frame)) {
+				return Some((source, scope));
+			}
+			let Place::RowOf(list) = self.live(scope).place else {
+				return None;
+			};
+			// A row is laid out apart from its list, so their left edges are not compared.
+			if from.quantity == FrameQuantity::Left {
+				return None;
+			}
+			scope = self.laid_out_in(list);
+		}
+	}
+
+	/// The length, in dp, that `from`, a length of `reader`, takes from the frame of `source`, a
 	/// node laid out with it or outside its row, both laid out with `density` device pixels to the
 	/// dp.
 	fn followed_length(
-		&self, taffy: &TaffyTree<NodeId>, reader: NodeId, source: NodeId, followed: &Followed,
+		&self, taffy: &TaffyTree<NodeId>, reader: NodeId, source: NodeId, from: &FromFrame,
 		density: f32,
 	) -> f32 {
 		let layout = |id: NodeId| {
@@ -1269,7 +1323,7 @@ impl Nodes {
 				.layout(self.live(id).taffy)
 				.expect("a live node has a taffy node")
 		};
-		let pixels = match followed.quantity {
+		let pixels = match from.quantity {
 			FrameQuantity::Width => layout(source).size.width,
 			FrameQuantity::Height => layout(source).size.height,
 			FrameQuantity::Left => {
@@ -1281,7 +1335,7 @@ impl Nodes {
 				left(source) - left(reader)
 			}
 		};
-		followed.length(pixels, density)
+		from.length(pixels, density)
 	}
 
 	/// Gives `id` a fresh taffy node if taffy's list of the out-of-flow nodes it last laid out in

@@ -1,4 +1,5 @@
 use crate::decode_error::{DecodeError, DecodeErrorKind};
+use crate::frame_length::{FrameId, FrameQuantity};
 use crate::reader::Reader;
 use crate::timing::Timing;
 use crate::value::{Value, wire_enum};
@@ -12,6 +13,7 @@ wire_enum! {
 		ScrollMovement = 3,
 		Pressed = 4,
 		Back = 5,
+		ScrollMovementToFrame = 6,
 	}
 }
 
@@ -52,6 +54,18 @@ pub enum ValueSource {
 	/// no further above `min` than the node is scrolled from its start. They are finite, and `min`
 	/// is no more than `max`.
 	ScrollMovement { axis: Axis, min: f32, max: f32 },
+	/// As `ScrollMovement`, kept from 0 to `scale` times `quantity` of a laid-out frame plus
+	/// `offset` dp, or from that length to 0 if it is below 0: the frame that `frame` names for a
+	/// prop of the node whose `ScrollValues` names the value. The range is from 0 to 0 until a
+	/// layout resolves the frame, and keeps the last length it resolved while it follows none.
+	/// `scale` and `offset` are finite.
+	ScrollMovementToFrame {
+		axis: Axis,
+		frame: FrameId,
+		quantity: FrameQuantity,
+		scale: f32,
+		offset: f32,
+	},
 	/// The host moves it to 1 with `press` while a node whose `PressValues` names it is pressed,
 	/// and back to 0 with `release` once none is. It starts at 0, whatever number it is created
 	/// at.
@@ -71,6 +85,7 @@ impl ValueSource {
 			Self::Looping { .. } => ValueSourceKind::Looping,
 			Self::ScrollOffset { .. } => ValueSourceKind::ScrollOffset,
 			Self::ScrollMovement { .. } => ValueSourceKind::ScrollMovement,
+			Self::ScrollMovementToFrame { .. } => ValueSourceKind::ScrollMovementToFrame,
 			Self::Pressed { .. } => ValueSourceKind::Pressed,
 			Self::Back { .. } => ValueSourceKind::Back,
 		}
@@ -91,6 +106,19 @@ impl Value<'_> for ValueSource {
 				axis.write(out);
 				min.write(out);
 				max.write(out);
+			}
+			Self::ScrollMovementToFrame {
+				axis,
+				frame,
+				quantity,
+				scale,
+				offset,
+			} => {
+				axis.write(out);
+				frame.write(out);
+				quantity.write(out);
+				scale.write(out);
+				offset.write(out);
 			}
 			Self::Pressed { press, release } => {
 				press.write(out);
@@ -125,6 +153,23 @@ impl Value<'_> for ValueSource {
 					return Err(malformed(offset));
 				}
 				Ok(Self::ScrollMovement { axis, min, max })
+			}
+			ValueSourceKind::ScrollMovementToFrame => {
+				let axis = Axis::read(reader)?;
+				let frame = FrameId::read(reader)?;
+				let quantity = FrameQuantity::read(reader)?;
+				let at = reader.position();
+				let (scale, offset) = (reader.f32()?, reader.f32()?);
+				if !(scale.is_finite() && offset.is_finite()) {
+					return Err(malformed(at));
+				}
+				Ok(Self::ScrollMovementToFrame {
+					axis,
+					frame,
+					quantity,
+					scale,
+					offset,
+				})
 			}
 			ValueSourceKind::Pressed => Ok(Self::Pressed {
 				press: Timing::read(reader)?,

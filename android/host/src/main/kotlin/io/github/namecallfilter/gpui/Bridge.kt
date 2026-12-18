@@ -237,6 +237,10 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeFrameLengths(attachment: Int): ByteArray?
 
+	// Little-endian stream of (valueId, scrolledNode, rangeLength) entries for values whose movement range follows a frame, or null if none.
+	@JvmStatic
+	external fun nativeValueRanges(attachment: Int): ByteArray?
+
 	// 1-byte alpha coverage mask, row-major from top, scaled to `width` px; height follows SVG aspect ratio.
 	@JvmStatic
 	external fun nativeSvgMask(document: String, width: Int): ByteArray?

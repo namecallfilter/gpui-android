@@ -3,8 +3,9 @@
 
 use gpui_android_layout::{ApplyError, Constraint, LayoutTree, Size};
 use gpui_android_wire::{
-	BatchWriter, DefiniteLength, Display, FrameId, FrameLength, FrameLengthsBuf, FrameQuantity,
-	Length, NodeId, NodeKind, Position, Prop, PropId,
+	Axis, BatchWriter, DefiniteLength, Display, FrameId, FrameLength, FrameLengthsBuf,
+	FrameQuantity, Length, NodeId, NodeKind, Position, Prop, PropId, ValueId, ValueIdsBuf,
+	ValueSource,
 };
 
 use crate::lists::list;
@@ -239,6 +240,89 @@ fn header_height(prop: PropId) -> FrameLength {
 		scale: 1.,
 		offset: 0.,
 	}
+}
+
+#[test]
+fn a_padding_out_of_flow_follows_a_frame_and_moves_what_it_holds_down_as_the_text_grows() {
+	let mut tree = under_a_header(true);
+	apply(&mut tree, |writer| {
+		follow(writer, 3, [header_height(PropId::PaddingTop)]);
+	});
+	let shown = resolved_measuring(&mut tree, text(10.));
+	assert_eq!(shown, [
+		(3, Prop::PaddingTop(DefiniteLength::Dp(10.))),
+		(4, Prop::Height(Length::Dp(10.))),
+		(5, Prop::TranslateY(DefiniteLength::Dp(10.))),
+	]);
+	for &(node, prop) in &shown {
+		tree.show(NodeId(node), prop);
+	}
+	assert_eq!(resolved_measuring(&mut tree, text(10.)), []);
+	assert_eq!(frames(&tree)[4][1], 20., "below the header's 20 pixels");
+	tree.measure_again(NodeId(2));
+	assert_eq!(
+		resolved_measuring(&mut tree, text(60.))[0],
+		(3, Prop::PaddingTop(DefiniteLength::Dp(20.)))
+	);
+}
+
+#[test]
+fn a_padding_in_flow_shows_its_own() {
+	let mut tree = under_a_header(false);
+	apply(&mut tree, |writer| {
+		follow(writer, 3, [header_height(PropId::PaddingTop)]);
+	});
+	assert_eq!(resolved_measuring(&mut tree, text(10.)), [(
+		5,
+		Prop::TranslateY(DefiniteLength::Dp(10.))
+	)]);
+}
+
+/// Lays `tree` out and resolves the ranges of its driven values.
+fn ranged(
+	tree: &mut LayoutTree, measure: impl FnMut(NodeId, Size<Constraint>) -> Size<f32>,
+) -> Vec<(u32, u32, f32)> {
+	tree.compute(SCREEN, measure);
+	let mut ranged = Vec::new();
+	tree.resolve_value_ranges(|value, reader, length| ranged.push((value.0, reader.0, length)));
+	ranged
+}
+
+#[test]
+fn a_movement_s_range_follows_the_frame_named_for_the_node_whose_scrolls_move_it() {
+	let mut tree = under_a_header(false);
+	apply(&mut tree, |writer| {
+		writer.create_value(ValueId(6), 0., ValueSource::ScrollMovementToFrame {
+			axis: Axis::Vertical,
+			frame: HEADER,
+			quantity: FrameQuantity::Height,
+			scale: -1.,
+			offset: 4.,
+		});
+	});
+	assert_eq!(
+		ranged(&mut tree, text(10.)),
+		[],
+		"no node's scrolls move it"
+	);
+	apply(&mut tree, |writer| {
+		let mut linked = ValueIdsBuf::default();
+		linked.push(&ValueId(6));
+		set(writer, 3, [Prop::ScrollValues(linked.as_records())]);
+	});
+	assert_eq!(ranged(&mut tree, text(10.)), [(6, 3, -6.)]);
+	assert_eq!(ranged(&mut tree, text(10.)), [], "nothing changed");
+	tree.measure_again(NodeId(2));
+	assert_eq!(ranged(&mut tree, text(60.)), [(6, 3, -16.)]);
+	apply(&mut tree, |writer| {
+		set(writer, 1, [Prop::TrackedFrame(None)]);
+	});
+	tree.measure_again(NodeId(2));
+	assert_eq!(
+		ranged(&mut tree, text(10.)),
+		[],
+		"a range that follows no frame keeps its length"
+	);
 }
 
 #[test]
@@ -701,17 +785,17 @@ fn a_node_made_again_under_the_id_of_one_that_stopped_following_shows_nothing_of
 #[test]
 fn a_length_for_a_prop_that_follows_no_frame_or_a_second_one_for_a_prop_is_refused() {
 	let mut tree = tabs(true);
-	let padding = try_apply(&mut tree, |writer| {
+	let margin = try_apply(&mut tree, |writer| {
 		follow(writer, 3, [of_tab(
-			PropId::PaddingTop,
+			PropId::MarginTop,
 			FrameQuantity::Height,
 		)]);
 	});
 	assert_eq!(
-		padding,
+		margin,
 		Err(ApplyError::FrameLengthForUnsupportedProp {
 			node: NodeId(3),
-			prop: PropId::PaddingTop,
+			prop: PropId::MarginTop,
 		})
 	);
 	let mut tree = tabs(true);
@@ -726,7 +810,7 @@ fn a_length_for_a_prop_that_follows_no_frame_or_a_second_one_for_a_prop_is_refus
 			prop: PropId::Width,
 		})
 	);
-	for prop in [PropId::Width, PropId::Height] {
+	for prop in [PropId::Width, PropId::Height, PropId::PaddingLeft] {
 		let mut tree = tabs(true);
 		let from_left = try_apply(&mut tree, |writer| {
 			follow(writer, 3, [of_tab(prop, FrameQuantity::Left)]);

@@ -88,6 +88,9 @@ struct Attached {
 	/// The props that follow frames whose values changed since the host last took them, as
 	/// [`native_frame_lengths`] gives them.
 	followed: Vec<u8>,
+	/// The driven values whose ranges follow frames and changed since the host last took them, as
+	/// [`native_value_ranges`] gives them.
+	ranged: Vec<u8>,
 }
 
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
@@ -360,6 +363,7 @@ pub fn native_attach<'local>(
 				tree,
 				frames: Vec::new(),
 				followed: Vec::new(),
+				ranged: Vec::new(),
 			});
 			main.send(HostEvent::Attached {
 				attachment: id,
@@ -1403,6 +1407,28 @@ pub fn native_frame_lengths<'local>(
 	.resolve::<ThrowRuntimeExAndDefault>()
 }
 
+/// Returns the range of each driven value whose range follows a frame and changed since the last
+/// call, or null if there is none: the value's id, the node whose scrolls move it, and then the
+/// length in dp, a little-endian `u32`, `u32` and `f32` each. The value is kept from 0 to the
+/// length, or from the length to 0.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_value_ranges<'local>(
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint,
+) -> JByteArray<'local> {
+	env.with_env_no_catch(|env| -> Result<JByteArray<'local>> {
+		MAIN_THREAD.with_borrow_mut(|main| {
+			let ranged = &mut main.attached(attachment).ranged;
+			if ranged.is_empty() {
+				return Ok(JByteArray::default());
+			}
+			let taken = env.byte_array_from_slice(ranged)?;
+			ranged.clear();
+			Ok(taken)
+		})
+	})
+	.resolve::<ThrowRuntimeExAndDefault>()
+}
+
 /// Writes to `followed` that `node` shows `prop`, a prop that follows a frame, as
 /// [`native_frame_lengths`] gives it.
 fn write_followed(followed: &mut Vec<u8>, node: NodeId, prop: Prop<'static>) {
@@ -1526,13 +1552,20 @@ impl Attached {
 	/// Tells `host` of the last layout: the frame of each node it laid out goes to `frames`, the
 	/// size of what each of those that scroll has to show to `host.scrollContent`, and the insets
 	/// of each native view and text input to `host.insets`. The props that follow the frames it
-	/// laid out and show another value are kept for [`native_frame_lengths`].
+	/// laid out and show another value are kept for [`native_frame_lengths`], and the ranges of
+	/// driven values that follow them and changed for [`native_value_ranges`].
 	fn report(
 		&mut self, env: &mut Env<'_>, host: &JObject<'_>, frames: &JFloatArray<'_>,
 	) -> Result<()> {
 		let followed = &mut self.followed;
 		self.tree
 			.resolve_frame_lengths(|node, prop| write_followed(followed, node, prop));
+		let ranged = &mut self.ranged;
+		self.tree.resolve_value_ranges(|value, reader, length| {
+			ranged.extend_from_slice(&value.0.to_le_bytes());
+			ranged.extend_from_slice(&reader.0.to_le_bytes());
+			ranged.extend_from_slice(&length.to_le_bytes());
+		});
 
 		for (node, frame) in self.tree.frames() {
 			let at = 4 * usize::try_from(node.0).expect("a `u32` fits in a `usize` here");
