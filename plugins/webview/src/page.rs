@@ -41,8 +41,9 @@ pub struct WebPageOptions<'a> {
 	pub background_color: Option<Hsla>,
 	/// Whether the page runs headless while no element shows it: in a window of its own that is
 	/// never shown, as large as the screen, where its documents are visible to their scripts and get
-	/// animation frames as they would on screen. Otherwise a page that no element shows is in no
-	/// window: it has no size, its documents are hidden (`document.hidden`) and get no animation
+	/// animation frames as they would on screen. The window keeps drawing them while the app is in
+	/// the background, for as long as the page is open. Otherwise a page that no element shows is in
+	/// no window: it has no size, its documents are hidden (`document.hidden`) and get no animation
 	/// frames.
 	pub headless: bool,
 }
