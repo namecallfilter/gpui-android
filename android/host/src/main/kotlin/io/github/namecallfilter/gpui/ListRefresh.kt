@@ -3,6 +3,7 @@ package io.github.namecallfilter.gpui
 import android.animation.ValueAnimator
 import android.content.res.Configuration
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.drawable.Drawable
 import android.os.SystemClock
@@ -186,7 +187,11 @@ internal class ListRefresh(private val list: RecyclerView, private val report: (
 		val dark = list.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 		circle.color = givenContainerColor ?: if (dark) DARK_CONTAINER else LIGHT_CONTAINER
 		val color = givenColor ?: if (dark) DARK_COLOR else LIGHT_COLOR
-		if (spinner.colorSchemeColors.singleOrNull() != color) spinner.setColorSchemeColors(color)
+		if (spinner.colorSchemeColors.singleOrNull() != color) {
+			spinner.setColorSchemeColors(color)
+			// CircularProgressDrawable paints its colors at its own alpha, not theirs.
+			spinner.alpha = Color.alpha(color)
+		}
 		val radius = diameter / 2
 		val x = list.width / 2f
 		val y = offset + travel - radius
