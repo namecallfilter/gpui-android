@@ -6,18 +6,18 @@ use gpui::components::{
 	IconButton, ShortNavigationBar, ShortNavigationBarItem, Theme, TopAppBar, TopAppBarScroll,
 	TypeStyleExt,
 };
-use gpui::material_symbols::{ARROW_BACK, DELETE};
+use gpui::material_symbols::{ARROW_BACK, DELETE, EXPLORE, LIBRARY_MUSIC, QUEUE_MUSIC};
 use gpui::prelude::*;
 use gpui::{
-	App, Div, Entity, Pixels, ReadGlobal, ScrollHandle, SharedString, Subscription, Window,
-	WindowAppearance, div, point, px, relative, svg,
+	App, Div, Entity, Pixels, ReadGlobal, ScrollHandle, SharedString, Subscription, Svg, Window,
+	WindowAppearance, div, point, px, relative,
 };
 
 use crate::catalog::{ON_START, QUEUED_ON_START, ShowId};
 use crate::discover::{self, Filter};
 use crate::now_playing::{self, NAVIGATION_BAR_HEIGHT, NowPlaying};
 use crate::session::{self, Session};
-use crate::{icons, library, queue};
+use crate::{library, queue};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Tab {
@@ -37,14 +37,16 @@ impl Tab {
 		}
 	}
 
-	fn icon(self, selected: bool) -> &'static str {
-		match (self, selected) {
-			(Self::Discover, false) => icons::EXPLORE,
-			(Self::Discover, true) => icons::EXPLORE_FILLED,
-			(Self::Library, false) => icons::LIBRARY_MUSIC,
-			(Self::Library, true) => icons::LIBRARY_MUSIC_FILLED,
-			(Self::Queue, false) => icons::QUEUE_MUSIC,
-			(Self::Queue, true) => icons::QUEUE_MUSIC_FILLED,
+	fn icon(self, selected: bool) -> Svg {
+		let symbol = match self {
+			Self::Discover => EXPLORE,
+			Self::Library => LIBRARY_MUSIC,
+			Self::Queue => QUEUE_MUSIC,
+		};
+		if selected {
+			symbol.filled()
+		} else {
+			symbol.svg()
 		}
 	}
 }
@@ -160,13 +162,8 @@ impl Root {
 	fn navigation_bar(&self, window: &Window, cx: &Context<Self>) -> Div {
 		let items = Tab::ALL.map(|tab| {
 			let selected = self.tab == tab;
-			ShortNavigationBarItem::new(
-				tab.label(),
-				tab.label(),
-				svg().path(tab.icon(selected)),
-				selected,
-			)
-			.on_click(cx.listener(move |root: &mut Self, _, _, cx| root.select(tab, cx)))
+			ShortNavigationBarItem::new(tab.label(), tab.label(), tab.icon(selected), selected)
+				.on_click(cx.listener(move |root: &mut Self, _, _, cx| root.select(tab, cx)))
 		});
 		div()
 			.absolute()

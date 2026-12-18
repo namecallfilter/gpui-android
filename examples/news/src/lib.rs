@@ -25,7 +25,7 @@ use gpui::components::{
 	SizeClass, SnackbarDuration, SnackbarHost, SnackbarHostState, SnackbarResult, SnackbarVisuals,
 	Theme, TypeStyleExt, WindowSizeClass,
 };
-use gpui::material_symbols::{BOOKMARK, CLOSE, DESCRIPTION, HOME, LABEL, MaterialSymbols};
+use gpui::material_symbols::{BOOKMARK, CLOSE, DESCRIPTION, HOME, LABEL};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Application, Div, Entity, FontWeight, ReadGlobal, Result, Subscription, Svg,
@@ -41,7 +41,7 @@ use crate::reader::{Reader, ReaderEvent};
 
 #[gpui::android::main]
 fn main() {
-	Application::new().with_assets(MaterialSymbols).run(|cx| {
+	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }

@@ -3,7 +3,6 @@ use std::collections::{HashMap, HashSet};
 use std::iter;
 
 use gpui::android::{HostError, HostEvent, HostRequest, NodeId, RangeAction, RequestId, TestApp};
-use gpui::material_symbols::MaterialSymbols;
 use gpui_android_wire::{Batch, Op, Prop, PropChange, PropId};
 use serde_json::Value;
 
@@ -25,7 +24,7 @@ struct Tracker {
 
 impl Tracker {
 	fn open(kept: Option<&str>) -> Self {
-		let mut app = TestApp::with_assets(MaterialSymbols);
+		let mut app = TestApp::new();
 		app.update(tracker::open)
 			.expect("the app has no window yet");
 		let mut tracker = Self {

@@ -5,7 +5,6 @@ use std::{iter, thread};
 use gpui::android::{Environment, HostEvent, HostRequest, NodeId, RequestId, TestApp};
 use gpui::{px, size};
 use gpui_android_wire::{Batch, Op, Prop, PropChange};
-use media::Assets;
 
 const PLAYBACK: &str = "io.github.namecallfilter.gpui.video.playback";
 const MEDIA_ACTIONS: &str = "gpui.media_actions";
@@ -20,7 +19,7 @@ struct Media {
 
 impl Media {
 	fn open() -> Self {
-		let mut app = TestApp::with_assets(Assets);
+		let mut app = TestApp::new();
 		app.environment_changed(Environment {
 			viewport_size: size(px(412.), px(915.)),
 			..Environment::default()

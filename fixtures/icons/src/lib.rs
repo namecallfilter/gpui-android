@@ -1,11 +1,11 @@
 //! SVG icons scaled to the widths of their elements, in their colors, and icons that a touch
-//! changes. The icons are built into the example's library, with the Material Symbols of
-//! `gpui::material_symbols`.
+//! changes, and a symbol of `gpui::material_symbols`. The icons are built into the example's
+//! library.
 
 use std::borrow::Cow;
 
 use gpui::android::SafeAreaElement;
-use gpui::material_symbols::{ADD, MaterialSymbols};
+use gpui::material_symbols::ADD;
 use gpui::prelude::*;
 use gpui::{
 	App, Application, AssetSource, Div, Result, SharedString, Svg, Window, WindowHandle,
@@ -26,7 +26,7 @@ const ICONS: [(&str, &str); 3] = [
 	(NOT_AN_SVG, include_str!("../assets/icons/not-an-svg.txt")),
 ];
 
-/// The example's assets: its icons and the Material Symbols.
+/// The example's icons.
 #[derive(Debug)]
 pub struct Icons;
 
@@ -34,7 +34,6 @@ impl AssetSource for Icons {
 	fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
 		let icon = ICONS.iter().find(|(icon, _)| *icon == path);
 		let document = icon.map(|(_, document)| *document);
-		let document = document.or_else(|| MaterialSymbols::get(path));
 		Ok(document.map(|document| Cow::Borrowed(document.as_bytes())))
 	}
 

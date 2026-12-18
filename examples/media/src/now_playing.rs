@@ -10,18 +10,18 @@ use gpui::components::{
 	ToggleButton, TypeStyleExt,
 };
 use gpui::material_symbols::{
-	FULLSCREEN, FULLSCREEN_EXIT, KEYBOARD_ARROW_DOWN, PAUSE, PLAY_ARROW, SKIP_NEXT, SKIP_PREVIOUS,
+	FULLSCREEN, FULLSCREEN_EXIT, KEYBOARD_ARROW_DOWN, PAUSE, PICTURE_IN_PICTURE_ALT, PLAY_ARROW,
+	REPLAY, SKIP_NEXT, SKIP_PREVIOUS,
 };
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Axis, Div, Entity, Hsla, ObjectFit, Pixels, ReadGlobal, Stateful,
 	Subscription, Task, Window, black, div, img, linear_color_stop, linear_gradient, point, px,
-	relative, rgb, svg, transparent_black, white,
+	relative, rgb, transparent_black, white,
 };
 use gpui_android_video::Player;
 
 use crate::catalog::{EpisodeId, Format, Show, VIDEO_RATIO};
-use crate::icons;
 use crate::session::{self, SKIP_BACK, SKIP_FORWARD, Session, Speed};
 
 pub(crate) const NAVIGATION_BAR_HEIGHT: f32 = 64.;
@@ -447,7 +447,7 @@ impl NowPlaying {
 			)
 			.child(
 				AssistChip::new("picture-in-picture", "Pop out")
-					.leading_icon(svg().path(icons::PICTURE_IN_PICTURE))
+					.leading_icon(PICTURE_IN_PICTURE_ALT.svg())
 					.on_click(session::command(&self.session, |session, _, cx| {
 						session.enter_picture_in_picture(cx);
 					})),
@@ -667,12 +667,8 @@ impl Skip {
 	) -> Stateful<Div> {
 		let color = color.into();
 		let (id, by, arrow) = match self {
-			Self::Back => ("skip-back", SKIP_BACK, svg().path(icons::REPLAY)),
-			Self::Forward => (
-				"skip-forward",
-				SKIP_FORWARD,
-				svg().path(icons::REPLAY).scale_x(-1.),
-			),
+			Self::Back => ("skip-back", SKIP_BACK, REPLAY.svg()),
+			Self::Forward => ("skip-forward", SKIP_FORWARD, REPLAY.svg().scale_x(-1.)),
 		};
 		let seconds = by.as_secs();
 		let label = match self {

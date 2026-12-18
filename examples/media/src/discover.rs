@@ -1,11 +1,11 @@
 use gpui::android::{AccessibleElement, RippleElement, Role};
 use gpui::components::{Carousel, FilterChip, Theme};
+use gpui::material_symbols::{PODCASTS, SMART_DISPLAY};
 use gpui::prelude::*;
-use gpui::{Div, Entity, ObjectFit, ReadGlobal, Stateful, Window, black, div, img, px, svg, white};
+use gpui::{Div, Entity, ObjectFit, ReadGlobal, Stateful, Window, black, div, img, px, white};
 
 use crate::catalog::{EpisodeId, Format, ShowId};
 use crate::episode_row::{episode_row, queue_button};
-use crate::icons;
 use crate::root::{Root, heading};
 use crate::session::Session;
 
@@ -78,8 +78,8 @@ pub(crate) fn content(
 
 fn featured(show: ShowId, cx: &Context<Root>) -> Stateful<Div> {
 	let icon = match show.show().format {
-		Format::Audio => icons::PODCASTS,
-		Format::Video => icons::SMART_DISPLAY,
+		Format::Audio => PODCASTS,
+		Format::Video => SMART_DISPLAY,
 	};
 	// The carousel shows the middle of an item as it shrinks, so the item carries nothing that a
 	// medium or small item would cut: the show's art, and in its middle what the show is.
@@ -110,6 +110,6 @@ fn featured(show: ShowId, cx: &Context<Root>) -> Stateful<Div> {
 				.justify_center()
 				.rounded_full()
 				.bg(black().opacity(0.45))
-				.child(svg().path(icon).size(px(24.)).text_color(white())),
+				.child(icon.svg().size(px(24.)).text_color(white())),
 		)
 }

@@ -1,6 +1,5 @@
 use futures_channel::oneshot;
 use gpui::android::{HostEvent, HostRequest, RequestId, TestApp};
-use gpui::material_symbols::MaterialSymbols;
 
 use crate::{Screen, Shown, follow_intents, open};
 
@@ -25,7 +24,7 @@ fn reports(app: &mut TestApp) -> usize {
 }
 
 fn start() -> (TestApp, RequestId) {
-	let mut app = TestApp::with_assets(MaterialSymbols);
+	let mut app = TestApp::new();
 	app.update(follow_intents);
 	let intents = app
 		.take_host_requests()
@@ -76,7 +75,7 @@ fn each_link_opens_its_screen_and_a_new_activity_is_reported_drawn_again() {
 
 #[test]
 fn the_feed_is_reported_drawn_once_its_stories_have_loaded() {
-	let mut app = TestApp::with_assets(MaterialSymbols);
+	let mut app = TestApp::new();
 	let bench = app
 		.update(|cx| open(Screen::News, cx))
 		.expect("the app has no window yet");

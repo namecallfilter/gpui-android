@@ -1,5 +1,4 @@
 use gpui::android::TestApp;
-use gpui::material_symbols::MaterialSymbols;
 use gpui_android_wire::{Batch, NodeKind, Op, Prop, PropChange};
 
 #[test]
@@ -38,7 +37,8 @@ fn each_icon_with_a_color_and_an_asset_is_sent_its_document() {
 	let half = include_str!("../assets/icons/half.svg");
 	let tall = include_str!("../assets/icons/tall.svg");
 	let not_an_svg = include_str!("../assets/icons/not-an-svg.txt");
-	let add = MaterialSymbols::get("material-symbols/outlined/add.svg");
+	// Google's `add_24px.svg`.
+	let add = r#"<svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 -960 960 960" width="24"><path d="M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z"/></svg>"#;
 	assert_eq!(documents, [
 		Some(half),
 		Some(half),
@@ -50,6 +50,6 @@ fn each_icon_with_a_color_and_an_asset_is_sent_its_document() {
 		Some(half),
 		Some(half),
 		Some(tall),
-		add
+		Some(add)
 	]);
 }

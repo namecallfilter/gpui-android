@@ -1,12 +1,11 @@
 use gpui::android::RippleElement;
 use gpui::components::{IconButton, Theme, TypeStyleExt};
-use gpui::material_symbols::{CLOSE, PAUSE, PLAY_ARROW};
+use gpui::material_symbols::{CLOSE, PAUSE, PLAY_ARROW, QUEUE_MUSIC};
 use gpui::prelude::*;
-use gpui::{Div, Entity, ObjectFit, ReadGlobal, Stateful, Window, div, img, px, svg};
+use gpui::{Div, Entity, ObjectFit, ReadGlobal, Stateful, Window, div, img, px};
 
 use crate::catalog::EpisodeId;
 use crate::episode_row::episode_row;
-use crate::icons;
 use crate::root::{Root, heading};
 use crate::session::{self, Session};
 
@@ -28,12 +27,7 @@ pub(crate) fn content(
 			.px(px(32.))
 			.py(px(48.))
 			.text_center()
-			.child(
-				svg()
-					.path(icons::QUEUE_MUSIC)
-					.size(px(56.))
-					.text_color(scheme.primary),
-			)
+			.child(QUEUE_MUSIC.svg().size(px(56.)).text_color(scheme.primary))
 			.child(
 				div()
 					.type_style(type_scale.title_large)

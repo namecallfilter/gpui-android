@@ -5,7 +5,6 @@
 pub mod catalog;
 mod discover;
 mod episode_row;
-mod icons;
 mod library;
 mod now_playing;
 mod queue;
@@ -16,12 +15,11 @@ use gpui::components::Theme;
 use gpui::prelude::*;
 use gpui::{App, Application, Result, WindowHandle, WindowOptions};
 
-pub use crate::icons::Assets;
 pub use crate::root::Root;
 
 #[gpui::android::main]
 fn main() {
-	Application::new().with_assets(Assets).run(|cx| {
+	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }

@@ -1,17 +1,17 @@
 //! [Material Symbols](https://fonts.google.com/icons) for gpui-android apps, built into the app's
 //! library, so that the app bundles no SVGs of its own for them.
 //!
-//! A symbol is a constant named after it, such as [`ARROW_BACK`]. Its [`svg`](Symbol::svg) is an
-//! `svg` element that shows it unfilled, and [`filled`](Symbol::filled) one that shows it filled,
-//! which the app sizes and colors as any `svg`, or gives a component that takes an icon. The
-//! element loads the symbol from the app's [`AssetSource`](gpui::AssetSource), so the app gives
-//! [`MaterialSymbols`] to `Application::with_assets`, or calls [`MaterialSymbols::get`] from its own
-//! source's `load`.
+//! A symbol is a constant named after it, such as [`ARROW_BACK`], or [`SYMBOL_10K`] for a name
+//! that starts with a digit. Its [`svg`](Symbol::svg) is an `svg` element that shows it unfilled,
+//! and [`filled`](Symbol::filled) one that shows it filled, which the app sizes and colors as any
+//! `svg`, or gives a component that takes an icon. The element holds the symbol's SVG document
+//! itself, so the app's [`AssetSource`](gpui::AssetSource) need not serve it, and the app's library
+//! keeps the documents of the symbols that the app uses and no others.
 //!
-//! The symbols are the ones that `symbols.txt` names, which are those that apps use most, in
-//! Material's outlined style at weight 400, grade 0 and an optical size of 24 dp. They come from
-//! Google's [material-design-icons](https://github.com/google/material-design-icons), under the
-//! Apache License 2.0, unchanged. `generate.sh` adds a symbol that is added to `symbols.txt`.
+//! The symbols are all those of Google's
+//! [material-design-icons](https://github.com/google/material-design-icons), under the Apache
+//! License 2.0, unchanged, in Material's outlined style at weight 400, grade 0 and an optical size
+//! of 24 dp. `generate.sh` takes them from the commit that it names.
 //!
 //! A symbol that points a way, such as [`ARROW_BACK`], is not mirrored in a window that is laid out
 //! from right to left unless the app makes its element
@@ -37,5 +37,5 @@
 mod symbol;
 mod symbols;
 
-pub use symbol::{MaterialSymbols, Symbol};
+pub use symbol::Symbol;
 pub use symbols::*;

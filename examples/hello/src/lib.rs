@@ -4,13 +4,13 @@
 use gpui::android::prelude::*;
 use gpui::components::prelude::*;
 use gpui::components::{Button, ButtonSize, Theme};
-use gpui::material_symbols::{MaterialSymbols, SEND};
+use gpui::material_symbols::SEND;
 use gpui::prelude::*;
 use gpui::{App, Application, ReadGlobal, Result, Window, WindowHandle, WindowOptions, div, px};
 
 #[gpui::android::main]
 fn main() {
-	Application::new().with_assets(MaterialSymbols).run(|cx| {
+	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
