@@ -6,7 +6,7 @@ use refineable::Refineable;
 
 use crate::android::{
 	Accessibility, Anchor, Animated, DrivenValue, Edge, InlineImage, ListLayout, NamedValues,
-	NodeBinding, NodeDrag, NodePinch, TextInput, Timing,
+	NodeBinding, NodeDrag, NodePinch, TextInput, TextPaint, Timing, wire_shadows,
 };
 use crate::color::BackgroundTag;
 use crate::image_location::ImageLocation;
@@ -14,9 +14,10 @@ use crate::listeners::Listeners;
 use crate::tab_order::TabPlace;
 use crate::{
 	AbsoluteLength, AlignContent, AlignItems, App, Background, BoxShadow, DefiniteLength, Display,
-	Entity, Fill, FlexDirection, FlexWrap, FontStyle, GridPlacement, Hsla, ImageStyle, Length,
-	ObjectFit, Overflow, Pixels, Position, Rgba, SharedString, Size, Style, StyleRefinement,
-	StyledText, TextAlign, TextRun, TextStyle, Visibility, WhiteSpace, px, transparent_black,
+	Entity, Fill, FlexDirection, FlexWrap, FontStyle, GridPlacement, Hsla, ImageSource, ImageStyle,
+	Length, ObjectFit, Overflow, Pixels, Position, Rgba, SharedString, Size, Style,
+	StyleRefinement, StyledText, TextAlign, TextRun, TextStyle, Visibility, WhiteSpace, px,
+	transparent_black,
 };
 
 /// Geometry in rems does not follow the system font scale. Text sizes do, because they are sent in
@@ -263,6 +264,8 @@ struct TextProps {
 	selectable: bool,
 	/// Where the host loads the images in `runs` from.
 	images: Vec<ImageLocation>,
+	/// Where the host loads the images that the paints in `runs` fill letters with from.
+	paint_images: Vec<ImageLocation>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1599,6 +1602,12 @@ impl TextProps {
 				.iter()
 				.map(|(_, image)| image.source.location())
 				.collect(),
+			paint_images: runs
+				.iter()
+				.flatten()
+				.filter_map(|run| run.paint.as_ref()?.image_source())
+				.map(ImageSource::location)
+				.collect(),
 		};
 		let own = [style.to_run(props.text.len())];
 		props.runs = props.lower_runs(runs.as_deref().unwrap_or(&own), &images);
@@ -1608,7 +1617,7 @@ impl TextProps {
 	/// The parts of `runs`, which are as long as the text together, that are not in the text's
 	/// own style, each with what it has of another, and `images` in the place of the parts of the
 	/// text they take, each at its location in the props. A part of a run that an image takes is not
-	/// sent.
+	/// sent. A run's paint image is at its location in the props.
 	fn lower_runs(
 		&self, runs: &[TextRun], images: &[(Range<usize>, InlineImage)],
 	) -> wire::TextRunsBuf {
@@ -1626,9 +1635,26 @@ impl TextProps {
 			*units
 		};
 		let mut images = images.iter().zip(&self.images).peekable();
+		let mut paint_images = self.paint_images.iter();
 		let mut start = 0;
 		for run in runs {
 			let end = start + run.len;
+			let stops = run.paint.as_ref().map(TextPaint::wire_stops);
+			let paint = run
+				.paint
+				.as_ref()
+				.zip(stops.as_ref())
+				.map(|(paint, stops)| {
+					let source = match paint.image_source() {
+						Some(_) => paint_images
+							.next()
+							.expect("the props keep the location of each paint's image")
+							.uri(),
+						None => "",
+					};
+					paint.to_wire(stops, source)
+				});
+			let shadows = wire_shadows(&run.shadows);
 			let unstyled = wire::TextRun::new(0, 0);
 			let style = wire::TextRun {
 				text_color: other_than(&self.color, rgba(run.color)),
@@ -1641,6 +1667,8 @@ impl TextProps {
 				font_family: other_than(&self.family.as_str(), run.font.family.as_str()),
 				underline: other_than(&self.underline, run.underline.is_some()),
 				strikethrough: other_than(&self.strikethrough, run.strikethrough.is_some()),
+				paint,
+				shadows: shadows.as_records(),
 				..unstyled
 			};
 			let mut from = start;

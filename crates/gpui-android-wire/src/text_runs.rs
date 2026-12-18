@@ -4,6 +4,7 @@ use std::ops::Range;
 use crate::decode_error::DecodeError;
 use crate::reader::Reader;
 use crate::records::{Records, RecordsBuf, records};
+use crate::text_paint::{TextPaint, TextShadows};
 use crate::value::{Rgba, Value, wire_struct};
 
 wire_struct! {
@@ -26,6 +27,10 @@ wire_struct! {
 		/// What is drawn in the place of the run's text, which a run with an image does not
 		/// style.
 		image: Option<InlineImage<'text>>,
+		paint: Option<TextPaint<'text>>,
+		/// The shadows that the run's letters cast, the first over the others, which a text
+		/// does not have of its own.
+		shadows: TextShadows<'text>,
 	}
 }
 
@@ -91,6 +96,8 @@ impl TextRun<'_> {
 			underline: None,
 			strikethrough: None,
 			image: None,
+			paint: None,
+			shadows: TextShadows::NONE,
 		}
 	}
 }

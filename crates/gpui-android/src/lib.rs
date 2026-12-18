@@ -109,7 +109,10 @@
 //!   GPUI's shows nothing. Built for
 //!   `wasm32-unknown-unknown`, as a guest that a native host runs ([`android::wasm`]),
 //!   [`Application::run`] returns once the app has launched, and the tasks of the
-//!   [`BackgroundExecutor`] run on the app's one thread, between its turns.
+//!   [`BackgroundExecutor`] run on the app's one thread, between its turns. [`HighlightStyle`]
+//!   and [`TextRun`] also have a `paint` that fills the letters with a gradient or an image and
+//!   the `shadows` that they cast ([`android::TextPaint`] and [`android::TextShadow`]), which the
+//!   highlights of a [`StyledText`] draw, so a [`HighlightStyle`] is `Clone` but not `Copy`.
 //! - **Absent:** among others, `anchored` and `deferred`, which [overlays](android::overlay) take
 //!   the place of, the `aria_` methods, which [`android::AccessibleElement`] takes the place of,
 //!   `with_spring`, which [`android::Timing::spring`] takes the place of, cached views, task

@@ -375,7 +375,7 @@ fn content(
 			};
 			let mentions = mention::mentions(text, names)
 				.into_iter()
-				.map(|range| (range, highlight));
+				.map(|range| (range, highlight.clone()));
 			corners(div(), place, mine)
 				.px(px(14.))
 				.py(px(10.))

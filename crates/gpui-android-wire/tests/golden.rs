@@ -4,14 +4,15 @@
 use gpui_android_wire::{
 	AccessibilityAction, AlignContent, AlignItems, AnimatedProp, AnimatedValuesBuf, AttachmentId,
 	Axis, Batch, BatchSeq, BatchWriter, Binding, BoxShadow, BoxShadowsBuf, ClickSource, ClipRect,
-	Command, ContentScroll, DecodeError, DecodeErrorKind, DefiniteLength, Display, DisplayListBuf,
-	Drag, DragKind, DrawingGridBuf, DrawingsBuf, Easing, FillRule, FlexWrap, FrameId, FrameLength,
-	FrameLengthsBuf, FrameQuantity, Gradient, GradientKind, GridPlacement, GridStopsBuf, Header,
-	ImageLoad, ImageRect, InlineImage, Interval, Length, LineCap, LineJoin, LinearGradient,
-	LiveRegion, Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, Paint, Pinch,
-	PointerPhase, Position, Prop, PropChange, PropId, Quad, RadialGradient, Repeat, RevealAt, Rgba,
-	Role, RowIndicesBuf, Rows, Segment, Sides, SnapPointsBuf, StopsBuf, Stroke, SystemBarIcons,
-	TextLine, TextRange, TextRangesBuf, TextRun, TextRunsBuf, Timing, TimingKind, Toggled,
+	ColorStop, ColorStopsBuf, Command, ContentScroll, DecodeError, DecodeErrorKind, DefiniteLength,
+	Display, DisplayListBuf, Drag, DragKind, DrawingGridBuf, DrawingsBuf, Easing, FillRule,
+	FlexWrap, FrameId, FrameLength, FrameLengthsBuf, FrameQuantity, Gradient, GradientKind,
+	GridPlacement, GridStopsBuf, Header, ImageLoad, ImageRect, InlineImage, Interval, Length,
+	LineCap, LineJoin, LinearGradient, LiveRegion, Mapping, MappingBuf, NodeId, NodeKind,
+	ObjectFit, Op, OutlineBuf, Paint, Pinch, PointerPhase, Position, Prop, PropChange, PropId,
+	Quad, RadialGradient, Repeat, RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment, Sides,
+	SnapPointsBuf, StopsBuf, Stroke, SystemBarIcons, TextLine, TextPaint, TextPaintKind, TextRange,
+	TextRangesBuf, TextRun, TextRunsBuf, TextShadow, TextShadowsBuf, Timing, TimingKind, Toggled,
 	Transform, Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange,
 	ValueSource, WIRE_VERSION,
 };
@@ -896,7 +897,7 @@ fn the_runs_of_a_text_are_their_number_and_then_each_run_field_by_field() {
 		1, 1, 0, 0, 0, b'm',              // FontFamily = "m"
 		0,
 		1, 1,                             // Strikethrough = true
-		0,
+		0, 0, 0, 0, 0, 0,
 		2, 1, 0, 0, 3, 1, 0, 0,           // from 258 to 259
 		0,
 		1, 0xff, 0x66, 0x55, 0x44,        // TextBackground
@@ -905,7 +906,7 @@ fn the_runs_of_a_text_are_their_number_and_then_each_run_field_by_field() {
 		0,
 		1, 0,                             // Underline = false
 		0,
-		0,
+		0, 0, 0, 0, 0, 0,
 		0, 0,
 	]);
 	let batch = Batch::parse(&bytes).expect("the test wrote a well-formed batch");
@@ -949,6 +950,73 @@ fn the_image_of_a_run_is_its_source_size_scaling_background_and_whether_it_is_an
 		1,                                // in sp
 		1, 0xff, 0x33, 0x22, 0x11,        // on 0x112233ff
 		1,                                // an overlay
+		0, 0, 0, 0, 0,                    // no paint or shadows
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [format!(
+		"SetProps {{ node: NodeId(3), props: [Set(TextRuns([{written:?}]))] }}"
+	)]);
+}
+
+#[test]
+fn the_paint_of_a_run_is_its_kind_place_repeat_stops_and_image_and_a_shadow_a_color_offset_and_blur()
+ {
+	let mut stops = ColorStopsBuf::default();
+	stops.push(&ColorStop {
+		at: 0.,
+		color: Rgba(0x1122_33ff),
+	});
+	stops.push(&ColorStop {
+		at: 1.,
+		color: Rgba(0x4455_66ff),
+	});
+	let mut shadows = TextShadowsBuf::default();
+	shadows.push(&TextShadow {
+		color: Rgba(0x0000_0080),
+		offset_x: 1.,
+		offset_y: 2.,
+		blur: 4.,
+	});
+	let written = TextRun {
+		paint: Some(TextPaint {
+			kind: TextPaintKind::Radial,
+			angle: 90.,
+			center_x: 0.5,
+			center_y: 0.25,
+			radius: 2.,
+			repeat: true,
+			stops: stops.as_records(),
+			source: "i",
+		}),
+		shadows: shadows.as_records(),
+		..TextRun::new(1, 2)
+	};
+	let mut runs = TextRunsBuf::default();
+	runs.push(&written);
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::TextRuns(runs.as_runs()))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		30, 0, 1, 0, 0, 0,
+		1, 0, 0, 0, 2, 0, 0, 0,           // from 1 to 2
+		0, 0, 0, 0, 0, 0, 0, 0,           // no style and no image
+		1, 1,                             // a radial paint
+		0x00, 0x00, 0xb4, 0x42,           // at 90.0 degrees
+		0x00, 0x00, 0x00, 0x3f,           // from 0.5 across
+		0x00, 0x00, 0x80, 0x3e,           // and 0.25 down
+		0x00, 0x00, 0x00, 0x40,           // out to 2.0
+		1,                                // repeated
+		2, 0, 0, 0,                       // through two stops
+		0x00, 0x00, 0x00, 0x00, 0xff, 0x33, 0x22, 0x11,
+		0x00, 0x00, 0x80, 0x3f, 0xff, 0x66, 0x55, 0x44,
+		1, 0, 0, 0, b'i',                 // with an image from "i"
+		1, 0, 0, 0,                       // one shadow
+		0x80, 0x00, 0x00, 0x00,           // of 0x00000080
+		0x00, 0x00, 0x80, 0x3f,           // 1.0 right
+		0x00, 0x00, 0x00, 0x40,           // 2.0 down
+		0x00, 0x00, 0x80, 0x40,           // blurred by 4.0
 		0, 0,
 	]);
 	assert_eq!(debug_ops(&bytes), [format!(
@@ -963,7 +1031,7 @@ fn runs_cut_short_are_rejected() {
 	let ops = [
 		3, 0, 0, 0, 0,
 		30, 0, 2, 0, 0, 0,
-		0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 		1, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1,
 	];
 	assert_eq!(parse_error(HEADER_BYTES, &ops), DecodeError {

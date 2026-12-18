@@ -7,11 +7,11 @@ mod support;
 
 use std::path::Path;
 
-use gpui::android::{InlineImage, StyledExt, StyledTextExt, TestApp};
+use gpui::android::{InlineImage, StyledExt, StyledTextExt, TestApp, TextPaint, TextShadow};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, FontStyle, FontWeight, HighlightStyle, StrikethroughStyle, StyledText, TextStyle,
-	UnderlineStyle, div, font, green, px, red, relative, rems, size,
+	UnderlineStyle, div, font, green, linear_color_stop, point, px, red, relative, rems, size,
 };
 use gpui_android_wire::{self as wire, Batch, Op, Prop, PropChange, Rgba, TextRun};
 
@@ -758,6 +758,173 @@ fn an_inline_image_that_ends_past_its_text_is_refused() {
 #[should_panic(expected = "invalid inline image 0..1")]
 fn an_inline_image_that_ends_inside_a_character_is_refused() {
 	let _ = StyledText::new("\u{e9}").with_inline_images([(0..1, wave())]);
+}
+
+/// A highlight whose letters are filled with `paint`.
+fn painted(paint: TextPaint) -> HighlightStyle {
+	HighlightStyle {
+		paint: Some(paint),
+		..HighlightStyle::default()
+	}
+}
+
+/// From red at the start of a gradient to green at its end.
+fn red_to_green() -> [gpui::LinearColorStop; 2] {
+	[linear_color_stop(red(), 0.), linear_color_stop(green(), 1.)]
+}
+
+/// [`red_to_green`] as a run sends it.
+fn red_to_green_sent() -> wire::ColorStopsBuf {
+	let mut stops = wire::ColorStopsBuf::default();
+	stops.push(&wire::ColorStop { at: 0., color: RED });
+	stops.push(&wire::ColorStop {
+		at: 1.,
+		color: GREEN,
+	});
+	stops
+}
+
+/// A paint of `kind` with no place, stops or image.
+fn paint_sent(kind: wire::TextPaintKind) -> wire::TextPaint<'static> {
+	wire::TextPaint {
+		kind,
+		angle: 0.,
+		center_x: 0.,
+		center_y: 0.,
+		radius: 0.,
+		repeat: false,
+		stops: wire::ColorStops::NONE,
+		source: "",
+	}
+}
+
+#[test]
+fn a_highlight_is_sent_its_paint_and_its_shadows_as_its_run_has_them() {
+	check_runs(
+		|| {
+			let highlight = HighlightStyle {
+				shadows: vec![
+					TextShadow {
+						color: red(),
+						offset: point(px(1.), px(2.)),
+						blur_radius: px(3.),
+					},
+					TextShadow {
+						color: green(),
+						..TextShadow::default()
+					},
+				],
+				..painted(TextPaint::linear_gradient(90., red_to_green()).repeating())
+			};
+			StyledText::new("painted plain")
+				.with_highlights([(0..7, highlight)])
+				.into_any_element()
+		},
+		|runs| {
+			let stops = red_to_green_sent();
+			let mut shadows = wire::TextShadowsBuf::default();
+			shadows.push(&wire::TextShadow {
+				color: RED,
+				offset_x: 1.,
+				offset_y: 2.,
+				blur: 3.,
+			});
+			shadows.push(&wire::TextShadow {
+				color: GREEN,
+				offset_x: 0.,
+				offset_y: 0.,
+				blur: 0.,
+			});
+			assert_eq!(runs, [TextRun {
+				paint: Some(wire::TextPaint {
+					angle: 90.,
+					repeat: true,
+					stops: stops.as_records(),
+					..paint_sent(wire::TextPaintKind::Linear)
+				}),
+				shadows: shadows.as_records(),
+				..TextRun::new(0, 7)
+			}]);
+		},
+	);
+}
+
+#[test]
+fn a_radial_paint_is_sent_its_center_and_radius_and_an_image_paint_where_it_loads_from() {
+	check_runs(
+		|| {
+			let radial = TextPaint::radial_gradient(point(0.25, 0.75), 0.5, red_to_green());
+			let highlights = [
+				(0..3, painted(radial)),
+				(4..7, painted(TextPaint::image(WAVE))),
+				(8..11, painted(TextPaint::image(Path::new("wave.png")))),
+			];
+			StyledText::new("one two six")
+				.with_highlights(highlights)
+				.into_any_element()
+		},
+		|runs| {
+			let stops = red_to_green_sent();
+			assert_eq!(runs, [
+				TextRun {
+					paint: Some(wire::TextPaint {
+						center_x: 0.25,
+						center_y: 0.75,
+						radius: 0.5,
+						stops: stops.as_records(),
+						..paint_sent(wire::TextPaintKind::Radial)
+					}),
+					..TextRun::new(0, 3)
+				},
+				TextRun {
+					paint: Some(wire::TextPaint {
+						source: WAVE,
+						..paint_sent(wire::TextPaintKind::Image)
+					}),
+					..TextRun::new(4, 7)
+				},
+				TextRun {
+					paint: Some(paint_sent(wire::TextPaintKind::Image)),
+					..TextRun::new(8, 11)
+				},
+			]);
+		},
+	);
+}
+
+#[test]
+fn a_paint_over_an_inline_image_is_on_the_text_on_either_side_of_it() {
+	check_runs(
+		|| {
+			StyledText::new("ab :wave: cd")
+				.with_highlights([(0..12, painted(TextPaint::image(WAVE)))])
+				.with_inline_images([(3..9, wave())])
+				.into_any_element()
+		},
+		|runs| {
+			let paint = wire::TextPaint {
+				source: WAVE,
+				..paint_sent(wire::TextPaintKind::Image)
+			};
+			assert_eq!(runs, [
+				TextRun {
+					paint: Some(paint),
+					..TextRun::new(0, 3)
+				},
+				waving(3, 9),
+				TextRun {
+					paint: Some(paint),
+					..TextRun::new(9, 12)
+				},
+			]);
+		},
+	);
+}
+
+#[test]
+#[should_panic(expected = "a text's gradient has at least two stops, not 1")]
+fn a_gradient_of_one_stop_is_refused() {
+	let _ = TextPaint::linear_gradient(0., [linear_color_stop(red(), 0.)]);
 }
 
 #[test]

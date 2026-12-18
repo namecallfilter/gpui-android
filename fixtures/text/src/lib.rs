@@ -1,18 +1,21 @@
 //! Text in each of the styles an app can give it or a part of it, texts with images in the place
 //! of parts of them, and texts that a button gives another style, other words, no words, other
 //! parts or other images. Then a line of more words than fit across a phone is in the middle of the screen,
-//! and last texts with images that are as wide as their ratio makes them, follow the font scale, have a
-//! background or are drawn over the image before them.
+//! then texts with images that are as wide as their ratio makes them, follow the font scale, have a
+//! background or are drawn over the image before them, and last texts whose letters are filled with
+//! a gradient or an image or cast shadows, the last of them on two lines.
 
 use std::ops::Range;
 use std::path::Path;
 
-use gpui::android::{InlineImage, SafeAreaElement, StyledExt, StyledTextExt};
+use gpui::android::{
+	InlineImage, SafeAreaElement, StyledExt, StyledTextExt, TextPaint, TextShadow,
+};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, FontStyle, FontWeight, HighlightStyle, Result, SharedUri,
 	StrikethroughStyle, StyledText, TextStyle, UnderlineStyle, Window, WindowHandle, WindowOptions,
-	div, font, px, red, relative, rgb, size, white, yellow,
+	blue, div, font, green, linear_color_stop, point, px, red, relative, rgb, size, white, yellow,
 };
 
 const PANGRAM: &str = "Sphinx of black quartz";
@@ -81,6 +84,7 @@ impl Render for Text {
 			.child(div().child(if self.restyled { "" } else { "Emptied" }))
 			.child(overhanging())
 			.children(drawn_images())
+			.children(painted())
 	}
 }
 
@@ -266,6 +270,58 @@ fn drawn_images() -> [Div; 4] {
 			(6..10, overlay),
 		])),
 	]
+}
+
+fn painted() -> [Div; 6] {
+	let from_red = || [linear_color_stop(red(), 0.), linear_color_stop(blue(), 1.)];
+	let filled = |paint| HighlightStyle {
+		paint: Some(paint),
+		..HighlightStyle::default()
+	};
+	let shadow = TextShadow {
+		color: red(),
+		offset: point(px(2.), px(2.)),
+		blur_radius: px(0.),
+	};
+	let on_yellow = HighlightStyle {
+		paint: Some(TextPaint::linear_gradient(90., [
+			linear_color_stop(green(), 0.),
+			linear_color_stop(blue(), 1.),
+		])),
+		shadows: vec![shadow],
+		background_color: Some(yellow()),
+		..HighlightStyle::default()
+	};
+	let [linear, radial, image, shadowed, backed] = [
+		filled(TextPaint::linear_gradient(90., from_red())),
+		filled(TextPaint::radial_gradient(point(0.5, 0.5), 0.5, from_red())),
+		filled(TextPaint::image(SharedUri::from(GREEN))),
+		HighlightStyle {
+			shadows: vec![shadow, TextShadow {
+				color: blue(),
+				offset: point(px(-2.), px(-2.)),
+				blur_radius: px(0.),
+			}],
+			..HighlightStyle::default()
+		},
+		on_yellow,
+	]
+	.map(|highlight| {
+		as_wide_as_it_is()
+			.text_size(px(32.))
+			.font_weight(FontWeight::BLACK)
+			.child(highlighted("Painted", 0..7, highlight))
+	});
+	let wrapped = div().w(px(300.)).child(highlighted(
+		"Plain shadowed\nwords",
+		6..20,
+		HighlightStyle {
+			shadows: vec![shadow],
+			background_color: Some(yellow()),
+			..HighlightStyle::default()
+		},
+	));
+	[linear, radial, image, shadowed, backed, wrapped]
 }
 
 fn with_images<const N: usize>(

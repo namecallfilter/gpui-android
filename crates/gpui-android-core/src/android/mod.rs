@@ -4,10 +4,10 @@
 //!   calls to Kotlin, [`AppMethod`] callbacks from Kotlin, [`NativeView`] embeds, `TestApp`
 //!   (with `test-support`), and the [`wasm`] ABI of an app built for `wasm32-unknown-unknown`.
 //! - **Elements & styling:** [`text_input`], [`LiveText`], [`overlay`], [`InlineImage`],
-//!   [`InlineElement`], [`ClippedElement`], [`StyledExt`] (blur, transforms, scrollbar colors),
-//!   [`radial_gradient`], [`AccessibleElement`], [`RippleElement`], [`TouchTargetElement`],
-//!   [`FrameElement`] / [`FrameHandle`], [`MeasuredElement`], and [`SafeAreaElement`] /
-//!   [`KeyboardAvoidingElement`].
+//!   [`InlineElement`], [`TextPaint`] and [`TextShadow`] (of highlights), [`ClippedElement`],
+//!   [`StyledExt`] (blur, transforms, scrollbar colors), [`radial_gradient`],
+//!   [`AccessibleElement`], [`RippleElement`], [`TouchTargetElement`], [`FrameElement`] /
+//!   [`FrameHandle`], [`MeasuredElement`], and [`SafeAreaElement`] / [`KeyboardAvoidingElement`].
 //! - **Motion & gestures:** [`DrivenValue`], [`DrivenElement`], [`driven_canvas`] /
 //!   [`driven_canvas2`], [`TransitionElement`], [`Drag`], [`DragHandleElement`], [`Pinch`],
 //!   [`GestureElement`] (long press and double tap), [`ScrollSnapElement`], [`ScrollHandleExt`],
@@ -81,6 +81,7 @@ mod system_palette;
 #[cfg(feature = "test-support")]
 mod test_app;
 mod text_input;
+mod text_paint;
 mod touch_target;
 mod trace_section;
 mod transition;
@@ -218,6 +219,8 @@ pub use text_input::{
 	AutofillHint, ImeAction, InputType, TextInput, TextInputEvent, TextInputState, text_input,
 };
 pub(crate) use text_input::{InputNode, TextChange, TextReport};
+pub(crate) use text_paint::wire_shadows;
+pub use text_paint::{TextPaint, TextShadow};
 pub use touch_target::TouchTargetElement;
 pub(crate) use trace_section::TraceSection;
 pub(crate) use transition::seal::Transitioned;

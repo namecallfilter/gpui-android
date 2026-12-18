@@ -42,8 +42,10 @@
 //! AnimateValue = token:u32 target:f32 timing
 //! string      = len:u32 utf8:u8*
 //! runs        = count:u32 run*
-//! run         = start:u32 end:u32 option*   one option for each other field of a `TextRun`
+//! run         = start:u32 end:u32 option* count:u32 text_shadow*   one option for each other field of a `TextRun` but its `shadows`
 //! image       = source:string width:option height:f32 font_scaled:bool background:option overlay:bool   the value of a run's `image`
+//! paint       = kind:u8 angle:f32 center_x:f32 center_y:f32 radius:f32 repeat:bool count:u32 (at:f32 color:u32)* source:string   the value of a run's `paint`
+//! text_shadow = color:u32 x:f32 y:f32 blur:f32   one of a run's `shadows`
 //! shadows     = count:u32 shadow*
 //! shadow      = color:u32 x:f32 y:f32 blur:f32 spread:f32
 //! gradient    = kind:u8 angle:f32 center_x:f32 center_y:f32 radius:f32 start:f32 color:u32 end:f32 color:u32
@@ -120,6 +122,7 @@ mod records;
 mod rows;
 mod sides;
 mod system_bar_icons;
+mod text_paint;
 mod text_runs;
 mod timing;
 mod transition;
@@ -158,6 +161,10 @@ pub use records::{Records, RecordsBuf};
 pub use rows::{RowIndices, RowIndicesBuf, Rows};
 pub use sides::Sides;
 pub use system_bar_icons::SystemBarIcons;
+pub use text_paint::{
+	ColorStop, ColorStops, ColorStopsBuf, TextPaint, TextPaintKind, TextShadow, TextShadows,
+	TextShadowsBuf,
+};
 pub use text_runs::{
 	InlineImage, TextRange, TextRanges, TextRangesBuf, TextRun, TextRuns, TextRunsBuf,
 };

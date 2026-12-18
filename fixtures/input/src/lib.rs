@@ -172,7 +172,7 @@ fn mentions(text: &str) -> Vec<(Range<usize>, HighlightStyle)> {
 	for word in text.split_inclusive(char::is_whitespace) {
 		let name = word.trim_end();
 		if name.len() > 1 && name.starts_with('@') {
-			mentions.push((start..start + name.len(), mention));
+			mentions.push((start..start + name.len(), mention.clone()));
 		}
 		start += word.len();
 	}
