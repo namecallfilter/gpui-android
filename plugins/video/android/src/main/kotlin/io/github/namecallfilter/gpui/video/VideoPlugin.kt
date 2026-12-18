@@ -62,8 +62,11 @@ class VideoPlugin : GpuiPlugin {
 		val dataSources = dataSourceFactory?.invoke(media)
 		dataSources?.let { builder.setMediaSourceFactory(DefaultMediaSourceFactory(it)) }
 		arguments.optJSONObject("buffering")?.let { builder.setLoadControl(loadControl(it)) }
+		val background = arguments.optJSONObject("background")
 		val player = builder.build().apply {
-			val item = MediaItem.fromUri(media.uri)
+			val item = MediaItem.Builder().setUri(media.uri)
+				.apply { background?.let { setMediaMetadata(AudioPlaybackService.nowPlaying(it)) } }
+				.build()
 			if (Util.inferContentType(Uri.parse(media.uri)) == C.CONTENT_TYPE_HLS) {
 				val schemes = arguments.getJSONArray("id3_emsg_schemes")
 				val hls = HlsMediaSource.Factory(dataSources ?: DefaultDataSource.Factory(context))
@@ -81,18 +84,20 @@ class VideoPlugin : GpuiPlugin {
 		}
 		Players.opened(media.playerId, OpenPlayer(player, selector))
 		try {
-			emitAll(
-				callbackFlow {
-					val listener = object : Player.Listener {
-						override fun onEvents(player: Player, events: Player.Events) {
-							trySend(playback(player))
+			background?.let { AudioPlaybackService.Background(context, player, media.playerId) }.use {
+				emitAll(
+					callbackFlow {
+						val listener = object : Player.Listener {
+							override fun onEvents(player: Player, events: Player.Events) {
+								trySend(playback(player))
+							}
 						}
-					}
-					player.addListener(listener)
-					trySend(playback(player))
-					awaitClose { player.removeListener(listener) }
-				}.conflate(),
-			)
+						player.addListener(listener)
+						trySend(playback(player))
+						awaitClose { player.removeListener(listener) }
+					}.conflate(),
+				)
+			}
 		} finally {
 			Players.closed(media.playerId)
 			player.release()

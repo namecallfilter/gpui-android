@@ -29,6 +29,33 @@
 //!
 //! A player takes Android's audio focus and pauses as headphones are unplugged, as [`Audio`] says,
 //! and [`decoders`] asks which of the phone's decoders play a type of media.
+//!
+//! # Playing in the background
+//!
+//! A player whose [`Media::background`] is set plays on as the user leaves the app, from the
+//! plugin's `AudioPlaybackService`: a foreground service while the player plays, with Media3's
+//! media notification of it. An app that opens such a player declares the service in its
+//! `AndroidManifest.xml`, with the permissions of a foreground service that plays media. The
+//! plugin's own manifest leaves them out, as Google Play asks each app that has them why.
+//!
+//! ```xml
+//! <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+//! 	<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+//! 	<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+//! 	<application>
+//! 		<service
+//! 			android:name="io.github.namecallfilter.gpui.video.AudioPlaybackService"
+//! 			android:exported="false"
+//! 			android:foregroundServiceType="mediaPlayback">
+//! 			<intent-filter>
+//! 				<action android:name="androidx.media3.session.MediaSessionService" />
+//! 			</intent-filter>
+//! 		</service>
+//! 	</application>
+//! </manifest>
+//! ```
+//!
+//! In an app without it, the stream that [`Player::open`] returns for such a player fails.
 
 use std::fmt::{self, Debug, Formatter};
 use std::time::Duration;
@@ -73,6 +100,18 @@ pub struct Media<'a> {
 	/// `https://aomedia.org/emsg/ID3` and `https://developer.apple.com/streaming/emsg-id3`, which
 	/// need no naming. The ID3 tags of MPEG-TS segments need none either.
 	pub id3_emsg_schemes: &'a [&'a str],
+	/// What Android's media controls show of the video, for a player that plays on in the
+	/// background as the [crate's documentation](crate#playing-in-the-background) says, or `None`
+	/// for one that plays only while Android keeps the app running.
+	///
+	/// The buttons of the player's notification, of the lock screen and of headphones control it,
+	/// and its [`Playback`] tells the app what they did. While no view shows the player, it still
+	/// decodes the video, which [`Player::select_video`] with [`VideoSelection::Off`] stops.
+	///
+	/// From Android 12 an app starts a foreground service only while the user sees it, so the app
+	/// opens such a player then: one that it opens in the background, such as for the next episode
+	/// once the last has ended, plays without the service, for as long as Android keeps the app.
+	pub background: Option<Background<'a>>,
 }
 
 impl<'a> Media<'a> {
@@ -90,6 +129,7 @@ impl<'a> Media<'a> {
 			},
 			buffering: None,
 			id3_emsg_schemes: &[],
+			background: None,
 		}
 	}
 }
@@ -103,6 +143,7 @@ impl Debug for Media<'_> {
 			audio,
 			buffering,
 			id3_emsg_schemes,
+			background,
 		} = self;
 		f.debug_struct("Media")
 			.field("uri", &"[redacted]")
@@ -111,6 +152,7 @@ impl Debug for Media<'_> {
 			.field("audio", audio)
 			.field("buffering", buffering)
 			.field("id3_emsg_schemes", id3_emsg_schemes)
+			.field("background", background)
 			.finish()
 	}
 }
@@ -127,6 +169,16 @@ pub struct Audio {
 	/// Whether the player pauses as its sound is about to come out of the phone's speaker, as the
 	/// headphones that it plays in are unplugged or disconnect.
 	pub pause_when_noisy: bool,
+}
+
+/// What Android's media controls, such as its media notification and the lock screen, show of a
+/// player that plays on in the background, as [`Media::background`] has it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+pub struct Background<'a> {
+	/// The title of what plays.
+	pub title: &'a str,
+	/// Who made what plays, which Android shows under the title.
+	pub artist: &'a str,
 }
 
 /// How much of a video a player loads ahead of where it plays.

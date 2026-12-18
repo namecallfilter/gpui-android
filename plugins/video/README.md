@@ -21,6 +21,29 @@ dependencies {
 }
 ```
 
+## Background playback
+
+A player opened with `Media::background` plays on after the user leaves the app. It runs in the plugin's `AudioPlaybackService`, a foreground service with Media3's media notification. The plugin's manifest leaves the service out, because Google Play asks every app that declares a media foreground service to justify it. An app that uses background playback declares the service itself in `app/src/main/AndroidManifest.xml`:
+
+```xml
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <application>
+        <service
+            android:name="io.github.namecallfilter.gpui.video.AudioPlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>
+```
+
+The service runs in the foreground while a background player plays. It stops when the last background player closes. If the service is not declared, opening a background player fails its playback stream.
+
 ## Documentation
 
 - [API documentation](https://docs.rs/gpui-android-video)

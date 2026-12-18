@@ -15,6 +15,9 @@ android {
 	lint {
 		checkOnly += "NewApi"
 	}
+
+	// The tests read the strings and icons of Media3's media notification.
+	testOptions.unitTests.isIncludeAndroidResources = true
 }
 
 androidComponents.onVariants { variant ->
@@ -37,6 +40,7 @@ dependencies {
 	implementation(project(":host"))
 	api("androidx.media3:media3-exoplayer:1.11.1")
 	api("androidx.media3:media3-ui:1.11.1")
+	api("androidx.media3:media3-session:1.11.1")
 	implementation("androidx.media3:media3-exoplayer-hls:1.11.1")
 	testImplementation("androidx.media3:media3-test-utils-robolectric:1.11.1")
 	testImplementation("junit:junit:4.13.2")
