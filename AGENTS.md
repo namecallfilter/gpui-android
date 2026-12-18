@@ -61,8 +61,8 @@ cd android && ./gradlew :fixtures:connectedAndroidTest -Pabis=x86_64
 - Default to small (~100–400 LOC), independent PRs off `master` in parallel worktrees.
 - Never use branch prefixes (e.g., use `fix-focus-leak`, not `fix/focus-leak`). Use conventional commits and never add AI attribution (`Generated with ...`, `Co-Authored-By`, etc.).
 - Give every PR a conventional title, and fill out every section of `.github/pull_request_template.md` in its body with one Risk Tier box checked. `gh pr create --body` does not apply the template and no CI check catches a missing section, so check the PR yourself after you open it.
-- Only stack PRs (max 2–3 deep) when PR #2 strictly depends on PR #1. Add `Depends-On: #<pr>` to the dependent PR body so the merge queue enforces bottom-up merge order.
-- Merging uses the in-repo merge queue (`.github/workflows/merge-queue.yml` + `.github/scripts/merge_queue.py`) triggered by GitHub native Auto-Merge: once review has converged, click **Enable auto-merge** or run `gh pr merge <pr> --auto --merge` to enter the queue; disable auto-merge (`gh pr merge <pr> --disable-auto`) to dequeue. The queue waits for PR CI without polling, fast-paths PRs already up to date with `master`, batches up to 5 PRs with parallel `rust`/`host` checks and automatic bisection on failure, retargets stacked PRs before branch deletion, and closes linked issues.
+- Only stack PRs (max 2–3 deep) when PR #2 strictly depends on PR #1. Base PR #2 on PR #1's branch and add `Stacked on #<pr>` to its body. Enable its auto-merge only after PR #1 has merged and GitHub has retargeted it to `master`: no check is required on another base branch, so auto-merge would merge it into PR #1's branch at once.
+- Merging uses GitHub native Auto-Merge: once review has converged, click **Enable auto-merge** or run `gh pr merge <pr> --auto --merge`, and GitHub merges the PR when the `master` ruleset's required checks, `rust` and `host`, pass. `gh pr merge <pr> --disable-auto` cancels it.
 
 ## CI Emulator Discipline
 
