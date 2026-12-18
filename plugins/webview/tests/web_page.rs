@@ -7,9 +7,10 @@ use std::fmt::Debug;
 
 use gpui::android::{HostError, HostEvent, HostRequest, RequestId, TestApp};
 use gpui::prelude::*;
-use gpui::{App, Window, WindowOptions};
+use gpui::{App, Window, WindowOptions, rgb};
 use gpui_android_webview::{
-	Cookies, PageEvent, UrlRule, WebPage, WebPageOptions, clear_browsing_data, cookies, set_cookie,
+	Cookies, PageEvent, PageTheme, UrlRule, WebPage, WebPageOptions, clear_browsing_data, cookies,
+	set_cookie,
 };
 use gpui_android_wire::{Batch, Op, Prop, PropChange};
 use serde_json::{Value, json};
@@ -68,6 +69,8 @@ fn a_page_is_opened_as_its_options_say_and_closed_as_the_app_drops_its_events() 
 				UrlRule::Prefix("myapp:"),
 			],
 			observe_requests: &[UrlRule::Contains("/api/")],
+			theme: PageTheme::Dark,
+			background_color: Some(rgb(0x11_22_33).into()),
 		})
 	});
 	assert_eq!(asked(&mut app), [(
@@ -80,6 +83,8 @@ fn a_page_is_opened_as_its_options_say_and_closed_as_the_app_drops_its_events() 
 			"dom_storage": true,
 			"block_urls": [{"endpoint": "https://example.com/callback"}, {"prefix": "myapp:"}],
 			"observe_requests": [{"contains": "/api/"}],
+			"theme": "dark",
+			"background_color": "#112233ff",
 		})
 	)]);
 
@@ -91,7 +96,7 @@ fn a_page_is_opened_as_its_options_say_and_closed_as_the_app_drops_its_events() 
 }
 
 #[test]
-fn a_page_has_no_dom_storage_and_no_rules_unless_the_app_says_so() {
+fn a_page_has_no_dom_storage_rules_or_background_and_follows_the_system_unless_the_app_says_so() {
 	let mut app = TestApp::new();
 	let _page = app.update(|cx| {
 		WebPage::open(cx, &WebPageOptions {
@@ -109,6 +114,8 @@ fn a_page_has_no_dom_storage_and_no_rules_unless_the_app_says_so() {
 			"dom_storage": false,
 			"block_urls": [],
 			"observe_requests": [],
+			"theme": "system",
+			"background_color": null,
 		})
 	);
 }
@@ -219,11 +226,15 @@ fn each_page_names_itself_in_its_methods() {
 	);
 	assert_eq!(
 		answer(&mut app, "null", |cx| page.go_back(cx)),
-		("go_back", on_page.clone(), none)
+		("go_back", on_page.clone(), none.clone())
 	);
 	assert_eq!(
 		answer(&mut app, "true", |cx| page.can_go_back(cx)),
 		("can_go_back", on_page, Ok(true))
+	);
+	assert_eq!(
+		answer(&mut app, "null", |cx| page.set_theme(cx, PageTheme::Light)),
+		("set_theme", json!({"page": 2, "theme": "light"}), none)
 	);
 }
 
@@ -340,10 +351,13 @@ fn nothing_secret_is_in_the_debug_of_a_value() {
 			dom_storage: true,
 			block_urls: &rules,
 			observe_requests: &rules,
+			theme: PageTheme::Dark,
+			background_color: None,
 		},
 		"WebPageOptions { url: [redacted], user_agent: Some([redacted]), dom_storage: true, \
 		 block_urls: [Endpoint([redacted]), Prefix([redacted]), Contains([redacted])], \
-		 observe_requests: [Endpoint([redacted]), Prefix([redacted]), Contains([redacted])] }",
+		 observe_requests: [Endpoint([redacted]), Prefix([redacted]), Contains([redacted])], \
+		 theme: Dark, background_color: None }",
 	);
 
 	for (event, shown) in [

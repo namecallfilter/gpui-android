@@ -64,6 +64,7 @@ impl Pages {
 			dom_storage: true,
 			block_urls: &[UrlRule::Endpoint(CALLBACK)],
 			observe_requests: &[UrlRule::Prefix(API)],
+			..WebPageOptions::default()
 		});
 		let events = cx.spawn(async move |pages, cx| {
 			while let Some(event) = events.next().await {

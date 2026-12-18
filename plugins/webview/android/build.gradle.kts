@@ -15,6 +15,9 @@ android {
 	lint {
 		checkOnly += "NewApi"
 	}
+
+	// The tests read the styles that a page's theme lays over its context's.
+	testOptions.unitTests.isIncludeAndroidResources = true
 }
 
 mavenPublishing {
