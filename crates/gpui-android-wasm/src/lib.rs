@@ -29,10 +29,21 @@
 //!
 //! A debuggable app loads in its place the module at `files/gpui/dev.wasm` in its data directory,
 //! if it was written there after the app was installed, and loads each module that is written
-//! there from then on, once the file is closed or moved there, as `adb` can for a debuggable app:
+//! there from then on, once the file is closed or moved there. `gpui-android dev` builds the app's
+//! module each time a file of its Cargo workspace changes and writes it there, for the app whose
+//! application ID its Gradle build files give or `--app-id` names. It builds with the release
+//! profile, as the interpreter runs a debug build of the engine slowly, unless `--profile` names
+//! another:
 //!
 //! ```sh
-//! adb push target/wasm32-unknown-unknown/debug/my_app.wasm /data/local/tmp/my_app.wasm
+//! # In a checkout of gpui-android, with the app installed on the connected device
+//! cargo run -p gpui-android-cli -- dev --manifest-path ../my-app/Cargo.toml
+//! ```
+//!
+//! It writes each build with `adb`, as these commands do:
+//!
+//! ```sh
+//! adb push target/wasm32-unknown-unknown/release/my_app.wasm /data/local/tmp/my_app.wasm
 //! adb shell run-as com.example.app sh -c 'mkdir -p files/gpui &&
 //!     cp /data/local/tmp/my_app.wasm files/gpui/dev.wasm.part &&
 //!     mv files/gpui/dev.wasm.part files/gpui/dev.wasm'
