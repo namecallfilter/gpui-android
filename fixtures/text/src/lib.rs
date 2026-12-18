@@ -3,7 +3,7 @@
 //! parts or other images. Then a line of more words than fit across a phone is in the middle of the screen,
 //! then texts with images that are as wide as their ratio makes them, follow the font scale, have a
 //! background or are drawn over the image before them, and last texts whose letters are filled with
-//! a gradient or an image or cast shadows, the last of them on two lines.
+//! a gradient or an image or cast shadows, the last of them on two centered lines.
 
 use std::ops::Range;
 use std::path::Path;
@@ -312,7 +312,7 @@ fn painted() -> [Div; 6] {
 			.font_weight(FontWeight::BLACK)
 			.child(highlighted("Painted", 0..7, highlight))
 	});
-	let wrapped = div().w(px(300.)).child(highlighted(
+	let wrapped = div().w(px(300.)).text_center().child(highlighted(
 		"Plain shadowed\nwords",
 		6..20,
 		HighlightStyle {
