@@ -145,8 +145,11 @@ pub trait ListElement: Sealed {
 	/// move an item that can be dragged a place to where it could be dragged. Such a move calls
 	/// `listener` as a drag does, and the list moves the item once the app has handled the call. A
 	/// move that the app changes the list's items or asks it to scroll before it hears of is not
-	/// made. The host offers the moves on the item's root element if services focus that, as they
-	/// do one that is clickable, and on the slot that the list shows the item in otherwise.
+	/// made. The host offers the moves on the slot that the list shows the item in, which services
+	/// focus when nothing in the item takes their focus with all its text, and on the item's root
+	/// element if it is clickable or has [accessibility](crate::android::AccessibleElement)
+	/// props, as services focus such a root instead. Services are offered no moves on an item
+	/// whose text is all in another element that they focus.
 	///
 	/// # Panics
 	///
