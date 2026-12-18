@@ -44,7 +44,7 @@ Depend on `gpui-android` as `gpui` in `Cargo.toml` (so GPUI imports and macros r
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-gpui = { package = "gpui-android", version = "0.4", features = ["components"] }
+gpui = { package = "gpui-android", version = "0.5", features = ["components"] }
 ```
 
 In your Android build, enable `mavenCentral()` in `settings.gradle.kts` (including under `pluginManagement` so Gradle
@@ -65,7 +65,7 @@ pluginManagement {
 ```kotlin
 // build.gradle.kts
 plugins {
-    id("io.github.namecallfilter.gpui") version "0.4.2" apply false
+    id("io.github.namecallfilter.gpui") version "0.5.0" apply false
 }
 ```
 
@@ -81,7 +81,7 @@ gpui {
 }
 
 dependencies {
-    implementation("io.github.namecallfilter.gpui:host:0.4.2")
+    implementation("io.github.namecallfilter.gpui:host:0.5.0")
 }
 ```
 
