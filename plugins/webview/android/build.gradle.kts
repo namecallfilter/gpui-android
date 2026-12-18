@@ -33,4 +33,5 @@ dependencies {
 	testImplementation("junit:junit:4.13.2")
 	// Android's own `org.json` only throws in the tests that run on the build machine.
 	testImplementation("org.json:json:20250517")
+	testImplementation("org.robolectric:robolectric:4.18.1")
 }
