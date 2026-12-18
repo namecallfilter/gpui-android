@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui.examples
 
 import android.view.Choreographer
 import android.view.View
+import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -112,7 +113,7 @@ class ListTest {
 
 			scenario.recreate()
 
-			val after = texts(scenario, { rowsShown(it) && !list(it).isLayoutRequested }) { it.size > 3 }.rows
+			val after = texts(scenario, { rowsShown(it) && !list(it).isLayoutRequested }) { it.size > 4 }.rows
 			assertEquals(before, after)
 		}
 	}
@@ -158,6 +159,43 @@ class ListTest {
 		}
 	}
 
+	@Test
+	fun aGlideTakesTheListFromFarDownBackToItsTopAFrameAtATime() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			farDown(scenario)
+			withAnimators(scenario) {
+				val frames = frames(::scrolled) { click(it, "Top") }
+
+				assertEquals("the list glides to its top, through $frames", 0, frames.last())
+				assertTrue("the list never turns back, through $frames", frames.zipWithNext().all { (from, to) -> to <= from })
+				assertTrue("the list passes through more than a jump would, through $frames", frames.count { it in 1 until frames.first() } >= 3)
+			}
+			assertEquals("Row 0", shown(scenario) { true }.rows.first().text)
+		}
+	}
+
+	@Test
+	fun whileAnimationsAreOffAGlideToTheTopJumpsThere() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			farDown(scenario)
+			withAnimators(scenario, durationScale = 0) {
+				val far = onActivity(scenario, ::scrolled)
+				val frames = frames(::scrolled) { click(it, "Top") }
+
+				assertEquals("the list is at its top, through $frames", 0, frames.last())
+				assertTrue("the list jumps, through $frames", frames.all { it == far || it == 0 })
+			}
+		}
+	}
+
+	private fun farDown(scenario: ActivityScenario<GpuiActivity>) {
+		started(scenario)
+		scenario.onActivity { list(it).scrollBy(0, 20_000) }
+		shown(scenario) { it.rows.first().text != "Row 0" }
+	}
+
+	private fun scrolled(activity: GpuiActivity) = (list(activity) as RecyclerView).computeVerticalScrollOffset()
+
 	private fun whenNewListIsLaidOut(old: GpuiActivity, act: (GpuiActivity) -> Unit) {
 		Choreographer.getInstance().postFrameCallback(object : Choreographer.FrameCallback {
 			override fun doFrame(frameTimeNanos: Long) {
@@ -171,15 +209,15 @@ class ListTest {
 		})
 	}
 
-	private val List<Text>.rows: List<Text> get() = drop(3)
+	private val List<Text>.rows: List<Text> get() = drop(4)
 
 	private fun started(scenario: ActivityScenario<GpuiActivity>): List<Text> {
-		val start = texts(scenario) { it.size >= 3 }
+		val start = texts(scenario) { it.size >= 4 }
 		if (start[1].text != "Show 5 rows") tap(start[1])
 		scenario.onActivity { list(it).scrollBy(0, -3_000_000) }
 		return shown(scenario) { it[1].text == "Show 5 rows" && it.rows.first().text == "Row 0" }
 	}
 
 	private fun shown(scenario: ActivityScenario<GpuiActivity>, ready: (List<Text>) -> Boolean): List<Text> =
-		texts(scenario, { rowsShown(it) && atRest(it) }) { it.size > 3 && ready(it) }
+		texts(scenario, { rowsShown(it) && atRest(it) }) { it.size > 4 && ready(it) }
 }

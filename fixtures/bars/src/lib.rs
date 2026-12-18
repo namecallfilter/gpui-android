@@ -5,7 +5,9 @@
 use std::thread;
 use std::time::Duration;
 
-use gpui::android::{Bound, DrivenElement, DrivenValue, ListElement, SafeAreaElement};
+use gpui::android::{
+	Bound, DrivenElement, DrivenValue, ListElement, ListStateExt, SafeAreaElement,
+};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Axis, Div, Entity, ListAlignment, ListOffset, ListState, Result,
@@ -99,47 +101,7 @@ impl Render for Bars {
 			.child(format!(
 				"Scrolled: {scrolled:.0}, bar out: {out:.0}, messages: {count}"
 			))
-			.child(
-				div()
-					.flex()
-					.gap_x(px(24.))
-					.px(px(16.))
-					.child(
-						div()
-							.id("block")
-							.child("Block")
-							.on_click(|_, _, _| thread::sleep(Duration::from_secs(3))),
-					)
-					.child(div().id("top").child("Top").on_click(cx.listener(
-						|bars: &mut Self, _, _, _| {
-							bars.page.set_offset(point(px(0.), px(0.)));
-							bars.notes.set_offset(point(px(0.), px(0.)));
-							bars.messages.scroll_to(ListOffset::default());
-						},
-					)))
-					.child(div().id("end").child("End").on_click(cx.listener(
-						|bars: &mut Self, _, _, _| {
-							bars.notes
-								.set_offset(point(px(0.), px(-f32::from(NOTES) * LINE)));
-						},
-					)))
-					.child(div().id("message").child("Message").on_click(cx.listener(
-						|bars: &mut Self, _, _, _| {
-							bars.count += 1;
-							bars.messages.splice(0..0, 1);
-						},
-					)))
-					.child(clear(count, cx))
-					.child(
-						div()
-							.id("track")
-							.child(if self.tracked { "Untrack" } else { "Track" })
-							.on_click(cx.listener(|bars: &mut Self, _, _, cx| {
-								bars.tracked = !bars.tracked;
-								cx.notify();
-							})),
-					),
-			)
+			.child(buttons(self.tracked, count, cx))
 			.child(
 				div()
 					.relative()
@@ -148,6 +110,59 @@ impl Render for Bars {
 					.child(bar("Bar").bottom_0().bind(&self.bar, slide())),
 			)
 	}
+}
+
+fn buttons(tracked: bool, count: usize, cx: &mut Context<Bars>) -> Div {
+	div()
+		.flex()
+		.gap_x(px(24.))
+		.px(px(16.))
+		.child(
+			div()
+				.id("block")
+				.child("Block")
+				.on_click(|_, _, _| thread::sleep(Duration::from_secs(3))),
+		)
+		.child(
+			div()
+				.id("top")
+				.child("Top")
+				.on_click(cx.listener(|bars: &mut Bars, _, _, _| {
+					bars.page.set_offset(point(px(0.), px(0.)));
+					bars.notes.set_offset(point(px(0.), px(0.)));
+					bars.messages.scroll_to(ListOffset::default());
+				})),
+		)
+		.child(div().id("glide").child("Glide").on_click(cx.listener(
+			|bars: &mut Bars, _, _, _| {
+				bars.messages.animate_scroll_to(ListOffset::default());
+			},
+		)))
+		.child(
+			div()
+				.id("end")
+				.child("End")
+				.on_click(cx.listener(|bars: &mut Bars, _, _, _| {
+					bars.notes
+						.set_offset(point(px(0.), px(-f32::from(NOTES) * LINE)));
+				})),
+		)
+		.child(div().id("message").child("Message").on_click(cx.listener(
+			|bars: &mut Bars, _, _, _| {
+				bars.count += 1;
+				bars.messages.splice(0..0, 1);
+			},
+		)))
+		.child(clear(count, cx))
+		.child(
+			div()
+				.id("track")
+				.child(if tracked { "Untrack" } else { "Track" })
+				.on_click(cx.listener(|bars: &mut Bars, _, _, cx| {
+					bars.tracked = !bars.tracked;
+					cx.notify();
+				})),
+		)
 }
 
 fn clear(count: usize, cx: &mut Context<Bars>) -> Stateful<Div> {

@@ -138,6 +138,14 @@ impl BatchWriter {
 		offset.write(&mut self.bytes);
 	}
 
+	pub fn list_animate_scroll_to(&mut self, node: NodeId, version: u32, row: u32, offset: f32) {
+		self.op(OpCode::ListAnimateScrollTo, node.0);
+		for field in [version, row] {
+			self.bytes.extend_from_slice(&field.to_le_bytes());
+		}
+		offset.write(&mut self.bytes);
+	}
+
 	pub fn list_scroll_to_start(&mut self, node: NodeId, version: u32) {
 		self.op(OpCode::ListScrollToStart, node.0);
 		self.bytes.extend_from_slice(&version.to_le_bytes());
@@ -152,6 +160,14 @@ impl BatchWriter {
 
 	pub fn list_reveal(&mut self, node: NodeId, version: u32, row: u32, at: RevealAt) {
 		self.op(OpCode::ListReveal, node.0);
+		for field in [version, row] {
+			self.bytes.extend_from_slice(&field.to_le_bytes());
+		}
+		at.write(&mut self.bytes);
+	}
+
+	pub fn list_animate_reveal(&mut self, node: NodeId, version: u32, row: u32, at: RevealAt) {
+		self.op(OpCode::ListAnimateReveal, node.0);
 		for field in [version, row] {
 			self.bytes.extend_from_slice(&field.to_le_bytes());
 		}

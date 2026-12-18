@@ -27,10 +27,12 @@
 //! ListSplice  = version:u32 start:u32 removed:u32 inserted:u32
 //! ListRows    = start:u32 count:u32 row:u32*
 //! ListScrollTo = version:u32 row:u32 offset:f32
+//! ListAnimateScrollTo = version:u32 row:u32 offset:f32
 //! ListScrollToStart = version:u32
 //! ListWanted  = start:u32 end:u32
 //! ListReveal  = version:u32 row:u32 at:u8      a `RevealAt` code
 //! ListMove    = version:u32 from:u32 to:u32
+//! ListAnimateReveal = version:u32 row:u32 at:u8   a `RevealAt` code
 //! SetText     = base:u32 forced:bool text:string start:u32 end:u32   the selection
 //! SetSystemBarIcons = status:option navigation:option   each a `SystemBarIcons` code, or none for a bar the app has not set
 //! CreateValue = number:f32 source

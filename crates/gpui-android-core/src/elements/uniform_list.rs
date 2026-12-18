@@ -8,7 +8,9 @@ use std::rc::Rc;
 
 use gpui_android_wire as wire;
 
-use crate::android::{ListElement, ListLayout, RefreshEvent, ReorderEvent};
+use crate::android::{
+	ListElement, ListLayout, RefreshEvent, ReorderEvent, UniformListScrollHandleExt,
+};
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement, RenderRows, RowCount, index, row_count};
 use crate::elements::ScrollRequest;
@@ -102,11 +104,13 @@ pub enum ScrollStrategy {
 	Nearest,
 }
 
-/// The item that a list was last asked to scroll to, and where to place it.
+/// The item that a list was last asked to scroll to, where to place it, and whether to scroll
+/// there a frame at a time.
 #[derive(Clone, Copy, Debug)]
 struct ItemRequest {
 	ix: usize,
 	strategy: ScrollStrategy,
+	animated: bool,
 }
 
 impl UniformListScrollHandle {
@@ -128,7 +132,11 @@ impl UniformListScrollHandle {
 	/// An index past the last item scrolls to the last. A request that no list has taken yet is
 	/// taken by the first that is rendered tracking the handle.
 	pub fn scroll_to_item(&self, ix: usize, strategy: ScrollStrategy) {
-		*self.0.borrow_mut() = Some(ItemRequest { ix, strategy });
+		*self.0.borrow_mut() = Some(ItemRequest {
+			ix,
+			strategy,
+			animated: false,
+		});
 	}
 
 	/// Scroll to the bottom of the list.
@@ -161,7 +169,24 @@ impl ItemRequest {
 		ScrollRequest::Reveal {
 			row: row_count(self.ix.min(index(rows))),
 			at,
+			animated: self.animated,
 		}
+	}
+}
+
+impl Sealed for UniformListScrollHandle {}
+
+impl UniformListScrollHandleExt for UniformListScrollHandle {
+	fn animate_scroll_to_item(&self, ix: usize, strategy: ScrollStrategy) {
+		*self.0.borrow_mut() = Some(ItemRequest {
+			ix,
+			strategy,
+			animated: true,
+		});
+	}
+
+	fn animate_scroll_to_bottom(&self) {
+		self.animate_scroll_to_item(usize::MAX, ScrollStrategy::Bottom);
 	}
 }
 

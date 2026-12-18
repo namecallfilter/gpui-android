@@ -10,7 +10,8 @@
 //!   [`KeyboardAvoidingElement`].
 //! - **Motion & gestures:** [`DrivenValue`], [`DrivenElement`], [`driven_canvas`] /
 //!   [`driven_canvas2`], [`TransitionElement`], [`Drag`], [`Pinch`], [`GestureElement`] (long press
-//!   and double tap), [`ScrollSnapElement`], [`ScrollHandleExt`], and [`BackHandlingElement`].
+//!   and double tap), [`ScrollSnapElement`], [`ScrollHandleExt`], [`ListStateExt`] and
+//!   [`UniformListScrollHandleExt`] (animated scrolls), and [`BackHandlingElement`].
 //! - **Android platform & services:** [`ContextExt`] (Activity lifecycle), [`Environment`],
 //!   [`SystemPalette`], [`SystemBarIcons`], [`ScreenOrientation`], [`HapticFeedback`],
 //!   [`ToastDuration`], [`Intents`] (permissions, pickers, share), [`ContentFiles`],
@@ -165,7 +166,9 @@ pub use intents::{
 pub use keyboard::KeyboardAvoidingElement;
 pub use keys::{KeyClaims, KeyId};
 pub(crate) use list_element::ListLayout;
-pub use list_element::{ListElement, ListStateExt, RefreshEvent, ReorderEvent};
+pub use list_element::{
+	ListElement, ListStateExt, RefreshEvent, ReorderEvent, UniformListScrollHandleExt,
+};
 pub use live_text::LiveText;
 pub(crate) use live_text::TextBinding;
 pub use measured_element::MeasuredElement;

@@ -198,13 +198,16 @@ pub(crate) enum ScrollRequest {
 	/// moves: rows put before the first of a list at its top come into sight. The `ListScrollTo`
 	/// op says which asks a splice moves.
 	Start,
-	To(ScrollTop),
+	/// The top of the row `top.row` `top.offset` above the top of the list, from where it is a
+	/// frame at a time if `animated`.
+	To { top: ScrollTop, animated: bool },
 	/// Bring the row `row` into full sight at `at`, unless it is in full sight already, where the
 	/// host lays it out: the app does not know how long the rows are. A `row` past the last row
-	/// stands for the last.
+	/// stands for the last. From where the list is a frame at a time if `animated`.
 	Reveal {
 		row: u32,
 		at: wire::RevealAt,
+		animated: bool,
 	},
 }
 
@@ -214,10 +217,14 @@ impl ScrollRequest {
 	fn after(self, change: RowChange) -> Self {
 		match self {
 			Self::Start => Self::Start,
-			Self::To(top) => Self::To(top.after(change)),
-			Self::Reveal { row, at } => Self::Reveal {
+			Self::To { top, animated } => Self::To {
+				top: top.after(change),
+				animated,
+			},
+			Self::Reveal { row, at, animated } => Self::Reveal {
 				row: row_after(row, change),
 				at,
+				animated,
 			},
 		}
 	}
@@ -434,6 +441,10 @@ impl ListState {
 	/// until the top of the item is that far above the top of the list or as near that as the
 	/// items go. An offset at an item that the list does not have is the end of the list.
 	pub fn scroll_to(&self, scroll_top: ListOffset) {
+		self.ask_to_scroll_to(scroll_top, /* animated= */ false);
+	}
+
+	fn ask_to_scroll_to(&self, scroll_top: ListOffset, animated: bool) {
 		let mut state = self.0.borrow_mut();
 		let top = if scroll_top.item_ix < state.item_count {
 			ScrollTop {
@@ -448,7 +459,7 @@ impl ListState {
 		};
 		state.scroll_top = Some(top);
 		state.reveal = None;
-		state.each_list(|changes| changes.scroll = Some(ScrollRequest::To(top)));
+		state.each_list(|changes| changes.scroll = Some(ScrollRequest::To { top, animated }));
 	}
 
 	/// Scroll the list to the very end (past the last item).
@@ -469,10 +480,14 @@ impl ListState {
 	/// [`logical_scroll_top`](Self::logical_scroll_top) says where the list was until the host
 	/// tells where that took it.
 	pub fn scroll_to_reveal_item(&self, ix: usize) {
+		self.ask_to_reveal(ix, /* animated= */ false);
+	}
+
+	fn ask_to_reveal(&self, ix: usize, animated: bool) {
 		let mut state = self.0.borrow_mut();
 		let row = row_count(ix.min(state.item_count));
 		state.reveal = Some(row);
-		state.each_list(|changes| changes.scroll = Some(Self::reveal(row)));
+		state.each_list(|changes| changes.scroll = Some(Self::reveal(row, animated)));
 	}
 
 	/// Get the current scroll offset, in terms of the list's items.
@@ -528,10 +543,11 @@ impl ListState {
 		self.0.borrow().link != *named
 	}
 
-	fn reveal(row: u32) -> ScrollRequest {
+	fn reveal(row: u32, animated: bool) -> ScrollRequest {
 		ScrollRequest::Reveal {
 			row,
 			at: wire::RevealAt::Nearest,
+			animated,
 		}
 	}
 
@@ -545,8 +561,11 @@ impl ListState {
 			rows: Vec::new(),
 			scroll: state
 				.reveal
-				.map(Self::reveal)
-				.or(state.scroll_top.map(ScrollRequest::To)),
+				.map(|row| Self::reveal(row, /* animated= */ false))
+				.or(state.scroll_top.map(|top| ScrollRequest::To {
+					top,
+					animated: false,
+				})),
 		}));
 		state.lists.push(Rc::downgrade(&changes));
 		drop(state);
@@ -586,6 +605,21 @@ impl ListStateExt for ListState {
 				to: row_count(to),
 			});
 		}
+	}
+
+	fn animate_scroll_to(&self, scroll_top: ListOffset) {
+		self.ask_to_scroll_to(scroll_top, /* animated= */ true);
+	}
+
+	fn animate_scroll_to_end(&self) {
+		self.animate_scroll_to(ListOffset {
+			item_ix: self.item_count(),
+			offset_in_item: Pixels::ZERO,
+		});
+	}
+
+	fn animate_scroll_to_reveal_item(&self, ix: usize) {
+		self.ask_to_reveal(ix, /* animated= */ true);
 	}
 }
 

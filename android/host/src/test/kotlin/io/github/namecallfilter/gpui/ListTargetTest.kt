@@ -207,4 +207,22 @@ class ListTargetTest {
 		target.scrolled()
 		assertFalse(target.asking)
 	}
+
+	@Test
+	fun aGlideMovesWithTheRowsThatComeAndGoUntilTheListStartsIt() {
+		val target = ListTarget()
+		target.atStart = false
+		target.scrollTo(10, 3)
+		target.glideTo(ListTarget.Row(40, 12))
+		assertNull("a glide takes the place of a jump", target.next(100))
+
+		target.splice(0, 0, 10)
+		target.moveRow(70, 0)
+		assertEquals(ListTarget.Row(51, 12), target.startGlide())
+		assertNull("the list starts a glide once", target.startGlide())
+
+		target.glideTo(ListTarget.Reveal(40, Wire.RevealAt.CENTER, moving = false))
+		target.scrollTo(10, 3)
+		assertNull("a jump takes the place of a glide", target.startGlide())
+	}
 }

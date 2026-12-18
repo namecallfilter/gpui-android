@@ -11,7 +11,7 @@ use std::{mem, thread};
 use batches::batches;
 use gpui::android::{
 	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, ListElement, NodeId, PointerPhase,
-	TestApp,
+	TestApp, UniformListScrollHandleExt,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -920,6 +920,29 @@ fn a_list_reveals_the_row_that_its_handle_is_asked_to_scroll_to_where_the_strate
 		batches(&mut app),
 		NO_BATCHES,
 		"the list takes what it is asked once"
+	);
+}
+
+#[test]
+fn a_list_glides_to_the_row_that_its_handle_is_asked_to_animate_a_scroll_to() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, texts);
+	let handle = app.update(|cx| feed.read(cx).handle.clone());
+	app.take_batches();
+
+	app.update(|_| handle.animate_scroll_to_item(40, ScrollStrategy::Center));
+	assert_eq!(batches(&mut app), [[
+		"ListAnimateReveal { node: NodeId(1), version: 2, row: 40, at: Center }"
+	]]);
+	app.update(|_| handle.animate_scroll_to_bottom());
+	assert_eq!(batches(&mut app), [[
+		"ListAnimateReveal { node: NodeId(1), version: 3, row: 100, at: End }"
+	]]);
+	app.update(|_| handle.scroll_to_item(40, ScrollStrategy::Center));
+	assert_eq!(
+		batches(&mut app),
+		[["ListReveal { node: NodeId(1), version: 4, row: 40, at: Center }"]],
+		"a later jump jumps"
 	);
 }
 

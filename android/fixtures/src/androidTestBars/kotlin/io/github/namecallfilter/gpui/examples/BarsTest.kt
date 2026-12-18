@@ -8,6 +8,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.widget.NestedScrollView
+import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.runner.lifecycle.ActivityLifecycleCallback
@@ -109,6 +110,22 @@ class BarsTest {
 			texts(scenario) { texts ->
 				val first = texts.filter { it.text.startsWith("Message ") }.minByOrNull { it.bounds.top }
 				first?.text == "Message $count" && texts.any { "bar out: 0," in it.text }
+			}
+		}
+	}
+
+	@Test
+	fun theListsBarComesBackOnlyAsAGlideToTheTopBringsTheListNearerItsTopThanTheBarIsTall() {
+		show { scenario ->
+			scrollListDown(scenario)
+			withAnimators(scenario) {
+				val frames = frames({ Glided(messageList(it).computeVerticalScrollOffset() / density(it), element(it, "Bar").translationY / density(it)) }) {
+					click(it, "Glide")
+				}
+
+				assertEquals("the list glides to its top, through $frames", Glided(0f, 0f), frames.last())
+				assertTrue("the list passes through more than a jump would, through $frames", frames.count { it.offset > 0f && it.offset < frames.first().offset } >= 3)
+				assertTrue("the bar stays out until the list is that near its top, through $frames", frames.all { it.out >= minOf(it.offset, BAR) - 1f })
 			}
 		}
 	}
@@ -358,6 +375,13 @@ class BarsTest {
 		await(scenario, "the notes jump") { drawn.any(jumped) }
 		SystemClock.sleep(QUIET)
 		return onActivity(scenario) { drawn.dropWhile { !jumped(it) } }
+	}
+
+	private data class Glided(val offset: Float, val out: Float)
+
+	private fun messageList(activity: GpuiActivity): RecyclerView {
+		val parent = element(activity, "Bar").parent as ViewGroup
+		return (0 until parent.childCount).map(parent::getChildAt).filterIsInstance<RecyclerView>().single()
 	}
 
 	private fun find(view: View): NestedScrollView? = when (view) {

@@ -1,7 +1,7 @@
 use gpui_android_wire as wire;
 
 use crate::element::seal::Sealed;
-use crate::{App, Pixels, Window};
+use crate::{App, ListOffset, Pixels, ScrollStrategy, Window};
 
 /// What this engine adds to [`list`](crate::list) and [`uniform_list`](crate::uniform_list): which
 /// way the list lays its items out, in how many lanes, how long a blank is that the list shows for
@@ -128,7 +128,8 @@ pub trait ListElement: Sealed {
 	fn on_reorder(self, listener: impl Fn(&ReorderEvent, &mut Window, &mut App) + 'static) -> Self;
 }
 
-/// What this engine adds to [`ListState`](crate::ListState): moving an item.
+/// What this engine adds to [`ListState`](crate::ListState): moving an item, and scrolls that the
+/// host animates.
 pub trait ListStateExt: Sealed {
 	/// Inform the list state that the item at `from` has moved to `to`, and the items between
 	/// them one place toward `from`.
@@ -143,6 +144,50 @@ pub trait ListStateExt: Sealed {
 	///
 	/// Panics if the list has no item at `from` or at `to`.
 	fn move_item(&self, from: usize, to: usize);
+
+	/// Scroll the list to `scroll_top`, as [`scroll_to`](crate::ListState::scroll_to) does, but
+	/// from where it is, a frame at a time, as Android's `RecyclerView` scrolls smoothly.
+	///
+	/// The host starts the scroll with the next update of the screen. A list that is many screens
+	/// away jumps to a few screens short of `scroll_top` first, so a long way takes no longer than
+	/// a short one. [`logical_scroll_top`](crate::ListState::logical_scroll_top) says `scroll_top`
+	/// at once, as it does after `scroll_to`, and then where the host says the list is as it
+	/// moves, and the scroll handler is told of each place the list passes. A touch that goes
+	/// down on the list stops the scroll where it is, as it stops a fling, and so do any other
+	/// scroll, such as a drag or what an accessibility service scrolls, and a later scroll that
+	/// the state asks for. Each splice until then moves `scroll_top` as it moves one that
+	/// `scroll_to` asks for. A list that starts to show the state before the host starts the
+	/// scroll, and a list while the system's settings turn animations off, goes to `scroll_top`
+	/// at once.
+	///
+	/// A [`list_movement`](crate::android::DrivenValue::list_movement) value does not follow the
+	/// scroll, as it does not follow `scroll_to`, and is left no further above the start of its
+	/// range than the list is from its top: a bar that the value slides out comes back as the
+	/// list nears its top.
+	fn animate_scroll_to(&self, scroll_top: ListOffset);
+
+	/// Scroll the list to its very end, as [`scroll_to_end`](crate::ListState::scroll_to_end)
+	/// does, but a frame at a time, as [`animate_scroll_to`](Self::animate_scroll_to) scrolls it.
+	fn animate_scroll_to_end(&self);
+
+	/// Scroll the list until the item `ix` is fully visible, as
+	/// [`scroll_to_reveal_item`](crate::ListState::scroll_to_reveal_item) does, but a frame at a
+	/// time, as [`animate_scroll_to`](Self::animate_scroll_to) scrolls it.
+	fn animate_scroll_to_reveal_item(&self, ix: usize);
+}
+
+/// What this engine adds to [`UniformListScrollHandle`](crate::UniformListScrollHandle): scrolls
+/// that the host animates.
+pub trait UniformListScrollHandleExt: Sealed {
+	/// Scroll the list so that the item `ix` is visible, as
+	/// [`scroll_to_item`](crate::UniformListScrollHandle::scroll_to_item) does, but from where the
+	/// list is, a frame at a time, as [`ListStateExt::animate_scroll_to`] scrolls a list.
+	fn animate_scroll_to_item(&self, ix: usize, strategy: ScrollStrategy);
+
+	/// Scroll to the bottom of the list, as
+	/// [`scroll_to_bottom`](crate::UniformListScrollHandle::scroll_to_bottom) does, but a frame at
+	/// a time, as [`animate_scroll_to_item`](Self::animate_scroll_to_item) scrolls it.
+	fn animate_scroll_to_bottom(&self);
 }
 
 /// What an [`on_refresh`](ListElement::on_refresh) listener is told of a pull that refreshes a

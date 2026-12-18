@@ -1,10 +1,10 @@
 //! A gpui-android app that shows a long list: ten thousand rows, the row that was clicked last, a
-//! button that leaves the list a handful of rows and gives it back the rest, and a button that
-//! brings row [`MIDDLE`] to the middle of the list.
+//! button that leaves the list a handful of rows and gives it back the rest, a button that brings
+//! row [`MIDDLE`] to the middle of the list, and a button that glides the list back to its top.
 
 use std::ops::Range;
 
-use gpui::android::SafeAreaElement;
+use gpui::android::{SafeAreaElement, UniformListScrollHandleExt};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, Result, ScrollStrategy, Stateful, UniformListScrollHandle, Window,
@@ -66,6 +66,10 @@ impl Render for List {
 			list.rows_handle
 				.scroll_to_item(MIDDLE, ScrollStrategy::Center);
 		});
+		let top = cx.listener(|list: &mut Self, _, _, _| {
+			list.rows_handle
+				.animate_scroll_to_item(0, ScrollStrategy::Top);
+		});
 		let rows = cx.processor(|list: &mut Self, rows, _, cx| list.render_rows(rows, cx));
 		div()
 			.flex()
@@ -97,6 +101,15 @@ impl Render for List {
 							.active(|style| style.bg(rgb(0x47_52c4)))
 							.on_click(middle)
 							.child("Middle"),
+					)
+					.child(
+						div()
+							.id("top")
+							.p_4()
+							.bg(rgb(0x58_65f2))
+							.active(|style| style.bg(rgb(0x47_52c4)))
+							.on_click(top)
+							.child("Top"),
 					),
 			)
 			.child(
