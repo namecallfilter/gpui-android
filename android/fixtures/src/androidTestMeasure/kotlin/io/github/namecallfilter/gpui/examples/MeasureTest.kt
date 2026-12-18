@@ -6,7 +6,9 @@ import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -133,6 +135,29 @@ class MeasureTest {
 		}
 	}
 
+	@Test
+	fun theBoxInTheStripSaysWhereItIsDrawnInTheWindowAsAPictureInPictureHintIsMeasured() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val placed = placed(scenario) { true }
+			assertTrue("the box is inside the padded root and the strip, not at $placed", placed.x >= 32f && placed.y > 100f)
+			assertIsPlaceOfView(scenario, placed)
+		}
+	}
+
+	@Test
+	fun theBoxInTheStripSaysItsNewPlaceOnceTheStripScrollsIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val before = placed(scenario) { true }
+			onActivity(scenario) { activity ->
+				val strip = ancestors(element(activity, before.text)).first { it.canScrollVertically(1) }
+				strip.scrollBy(0, (SCROLLED * strip.resources.displayMetrics.density).roundToInt())
+			}
+			val after = placed(scenario) { abs(it.y - (before.y - SCROLLED)) <= TOLERANCE }
+			assertEquals(before.x, after.x, TOLERANCE)
+			assertIsPlaceOfView(scenario, after)
+		}
+	}
+
 	private data class Said(val text: String, val x: Float, val y: Float, val width: Float, val height: Float)
 
 	private fun narrow(scenario: ActivityScenario<GpuiActivity>): Said {
@@ -178,7 +203,18 @@ class MeasureTest {
 	private fun said(scenario: ActivityScenario<GpuiActivity>, ready: (Said) -> Boolean): Said {
 		var said: Said? = null
 		texts(scenario, ::laidOut) { texts ->
-			said = texts.filterNot { it.text.startsWith("Row") }.firstNotNullOfOrNull { parse(it.text) }?.takeIf(ready)
+			said = texts.filterNot { it.text.startsWith("Row") || it.text.startsWith(IN_WINDOW) }
+				.firstNotNullOfOrNull { parse(it.text) }
+				?.takeIf(ready)
+			said != null
+		}
+		return said!!
+	}
+
+	private fun placed(scenario: ActivityScenario<GpuiActivity>, ready: (Said) -> Boolean): Said {
+		var said: Said? = null
+		texts(scenario, ::laidOut) { texts ->
+			said = texts.filter { it.text.startsWith(IN_WINDOW) }.firstNotNullOfOrNull { parse(it.text) }?.takeIf(ready)
 			said != null
 		}
 		return said!!
@@ -202,6 +238,25 @@ class MeasureTest {
 		assertEquals("height of $frame", frame.height / density, said.height, TOLERANCE)
 	}
 
+	// The host puts a picture-in-picture source rect hint at the app's view's place in the Activity's window plus the hint.
+	private fun assertIsPlaceOfView(scenario: ActivityScenario<GpuiActivity>, said: Said) {
+		val (host, view) = onActivity(scenario) {
+			val view = element(it, said.text)
+			val at = inWindow(view)
+			inWindow(ancestors(view).first { ancestor -> ancestor is GpuiView }) to
+				Frame(at[0], at[1], view.width, view.height, view.resources.displayMetrics.density)
+		}
+		val density = view.density
+		assertEquals("x of $view", (view.x - host[0]) / density, said.x, TOLERANCE)
+		assertEquals("y of $view", (view.y - host[1]) / density, said.y, TOLERANCE)
+		assertEquals("width of $view", view.width / density, said.width, TOLERANCE)
+		assertEquals("height of $view", view.height / density, said.height, TOLERANCE)
+	}
+
+	private fun ancestors(view: View): Sequence<View> = generateSequence(view.parent as? View) { it.parent as? View }
+
+	private fun inWindow(view: View): IntArray = IntArray(2).also(view::getLocationInWindow)
+
 	private fun laidOut(activity: GpuiActivity): Boolean = !activity.findViewById<View>(android.R.id.content).isLayoutRequested
 
 	private companion object {
@@ -218,6 +273,8 @@ class MeasureTest {
 		const val BAR_WIDTH = 24
 		val TOLD = Regex("""Frames the box was told of: (\d+)""")
 		const val ROWS = 3
+		const val IN_WINDOW = "In the window: "
+		const val SCROLLED = 10
 		val FRAME = Regex("""([\d.]+) by ([\d.]+) dp at ([\d.]+), ([\d.]+)""")
 
 		const val TOLERANCE = 0.5f

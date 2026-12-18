@@ -7,7 +7,7 @@ use indexmap::IndexMap;
 
 use crate::android::{RefreshEvent, ReorderEvent};
 use crate::focus::Focusable;
-use crate::listeners::{ElementListener, KeyListeners, Listeners};
+use crate::listeners::{ElementListener, KeyListeners, LayoutSpace, Listeners};
 use crate::{KeyContext, WeakFocusHandle};
 
 /// The nodes of one tree that the host reports events on: those with listeners; those that are
@@ -190,14 +190,14 @@ impl EventTargets {
 			.expect("the host reported a dismiss on a node that was not dismissable then")
 	}
 
-	/// The listeners of `node`, whose frame the host reported.
+	/// The listeners of `node`, whose frame in `space` the host reported.
 	///
 	/// # Panics
 	///
-	/// Panics if `node` has no listener for its frame. A host reports the frame only of the nodes
-	/// it was told to, so that is a bug in the host.
-	pub(crate) fn laid_out(&self, node: NodeId) -> &Listeners {
-		self.listeners_with(node, |listeners| !listeners.layout.is_empty())
+	/// Panics if `node` has no listener for its frame in `space`. A host reports the frame only of
+	/// the nodes it was told to, so that is a bug in the host.
+	pub(crate) fn laid_out(&self, node: NodeId, space: LayoutSpace) -> &Listeners {
+		self.listeners_with(node, |listeners| !listeners.layout(space).is_empty())
 			.expect("the host reported the frame of a node that had no listener for it then")
 	}
 
@@ -344,7 +344,9 @@ impl EventTargets {
 		focusables
 	}
 
-	fn listeners_with(&self, node: NodeId, wanted: fn(&Listeners) -> bool) -> Option<&Listeners> {
+	fn listeners_with(
+		&self, node: NodeId, wanted: impl FnOnce(&Listeners) -> bool,
+	) -> Option<&Listeners> {
 		let listeners = &self.0.get(&node)?.target.listeners;
 		wanted(listeners).then_some(listeners)
 	}

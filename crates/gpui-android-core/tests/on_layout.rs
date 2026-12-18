@@ -272,6 +272,80 @@ fn a_frame_of_a_rows_root_reaches_the_listener_of_that_row() {
 	assert_eq!(logged(&mut app, &measured), ["row 1 is 300 wide"]);
 }
 
+/// A box in node 1, 16 dp inside the root, that logs both its frame and where it is in the window.
+fn placed(_: &Measured, cx: &mut Context<Measured>) -> AnyElement {
+	div()
+		.p(px(16.))
+		.child(
+			div()
+				.on_layout(log("frame", cx))
+				.on_layout_in_window(log("window", cx)),
+		)
+		.into_any_element()
+}
+
+#[test]
+fn only_an_element_with_a_window_layout_listener_has_its_place_in_the_window_reported() {
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		let measured = cx.new(|_| Measured {
+			build: placed,
+			log: Vec::new(),
+			width: px(0.),
+		});
+		cx.open_window(WindowOptions::default(), |_, _| measured)
+			.expect("the app has no window yet");
+	});
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(0), kind: Container }",
+		"SetProps { node: NodeId(0), props: [Set(PaddingTop(Dp(16.0))), Set(PaddingRight(Dp(16.0))), \
+		 Set(PaddingBottom(Dp(16.0))), Set(PaddingLeft(Dp(16.0)))] }",
+		"Create { node: NodeId(1), kind: Container }",
+		"SetProps { node: NodeId(1), props: [Set(ReportsLayout(true)), \
+		 Set(ReportsLayoutInWindow(true))] }",
+		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
+		"SetRoot { node: NodeId(0) }",
+	]]);
+}
+
+#[test]
+fn a_place_in_the_window_reaches_only_the_window_listeners_and_a_frame_only_the_others() {
+	let mut app = TestApp::new();
+	let measured = open(&mut app, placed);
+	app.laid_out(NodeId(1), frame(16., 16., 100., 50.));
+	assert_eq!(logged(&mut app, &measured), [
+		"frame at 16, 16 is 100 by 50"
+	]);
+
+	app.laid_out_in_window(NodeId(1), frame(16., 72., 100., 50.));
+	assert_eq!(logged(&mut app, &measured), [
+		"window at 16, 72 is 100 by 50"
+	]);
+}
+
+#[test]
+fn giving_up_the_last_window_layout_listener_stops_only_those_reports() {
+	let mut app = TestApp::new();
+	let measured = open(&mut app, placed);
+	show(&mut app, &measured, |_, cx| {
+		div()
+			.p(px(16.))
+			.child(div().on_layout(log("frame", cx)))
+			.into_any_element()
+	});
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Reset(ReportsLayoutInWindow)] }"
+	]]);
+}
+
+#[test]
+#[should_panic(expected = "a node that had no listener for it")]
+fn a_place_in_the_window_of_a_view_with_only_a_frame_listener_is_a_host_bug() {
+	let mut app = TestApp::new();
+	open(&mut app, says_its_width);
+	app.laid_out_in_window(NodeId(1), frame(0., 0., 10., 10.));
+}
+
 #[test]
 #[should_panic(expected = "a node that had no listener for it")]
 fn a_frame_of_a_view_with_no_layout_listener_is_a_host_bug() {

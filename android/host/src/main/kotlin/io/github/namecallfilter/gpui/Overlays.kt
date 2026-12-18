@@ -198,7 +198,7 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 			val overlay = getChildAt(index) as OverlayView
 			val shown = overlay.content
 			val side = overlay.anchorSide
-			if (side == null || !drawnBounds(overlay.declaredIn!!, anchor) || !childBounds(shown, content)) {
+			if (side == null || !drawnBounds(overlay.declaredIn!!, gpui, anchor) || !childBounds(shown, content)) {
 				shown.translationX = 0f
 				shown.translationY = 0f
 				overlay.resetPivot()
@@ -239,19 +239,6 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 				view.pivotY = overlay.pivotY - shown.translationY - view.top
 			}
 		}
-	}
-
-	private fun drawnBounds(view: View, out: RectF): Boolean {
-		out.set(0f, 0f, view.width.toFloat(), view.height.toFloat())
-		var child = view
-		while (child !== gpui) {
-			val matrix = child.matrix
-			if (!matrix.isIdentity) matrix.mapRect(out)
-			val parent = child.parent as? View ?: return false
-			out.offset((child.left - parent.scrollX).toFloat(), (child.top - parent.scrollY).toFloat())
-			child = parent
-		}
-		return true
 	}
 
 	private fun childBounds(group: ViewGroup, out: RectF): Boolean {
@@ -440,4 +427,21 @@ internal object AnchorPlacement {
 		end <= anchorStart -> end - start
 		else -> (max(anchorStart, start) + min(anchorEnd, end)) / 2 - start
 	}
+}
+
+/**
+ * Writes the rect that [view] is drawn in to [out], in the pixels of [within], one of the views it is in, after every
+ * view between them scrolls it and is transformed. Returns `false` if [view] is not in [within].
+ */
+internal fun drawnBounds(view: View, within: View, out: RectF): Boolean {
+	out.set(0f, 0f, view.width.toFloat(), view.height.toFloat())
+	var child = view
+	while (child !== within) {
+		val matrix = child.matrix
+		if (!matrix.isIdentity) matrix.mapRect(out)
+		val parent = child.parent as? View ?: return false
+		out.offset((child.left - parent.scrollX).toFloat(), (child.top - parent.scrollY).toFloat())
+		child = parent
+	}
+	return true
 }

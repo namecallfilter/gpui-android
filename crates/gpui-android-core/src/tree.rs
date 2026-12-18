@@ -1454,6 +1454,7 @@ impl Commit<'_> {
 			.with_dismissable(!listeners.dismiss_action.is_empty())
 			.with_taps(&listeners, around.long_pressed_with.filter(|_| !occludes))
 			.with_reports_layout(!listeners.layout.is_empty())
+			.with_reports_layout_in_window(!listeners.layout_in_window.is_empty())
 			.with_safe_area_padding(safe_area_padding)
 			.with_touch_target(touch_target)
 			.with_clip_shape(clip_shape)

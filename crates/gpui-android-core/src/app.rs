@@ -42,7 +42,7 @@ use crate::android::{
 use crate::element::index;
 use crate::event_targets::EventTargets;
 use crate::key_dispatch::{self, KeyDispatch, OfferedKey};
-use crate::listeners::ElementListener;
+use crate::listeners::{ElementListener, LayoutSpace};
 use crate::subscription::SubscriberSet;
 use crate::svg_renderer::SvgRenderer;
 use crate::tree::{ListScrolled, Tree};
@@ -1076,25 +1076,25 @@ impl App {
 		.expect("a host has views to dismiss only once the app has opened its window");
 	}
 
-	/// Runs the layout listeners of `node`, which the host laid out in `bounds`, from the first
-	/// added to the last, until one of them stops the propagation.
+	/// Runs the layout listeners of `node` for `space`, which the host laid out in `bounds` there,
+	/// from the first added to the last, until one of them stops the propagation.
 	///
 	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
 	/// was last rendered.
 	///
 	/// # Panics
 	///
-	/// Panics if `node` has no listener for its frame there, which is a bug in the host: it
-	/// reports the frames only of the nodes it was told to.
+	/// Panics if `node` has no listener for its frame in `space` there, which is a bug in the
+	/// host: it reports the frames only of the nodes it was told to.
 	pub(crate) fn laid_out(
-		&mut self, window: WindowId, node: NodeId, bounds: Bounds<Pixels>,
+		&mut self, window: WindowId, node: NodeId, space: LayoutSpace, bounds: Bounds<Pixels>,
 		shown: Option<&EventTargets>,
 	) {
 		self.propagate_event = true;
 		self.with_presentation(window, |presentation, cx| {
 			let (window, rendered) = presentation.window_and_event_targets();
-			let listeners = shown.unwrap_or(rendered).laid_out(node);
-			dispatch(listeners.layout.iter(), &bounds, window, cx);
+			let listeners = shown.unwrap_or(rendered).laid_out(node, space);
+			dispatch(listeners.layout(space).iter(), &bounds, window, cx);
 		})
 		.expect("a host lays views out only once the app has opened its window");
 	}

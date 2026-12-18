@@ -154,6 +154,23 @@ pub enum HostEvent {
 		width: f32,
 		height: f32,
 	},
+	/// The host draws the view of `node` `width` by `height` dp, `x` dp from the start edge and
+	/// `y` dp down from the top of the host's view, after the nodes it is in scroll it and it and
+	/// they are translated, when `seq` was the last batch the host had applied, or 0 if it had
+	/// applied none.
+	///
+	/// A host reports where a node whose `ReportsLayoutInWindow` prop is set is once it lays the
+	/// node out, and again before it draws a frame in which that changed. The app is not told of
+	/// a report that another for the same node follows at once, before it has handled the first.
+	LayoutInWindow {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		node: NodeId,
+		x: f32,
+		y: f32,
+		width: f32,
+		height: f32,
+	},
 	/// The host took back for `node` when `seq` was the last batch the host had applied, or 0 if
 	/// it had applied none: of the nodes whose `BackHandler` prop is set and that are not hidden
 	/// or in a hidden node, the one last in the order that prop gives. `gesture` says that back

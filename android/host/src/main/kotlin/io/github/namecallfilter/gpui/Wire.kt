@@ -250,6 +250,7 @@ internal object Wire {
 		const val LIST_ANIMATED = 624
 		const val LIST_REORDERABLE = 625
 		const val SCROLL_SNAP_OFFSETS = 626
+		const val REPORTS_LAYOUT_IN_WINDOW = 627
 	}
 
 	object LengthTag {
@@ -1398,6 +1399,7 @@ internal object Wire {
 		abstract fun listAnimated(value: Boolean)
 		abstract fun listReorderable(value: Boolean)
 		abstract fun scrollSnapOffsets(value: FloatArray)
+		abstract fun reportsLayoutInWindow(value: Boolean)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -1577,6 +1579,7 @@ internal object Wire {
 				PropId.LIST_ANIMATED -> listAnimated(buffer.get().toInt() != 0)
 				PropId.LIST_REORDERABLE -> listReorderable(buffer.get().toInt() != 0)
 				PropId.SCROLL_SNAP_OFFSETS -> scrollSnapOffsets(FloatArray(buffer.getInt()) { buffer.getFloat() })
+				PropId.REPORTS_LAYOUT_IN_WINDOW -> reportsLayoutInWindow(buffer.get().toInt() != 0)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1759,6 +1762,7 @@ internal object Wire {
 				PropId.LIST_ANIMATED -> listAnimated(false)
 				PropId.LIST_REORDERABLE -> listReorderable(false)
 				PropId.SCROLL_SNAP_OFFSETS -> scrollSnapOffsets(FloatArray(0))
+				PropId.REPORTS_LAYOUT_IN_WINDOW -> reportsLayoutInWindow(false)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1940,6 +1944,7 @@ internal object Wire {
 			listAnimated(false)
 			listReorderable(false)
 			scrollSnapOffsets(FloatArray(0))
+			reportsLayoutInWindow(false)
 		}
 	}
 

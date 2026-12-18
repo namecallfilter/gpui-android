@@ -15,11 +15,11 @@ pub struct PictureInPicture {
 	/// How many times as wide as it is high the small window is, or as near to that as Android
 	/// allows, from 1:2.39 to 2.39:1.
 	pub aspect_ratio: f32,
-	/// Where the video is in the window, as a [`MeasuredElement`](super::MeasuredElement) is told
-	/// of its frame in the element it is in, which is the window for a child of the root. Android
-	/// then animates that part of the window into picture-in-picture and, from Android 12 on, back
-	/// out of it, rather than the whole window. Its aspect ratio is best the same as
-	/// `aspect_ratio`.
+	/// Where the video is in the window, as
+	/// [`MeasuredElement::on_layout_in_window`](super::MeasuredElement::on_layout_in_window)
+	/// tells an element. Android then animates that part of the window into picture-in-picture
+	/// and, from Android 12 on, back out of it, rather than the whole window. Its aspect ratio is
+	/// best the same as `aspect_ratio`.
 	///
 	/// In an Activity that shows several of the app's windows, it is in the window whose view
 	/// the host attached last. The part of it outside that view is left out. Android keeps the

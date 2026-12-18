@@ -15,6 +15,10 @@ pub trait MeasuredElement: InteractiveElement {
 	/// A render that what the listener changes causes follows the one that the element was laid
 	/// out from, so what depends on the frame is shown a frame later.
 	///
+	/// For where the element is in its window, as a
+	/// [`PictureInPicture::source_rect_hint`](super::PictureInPicture::source_rect_hint) or an
+	/// overlay drawn over it wants, see [`on_layout_in_window`](Self::on_layout_in_window).
+	///
 	/// The host reports the frame of the element's node, and an element with no id takes over
 	/// the node of the sibling of its kind that had its place, as the other branch of an `if`
 	/// does. Its listener is then told of a frame only once that changes, so an element that
@@ -53,6 +57,56 @@ pub trait MeasuredElement: InteractiveElement {
 		self.interactivity()
 			.listeners
 			.layout
+			.push(ElementListener::new(listener));
+		self
+	}
+
+	/// Bind the given callback to where the host draws the element in its window. It runs once the
+	/// host has laid the element out, and again before the host draws a frame in which that
+	/// changed: as the element, or an element it is in, is laid out again, scrolled or translated.
+	/// Its bounds are in pixels from the top of the window and the edge that a line of text starts
+	/// at, which is the left in a left-to-right layout and the right in a right-to-left one, as
+	/// [`PictureInPicture::source_rect_hint`](super::PictureInPicture::source_rect_hint) is
+	/// measured. A scale makes them as large as it shows the element. Only the element's own
+	/// listeners run, from the first added to the last, unless one of them calls
+	/// [`App::stop_propagation`].
+	///
+	/// As an element scrolls or a transition moves it, the listener runs at each frame it moves
+	/// in, so one that only needs the element's size or its place in its parent is better added
+	/// with [`on_layout`](Self::on_layout). What it changes is shown a frame later, and the host
+	/// reports this frame as it does the one [`on_layout`](Self::on_layout) is told of.
+	///
+	/// # Examples
+	///
+	/// ```
+	/// use gpui::android::{AppExt, MeasuredElement, PictureInPicture};
+	/// use gpui::prelude::*;
+	/// use gpui::{Bounds, Pixels, Window, div};
+	///
+	/// struct Player;
+	///
+	/// impl Render for Player {
+	/// 	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+	/// 		div()
+	/// 			.size_full()
+	/// 			.child(div().mt_16().w_full().h_56().on_layout_in_window(
+	/// 				|video: &Bounds<Pixels>, _, cx| {
+	/// 					cx.set_picture_in_picture_on_leave(Some(PictureInPicture {
+	/// 						aspect_ratio: 16. / 9.,
+	/// 						source_rect_hint: Some(*video),
+	/// 					}));
+	/// 				},
+	/// 			))
+	/// 	}
+	/// }
+	/// ```
+	#[must_use]
+	fn on_layout_in_window(
+		mut self, listener: impl Fn(&Bounds<Pixels>, &mut Window, &mut App) + 'static,
+	) -> Self {
+		self.interactivity()
+			.listeners
+			.layout_in_window
 			.push(ElementListener::new(listener));
 		self
 	}

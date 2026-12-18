@@ -56,6 +56,7 @@ pub(crate) struct NodeProps {
 	/// Whether the host offers accessibility services to dismiss the node.
 	dismissable: bool,
 	reports_layout: bool,
+	reports_layout_in_window: bool,
 	/// Where in the text of its parent's first child the node is drawn, as the `InlineAt` prop says.
 	inline_at: Option<u32>,
 	/// What the host draws on a canvas node, which is no commands on a node of another kind and
@@ -472,6 +473,7 @@ impl NodeProps {
 			adjustable: self.adjustable,
 			dismissable: self.dismissable,
 			reports_layout: self.reports_layout,
+			reports_layout_in_window: self.reports_layout_in_window,
 			inline_at: self.inline_at,
 			display_list: self.display_list.clone(),
 			back_handler: self.back_handler,
@@ -696,6 +698,12 @@ impl NodeProps {
 	/// These props for a node whose frame the host reports if `reports_layout`.
 	pub(crate) fn with_reports_layout(mut self, reports_layout: bool) -> Self {
 		self.reports_layout = reports_layout;
+		self
+	}
+
+	/// These props for a node whose place in the window the host reports if `reports`.
+	pub(crate) fn with_reports_layout_in_window(mut self, reports: bool) -> Self {
+		self.reports_layout_in_window = reports;
 		self
 	}
 
@@ -1012,6 +1020,7 @@ impl NodeProps {
 			adjustable: self.adjustable,
 			dismissable: self.dismissable,
 			reports_layout: self.reports_layout,
+			reports_layout_in_window: self.reports_layout_in_window,
 			inline_at: self.inline_at,
 			display_list: self.display_list.clone(),
 			back_handler: self.back_handler,
@@ -1108,6 +1117,7 @@ impl NodeProps {
 			adjustable,
 			dismissable,
 			reports_layout,
+			reports_layout_in_window,
 			inline_at,
 			display_list,
 			back_handler,
@@ -1302,6 +1312,7 @@ impl NodeProps {
 			PropId::Adjustable => Prop::Adjustable(*adjustable),
 			PropId::LiveRegion => Prop::LiveRegion(accessibility.live_region),
 			PropId::ReportsLayout => Prop::ReportsLayout(*reports_layout),
+			PropId::ReportsLayoutInWindow => Prop::ReportsLayoutInWindow(*reports_layout_in_window),
 			PropId::DisplayList => Prop::DisplayList(display_list.as_list()),
 			PropId::LetterSpacing => Prop::LetterSpacing(text.letter_spacing),
 			PropId::PaneTitle => Prop::PaneTitle(&accessibility.pane_title),
@@ -1373,6 +1384,7 @@ impl Default for NodeProps {
 			adjustable: false,
 			dismissable: false,
 			reports_layout: false,
+			reports_layout_in_window: false,
 			inline_at: None,
 			display_list: wire::DisplayListBuf::default(),
 			back_handler: None,

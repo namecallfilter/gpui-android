@@ -106,6 +106,10 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeLaidOut(attachment: Int, seq: Int, node: Int, x: Float, y: Float, width: Float, height: Float)
 
+	// Coordinates and size are in dp as drawn in the host's view, x from its start edge.
+	@JvmStatic
+	external fun nativeLaidOutInWindow(attachment: Int, seq: Int, node: Int, x: Float, y: Float, width: Float, height: Float)
+
 	// (x, y) in host dp; node is -1 when no target owns the event.
 	@JvmStatic
 	external fun nativePointer(attachment: Int, seq: Int, node: Int, phase: Int, x: Float, y: Float)
