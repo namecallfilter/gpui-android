@@ -1,6 +1,6 @@
 use std::iter;
 
-use gpui::native::{
+use gpui::android::{
 	CubicBezier, DrawingStops, DrivenValue, StrokeTrim, TextDrawing, WindowExt, driven_canvas,
 };
 use gpui::{

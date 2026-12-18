@@ -6,7 +6,7 @@ use std::borrow::Cow;
 use std::thread;
 use std::time::Duration;
 
-use gpui::native::{
+use gpui::android::{
 	AccessibleElement, Animated, CubicBezier, Edge, StyledExt, TextInputState, Timing,
 	TransitionElement, text_input,
 };
@@ -33,7 +33,7 @@ impl AssetSource for Icons {
 	}
 }
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().with_assets(Icons).run(|cx| {
 		open(cx).expect("the app has no window yet");

@@ -2,9 +2,9 @@ use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::iter;
 
+use gpui::android::{HostError, HostEvent, HostRequest, NodeId, RangeAction, RequestId, TestApp};
 use gpui::material_symbols::MaterialSymbols;
-use gpui::native::{HostError, HostEvent, HostRequest, NodeId, RangeAction, RequestId, TestApp};
-use gpui_native_wire::{Batch, Op, Prop, PropChange, PropId};
+use gpui_android_wire::{Batch, Op, Prop, PropChange, PropId};
 use serde_json::Value;
 
 // Android HapticFeedbackConstants values.

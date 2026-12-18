@@ -3,7 +3,7 @@ plugins {
 	id("io.github.namecallfilter.gpui")
 }
 
-// The screens of `benchmarks/gpui` in gpui-native. The root project builds it as it builds `:compose`.
+// The screens of `benchmarks/gpui` in gpui-android. The root project builds it as it builds `:compose`.
 android {
 	namespace = "io.github.namecallfilter.gpui.bench.gpui"
 	compileSdk = 37

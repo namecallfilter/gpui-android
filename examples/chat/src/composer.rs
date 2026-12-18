@@ -1,9 +1,9 @@
-use gpui::components::{IconButton, InputChip, Theme, TypeStyleExt};
-use gpui::material_symbols::{IMAGE, SEND};
-use gpui::native::{
+use gpui::android::{
 	AccessibleElement, AppExt, HapticFeedback, MediaKind, PickMedia, StyledExt, TextInputState,
 	text_input,
 };
+use gpui::components::{IconButton, InputChip, Theme, TypeStyleExt};
+use gpui::material_symbols::{IMAGE, SEND};
 use gpui::prelude::*;
 use gpui::{Entity, FontWeight, HighlightStyle, ReadGlobal, SharedUri, Window, div, px};
 

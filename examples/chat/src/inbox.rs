@@ -1,14 +1,14 @@
 use std::cmp::Reverse;
 
+use gpui::android::{
+	AccessibleElement, ImeAction, NotificationStatus, TextInputState, WindowExt, text_input,
+};
 use gpui::components::{
 	Badge, DismissRequest, ExtendedFloatingActionButton, IconButton, ListItem, ModalBottomSheet,
 	Navigator, Scaffold, SheetState, SnackbarHost, SnackbarHostState, SnackbarVisuals, Theme,
 	TopAppBar, TopAppBarScroll, TypeStyleExt,
 };
 use gpui::material_symbols::{CLOSE, EDIT, GROUP, NOTIFICATIONS, SEARCH};
-use gpui::native::{
-	AccessibleElement, ImeAction, NotificationStatus, TextInputState, WindowExt, text_input,
-};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, Entity, FontWeight, ReadGlobal, Result, ScrollHandle, SharedString, Task,

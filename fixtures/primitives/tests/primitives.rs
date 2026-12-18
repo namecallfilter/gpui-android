@@ -1,6 +1,6 @@
 use gpui::ClipboardItem;
-use gpui::native::{NodeId, TestApp};
-use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use gpui::android::{NodeId, TestApp};
+use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
 // The root is node 0 and the line node 1, and each button is a node with its label after it.
 const LINE: NodeId = NodeId(1);

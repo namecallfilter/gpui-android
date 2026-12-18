@@ -1,0 +1,83 @@
+// `Application`'s name and the signatures of `with_assets` and `run` are adapted from gpui 0.3.0,
+// `src/app.rs`. The rest is written for this engine.
+
+use std::fmt::{self, Debug, Formatter};
+use std::sync::Arc;
+
+use crate::android::connection::{self, Connection};
+use crate::android::{Engine, Message};
+use crate::{App, AssetSource};
+
+/// A reference to a GPUI application, typically constructed in the `main` function of your app.
+/// You won't interact with this type much outside of initial configuration and startup.
+pub struct Application {
+	connection: Connection,
+	asset_source: Arc<dyn AssetSource>,
+}
+
+impl Application {
+	/// Builds an app for the host the calling thread is connected to.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is connected to the thread, or another `Application` already took the
+	/// connection. On Android the host calls the app's entry point on a connected thread.
+	#[expect(
+		clippy::new_without_default,
+		reason = "it takes the thread's host connection, which no default value has"
+	)]
+	#[must_use]
+	pub fn new() -> Self {
+		let connection = connection::take().expect(
+			"`Application::new` needs a host connected to this thread, and takes the connection",
+		);
+		Self {
+			connection,
+			asset_source: Arc::new(()),
+		}
+	}
+
+	/// Assigns the source of the app's assets, which [`App::asset_source`] then returns. An app
+	/// that is given none has no assets.
+	#[must_use]
+	pub fn with_assets(mut self, asset_source: impl AssetSource) -> Self {
+		self.asset_source = Arc::new(asset_source);
+		self
+	}
+
+	/// Start the application. The provided callback will be called once the
+	/// app is fully launched.
+	///
+	/// This runs the app's turns on the calling thread until the host is gone, which on Android
+	/// is the life of the process.
+	pub fn run<F>(self, on_finish_launching: F)
+	where
+		F: 'static + FnOnce(&mut App),
+	{
+		let Connection { host, mut queue } = self.connection;
+		let mut engine = Engine::new(host, queue.executor(), self.asset_source);
+		engine.turn(on_finish_launching);
+		loop {
+			let message = if engine.has_pending_effects() {
+				let Some(message) = queue.try_recv() else {
+					engine.turn(|_| {});
+					continue;
+				};
+				message
+			} else {
+				queue.recv()
+			};
+			match message {
+				Message::Host(event) => engine.handle(event),
+				Message::Task(task) => engine.run_task(task),
+				Message::HostGone => break,
+			}
+		}
+	}
+}
+
+impl Debug for Application {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.debug_struct("Application").finish_non_exhaustive()
+	}
+}

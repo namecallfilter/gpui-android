@@ -8,11 +8,11 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["components", "material-symbols"] }
+gpui = { package = "gpui-android", path = "../../crates/gpui-android", features = ["components", "material-symbols"] }
 
 [dev-dependencies]
-gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["components", "material-symbols", "test-support"] }
-gpui-native-wire = { path = "../../crates/gpui-native-wire" }
+gpui = { package = "gpui-android", path = "../../crates/gpui-android", features = ["components", "material-symbols", "test-support"] }
+gpui-android-wire = { path = "../../crates/gpui-android-wire" }
 
 [lints]
 workspace = true

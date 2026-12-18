@@ -1,5 +1,5 @@
-use gpui::native::{NodeId, TestApp};
-use gpui_native_wire::{Batch, Op, Prop, PropChange, PropId};
+use gpui::android::{NodeId, TestApp};
+use gpui_android_wire::{Batch, Op, Prop, PropChange, PropId};
 
 // The root is node 0 and the three lines of text are nodes 1 to 3. Each field and button is in a
 // node of its own, and its label and its mark, a ring and the dot in it, follow it.

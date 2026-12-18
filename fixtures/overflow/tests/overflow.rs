@@ -1,5 +1,5 @@
-use gpui::native::TestApp;
-use gpui_native_wire::Batch;
+use gpui::android::TestApp;
+use gpui_android_wire::Batch;
 
 #[test]
 fn the_parents_that_cut_their_children_off_send_their_overflow() {

@@ -1,7 +1,7 @@
 [package]
 name = "fixture_hybrid"
 version = "0.0.0"
-description = "A gpui-native app whose screen holds a Jetpack Compose view that its Android code makes, measured by the app's layout."
+description = "A gpui-android app whose screen holds a Jetpack Compose view that its Android code makes, measured by the app's layout."
 publish = false
 edition.workspace = true
 license.workspace = true
@@ -10,12 +10,12 @@ license.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-gpui = { package = "gpui-native", path = "../../crates/gpui-native" }
+gpui = { package = "gpui-android", path = "../../crates/gpui-android" }
 
 [dev-dependencies]
-gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["test-support"] }
-gpui-native-layout.workspace = true
-gpui-native-wire.workspace = true
+gpui = { package = "gpui-android", path = "../../crates/gpui-android", features = ["test-support"] }
+gpui-android-layout.workspace = true
+gpui-android-wire.workspace = true
 
 [lints]
 workspace = true

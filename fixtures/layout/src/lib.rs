@@ -2,14 +2,14 @@
 //! ratio, absolute positioning, hidden elements, dynamic backgrounds, and CSS grid spanning and
 //! negative line placement.
 
-use gpui::native::SafeAreaElement;
+use gpui::android::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Div, Result, Window, WindowHandle, WindowOptions, div, px, rgb,
 	white,
 };
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

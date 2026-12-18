@@ -1,6 +1,6 @@
 # Material 3 catalog
 
-Every Material 3 Expressive component in gpui-native, live. The home screen lists them by category, and a search bar
+Every Material 3 Expressive component in gpui-android, live. The home screen lists them by category, and a search bar
 and a row of category chips filter them. A card opens the component's screen of interactive demos, which back and
 Android's predictive back gesture leave. The tune icon in each top app bar opens the theme inspector, which sets the
 app light, dark or as the system is, its colors dynamic or from a seed palette, and the size of its type, and shows the

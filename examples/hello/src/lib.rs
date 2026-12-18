@@ -1,14 +1,14 @@
-//! A gpui-native starter: a greeting in Material 3 Expressive, in the system's colors, light or
+//! A gpui-android starter: a greeting in Material 3 Expressive, in the system's colors, light or
 //! dark as the system is, with a button that says hello and counts how many times it has.
 
+use gpui::android::prelude::*;
 use gpui::components::prelude::*;
 use gpui::components::{Button, ButtonSize, Theme};
 use gpui::material_symbols::{MaterialSymbols, SEND};
-use gpui::native::prelude::*;
 use gpui::prelude::*;
 use gpui::{App, Application, ReadGlobal, Result, Window, WindowHandle, WindowOptions, div, px};
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().with_assets(MaterialSymbols).run(|cx| {
 		open(cx).expect("the app has no window yet");

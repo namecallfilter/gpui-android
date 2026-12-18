@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{AnyView, App, Entity, Window, div};
-use gpui_native_components::{Button, TimeInput, TimePicker, TimePickerState};
+use gpui_android_components::{Button, TimeInput, TimePicker, TimePickerState};
 
 use crate::Section;
 

@@ -3,7 +3,7 @@ use gpui::{
 	AnyElement, AnyView, App, ClickEvent, Div, ElementId, ReadGlobal, SharedString, Window, div,
 	px, svg,
 };
-use gpui_native_components::{
+use gpui_android_components::{
 	BasicAlertDialog, Button, DismissRequest, DropdownMenu, DropdownMenuItem, Theme, TypeStyleExt,
 };
 

@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{AnyView, App, Window, div, px, svg};
-use gpui_native_components::{
+use gpui_android_components::{
 	Button, DismissRequest, IconButton, ModalWideNavigationRail, WideNavigationRail,
 	WideNavigationRailItem,
 };

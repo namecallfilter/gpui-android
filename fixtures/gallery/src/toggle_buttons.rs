@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{AnyView, App, ElementId, SharedString, Window, div, px, svg};
-use gpui_native_components::{ConnectedButtonGroup, ToggleButton};
+use gpui_android_components::{ConnectedButtonGroup, ToggleButton};
 
 use crate::Section;
 

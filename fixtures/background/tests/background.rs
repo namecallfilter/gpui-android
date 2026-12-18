@@ -1,7 +1,7 @@
-use gpui::native::{
+use gpui::android::{
 	AppCallId, AttachmentId, Environment, HostEvent, HostRequest, RequestId, TestApp,
 };
-use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
 const CALL: AppCallId = AppCallId(1);
 

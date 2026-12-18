@@ -1,7 +1,7 @@
-use gpui::native::{Accessibility, AccessibleElement};
+use gpui::android::{Accessibility, AccessibleElement};
 use gpui::prelude::*;
 use gpui::{AnyView, App, Window, div};
-use gpui_native_components::{ListItem, RadioButton};
+use gpui_android_components::{ListItem, RadioButton};
 
 use crate::{Section, labelled};
 

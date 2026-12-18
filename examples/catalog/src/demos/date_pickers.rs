@@ -1,5 +1,5 @@
+use gpui::android::StyledExt;
 use gpui::components::{DatePicker, DatePickerIcons, DatePickerState};
-use gpui::native::StyledExt;
 use gpui::prelude::*;
 use gpui::{AnyView, App, Entity, Window, div, material_symbols as symbols, px};
 

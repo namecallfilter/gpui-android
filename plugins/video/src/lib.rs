@@ -1,15 +1,15 @@
 //! A video that Media3's `ExoPlayer` plays on the host, shown in Media3 `PlayerView`s.
 //!
-//! This is a gpui-native plugin, as [`plugins/README.md`](https://github.com/namecallfilter/gpui-native/blob/master/plugins/README.md)
+//! This is a gpui-android plugin, as [`plugins/README.md`](https://github.com/namecallfilter/gpui-android/blob/master/plugins/README.md)
 //! describes: a Rust crate that an app depends on, and the Android library in the repository's
-//! [`plugins/video/android`](https://github.com/namecallfilter/gpui-native/tree/master/plugins/video/android),
+//! [`plugins/video/android`](https://github.com/namecallfilter/gpui-android/tree/master/plugins/video/android),
 //! which the app's Android build depends on and which registers its views, methods and stream as
 //! the app's library loads.
 //!
 //! ```
-//! use gpui::native::HostItems;
+//! use gpui::android::HostItems;
 //! use gpui::{App, Styled, px};
-//! use gpui_native_video::{Media, Playback, Player};
+//! use gpui_android_video::{Media, Playback, Player};
 //!
 //! /// Opens a player of the app's intro, which plays at once, and an element that shows it.
 //! fn intro(cx: &mut App) -> (Player, HostItems<Playback>) {
@@ -30,7 +30,7 @@
 use std::fmt::{self, Debug, Formatter};
 use std::time::Duration;
 
-use gpui::native::{AppExt, HostCall, HostItems, HostMethod, HostStream, NativeView, native_view};
+use gpui::android::{AppExt, HostCall, HostItems, HostMethod, HostStream, NativeView, native_view};
 use gpui::{App, Global};
 use serde::{Deserialize, Serialize, Serializer};
 

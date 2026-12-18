@@ -4,14 +4,14 @@
 
 use std::ops::Range;
 
-use gpui::native::{Edge, GroupFocusElement, SafeAreaElement, StyledExt};
+use gpui::android::{Edge, GroupFocusElement, SafeAreaElement, StyledExt};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, BoxShadow, ClickEvent, Div, Result, Window, WindowHandle, WindowOptions,
 	black, div, px, rgb, transparent_black, uniform_list, white,
 };
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

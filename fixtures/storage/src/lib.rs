@@ -1,10 +1,10 @@
-//! A gpui-native app that stores what it has to keep: it shows its directories, writes a note to its
+//! A gpui-android app that stores what it has to keep: it shows its directories, writes a note to its
 //! preferences, which its Android code could read too, and keeps a secret that Android's Keystore
 //! encrypts.
 
 use std::path::Path;
 
-use gpui::native::{
+use gpui::android::{
 	AppDirs, AppExt, Dirs, HostError, ReadPreference, ReadSecret, SafeAreaElement, WritePreference,
 	WriteSecret,
 };
@@ -14,7 +14,7 @@ use gpui::{
 	div, px, rgb, white,
 };
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

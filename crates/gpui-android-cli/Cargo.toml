@@ -1,0 +1,24 @@
+[package]
+name = "gpui-android-cli"
+version.workspace = true
+description = "`gpui-android new`, which makes a new gpui-android app."
+# An app that it makes builds the engine, the host and the Gradle plugin from the checkout that it is built from.
+publish = false
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "gpui-android"
+path = "src/main.rs"
+doc = false
+
+[dependencies]
+anyhow.workspace = true
+
+[dev-dependencies]
+gpui = { package = "gpui-android", path = "../gpui-android", features = ["test-support"] }
+gpui-android-wire.workspace = true
+
+[lints]
+workspace = true

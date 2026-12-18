@@ -1,10 +1,10 @@
-use gpui::native::{DrivenValue, WindowExt};
+use gpui::android::{DrivenValue, WindowExt};
 use gpui::prelude::*;
 use gpui::{
 	AnyView, App, Axis, ClickEvent, Div, Entity, ScrollHandle, SharedString, Stateful, Window, div,
 	px, svg,
 };
-use gpui_native_components::{
+use gpui_android_components::{
 	FlexibleBottomAppBar, FloatingActionButton, FloatingToolbar, FloatingToolbarExitDirection,
 	IconButton, Switch,
 };

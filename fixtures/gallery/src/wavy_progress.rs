@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{AnyView, App, Window, div, px};
-use gpui_native_components::{CircularWavyProgressIndicator, LinearWavyProgressIndicator};
+use gpui_android_components::{CircularWavyProgressIndicator, LinearWavyProgressIndicator};
 
 use crate::Section;
 

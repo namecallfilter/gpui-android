@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{AnyView, App, ClickEvent, Div, ReadGlobal, Svg, Window, div, px, svg};
-use gpui_native_components::{AssistChip, FilterChip, InputChip, SuggestionChip, Theme};
+use gpui_android_components::{AssistChip, FilterChip, InputChip, SuggestionChip, Theme};
 
 use crate::Section;
 

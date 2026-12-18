@@ -11,9 +11,9 @@ mod picture;
 #[cfg(test)]
 mod tests;
 
+use gpui::android::{AppExt, HostMethod, Intents, SystemBarIcons, WindowExt};
 use gpui::components::{ColorScheme, Colors, Theme};
 use gpui::material_symbols::MaterialSymbols;
-use gpui::native::{AppExt, HostMethod, Intents, SystemBarIcons, WindowExt};
 use gpui::prelude::*;
 use gpui::{
 	AnyView, App, Application, Entity, Result, Subscription, Task, WeakEntity, Window,
@@ -25,7 +25,7 @@ use crate::chat::Chat;
 use crate::hello::Hello;
 use crate::news::News;
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new()
 		.with_assets(MaterialSymbols)
@@ -167,7 +167,7 @@ fn follow_appearance(window: &mut Window) {
 	window.set_navigation_bar_icons(icons);
 }
 
-// Use baseline colors rather than dynamic system colors so gpui-native and Compose match across all Android versions.
+// Use baseline colors rather than dynamic system colors so gpui-android and Compose match across all Android versions.
 fn open(screen: Screen, cx: &mut App) -> Result<Entity<Bench>> {
 	let colors = Colors::custom(ColorScheme::expressive_light(), ColorScheme::dark());
 	Theme::set(

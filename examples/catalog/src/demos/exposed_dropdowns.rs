@@ -1,5 +1,5 @@
+use gpui::android::{TextInputEvent, TextInputState};
 use gpui::components::{DropdownMenuItem, ExposedDropdownMenu, TextField};
-use gpui::native::{TextInputEvent, TextInputState};
 use gpui::prelude::*;
 use gpui::{AnyView, App, Entity, Subscription, Window, div, material_symbols as symbols, px};
 

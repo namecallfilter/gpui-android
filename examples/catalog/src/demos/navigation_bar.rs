@@ -1,8 +1,8 @@
+use gpui::android::{BackHandlingElement, SafeAreaElement, Sides, StyledExt};
 use gpui::components::{
 	IconButton, ListItem, ShortNavigationBar, ShortNavigationBarItem, TopAppBar,
 };
 use gpui::material_symbols::{self as symbols, Symbol};
-use gpui::native::{BackHandlingElement, SafeAreaElement, Sides, StyledExt};
 use gpui::prelude::*;
 use gpui::{AnyView, App, Window, div, px};
 

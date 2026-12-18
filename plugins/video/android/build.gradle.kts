@@ -3,7 +3,7 @@ plugins {
 	id("com.vanniktech.maven.publish")
 }
 
-// The Android half of the `gpui-native-video` crate, which the app's Android build depends on.
+// The Android half of the `gpui-android-video` crate, which the app's Android build depends on.
 android {
 	namespace = "io.github.namecallfilter.gpui.video"
 	compileSdk = 37
@@ -26,8 +26,8 @@ mavenPublishing {
 	publishToMavenCentral()
 	signAllPublications()
 	pom {
-		name = "gpui-native video"
-		description = "The Android half of the gpui-native-video plugin."
+		name = "gpui-android video"
+		description = "The Android half of the gpui-android-video plugin."
 	}
 }
 

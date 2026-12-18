@@ -1,11 +1,11 @@
 use std::time::Duration;
 
-use gpui::components::{FilterChip, Theme, TypeStyleExt};
-use gpui::material_symbols::{ARROW_DOWNWARD, ARROW_UPWARD, CHECK};
-use gpui::native::{
+use gpui::android::{
 	AccessibleElement, Animated, AppExt, CubicBezier, Drag, DrivenElement, DrivenValue,
 	HapticFeedback, HostCalendar, RangeAction, RippleElement, Timing, TransitionElement, WindowExt,
 };
+use gpui::components::{FilterChip, Theme, TypeStyleExt};
+use gpui::material_symbols::{ARROW_DOWNWARD, ARROW_UPWARD, CHECK};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Axis, Entity, FontWeight, Hsla, ReadGlobal, ScrollHandle, SharedString,

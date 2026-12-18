@@ -1,7 +1,7 @@
-use gpui::native::{TextInputState, text_input};
+use gpui::android::{TextInputState, text_input};
 use gpui::prelude::*;
 use gpui::{AnyView, App, ClickEvent, Entity, ReadGlobal, WeakEntity, Window, div, px};
-use gpui_native_components::{Button, Navigator, Theme, TypeStyleExt};
+use gpui_android_components::{Button, Navigator, Theme, TypeStyleExt};
 
 use crate::Section;
 

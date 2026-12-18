@@ -1,7 +1,7 @@
-use gpui::native::{TextInputEvent, TextInputState};
+use gpui::android::{TextInputEvent, TextInputState};
 use gpui::prelude::*;
 use gpui::{AnyView, App, Entity, Subscription, Window, div, px, svg};
-use gpui_native_components::{DropdownMenuItem, ExposedDropdownMenu, TextField};
+use gpui_android_components::{DropdownMenuItem, ExposedDropdownMenu, TextField};
 
 use crate::Section;
 

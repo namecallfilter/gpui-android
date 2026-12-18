@@ -1,8 +1,8 @@
+use gpui::android::{Animated, StyledExt, TransitionElement};
 use gpui::components::{
 	Button, DismissRequest, DropdownMenu, DropdownMenuItem, SplitButton, Theme,
 };
 use gpui::material_symbols::{self as symbols, Symbol};
-use gpui::native::{Animated, StyledExt, TransitionElement};
 use gpui::prelude::*;
 use gpui::{AnyView, App, ElementId, ReadGlobal, SharedString, Window, div, px};
 

@@ -1,13 +1,13 @@
-# gpui-native
+# gpui-android
 
-[![crates.io](https://img.shields.io/crates/v/gpui-native.svg)](https://crates.io/crates/gpui-native)
-[![docs.rs](https://img.shields.io/docsrs/gpui-native)](https://docs.rs/gpui-native)
+[![crates.io](https://img.shields.io/crates/v/gpui-android.svg)](https://crates.io/crates/gpui-android)
+[![docs.rs](https://img.shields.io/docsrs/gpui-android)](https://docs.rs/gpui-android)
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.namecallfilter.gpui/host)](https://central.sonatype.com/namespace/io.github.namecallfilter.gpui)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 Build Android apps in Rust using the [GPUI](https://www.gpui.rs) programming model and native Android views.
 
-The [Hello example](examples/hello/src/lib.rs) registers its entry point with `#[gpui::native::main]` and uses the
+The [Hello example](examples/hello/src/lib.rs) registers its entry point with `#[gpui::android::main]` and uses the
 [`components` and `material-symbols` features](examples/hello/Cargo.toml) to display a Material 3 button with an icon.
 
 ```rust
@@ -20,7 +20,7 @@ Button::filled("say-hello", "Say hello")
     }))
 ```
 
-gpui-native implements a subset of GPUI 0.3.0. Some styles have no visible effect yet.
+gpui-android implements a subset of GPUI 0.3.0. Some styles have no visible effect yet.
 Until version 1.0, the API and wire format can change between minor versions.
 
 ## Quick start
@@ -36,15 +36,15 @@ cargo install cargo-ndk --locked
 
 ### From crates.io and Maven Central
 
-Depend on `gpui-native` as `gpui` in `Cargo.toml` (so GPUI imports and macros resolve), build a `cdylib`, and mark
-`main` with `#[gpui::native::main]`:
+Depend on `gpui-android` as `gpui` in `Cargo.toml` (so GPUI imports and macros resolve), build a `cdylib`, and mark
+`main` with `#[gpui::android::main]`:
 
 ```toml
 [lib]
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-gpui = { package = "gpui-native", version = "0.4", features = ["components"] }
+gpui = { package = "gpui-android", version = "0.4", features = ["components"] }
 ```
 
 In your Android build, enable `mavenCentral()` in `settings.gradle.kts` (including under `pluginManagement` so Gradle
@@ -65,7 +65,7 @@ pluginManagement {
 ```kotlin
 // build.gradle.kts
 plugins {
-    id("io.github.namecallfilter.gpui") version "0.4.1" apply false
+    id("io.github.namecallfilter.gpui") version "0.4.2" apply false
 }
 ```
 
@@ -81,31 +81,31 @@ gpui {
 }
 
 dependencies {
-    implementation("io.github.namecallfilter.gpui:host:0.4.1")
+    implementation("io.github.namecallfilter.gpui:host:0.4.2")
 }
 ```
 
 In `app/src/main/AndroidManifest.xml`, point `<meta-data android:name="io.github.namecallfilter.gpui.library" ... />`
 at your library name (`my_app` for `my-app`) and declare `io.github.namecallfilter.gpui.GpuiActivity` as your launcher
-activity (see the [template manifest](crates/gpui-native-cli/template/app/src/main/AndroidManifest.xml)).
+activity (see the [template manifest](crates/gpui-android-cli/template/app/src/main/AndroidManifest.xml)).
 
-First-party plugins (`gpui-native-video` / `io.github.namecallfilter.gpui:video` and `gpui-native-webview` /
+First-party plugins (`gpui-android-video` / `io.github.namecallfilter.gpui:video` and `gpui-android-webview` /
 `io.github.namecallfilter.gpui:webview`) are published under the same version. The Rust crates and the Android host
 must come from the same release so their wire protocol versions match.
 
 ### Scaffold from a local checkout
 
-To try gpui-native from a local clone, scaffold and install a counter app from the repository root:
+To try gpui-android from a local clone, scaffold and install a counter app from the repository root:
 
 ```sh
-cargo run -p gpui-native-cli -- new ../my-app
+cargo run -p gpui-android-cli -- new ../my-app
 cd ../my-app
 cargo test
 ./gradlew installDebug
 ```
 
 Open **my-app** and tap **Add one**. The count should change from 0 to 1. The
-[counter and its headless test](crates/gpui-native-cli/template/src/lib.rs) are in your app's `src/lib.rs`.
+[counter and its headless test](crates/gpui-android-cli/template/src/lib.rs) are in your app's `src/lib.rs`.
 
 Gradle builds for `arm64-v8a` and `x86_64` by default. For an `x86_64` emulator, add `-Pabis=x86_64` to skip
 the ARM build. On Windows, use `.\gradlew.bat` in place of `./gradlew`.
@@ -128,9 +128,9 @@ sequenceDiagram
     Note over Host: Taffy computes layout<br/>Android lays out and draws Views
 ```
 
-When the [Kotlin host](android/host) attaches, the [Rust engine](crates/gpui-native-core) sends the full tree;
-subsequent [batches](crates/gpui-native-wire) carry incremental diffs and commands verified against a matching
-`WIRE_VERSION` between Rust and host. Applying a batch updates both the Rust [Taffy layout tree](crates/gpui-native-layout)
+When the [Kotlin host](android/host) attaches, the [Rust engine](crates/gpui-android-core) sends the full tree;
+subsequent [batches](crates/gpui-android-wire) carry incremental diffs and commands verified against a matching
+`WIRE_VERSION` between Rust and host. Applying a batch updates both the Rust [Taffy layout tree](crates/gpui-android-layout)
 (`Bridge.nativeApply`) and the Kotlin `View` tree before acknowledging the batch (`Bridge.nativeApplied`) and running
 measure, layout, and draw.
 
@@ -140,14 +140,14 @@ Android's main thread without round-tripping to Rust every frame. One app can re
 
 ## Documentation
 
-Read the API guide at [docs.rs/gpui-native](https://docs.rs/gpui-native) for Cargo features, GPUI compatibility, the
-wire protocol, and networking (or run `cargo doc -p gpui-native --all-features --open` from a checkout for offline
+Read the API guide at [docs.rs/gpui-android](https://docs.rs/gpui-android) for Cargo features, GPUI compatibility, the
+wire protocol, and networking (or run `cargo doc -p gpui-android --all-features --open` from a checkout for offline
 docs).
 
 - [Run an example](examples/README.md), such as the Material 3 catalog, chat app or media player.
 - [Write a plugin](plugins/README.md) to embed native views such as a WebView or video player.
 - [Browse the fixtures](fixtures) for small apps that test individual features.
-- [Run the benchmarks](benchmarks/README.md) to compare gpui-native with Jetpack Compose.
+- [Run the benchmarks](benchmarks/README.md) to compare gpui-android with Jetpack Compose.
 - [Read the contributor guide](AGENTS.md) for the repository layout, local checks and pull request guidelines.
 
 ## License

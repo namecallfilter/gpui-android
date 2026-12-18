@@ -1,6 +1,6 @@
+use gpui::android::{BackHandlingElement, Overlay, SafeAreaElement, Sides, StyledExt};
 use gpui::components::{IconButton, ListItem, TopAppBar, TopAppBarScroll};
 use gpui::material_symbols::{self as symbols, Symbol};
-use gpui::native::{BackHandlingElement, Overlay, SafeAreaElement, Sides, StyledExt};
 use gpui::prelude::*;
 use gpui::{AnyView, App, Entity, ScrollHandle, Window, div, px};
 

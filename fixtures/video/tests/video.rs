@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 
 use fixture_video::{LARGE, SMALL};
-use gpui::native::{HostEvent, HostRequest, NodeId, TestApp};
-use gpui_native_layout::{Frame, LayoutTree, Size};
-use gpui_native_video::NATIVE_VIEW;
-use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use gpui::android::{HostEvent, HostRequest, NodeId, TestApp};
+use gpui_android_layout::{Frame, LayoutTree, Size};
+use gpui_android_video::NATIVE_VIEW;
+use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
 struct Host {
 	tree: LayoutTree,

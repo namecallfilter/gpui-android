@@ -5,7 +5,7 @@
 use std::ops::Range;
 use std::time::Duration;
 
-use gpui::native::{
+use gpui::android::{
 	BackEvent, BackHandlingElement, Bound, CubicBezier, DrivenElement, DrivenValue,
 	SafeAreaElement, Settled, Timing, WindowExt,
 };
@@ -15,7 +15,7 @@ use gpui::{
 	WindowHandle, WindowOptions, black, div, px, relative, rgb, uniform_list, white,
 };
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

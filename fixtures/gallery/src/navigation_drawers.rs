@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{AnyView, App, Entity, ReadGlobal, Window, div, px, svg};
-use gpui_native_components::{
+use gpui_android_components::{
 	Button, DismissibleNavigationDrawer, DrawerSheet, DrawerState, DrawerValue,
 	ModalNavigationDrawer, NavigationDrawerItem, PermanentNavigationDrawer, Theme, TypeStyleExt,
 };

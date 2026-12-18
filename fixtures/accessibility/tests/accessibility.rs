@@ -1,5 +1,5 @@
-use gpui::native::{NodeId, RangeAction, TestApp};
-use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use gpui::android::{NodeId, RangeAction, TestApp};
+use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
 // The root is node 0, and the heading is node 1. Each control is in a node of its own, and its
 // label follows it.

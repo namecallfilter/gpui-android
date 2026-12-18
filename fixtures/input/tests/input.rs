@@ -1,5 +1,5 @@
-use gpui::native::{NodeId, TestApp};
-use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use gpui::android::{NodeId, TestApp};
+use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
 // The root is node 0 and what scrolls above the buttons is node 1, with the lines of text in it as
 // nodes 2 to 8, the last two in a row that is node 6, the box that outlines the message as node 9

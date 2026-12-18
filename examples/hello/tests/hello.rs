@@ -1,6 +1,6 @@
+use gpui::android::{NodeId, Role, TestApp};
 use gpui::material_symbols::MaterialSymbols;
-use gpui::native::{NodeId, Role, TestApp};
-use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
 fn props(batches: &[Vec<u8>]) -> impl Iterator<Item = (NodeId, Prop<'_>)> {
 	batches.iter().flat_map(|bytes| {

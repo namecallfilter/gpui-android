@@ -1,7 +1,7 @@
 //! Sign-in fixture exercising Android autofill hints on email and password inputs and Credential
 //! Manager passkey creation and sign-in with fixed WebAuthn JSON payloads for `example.com`.
 
-use gpui::native::{
+use gpui::android::{
 	AppExt, AutofillHint, CreatePasskey, GetPasskey, HostError, ImeAction, InputType,
 	PasskeySignIn, SafeAreaElement, TextInputState, text_input,
 };
@@ -11,7 +11,7 @@ use gpui::{
 	WindowOptions, black, div, px, rgb, white,
 };
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

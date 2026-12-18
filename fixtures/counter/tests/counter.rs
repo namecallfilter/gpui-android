@@ -1,5 +1,5 @@
-use gpui::native::TestApp;
-use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use gpui::android::TestApp;
+use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
 fn texts(app: &mut TestApp) -> Vec<String> {
 	let mut texts = Vec::new();

@@ -16,16 +16,16 @@ mod tests;
 
 use std::time::Duration;
 
+use gpui::android::{
+	AccessibleElement, Animated, BackHandlingElement, CubicBezier, SystemBarIcons, Timing,
+	TransitionElement, WindowExt,
+};
 use gpui::components::{
 	ListDetailPaneScaffold, NavigationSuite, NavigationSuiteItem, NavigationSuiteType, Scaffold,
 	SizeClass, SnackbarDuration, SnackbarHost, SnackbarHostState, SnackbarResult, SnackbarVisuals,
 	Theme, TypeStyleExt, WindowSizeClass,
 };
 use gpui::material_symbols::{BOOKMARK, CLOSE, DESCRIPTION, HOME, LABEL, MaterialSymbols};
-use gpui::native::{
-	AccessibleElement, Animated, BackHandlingElement, CubicBezier, SystemBarIcons, Timing,
-	TransitionElement, WindowExt,
-};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Application, Div, Entity, FontWeight, ReadGlobal, Result, Subscription, Svg,
@@ -39,7 +39,7 @@ use crate::library::{Library, LibraryEvent};
 use crate::lightbox::{Close, Lightbox};
 use crate::reader::{Reader, ReaderEvent};
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().with_assets(MaterialSymbols).run(|cx| {
 		open(cx).expect("the app has no window yet");

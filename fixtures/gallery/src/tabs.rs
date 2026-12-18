@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{AnyView, App, ReadGlobal, Window, div, px, svg};
-use gpui_native_components::{Button, Tab, TabRow, Theme};
+use gpui_android_components::{Button, Tab, TabRow, Theme};
 
 use crate::Section;
 

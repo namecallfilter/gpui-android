@@ -1,3 +1,4 @@
+use gpui::android::{AccessibleElement, StyledExt, TextInputState, text_input};
 use gpui::components::{
 	DismissRequest, IconButton, ModalBottomSheet, Scaffold, SheetState, Theme, TopAppBar,
 	TypeStyleExt,
@@ -6,7 +7,6 @@ use gpui::material_symbols::{
 	ADD, ARROW_BACK, CALL, DESCRIPTION, EVENT, IMAGE, LOCATION_ON, MORE_VERT, PERSON, PHOTO_CAMERA,
 	SEND, Symbol,
 };
-use gpui::native::{AccessibleElement, StyledExt, TextInputState, text_input};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, Div, Entity, ListAlignment, ListOffset, ListState, ReadGlobal, SharedString,

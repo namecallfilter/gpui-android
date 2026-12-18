@@ -1,5 +1,5 @@
+use gpui::android::AccessibleElement;
 use gpui::components::{Theme, TypeStyleExt};
-use gpui::native::AccessibleElement;
 use gpui::prelude::*;
 use gpui::{
 	App, Div, FontWeight, ReadGlobal, Stateful, Window, black, div, linear_color_stop,

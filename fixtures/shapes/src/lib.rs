@@ -7,7 +7,7 @@ use std::ops::Range;
 use std::thread;
 use std::time::Duration;
 
-use gpui::native::{
+use gpui::android::{
 	Animated, CubicBezier, StrokeTrim, Timing, Transform, TransformedDrawing, TransitionElement,
 };
 use gpui::prelude::*;
@@ -17,7 +17,7 @@ use gpui::{
 	canvas, div, linear_color_stop, linear_gradient, outline, point, px, rgb, size, white,
 };
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

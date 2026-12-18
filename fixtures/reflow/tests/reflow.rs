@@ -1,5 +1,5 @@
-use gpui::native::{NodeId, TestApp};
-use gpui_native_wire::Batch;
+use gpui::android::{NodeId, TestApp};
+use gpui_android_wire::Batch;
 
 fn ops(app: &mut TestApp) -> Vec<String> {
 	let mut ops = Vec::new();

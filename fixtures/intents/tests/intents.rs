@@ -1,5 +1,5 @@
-use gpui::native::{HostEvent, HostRequest, NodeId, RequestId, TestApp};
-use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use gpui::android::{HostEvent, HostRequest, NodeId, RequestId, TestApp};
+use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
 // The root is node 0, each line is a node, and each button a node with its label after it.
 const LINK: NodeId = NodeId(1);
@@ -125,7 +125,7 @@ fn the_link_line_follows_the_intents_that_have_a_link() {
 fn the_photos_that_were_picked_are_shared_and_a_text_if_none_were() {
 	let (mut app, ..) = opened();
 	let (_, shared) = call(&mut app, SHARE);
-	assert_eq!(shared, r#"{"text":"Shared from gpui-native"}"#);
+	assert_eq!(shared, r#"{"text":"Shared from gpui-android"}"#);
 
 	let (pick, _) = call(&mut app, PICK_PHOTOS);
 	app.send(reply(pick, r#"["content://a","content://b"]"#));

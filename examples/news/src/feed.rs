@@ -1,13 +1,13 @@
 use std::time::Duration;
 
+use gpui::android::{
+	AccessibleElement, AppExt, ListElement, RefreshEvent, TextInputEvent, TextInputState,
+};
 use gpui::components::{
 	Carousel, FilterChip, IconButton, ListItem, PagerState, SearchBar, SizeClass, Tab, TabPager,
 	Theme, TypeStyleExt, WindowSizeClass,
 };
 use gpui::material_symbols::{CHECK, CHECK_CIRCLE, CLOSE, SEARCH};
-use gpui::native::{
-	AccessibleElement, AppExt, ListElement, RefreshEvent, TextInputEvent, TextInputState,
-};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Context, Div, Entity, EventEmitter, FontWeight, Hsla, ListAlignment,

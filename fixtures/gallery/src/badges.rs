@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{AnyView, App, ReadGlobal, Window, div, px, svg};
-use gpui_native_components::{Badge, BadgedBox, IconButton, Theme};
+use gpui_android_components::{Badge, BadgedBox, IconButton, Theme};
 
 use crate::Section;
 

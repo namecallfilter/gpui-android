@@ -1,6 +1,6 @@
 use futures_channel::oneshot;
+use gpui::android::{HostEvent, HostRequest, RequestId, TestApp};
 use gpui::material_symbols::MaterialSymbols;
-use gpui::native::{HostEvent, HostRequest, RequestId, TestApp};
 
 use crate::{Screen, Shown, follow_intents, open};
 

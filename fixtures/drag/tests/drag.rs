@@ -1,5 +1,5 @@
-use gpui::native::{DragEnded, TestApp, ValueId};
-use gpui_native_wire::Batch;
+use gpui::android::{DragEnded, TestApp, ValueId};
+use gpui_android_wire::Batch;
 
 // First row value, after the sheet, note, and four sliders.
 const ROW_1: ValueId = ValueId(6);

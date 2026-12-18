@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use gpui::prelude::*;
 use gpui::{AnyView, App, Window, div};
-use gpui_native_components::{Button, Slider};
+use gpui_android_components::{Button, Slider};
 
 use crate::Section;
 

@@ -1,8 +1,8 @@
 use std::rc::Rc;
 
+use gpui::android::{Overlay, StyledExt, overlay};
 use gpui::components::{ColorScheme, MaterialShape, Shapes, Theme, TypeStyleExt, Typography};
 use gpui::material_symbols::Symbol;
-use gpui::native::{Overlay, StyledExt, overlay};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Canvas, Div, PathBuilder, Pixels, ReadGlobal, Rgba, SharedString, Svg, Window,

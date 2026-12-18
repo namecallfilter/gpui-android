@@ -5,10 +5,10 @@
 
 use std::time::{Duration, Instant};
 
-use gpui::native::{AppExt, HostCall, HostItems, MediaAction, MediaSession, PlaybackState};
+use gpui::android::{AppExt, HostCall, HostItems, MediaAction, MediaSession, PlaybackState};
 use gpui::prelude::*;
 use gpui::{App, Entity, Task, Window};
-use gpui_native_video::{Media, Playback, Player};
+use gpui_android_video::{Media, Playback, Player};
 use serde::de::DeserializeOwned;
 
 use crate::catalog::{EpisodeId, Format, SAMPLE, VIDEO_RATIO};

@@ -1,7 +1,7 @@
 [package]
 name = "fixture_video"
 version = "0.0.0"
-description = "A video that the app's own Android code plays in a view it makes, at a size that the gpui-native app changes, with a poster in its place or a frame around it, in picture-in-picture and with a media session."
+description = "A video that the app's own Android code plays in a view it makes, at a size that the gpui-android app changes, with a poster in its place or a frame around it, in picture-in-picture and with a media session."
 publish = false
 edition.workspace = true
 license.workspace = true
@@ -10,14 +10,14 @@ license.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-gpui = { package = "gpui-native", path = "../../crates/gpui-native" }
-gpui-native-video = { path = "../../plugins/video" }
+gpui = { package = "gpui-android", path = "../../crates/gpui-android" }
+gpui-android-video = { path = "../../plugins/video" }
 serde.workspace = true
 
 [dev-dependencies]
-gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["test-support"] }
-gpui-native-layout.workspace = true
-gpui-native-wire.workspace = true
+gpui = { package = "gpui-android", path = "../../crates/gpui-android", features = ["test-support"] }
+gpui-android-layout.workspace = true
+gpui-android-wire.workspace = true
 
 [lints]
 workspace = true

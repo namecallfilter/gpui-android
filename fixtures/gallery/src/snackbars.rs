@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{AnyView, App, ClickEvent, Entity, Window, div, px, svg};
-use gpui_native_components::{
+use gpui_android_components::{
 	Button, SnackbarHost, SnackbarHostState, SnackbarResult, SnackbarVisuals,
 };
 

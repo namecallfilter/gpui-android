@@ -15,7 +15,7 @@ class WireVersionTest {
 		val failure = assertThrows(IllegalStateException::class.java) { checkWireVersion("libapp.so", 19) }
 		assertEquals(
 			"libapp.so speaks version 19 of the wire format and this host speaks version 20: " +
-				"build both from the same release of gpui-native",
+				"build both from the same release of gpui-android",
 			failure.message,
 		)
 	}

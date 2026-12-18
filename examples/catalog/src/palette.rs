@@ -4,8 +4,8 @@
 //! approximate Material's CAM16-based HCT space.
 
 use gpui::Rgba;
+use gpui::android::{SystemPalette, TonalPalette};
 use gpui::components::ColorScheme;
-use gpui::native::{SystemPalette, TonalPalette};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Seed {

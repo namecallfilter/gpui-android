@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use gpui::native::{
+use gpui::android::{
 	CubicBezier, DrawingStops, DrivenValue, ImageDrawing, Repeat, StrokeTrim, Timing,
 	driven_canvas, driven_canvas2,
 };
@@ -19,7 +19,7 @@ use gpui::{
 };
 use image::{Frame, RgbaImage};
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{AnyView, App, Div, ReadGlobal, Rgba, Window, div, px};
-use gpui_native_components::{ColorScheme, Theme};
+use gpui_android_components::{ColorScheme, Theme};
 
 use crate::Section;
 

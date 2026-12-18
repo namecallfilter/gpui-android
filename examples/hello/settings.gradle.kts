@@ -17,7 +17,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "hello"
 
-// The host is built from the checkout of gpui-native that the app's library is, so that the two speak the same wire
+// The host is built from the checkout of gpui-android that the app's library is, so that the two speak the same wire
 // format.
 includeBuild("../../android") {
 	dependencySubstitution {

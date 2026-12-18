@@ -1,9 +1,9 @@
+use gpui::android::{BackEvent, BackHandlingElement};
 use gpui::components::{
 	ExtendedFloatingActionButton, FloatingActionButton, FloatingActionButtonMenu,
 	FloatingActionButtonMenuItem, Switch, ToggleFloatingActionButton,
 };
 use gpui::material_symbols::{self as symbols, Symbol};
-use gpui::native::{BackEvent, BackHandlingElement};
 use gpui::prelude::*;
 use gpui::{AnyView, App, ClickEvent, Div, SharedString, Stateful, Window, div, px};
 

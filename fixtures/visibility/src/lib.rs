@@ -2,14 +2,14 @@
 //! pointer/click/focus interaction when hidden, retaining visibility across display-mode changes,
 //! and combining `hidden()` (`display: none`) with `invisible()`.
 
-use gpui::native::SafeAreaElement;
+use gpui::android::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Div, FocusHandle, MouseButton, Result, Stateful, Window,
 	WindowHandle, WindowOptions, black, div, px, rgb, white,
 };
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

@@ -1,6 +1,6 @@
 use fixture_scroll::{CHIPS, ROWS};
-use gpui::native::{NodeId, PointerPhase, TestApp};
-use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use gpui::android::{NodeId, PointerPhase, TestApp};
+use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
 // The root is node 0. Before the chips come two texts, each in an element, a row of three
 // buttons with a text each and what keeps them apart, and a row of two such buttons.

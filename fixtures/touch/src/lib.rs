@@ -1,14 +1,14 @@
-//! A gpui-native app with mouse listeners: a pad at the bottom of the screen, and what the finger
+//! A gpui-android app with mouse listeners: a pad at the bottom of the screen, and what the finger
 //! did last on it.
 
-use gpui::native::SafeAreaElement;
+use gpui::android::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
 	App, Application, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point,
 	Result, SharedString, Window, WindowHandle, WindowOptions, div, rgb, white,
 };
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

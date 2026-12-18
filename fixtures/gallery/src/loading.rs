@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{AnyView, App, Div, Window, div, px};
-use gpui_native_components::LoadingIndicator;
+use gpui_android_components::LoadingIndicator;
 
 use crate::Section;
 

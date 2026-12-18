@@ -17,7 +17,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "media"
 
-// The host and the video plugin's Android half are built from the checkout of gpui-native that the app's library is,
+// The host and the video plugin's Android half are built from the checkout of gpui-android that the app's library is,
 // so that they speak the same wire format and plugin methods.
 includeBuild("../../android") {
 	dependencySubstitution {

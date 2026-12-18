@@ -90,7 +90,7 @@ name = "bench_gpui"
 version = "0.0.0"
 dependencies = [
  "futures-channel",
- "gpui-native",
+ "gpui-android",
  "serde",
 ]
 
@@ -136,8 +136,8 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 name = "catalog"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
@@ -150,8 +150,8 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 name = "chat"
 version = "0.1.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
@@ -253,33 +253,33 @@ dependencies = [
 name = "fixture_accessibility"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_animation"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_back"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-layout",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-layout",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_background"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
  "serde",
 ]
 
@@ -287,16 +287,16 @@ dependencies = [
 name = "fixture_bars"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_bridge"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
  "serde",
 ]
 
@@ -304,7 +304,7 @@ dependencies = [
 name = "fixture_canvas"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
+ "gpui-android",
  "image",
 ]
 
@@ -312,153 +312,153 @@ dependencies = [
 name = "fixture_chat"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_counter"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_decoration"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-layout",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-layout",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_desktop"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_drag"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_effects"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_elevation"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_environment"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_feed"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_fields"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_focus"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_fonts"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
+ "gpui-android",
 ]
 
 [[package]]
 name = "fixture_form"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
+ "gpui-android",
 ]
 
 [[package]]
 name = "fixture_gallery"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-components",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-components",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_gestures"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_hello"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_hybrid"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-layout",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-layout",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_icons"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_images"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
  "image",
 ]
 
@@ -466,65 +466,65 @@ dependencies = [
 name = "fixture_input"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_intents"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_lanes"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
+ "gpui-android",
 ]
 
 [[package]]
 name = "fixture_layout"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-layout",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-layout",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_lifecycle"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-layout",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-layout",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_list"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_locale"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_login"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
  "serde_json",
 ]
 
@@ -532,16 +532,16 @@ dependencies = [
 name = "fixture_measure"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_morph"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
  "image",
 ]
 
@@ -550,9 +550,9 @@ name = "fixture_navigation"
 version = "0.0.0"
 dependencies = [
  "anyhow",
- "gpui-native",
- "gpui-native-components",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-components",
+ "gpui-android-wire",
  "serde",
  "serde_json",
 ]
@@ -561,185 +561,185 @@ dependencies = [
 name = "fixture_overflow"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_overlay"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-layout",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-layout",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_pager"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_palette"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
+ "gpui-android",
 ]
 
 [[package]]
 name = "fixture_paragraphs"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_presence"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_primitives"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_queue"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_reflow"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_ripple"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
+ "gpui-android",
 ]
 
 [[package]]
 name = "fixture_scaffold"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-components",
+ "gpui-android",
+ "gpui-android-components",
 ]
 
 [[package]]
 name = "fixture_scroll"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_sections"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_shapes"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_storage"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_targets"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_tasks"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_text"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_touch"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_transform"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_transition"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_values"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_video"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-layout",
- "gpui-native-video",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-layout",
+ "gpui-android-video",
+ "gpui-android-wire",
  "serde",
 ]
 
@@ -747,17 +747,17 @@ dependencies = [
 name = "fixture_visibility"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-layout",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-layout",
+ "gpui-android-wire",
 ]
 
 [[package]]
 name = "fixture_webview"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
- "gpui-native-webview",
+ "gpui-android",
+ "gpui-android-webview",
 ]
 
 [[package]]
@@ -825,48 +825,36 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1033caf0b349c518623b5396bfb2cf0bddf44f0306d543a250e5743297aafd10"
 
 [[package]]
-name = "gpui-macros"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "162fc413a9240af4af03d54e03eb4d0f27854334243891dbcb53bf4a50662dfe"
+name = "gpui-android"
+version = "0.4.2"
 dependencies = [
- "heck",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
+ "gpui-android-components",
+ "gpui-android-core",
 ]
 
 [[package]]
-name = "gpui-native"
-version = "0.4.1"
-dependencies = [
- "gpui-native-components",
- "gpui-native-core",
-]
-
-[[package]]
-name = "gpui-native-cli"
-version = "0.4.1"
+name = "gpui-android-cli"
+version = "0.4.2"
 dependencies = [
  "anyhow",
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
-name = "gpui-native-components"
-version = "0.4.1"
+name = "gpui-android-components"
+version = "0.4.2"
 dependencies = [
  "futures-channel",
- "gpui-native-core",
- "gpui-native-layout",
- "gpui-native-wire",
+ "gpui-android-core",
+ "gpui-android-layout",
+ "gpui-android-wire",
  "percent-encoding",
 ]
 
 [[package]]
-name = "gpui-native-core"
-version = "0.4.1"
+name = "gpui-android-core"
+version = "0.4.2"
 dependencies = [
  "android_logger",
  "anyhow",
@@ -875,10 +863,10 @@ dependencies = [
  "derive_more",
  "futures-channel",
  "futures-core",
+ "gpui-android-layout",
+ "gpui-android-macros",
+ "gpui-android-wire",
  "gpui-macros",
- "gpui-native-layout",
- "gpui-native-macros",
- "gpui-native-wire",
  "gpui_refineable",
  "gpui_shared_string",
  "gpui_util",
@@ -900,52 +888,64 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui-native-layout"
-version = "0.4.1"
+name = "gpui-android-layout"
+version = "0.4.2"
 dependencies = [
- "gpui-native-wire",
+ "gpui-android-wire",
  "taffy",
  "thiserror",
 ]
 
 [[package]]
-name = "gpui-native-macros"
-version = "0.4.1"
+name = "gpui-android-macros"
+version = "0.4.2"
 
 [[package]]
-name = "gpui-native-preview"
-version = "0.4.1"
+name = "gpui-android-preview"
+version = "0.4.2"
 dependencies = [
  "fixture_counter",
- "gpui-native-core",
- "gpui-native-layout",
- "gpui-native-wire",
+ "gpui-android-core",
+ "gpui-android-layout",
+ "gpui-android-wire",
  "resvg",
  "thiserror",
 ]
 
 [[package]]
-name = "gpui-native-video"
-version = "0.4.1"
+name = "gpui-android-video"
+version = "0.4.2"
 dependencies = [
- "gpui-native-core",
- "gpui-native-wire",
+ "gpui-android-core",
+ "gpui-android-wire",
  "serde",
 ]
 
 [[package]]
-name = "gpui-native-webview"
-version = "0.4.1"
+name = "gpui-android-webview"
+version = "0.4.2"
 dependencies = [
- "gpui-native-core",
- "gpui-native-wire",
+ "gpui-android-core",
+ "gpui-android-wire",
  "serde",
  "serde_json",
 ]
 
 [[package]]
-name = "gpui-native-wire"
-version = "0.4.1"
+name = "gpui-android-wire"
+version = "0.4.2"
+
+[[package]]
+name = "gpui-macros"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "162fc413a9240af4af03d54e03eb4d0f27854334243891dbcb53bf4a50662dfe"
+dependencies = [
+ "heck",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
 
 [[package]]
 name = "gpui_derive_refineable"
@@ -1019,8 +1019,8 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 name = "hello"
 version = "0.1.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
 ]
 
 [[package]]
@@ -1155,9 +1155,9 @@ dependencies = [
 name = "media"
 version = "0.1.0"
 dependencies = [
- "gpui-native",
- "gpui-native-video",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-video",
+ "gpui-android-wire",
  "serde",
 ]
 
@@ -1201,8 +1201,8 @@ dependencies = [
 name = "news"
 version = "0.1.0"
 dependencies = [
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
  "serde_json",
 ]
 
@@ -1715,8 +1715,8 @@ name = "tracker"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "gpui-native",
- "gpui-native-wire",
+ "gpui-android",
+ "gpui-android-wire",
  "serde",
  "serde_json",
 ]

@@ -1,10 +1,10 @@
 //! A web view is a native view of the plugin's name, whose arguments are its URL.
 
-use gpui::native::TestApp;
+use gpui::android::TestApp;
 use gpui::prelude::*;
 use gpui::{Window, WindowOptions};
-use gpui_native_webview::{NATIVE_VIEW, web_view};
-use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use gpui_android_webview::{NATIVE_VIEW, web_view};
+use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
 struct Page;
 

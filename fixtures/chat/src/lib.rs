@@ -1,10 +1,10 @@
-//! A gpui-native app that shows a chat log: ten thousand messages that start at the last one,
+//! A gpui-android app that shows a chat log: ten thousand messages that start at the last one,
 //! and buttons that bring older messages, send one, have one come every few milliseconds, start
 //! the log over and, while the log is away from its last message, go back to it.
 
 use std::time::Duration;
 
-use gpui::native::SafeAreaElement;
+use gpui::android::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Application, ClickEvent, Div, ListAlignment, ListOffset, ListScrollEvent,
@@ -19,7 +19,7 @@ pub const OLDER: usize = 50;
 /// How long the log waits for each message that comes on its own.
 pub const EVERY: Duration = Duration::from_millis(20);
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

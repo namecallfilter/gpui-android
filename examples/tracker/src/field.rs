@@ -1,5 +1,5 @@
+use gpui::android::{AccessibleElement, TextInput};
 use gpui::components::{IconButton, Theme, TypeStyleExt};
-use gpui::native::{AccessibleElement, TextInput};
 use gpui::prelude::*;
 use gpui::{App, ReadGlobal, SharedString, Window, div, px, transparent_black};
 

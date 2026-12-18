@@ -5,13 +5,13 @@
 use std::collections::BTreeMap;
 use std::fmt::Debug;
 
-use gpui::native::{HostError, HostEvent, HostRequest, RequestId, TestApp};
+use gpui::android::{HostError, HostEvent, HostRequest, RequestId, TestApp};
 use gpui::prelude::*;
 use gpui::{App, Window, WindowOptions};
-use gpui_native_webview::{
+use gpui_android_webview::{
 	Cookies, PageEvent, UrlRule, WebPage, WebPageOptions, clear_browsing_data, cookies, set_cookie,
 };
-use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use gpui_android_wire::{Batch, Op, Prop, PropChange};
 use serde_json::{Value, json};
 
 const SECRET: &str = "s3cret";

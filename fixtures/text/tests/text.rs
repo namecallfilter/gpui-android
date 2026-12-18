@@ -1,5 +1,5 @@
-use gpui::native::{NodeId, TestApp};
-use gpui_native_wire::{Batch, InlineImage, Op, Prop, PropChange, Rgba, TextAlign, TextRun};
+use gpui::android::{NodeId, TestApp};
+use gpui_android_wire::{Batch, InlineImage, Op, Prop, PropChange, Rgba, TextAlign, TextRun};
 
 // The root is node 0, and each text is in an element of its own, which is the node before the
 // text's: the button's, and then those of the other texts in the order they are on the screen.

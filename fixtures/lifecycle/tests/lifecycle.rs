@@ -1,5 +1,5 @@
-use gpui::native::{HostEvent, HostRequest, NodeId, RequestId, TestApp};
-use gpui_native_wire::Batch;
+use gpui::android::{HostEvent, HostRequest, NodeId, RequestId, TestApp};
+use gpui_android_wire::Batch;
 
 // Root is node 0; status lines and the note input follow in render order.
 const STATUS: NodeId = NodeId(1);

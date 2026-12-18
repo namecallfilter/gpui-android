@@ -1,5 +1,5 @@
+use gpui::android::{ImageCachePolicy, ImageElement};
 use gpui::components::ColorScheme;
-use gpui::native::{ImageCachePolicy, ImageElement};
 use gpui::prelude::*;
 use gpui::{Div, Img, ObjectFit, div, img};
 

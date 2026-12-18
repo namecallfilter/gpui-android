@@ -1,6 +1,6 @@
 # Plugins
 
-A plugin brings something of Android's to gpui-native apps, such as a web view, a video player, a map or a camera, as
+A plugin brings something of Android's to gpui-android apps, such as a web view, a video player, a map or a camera, as
 two halves that ship together. An app takes them as two dependencies, with no code of its own to wire them up:
 
 - **A Rust crate**, which the app's crate depends on. It gives the app elements, and the methods and streams of its
@@ -13,7 +13,7 @@ describes.
 
 ## The Rust crate
 
-An element of the plugin is a `gpui::native::native_view` of one of the plugin's names, given its arguments with
+An element of the plugin is a `gpui::android::native_view` of one of the plugin's names, given its arguments with
 `NativeView::arguments`:
 
 ```rust
@@ -86,7 +86,7 @@ The Rust crate keeps each name in a constant, which its Android library repeats.
 
 ```
 plugins/webview/
-  Cargo.toml                  # the crate, gpui-native-webview
+  Cargo.toml                  # the crate, gpui-android-webview
   src/lib.rs
   tests/                      # headless tests of what the crate sends the host
   android/                    # the Android library
@@ -105,14 +105,14 @@ The app's crate depends on the Rust half:
 
 ```toml
 [dependencies]
-gpui-native-webview = { path = "../gpui-native/plugins/webview" }
+gpui-android-webview = { path = "../gpui-android/plugins/webview" }
 ```
 
 and its Android build on the Android half, from the checkout that it builds the host from:
 
 ```kotlin
 // settings.gradle.kts
-includeBuild("../gpui-native/android") {
+includeBuild("../gpui-android/android") {
 	dependencySubstitution {
 		substitute(module("io.github.namecallfilter.gpui:host")).using(project(":host"))
 		substitute(module("io.github.namecallfilter.gpui:webview")).using(project(":webview"))

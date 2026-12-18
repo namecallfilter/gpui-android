@@ -1,6 +1,6 @@
 """Prints, as Markdown, what a run of `:macrobenchmark:connectedBenchmarkAndroidTest` measured: each benchmark's metrics
 from Macrobenchmark's JSON and, from the Perfetto trace of each of its iterations, the apps' frames, the main thread's
-and the engine's trace sections, and, for gpui-native, how many times each frame laid its tree out and how many frames
+and the engine's trace sections, and, for gpui-android, how many times each frame laid its tree out and how many frames
 each input took to apply. See README.md.
 
     uv run --no-project --with perfetto python benchmarks/analyze.py \

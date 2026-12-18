@@ -1,4 +1,4 @@
-// Generated from the tables in crates/gpui-native-wire. Do not edit: see crates/gpui-native-wire/src/kotlin.rs.
+// Generated from the tables in crates/gpui-android-wire. Do not edit: see crates/gpui-android-wire/src/kotlin.rs.
 package io.github.namecallfilter.gpui
 
 import android.graphics.Path

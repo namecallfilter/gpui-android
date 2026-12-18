@@ -1,7 +1,7 @@
-use gpui::native::{ImeAction, InputType, TextInputState};
+use gpui::android::{ImeAction, InputType, TextInputState};
 use gpui::prelude::*;
 use gpui::{AnyView, App, Entity, ReadGlobal, Window, div, px, svg};
-use gpui_native_components::{IconButton, TextField, Theme};
+use gpui_android_components::{IconButton, TextField, Theme};
 
 use crate::Section;
 

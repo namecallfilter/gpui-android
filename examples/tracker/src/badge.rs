@@ -1,5 +1,5 @@
+use gpui::android::ClippedElement;
 use gpui::components::{ColorScheme, MaterialShape};
-use gpui::native::ClippedElement;
 use gpui::prelude::*;
 use gpui::{Bounds, Div, PathBuilder, Pixels, div, point, px, size};
 

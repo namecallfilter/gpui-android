@@ -1,10 +1,10 @@
-//! A gpui-native app that shows a long list: ten thousand rows, the row that was clicked last, a
+//! A gpui-android app that shows a long list: ten thousand rows, the row that was clicked last, a
 //! button that leaves the list a handful of rows and gives it back the rest, and a button that
 //! brings row [`MIDDLE`] to the middle of the list.
 
 use std::ops::Range;
 
-use gpui::native::SafeAreaElement;
+use gpui::android::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, Result, ScrollStrategy, Stateful, UniformListScrollHandle, Window,
@@ -18,7 +18,7 @@ pub const FEW: usize = 5;
 /// The row that the second button brings to the middle of the list, or the last row of a short list.
 pub const MIDDLE: usize = MANY / 2;
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

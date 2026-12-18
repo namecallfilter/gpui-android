@@ -1,6 +1,6 @@
+use gpui::android::{RippleElement, StyledExt};
 use gpui::components::{Button, Theme, TypeStyleExt};
 use gpui::material_symbols::PLAY_ARROW;
-use gpui::native::{RippleElement, StyledExt};
 use gpui::prelude::*;
 use gpui::{Div, Entity, ObjectFit, ReadGlobal, Window, div, img, px, relative, svg};
 

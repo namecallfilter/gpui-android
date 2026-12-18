@@ -3,8 +3,8 @@ use std::collections::{HashMap, HashSet};
 use std::iter;
 use std::ops::Range;
 
-use gpui::native::{HostEvent, HostRequest, NodeId, RequestId, TestApp};
-use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use gpui::android::{HostEvent, HostRequest, NodeId, RequestId, TestApp};
+use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
 struct Chat {
 	app: TestApp,

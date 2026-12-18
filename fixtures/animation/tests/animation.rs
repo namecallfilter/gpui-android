@@ -1,7 +1,7 @@
 use std::time::Duration;
 
-use gpui::native::{NodeId, TestApp};
-use gpui_native_wire::Batch;
+use gpui::android::{NodeId, TestApp};
+use gpui_android_wire::Batch;
 
 // The root is node 0 and the row node 1, with the spinner and its label. The line that counts
 // renders follows, and then the "Fade", "Block", "Stop" and "Spin" buttons, each with its label.

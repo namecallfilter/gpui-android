@@ -21,8 +21,8 @@ mavenPublishing {
 	publishToMavenCentral()
 	signAllPublications()
 	pom {
-		name = "gpui-native host"
-		description = "The Android view host and runtime of gpui-native apps."
+		name = "gpui-android host"
+		description = "The Android view host and runtime of gpui-android apps."
 	}
 }
 

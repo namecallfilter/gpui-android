@@ -1,0 +1,1089 @@
+mod element_states;
+
+use std::fmt::{self, Debug, Formatter};
+use std::marker::PhantomData;
+use std::mem;
+use std::panic::Location;
+use std::time::Duration;
+
+pub(crate) use element_states::ElementStates;
+use element_states::RenderingView;
+use gpui_android_wire::{self as wire, BatchWriter, DisplayListBuf, Header, NodeId};
+use gpui_util::collections::FxHashSet;
+
+use crate::android::{
+	ActivityState, Base, Environment, NotifySource, SystemBars, TraceSection, Transform,
+	TransformedDrawing,
+};
+use crate::app::{RenderState, WindowId};
+use crate::elements::{AnimationState, RenderAnimation};
+use crate::event_targets::EventTargets;
+use crate::focus::{ActivationObserver, WindowFocus};
+use crate::image_location::ImageLocation;
+use crate::node_props::{REM_SIZE, rgba, solid};
+use crate::subscription::SubscriberSet;
+use crate::tree::{ListScrolled, Tree};
+use crate::{
+	Action, AnyElement, AnyView, App, Background, BorderStyle, Bounds, Context, Corners, Edges,
+	ElementId, Entity, EntityId, FocusHandle, Hsla, Path, Pixels, Point, SharedString, Size,
+	WeakFocusHandle, transparent_black,
+};
+
+/// The variables that can be configured when creating a new window.
+///
+/// GPUI's options describe a desktop window: its bounds, titlebar, decorations and display. On
+/// Android the window is a view in the host's Activity and those have no effect, so the one option
+/// is which view that is.
+#[derive(Debug, Default, Clone)]
+pub struct WindowOptions {
+	/// The name by which the host's view asks for the window, or `None` for the window that a view
+	/// shows that asks for none by name.
+	pub name: Option<SharedString>,
+}
+
+/// The appearance of the window, as defined by the operating system.
+///
+/// On Android the window is light, or dark while the system is in dark mode. It is never vibrant.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub enum WindowAppearance {
+	/// A light appearance.
+	#[default]
+	Light,
+	/// A light appearance with vibrant colors.
+	VibrantLight,
+	/// A dark appearance.
+	Dark,
+	/// A dark appearance with vibrant colors.
+	VibrantDark,
+}
+
+pub(crate) type AppearanceObserver = Box<dyn FnMut(&mut Window, &mut App) -> bool>;
+
+/// Holds the state for a specific window.
+pub struct Window {
+	id: WindowId,
+	root: Option<AnyView>,
+	focus: WindowFocus,
+	environment: Environment,
+	appearance_observers: SubscriberSet<(), AppearanceObserver>,
+	/// Where the Activity that shows the window is in its lifecycle.
+	pub(crate) activity: ActivityState,
+	pub(crate) resumption_observers: SubscriberSet<(), ActivationObserver>,
+	pub(crate) start_observers: SubscriberSet<(), ActivationObserver>,
+	pub(crate) locale_observers: SubscriberSet<(), ActivationObserver>,
+	/// Whether the app asked to finish the Activity since the last batch.
+	pub(crate) finishing_activity: bool,
+	pub(crate) system_bars: SystemBars,
+	/// Whether the app has the system bars hidden.
+	fullscreen: bool,
+	/// Whether the app toggled `fullscreen` since the host was last told of it.
+	pub(crate) fullscreen_toggled: bool,
+	/// What the canvas whose closures are running has drawn so far.
+	drawing: Option<DisplayListBuf>,
+	/// Where the host loads the images from that the canvas being drawn draws, until the tree
+	/// holds them with the canvas.
+	canvas_images: Vec<ImageLocation>,
+	frames: AnimationFrames,
+	/// The views being rendered, the innermost last.
+	rendering: Vec<RenderingView>,
+	/// The ids of the elements whose nodes are being placed and those that `with_id` gives, the
+	/// innermost last, and `None` for each element that has no id.
+	element_ids: Vec<Option<ElementId>>,
+}
+
+#[derive(Debug, Default)]
+struct AnimationFrames {
+	drawn: Option<DrawnFrame>,
+	/// The views to render again for the next frame the host draws.
+	asked: FxHashSet<EntityId>,
+	/// Whether the host was asked for a frame that it has not told of yet.
+	awaited: bool,
+}
+
+/// The last frame that the host drew, which a render is for.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct DrawnFrame {
+	/// When the host drew the frame, as Android's `Choreographer` tells: since an arbitrary point
+	/// that stays the same while the app's process runs.
+	told: Duration,
+	/// How much time had passed for animations when the host drew the frame: since the first
+	/// frame the window was told of, each frame adds the time since the frame before it divided by
+	/// the animator duration scale it was drawn at, and none while the scale is 0.
+	pub(crate) time: Duration,
+	/// Whether the window has made no batch since the host drew the frame.
+	pub(crate) new: bool,
+}
+
+impl AnimationFrames {
+	/// Records that the host drew a frame at `told`, while animations took `scale` times as long as
+	/// their own.
+	fn drawn(&mut self, told: Duration, scale: f32) {
+		let time = match self.drawn {
+			Some(before) if scale > 0. => {
+				// A host's frame times never go back.
+				let since = told.saturating_sub(before.told).as_secs_f64() / f64::from(scale);
+				// A scale near 0 moves the clock past the end of any animation.
+				let since = Duration::try_from_secs_f64(since).unwrap_or(Duration::MAX);
+				before.time.saturating_add(since)
+			}
+			Some(before) => before.time,
+			None => told,
+		};
+		self.drawn = Some(DrawnFrame {
+			told,
+			time,
+			new: true,
+		});
+	}
+
+	/// Records that a host attached, which has been asked for no frame, and whose first batch is
+	/// for no new frame.
+	fn attached(&mut self) {
+		self.awaited = false;
+		self.batched();
+	}
+
+	fn batched(&mut self) {
+		if let Some(drawn) = &mut self.drawn {
+			drawn.new = false;
+		}
+	}
+
+	/// Whether the next batch asks the host for a frame: a view asked for one, and the host has
+	/// told of every frame it was asked for.
+	fn asks(&self) -> bool {
+		!self.asked.is_empty() && !self.awaited
+	}
+}
+
+/// Indicates which region of the window is visible. Content falling outside of this mask will
+/// not be rendered. Currently, only rectangular content masks are supported, but we give the
+/// mask its own type to leave room to support more complex shapes in the future.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ContentMask<P: Clone + Debug + Default + PartialEq> {
+	/// The bounds.
+	pub bounds: Bounds<P>,
+}
+
+impl Debug for Window {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.debug_struct("Window")
+			.field("id", &self.id)
+			.field("root", &self.root)
+			.field("focus", &self.focus)
+			.field("environment", &self.environment)
+			.field("activity", &self.activity)
+			.field("finishing_activity", &self.finishing_activity)
+			.field("system_bars", &self.system_bars)
+			.field("fullscreen", &self.fullscreen)
+			.field("fullscreen_toggled", &self.fullscreen_toggled)
+			.field("drawing", &self.drawing)
+			.field("canvas_images", &self.canvas_images)
+			.field("frames", &self.frames)
+			.field("rendering", &self.rendering)
+			.field("element_ids", &self.element_ids)
+			.finish_non_exhaustive()
+	}
+}
+
+impl Window {
+	/// A window that has input focus if `active`, in `environment`.
+	pub(crate) fn new(id: WindowId, active: bool, environment: Environment) -> Self {
+		Self {
+			id,
+			root: None,
+			focus: WindowFocus::new(active),
+			environment,
+			appearance_observers: SubscriberSet::new(),
+			activity: ActivityState::Stopped,
+			resumption_observers: SubscriberSet::new(),
+			start_observers: SubscriberSet::new(),
+			locale_observers: SubscriberSet::new(),
+			drawing: None,
+			canvas_images: Vec::new(),
+			finishing_activity: false,
+			system_bars: SystemBars::default(),
+			fullscreen: false,
+			fullscreen_toggled: false,
+			frames: AnimationFrames::default(),
+			rendering: Vec::new(),
+			element_ids: Vec::new(),
+		}
+	}
+
+	pub(crate) fn id(&self) -> WindowId {
+		self.id
+	}
+
+	pub(crate) fn set_root(&mut self, root: AnyView) {
+		self.root = Some(root);
+	}
+
+	/// Schedule a frame to be drawn on the next animation frame.
+	///
+	/// The view that is being rendered, or the window's root view if none is, is rendered again
+	/// for the next frame that the host draws. The host is asked for that frame in the next batch
+	/// unless it was asked already, and tells of it once it has applied that batch, so each frame
+	/// waits for the app's thread.
+	///
+	/// # Panics
+	///
+	/// Panics if it is called before the window has its root view.
+	pub fn request_animation_frame(&mut self) {
+		let rendering = self.rendering.last().map(|rendering| rendering.view);
+		let view = rendering.or_else(|| self.root.as_ref().map(AnyView::entity_id));
+		let view = view.expect("a frame is asked for once the window has its root view");
+		self.frames.asked.insert(view);
+	}
+
+	/// Use a piece of state that exists as long as each render of this element's view uses it.
+	///
+	/// The state is kept for the view that is being rendered, by `key`, the ids of the elements
+	/// that it is in within the view and those that [`with_id`](Self::with_id) gives around it, and
+	/// its type. It is kept while each render of the view uses it and while the view is not
+	/// rendered, and is dropped once a render of the view does not use it or the view is no longer
+	/// shown. When the state notifies, the view that was being rendered
+	/// when `init` made it is rendered again.
+	///
+	/// # Panics
+	///
+	/// Panics if no view is being rendered.
+	pub fn use_keyed_state<S: 'static>(
+		&mut self, key: impl Into<ElementId>, cx: &mut App,
+		init: impl FnOnce(&mut Self, &mut Context<S>) -> S,
+	) -> Entity<S> {
+		use crate::AppContext as _;
+
+		let rendering = self.rendering.last_mut();
+		let rendering = rendering.expect("state is used while a view is being rendered");
+		let key = rendering.key::<Entity<S>>(&self.element_ids, key.into());
+		if let Some(state) = rendering.get::<Entity<S>>(&key) {
+			return state.clone();
+		}
+		let view = rendering.view;
+		let state = cx.new(|cx| init(self, cx));
+		cx.observe(&state, move |_, cx| cx.notify(view)).detach();
+		let rendering = self.rendering.last_mut();
+		let rendering = rendering.expect("the render that uses the state goes on while it is made");
+		rendering.insert(key, state.clone());
+		state
+	}
+
+	/// Use a piece of state that exists as long as each render of this element's view uses it,
+	/// without needing to specify a key.
+	///
+	/// NOTE: This method uses the location of the caller to generate an ID for this state.
+	///       If this is not sufficient to identify your state (e.g. you're rendering a list item),
+	///       you can provide a custom `ElementId` using the `use_keyed_state` method.
+	///
+	/// # Panics
+	///
+	/// Panics if no view is being rendered.
+	#[track_caller]
+	pub fn use_state<S: 'static>(
+		&mut self, cx: &mut App, init: impl FnOnce(&mut Self, &mut Context<S>) -> S,
+	) -> Entity<S> {
+		self.use_keyed_state(ElementId::CodeLocation(*Location::caller()), cx, init)
+	}
+
+	/// Runs `f` as if inside an element with the id `id`, so that the states that `f` uses are kept
+	/// apart from those with the same keys outside it.
+	///
+	/// Only what `f` does itself is inside `id`. The elements that it returns are rendered where
+	/// they are placed, so a component or an animation among them keeps its state under the ids of
+	/// the elements around it there.
+	pub fn with_id<R>(&mut self, id: impl Into<ElementId>, f: impl FnOnce(&mut Self) -> R) -> R {
+		self.start_element(Some(id.into()));
+		let result = f(self);
+		self.end_element();
+		result
+	}
+
+	/// Makes `view` the view that is being rendered, inside those that already are, until
+	/// [`end_render`](Self::end_render). Its elements take their states from `states`, those that
+	/// its last render kept.
+	pub(crate) fn start_render(&mut self, view: &AnyView, states: ElementStates) {
+		let depth = self.element_ids.len();
+		let rendering = RenderingView::new(view.entity_id(), view.type_name, states, depth);
+		self.rendering.push(rendering);
+	}
+
+	/// The name of the type of the innermost view that is being rendered, if one is.
+	pub(crate) fn rendering_view_type(&self) -> Option<&'static str> {
+		self.rendering.last().map(|rendering| rendering.view_type)
+	}
+
+	/// Returns the states that the elements of the view whose render ends kept.
+	pub(crate) fn end_render(&mut self) -> ElementStates {
+		let rendering = self.rendering.pop();
+		rendering
+			.expect("a render that ends is one that started")
+			.finish()
+	}
+
+	/// Makes the element with the id `id`, or with none, the innermost one whose node is being
+	/// placed, until [`end_element`](Self::end_element).
+	pub(crate) fn start_element(&mut self, id: Option<ElementId>) {
+		self.element_ids.push(id);
+	}
+
+	pub(crate) fn end_element(&mut self) {
+		let ended = self.element_ids.pop();
+		assert!(ended.is_some(), "an element that ends is one that started");
+	}
+
+	/// Renders `animation` for the last frame that the host drew, with the state that the view
+	/// being rendered keeps for it, and asks for the next frame for the view unless the animation
+	/// stands still from now on. Animations with the same key share their state, as the first of
+	/// them leaves it.
+	pub(crate) fn render_animation(&mut self, animation: RenderAnimation) -> AnyElement {
+		let rendering = self.rendering.last_mut();
+		let rendering = rendering.expect("an element is rendered by a view");
+		let key = rendering.key::<AnimationState>(&self.element_ids, animation.id.clone());
+		let mut state = rendering.get(&key).copied().unwrap_or_default();
+		let scale = self.environment.animator_duration_scale;
+		let (element, done) = animation.render(&mut state, self.frames.drawn, scale);
+		rendering.insert(key, state);
+		if !done {
+			self.request_animation_frame();
+		}
+		element
+	}
+
+	/// Records that the host drew a frame at `time`. Returns the views that asked to be rendered
+	/// again for it.
+	pub(crate) fn frame_drawn(&mut self, time: Duration) -> FxHashSet<EntityId> {
+		self.frames.awaited = false;
+		self.frames
+			.drawn(time, self.environment.animator_duration_scale);
+		mem::take(&mut self.frames.asked)
+	}
+
+	/// Obtain the currently focused [`FocusHandle`]. If no elements are focused, returns `None`.
+	///
+	/// A handle that is released is not focused. A view that asks this while it renders is
+	/// rendered again when focus moves.
+	#[must_use]
+	pub fn focused(&self, _cx: &App) -> Option<FocusHandle> {
+		self.focus.focused()?.upgrade()
+	}
+
+	/// Move focus to the element associated with the given [`FocusHandle`].
+	///
+	/// The handle is focused at once, and the host is asked to focus the element's view at the end
+	/// of the turn. If no element tracks the handle then, nothing is focused instead. Android can
+	/// refuse to focus the view, and moves focus as the user acts, and the window then follows
+	/// what the host says has focus.
+	///
+	/// In touch mode Android focuses only a view that a touch can focus, which only the views of a
+	/// text input and of an overlay that tracks a handle are. With a keyboard in use it focuses any
+	/// element that tracks a handle or is clickable.
+	///
+	/// When the element that has focus is removed, nothing has focus. When it is shown by a new
+	/// view, such as after the Activity is created again, that view is focused.
+	pub fn focus(&mut self, handle: &FocusHandle, _cx: &mut App) {
+		self.focus.focus(handle);
+	}
+
+	/// Remove focus from all elements within this context's window.
+	///
+	/// The host takes focus from the view that has it at the end of the turn, whether or not
+	/// that view's element tracks a handle.
+	pub fn blur(&mut self, _cx: &mut App) {
+		self.focus.blur();
+	}
+
+	/// Move focus to next tab stop.
+	///
+	/// The tab stops are the elements that [`tab_index`](crate::InteractiveElement::tab_index)
+	/// makes one, and those that track a handle that
+	/// [`FocusHandle::tab_stop`] makes one, as the window was last rendered. Those that are
+	/// hidden or beneath a modal overlay are left out. After the last comes the first, which is
+	/// also the next where nothing is focused. Focus moves as [`focus`](Self::focus) moves it.
+	///
+	/// The Tab key needs no call to this: the host moves focus by itself, and to the elements that
+	/// Android can focus and that are no tab stop too, unless `tab_stop(false)` keeps it from them.
+	pub fn focus_next(&mut self, cx: &mut App) {
+		if let Some(handle) = self.focus.next_tab_stop() {
+			self.focus(&handle, cx);
+		}
+	}
+
+	/// Move focus to previous tab stop.
+	///
+	/// The tab stops are those that [`focus_next`](Self::focus_next) moves through. Before the
+	/// first comes the last, which is also the one before where nothing is focused.
+	pub fn focus_prev(&mut self, cx: &mut App) {
+		if let Some(handle) = self.focus.prev_tab_stop() {
+			self.focus(&handle, cx);
+		}
+	}
+
+	/// Dispatch the given action on the currently focused element.
+	///
+	/// It is dispatched once the code that runs now has returned, on the element that has focus now, as
+	/// [`InteractiveElement::on_action`](crate::InteractiveElement::on_action) says.
+	pub fn dispatch_action(&mut self, action: Box<dyn Action>, cx: &mut App) {
+		let window = self.id;
+		let focus = self.focus.target().cloned();
+		cx.defer(move |cx| cx.run_action(window, &*action, focus.as_ref()));
+	}
+
+	/// Returns whether this window is focused by the operating system (receiving key events).
+	///
+	/// A view that asks this while it renders is rendered again when it changes.
+	#[must_use]
+	pub fn is_window_active(&self) -> bool {
+		self.focus.is_active()
+	}
+
+	/// Paint one quad in the canvas whose closures are running, over what they painted before it,
+	/// as a div's box is painted: its background fills it to its corners, and its border is drawn
+	/// over that, inside its edges. See [`fill`], [`outline`] and [`quad`] to construct it.
+	///
+	/// Its corners are no rounder than half its shorter side, as a div's are, where GPUI lets
+	/// them reach past its bounds. As with a div, a dashed border is drawn solid. A gradient or a
+	/// pattern fills nothing: [`paint_path`](Self::paint_path) paints a gradient.
+	///
+	/// # Panics
+	///
+	/// Panics outside of a canvas's closures.
+	#[expect(
+		clippy::needless_pass_by_value,
+		reason = "GPUI's signature, which takes the quad"
+	)]
+	pub fn paint_quad(&mut self, quad: PaintQuad) {
+		let PaintQuad {
+			bounds,
+			corner_radii,
+			background,
+			border_widths,
+			border_color,
+			border_style: _,
+		} = quad;
+		self.drawing().quad(&wire::Quad {
+			x: bounds.origin.x.into(),
+			y: bounds.origin.y.into(),
+			width: bounds.size.width.into(),
+			height: bounds.size.height.into(),
+			top_left_radius: corner_radii.top_left.into(),
+			top_right_radius: corner_radii.top_right.into(),
+			bottom_right_radius: corner_radii.bottom_right.into(),
+			bottom_left_radius: corner_radii.bottom_left.into(),
+			background: solid(&background),
+			border_top_width: border_widths.top.into(),
+			border_right_width: border_widths.right.into(),
+			border_bottom_width: border_widths.bottom.into(),
+			border_left_width: border_widths.left.into(),
+			border_color: rgba(border_color),
+		});
+	}
+
+	/// Toggle full screen status on the current window at the platform level.
+	///
+	/// A fullscreen window has the system bars hidden until the app toggles it back, in each
+	/// Activity that shows it, whatever other windows are on screen with it. The user can still
+	/// swipe from an edge to see them for a while. The
+	/// [safe area](crate::android::WindowExt::safe_area_insets) is then what the display cutout alone
+	/// covers, and stays that while the user sees the bars.
+	pub fn toggle_fullscreen(&mut self) {
+		self.fullscreen = !self.fullscreen;
+		self.fullscreen_toggled = true;
+	}
+
+	/// Returns whether or not the window is currently fullscreen, as the app last toggled it.
+	#[must_use]
+	pub fn is_fullscreen(&self) -> bool {
+		self.fullscreen
+	}
+
+	/// The size of the host's view, which is what the root view fills.
+	///
+	/// It is empty until the host has laid its view out. Every view is rendered again when it
+	/// changes.
+	#[must_use]
+	pub fn viewport_size(&self) -> Size<Pixels> {
+		self.environment.viewport_size
+	}
+
+	/// The number of device pixels to a pixel. A pixel is Android's density-independent pixel.
+	///
+	/// Every view is rendered again when it changes.
+	#[must_use]
+	pub fn scale_factor(&self) -> f32 {
+		self.environment.scale_factor
+	}
+
+	/// The size of a rem, which is always 16 pixels: it does not follow the system font scale.
+	#[must_use]
+	pub fn rem_size(&self) -> Pixels {
+		REM_SIZE
+	}
+
+	/// The appearance the system gives the window: [`WindowAppearance::Dark`] while it is in dark
+	/// mode, and [`WindowAppearance::Light`] otherwise.
+	///
+	/// Every view is rendered again when it changes.
+	#[must_use]
+	pub fn appearance(&self) -> WindowAppearance {
+		self.environment.appearance
+	}
+
+	pub(crate) fn environment(&self) -> &Environment {
+		&self.environment
+	}
+
+	pub(crate) fn appearance_observers(&self) -> &SubscriberSet<(), AppearanceObserver> {
+		&self.appearance_observers
+	}
+
+	/// Records what the host told of its view and its screen. A change renders every view again,
+	/// and a change of the appearance or the locales tells the observers of it.
+	pub(crate) fn set_environment(&mut self, environment: Environment, cx: &mut App) {
+		if environment == self.environment {
+			return;
+		}
+		let appearance_changed = environment.appearance != self.environment.appearance;
+		let locales_changed = environment.locales != self.environment.locales;
+		self.environment = environment;
+		cx.windows[self.id].refresh();
+		if appearance_changed {
+			let observers = self.appearance_observers.clone();
+			observers.retain((), |observer| observer(self, cx));
+		}
+		if locales_changed {
+			let observers = self.locale_observers.clone();
+			observers.retain((), |observer| observer(self, cx));
+		}
+	}
+
+	/// Paint the given `Path` in the canvas whose closures are running, over what they painted
+	/// before it.
+	///
+	/// A gradient spans the bounds of the path, as GPUI's does, and is mixed in sRGB
+	/// whatever color space it was given. A pattern paints nothing.
+	///
+	/// # Panics
+	///
+	/// Panics outside of a canvas's closures.
+	pub fn paint_path(&mut self, path: Path, color: impl Into<Background>) {
+		path.paint(&color.into(), self.drawing());
+	}
+
+	/// Invoke the given function with what it paints cut to the given content mask, inside any
+	/// mask around it. A mask of `None` cuts nothing.
+	///
+	/// # Panics
+	///
+	/// Panics outside of a canvas's closures.
+	#[expect(
+		clippy::needless_pass_by_value,
+		reason = "GPUI's signature, which takes the mask"
+	)]
+	pub fn with_content_mask<R>(
+		&mut self, mask: Option<ContentMask<Pixels>>, f: impl FnOnce(&mut Self) -> R,
+	) -> R {
+		let drawing = self.drawing();
+		let Some(ContentMask { bounds }) = mask else {
+			return f(self);
+		};
+		drawing.clip(&wire::ClipRect {
+			x: bounds.origin.x.into(),
+			y: bounds.origin.y.into(),
+			width: bounds.size.width.into(),
+			height: bounds.size.height.into(),
+		});
+		let result = f(self);
+		self.drawing().end();
+		result
+	}
+
+	/// Runs `paint` on a canvas `size` big, and returns what it drew.
+	pub(crate) fn record(
+		&mut self, size: Size<Pixels>, paint: impl FnOnce(Bounds<Pixels>, &mut Self, &mut App),
+		cx: &mut App,
+	) -> DisplayListBuf {
+		let width = size.width.into();
+		let height = size.height.into();
+		self.drawing = Some(DisplayListBuf::new(width, height));
+		paint(Bounds::new(Point::default(), size), self, cx);
+		self.drawing
+			.take()
+			.expect("what a canvas draws is taken only once it is done")
+	}
+
+	/// Holds `location` for the canvas being drawn, which draws an image from it.
+	pub(crate) fn hold_canvas_image(&mut self, location: ImageLocation) {
+		self.canvas_images.push(location);
+	}
+
+	/// Where the host loads the images from that the canvas drawn since the last call draws.
+	pub(crate) fn take_canvas_images(&mut self) -> Vec<ImageLocation> {
+		mem::take(&mut self.canvas_images)
+	}
+
+	/// # Panics
+	///
+	/// Panics outside of a canvas's closures.
+	pub(crate) fn drawing(&mut self) -> &mut DisplayListBuf {
+		self.drawing
+			.as_mut()
+			.expect("a window draws only in a canvas's closures")
+	}
+
+	pub(crate) fn focus_state(&self) -> &WindowFocus {
+		&self.focus
+	}
+
+	/// Records whether the host's window has input focus, and tells the activation observers if
+	/// that changed.
+	pub(crate) fn set_active(&mut self, active: bool, cx: &mut App) {
+		if self.focus.set_active(active) {
+			let observers = self.focus.activation_observers().clone();
+			observers.retain((), |observer| observer(self, cx));
+		}
+	}
+
+	/// Records where the Activity that shows the window is in its lifecycle, and tells the start and
+	/// the resumption observers if that started or stopped, resumed or paused it.
+	pub(crate) fn set_activity(&mut self, activity: ActivityState, cx: &mut App) {
+		let was = mem::replace(&mut self.activity, activity);
+		let mut changed = [
+			(was.is_started() != activity.is_started()).then(|| self.start_observers.clone()),
+			(was.is_resumed() != activity.is_resumed()).then(|| self.resumption_observers.clone()),
+		];
+		// Observers hear of a pause before a stop, as Android tells of them.
+		if activity < was {
+			changed.reverse();
+		}
+		for observers in changed.into_iter().flatten() {
+			observers.retain((), |observer| observer(self, cx));
+		}
+	}
+
+	/// Tells the focus listeners how focus moved since they were last told, and returns whether
+	/// it had moved.
+	pub(crate) fn dispatch_focus_event(&mut self, cx: &mut App) -> bool {
+		let Some(event) = self.focus.take_event() else {
+			return false;
+		};
+		let listeners = self.focus.listeners().clone();
+		listeners.retain((), |listener| listener(&event, self, cx));
+		true
+	}
+}
+
+impl TransformedDrawing for Window {
+	fn with_transform<R>(&mut self, transform: Transform, f: impl FnOnce(&mut Self) -> R) -> R {
+		let Transform {
+			translation,
+			rotation,
+			scale,
+		} = transform;
+		self.drawing().transform(&wire::Transform {
+			translate_x: translation.x.into(),
+			translate_y: translation.y.into(),
+			rotation,
+			scale_x: scale.width,
+			scale_y: scale.height,
+		});
+		let result = f(self);
+		self.drawing().end();
+		result
+	}
+}
+
+/// A rectangle to be rendered in a canvas at the given position and size.
+/// Passed as an argument to [`Window::paint_quad`].
+#[derive(Clone, Debug)]
+pub struct PaintQuad {
+	/// The bounds of the quad in the canvas.
+	pub bounds: Bounds<Pixels>,
+	/// The radii of the quad's corners.
+	pub corner_radii: Corners<Pixels>,
+	/// The background color of the quad.
+	pub background: Background,
+	/// The widths of the quad's borders.
+	pub border_widths: Edges<Pixels>,
+	/// The color of the quad's borders.
+	pub border_color: Hsla,
+	/// The style of the quad's borders.
+	pub border_style: BorderStyle,
+}
+
+impl PaintQuad {
+	/// Sets the corner radii of the quad.
+	#[must_use]
+	pub fn corner_radii(self, corner_radii: impl Into<Corners<Pixels>>) -> Self {
+		PaintQuad {
+			corner_radii: corner_radii.into(),
+			..self
+		}
+	}
+
+	/// Sets the border widths of the quad.
+	#[must_use]
+	pub fn border_widths(self, border_widths: impl Into<Edges<Pixels>>) -> Self {
+		PaintQuad {
+			border_widths: border_widths.into(),
+			..self
+		}
+	}
+
+	/// Sets the border color of the quad.
+	#[must_use]
+	pub fn border_color(self, border_color: impl Into<Hsla>) -> Self {
+		PaintQuad {
+			border_color: border_color.into(),
+			..self
+		}
+	}
+
+	/// Sets the background color of the quad.
+	#[must_use]
+	pub fn background(self, background: impl Into<Background>) -> Self {
+		PaintQuad {
+			background: background.into(),
+			..self
+		}
+	}
+}
+
+/// Creates a quad with the given parameters.
+pub fn quad(
+	bounds: Bounds<Pixels>, corner_radii: impl Into<Corners<Pixels>>,
+	background: impl Into<Background>, border_widths: impl Into<Edges<Pixels>>,
+	border_color: impl Into<Hsla>, border_style: BorderStyle,
+) -> PaintQuad {
+	PaintQuad {
+		bounds,
+		corner_radii: corner_radii.into(),
+		background: background.into(),
+		border_widths: border_widths.into(),
+		border_color: border_color.into(),
+		border_style,
+	}
+}
+
+/// Creates a filled quad with the given bounds and background color.
+pub fn fill(bounds: impl Into<Bounds<Pixels>>, background: impl Into<Background>) -> PaintQuad {
+	PaintQuad {
+		bounds: bounds.into(),
+		corner_radii: (0.).into(),
+		background: background.into(),
+		border_widths: (0.).into(),
+		border_color: transparent_black(),
+		border_style: BorderStyle::default(),
+	}
+}
+
+/// Creates a rectangle outline with the given bounds, border color, and a 1px border width.
+pub fn outline(
+	bounds: impl Into<Bounds<Pixels>>, border_color: impl Into<Hsla>, border_style: BorderStyle,
+) -> PaintQuad {
+	PaintQuad {
+		bounds: bounds.into(),
+		corner_radii: (0.).into(),
+		background: transparent_black().into(),
+		border_widths: (1.).into(),
+		border_color: border_color.into(),
+		border_style,
+	}
+}
+
+/// Moves focus from inside the elements of the nodes in `within` to inside those of the nodes in
+/// `now`, each from the innermost out, and runs the focus-within listeners of the elements that
+/// focus left and then of those it entered, as `targets` has them.
+fn move_focus_within(
+	within: &mut Vec<NodeId>, now: Vec<NodeId>, targets: &EventTargets, window: &mut Window,
+	cx: &mut App,
+) {
+	let before = mem::replace(within, now);
+	let left = before.iter().filter(|id| !within.contains(id));
+	let entered = within.iter().rev().filter(|id| !before.contains(id));
+	let moves = left
+		.map(|&id| (id, false))
+		.chain(entered.map(|&id| (id, true)));
+	for (id, inside) in moves {
+		let listeners = targets.focused_within(id);
+		for listener in listeners
+			.into_iter()
+			.flat_map(|listeners| &listeners.focus_within)
+		{
+			listener.call(&inside, window, cx);
+		}
+	}
+}
+
+/// A window together with the tree the host shows for it.
+///
+/// The tree is beside the window and not in it, because updating the tree renders components,
+/// which are given the window.
+#[derive(Debug)]
+pub(crate) struct Presentation {
+	window: Window,
+	tree: Tree,
+	/// The node whose view the host last said has input focus, whether or not its element tracks a
+	/// handle.
+	focused_node: Option<NodeId>,
+	/// The nodes with focus-within listeners that were last told that focus is inside them, from
+	/// the innermost out.
+	focus_within: Vec<NodeId>,
+}
+
+/// What takes a host to the window as it was last rendered.
+#[derive(Debug)]
+pub(crate) struct Rendered {
+	pub(crate) batch: Vec<u8>,
+	/// The event targets of what the host shows until it applies `batch`, or `None` if they are
+	/// the window's: the batch changes no node.
+	pub(crate) shown: Option<EventTargets>,
+	/// Whether `batch` moves input focus, so that where the host has it until it applies the
+	/// batch is not where the app has it.
+	pub(crate) moves_focus: bool,
+}
+
+impl Presentation {
+	pub(crate) fn new(window: Window) -> Self {
+		Self {
+			window,
+			tree: Tree::new(),
+			focused_node: None,
+			focus_within: Vec::new(),
+		}
+	}
+
+	pub(crate) fn window_mut(&mut self) -> &mut Window {
+		&mut self.window
+	}
+
+	/// The window, and the event targets of it as it was last rendered.
+	pub(crate) fn window_and_event_targets(&mut self) -> (&mut Window, &EventTargets) {
+		(&mut self.window, self.tree.event_targets())
+	}
+
+	/// Whether an element of the window has focus, as far as the app knows.
+	pub(crate) fn has_focus(&self) -> bool {
+		self.focused_node.is_some() || self.window.focus.target().is_some()
+	}
+
+	/// The node that a key reaches first.
+	pub(crate) fn focused_key_node(&self) -> Option<NodeId> {
+		self.key_node(self.window.focus.target())
+	}
+
+	/// The node that a key reaches first while `focus` is the handle that has focus: that of the element
+	/// that tracks it, or the one that the host has focused, or else the window's outermost. A node that
+	/// no event reaches is passed over.
+	pub(crate) fn key_node(&self, focus: Option<&WeakFocusHandle>) -> Option<NodeId> {
+		let targets = self.tree.event_targets();
+		let tracking = focus.and_then(|handle| targets.node_tracking(handle));
+		let nodes = [tracking, self.focused_node, self.tree.root()];
+		let mut nodes = nodes.into_iter().flatten();
+		nodes.find(|node| targets.contains(*node))
+	}
+
+	/// The tree, for what a host tells of its views to be recorded in.
+	pub(crate) fn tree_mut(&mut self) -> &mut Tree {
+		&mut self.tree
+	}
+
+	/// Records that the host has input focus on the view of `node`, or on none of its views,
+	/// unless the app has moved focus since and has yet to tell the host, and runs the
+	/// focus-within listeners of the elements that focus left and then of those it entered, as
+	/// `shown` has them, the event targets of what the host shows, or the window's if `None`.
+	///
+	/// The handle that has focus is the one the element of `node` tracks as the window was last
+	/// rendered, even if the host has yet to apply that render: once it does, the view of `node`
+	/// shows that element, or is gone and has no focus.
+	pub(crate) fn focus_moved_on_host(
+		&mut self, node: Option<NodeId>, shown: Option<&EventTargets>, cx: &mut App,
+	) {
+		let Self {
+			window,
+			tree,
+			focused_node,
+			focus_within,
+		} = self;
+		*focused_node = node;
+		let handle = node.and_then(|node| tree.event_targets().focus_handle(node));
+		window.focus.moved_on_host(handle);
+		let targets = shown.unwrap_or(tree.event_targets());
+		move_focus_within(
+			focus_within,
+			targets.focus_within(node),
+			targets,
+			window,
+			cx,
+		);
+	}
+
+	/// Records that the host is gone, and with it the focus it had, which no host tells the
+	/// elements it was inside of leaving them, so their focus-within listeners are run here.
+	pub(crate) fn host_detached(&mut self, cx: &mut App) {
+		let Self {
+			window,
+			tree,
+			focused_node,
+			focus_within,
+		} = self;
+		*focused_node = None;
+		tree.values_mut().detached(cx);
+		move_focus_within(focus_within, Vec::new(), tree.event_targets(), window, cx);
+	}
+
+	/// Records in the tree where the host has the list `node`, and tells the scroll handler of
+	/// the state that the list shows.
+	pub(crate) fn list_scrolled(&mut self, cx: &mut App, node: NodeId, scrolled: ListScrolled) {
+		let Self { window, tree, .. } = self;
+		if let Some((state, event)) = tree.list_scrolled(node, scrolled) {
+			state.scrolled(&event, window, cx);
+		}
+	}
+
+	/// Renders the views that are out of date if the window was invalidated or focus changed, and
+	/// returns the batch that takes a host from `base` to what was rendered, with the texts of the
+	/// live texts its nodes show as they now are, scrolls what a handle was asked to, moves focus,
+	/// gives the system bars the icons the app gave them, and finishes the Activity if the app
+	/// asked to, unless the host has just attached: the Activity that the app asked to finish is
+	/// then gone. Returns `None` if the host already shows all of it.
+	///
+	/// The batch focuses the view of the element that tracks the focused handle when the app
+	/// moved focus, when that element has a view the host has not focused, and when the host has
+	/// no views yet. When the app moved focus to a handle that no element tracks, or blurred the
+	/// window, the batch takes focus from every view. A host with no views yet has none focused
+	/// until a batch focuses one, so when no element tracks the focused handle, nothing has focus.
+	pub(crate) fn batch(&mut self, cx: &mut App, header: Header, base: Base) -> Option<Rendered> {
+		let Self { window, tree, .. } = self;
+		let state = &mut cx.windows[window.id];
+		for view in tree.views_to_render() {
+			state
+				.notified
+				.entry(view)
+				.or_insert(NotifySource::ListOrScroll);
+			state.render_state = RenderState::Invalidated;
+		}
+		let focus_changed = window.focus.take_changed();
+		if focus_changed {
+			state.render_state = RenderState::Invalidated;
+		}
+		let render_state = state.render_state;
+		if base == Base::Nothing {
+			window.frames.attached();
+		}
+		if base == Base::LastBatch
+			&& render_state == RenderState::UpToDate
+			&& !tree.has_scroll_requests()
+			&& !tree.has_refreshes_to_answer()
+			&& !tree.values_mut().has_changes(cx)
+			&& !tree.has_live_text_changes(cx)
+			&& !window.focus.has_request()
+			&& !window.finishing_activity
+			&& !window.system_bars.changed(window.environment.appearance)
+			&& !window.frames.asks()
+		{
+			window.frames.batched();
+			return None;
+		}
+		let tracking = |window: &Window, tree: &Tree| {
+			let handle = window.focus.target()?;
+			tree.event_targets().node_tracking(handle)
+		};
+		let tracked_before = tracking(window, tree);
+		let mut writer = BatchWriter::new(Vec::new(), header);
+		let mut shown = None;
+		if render_state == RenderState::Invalidated {
+			let _section = TraceSection::begin(c"gpui:render");
+			cx.windows[window.id].render_state = RenderState::Rendering;
+			cx.renders.clear();
+			// The handle is the element's own, as a view's is that a render puts in its tree.
+			let root = window
+				.root
+				.clone()
+				.expect("`open_window` sets the root view before the window can be drawn");
+			shown = Some(tree.update(root, window, cx, &mut writer, focus_changed));
+			window
+				.focus
+				.rendered(tree.event_targets().focusables(), tree.tab_order());
+			cx.keys
+				.rendered(window.id, tree.event_targets().listen_to_keys());
+			let state = &mut cx.windows[window.id];
+			state.notified.clear();
+			state.render_state = RenderState::UpToDate;
+		}
+		tree.write_live_texts(&mut writer, cx);
+		window.frames.batched();
+		if base == Base::Nothing {
+			// The ops so far change a tree this host does not have. The ops that build the tree
+			// as it now is take their place, and this host has no view to touch until it applies
+			// them.
+			writer = BatchWriter::new(writer.finish(), header);
+			tree.snapshot(&mut writer, cx);
+			shown = Some(EventTargets::default());
+		}
+		tree.take_scroll_requests(&mut writer);
+		tree.answer_refreshes(&mut writer);
+		tree.values_mut().write_changes(&mut writer, cx);
+		let requested = window.focus.take_request();
+		let tracked = tracking(window, tree);
+		let moves_focus = match tracked {
+			Some(node) if requested || base == Base::Nothing || tracked != tracked_before => {
+				writer.focus(node);
+				true
+			}
+			None if requested => {
+				writer.blur(tree.root().expect("a window that was rendered has a root"));
+				true
+			}
+			None if base == Base::Nothing => {
+				window.focus.moved_on_host(None);
+				false
+			}
+			_ => false,
+		};
+		if window.frames.asks() {
+			writer.request_frame(tree.root().expect("a frame is asked for in a render"));
+			window.frames.awaited = true;
+		}
+		let root = tree.root().expect("a window that was rendered has a root");
+		window
+			.system_bars
+			.write(&mut writer, root, base, window.environment.appearance);
+		if mem::take(&mut window.finishing_activity) && base == Base::LastBatch {
+			writer.finish_activity(root);
+		}
+		(!writer.is_empty()).then(|| Rendered {
+			batch: writer.finish(),
+			shown,
+			moves_focus,
+		})
+	}
+}
+
+/// A handle to a window with a specific root view type.
+/// Note that this does not keep the window alive on its own.
+pub struct WindowHandle<V> {
+	state_type: PhantomData<fn(V) -> V>,
+}
+
+impl<V> WindowHandle<V> {
+	pub(crate) fn new() -> Self {
+		Self {
+			state_type: PhantomData,
+		}
+	}
+}
+
+impl<V> Copy for WindowHandle<V> {}
+
+impl<V> Clone for WindowHandle<V> {
+	fn clone(&self) -> Self {
+		*self
+	}
+}
+
+impl<V> Debug for WindowHandle<V> {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.debug_struct("WindowHandle").finish()
+	}
+}

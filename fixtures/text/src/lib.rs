@@ -5,7 +5,7 @@
 use std::ops::Range;
 use std::path::Path;
 
-use gpui::native::{InlineImage, SafeAreaElement, StyledExt, StyledTextExt};
+use gpui::android::{InlineImage, SafeAreaElement, StyledExt, StyledTextExt};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, FontStyle, FontWeight, HighlightStyle, Result, SharedUri,
@@ -32,7 +32,7 @@ const RED: &str = "file:///android_asset/red.png";
 const GREEN: &str = "file:///android_asset/green.png";
 const BLUE: &str = "file:///android_asset/blue.png";
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

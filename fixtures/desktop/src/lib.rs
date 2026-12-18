@@ -3,14 +3,14 @@
 //! `focus_next`/`focus_prev`, scoped and multi-chord `KeyBinding` actions, raw `on_key_down`, and
 //! hover and `focus_visible` styles.
 
-use gpui::native::{SafeAreaElement, TextInputState, text_input};
+use gpui::android::{SafeAreaElement, TextInputState, text_input};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, Entity, KeyBinding, KeyDownEvent, Result, Stateful, Window,
 	WindowHandle, WindowOptions, actions, div, px, rgb, uniform_list, white,
 };
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

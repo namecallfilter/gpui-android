@@ -1,18 +1,18 @@
-//! A gpui-native app with a form whose fields are the rows of a list: a hundred of them, each
+//! A gpui-android app with a form whose fields are the rows of a list: a hundred of them, each
 //! under its label. Beside the form is a log of entries, each with a field, that starts at its
 //! last entry, and a button that adds an entry at its end. Both stay above the keyboard while the
 //! keyboard is up.
 
 use std::ops::Range;
 
-use gpui::native::{KeyboardAvoidingElement, SafeAreaElement, TextInputState, text_input};
+use gpui::android::{KeyboardAvoidingElement, SafeAreaElement, TextInputState, text_input};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Application, ClickEvent, Div, Entity, ListAlignment, ListState, Result,
 	Window, WindowHandle, WindowOptions, black, div, list, px, rgb, uniform_list, white,
 };
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{AnyView, App, ElementId, ReadGlobal, Rgba, SharedString, Window, div, px};
-use gpui_native_components::{Carousel, Theme};
+use gpui_android_components::{Carousel, Theme};
 
 use crate::Section;
 

@@ -1,5 +1,5 @@
+use gpui::android::{AccessibleElement, RippleElement, Role};
 use gpui::components::{Carousel, FilterChip, Theme};
-use gpui::native::{AccessibleElement, RippleElement, Role};
 use gpui::prelude::*;
 use gpui::{Div, Entity, ObjectFit, ReadGlobal, Stateful, Window, black, div, img, px, svg, white};
 

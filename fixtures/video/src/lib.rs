@@ -1,4 +1,4 @@
-//! Exercises the `gpui-native-video` Media3 player plugin alongside custom native views
+//! Exercises the `gpui-android-video` Media3 player plugin alongside custom native views
 //! (`"poster"` and `"caption"`), dynamic width/padding layout, focus tracking, Android media
 //! session controls, keep-screen-on, picture-in-picture, replacing the player instance, a player
 //! that cannot read its video, and an HLS stream with two qualities and timed metadata.
@@ -6,7 +6,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use gpui::native::{
+use gpui::android::{
 	AppExt, HostCall, HostItems, MeasuredElement, MediaAction, MediaSession, PictureInPicture,
 	PlaybackState, SafeAreaElement, native_view,
 };
@@ -15,13 +15,13 @@ use gpui::{
 	App, Application, Bounds, ClickEvent, FocusHandle, Image, ImageFormat, Pixels, Result,
 	SharedString, Task, Window, WindowHandle, WindowOptions, div, px, rgb, white,
 };
-use gpui_native_video::{
+use gpui_android_video::{
 	Buffering, Id3Frame, Media, Playback, PlaybackState as PlayerState, Player, TimedMetadata,
 	VideoSelection, VideoTrack,
 };
 use serde::de::DeserializeOwned;
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
@@ -156,7 +156,7 @@ impl Video {
 		};
 		cx.set_media_session(Some(&MediaSession {
 			title: "Quadrants".into(),
-			artist: "gpui-native".into(),
+			artist: "gpui-android".into(),
 			artwork: Some(Arc::clone(&self.artwork).into()),
 			duration: playback.duration,
 			state: if playback.playing {

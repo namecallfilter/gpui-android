@@ -2,7 +2,7 @@
 //! accessibility pruning, border clipping (standard, transparent, and overlay), and clipped scroll
 //! and `list` containers.
 
-use gpui::native::{SafeAreaElement, StyledExt};
+use gpui::android::{SafeAreaElement, StyledExt};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Application, ClickEvent, Div, ListAlignment, ListOffset, ListState, Result,
@@ -10,7 +10,7 @@ use gpui::{
 	rgba, white,
 };
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

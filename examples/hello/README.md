@@ -1,9 +1,9 @@
 # hello
 
-A first gpui-native app: a greeting in Material 3 Expressive, drawn edge to edge in the system's colors, light or dark
+A first gpui-android app: a greeting in Material 3 Expressive, drawn edge to edge in the system's colors, light or dark
 as the system is, with a button that says hello and counts how many times it has.
 
-It is laid out as `gpui-native new` makes an app: `src/lib.rs` is its Rust library, `tests/` its headless tests, and
+It is laid out as `gpui-android new` makes an app: `src/lib.rs` is its Rust library, `tests/` its headless tests, and
 `app/` the Android app that shows it, which builds the engine and the host from this checkout. The `components` and
 `material-symbols` features of its `gpui` dependency add Material's components and icons, as `gpui::components` and
 `gpui::material_symbols`.

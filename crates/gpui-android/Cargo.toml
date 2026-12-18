@@ -1,0 +1,26 @@
+[package]
+name = "gpui-android"
+version.workspace = true
+description = "GPUI's API shape for Android, rendered with real Android views."
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/gpui-android"
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+components = ["dep:gpui-android-components"]
+material-symbols = ["components", "gpui-android-components/material-symbols"]
+test-support = ["gpui/test-support"]
+
+[dependencies]
+gpui.workspace = true
+gpui-android-components = { workspace = true, optional = true }
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

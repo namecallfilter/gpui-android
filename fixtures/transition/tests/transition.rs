@@ -1,5 +1,5 @@
-use gpui::native::{NodeId, TestApp};
-use gpui_native_wire::Batch;
+use gpui::android::{NodeId, TestApp};
+use gpui_android_wire::Batch;
 
 // The root is node 0, each box is in its stage after it, and each has its label in a node of its
 // own, which the bordered box's and the framed box's are in the white inside them. Four lines

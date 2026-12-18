@@ -1,6 +1,6 @@
 # Tracker
 
-A Material 3 Expressive tracker of sleep, steps and spending built with gpui-native: a dashboard of custom charts, a
+A Material 3 Expressive tracker of sleep, steps and spending built with gpui-android: a dashboard of custom charts, a
 multi-step entry form and a profile with passkeys, in the system's colors and in light and dark mode.
 
 | What | Where |

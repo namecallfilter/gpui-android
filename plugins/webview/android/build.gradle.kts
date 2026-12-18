@@ -3,7 +3,7 @@ plugins {
 	id("com.vanniktech.maven.publish")
 }
 
-// The Android half of the `gpui-native-webview` crate, which the app's Android build depends on.
+// The Android half of the `gpui-android-webview` crate, which the app's Android build depends on.
 android {
 	namespace = "io.github.namecallfilter.gpui.webview"
 	compileSdk = 37
@@ -21,8 +21,8 @@ mavenPublishing {
 	publishToMavenCentral()
 	signAllPublications()
 	pom {
-		name = "gpui-native webview"
-		description = "The Android half of the gpui-native-webview plugin."
+		name = "gpui-android webview"
+		description = "The Android half of the gpui-android-webview plugin."
 	}
 }
 

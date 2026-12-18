@@ -1,5 +1,5 @@
-use gpui::native::{HostEvent, HostRequest, RequestId, TestApp};
-use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use gpui::android::{HostEvent, HostRequest, RequestId, TestApp};
+use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
 fn opened() -> (TestApp, RequestId, RequestId) {
 	let mut app = TestApp::new();

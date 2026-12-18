@@ -1,5 +1,5 @@
-use gpui::native::{NodeId, TestApp};
-use gpui_native_wire::Batch;
+use gpui::android::{NodeId, TestApp};
+use gpui_android_wire::Batch;
 
 // The root is node 0 and the row of boxes node 1. Each box and button is in a node of its own,
 // and its label follows it; the middle box is node 4, with the box that tracks the handle in it.

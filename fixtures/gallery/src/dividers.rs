@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{AnyView, App, Window, div, px};
-use gpui_native_components::Divider;
+use gpui_android_components::Divider;
 
 use crate::Section;
 

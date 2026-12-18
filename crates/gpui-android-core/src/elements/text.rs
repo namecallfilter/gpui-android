@@ -1,0 +1,368 @@
+// `StyledText` is adapted from gpui 0.3.0, `src/elements/text.rs`. The rest is written for this
+// engine.
+
+use std::borrow::Cow;
+use std::mem;
+use std::ops::Range;
+
+use crate::android::InlineImage;
+use crate::element::seal::Sealed;
+use crate::element::{ElementKind, NodeElement};
+use crate::listeners::ElementListener;
+use crate::{
+	AnyElement, App, Element, ElementId, HighlightStyle, IntoElement, Pixels, SharedString, Size,
+	TextRun, TextStyle, Window,
+};
+
+type InlineImages = Vec<(Range<usize>, InlineImage)>;
+
+impl Sealed for &'static str {}
+
+impl Element for &'static str {
+	fn into_any(self) -> AnyElement {
+		SharedString::new_static(self).into_any()
+	}
+}
+
+impl IntoElement for String {
+	type Element = SharedString;
+
+	fn into_element(self) -> Self::Element {
+		self.into()
+	}
+}
+
+impl IntoElement for Cow<'static, str> {
+	type Element = SharedString;
+
+	fn into_element(self) -> Self::Element {
+		self.into()
+	}
+}
+
+impl Sealed for SharedString {}
+
+impl Element for SharedString {
+	fn into_any(self) -> AnyElement {
+		StyledText::new(self).into_any()
+	}
+}
+
+/// Renders text with runs of different styles.
+///
+/// Callers are responsible for setting the correct style for each run.
+/// For text with a uniform style, you can usually avoid calling this constructor
+/// and just pass text directly.
+#[derive(Debug, Clone)]
+pub struct StyledText {
+	text: SharedString,
+	runs: Option<Vec<TextRun>>,
+	delayed_highlights: Option<Vec<(Range<usize>, HighlightStyle)>>,
+	delayed_font_family_overrides: Option<Vec<(Range<usize>, SharedString)>>,
+	inline_images: InlineImages,
+	/// Whether a long press selects a word of the text, as
+	/// [`StyledTextExt::selectable`](crate::android::StyledTextExt::selectable) says.
+	pub(crate) selectable: bool,
+}
+
+impl StyledText {
+	/// Construct a new styled text element from the given string.
+	pub fn new(text: impl Into<SharedString>) -> Self {
+		Self {
+			text: text.into(),
+			runs: None,
+			delayed_highlights: None,
+			delayed_font_family_overrides: None,
+			inline_images: Vec::new(),
+			selectable: false,
+		}
+	}
+
+	/// Gives the text the style `default_style`, with each of the `highlights` over the range of
+	/// bytes it comes with. The ranges are in the order they are in the text, and no two of them
+	/// overlap.
+	///
+	/// # Panics
+	///
+	/// Panics if a range starts before the one before it ends, ends past the text, or starts or
+	/// ends between the bytes of a character.
+	#[must_use]
+	pub fn with_default_highlights(
+		self, default_style: &TextStyle,
+		highlights: impl IntoIterator<Item = (Range<usize>, HighlightStyle)>,
+	) -> Self {
+		debug_assert!(
+			self.delayed_highlights.is_none(),
+			"Can't use `with_default_highlights` and `with_highlights`"
+		);
+		let runs = Self::compute_runs(&self.text, default_style, highlights);
+		self.with_runs(runs)
+	}
+
+	/// Gives the text the style it inherits, with each of the `highlights` over the range of
+	/// bytes it comes with. The ranges are in the order they are in the text, and no two of them
+	/// overlap.
+	///
+	/// # Panics
+	///
+	/// Panics if a range starts before the one before it ends, ends past the text, or starts or
+	/// ends between the bytes of a character.
+	#[must_use]
+	pub fn with_highlights(
+		mut self, highlights: impl IntoIterator<Item = (Range<usize>, HighlightStyle)>,
+	) -> Self {
+		debug_assert!(
+			self.runs.is_none(),
+			"Can't use `with_highlights` and `with_default_highlights`"
+		);
+		let highlights: Vec<_> = highlights.into_iter().collect();
+		let mut ix = 0;
+		for (range, _) in &highlights {
+			assert!(
+				self.text.get(ix..range.start).is_some() && self.text.get(range.clone()).is_some(),
+				"invalid highlight {range:?}"
+			);
+			ix = range.end;
+		}
+		self.delayed_highlights = Some(highlights);
+		self
+	}
+
+	/// This text with `images` in the place of their ranges, as
+	/// [`StyledTextExt::with_inline_images`](crate::android::StyledTextExt::with_inline_images)
+	/// says.
+	///
+	/// # Panics
+	///
+	/// Panics if a range is empty, starts before the one before it ends, ends past the text, or
+	/// starts or ends between the bytes of a character.
+	pub(crate) fn with_images(mut self, images: InlineImages) -> Self {
+		let mut ix = 0;
+		for (range, _) in &images {
+			assert!(
+				!range.is_empty()
+					&& self.text.get(ix..range.start).is_some()
+					&& self.text.get(range.clone()).is_some(),
+				"invalid inline image {range:?}"
+			);
+			ix = range.end;
+		}
+		self.inline_images = images;
+		self
+	}
+
+	/// This text with an image that draws nothing in the place of each range of `sizes`, as large
+	/// as the size it comes with, among its inline images.
+	///
+	/// # Panics
+	///
+	/// Panics as [`with_images`](Self::with_images) does for the ranges and the images'.
+	pub(crate) fn with_placeholders(
+		mut self, sizes: impl IntoIterator<Item = (Range<usize>, Size<Pixels>)>,
+	) -> Self {
+		let mut images = mem::take(&mut self.inline_images);
+		images.extend(
+			sizes
+				.into_iter()
+				.map(|(range, size)| (range, InlineImage::placeholder(size))),
+		);
+		images.sort_by_key(|(range, _)| range.start);
+		self.with_images(images)
+	}
+
+	pub(crate) fn text(&self) -> &str {
+		&self.text
+	}
+
+	fn compute_runs(
+		text: &str, default_style: &TextStyle,
+		highlights: impl IntoIterator<Item = (Range<usize>, HighlightStyle)>,
+	) -> Vec<TextRun> {
+		let mut runs = Vec::new();
+		let mut ix = 0;
+		for (range, highlight) in highlights {
+			if ix < range.start {
+				debug_assert!(text.is_char_boundary(range.start));
+				runs.push(default_style.clone().to_run(range.start - ix));
+			}
+			debug_assert!(text.is_char_boundary(range.end));
+			runs.push(
+				default_style
+					.clone()
+					.highlight(highlight)
+					.to_run(range.len()),
+			);
+			ix = range.end;
+		}
+		if ix < text.len() {
+			runs.push(default_style.to_run(text.len() - ix));
+		}
+		runs
+	}
+
+	/// Override the font family for specific byte ranges of the text.
+	///
+	/// This is resolved lazily when the text is rendered, so the overrides are applied
+	/// on top of the inherited text style from the parent element.
+	/// Can be combined with [`with_highlights`](Self::with_highlights).
+	///
+	/// The overrides must be sorted by range start and non-overlapping.
+	/// Each override range must fall on character boundaries.
+	#[must_use]
+	pub fn with_font_family_overrides(
+		mut self, overrides: impl IntoIterator<Item = (Range<usize>, SharedString)>,
+	) -> Self {
+		self.delayed_font_family_overrides = Some(
+			overrides
+				.into_iter()
+				.inspect(|(range, _)| {
+					debug_assert!(self.text.is_char_boundary(range.start));
+					debug_assert!(self.text.is_char_boundary(range.end));
+				})
+				.collect(),
+		);
+		self
+	}
+
+	/// `runs`, split where an override starts or ends within one.
+	fn with_families(
+		runs: Vec<TextRun>, mut overrides: &[(Range<usize>, SharedString)],
+	) -> Vec<TextRun> {
+		let mut overridden = Vec::with_capacity(runs.len());
+		let mut ix = 0;
+		for run in runs {
+			let run_end = ix + run.len;
+			while ix < run_end {
+				while let Some(((range, _), rest)) = overrides.split_first()
+					&& range.end <= ix
+				{
+					overrides = rest;
+				}
+				let mut part = run.clone();
+				let part_end = match overrides.first() {
+					Some((range, family)) if range.start <= ix => {
+						part.font.family = family.clone();
+						range.end
+					}
+					Some((range, _)) => range.start,
+					None => run_end,
+				};
+				part.len = part_end.min(run_end) - ix;
+				ix += part.len;
+				overridden.push(part);
+			}
+		}
+		overridden
+	}
+
+	/// Set the text runs for this piece of text.
+	///
+	/// # Panics
+	///
+	/// Panics if the runs are not as long as the text together, or if one ends between the
+	/// bytes of a character.
+	#[must_use]
+	pub fn with_runs(mut self, runs: Vec<TextRun>) -> Self {
+		let mut text = self.text.as_str();
+		for run in &runs {
+			text = text.get(run.len..).expect("invalid text run");
+		}
+		assert!(text.is_empty(), "invalid text run");
+		self.runs = Some(runs);
+		self
+	}
+
+	/// The text, the runs it has in a place that gives it the style `inherited`, which are the
+	/// ones it was given or the ones its highlights make of that style, and its inline images.
+	pub(crate) fn into_runs(
+		self, inherited: &TextStyle,
+	) -> (SharedString, Option<Vec<TextRun>>, InlineImages) {
+		let mut runs = self.runs.or_else(|| {
+			let highlights = self.delayed_highlights?;
+			Some(Self::compute_runs(&self.text, inherited, highlights))
+		});
+		if let Some(overrides) = self.delayed_font_family_overrides {
+			let whole = runs.unwrap_or_else(|| vec![inherited.to_run(self.text.len())]);
+			runs = Some(Self::with_families(whole, &overrides));
+		}
+		(self.text, runs, self.inline_images)
+	}
+}
+
+impl Sealed for StyledText {}
+
+impl Element for StyledText {
+	fn into_any(self) -> AnyElement {
+		AnyElement(ElementKind::Node(NodeElement::Text(self)))
+	}
+}
+
+/// A text whose parts a tap clicks, as the links of a paragraph are.
+#[derive(Debug)]
+pub struct InteractiveText {
+	element_id: ElementId,
+	text: StyledText,
+	clicks: Option<TextClicks>,
+}
+
+/// The ranges of bytes of an [`InteractiveText`] that a tap clicks, and the listener that is
+/// given the index of the one clicked among them.
+#[derive(Debug)]
+pub(crate) struct TextClicks {
+	pub(crate) ranges: Vec<Range<usize>>,
+	pub(crate) listener: ElementListener<usize>,
+}
+
+impl InteractiveText {
+	/// Creates a new `InteractiveText` from the given text.
+	pub fn new(id: impl Into<ElementId>, text: StyledText) -> Self {
+		Self {
+			element_id: id.into(),
+			text,
+			clicks: None,
+		}
+	}
+
+	/// Calls `listener` with the index in `ranges` of the range of bytes of the text that a tap
+	/// clicks, once for each range that holds where the finger came down. A finger that comes down
+	/// on no range leaves the touch to the elements around the text. A later call replaces the
+	/// ranges and the listener of an earlier one.
+	///
+	/// # Panics
+	///
+	/// Panics if a range starts after it ends, ends past the text, or starts or ends between the
+	/// bytes of a character.
+	#[must_use]
+	pub fn on_click(
+		mut self, ranges: Vec<Range<usize>>,
+		listener: impl Fn(usize, &mut Window, &mut App) + 'static,
+	) -> Self {
+		for range in &ranges {
+			assert!(
+				self.text.text.get(range.clone()).is_some(),
+				"invalid clickable range {range:?}"
+			);
+		}
+		self.clicks = Some(TextClicks {
+			ranges,
+			listener: ElementListener::new(move |&index, window, cx| listener(index, window, cx)),
+		});
+		self
+	}
+
+	pub(crate) fn id(&self) -> &ElementId {
+		&self.element_id
+	}
+
+	pub(crate) fn into_parts(self) -> (ElementId, StyledText, Option<TextClicks>) {
+		(self.element_id, self.text, self.clicks)
+	}
+}
+
+impl Sealed for InteractiveText {}
+
+impl Element for InteractiveText {
+	fn into_any(self) -> AnyElement {
+		AnyElement(ElementKind::Node(NodeElement::InteractiveText(self)))
+	}
+}

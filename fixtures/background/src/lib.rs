@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use gpui::native::{
+use gpui::android::{
 	AppExt, AppMethod, CreateNotificationChannel, HostMethod, Intents, NotificationImportance,
 	NotificationStatus, PermissionStatus, PostNotification, RequestPermissions, SafeAreaElement,
 };
@@ -15,7 +15,7 @@ use gpui::{
 };
 use serde::{Deserialize, Serialize};
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

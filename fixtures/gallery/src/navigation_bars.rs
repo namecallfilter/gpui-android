@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{AnyView, App, Window, div, px, svg};
-use gpui_native_components::{ShortNavigationBar, ShortNavigationBarItem};
+use gpui_android_components::{ShortNavigationBar, ShortNavigationBarItem};
 
 use crate::Section;
 

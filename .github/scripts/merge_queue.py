@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""In-repo merge queue for gpui-native driven by GitHub native Auto-Merge.
+"""In-repo merge queue for gpui-android driven by GitHub native Auto-Merge.
 
 Subcommands:
   plan          Inspect open PRs with auto-merge enabled, handle conflicts/dependencies/PR CI,
@@ -1289,7 +1289,7 @@ def _parse_batch_json(raw: str) -> list[BatchEntry]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="gpui-native merge queue")
+    parser = argparse.ArgumentParser(description="gpui-android merge queue")
     sub = parser.add_subparsers(dest="command", required=True)
 
     plan_cmd = sub.add_parser("plan")

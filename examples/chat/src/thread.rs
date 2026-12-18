@@ -1,12 +1,12 @@
+use gpui::android::{
+	AccessibleElement, AppExt, GestureElement, ListElement, LongPressEvent, Share, StyledExt,
+	WindowExt,
+};
 use gpui::components::{
 	DismissRequest, Divider, IconButton, ListItem, ModalBottomSheet, Navigator, Scaffold,
 	SheetState, Theme, TopAppBar, TypeStyleExt,
 };
 use gpui::material_symbols::{ARROW_BACK, ARROW_DOWNWARD, CONTENT_COPY, SHARE};
-use gpui::native::{
-	AccessibleElement, AppExt, GestureElement, ListElement, LongPressEvent, Share, StyledExt,
-	WindowExt,
-};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, ClipboardItem, Div, Entity, FontWeight, HighlightStyle, ListOffset,

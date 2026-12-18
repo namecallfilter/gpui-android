@@ -1,9 +1,9 @@
-use gpui::components::{Divider, IconButton, SizeClass, Theme, TypeStyleExt, WindowSizeClass};
-use gpui::material_symbols::{ARROW_BACK, FULLSCREEN, SHARE};
-use gpui::native::{
+use gpui::android::{
 	AccessibleElement, AppExt, Bound, DrivenElement, DrivenValue, SafeAreaElement, Share, Sides,
 	StyledExt,
 };
+use gpui::components::{Divider, IconButton, SizeClass, Theme, TypeStyleExt, WindowSizeClass};
+use gpui::material_symbols::{ARROW_BACK, FULLSCREEN, SHARE};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Axis, Context, Div, Entity, EventEmitter, FontWeight, Hsla, ReadGlobal,

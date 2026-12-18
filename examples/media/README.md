@@ -8,7 +8,7 @@ video plays. A video pauses once no one sees it, as when the user closes its pic
 plays on. The app tells Android's media session what plays, so the buttons of the picture-in-picture window, of a
 headset and of other devices that control media play, pause, seek and move through the queue.
 
-It is laid out as `gpui-native new` makes an app: `src/lib.rs` is its Rust library, `tests/` its headless tests, and
+It is laid out as `gpui-android new` makes an app: `src/lib.rs` is its Rust library, `tests/` its headless tests, and
 `app/` the Android app that shows it, which builds the engine, the host and the video plugin from this checkout. Its
 icons beyond Material Symbols' own are in `assets/icons`.
 

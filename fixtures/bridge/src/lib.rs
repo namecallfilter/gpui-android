@@ -4,7 +4,7 @@
 
 use std::thread;
 
-use gpui::native::{AppExt, HostError, HostMethod, HostStream, SafeAreaElement};
+use gpui::android::{AppExt, HostError, HostMethod, HostStream, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Result, SharedString, Task, Window, WindowHandle, WindowOptions,
@@ -12,7 +12,7 @@ use gpui::{
 };
 use serde::{Deserialize, Serialize};
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

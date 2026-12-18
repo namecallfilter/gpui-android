@@ -1,0 +1,2071 @@
+mod canvas;
+mod inherited_text;
+mod list;
+mod old_children;
+mod overlay;
+mod tab_stops;
+mod values;
+
+use std::borrow::Cow;
+use std::collections::BTreeSet;
+use std::ops::Range;
+use std::{iter, mem, vec};
+
+use canvas::Canvas;
+use gpui_android_wire::{
+	AnimatedValues, Axis, BatchWriter, DisplayListBuf, ImageLoad, ListAlignment, NodeId, NodeKind,
+	Rows,
+};
+use gpui_util::collections::FxHashSet;
+use inherited_text::InheritedText;
+use list::List;
+pub(crate) use list::ListScrolled;
+use old_children::{Key, OldChildren};
+use overlay::{FocusMoves, Overlay};
+use refineable::Refineable;
+use values::HostValues;
+
+use crate::android::{
+	Accessibility, DrivenValue, ElementBinding, FrameHandle, InputNode, ListLayout, LiveText,
+	NamedValues, NodeBinding, Notification, Overlay as OverlayElement, RenderCause, TextBinding,
+	TextInputState, Timing, ViewRender,
+};
+use crate::element::{ElementKind, NodeElement, PaintCanvas, RenderRows, RowCount, index};
+use crate::elements::{SvgSource, TextClicks};
+use crate::event_targets::{EventTarget, EventTargets};
+use crate::listeners::Listeners;
+use crate::node_props::NodeProps;
+use crate::tab_order::TabOrder;
+use crate::window::ElementStates;
+use crate::{
+	AnyElement, AnyView, App, ElementId, Entity, EntityId, FocusHandle, ImageSource, ImageStyle,
+	Interactivity, ListScrollEvent, ListState, Pixels, Point, ScrollHandle, SharedString, Size,
+	Style, StyledText, TextStyle, Window,
+};
+
+/// The node tree as the host has it after the last batch.
+///
+/// On every render the views that are out of date are rendered and what they return is compared
+/// with it, and only the difference is written as ops.
+#[derive(Debug)]
+pub(crate) struct Tree {
+	nodes: Nodes,
+	/// The roots of the subtrees that the update in progress took out of the tree, and of the
+	/// rows that a host has let go of since the last update.
+	removed: Vec<NodeId>,
+	root: Option<NodeId>,
+	default_props: NodeProps,
+	/// The text style the root inherits.
+	text: InheritedText,
+	/// The nodes that the host reports events on, and the listeners the last update gave them.
+	event_targets: EventTargets,
+	/// How many times an element was given back listeners where its node had none.
+	back_handlers: u32,
+	values: HostValues,
+	/// How many overlays were mounted.
+	overlays: u32,
+}
+
+#[derive(Debug, Default)]
+struct Nodes {
+	/// Indexed by [`NodeId`], as the host's registry is.
+	slots: Vec<Option<Node>>,
+	free: Vec<NodeId>,
+	/// The nodes that scroll.
+	scrolling: Vec<NodeId>,
+	/// The nodes that are lists.
+	lists: Vec<NodeId>,
+	/// The nodes that are overlays.
+	overlays: Vec<NodeId>,
+	/// The nodes that show live texts.
+	live_texts: BTreeSet<NodeId>,
+}
+
+#[derive(Debug)]
+struct Node {
+	kind: NodeKind,
+	/// The id of the element the node shows, if the element has one.
+	element_id: Option<ElementId>,
+	props: NodeProps,
+	children: Vec<NodeId>,
+	/// The views whose place in the tree the node has, from the innermost out: the node shows
+	/// the element the first rendered, and each view after it rendered the one before.
+	views: Vec<RenderedView>,
+	/// Present on a node that scrolls.
+	scroll: Option<Scroll>,
+	/// Present on a list.
+	list: Option<List>,
+	/// Present on a canvas.
+	canvas: Option<Canvas>,
+	/// How the load of the image at an image's source stands while something can take the image's
+	/// place: none before the host tells of it and once the image is loaded.
+	image_load: Option<ImageLoad>,
+	/// Present on a text input once it shows a state.
+	input: Option<InputNode>,
+	/// Present on a text that shows a live text.
+	live_text: Option<TextBinding>,
+	/// Present on an overlay.
+	overlay: Option<Overlay>,
+	/// The handle that the element is focused by if it can be focused and tracks none.
+	focus_handle: Option<FocusHandle>,
+	/// The group that the element names.
+	group: Option<SharedString>,
+	/// The groups whose feedback the element left out at a commit, which a warning named.
+	warned_groups: Vec<SharedString>,
+	/// The group whose focus style the element left out at a commit, which a warning named.
+	warned_focus_group: Option<SharedString>,
+}
+
+/// A view as it was last rendered.
+#[derive(Debug)]
+struct RenderedView {
+	view: AnyView,
+	/// The text style the view inherited, which the text it shows was resolved with.
+	text: InheritedText,
+	/// The group that Android presses the elements of the view with, which decided whether they
+	/// show their group's press.
+	pressed_group: Option<SharedString>,
+	/// The group of the element that Android focuses in place of the elements of the view, which
+	/// decided whether they show their group's focus.
+	focused_group: Option<SharedString>,
+	/// The label of the long presses of the element around the view that took them, if one did,
+	/// which decided whether its click targets are long pressable, and with what label.
+	long_pressed_with: Option<SharedString>,
+	/// The entities that rendering the view read or updated, its own among them. The view is
+	/// rendered again when one of them notifies.
+	accessed_entities: FxHashSet<EntityId>,
+	/// Those of `accessed_entities` that rendering the view read, which the app observes while
+	/// the view is shown.
+	read_entities: FxHashSet<EntityId>,
+	/// Whether rendering the view asked about focus or the window's activation. The view is
+	/// rendered again when either changes.
+	reads_focus: bool,
+	/// The states that the elements of the view keep.
+	states: ElementStates,
+}
+
+/// What the tree keeps of a node that scrolls.
+#[derive(Debug, Default)]
+struct Scroll {
+	/// The offset the host last reported, or was asked for since, which is where a host that
+	/// attaches later is told to scroll the node.
+	offset: Point<Pixels>,
+	/// The handle that the node's element was given to track it.
+	handle: Option<ScrollHandle>,
+}
+
+/// One update's borrows of the tree and of the batch it writes.
+struct Commit<'update> {
+	nodes: &'update mut Nodes,
+	removed: &'update mut Vec<NodeId>,
+	default_props: &'update NodeProps,
+	writer: &'update mut BatchWriter,
+	/// The event targets of the tree as it was, which those of the nodes that are kept are
+	/// taken from.
+	shown: &'update EventTargets,
+	event_targets: &'update mut EventTargets,
+	back_handlers: &'update mut u32,
+	values: &'update mut HostValues,
+	overlays: &'update mut u32,
+	focus_moves: &'update mut FocusMoves,
+	/// For the views and components in the element tree, which are rendered as they are
+	/// reached.
+	window: &'update mut Window,
+	cx: &'update mut App,
+	/// Whether focus or the window's activation changed since the last update.
+	focus_changed: bool,
+	/// Whether a node created now runs its entrance, which one in a list's row that the list had no
+	/// node for does not.
+	entering: bool,
+}
+
+/// What an element takes from the elements around it.
+#[derive(Clone, Copy)]
+struct Inherited<'update> {
+	text: &'update InheritedText,
+	around: Around<'update>,
+}
+
+/// The nodes around an element that it takes something from other than its text style.
+#[derive(Clone, Copy, Default)]
+struct Around<'update> {
+	/// The nearest node around the element that the host reports events on.
+	event_target: Option<NodeId>,
+	/// What Android presses the element with if the element is not clickable.
+	pressed_with: Nearest<'update>,
+	/// What Android focuses in the element's place if it does not focus the element, whose state
+	/// the element's view can take.
+	focused_with: Nearest<'update>,
+	/// The label of the long presses of the nearest element around the element that takes them,
+	/// out to the overlay it is in or the nearest one that occludes, if one does, which a long
+	/// press on the element goes to if it takes none and does not occlude.
+	long_pressed_with: Option<&'update SharedString>,
+}
+
+impl<'update> Around<'update> {
+	/// What is around an element of `kind`, if this is what is around its place. Android presses
+	/// the view of an overlay or a text input with nothing around it: the host mounts an overlay's
+	/// view in a layer of its own, and keeps a text input's view clickable, and a long press in a
+	/// text input selects its text.
+	fn at(self, kind: NodeKind) -> Self {
+		if matches!(kind, NodeKind::Overlay | NodeKind::TextInput) {
+			return Self {
+				pressed_with: Nearest::Nothing,
+				focused_with: Nearest::Nothing,
+				long_pressed_with: None,
+				..self
+			};
+		}
+		self
+	}
+
+	/// What is around the elements inside an element whose node has `props`, that names `group`
+	/// and whose long presses have the label `long_pressed`, if it takes them, if this is what is
+	/// around that element.
+	fn inside(
+		self, props: &NodeProps, group: Option<&'update SharedString>,
+		long_pressed: Option<&'update SharedString>,
+	) -> Self {
+		Self {
+			pressed_with: self.pressed_with.inside(props.clickable(), group),
+			focused_with: self.focused_with.inside(props.focus_target(), group),
+			long_pressed_with: long_pressed
+				.or(self.long_pressed_with.filter(|_| !props.occludes())),
+			..self
+		}
+	}
+}
+
+/// The nearest element around an element that Android presses, or focuses, in its place if it
+/// does not press or focus the element itself.
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Nearest<'update> {
+	/// Nothing: no such element is around it.
+	#[default]
+	Nothing,
+	/// The nearest such element around it, which is in the `group` given if it is the nearest
+	/// element of that group.
+	Target {
+		group: Option<&'update SharedString>,
+	},
+}
+
+impl<'update> Nearest<'update> {
+	/// What this is for the elements inside an element that is a `target` or not and names
+	/// `group`, if this is what it is for that element.
+	fn inside(self, target: bool, group: Option<&'update SharedString>) -> Self {
+		match self {
+			_ if target => Self::Target { group },
+			Self::Target { group: nearest } if nearest == group => Self::Target { group: None },
+			nearest => nearest,
+		}
+	}
+
+	/// The group of the element that Android presses or focuses in the element's place.
+	fn group(self) -> Option<&'update SharedString> {
+		match self {
+			Self::Nothing => None,
+			Self::Target { group } => group,
+		}
+	}
+}
+
+/// An element that no component stands for.
+#[expect(
+	clippy::large_enum_variant,
+	reason = "a `Lowered` is on the stack for one call, and nearly every one is a node"
+)]
+enum Lowered {
+	Node(NodeElement),
+	View(AnyView),
+}
+
+/// What an element holds, which is placed in the element's node once the node is made.
+enum Held {
+	Nothing,
+	Children(Vec<AnyElement>),
+	Rows(RowCount, RenderRows),
+	/// The state of a text input, whose text the node is given.
+	Input(Entity<TextInputState>),
+	/// What a text keeps of the live text it shows, if it shows one.
+	Text(Option<TextBinding>),
+	/// An overlay's children, and the order and the handle that the overlay keeps once they are
+	/// placed.
+	Overlay {
+		children: Vec<AnyElement>,
+		order: u32,
+		handle: Option<FocusHandle>,
+	},
+}
+
+/// A node made for an element, with what the element holds still to be placed in it. A node is
+/// made apart from the recursion that places what it holds, whose every level would otherwise
+/// hold the props made for the node.
+struct Made<'update> {
+	id: NodeId,
+	held: Held,
+	/// The group that the element names.
+	group: Option<SharedString>,
+	/// The text style that the element gives what it holds: its own, or the one it inherits.
+	text: Cow<'update, InheritedText>,
+	/// What is around the element itself.
+	around: Around<'update>,
+}
+
+/// A place's content with the views it is in rendered and the node for the element they render
+/// made, or kept, and what is in the node still to be placed. Content is opened apart from the
+/// recursion that places what is in the nodes, whose every level would otherwise hold the
+/// element and the views.
+struct Opened<'update> {
+	inside: Inside<'update>,
+	/// The node that the place had, which is removed if the content is not placed in it.
+	existing: Option<NodeId>,
+	/// The views that the node is in, from the outermost in.
+	views: Vec<PlacedView>,
+	/// What is around the place.
+	around: Around<'update>,
+}
+
+/// What is still to be placed in an opened node.
+#[expect(
+	clippy::large_enum_variant,
+	reason = "an `Inside` is on the stack for one level of the recursion, and a box would allocate \
+	          for each element"
+)]
+enum Inside<'update> {
+	/// What a node made for an element holds.
+	Made(Made<'update>),
+	/// What is in a node whose content is kept.
+	Kept(NodeId),
+}
+
+/// A view that a node is placed in, as what is in the node is placed.
+enum PlacedView {
+	/// A view that is not rendered again.
+	Kept(RenderedView),
+	/// A view that is rendered again, whose record ends once what is in the node is placed: with
+	/// the text style it inherits and whether what is around it reads focus.
+	Rendered {
+		view: AnyView,
+		text: InheritedText,
+		reads_around: bool,
+	},
+}
+
+/// What a place in the tree is to show.
+#[expect(
+	clippy::large_enum_variant,
+	reason = "a `Content` is on the stack for one call, and a box would allocate for each element"
+)]
+enum Content<'update> {
+	/// An element, and the text style it inherits.
+	Element(Lowered, &'update InheritedText),
+	/// What the node in that place showed, with the text style it inherited then.
+	Kept,
+}
+
+/// One snapshot's borrows: the tree as it was numbered, and what is built from it.
+struct Renumber<'snapshot> {
+	numbered_before: Vec<Option<Node>>,
+	event_targets_before: EventTargets,
+	nodes: &'snapshot mut Nodes,
+	event_targets: &'snapshot mut EventTargets,
+	default_props: &'snapshot NodeProps,
+	writer: &'snapshot mut BatchWriter,
+	/// For the states that the text inputs show.
+	cx: &'snapshot App,
+}
+
+impl Tree {
+	pub(crate) fn new() -> Self {
+		Self {
+			nodes: Nodes::default(),
+			removed: Vec::new(),
+			root: None,
+			default_props: NodeProps::default(),
+			text: InheritedText::default(),
+			event_targets: EventTargets::default(),
+			back_handlers: 0,
+			values: HostValues::default(),
+			overlays: 0,
+		}
+	}
+
+	/// Makes the tree show `root` as it now renders, and writes the ops that do the same to the
+	/// host's tree.
+	///
+	/// A view that the tree already shows in its place is rendered only if an entity that its
+	/// last render read or updated has notified since, its last render asked about focus or the
+	/// window's activation and `focus_changed` says that changed, or the text style it inherits
+	/// or the group that Android presses its elements with is no longer the one it was rendered
+	/// with. Otherwise the nodes that show it are kept as they are, and so is each view inside it
+	/// that is not to be rendered for one of those reasons.
+	///
+	/// A view reuses the node its parent had for that view, and an element with an id the node
+	/// its parent had for that id, wherever the node was among its siblings. The elements with
+	/// neither are matched in order with the nodes that have neither, and each reuses its node
+	/// if that is of its kind. A node nothing reuses is deleted with its subtree.
+	///
+	/// Returns the event targets of the tree as it was, which a host shows until it applies those
+	/// ops.
+	pub(crate) fn update(
+		&mut self, root: AnyView, window: &mut Window, cx: &mut App, writer: &mut BatchWriter,
+		focus_changed: bool,
+	) -> EventTargets {
+		let mut event_targets = EventTargets::default();
+		let mut focus_moves = FocusMoves::default();
+		let mut commit = Commit {
+			nodes: &mut self.nodes,
+			removed: &mut self.removed,
+			default_props: &self.default_props,
+			writer: &mut *writer,
+			shown: &self.event_targets,
+			event_targets: &mut event_targets,
+			back_handlers: &mut self.back_handlers,
+			values: &mut self.values,
+			overlays: &mut self.overlays,
+			focus_moves: &mut focus_moves,
+			window: &mut *window,
+			cx,
+			focus_changed,
+			entering: true,
+		};
+		let root = Content::Element(Lowered::View(root), &self.text);
+		let root = commit.open(self.root, root, Around::default());
+		let new_root = commit.place(root);
+		if self.root != Some(new_root) {
+			self.root = Some(new_root);
+			writer.set_root(new_root);
+		}
+		self.nodes
+			.delete(&mut self.removed, writer, &mut focus_moves);
+		cx.windows[window.id()].set_read_entities(self.nodes.read_entities());
+		let shown = mem::replace(&mut self.event_targets, event_targets);
+		focus_moves.apply(
+			&mut self.nodes,
+			new_root,
+			&shown,
+			&self.event_targets,
+			window,
+			cx,
+		);
+		shown
+	}
+
+	/// The order that the app moves focus in through the elements that the last update placed.
+	pub(crate) fn tab_order(&self) -> TabOrder {
+		self.root
+			.map_or_default(|root| tab_stops::tab_order(&self.nodes, root, &self.event_targets))
+	}
+
+	pub(crate) fn event_targets(&self) -> &EventTargets {
+		&self.event_targets
+	}
+
+	pub(crate) fn root(&self) -> Option<NodeId> {
+		self.root
+	}
+
+	/// The driven values that the host has.
+	pub(crate) fn values_mut(&mut self) -> &mut HostValues {
+		&mut self.values
+	}
+
+	/// Whether a live text that a node shows changed since the node was given its text.
+	pub(crate) fn has_live_text_changes(&self, cx: &App) -> bool {
+		let mut bound = self.nodes.live_texts.iter();
+		bound.any(|&id| self.nodes.get(id).live_text().is_outdated(cx))
+	}
+
+	/// Gives each node the text of the live text it shows if that changed since the node was given
+	/// its text, and writes the op that does the same on the host.
+	pub(crate) fn write_live_texts(&mut self, writer: &mut BatchWriter, cx: &App) {
+		let Self {
+			nodes,
+			default_props,
+			..
+		} = self;
+		let Nodes {
+			slots, live_texts, ..
+		} = nodes;
+		for &id in &*live_texts {
+			let node = slots[slot_index(id)].as_mut();
+			let node = node.expect("a node that shows a live text is in the tree");
+			let Some(text) = node.live_text_mut().take_change(cx) else {
+				continue;
+			};
+			let props = node.props.clone().with_replaced_text(text);
+			if let Some(changes) = props.changes_from(&node.props, default_props) {
+				writer.set_props(id, changes);
+			}
+			node.props = props;
+		}
+	}
+
+	/// Records that the host has `node` scrolled by `scrolled`: its children are that far left
+	/// and up of where they start. If that moves a handle, returns the view that gave the node
+	/// its element, which can show what depends on the handle's offset.
+	///
+	/// The node can be gone: a host reports on the views it has, which are without the last batch
+	/// until it applies it.
+	pub(crate) fn scrolled(&mut self, node: NodeId, scrolled: Point<Pixels>) -> Option<EntityId> {
+		let slot = self.nodes.slots.get_mut(slot_index(node));
+		let scroll = slot.and_then(Option::as_mut)?.scroll.as_mut()?;
+		scroll.offset = flipped(scrolled);
+		let moved = scroll.handle.as_ref()?.observe(scroll.offset);
+		if moved { self.rendered_by(node) } else { None }
+	}
+
+	/// Records that the host wants the rows `wanted` of the list `node`, which it has as of
+	/// `version`: those it shows and some around them. If they are other rows than it wanted,
+	/// returns the view that gave the list its element, whose render gives the host the rows.
+	///
+	/// A host tells of the list as it has it, which is without the last batch until it applies
+	/// it. The node can be gone.
+	///
+	/// # Panics
+	///
+	/// Panics if the list has fewer rows than the host asks for, which is a bug in the host.
+	pub(crate) fn list_range(
+		&mut self, node: NodeId, version: u32, wanted: Range<u32>,
+	) -> Option<EntityId> {
+		let slot = self.nodes.slots.get_mut(slot_index(node));
+		let list = slot.and_then(Option::as_mut)?.list.as_mut()?;
+		if list.want(version, wanted) {
+			self.rendered_by(node)
+		} else {
+			None
+		}
+	}
+
+	/// Records where the host has the list `node`. Returns the state that the list shows, if it
+	/// shows one, and what the state's scroll handler is told.
+	///
+	/// A host tells of the list as it has it, which is without the last batch until it applies
+	/// it. The node can be gone.
+	///
+	/// # Panics
+	///
+	/// Panics if the list has fewer rows than the host has in sight, which is a bug in the host.
+	pub(crate) fn list_scrolled(
+		&mut self, node: NodeId, scrolled: ListScrolled,
+	) -> Option<(&ListState, ListScrollEvent)> {
+		let slot = self.nodes.slots.get_mut(slot_index(node));
+		let list = slot.and_then(Option::as_mut)?.list.as_mut()?;
+		list.scrolled(scrolled)
+	}
+
+	/// Records that the host has let go of `row`, a node that showed a row of the list `node`,
+	/// and takes that node out of the tree. Returns the view that gave the list its element: its
+	/// render gives the host a node for the row again if the host has asked for the row since.
+	///
+	/// A host tells of the nodes it has, which are without the last batch until it applies it.
+	/// The list can be gone, and so can the row, with the node that showed it. The id of a node
+	/// that is gone names no other node here: an id is used again only in the batch after the
+	/// one that deletes its node, which is written once the host has applied that one.
+	pub(crate) fn row_released(&mut self, node: NodeId, row: NodeId) -> Option<EntityId> {
+		let slot = self.nodes.slots.get_mut(slot_index(node));
+		let list = slot.and_then(Option::as_mut)?.list.as_mut()?;
+		list.rows.remove(row)?;
+		self.removed.push(row);
+		self.rendered_by(node)
+	}
+
+	/// Records that the host laid the canvas `node` out at `size`. If the canvas was drawn at
+	/// another size, returns the view that gave the canvas its element, whose render draws it
+	/// again at that size.
+	///
+	/// The node can be gone: a host reports on the views it has, which are without the last batch
+	/// until it applies it.
+	pub(crate) fn canvas_sized(&mut self, node: NodeId, size: Size<Pixels>) -> Option<EntityId> {
+		let slot = self.nodes.slots.get_mut(slot_index(node));
+		let canvas = slot.and_then(Option::as_mut)?.canvas.as_mut()?;
+		if canvas.laid_out(size) {
+			self.rendered_by(node)
+		} else {
+			None
+		}
+	}
+
+	/// Records that the host's load of the image at `source` for the image `node` stands as
+	/// `load`. If that changes what takes the image's place, returns the view that gave the image
+	/// its element, whose render shows it.
+	///
+	/// A host tells of the views it has, which are without the last batch until it applies it. The
+	/// node can be gone, and can have another source.
+	pub(crate) fn image_load(
+		&mut self, node: NodeId, source: &str, load: ImageLoad,
+	) -> Option<EntityId> {
+		let slot = self.nodes.slots.get_mut(slot_index(node));
+		let image = slot.and_then(Option::as_mut)?;
+		if image.kind != NodeKind::Image || image.props.image_source() != source {
+			return None;
+		}
+		let load = Some(load).filter(|&load| load != ImageLoad::Loaded);
+		if mem::replace(&mut image.image_load, load) == load {
+			None
+		} else {
+			self.rendered_by(node)
+		}
+	}
+
+	/// The text input `node`, unless it is gone or shows no state. A host tells of the nodes it
+	/// has, which are without the last batch until it applies it.
+	pub(crate) fn text_input(&mut self, node: NodeId) -> Option<&mut InputNode> {
+		let slot = self.nodes.slots.get_mut(slot_index(node));
+		slot.and_then(Option::as_mut)?.input.as_mut()
+	}
+
+	/// The views that gave their elements to the lists whose states were spliced, and to the
+	/// nodes whose scroll handle or list state was given a value to move, since those views were
+	/// rendered. A render of each makes the splices of its list and names the values.
+	pub(crate) fn views_to_render(&self) -> impl Iterator<Item = EntityId> {
+		let nodes = &self.nodes;
+		let list_changed = |&&id: &&NodeId| {
+			let node = nodes.get(id);
+			node.list().has_changes(node.props.scroll_link())
+		};
+		let relinked = |&&id: &&NodeId| {
+			let node = nodes.get(id);
+			let handle = node
+				.scroll
+				.as_ref()
+				.and_then(|scroll| scroll.handle.as_ref());
+			handle.is_some_and(|handle| handle.has_unnamed_values(node.props.scroll_link()))
+		};
+		let lists = nodes.lists.iter().filter(list_changed);
+		let scrolling = nodes.scrolling.iter().filter(relinked);
+		lists
+			.chain(scrolling)
+			.filter_map(|&id| self.rendered_by(id))
+	}
+
+	/// The view whose render gave `target` its element: the innermost of the views that have
+	/// the place of `target` or, if none has, of the nearest node around it that one has.
+	///
+	/// Returns `None` if `target` is in a row that the host let go of, which no view renders:
+	/// the next update deletes it.
+	fn rendered_by(&self, target: NodeId) -> Option<EntityId> {
+		let root = self.root.expect("a tree that has a node has a root");
+		let mut inside = vec![(root, None)];
+		loop {
+			let (id, around) = inside.pop()?;
+			let node = self.nodes.get(id);
+			let innermost = node.views.first().map(|shown| shown.view.entity_id());
+			let view = innermost.or(around);
+			if id == target {
+				return Some(view.expect("the root view has the place of the root"));
+			}
+			inside.extend(node.inside().map(|inside| (inside, view)));
+		}
+	}
+
+	/// Whether a handle was asked for an offset, or the state of a list to scroll to somewhere,
+	/// that the host has not been sent.
+	pub(crate) fn has_scroll_requests(&self) -> bool {
+		let mut lists = self.nodes.lists.iter();
+		self.scroll_handles()
+			.any(|(_, handle)| handle.has_request())
+			|| lists.any(|&id| self.nodes.get(id).list().has_scroll_request())
+	}
+
+	/// Writes the op that scrolls a node for each offset that a handle was asked for, and a list
+	/// for where its state was asked to scroll to. A host that attaches before this one says
+	/// where that left the node is asked for the same.
+	pub(crate) fn take_scroll_requests(&mut self, writer: &mut BatchWriter) {
+		let Nodes {
+			slots,
+			scrolling,
+			lists,
+			..
+		} = &mut self.nodes;
+		for &id in &*lists {
+			let node = slots[slot_index(id)].as_mut();
+			let node = node.expect("a list is in the tree");
+			node.list_mut().take_scroll_request(id, writer);
+		}
+		for &id in &*scrolling {
+			let node = slots[slot_index(id)].as_mut();
+			let scroll = node.and_then(|node| node.scroll.as_mut());
+			let scroll = scroll.expect("a node that scrolls is in the tree and has its scroll");
+			let handle = scroll.handle.as_ref();
+			if let Some(request) = handle.and_then(ScrollHandle::take_request) {
+				// A glide is where the host says it is: a new host is scrolled to where the last
+				// one had the element, as a jump will have it.
+				if request.timing.is_none() {
+					scroll.offset = request.offset;
+				}
+				scroll_to(writer, id, request.offset, request.timing);
+			}
+		}
+	}
+
+	/// Records that the app handled a pull of the list `node` to refresh it, which the next batch
+	/// answers. A list that is gone has no view to answer.
+	pub(crate) fn list_refreshed(&mut self, node: NodeId) {
+		let slot = self.nodes.slots.get_mut(slot_index(node));
+		if let Some(list) = slot
+			.and_then(Option::as_mut)
+			.and_then(|node| node.list.as_mut())
+		{
+			list.refreshed = true;
+		}
+	}
+
+	/// Moves the item `from` of the list `node` to `to`, as the user dragged it on a host whose
+	/// list was as of `version`, if the list can take the move. Returns whether it did. See
+	/// [`List::reorder`](list::List::reorder).
+	pub(crate) fn reorder_list(&self, node: NodeId, version: u32, from: u32, to: u32) -> bool {
+		let slot = self.nodes.slots.get(slot_index(node));
+		let list = slot
+			.and_then(Option::as_ref)
+			.and_then(|node| node.list.as_ref());
+		list.is_some_and(|list| list.reorder(version, from, to))
+	}
+
+	/// Whether the app handled a pull of a list to refresh it that the host has not been answered.
+	pub(crate) fn has_refreshes_to_answer(&self) -> bool {
+		let mut lists = self.nodes.lists.iter();
+		lists.any(|&id| self.nodes.get(id).list().refreshed)
+	}
+
+	/// Writes the op that answers each pull of a list to refresh it that the app handled.
+	pub(crate) fn answer_refreshes(&mut self, writer: &mut BatchWriter) {
+		let Nodes { slots, lists, .. } = &mut self.nodes;
+		for &id in &*lists {
+			let node = slots[slot_index(id)].as_mut();
+			let list = node.expect("a list is in the tree").list_mut();
+			if mem::take(&mut list.refreshed) {
+				writer.list_refreshed(id);
+			}
+		}
+	}
+
+	fn scroll_handles(&self) -> impl Iterator<Item = (NodeId, &ScrollHandle)> {
+		let handle = |&id: &NodeId| {
+			let scroll = self.nodes.get(id).scroll.as_ref();
+			Some((id, scroll?.handle.as_ref()?))
+		};
+		self.nodes.scrolling.iter().filter_map(handle)
+	}
+
+	/// Writes the ops that build the tree on a host that has none of it. They are the ops a
+	/// first update to this tree would have written: the nodes are renumbered from 0 in that
+	/// order, so the new host's ids are as dense as a first host's. Every driven value that the
+	/// last host had and the app has not dropped is created first, at the app's number.
+	pub(crate) fn snapshot(&mut self, writer: &mut BatchWriter, cx: &App) {
+		self.values.snapshot(writer, cx);
+		let Some(root) = self.root else {
+			return;
+		};
+		let numbered_before = mem::take(&mut self.nodes).slots;
+		let mut renumber = Renumber {
+			numbered_before,
+			event_targets_before: mem::take(&mut self.event_targets),
+			nodes: &mut self.nodes,
+			event_targets: &mut self.event_targets,
+			default_props: &self.default_props,
+			writer: &mut *writer,
+			cx,
+		};
+		let root = renumber.subtree(root, None);
+		self.root = Some(root);
+		writer.set_root(root);
+	}
+}
+
+impl Commit<'_> {
+	/// Renders the components that stand for `element` until one returns an element that is
+	/// not a component.
+	fn lower(&mut self, mut element: AnyElement) -> Lowered {
+		loop {
+			match element.0 {
+				ElementKind::Node(node) => return Lowered::Node(node),
+				ElementKind::View(view) => return Lowered::View(view),
+				ElementKind::Component(render) => element = render.render(self.window, self.cx),
+				ElementKind::Animation(animation) => {
+					element = self.window.render_animation(animation);
+				}
+			}
+		}
+	}
+
+	/// Renders the views that `content` is in that are not up to date, and makes the node for the
+	/// element they render, in the place of `existing`: `existing` itself, or a new node, and then
+	/// `existing` is removed once the content is placed. Content that is kept keeps `existing`.
+	///
+	/// `existing` is a node the caller found to [show](Node::shows) the element, if there is one.
+	/// For [`Content::Kept`] it is the node whose content is kept.
+	#[inline(never)]
+	fn open<'update>(
+		&mut self, existing: Option<NodeId>, content: Content<'update>, around: Around<'update>,
+	) -> Opened<'update> {
+		// Nothing reads the views of a node while it is placed: its parent passes over the nodes
+		// it has reused, and what is placed inside the node reads those of the nodes in it.
+		let shown = existing.map(|id| mem::take(&mut self.nodes.get_mut(id).views));
+		let mut shown = shown.unwrap_or_default().into_iter().rev();
+		let mut views = Vec::with_capacity(shown.len());
+		let mut content = match content {
+			Content::Element(element, text) => Some((element, Cow::Borrowed(text))),
+			Content::Kept => None,
+		};
+		loop {
+			// The view that the content is: as the node shows it, or as it is to be rendered
+			// because the node does not show it with the text style it now inherits or with the
+			// group it is now pressed with, with the states that its elements keep if the node
+			// shows it.
+			let view = match content {
+				Some((Lowered::Node(element), text)) => {
+					let fits = existing.filter(|&id| self.nodes.get(id).fits(&element));
+					let inside = Inside::Made(self.reconcile(fits, element, text, around));
+					return Opened {
+						inside,
+						existing,
+						views,
+						around,
+					};
+				}
+				Some((Lowered::View(view), text)) => {
+					// Two apps number their entities alike, so a view of another app would pass
+					// for one of this app's.
+					self.cx.assert_valid_context(&view.entity);
+					match shown.next() {
+						Some(shown)
+							if shown.view == view
+								&& shown.text == *text
+								&& shown.pressed_group.as_ref() == around.pressed_with.group()
+								&& shown.focused_group.as_ref() == around.focused_with.group()
+								&& shown.long_pressed_with.as_ref() == around.long_pressed_with =>
+						{
+							Ok(shown)
+						}
+						Some(shown) if shown.view == view => {
+							let cause = self.render_cause(&shown);
+							let cause = cause.unwrap_or(RenderCause::Inherited);
+							Err((view, text, shown.states, cause))
+						}
+						_ => Err((view, text, ElementStates::default(), RenderCause::Mounted)),
+					}
+				}
+				None => {
+					let Some(shown) = shown.next() else {
+						let id = existing.expect("content that is kept is that of a node");
+						return Opened {
+							inside: Inside::Kept(id),
+							existing,
+							views,
+							around,
+						};
+					};
+					Ok(shown)
+				}
+			};
+			let (view, text, states, cause) = match view {
+				Ok(shown) => match self.render_cause(&shown) {
+					None => {
+						views.push(PlacedView::Kept(shown));
+						content = None;
+						continue;
+					}
+					Some(cause) => (shown.view, Cow::Owned(shown.text), shown.states, cause),
+				},
+				Err(rendered) => rendered,
+			};
+			self.cx.record_render(ViewRender {
+				view: view.entity_id(),
+				view_type: view.type_name,
+				cause,
+			});
+
+			// The record is of the view's render and of the components in what it rendered,
+			// which are rendered as they are placed. A view in there keeps a record of its own.
+			self.cx.record_accessed_entities();
+			let reads_around = self.window.focus_state().start_reads();
+			// A view rendered on its own, in a view that is kept, is placed in none of the nodes
+			// it is in, so the window keys its elements' states by the ids within it, which are
+			// the same in each render.
+			self.window.start_render(&view, states);
+			let element = view.render(self.window, self.cx);
+			let element = self.lower(element);
+			views.push(PlacedView::Rendered {
+				view,
+				text: (*text).clone(),
+				reads_around,
+			});
+			content = Some((element, text));
+		}
+	}
+
+	/// Places what is still to be placed in the node that `opened` is in its place, and returns
+	/// the node.
+	fn place(&mut self, opened: Opened<'_>) -> NodeId {
+		let id = match opened.inside {
+			Inside::Made(made) => self.place_held(made),
+			Inside::Kept(id) => {
+				self.keep(id, opened.around);
+				id
+			}
+		};
+		self.close(id, opened.existing, opened.views, opened.around);
+		id
+	}
+
+	/// Gives `id` the views it is in, `views`, whose records of what is in it end now that it is
+	/// placed, and removes `existing` if it is another node.
+	#[inline(never)]
+	fn close(
+		&mut self, id: NodeId, existing: Option<NodeId>, views: Vec<PlacedView>, around: Around<'_>,
+	) {
+		let mut rendered = Vec::with_capacity(views.len());
+		for view in views.into_iter().rev() {
+			rendered.push(match view {
+				PlacedView::Kept(view) => view,
+				PlacedView::Rendered {
+					view,
+					text,
+					reads_around,
+				} => {
+					let states = self.window.end_render();
+					let reads_focus = self.window.focus_state().end_reads(reads_around);
+					let accessed = self.cx.take_accessed_entities(self.window.id());
+					RenderedView {
+						view,
+						text,
+						pressed_group: around.pressed_with.group().cloned(),
+						focused_group: around.focused_with.group().cloned(),
+						long_pressed_with: around.long_pressed_with.cloned(),
+						accessed_entities: accessed.entities,
+						read_entities: accessed.read,
+						reads_focus,
+						states,
+					}
+				}
+			});
+		}
+		self.nodes.get_mut(id).views = rendered;
+		if let Some(existing) = existing
+			&& existing != id
+		{
+			self.removed.push(existing);
+		}
+	}
+
+	/// Does what [`open`](Self::open) and [`place`](Self::place) do for the content of `id`,
+	/// which its place keeps.
+	fn place_kept(&mut self, id: NodeId, around: Around<'_>) -> NodeId {
+		let mut views = self.nodes.get(id).views.iter();
+		if views.all(|view| self.is_up_to_date(view)) {
+			self.keep(id, around);
+			return id;
+		}
+		let opened = self.open_kept(id, around);
+		self.place(opened)
+	}
+
+	/// Opens the content of `id`, which its place keeps, apart from the recursion of
+	/// [`place_kept`](Self::place_kept), whose every level would otherwise hold a [`Content`].
+	#[inline(never)]
+	fn open_kept<'update>(&mut self, id: NodeId, around: Around<'update>) -> Opened<'update> {
+		self.open(Some(id), Content::Kept, around)
+	}
+
+	/// Whether `view` would render what it rendered last.
+	fn is_up_to_date(&self, view: &RenderedView) -> bool {
+		self.render_cause(view).is_none()
+	}
+
+	/// Why `view` is out of date, or `None` if it would render what it rendered last.
+	fn render_cause(&self, view: &RenderedView) -> Option<RenderCause> {
+		let notified = &self.cx.windows[self.window.id()].notified;
+		let mut notifications: Vec<Notification> = view
+			.accessed_entities
+			.iter()
+			.filter_map(|&entity| {
+				let source = *notified.get(&entity)?;
+				Some(Notification { entity, source })
+			})
+			.collect();
+		if !notifications.is_empty() {
+			notifications.sort_unstable_by_key(|notification| notification.entity);
+			Some(RenderCause::Notified(notifications))
+		} else if self.focus_changed && view.reads_focus {
+			Some(RenderCause::FocusChanged)
+		} else {
+			None
+		}
+	}
+
+	/// Keeps the node and what is in it as they are, apart from the views in it that are to be
+	/// rendered again.
+	fn keep(&mut self, id: NodeId, around: Around<'_>) {
+		let node = self.nodes.get(id);
+		let group = node.group.clone();
+		let long_pressed = node.props.long_pressed_with().cloned();
+		let around = around.at(node.kind);
+		let mut around = around.inside(&node.props, group.as_ref(), long_pressed.as_ref());
+		if self
+			.event_targets
+			.insert_shared(id, self.shown, id, around.event_target)
+		{
+			around.event_target = Some(id);
+		}
+		let mut changed = false;
+		for index in 0..self.nodes.get(id).children.len() {
+			let child = self.nodes.get(id).children[index];
+			let placed = self.place_kept(child, around);
+			if placed != child {
+				self.nodes.get_mut(id).children[index] = placed;
+				changed = true;
+			}
+		}
+		if changed {
+			self.writer.set_children(id, &self.nodes.get(id).children);
+		}
+
+		let list = self.nodes.get(id).list.as_ref();
+		let rows = list.map_or(0, |list| list.rows.iter().len());
+		for at in 0..rows {
+			let held = self.nodes.get(id).list().rows.iter().nth(at);
+			let (row, node) = held.expect("a list that is kept keeps its rows");
+			let placed = self.place_kept(node, around);
+			if placed != node {
+				self.nodes.get_mut(id).list_mut().rows.set(row, placed);
+				self.writer.list_rows(id, row, &[placed]);
+			}
+		}
+		self.follow_focus_inside(id);
+	}
+
+	/// Makes the node that now shows `element`: `existing`, which the caller found to be a node
+	/// that [`fits`](Node::fits) it, or a new one.
+	fn reconcile<'update>(
+		&mut self, existing: Option<NodeId>, element: NodeElement,
+		text: Cow<'update, InheritedText>, around: Around<'update>,
+	) -> Made<'update> {
+		let kind = element.kind();
+		match element {
+			NodeElement::Div {
+				interactivity,
+				children,
+				inline_at,
+			} => {
+				let placed = |props: NodeProps, _: &TextStyle| props.with_inline_at(inline_at);
+				let made = self.interactive(existing, kind, interactivity, placed, text, around);
+				Made {
+					held: Held::Children(children),
+					..made
+				}
+			}
+			NodeElement::Text(styled) => {
+				self.reconcile_text(existing, None, styled, None, text, around)
+			}
+			NodeElement::InteractiveText(interactive) => {
+				let (element_id, styled, clicks) = interactive.into_parts();
+				self.reconcile_text(existing, Some(element_id), styled, clicks, text, around)
+			}
+			NodeElement::LiveText(live) => self.reconcile_live_text(existing, live, text, around),
+			NodeElement::List {
+				interactivity,
+				rows,
+				render,
+				layout,
+			} => {
+				let made =
+					self.reconcile_list(existing, interactivity, &rows, layout, text, around);
+				Made {
+					held: Held::Rows(rows, render),
+					..made
+				}
+			}
+			NodeElement::Img {
+				interactivity,
+				source,
+				style,
+			} => self.reconcile_image(existing, interactivity, &source, &style, text, around),
+			NodeElement::Svg {
+				interactivity,
+				source,
+			} => {
+				let color = interactivity.base_style.text.color;
+				let bound = interactivity
+					.bindings
+					.iter()
+					.any(ElementBinding::binds_text_color);
+				let document = source
+					.filter(|_| color.is_some() || bound)
+					.and_then(|source| match source {
+						SvgSource::Asset(path) => self.cx.svg_document(path),
+						SvgSource::Document(document) => Some(document),
+					});
+				let shown = |props: NodeProps, _: &TextStyle| match document {
+					Some(document) => props.with_svg(document, color),
+					None => props,
+				};
+				self.interactive(existing, kind, interactivity, shown, text, around)
+			}
+			NodeElement::TextInput(mut input) => {
+				let mut interactivity = mem::take(&mut input.interactivity);
+				let state = input.state.read(self.cx);
+				interactivity
+					.tracked_focus_handle
+					.get_or_insert_with(|| state.focus_handle().clone());
+				let highlighted = StyledText::new(state.text().clone())
+					.with_highlights(mem::take(&mut input.highlights));
+				let shown = |props: NodeProps, style: &TextStyle| {
+					props.with_text_input(&input, highlighted, style)
+				};
+				let made = self.interactive(existing, kind, interactivity, shown, text, around);
+				Made {
+					held: Held::Input(input.state),
+					..made
+				}
+			}
+			NodeElement::NativeView {
+				interactivity,
+				name,
+				arguments,
+			} => {
+				let shown =
+					|props: NodeProps, _: &TextStyle| props.with_native_view(name, arguments);
+				self.interactive(existing, kind, interactivity, shown, text, around)
+			}
+			NodeElement::Overlay(element) => {
+				self.reconcile_overlay(existing, element, text, around)
+			}
+			NodeElement::Canvas {
+				interactivity,
+				paint,
+			} => self.reconcile_canvas(existing, interactivity, paint, text, around),
+		}
+	}
+
+	/// Does what [`reconcile`](Self::reconcile) does for a text, which holds no live text, and is
+	/// the target of the taps on its ranges if `clicks` gives it any.
+	fn reconcile_text<'update>(
+		&mut self, existing: Option<NodeId>, element_id: Option<ElementId>, styled: StyledText,
+		clicks: Option<TextClicks>, text: Cow<'update, InheritedText>, mut around: Around<'update>,
+	) -> Made<'update> {
+		let kind = NodeKind::Text;
+		let mut transitions = Vec::new();
+		let mut bindings = Vec::new();
+		text.move_node(kind, &mut transitions, &mut bindings);
+		let (ranges, listener) = match clicks {
+			Some(TextClicks { ranges, listener }) => (ranges, Some(listener)),
+			None => (Vec::new(), None),
+		};
+		let props = self
+			.default_props
+			.with_text(styled, &ranges, &text.style)
+			.with_transitions(&transitions)
+			.with_bindings(bindings);
+		let id = self.node(existing, kind, element_id, props);
+		if let Some(listener) = listener {
+			let target = EventTarget {
+				listeners: Listeners {
+					text_click: Some(listener),
+					..Listeners::default()
+				},
+				clickable: false,
+				focus: None,
+				key_context: None,
+				holds_events: false,
+			};
+			self.target(id, target, &mut around);
+		}
+		Made {
+			id,
+			held: Held::Text(None),
+			group: None,
+			text,
+			around,
+		}
+	}
+
+	/// Does what [`reconcile`](Self::reconcile) does for a text that shows `live`, which holds what
+	/// its node keeps of it.
+	fn reconcile_live_text<'update>(
+		&mut self, existing: Option<NodeId>, live: LiveText, text: Cow<'update, InheritedText>,
+		around: Around<'update>,
+	) -> Made<'update> {
+		let (binding, shown) = TextBinding::new(live, self.cx);
+		let styled = StyledText::new(shown);
+		let made = self.reconcile_text(existing, None, styled, None, text, around);
+		Made {
+			held: Held::Text(Some(binding)),
+			..made
+		}
+	}
+
+	/// Does what [`reconcile`](Self::reconcile) does for an image, which holds what is shown in its
+	/// place while the host loads it, or once the host cannot.
+	fn reconcile_image<'update>(
+		&mut self, existing: Option<NodeId>, interactivity: Interactivity, source: &ImageSource,
+		style: &ImageStyle, text: Cow<'update, InheritedText>, around: Around<'update>,
+	) -> Made<'update> {
+		let source = source.location();
+		let load = if source.uri().is_empty() {
+			Some(ImageLoad::Failed)
+		} else {
+			existing
+				.map(|id| self.nodes.get(id))
+				.filter(|node| node.props.image_source() == source.uri())
+				.and_then(|node| node.image_load)
+		};
+		let shown = |props: NodeProps, _: &TextStyle| props.with_image(source, style);
+		let kind = NodeKind::Image;
+		let made = self.interactive(existing, kind, interactivity, shown, text, around);
+		self.nodes.get_mut(made.id).image_load = load;
+		let replacement = load.and_then(|load| style.replacement(load));
+		Made {
+			held: Held::Children(replacement.into_iter().collect()),
+			..made
+		}
+	}
+
+	/// Does what [`reconcile`](Self::reconcile) does for a list, which has `rows`, but leaves
+	/// what it holds to the caller.
+	///
+	/// # Panics
+	///
+	/// Panics if the list has more than one lane and is aligned to its bottom, refreshes and is
+	/// horizontal, or is reordered and has no state.
+	fn reconcile_list<'update>(
+		&mut self, existing: Option<NodeId>, interactivity: Interactivity, rows: &RowCount,
+		layout: ListLayout, text: Cow<'update, InheritedText>, around: Around<'update>,
+	) -> Made<'update> {
+		let (alignment, link) = match rows {
+			RowCount::Fixed { .. } => (ListAlignment::Top, NamedValues::default()),
+			RowCount::Tracked(state) => (state.alignment(), state.scroll_link()),
+		};
+		assert!(
+			layout.lanes == 1 || alignment == ListAlignment::Top,
+			"a list aligned to its bottom has one lane"
+		);
+		let listeners = interactivity.listeners.list.as_deref();
+		let refreshable = listeners.is_some_and(|listeners| listeners.refresh.is_some());
+		assert!(
+			layout.axis == Axis::Vertical || !(refreshable || layout.refreshing),
+			"a list that refreshes is vertical"
+		);
+		let sticky = layout.sticky_headers.as_records().iter().len() > 0;
+		assert!(
+			!sticky || (layout.axis == Axis::Vertical && !layout.staggered),
+			"a list with sticky headers is vertical and not staggered"
+		);
+		assert!(
+			!layout.paged || (layout.lanes == 1 && !sticky),
+			"a pager is in one lane and has no sticky headers"
+		);
+		let reorderable = listeners.is_some_and(|listeners| listeners.reorder.is_some());
+		assert!(
+			!reorderable || matches!(rows, RowCount::Tracked(_)),
+			"a list that is reordered has a `ListState` to move its items in"
+		);
+		let aligned = |props: NodeProps, _: &TextStyle| {
+			props
+				.with_list_alignment(alignment)
+				.with_list_layout(layout, refreshable)
+				.with_list_reorderable(reorderable)
+				.with_scroll_link(link)
+		};
+		let kind = NodeKind::List;
+		self.interactive(existing, kind, interactivity, aligned, text, around)
+	}
+
+	/// Does what [`reconcile`](Self::reconcile) does for a canvas, which is drawn once its size is
+	/// known.
+	fn reconcile_canvas<'update>(
+		&mut self, existing: Option<NodeId>, mut interactivity: Interactivity, paint: PaintCanvas,
+		text: Cow<'update, InheritedText>, around: Around<'update>,
+	) -> Made<'update> {
+		let styled = canvas::styled_size(&interactivity.base_style);
+		let shown = existing.map(|id| self.nodes.get(id).canvas());
+		let size = shown.map_or(styled, |canvas| canvas.size(styled));
+		let list = match (size, paint) {
+			(Some(size), PaintCanvas::Once(paint)) => self.window.record(size, paint, self.cx),
+			(None, PaintCanvas::Once(_)) => DisplayListBuf::default(),
+			(size, PaintCanvas::Driven(paint)) => {
+				let binding = paint.bind(size, self.window, self.cx);
+				interactivity.bindings.push(binding);
+				DisplayListBuf::default()
+			}
+		};
+		let images = self.window.take_canvas_images();
+		let drawn = |props: NodeProps, _: &TextStyle| props.with_display_list(list);
+		let kind = NodeKind::Canvas;
+		let made = self.interactive(existing, kind, interactivity, drawn, text, around);
+		self.nodes
+			.get_mut(made.id)
+			.canvas_mut()
+			.drawn(styled, size, images);
+		made
+	}
+
+	/// Does what [`reconcile`](Self::reconcile) does for an overlay, which keeps the order it was
+	/// mounted in and, while it is modal, the handle it tracks.
+	fn reconcile_overlay<'update>(
+		&mut self, existing: Option<NodeId>, element: OverlayElement,
+		text: Cow<'update, InheritedText>, around: Around<'update>,
+	) -> Made<'update> {
+		let OverlayElement {
+			mut interactivity,
+			children,
+			modal,
+			anchor,
+			edge_margin,
+		} = element;
+		let kept = existing.and_then(|id| self.nodes.get(id).overlay.as_ref());
+		let kept_order = kept.map(Overlay::order);
+		let kept_handle = kept.and_then(Overlay::modal_handle).cloned();
+		let order = kept_order.unwrap_or_else(|| overlay::next_order(self.overlays));
+		let handle = modal.then(|| {
+			let tracked = &mut interactivity.tracked_focus_handle;
+			tracked
+				.get_or_insert_with(|| kept_handle.unwrap_or_else(FocusHandle::new))
+				.clone()
+		});
+		let shown =
+			|props: NodeProps, _: &TextStyle| props.with_overlay(modal, anchor, edge_margin, order);
+		let kind = NodeKind::Overlay;
+		let made = self.interactive(existing, kind, interactivity, shown, text, around);
+		Made {
+			held: Held::Overlay {
+				children,
+				order,
+				handle,
+			},
+			..made
+		}
+	}
+
+	/// Makes `existing`, or a new node of `kind`, show what `interactivity` decides of a node and
+	/// what `of_kind` adds to those props for an element of that kind, given the text style the
+	/// element has. The element inherits `text` and has `around` around it. The node is made
+	/// holding nothing, which the caller changes.
+	#[expect(
+		clippy::too_many_lines,
+		reason = "it lowers each field of the element's interactivity, which the destructuring \
+		          names one to a line"
+	)]
+	fn interactive<'update>(
+		&mut self, existing: Option<NodeId>, kind: NodeKind, interactivity: Interactivity,
+		of_kind: impl FnOnce(NodeProps, &TextStyle) -> NodeProps,
+		text: Cow<'update, InheritedText>, around: Around<'update>,
+	) -> Made<'update> {
+		let Interactivity {
+			element_id,
+			base_style,
+			group,
+			press,
+			hover_style,
+			listeners,
+			tracked_scroll_handle,
+			snap_offsets,
+			tracked_focus_handle,
+			focusable,
+			tab_place,
+			key_context,
+			accessibility,
+			safe_area_padding,
+			transitions,
+			entrance_style,
+			exit_style,
+			avoids_keyboard,
+			occludes,
+			touch_target,
+			clip_shape,
+			bindings,
+			drag,
+			pinch,
+			back_value,
+			focus,
+			tracked_frame,
+			frame_lengths,
+		} = interactivity;
+		let states = [
+			press.pressed_style(),
+			hover_style.as_deref(),
+			focus.focused_style(),
+		];
+		let bindings = bindings.into_iter().map(|binding| {
+			binding.lower(
+				&base_style,
+				states.into_iter().flatten(),
+				entrance_style.as_deref(),
+				exit_style.as_deref(),
+				&transitions,
+				&frame_lengths,
+				self.cx,
+			)
+		});
+		let mut bindings: Vec<NodeBinding> = bindings.collect();
+		let mut transitions = transitions;
+		let refined = text.refined(&base_style, &transitions, &bindings);
+		let text = refined.map_or(text, Cow::Owned);
+		text.move_node(kind, &mut transitions, &mut bindings);
+		let style = Style::default().refined(*base_style);
+		let entrance_style = entrance_style
+			.filter(|_| existing.is_none() && self.entering)
+			.map(|entrance| style.clone().refined(*entrance));
+		let exit_style = exit_style.map(|exit| style.clone().refined(*exit));
+		let mut around = around.at(kind);
+		let (feedback, dropped) =
+			press.settle(listeners.make_click_target(), around.pressed_with.group());
+		let props = self
+			.default_props
+			.with_container(&style, listeners.pointer_events())
+			.with_press(feedback, &style, self.cx);
+		let props = match &tracked_scroll_handle {
+			Some(handle) if kind.scrolls() => props.with_scroll_link(handle.scroll_link()),
+			_ => props,
+		};
+		assert!(
+			snap_offsets.is_empty() || kind == NodeKind::ScrollX,
+			"only an element that scrolls sideways and not up and down has snap offsets"
+		);
+		let props = props.with_scroll_snap(&snap_offsets);
+		let adjustable = !listeners.range_action.is_empty();
+		let own_focus_handle = (focusable && tracked_focus_handle.is_none()).then(|| {
+			let kept = existing.and_then(|id| self.nodes.get(id).focus_handle.clone());
+			kept.unwrap_or_else(FocusHandle::new)
+		});
+		let focus_handle = tracked_focus_handle.as_ref().or(own_focus_handle.as_ref());
+		let tab_place = focus_handle.map_or(tab_place, |handle| handle.tab_place().or(tab_place));
+		let props = of_kind(props, &text.style)
+			.with_focusable(focus_handle.is_some())
+			.with_tab_place(tab_place)
+			.with_accessibility(
+				accessibility.map_or_else(Accessibility::default, |given| *given),
+				adjustable,
+			)
+			.with_dismissable(!listeners.dismiss_action.is_empty())
+			.with_taps(&listeners, around.long_pressed_with.filter(|_| !occludes))
+			.with_reports_layout(!listeners.layout.is_empty())
+			.with_safe_area_padding(safe_area_padding)
+			.with_touch_target(touch_target)
+			.with_clip_shape(clip_shape)
+			.with_transitions(&transitions)
+			.with_avoids_keyboard(avoids_keyboard)
+			.with_occludes(occludes)
+			.with_bindings(bindings)
+			.with_drag(drag.map(|drag| drag.lower(kind, self.cx)))
+			.with_pinch(pinch.map(|pinch| pinch.lower(self.cx)))
+			.with_back_handler(self.back_handler(existing, &listeners))
+			.with_back_value(self.back_value(back_value, &listeners))
+			.with_frames(tracked_frame.map(FrameHandle::id), &frame_lengths)
+			.with_exit(exit_style.as_ref());
+		let focused_group = around.focused_with.group();
+		let kept = existing.map(|id| &self.nodes.get(id).props);
+		let (props, dropped_focus) = props
+			.with_hover(hover_style, &style, !listeners.hover.is_empty())
+			.with_focus(focus, kind, focused_group, &style, kept);
+		let entrance = entrance_style.map(|entrance| props.drawn_values(&entrance));
+		let id = self.node(existing, kind, element_id, props);
+		if let Some(entrance) = entrance
+			&& entrance.as_records() != AnimatedValues::NONE
+		{
+			self.writer.enter(id, entrance.as_records());
+		}
+		if let Some(scroll) = &mut self.nodes.get_mut(id).scroll {
+			scroll.track(tracked_scroll_handle);
+		}
+		let target = EventTarget {
+			listeners,
+			clickable: self.nodes.get(id).props.clickable(),
+			focus: focus_handle.map(FocusHandle::downgrade),
+			key_context,
+			holds_events: kind == NodeKind::Overlay || occludes,
+		};
+		self.nodes.get_mut(id).focus_handle = own_focus_handle;
+		self.target(id, target, &mut around);
+		self.grouped(id, group.clone(), dropped, dropped_focus, around);
+		Made {
+			id,
+			held: Held::Nothing,
+			group,
+			text,
+			around,
+		}
+	}
+
+	/// Places what `made` holds in its node, in the element's scope. Returns the node.
+	fn place_held(&mut self, made: Made<'_>) -> NodeId {
+		let Made {
+			id,
+			held,
+			group,
+			text,
+			around,
+		} = made;
+		let node = self.nodes.get(id);
+		let long_pressed = node.props.long_pressed_with().cloned();
+		let inherited = Inherited {
+			text: &text,
+			around: around.inside(&node.props, group.as_ref(), long_pressed.as_ref()),
+		};
+		self.window.start_element(node.element_id.clone());
+		match held {
+			Held::Nothing => {}
+			Held::Children(children) => self.reconcile_children(id, children, inherited),
+			Held::Rows(rows, render) => self.reconcile_rows(id, rows, render, inherited),
+			Held::Input(state) => {
+				let node = &mut self.nodes.get_mut(id).input;
+				InputNode::reconcile(node, id, &state, self.writer, self.cx);
+			}
+			Held::Text(binding) => self.nodes.bind_text(id, binding),
+			Held::Overlay {
+				children,
+				order,
+				handle,
+			} => {
+				self.reconcile_children(id, children, inherited);
+				let overlay = &mut self.nodes.get_mut(id).overlay;
+				Overlay::update(overlay, id, order, handle, self.focus_moves);
+			}
+		}
+		self.window.end_element();
+		self.follow_focus_inside(id);
+		id
+	}
+
+	/// Has the node `id` show focus through its view if a node in it does, now that what is in it
+	/// is placed: its view then takes its parent's state, or goes without Android's default
+	/// highlight if Android focuses it.
+	fn follow_focus_inside(&mut self, id: NodeId) {
+		let node = self.nodes.get(id);
+		let shown_inside = node
+			.inside()
+			.any(|inner| self.nodes.get(inner).props.duplicates_parent_state());
+		if shown_inside == node.props.focus_shown_inside() {
+			return;
+		}
+		let props = node.props.clone().with_focus_shown_inside(shown_inside);
+		self.update_props(id, props);
+	}
+
+	/// Has the host report events on `id` as `target` says, and the elements inside it find it as
+	/// the nearest target around them, if `target` takes any event: if it has listeners, is
+	/// clickable, tracks focus, has a key context or is an overlay.
+	fn target(&mut self, id: NodeId, target: EventTarget, around: &mut Around<'_>) {
+		if target.clickable
+			|| target.focus.is_some()
+			|| target.key_context.is_some()
+			|| !target.listeners.is_empty()
+			|| target.holds_events
+		{
+			self.event_targets.insert(id, target, around.event_target);
+			around.event_target = Some(id);
+		}
+	}
+
+	/// Records on the node `id` the `group` that its element names, and warns once of each group
+	/// whose feedback the element leaves out: each in `dropped` if Android presses the element
+	/// with another click target, and `dropped_focus` if Android focuses another element in its
+	/// place, as `around` says.
+	fn grouped(
+		&mut self, id: NodeId, group: Option<SharedString>, dropped: Vec<SharedString>,
+		dropped_focus: Option<SharedString>, around: Around<'_>,
+	) {
+		let node = self.nodes.get_mut(id);
+		node.group = group;
+		if around.focused_with != Nearest::Nothing && dropped_focus != node.warned_focus_group {
+			if let Some(name) = &dropped_focus {
+				log::warn!(
+					"an element is sent without its focus style for the group `{name}`: Android \
+					 focuses the nearest element around it that it can focus, and that is not \
+					 the nearest element of the group"
+				);
+			}
+			node.warned_focus_group = dropped_focus;
+		}
+		if around.pressed_with == Nearest::Nothing {
+			return;
+		}
+		for name in dropped {
+			if !node.warned_groups.contains(&name) {
+				log::warn!(
+					"an element is sent without its feedback for the group `{name}`: Android \
+					 presses it with the nearest click target around it, and that is not the \
+					 nearest element of the group"
+				);
+				node.warned_groups.push(name);
+			}
+		}
+	}
+
+	/// Where the back listeners of an element whose node is `existing` come in the order that the
+	/// window's were given in, if it has any: as they came if the node had them, and last if not.
+	fn back_handler(&mut self, existing: Option<NodeId>, listeners: &Listeners) -> Option<u32> {
+		if listeners.back.is_empty() {
+			return None;
+		}
+		let kept = existing.and_then(|id| self.nodes.get(id).props.back_handler());
+		Some(kept.unwrap_or_else(|| {
+			*self.back_handlers = self
+				.back_handlers
+				.checked_add(1)
+				.expect("an app gives fewer than 2^32 elements a back listener");
+			*self.back_handlers
+		}))
+	}
+
+	/// The value that the back gesture of an element whose listeners are `listeners` moves, if it
+	/// names one.
+	///
+	/// # Panics
+	///
+	/// Panics if it names one but has no back listener.
+	fn back_value(&self, value: Option<Entity<DrivenValue>>, listeners: &Listeners) -> NamedValues {
+		assert!(
+			value.is_none() || !listeners.back.is_empty(),
+			"an element's back gesture moves a value only if the element has a back listener"
+		);
+		NamedValues::back(value, self.cx)
+	}
+
+	/// Gives the list `id` the rows that `rows` says it has, and has `render` render each row
+	/// that the host has a node for or has asked for, and the header of the section that the
+	/// first row it asked for is in.
+	fn reconcile_rows(
+		&mut self, id: NodeId, rows: RowCount, mut render: RenderRows, inherited: Inherited<'_>,
+	) {
+		let window = self.window.viewport_size();
+		let node = self.nodes.get_mut(id);
+		let in_sight = list::rows_in_sight(window, node.props.list());
+		let list = node.list_mut();
+		list.splice(id, rows, in_sight, self.removed, self.writer);
+		// Nothing reads the rows of the list while they are rendered: what is placed is in them.
+		let before = mem::take(&mut list.rows);
+		let Range { start, end } = list.wanted;
+		let header = list::header_before(self.nodes.get(id).props.sticky_headers(), start..end);
+		let unasked = before.iter().map(|(row, _)| row);
+		let unasked = unasked.filter(|row| !(start..end).contains(row) && Some(*row) != header);
+		let mut shown: Vec<u32> = unasked.chain(header).chain(start..end).collect();
+		shown.sort_unstable();
+
+		let mut rows = Rows::default();
+		// The nodes that the rows just before the next one are given and the host has yet to be.
+		let mut given = Vec::new();
+		for run in shown.chunk_by(|row, next| row + 1 == *next) {
+			let first = run[0];
+			let range = index(first)..index(first) + run.len();
+			let mut elements = render.render(range, self.window, self.cx).into_iter();
+			let mut row = first;
+			while !elements.as_slice().is_empty() {
+				let had = before.get(row);
+				let entering = self.entering;
+				self.entering &= had.is_some();
+				let opened = self.open_row(&mut elements, had, inherited);
+				let node = self.place(opened);
+				self.entering = entering;
+				rows.set(row, node);
+				if had == Some(node) {
+					self.give_rows(id, row, &mut given);
+				} else {
+					given.push(node);
+				}
+				row += 1;
+			}
+			self.give_rows(id, row, &mut given);
+		}
+		self.nodes.get_mut(id).list_mut().rows = rows;
+	}
+
+	/// Opens the next of `elements`, which are rows of a list, in the place of the node that its
+	/// row had, `had`, if it fits it. A row is opened apart from the recursion of
+	/// [`reconcile_rows`](Self::reconcile_rows), whose every level would otherwise hold it.
+	#[inline(never)]
+	fn open_row<'update>(
+		&mut self, elements: &mut vec::IntoIter<AnyElement>, had: Option<NodeId>,
+		inherited: Inherited<'update>,
+	) -> Opened<'update> {
+		let element = elements
+			.next()
+			.expect("rows are opened while elements are left");
+		let element = self.lower(element);
+		let existing = had.filter(|&node| self.nodes.get(node).shows(&element));
+		if existing.is_none() {
+			self.removed.extend(had);
+		}
+		let content = Content::Element(element, inherited.text);
+		self.open(existing, content, inherited.around)
+	}
+
+	/// Writes the op that gives the host `nodes` for the rows of the list `id` that end before
+	/// the row `end`, and leaves `nodes` empty.
+	fn give_rows(&mut self, id: NodeId, end: u32, nodes: &mut Vec<NodeId>) {
+		if nodes.is_empty() {
+			return;
+		}
+		let count = u32::try_from(nodes.len()).expect("a list has fewer than 2^32 rows");
+		self.writer.list_rows(id, end - count, nodes);
+		nodes.clear();
+	}
+
+	/// Gives `props` to `existing`, or to a new node of `kind` if there is none.
+	fn node(
+		&mut self, existing: Option<NodeId>, kind: NodeKind, element_id: Option<ElementId>,
+		mut props: NodeProps,
+	) -> NodeId {
+		if self.cx.debugging.name_nodes {
+			let view = self.window.rendering_view_type();
+			props = props.with_debug_name(debug_name(view, element_id.as_ref()));
+		}
+		if let Some(id) = existing {
+			self.update_props(id, props);
+			return id;
+		}
+
+		let id = self.nodes.insert(Node {
+			kind,
+			element_id,
+			props,
+			children: Vec::new(),
+			views: Vec::new(),
+			scroll: kind.scrolls().then(Scroll::default),
+			list: (kind == NodeKind::List).then(List::default),
+			canvas: (kind == NodeKind::Canvas).then(Canvas::default),
+			image_load: None,
+			input: None,
+			live_text: None,
+			overlay: None,
+			focus_handle: None,
+			group: None,
+			warned_groups: Vec::new(),
+			warned_focus_group: None,
+		});
+		self.writer.create(id, kind);
+		let props = &self.nodes.get(id).props;
+		if let Some(changes) = props.changes_from(self.default_props, self.default_props) {
+			self.values.create(props.values(), self.writer, self.cx);
+			self.writer.set_props(id, changes);
+		}
+		id
+	}
+
+	/// Gives the node `id` `props`, and sends the host what changed.
+	fn update_props(&mut self, id: NodeId, props: NodeProps) {
+		let node = self.nodes.get_mut(id);
+		if node.props != props {
+			if let Some(changes) = props.changes_from(&node.props, self.default_props) {
+				self.values.create(props.values(), self.writer, self.cx);
+				self.writer.set_props(id, changes);
+			}
+			node.props = props;
+		}
+	}
+
+	fn reconcile_children(
+		&mut self, parent: NodeId, children: Vec<AnyElement>, inherited: Inherited<'_>,
+	) {
+		let mut old = OldChildren::new(mem::take(&mut self.nodes.get_mut(parent).children));
+		let mut new = Vec::with_capacity(children.len());
+		let mut children = children.into_iter().enumerate();
+		while let Some(child) = self.open_child(&mut children, &mut old, inherited) {
+			new.push(self.place(child));
+		}
+		self.removed.extend(old.unused());
+		if new != old.nodes {
+			self.writer.set_children(parent, &new);
+		}
+		self.nodes.get_mut(parent).children = new;
+	}
+
+	/// Opens the next of `children` in the place of the node of `old` it is given, if it fits
+	/// one. A child is opened apart from the recursion of
+	/// [`reconcile_children`](Self::reconcile_children), whose every level would otherwise hold it.
+	#[inline(never)]
+	fn open_child<'update>(
+		&mut self, children: &mut iter::Enumerate<vec::IntoIter<AnyElement>>,
+		old: &mut OldChildren, inherited: Inherited<'update>,
+	) -> Option<Opened<'update>> {
+		let (index, child) = children.next()?;
+		let child = self.lower(child);
+		let existing = old.give(self.nodes, index, &child);
+		let content = Content::Element(child, inherited.text);
+		Some(self.open(existing, content, inherited.around))
+	}
+}
+
+impl Renumber<'_> {
+	/// Moves the subtree at `id` out of the tree as it was numbered, giving each node the next
+	/// id, and writes the ops that create it under its new ids. `event_target` is the new id of
+	/// the nearest node around it that is an event target. Returns the new id of `id`.
+	fn subtree(&mut self, id: NodeId, mut event_target: Option<NodeId>) -> NodeId {
+		let mut node = self.numbered_before[slot_index(id)]
+			.take()
+			.expect("a node is in the tree once");
+		let new_id = self.nodes.insert_slot();
+		self.create(new_id, &node);
+		let is_target =
+			self.event_targets
+				.insert_shared(new_id, &self.event_targets_before, id, event_target);
+		if is_target {
+			event_target = Some(new_id);
+		}
+		if let Some(scroll) = &node.scroll
+			&& scroll.offset != Point::default()
+		{
+			scroll_to(self.writer, new_id, scroll.offset, None);
+		}
+		if let Some(list) = &mut node.list {
+			let header = list::header_before(node.props.sticky_headers(), list.wanted.clone());
+			let rows = list.snapshot(new_id, header, self.writer);
+			self.rows(new_id, list, &rows, event_target);
+		}
+		if let Some(input) = &mut node.input {
+			input.snapshot(new_id, self.writer, self.cx);
+		}
+		for child in &mut node.children {
+			*child = self.subtree(*child, event_target);
+		}
+		if !node.children.is_empty() {
+			self.writer.set_children(new_id, &node.children);
+		}
+		self.nodes.fill(new_id, node);
+		new_id
+	}
+
+	/// Moves the nodes of `rows`, the rows that the list `id` gives a new host, out of the tree as
+	/// it was numbered as [`subtree`](Self::subtree) does, gives them to `list` and writes the ops
+	/// that give them to the host. `event_target` is the new id of the nearest node around them
+	/// that is an event target.
+	fn rows(&mut self, id: NodeId, list: &mut List, rows: &Rows, event_target: Option<NodeId>) {
+		let mut given = Vec::with_capacity(rows.iter().len());
+		for (row, node) in rows.iter() {
+			given.push((row, self.subtree(node, event_target)));
+		}
+		for run in given.chunk_by(|(row, _), (next, _)| row + 1 == *next) {
+			let nodes: Vec<NodeId> = run.iter().map(|&(_, node)| node).collect();
+			self.writer.list_rows(id, run[0].0, &nodes);
+			for &(row, node) in run {
+				list.rows.set(row, node);
+			}
+		}
+	}
+
+	/// Writes the ops that create `node` as `id`, with its props. The props' changes take over a
+	/// hundred kilobytes of stack in a debug build, which would otherwise be in each level of
+	/// [`subtree`](Self::subtree)'s recursion.
+	#[inline(never)]
+	fn create(&mut self, id: NodeId, node: &Node) {
+		self.writer.create(id, node.kind);
+		if let Some(changes) = node
+			.props
+			.changes_from(self.default_props, self.default_props)
+		{
+			self.writer.set_props(id, changes);
+		}
+	}
+}
+
+impl Scroll {
+	/// Makes `handle` the one that tracks the node. A handle that did not track it before
+	/// brings the node to its own offset.
+	fn track(&mut self, handle: Option<ScrollHandle>) {
+		if let Some(handle) = &handle
+			&& !self
+				.handle
+				.as_ref()
+				.is_some_and(|tracking| tracking.is(handle))
+		{
+			handle.track(self.offset);
+		}
+		self.handle = handle;
+	}
+}
+
+impl Node {
+	fn inside(&self) -> impl Iterator<Item = NodeId> {
+		let rows = self.list.iter().flat_map(|list| list.rows.iter());
+		self.children
+			.iter()
+			.copied()
+			.chain(rows.map(|(_, row)| row))
+	}
+
+	fn list(&self) -> &List {
+		self.list.as_ref().expect("a node of the kind is a list")
+	}
+
+	fn list_mut(&mut self) -> &mut List {
+		self.list.as_mut().expect("a node of the kind is a list")
+	}
+
+	fn canvas(&self) -> &Canvas {
+		self.canvas
+			.as_ref()
+			.expect("a node of the kind is a canvas")
+	}
+
+	fn canvas_mut(&mut self) -> &mut Canvas {
+		self.canvas
+			.as_mut()
+			.expect("a node of the kind is a canvas")
+	}
+
+	fn live_text(&self) -> &TextBinding {
+		self.live_text
+			.as_ref()
+			.expect("a node is listed as showing a live text while it does")
+	}
+
+	fn live_text_mut(&mut self) -> &mut TextBinding {
+		self.live_text
+			.as_mut()
+			.expect("a node is listed as showing a live text while it does")
+	}
+
+	/// The view that the node has the place of, or else the id of the element it shows.
+	fn key(&self) -> Option<Key<'_>> {
+		match self.views.last() {
+			Some(outermost) => Some(Key::View(outermost.view.entity_id())),
+			None => self.element_id.as_ref().map(Key::Id),
+		}
+	}
+
+	/// Whether this node can be given `element` to show: it has the place of that view, or of
+	/// no view and it [`fits`](Self::fits) the element.
+	fn shows(&self, element: &Lowered) -> bool {
+		match (self.views.last(), element) {
+			(Some(outermost), Lowered::View(view)) => outermost.view == *view,
+			(None, Lowered::Node(element)) => self.fits(element),
+			(Some(_), Lowered::Node(_)) | (None, Lowered::View(_)) => false,
+		}
+	}
+
+	/// Whether this node is of the element's kind and the two have the same id, or neither has
+	/// one.
+	fn fits(&self, element: &NodeElement) -> bool {
+		self.kind == element.kind() && self.element_id.as_ref() == element.id()
+	}
+}
+
+impl Nodes {
+	fn get(&self, id: NodeId) -> &Node {
+		self.slots[slot_index(id)]
+			.as_ref()
+			.expect("an id the tree holds names a live node")
+	}
+
+	fn get_mut(&mut self, id: NodeId) -> &mut Node {
+		self.slots[slot_index(id)]
+			.as_mut()
+			.expect("an id the tree holds names a live node")
+	}
+
+	fn read_entities(&self) -> impl Iterator<Item = EntityId> {
+		let views = self.slots.iter().flatten().flat_map(|node| &node.views);
+		views.flat_map(|view| view.read_entities.iter().copied())
+	}
+
+	fn insert(&mut self, node: Node) -> NodeId {
+		let id = self.free.pop().unwrap_or_else(|| self.insert_slot());
+		self.fill(id, node);
+		id
+	}
+
+	fn fill(&mut self, id: NodeId, node: Node) {
+		if node.scroll.is_some() {
+			self.scrolling.push(id);
+		}
+		if node.list.is_some() {
+			self.lists.push(id);
+		}
+		if node.kind == NodeKind::Overlay {
+			self.overlays.push(id);
+		}
+		if node.live_text.is_some() {
+			self.live_texts.insert(id);
+		}
+		self.slots[slot_index(id)] = Some(node);
+	}
+
+	/// Has the text `id` show the live text of `binding`, or none.
+	fn bind_text(&mut self, id: NodeId, binding: Option<TextBinding>) {
+		if binding.is_some() {
+			self.live_texts.insert(id);
+		} else {
+			self.live_texts.remove(&id);
+		}
+		self.get_mut(id).live_text = binding;
+	}
+
+	fn insert_slot(&mut self) -> NodeId {
+		let id = u32::try_from(self.slots.len()).expect("a tree has fewer than 2^32 nodes");
+		self.slots.push(None);
+		NodeId(id)
+	}
+
+	/// Deletes the subtrees rooted at `removed`, leaving it empty, and records in `focus_moves`
+	/// the overlays that go.
+	///
+	/// This runs after an update's other ops, and only here do the ids become free: the batch's
+	/// `Create` ops are already written, so none of them can have reused an id that one of its
+	/// `Delete` ops names.
+	fn delete(
+		&mut self, removed: &mut Vec<NodeId>, writer: &mut BatchWriter,
+		focus_moves: &mut FocusMoves,
+	) {
+		// `removed` grows while it is walked, because deleting a node removes its children.
+		let mut next = 0;
+		while let Some(&id) = removed.get(next) {
+			next += 1;
+			let mut node = self.slots[slot_index(id)]
+				.take()
+				.expect("a node is removed once, by the one parent that held it");
+			writer.delete(id);
+			if let Some(overlay) = node.overlay.take() {
+				overlay.deleted(id, focus_moves);
+				self.overlays.retain(|&other| other != id);
+			}
+			if node.scroll.is_some() {
+				self.scrolling.retain(|&scrolling| scrolling != id);
+			}
+			if node.list.is_some() {
+				self.lists.retain(|&list| list != id);
+			}
+			if node.live_text.is_some() {
+				self.live_texts.remove(&id);
+			}
+			removed.extend(node.inside());
+		}
+		self.free.append(removed);
+	}
+}
+
+fn scroll_to(
+	writer: &mut BatchWriter, node: NodeId, offset: Point<Pixels>, timing: Option<Timing>,
+) {
+	let scrolled = flipped(offset);
+	let (x, y) = (scrolled.x.into(), scrolled.y.into());
+	match timing {
+		Some(timing) => writer.animate_scroll_to(node, x, y, timing.to_wire()),
+		None => writer.scroll_to(node, x, y),
+	}
+}
+
+/// Translates between an offset as GPUI has it, which grows more negative as the content moves
+/// up and left, and how far the host has the node scrolled, which grows. Subtracting from zero
+/// keeps a zero positive.
+fn flipped(offset: Point<Pixels>) -> Point<Pixels> {
+	Point::default() - offset
+}
+
+fn slot_index(id: NodeId) -> usize {
+	index(id.0)
+}
+
+/// What a developer knows a node by: the type of the view that rendered it, then its element's id
+/// after a `#`.
+fn debug_name(view: Option<&str>, id: Option<&ElementId>) -> SharedString {
+	let id = id.map(|id| match id {
+		ElementId::Integer(integer) => format!("#{integer}"),
+		ElementId::Name(name) => format!("#{name}"),
+		ElementId::NamedInteger(name, integer) => format!("#{name}-{integer}"),
+		ElementId::CodeLocation(location) => format!("#{location}"),
+	});
+	let parts = [view.map(str::to_owned), id];
+	let name: Vec<String> = parts.into_iter().flatten().collect();
+	name.join(" ").into()
+}

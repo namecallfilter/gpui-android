@@ -4,7 +4,7 @@
 
 use std::ops::Range;
 
-use gpui::native::{
+use gpui::android::{
 	AppExt, ContextExt, KeyboardAvoidingElement, MemoryTrim, MemoryTrims, RestoredState,
 	SafeAreaElement, SaveState, TextInputEvent, TextInputState, WindowExt, text_input,
 };
@@ -14,7 +14,7 @@ use gpui::{
 	black, div, px, rgb, uniform_list, white,
 };
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

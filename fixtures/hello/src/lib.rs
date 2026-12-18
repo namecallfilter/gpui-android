@@ -1,12 +1,12 @@
-//! The smallest gpui-native app: one screen of text.
+//! The smallest gpui-android app: one screen of text.
 
-use gpui::native::SafeAreaElement;
+use gpui::android::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Result, SharedString, Window, WindowHandle, WindowOptions, div, rgb, white,
 };
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open("Android".into(), cx).expect("the app has no window yet");

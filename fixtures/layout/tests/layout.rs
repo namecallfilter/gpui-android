@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
-use gpui::native::TestApp;
-use gpui_native_layout::{Frame, LayoutTree, Size};
-use gpui_native_wire::{Batch, NodeId, Op, Prop, PropChange};
+use gpui::android::TestApp;
+use gpui_android_layout::{Frame, LayoutTree, Size};
+use gpui_android_wire::{Batch, NodeId, Op, Prop, PropChange};
 
 #[test]
 fn each_box_is_laid_out_where_its_styles_place_it() {

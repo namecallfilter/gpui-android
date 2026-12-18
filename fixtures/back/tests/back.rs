@@ -1,5 +1,5 @@
-use gpui::native::{NodeId, TestApp};
-use gpui_native_wire::Batch;
+use gpui::android::{NodeId, TestApp};
+use gpui_android_wire::Batch;
 
 // The root is node 0, and the nine lines are nodes 1 to 9. The buttons are in a row, node 10,
 // each in a node of its own that its label follows. The first page opened is node 33 and the

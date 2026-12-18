@@ -1,5 +1,5 @@
-use gpui::native::{NodeId, TestApp};
-use gpui_native_wire::Batch;
+use gpui::android::{NodeId, TestApp};
+use gpui_android_wire::Batch;
 
 // The root is node 0, and the row of the shape's and the spring's canvases node 1, with the shape's
 // canvas node 2 and the spring's node 3. The box and its canvas follow, then the tile's canvas, the

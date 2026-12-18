@@ -1,6 +1,6 @@
 # Chat
 
-A Material 3 messaging app built with gpui-native: an inbox of conversations, a thread for each, and a composer, in
+A Material 3 messaging app built with gpui-android: an inbox of conversations, a thread for each, and a composer, in
 the system's colors and in light and dark mode.
 
 | What | Where |

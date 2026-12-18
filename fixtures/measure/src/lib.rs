@@ -5,7 +5,7 @@
 use std::ops::Range;
 use std::time::Duration;
 
-use gpui::native::{
+use gpui::android::{
 	AccessibleElement, Animated, CubicBezier, FrameElement, FrameHandle, MeasuredElement,
 	SafeAreaElement, Timing, TransitionElement,
 };
@@ -19,7 +19,7 @@ const ROWS: usize = 3;
 const BAR: f32 = 24.;
 const MOVE: Duration = Duration::from_millis(600);
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

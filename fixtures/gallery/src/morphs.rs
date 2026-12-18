@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{AnyView, App, ReadGlobal, Window, div, px};
-use gpui_native_components::{MaterialShape, Morph, Theme, TypeStyleExt};
+use gpui_android_components::{MaterialShape, Morph, Theme, TypeStyleExt};
 
 use crate::Section;
 use crate::shapes::filled;

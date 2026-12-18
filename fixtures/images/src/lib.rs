@@ -5,7 +5,7 @@ use std::ops::Range;
 use std::path::Path;
 use std::sync::Arc;
 
-use gpui::native::{
+use gpui::android::{
 	AppExt, ImageCachePolicy, ImageElement, InlineImage, SafeAreaElement, StyledTextExt,
 };
 use gpui::prelude::*;
@@ -36,7 +36,7 @@ const SAVED: &str = "/data/data/io.github.namecallfilter.gpui.images/files/flag 
 // Non-URI embedded resource path so img() resolves to no image source.
 const NOTHING: &str = "images/nothing.png";
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

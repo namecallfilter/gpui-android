@@ -1,0 +1,651 @@
+// `list`, `List`, `ListState`, `ListAlignment`, `ListOffset` and `ListScrollEvent` take their
+// names, their signatures and parts of their doc comments from gpui 0.3.0, `src/elements/list.rs`,
+// and `ScrollTop::after_splice` does what `ListState::splice` does there to where a list is
+// scrolled to.
+// The rest is written for this engine.
+
+use std::cell::RefCell;
+use std::fmt::{self, Debug, Formatter};
+use std::mem;
+use std::ops::Range;
+use std::rc::{Rc, Weak};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use gpui_android_wire::{self as wire, ValueId};
+
+use crate::android::{
+	DrivenValue, ListElement, ListLayout, ListStateExt, NamedValues, RefreshEvent, ReorderEvent,
+};
+use crate::element::seal::Sealed;
+use crate::element::{
+	ElementKind, NodeElement, RenderRows, RowChange, RowCount, Splice, index, row_count,
+};
+use crate::listeners::ElementListener;
+use crate::{
+	AnyElement, App, Element, ElementId, Entity, Interactivity, Pixels, StyleRefinement, Styled,
+	Window,
+};
+
+/// Construct a new list element.
+///
+/// The list becomes an Android `RecyclerView`, as a [`uniform_list`](crate::uniform_list) does,
+/// and what is said there of when items are rendered, how they are laid out and what stands in
+/// for one whose views have yet to arrive holds for it. `render_item` is called for each item
+/// that the host asks for or still has views for.
+///
+/// The view that renders the list is rendered again at the end of a turn that
+/// [spliced](ListState::splice) its state, whether or not it was notified. Where that leaves the
+/// host wanting none of the items it will show, as a [reset](ListState::reset) does, or the turn
+/// asks the list to scroll, `render_item` is called for those items, as many as the host wanted,
+/// and their views come with the splice.
+///
+/// A list is told apart from the elements beside it by its state: it stays where it is scrolled
+/// to and keeps the views of its items as those elements come and go, and a list that is given
+/// another state is another list, which starts with no views. A list that starts to show a state
+/// is scrolled to where the state [says](ListState::logical_scroll_top) it is.
+#[must_use]
+pub fn list(
+	state: ListState,
+	mut render_item: impl FnMut(usize, &mut Window, &mut App) -> AnyElement + 'static,
+) -> List {
+	let render_items = move |range: Range<usize>, window: &mut Window, cx: &mut App| {
+		range.map(|item| render_item(item, window, cx)).collect()
+	};
+	let interactivity = Interactivity {
+		element_id: Some(state.element_id()),
+		..Interactivity::default()
+	};
+	List {
+		state,
+		render_items: RenderRows::new(render_items),
+		interactivity,
+		layout: ListLayout::default(),
+	}
+}
+
+/// A list element.
+#[derive(Debug)]
+pub struct List {
+	state: ListState,
+	render_items: RenderRows,
+	interactivity: Interactivity,
+	layout: ListLayout,
+}
+
+impl Styled for List {
+	fn style(&mut self) -> &mut StyleRefinement {
+		&mut self.interactivity.base_style
+	}
+}
+
+impl Sealed for List {}
+
+impl ListElement for List {
+	fn row_height_estimate(mut self, height: Pixels) -> Self {
+		self.layout.estimate(height);
+		self
+	}
+
+	fn horizontal(mut self) -> Self {
+		self.layout.axis = wire::Axis::Horizontal;
+		self
+	}
+
+	fn lanes(mut self, lanes: u16) -> Self {
+		self.layout.lanes(lanes);
+		self
+	}
+
+	fn staggered(mut self) -> Self {
+		self.layout.staggered = true;
+		self
+	}
+
+	fn on_refresh(
+		mut self, listener: impl Fn(&RefreshEvent, &mut Window, &mut App) + 'static,
+	) -> Self {
+		self.interactivity.listeners.list_mut().refresh = Some(ElementListener::new(listener));
+		self
+	}
+
+	fn refreshing(mut self, refreshing: bool) -> Self {
+		self.layout.refreshing = refreshing;
+		self
+	}
+
+	fn sticky_headers(mut self, items: impl IntoIterator<Item = usize>) -> Self {
+		self.layout.stick(items);
+		self
+	}
+
+	fn paged(mut self) -> Self {
+		self.layout.paged = true;
+		self
+	}
+
+	fn animated(mut self) -> Self {
+		self.layout.animated = true;
+		self
+	}
+
+	fn on_reorder(
+		mut self, listener: impl Fn(&ReorderEvent, &mut Window, &mut App) + 'static,
+	) -> Self {
+		self.interactivity.listeners.list_mut().reorder = Some(ElementListener::new(listener));
+		self
+	}
+}
+
+impl Element for List {
+	fn into_any(self) -> AnyElement {
+		AnyElement(ElementKind::Node(NodeElement::List {
+			interactivity: self.interactivity,
+			rows: RowCount::Tracked(self.state),
+			render: self.render_items,
+			layout: self.layout,
+		}))
+	}
+}
+
+/// The list state that views must hold on behalf of the list element.
+///
+/// It says how many items the list has and where items come and go. Android scrolls the list and
+/// tells the app where to, so what the state says of that is what the host last told.
+#[derive(Clone)]
+pub struct ListState(Rc<RefCell<StateInner>>);
+
+impl Debug for ListState {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.write_str("ListState")
+	}
+}
+
+struct StateInner {
+	/// Tells this state apart from every other.
+	id: u64,
+	item_count: usize,
+	alignment: ListAlignment,
+	/// Where the host last said a list that shows this state is scrolled to, as each splice
+	/// since [left](ScrollTop::after) it. `None` for a list at its start.
+	scroll_top: Option<ScrollTop>,
+	/// The row that the state was last asked to reveal, as each splice since moved it, until a
+	/// host tells where a list that shows the state is or the state is asked to scroll elsewhere.
+	/// A list that starts to show the state meanwhile reveals it.
+	reveal: Option<u32>,
+	scroll_handler: Option<ScrollHandler>,
+	/// What each list that shows this state has yet to make of what was asked of the state.
+	/// Nothing is kept for a state that no list shows: a list that starts to show one takes all
+	/// of its items as new, and is scrolled to where the state is.
+	lists: Vec<Weak<RefCell<Changes>>>,
+	link: NamedValues,
+}
+
+type ScrollHandler = Box<dyn FnMut(&ListScrollEvent, &mut Window, &mut App)>;
+
+/// What a list has yet to make of what was asked of the state it shows.
+#[derive(Debug, Default)]
+struct Changes {
+	/// Oldest first.
+	rows: Vec<RowChange>,
+	/// Where the list was last asked to scroll to, as each change of its rows since left that.
+	scroll: Option<ScrollRequest>,
+}
+
+/// Where a list is asked to scroll to.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum ScrollRequest {
+	/// Its top, or its bottom if it is [aligned](ListAlignment::Bottom) there, which no splice
+	/// moves: rows put before the first of a list at its top come into sight. The `ListScrollTo`
+	/// op says which asks a splice moves.
+	Start,
+	To(ScrollTop),
+	/// Bring the row `row` into full sight at `at`, unless it is in full sight already, where the
+	/// host lays it out: the app does not know how long the rows are. A `row` past the last row
+	/// stands for the last.
+	Reveal {
+		row: u32,
+		at: wire::RevealAt,
+	},
+}
+
+impl ScrollRequest {
+	/// Where the list is asked to scroll to once `change` is made of it: a row that the list is
+	/// asked for moves as [`ScrollTop::after`] moves it.
+	fn after(self, change: RowChange) -> Self {
+		match self {
+			Self::Start => Self::Start,
+			Self::To(top) => Self::To(top.after(change)),
+			Self::Reveal { row, at } => Self::Reveal {
+				row: row_after(row, change),
+				at,
+			},
+		}
+	}
+}
+
+fn row_after(row: u32, change: RowChange) -> u32 {
+	let top = ScrollTop {
+		row,
+		offset: Pixels::ZERO,
+	};
+	top.after(change).row
+}
+
+impl StateInner {
+	/// Records `change` of the items: moves where the state says a list is, and has each list
+	/// that shows the state make it.
+	fn change_rows(&mut self, change: RowChange) {
+		self.scroll_top = self.scroll_top.map(|top| top.after(change));
+		self.reveal = self.reveal.map(|row| row_after(row, change));
+		self.each_list(|changes| {
+			changes.rows.push(change);
+			changes.scroll = changes.scroll.map(|scroll| scroll.after(change));
+		});
+	}
+
+	fn each_list(&mut self, change: impl Fn(&mut Changes)) {
+		self.lists.retain(|changes| {
+			let shown = changes.upgrade();
+			if let Some(changes) = &shown {
+				change(&mut changes.borrow_mut());
+			}
+			shown.is_some()
+		});
+	}
+}
+
+static NEXT_ID: AtomicU64 = AtomicU64::new(0);
+
+/// Whether the list is scrolling from top to bottom or bottom to top.
+///
+/// A list starts at the end it is aligned to. While it is there it stays there, so items that
+/// come before the first one of a list at its top, or after the last one of a list at its bottom,
+/// come in sight. A list that is scrolled away from there keeps the items it shows where they
+/// are.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ListAlignment {
+	/// The list is scrolling from top to bottom, like most lists.
+	Top,
+	/// The list is scrolling from bottom to top, like a chat log.
+	Bottom,
+}
+
+/// A scroll event that has been converted to be in terms of the list's items.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListScrollEvent {
+	/// The range of items currently visible in the list, after applying the scroll event.
+	pub visible_range: Range<usize>,
+
+	/// The number of items that the list has.
+	pub count: usize,
+
+	/// Whether the list has been scrolled: it is away from its start, which is its top, or its
+	/// bottom if it is [aligned](ListAlignment::Bottom) there.
+	pub is_scrolled: bool,
+}
+
+/// An offset into the list's items, in terms of the item index and the number
+/// of pixels off the top left of the item.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ListOffset {
+	/// The index of an item in the list.
+	pub item_ix: usize,
+	/// The number of pixels to offset from the item index.
+	pub offset_in_item: Pixels,
+}
+
+/// Where a list is scrolled to, when it is away from its start: the top of the row `row` is
+/// `offset` above the top of the list.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct ScrollTop {
+	pub(crate) row: u32,
+	pub(crate) offset: Pixels,
+}
+
+impl ScrollTop {
+	/// Where a list that was scrolled to here is once `change` is made of it, as each of its
+	/// [splices](RowChange::splices) leaves it.
+	///
+	/// A host moves where a `ListScrollTo` op asked it to scroll the same way, as the ops say, and
+	/// `ListTarget` in the Android host does.
+	pub(crate) fn after(self, change: RowChange) -> Self {
+		change.splices().fold(self, Self::after_splice)
+	}
+
+	/// Where a list that was scrolled to here is once `splice` is made of it: at the top of the
+	/// first row that takes the place of this one if the splice removes it, and otherwise where
+	/// it was in this row, which is another row by number if the splice comes before it.
+	fn after_splice(self, splice: Splice) -> Self {
+		let Splice {
+			start,
+			removed,
+			inserted,
+		} = splice;
+		if self.row < start {
+			self
+		} else if self.row - start < removed {
+			Self {
+				row: start,
+				offset: Pixels::ZERO,
+			}
+		} else {
+			Self {
+				row: self.row - removed + inserted,
+				..self
+			}
+		}
+	}
+}
+
+impl ListState {
+	/// Construct a new list state, for storage on a view.
+	///
+	/// `overdraw` has no effect: the host decides how far around the items in sight it asks for
+	/// items.
+	///
+	/// # Panics
+	///
+	/// Panics if `item_count` is more than `i32::MAX`, the most items an Android list has.
+	#[must_use]
+	pub fn new(item_count: usize, alignment: ListAlignment, _overdraw: Pixels) -> Self {
+		let state = Self(Rc::new(RefCell::new(StateInner {
+			id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
+			item_count: 0,
+			alignment,
+			scroll_top: None,
+			reveal: None,
+			scroll_handler: None,
+			lists: Vec::new(),
+			link: NamedValues::default(),
+		})));
+		state.splice(0..0, item_count);
+		state
+	}
+
+	/// Reset this instantiation of the list state.
+	///
+	/// Every item is replaced, and the list shows the new ones from its start: its top, or its
+	/// bottom if it is [aligned](ListAlignment::Bottom) there.
+	///
+	/// # Panics
+	///
+	/// Panics if `element_count` is more than `i32::MAX`.
+	pub fn reset(&self, element_count: usize) {
+		self.splice(0..self.item_count(), element_count);
+		let mut state = self.0.borrow_mut();
+		state.scroll_top = None;
+		state.reveal = None;
+		state.each_list(|changes| changes.scroll = Some(ScrollRequest::Start));
+	}
+
+	/// The number of items in this list.
+	#[must_use]
+	pub fn item_count(&self) -> usize {
+		self.0.borrow().item_count
+	}
+
+	/// Inform the list state that the items in `old_range` have been replaced
+	/// by `count` new items that must be recalculated.
+	///
+	/// The views of the replaced items go, and the items around them keep their views. New items
+	/// that come among the ones the list shows, or right after them, get their views in the same
+	/// update of the screen, and the list asks for the others as it comes to show them.
+	///
+	/// # Panics
+	///
+	/// Panics if `old_range` is not a range of items that the list has, or if the list would have
+	/// more than `i32::MAX` items.
+	pub fn splice(&self, old_range: Range<usize>, count: usize) {
+		let mut state = self.0.borrow_mut();
+		assert!(
+			old_range.start <= old_range.end && old_range.end <= state.item_count,
+			"a list of {} items has no items {old_range:?} to replace",
+			state.item_count
+		);
+		let kept = state.item_count - old_range.len();
+		let item_count = kept.checked_add(count);
+		let item_count = item_count.filter(|&items| i32::try_from(items).is_ok());
+		state.item_count = item_count.expect("a list has at most `i32::MAX` items");
+		if old_range.is_empty() && count == 0 {
+			return;
+		}
+		state.change_rows(RowChange::Splice(Splice {
+			start: row_count(old_range.start),
+			removed: row_count(old_range.len()),
+			inserted: row_count(count),
+		}));
+	}
+
+	/// Set a handler that will be called when the list is scrolled.
+	///
+	/// The host scrolls the list and tells the app of it. The handler is called each time the
+	/// app comes to hear where a list that shows this state is, or which of its items are in
+	/// sight: after a scroll, and after anything else that moves the items, such as a splice. Of
+	/// several such changes that the app hears of at once, the handler is told only the last.
+	pub fn set_scroll_handler(
+		&self, handler: impl FnMut(&ListScrollEvent, &mut Window, &mut App) + 'static,
+	) {
+		self.0.borrow_mut().scroll_handler = Some(Box::new(handler));
+	}
+
+	/// Scroll the list to the given offset.
+	///
+	/// The host scrolls each list that shows this state with the next update of the screen,
+	/// until the top of the item is that far above the top of the list or as near that as the
+	/// items go. An offset at an item that the list does not have is the end of the list.
+	pub fn scroll_to(&self, scroll_top: ListOffset) {
+		let mut state = self.0.borrow_mut();
+		let top = if scroll_top.item_ix < state.item_count {
+			ScrollTop {
+				row: row_count(scroll_top.item_ix),
+				offset: scroll_top.offset_in_item,
+			}
+		} else {
+			ScrollTop {
+				row: row_count(state.item_count),
+				offset: Pixels::ZERO,
+			}
+		};
+		state.scroll_top = Some(top);
+		state.reveal = None;
+		state.each_list(|changes| changes.scroll = Some(ScrollRequest::To(top)));
+	}
+
+	/// Scroll the list to the very end (past the last item).
+	pub fn scroll_to_end(&self) {
+		self.scroll_to(ListOffset {
+			item_ix: self.item_count(),
+			offset_in_item: Pixels::ZERO,
+		});
+	}
+
+	/// Scroll the list to the given item, such that the item is fully visible.
+	///
+	/// The host scrolls each list that shows this state with the next update of the screen, as
+	/// little as that takes, once it has the views of the item: an item that comes before the
+	/// items in sight, is cut off at the list's start or is longer than the list comes to its
+	/// start, one that comes after them or is cut off at the end comes to its end, and one in full
+	/// sight stays where it is. An index past the last item reveals the last.
+	/// [`logical_scroll_top`](Self::logical_scroll_top) says where the list was until the host
+	/// tells where that took it.
+	pub fn scroll_to_reveal_item(&self, ix: usize) {
+		let mut state = self.0.borrow_mut();
+		let row = row_count(ix.min(state.item_count));
+		state.reveal = Some(row);
+		state.each_list(|changes| changes.scroll = Some(Self::reveal(row)));
+	}
+
+	/// Get the current scroll offset, in terms of the list's items.
+	///
+	/// This is where the host last said a list that shows this state is scrolled to, or where
+	/// the list was asked to [scroll to](Self::scroll_to) since, as each splice since has left
+	/// it. The offset of a list at its start is its first item, or the number of its items if it
+	/// is [aligned](ListAlignment::Bottom) to its bottom.
+	#[must_use]
+	pub fn logical_scroll_top(&self) -> ListOffset {
+		let state = self.0.borrow();
+		match (state.scroll_top, state.alignment) {
+			(Some(top), _) => ListOffset {
+				item_ix: index(top.row),
+				offset_in_item: top.offset,
+			},
+			(None, ListAlignment::Top) => ListOffset::default(),
+			(None, ListAlignment::Bottom) => ListOffset {
+				item_ix: state.item_count,
+				offset_in_item: Pixels::ZERO,
+			},
+		}
+	}
+
+	fn element_id(&self) -> ElementId {
+		ElementId::NamedInteger("gpui::ListState".into(), self.0.borrow().id)
+	}
+
+	pub(crate) fn alignment(&self) -> wire::ListAlignment {
+		match self.0.borrow().alignment {
+			ListAlignment::Top => wire::ListAlignment::Top,
+			ListAlignment::Bottom => wire::ListAlignment::Bottom,
+		}
+	}
+
+	pub(crate) fn row_count(&self) -> u32 {
+		row_count(self.0.borrow().item_count)
+	}
+
+	/// Has the scrolls of a list that shows this state move `value`, whose id is `id`.
+	pub(crate) fn link(&self, value: Entity<DrivenValue>, id: ValueId) {
+		self.0.borrow_mut().link.push(value, id);
+	}
+
+	/// The values that the scrolls of a list that shows this state move.
+	pub(crate) fn scroll_link(&self) -> NamedValues {
+		self.0.borrow().link.clone()
+	}
+
+	/// Whether the state has a value to move that `named`, the link of a list that shows the
+	/// state, does not name.
+	pub(crate) fn has_unnamed_values(&self, named: &NamedValues) -> bool {
+		self.0.borrow().link != *named
+	}
+
+	fn reveal(row: u32) -> ScrollRequest {
+		ScrollRequest::Reveal {
+			row,
+			at: wire::RevealAt::Nearest,
+		}
+	}
+
+	/// Keeps what is asked of this state from here on for a list that starts to show it, which
+	/// reveals the row that the state was asked to reveal, if a host has yet to tell where that
+	/// took a list, and is otherwise asked to scroll to where the state is unless that is its
+	/// start.
+	pub(crate) fn shown(self) -> Shown {
+		let mut state = self.0.borrow_mut();
+		let changes = Rc::new(RefCell::new(Changes {
+			rows: Vec::new(),
+			scroll: state
+				.reveal
+				.map(Self::reveal)
+				.or(state.scroll_top.map(ScrollRequest::To)),
+		}));
+		state.lists.push(Rc::downgrade(&changes));
+		drop(state);
+		Shown {
+			state: self,
+			changes,
+		}
+	}
+
+	/// Tells the scroll handler, if there is one, of `event`.
+	pub(crate) fn scrolled(&self, event: &ListScrollEvent, window: &mut Window, cx: &mut App) {
+		// The handler is out of the state while it runs, because it can read the state and
+		// splice it. Nothing else calls a handler meanwhile: the app handles one event of the
+		// host at a time.
+		let handler = self.0.borrow_mut().scroll_handler.take();
+		if let Some(mut handler) = handler {
+			handler(event, window, cx);
+			// A handler that the first one set while it ran takes its place.
+			self.0.borrow_mut().scroll_handler.get_or_insert(handler);
+		}
+	}
+}
+
+impl Sealed for ListState {}
+
+impl ListStateExt for ListState {
+	fn move_item(&self, from: usize, to: usize) {
+		let mut state = self.0.borrow_mut();
+		assert!(
+			from < state.item_count && to < state.item_count,
+			"a list of {} items has no item {from} to move to {to}",
+			state.item_count
+		);
+		if from != to {
+			state.change_rows(RowChange::Move {
+				from: row_count(from),
+				to: row_count(to),
+			});
+		}
+	}
+}
+
+/// What a list keeps of the state it shows: the state, and what the list has yet to make of what
+/// was asked of it. The state keeps none of that once the list is gone.
+#[derive(Debug)]
+pub(crate) struct Shown {
+	state: ListState,
+	changes: Rc<RefCell<Changes>>,
+}
+
+impl Shown {
+	pub(crate) fn state(&self) -> &ListState {
+		&self.state
+	}
+
+	pub(crate) fn has_row_changes(&self) -> bool {
+		!self.changes.borrow().rows.is_empty()
+	}
+
+	/// The changes of its rows that the list has yet to make, oldest first.
+	pub(crate) fn take_row_changes(&self) -> Vec<RowChange> {
+		mem::take(&mut self.changes.borrow_mut().rows)
+	}
+
+	/// Where the list was last asked to scroll to and has yet to be, as the splices that it has
+	/// made leave that.
+	pub(crate) fn scroll_request(&self) -> Option<ScrollRequest> {
+		self.changes.borrow().scroll
+	}
+
+	/// Where the list was last asked to scroll to and has yet to be, as the splices that it has
+	/// made leave that.
+	pub(crate) fn take_scroll_request(&self) -> Option<ScrollRequest> {
+		self.changes.borrow_mut().scroll.take()
+	}
+
+	/// Records in the state that the host has the list at `first`, or at its start if
+	/// `at_start`, with `in_sight` rows in sight, as the splices that the list has yet to make
+	/// leave that. Returns what the state's scroll handler is told.
+	///
+	/// Returns `None`, and records nothing, for a list that has yet to be asked to scroll to
+	/// where the state was: the host says where the list is once it has scrolled it there.
+	pub(crate) fn scrolled(
+		&self, first: ScrollTop, at_start: bool, in_sight: usize,
+	) -> Option<ListScrollEvent> {
+		let changes = self.changes.borrow();
+		if changes.scroll.is_some() {
+			return None;
+		}
+		let rows = changes.rows.iter();
+		let first = rows.fold(first, |first, &change| first.after(change));
+		let mut state = self.state.0.borrow_mut();
+		state.reveal = None;
+		state.scroll_top = (!at_start).then_some(first);
+		let start = index(first.row);
+		Some(ListScrollEvent {
+			visible_range: start..state.item_count.min(start + in_sight),
+			count: state.item_count,
+			is_scrolled: !at_start,
+		})
+	}
+}

@@ -1,0 +1,205 @@
+use gpui_android_wire::{
+	DefiniteLength, FrameId, FrameLengths, FrameQuantity, Length, NodeId, Prop, PropChange, PropId,
+};
+
+use crate::apply_error::ApplyError;
+
+/// A node's props that can take their length from another node's laid-out frame.
+#[derive(Debug, Default)]
+pub(crate) struct FrameProps {
+	own: Own,
+	follows: Vec<Followed>,
+}
+
+/// The values that the batches give a node's props that can follow a frame, each of which it shows
+/// while it follows none. A prop that no batch gives a value has its default.
+#[derive(Debug, Default)]
+struct Own {
+	width: Option<Length>,
+	translate_x: Option<DefiniteLength>,
+	border_gap_length: Option<f32>,
+}
+
+/// A prop of a node that follows a frame, at `scale` times its `quantity` plus `offset` dp.
+#[derive(Debug)]
+pub(crate) struct Followed {
+	prop: Following,
+	pub(crate) frame: FrameId,
+	/// The node whose frame the prop follows, if it follows one.
+	pub(crate) source: Option<NodeId>,
+	pub(crate) quantity: FrameQuantity,
+	scale: f32,
+	offset: f32,
+	/// The value that the host was last told the prop shows.
+	shown: Prop<'static>,
+}
+
+/// A prop that can follow a frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Following {
+	Width,
+	TranslateX,
+	BorderGapLength,
+}
+
+impl FrameProps {
+	pub(crate) fn follows(&self) -> &[Followed] {
+		&self.follows
+	}
+
+	/// Has the prop at `index` of [`follows`](Self::follows) follow the frame of `source`, or none,
+	/// and returns its own value if it follows none and showed another.
+	pub(crate) fn follow_source(
+		&mut self, index: usize, source: Option<NodeId>,
+	) -> Option<Prop<'static>> {
+		self.follows[index].source = source;
+		source.map_or_else(|| self.show(index, None), |_| None)
+	}
+
+	/// Records that the prop at `index` of [`follows`](Self::follows) shows `length` dp, or its own
+	/// value while it has none, and returns what it shows if that changed.
+	pub(crate) fn show(&mut self, index: usize, length: Option<f32>) -> Option<Prop<'static>> {
+		let followed = &mut self.follows[index];
+		let shown = length.map_or_else(|| self.own.get(followed.prop), |dp| followed.prop.at(dp));
+		(shown != followed.shown).then(|| {
+			followed.shown = shown;
+			shown
+		})
+	}
+
+	/// Applies `change`, one of a batch's changes to the props of `node`. A value for a prop that
+	/// follows a frame is what the host shows for it from then on, until a layout resolves the
+	/// frame again. A prop whose length goes shows its own value again, and is pushed with it to
+	/// `restores` if it showed another.
+	///
+	/// # Errors
+	///
+	/// Fails if a length is for a prop that cannot follow a frame, for one that another of the
+	/// node's lengths is for, or for a width from a left edge.
+	pub(crate) fn change(
+		&mut self, node: NodeId, change: PropChange<'_>,
+		restores: &mut Vec<(NodeId, Prop<'static>)>,
+	) -> Result<(), ApplyError> {
+		let prop = match change {
+			PropChange::Set(prop) => prop,
+			PropChange::Reset(prop) => prop.default_value(),
+			PropChange::Bind(_) => return Ok(()),
+		};
+		if let Prop::FrameLengths(lengths) = prop {
+			return self.follow(node, lengths, restores);
+		}
+		if let Some(prop) = self.own.set(prop)
+			&& let Some(followed) = self.follows.iter_mut().find(|f| f.prop == prop)
+		{
+			followed.shown = self.own.get(prop);
+		}
+		Ok(())
+	}
+
+	fn follow(
+		&mut self, node: NodeId, lengths: FrameLengths<'_>,
+		restores: &mut Vec<(NodeId, Prop<'static>)>,
+	) -> Result<(), ApplyError> {
+		let mut follows: Vec<Followed> = Vec::with_capacity(lengths.iter().len());
+		for length in lengths.iter() {
+			let prop = length.prop;
+			let following = Following::of(prop)
+				.ok_or(ApplyError::FrameLengthForUnsupportedProp { node, prop })?;
+			if follows.iter().any(|earlier| earlier.prop == following) {
+				return Err(ApplyError::TwoFrameLengthsForProp { node, prop });
+			}
+			if following == Following::Width && length.quantity == FrameQuantity::Left {
+				return Err(ApplyError::WidthFromFrameLeft { node });
+			}
+			let was = self.follows.iter().find(|was| was.prop == following);
+			follows.push(Followed {
+				prop: following,
+				frame: length.frame,
+				source: None,
+				quantity: length.quantity,
+				scale: length.scale,
+				offset: length.offset,
+				shown: was.map_or_else(|| self.own.get(following), |was| was.shown),
+			});
+		}
+		for was in &self.follows {
+			let own = self.own.get(was.prop);
+			if was.shown != own && !follows.iter().any(|followed| followed.prop == was.prop) {
+				restores.push((node, own));
+			}
+		}
+		self.follows = follows;
+		Ok(())
+	}
+}
+
+impl Own {
+	fn set(&mut self, prop: Prop<'_>) -> Option<Following> {
+		match prop {
+			Prop::Width(length) => {
+				self.width = Some(length);
+				Some(Following::Width)
+			}
+			Prop::TranslateX(length) => {
+				self.translate_x = Some(length);
+				Some(Following::TranslateX)
+			}
+			Prop::BorderGapLength(length) => {
+				self.border_gap_length = Some(length);
+				Some(Following::BorderGapLength)
+			}
+			_ => None,
+		}
+	}
+
+	fn get(&self, prop: Following) -> Prop<'static> {
+		let default = || prop.id().default_value();
+		match prop {
+			Following::Width => self.width.map_or_else(default, Prop::Width),
+			Following::TranslateX => self.translate_x.map_or_else(default, Prop::TranslateX),
+			Following::BorderGapLength => self
+				.border_gap_length
+				.map_or_else(default, Prop::BorderGapLength),
+		}
+	}
+}
+
+impl Followed {
+	/// Whether the prop is laid out, so that its length can move frames.
+	pub(crate) fn lays_out(&self) -> bool {
+		self.prop == Following::Width
+	}
+
+	/// The length in dp that the prop takes from a frame whose quantity is `pixels`, laid out with
+	/// `density` pixels to the dp.
+	pub(crate) fn length(&self, pixels: f32, density: f32) -> f32 {
+		self.scale * pixels / density + self.offset
+	}
+}
+
+impl Following {
+	fn of(prop: PropId) -> Option<Self> {
+		match prop {
+			PropId::Width => Some(Self::Width),
+			PropId::TranslateX => Some(Self::TranslateX),
+			PropId::BorderGapLength => Some(Self::BorderGapLength),
+			_ => None,
+		}
+	}
+
+	fn id(self) -> PropId {
+		match self {
+			Self::Width => PropId::Width,
+			Self::TranslateX => PropId::TranslateX,
+			Self::BorderGapLength => PropId::BorderGapLength,
+		}
+	}
+
+	fn at(self, dp: f32) -> Prop<'static> {
+		match self {
+			Self::Width => Prop::Width(Length::Dp(dp)),
+			Self::TranslateX => Prop::TranslateX(DefiniteLength::Dp(dp)),
+			Self::BorderGapLength => Prop::BorderGapLength(dp),
+		}
+	}
+}

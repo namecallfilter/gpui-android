@@ -4,7 +4,7 @@
 use std::thread;
 use std::time::Duration;
 
-use gpui::native::{ListElement, SafeAreaElement};
+use gpui::android::{ListElement, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Application, ClickEvent, Div, ListAlignment, ListScrollEvent, ListState,
@@ -16,7 +16,7 @@ pub const PAGES: usize = 10;
 
 const COLORS: [u32; 3] = [0x58_65f2, 0x23_a559, 0xf0_b232];
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

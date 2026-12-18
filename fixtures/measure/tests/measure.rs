@@ -1,6 +1,6 @@
-use gpui::native::{NodeId, TestApp};
+use gpui::android::{NodeId, TestApp};
 use gpui::{bounds, point, px, size};
-use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
 // The root is node 0 and the row node 1. The sidebar is node 2, the box node 3, and each button is
 // in a node of its own, its label following it.

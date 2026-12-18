@@ -1,16 +1,16 @@
-//! A gpui-native app that uses what Android has for every app, with no Android code of its own. Its
-//! buttons copy a text with metadata that only an app like this one reads, paste what is on the
+//! A gpui-android app that uses what Android has for every app, with no Android code of its own.
+//! Its buttons copy a text with metadata that only an app like this one reads, paste what is on the
 //! clipboard into a line, open a web page in the browser and in a Custom Tab, give haptic feedback
 //! and show a toast.
 
-use gpui::native::{AppExt, HapticFeedback, SafeAreaElement, ToastDuration};
+use gpui::android::{AppExt, HapticFeedback, SafeAreaElement, ToastDuration};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, ClipboardItem, Result, SharedString, Window, WindowHandle,
 	WindowOptions, black, div, px, rgb, white,
 };
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
