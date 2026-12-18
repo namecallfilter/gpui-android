@@ -93,8 +93,8 @@ impl ShortNavigationBar {
 
 	/// Shows the snackbars of `host` 12 dp above the bar's top, in place of the bottom of the
 	/// window, and above the on-screen keyboard while it reaches higher than the bar. The host is
-	/// in an overlay that the bar holds, as it is on its own, so its snackbars go with the bar, and
-	/// it is placed there whether or not it is [inline](SnackbarHost::inline). A
+	/// in an overlay that the bar holds, as it is on its own, so its snackbars show only while the
+	/// bar does, and it is placed there whether or not it is [inline](SnackbarHost::inline). A
 	/// [`Scaffold`](crate::Scaffold) places its own snackbar host above its navigation bar.
 	pub fn snackbar_host(mut self, host: SnackbarHost) -> Self {
 		self.snackbar_host = Some(host);

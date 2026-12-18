@@ -458,17 +458,17 @@ impl SnackbarHost {
 	) -> E {
 		let laid_out = window.use_keyed_state(self.id.clone(), cx, |_, _| BarTop(None));
 		let top = laid_out.read(cx).0;
-		let bar = bar.on_layout_in_window(move |bounds, window, cx| {
-			let above = window.viewport_size().height - bounds.top();
+		let bar = bar.on_layout_in_window(move |bounds, _, cx| {
 			laid_out.update(cx, |top, cx| {
-				if top.0 != Some(above) {
-					top.0 = Some(above);
+				if top.0 != Some(bounds.top()) {
+					top.0 = Some(bounds.top());
 					cx.notify();
 				}
 			});
 		});
 		match top {
-			Some(bar_top) => {
+			Some(top) => {
+				let bar_top = window.viewport_size().height - top;
 				self.placement = Placement::Above { bar: bar_top };
 				bar.child(self)
 			}
@@ -477,8 +477,8 @@ impl SnackbarHost {
 	}
 }
 
-/// How far above the bottom of the window the host laid out the top of the bar that holds a
-/// snackbar host, once it has.
+/// Where in the window the host laid out the top of the bar that holds a snackbar host, once it
+/// has.
 struct BarTop(Option<Pixels>);
 
 /// Dismisses the snackbar that a host shows once its time is up, as upstream's `LaunchedEffect`
