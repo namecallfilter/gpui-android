@@ -83,6 +83,7 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 		playing: Boolean,
 		schemes: List<String> = emptyList(),
 		audio: JSONObject = audio(focus = true, pauseWhenNoisy = true),
+		background: JSONObject? = null,
 		inTheSameTurn: () -> Unit = {},
 	) = apply {
 		VideoPlugin.playerBuilder = { context ->
@@ -120,6 +121,7 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 			.put("audio", audio)
 			.put("buffering", buffering)
 			.put("id3_emsg_schemes", JSONArray(schemes))
+			.put("background", background)
 		playback = collect { plugin.openPlayer(RuntimeEnvironment.getApplication(), arguments) }
 		Handler(Looper.getMainLooper()).post(inTheSameTurn)
 		until { ::player.isInitialized }
