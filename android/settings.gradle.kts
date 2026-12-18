@@ -18,6 +18,7 @@ dependencyResolutionManagement {
 rootProject.name = "gpui-android"
 
 include(":host")
+include(":wasm")
 include(":fixtures")
 // The Android halves of the plugins in `plugins/`.
 include(":video", ":webview")

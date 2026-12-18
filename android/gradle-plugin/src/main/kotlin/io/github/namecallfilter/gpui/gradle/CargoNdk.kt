@@ -53,9 +53,12 @@ abstract class CargoNdk : DefaultTask() {
 			workingDir = this@CargoNdk.workingDir.get().asFile
 			environment("ANDROID_NDK_HOME", ndk.get().asFile.path)
 			commandLine(
-				listOf("cargo", "ndk", "--platform", platform.get().toString()) + abis.get().flatMap { listOf("-t", it) } + listOf("-o", jniLibs.get().asFile.path) +
+				listOf(cargo(), "ndk", "--platform", platform.get().toString()) + abis.get().flatMap { listOf("-t", it) } + listOf("-o", jniLibs.get().asFile.path) +
 					listOf("build", "-p", cargoPackage.get()) + profile,
 			)
 		}
 	}
 }
+
+// The Cargo that `CARGO` names, as Cargo's own subcommands run it, or else the one on `PATH`.
+internal fun cargo(): String = System.getenv("CARGO") ?: "cargo"

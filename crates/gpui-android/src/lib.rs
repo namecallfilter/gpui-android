@@ -180,7 +180,8 @@
 //!   reads the batches of a `TestApp`, and `gpui-android-layout` is the layout that the host runs.
 //! - `gpui-android-preview` draws an app's screen as an SVG on a desktop.
 //! - `gpui-android-wasm` runs an app built for `wasm32-unknown-unknown` on Android, in an
-//!   interpreter, and loads each new build of it in its place while it runs.
+//!   interpreter, and loads each new build of it in its place while it runs. The Gradle plugin puts
+//!   an app's debug builds in this WASM mode with `-Pgpui.wasm=true`.
 //! - `gpui-android-cli` is `gpui-android new`, which makes an app, and `gpui-android dev`, which
 //!   loads each new build of an app in WASM mode into it while it runs. It is not on crates.io, and
 //!   is run from a checkout of gpui-android.

@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui.gradle
 
 import java.io.File
 import java.util.zip.ZipFile
+import javax.xml.parsers.DocumentBuilderFactory
 import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.GradleRunner
 import org.junit.After
@@ -13,6 +14,7 @@ import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.w3c.dom.Element
 
 class GpuiPluginTest {
 	@get:Rule
@@ -121,6 +123,113 @@ class GpuiPluginTest {
 		assertEquals(sdk.resolve("ndk/29.0.14206865"), cargoNdk())
 	}
 
+	@Test
+	fun aDebugBuildInWasmModeHasTheModuleAndTheRuntimeLibraryAndAReleaseBuildItsOwnLibrary() {
+		writeWasmLibrary()
+
+		build(":assembleDebug", ":assembleRelease", "-Pgpui.wasm=true", "-Pabis=x86_64", "--configuration-cache")
+
+		assertEquals(
+			listOf(
+				"build --package fixture-app --lib --target wasm32-unknown-unknown --release --message-format=json-render-diagnostics",
+				"ndk --platform 29 -t x86_64 -o <out> build -p fixture-app --release",
+				"ndk --platform 29 -t x86_64 -o <out> build -p gpui-android-wasm",
+			),
+			cargoRuns().sorted(),
+		)
+		assertEquals(listOf("lib/x86_64/libgpui_android_wasm.so"), libraries("build/outputs/apk/debug/app-debug.apk"))
+		assertEquals("the module of fixture_app", asset("build/outputs/apk/debug/app-debug.apk", "fixture-app.wasm"))
+		assertEquals(
+			mapOf("io.github.namecallfilter.gpui.library" to "gpui_android_wasm", "io.github.namecallfilter.gpui.wasm" to "fixture-app.wasm"),
+			metaData("debug"),
+		)
+		assertEquals(listOf("lib/x86_64/libfixture_app.so"), libraries("build/outputs/apk/release/app-release-unsigned.apk"))
+		assertEquals(mapOf("io.github.namecallfilter.gpui.library" to "fixture_app"), metaData("release"))
+	}
+
+	@Test
+	fun aFlavorRunsInWasmModeWithItsOwnPackage() {
+		writeWasmLibrary()
+		project.root.resolve("build.gradle.kts").appendText(
+			"""
+
+			android {
+				flavorDimensions += "app"
+				productFlavors {
+					create("dev") {
+						configure<io.github.namecallfilter.gpui.gradle.GpuiExtension> {
+							cargoPackage = "dev-app"
+							wasm = true
+						}
+					}
+					create("prod")
+				}
+			}
+			""".trimIndent(),
+		)
+
+		build(":assembleDevDebug", ":assembleProdDebug", "-Pabis=x86_64")
+
+		assertEquals(
+			listOf(
+				"build --package dev-app --lib --target wasm32-unknown-unknown --release --message-format=json-render-diagnostics",
+				"ndk --platform 29 -t x86_64 -o <out> build -p fixture-app",
+				"ndk --platform 29 -t x86_64 -o <out> build -p gpui-android-wasm",
+			),
+			cargoRuns().sorted(),
+		)
+		assertEquals("the module of dev_app", asset("build/outputs/apk/dev/debug/app-dev-debug.apk", "dev-app.wasm"))
+		assertEquals("dev-app.wasm", metaData("devDebug")["io.github.namecallfilter.gpui.wasm"])
+		assertEquals(listOf("lib/x86_64/libfixture_app.so"), libraries("build/outputs/apk/prod/debug/app-prod-debug.apk"))
+	}
+
+	// The app's manifest names its own library, and the runtime library is the `:wasm` project's, as in a build from a
+	// checkout of gpui-android.
+	private fun writeWasmLibrary() {
+		project.root.resolve("src/main/AndroidManifest.xml").writeText(
+			"""
+			<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+				<application>
+					<meta-data android:name="io.github.namecallfilter.gpui.library" android:value="fixture_app" />
+				</application>
+			</manifest>
+			""".trimIndent(),
+		)
+		project.root.resolve("settings.gradle.kts").appendText("\ninclude(\":wasm\")\n")
+		project.root.resolve("build.gradle.kts").appendText(
+			"""
+
+			configurations.configureEach {
+				resolutionStrategy.dependencySubstitution {
+					substitute(module("io.github.namecallfilter.gpui:wasm")).using(project(":wasm"))
+				}
+			}
+			""".trimIndent(),
+		)
+		project.newFolder("wasm")
+		project.newFile("wasm/build.gradle.kts").writeText(
+			"""
+			plugins {
+				id("com.android.library")
+				id("io.github.namecallfilter.gpui")
+			}
+
+			android {
+				namespace = "io.github.namecallfilter.gpui.wasm"
+				compileSdk = 37
+				defaultConfig {
+					minSdk = 29
+				}
+				packaging.jniLibs.keepDebugSymbols += "**/*.so"
+			}
+
+			gpui {
+				cargoPackage = "gpui-android-wasm"
+			}
+			""".trimIndent(),
+		)
+	}
+
 	private fun writeSdk(vararg ndks: String): File {
 		val sdk = project.newFolder("sdk")
 		for (version in ndks) {
@@ -135,9 +244,7 @@ class GpuiPluginTest {
 	private fun cargoNdk() = File(fakeCargo.resolveSibling("ndk.txt").readText())
 
 	private fun build(vararg arguments: String): BuildResult {
-		val environment = System.getenv().toMutableMap()
-		val path = environment.keys.first { it.equals("PATH", ignoreCase = true) }
-		environment[path] = fakeCargo.parent + File.pathSeparator + environment[path]
+		val environment = System.getenv() + ("CARGO" to fakeCargo.path)
 		return GradleRunner.create()
 			.withProjectDir(project.root)
 			.withPluginClasspath()
@@ -149,8 +256,8 @@ class GpuiPluginTest {
 	private fun cargoRuns(): List<String> {
 		val out = Regex(" -o (\\S+) ")
 		return fakeCargo.resolveSibling("args.txt").readLines().map { run ->
-			val directory = checkNotNull(out.find(run)).groupValues[1]
-			assertTrue(directory, File(directory).startsWith(project.root.resolve("build")))
+			val directory = out.find(run)?.groupValues?.get(1) ?: return@map run
+			assertTrue(directory, File(directory).startsWith(project.root))
 			run.replace(directory, "<out>")
 		}
 	}
@@ -159,13 +266,27 @@ class GpuiPluginTest {
 		zip.entries().asSequence().map { it.name }.filter { it.endsWith(".so") }.sorted().toList()
 	}
 
+	private fun asset(archive: String, name: String): String = ZipFile(project.root.resolve(archive)).use { zip ->
+		zip.getInputStream(checkNotNull(zip.getEntry("assets/$name")) { "$archive has no asset $name" }).reader().readText()
+	}
+
+	// The `<meta-data>` of the variant's merged manifest's `<application>`, by name.
+	private fun metaData(variant: String): Map<String, String> {
+		val manifest = project.root.resolve("build/intermediates/merged_manifest/$variant")
+			.walk().single { it.name == "AndroidManifest.xml" }
+		val document = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }.newDocumentBuilder().parse(manifest)
+		val android = "http://schemas.android.com/apk/res/android"
+		val entries = document.getElementsByTagName("meta-data")
+		return (0 until entries.length).map { entries.item(it) as Element }
+			.filter { it.parentNode.nodeName == "application" }
+			.associate { it.getAttributeNS(android, "name") to it.getAttributeNS(android, "value") }
+	}
+
 	companion object {
 		@get:ClassRule
 		@JvmStatic
 		val tools = TemporaryFolder()
 
-		// Compiled under both "cargo" and "cargo-ndk": Windows resolves cargo.exe from the build's PATH,
-		// whereas Unix daemons invoke the daemon's real cargo, which dispatches `cargo ndk` to cargo-ndk on PATH.
 		private lateinit var fakeCargo: File
 
 		@BeforeClass
@@ -173,13 +294,9 @@ class GpuiPluginTest {
 		fun compileFakeCargo() {
 			val source = tools.newFile("fake-cargo.rs")
 			source.writeText(checkNotNull(GpuiPluginTest::class.java.getResource("/fake-cargo.rs")).readText())
-			val bin = tools.newFolder("bin")
-			val executables = listOf("cargo", "cargo-ndk").map { bin.resolve(if (File.separatorChar == '\\') "$it.exe" else it) }
-			for (executable in executables) {
-				val rustc = ProcessBuilder("rustc", "--edition", "2024", "-o", executable.path, source.path).inheritIO().start()
-				check(rustc.waitFor() == 0) { "rustc failed to compile the stand-in for Cargo" }
-			}
-			fakeCargo = executables.first()
+			fakeCargo = tools.newFolder("bin").resolve(if (File.separatorChar == '\\') "cargo.exe" else "cargo")
+			val rustc = ProcessBuilder("rustc", "--edition", "2024", "-o", fakeCargo.path, source.path).inheritIO().start()
+			check(rustc.waitFor() == 0) { "rustc failed to compile the stand-in for Cargo" }
 		}
 	}
 }

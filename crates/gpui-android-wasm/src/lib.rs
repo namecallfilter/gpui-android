@@ -11,19 +11,32 @@
 //!
 //! # WASM mode
 //!
-//! In place of its own library, an app in WASM mode packages this crate's,
-//! `libgpui_android_wasm.so`, which is built for Android as an app's is, in a workspace that
-//! depends on this crate (`cargo ndk build -p gpui-android-wasm`), and has its module as an asset,
-//! which is built from the
-//! same crate as its library would be
-//! (`cargo build -p my_app --target wasm32-unknown-unknown --release`). The manifest names both:
+//! The Gradle plugin `io.github.namecallfilter.gpui` puts the debuggable variants of an app in WASM
+//! mode when its `gpui` block or a product flavor's says so, or the build is given
+//! `-Pgpui.wasm=true`:
+//!
+//! ```kotlin
+//! gpui {
+//!     cargoPackage = "my-app"
+//!     wasm = true
+//! }
+//! ```
+//!
+//! In place of its own library, such a variant packages this crate's, `libgpui_android_wasm.so`,
+//! of the Maven artifact `io.github.namecallfilter.gpui:wasm`, which is released with the plugin
+//! and which a build from a checkout of gpui-android builds from the checkout. It has the app's
+//! module as an asset, which is built from the same crate as its library would be
+//! (`cargo build -p my-app --lib --target wasm32-unknown-unknown --release`), and the plugin adds to
+//! its manifest what names both:
 //!
 //! ```xml
 //! <meta-data android:name="io.github.namecallfilter.gpui.library" android:value="gpui_android_wasm" />
-//! <meta-data android:name="io.github.namecallfilter.gpui.wasm" android:value="my_app.wasm" />
+//! <meta-data android:name="io.github.namecallfilter.gpui.wasm" android:value="my-app.wasm" />
 //! ```
 //!
-//! As the app starts, the host copies the asset out of the APK and loads it with [`LoadModule`].
+//! A variant that is not debuggable is built for Android all the same, and has nothing of WASM
+//! mode. As the app starts, the host copies the asset out of the APK and loads it with
+//! [`LoadModule`].
 //!
 //! # Loading a new build
 //!
@@ -36,7 +49,9 @@
 //! another:
 //!
 //! ```sh
-//! # In a checkout of gpui-android, with the app installed on the connected device
+//! # In the app's Android project
+//! ./gradlew installDebug -Pgpui.wasm=true
+//! # In a checkout of gpui-android
 //! cargo run -p gpui-android-cli -- dev --manifest-path ../my-app/Cargo.toml
 //! ```
 //!

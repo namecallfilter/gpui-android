@@ -13,6 +13,7 @@
 - `crates/gpui-android-wasm` — WASM mode: the Android library that runs an app built for `wasm32-unknown-unknown` in an interpreter and loads each new build in its place; `fixtures/wasm` is its guest
 - `crates/gpui-android-cli` — `gpui-android new`, which makes an app outside this repo from `crates/gpui-android-cli/template`, and `gpui-android dev`, which builds an app in WASM mode for `wasm32-unknown-unknown` on each change and pushes the build into the running debug app over `adb`
 - `android/host` — Kotlin Android view host and runtime
+- `android/wasm` — the Android library `io.github.namecallfilter.gpui:wasm`, the library of `gpui-android-wasm` that the Gradle plugin (`android/gradle-plugin`) adds to an app in WASM mode
 - `android/fixtures` & `fixtures/*` — test apps (Cargo packages `fixture_<name>`) and their instrumented Android tests
 - `examples/` — six standalone apps, indexed in `examples/README.md`
 - `plugins/` — first-party plugins (`webview`, `video`); `plugins/README.md` has how to write and use one
@@ -40,7 +41,7 @@ bash .github/scripts/rust-checks.sh
 bash .github/scripts/host-checks.sh
 # Equivalent individual commands (from android/):
 # ./gradlew :host:testDebugUnitTest :video:testDebugUnitTest :webview:testDebugUnitTest :gradle-plugin:test
-# ./gradlew :host:lintDebug :fixtures:lintDebug :fixtures:compileDebugAndroidTestKotlin --continue --quiet
+# CARGO=true ./gradlew :host:lintDebug :fixtures:lintDebug :fixtures:compileDebugAndroidTestKotlin --continue --quiet
 
 # Device tests (when touching android/host, JNI, or UI behavior)
 # On DroidSim, without an emulator: every API 37 test but those marked @EmulatorOnly. On Windows it needs WSL.
