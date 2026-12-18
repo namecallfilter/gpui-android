@@ -1,5 +1,6 @@
 //! Tabs, each with a navigator of its own, of which the app shows one.
 
+use std::fmt;
 use std::rc::Rc;
 
 use gpui::android::{BackEvent, BackHandlingElement};
@@ -19,6 +20,13 @@ use crate::{Navigator, Route};
 /// [`WideNavigationRail`](crate::WideNavigationRail), whose items [`select`](Self::select) the
 /// tabs.
 ///
+/// [`new`](Self::new) makes the navigator of every tab, and so the view of every tab's root, at
+/// once. [`lazy`](Self::lazy) makes only the first tab's, and makes each other tab's the first time
+/// that [`select`](Self::select), [`open`](Self::open) or [`tab`](Self::tab) reaches the tab, so
+/// that a tab whose screen loads data or holds a heavy controller costs nothing until the user
+/// goes to it. A tab of lazy tabs that is not made yet has nothing mounted. Once made, it stays
+/// mounted, as every tab of tabs that [`new`](Self::new) makes does.
+///
 /// The selected tab's navigator takes back while its stack has more than one screen, and so does
 /// any element of its screens that takes back. While a tab other than the first is selected, back
 /// that nothing in the tab takes selects the first tab, as Android's Navigation goes back to the
@@ -29,16 +37,37 @@ use crate::{Navigator, Route};
 /// the bottom of the route's [`stack`](Route::stack), and sets the tab's stack to it. The tabs
 /// notify whenever one of their navigators does, so an app that keeps the stacks of its tabs with
 /// [`SaveState`](gpui::android::SaveState) observes the tabs alone.
-#[derive(Debug)]
 pub struct TabNavigator<R> {
-	tabs: Vec<Entity<Navigator<R>>>,
+	tabs: Vec<Tab<R>>,
+	view: Rc<ViewOf<R>>,
 	selected: usize,
-	_changes: Vec<Subscription>,
+}
+
+type ViewOf<R> = dyn Fn(&R, &mut Context<Navigator<R>>) -> AnyView;
+
+#[derive(Debug)]
+enum Tab<R> {
+	/// A tab of lazy tabs that nothing has reached yet, with the route at the bottom of its stack.
+	Waiting(R),
+	Made {
+		navigator: Entity<Navigator<R>>,
+		_changes: Subscription,
+	},
+}
+
+impl<R: fmt::Debug> fmt::Debug for TabNavigator<R> {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		f.debug_struct("TabNavigator")
+			.field("tabs", &self.tabs)
+			.field("selected", &self.selected)
+			.finish_non_exhaustive()
+	}
 }
 
 impl<R: 'static> TabNavigator<R> {
 	/// Tabs that have a navigator for each of `roots`, the route at the bottom of its stack, that
-	/// makes the view of each route with `view`, and that show the first.
+	/// makes the view of each route with `view`, and that show the first. Every tab's navigator,
+	/// with the view of its root, is made now.
 	///
 	/// # Panics
 	///
@@ -47,30 +76,75 @@ impl<R: 'static> TabNavigator<R> {
 		roots: impl IntoIterator<Item = R>,
 		view: impl Fn(&R, &mut Context<Navigator<R>>) -> AnyView + 'static, cx: &mut Context<Self>,
 	) -> Self {
-		let view = Rc::new(view);
-		let tabs: Vec<Entity<Navigator<R>>> = roots
-			.into_iter()
-			.map(|root| {
-				let view = Rc::clone(&view);
-				cx.new(|cx| Navigator::new(root, move |route, cx| view(route, cx), cx))
-			})
-			.collect();
-		assert!(!tabs.is_empty(), "tabs have a tab");
-		let changes = tabs
-			.iter()
-			.map(|tab| cx.observe(tab, |_, _, cx| cx.notify()))
-			.collect();
-		Self {
-			tabs,
-			selected: 0,
-			_changes: changes,
+		let mut tabs = Self::lazy(roots, view, cx);
+		for index in 1..tabs.tabs.len() {
+			tabs.tab(index, cx);
 		}
+		tabs
 	}
 
-	/// The navigators of the tabs, in their order.
-	#[must_use]
-	pub fn tabs(&self) -> &[Entity<Navigator<R>>] {
-		&self.tabs
+	/// Tabs as [`new`](Self::new) makes them, but that make the navigator of a tab other than the
+	/// first, with the view of its root, only the first time that [`select`](Self::select),
+	/// [`open`](Self::open) or [`tab`](Self::tab) reaches the tab.
+	///
+	/// # Panics
+	///
+	/// Panics if `roots` is empty.
+	pub fn lazy(
+		roots: impl IntoIterator<Item = R>,
+		view: impl Fn(&R, &mut Context<Navigator<R>>) -> AnyView + 'static, cx: &mut Context<Self>,
+	) -> Self {
+		let tabs: Vec<Tab<R>> = roots.into_iter().map(Tab::Waiting).collect();
+		assert!(!tabs.is_empty(), "tabs have a tab");
+		let mut tabs = Self {
+			tabs,
+			view: Rc::new(view),
+			selected: 0,
+		};
+		tabs.tab(0, cx);
+		tabs
+	}
+
+	/// The navigators of the tabs, in their order, with `None` for each tab of
+	/// [`lazy`](Self::lazy) tabs that is not made yet.
+	pub fn tabs(&self) -> impl ExactSizeIterator<Item = Option<&Entity<Navigator<R>>>> {
+		self.tabs.iter().map(|tab| match tab {
+			Tab::Waiting(_) => None,
+			Tab::Made { navigator, .. } => Some(navigator),
+		})
+	}
+
+	/// The navigator of the tab at `index`, which this makes first, without selecting the tab, if
+	/// it is a tab of [`lazy`](Self::lazy) tabs that is not made yet.
+	///
+	/// # Panics
+	///
+	/// Panics if there is no tab at `index`.
+	pub fn tab(&mut self, index: usize, cx: &mut Context<Self>) -> Entity<Navigator<R>> {
+		assert!(
+			index < self.tabs.len(),
+			"there is no tab {index} of {}",
+			self.tabs.len()
+		);
+		let (navigator, changes) = match self.tabs.remove(index) {
+			Tab::Waiting(root) => {
+				let view = Rc::clone(&self.view);
+				let navigator =
+					cx.new(|cx| Navigator::new(root, move |route, cx| view(route, cx), cx));
+				let changes = cx.observe(&navigator, |_, _, cx| cx.notify());
+				cx.notify();
+				(navigator, changes)
+			}
+			Tab::Made {
+				navigator,
+				_changes: changes,
+			} => (navigator, changes),
+		};
+		self.tabs.insert(index, Tab::Made {
+			navigator: navigator.clone(),
+			_changes: changes,
+		});
+		navigator
 	}
 
 	/// The index of the tab that is shown.
@@ -79,38 +153,39 @@ impl<R: 'static> TabNavigator<R> {
 		self.selected
 	}
 
-	/// Shows the tab at `index`.
+	/// Shows the tab at `index`, which this makes first if it is a tab of [`lazy`](Self::lazy) tabs
+	/// that is not made yet.
 	///
 	/// # Panics
 	///
 	/// Panics if there is no tab at `index`.
 	pub fn select(&mut self, index: usize, cx: &mut Context<Self>) {
-		assert!(
-			index < self.tabs.len(),
-			"there is no tab {index} of {}",
-			self.tabs.len()
-		);
+		self.tab(index, cx);
 		self.selected = index;
 		cx.notify();
 	}
 
 	/// Selects the tab whose stack starts with the route at the bottom of the
 	/// [`stack`](Route::stack) of `route`, and sets the tab's stack to it, as
-	/// [`set_stack`](Navigator::set_stack) does. Returns `false`, and changes nothing, if no tab's
-	/// stack starts with that route.
+	/// [`set_stack`](Navigator::set_stack) does, making the tab first if it is a tab of
+	/// [`lazy`](Self::lazy) tabs that is not made yet. Returns `false`, and changes nothing, if no
+	/// tab's stack starts with that route.
 	pub fn open(&mut self, route: R, cx: &mut Context<Self>) -> bool
 	where
 		R: Route + PartialEq,
 	{
 		let stack = route.stack();
-		let Some(index) = self
-			.tabs
-			.iter()
-			.position(|tab| tab.read(cx).routes().next() == stack.first())
-		else {
+		let Some(index) = self.tabs.iter().position(|tab| {
+			let first = match tab {
+				Tab::Waiting(root) => Some(root),
+				Tab::Made { navigator, .. } => navigator.read(cx).routes().next(),
+			};
+			first == stack.first()
+		}) else {
 			return false;
 		};
-		self.tabs[index].update(cx, |navigator, cx| navigator.set_stack(stack, cx));
+		self.tab(index, cx)
+			.update(cx, |navigator, cx| navigator.set_stack(stack, cx));
 		self.select(index, cx);
 		true
 	}
@@ -128,12 +203,12 @@ impl<R: 'static> Render for TabNavigator<R> {
 			.on_back(cx.listener(|tabs: &mut Self, _: &BackEvent, _, cx| {
 				tabs.select(0, cx);
 			}));
-		let tabs = self.tabs.iter().enumerate().map(|(index, tab)| {
+		let tabs = self.tabs().enumerate().map(|(index, tab)| {
 			div()
 				.absolute()
 				.inset_0()
 				.when(index != selected, Styled::invisible)
-				.child(tab.clone())
+				.children(tab.cloned())
 		});
 		div().relative().size_full().child(back).children(tabs)
 	}

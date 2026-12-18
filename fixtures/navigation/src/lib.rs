@@ -100,18 +100,20 @@ struct Saved {
 
 impl Saved {
 	fn of(tabs: &TabNavigator<Page>, cx: &App) -> Self {
-		let stacks = tabs.tabs().iter();
+		let stacks = tabs.tabs().map(|tab| {
+			let tab = tab.expect("`TabNavigator::new` makes every tab at once");
+			tab.read(cx).routes().copied().collect()
+		});
 		Self {
 			tab: tabs.selected(),
-			stacks: stacks
-				.map(|tab| tab.read(cx).routes().copied().collect())
-				.collect(),
+			stacks: stacks.collect(),
 		}
 	}
 
 	fn restore(self, tabs: &mut TabNavigator<Page>, cx: &mut Context<TabNavigator<Page>>) {
-		for (tab, stack) in tabs.tabs().iter().zip(self.stacks) {
-			tab.update(cx, |navigator, cx| navigator.set_stack(stack, cx));
+		for (index, stack) in self.stacks.into_iter().enumerate() {
+			tabs.tab(index, cx)
+				.update(cx, |navigator, cx| navigator.set_stack(stack, cx));
 		}
 		tabs.select(self.tab, cx);
 	}
