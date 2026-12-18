@@ -237,7 +237,7 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeFrameLengths(attachment: Int): ByteArray?
 
-	// Little-endian stream of (valueId, rangeLength) entries for values whose movement range follows a frame, or null if none.
+	// Little-endian stream of (valueId, scrolledNode, rangeLength) entries for values whose movement range follows a frame, or null if none.
 	@JvmStatic
 	external fun nativeValueRanges(attachment: Int): ByteArray?
 

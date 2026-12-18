@@ -788,14 +788,14 @@ impl LayoutTree {
 	/// Resolves the length that the range of each driven value that follows a frame goes to, from
 	/// the frame of the node that its id names for the node whose scrolls move the value, as
 	/// [`resolve_frame_lengths`](Self::resolve_frame_lengths) has it for a drawn prop of that
-	/// node, and passes each value whose length changed with it to `ranged`. A value is resolved
+	/// node, and passes each value whose length changed to `ranged`, with that node and the length. A value is resolved
 	/// only once both nodes are laid out, by the last layout if the frame is in the same root,
 	/// overlay or row. A value that follows no frame keeps the length it had.
 	///
 	/// # Panics
 	///
 	/// May panic if an earlier [`apply`](Self::apply) failed.
-	pub fn resolve_value_ranges(&mut self, mut ranged: impl FnMut(ValueId, f32)) {
+	pub fn resolve_value_ranges(&mut self, mut ranged: impl FnMut(ValueId, NodeId, f32)) {
 		let Self {
 			taffy,
 			nodes,
@@ -819,7 +819,7 @@ impl LayoutTree {
 			}
 			let length = nodes.followed_length(taffy, reader, source, &range.from, *density);
 			if range.show(length) {
-				ranged(range.value, length);
+				ranged(range.value, reader, length);
 			}
 		}
 	}

@@ -180,14 +180,20 @@ class MeasureTest {
 	fun aBarThatTheStripMovesGoesNoFurtherThanTheHeaderIsTallAsItsTitleGrows() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			shortTitle(scenario)
-			scrollStrip(scenario, 0f)
-			scrollStrip(scenario, 2 * STRIP)
-			val short = movedAsFar(scenario, TITLE)
-			tap(scenario, TITLE)
-			scrollStrip(scenario, 0f)
-			scrollStrip(scenario, 2 * STRIP)
-			val long = movedAsFar(scenario, LONG_TITLE)
-			assertTrue("the header grows from ${short.header} to ${long.header}", long.header > short.header)
+			// The box that finds the strip is out of sight once the strip goes past it.
+			val strip = strip(scenario)
+			try {
+				scrollStrip(scenario, strip, 0f)
+				scrollStrip(scenario, strip, 2 * STRIP)
+				val short = movedAsFar(scenario, TITLE)
+				tap(scenario, TITLE)
+				scrollStrip(scenario, strip, 0f)
+				scrollStrip(scenario, strip, 2 * STRIP)
+				val long = movedAsFar(scenario, LONG_TITLE)
+				assertTrue("the header grows from ${short.header} to ${long.header}", long.header > short.header)
+			} finally {
+				scrollStrip(scenario, strip, 0f)
+			}
 		}
 	}
 
@@ -267,12 +273,17 @@ class MeasureTest {
 		return heights!!
 	}
 
-	private fun scrollStrip(scenario: ActivityScenario<GpuiActivity>, dp: Float) {
+	private fun scrollStrip(scenario: ActivityScenario<GpuiActivity>, dp: Float) = scrollStrip(scenario, strip(scenario), dp)
+
+	private fun strip(scenario: ActivityScenario<GpuiActivity>): View {
 		val box = placed(scenario) { true }
-		onActivity(scenario) { activity ->
-			val strip = ancestors(element(activity, box.text)).first { it.canScrollVertically(1) || it.canScrollVertically(-1) }
-			strip.scrollTo(0, (dp * strip.resources.displayMetrics.density).roundToInt())
+		return onActivity(scenario) { activity ->
+			ancestors(element(activity, box.text)).first { it.canScrollVertically(1) || it.canScrollVertically(-1) }
 		}
+	}
+
+	private fun scrollStrip(scenario: ActivityScenario<GpuiActivity>, strip: View, dp: Float) {
+		onActivity(scenario) { strip.scrollTo(0, (dp * strip.resources.displayMetrics.density).roundToInt()) }
 	}
 
 	// "null" is a font scale that the system has not been given.

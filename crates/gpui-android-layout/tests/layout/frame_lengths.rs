@@ -281,10 +281,10 @@ fn a_padding_in_flow_shows_its_own() {
 /// Lays `tree` out and resolves the ranges of its driven values.
 fn ranged(
 	tree: &mut LayoutTree, measure: impl FnMut(NodeId, Size<Constraint>) -> Size<f32>,
-) -> Vec<(u32, f32)> {
+) -> Vec<(u32, u32, f32)> {
 	tree.compute(SCREEN, measure);
 	let mut ranged = Vec::new();
-	tree.resolve_value_ranges(|value, length| ranged.push((value.0, length)));
+	tree.resolve_value_ranges(|value, reader, length| ranged.push((value.0, reader.0, length)));
 	ranged
 }
 
@@ -310,10 +310,10 @@ fn a_movement_s_range_follows_the_frame_named_for_the_node_whose_scrolls_move_it
 		linked.push(&ValueId(6));
 		set(writer, 3, [Prop::ScrollValues(linked.as_records())]);
 	});
-	assert_eq!(ranged(&mut tree, text(10.)), [(6, -6.)]);
+	assert_eq!(ranged(&mut tree, text(10.)), [(6, 3, -6.)]);
 	assert_eq!(ranged(&mut tree, text(10.)), [], "nothing changed");
 	tree.measure_again(NodeId(2));
-	assert_eq!(ranged(&mut tree, text(60.)), [(6, -16.)]);
+	assert_eq!(ranged(&mut tree, text(60.)), [(6, 3, -16.)]);
 	apply(&mut tree, |writer| {
 		set(writer, 1, [Prop::TrackedFrame(None)]);
 	});

@@ -1408,8 +1408,9 @@ pub fn native_frame_lengths<'local>(
 }
 
 /// Returns the range of each driven value whose range follows a frame and changed since the last
-/// call, or null if there is none: the value's id, and then the length in dp, a little-endian
-/// `u32` and `f32` each. The value is kept from 0 to the length, or from the length to 0.
+/// call, or null if there is none: the value's id, the node whose scrolls move it, and then the
+/// length in dp, a little-endian `u32`, `u32` and `f32` each. The value is kept from 0 to the
+/// length, or from the length to 0.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_value_ranges<'local>(
 	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint,
@@ -1560,8 +1561,9 @@ impl Attached {
 		self.tree
 			.resolve_frame_lengths(|node, prop| write_followed(followed, node, prop));
 		let ranged = &mut self.ranged;
-		self.tree.resolve_value_ranges(|value, length| {
+		self.tree.resolve_value_ranges(|value, reader, length| {
 			ranged.extend_from_slice(&value.0.to_le_bytes());
+			ranged.extend_from_slice(&reader.0.to_le_bytes());
 			ranged.extend_from_slice(&length.to_le_bytes());
 		});
 
