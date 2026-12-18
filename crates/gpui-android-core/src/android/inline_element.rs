@@ -1,7 +1,10 @@
 use std::ops::Range;
 
 use super::text_input::utf16_len;
-use crate::{AnyElement, Div, IntoElement, ParentElement, Pixels, Size, Styled, StyledText, div};
+use crate::{
+	AnyElement, Div, InteractiveText, IntoElement, ParentElement, Pixels, Size, Styled, StyledText,
+	div,
+};
 
 /// An element that a text shows in the place of a part of it, as Compose's `InlineTextContent`
 /// does: a button, a chip or a badge in a paragraph.
@@ -32,11 +35,13 @@ impl InlineElement {
 }
 
 /// A text with elements in the place of parts of it, which
-/// [`StyledTextExt::with_inline_elements`](super::StyledTextExt::with_inline_elements) makes.
+/// [`StyledTextExt::with_inline_elements`](super::StyledTextExt::with_inline_elements) and
+/// [`InteractiveTextExt::with_inline_elements`](super::InteractiveTextExt::with_inline_elements)
+/// make.
 #[derive(Debug)]
 pub struct TextWithElements {
-	text: StyledText,
-	elements: Vec<(Range<usize>, InlineElement)>,
+	text: AnyElement,
+	boxes: Vec<AnyElement>,
 }
 
 impl TextWithElements {
@@ -47,36 +52,62 @@ impl TextWithElements {
 	/// Panics if a range is empty, overlaps another or one of the text's inline images, ends
 	/// past the text, or starts or ends between the bytes of a character.
 	pub(crate) fn new(text: StyledText, elements: Vec<(Range<usize>, InlineElement)>) -> Self {
-		let sizes = elements
-			.iter()
-			.map(|(range, element)| (range.clone(), element.size));
+		let (text, boxes) = placed(text, elements);
 		Self {
-			text: text.with_placeholders(sizes),
-			elements,
+			text: text.into_any_element(),
+			boxes,
 		}
 	}
+
+	/// What [`new`](Self::new) makes of the text of `interactive`, which still presses its ranges.
+	///
+	/// # Panics
+	///
+	/// Panics as [`new`](Self::new) does.
+	pub(crate) fn interactive(
+		mut interactive: InteractiveText, elements: Vec<(Range<usize>, InlineElement)>,
+	) -> Self {
+		let (text, boxes) = placed(interactive.text, elements);
+		interactive.text = text;
+		Self {
+			text: interactive.into_any_element(),
+			boxes,
+		}
+	}
+}
+
+/// `text` with an image that draws nothing in the place of each of `elements`, and the boxes of
+/// the elements, which the host moves to where the text draws those images.
+fn placed(
+	text: StyledText, elements: Vec<(Range<usize>, InlineElement)>,
+) -> (StyledText, Vec<AnyElement>) {
+	let sizes = elements
+		.iter()
+		.map(|(range, element)| (range.clone(), element.size));
+	let text = text.with_placeholders(sizes);
+	let boxes = elements
+		.into_iter()
+		.map(|(range, InlineElement { element, size })| {
+			let before = text
+				.text()
+				.get(..range.start)
+				.expect("a `StyledText` checks its inline images against its text");
+			div()
+				.absolute()
+				.w(size.width)
+				.h(size.height)
+				.child(element)
+				.placed_inline(utf16_len(before))
+				.into_any_element()
+		})
+		.collect();
+	(text, boxes)
 }
 
 impl IntoElement for TextWithElements {
 	type Element = Div;
 
 	fn into_element(self) -> Div {
-		let Self { text, elements } = self;
-		let boxes: Vec<AnyElement> = elements
-			.into_iter()
-			.map(|(range, InlineElement { element, size })| {
-				let before = text
-					.text()
-					.get(..range.start)
-					.expect("a `StyledText` checks its inline images against its text");
-				div()
-					.absolute()
-					.w(size.width)
-					.h(size.height)
-					.child(element)
-					.placed_inline(utf16_len(before))
-			})
-			.collect();
-		div().child(text).children(boxes)
+		div().child(self.text).children(self.boxes)
 	}
 }

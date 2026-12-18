@@ -583,6 +583,7 @@ variants!(HostEvent {
 	42 => RequestFailed { request, error },
 	43 => MethodCalled { call, name, arguments },
 	44 => CallCancelled { call },
+	45 => TextLongPress { attachment, seq, node, range },
 });
 
 #[cfg(test)]

@@ -96,6 +96,9 @@ pub(crate) struct Listeners {
 	pub(crate) double_tap: Vec<ElementListener<DoubleTapEvent>>,
 	/// The one of an `InteractiveText` for a tap on one of its ranges, told the index of the range.
 	pub(crate) text_click: Option<ElementListener<usize>>,
+	/// The one of an `InteractiveText` for a long press on one of its ranges, told the index of the
+	/// range.
+	pub(crate) text_long_press: Option<ElementListener<usize>>,
 	/// Those of a list, boxed as only a list has them.
 	pub(crate) list: Option<Box<ListListeners>>,
 	pub(crate) mouse_down: Vec<ElementListener<MouseDownEvent>>,
@@ -127,6 +130,7 @@ impl Listeners {
 			long_press,
 			double_tap,
 			text_click,
+			text_long_press,
 			list,
 			mouse_down,
 			mouse_move,
@@ -146,6 +150,7 @@ impl Listeners {
 			&& long_press.is_empty()
 			&& double_tap.is_empty()
 			&& text_click.is_none()
+			&& text_long_press.is_none()
 			&& list.is_none()
 			&& mouse_down.is_empty()
 			&& mouse_move.is_empty()

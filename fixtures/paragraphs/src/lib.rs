@@ -1,10 +1,14 @@
 //! Exercises `StyledText` and `InteractiveText` inside a scrollable page: clickable links and
 //! mentions in clickable cards, wrapped/RTL text, inline images, text selection, inline elements,
-//! and `line_clamp` truncation.
+//! a mention that a long press presses, a link that holds an element, and `line_clamp`
+//! truncation.
 
 use std::ops::Range;
 
-use gpui::android::{InlineElement, InlineImage, SafeAreaElement, StyledTextExt, TextWithElements};
+use gpui::android::{
+	InlineElement, InlineImage, InteractiveTextExt, SafeAreaElement, StyledTextExt,
+	TextWithElements,
+};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, HighlightStyle, InteractiveText, Result, SharedString, Stateful,
@@ -30,6 +34,7 @@ const HEBREW: &str = "\u{5e7}\u{5d9}\u{5e9}\u{5d5}\u{5e8} \u{5d5}\u{5e2}\u{5d5}\
 const QUOTE: &str = "Hold a word\nto copy it";
 const LIKE: &str = "Tap the button\nto :like: this";
 const CUT: &str = "Only one line\nshows, not :new:";
+const SHARED: &str = "@bo shared :new: posts";
 
 /// The app's one screen.
 #[derive(Debug)]
@@ -87,6 +92,35 @@ impl Paragraphs {
 			.child("Like");
 		StyledText::new(LIKE)
 			.with_inline_elements([(18..24, InlineElement::new(button, size(px(56.), px(28.))))])
+	}
+
+	fn shared(cx: &Context<Self>) -> TextWithElements {
+		let paragraphs = cx.entity();
+		let clicked = move |index: usize, _: &mut Window, cx: &mut App| {
+			paragraphs.update(cx, |paragraphs, cx| {
+				paragraphs
+					.clicked
+					.push(["Bo", "New", "Posts"][index].into());
+				cx.notify();
+			});
+		};
+		let paragraphs = cx.entity();
+		let held = move |_, _: &mut Window, cx: &mut App| {
+			paragraphs.update(cx, |paragraphs, cx| {
+				paragraphs.clicked.push("Bo held".into());
+				cx.notify();
+			});
+		};
+		let badge = div().size_full().bg(rgb(0xe0_e0e0)).child("new");
+		#[expect(
+			clippy::single_range_in_vec_init,
+			reason = "`on_long_press` takes a list of ranges, and the mention is the one"
+		)]
+		let mention = vec![0..3];
+		InteractiveText::new("shared", StyledText::new(SHARED))
+			.on_click(vec![0..3, 11..16, 17..SHARED.len()], clicked)
+			.on_long_press(mention, held)
+			.with_inline_elements([(11..16, InlineElement::new(badge, size(px(40.), px(20.))))])
 	}
 }
 
@@ -171,6 +205,7 @@ impl Render for Paragraphs {
 							.child(StyledText::new(QUOTE).selectable()),
 					)
 					.child(div().flex().flex_none().child(Self::like(cx)))
+					.child(div().flex().flex_none().child(Self::shared(cx)))
 					.child(div().flex().flex_none().line_clamp(1).child(cut()))
 					.child(div().flex_none().h(px(1200.))),
 			)

@@ -31,7 +31,7 @@ use crate::android::{
 	Timing, ViewRender,
 };
 use crate::element::{ElementKind, NodeElement, PaintCanvas, RenderRows, RowCount, index};
-use crate::elements::{SvgSource, TextClicks};
+use crate::elements::{PressedRanges, SvgSource, TextPresses};
 use crate::event_targets::{EventTarget, EventTargets};
 use crate::listeners::Listeners;
 use crate::node_props::NodeProps;
@@ -1065,11 +1065,12 @@ impl Commit<'_> {
 				}
 			}
 			NodeElement::Text(styled) => {
-				self.reconcile_text(existing, None, styled, None, text, around)
+				let presses = TextPresses::default();
+				self.reconcile_text(existing, None, styled, presses, text, around)
 			}
 			NodeElement::InteractiveText(interactive) => {
-				let (element_id, styled, clicks) = interactive.into_parts();
-				self.reconcile_text(existing, Some(element_id), styled, clicks, text, around)
+				let (element_id, styled, presses) = interactive.into_parts();
+				self.reconcile_text(existing, Some(element_id), styled, presses, text, around)
 			}
 			NodeElement::LiveText(live) => self.reconcile_live_text(existing, live, text, around),
 			NodeElement::List {
@@ -1142,21 +1143,23 @@ impl Commit<'_> {
 	}
 
 	/// Does what [`reconcile`](Self::reconcile) does for a text, which holds no live text, and is
-	/// the target of the taps on its ranges if `clicks` gives it any.
+	/// the target of the taps and long presses on its ranges if `presses` gives it any.
 	fn reconcile_text<'update>(
 		&mut self, existing: Option<NodeId>, element_id: Option<ElementId>, styled: StyledText,
-		clicks: Option<TextClicks>, text: Cow<'update, InheritedText>, mut around: Around<'update>,
+		presses: TextPresses, text: Cow<'update, InheritedText>, mut around: Around<'update>,
 	) -> Made<'update> {
-		let (ranges, listener) = match clicks {
-			Some(TextClicks { ranges, listener }) => (ranges, Some(listener)),
-			None => (Vec::new(), None),
-		};
-		let props = self.text_props(styled, &ranges, &text);
+		let props = self.text_props(styled, &presses, &text);
 		let id = self.node(existing, NodeKind::Text, element_id, props);
-		if let Some(listener) = listener {
+		let TextPresses {
+			clicks,
+			long_presses,
+		} = presses;
+		if clicks.is_some() || long_presses.is_some() {
+			let listener = |pressed: Option<PressedRanges>| pressed.map(|pressed| pressed.listener);
 			let target = EventTarget {
 				listeners: Listeners {
-					text_click: Some(listener),
+					text_click: listener(clicks),
+					text_long_press: listener(long_presses),
 					..Listeners::default()
 				},
 				clickable: false,
@@ -1183,7 +1186,7 @@ impl Commit<'_> {
 	) -> Made<'update> {
 		let (binding, shown) = TextBinding::new(live, self.cx);
 		let props = self
-			.text_props(StyledText::new(shown.text), &[], &text)
+			.text_props(StyledText::new(shown.text), &TextPresses::default(), &text)
 			.with_accessibility_label(shown.accessibility_label);
 		let id = self.node(existing, NodeKind::Text, None, props);
 		Made {
@@ -1195,16 +1198,16 @@ impl Commit<'_> {
 		}
 	}
 
-	/// The props of a text node that shows `styled`, whose `clickable` ranges are tapped, in what
+	/// The props of a text node that shows `styled`, whose ranges `presses` presses, in what
 	/// `text` has it inherit.
 	fn text_props(
-		&self, styled: StyledText, clickable: &[Range<usize>], text: &InheritedText,
+		&self, styled: StyledText, presses: &TextPresses, text: &InheritedText,
 	) -> NodeProps {
 		let mut transitions = Vec::new();
 		let mut bindings = Vec::new();
 		text.move_node(NodeKind::Text, &mut transitions, &mut bindings);
 		self.default_props
-			.with_text(styled, clickable, &text.style)
+			.with_text(styled, presses, &text.style)
 			.with_transitions(&transitions)
 			.with_bindings(bindings)
 	}

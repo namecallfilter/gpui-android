@@ -933,6 +933,27 @@ impl App {
 		.expect("a host has views to tap only once the app has opened its window");
 	}
 
+	/// Runs the long press listener of the text `node` for a long press on its range `range`, the
+	/// index of the range among those the text was given.
+	///
+	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
+	/// was last rendered.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for it there, which is a bug in the host: it reports long
+	/// presses on the ranges only of the texts it was given ranges of.
+	pub(crate) fn text_long_press(
+		&mut self, window: WindowId, node: NodeId, range: usize, shown: Option<&EventTargets>,
+	) {
+		self.with_presentation(window, |presentation, cx| {
+			let (window, rendered) = presentation.window_and_event_targets();
+			let listener = shown.unwrap_or(rendered).text_long_pressed(node);
+			listener.call(&range, window, cx);
+		})
+		.expect("a host has views to press only once the app has opened its window");
+	}
+
 	/// Runs the refresh listener of the list `node`, which the user pulled to refresh it, and records
 	/// that the app handled the pull, which the next batch answers.
 	///

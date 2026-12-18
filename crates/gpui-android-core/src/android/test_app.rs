@@ -271,6 +271,26 @@ impl TestApp {
 		});
 	}
 
+	/// Long presses the range `range`, by its index among the text's long-pressable ranges, of the
+	/// text `node`, as the host has it, which is as the last batch reported applied left it.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, or the text has no long-pressable ranges in the last batch
+	/// reported applied.
+	pub fn long_press_text(&mut self, node: NodeId, range: u32) {
+		let attached = self
+			.attached
+			.last()
+			.expect("a long press is on a view of the host that is attached");
+		self.send(HostEvent::TextLongPress {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+			range,
+		});
+	}
+
 	/// Pulls the list `node` far enough down to refresh it and lets go, as the host has it, which
 	/// is as the last batch reported applied left it.
 	///
@@ -1032,6 +1052,7 @@ impl TestApp {
 			| HostEvent::LongPress { .. }
 			| HostEvent::DoubleTap { .. }
 			| HostEvent::TextClick { .. }
+			| HostEvent::TextLongPress { .. }
 			| HostEvent::ListRefresh { .. }
 			| HostEvent::ListReorder { .. }
 			| HostEvent::OutsideClick { .. }

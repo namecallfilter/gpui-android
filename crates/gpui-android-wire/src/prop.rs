@@ -447,7 +447,8 @@ props! {
 	/// services make out what the input is for themselves.
 	AutofillHints = 233 => &'text str = "",
 	/// The parts of a text node's text that a host reports taps on, each by its place in this
-	/// list. A touch that comes down on none of them is left to the views around the node.
+	/// list. A touch that comes down on none of them, nor on one of the node's `LongPressRanges`,
+	/// is left to the views around the node.
 	ClickableRanges = 234 => TextRanges<'text> = TextRanges::NONE,
 	/// Whether a long press on a text node's text selects the word under the finger, with a handle
 	/// at each end of the selection that moves it and a menu that copies or shares it.
@@ -465,6 +466,10 @@ props! {
 	/// it. The node is not drawn while the text does not show the image, as where a line clamp or
 	/// an ellipsis cuts the text before it.
 	InlineAt = 238 => Option<u32> = None,
+	/// The parts of a text node's text that a host reports long presses on, each by its place in
+	/// this list: a finger that stays down on one for Android's long press timeout. The press makes
+	/// no tap of the node's `ClickableRanges`, and a selectable text selects no word under it.
+	LongPressRanges = 239 => TextRanges<'text> = TextRanges::NONE,
 	/// What a developer knows the node by: the type of the view whose render made it and its
 	/// element's id, which an Android host shows in Android Studio's Layout Inspector. It is laid
 	/// out and drawn as nothing, so a node that has only this has no view of its own. An empty one is

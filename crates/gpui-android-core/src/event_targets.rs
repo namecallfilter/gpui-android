@@ -137,6 +137,22 @@ impl EventTargets {
 			.expect("the host reported a tap on a range of a text that had no listener for it then")
 	}
 
+	/// The long press listener of the text `node`, which the host reported a long press on a range
+	/// of.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for one. A host reports a long press on a range only of the
+	/// texts it was given ranges of, so that is a bug in the host.
+	pub(crate) fn text_long_pressed(&self, node: NodeId) -> &ElementListener<usize> {
+		self.0
+			.get(&node)
+			.and_then(|entry| entry.target.listeners.text_long_press.as_ref())
+			.expect(
+				"the host reported a long press on a range of a text that had no listener for it then",
+			)
+	}
+
 	/// The refresh listener of the list `node`, which the host reported a pull of.
 	///
 	/// # Panics
