@@ -21,9 +21,7 @@ RUST_SKIP_RE = re.compile(
     r"|\.github/scripts/(?:test_)?droidsim\.py"
     r"|\.github/scripts/(?:test_)?upstream_gpui_watch\.py"
     r"|\.github/workflows/upstream-gpui-watch\.yml"
-    r"|\.github/scripts/merge_queue\.py"
-    r"|\.github/scripts/test_merge_queue\.py"
-    r"|\.github/workflows/merge-queue\.yml"
+    r"|\.github/scripts/test_changed_checks\.py"
     r")$"
 )
 
@@ -41,30 +39,15 @@ HOST_SKIP_RE = re.compile(
     r"|\.github/scripts/(?:test_)?droidsim\.py"
     r"|\.github/scripts/(?:test_)?upstream_gpui_watch\.py"
     r"|\.github/workflows/upstream-gpui-watch\.yml"
-    r"|\.github/scripts/merge_queue\.py"
-    r"|\.github/scripts/test_merge_queue\.py"
-    r"|\.github/workflows/merge-queue\.yml"
+    r"|\.github/scripts/test_changed_checks\.py"
     r")$"
 )
 
-QUEUE_TEST_RE = re.compile(
+SCRIPT_TEST_RE = re.compile(
     r"^(?:"
-    r"\.github/scripts/changed_checks\.py"
-    r"|\.github/scripts/merge_queue\.py"
-    r"|\.github/scripts/test_merge_queue\.py"
-    r"|\.github/scripts/(?:test_)?(?:droidsim|publish_crates|upstream_gpui_watch)\.py"
+    r"\.github/scripts/(?:test_)?(?:changed_checks|droidsim|publish_crates|upstream_gpui_watch)\.py"
     r"|scripts/upstream-diff\.sh"
-    r"|\.github/workflows/merge-queue\.yml"
     r"|\.github/workflows/ci\.yml"
-    r")$"
-)
-
-CI_SENSITIVE_RE = re.compile(
-    r"^(?:"
-    r"\.github/workflows/ci\.yml"
-    r"|\.github/scripts/rust-checks\.sh"
-    r"|\.github/scripts/host-checks\.sh"
-    r"|\.github/scripts/changed_checks\.py"
     r")$"
 )
 
@@ -80,8 +63,7 @@ FIXTURE_SOURCE_RE = re.compile(r"^android/fixtures/src/(?:main|androidTest|(?:an
 class CheckPlan:
     run_rust: bool
     run_host: bool
-    run_queue_tests: bool
-    affects_ci: bool
+    run_script_tests: bool
 
 
 def classify_paths(paths: Iterable[str]) -> CheckPlan:
@@ -90,14 +72,12 @@ def classify_paths(paths: Iterable[str]) -> CheckPlan:
         return CheckPlan(
             run_rust=False,
             run_host=False,
-            run_queue_tests=False,
-            affects_ci=False,
+            run_script_tests=False,
         )
     return CheckPlan(
         run_rust=any(not RUST_SKIP_RE.match(p) for p in cleaned),
         run_host=any(not HOST_SKIP_RE.match(p) for p in cleaned),
-        run_queue_tests=any(QUEUE_TEST_RE.match(p) for p in cleaned),
-        affects_ci=any(CI_SENSITIVE_RE.match(p) for p in cleaned),
+        run_script_tests=any(SCRIPT_TEST_RE.match(p) for p in cleaned),
     )
 
 
@@ -162,8 +142,7 @@ def main(argv: list[str] | None = None) -> int:
         plan = CheckPlan(
             run_rust=True,
             run_host=True,
-            run_queue_tests=True,
-            affects_ci=False,
+            run_script_tests=True,
         )
         fixture_lint = [":fixtures:lintDebug"]
     else:
@@ -174,8 +153,7 @@ def main(argv: list[str] | None = None) -> int:
     lines = [
         f"run_rust={_format_bool(plan.run_rust)}",
         f"run_host={_format_bool(plan.run_host)}",
-        f"run_queue_tests={_format_bool(plan.run_queue_tests)}",
-        f"affects_ci={_format_bool(plan.affects_ci)}",
+        f"run_script_tests={_format_bool(plan.run_script_tests)}",
         f"fixture_lint={' '.join(fixture_lint)}",
     ]
 

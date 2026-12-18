@@ -2,8 +2,6 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: [master]
   workflow_dispatch:
     inputs:
       android:
@@ -37,6 +35,8 @@ jobs:
       # Step-level skip keeps the required `rust` check green on docs/Android-only PRs instead of leaving it pending.
       - id: changes
         run: python3 .github/scripts/changed_checks.py --event "${{ github.event_name }}"
+      - if: steps.changes.outputs.run_script_tests == 'true'
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
       - if: steps.changes.outputs.run_rust == 'true'
         run: rustup toolchain install stable --profile minimal --component clippy --no-self-update --target aarch64-linux-android --target wasm32-unknown-unknown
       - if: steps.changes.outputs.run_rust == 'true'
@@ -44,8 +44,6 @@ jobs:
       - if: steps.changes.outputs.run_rust == 'true'
         uses: Swatinem/rust-cache@v2
         with:
-          # The key otherwise has the job's name, and the merge queue's job never finds this one's copy.
-          shared-key: rust-checks
           # A copy saved by every pull request fills the repository's 10 GB of caches, and GitHub
           # then drops the ones read least recently: the nightly job's. A pull request reads
           # master's.
@@ -59,7 +57,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2
-      # Step-level skip keeps the `host` check green on docs/Rust-only PRs for the merge queue.
+      # Step-level skip keeps the required `host` check green on docs/Rust-only PRs instead of leaving it pending.
       - id: changes
         run: python3 .github/scripts/changed_checks.py --event "${{ github.event_name }}"
       # Maven Central answers 429 to a runner that downloads every dependency in every run. A run
@@ -101,17 +99,6 @@ jobs:
         with:
           path: ~/.gradle/caches/build-cache-1
           key: ${{ steps.gradle-build.outputs.cache-primary-key }}
-
-  queue-tests:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 2
-      - id: changes
-        run: python3 .github/scripts/changed_checks.py --event "${{ github.event_name }}"
-      - if: steps.changes.outputs.run_queue_tests == 'true'
-        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
 
   # `gh workflow run ci.yml --ref <branch> -f android=true` runs it for a branch.
   android:
