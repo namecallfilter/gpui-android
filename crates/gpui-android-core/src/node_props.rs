@@ -1637,11 +1637,7 @@ impl TextProps {
 					Some(((range, image), location)) if range.start <= from => {
 						if range.start == from {
 							lowered.push(&wire::TextRun {
-								image: Some(wire::InlineImage {
-									source: location.uri(),
-									width: image.size.width.into(),
-									height: image.size.height.into(),
-								}),
+								image: Some(image.to_wire(location.uri())),
 								..wire::TextRun::new(units(range.start), units(range.end))
 							});
 						}

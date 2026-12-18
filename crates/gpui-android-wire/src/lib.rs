@@ -43,7 +43,7 @@
 //! string      = len:u32 utf8:u8*
 //! runs        = count:u32 run*
 //! run         = start:u32 end:u32 option*   one option for each other field of a `TextRun`
-//! image       = source:string width:f32 height:f32   the value of a run's `image`
+//! image       = source:string width:option height:f32 font_scaled:bool background:option overlay:bool   the value of a run's `image`
 //! shadows     = count:u32 shadow*
 //! shadow      = color:u32 x:f32 y:f32 blur:f32 spread:f32
 //! gradient    = kind:u8 angle:f32 center_x:f32 center_y:f32 radius:f32 start:f32 color:u32 end:f32 color:u32

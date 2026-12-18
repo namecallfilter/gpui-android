@@ -1,14 +1,22 @@
 use std::ops::Range;
 
+use gpui_android_wire as wire;
+
 use super::{InlineElement, TextWithElements};
 use crate::element::seal::Sealed;
-use crate::{ImageSource, Pixels, SharedUri, Size, StyledText};
+use crate::node_props::rgba;
+use crate::{Hsla, ImageSource, Pixels, SharedUri, Size, StyledText};
 
 /// An image that a text shows in the place of a part of it, as a chat app shows an emote.
 #[derive(Debug, Clone, PartialEq)]
 pub struct InlineImage {
 	pub(crate) source: ImageSource,
-	pub(crate) size: Size<Pixels>,
+	/// `None` for the width that the loaded image's ratio gives it at its height.
+	width: Option<Pixels>,
+	height: Pixels,
+	font_scaled: bool,
+	background: Option<Hsla>,
+	overlay: bool,
 }
 
 impl InlineImage {
@@ -20,24 +28,84 @@ impl InlineImage {
 	/// Panics if a side of `size` is negative or not finite.
 	#[must_use]
 	pub fn new(source: impl Into<ImageSource>, size: Size<Pixels>) -> Self {
-		let drawable = |side: Pixels| f32::from(side).is_finite() && side >= Pixels::ZERO;
 		assert!(
 			drawable(size.width) && drawable(size.height),
 			"invalid inline image size {size:?}"
 		);
 		Self {
-			source: source.into(),
-			size,
+			width: Some(size.width),
+			..Self::with_height(source, size.height)
 		}
+	}
+
+	/// An image that is loaded from `source` and is `height` high on its line, and as wide as the
+	/// ratio of the loaded image makes it there, as a chat app shows emotes of many widths. It
+	/// takes no room until it is loaded, and then its text is laid out again.
+	///
+	/// # Panics
+	///
+	/// Panics if `height` is negative or not finite.
+	#[must_use]
+	pub fn with_height(source: impl Into<ImageSource>, height: Pixels) -> Self {
+		assert!(drawable(height), "invalid inline image height {height:?}");
+		Self {
+			source: source.into(),
+			width: None,
+			height,
+			font_scaled: false,
+			background: None,
+			overlay: false,
+		}
+	}
+
+	/// Has the size of the image follow the system font scale as the size of a text does, which
+	/// makes it a size in Android's scaled pixels, as an `sp` placeholder of Compose's
+	/// `InlineTextContent` is.
+	#[must_use]
+	pub fn scale_with_font(mut self) -> Self {
+		self.font_scaled = true;
+		self
+	}
+
+	/// Draws `color` behind the image, over all of its size, as a chat app draws a badge on its
+	/// color.
+	#[must_use]
+	pub fn background(mut self, color: impl Into<Hsla>) -> Self {
+		self.background = Some(color.into());
+		self
+	}
+
+	/// Draws the image over the inline image that its range follows, with their middles
+	/// together, and has it take no room on its line, as a chat app draws a zero-width emote over
+	/// the emote before it. Overlays that follow each other are drawn over the same image, the
+	/// last on top. An overlay whose range does not start where another inline image's ends takes
+	/// its room as an image that is not one does.
+	#[must_use]
+	pub fn overlay(mut self) -> Self {
+		self.overlay = true;
+		self
 	}
 
 	/// An image that draws nothing and takes `size` on its line.
 	pub(crate) fn placeholder(size: Size<Pixels>) -> Self {
-		Self {
-			source: SharedUri::default().into(),
-			size,
+		Self::new(SharedUri::default(), size)
+	}
+
+	/// The image as a run sends it, loaded from `source`.
+	pub(crate) fn to_wire<'source>(&self, source: &'source str) -> wire::InlineImage<'source> {
+		wire::InlineImage {
+			source,
+			width: self.width.map(f32::from),
+			height: self.height.into(),
+			font_scaled: self.font_scaled,
+			background: self.background.map(rgba),
+			overlay: self.overlay,
 		}
 	}
+}
+
+fn drawable(side: Pixels) -> bool {
+	f32::from(side).is_finite() && side >= Pixels::ZERO
 }
 
 /// What this engine adds to [`StyledText`].
@@ -60,15 +128,19 @@ pub trait StyledTextExt: Sealed {
 	///
 	/// An image takes the place of all of its range as one piece, which a line neither breaks nor
 	/// cuts with its ellipsis. A run or a highlight that covers a part of the range styles only the
-	/// text around it: the image is drawn with no color, background, underline or strikethrough.
-	/// The text of the range is what an accessibility service reads in the image's place.
+	/// text around it: the image is drawn with no color, background, underline or strikethrough
+	/// but its own. The text of the range is what an accessibility service reads in the image's
+	/// place.
 	///
 	/// The image is as wide and as high on its line as its size, in pixels that do not follow the
-	/// system font scale. It is drawn as large as fits in that size, keeping its ratio, with its
-	/// middle at the middle of the line. A line is as high as the highest image on it where that
-	/// is higher than its line height, and its text stays in its middle. The text is laid out
-	/// before any image is loaded, so loading one changes nothing but what is drawn: nothing is
-	/// drawn in an image's place until its image is loaded, and nothing if it cannot be.
+	/// system font scale unless it [scales with the font](InlineImage::scale_with_font). It is
+	/// drawn as large as fits in that size, keeping its ratio, with its middle at the middle of
+	/// the line. A line is as high as the highest image on it where that is higher than its line
+	/// height, and its text stays in its middle. The text is laid out before any image is loaded,
+	/// so loading one changes nothing but what is drawn, unless the image is
+	/// [as wide as its ratio makes it](InlineImage::with_height): nothing is drawn in an image's
+	/// place until its image is loaded, and nothing if it cannot be. An SVG image is drawn at the
+	/// size it takes on its line.
 	///
 	/// # Panics
 	///

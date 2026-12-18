@@ -1,6 +1,8 @@
 //! Text in each of the styles an app can give it or a part of it, texts with images in the place
 //! of parts of them, and texts that a button gives another style, other words, no words, other
-//! parts or other images. Last, a line of more words than fit across a phone is in the middle of the screen.
+//! parts or other images. Then a line of more words than fit across a phone is in the middle of the screen,
+//! and last texts with images that are as wide as their ratio makes them, follow the font scale, have a
+//! background or are drawn over the image before them.
 
 use std::ops::Range;
 use std::path::Path;
@@ -31,6 +33,7 @@ const CUT: &str = ":red: Each bold child held each kind old lord and told all wh
 const RED: &str = "file:///android_asset/red.png";
 const GREEN: &str = "file:///android_asset/green.png";
 const BLUE: &str = "file:///android_asset/blue.png";
+const WIDE_SVG: &str = "file:///android_asset/wide.svg";
 
 #[gpui::android::main]
 fn main() {
@@ -77,6 +80,7 @@ impl Render for Text {
 			.children(spaced_labels())
 			.child(div().child(if self.restyled { "" } else { "Emptied" }))
 			.child(overhanging())
+			.children(drawn_images())
 	}
 }
 
@@ -243,6 +247,24 @@ fn inline_images() -> [Div; 9] {
 			(10..16, wide),
 		])),
 		as_wide_as_it_is().child(with_images("No :red: room", [(3..8, no_size)])),
+	]
+}
+
+fn drawn_images() -> [Div; 4] {
+	let natural = InlineImage::with_height(SharedUri::from(WIDE_SVG), px(16.));
+	let badge = InlineImage::new(SharedUri::from(RED), size(px(32.), px(16.))).background(yellow());
+	let overlay = InlineImage::new(SharedUri::from(GREEN), size(px(8.), px(8.))).overlay();
+	[
+		as_wide_as_it_is().child(with_images("Hi :wide: there", [(3..9, natural)])),
+		as_wide_as_it_is().child(with_images("Hi :red: there", [(
+			3..8,
+			image(RED, 16.).scale_with_font(),
+		)])),
+		as_wide_as_it_is().child(with_images("Hi :badge: there", [(3..10, badge)])),
+		as_wide_as_it_is().child(with_images(":blue::zw: after", [
+			(0..6, image(BLUE, 16.)),
+			(6..10, overlay),
+		])),
 	]
 }
 
