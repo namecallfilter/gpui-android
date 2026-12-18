@@ -1,10 +1,5 @@
 import com.android.build.api.variant.HostTestBuilder
-import groovy.json.JsonSlurper
-import io.github.namecallfilter.gpui.gradle.CargoNdk
-import java.io.ByteArrayOutputStream
-import javax.inject.Inject
-import org.gradle.process.ExecOperations
-import org.gradle.work.DisableCachingByDefault
+import io.github.namecallfilter.gpui.gradle.GpuiExtension
 
 plugins {
 	id("com.android.application")
@@ -49,6 +44,13 @@ android {
 					in white -> "@style/LightBars"
 					"environment", "gallery", "scaffold" -> "@style/LightBarsByDay"
 					else -> "@android:style/Theme.DeviceDefault.NoActionBar"
+				}
+				// The prefix keeps the packages and libraries apart from those of the apps in `examples/`, which build
+				// into the same Cargo target directory.
+				manifestPlaceholders["library"] = "fixture_$example"
+				configure<GpuiExtension> {
+					cargoPackage = "fixture_$example"
+					wasm = example == "wasm"
 				}
 			}
 		}
@@ -120,62 +122,12 @@ androidComponents {
 			lintDebug.configure { dependsOn("lint$variantName") }
 			compileDebugAndroidTestKotlin.configure { dependsOn("compile${variantName}AndroidTestKotlin") }
 		}
-		// The prefix keeps the packages and libraries apart from those of the apps in `examples/`, which build into the
-		// same Cargo target directory.
-		val fixture = "fixture_${variant.flavorName}"
-		if (variant.flavorName == "wasm") {
-			// The wasm example's library is gpui-android-wasm's, which runs the example built for wasm32 from its assets.
-			variant.manifestPlaceholders.put("library", "gpui_android_wasm")
-			tasks.named<CargoNdk>("cargo$variantName") { cargoPackage = "gpui-android-wasm" }
-			val module = tasks.register<CargoWasm>("cargoWasm$variantName") {
-				cargoPackage = fixture
-				workingDir = layout.projectDirectory
-			}
-			variant.sources.assets?.addGeneratedSourceDirectory(module, CargoWasm::assets)
-		} else {
-			variant.manifestPlaceholders.put("library", fixture)
-			tasks.named<CargoNdk>("cargo$variantName") { cargoPackage = fixture }
-		}
 	}
 }
 
-/** Builds a Cargo package's `cdylib` for `wasm32-unknown-unknown` into [assets], as `<package>.wasm`. */
-@DisableCachingByDefault(because = "Cargo decides what is out of date")
-abstract class CargoWasm : DefaultTask() {
-	@get:Input
-	abstract val cargoPackage: Property<String>
-
-	@get:Internal
-	abstract val workingDir: DirectoryProperty
-
-	@get:OutputDirectory
-	abstract val assets: DirectoryProperty
-
-	@get:Inject
-	abstract val exec: ExecOperations
-
-	init {
-		outputs.upToDateWhen { false }
-	}
-
-	@TaskAction
-	fun build() {
-		val messages = ByteArrayOutputStream()
-		// Interpreted, a debug build of the engine takes seconds to render a screen.
-		exec.exec {
-			workingDir = this@CargoWasm.workingDir.get().asFile
-			commandLine("cargo", "build", "--package", cargoPackage.get(), "--target", "wasm32-unknown-unknown", "--release", "--message-format=json-render-diagnostics")
-			standardOutput = messages
-		}
-		// Cargo names the files it built in the messages that it writes as JSON, one a line.
-		val module = messages.toString().lineSequence()
-			.filter { it.startsWith("{") }
-			.map { JsonSlurper().parseText(it) as Map<*, *> }
-			.filter { it["reason"] == "compiler-artifact" && (it["target"] as Map<*, *>)["name"] == cargoPackage.get() }
-			.flatMap { it["filenames"] as List<*> }
-			.map { File(it as String) }
-			.single { it.extension == "wasm" }
-		val asset = assets.get().asFile.apply { deleteRecursively() }.resolve(module.name)
-		module.copyTo(asset)
+// The library that runs the wasm example is this checkout's.
+configurations.configureEach {
+	resolutionStrategy.dependencySubstitution {
+		substitute(module("io.github.namecallfilter.gpui:wasm")).using(project(":wasm"))
 	}
 }

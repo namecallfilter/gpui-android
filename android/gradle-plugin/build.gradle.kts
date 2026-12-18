@@ -37,6 +37,13 @@ dependencies {
 	testImplementation("junit:junit:4.13.2")
 }
 
+// The plugin adds the WASM mode library of its own version to an app.
+tasks.processResources {
+	val version = project.version.toString()
+	inputs.property("version", version)
+	filesMatching("**/version.txt") { expand("version" to version) }
+}
+
 tasks.test {
 	// A failed build's message has its output, which CI keeps only in its log.
 	testLogging.exceptionFormat = TestExceptionFormat.FULL

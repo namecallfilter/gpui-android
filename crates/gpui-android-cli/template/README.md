@@ -16,6 +16,15 @@ cargo test                               # runs the app's headless tests
 ./gradlew connectedDebugAndroidTest      # runs the app's device tests on the connected device
 ```
 
+In WASM mode, a debug build runs the app built for `wasm32-unknown-unknown` (`rustup target add wasm32-unknown-unknown`)
+in an interpreter, and `gpui-android dev` builds the app on each change and loads the build into it while it runs.
+`-Pgpui.wasm=true`, or `wasm = true` in the `gpui` block of `app/build.gradle.kts`, turns it on:
+
+```sh
+./gradlew installDebug -Pgpui.wasm=true
+cargo run --manifest-path {{gpui}}/Cargo.toml -p gpui-android-cli -- dev
+```
+
 The count and the button have test tags, which the headless tests in `src/lib.rs` find them by. The device tests in
 `app/src/androidTest` find the same elements by the resource names of their accessibility nodes, with UI Automator's
 `By.res("add-one")`, or by their views' tags.

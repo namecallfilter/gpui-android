@@ -93,6 +93,11 @@ First-party plugins (`gpui-android-video` / `io.github.namecallfilter.gpui:video
 `io.github.namecallfilter.gpui:webview`) are published under the same version. The Rust crates and the Android host
 must come from the same release so their wire protocol versions match.
 
+To load each new build into the running app, install a debug build in [WASM mode](crates/gpui-android-wasm/src/lib.rs)
+with `./gradlew installDebug -Pgpui.wasm=true` (or `wasm = true` in the `gpui` block), and run `gpui-android dev`. The
+plugin then builds the app for `wasm32-unknown-unknown` (`rustup target add wasm32-unknown-unknown`) and packages it
+with the interpreter from `io.github.namecallfilter.gpui:wasm`. Release builds stay native.
+
 ### Scaffold from a local checkout
 
 To try gpui-android from a local clone, scaffold and install a counter app from the repository root:

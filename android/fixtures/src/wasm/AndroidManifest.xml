@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 	<!-- The app registers the method and the stream that its module calls as it starts. -->
-	<application android:name="io.github.namecallfilter.gpui.examples.WasmApp">
-		<meta-data
-			android:name="io.github.namecallfilter.gpui.wasm"
-			android:value="fixture_wasm.wasm" />
-	</application>
+	<application android:name="io.github.namecallfilter.gpui.examples.WasmApp" />
 </manifest>

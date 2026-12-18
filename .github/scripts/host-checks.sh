@@ -9,5 +9,6 @@ cd android
 # device tests are otherwise compiled only by a run on an emulator, which no pull request starts.
 # Without the 1600 lines that name each task, the end of the output is what failed.
 # On a pull request, CI names the fixtures to lint. The tests of every fixture are compiled, as a change to the host can
-# break any of them.
-./gradlew :host:lintDebug ${FIXTURE_LINT:-:fixtures:lintDebug} :fixtures:compileDebugAndroidTestKotlin --continue --quiet
+# break any of them. Lint packages the `:wasm` library that the wasm fixture depends on as an AAR, with a Rust library
+# that it does not read and CI has no cargo-ndk to build, so its Cargo is `true`, which builds nothing.
+CARGO=true ./gradlew :host:lintDebug ${FIXTURE_LINT:-:fixtures:lintDebug} :fixtures:compileDebugAndroidTestKotlin --continue --quiet
