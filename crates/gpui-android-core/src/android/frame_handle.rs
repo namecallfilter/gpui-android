@@ -2,7 +2,7 @@ use std::ops::Add;
 
 use gpui_android_wire::{self as wire, FrameId, FrameQuantity, PropId};
 
-use crate::{App, InteractiveElement, Pixels};
+use crate::{App, InteractiveElement, Interactivity, Pixels};
 
 /// A handle to the frame that the host lays an element out in, which props of other elements take
 /// their lengths from, as CSS's `anchor()` and `anchor-size()` take them from an anchor's box.
@@ -11,19 +11,25 @@ use crate::{App, InteractiveElement, Pixels};
 /// element follows its frame with a length that [`width`](Self::width), [`height`](Self::height)
 /// or [`left`](Self::left) makes, given to [`w_frame`](FrameElement::w_frame),
 /// [`h_frame`](FrameElement::h_frame), [`translate_x_frame`](FrameElement::translate_x_frame),
-/// [`translate_y_frame`](FrameElement::translate_y_frame) or
-/// [`border_gap_length_frame`](FrameElement::border_gap_length_frame).
+/// [`translate_y_frame`](FrameElement::translate_y_frame),
+/// [`translate_x_relative_to`](FrameElement::translate_x_relative_to),
+/// [`translate_y_relative_to`](FrameElement::translate_y_relative_to),
+/// [`border_gap_length_frame`](FrameElement::border_gap_length_frame) or a list's
+/// [`refresh_offset_frame`](super::ListElement::refresh_offset_frame).
 ///
 /// The host gives the prop its length in the layout that first lays out both elements, before it
 /// draws the frame, and again after each layout that moves the frame, as it shows a value that a
 /// render gives the prop: a change moves under the prop's transition. The frame is that of the
 /// element that the handle names: of the elements that track it and are laid out with the prop's,
-/// in the same window, the same overlay or the same row of a list, the last in tree order. A
-/// width or a height follows it only where it can move no frame that a handle names: the element
-/// or one around it is absolutely positioned, and the nearest such element neither is nor holds
-/// one that a handle names. The layout that the width or height then takes is laid out again in
-/// the same frame. So a height follows a frame whose text grows with the system's font scale in
-/// the layout that grows it.
+/// in the same window, the same overlay or the same row of a list, the last in tree order. An
+/// element in a row of a list that no element in the row tracks the handle for takes a width or
+/// a height from the frame that the handle names where the list is laid out, as the host last
+/// laid it out, so a row can follow a header that floats over the list. A width or a height
+/// follows it only where it can move no frame that a handle names: the element or one around it
+/// is absolutely positioned, or the frame is outside its row, and the nearest such element, or
+/// else the row, neither is nor holds one that a handle names. The layout that the width or
+/// height then takes is laid out again in the same frame. So a height follows a frame whose text
+/// grows with the system's font scale in the layout that grows it.
 /// Until it has a length, and while it follows no frame, the prop shows the value that the
 /// element gives it otherwise, which is its default if it gives none.
 ///
@@ -79,6 +85,25 @@ pub trait FrameElement: InteractiveElement {
 	#[must_use]
 	fn translate_y_frame(self, length: FrameLength) -> Self {
 		follow(self, PropId::TranslateY, length)
+	}
+
+	/// Has a fraction of how far right of where it is laid out the element is drawn be of
+	/// `length` rather than of the element's own width, whether
+	/// [`translate_x`](super::StyledExt::translate_x), a transition, an entrance, an exit or a
+	/// [`Bound::translate_x`](super::Bound::translate_x) gives it, as `relative(-1.)`.
+	#[must_use]
+	fn translate_x_relative_to(self, length: FrameLength) -> Self {
+		follow(self, PropId::TranslateXRelativeTo, length)
+	}
+
+	/// Has a fraction of how far down from where it is laid out the element is drawn be of
+	/// `length` rather than of the element's own height, as
+	/// [`translate_x_relative_to`](Self::translate_x_relative_to) has it across. A
+	/// [`Bound::translate_y`](super::Bound::translate_y) to `relative(-1.)` then slides the
+	/// element up by the height of a header that `length` follows, as the header's height changes.
+	#[must_use]
+	fn translate_y_relative_to(self, length: FrameLength) -> Self {
+		follow(self, PropId::TranslateYRelativeTo, length)
 	}
 
 	/// Has how long the [gap](super::StyledExt::border_gap) in the element's border is be
@@ -199,8 +224,14 @@ impl Add<Pixels> for FrameLength {
 }
 
 fn follow<E: InteractiveElement>(mut element: E, prop: PropId, length: FrameLength) -> E {
-	let lengths = &mut element.interactivity().frame_lengths;
+	follow_in(element.interactivity(), prop, length);
+	element
+}
+
+/// Has `prop` of the element whose interactivity is `interactivity` take `length`, in place of
+/// any length it took before.
+pub(crate) fn follow_in(interactivity: &mut Interactivity, prop: PropId, length: FrameLength) {
+	let lengths = &mut interactivity.frame_lengths;
 	lengths.retain(|length| length.prop != prop);
 	lengths.push(length.of(prop));
-	element
 }

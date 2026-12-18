@@ -78,12 +78,6 @@ impl<'text> AnimatedProp<'text> {
 	pub fn prop(self) -> Prop<'text> {
 		self.0
 	}
-
-	/// Writes the prop's id and its value to `out`, as an entry of a
-	/// [`SetProps`](crate::Op::SetProps) op that sets it.
-	pub fn write_entry(self, out: &mut Vec<u8>) {
-		Value::write(&self, out);
-	}
 }
 
 impl Debug for AnimatedProp<'_> {

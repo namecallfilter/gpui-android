@@ -10,7 +10,8 @@ use crate::{AbsoluteLength, DefiniteLength, Hsla, Pixels, Styled};
 /// element that moves far is put in a parent that covers where it goes.
 pub trait StyledExt: Styled {
 	/// Draw the element `x` right of where it is laid out: a length, or a fraction of the
-	/// element's own width, which the host reads on each layout.
+	/// element's own width, which the host reads on each layout, or of the length that
+	/// [`translate_x_relative_to`](super::FrameElement::translate_x_relative_to) gives.
 	#[must_use]
 	fn translate_x(mut self, x: impl Into<DefiniteLength>) -> Self {
 		self.style().translate.x = Some(x.into());
@@ -18,7 +19,8 @@ pub trait StyledExt: Styled {
 	}
 
 	/// Draw the element `y` down from where it is laid out: a length, or a fraction of the
-	/// element's own height, which the host reads on each layout.
+	/// element's own height, which the host reads on each layout, or of the length that
+	/// [`translate_y_relative_to`](super::FrameElement::translate_y_relative_to) gives.
 	#[must_use]
 	fn translate_y(mut self, y: impl Into<DefiniteLength>) -> Self {
 		self.style().translate.y = Some(y.into());

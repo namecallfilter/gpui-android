@@ -230,6 +230,164 @@ fn a_height_in_flow_shows_its_own_and_a_drawn_length_follows_anyway() {
 	)]);
 }
 
+/// `prop` at the height of the frame that [`HEADER`] names.
+fn header_height(prop: PropId) -> FrameLength {
+	FrameLength {
+		prop,
+		frame: HEADER,
+		quantity: FrameQuantity::Height,
+		scale: 1.,
+		offset: 0.,
+	}
+}
+
+#[test]
+fn a_translation_s_fractions_are_of_a_frame_s_length_until_it_stops_following() {
+	let mut tree = under_a_header(true);
+	apply(&mut tree, |writer| {
+		follow(writer, 5, [header_height(PropId::TranslateYRelativeTo)]);
+	});
+	assert_eq!(resolved_measuring(&mut tree, text(10.)), [
+		(4, Prop::Height(Length::Dp(10.))),
+		(5, Prop::TranslateYRelativeTo(Some(10.))),
+	]);
+	apply(&mut tree, |writer| follow(writer, 5, []));
+	assert_eq!(unfollowed(&mut tree), [(
+		5,
+		Prop::TranslateYRelativeTo(None)
+	)]);
+}
+
+/// At 2 pixels to the dp, the header 1, out of flow and as wide as the screen, which tracks
+/// [`HEADER`] and holds the text 2, under it the list 3, which fills the screen and whose
+/// indicator that it refreshes comes down from 8 dp below the header, and the containers 4 and 5,
+/// which show the list's two rows. 4 is as tall as the header, and 5 is 30 dp tall.
+fn list_under_a_header() -> LayoutTree {
+	let mut tree = LayoutTree::new(2.);
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(0), NodeKind::Container);
+		writer.create(NodeId(1), NodeKind::Container);
+		writer.create(NodeId(2), NodeKind::Text);
+		writer.create(NodeId(3), NodeKind::List);
+		set(writer, 1, [
+			Prop::Position(Position::Absolute),
+			Prop::InsetLeft(Length::Dp(0.)),
+			Prop::InsetRight(Length::Dp(0.)),
+			Prop::TrackedFrame(Some(HEADER)),
+		]);
+		set(writer, 2, [Prop::Text("Title")]);
+		children(writer, 1, [2]);
+		set(writer, 3, [
+			Prop::Width(Length::Fraction(1.)),
+			Prop::Height(Length::Fraction(1.)),
+		]);
+		follow(writer, 3, [FrameLength {
+			offset: 8.,
+			..header_height(PropId::ListRefreshOffset)
+		}]);
+		writer.list_splice(NodeId(3), 1, 0, 0, 2);
+		writer.create(NodeId(4), NodeKind::Container);
+		writer.create(NodeId(5), NodeKind::Container);
+		follow(writer, 4, [header_height(PropId::Height)]);
+		set(writer, 5, [Prop::Height(Length::Dp(30.))]);
+		writer.list_rows(NodeId(3), 0, &[NodeId(4), NodeId(5)]);
+		children(writer, 0, [3, 1]);
+		writer.set_root(NodeId(0));
+	});
+	tree
+}
+
+/// Lays out the row that `row` shows in the width of the screen, and resolves its frame lengths.
+fn resolved_row(tree: &mut LayoutTree, row: u32) -> Vec<(u32, Prop<'static>)> {
+	tree.compute_row(NodeId(row), 400., no_text);
+	let mut shown = Vec::new();
+	tree.resolve_frame_lengths(|node, prop| shown.push((node.0, prop)));
+	shown
+}
+
+#[test]
+fn a_row_and_a_list_s_refresh_offset_follow_a_header_over_the_list_as_its_text_grows() {
+	let mut tree = list_under_a_header();
+	// The title takes one line, 20 pixels tall.
+	let shown = resolved_measuring(&mut tree, text(10.));
+	assert_eq!(shown, [
+		(3, Prop::ListRefreshOffset(18.)),
+		(4, Prop::Height(Length::Dp(10.))),
+	]);
+	for &(node, prop) in &shown {
+		tree.show(NodeId(node), prop);
+	}
+	assert_eq!(
+		resolved_row(&mut tree, 4),
+		[],
+		"the row's layout resolves the same length"
+	);
+	assert_eq!(frames(&tree)[0], [0., 0., 400., 20.]);
+	// A larger font scale breaks the title into two lines, and the row follows without being laid
+	// out.
+	tree.measure_again(NodeId(2));
+	assert_eq!(resolved_measuring(&mut tree, text(60.)), [
+		(3, Prop::ListRefreshOffset(28.)),
+		(4, Prop::Height(Length::Dp(20.))),
+	]);
+}
+
+#[test]
+fn a_row_follows_a_frame_that_it_names_before_one_outside_it_and_no_left_edge_outside_it() {
+	let mut tree = list_under_a_header();
+	// 6, in the row 5, tracks the header's id and is 30 dp tall, and 7 is drawn that far down.
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(6), NodeKind::Container);
+		writer.create(NodeId(7), NodeKind::Container);
+		set(writer, 6, [
+			Prop::Height(Length::Dp(30.)),
+			Prop::TrackedFrame(Some(HEADER)),
+		]);
+		follow(writer, 7, [header_height(PropId::TranslateY)]);
+		children(writer, 5, [6, 7]);
+		follow(writer, 4, [header_height(PropId::Height), FrameLength {
+			quantity: FrameQuantity::Left,
+			..header_height(PropId::TranslateX)
+		}]);
+	});
+	assert_eq!(resolved_measuring(&mut tree, text(10.)), [
+		(3, Prop::ListRefreshOffset(18.)),
+		(4, Prop::Height(Length::Dp(10.))),
+	]);
+	assert_eq!(resolved_row(&mut tree, 5), [(
+		7,
+		Prop::TranslateY(DefiniteLength::Dp(30.))
+	)]);
+}
+
+#[test]
+fn a_height_in_a_row_that_holds_a_tracked_frame_shows_its_own_and_a_drawn_length_follows_anyway() {
+	let mut tree = list_under_a_header();
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(6), NodeKind::Container);
+		set(writer, 6, [Prop::TrackedFrame(Some(TAB))]);
+		children(writer, 4, [6]);
+		follow(writer, 4, [
+			header_height(PropId::Height),
+			header_height(PropId::TranslateY),
+		]);
+	});
+	assert_eq!(resolved_measuring(&mut tree, text(10.)), [
+		(3, Prop::ListRefreshOffset(18.)),
+		(4, Prop::TranslateY(DefiniteLength::Dp(10.))),
+	]);
+}
+
+#[test]
+fn a_row_that_the_host_let_go_of_follows_no_frame_outside_it() {
+	let mut tree = list_under_a_header();
+	tree.release_row(NodeId(3), NodeId(4));
+	assert_eq!(resolved_measuring(&mut tree, text(10.)), [(
+		3,
+		Prop::ListRefreshOffset(18.)
+	)]);
+}
+
 /// The width of the frame that `frame` names.
 fn width_of(frame: FrameId) -> FrameLength {
 	FrameLength {

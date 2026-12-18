@@ -2,6 +2,7 @@ use std::ops::Range;
 
 use gpui_android_wire as wire;
 
+use super::FrameLength;
 use crate::element::seal::Sealed;
 use crate::{App, Hsla, ListOffset, Pixels, ScrollStrategy, Window};
 
@@ -86,6 +87,15 @@ pub trait ListElement: Sealed {
 	/// indicator is not drawn above that. The default is zero.
 	#[must_use]
 	fn refresh_offset(self, offset: Pixels) -> Self;
+
+	/// Have the indicator that the list [refreshes](Self::on_refresh) come down from `offset`, as
+	/// [`refresh_offset`](Self::refresh_offset) has it, where `offset` follows a frame, as
+	/// [`FrameHandle`](super::FrameHandle) says: as the height of a header that floats over the
+	/// list grows with the system's font scale, the indicator comes down from lower. Until `offset`
+	/// has a length, and while it follows no frame, the indicator comes down from where
+	/// `refresh_offset` says.
+	#[must_use]
+	fn refresh_offset_frame(self, offset: FrameLength) -> Self;
 
 	/// Have the indicator that the list [refreshes](Self::on_refresh) draw its shape in `color`.
 	/// The default is the on primary container color of the default `gpui::components` theme, in

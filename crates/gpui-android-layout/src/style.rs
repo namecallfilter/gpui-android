@@ -161,6 +161,8 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::BottomLeftRadius(_)
 		| Prop::TranslateX(_)
 		| Prop::TranslateY(_)
+		| Prop::TranslateXRelativeTo(_)
+		| Prop::TranslateYRelativeTo(_)
 		| Prop::ScaleX(_)
 		| Prop::ScaleY(_)
 		| Prop::Rotation(_)

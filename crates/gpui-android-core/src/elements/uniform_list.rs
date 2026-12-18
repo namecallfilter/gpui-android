@@ -9,7 +9,8 @@ use std::rc::Rc;
 use gpui_android_wire as wire;
 
 use crate::android::{
-	ListElement, ListLayout, RefreshEvent, ReorderEvent, UniformListScrollHandleExt,
+	FrameLength, ListElement, ListLayout, RefreshEvent, ReorderEvent, UniformListScrollHandleExt,
+	follow_in,
 };
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement, RenderRows, RowCount, index, row_count};
@@ -248,6 +249,15 @@ impl ListElement for UniformList {
 
 	fn refresh_offset(mut self, offset: Pixels) -> Self {
 		self.layout.refresh_offset = offset;
+		self
+	}
+
+	fn refresh_offset_frame(mut self, offset: FrameLength) -> Self {
+		follow_in(
+			&mut self.interactivity,
+			wire::PropId::ListRefreshOffset,
+			offset,
+		);
 		self
 	}
 

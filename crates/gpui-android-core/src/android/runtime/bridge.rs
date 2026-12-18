@@ -3,8 +3,8 @@ use std::time::Duration;
 
 use gpui_android_layout::{Constraint, Insets, LayoutTree, Size};
 use gpui_android_wire::{
-	AccessibilityAction, AnimatedProp, AttachmentId, Batch, BatchSeq, ClickSource, DefiniteLength,
-	ImageLoad, Length, NodeId, PointerPhase, Prop, PropId, ValueId, WIRE_VERSION,
+	AccessibilityAction, AttachmentId, Batch, BatchSeq, ClickSource, DefiniteLength, ImageLoad,
+	Length, NodeId, PointerPhase, Prop, PropId, ValueId, WIRE_VERSION,
 };
 use jni::errors::{Result, ThrowRuntimeExAndDefault};
 use jni::objects::{
@@ -1407,9 +1407,7 @@ pub fn native_frame_lengths<'local>(
 /// [`native_frame_lengths`] gives it.
 fn write_followed(followed: &mut Vec<u8>, node: NodeId, prop: Prop<'static>) {
 	followed.extend_from_slice(&node.0.to_le_bytes());
-	AnimatedProp::new(prop)
-		.expect("a transition can move each prop that can follow a frame")
-		.write_entry(followed);
+	prop.write_entry(followed);
 }
 
 /// Returns how much of each pixel the SVG `document` covers once it is scaled until it is `width`
