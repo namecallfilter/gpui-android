@@ -105,6 +105,7 @@ pub(crate) struct NodeProps {
 	sticky_headers: wire::RowIndicesBuf,
 	/// The first row of a reorderable list that the user can move and the row past the last.
 	reorderable_rows: wire::RowIndicesBuf,
+	refresh_label: SharedString,
 	/// What a developer knows the node by, which is empty unless the app names its nodes.
 	debug_name: SharedString,
 }
@@ -504,6 +505,7 @@ impl NodeProps {
 			frame_lengths: self.frame_lengths.clone(),
 			sticky_headers: self.sticky_headers.clone(),
 			reorderable_rows: self.reorderable_rows.clone(),
+			refresh_label: self.refresh_label.clone(),
 			debug_name: self.debug_name.clone(),
 		}
 	}
@@ -668,6 +670,7 @@ impl NodeProps {
 		self.list.animated = layout.animated;
 		self.sticky_headers = layout.sticky_headers;
 		self.reorderable_rows = layout.reorderable_items;
+		self.refresh_label = layout.refresh_label;
 		self
 	}
 
@@ -1069,6 +1072,7 @@ impl NodeProps {
 			frame_lengths: self.frame_lengths.clone(),
 			sticky_headers: self.sticky_headers.clone(),
 			reorderable_rows: self.reorderable_rows.clone(),
+			refresh_label: self.refresh_label.clone(),
 			debug_name: self.debug_name.clone(),
 		}
 	}
@@ -1168,6 +1172,7 @@ impl NodeProps {
 			frame_lengths,
 			sticky_headers,
 			reorderable_rows,
+			refresh_label,
 			debug_name,
 		} = self;
 		match id {
@@ -1364,6 +1369,7 @@ impl NodeProps {
 			PropId::ListAnimated => Prop::ListAnimated(list.animated),
 			PropId::ListReorderable => Prop::ListReorderable(list.reorderable),
 			PropId::ListReorderableRows => Prop::ListReorderableRows(reorderable_rows.as_records()),
+			PropId::ListRefreshLabel => Prop::ListRefreshLabel(refresh_label),
 			PropId::ScrollSnapOffsets => Prop::ScrollSnapOffsets(scroll_snap.as_records()),
 		}
 	}
@@ -1457,6 +1463,7 @@ impl Default for NodeProps {
 			frame_lengths: wire::FrameLengthsBuf::default(),
 			sticky_headers: wire::RowIndicesBuf::default(),
 			reorderable_rows: wire::RowIndicesBuf::default(),
+			refresh_label: SharedString::default(),
 			debug_name: SharedString::default(),
 		}
 	}

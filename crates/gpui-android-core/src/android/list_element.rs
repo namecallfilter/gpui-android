@@ -4,7 +4,7 @@ use gpui_android_wire as wire;
 
 use super::FrameLength;
 use crate::element::seal::Sealed;
-use crate::{App, Hsla, ListOffset, Pixels, ScrollStrategy, Window};
+use crate::{App, Hsla, ListOffset, Pixels, ScrollStrategy, SharedString, Window};
 
 /// What this engine adds to [`list`](crate::list) and [`uniform_list`](crate::uniform_list): which
 /// way the list lays its items out, in how many lanes, how long a blank is that the list shows for
@@ -110,6 +110,12 @@ pub trait ListElement: Sealed {
 	/// system's palette, or Material's baseline where the device has none.
 	#[must_use]
 	fn refresh_container_color(self, color: impl Into<Hsla>) -> Self;
+
+	/// Have accessibility services told `label`, wherever their focus is, each time the list starts
+	/// to show that it [refreshes](Self::on_refresh). The default is the host's localized "In
+	/// progress", which services are told of an indeterminate progress indicator.
+	#[must_use]
+	fn refresh_label(self, label: impl Into<SharedString>) -> Self;
 
 	/// Have the items `items`, which are in ascending order, head the sections of the list, which
 	/// each run up to the next. The header of the section that the first item in sight is in
@@ -280,6 +286,7 @@ pub(crate) struct ListLayout {
 	pub(crate) refresh_offset: Pixels,
 	pub(crate) refresh_color: Option<Hsla>,
 	pub(crate) refresh_container_color: Option<Hsla>,
+	pub(crate) refresh_label: SharedString,
 	pub(crate) sticky_headers: wire::RowIndicesBuf,
 	pub(crate) paged: bool,
 	pub(crate) animated: bool,
@@ -341,6 +348,7 @@ impl Default for ListLayout {
 			refresh_offset: Pixels::ZERO,
 			refresh_color: None,
 			refresh_container_color: None,
+			refresh_label: SharedString::default(),
 			sticky_headers: wire::RowIndicesBuf::default(),
 			paged: false,
 			animated: false,

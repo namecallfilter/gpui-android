@@ -638,6 +638,10 @@ props! {
 	/// [`ListReorderable`](Self::ListReorderable) list, lifts the row at once with no long press,
 	/// and presses neither the view nor anything around it. A node in no such row ignores it.
 	DragHandle = 632 => bool = false,
+	/// What accessibility services are told, wherever their focus is, once a list starts to show that
+	/// it refreshes. An empty one is the host's, a localized "In progress". Only a vertical list
+	/// reads it.
+	ListRefreshLabel = 633 => &'text str = "",
 }
 
 pub(crate) const END: u16 = 0;

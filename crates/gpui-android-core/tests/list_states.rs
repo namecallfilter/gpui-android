@@ -638,9 +638,11 @@ const OFFSET: Pixels = px(56.);
 const COLOR: u32 = 0x58_65f2;
 /// The color of the circle of an [`Indicated`] list.
 const CONTAINER_COLOR: u32 = 0x2b_2d31;
+/// What accessibility services are told once an [`Indicated`] list starts to refresh.
+const LABEL: &str = "Bringing new posts";
 
 /// Shows a list of one item, node 1, which shows that it refreshes [`OFFSET`] lower and in
-/// [`COLOR`] on [`CONTAINER_COLOR`] while `indicated`.
+/// [`COLOR`] on [`CONTAINER_COLOR`], with services told [`LABEL`], while `indicated`.
 struct Indicated {
 	state: ListState,
 	indicated: bool,
@@ -653,13 +655,14 @@ impl Render for Indicated {
 			list.refresh_offset(OFFSET)
 				.refresh_color(rgb(COLOR))
 				.refresh_container_color(rgb(CONTAINER_COLOR))
+				.refresh_label(LABEL)
 		});
 		div().child(list)
 	}
 }
 
 #[test]
-fn a_list_tells_the_host_where_and_in_which_colors_it_shows_that_it_refreshes_until_it_does_not() {
+fn a_list_tells_the_host_where_and_how_it_shows_that_it_refreshes_until_it_does_not() {
 	let mut app = TestApp::new();
 	let view = app.update(|cx| {
 		let view = cx.new(|_| Indicated {
@@ -685,11 +688,12 @@ fn a_list_tells_the_host_where_and_in_which_colors_it_shows_that_it_refreshes_un
 	assert_eq!(indicate(true), [[
 		"SetProps { node: NodeId(1), props: [Set(ListRefreshOffset(56.0)), \
 		 Set(ListRefreshColor(Some(Rgba(0x5865f2ff)))), \
-		 Set(ListRefreshContainerColor(Some(Rgba(0x2b2d31ff))))] }"
+		 Set(ListRefreshContainerColor(Some(Rgba(0x2b2d31ff)))), \
+		 Set(ListRefreshLabel(\"Bringing new posts\"))] }"
 	]]);
 	assert_eq!(indicate(false), [[
 		"SetProps { node: NodeId(1), props: [Reset(ListRefreshOffset), Reset(ListRefreshColor), \
-		 Reset(ListRefreshContainerColor)] }"
+		 Reset(ListRefreshContainerColor), Reset(ListRefreshLabel)] }"
 	]]);
 }
 

@@ -18,7 +18,7 @@ use crate::elements::ScrollRequest;
 use crate::listeners::ElementListener;
 use crate::{
 	AnyElement, App, Element, ElementId, Hsla, InteractiveElement, Interactivity, IntoElement,
-	Pixels, StyleRefinement, Styled, Window,
+	Pixels, SharedString, StyleRefinement, Styled, Window,
 };
 
 /// `uniform_list` provides lazy rendering for a set of items that are of uniform height.
@@ -268,6 +268,11 @@ impl ListElement for UniformList {
 
 	fn refresh_container_color(mut self, color: impl Into<Hsla>) -> Self {
 		self.layout.refresh_container_color = Some(color.into());
+		self
+	}
+
+	fn refresh_label(mut self, label: impl Into<SharedString>) -> Self {
+		self.layout.refresh_label = label.into();
 		self
 	}
 

@@ -16,6 +16,7 @@ internal class Refresh {
 	var refreshable = false
 	var refreshing = false
 	private var unanswered = false
+	private var told = false
 
 	val shown get() = refreshing || unanswered
 
@@ -29,6 +30,13 @@ internal class Refresh {
 
 	fun answered() {
 		unanswered = false
+	}
+
+	// Whether the list has started to show that it refreshes since this was last asked.
+	fun started(): Boolean {
+		val starts = shown && !told
+		told = shown
+		return starts
 	}
 }
 
@@ -48,6 +56,8 @@ internal class ListRefresh(private val list: RecyclerView, private val report: (
 	private var crossfading: ValueAnimator? = null
 	private val indicator = LoadingIndicator(side)
 	private val container = Paint(Paint.ANTI_ALIAS_FLAG)
+
+	var label = ""
 
 	val edge: EdgeEffect = object : EdgeEffect(list.context) {
 		override fun onPull(deltaDistance: Float) {
@@ -135,6 +145,17 @@ internal class ListRefresh(private val list: RecyclerView, private val report: (
 			settle(rest)
 		} else if (pulled == 0f) {
 			settle(0f)
+		}
+		announce()
+	}
+
+	// Services hear once that the list starts to refresh, wherever their focus is. Posted, as a list that is not attached
+	// yet announces nothing, and the host sets a list's label after whether it refreshes.
+	private fun announce() {
+		if (!state.started()) return
+		list.post {
+			@Suppress("DEPRECATION") // Its replacements describe a view, which services speak of only while their focus is on it.
+			list.announceForAccessibility(label.ifEmpty { list.resources.getString(R.string.gpui_in_progress) })
 		}
 	}
 

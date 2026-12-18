@@ -36,6 +36,22 @@ class RefreshTest {
 	}
 
 	@Test
+	fun aListStartsToShowThatItRefreshesOnceUntilItStopsShowingIt() {
+		val refresh = Refresh().apply { refreshable = true }
+
+		assertFalse(refresh.started())
+		refresh.letGo(far = true)
+		assertTrue(refresh.started())
+		refresh.refreshing = true
+		refresh.answered()
+		assertFalse("a list that goes on showing it does not start again", refresh.started())
+		refresh.refreshing = false
+		assertFalse(refresh.started())
+		refresh.letGo(far = true)
+		assertTrue(refresh.started())
+	}
+
+	@Test
 	fun aPullOfAListThatCannotBePulledIsNotToldOf() {
 		assertFalse(Refresh().letGo(far = true))
 	}

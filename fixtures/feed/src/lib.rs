@@ -2,7 +2,8 @@
 //! that brings a new one, a button that hides the one at the top of those in sight and a button
 //! that brings post [`REVEALED`] into full sight. Pulling the feed down from its top brings a new
 //! one too, and shows that the feed refreshes [`REFRESH_OFFSET`] below its top, in
-//! [`REFRESH_COLOR`] on [`REFRESH_CONTAINER_COLOR`].
+//! [`REFRESH_COLOR`] on [`REFRESH_CONTAINER_COLOR`], with accessibility services told
+//! [`REFRESH_LABEL`].
 
 use gpui::android::{ListElement, RefreshEvent, SafeAreaElement};
 use gpui::prelude::*;
@@ -21,6 +22,8 @@ pub const REFRESH_OFFSET: Pixels = px(48.);
 pub const REFRESH_COLOR: u32 = 0x58_65f2;
 /// The color of the circle that the loading indicator is on.
 pub const REFRESH_CONTAINER_COLOR: u32 = 0x2b_2d31;
+/// What accessibility services are told once the feed starts to refresh.
+pub const REFRESH_LABEL: &str = "Bringing new posts";
 
 #[gpui::android::main]
 fn main() {
@@ -115,6 +118,7 @@ impl Render for Feed {
 					.refresh_offset(REFRESH_OFFSET)
 					.refresh_color(rgb(REFRESH_COLOR))
 					.refresh_container_color(rgb(REFRESH_CONTAINER_COLOR))
+					.refresh_label(REFRESH_LABEL)
 					.flex_grow_1(),
 			)
 	}
