@@ -12,7 +12,6 @@ mod sent;
 mod thread;
 
 use gpui::components::{Navigator, Route, Theme};
-use gpui::material_symbols::MaterialSymbols;
 use gpui::prelude::*;
 use gpui::{
 	AnyView, App, Application, Entity, ReadGlobal, Result, Task, Window, WindowHandle,
@@ -25,7 +24,7 @@ use crate::thread::Thread;
 
 #[gpui::android::main]
 fn main() {
-	Application::new().with_assets(MaterialSymbols).run(|cx| {
+	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }

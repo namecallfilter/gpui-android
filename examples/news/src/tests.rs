@@ -2,7 +2,6 @@ use std::collections::HashMap;
 use std::iter;
 
 use gpui::android::{Environment, HostEvent, HostRequest, NodeId, Role, TestApp};
-use gpui::material_symbols::MaterialSymbols;
 use gpui::{px, size};
 use gpui_android_wire::{Batch, NodeKind, Op, Prop, PropChange, PropId};
 
@@ -32,7 +31,7 @@ struct Host {
 
 impl Host {
 	fn open((width, height): (f32, f32), stored: Option<&str>) -> Self {
-		let mut app = TestApp::with_assets(MaterialSymbols);
+		let mut app = TestApp::new();
 		app.environment_changed(Environment {
 			viewport_size: size(px(width), px(height)),
 			..Environment::default()

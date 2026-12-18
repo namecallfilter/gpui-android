@@ -1,12 +1,11 @@
 use gpui::android::{RippleElement, StyledExt};
 use gpui::components::{Button, Theme, TypeStyleExt};
-use gpui::material_symbols::PLAY_ARROW;
+use gpui::material_symbols::{PLAY_ARROW, PLAYLIST_ADD, PODCASTS, SMART_DISPLAY};
 use gpui::prelude::*;
-use gpui::{Div, Entity, ObjectFit, ReadGlobal, Window, div, img, px, relative, svg};
+use gpui::{Div, Entity, ObjectFit, ReadGlobal, Window, div, img, px, relative};
 
 use crate::catalog::{EpisodeId, Format, ShowId};
 use crate::episode_row::{episode_row, queue_button};
-use crate::icons;
 use crate::root::{Root, heading};
 use crate::session::{self, Progress, Session};
 
@@ -137,7 +136,7 @@ pub(crate) fn show_page(
 						)
 						.child(
 							Button::tonal("queue-all", "Queue all")
-								.icon(svg().path(icons::PLAYLIST_ADD))
+								.icon(PLAYLIST_ADD.svg())
 								.on_click(queue_all),
 						),
 				),
@@ -166,8 +165,8 @@ fn header(show: ShowId, window: &Window, cx: &Context<Root>) -> Div {
 	let type_scale = &theme.typography;
 	let card = show.show();
 	let (format, icon) = match card.format {
-		Format::Audio => ("Podcast", icons::PODCASTS),
-		Format::Video => ("Video series", icons::SMART_DISPLAY),
+		Format::Audio => ("Podcast", PODCASTS),
+		Format::Video => ("Video series", SMART_DISPLAY),
 	};
 	div()
 		.flex()
@@ -196,8 +195,7 @@ fn header(show: ShowId, window: &Window, cx: &Context<Root>) -> Div {
 						.type_style(type_scale.label_large)
 						.text_color(scheme.on_surface_variant)
 						.child(
-							svg()
-								.path(icon)
+							icon.svg()
 								.size(px(18.))
 								.text_color(scheme.on_surface_variant),
 						)

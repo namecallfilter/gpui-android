@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 
 use gpui::android::{NodeId, Settled, TestApp};
-use gpui::material_symbols::MaterialSymbols;
 use gpui_android_wire::{Batch, NodeKind, Op, Prop, PropChange, PropId, Rgba};
 
 const LIGHT_ON_SURFACE: Rgba = Rgba(0x1d1b_20ff);
@@ -25,7 +24,7 @@ struct Catalog {
 
 impl Catalog {
 	fn open() -> Self {
-		let mut app = TestApp::with_assets(MaterialSymbols);
+		let mut app = TestApp::new();
 		app.update(crate::open).expect("the app has no window yet");
 		let mut catalog = Self {
 			app,

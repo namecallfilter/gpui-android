@@ -112,8 +112,8 @@
 //!
 //! # Features
 //!
-//! - `material-symbols`: enables the `material_symbols` module, bundling Material Symbols SVGs
-//!   into the app's library for use as component icons.
+//! - `material-symbols`: enables the `material_symbols` module, every Material Symbol, of which
+//!   the app's library keeps those the app uses, for use as component icons.
 
 mod badge;
 mod bottom_sheet;

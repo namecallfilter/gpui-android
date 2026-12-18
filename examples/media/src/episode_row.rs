@@ -1,14 +1,14 @@
 use gpui::android::{AccessibleElement, RippleElement};
 use gpui::components::{IconButton, Theme, TypeStyleExt};
-use gpui::material_symbols::{CHECK, PLAY_ARROW};
+use gpui::material_symbols::{
+	CHECK, GRAPHIC_EQ, PLAY_ARROW, PLAYLIST_ADD, PLAYLIST_ADD_CHECK, SMART_DISPLAY,
+};
 use gpui::prelude::*;
 use gpui::{
-	App, Div, Entity, ObjectFit, ReadGlobal, Stateful, Window, black, div, img, px, relative, svg,
-	white,
+	App, Div, Entity, ObjectFit, ReadGlobal, Stateful, Window, black, div, img, px, relative, white,
 };
 
 use crate::catalog::{EpisodeId, Format, length_label};
-use crate::icons;
 use crate::session::{self, Progress, Session};
 
 pub(crate) fn episode_row(
@@ -36,12 +36,7 @@ pub(crate) fn episode_row(
 					.items_center()
 					.justify_center()
 					.bg(black().opacity(0.45))
-					.child(
-						svg()
-							.path(icons::GRAPHIC_EQ)
-							.size(px(32.))
-							.text_color(white()),
-					),
+					.child(GRAPHIC_EQ.svg().size(px(32.)).text_color(white())),
 			)
 		});
 	let meta = div()
@@ -55,8 +50,8 @@ pub(crate) fn episode_row(
 		.child(episode.episode().published)
 		.when(show.format == Format::Video, |meta| {
 			meta.child(
-				svg()
-					.path(icons::SMART_DISPLAY)
+				SMART_DISPLAY
+					.svg()
 					.size(px(16.))
 					.text_color(scheme.on_surface_variant),
 			)
@@ -103,11 +98,11 @@ pub(crate) fn queue_button(
 	episode: EpisodeId, entity: &Entity<Session>, session: &Session,
 ) -> IconButton {
 	let (label, icon) = if session.is_queued(episode) {
-		("Remove from queue", icons::PLAYLIST_ADD_CHECK)
+		("Remove from queue", PLAYLIST_ADD_CHECK)
 	} else {
-		("Add to queue", icons::PLAYLIST_ADD)
+		("Add to queue", PLAYLIST_ADD)
 	};
-	IconButton::standard(("queue", episode.index()), label, svg().path(icon))
+	IconButton::standard(("queue", episode.index()), label, icon.svg())
 		.disabled(session.current() == Some(episode))
 		.on_click(session::command(entity, move |session, _, cx| {
 			session.toggle_queued(episode, cx);
@@ -119,7 +114,7 @@ fn pill(episode: EpisodeId, session: &Session, window: &Window, cx: &App) -> Div
 	let length = length_label(episode.episode().length);
 	let playing = session.current() == Some(episode) && session.is_playing();
 	let (icon, text, started) = match (playing, session.progress(episode)) {
-		(true, _) => (svg().path(icons::GRAPHIC_EQ), "Playing".to_owned(), None),
+		(true, _) => (GRAPHIC_EQ.svg(), "Playing".to_owned(), None),
 		(false, Progress::Played) => (CHECK.svg(), "Played".to_owned(), None),
 		(false, Progress::Started { position, duration }) => (
 			PLAY_ARROW.filled(),

@@ -11,7 +11,7 @@ mod theme;
 mod ui;
 
 use gpui::components::{IconButton, Navigator};
-use gpui::material_symbols::{self as symbols, MaterialSymbols};
+use gpui::material_symbols::{self as symbols};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Entity, Result, WeakEntity, Window, WindowHandle, WindowOptions, div,
@@ -24,7 +24,7 @@ use crate::theme::ThemeSheet;
 
 #[gpui::android::main]
 fn main() {
-	Application::new().with_assets(MaterialSymbols).run(|cx| {
+	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }

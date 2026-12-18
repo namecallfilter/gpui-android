@@ -24,6 +24,8 @@ mod linear_wavy_progress_indicator;
 mod list_detail_pane_scaffold;
 mod list_item;
 mod loading_indicator;
+#[cfg(feature = "material-symbols")]
+mod material_symbols;
 mod menu;
 mod navigation_drawer;
 mod navigator;

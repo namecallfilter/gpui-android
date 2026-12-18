@@ -1,5 +1,4 @@
 use gpui::android::{NodeId, Role, TestApp};
-use gpui::material_symbols::MaterialSymbols;
 use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
 fn props(batches: &[Vec<u8>]) -> impl Iterator<Item = (NodeId, Prop<'_>)> {
@@ -28,7 +27,7 @@ fn texts(app: &mut TestApp) -> Vec<String> {
 
 #[test]
 fn saying_hello_counts_up() {
-	let mut app = TestApp::with_assets(MaterialSymbols);
+	let mut app = TestApp::new();
 	app.update(hello::open).expect("the app has no window yet");
 	let batches = app.take_batches();
 	let buttons: Vec<NodeId> = props(&batches)

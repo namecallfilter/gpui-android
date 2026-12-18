@@ -13,7 +13,6 @@ mod tests;
 
 use gpui::android::{AppExt, HostMethod, Intents, SystemBarIcons, WindowExt};
 use gpui::components::{ColorScheme, Colors, Theme};
-use gpui::material_symbols::MaterialSymbols;
 use gpui::prelude::*;
 use gpui::{
 	AnyView, App, Application, Entity, Result, Subscription, Task, WeakEntity, Window,
@@ -27,9 +26,7 @@ use crate::news::News;
 
 #[gpui::android::main]
 fn main() {
-	Application::new()
-		.with_assets(MaterialSymbols)
-		.run(follow_intents);
+	Application::new().run(follow_intents);
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

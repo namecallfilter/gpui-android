@@ -9,8 +9,7 @@ plays on. The app tells Android's media session what plays, so the buttons of th
 headset and of other devices that control media play, pause, seek and move through the queue.
 
 It is laid out as `gpui-android new` makes an app: `src/lib.rs` is its Rust library, `tests/` its headless tests, and
-`app/` the Android app that shows it, which builds the engine, the host and the video plugin from this checkout. Its
-icons beyond Material Symbols' own are in `assets/icons`.
+`app/` the Android app that shows it, which builds the engine, the host and the video plugin from this checkout.
 
 Everything it plays and shows is bundled, so it works offline: the shows' covers are in `app/src/main/assets/covers`,
 and every episode plays the one minute clip `app/src/main/assets/media/sample.mp4`, while the lists show each episode's

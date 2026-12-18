@@ -8,7 +8,7 @@ use gpui::{
 	App, Application, Div, Entity, ReadGlobal, Result, SharedString, Stateful, Window,
 	WindowHandle, WindowOptions, div, px,
 };
-use gpui_android_components::material_symbols::{CLOSE, EDIT, INFO, MAIL, MaterialSymbols};
+use gpui_android_components::material_symbols::{CLOSE, EDIT, INFO, MAIL};
 use gpui_android_components::{
 	Button, FloatingActionButton, ListDetailPaneScaffold, ListItem, NavigationSuite,
 	NavigationSuiteItem, PagerState, Scaffold, SizeClass, SnackbarHost, SnackbarHostState,
@@ -21,7 +21,7 @@ pub const MESSAGES: usize = 8;
 
 #[gpui::android::main]
 fn main() {
-	Application::new().with_assets(MaterialSymbols).run(|cx| {
+	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
