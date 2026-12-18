@@ -424,6 +424,12 @@ pub enum HostEvent {
 		token: u32,
 		settled: Settled,
 	},
+	/// A finger took the driven value `value` to move it with a drag or a pinch, which the host
+	/// tells of once for each, before the [`DragEnded`](Self::DragEnded) that ends it.
+	DragStarted {
+		attachment: AttachmentId,
+		value: ValueId,
+	},
 	/// A drag or a pinch of the driven value `value` ended as `ended` says, which the host tells of
 	/// once, when the value comes to rest after the finger lifts or something else moves it. `seq`
 	/// was the last batch the host had applied. A host that detaches first ends each drag as the

@@ -379,6 +379,8 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		override fun settled(value: Int, token: Int, completed: Boolean, number: Float) =
 			Bridge.nativeValueSettled(attachmentId, value, token, completed, number)
 
+		override fun dragStarted(value: Int) = Bridge.nativeDragStarted(attachmentId, value)
+
 		override fun dragEnded(value: Int, cancelled: Boolean, snap: Int, number: Float) =
 			Bridge.nativeDragEnded(attachmentId, applied, value, cancelled, snap, number)
 	})

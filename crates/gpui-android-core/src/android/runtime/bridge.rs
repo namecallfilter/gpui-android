@@ -944,6 +944,20 @@ pub fn native_value_settled<'local>(
 	});
 }
 
+/// Tells the app that a finger took the driven value `value` to move it with a drag or a pinch.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_drag_started<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, value: jint,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached(attachment).id;
+		main.send(HostEvent::DragStarted {
+			attachment,
+			value: ValueId(value.cast_unsigned()),
+		});
+	});
+}
+
 /// Tells the app that a drag of the driven value `value` ended when `seq` was the last batch
 /// applied: at `number`, on the snap point at `snap` if it is not -1, or cancelled there.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]

@@ -452,6 +452,9 @@ impl Engine {
 			} => self.told_by(attachment, |app, window| {
 				app.value_settled(window, value, token, settled);
 			}),
+			HostEvent::DragStarted { attachment, value } => {
+				self.told_by(attachment, |app, window| app.drag_started(window, value));
+			}
 			HostEvent::DragEnded {
 				attachment,
 				seq,

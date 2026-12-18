@@ -21,7 +21,8 @@ use crate::{App, Axis, DefiniteLength, Entity, EventEmitter, Pixels, relative};
 /// [`new`](Self::new) makes, to where the finger is for one that [`position`](Self::position)
 /// makes, or to the step nearest to it for one that [`steps`](Self::steps) makes. When the finger
 /// lifts, the host settles the value on a [snap point](Self::snap_points), or has it
-/// [coast](Self::coast), and the value emits [`DragEnded`].
+/// [coast](Self::coast). The value emits [`DragStarted`] as the host takes it, and [`DragEnded`]
+/// once it comes to rest.
 ///
 /// The value follows the finger that started the drag, measured in the window, so an element
 /// that the value moves still moves with the finger one to one. Moving right or down raises the
@@ -519,7 +520,8 @@ pub enum DragEnded {
 	/// [coast](Drag::coast) ended.
 	Settled { snap: Option<usize>, number: f32 },
 	/// Something else moved the value before it came to rest, such as a command of the app's or
-	/// another drag, and it was at the number when it did.
+	/// another drag, and it was at the number when it did, or the host detached before it told of
+	/// the drag's end.
 	Cancelled(f32),
 }
 
@@ -534,3 +536,15 @@ impl DragEnded {
 }
 
 impl EventEmitter<DragEnded> for DrivenValue {}
+
+/// That a finger took a [`DrivenValue`] to move it with a [`Drag`] or a
+/// [`Pinch`](super::Pinch), which the value emits once for each, before the [`DragEnded`] that
+/// ends it. A drag takes the value once the finger moves past touch slop, content that
+/// [scrolls](Drag::scrolls_content_at) takes it once its scroll first moves it, and a tap that
+/// sets a [position](Drag::position) drag's value takes it and ends at once. App code hears of it
+/// with [`subscribe`](crate::Context::subscribe) on the value, as of [`DragEnded`], and
+/// [`DrivenValue::is_dragging`] says whether a drag that started has yet to end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct DragStarted;
+
+impl EventEmitter<DragStarted> for DrivenValue {}
