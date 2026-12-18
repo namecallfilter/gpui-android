@@ -1385,6 +1385,7 @@ impl Commit<'_> {
 			exit_style,
 			avoids_keyboard,
 			occludes,
+			drag_handle,
 			touch_target,
 			clip_shape,
 			bindings,
@@ -1461,6 +1462,7 @@ impl Commit<'_> {
 			.with_transitions(&transitions)
 			.with_avoids_keyboard(avoids_keyboard)
 			.with_occludes(occludes)
+			.with_drag_handle(drag_handle)
 			.with_bindings(bindings)
 			.with_drag(drag.map(|drag| drag.lower(kind, self.cx)))
 			.with_pinch(pinch.map(|pinch| pinch.lower(self.cx)))

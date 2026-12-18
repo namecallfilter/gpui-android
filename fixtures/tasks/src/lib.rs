@@ -1,13 +1,14 @@
 //! A gpui-android app that shows a list of tasks, which animates them as they come, go and move.
 //! "Add" puts a new task at the top, "Remove" takes the top task away, and "Move" moves the top
-//! task down [`MOVED_BY`] places. A task that is pressed and held can be dragged to another place
-//! among the tasks, and accessibility services can move it a place up or down. After the tasks the
-//! list has a row that says [`HINT`], which stays last. A task that is clicked is struck through as
-//! done, or no longer. Each task keeps the number it was given.
+//! task down [`MOVED_BY`] places. A task that is pressed and held, or touched on the handle at its
+//! end, can be dragged to another place among the tasks, and accessibility services can move it a
+//! place up or down. After the tasks the list has a row that says [`HINT`], which stays last. A
+//! task that is clicked is struck through as done, or no longer. Each task keeps the number it was
+//! given.
 
 use std::collections::HashSet;
 
-use gpui::android::{ListElement, ListStateExt, ReorderEvent, SafeAreaElement};
+use gpui::android::{DragHandleElement, ListElement, ListStateExt, ReorderEvent, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Application, Div, ListAlignment, ListState, Result, Stateful, Window,
@@ -65,6 +66,9 @@ impl Tasks {
 fn task(number: usize, done: bool, cx: &Context<Tasks>) -> AnyElement {
 	div()
 		.id(("task", number))
+		.flex()
+		.justify_between()
+		.items_center()
 		.p_4()
 		.border_b_1()
 		.border_color(rgb(0x3f_4147))
@@ -77,7 +81,18 @@ fn task(number: usize, done: bool, cx: &Context<Tasks>) -> AnyElement {
 			cx.notify();
 		}))
 		.child(format!("Task {number}"))
+		.child(handle())
 		.into_any_element()
+}
+
+fn handle() -> Div {
+	div()
+		.flex()
+		.flex_col()
+		.gap_1()
+		.drag_handle()
+		.child(div().w_4().h(px(2.)).bg(white()))
+		.child(div().w_4().h(px(2.)).bg(white()))
 }
 
 fn button(label: &'static str, change: fn(&mut Tasks), cx: &Context<Tasks>) -> Stateful<Div> {

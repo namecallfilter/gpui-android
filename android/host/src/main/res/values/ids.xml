@@ -2,4 +2,5 @@
 <resources>
 	<item name="gpui_move_up" type="id" />
 	<item name="gpui_move_down" type="id" />
+	<item name="gpui_drag_handle" type="id" />
 </resources>

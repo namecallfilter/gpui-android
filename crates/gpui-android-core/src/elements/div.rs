@@ -47,12 +47,17 @@ pub struct Div {
 /// tracks how far it is scrolled, where it settles as it scrolls, the handle that tracks whether
 /// it has focus, its place in the
 /// tab order, its key context, what it tells accessibility services, whether it is padded by the
-/// safe area or avoids the keyboard, whether it occludes what is under it, the least size of the
+/// safe area or avoids the keyboard, whether it occludes what is under it, whether it is the drag
+/// handle of a list row, the least size of the
 /// box it takes touches in, the shape it is cut to, the transitions of its props, the style its
 /// entrance starts from, the style its exit goes to, the props that follow driven values, its
 /// drag, its pinch, the driven value that the system's back gesture moves, the handle that names
 /// its frame, and the props that take their lengths from other frames.
 #[derive(Debug, Default)]
+#[expect(
+	clippy::struct_excessive_bools,
+	reason = "each is set by an element method of its own, and none excludes another"
+)]
 pub struct Interactivity {
 	pub(crate) element_id: Option<ElementId>,
 	pub(crate) base_style: Box<StyleRefinement>,
@@ -75,6 +80,7 @@ pub struct Interactivity {
 	pub(crate) exit_style: Option<Box<StyleRefinement>>,
 	pub(crate) avoids_keyboard: bool,
 	pub(crate) occludes: bool,
+	pub(crate) drag_handle: bool,
 	pub(crate) touch_target: Option<Pixels>,
 	pub(crate) clip_shape: Option<wire::OutlineBuf>,
 	pub(crate) bindings: Vec<ElementBinding>,

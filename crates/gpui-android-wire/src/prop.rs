@@ -634,6 +634,10 @@ props! {
 	/// past the last: the others are not moved, and stay where they are. With none, the user can
 	/// move every row. Only a list reads it.
 	ListReorderableRows = 631 => RowIndices<'text> = RowIndices::NONE,
+	/// Whether a finger that goes down on the node's view, in a row that the user can move in a
+	/// [`ListReorderable`](Self::ListReorderable) list, lifts the row at once with no long press,
+	/// and presses neither the view nor anything around it. A node in no such row ignores it.
+	DragHandle = 632 => bool = false,
 }
 
 pub(crate) const END: u16 = 0;

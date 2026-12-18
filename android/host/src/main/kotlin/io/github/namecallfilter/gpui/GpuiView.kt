@@ -2686,6 +2686,8 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			(view as? InteractiveView)?.touchTarget = pixels(value)
 		}
 
+		override fun dragHandle(value: Boolean) = view.setTag(R.id.gpui_drag_handle, if (value) true else null)
+
 		override fun overflowX(value: Int) {
 			(view as? OverflowView)?.overflow?.x = value
 		}
