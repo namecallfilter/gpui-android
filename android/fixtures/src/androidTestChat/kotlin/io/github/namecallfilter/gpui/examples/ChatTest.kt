@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Rect
+import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -49,7 +50,7 @@ class ChatTest {
 	}
 
 	@Test
-	fun aLogAtItsLastMessageStaysThereAsMessagesCome() {
+	fun aLogAtItsLastMessageStaysThereAndIsNotScrolledAsMessagesCome() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val start = started(scenario)
 
@@ -61,6 +62,7 @@ class ChatTest {
 			}) {
 				check(it.rows.isNotEmpty()) { "no message is in sight: $seen" }
 				assertEquals("the last message that came is the last in sight", "Message ${it.count - 1}", it.rows.last().text)
+				assertTrue("the log is not scrolled", it.none { text -> text.text == "Latest" })
 				it.count >= START + 40
 			}
 			tap(start[STREAM])
@@ -68,6 +70,40 @@ class ChatTest {
 			val rows = shown(scenario) { it[STREAM].text == "Stream" }
 			assertEquals("Message ${rows.count - 1}", rows.rows.last().text)
 			assertInOrder(rows.rows)
+			assertAtItsEnd(scenario)
+		}
+	}
+
+	@Test
+	fun aLogAtItsLastMessageStaysThereAndIsNotScrolledAsItShrinksAndGrows() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			started(scenario)
+			val height = onActivity(scenario) { list(it).height }
+
+			val shrunk = frames({ pinned(it) to list(it).height }) { content(it).setPadding(0, 0, 0, height / 2) }
+			val grown = frames({ pinned(it) to list(it).height }) { content(it).setPadding(0, 0, 0, 0) }
+
+			assertTrue("the log shrank, through $shrunk", shrunk.last().second < height)
+			assertEquals("the log grew back, through $grown", height, grown.last().second)
+			assertEquals("the log is at its last message in every frame", (shrunk + grown).map { true }, (shrunk + grown).map { it.first })
+			assertAtItsEnd(scenario)
+		}
+	}
+
+	@Test
+	fun aLogThatIsScrolledAwayAndBackToItsLastMessageStaysThereAsMessagesCome() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+			scenario.onActivity { list(it).scrollBy(0, -500) }
+			shown(scenario) { texts -> texts.any { it.text == "Latest" } }
+			scenario.onActivity { list(it).scrollBy(0, 3_000_000) }
+			shown(scenario) { texts -> texts.none { it.text == "Latest" } }
+
+			tap(start[SEND])
+
+			val rows = shown(scenario) { it.count == START + 1 }
+			assertEquals("Message $START", rows.rows.last().text)
+			assertTrue("the log is not scrolled", rows.none { it.text == "Latest" })
 			assertAtItsEnd(scenario)
 		}
 	}
@@ -162,7 +198,10 @@ class ChatTest {
 
 			scenario.recreate()
 
-			val rows = shown(scenario) { it.rows.last().text == "Message ${START - 1}" }.rows
+			val rows = shown(scenario) {
+				assertTrue("the log is not scrolled", it.none { text -> text.text == "Latest" })
+				it.rows.last().text == "Message ${START - 1}"
+			}.rows
 			assertInOrder(rows)
 			assertAtItsEnd(scenario)
 		}
@@ -187,6 +226,15 @@ class ChatTest {
 		val (bottom, height) = onActivity(scenario) { slots(it).last().bottom to list(it).height }
 		assertEquals("the last message ends where the log does", height, bottom)
 	}
+
+	// The last message ends where the log does, and the app has not been told that the log is scrolled.
+	private fun pinned(activity: GpuiActivity): Boolean {
+		val log = list(activity) as RecyclerView
+		val last = log.findViewHolderForAdapterPosition(log.adapter!!.itemCount - 1)?.itemView
+		return last?.bottom == log.height && elementOrNull(activity, "Latest") == null
+	}
+
+	private fun content(activity: GpuiActivity): ViewGroup = activity.findViewById(android.R.id.content)
 
 	private fun sight(activity: GpuiActivity): String {
 		val log = list(activity) as RecyclerView
@@ -225,6 +273,7 @@ class ChatTest {
 		const val BROUGHT = 50
 
 		const val OLDER = 1
+		const val SEND = 2
 		const val STREAM = 3
 		const val RESET = 4
 	}
