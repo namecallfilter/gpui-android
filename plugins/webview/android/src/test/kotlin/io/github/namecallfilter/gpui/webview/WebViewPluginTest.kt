@@ -28,7 +28,7 @@ class WebViewPluginTest {
 		val plugin = WebViewPlugin()
 		val host = CoroutineScope(Dispatchers.Main)
 		val arguments = JSONObject(
-			"""{"page":1,"url":"https://example.com/","user_agent":null,"dom_storage":true,"block_urls":[],"observe_requests":[],"theme":"system","background_color":null}""",
+			"""{"page":1,"url":"https://example.com/","user_agent":null,"dom_storage":true,"block_urls":[],"observe_requests":[],"theme":"system","background_color":null,"headless":false}""",
 		)
 		val events = host.launch { plugin.events(context, arguments).collect() }
 		idle()

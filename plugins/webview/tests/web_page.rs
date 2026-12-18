@@ -71,6 +71,7 @@ fn a_page_is_opened_as_its_options_say_and_closed_as_the_app_drops_its_events() 
 			observe_requests: &[UrlRule::Contains("/api/")],
 			theme: PageTheme::Dark,
 			background_color: Some(rgb(0x11_22_33).into()),
+			headless: true,
 		})
 	});
 	assert_eq!(asked(&mut app), [(
@@ -85,6 +86,7 @@ fn a_page_is_opened_as_its_options_say_and_closed_as_the_app_drops_its_events() 
 			"observe_requests": [{"contains": "/api/"}],
 			"theme": "dark",
 			"background_color": "#112233ff",
+			"headless": true,
 		})
 	)]);
 
@@ -96,7 +98,7 @@ fn a_page_is_opened_as_its_options_say_and_closed_as_the_app_drops_its_events() 
 }
 
 #[test]
-fn a_page_has_no_dom_storage_rules_or_background_and_follows_the_system_unless_the_app_says_so() {
+fn the_options_that_the_app_leaves_out_are_the_defaults() {
 	let mut app = TestApp::new();
 	let _page = app.update(|cx| {
 		WebPage::open(cx, &WebPageOptions {
@@ -116,6 +118,7 @@ fn a_page_has_no_dom_storage_rules_or_background_and_follows_the_system_unless_t
 			"observe_requests": [],
 			"theme": "system",
 			"background_color": null,
+			"headless": false,
 		})
 	);
 }
@@ -140,8 +143,11 @@ fn the_events_are_those_that_the_host_tells_of() {
 			PageEvent::Started { url: url() },
 		),
 		(
-			json!({"event": "visited", "url": url()}),
-			PageEvent::Visited { url: url() },
+			json!({"event": "visited", "url": url(), "can_go_back": true}),
+			PageEvent::Visited {
+				url: url(),
+				can_go_back: true,
+			},
 		),
 		(
 			json!({"event": "finished", "url": url()}),
@@ -353,11 +359,12 @@ fn nothing_secret_is_in_the_debug_of_a_value() {
 			observe_requests: &rules,
 			theme: PageTheme::Dark,
 			background_color: None,
+			headless: true,
 		},
 		"WebPageOptions { url: [redacted], user_agent: Some([redacted]), dom_storage: true, \
 		 block_urls: [Endpoint([redacted]), Prefix([redacted]), Contains([redacted])], \
 		 observe_requests: [Endpoint([redacted]), Prefix([redacted]), Contains([redacted])], \
-		 theme: Dark, background_color: None }",
+		 theme: Dark, background_color: None, headless: true }",
 	);
 
 	for (event, shown) in [
@@ -377,8 +384,11 @@ fn nothing_secret_is_in_the_debug_of_a_value() {
 			"Started { url: [redacted] }",
 		),
 		(
-			PageEvent::Visited { url: secret() },
-			"Visited { url: [redacted] }",
+			PageEvent::Visited {
+				url: secret(),
+				can_go_back: true,
+			},
+			"Visited { url: [redacted], can_go_back: true }",
 		),
 		(
 			PageEvent::Finished { url: secret() },

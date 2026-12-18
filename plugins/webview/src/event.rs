@@ -25,8 +25,9 @@ pub enum PageEvent {
 	/// The page started to load the document at `url`.
 	Started { url: String },
 	/// The page's URL became `url`, be it another document or a move within the one it has, such as
-	/// to a fragment or with `history.pushState`.
-	Visited { url: String },
+	/// to a fragment or with `history.pushState`. `can_go_back` is what
+	/// [`WebPage::can_go_back`](crate::WebPage::can_go_back) answered then.
+	Visited { url: String, can_go_back: bool },
 	/// The page finished loading the document at `url`, which may be the one that
 	/// [`Failed`](Self::Failed).
 	Finished { url: String },
@@ -72,7 +73,14 @@ impl Debug for PageEvent {
 				.field("main_frame", main_frame)
 				.finish(),
 			Self::Started { url: _ } => f.debug_struct("Started").field("url", &Redacted).finish(),
-			Self::Visited { url: _ } => f.debug_struct("Visited").field("url", &Redacted).finish(),
+			Self::Visited {
+				url: _,
+				can_go_back,
+			} => f
+				.debug_struct("Visited")
+				.field("url", &Redacted)
+				.field("can_go_back", can_go_back)
+				.finish(),
 			Self::Finished { url: _ } => {
 				f.debug_struct("Finished").field("url", &Redacted).finish()
 			}
