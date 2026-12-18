@@ -607,6 +607,10 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 	private fun attachAgain() {
 		detach()
+		attachAtLayout()
+	}
+
+	private fun attachAtLayout() {
 		attachesAtLayout = true
 		requestLayout()
 	}
@@ -3006,7 +3010,8 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 		/**
 		 * Loads the Rust shared library (`lib<name>.so`) declared in the manifest's `<application>`
-		 * meta-data and registers any declared [GpuiPlugin] implementations:
+		 * meta-data, registers any declared [GpuiPlugin] implementations, and loads the app's
+		 * WebAssembly module if `io.github.namecallfilter.gpui.wasm` meta-data names one:
 		 *
 		 * ```xml
 		 * <meta-data android:name="io.github.namecallfilter.gpui.library" android:value="hello" />
@@ -3025,6 +3030,14 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			System.loadLibrary(name)
 			checkWireVersion("lib$name.so", Bridge.nativeWireVersion())
 			Plugins.register(context, metaData)
+			WasmModules.start(context, metaData)
+		}
+
+		internal fun attachAllAgain(between: () -> Unit) {
+			val attached = inWindows.filter { it.attachment != null }
+			attached.forEach(GpuiView::detach)
+			between()
+			attached.forEach(GpuiView::attachAtLayout)
 		}
 	}
 }

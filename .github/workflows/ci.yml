@@ -140,7 +140,7 @@ jobs:
       - run: |
           sudo rm -rf /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
           df -h /
-      - run: rustup toolchain install stable --profile minimal --no-self-update --target aarch64-linux-android --target x86_64-linux-android
+      - run: rustup toolchain install stable --profile minimal --no-self-update --target aarch64-linux-android --target x86_64-linux-android --target wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
         with:
           # A failing device test is no reason to compile everything again in the next run.
