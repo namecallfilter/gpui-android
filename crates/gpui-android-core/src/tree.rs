@@ -131,6 +131,9 @@ struct RenderedView {
 	/// The label of the long presses of the element around the view that took them, if one did,
 	/// which decided whether its click targets are long pressable, and with what label.
 	long_pressed_with: Option<SharedString>,
+	/// Whether a click in the view went on to a click listener around it, which decided whether
+	/// its elements that take only long presses are clickable.
+	clicked_around: bool,
 	/// The entities that rendering the view read or updated, its own among them. The view is
 	/// rendered again when one of them notifies.
 	accessed_entities: FxHashSet<EntityId>,
@@ -227,7 +230,7 @@ impl<'update> Around<'update> {
 		long_pressed: Option<&'update SharedString>,
 	) -> Self {
 		Self {
-			pressed_with: self.pressed_with.inside(props.clickable(), group),
+			pressed_with: self.pressed_with.inside(props.pressed_itself(), group),
 			focused_with: self.focused_with.inside(props.focus_target(), group),
 			long_pressed_with: long_pressed
 				.or(self.long_pressed_with.filter(|_| !props.occludes())),
@@ -837,7 +840,9 @@ impl Commit<'_> {
 								&& shown.text == *text
 								&& shown.pressed_group.as_ref() == around.pressed_with.group()
 								&& shown.focused_group.as_ref() == around.focused_with.group()
-								&& shown.long_pressed_with.as_ref() == around.long_pressed_with =>
+								&& shown.long_pressed_with.as_ref() == around.long_pressed_with
+								&& shown.clicked_around
+									== self.event_targets.clicked(around.event_target) =>
 						{
 							Ok(shown)
 						}
@@ -936,6 +941,7 @@ impl Commit<'_> {
 						pressed_group: around.pressed_with.group().cloned(),
 						focused_group: around.focused_with.group().cloned(),
 						long_pressed_with: around.long_pressed_with.cloned(),
+						clicked_around: self.event_targets.clicked(around.event_target),
 						accessed_entities: accessed.entities,
 						read_entities: accessed.read,
 						reads_focus,
@@ -1440,6 +1446,7 @@ impl Commit<'_> {
 		});
 		let focus_handle = tracked_focus_handle.as_ref().or(own_focus_handle.as_ref());
 		let tab_place = focus_handle.map_or(tab_place, |handle| handle.tab_place().or(tab_place));
+		let holds_events = kind == NodeKind::Overlay || occludes;
 		let props = of_kind(props, &text)
 			.with_focusable(focus_handle.is_some())
 			.with_tab_place(tab_place)
@@ -1448,7 +1455,11 @@ impl Commit<'_> {
 				adjustable,
 			)
 			.with_dismissable(!listeners.dismiss_action.is_empty())
-			.with_taps(&listeners, around.long_pressed_with.filter(|_| !occludes))
+			.with_taps(
+				&listeners,
+				around.long_pressed_with.filter(|_| !occludes),
+				!holds_events && self.event_targets.clicked(around.event_target),
+			)
 			.with_reports_layout(!listeners.layout.is_empty())
 			.with_reports_layout_in_window(!listeners.layout_in_window.is_empty())
 			.with_safe_area_padding(safe_area_padding)
@@ -1485,7 +1496,7 @@ impl Commit<'_> {
 			clickable: self.nodes.get(id).props.clickable(),
 			focus: focus_handle.map(FocusHandle::downgrade),
 			key_context,
-			holds_events: kind == NodeKind::Overlay || occludes,
+			holds_events,
 		};
 		self.nodes.get_mut(id).focus_handle = own_focus_handle;
 		self.target(id, target, &mut around);

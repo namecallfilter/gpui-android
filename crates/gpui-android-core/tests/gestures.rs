@@ -1,6 +1,7 @@
 //! A long press and a double tap run the listeners of their element alone, which is a click target
 //! whether or not it has click listeners, and a long press on a click target that takes none runs
-//! those of the nearest element around it that does.
+//! those of the nearest element around it that does. An element that takes only long presses is
+//! told to the host as clickable only where its clicks reach a listener around it.
 
 mod batches;
 
@@ -98,6 +99,27 @@ fn buttons_in_long_pressable(cx: &mut Context<Gestures>) -> AnyElement {
 				.child(div().id("occluded").on_click(click("occluded click", cx))),
 		)
 		.child(overlay().child(div().id("overlaid").on_click(click("overlaid click", cx))))
+		.into_any_element()
+}
+
+/// Elements that take only long presses: one alone, one in an element that takes clicks, and one
+/// in an overlay in that element.
+fn holdables(cx: &mut Context<Gestures>) -> AnyElement {
+	div()
+		.child(div().id("alone").on_long_press(long_press("alone", cx)))
+		.child(
+			div()
+				.id("card")
+				.on_click(click("card click", cx))
+				.child(div().id("in card").on_long_press(long_press("in card", cx)))
+				.child(
+					overlay().child(
+						div()
+							.id("overlaid")
+							.on_long_press(long_press("overlaid", cx)),
+					),
+				),
+		)
 		.into_any_element()
 }
 
@@ -201,7 +223,7 @@ fn a_long_press_on_a_button_that_takes_none_goes_to_the_element_around_it_that_d
 	let gestures = open(&mut app, buttons_in_long_pressable);
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(0), kind: Container }",
-		"SetProps { node: NodeId(0), props: [Set(Clickable(true)), Set(LongPressable(true))] }",
+		"SetProps { node: NodeId(0), props: [Set(Focusable(true)), Set(LongPressable(true))] }",
 		"Create { node: NodeId(1), kind: Container }",
 		"SetProps { node: NodeId(1), props: [Set(Clickable(true)), Set(LongPressable(true))] }",
 		"Create { node: NodeId(2), kind: Container }",
@@ -274,7 +296,90 @@ fn a_button_in_a_view_that_is_kept_takes_long_presses_once_an_element_around_it_
 		});
 	});
 	assert_eq!(batches(&mut app), [[
-		"SetProps { node: NodeId(0), props: [Set(Clickable(true)), Set(LongPressable(true))] }",
+		"SetProps { node: NodeId(0), props: [Set(Focusable(true)), Set(LongPressable(true))] }",
 		"SetProps { node: NodeId(1), props: [Set(LongPressable(true))] }",
+	]]);
+}
+
+#[test]
+fn an_element_that_takes_only_long_presses_is_clickable_only_where_its_clicks_reach_a_listener() {
+	let mut app = TestApp::new();
+	let gestures = open(&mut app, holdables);
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(0), kind: Container }",
+		"Create { node: NodeId(1), kind: Container }",
+		"SetProps { node: NodeId(1), props: [Set(Focusable(true)), Set(LongPressable(true))] }",
+		"Create { node: NodeId(2), kind: Container }",
+		"SetProps { node: NodeId(2), props: [Set(Clickable(true))] }",
+		"Create { node: NodeId(3), kind: Container }",
+		"SetProps { node: NodeId(3), props: [Set(Clickable(true)), Set(LongPressable(true))] }",
+		"Create { node: NodeId(4), kind: Overlay }",
+		"SetProps { node: NodeId(4), props: [Set(OverlayOrder(1))] }",
+		"Create { node: NodeId(5), kind: Container }",
+		"SetProps { node: NodeId(5), props: [Set(Focusable(true)), Set(LongPressable(true))] }",
+		"SetChildren { node: NodeId(4), children: [NodeId(5)] }",
+		"SetChildren { node: NodeId(2), children: [NodeId(3), NodeId(4)] }",
+		"SetChildren { node: NodeId(0), children: [NodeId(1), NodeId(2)] }",
+		"SetRoot { node: NodeId(0) }",
+	]]);
+
+	app.click(NodeId(3));
+	app.long_press(NodeId(1), 0., 0.);
+	assert_eq!(logged(&mut app, &gestures), [
+		("card click", None),
+		("alone", Some(point(px(0.), px(0.))))
+	]);
+}
+
+/// An element that takes clicks once `click` is set, around a view of an element that takes only
+/// long presses.
+struct Card {
+	click: bool,
+	holdable: Entity<Holdable>,
+}
+
+struct Holdable;
+
+impl Render for Holdable {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		div().id("holdable").on_long_press(|_, _, _| {})
+	}
+}
+
+impl Render for Card {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		div()
+			.id("card")
+			.when(self.click, |card| card.on_click(|_, _, _| {}))
+			.child(self.holdable.clone())
+	}
+}
+
+#[test]
+fn an_element_that_takes_only_long_presses_in_a_kept_view_is_clickable_once_one_around_takes_clicks()
+ {
+	let mut app = TestApp::new();
+	let card = app.update(|cx| {
+		let holdable = cx.new(|_| Holdable);
+		let card = cx.new(|_| Card {
+			click: false,
+			holdable,
+		});
+		let root = card.clone();
+		cx.open_window(WindowOptions::default(), |_, _| root)
+			.expect("the app has no window yet");
+		card
+	});
+	batches(&mut app);
+
+	app.update(|cx| {
+		card.update(cx, |card, cx| {
+			card.click = true;
+			cx.notify();
+		});
+	});
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(0), props: [Set(Clickable(true))] }",
+		"SetProps { node: NodeId(1), props: [Set(Clickable(true)), Reset(Focusable)] }",
 	]]);
 }

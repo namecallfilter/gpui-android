@@ -1,15 +1,19 @@
 //! A tooltip is shown in an overlay above its box while its state is visible: a long press of a
-//! button in the box and a mouse's hover show it, and one that is not persistent hides itself after
+//! button in the box, or of the box, which is clickable only where a click on it does something,
+//! and a mouse's hover show it, and one that is not persistent hides itself after
 //! a while, or is shown while a button in its box has keyboard focus. A persistent one takes all
 //! input until a tap outside it or back dismisses it. Escape dismisses a tooltip while focus is in
 //! its box. Only one tooltip is shown at a time.
 
+use std::cell::Cell;
+use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::android::{NodeId, TestApp};
 use gpui::prelude::*;
 use gpui::{Context, Entity, div};
 use gpui_android_components::{PlainTooltip, RichTooltip, TooltipBox, TooltipState};
+use gpui_android_wire::Prop;
 
 use crate::support;
 
@@ -100,10 +104,10 @@ fn a_box_centers_its_anchor_and_takes_the_long_presses_of_a_button_in_it_as_show
 	let tooltips = Tooltips::open();
 	assert!(
 		tooltips.opened.contains(
-			&"SetProps { node: NodeId(2), props: [Set(Display(Flex)), Set(Clickable(true)), \
+			&"SetProps { node: NodeId(2), props: [Set(Display(Flex)), \
 			  Set(AlignItems(Some(Center))), Set(JustifyContent(Some(Center))), \
-			  Set(LongPressable(true)), Set(TabStop(false)), Set(ReportsHover(true)), \
-			  Set(LongPressLabel(\"Show tooltip\"))] }"
+			  Set(Focusable(true)), Set(LongPressable(true)), Set(TabStop(false)), \
+			  Set(ReportsHover(true)), Set(LongPressLabel(\"Show tooltip\"))] }"
 				.to_owned()
 		),
 		"{:#?}",
@@ -118,6 +122,43 @@ fn a_box_centers_its_anchor_and_takes_the_long_presses_of_a_button_in_it_as_show
 		"{:#?}",
 		tooltips.opened
 	);
+}
+
+#[test]
+fn a_box_with_no_button_is_clickable_only_in_an_element_that_takes_clicks() {
+	let mut app = TestApp::new();
+	let state = app.update(|cx| cx.new(|_| TooltipState::new(false)));
+	let clicks = Rc::new(Cell::new(0));
+	let (shown, clicked) = (state.clone(), Rc::clone(&clicks));
+	support::open(&mut app, move || {
+		let title = || TooltipBox::new(&shown, PlainTooltip::new().child("Live")).child("Stream");
+		let clicked = Rc::clone(&clicked);
+		div()
+			.child(title())
+			.child(
+				div()
+					.id("card")
+					.on_click(move |_, _, _| clicked.set(clicked.get() + 1))
+					.child(title()),
+			)
+			.into_any_element()
+	});
+	let bytes = support::batch(&mut app);
+	let mut boxes: Vec<(NodeId, bool)> = support::props(&bytes)
+		.into_iter()
+		.filter(|(_, props)| props.contains(&Prop::LongPressable(true)))
+		.map(|(node, props)| (node, props.contains(&Prop::Clickable(true))))
+		.collect();
+	// The box alone is made first.
+	boxes.sort();
+	let [(alone, false), (in_card, true)] = boxes[..] else {
+		panic!("a box alone is not clickable and one in the card is: {boxes:?}");
+	};
+
+	app.click(in_card);
+	assert_eq!(clicks.get(), 1, "a click on the box goes on to the card");
+	app.long_press(alone, 10., 10.);
+	app.update(|cx| assert!(state.read(cx).is_visible()));
 }
 
 #[test]

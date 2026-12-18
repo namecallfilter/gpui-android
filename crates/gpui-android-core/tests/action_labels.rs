@@ -71,7 +71,7 @@ fn a_button_whose_long_press_goes_to_an_element_around_it_has_that_elements_labe
 	open(&mut app);
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(0), kind: Container }",
-		"SetProps { node: NodeId(0), props: [Set(Clickable(true)), Set(LongPressable(true)), Set(LongPressLabel(\"Show tip\"))] }",
+		"SetProps { node: NodeId(0), props: [Set(Focusable(true)), Set(LongPressable(true)), Set(LongPressLabel(\"Show tip\"))] }",
 		"Create { node: NodeId(1), kind: Container }",
 		"SetProps { node: NodeId(1), props: [Set(Clickable(true)), Set(LongPressable(true)), Set(ClickLabel(\"Open\")), Set(LongPressLabel(\"Show tip\"))] }",
 		"Create { node: NodeId(2), kind: Container }",

@@ -77,6 +77,12 @@ impl EventTargets {
 		true
 	}
 
+	/// Whether a click that goes on to `node`, the nearest target around where it is made, reaches
+	/// a click listener there or around it.
+	pub(crate) fn clicked(&self, node: Option<NodeId>) -> bool {
+		self.path(node).any(|listeners| !listeners.click.is_empty())
+	}
+
 	/// The listeners a click on `node` reaches, in the order it reaches them: the node's own,
 	/// then those of each target around it, from the nearest out.
 	///
