@@ -65,10 +65,7 @@ pub fn run(options: Options) -> Result<()> {
 		once,
 	} = options;
 	check_target()?;
-	let cargo = Cargo {
-		manifest_path,
-		profile,
-	};
+	let cargo = Cargo::new(manifest_path, profile)?;
 	let root = cargo.workspace_root()?;
 	let mut watch =
 		Watch::new(root).context("the files of the app's Cargo workspace cannot be read")?;
@@ -158,30 +155,32 @@ fn application_id(line: &str) -> Option<AppId> {
 	id.parse().ok()
 }
 
-/// Cargo, for the package of the manifest that `manifest_path` names, or else of the one in the
-/// current directory.
+/// Cargo, for the app's package.
 #[derive(Debug)]
 struct Cargo {
-	manifest_path: Option<OsString>,
+	/// The package's manifest, as Cargo names it in its messages.
+	manifest: PathBuf,
 	/// The profile to build with, `release` if `None`.
 	profile: Option<OsString>,
 }
 
 impl Cargo {
+	/// Finds the package of the manifest that `manifest_path` names, or else of the one in the
+	/// current directory.
+	fn new(manifest_path: Option<OsString>, profile: Option<OsString>) -> Result<Self> {
+		let mut locate = Command::new("cargo");
+		locate.arg("locate-project");
+		if let Some(manifest_path) = manifest_path {
+			locate.arg("--manifest-path").arg(manifest_path);
+		}
+		let manifest = locate_project(&mut locate).context("the app's package cannot be found")?;
+		Ok(Self { manifest, profile })
+	}
+
 	fn workspace_root(&self) -> Result<PathBuf> {
-		let output = self
-			.command("locate-project")
-			.args(["--workspace", "--message-format", "plain"])
-			.stderr(Stdio::inherit())
-			.output()
-			.context("cargo cannot be run")?;
-		ensure!(
-			output.status.success(),
-			"the app's Cargo workspace cannot be found"
-		);
-		let manifest = String::from_utf8(output.stdout)
-			.context("the path of the app's Cargo workspace is not UTF-8")?;
-		Ok(Path::new(manifest.trim_end())
+		let manifest = locate_project(self.command("locate-project").arg("--workspace"))
+			.context("the app's Cargo workspace cannot be found")?;
+		Ok(manifest
 			.parent()
 			.expect("a manifest is a file in a directory")
 			.to_owned())
@@ -199,17 +198,28 @@ impl Cargo {
 			.output()
 			.context("cargo cannot be run")?;
 		ensure!(output.status.success(), "the build failed");
-		module(&output.stdout)
+		module(&output.stdout, &self.manifest)
 	}
 
 	fn command(&self, subcommand: &str) -> Command {
 		let mut cargo = Command::new("cargo");
-		cargo.arg(subcommand);
-		if let Some(manifest_path) = &self.manifest_path {
-			cargo.arg("--manifest-path").arg(manifest_path);
-		}
+		cargo
+			.arg(subcommand)
+			.arg("--manifest-path")
+			.arg(&self.manifest);
 		cargo
 	}
+}
+
+fn locate_project(command: &mut Command) -> Result<PathBuf> {
+	let output = command
+		.args(["--message-format", "plain"])
+		.stderr(Stdio::inherit())
+		.output()
+		.context("cargo cannot be run")?;
+	ensure!(output.status.success(), "`cargo locate-project` failed");
+	let manifest = String::from_utf8(output.stdout).context("the manifest's path is not UTF-8")?;
+	Ok(PathBuf::from(manifest.trim_end()))
 }
 
 /// One of the messages that `cargo build --message-format json` writes, one a line.
@@ -217,33 +227,33 @@ impl Cargo {
 #[serde(tag = "reason", rename_all = "kebab-case")]
 enum Message {
 	CompilerArtifact {
+		manifest_path: PathBuf,
 		filenames: Vec<PathBuf>,
 	},
 	#[serde(other)]
 	Other,
 }
 
-/// The module that Cargo built, as its messages name it.
-fn module(messages: &[u8]) -> Result<PathBuf> {
-	let mut modules = Vec::new();
+/// The module that Cargo built of the package whose manifest is `manifest`, as its messages name
+/// it. A dependency whose library is a `cdylib` too has a module of its own.
+fn module(messages: &[u8], manifest: &Path) -> Result<PathBuf> {
 	for message in Deserializer::from_slice(messages).into_iter() {
-		if let Message::CompilerArtifact { filenames } =
-			message.context("Cargo wrote a message that is not JSON")?
+		if let Message::CompilerArtifact {
+			manifest_path,
+			filenames,
+		} = message.context("Cargo wrote a message that is not JSON")?
+			&& manifest_path == manifest
+			&& let Some(module) = filenames
+				.into_iter()
+				.find(|file| file.extension() == Some(OsStr::new("wasm")))
 		{
-			modules.extend(
-				filenames
-					.into_iter()
-					.filter(|file| file.extension() == Some(OsStr::new("wasm"))),
-			);
+			return Ok(module);
 		}
 	}
-	ensure!(
-		modules.len() < 2,
-		"Cargo built several modules: pass the manifest of the app's package with --manifest-path"
-	);
-	modules
-		.pop()
-		.context("Cargo built no module: the app's library needs the crate type `cdylib`")
+	bail!(
+		"Cargo built no module of {}: --manifest-path names the app's package, whose library has the crate type `cdylib`",
+		manifest.display()
+	)
 }
 
 /// The app that each build is written to.
@@ -392,17 +402,19 @@ mod tests {
 	}
 
 	#[test]
-	fn finds_the_module_among_the_files_that_cargo_built() {
-		let messages = br#"{"reason":"compiler-artifact","target":{"name":"gpui_android_core"},"filenames":["/t/release/deps/libgpui_android_core.rlib"],"fresh":true}
+	fn finds_the_module_of_the_app_among_the_files_that_cargo_built() {
+		let messages = br#"{"reason":"compiler-artifact","manifest_path":"/gpui/crates/gpui-android-core/Cargo.toml","filenames":["/t/release/deps/libgpui_android_core.rlib"],"fresh":true}
+{"reason":"compiler-artifact","manifest_path":"/my-widgets/Cargo.toml","filenames":["/t/release/deps/libmy_widgets.rlib","/t/release/deps/my_widgets.wasm"],"fresh":true}
 {"reason":"build-script-executed","package_id":"x"}
-{"reason":"compiler-artifact","target":{"name":"my_app"},"filenames":["/t/release/libmy_app.rlib","/t/release/my_app.wasm"],"fresh":false}
+{"reason":"compiler-artifact","manifest_path":"/my-app/Cargo.toml","filenames":["/t/release/libmy_app.rlib","/t/release/my_app.wasm"],"fresh":false}
 {"reason":"build-finished","success":true}
 "#;
+		let manifest = Path::new("/my-app/Cargo.toml");
 
 		assert_eq!(
-			module(messages).unwrap(),
+			module(messages, manifest).unwrap(),
 			Path::new("/t/release/my_app.wasm")
 		);
-		assert!(module(br#"{"reason":"build-finished","success":true}"#).is_err());
+		assert!(module(br#"{"reason":"build-finished","success":true}"#, manifest).is_err());
 	}
 }
