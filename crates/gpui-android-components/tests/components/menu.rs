@@ -5,7 +5,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use gpui::android::{Environment, TestApp};
+use gpui::android::{AnchorAlign, Environment, Role, TestApp};
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Edges, div, px, size, svg};
 use gpui_android_components::{DismissRequest, DropdownMenu, DropdownMenuItem};
@@ -107,6 +107,90 @@ fn a_menu_is_drawn_with_compose_s_tokens_below_the_start_of_its_anchor() {
 	// The items ripple in `onSurface`.
 	let items = nodes_with(&bytes, &Prop::Ripple(Some(Rgba(0x1d1b_201a))));
 	assert_eq!(items.len(), 2, "{items:#?}");
+}
+
+#[test]
+fn a_menu_aligned_by_its_end_lines_its_end_up_with_its_anchor() {
+	let bytes = shown_in(&window(), || {
+		div()
+			.child(
+				DropdownMenu::new("menu", |_, _, _| {})
+					.align(AnchorAlign::End)
+					.child(DropdownMenuItem::new("edit", "Edit")),
+			)
+			.into_any_element()
+	});
+
+	let overlay = node_with(&bytes, &Prop::OverlayModal(true));
+	assert_has(&overlay, &[
+		Prop::AnchorSide(Some(AnchorSide::Bottom)),
+		Prop::AnchorAlign(AnchorAlign::End),
+	]);
+}
+
+#[test]
+fn a_selected_item_is_on_the_tertiary_container_and_told_as_a_selected_radio_button() {
+	let bytes = shown_in(&window(), || {
+		menu([
+			DropdownMenuItem::new("newest", "Newest")
+				.leading_icon(svg().path("add.svg"))
+				.on_click(|_, _, _| {})
+				.selected(true),
+			DropdownMenuItem::new("oldest", "Oldest")
+				.on_click(|_, _, _| {})
+				.selected(false),
+			DropdownMenuItem::new("pinned", "Pinned")
+				.selected(true)
+				.disabled(true),
+			DropdownMenuItem::new("refresh", "Refresh").on_click(|_, _, _| {}),
+		])
+	});
+	let radio = Prop::AccessibilityRole(Some(Role::RadioButton));
+
+	// `ItemSelectedContainerColor`, and `onTertiaryContainer` for its text, icon and ripple.
+	let selected = node_with(&bytes, &Prop::Background(Rgba(0xffd8_e4ff)));
+	assert_has(&selected, &[
+		radio,
+		Prop::Selected(Some(true)),
+		Prop::Ripple(Some(Rgba(0x3111_1d1a))),
+	]);
+	assert_has(&node_with(&bytes, &Prop::Text("Newest")), &[
+		Prop::TextColor(Rgba(0x3111_1dff)),
+	]);
+	assert_eq!(
+		nodes_with(&bytes, &Prop::TextColor(Rgba(0x3111_1dff))).len(),
+		2,
+		"its text and its icon"
+	);
+
+	let unselected = node_with(&bytes, &Prop::Selected(Some(false)));
+	assert_has(&unselected, &[radio, Prop::Ripple(Some(Rgba(0x1d1b_201a)))]);
+	assert!(
+		!unselected
+			.iter()
+			.any(|prop| matches!(prop, Prop::Background(_))),
+		"{unselected:#?}"
+	);
+	assert_has(&node_with(&bytes, &Prop::Text("Oldest")), &[
+		Prop::TextColor(Rgba(0x1d1b_20ff)),
+	]);
+
+	// The disabled selected item's container and content at 38%.
+	let disabled = node_with(&bytes, &Prop::Background(Rgba(0xffd8_e461)));
+	assert_has(&disabled, &[
+		radio,
+		Prop::Selected(Some(true)),
+		Prop::Disabled(true),
+	]);
+	assert_has(&node_with(&bytes, &Prop::Text("Pinned")), &[
+		Prop::TextColor(Rgba(0x3111_1d61)),
+	]);
+
+	assert_eq!(
+		nodes_with(&bytes, &radio).len(),
+		3,
+		"an item not given `selected` is told as no radio button"
+	);
 }
 
 #[test]

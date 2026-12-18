@@ -20,7 +20,8 @@ use std::rc::Rc;
 use std::{fmt, mem};
 
 use gpui::android::{
-	AccessibleElement, BackHandlingElement, MeasuredElement, Role, StyledExt, WindowExt,
+	AccessibleElement, AnchorAlign, BackHandlingElement, MeasuredElement, Role, StyledExt,
+	WindowExt,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -203,7 +204,7 @@ impl RenderOnce for ExposedDropdownMenu {
 				.map(|item| item.stretched().into_any_element())
 				.collect();
 			let width = width.read(cx).0.map(px);
-			let menu = surface("menu".into(), width, items, window, cx);
+			let menu = surface("menu".into(), AnchorAlign::Start, width, items, window, cx);
 			let close = Rc::clone(&change);
 			if editable {
 				menu.on_click_outside(move |_, window, cx| {
