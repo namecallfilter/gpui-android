@@ -29,7 +29,7 @@ use gpui::{
 };
 
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
-use crate::{ButtonSize, ColorScheme, Theme, TypeStyle, TypeStyleExt, state};
+use crate::{ButtonSize, ColorScheme, Theme, ToggleRole, TypeStyle, TypeStyleExt, state};
 
 pub(crate) const MIN_WIDTH: f32 = 58.;
 
@@ -108,6 +108,7 @@ enum Kind {
 struct Toggle {
 	variant: ToggleVariant,
 	checked: bool,
+	role: ToggleRole,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -179,7 +180,15 @@ impl Button {
 		id: impl Into<ElementId>, variant: ToggleVariant, label: impl Into<SharedString>,
 		checked: bool,
 	) -> Self {
-		Self::new(id, Kind::Toggle(Toggle { variant, checked }), label)
+		Self::new(
+			id,
+			Kind::Toggle(Toggle {
+				variant,
+				checked,
+				role: ToggleRole::default(),
+			}),
+			label,
+		)
 	}
 
 	fn new(id: impl Into<ElementId>, kind: Kind, label: impl Into<SharedString>) -> Self {
@@ -238,6 +247,14 @@ impl Button {
 			.disabled(self.disabled)
 	}
 
+	/// Tells an accessibility service that this toggle button is a `role`.
+	pub(crate) fn toggle_role(mut self, role: ToggleRole) -> Self {
+		if let Kind::Toggle(toggle) = &mut self.kind {
+			toggle.role = role;
+		}
+		self
+	}
+
 	pub(crate) fn is_checked(&self) -> bool {
 		matches!(self.kind, Kind::Toggle(Toggle { checked: true, .. }))
 	}
@@ -292,7 +309,11 @@ impl Button {
 			.accessibility(|a| {
 				match self.kind {
 					Kind::Button(_) => a.role(Role::Button),
-					Kind::Toggle(Toggle { checked, .. }) => a.role(Role::Checkbox).checked(checked),
+					Kind::Toggle(Toggle { checked, role, .. }) => match role {
+						ToggleRole::Checkbox => a.role(Role::Checkbox).checked(checked),
+						ToggleRole::RadioButton => a.role(Role::RadioButton).selected(checked),
+						ToggleRole::Tab => a.role(Role::Tab).selected(checked),
+					},
 				}
 				.disabled(self.disabled)
 			})
@@ -585,7 +606,9 @@ impl Toggle {
 	/// A checked outlined toggle button keeps its outline, transparent, so that the outline fades
 	/// out rather than going at once.
 	fn colors(self, scheme: &ColorScheme, disabled: bool) -> Colors {
-		let Self { variant, checked } = self;
+		let Self {
+			variant, checked, ..
+		} = self;
 		let color = Hsla::from;
 		let colors = |container: Hsla, content: Hsla| Colors {
 			container,

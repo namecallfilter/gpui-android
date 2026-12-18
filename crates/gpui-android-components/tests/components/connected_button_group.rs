@@ -1,6 +1,6 @@
 //! A connected button group lays its toggle buttons out in a row 2 dp apart, full at the row's ends
 //! and rounded less where two buttons meet, and less again while one is pressed. A checked button is
-//! full all round.
+//! full all round. A group tells its buttons checkboxes, radio buttons or tabs, as its role says.
 
 use gpui::android::{NodeId, Role};
 use gpui::prelude::*;
@@ -217,4 +217,54 @@ fn a_group_of_extra_large_buttons_is_full_at_its_ends_and_rounds_as_little_where
 			"Pressed([TopLeftRadius(4.0), BottomLeftRadius(4.0)])",
 		],
 	]);
+}
+
+#[test]
+fn a_group_tells_its_buttons_checkboxes_radio_buttons_or_tabs_as_its_role_says() {
+	use gpui_android_components::ToggleRole;
+	use gpui_android_wire::Toggled;
+
+	let cases = [
+		(ToggleRole::Checkbox, Role::Checkbox, false),
+		(ToggleRole::RadioButton, Role::RadioButton, true),
+		(ToggleRole::Tab, Role::Tab, true),
+	];
+	for (toggle_role, role, exclusive) in cases {
+		let bytes =
+			support::shown(move || group(&["Light", "Dark", "System"], Some(1)).role(toggle_role));
+		let props = support::props(&bytes);
+		let mut buttons: Vec<_> = props
+			.iter()
+			.filter(|(_, props)| props.contains(&Prop::AccessibilityRole(Some(role))))
+			.collect();
+		buttons.sort_by_key(|(node, _)| **node);
+		assert_eq!(buttons.len(), 3, "{toggle_role:?}");
+		for (index, (_, props)) in buttons.into_iter().enumerate() {
+			let checked = index == 1;
+			let (told, not_told) = if exclusive {
+				(
+					Prop::Selected(Some(checked)),
+					Prop::Checked(Some(Toggled::from(checked))),
+				)
+			} else {
+				(
+					Prop::Checked(Some(Toggled::from(checked))),
+					Prop::Selected(Some(checked)),
+				)
+			};
+			assert!(
+				props.contains(&told),
+				"{toggle_role:?}: {told:?} in {props:?}"
+			);
+			assert!(
+				!props.contains(&not_told),
+				"{toggle_role:?}: {not_told:?} in {props:?}"
+			);
+		}
+		let groups = props
+			.values()
+			.filter(|props| props.contains(&Prop::SelectableGroup(true)))
+			.count();
+		assert_eq!(groups, usize::from(exclusive), "{toggle_role:?}");
+	}
 }

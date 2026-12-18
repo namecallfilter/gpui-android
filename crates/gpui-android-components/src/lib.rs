@@ -240,7 +240,7 @@ pub use tab_row::TabRow;
 pub use text_field::TextField;
 pub use theme::{Colors, Theme};
 pub use time_picker::{TimeInput, TimePicker, TimePickerSelectionMode, TimePickerState};
-pub use toggle_button::ToggleButton;
+pub use toggle_button::{ToggleButton, ToggleRole};
 pub use toolbar::{FlexibleBottomAppBar, FloatingToolbar, FloatingToolbarExitDirection};
 pub use tooltip::{PlainTooltip, RichTooltip, TooltipBox, TooltipState};
 pub use top_app_bar::{TopAppBar, TopAppBarScroll};
