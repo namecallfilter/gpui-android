@@ -100,6 +100,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	val reorder = ListReorder(this) { version, from, to -> host.reordered(node, version, from, to) }
 
 	private var headers = IntArray(0)
+	private var fullSpans = IntArray(0)
 	private var reorderable = IntArray(0)
 	private var pinned: RowView? = null
 	private val pages = PagerSnapHelper()
@@ -183,6 +184,11 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private val masonry = object : StaggeredGridLayoutManager(2, VERTICAL) {
 		override fun onLayoutChildren(recycler: Recycler, state: State) {
 			place()
+			// A splice moves the rows after it without binding them again.
+			for (index in 0 until childCount) {
+				val child = getChildAt(index) ?: continue
+				(child.layoutParams as? StaggeredGridLayoutManager.LayoutParams)?.isFullSpan = spansLanes(getChildViewHolder(child).layoutPosition)
+			}
 			super.onLayoutChildren(recycler, state)
 		}
 
@@ -207,6 +213,11 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 		override fun onBindViewHolder(slot: Slot, position: Int) {
 			val view = slot.itemView as RowView
+			if (rowLayout === masonry) {
+				val params = view.layoutParams as? StaggeredGridLayoutManager.LayoutParams
+					?: StaggeredGridLayoutManager.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).also { view.layoutParams = it }
+				params.isFullSpan = spansLanes(position)
+			}
 			val row = rows[position]
 			if (view.getChildAt(0) === row) return
 			view.removeAllViews()
@@ -240,12 +251,12 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		masonry.isItemPrefetchEnabled = false
 		edgeEffectFactory = edges
 		grid.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
-			override fun getSpanSize(position: Int) = if (headers.binarySearch(position) >= 0) grid.spanCount else 1
+			override fun getSpanSize(position: Int) = if (spansLanes(position)) grid.spanCount else 1
 
 			// O(log H) lookup instead of SpanSizeLookup's default O(position) scan.
 			override fun getSpanIndex(position: Int, spanCount: Int): Int {
-				val header = headerOf(position)
-				return if (header == position) 0 else (position - header - 1) % spanCount
+				val start = max(headerOf(position), lastAtOrBefore(fullSpans, position))
+				return if (start == position) 0 else (position - start - 1) % spanCount
 			}
 		}
 	}
@@ -279,6 +290,12 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	fun stick(headers: IntArray) {
 		this.headers = headers
 		releaseUnwanted()
+		requestLayout()
+	}
+
+	fun spanLanes(rows: IntArray) {
+		fullSpans = rows
+		masonry.invalidateSpanAssignments()
 		requestLayout()
 	}
 
@@ -324,10 +341,15 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private fun movable(row: Int) =
 		headers.binarySearch(row) < 0 && (reorderable.isEmpty() || row >= reorderable[0] && row < reorderable[1])
 
-	private fun headerOf(row: Int): Int {
-		val found = headers.binarySearch(row)
+	private fun headerOf(row: Int) = lastAtOrBefore(headers, row)
+
+	private fun spansLanes(row: Int) = headers.binarySearch(row) >= 0 || fullSpans.binarySearch(row) >= 0
+
+	// The last of `rows`, which are in ascending order, at or before `row`, or -1 if none is.
+	private fun lastAtOrBefore(rows: IntArray, row: Int): Int {
+		val found = rows.binarySearch(row)
 		val index = if (found >= 0) found else -found - 2
-		return if (index >= 0) headers[index] else -1
+		return if (index >= 0) rows[index] else -1
 	}
 
 	private inline fun layOut(manager: LayoutManager, recycler: Recycler, layOut: () -> Unit) {
@@ -628,7 +650,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private fun lengthOf(row: Int): Int {
 		pageLength?.let { return it }
 		val node = rows[row] as NodeView? ?: return blankLength()
-		return host.layoutRow(node.node, (if (horizontal) height else width) / lanes)
+		return host.layoutRow(node.node, (if (horizontal) height else width) / if (spansLanes(row)) 1 else lanes)
 	}
 
 	private fun scrollRowTo(row: Int, offset: Int) {

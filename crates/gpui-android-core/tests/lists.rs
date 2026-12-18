@@ -42,6 +42,7 @@ struct Feed {
 	staggered: bool,
 	paged: bool,
 	sticky: Vec<usize>,
+	full_span: Vec<usize>,
 	handle: UniformListScrollHandle,
 	label: &'static str,
 	render_rows: fn(&Feed, Range<usize>, &mut Context<Feed>) -> Vec<AnyElement>,
@@ -63,6 +64,7 @@ impl Render for Feed {
 			.when(self.staggered, ListElement::staggered)
 			.when(self.paged, ListElement::paged)
 			.sticky_headers(self.sticky.iter().copied())
+			.full_span_items(self.full_span.iter().copied())
 			.track_scroll(&self.handle);
 		div().children((!self.hidden).then_some(list))
 	}
@@ -105,6 +107,7 @@ fn open(
 			staggered: false,
 			paged: false,
 			sticky: Vec::new(),
+			full_span: Vec::new(),
 			handle: UniformListScrollHandle::new(),
 			label: "row",
 			render_rows,
@@ -1123,6 +1126,29 @@ fn sticky_headers_out_of_order_panic() {
 	let mut app = TestApp::new();
 	let feed = open(&mut app, 100, texts);
 	change(&mut app, &feed, |feed| feed.sticky = vec![50, 0]);
+}
+
+#[test]
+fn a_list_tells_the_host_which_of_its_rows_take_a_line_of_its_lanes_to_themselves() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, texts);
+	app.take_batches();
+
+	change(&mut app, &feed, |feed| {
+		feed.lanes = 3;
+		feed.full_span = vec![0, 50];
+	});
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(ListLanes(3)), Set(ListFullSpanRows([0, 50]))] }",
+	]]);
+}
+
+#[test]
+#[should_panic = "the full span items of a list are in ascending order"]
+fn full_span_items_out_of_order_panic() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, texts);
+	change(&mut app, &feed, |feed| feed.full_span = vec![50, 0]);
 }
 
 #[test]

@@ -1,5 +1,6 @@
 //! Multi-lane list fixture exercising a horizontal card strip, a 3-lane variable-height grid, and
-//! a 3-lane staggered grid using `uniform_list`.
+//! a 3-lane staggered grid using `uniform_list`. In each grid, item [`BANNER`] takes a line of the
+//! lanes to itself.
 
 use std::ops::Range;
 
@@ -17,6 +18,9 @@ const CARD: f32 = 120.;
 const CARD_GAP: f32 = 8.;
 const STRIP: f32 = 96.;
 const TILE_MARGIN: f32 = 4.;
+
+/// The item of each grid that takes a line of its lanes to itself.
+pub const BANNER: usize = 100;
 
 #[gpui::android::main]
 fn main() {
@@ -59,12 +63,14 @@ impl Render for Lanes {
 			.child(
 				uniform_list("tiles", TILES, tiles)
 					.lanes(LANES)
+					.full_span_items([BANNER])
 					.flex_grow_1(),
 			)
 			.child(
 				uniform_list("notes", TILES, notes)
 					.lanes(LANES)
 					.staggered()
+					.full_span_items([BANNER])
 					.flex_grow_1(),
 			)
 	}

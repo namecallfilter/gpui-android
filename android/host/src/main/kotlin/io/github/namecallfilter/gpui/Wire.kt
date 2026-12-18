@@ -261,6 +261,7 @@ internal object Wire {
 		const val LIST_REORDERABLE_ROWS = 631
 		const val DRAG_HANDLE = 632
 		const val LIST_REFRESH_LABEL = 633
+		const val LIST_FULL_SPAN_ROWS = 634
 	}
 
 	object LengthTag {
@@ -1425,6 +1426,7 @@ internal object Wire {
 		abstract fun listReorderableRows(value: IntArray)
 		abstract fun dragHandle(value: Boolean)
 		abstract fun listRefreshLabel(value: String)
+		abstract fun listFullSpanRows(value: IntArray)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -1613,6 +1615,7 @@ internal object Wire {
 				PropId.LIST_REORDERABLE_ROWS -> listReorderableRows(IntArray(buffer.getInt()) { buffer.getInt() })
 				PropId.DRAG_HANDLE -> dragHandle(buffer.get().toInt() != 0)
 				PropId.LIST_REFRESH_LABEL -> listRefreshLabel(readString(buffer))
+				PropId.LIST_FULL_SPAN_ROWS -> listFullSpanRows(IntArray(buffer.getInt()) { buffer.getInt() })
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1804,6 +1807,7 @@ internal object Wire {
 				PropId.LIST_REORDERABLE_ROWS -> listReorderableRows(IntArray(0))
 				PropId.DRAG_HANDLE -> dragHandle(false)
 				PropId.LIST_REFRESH_LABEL -> listRefreshLabel("")
+				PropId.LIST_FULL_SPAN_ROWS -> listFullSpanRows(IntArray(0))
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1994,6 +1998,7 @@ internal object Wire {
 			listReorderableRows(IntArray(0))
 			dragHandle(false)
 			listRefreshLabel("")
+			listFullSpanRows(IntArray(0))
 		}
 	}
 

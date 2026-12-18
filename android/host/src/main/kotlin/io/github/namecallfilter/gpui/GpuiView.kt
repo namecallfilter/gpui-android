@@ -2761,6 +2761,10 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			(view as? ListView)?.stick(value)
 		}
 
+		override fun listFullSpanRows(value: IntArray) {
+			(view as? ListView)?.spanLanes(value)
+		}
+
 		override fun listPaged(value: Boolean) {
 			(view as? ListView)?.page(value)
 		}

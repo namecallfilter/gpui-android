@@ -642,6 +642,10 @@ props! {
 	/// it refreshes. An empty one is the host's, a localized "In progress". Only a vertical list
 	/// reads it.
 	ListRefreshLabel = 633 => &'text str = "",
+	/// The rows of a list in more than one lane that each take a line of the lanes to themselves,
+	/// across all of them, as its sticky headers do, in ascending order. The rows after one fill
+	/// the lanes from the first again. Only a list in more than one lane reads it.
+	ListFullSpanRows = 634 => RowIndices<'text> = RowIndices::NONE,
 }
 
 pub(crate) const END: u16 = 0;

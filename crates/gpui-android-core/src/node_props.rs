@@ -103,6 +103,8 @@ pub(crate) struct NodeProps {
 	frame_lengths: wire::FrameLengthsBuf,
 	/// The rows of a list that head its sections.
 	sticky_headers: wire::RowIndicesBuf,
+	/// The rows of a list that each take a line of its lanes to themselves.
+	full_span_rows: wire::RowIndicesBuf,
 	/// The first row of a reorderable list that the user can move and the row past the last.
 	reorderable_rows: wire::RowIndicesBuf,
 	refresh_label: SharedString,
@@ -504,6 +506,7 @@ impl NodeProps {
 			tracked_frame: self.tracked_frame,
 			frame_lengths: self.frame_lengths.clone(),
 			sticky_headers: self.sticky_headers.clone(),
+			full_span_rows: self.full_span_rows.clone(),
 			reorderable_rows: self.reorderable_rows.clone(),
 			refresh_label: self.refresh_label.clone(),
 			debug_name: self.debug_name.clone(),
@@ -669,6 +672,7 @@ impl NodeProps {
 		self.list.paged = layout.paged;
 		self.list.animated = layout.animated;
 		self.sticky_headers = layout.sticky_headers;
+		self.full_span_rows = layout.full_span_items;
 		self.reorderable_rows = layout.reorderable_items;
 		self.refresh_label = layout.refresh_label;
 		self
@@ -1069,6 +1073,7 @@ impl NodeProps {
 			tracked_frame: self.tracked_frame,
 			frame_lengths: self.frame_lengths.clone(),
 			sticky_headers: self.sticky_headers.clone(),
+			full_span_rows: self.full_span_rows.clone(),
 			reorderable_rows: self.reorderable_rows.clone(),
 			refresh_label: self.refresh_label.clone(),
 			debug_name: self.debug_name.clone(),
@@ -1169,6 +1174,7 @@ impl NodeProps {
 			tracked_frame,
 			frame_lengths,
 			sticky_headers,
+			full_span_rows,
 			reorderable_rows,
 			refresh_label,
 			debug_name,
@@ -1363,6 +1369,7 @@ impl NodeProps {
 				Prop::ListRefreshContainerColor(list.refresh_container_color)
 			}
 			PropId::ListStickyHeaders => Prop::ListStickyHeaders(sticky_headers.as_records()),
+			PropId::ListFullSpanRows => Prop::ListFullSpanRows(full_span_rows.as_records()),
 			PropId::ListPaged => Prop::ListPaged(list.paged),
 			PropId::ListAnimated => Prop::ListAnimated(list.animated),
 			PropId::ListReorderable => Prop::ListReorderable(list.reorderable),
@@ -1460,6 +1467,7 @@ impl Default for NodeProps {
 			tracked_frame: None,
 			frame_lengths: wire::FrameLengthsBuf::default(),
 			sticky_headers: wire::RowIndicesBuf::default(),
+			full_span_rows: wire::RowIndicesBuf::default(),
 			reorderable_rows: wire::RowIndicesBuf::default(),
 			refresh_label: SharedString::default(),
 			debug_name: SharedString::default(),

@@ -131,6 +131,19 @@ pub trait ListElement: Sealed {
 	#[must_use]
 	fn sticky_headers(self, items: impl IntoIterator<Item = usize>) -> Self;
 
+	/// Have the items `items`, which are in ascending order, each take a line of the list's
+	/// [lanes](Self::lanes) to itself, across all of them, as a banner or a section title that does
+	/// not stick would. The items after one fill the lanes from the first again. In a
+	/// [staggered](Self::staggered) list, such an item comes after the end of the longest lane, and
+	/// the lanes start in line after it. A [sticky header](Self::sticky_headers) takes a line to
+	/// itself whether or not it is among them. A list in one lane is the same either way.
+	///
+	/// # Panics
+	///
+	/// Panics if `items` are not in ascending order.
+	#[must_use]
+	fn full_span_items(self, items: impl IntoIterator<Item = usize>) -> Self;
+
 	/// Make the list a pager: each item is laid out in the size of the list, which its style can
 	/// take with `size_full`, and has the list's length along it to itself, at its start, however
 	/// long the item is. A swipe or a fling settles the list with one item filling it. A
@@ -288,6 +301,7 @@ pub(crate) struct ListLayout {
 	pub(crate) refresh_container_color: Option<Hsla>,
 	pub(crate) refresh_label: SharedString,
 	pub(crate) sticky_headers: wire::RowIndicesBuf,
+	pub(crate) full_span_items: wire::RowIndicesBuf,
 	pub(crate) paged: bool,
 	pub(crate) animated: bool,
 	/// The first item that the user can reorder and the item past the last, or none if the user
@@ -313,18 +327,12 @@ impl ListLayout {
 
 	/// See [`ListElement::sticky_headers`].
 	pub(crate) fn stick(&mut self, items: impl IntoIterator<Item = usize>) {
-		let mut headers = wire::RowIndicesBuf::default();
-		let mut last = None;
-		for item in items {
-			let row = u32::try_from(item).expect("a list has fewer than 2^32 rows");
-			assert!(
-				last < Some(row),
-				"the sticky headers of a list are in ascending order"
-			);
-			headers.push(&row);
-			last = Some(row);
-		}
-		self.sticky_headers = headers;
+		self.sticky_headers = ascending_rows(items, "sticky headers");
+	}
+
+	/// See [`ListElement::full_span_items`].
+	pub(crate) fn span(&mut self, items: impl IntoIterator<Item = usize>) {
+		self.full_span_items = ascending_rows(items, "full span items");
 	}
 
 	/// See [`ListElement::reorderable_items`].
@@ -350,9 +358,30 @@ impl Default for ListLayout {
 			refresh_container_color: None,
 			refresh_label: SharedString::default(),
 			sticky_headers: wire::RowIndicesBuf::default(),
+			full_span_items: wire::RowIndicesBuf::default(),
 			paged: false,
 			animated: false,
 			reorderable_items: wire::RowIndicesBuf::default(),
 		}
 	}
+}
+
+/// The rows of `items`, which are the `what` of a list.
+///
+/// # Panics
+///
+/// Panics if `items` are not in ascending order.
+fn ascending_rows(items: impl IntoIterator<Item = usize>, what: &str) -> wire::RowIndicesBuf {
+	let mut rows = wire::RowIndicesBuf::default();
+	let mut last = None;
+	for item in items {
+		let row = u32::try_from(item).expect("a list has fewer than 2^32 rows");
+		assert!(
+			last < Some(row),
+			"the {what} of a list are in ascending order"
+		);
+		rows.push(&row);
+		last = Some(row);
+	}
+	rows
 }

@@ -148,6 +148,11 @@ impl ListElement for List {
 		self
 	}
 
+	fn full_span_items(mut self, items: impl IntoIterator<Item = usize>) -> Self {
+		self.layout.span(items);
+		self
+	}
+
 	fn paged(mut self) -> Self {
 		self.layout.paged = true;
 		self
