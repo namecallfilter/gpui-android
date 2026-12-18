@@ -425,6 +425,9 @@ impl SheetState {
 /// Accessibility services see only the sheet while it is shown, as for a dialog, and are told it
 /// is a pane titled "Bottom Sheet", in the user's language, unless the app gives it another title with
 /// [`pane_title`](Self::pane_title).
+///
+/// The sheet is drawn in the theme's `surface_container_low`, unless the app gives it another
+/// color with [`container_color`](Self::container_color).
 #[derive(IntoElement)]
 #[must_use]
 pub struct ModalBottomSheet {
@@ -432,6 +435,7 @@ pub struct ModalBottomSheet {
 	on_dismiss_request: DismissHandler,
 	pane_title: Option<SharedString>,
 	drag_handle: bool,
+	container_color: Option<Hsla>,
 	children: Vec<AnyElement>,
 }
 
@@ -441,6 +445,7 @@ impl fmt::Debug for ModalBottomSheet {
 			.field("state", &self.state)
 			.field("pane_title", &self.pane_title)
 			.field("drag_handle", &self.drag_handle)
+			.field("container_color", &self.container_color)
 			.finish_non_exhaustive()
 	}
 }
@@ -458,6 +463,7 @@ impl ModalBottomSheet {
 			on_dismiss_request: Rc::new(on_dismiss_request),
 			pane_title: None,
 			drag_handle: true,
+			container_color: None,
 			children: Vec::new(),
 		}
 	}
@@ -480,6 +486,14 @@ impl ModalBottomSheet {
 		self.drag_handle = shown;
 		self
 	}
+
+	/// The color the sheet is drawn in, in place of the theme's `surface_container_low`, such as
+	/// another surface container tone that sets the cards in it apart. Its content stays in the
+	/// theme's `on_surface`.
+	pub fn container_color(mut self, color: impl Into<Hsla>) -> Self {
+		self.container_color = Some(color.into());
+		self
+	}
 }
 
 impl ParentElement for ModalBottomSheet {
@@ -495,6 +509,7 @@ impl RenderOnce for ModalBottomSheet {
 			on_dismiss_request,
 			pane_title,
 			drag_handle: has_drag_handle,
+			container_color,
 			children,
 		} = self;
 		let key = ("modal-bottom-sheet", state.entity_id().as_u64());
@@ -540,7 +555,7 @@ impl RenderOnce for ModalBottomSheet {
 			.flex_col()
 			.min_h(px(0.))
 			.rounded_t(corner)
-			.bg(scheme.surface_container_low)
+			.bg(container_color.unwrap_or_else(|| scheme.surface_container_low.into()))
 			.text_color(scheme.on_surface)
 			.when_some(scaled, |container, scaled| {
 				container
