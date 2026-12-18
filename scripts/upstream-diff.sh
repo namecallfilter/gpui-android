@@ -6,6 +6,7 @@ set -euo pipefail
 # Usage: bash scripts/upstream-diff.sh [from_ref] [to_ref]
 # from_ref defaults to the release that the adapted files are from. Sync once per upstream release: port what applies,
 # update the header comments and this default, and bump GPUI's own crates in the workspace Cargo.toml.
+# .github/scripts/upstream_gpui_watch.py reads this default as the synced release.
 
 from_ref="${1:-v0.3.0}"
 to_ref="${2:-origin/main}"
