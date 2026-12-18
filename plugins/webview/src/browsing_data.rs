@@ -69,7 +69,9 @@ pub fn set_cookie(cx: &App, url: &str, cookie: &str) -> HostCall<()> {
 /// and the cache of what they loaded. The call returns once the cookies are gone, from the disk as
 /// well.
 ///
-/// The pages that are open stay as they are, and can set cookies again.
+/// The pages that are open stay as they are, and can set cookies again. A page whose
+/// [`PageEvent`](crate::PageEvent) stream the app dropped before the call is closed before anything
+/// is cleared.
 pub fn clear_browsing_data(cx: &App) -> HostCall<()> {
 	cx.call_host(&ClearBrowsingData)
 }

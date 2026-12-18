@@ -14,15 +14,22 @@ import android.widget.FrameLayout
 import io.github.namecallfilter.gpui.NativeViewFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.SendChannel
+import kotlinx.coroutines.joinAll
 import org.json.JSONObject
 
 /**
  * A page of the Rust crate's `WebPage::open`. Its WebView outlives the views that show it, so its context is that of the
  * Activity that shows it only while one does.
  */
-internal class WebPage(private val application: Context, arguments: JSONObject, events: SendChannel<JSONObject>) {
+internal class WebPage(
+	private val application: Context,
+	arguments: JSONObject,
+	events: SendChannel<JSONObject>,
+	val stream: Job,
+) {
 	private val context = MutableContextWrapper(application)
 	private val evaluations = SupervisorJob()
 
@@ -133,6 +140,9 @@ internal object WebPages {
 	fun closed(id: Long) {
 		open.remove(id)?.close()
 	}
+
+	/** Waits for the pages whose streams are cancelled to close. */
+	suspend fun awaitDropped() = open.values.map { it.stream }.filter { it.isCancelled }.joinAll()
 
 	fun attached(view: WebPageView) {
 		inWindows += view

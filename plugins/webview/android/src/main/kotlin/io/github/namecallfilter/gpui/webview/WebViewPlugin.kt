@@ -14,8 +14,10 @@ import io.github.namecallfilter.gpui.NativeViewFactory
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.job
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -44,10 +46,10 @@ class WebViewPlugin : GpuiPlugin {
 
 	// The page is open from the message that opens its stream, before any method that the app called after it, and closed
 	// even if the app dropped the stream in the turn that it opened it.
-	private fun events(context: Context, arguments: JSONObject): Flow<JSONObject> = flow {
+	internal fun events(context: Context, arguments: JSONObject): Flow<JSONObject> = flow {
 		val id = arguments.getLong("page")
 		val events = Channel<JSONObject>(Channel.UNLIMITED)
-		WebPages.opened(id, WebPage(context, arguments, events))
+		WebPages.opened(id, WebPage(context, arguments, events, currentCoroutineContext().job))
 		try {
 			for (event in events) emit(event)
 		} finally {
@@ -62,7 +64,10 @@ class WebViewPlugin : GpuiPlugin {
 		save(cookies)
 	}
 
-	private suspend fun clearBrowsingData(context: Context) {
+	internal suspend fun clearBrowsingData(context: Context) {
+		// The host cancels the stream of a page that the app dropped before it runs a call that the app made after it, but the
+		// stream ends, and closes its page, only in a later message.
+		WebPages.awaitDropped()
 		WebStorage.getInstance().deleteAllData()
 		// The cache is the app's, but only a WebView clears it.
 		WebView(context).run {
