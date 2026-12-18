@@ -1,7 +1,7 @@
-use gpui::native::{Animated, StyledExt, TransitionElement};
+use gpui::android::{Animated, StyledExt, TransitionElement};
 use gpui::prelude::*;
 use gpui::{AnyView, App, ElementId, ReadGlobal, SharedString, Window, div, px, svg};
-use gpui_native_components::{Button, SplitButton, Theme};
+use gpui_android_components::{Button, SplitButton, Theme};
 
 use crate::Section;
 

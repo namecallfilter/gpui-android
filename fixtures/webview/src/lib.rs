@@ -1,20 +1,20 @@
-//! A page in the `WebView` of the `gpui-native-webview` plugin, which buttons above it change. The
+//! A page in the `WebView` of the `gpui-android-webview` plugin, which buttons above it change. The
 //! view loads each page from a `data:` URL, so the example needs no network.
 //!
 //! In its place the app can open a `WebPage` of the server that the device tests run, whose events,
 //! cookies and scripts it shows.
 
-use gpui::native::{HostCall, HostError, SafeAreaElement};
+use gpui::android::{HostCall, HostError, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, Result, SharedString, Stateful, Task, Window, WindowHandle,
 	WindowOptions, black, div, px, rgb, white,
 };
-use gpui_native_webview::{
+use gpui_android_webview::{
 	PageEvent, UrlRule, WebPage, WebPageOptions, clear_browsing_data, cookies, set_cookie, web_view,
 };
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

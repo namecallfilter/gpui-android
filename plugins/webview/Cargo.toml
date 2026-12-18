@@ -1,11 +1,11 @@
 [package]
-name = "gpui-native-webview"
+name = "gpui-android-webview"
 version.workspace = true
-description = "A gpui-native plugin that shows web pages in Android WebViews."
+description = "A gpui-android plugin that shows web pages in Android WebViews."
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-documentation = "https://docs.rs/gpui-native-webview"
+documentation = "https://docs.rs/gpui-android-webview"
 readme.workspace = true
 keywords.workspace = true
 categories.workspace = true
@@ -18,7 +18,7 @@ serde_json.workspace = true
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
-gpui-native-wire.workspace = true
+gpui-android-wire.workspace = true
 
 [lints]
 workspace = true

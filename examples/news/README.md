@@ -1,6 +1,6 @@
 # News
 
-Halftone, an adaptive Material 3 news reader built with gpui-native: a feed of stories by topic, a reader with a
+Halftone, an adaptive Material 3 news reader built with gpui-android: a feed of stories by topic, a reader with a
 collapsing hero and a pinch-to-zoom lightbox, saved stories that outlive the app, and topics, in the system's colors and
 in light and dark mode.
 

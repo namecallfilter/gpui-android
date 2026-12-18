@@ -19,7 +19,7 @@ use gpui::{App, Application, Result, WindowHandle, WindowOptions};
 pub use crate::icons::Assets;
 pub use crate::root::Root;
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().with_assets(Assets).run(|cx| {
 		open(cx).expect("the app has no window yet");

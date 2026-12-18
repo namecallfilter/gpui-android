@@ -1,9 +1,9 @@
+use gpui::android::{BackHandlingElement, SafeAreaElement, Sides, StyledExt};
 use gpui::components::{
 	Divider, DrawerSheet, DrawerState, DrawerValue, IconButton, ListItem, ModalNavigationDrawer,
 	NavigationDrawerItem, TopAppBar, TypeStyleExt,
 };
 use gpui::material_symbols::{self as symbols, Symbol};
-use gpui::native::{BackHandlingElement, SafeAreaElement, Sides, StyledExt};
 use gpui::prelude::*;
 use gpui::{AnyView, App, Entity, Window, div, px};
 

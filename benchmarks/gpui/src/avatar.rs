@@ -1,5 +1,5 @@
+use gpui::android::{Accessibility, AccessibleElement};
 use gpui::components::Theme;
-use gpui::native::{Accessibility, AccessibleElement};
 use gpui::prelude::*;
 use gpui::{App, Div, FontWeight, Pixels, ReadGlobal, Window, div};
 

@@ -15,7 +15,7 @@ dependencyResolutionManagement {
 	}
 }
 
-rootProject.name = "gpui-native"
+rootProject.name = "gpui-android"
 
 include(":host")
 include(":fixtures")

@@ -414,7 +414,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		}
 	}
 
-	// Wanted-range adjustment must match wanted_after in crates/gpui-native-core/src/tree/list.rs.
+	// Wanted-range adjustment must match wanted_after in crates/gpui-android-core/src/tree/list.rs.
 	fun splice(version: Int, start: Int, removed: Int, inserted: Int) {
 		versioned(version)
 		count += inserted - removed
@@ -742,7 +742,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		Bridge.nativeListScroll(host.attachmentId, node, version, firstOfApp, endOfApp, offset / resources.displayMetrics.density, atStart)
 	}
 
-	// Must match header_before in crates/gpui-native-core/src/tree/list.rs.
+	// Must match header_before in crates/gpui-android-core/src/tree/list.rs.
 	private fun wants(index: Int): Boolean =
 		index >= wantedStart && index < wantedEnd || index < wantedStart && wantedStart < wantedEnd && index == headerOf(wantedStart)
 

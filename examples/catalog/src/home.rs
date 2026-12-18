@@ -1,8 +1,8 @@
+use gpui::android::{SafeAreaElement, Sides, TextInputEvent, TextInputState};
 use gpui::components::{
 	Card, FilterChip, IconButton, ListItem, MaterialShape, SearchBar, TopAppBar, TopAppBarScroll,
 	TypeStyleExt,
 };
-use gpui::native::{SafeAreaElement, Sides, TextInputEvent, TextInputState};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Div, Entity, ScrollHandle, Subscription, Window, div,

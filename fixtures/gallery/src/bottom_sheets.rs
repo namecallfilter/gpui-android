@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use gpui::prelude::*;
 use gpui::{AnyView, App, ClickEvent, Entity, ReadGlobal, Window, div, px};
-use gpui_native_components::{
+use gpui_android_components::{
 	Button, DismissRequest, ModalBottomSheet, SheetState, Theme, TypeStyleExt,
 };
 

@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
+use gpui::android::{NodeId, Settled, TestApp};
 use gpui::material_symbols::MaterialSymbols;
-use gpui::native::{NodeId, Settled, TestApp};
-use gpui_native_wire::{Batch, NodeKind, Op, Prop, PropChange, PropId, Rgba};
+use gpui_android_wire::{Batch, NodeKind, Op, Prop, PropChange, PropId, Rgba};
 
 const LIGHT_ON_SURFACE: Rgba = Rgba(0x1d1b_20ff);
 const DARK_ON_SURFACE: Rgba = Rgba(0xe6e0_e9ff);

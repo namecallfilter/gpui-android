@@ -1,5 +1,5 @@
+use gpui::android::HostCalendar;
 use gpui::components::CalendarDate;
-use gpui::native::HostCalendar;
 use serde::{Deserialize, Serialize};
 
 // Howard Hinnant's civil-date epoch offset (days from 0000-03-01 to 1970-01-01).

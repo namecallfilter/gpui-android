@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{AnyView, App, Window, div};
-use gpui_native_components::{Checkbox, ListItem};
+use gpui_android_components::{Checkbox, ListItem};
 
 use crate::{Section, labelled};
 

@@ -1,11 +1,11 @@
 # Benchmarks
 
-gpui-native against Jetpack Compose, measured with [Jetpack Macrobenchmark](https://developer.android.com/topic/performance/benchmarking/macrobenchmark-overview)
+gpui-android against Jetpack Compose, measured with [Jetpack Macrobenchmark](https://developer.android.com/topic/performance/benchmarking/macrobenchmark-overview)
 on two apps that draw the same screens the same way.
 
 | | |
 | --- | --- |
-| `gpui/` | The screens in gpui-native (Cargo package `bench_gpui`), and in `gpui/app` its app, `io.github.namecallfilter.gpui.bench.gpui` |
+| `gpui/` | The screens in gpui-android (Cargo package `bench_gpui`), and in `gpui/app` its app, `io.github.namecallfilter.gpui.bench.gpui` |
 | `compose/` | The same screens in Jetpack Compose, `io.github.namecallfilter.gpui.bench.compose` |
 | `content/` | What both apps show: the stories, the chat's messages, the artwork, and the window theme |
 | `macrobenchmark/` | The benchmarks, and `BaselineProfileGenerator`, which records each app's baseline profile |
@@ -19,7 +19,7 @@ sheet of attachments.
 ## Workloads
 
 1. **Startup** (`StartupBenchmark`): the greeting and the feed, cold and warm, in both apps. `timeToInitialDisplayMs` is
-   to the first frame, which in gpui-native waits for the app's first batch of views. `timeToFullDisplayMs` is to the
+   to the first frame, which in gpui-android waits for the app's first batch of views. `timeToFullDisplayMs` is to the
    frame after the app reports itself fully drawn, as each does through the Activity's `FullyDrawnReporter`: the greeting
    at once, and the feed once its stories, which it loads off the main thread, show.
 2. **Feed scroll** (`ScrollBenchmark`): the feed flung down four times and back up four times, 1.5 s apart.
@@ -38,14 +38,14 @@ Workloads 2 and 3 report:
 | `frameCount` | Frames drawn |
 | `jankPercent` | Frames that the frame timeline saw presented late |
 | `doFrameAverageMs` | `Choreographer#doFrame` on the main thread, on average |
-| `gpui:renderSumMs`, `gpui:applySumMs` | gpui-native: rendering batches on the app thread, and applying them on the main thread, in all |
+| `gpui:renderSumMs`, `gpui:applySumMs` | gpui-android: rendering batches on the app thread, and applying them on the main thread, in all |
 | `Recomposer:recomposeSumMs` | Compose: recomposing what changed, in all; a lazy list composes its new items as it measures, which this leaves out |
 | `inputToDrawMs` (`typeAndSend`) | From each input to the end of the first frame drawn after the app's views took what it changed. An input that the next one follows before then is left out, so of a burst of keys, mostly its last |
 
 ## Fairness
 
 - **The same screens.** Layouts, sizes and spacing match to the pixel, with Material 3 Expressive in Material's baseline
-  colors: gpui-native derives dynamic colors as Compose does on Android 12 and 13, so the system's colors would differ
+  colors: gpui-android derives dynamic colors as Compose does on Android 12 and 13, so the system's colors would differ
   from Android 14 on. The icons are drawn from the same Material Symbols paths. The stories, messages and artwork are the
   same files, and both apps load the artwork with Coil 3.6.3 into memory only.
 - **The same build.** Both are release builds made by one block of `build.gradle.kts`: R8 with
@@ -56,7 +56,7 @@ Workloads 2 and 3 report:
   `CompilationMode.Partial(BaselineProfileMode.Require)`, as Play installs an app: the profile ahead of time, the rest
   left to the JIT. A benchmark fails if an APK has no profile. `CompilationMode.Full()` (`Compilation` in `Metrics.kt`)
   compiles everything ahead of time, which no installed app does, and hides what the profile covers.
-- **The same start.** gpui-native keeps its app's state while the process lives, across Activities, so the frame
+- **The same start.** gpui-android keeps its app's state while the process lives, across Activities, so the frame
   benchmarks start each iteration in a new process.
 - **The same gestures.** Swipes have fixed steps and a fixed cadence, rather than waiting for the screen to settle, which
   each app tells UiAutomator about differently.
@@ -66,7 +66,7 @@ Workloads 2 and 3 report:
 
 ## Running
 
-From the repository root, with the Android SDK, the NDK and `cargo-ndk` installed as for any gpui-native app, on a
+From the repository root, with the Android SDK, the NDK and `cargo-ndk` installed as for any gpui-android app, on a
 device with Android 10 (API 29) or later that is unlocked, charging and on Do Not Disturb. With more than one connected,
 name it in `ANDROID_SERIAL`. A run installs both apps and leaves `:gpui` installed; leave the device alone until it ends.
 
@@ -114,14 +114,14 @@ and running a second emulator at the same time. They show that every benchmark r
 the apps compare: frames far past their deadline are the emulator's, and its timings vary from run to run by more than
 the apps differ. Medians of 10 iterations, except Compose's warm greeting, which recorded 9.
 
-| Startup, ms | gpui-native TTID | gpui-native TTFD | Compose TTID | Compose TTFD |
+| Startup, ms | gpui-android TTID | gpui-android TTFD | Compose TTID | Compose TTFD |
 | --- | --- | --- | --- | --- |
 | Greeting, cold | 5433 | 5832 | 5030 | 5030 |
 | Greeting, warm | 2741 | 2741 | 2666 | 2666 |
 | Feed, cold | 5746 | 7124 | 4979 | 6845 |
 | Feed, warm | 3421 | 3422 | 3472 | 5017 |
 
-| Frames | gpui-native | Compose |
+| Frames | gpui-android | Compose |
 | --- | --- | --- |
 | `flingFeed` `frameDurationCpuMs` P50 / P90 / P99 | 126.7 / 244.7 / 445.0 | 111.7 / 194.0 / 353.3 |
 | `flingFeed` `frameCount`, `jankPercent` | 88.5, 100.0 | 90.5, 99.5 |
@@ -132,7 +132,7 @@ the apps differ. Medians of 10 iterations, except Compose's warm greeting, which
 
 | `footprint.py --abi x86_64` | APK MB | Dex MB | Native MB | PSS MB | RSS MB | Peak RSS MB | Views |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| gpui-native | 7.04 | 1.11 | 5.29 | 55.3 | 189.6 | 198.3 | 118 |
+| gpui-android | 7.04 | 1.11 | 5.29 | 55.3 | 189.6 | 198.3 | 118 |
 | Compose | 2.68 | 2.23 | 0.01 | 42.5 | 172.3 | 182.9 | 8 |
 
 The emulator reports no graphics memory, since it renders on the host's GPU. A phone's numbers, such as a Pixel 11

@@ -1,6 +1,6 @@
+use gpui::android::RippleElement;
 use gpui::components::{IconButton, Theme, TypeStyleExt};
 use gpui::material_symbols::{CLOSE, PAUSE, PLAY_ARROW};
-use gpui::native::RippleElement;
 use gpui::prelude::*;
 use gpui::{Div, Entity, ObjectFit, ReadGlobal, Stateful, Window, div, img, px, svg};
 

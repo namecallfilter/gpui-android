@@ -1,9 +1,9 @@
+use gpui::android::{BackHandlingElement, SafeAreaElement, Sides, StyledExt};
 use gpui::components::{
 	DismissRequest, ExtendedFloatingActionButton, IconButton, ListItem, ModalWideNavigationRail,
 	TypeStyleExt, WideNavigationRail, WideNavigationRailItem,
 };
 use gpui::material_symbols::{self as symbols, Symbol};
-use gpui::native::{BackHandlingElement, SafeAreaElement, Sides, StyledExt};
 use gpui::prelude::*;
 use gpui::{AnyView, App, Window, div, px};
 

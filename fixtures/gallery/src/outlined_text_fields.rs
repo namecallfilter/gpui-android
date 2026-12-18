@@ -1,7 +1,7 @@
-use gpui::native::TextInputState;
+use gpui::android::TextInputState;
 use gpui::prelude::*;
 use gpui::{AnyView, App, Entity, ReadGlobal, Window, div, px, svg};
-use gpui_native_components::{TextField, Theme};
+use gpui_android_components::{TextField, Theme};
 
 use crate::Section;
 

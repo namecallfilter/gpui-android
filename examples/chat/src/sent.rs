@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use gpui::SharedString;
-use gpui::native::HostCalendar;
+use gpui::android::HostCalendar;
 
 const GROUPED: u16 = 5;
 

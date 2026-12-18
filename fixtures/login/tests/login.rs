@@ -1,5 +1,5 @@
-use gpui::native::{HostEvent, HostRequest, NodeId, RequestId, TestApp};
-use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use gpui::android::{HostEvent, HostRequest, NodeId, RequestId, TestApp};
+use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
 // The root is node 0, and each text, input and button a node, in the order they were first
 // rendered: the title, the two inputs, the passkey's line and the two buttons with their labels.

@@ -2,7 +2,7 @@
 //! coasting, pinch-to-scale/rotate/pan, and programmatic `DrivenValue` resets inside a scrollable
 //! page.
 
-use gpui::native::{
+use gpui::android::{
 	AccessibleElement, Bound, DoubleTapEvent, Drag, DragEnded, DrivenElement, DrivenValue,
 	GestureElement, LongPressEvent, Pinch, SafeAreaElement,
 };
@@ -12,7 +12,7 @@ use gpui::{
 	WindowHandle, WindowOptions, div, px, rgb, white,
 };
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

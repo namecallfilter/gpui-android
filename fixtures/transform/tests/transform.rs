@@ -1,5 +1,5 @@
-use gpui::native::TestApp;
-use gpui_native_wire::Batch;
+use gpui::android::TestApp;
+use gpui_android_wire::Batch;
 
 #[test]
 fn the_boxes_are_drawn_moved_turned_and_grown() {

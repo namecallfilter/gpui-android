@@ -1,7 +1,7 @@
 [package]
 name = "fixture_hello"
 version = "0.0.0"
-description = "The smallest gpui-native app: one screen of text."
+description = "The smallest gpui-android app: one screen of text."
 publish = false
 edition.workspace = true
 license.workspace = true
@@ -10,11 +10,11 @@ license.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-gpui = { package = "gpui-native", path = "../../crates/gpui-native" }
+gpui = { package = "gpui-android", path = "../../crates/gpui-android" }
 
 [dev-dependencies]
-gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["test-support"] }
-gpui-native-wire.workspace = true
+gpui = { package = "gpui-android", path = "../../crates/gpui-android", features = ["test-support"] }
+gpui-android-wire.workspace = true
 
 [lints]
 workspace = true

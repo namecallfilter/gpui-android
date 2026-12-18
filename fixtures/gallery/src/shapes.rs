@@ -2,7 +2,7 @@ use gpui::prelude::*;
 use gpui::{
 	AnyView, App, Bounds, Canvas, PathBuilder, Pixels, ReadGlobal, Rgba, Window, canvas, div, px,
 };
-use gpui_native_components::{MaterialShape, Theme, TypeStyleExt};
+use gpui_android_components::{MaterialShape, Theme, TypeStyleExt};
 
 use crate::Section;
 

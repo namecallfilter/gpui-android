@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{AnyView, App, ClickEvent, ElementId, SharedString, Svg, Window, div, px, svg};
-use gpui_native_components::{Button, ExtendedFloatingActionButton, FloatingActionButton};
+use gpui_android_components::{Button, ExtendedFloatingActionButton, FloatingActionButton};
 
 use crate::Section;
 

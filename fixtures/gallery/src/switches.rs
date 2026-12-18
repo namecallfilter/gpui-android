@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{AnyView, App, Window, div};
-use gpui_native_components::{ListItem, Switch};
+use gpui_android_components::{ListItem, Switch};
 
 use crate::{Section, labelled};
 

@@ -1,7 +1,7 @@
 use std::fmt::{self, Debug, Formatter};
 
 use gpui::App;
-use gpui::native::{AppExt, HostCall, HostMethod};
+use gpui::android::{AppExt, HostCall, HostMethod};
 use serde::{Deserialize, Serialize};
 
 use crate::Redacted;

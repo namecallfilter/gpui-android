@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{AnyView, App, ClickEvent, Div, ReadGlobal, Window, div, px};
-use gpui_native_components::{Card, Theme};
+use gpui_android_components::{Card, Theme};
 
 use crate::Section;
 

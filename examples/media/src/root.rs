@@ -1,12 +1,12 @@
+use gpui::android::{
+	BackHandlingElement, Bound, ContextExt, DrivenElement, DrivenValue, SafeAreaElement, Sides,
+	StyledExt, SystemBarIcons, WindowExt,
+};
 use gpui::components::{
 	IconButton, ShortNavigationBar, ShortNavigationBarItem, Theme, TopAppBar, TopAppBarScroll,
 	TypeStyleExt,
 };
 use gpui::material_symbols::{ARROW_BACK, DELETE};
-use gpui::native::{
-	BackHandlingElement, Bound, ContextExt, DrivenElement, DrivenValue, SafeAreaElement, Sides,
-	StyledExt, SystemBarIcons, WindowExt,
-};
 use gpui::prelude::*;
 use gpui::{
 	App, Div, Entity, Pixels, ReadGlobal, ScrollHandle, SharedString, Subscription, Window,

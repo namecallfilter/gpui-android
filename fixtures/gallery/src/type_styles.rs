@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{AnyView, App, ReadGlobal, Window, div};
-use gpui_native_components::{Theme, TypeStyle, TypeStyleExt, Typography};
+use gpui_android_components::{Theme, TypeStyle, TypeStyleExt, Typography};
 
 use crate::Section;
 

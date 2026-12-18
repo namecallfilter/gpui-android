@@ -2,9 +2,9 @@ use std::collections::HashMap;
 use std::time::Duration;
 use std::{iter, thread};
 
-use gpui::native::{Environment, HostEvent, HostRequest, NodeId, RequestId, TestApp};
+use gpui::android::{Environment, HostEvent, HostRequest, NodeId, RequestId, TestApp};
 use gpui::{px, size};
-use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use gpui_android_wire::{Batch, Op, Prop, PropChange};
 use media::Assets;
 
 const PLAYBACK: &str = "io.github.namecallfilter.gpui.video.playback";

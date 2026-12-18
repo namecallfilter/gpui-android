@@ -1,5 +1,5 @@
-use gpui::native::TestApp;
-use gpui_native_wire::Batch;
+use gpui::android::TestApp;
+use gpui_android_wire::Batch;
 
 #[test]
 fn five_boxes_are_raised_and_one_rises_while_it_is_pressed() {

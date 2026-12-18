@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use gpui::native::{
+use gpui::android::{
 	ImageDrawing, SafeAreaElement, StrokeTrim, TextDrawing, Transform, TransformedDrawing,
 };
 use gpui::prelude::*;
@@ -18,7 +18,7 @@ use image::{Frame, RgbaImage};
 
 const SQUARE: f32 = 20.;
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

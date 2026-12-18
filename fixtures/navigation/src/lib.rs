@@ -3,7 +3,7 @@
 //! navigation state across Android process death.
 
 use anyhow::ensure;
-use gpui::native::{
+use gpui::android::{
 	AppExt, Intents, RestoredState, SafeAreaElement, SaveState, TextInputState, text_input,
 };
 use gpui::prelude::*;
@@ -11,12 +11,12 @@ use gpui::{
 	AnyView, App, Application, Entity, Result, Subscription, Task, WeakEntity, Window,
 	WindowHandle, WindowOptions, black, div, px, rgb, white,
 };
-use gpui_native_components::{
+use gpui_android_components::{
 	Button, LinkParams, Links, Navigator, Route, Tab, TabNavigator, TabRow, Theme,
 };
 use serde::{Deserialize, Serialize};
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

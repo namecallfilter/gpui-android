@@ -1,6 +1,6 @@
 use fixture_tasks::{MOVED_BY, TASKS};
-use gpui::native::{NodeId, TestApp};
-use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use gpui::android::{NodeId, TestApp};
+use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
 // The root is node 0. Before the list comes an element of three buttons with a text each.
 const ADD: NodeId = NodeId(2);

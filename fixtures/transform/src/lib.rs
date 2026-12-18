@@ -1,14 +1,14 @@
 //! Exercises visual transforms—relative and pixel translation, rotation, scale, and translated
 //! box shadows—along with hit testing on a translated box and dynamic width/offset changes.
 
-use gpui::native::{SafeAreaElement, StyledExt};
+use gpui::android::{SafeAreaElement, StyledExt};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, BoxShadow, Div, MouseButton, Result, Window, WindowHandle, WindowOptions,
 	black, div, px, relative, rgb, transparent_black, white,
 };
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

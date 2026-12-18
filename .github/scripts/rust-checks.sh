@@ -7,10 +7,10 @@ export CARGO_PROFILE_DEV_DEBUG=0
 cargo +nightly fmt --all -- --check
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 # Cargo gives a crate the features that any package of the command asks for. `--workspace` has apps that ask for
-# the components and `gpui-native-preview`, which asks for `test-support`, so it never checks the default features.
-cargo clippy -p gpui-native -p gpui-native-core -p gpui-native-components -p gpui-native-video -p gpui-native-webview -- -D warnings
+# the components and `gpui-android-preview`, which asks for `test-support`, so it never checks the default features.
+cargo clippy -p gpui-android -p gpui-android-core -p gpui-android-components -p gpui-android-video -p gpui-android-webview -- -D warnings
 # What apps build for Android. The fixtures have no code for Android alone, so the first command checks all of theirs.
 # Clippy does not see that a `const` thread local is one on a target without native thread locals.
-cargo clippy --workspace --exclude 'fixture_*' --exclude gpui-native-cli --exclude gpui-native-preview --target aarch64-linux-android -- -D warnings -A clippy::missing_const_for_thread_local
+cargo clippy --workspace --exclude 'fixture_*' --exclude gpui-android-cli --exclude gpui-android-preview --target aarch64-linux-android -- -D warnings -A clippy::missing_const_for_thread_local
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace
 cargo test --workspace --all-features

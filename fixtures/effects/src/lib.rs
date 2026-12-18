@@ -2,7 +2,7 @@
 //! zero-width boxes), custom `clip_path` shapes (with borders, dynamic swaps, and `text_input`),
 //! and static and toggled `blur`.
 
-use gpui::native::{
+use gpui::android::{
 	ClippedElement, SafeAreaElement, StyledExt, TextInputState, radial_gradient, text_input,
 };
 use gpui::prelude::*;
@@ -18,7 +18,7 @@ const GREEN: u32 = 0x30_a050;
 const VIEW_BOX: Size<Pixels> = size(px(10.), px(10.));
 const BLUR: Pixels = px(6.);
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

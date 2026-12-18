@@ -1,7 +1,7 @@
 [package]
 name = "fixture_environment"
 version = "0.0.0"
-description = "A gpui-native app that shows what its host tells it of its view and its screen, padded clear of the system bars."
+description = "A gpui-android app that shows what its host tells it of its view and its screen, padded clear of the system bars."
 publish = false
 edition.workspace = true
 license.workspace = true
@@ -10,11 +10,11 @@ license.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-gpui = { package = "gpui-native", path = "../../crates/gpui-native" }
+gpui = { package = "gpui-android", path = "../../crates/gpui-android" }
 
 [dev-dependencies]
-gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["test-support"] }
-gpui-native-wire.workspace = true
+gpui = { package = "gpui-android", path = "../../crates/gpui-android", features = ["test-support"] }
+gpui-android-wire.workspace = true
 
 [lints]
 workspace = true

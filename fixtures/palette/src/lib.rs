@@ -1,11 +1,11 @@
 //! The system's tonal palettes: a row for each, of a swatch 16 dp square in the color of each of
 //! its shades from 0 to 1000, followed by its name, or a line that says the system has none.
 
-use gpui::native::{SafeAreaElement, TonalPalette, WindowExt};
+use gpui::android::{SafeAreaElement, TonalPalette, WindowExt};
 use gpui::prelude::*;
 use gpui::{App, Application, Div, Result, Window, WindowHandle, WindowOptions, div, px, white};
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

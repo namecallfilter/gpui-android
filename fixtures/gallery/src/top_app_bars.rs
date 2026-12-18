@@ -1,10 +1,10 @@
-use gpui::native::{BackHandlingElement, Overlay, SafeAreaElement, Sides, overlay};
+use gpui::android::{BackHandlingElement, Overlay, SafeAreaElement, Sides, overlay};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, AnyView, App, Div, Entity, ListAlignment, ListOffset, ListState, ReadGlobal,
 	ScrollHandle, Window, div, list, px, svg,
 };
-use gpui_native_components::{Button, IconButton, Theme, TopAppBar, TopAppBarScroll};
+use gpui_android_components::{Button, IconButton, Theme, TopAppBar, TopAppBarScroll};
 
 use crate::Section;
 

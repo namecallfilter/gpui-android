@@ -1,8 +1,8 @@
 use std::time::Duration;
 
-use gpui::native::{Environment, TestApp};
+use gpui::android::{Environment, TestApp};
 use gpui::{Edges, WindowAppearance, px, size};
-use gpui_native_wire::Batch;
+use gpui_android_wire::Batch;
 
 fn ops(app: &mut TestApp) -> Vec<String> {
 	let mut ops = Vec::new();

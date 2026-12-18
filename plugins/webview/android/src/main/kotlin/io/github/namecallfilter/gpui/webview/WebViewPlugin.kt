@@ -21,7 +21,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /**
- * Registers the factories of the views of the `gpui_native_webview` crate, the stream that opens each of its pages, and
+ * Registers the factories of the views of the `gpui_android_webview` crate, the stream that opens each of its pages, and
  * its methods.
  *
  * The host logs what a method or a stream throws, so nothing that they throw names a URL, a header, a cookie or a script.

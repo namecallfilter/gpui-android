@@ -2,19 +2,19 @@
 
 ## Repo Layout
 
-- `crates/gpui-native` — `gpui-native`, the crate apps depend on as `gpui`: re-exports the engine, with `components`, `material-symbols` and `test-support` features; its crate docs are the user guide (quick start, GPUI compatibility, stability and wire version, networking); update their compatibility section in the same PR that changes GPUI-facing behavior
-- `crates/gpui-native-core` — core Rust UI engine, reconciler, and JNI bridge
-- `crates/gpui-native-layout` — Taffy layout wrapper
-- `crates/gpui-native-macros` — the `#[gpui::native::main]` attribute, which makes a function the app's entry point on Android
-- `crates/gpui-native-wire` — Rust <-> Android wire protocol
-- `crates/gpui-native-components` — Material 3 UI components, and Material Symbols behind its `material-symbols` feature
-- `crates/gpui-native-preview` — draws an app's screen as an SVG on a desktop
-- `crates/gpui-native-cli` — `gpui-native new`, which makes an app outside this repo from `crates/gpui-native-cli/template`
+- `crates/gpui-android` — `gpui-android`, the crate apps depend on as `gpui`: re-exports the engine, with `components`, `material-symbols` and `test-support` features; its crate docs are the user guide (quick start, GPUI compatibility, stability and wire version, networking); update their compatibility section in the same PR that changes GPUI-facing behavior
+- `crates/gpui-android-core` — core Rust UI engine, reconciler, and JNI bridge
+- `crates/gpui-android-layout` — Taffy layout wrapper
+- `crates/gpui-android-macros` — the `#[gpui::android::main]` attribute, which makes a function the app's entry point on Android
+- `crates/gpui-android-wire` — Rust <-> Android wire protocol
+- `crates/gpui-android-components` — Material 3 UI components, and Material Symbols behind its `material-symbols` feature
+- `crates/gpui-android-preview` — draws an app's screen as an SVG on a desktop
+- `crates/gpui-android-cli` — `gpui-android new`, which makes an app outside this repo from `crates/gpui-android-cli/template`
 - `android/host` — Kotlin Android view host and runtime
 - `android/fixtures` & `fixtures/*` — test apps (Cargo packages `fixture_<name>`) and their instrumented Android tests
 - `examples/` — six standalone apps, indexed in `examples/README.md`
 - `plugins/` — first-party plugins (`webview`, `video`); `plugins/README.md` has how to write and use one
-- `benchmarks/` — the Jetpack Macrobenchmark suite against Compose: the same screens as a gpui-native app (Cargo package `bench_gpui`) and a Compose app, the benchmarks, the baseline-profile generator, `footprint.py` and `analyze.py`; `benchmarks/README.md` has how to run it
+- `benchmarks/` — the Jetpack Macrobenchmark suite against Compose: the same screens as a gpui-android app (Cargo package `bench_gpui`) and a Compose app, the benchmarks, the baseline-profile generator, `footprint.py` and `analyze.py`; `benchmarks/README.md` has how to run it
 - `SPEC.md` — local design spec (gitignored)
 - `.github/REVIEW.md` — code review policy (always read from `master`)
 
@@ -28,8 +28,8 @@ bash .github/scripts/rust-checks.sh
 # Equivalent individual commands:
 # cargo +nightly fmt --all -- --check
 # cargo clippy --workspace --all-targets --all-features -- -D warnings
-# cargo clippy -p gpui-native -p gpui-native-core -p gpui-native-components -p gpui-native-video -p gpui-native-webview -- -D warnings
-# cargo clippy --workspace --exclude 'fixture_*' --exclude gpui-native-cli --exclude gpui-native-preview --target aarch64-linux-android -- -D warnings -A clippy::missing_const_for_thread_local
+# cargo clippy -p gpui-android -p gpui-android-core -p gpui-android-components -p gpui-android-video -p gpui-android-webview -- -D warnings
+# cargo clippy --workspace --exclude 'fixture_*' --exclude gpui-android-cli --exclude gpui-android-preview --target aarch64-linux-android -- -D warnings -A clippy::missing_const_for_thread_local
 # RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace
 # cargo test --workspace --all-features
 
@@ -50,7 +50,7 @@ cd android && ./gradlew :fixtures:connectedAndroidTest -Pabis=x86_64
 
 - **Author pushback rule:** Evaluate every review finding skeptically. Reject contrived edge cases, style nits, or out-of-scope requests with a 1-line `Left as is: <reason>` note instead of blindly editing code.
 - **Diff-bloat circuit breaker:** If addressing review comments would grow the PR diff by **>30%** or add **>200 LOC** of non-spec defensive code/tests, stop and reject the finding or escalate to the user.
-- **Mutation testing scope:** Keep mutation testing strictly scoped to core engine invariants (reconciler, layout, wire protocol, Android lifecycle). Do not run exhaustive mutant-kill passes on Material UI component wrappers (`crates/gpui-native-components`).
+- **Mutation testing scope:** Keep mutation testing strictly scoped to core engine invariants (reconciler, layout, wire protocol, Android lifecycle). Do not run exhaustive mutant-kill passes on Material UI component wrappers (`crates/gpui-android-components`).
 
 ## Branching, Stacking & Merging
 
@@ -89,4 +89,4 @@ This section is the user's standing request for separate threads. It overrides a
 
 - **Filing issues:** Always use `bash .github/scripts/new-issue.sh` (never raw `gh issue create`), as only the script checks an issue. Every issue must have a conventional title, a `type:*` label, at least one `area:*` label (except `type:docs`), a milestone or `--backlog`, and `## Problem`/`## Scope` + `## Acceptance Criteria`.
 - **Tracking status:** Use GitHub Projects v2 workflows (linking PRs with `Closes #<n>`) rather than status labels.
-- **Syncing upstream GPUI:** Sync per upstream release (not per commit) using `bash scripts/upstream-diff.sh [from_ref] [to_ref]`, updating the adapted files' upstream header comments and the `gpui-native` crate docs' compatibility section alongside any ported APIs.
+- **Syncing upstream GPUI:** Sync per upstream release (not per commit) using `bash scripts/upstream-diff.sh [from_ref] [to_ref]`, updating the adapted files' upstream header comments and the `gpui-android` crate docs' compatibility section alongside any ported APIs.

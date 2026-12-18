@@ -4,11 +4,11 @@
 //! Verifies that the Compose view takes the padded width and shifts trailing content as its
 //! measured height changes, and that the host shows each window in its own view.
 
-use gpui::native::{SafeAreaElement, native_view};
+use gpui::android::{SafeAreaElement, native_view};
 use gpui::prelude::*;
 use gpui::{App, Application, Result, Window, WindowHandle, WindowOptions, div, px, rgb, white};
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

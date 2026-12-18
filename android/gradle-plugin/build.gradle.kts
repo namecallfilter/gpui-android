@@ -10,7 +10,7 @@ mavenPublishing {
 	publishToMavenCentral()
 	signAllPublications()
 	pom {
-		name = "gpui-native Gradle plugin"
+		name = "gpui-android Gradle plugin"
 		description = "Builds an Android app's Rust library with Cargo and packages it into the app."
 	}
 }

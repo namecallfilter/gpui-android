@@ -1,4 +1,4 @@
-use gpui::native::{Accessibility, AccessibleElement};
+use gpui::android::{Accessibility, AccessibleElement};
 use gpui::prelude::*;
 use gpui::{Div, FontWeight, Pixels, Rgba, SharedString, Svg, Window, WindowAppearance, div, rgb};
 

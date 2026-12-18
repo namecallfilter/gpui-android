@@ -48,7 +48,7 @@ fun Hello(modifier: Modifier) {
 		) {
 			Text("Hello, world!", style = typography.displaySmall, color = scheme.onSurface, textAlign = TextAlign.Center)
 			Text(
-				"One screen, drawn by gpui-native and by Jetpack Compose.",
+				"One screen, drawn by gpui-android and by Jetpack Compose.",
 				style = typography.bodyLarge,
 				color = scheme.onSurfaceVariant,
 				textAlign = TextAlign.Center,

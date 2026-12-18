@@ -3,14 +3,14 @@
 
 use std::time::Duration;
 
-use gpui::native::{HostEvent, HostRequest, RequestId, TestApp};
+use gpui::android::{HostEvent, HostRequest, RequestId, TestApp};
 use gpui::prelude::*;
 use gpui::{Window, WindowOptions};
-use gpui_native_video::{
+use gpui_android_video::{
 	Buffering, Id3Frame, LivePosition, Media, NATIVE_VIEW, Playback, PlaybackError, PlaybackState,
 	Player, TimedMetadata, VideoSelection, VideoTrack,
 };
-use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
 const MEDIA: Media<'static> = Media {
 	looping: true,

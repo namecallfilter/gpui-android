@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 use std::iter;
 
+use gpui::android::{Environment, HostEvent, HostRequest, NodeId, Role, TestApp};
 use gpui::material_symbols::MaterialSymbols;
-use gpui::native::{Environment, HostEvent, HostRequest, NodeId, Role, TestApp};
 use gpui::{px, size};
-use gpui_native_wire::{Batch, NodeKind, Op, Prop, PropChange, PropId};
+use gpui_android_wire::{Batch, NodeKind, Op, Prop, PropChange, PropId};
 
 use crate::article::articles;
 use crate::library::SAVED;

@@ -1,7 +1,7 @@
 use fixture_hybrid::GAP;
-use gpui::native::{NodeId, TestApp};
-use gpui_native_layout::{Frame, LayoutTree, Size};
-use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use gpui::android::{NodeId, TestApp};
+use gpui_android_layout::{Frame, LayoutTree, Size};
+use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
 fn frames(compose_height: f32) -> (Frame, Frame) {
 	let mut app = TestApp::new();

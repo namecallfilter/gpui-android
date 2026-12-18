@@ -5,15 +5,15 @@
 
 use std::borrow::Cow;
 
-use gpui::native::SafeAreaElement;
+use gpui::android::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
 	AnyView, App, Application, AssetSource, Div, ElementId, ReadGlobal, Result, SharedString,
 	Window, WindowHandle, WindowOptions, div, px,
 };
-use gpui_native_components::{ColorScheme, Colors, Theme, TypeStyleExt};
+use gpui_android_components::{ColorScheme, Colors, Theme, TypeStyleExt};
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().with_assets(Icons).run(|cx| {
 		open(cx).expect("the app has no window yet");

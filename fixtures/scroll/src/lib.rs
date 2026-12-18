@@ -5,7 +5,7 @@
 use std::iter;
 use std::time::Duration;
 
-use gpui::native::{
+use gpui::android::{
 	CubicBezier, GroupFocusElement, SafeAreaElement, ScrollHandleExt, ScrollSnapElement, StyledExt,
 	Timing,
 };
@@ -24,7 +24,7 @@ const CHIPS_SCROLLBAR: u32 = 0xf2_b8_b5;
 const ROWS_SCROLLBAR: u32 = 0x8a_b4_f8;
 const GLIDE: Duration = Duration::from_millis(500);
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

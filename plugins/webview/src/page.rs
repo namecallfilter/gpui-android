@@ -1,6 +1,6 @@
 use std::fmt::{self, Debug, Formatter};
 
-use gpui::native::{
+use gpui::android::{
 	AppExt, HostCall, HostError, HostItems, HostMethod, HostStream, NativeView, native_view,
 };
 use gpui::{App, Global};

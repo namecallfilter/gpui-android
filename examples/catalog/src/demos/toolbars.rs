@@ -1,11 +1,11 @@
+use gpui::android::{
+	BackHandlingElement, DrivenValue, SafeAreaElement, Sides, StyledExt, WindowExt,
+};
 use gpui::components::{
 	Button, FlexibleBottomAppBar, FloatingActionButton, FloatingToolbar,
 	FloatingToolbarExitDirection, IconButton, ListItem, Switch,
 };
 use gpui::material_symbols::{self as symbols, Symbol};
-use gpui::native::{
-	BackHandlingElement, DrivenValue, SafeAreaElement, Sides, StyledExt, WindowExt,
-};
 use gpui::prelude::*;
 use gpui::{AnyView, App, Axis, Entity, ScrollHandle, SharedString, Window, div, px};
 

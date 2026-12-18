@@ -1,5 +1,5 @@
-use gpui::native::{NodeId, TestApp};
-use gpui_native_wire::{Batch, Length, NodeKind, ObjectFit, Op, PointerEvents, Prop, PropChange};
+use gpui::android::{NodeId, TestApp};
+use gpui_android_wire::{Batch, Length, NodeKind, ObjectFit, Op, PointerEvents, Prop, PropChange};
 
 const FLAG: &str = "file:///android_asset/flag.png";
 

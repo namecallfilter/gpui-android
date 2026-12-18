@@ -1,6 +1,8 @@
 use gpui::prelude::*;
 use gpui::{AnyView, App, SharedString, Window, div, px, svg};
-use gpui_native_components::{Button, ButtonSize, IconButton, IconButtonWidthOption, ToggleButton};
+use gpui_android_components::{
+	Button, ButtonSize, IconButton, IconButtonWidthOption, ToggleButton,
+};
 
 use crate::Section;
 

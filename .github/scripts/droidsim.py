@@ -158,7 +158,7 @@ def build(suites: list[str]) -> None:
 
 def install_cli() -> Path:
     cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
-    cli = cache / "gpui-native/android-cli" / CLI_VERSION / "android"
+    cli = cache / "gpui-android/android-cli" / CLI_VERSION / "android"
     if not cli.exists():
         url = f"https://dl.google.com/android/cli/{CLI_VERSION}/linux_x86_64/android"
         with urllib.request.urlopen(url) as response:
@@ -184,7 +184,7 @@ def gradle_arguments() -> list[str]:
 
 def run_tests(cli: Path, run: Run) -> Report:
     suite = run.suite
-    instance = f"gpui-native-{run.name}-{os.getpid()}"
+    instance = f"gpui-android-{run.name}-{os.getpid()}"
     apks = FIXTURES / "build/outputs/apk"
     with (RESULTS / f"{run.name}.log").open("w", encoding="utf-8") as log:
 

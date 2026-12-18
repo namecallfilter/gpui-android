@@ -1,6 +1,6 @@
 use fixture_list::{FEW, MANY, MIDDLE};
-use gpui::native::{NodeId, TestApp};
-use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use gpui::android::{NodeId, TestApp};
+use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
 // The root is node 0. Before the list come a text in an element, and two buttons with a text each
 // in an element.

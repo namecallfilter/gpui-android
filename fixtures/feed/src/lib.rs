@@ -1,9 +1,9 @@
-//! A gpui-native app that shows a feed: a few hundred posts with the newest at the top, a button
+//! A gpui-android app that shows a feed: a few hundred posts with the newest at the top, a button
 //! that brings a new one, a button that hides the one at the top of those in sight and a button
 //! that brings post [`REVEALED`] into full sight. Pulling the feed down from its top brings a new
 //! one too.
 
-use gpui::native::{ListElement, RefreshEvent, SafeAreaElement};
+use gpui::android::{ListElement, RefreshEvent, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Application, ClickEvent, ListAlignment, ListState, Result, Window,
@@ -15,7 +15,7 @@ pub const START: usize = 300;
 /// The post that the third button brings into full sight.
 pub const REVEALED: usize = 150;
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

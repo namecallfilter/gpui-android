@@ -1,9 +1,9 @@
+use gpui::android::{
+	AccessibleElement, LayoutDirection, RippleElement, Role, SystemBarIcons, WindowExt,
+};
 use gpui::components::{
 	Button, ColorScheme, Colors, ConnectedButtonGroup, DismissRequest, ListItem, ModalBottomSheet,
 	SheetState, Switch, Theme, ToggleButton, TypeStyle, TypeStyleExt, Typography,
-};
-use gpui::native::{
-	AccessibleElement, LayoutDirection, RippleElement, Role, SystemBarIcons, WindowExt,
 };
 use gpui::prelude::*;
 use gpui::{

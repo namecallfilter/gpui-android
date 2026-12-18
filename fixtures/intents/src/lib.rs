@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::io::{self, Read as _};
 
-use gpui::native::{
+use gpui::android::{
 	AppExt, CheckPermissions, ContentInfo, HostCall, HostError, Intents, KeepContentAccess,
 	KeptContent, MediaKind, PermissionStatus, PickFiles, PickMedia, QueryContent,
 	ReleaseContentAccess, RequestPermissions, SafeAreaElement, Share,
@@ -17,7 +17,7 @@ use gpui::{
 	black, div, img, px, rgb, white,
 };
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
@@ -177,7 +177,7 @@ impl Screen {
 	fn share(&self, cx: &mut Context<Self>) {
 		let uris: Vec<&str> = self.photos.iter().map(String::as_str).collect();
 		let share = cx.call_host(&if uris.is_empty() {
-			Share::Text("Shared from gpui-native")
+			Share::Text("Shared from gpui-android")
 		} else {
 			Share::Files {
 				uris: &uris,

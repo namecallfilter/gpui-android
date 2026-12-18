@@ -1,5 +1,5 @@
-use gpui::native::{NodeId, Settled, TestApp, ValueId};
-use gpui_native_wire::Batch;
+use gpui::android::{NodeId, Settled, TestApp, ValueId};
+use gpui_android_wire::Batch;
 
 // The root is node 0, the stage, the scrim, the panel and the bar follow, each with its label after
 // it, then the line that counts renders, and then the buttons, each with its label after it.

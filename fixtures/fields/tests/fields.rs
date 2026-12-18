@@ -1,5 +1,5 @@
-use gpui::native::{InputType, NodeId, TestApp};
-use gpui_native_wire::{Batch, Op, Prop, PropChange, PropId, Rgba};
+use gpui::android::{InputType, NodeId, TestApp};
+use gpui_android_wire::{Batch, Op, Prop, PropChange, PropId, Rgba};
 
 // The root is node 0 and the three lines of text are nodes 1 to 3. The two elements that the input
 // is in follow, then the input, the other input, the row of buttons and each button, whose label

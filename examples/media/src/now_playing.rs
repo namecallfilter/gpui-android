@@ -1,5 +1,10 @@
 use std::time::Duration;
 
+use gpui::android::{
+	AccessibleElement, AppExt, BackHandlingElement, Bound, Corner, Drag, DragBound, DragEnded,
+	DrivenElement, DrivenValue, Edge, NativeView, RippleElement, Role, SafeAreaElement,
+	ScreenOrientation, Sides, StyledExt, WindowExt, radial_gradient,
+};
 use gpui::components::{
 	AssistChip, ButtonSize, ConnectedButtonGroup, FilterChip, IconButton, Slider, Theme,
 	ToggleButton, TypeStyleExt,
@@ -7,18 +12,13 @@ use gpui::components::{
 use gpui::material_symbols::{
 	FULLSCREEN, FULLSCREEN_EXIT, KEYBOARD_ARROW_DOWN, PAUSE, PLAY_ARROW, SKIP_NEXT, SKIP_PREVIOUS,
 };
-use gpui::native::{
-	AccessibleElement, AppExt, BackHandlingElement, Bound, Corner, Drag, DragBound, DragEnded,
-	DrivenElement, DrivenValue, Edge, NativeView, RippleElement, Role, SafeAreaElement,
-	ScreenOrientation, Sides, StyledExt, WindowExt, radial_gradient,
-};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Axis, Div, Entity, Hsla, ObjectFit, Pixels, ReadGlobal, Stateful,
 	Subscription, Task, Window, black, div, img, linear_color_stop, linear_gradient, point, px,
 	relative, rgb, svg, transparent_black, white,
 };
-use gpui_native_video::Player;
+use gpui_android_video::Player;
 
 use crate::catalog::{EpisodeId, Format, Show, VIDEO_RATIO};
 use crate::icons;

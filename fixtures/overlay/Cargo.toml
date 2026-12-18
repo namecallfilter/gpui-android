@@ -10,12 +10,12 @@ license.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-gpui = { package = "gpui-native", path = "../../crates/gpui-native" }
+gpui = { package = "gpui-android", path = "../../crates/gpui-android" }
 
 [dev-dependencies]
-gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["test-support"] }
-gpui-native-layout.workspace = true
-gpui-native-wire.workspace = true
+gpui = { package = "gpui-android", path = "../../crates/gpui-android", features = ["test-support"] }
+gpui-android-layout.workspace = true
+gpui-android-wire.workspace = true
 
 [lints]
 workspace = true

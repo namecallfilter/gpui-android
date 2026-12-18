@@ -1,5 +1,5 @@
-use gpui::native::{NodeId, TestApp, ValueId};
-use gpui_native_wire::{Batch, Mapping, Op, PropChange};
+use gpui::android::{NodeId, TestApp, ValueId};
+use gpui_android_wire::{Batch, Mapping, Op, PropChange};
 
 // The root is node 0, the ring's canvas node 1, the shape's canvas node 2 and the canvas that
 // follows two values node 3. The line that counts how often the app has woken follows, then the

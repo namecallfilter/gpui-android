@@ -21,15 +21,15 @@ from urllib.error import HTTPError
 from urllib.request import urlopen
 
 CRATES = (
-    "gpui-native-wire",
-    "gpui-native-layout",
-    "gpui-native-macros",
-    "gpui-native-core",
-    "gpui-native-components",
-    "gpui-native",
-    "gpui-native-video",
-    "gpui-native-webview",
-    "gpui-native-preview",
+    "gpui-android-wire",
+    "gpui-android-layout",
+    "gpui-android-macros",
+    "gpui-android-core",
+    "gpui-android-components",
+    "gpui-android",
+    "gpui-android-video",
+    "gpui-android-webview",
+    "gpui-android-preview",
 )
 
 # crates.io takes 5 new crates at once and then one every 10 minutes: https://crates.io/docs/rate-limits

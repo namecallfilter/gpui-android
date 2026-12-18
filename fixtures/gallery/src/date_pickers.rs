@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{AnyView, App, Entity, Window, div, px, svg};
-use gpui_native_components::{DatePicker, DatePickerIcons, DatePickerState, DisplayMode};
+use gpui_android_components::{DatePicker, DatePickerIcons, DatePickerState, DisplayMode};
 
 use crate::Section;
 

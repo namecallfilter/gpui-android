@@ -3053,6 +3053,6 @@ internal fun rgba(argb: Int): Int = (argb shl 8) or (argb ushr 24)
 internal fun checkWireVersion(library: String, version: Int) {
 	check(version == Wire.VERSION) {
 		"$library speaks version $version of the wire format and this host speaks version ${Wire.VERSION}: " +
-			"build both from the same release of gpui-native"
+			"build both from the same release of gpui-android"
 	}
 }

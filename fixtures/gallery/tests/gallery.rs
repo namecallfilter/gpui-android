@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
-use gpui::native::{NodeId, RangeAction, TestApp};
-use gpui_native_wire::{Batch, Command, Op, Paint, Prop, PropChange, Rgba, Segment, Toggled};
+use gpui::android::{NodeId, RangeAction, TestApp};
+use gpui_android_wire::{Batch, Command, Op, Paint, Prop, PropChange, Rgba, Segment, Toggled};
 
 const ON_SURFACE: Prop<'_> = Prop::TextColor(Rgba(0x1d1b_20ff));
 const PRIMARY_10: Rgba = Rgba(0x2100_5dff);

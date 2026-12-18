@@ -1,0 +1,24 @@
+[package]
+name = "gpui-android-preview"
+version.workspace = true
+description = "Draws a gpui-android app's screen as an SVG or a PNG on a desktop, and taps it, without Android."
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/gpui-android-preview"
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+gpui-android-layout.workspace = true
+gpui-android-wire.workspace = true
+resvg = { workspace = true, features = ["text"] }
+thiserror.workspace = true
+
+[dev-dependencies]
+counter = { package = "fixture_counter", path = "../../fixtures/counter" }
+
+[lints]
+workspace = true

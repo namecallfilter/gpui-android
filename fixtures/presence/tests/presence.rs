@@ -1,5 +1,5 @@
-use gpui::native::{NodeId, TestApp};
-use gpui_native_wire::Batch;
+use gpui::android::{NodeId, TestApp};
+use gpui_android_wire::Batch;
 
 // The root is node 0, the gray box node 1 and the row of cards in it node 2, with the first card,
 // its label, the box of its stripe and the stripe, and its badge, an overlay that holds a box and

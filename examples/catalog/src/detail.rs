@@ -1,5 +1,5 @@
+use gpui::android::{SafeAreaElement, Sides, StyledExt};
 use gpui::components::{IconButton, TopAppBar, TopAppBarScroll, TypeStyleExt};
-use gpui::native::{SafeAreaElement, Sides, StyledExt};
 use gpui::prelude::*;
 use gpui::{AnyView, Entity, ScrollHandle, Window, div, material_symbols as symbols, px};
 

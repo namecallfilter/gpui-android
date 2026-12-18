@@ -1,6 +1,6 @@
+use gpui::android::{AccessibleElement, RippleElement};
 use gpui::components::{IconButton, Theme, TypeStyleExt};
 use gpui::material_symbols::{CHECK, PLAY_ARROW};
-use gpui::native::{AccessibleElement, RippleElement};
 use gpui::prelude::*;
 use gpui::{
 	App, Div, Entity, ObjectFit, ReadGlobal, Stateful, Window, black, div, img, px, relative, svg,

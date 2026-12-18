@@ -1,7 +1,7 @@
-use gpui::native::{BackEvent, BackHandlingElement};
+use gpui::android::{BackEvent, BackHandlingElement};
 use gpui::prelude::*;
 use gpui::{AnyView, App, ClickEvent, Window, div, px, svg};
-use gpui_native_components::{
+use gpui_android_components::{
 	FloatingActionButtonMenu, FloatingActionButtonMenuItem, ToggleFloatingActionButton,
 };
 

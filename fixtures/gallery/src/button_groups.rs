@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{AnyView, App, ClickEvent, ElementId, SharedString, Window, div, px, svg};
-use gpui_native_components::{Button, ButtonGroup};
+use gpui_android_components::{Button, ButtonGroup};
 
 use crate::Section;
 

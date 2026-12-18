@@ -2,14 +2,14 @@
 //! `FloatingActionButton`, `SnackbarHost`, `ListDetailPaneScaffold`, `TabPager`,
 //! `SwipeToDismissBox`, and `WindowSizeClass` in a sample mailbox screen.
 
-use gpui::native::{Bound, DrivenElement};
+use gpui::android::{Bound, DrivenElement};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, Entity, ReadGlobal, Result, SharedString, Stateful, Window,
 	WindowHandle, WindowOptions, div, px,
 };
-use gpui_native_components::material_symbols::{CLOSE, EDIT, INFO, MAIL, MaterialSymbols};
-use gpui_native_components::{
+use gpui_android_components::material_symbols::{CLOSE, EDIT, INFO, MAIL, MaterialSymbols};
+use gpui_android_components::{
 	Button, FloatingActionButton, ListDetailPaneScaffold, ListItem, NavigationSuite,
 	NavigationSuiteItem, PagerState, Scaffold, SizeClass, SnackbarHost, SnackbarHostState,
 	SnackbarVisuals, SwipeToDismissBox, SwipeToDismissBoxState, SwipeToDismissBoxValue, Tab,
@@ -19,7 +19,7 @@ use gpui_native_components::{
 /// How many messages the inbox has at first.
 pub const MESSAGES: usize = 8;
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().with_assets(MaterialSymbols).run(|cx| {
 		open(cx).expect("the app has no window yet");

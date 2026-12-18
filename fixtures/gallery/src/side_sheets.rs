@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{AnyView, App, ClickEvent, Entity, ReadGlobal, Window, div, px, svg};
-use gpui_native_components::{
+use gpui_android_components::{
 	Button, DrawerState, DrawerValue, IconButton, ModalSideSheet, StandardSideSheet, Theme,
 	TypeStyleExt,
 };

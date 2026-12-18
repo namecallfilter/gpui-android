@@ -71,7 +71,7 @@ class PublishCratesTest(unittest.TestCase):
         self.assertEqual(len(registry.sleeps), 4)
         for seconds in registry.sleeps:
             self.assertAlmostEqual(seconds, 605, delta=5)
-        self.assertEqual([arg for arg in registry.runs[-1] if arg in pc.CRATES], ["gpui-native-preview"])
+        self.assertEqual([arg for arg in registry.runs[-1] if arg in pc.CRATES], ["gpui-android-preview"])
 
     def test_skips_published_crates(self) -> None:
         registry = FakeRegistry(published=pc.CRATES[:3])

@@ -1,0 +1,17 @@
+[package]
+name = "gpui-android-macros"
+version.workspace = true
+description = "The attribute macro of gpui-android, which apps take through the gpui-android crate."
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/gpui-android-macros"
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+proc-macro = true
+
+[lints]
+workspace = true

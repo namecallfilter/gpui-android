@@ -1,6 +1,6 @@
+use gpui::android::TestApp;
 use gpui::material_symbols::MaterialSymbols;
-use gpui::native::TestApp;
-use gpui_native_wire::{Batch, NodeKind, Op, Prop, PropChange};
+use gpui_android_wire::{Batch, NodeKind, Op, Prop, PropChange};
 
 #[test]
 fn each_icon_with_a_color_and_an_asset_is_sent_its_document() {

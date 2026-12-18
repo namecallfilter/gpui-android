@@ -1,9 +1,9 @@
+use gpui::android::{AccessibleElement, ListElement};
 use gpui::components::{
 	ColorScheme, FilterChip, IconButton, Scaffold, ShortNavigationBar, ShortNavigationBarItem, Tab,
 	TabRow, Theme, TypeStyleExt,
 };
 use gpui::material_symbols::{BOOKMARK, CHECK, HOME, LABEL, MORE_VERT, SCHEDULE, SEARCH};
-use gpui::native::{AccessibleElement, ListElement};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Div, FontWeight, ListAlignment, ListState, ReadGlobal, Stateful, Task, Window,

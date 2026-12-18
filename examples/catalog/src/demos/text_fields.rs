@@ -1,5 +1,5 @@
+use gpui::android::{ImeAction, InputType, TextInputEvent, TextInputState};
 use gpui::components::{ConnectedButtonGroup, IconButton, TextField, ToggleButton};
-use gpui::native::{ImeAction, InputType, TextInputEvent, TextInputState};
 use gpui::prelude::*;
 use gpui::{
 	AnyView, App, ElementId, Entity, Subscription, Window, div, material_symbols as symbols, px,

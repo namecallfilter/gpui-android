@@ -14,6 +14,7 @@ mod metric;
 mod profile;
 
 use anyhow::ensure;
+use gpui::android::{AppExt, RestoredState, SaveState, WindowExt};
 use gpui::components::{
 	ExtendedFloatingActionButton, IconButton, NavigationSuite, NavigationSuiteItem, Scaffold,
 	SnackbarHost, SnackbarHostState, SnackbarVisuals, Theme, TopAppBar, TopAppBarScroll,
@@ -22,7 +23,6 @@ use gpui::components::{
 use gpui::material_symbols::{
 	ACCOUNT_CIRCLE, ADD, ADD_CIRCLE, CLOSE, HOME, MaterialSymbols, REFRESH,
 };
-use gpui::native::{AppExt, RestoredState, SaveState, WindowExt};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Entity, ReadGlobal, Result, ScrollHandle, SharedString, Subscription, Task,
@@ -38,7 +38,7 @@ use crate::journal::{Entry, Goals, Journal, Period};
 use crate::metric::Metric;
 use crate::profile::Profile;
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().with_assets(MaterialSymbols).run(|cx| {
 		open(cx).expect("the app has no window yet");

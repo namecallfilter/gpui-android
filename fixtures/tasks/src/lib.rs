@@ -1,9 +1,9 @@
-//! A gpui-native app that shows a list of tasks, which animates them as they come, go and move.
+//! A gpui-android app that shows a list of tasks, which animates them as they come, go and move.
 //! "Add" puts a new task at the top, "Remove" takes the top task away, and "Move" moves the top
 //! task down [`MOVED_BY`] places. A task that is pressed and held can be dragged to another place.
 //! Each task keeps the number it was given.
 
-use gpui::native::{ListElement, ListStateExt, ReorderEvent, SafeAreaElement};
+use gpui::android::{ListElement, ListStateExt, ReorderEvent, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Application, Div, ListAlignment, ListState, Result, Stateful, Window,
@@ -16,7 +16,7 @@ pub const TASKS: usize = 20;
 /// How many places "Move" moves the top task down.
 pub const MOVED_BY: usize = 2;
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

@@ -1,0 +1,19 @@
+[package]
+name = "gpui-android-layout"
+version.workspace = true
+description = "The main-thread layout tree of gpui-android: wire batches in, view frames out."
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/gpui-android-layout"
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+gpui-android-wire.workspace = true
+taffy.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

@@ -2,14 +2,14 @@
 //! inner `stop_propagation` child, overlapping adjacent targets, non-occluding and occluding
 //! sibling overlays, parent-clipped bounds, and dynamically enabling `touch_target`.
 
-use gpui::native::{AccessibleElement, RippleElement, TouchTargetElement};
+use gpui::android::{AccessibleElement, RippleElement, TouchTargetElement};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, MouseButton, Result, SharedString, Stateful, Window, WindowHandle,
 	WindowOptions, div, px, rgb, rgba, white,
 };
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

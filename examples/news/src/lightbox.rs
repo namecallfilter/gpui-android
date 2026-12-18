@@ -1,10 +1,10 @@
-use gpui::components::{IconButton, Theme, TypeStyleExt};
-use gpui::material_symbols::CLOSE;
-use gpui::native::{
+use gpui::android::{
 	AccessibleElement, Animated, BackHandlingElement, Bound, DoubleTapEvent, Drag, DragEnded,
 	DrivenElement, DrivenValue, GestureElement, Pinch, SafeAreaElement, Sides, Timing,
 	TransitionElement,
 };
+use gpui::components::{IconButton, Theme, TypeStyleExt};
+use gpui::material_symbols::CLOSE;
 use gpui::prelude::*;
 use gpui::{
 	App, Axis, Context, Entity, EventEmitter, ObjectFit, ReadGlobal, Subscription, Window, black,

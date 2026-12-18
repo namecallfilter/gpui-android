@@ -1,7 +1,7 @@
 [package]
 name = "fixture_measure"
 version = "0.0.0"
-description = "A gpui-native app with a box that says the frame the host lays it out in."
+description = "A gpui-android app with a box that says the frame the host lays it out in."
 publish = false
 edition.workspace = true
 license.workspace = true
@@ -10,11 +10,11 @@ license.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-gpui = { package = "gpui-native", path = "../../crates/gpui-native" }
+gpui = { package = "gpui-android", path = "../../crates/gpui-android" }
 
 [dev-dependencies]
-gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["test-support"] }
-gpui-native-wire.workspace = true
+gpui = { package = "gpui-android", path = "../../crates/gpui-android", features = ["test-support"] }
+gpui-android-wire.workspace = true
 
 [lints]
 workspace = true

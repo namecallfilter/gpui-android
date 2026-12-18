@@ -1,10 +1,10 @@
+use gpui::android::{
+	AccessibleElement, AppExt, AutofillHint, CreatePasskey, GetPasskey, HostError, ImeAction,
+	InputType, LiveRegion, PasskeySignIn, Role, TextInputState, text_input,
+};
 use gpui::components::{Button, MaterialShape, Slider, Theme, TypeStyleExt};
 use gpui::material_symbols::{
 	CANCEL, CHECK_CIRCLE, ERROR, HISTORY, INFO, LOCK, LOCK_OPEN, LOGIN, PERSON, SYNC,
-};
-use gpui::native::{
-	AccessibleElement, AppExt, AutofillHint, CreatePasskey, GetPasskey, HostError, ImeAction,
-	InputType, LiveRegion, PasskeySignIn, Role, TextInputState, text_input,
 };
 use gpui::prelude::*;
 use gpui::{

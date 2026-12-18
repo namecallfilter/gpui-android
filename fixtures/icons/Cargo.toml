@@ -1,7 +1,7 @@
 [package]
 name = "fixture_icons"
 version = "0.0.0"
-description = "SVG icons in the colors and at the sizes a gpui-native app gives them."
+description = "SVG icons in the colors and at the sizes a gpui-android app gives them."
 publish = false
 edition.workspace = true
 license.workspace = true
@@ -10,11 +10,11 @@ license.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["material-symbols"] }
+gpui = { package = "gpui-android", path = "../../crates/gpui-android", features = ["material-symbols"] }
 
 [dev-dependencies]
-gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["test-support"] }
-gpui-native-wire.workspace = true
+gpui = { package = "gpui-android", path = "../../crates/gpui-android", features = ["test-support"] }
+gpui-android-wire.workspace = true
 
 [lints]
 workspace = true

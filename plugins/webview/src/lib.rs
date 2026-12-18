@@ -1,8 +1,8 @@
 //! Web pages in Android `WebView`s.
 //!
-//! This is a gpui-native plugin, as [`plugins/README.md`](https://github.com/namecallfilter/gpui-native/blob/master/plugins/README.md)
+//! This is a gpui-android plugin, as [`plugins/README.md`](https://github.com/namecallfilter/gpui-android/blob/master/plugins/README.md)
 //! describes: a Rust crate that an app depends on, and the Android library in the repository's
-//! [`plugins/webview/android`](https://github.com/namecallfilter/gpui-native/tree/master/plugins/webview/android),
+//! [`plugins/webview/android`](https://github.com/namecallfilter/gpui-android/tree/master/plugins/webview/android),
 //! which the app's Android build depends on and which registers its views, methods and stream as
 //! the app's library loads.
 //!
@@ -11,9 +11,9 @@
 //! OAuth service:
 //!
 //! ```
-//! use gpui::native::HostItems;
+//! use gpui::android::HostItems;
 //! use gpui::{App, AppContext, Styled, Task, px};
-//! use gpui_native_webview::{PageEvent, UrlRule, WebPage, WebPageOptions};
+//! use gpui_android_webview::{PageEvent, UrlRule, WebPage, WebPageOptions};
 //!
 //! /// Opens the service's login page, which is sent to the app's own URL once the user has logged in.
 //! fn log_in(cx: &mut App) -> (WebPage, Task<Option<String>>) {
@@ -48,7 +48,7 @@ mod page;
 
 use std::fmt::{self, Debug, Formatter};
 
-use gpui::native::{NativeView, native_view};
+use gpui::android::{NativeView, native_view};
 use serde::Serialize;
 
 pub use crate::browsing_data::{Cookies, clear_browsing_data, cookies, set_cookie};
@@ -75,7 +75,7 @@ struct Arguments<'a> {
 ///
 /// ```
 /// use gpui::{Styled, px};
-/// use gpui_native_webview::web_view;
+/// use gpui_android_webview::web_view;
 ///
 /// let page = web_view("https://www.gpui.rs").w_full().h(px(480.));
 /// ```

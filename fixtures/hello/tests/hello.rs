@@ -1,5 +1,5 @@
-use gpui::native::TestApp;
-use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use gpui::android::TestApp;
+use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
 #[test]
 fn the_screen_shows_the_greeting_and_the_caption() {

@@ -4,7 +4,7 @@
 
 use std::borrow::Cow;
 
-use gpui::native::{SafeAreaElement, TextInputState, text_input};
+use gpui::android::{SafeAreaElement, TextInputState, text_input};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, Entity, Font, FontWeight, ListAlignment, ListState, Result,
@@ -12,7 +12,7 @@ use gpui::{
 	black, div, font, list, px, rgb, white,
 };
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

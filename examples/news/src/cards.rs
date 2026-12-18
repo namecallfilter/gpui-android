@@ -1,6 +1,6 @@
+use gpui::android::{AccessibleElement, ImageCachePolicy, ImageElement, RippleElement};
 use gpui::components::{ColorScheme, IconButton, Theme, TypeStyleExt};
 use gpui::material_symbols::{BOOKMARK, IMAGE, SCHEDULE};
-use gpui::native::{AccessibleElement, ImageCachePolicy, ImageElement, RippleElement};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, ClickEvent, Div, ElementId, Entity, FontWeight, Hsla, Img, ObjectFit,

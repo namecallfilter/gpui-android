@@ -8,7 +8,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import io.github.namecallfilter.gpui.video.VideoPlugin
 
-/** Gives the players of the `gpui-native-video` plugin software decoders before hardware ones. */
+/** Gives the players of the `gpui-android-video` plugin software decoders before hardware ones. */
 class MediaApp : Application() {
 	@OptIn(UnstableApi::class)
 	override fun onCreate() {

@@ -1,7 +1,7 @@
 [package]
 name = "fixture_morph"
 version = "0.0.0"
-description = "Canvases whose drawings follow looping values on a gpui-native host."
+description = "Canvases whose drawings follow looping values on a gpui-android host."
 publish = false
 edition.workspace = true
 license.workspace = true
@@ -10,12 +10,12 @@ license.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-gpui = { package = "gpui-native", path = "../../crates/gpui-native" }
+gpui = { package = "gpui-android", path = "../../crates/gpui-android" }
 image.workspace = true
 
 [dev-dependencies]
-gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["test-support"] }
-gpui-native-wire.workspace = true
+gpui = { package = "gpui-android", path = "../../crates/gpui-android", features = ["test-support"] }
+gpui-android-wire.workspace = true
 
 [lints]
 workspace = true

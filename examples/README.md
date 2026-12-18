@@ -1,6 +1,6 @@
 # Examples
 
-Six standalone apps, each laid out as `gpui-native new` makes one: `src/lib.rs` is the Rust library, which `cargo test`
+Six standalone apps, each laid out as `gpui-android new` makes one: `src/lib.rs` is the Rust library, which `cargo test`
 tests headless, and `app/` the Android app, which builds the engine and the host from this checkout. Each has a README
 of its own.
 

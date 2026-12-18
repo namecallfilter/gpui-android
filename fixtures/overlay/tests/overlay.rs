@@ -1,5 +1,5 @@
-use gpui::native::{NodeId, TestApp};
-use gpui_native_wire::Batch;
+use gpui::android::{NodeId, TestApp};
+use gpui_android_wire::Batch;
 
 // The root is node 0, the five lines are nodes 1 to 5, the name is node 6, and the row of buttons
 // is node 7, whose buttons each have a node of their own that their label follows.

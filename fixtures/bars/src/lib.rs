@@ -5,7 +5,7 @@
 use std::thread;
 use std::time::Duration;
 
-use gpui::native::{Bound, DrivenElement, DrivenValue, ListElement, SafeAreaElement};
+use gpui::android::{Bound, DrivenElement, DrivenValue, ListElement, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Axis, Div, Entity, ListAlignment, ListOffset, ListState, Result,
@@ -13,7 +13,7 @@ use gpui::{
 	transparent_black, white,
 };
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

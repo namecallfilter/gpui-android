@@ -2,13 +2,13 @@
 //! styling, inside a scroll container, an `:active`-only box without ripple, and `group_ripple`
 //! triggered from an enclosing clickable item.
 
-use gpui::native::{RippleElement, SafeAreaElement};
+use gpui::android::{RippleElement, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, Result, Window, WindowHandle, WindowOptions, div, px, rgb, rgba, white,
 };
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

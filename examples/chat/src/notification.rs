@@ -1,10 +1,10 @@
 use std::time::Duration;
 
-use gpui::components::{Links, Navigator, Route as _};
-use gpui::native::{
+use gpui::android::{
 	AppExt, CreateNotificationChannel, Intents, NotificationImportance, NotificationStatus,
 	PostNotification, RequestPermissions,
 };
+use gpui::components::{Links, Navigator, Route as _};
 use gpui::{App, Entity, Result, Task, TaskExt as _, WeakEntity};
 
 use crate::Screen;

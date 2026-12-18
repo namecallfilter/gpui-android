@@ -4,7 +4,7 @@
 
 use std::borrow::Cow;
 
-use gpui::native::{
+use gpui::android::{
 	AnchorAlign, AnchorSide, Bound, ContextExt, Drag, DrivenElement, DrivenValue, LayoutDirection,
 	SafeAreaElement, StyledExt, TextDrawing, TextInputState, WindowExt, overlay, text_input,
 };
@@ -38,7 +38,7 @@ impl AssetSource for Icons {
 	}
 }
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().with_assets(Icons).run(|cx| {
 		open(cx).expect("the app has no window yet");

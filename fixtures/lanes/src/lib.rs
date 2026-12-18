@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use gpui::native::{ListElement, SafeAreaElement};
+use gpui::android::{ListElement, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, Result, Window, WindowHandle, WindowOptions, div, px, rgb, uniform_list,
@@ -18,7 +18,7 @@ const CARD_GAP: f32 = 8.;
 const STRIP: f32 = 96.;
 const TILE_MARGIN: f32 = 4.;
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

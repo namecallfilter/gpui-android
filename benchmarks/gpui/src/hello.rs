@@ -1,6 +1,6 @@
+use gpui::android::{AccessibleElement, SafeAreaElement};
 use gpui::components::{Button, ButtonSize, Theme, TypeStyleExt};
 use gpui::material_symbols::SEND;
-use gpui::native::{AccessibleElement, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{ReadGlobal, Window, div, px};
 
@@ -49,7 +49,7 @@ impl Render for Hello {
 			.child(
 				div()
 					.text_color(scheme.on_surface_variant)
-					.child("One screen, drawn by gpui-native and by Jetpack Compose."),
+					.child("One screen, drawn by gpui-android and by Jetpack Compose."),
 			)
 			.child(count)
 			.child(say_hello);

@@ -2,7 +2,7 @@ use std::ops::RangeInclusive;
 
 use gpui::prelude::*;
 use gpui::{AnyView, App, Window, div};
-use gpui_native_components::RangeSlider;
+use gpui_android_components::RangeSlider;
 
 use crate::Section;
 

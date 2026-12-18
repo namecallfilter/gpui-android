@@ -1,6 +1,6 @@
 use fixture_bridge::CHARGED;
-use gpui::native::{HostError, HostEvent, HostRequest, NodeId, RequestId, TestApp};
-use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use gpui::android::{HostError, HostEvent, HostRequest, NodeId, RequestId, TestApp};
+use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
 // The root is node 0, each line is a node, and each button a node with its label after it.
 const DEVICE: NodeId = NodeId(1);

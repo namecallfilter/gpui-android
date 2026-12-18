@@ -4,8 +4,8 @@
 
 use std::borrow::Cow;
 
+use gpui::android::SafeAreaElement;
 use gpui::material_symbols::{ADD, MaterialSymbols};
-use gpui::native::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
 	App, Application, AssetSource, Div, Result, SharedString, Svg, Window, WindowHandle,
@@ -44,7 +44,7 @@ impl AssetSource for Icons {
 	}
 }
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().with_assets(Icons).run(|cx| {
 		open(cx).expect("the app has no window yet");

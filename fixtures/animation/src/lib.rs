@@ -4,14 +4,14 @@
 use std::thread;
 use std::time::Duration;
 
-use gpui::native::{StyledExt, WindowExt};
+use gpui::android::{StyledExt, WindowExt};
 use gpui::prelude::*;
 use gpui::{
 	Animation, AnimationExt, App, Application, Result, Window, WindowHandle, WindowOptions, div,
 	px, rgb, transparent_black, white,
 };
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

@@ -1,14 +1,14 @@
-//! A gpui-native app with state: a count, the buttons that change it, and what made the last
+//! A gpui-android app with state: a count, the buttons that change it, and what made the last
 //! click on one. The count and the buttons have test tags, which its tests find them by.
 
-use gpui::native::{AccessibleElement, ClickSource, SafeAreaElement};
+use gpui::android::{AccessibleElement, ClickSource, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Div, Result, Stateful, Window, WindowHandle, WindowOptions, div,
 	rgb, white,
 };
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

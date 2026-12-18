@@ -1,7 +1,7 @@
-use gpui::native::{TextInputEvent, TextInputState};
+use gpui::android::{TextInputEvent, TextInputState};
 use gpui::prelude::*;
 use gpui::{AnyView, App, Entity, SharedString, Subscription, Window, div, px, svg};
-use gpui_native_components::{ListItem, SearchBar};
+use gpui_android_components::{ListItem, SearchBar};
 
 use crate::Section;
 

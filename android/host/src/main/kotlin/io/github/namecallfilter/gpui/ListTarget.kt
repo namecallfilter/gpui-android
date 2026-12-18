@@ -10,7 +10,7 @@ internal class ListTarget {
 
 	val asking: Boolean get() = asked != null
 
-	// Must match ScrollTop::after in crates/gpui-native-core/src/elements/list.rs.
+	// Must match ScrollTop::after in crates/gpui-android-core/src/elements/list.rs.
 	fun splice(start: Int, removed: Int, inserted: Int) {
 		val asked = asked ?: return
 		if (asked.row < start) return

@@ -1,3 +1,8 @@
+use gpui::android::{
+	Accessibility, AccessibleElement, Animated, AppExt, HapticFeedback, ImeAction, InputType,
+	LiveRegion, RippleElement, Role, StyledExt, TextInputState, TransitionElement, WindowExt,
+	text_input,
+};
 use gpui::components::{
 	Button, DatePicker, DatePickerIcons, DatePickerState, DismissRequest, FilterChip, IconButton,
 	LinearProgressIndicator, ModalBottomSheet, SheetState, Slider, SuggestionChip, Theme,
@@ -6,11 +11,6 @@ use gpui::components::{
 use gpui::material_symbols::{
 	ARROW_BACK, ARROW_DROP_DOWN, ARROW_FORWARD, CALENDAR_TODAY, CHECK, CHECK_CIRCLE, EDIT,
 	KEYBOARD_ARROW_LEFT, KEYBOARD_ARROW_RIGHT, SCHEDULE,
-};
-use gpui::native::{
-	Accessibility, AccessibleElement, Animated, AppExt, HapticFeedback, ImeAction, InputType,
-	LiveRegion, RippleElement, Role, StyledExt, TextInputState, TransitionElement, WindowExt,
-	text_input,
 };
 use gpui::prelude::*;
 use gpui::{

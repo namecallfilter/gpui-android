@@ -3,14 +3,14 @@
 
 use std::time::Duration;
 
-use gpui::native::{GroupFocusElement, SafeAreaElement};
+use gpui::android::{GroupFocusElement, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Div, FocusHandle, Result, Stateful, Subscription, Window,
 	WindowHandle, WindowOptions, div, rgb, white,
 };
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");

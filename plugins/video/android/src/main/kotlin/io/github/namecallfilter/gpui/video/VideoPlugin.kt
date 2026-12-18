@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Registers the stream that opens each player of the `gpui_native_video` crate, its other streams and methods, and the factory of its views. */
+/** Registers the stream that opens each player of the `gpui_android_video` crate, its other streams and methods, and the factory of its views. */
 class VideoPlugin : GpuiPlugin {
 	override fun register(context: Context) {
 		GpuiHost.registerStream("$PREFIX.playback") { openPlayer(context, it) }

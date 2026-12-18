@@ -1,13 +1,13 @@
-//! A gpui-native app with a list: the people waiting, and the buttons that add one and serve the
+//! A gpui-android app with a list: the people waiting, and the buttons that add one and serve the
 //! first.
 
-use gpui::native::SafeAreaElement;
+use gpui::android::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, Result, Stateful, Window, WindowHandle, WindowOptions, div, rgb, white,
 };
 
-#[gpui::native::main]
+#[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
