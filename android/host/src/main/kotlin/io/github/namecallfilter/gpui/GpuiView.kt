@@ -1555,7 +1555,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	private fun createView(node: Int, kind: Int) {
 		val view = when (kind) {
 			Wire.NodeKind.CONTAINER -> ContainerView(context, node, drags)
-			Wire.NodeKind.TEXT -> TextNodeView(context, node, animatedImages) { range -> Bridge.nativeTextClick(attachmentId, applied, node, range) }
+			Wire.NodeKind.TEXT -> TextNodeView(context, node, animatedImages, { measureAgain(node) }) { range -> Bridge.nativeTextClick(attachmentId, applied, node, range) }
 			Wire.NodeKind.SCROLL_X -> ScrollXView(context, node, this)
 			Wire.NodeKind.SCROLL_Y -> ScrollYView(context, node, this)
 			Wire.NodeKind.LIST -> ListView(context, node, this)

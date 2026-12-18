@@ -920,12 +920,15 @@ fn the_runs_of_a_text_are_their_number_and_then_each_run_field_by_field() {
 }
 
 #[test]
-fn the_image_of_a_run_is_its_source_and_then_its_width_and_height() {
+fn the_image_of_a_run_is_its_source_size_scaling_background_and_whether_it_is_an_overlay() {
 	let written = TextRun {
 		image: Some(InlineImage {
 			source: "i",
-			width: 2.,
+			width: Some(2.),
 			height: 0.5,
+			font_scaled: true,
+			background: Some(Rgba(0x1122_33ff)),
+			overlay: true,
 		}),
 		..TextRun::new(1, 2)
 	};
@@ -941,8 +944,11 @@ fn the_image_of_a_run_is_its_source_and_then_its_width_and_height() {
 		1, 0, 0, 0, 2, 0, 0, 0,           // from 1 to 2
 		0, 0, 0, 0, 0, 0, 0,              // no style
 		1, 1, 0, 0, 0, b'i',              // an image from "i"
-		0x00, 0x00, 0x00, 0x40,           // 2.0 wide
+		1, 0x00, 0x00, 0x00, 0x40,        // 2.0 wide
 		0x00, 0x00, 0x00, 0x3f,           // 0.5 high
+		1,                                // in sp
+		1, 0xff, 0x33, 0x22, 0x11,        // on 0x112233ff
+		1,                                // an overlay
 		0, 0,
 	]);
 	assert_eq!(debug_ops(&bytes), [format!(

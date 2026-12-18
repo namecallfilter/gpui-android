@@ -29,7 +29,7 @@ class TextNodeViewTest {
 	}
 
 	private fun image(start: Int, end: Int) =
-		Wire.TextRun(start, end, null, null, null, null, null, null, null, Wire.InlineImage("wave.png", 20f, 20f))
+		Wire.TextRun(start, end, null, null, null, null, null, null, null, Wire.InlineImage("wave.png", 20f, 20f, false, null, false))
 
 	private fun bold(start: Int, end: Int) = Wire.TextRun(start, end, null, null, 700f, null, null, null, null, null)
 }

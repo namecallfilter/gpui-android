@@ -35,10 +35,19 @@ wire_struct! {
 		/// The URI that a host loads the image from, as an image node's `ImageSource`. An empty one
 		/// is no image.
 		source: &'text str,
-		/// In dp.
-		width: f32,
+		/// In dp, or `None` for the width that the loaded image's ratio gives it at `height`, and
+		/// no width until it is loaded.
+		width: Option<f32>,
 		/// In dp.
 		height: f32,
+		/// Whether `width` and `height` are in sp, which follow the system font scale, and not in
+		/// dp.
+		font_scaled: bool,
+		/// What is drawn behind the image, as large as its width and height.
+		background: Option<Rgba>,
+		/// Whether the image is drawn over the inline image whose run ends where its own starts,
+		/// with their middles together, and takes no room on its line.
+		overlay: bool,
 	}
 }
 

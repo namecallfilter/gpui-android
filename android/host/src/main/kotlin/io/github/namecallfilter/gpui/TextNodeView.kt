@@ -44,6 +44,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.widget.ImageView
 import android.widget.PopupWindow
+import coil3.size.Dimension
 import coil3.size.Size
 import java.text.BreakIterator
 import kotlin.math.ceil
@@ -57,6 +58,7 @@ internal class TextNodeView(
 	context: Context,
 	override val node: Int,
 	private val animatedImages: AnimatedImages,
+	private val measureAgain: () -> Unit,
 	private val clicked: (range: Int) -> Unit,
 ) : View(context),
 	NodeView,
@@ -94,6 +96,7 @@ internal class TextNodeView(
 	private var content: SpannableString? = null
 
 	private var images = emptyList<InlineImage>()
+	private val imageBackground = Paint()
 	override var weight = 400f
 		private set
 	override var italic = false
@@ -597,6 +600,8 @@ internal class TextNodeView(
 		// Reuse unchanged inline images so animated drawables keep playing without reloading.
 		val before = this.images.toMutableList()
 		var taken = 0
+		var base: InlineImage? = null
+		var imageEnd = -1
 		for (run in runs) {
 			val start = run.start - taken
 			val image = run.image?.let { shown ->
@@ -604,6 +609,11 @@ internal class TextNodeView(
 					?: InlineImage(shown).also { if (isAttachedToWindow) it.loaded?.attach() }
 			}
 			if (image != null) {
+				image.overlays.clear()
+				val under = base.takeIf { image.image.overlay && run.start == imageEnd }
+				image.under = under
+				if (under == null) base = image else under.overlays.add(image)
+				imageEnd = run.end
 				images.add(image)
 				taken += run.end - run.start - OBJECT_REPLACEMENT.length
 			}
@@ -638,35 +648,69 @@ internal class TextNodeView(
 				.also { layout = it }
 	}
 
+	// A load that ends while content() builds the spans is measured with them.
+	private fun imageSized() {
+		if (content == null) return
+		contentChanged()
+		measureAgain()
+		requestLayout()
+	}
+
 	private inner class InlineImage(val image: Wire.InlineImage) : ReplacementSpan() {
-		val width = pixels(image.width)
+		private val unit = if (image.fontScaled) TypedValue.COMPLEX_UNIT_SP else TypedValue.COMPLEX_UNIT_DIP
 		val height = pixels(image.height)
 
+		// An image without a width of its own has none until it is loaded.
+		var width = image.width?.let(::pixels) ?: 0
+			private set
+
+		// The image that this overlay is drawn over, which draws it.
+		var under: InlineImage? = null
+		val overlays = ArrayList<InlineImage>()
+
 		// Coil rejects zero-area target sizes.
-		val loaded = if (image.source.isEmpty() || width <= 0 || height <= 0) {
+		val loaded = if (image.source.isEmpty() || height <= 0 || image.width != null && width <= 0) {
 			null
 		} else {
-			LoadedImage(this@TextNodeView, animatedImages, image.source, Size(width, height)) { _, drawable ->
+			val size = Size(if (image.width == null) Dimension.Undefined else Dimension(width), Dimension(height))
+			LoadedImage(this@TextNodeView, animatedImages, image.source, size) { _, drawable ->
 				drawable.callback = this@TextNodeView
+				if (image.width == null) {
+					width = (height.toFloat() * drawable.intrinsicWidth / drawable.intrinsicHeight).roundToInt()
+					imageSized()
+				}
 				invalidate()
 			}
 		}
 
-		override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, metrics: Paint.FontMetricsInt?): Int = width
+		private fun pixels(value: Float): Int = TypedValue.applyDimension(unit, value, resources.displayMetrics).roundToInt()
+
+		override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, metrics: Paint.FontMetricsInt?): Int =
+			if (under == null) width else 0
 
 		override fun draw(canvas: Canvas, text: CharSequence?, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
-			val image = loaded?.drawable ?: return
-			val scale = min(width.toFloat() / image.intrinsicWidth, height.toFloat() / image.intrinsicHeight)
-			val drawnWidth = (image.intrinsicWidth * scale).roundToInt()
-			val drawnHeight = (image.intrinsicHeight * scale).roundToInt()
-			val left = x.roundToInt() + (width - drawnWidth) / 2
+			if (under != null) return
+			val left = x.roundToInt()
+			drawIn(canvas, left, top, bottom)
+			for (overlay in overlays) overlay.drawIn(canvas, left + (width - overlay.width) / 2, top, bottom)
+		}
+
+		private fun drawIn(canvas: Canvas, left: Int, top: Int, bottom: Int) {
+			image.background?.let { color ->
+				val above = (top + bottom - height) / 2
+				imageBackground.color = argb(color)
+				canvas.drawRect(left.toFloat(), above.toFloat(), (left + width).toFloat(), (above + height).toFloat(), imageBackground)
+			}
+			val drawable = loaded?.drawable ?: return
+			val scale = min(width.toFloat() / drawable.intrinsicWidth, height.toFloat() / drawable.intrinsicHeight)
+			val drawnWidth = (drawable.intrinsicWidth * scale).roundToInt()
+			val drawnHeight = (drawable.intrinsicHeight * scale).roundToInt()
+			val drawnLeft = left + (width - drawnWidth) / 2
 			val above = (top + bottom - drawnHeight) / 2
-			image.setBounds(left, above, left + drawnWidth, above + drawnHeight)
-			image.draw(canvas)
+			drawable.setBounds(drawnLeft, above, drawnLeft + drawnWidth, above + drawnHeight)
+			drawable.draw(canvas)
 		}
 	}
-
-	private fun pixels(dp: Float): Int = (dp * resources.displayMetrics.density).roundToInt()
 }
 
 private const val OBJECT_REPLACEMENT = "\uFFFC"

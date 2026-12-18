@@ -509,12 +509,20 @@ fn wave() -> InlineImage {
 /// A run with the image from [`WAVE`] from `start` to `end`.
 fn waving(start: u32, end: u32) -> TextRun<'static> {
 	TextRun {
-		image: Some(wire::InlineImage {
-			source: WAVE,
-			width: 20.,
-			height: 16.,
-		}),
+		image: Some(sent(WAVE, 20., 16.)),
 		..TextRun::new(start, end)
+	}
+}
+
+/// An image from `source` that is `width` by `height` dp and has none of the other styles.
+fn sent(source: &str, width: f32, height: f32) -> wire::InlineImage<'_> {
+	wire::InlineImage {
+		source,
+		width: Some(width),
+		height,
+		font_scaled: false,
+		background: None,
+		overlay: false,
 	}
 }
 
@@ -627,11 +635,7 @@ fn an_inline_image_at_a_path_that_is_not_absolute_is_sent_no_source() {
 		},
 		|runs| {
 			assert_eq!(runs, [TextRun {
-				image: Some(wire::InlineImage {
-					source: "",
-					width: 20.,
-					height: 16.,
-				}),
+				image: Some(sent("", 20., 16.)),
 				..TextRun::new(0, 6)
 			}]);
 		},
@@ -649,15 +653,69 @@ fn an_inline_image_of_no_size_is_sent_with_its_size() {
 		},
 		|runs| {
 			assert_eq!(runs, [TextRun {
+				image: Some(sent(WAVE, 0., 0.)),
+				..TextRun::new(0, 6)
+			}]);
+		},
+	);
+}
+
+#[test]
+fn an_inline_image_as_wide_as_its_ratio_makes_it_is_sent_with_no_width() {
+	check_runs(
+		|| {
+			let wide = InlineImage::with_height(WAVE, px(16.));
+			StyledText::new(":wave:")
+				.with_inline_images([(0..6, wide)])
+				.into_any_element()
+		},
+		|runs| {
+			assert_eq!(runs, [TextRun {
 				image: Some(wire::InlineImage {
-					source: WAVE,
-					width: 0.,
-					height: 0.,
+					width: None,
+					..sent(WAVE, 0., 16.)
 				}),
 				..TextRun::new(0, 6)
 			}]);
 		},
 	);
+}
+
+#[test]
+fn an_inline_image_is_sent_with_its_scaling_with_the_font_its_background_and_its_overlay() {
+	check_runs(
+		|| {
+			let badge = wave().scale_with_font().background(red());
+			StyledText::new(":wave::zw:")
+				.with_inline_images([(0..6, badge), (6..10, wave().overlay())])
+				.into_any_element()
+		},
+		|runs| {
+			assert_eq!(runs, [
+				TextRun {
+					image: Some(wire::InlineImage {
+						font_scaled: true,
+						background: Some(RED),
+						..sent(WAVE, 20., 16.)
+					}),
+					..TextRun::new(0, 6)
+				},
+				TextRun {
+					image: Some(wire::InlineImage {
+						overlay: true,
+						..sent(WAVE, 20., 16.)
+					}),
+					..TextRun::new(6, 10)
+				},
+			]);
+		},
+	);
+}
+
+#[test]
+#[should_panic(expected = "invalid inline image height")]
+fn an_inline_image_as_wide_as_its_ratio_makes_it_of_a_negative_height_is_refused() {
+	let _ = InlineImage::with_height(WAVE, px(-1.));
 }
 
 #[test]

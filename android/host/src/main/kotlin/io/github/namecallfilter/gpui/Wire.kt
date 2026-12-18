@@ -571,15 +571,21 @@ internal object Wire {
 	 */
 	data class InlineImage(
 		val source: String,
-		val width: Float,
+		val width: Float?,
 		val height: Float,
+		val fontScaled: Boolean,
+		val background: Int?,
+		val overlay: Boolean,
 	)
 
 	internal fun readInlineImage(buffer: ByteBuffer) =
 		InlineImage(
 			readString(buffer),
+			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
 			buffer.getFloat(),
-			buffer.getFloat(),
+			buffer.get().toInt() != 0,
+			if (buffer.get().toInt() != 0) buffer.getInt() else null,
+			buffer.get().toInt() != 0,
 		)
 
 	/**

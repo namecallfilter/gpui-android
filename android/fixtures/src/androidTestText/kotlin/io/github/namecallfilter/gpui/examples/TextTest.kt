@@ -536,6 +536,49 @@ class TextTest {
 	}
 
 	@Test
+	fun anSvgImageWithNoWidthOfItsOwnIsAsWideAsItsRatioMakesItOnceLoadedAndItsTextIsLaidOutAgain() {
+		val settled = { activity: GpuiActivity ->
+			val view = views(activity).getOrNull(NATURAL_WIDTH)
+			laidOut(activity) && view != null && !view.isLayoutRequested && Ink(view).box(Color.MAGENTA) != null
+		}
+		val (image, pens) = read(settled) { views ->
+			val view = views[NATURAL_WIDTH]
+			Ink(view).box(Color.MAGENTA)!! to Triple(advance(view, "Hi "), advance(view, " there"), view.width)
+		}
+		val (before, after, width) = pens
+		assertNear("the image is twice as wide as it is high", dp(32).toFloat(), image.width())
+		assertNear("the image is as high as it is given", dp(16).toFloat(), image.height())
+		assertNear("the image starts where its part of the text did", before, image.left)
+		assertNear("the text is as wide as its words and the image", before + dp(32) + after, width)
+	}
+
+	@Test
+	fun anImageWithABackgroundIsDrawnOnItOverAllOfItsSize() {
+		val (background, image) = read(::imagesDrawn) { views ->
+			val ink = Ink(views[BADGE])
+			ink.box(Color.YELLOW)!! to ink.box(Color.RED)!!
+		}
+		assertEquals("the background is as large as the image's size", dp(32) to dp(16), background.width() to background.height())
+		assertSquare(16, image)
+		assertNear("the image is in the middle of its background across", background.exactCenterX(), image.exactCenterX())
+		assertNear("the image is in the middle of its background down", background.exactCenterY(), image.exactCenterY())
+	}
+
+	@Test
+	fun anOverlayIsDrawnInTheMiddleOfTheImageBeforeItAndTakesNoRoom() {
+		val (image, overlay, widths) = read(::imagesDrawn) { views ->
+			val view = views[OVERLAID]
+			val ink = Ink(view)
+			Triple(ink.box(Color.BLUE)!!, ink.box(Color.GREEN)!!, advance(view, " after") to view.width)
+		}
+		assertSquare(16, image)
+		assertSquare(8, overlay)
+		assertNear("the overlay is in the middle of the image across", image.exactCenterX(), overlay.exactCenterX())
+		assertNear("the overlay is in the middle of the image down", image.exactCenterY(), overlay.exactCenterY())
+		assertNear("the text is as wide as the image and its words", dp(16) + widths.first, widths.second)
+	}
+
+	@Test
 	fun aTextThatDoesNotWrapInTheMiddleOfAColumnTooNarrowForItIsAsWideAsItsWordsAndOverhangsBothSides() {
 		val (sides, widths) = read { views ->
 			val view = views[OVERHANGING]
@@ -602,18 +645,22 @@ class TextTest {
 
 	@EmulatorOnly(Needs.DEVICE_SETTINGS)
 	@Test
-	fun anImageKeepsItsSizeWhenTheFontScaleOfTheSystemChanges() {
+	fun anImageKeepsItsSizeWhenTheFontScaleOfTheSystemChangesUnlessItScalesWithTheFont() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario, ::imagesDrawn) { true }
 			try {
 				fontScale(scenario, 1.3f)
 				texts(scenario, ::imagesDrawn) { true }
-				val (image, heights) = onActivity(scenario) { activity ->
+				val (images, heights) = onActivity(scenario) { activity ->
 					val views = views(activity)
 					val text = views[IMAGE_IN_LINE]
-					Ink(text).box(Color.RED)!! to Triple(text.height, lineHeight(text, 16f, 1.618034f), views[TALL_IMAGE].height)
+					val images = Ink(text).box(Color.RED)!! to Ink(views[FONT_SCALED_IMAGE]).box(Color.RED)!!
+					images to Triple(text.height, lineHeight(text, 16f, 1.618034f), views[TALL_IMAGE].height)
 				}
+				val (image, scaled) = images
 				assertSquare(16, image)
+				val side = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f, InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics).roundToInt()
+				assertEquals("the image that scales with the font is 16 sp square", side to side, scaled.width() to scaled.height())
 				assertEquals("a line of the text is as high as the font makes it", heights.second, heights.first)
 				assertEquals("a line with the tall image is as high as it", dp(40), heights.third)
 			} finally {
@@ -794,7 +841,7 @@ class TextTest {
 	}
 
 	private companion object {
-		const val TEXTS = 49
+		const val TEXTS = 53
 
 		const val RESTYLE = 0
 		const val REGULAR = 1
@@ -845,6 +892,10 @@ class TextTest {
 
 		const val EMPTY_WHEN_RESTYLED = 47
 		const val OVERHANGING = 48
+		const val NATURAL_WIDTH = 49
+		const val FONT_SCALED_IMAGE = 50
+		const val BADGE = 51
+		const val OVERLAID = 52
 
 		val IMAGES = listOf(
 			IMAGE_IN_LINE to Color.RED,
@@ -855,6 +906,10 @@ class TextTest {
 			RUN_OVER_IMAGE to Color.BLUE,
 			TWO_IMAGES to Color.RED,
 			TWO_IMAGES to Color.BLUE,
+			FONT_SCALED_IMAGE to Color.RED,
+			BADGE to Color.RED,
+			OVERLAID to Color.BLUE,
+			OVERLAID to Color.GREEN,
 		)
 
 		const val RED = "file:///android_asset/red.png"

@@ -34,7 +34,7 @@ fn texts(bytes: &[u8]) -> Vec<Vec<Prop<'_>>> {
 			texts.push(style.collect::<Vec<_>>());
 		}
 	}
-	assert_eq!(texts.len(), 49, "the screen has forty-nine texts");
+	assert_eq!(texts.len(), 53, "the screen has fifty-three texts");
 	texts
 }
 
@@ -139,11 +139,7 @@ fn each_image_is_sent_in_the_place_of_its_part_of_the_text() {
 	let texts = texts(&bytes);
 
 	let sized = |start, end, source, width, height| TextRun {
-		image: Some(InlineImage {
-			source,
-			width,
-			height,
-		}),
+		image: Some(plain(source, Some(width), height)),
 		..TextRun::new(start, end)
 	};
 	let image = |start, end, source, side| sized(start, end, source, side, side);
@@ -173,6 +169,47 @@ fn each_image_is_sent_in_the_place_of_its_part_of_the_text() {
 }
 
 #[test]
+fn each_image_is_sent_with_how_it_is_sized_and_drawn() {
+	let bytes = opened();
+	let texts = texts(&bytes);
+
+	let red = "file:///android_asset/red.png";
+	let expected = [
+		plain("file:///android_asset/wide.svg", None, 16.),
+		InlineImage {
+			font_scaled: true,
+			..plain(red, Some(16.), 16.)
+		},
+		InlineImage {
+			background: Some(Rgba(0xffff_00ff)),
+			..plain(red, Some(32.), 16.)
+		},
+	];
+	for (text, expected) in texts[49..52].iter().zip(expected) {
+		assert_eq!(runs(text)[0].image, Some(expected));
+	}
+	assert_eq!(runs(&texts[52])[1], TextRun {
+		image: Some(InlineImage {
+			overlay: true,
+			..plain("file:///android_asset/green.png", Some(8.), 8.)
+		}),
+		..TextRun::new(6, 10)
+	});
+}
+
+/// An image from `source` that is `width` by `height` dp and has none of the other styles.
+fn plain(source: &str, width: Option<f32>, height: f32) -> InlineImage<'_> {
+	InlineImage {
+		source,
+		width,
+		height,
+		font_scaled: false,
+		background: None,
+		overlay: false,
+	}
+}
+
+#[test]
 fn the_button_gives_texts_another_style_other_words_or_other_runs_and_takes_them_back() {
 	let mut app = TestApp::new();
 	app.update(fixture_text::open)
@@ -197,8 +234,8 @@ fn the_button_gives_texts_another_style_other_words_or_other_runs_and_takes_them
 		"SetProps { node: NodeId(86), props: [Set(Text(\"Swapped :green:\")), Set(TextRuns([TextRun \
 		 { start: 8, end: 15, text_color: None, text_background: None, font_weight: None, \
 		 font_italic: None, font_family: None, underline: None, strikethrough: None, image: \
-		 Some(InlineImage { source: \"file:///android_asset/green.png\", width: 16.0, height: 16.0 \
-		 }) }]))] }",
+		 Some(InlineImage { source: \"file:///android_asset/green.png\", width: Some(16.0), height: \
+		 16.0, font_scaled: false, background: None, overlay: false }) }]))] }",
 		"SetProps { node: NodeId(88), props: [Set(LetterSpacing(0.125))] }",
 		"SetProps { node: NodeId(96), props: [Reset(Text)] }",
 	]);
@@ -212,8 +249,8 @@ fn the_button_gives_texts_another_style_other_words_or_other_runs_and_takes_them
 		"SetProps { node: NodeId(86), props: [Set(Text(\"Swap :red:\")), Set(TextRuns([TextRun { \
 		 start: 5, end: 10, text_color: None, text_background: None, font_weight: None, \
 		 font_italic: None, font_family: None, underline: None, strikethrough: None, image: \
-		 Some(InlineImage { source: \"file:///android_asset/red.png\", width: 16.0, height: 16.0 }) \
-		 }]))] }",
+		 Some(InlineImage { source: \"file:///android_asset/red.png\", width: Some(16.0), height: \
+		 16.0, font_scaled: false, background: None, overlay: false }) }]))] }",
 		"SetProps { node: NodeId(88), props: [Reset(LetterSpacing)] }",
 		"SetProps { node: NodeId(96), props: [Set(Text(\"Emptied\"))] }",
 	]);
