@@ -7,9 +7,11 @@ thread_local! {
 	static CONNECTION: RefCell<Option<Connection>> = const { RefCell::new(None) };
 }
 
-pub(crate) struct Connection {
-	pub(crate) host: Box<dyn Host>,
-	pub(crate) queue: EventQueue,
+/// What [`connect`] leaves on the thread that it makes an app thread: the host that shows the app,
+/// and the queue of the host's events.
+pub struct Connection {
+	pub host: Box<dyn Host>,
+	pub queue: EventQueue,
 }
 
 /// Makes the calling thread the app thread of `host`: the next [`Application`] created on it
@@ -82,7 +84,13 @@ pub fn connect(host: impl Host + 'static, queue: EventQueue) {
 	CONNECTION.with_borrow_mut(|slot| *slot = Some(connection));
 }
 
-/// Takes what [`connect`] left on this thread.
-pub(crate) fn take() -> Option<Connection> {
+/// Takes what [`connect`] left on this thread, for a runtime that runs the app other than in an
+/// [`Application`] here, such as the host of a WebAssembly guest: it hands the host the app's batches
+/// and requests, and takes the host's events with [`EventQueue::recv_event`]. Returns `None` if
+/// nothing is connected to the thread, or an `Application` took the connection.
+///
+/// [`Application`]: crate::Application
+#[must_use]
+pub fn take_connection() -> Option<Connection> {
 	CONNECTION.take()
 }

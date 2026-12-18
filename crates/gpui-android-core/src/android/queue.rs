@@ -1,3 +1,5 @@
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::mpsc::RecvTimeoutError;
 use std::sync::mpsc::{self, Receiver, Sender};
 
 use async_task::Runnable;
@@ -6,6 +8,8 @@ use thiserror::Error;
 
 use crate::ForegroundExecutor;
 use crate::android::HostEvent;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::android::Instant;
 use crate::executor::send_task;
 
 /// What starts a turn on the app thread.
@@ -63,6 +67,17 @@ impl Drop for EventSender {
 	}
 }
 
+/// What [`EventQueue::recv_event`] waited for.
+#[derive(Debug)]
+pub enum Received {
+	/// The host's next event.
+	Event(HostEvent),
+	/// The deadline passed before an event came.
+	TimedOut,
+	/// The queue's [`EventSender`] was dropped, and the host sends no more events.
+	HostGone,
+}
+
 /// The app that was to handle an event no longer runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 #[error("the app that handles this queue's events is gone")]
@@ -90,6 +105,42 @@ impl EventQueue {
 				.expect("the queue holds a sender of its own, so it is never disconnected")
 		});
 		self.latest(message)
+	}
+
+	/// Waits for the host's next event until `deadline`, or for as long as it takes if that is
+	/// `None`, for a runtime that took the queue with
+	/// [`take_connection`](crate::android::take_connection). Events are skipped as
+	/// [`EventSender::send`] says.
+	#[cfg(not(target_arch = "wasm32"))]
+	pub fn recv_event(&mut self, deadline: Option<Instant>) -> Received {
+		let message = match deadline {
+			None => self.recv(),
+			Some(deadline) => {
+				let message = match self.next.take() {
+					Some(message) => message,
+					None => match self
+						.messages
+						.recv_timeout(deadline.saturating_duration_since(Instant::now()))
+					{
+						Ok(message) => message,
+						Err(RecvTimeoutError::Timeout) => return Received::TimedOut,
+						Err(RecvTimeoutError::Disconnected) => {
+							unreachable!(
+								"the queue holds a sender of its own, so it is never disconnected"
+							)
+						}
+					},
+				};
+				self.latest(message)
+			}
+		};
+		match message {
+			Message::Host(event) => Received::Event(event),
+			Message::HostGone => Received::HostGone,
+			Message::Task(_) => {
+				unreachable!("only an app's engine makes the executor whose tasks the queue brings")
+			}
+		}
 	}
 
 	/// The next message, if one is waiting.
@@ -254,5 +305,33 @@ mod tests {
 			};
 			assert_eq!(event, expected);
 		}
+	}
+
+	#[test]
+	fn a_runtime_waits_for_the_latest_report_until_its_deadline_and_until_the_host_is_gone() {
+		let (sender, mut queue) = event_queue();
+		let moved = |x| HostEvent::Pointer {
+			attachment: AttachmentId(1),
+			seq: BatchSeq(1),
+			node: None,
+			phase: PointerPhase::Move,
+			x,
+			y: 0.,
+		};
+		assert!(matches!(
+			queue.recv_event(Some(Instant::now())),
+			Received::TimedOut
+		));
+
+		for x in [1., 2.] {
+			sender.send(moved(x)).unwrap();
+		}
+		let Received::Event(event) = queue.recv_event(Some(Instant::now())) else {
+			panic!("an event waits");
+		};
+		assert_eq!(event, moved(2.));
+
+		drop(sender);
+		assert!(matches!(queue.recv_event(None), Received::HostGone));
 	}
 }
