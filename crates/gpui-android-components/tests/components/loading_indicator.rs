@@ -1,15 +1,18 @@
 //! A loading indicator fills, in the theme's colors, Material's shapes and the morphs between them,
 //! as large as Compose draws them and in the middle of the indicator, and tells accessibility
 //! services its label and progress. A determinate one morphs from a circle into a soft burst and
-//! turns back as its progress grows. An indeterminate one morphs through seven shapes and turns,
+//! turns back as its progress grows, which a driven one has the host do as its value moves, with
+//! no render of the app. An indeterminate one morphs through seven shapes and turns,
 //! on values that loop on the host, which it keeps through renders.
 
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::f32::consts::PI;
+use std::rc::Rc;
 
-use gpui::android::{NodeId, Repeat, TestApp};
+use gpui::android::{DrivenValue, NodeId, Repeat, TestApp};
 use gpui::prelude::*;
-use gpui::{App, Bounds, PathBuilder, black, canvas, div, point, px, size};
+use gpui::{App, Bounds, Entity, PathBuilder, black, canvas, div, point, px, size};
 use gpui_android_components::{LoadingIndicator, MaterialShape, Morph, RoundedPolygon};
 use gpui_android_wire::{
 	Batch, Command, DisplayList, Easing, Mapping, NodeKind, Op, Paint, Prop, Rgba, Segment,
@@ -62,6 +65,13 @@ fn turned_circle() -> RoundedPolygon {
 			vertex.x * sin + vertex.y * cos,
 		)
 	})
+}
+
+fn determinate_morph() -> (Morph, f32) {
+	let circle = turned_circle();
+	let soft_burst = MaterialShape::SoftBurst.polygon();
+	let scale = compose_scale([&circle, &soft_burst]);
+	(Morph::new(circle.normalized(), soft_burst), scale)
 }
 
 fn fills(list: &DisplayList<'_>) -> Vec<(Rgba, Vec<Segment>)> {
@@ -207,10 +217,7 @@ fn the_app_s_style_sizes_the_indicator() {
 
 #[test]
 fn a_determinate_indicator_fills_a_turned_circle_morphing_into_a_soft_burst_and_turns_back() {
-	let circle = turned_circle();
-	let soft_burst = MaterialShape::SoftBurst.polygon();
-	let scale = compose_scale([&circle, &soft_burst]);
-	let morph = Morph::new(circle.normalized(), soft_burst);
+	let (morph, scale) = determinate_morph();
 	for (progress, shown) in [(0., 0.), (0.5, 0.5), (1., 1.), (1.5, 1.), (-0.5, 0.)] {
 		let (added, drawn) = support::sent(
 			move || LoadingIndicator::determinate("refresh", "Refreshing", progress),
@@ -230,6 +237,144 @@ fn a_determinate_indicator_fills_a_turned_circle_morphing_into_a_soft_burst_and_
 			assert!(turned.is_empty(), "{turned:?}");
 		}
 	}
+}
+
+/// An app that shows an indicator driven by a free value, the batches that add it and draw its
+/// canvas, and how many times its view has rendered.
+struct Driven {
+	app: TestApp,
+	value: Entity<DrivenValue>,
+	renders: Rc<Cell<u32>>,
+	added: Vec<u8>,
+	drawn: Vec<u8>,
+}
+
+impl Driven {
+	fn shown() -> Self {
+		let mut app = TestApp::new();
+		let value = app.update(|cx| cx.new(|cx| DrivenValue::free(0., cx)));
+		let renders = Rc::new(Cell::new(0));
+		let (shown, rendered) = (value.clone(), Rc::clone(&renders));
+		support::open(&mut app, move || {
+			rendered.set(rendered.get() + 1);
+			LoadingIndicator::driven("pull", "Refreshing", &shown).into_any_element()
+		});
+		let added = support::batch(&mut app);
+		let batch = Batch::parse(&added).expect("the engine writes well-formed batches");
+		let canvas = batch.ops().find_map(|op| match op {
+			Op::Create {
+				node,
+				kind: NodeKind::Canvas,
+			} => Some(node),
+			_ => None,
+		});
+		app.canvas_size(canvas.expect("a node is a canvas"), 48., 48.);
+		let drawn = support::batch(&mut app);
+		Self {
+			app,
+			value,
+			renders,
+			added,
+			drawn,
+		}
+	}
+
+	fn value_id(&self) -> ValueId {
+		let batch = Batch::parse(&self.added).expect("the engine writes well-formed batches");
+		let mut created = batch.ops().filter_map(|op| match op {
+			Op::CreateValue {
+				value,
+				source: ValueSource::Free,
+				..
+			} => Some(value),
+			_ => None,
+		});
+		let value = created.next().expect("the app's value is created");
+		assert!(created.next().is_none(), "one value is created");
+		value
+	}
+}
+
+#[test]
+fn a_driven_indicator_is_told_as_a_progress_indicator_with_no_progress() {
+	let driven = Driven::shown();
+	let props = support::indicator(&driven.added);
+	support::assert_sized(&props, 48., 48.);
+	assert!(props.contains(&Prop::AccessibilityLabel("Refreshing")));
+	assert!(
+		!props
+			.iter()
+			.any(|prop| matches!(prop, Prop::ValueRange(Some(_)))),
+		"{props:?}"
+	);
+}
+
+#[test]
+fn a_driven_indicator_morphs_a_turned_circle_into_a_soft_burst_and_turns_back_as_its_value_goes_from_0_to_1()
+ {
+	let driven = Driven::shown();
+	let value = driven.value_id();
+
+	let bound = support::bindings(&driven.drawn);
+	let [(_, binding)] = &bound[..] else {
+		panic!("the canvas's drawing is bound: {bound:?}");
+	};
+	assert_eq!(binding.value, value);
+	let Mapping::Drawings(drawings) = binding.mapping else {
+		panic!("the canvas's drawing is bound: {binding:?}");
+	};
+	// Outside its stops the host draws the one at the nearer stop.
+	assert_eq!(drawings.start(), 0.);
+	let intervals: Vec<_> = drawings.intervals().collect();
+	let [interval] = &intervals[..] else {
+		panic!("the drawing moves from 0 to 1: {intervals:?}");
+	};
+	assert_eq!((interval.easing, interval.end), (LINEAR, 1.));
+	let (morph, scale) = determinate_morph();
+	for (list, progress) in [(&interval.from, 0.), (&interval.to, 1.)] {
+		let (color, outline) = filled_list(list);
+		assert_eq!(color, PRIMARY);
+		assert_outline(&outline, &reference(&morph, progress, scale));
+	}
+
+	let turned: Vec<_> = support::bindings(&driven.added)
+		.into_iter()
+		.filter_map(|(_, binding)| match binding.mapping {
+			Mapping::Stops(stops) => Some((binding.value, stops.iter().collect::<Vec<_>>())),
+			_ => None,
+		})
+		.collect();
+	// Outside its stops a bound prop is as at the nearer stop.
+	assert_eq!(turned, [(value, vec![
+		(0., Prop::Rotation(0.)),
+		(1., Prop::Rotation(-180.))
+	])]);
+}
+
+#[test]
+fn the_host_moves_a_driven_indicator_with_no_render_of_the_app() {
+	let mut driven = Driven::shown();
+	let value = driven.value_id();
+	for bytes in [&driven.added, &driven.drawn] {
+		let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+		assert!(
+			!batch
+				.ops()
+				.any(|op| matches!(op, Op::ObserveValue { observed: true, .. })),
+			"the app is not told of each frame of the value, which would render it each frame"
+		);
+	}
+	let renders = driven.renders.get();
+
+	driven
+		.app
+		.update(|cx| driven.value.update(cx, |value, cx| value.set(0.6, cx)));
+	assert_eq!(support::ops(&mut driven.app), [format!(
+		"SetValue {{ value: {value:?}, number: 0.6 }}"
+	)]);
+	driven.app.value_changed(value, 0.3);
+	assert_eq!(support::ops(&mut driven.app), [] as [String; 0]);
+	assert_eq!(driven.renders.get(), renders, "the view does not render");
 }
 
 #[test]

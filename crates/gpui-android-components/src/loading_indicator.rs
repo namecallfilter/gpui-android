@@ -44,6 +44,9 @@ const INDETERMINATE_SHAPES: [MaterialShape; 7] = [
 	MaterialShape::Oval,
 ];
 
+/// How far a determinate indicator is turned at a progress of 1, in degrees clockwise.
+const TURNED_BACK: f32 = -180.;
+
 /// How long each step of an indeterminate indicator takes: its spring morphs it into its next
 /// shape and turns it a quarter turn, and it waits for the next step.
 const STEP: Duration = Duration::from_millis(650);
@@ -65,7 +68,8 @@ const TURN_STOPS: u16 = 16;
 /// Material Design loading indicator.
 ///
 /// A determinate indicator morphs from a circle into a soft burst as its progress goes from 0 to
-/// 1, and turns half a turn back as it does. An indeterminate one morphs through seven of
+/// 1, and turns half a turn back as it does. Its progress is a number the app renders, or a
+/// [`DrivenValue`] that the host moves it with, as a pull to refresh does. An indeterminate one morphs through seven of
 /// Material's shapes, into the next every 650 ms, and turns as it does, for as long as it is shown.
 ///
 /// The indicator is 48 dp square unless the app's style sizes it, and draws its shapes in the
@@ -73,13 +77,13 @@ const TURN_STOPS: u16 = 16;
 /// style the app gives it is the indicator's own.
 ///
 /// An accessibility service is told it is a progress indicator and reads its label, and the
-/// progress of a determinate one, from 0 to 1.
+/// progress of a determinate one that the app renders, from 0 to 1.
 #[derive(Debug, IntoElement)]
 #[must_use]
 pub struct LoadingIndicator {
 	id: ElementId,
 	label: SharedString,
-	progress: Option<f32>,
+	progress: Progress,
 	contained: bool,
 	style: StyleRefinement,
 }
@@ -92,7 +96,29 @@ impl LoadingIndicator {
 	pub fn determinate(
 		id: impl Into<ElementId>, label: impl Into<SharedString>, progress: f32,
 	) -> Self {
-		Self::new(id.into(), label.into(), Some(progress::shown(progress)))
+		Self::new(
+			id.into(),
+			label.into(),
+			Progress::Rendered(progress::shown(progress)),
+		)
+	}
+
+	/// A determinate indicator whose progress, from 0 to 1, follows `progress` on the frame the
+	/// value changes, whether or not the app thread is free, and whose `label` accessibility
+	/// services read.
+	///
+	/// The host morphs and turns the indicator as [`determinate`](Self::determinate)'s progress
+	/// does, with no render of the app's views, so a gesture that moves the value, such as a pull
+	/// to refresh moving a [`scroll_movement`](DrivenValue::scroll_movement) or a finger dragging a
+	/// [free](DrivenValue::free) value, morphs it as the finger moves. A number under 0 is shown as
+	/// 0 and one over 1 as 1.
+	///
+	/// Accessibility services are told it is a progress indicator, as they are of an indeterminate
+	/// one, but not its progress, which moves on the host without the app.
+	pub fn driven(
+		id: impl Into<ElementId>, label: impl Into<SharedString>, progress: &Entity<DrivenValue>,
+	) -> Self {
+		Self::new(id.into(), label.into(), Progress::Driven(progress.clone()))
 	}
 
 	/// An indeterminate indicator, which morphs and turns until it is no longer shown, and whose
@@ -101,7 +127,7 @@ impl LoadingIndicator {
 	/// It keeps its motion with [`Window::use_keyed_state`] by its `id`, so it goes on where it was
 	/// in each render of its view.
 	pub fn indeterminate(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
-		Self::new(id.into(), label.into(), None)
+		Self::new(id.into(), label.into(), Progress::Indeterminate)
 	}
 
 	/// The indicator drawn on a circle in the theme's primary container color, in the color of
@@ -111,7 +137,7 @@ impl LoadingIndicator {
 		self
 	}
 
-	fn new(id: ElementId, label: SharedString, progress: Option<f32>) -> Self {
+	fn new(id: ElementId, label: SharedString, progress: Progress) -> Self {
 		Self {
 			id,
 			label,
@@ -120,6 +146,16 @@ impl LoadingIndicator {
 			style: StyleRefinement::default(),
 		}
 	}
+}
+
+/// What progress a [`LoadingIndicator`] shows.
+#[derive(Debug)]
+enum Progress {
+	/// A number from 0 to 1, as the app last rendered it.
+	Rendered(f32),
+	/// The number of a value on the host, which moves the indicator without the app.
+	Driven(Entity<DrivenValue>),
+	Indeterminate,
 }
 
 impl Styled for LoadingIndicator {
@@ -139,20 +175,60 @@ impl RenderOnce for LoadingIndicator {
 			scheme.primary
 		};
 		root.style().refine(&self.style);
-		let root = root.accessibility(|accessibility| {
-			progress::told(accessibility, self.label, self.progress)
-		});
-		let Some(progress) = self.progress else {
-			let motion = window.use_keyed_state(self.id, cx, |_, cx| Motion::new(cx));
-			return indeterminate(root, motion.read(cx), color);
+		let told = match self.progress {
+			Progress::Rendered(progress) => Some(progress),
+			Progress::Driven(_) | Progress::Indeterminate => None,
 		};
-		determinate(root, progress, color)
+		let root =
+			root.accessibility(|accessibility| progress::told(accessibility, self.label, told));
+		match self.progress {
+			Progress::Rendered(progress) => determinate(root, progress, color),
+			Progress::Driven(progress) => driven(root, &progress, color),
+			Progress::Indeterminate => {
+				let motion = window.use_keyed_state(self.id, cx, |_, cx| Motion::new(cx));
+				indeterminate(root, motion.read(cx), color)
+			}
+		}
 	}
 }
 
 /// `root` with a canvas that fills in `color` the morph from a circle into a soft burst at
 /// `progress`, turned back half a turn at 1.
 fn determinate(root: Stateful<Div>, progress: f32, color: Rgba) -> Stateful<Div> {
+	let (morph, scale) = determinate_morph();
+	root.child(
+		canvas(
+			|_, _, _| (),
+			move |bounds, (), window, _| paint(&morph, progress, scale, bounds, color, window),
+		)
+		.size_full()
+		.rotate(TURNED_BACK * progress),
+	)
+}
+
+/// `root` with a canvas that the host fills in `color` with the morph from a circle into a soft
+/// burst at the number of `progress`, in a view that it turns back half a turn at 1.
+fn driven(root: Stateful<Div>, progress: &Entity<DrivenValue>, color: Rgba) -> Stateful<Div> {
+	let (morph, scale) = determinate_morph();
+	// A morph moves each point of its outline in a straight line as its progress goes, so the host
+	// draws it at every progress by moving between its outlines at 0 and 1.
+	let shape = driven_canvas(
+		progress,
+		|_| DrawingStops::new((0., 0.), (1., 1.), CubicBezier::LINEAR),
+		|_, end, _, _| *end.stop,
+		move |bounds, progress, window, _| paint(&morph, progress, scale, bounds, color, window),
+	);
+	root.child(
+		div()
+			.size_full()
+			.bind(progress, Bound::rotate([(0., 0.), (1., TURNED_BACK)]))
+			.child(shape.size_full()),
+	)
+}
+
+/// The morph of a determinate indicator, from a circle into a soft burst, and how much of the
+/// indicator's square it is drawn on.
+fn determinate_morph() -> (Morph, f32) {
 	// The circle is turned as the soft burst is, a twentieth of a turn, so that one morphs smoothly
 	// into the other.
 	let (sin, cos) = (PI / 10.).sin_cos();
@@ -164,15 +240,7 @@ fn determinate(root: Stateful<Div>, progress: f32, color: Rgba) -> Stateful<Div>
 	});
 	let soft_burst = MaterialShape::SoftBurst.polygon();
 	let scale = scale([&circle, &soft_burst]);
-	let morph = Morph::new(circle.normalized(), soft_burst);
-	root.child(
-		canvas(
-			|_, _, _| (),
-			move |bounds, (), window, _| paint(&morph, progress, scale, bounds, color, window),
-		)
-		.size_full()
-		.rotate(-180. * progress),
-	)
+	(Morph::new(circle.normalized(), soft_burst), scale)
 }
 
 /// What keeps an indeterminate indicator moving: its morphs, how large it draws them, and the
