@@ -260,6 +260,13 @@ class ChangedChecksTest(unittest.TestCase):
     def test_publish_script_runs_queue_tests(self) -> None:
         self.assertTrue(classify_paths([".github/scripts/publish_crates.py"]).run_queue_tests)
 
+    def test_upstream_watch_only_runs_queue_tests(self) -> None:
+        plan = classify_paths([".github/scripts/upstream_gpui_watch.py", ".github/workflows/upstream-gpui-watch.yml"])
+        self.assertEqual(plan, CheckPlan(False, False, True, False))
+
+    def test_upstream_diff_script_runs_queue_tests(self) -> None:
+        self.assertTrue(classify_paths(["scripts/upstream-diff.sh"]).run_queue_tests)
+
     def test_changed_checks_script_runs_everything_and_affects_ci(self) -> None:
         plan = classify_paths([".github/scripts/changed_checks.py"])
         self.assertEqual(plan, CheckPlan(True, True, True, True))
