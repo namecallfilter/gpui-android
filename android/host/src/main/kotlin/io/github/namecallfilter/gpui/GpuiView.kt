@@ -979,7 +979,17 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 	// Key/accessibility clicks fire synchronously during dispatch, unlike touch clicks which are posted.
 	override fun dispatchKeyEvent(event: KeyEvent): Boolean = (attachment != null && keys.offer(event)) ||
-		clicking(Wire.ClickSource.KEYBOARD) { super.dispatchKeyEvent(event) }
+		clicking(Wire.ClickSource.KEYBOARD) { super.dispatchKeyEvent(event) }.also { releaseLongPressOnly(event) }
+
+	// View lets go of a confirm key only on a clickable view, so one that only long-presses would stay pressed and long-press after a tap.
+	private fun releaseLongPressOnly(event: KeyEvent) {
+		if (event.action != KeyEvent.ACTION_UP || event.keyCode !in CONFIRM_KEYS) return
+		val view = findFocus() ?: return
+		if (view.isPressed && view.isLongClickable && !view.isClickable) {
+			view.isPressed = false
+			view.cancelLongPress()
+		}
+	}
 
 	private inline fun clicking(source: Int, dispatch: () -> Boolean): Boolean {
 		val before = clickSource
@@ -2942,6 +2952,14 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		private const val ATTACHMENT_AT = Int.SIZE_BYTES
 
 		private val BORDER_WIDTHS = Wire.PropId.BORDER_TOP_WIDTH..Wire.PropId.BORDER_LEFT_WIDTH
+
+		// The keys that View presses and clicks with, which its KeyEvent.isConfirmKey keeps hidden.
+		private val CONFIRM_KEYS = setOf(
+			KeyEvent.KEYCODE_DPAD_CENTER,
+			KeyEvent.KEYCODE_ENTER,
+			KeyEvent.KEYCODE_SPACE,
+			KeyEvent.KEYCODE_NUMPAD_ENTER,
+		)
 
 		// Props handled purely by layout (plus debugName) that do not require materializing a container View.
 		private val LAYOUT_PROPS = BitSet().apply {

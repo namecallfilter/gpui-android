@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
@@ -138,7 +139,7 @@ class TooltipsTest {
 			val add = described(activity, "Add")
 			val button = add.createAccessibilityNodeInfo()
 			assertTrue("the button is offered a click and a long click", button.isClickable && button.isLongClickable)
-			val box = generateSequence(add.parent as? View) { it.parent as? View }.first { it.isLongClickable }
+			val box = box(add)
 			val info = box.createAccessibilityNodeInfo()
 			assertFalse(
 				"a click on the box does nothing, so services are offered none",
@@ -150,6 +151,19 @@ class TooltipsTest {
 		}
 		line(scenario, PLAIN_SHOWN)
 		awaitHidden(scenario)
+	}
+
+	@Test
+	fun aShortEnterOnTheBoxAroundTheSearchButtonShowsNoTooltipAndLeavesTheBoxUnpressed() = show { scenario ->
+		leaveTouchMode(scenario)
+		val box = now { activity -> box(described(activity, "Search")) }
+		now { activity ->
+			assertTrue("the box takes focus", box.requestFocus())
+			press(activity, KeyEvent.KEYCODE_ENTER)
+		}
+		SystemClock.sleep(ViewConfiguration.getLongPressTimeout() * 2L)
+		line(scenario, HIDDEN)
+		now { assertFalse("the box is left pressed", box.isPressed) }
 	}
 
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
@@ -177,6 +191,8 @@ class TooltipsTest {
 
 	private fun button(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 		Text("", onActivity(scenario) { onScreen(described(it, label)) })
+
+	private fun box(button: View): View = generateSequence(button.parent as? View) { it.parent as? View }.first { it.isLongClickable }
 
 	private fun tooltip(activity: GpuiActivity, text: String): View? {
 		val view = textViewOrNull(activity, text) ?: return null
