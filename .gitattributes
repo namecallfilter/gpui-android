@@ -3,5 +3,5 @@ gradlew text eol=lf
 *.sh text eol=lf
 *.bat text eol=crlf
 *.jar binary
-crates/gpui-android-components/src/material_symbols/symbols.rs linguist-generated
+crates/gpui-android-material-symbols/symbols.tsv linguist-generated
 benchmarks/**/baseline-prof.txt linguist-generated

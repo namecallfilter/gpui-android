@@ -848,6 +848,7 @@ dependencies = [
  "futures-channel",
  "gpui-android-core",
  "gpui-android-layout",
+ "gpui-android-material-symbols",
  "gpui-android-wire",
  "percent-encoding",
 ]
@@ -899,6 +900,13 @@ dependencies = [
 [[package]]
 name = "gpui-android-macros"
 version = "0.4.2"
+
+[[package]]
+name = "gpui-android-material-symbols"
+version = "0.4.2"
+dependencies = [
+ "gpui-android-core",
+]
 
 [[package]]
 name = "gpui-android-preview"

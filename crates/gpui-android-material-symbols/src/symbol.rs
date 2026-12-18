@@ -9,30 +9,10 @@ use gpui::{Svg, svg};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Symbol {
 	pub(super) name: &'static str,
-	pub(super) view_box: ViewBox,
+	pub(super) view_box: &'static str,
 	pub(super) outlined: &'static str,
 	/// `None` when the symbol has no area to fill, and is drawn filled as it is outlined.
 	pub(super) filled: Option<&'static str>,
-}
-
-/// The view box of a symbol's paths.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(super) enum ViewBox {
-	Standard,
-	/// That of symbols that Google drew before the standard one and has not drawn again.
-	Legacy960,
-	/// That of symbols that Google drew in 24 units, and has not drawn again.
-	Legacy24,
-}
-
-impl ViewBox {
-	fn attribute(self) -> &'static str {
-		match self {
-			Self::Standard => "0 -960 960 960",
-			Self::Legacy960 => "0 96 960 960",
-			Self::Legacy24 => "0 0 24 24",
-		}
-	}
 }
 
 impl Symbol {
@@ -56,7 +36,7 @@ impl Symbol {
 	}
 
 	fn element(self, path: &str) -> Svg {
-		let view_box = self.view_box.attribute();
+		let view_box = self.view_box;
 		let document = format!(
 			r#"<svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="{view_box}" width="24"><path d="{path}"/></svg>"#
 		);
