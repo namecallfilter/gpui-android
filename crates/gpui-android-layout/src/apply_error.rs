@@ -61,8 +61,9 @@ pub enum ApplyError {
 	/// Content that scrolls sideways moves no value, so only a vertical drag lets content scroll.
 	#[error("{node:?} is given a horizontal `Drag` that lets its content scroll")]
 	ContentBoundOnHorizontalDrag { node: NodeId },
-	/// Only `Width`, `Height`, `TranslateX`, `TranslateY` and `BorderGapLength` take their length
-	/// from a frame.
+	/// Only `Width`, `Height`, `TranslateX`, `TranslateY`, `TranslateXRelativeTo`,
+	/// `TranslateYRelativeTo`, `BorderGapLength` and `ListRefreshOffset` take their length from a
+	/// frame.
 	#[error("{node:?} is given a `FrameLength` for {prop:?}, which takes no length from a frame")]
 	FrameLengthForUnsupportedProp { node: NodeId, prop: PropId },
 	/// A prop takes one length.
