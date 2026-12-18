@@ -29,7 +29,7 @@ class LoadingIndicatorsTest {
 			val onContainer = indicators[ROW].at(MIDDLE, MIDDLE)
 			assertNotEquals("a contained indicator is in the color of its container's content", shape, onContainer)
 			indicators.forEachIndexed { index, indicator ->
-				assertEquals("indicator $index", if (index < ROW) shape else onContainer, indicator.at(MIDDLE, MIDDLE))
+				assertEquals("indicator $index", if (index in ROW until 2 * ROW) onContainer else shape, indicator.at(MIDDLE, MIDDLE))
 			}
 			val (turns, roots) = onActivity(scenario) { activity ->
 				val canvases = canvases(activity)
