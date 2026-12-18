@@ -16,11 +16,12 @@
 
 //! Material's connected button groups.
 
+use gpui::android::{Accessibility, AccessibleElement};
 use gpui::prelude::*;
 use gpui::{App, StyleRefinement, Window, div, px};
 
-use crate::ToggleButton;
 use crate::button::Drawn;
+use crate::{ToggleButton, ToggleRole};
 
 const BETWEEN_SPACE: f32 = 2.;
 const INNER_CORNER: f32 = 8.;
@@ -42,10 +43,15 @@ const INNER_PRESSED_CORNER: f32 = 4.;
 /// its row's, and the style that it gives a button is the button's box's, as [the crate's
 /// docs](crate) say: a share of the row that it gives each button's box makes the buttons as wide
 /// as each other.
+///
+/// An accessibility service is told the buttons are checkboxes, as a toggle button is. A group of
+/// which the app checks one is told so with [`role`](Self::role): [`ToggleRole::RadioButton`] for
+/// options such as a theme, and [`ToggleRole::Tab`] for pages of content.
 #[derive(Debug, Default, IntoElement)]
 #[must_use]
 pub struct ConnectedButtonGroup {
 	buttons: Vec<ToggleButton>,
+	role: ToggleRole,
 	style: StyleRefinement,
 }
 
@@ -66,6 +72,14 @@ impl ConnectedButtonGroup {
 		self.buttons.extend(buttons);
 		self
 	}
+
+	/// Tells an accessibility service that the group's buttons are each a `role`: checkboxes, as
+	/// they are unless the app says otherwise, or radio buttons or tabs, of which the app checks
+	/// one. A group of radio buttons or tabs is told it is a group to choose one from.
+	pub fn role(mut self, role: ToggleRole) -> Self {
+		self.role = role;
+		self
+	}
 }
 
 impl Styled for ConnectedButtonGroup {
@@ -76,11 +90,18 @@ impl Styled for ConnectedButtonGroup {
 
 impl RenderOnce for ConnectedButtonGroup {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-		let mut row = div().flex().items_start().gap_x(px(BETWEEN_SPACE));
+		let role = self.role;
+		let mut row = div()
+			.flex()
+			.items_start()
+			.gap_x(px(BETWEEN_SPACE))
+			.when(role != ToggleRole::Checkbox, |row| {
+				row.accessibility(Accessibility::selectable_group)
+			});
 		row.style().refine(&self.style);
 		let last = self.buttons.len().saturating_sub(1);
 		let buttons = self.buttons.into_iter().enumerate().map(|(index, button)| {
-			let button = button.into_button();
+			let button = button.into_button(role);
 			let checked = button.is_checked();
 			let drawn = button.drawn(window, cx);
 			let (at_start, at_end) = (index == 0, index == last);

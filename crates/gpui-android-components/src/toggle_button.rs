@@ -38,7 +38,10 @@ use crate::button::{Button, ToggleVariant};
 ///
 /// A toggle button takes up a box as a [`Button`] does, and the style that the app gives it is the
 /// box's, as [the crate's docs](crate) say. An accessibility service is told the toggle button is
-/// a checkbox, whether it is checked, and its label.
+/// a checkbox, whether it is checked, and its label. In a [`ConnectedButtonGroup`] it is told what
+/// the group's [`ToggleRole`] says instead.
+///
+/// [`ConnectedButtonGroup`]: crate::ConnectedButtonGroup
 #[derive(Debug, IntoElement)]
 #[must_use]
 pub struct ToggleButton {
@@ -127,9 +130,10 @@ impl ToggleButton {
 		self
 	}
 
-	/// The button that this toggle button draws as, for a connected button group to lay out.
-	pub(crate) fn into_button(self) -> Button {
-		self.button
+	/// The button that this toggle button draws as, told it is a `role`, for a connected button
+	/// group to lay out.
+	pub(crate) fn into_button(self, role: ToggleRole) -> Button {
+		self.button.toggle_role(role)
 	}
 }
 
@@ -143,4 +147,21 @@ impl RenderOnce for ToggleButton {
 	fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
 		self.button
 	}
+}
+
+/// What an accessibility service is told the toggle buttons in a
+/// [`ConnectedButtonGroup`](crate::ConnectedButtonGroup) are, and so how many of them the app
+/// checks at once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum ToggleRole {
+	/// Checkboxes, any of which can be checked, each told whether it is checked. Fits a group of
+	/// options to choose any of, such as filters.
+	#[default]
+	Checkbox,
+	/// Radio buttons, of which the app checks one, each told whether it is the one selected. Fits
+	/// a group of options to choose one of, such as a light, dark or system theme.
+	RadioButton,
+	/// Tabs, of which the app checks one, each told whether it is the one selected. Fits a group
+	/// that switches between pages of content, such as categories of the same list.
+	Tab,
 }
