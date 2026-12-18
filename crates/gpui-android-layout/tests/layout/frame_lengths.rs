@@ -1,14 +1,14 @@
 //! A prop that follows another node's laid-out frame takes its length once both are laid out, and
 //! a layout prop does so only where its length cannot move that frame.
 
-use gpui_android_layout::{ApplyError, LayoutTree};
+use gpui_android_layout::{ApplyError, Constraint, LayoutTree, Size};
 use gpui_android_wire::{
 	BatchWriter, DefiniteLength, Display, FrameId, FrameLength, FrameLengthsBuf, FrameQuantity,
 	Length, NodeId, NodeKind, Position, Prop, PropId,
 };
 
 use crate::lists::list;
-use crate::support::{SCREEN, apply, children, frames, no_text, set, try_apply};
+use crate::support::{SCREEN, apply, children, frames, no_text, set, text, try_apply};
 
 const TAB: FrameId = FrameId(7);
 
@@ -60,7 +60,14 @@ fn follow<const N: usize>(writer: &mut BatchWriter, node: u32, lengths: [FrameLe
 
 /// Lays `tree` out and resolves its frame lengths.
 fn resolved(tree: &mut LayoutTree) -> Vec<(u32, Prop<'static>)> {
-	tree.compute(SCREEN, no_text);
+	resolved_measuring(tree, no_text)
+}
+
+/// Lays `tree` out, its text measured by `measure`, and resolves its frame lengths.
+fn resolved_measuring(
+	tree: &mut LayoutTree, measure: impl FnMut(NodeId, Size<Constraint>) -> Size<f32>,
+) -> Vec<(u32, Prop<'static>)> {
+	tree.compute(SCREEN, measure);
 	let mut shown = Vec::new();
 	tree.resolve_frame_lengths(|node, prop| shown.push((node.0, prop)));
 	shown
@@ -141,6 +148,85 @@ fn a_width_in_flow_shows_its_own_and_a_drawn_length_follows_anyway() {
 	assert_eq!(resolved(&mut tree), [(
 		3,
 		Prop::TranslateX(DefiniteLength::Dp(-100.))
+	)]);
+}
+
+const HEADER: FrameId = FrameId(9);
+
+/// At 2 pixels to the dp, the header 1, out of flow and as wide as the screen, which tracks
+/// [`HEADER`] and holds the text 2, and the content 3, out of flow if `out_of_flow`, which holds
+/// the container 4, as tall as the header, and then 5, drawn that far down.
+fn under_a_header(out_of_flow: bool) -> LayoutTree {
+	let mut tree = LayoutTree::new(2.);
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(0), NodeKind::Container);
+		writer.create(NodeId(1), NodeKind::Container);
+		writer.create(NodeId(2), NodeKind::Text);
+		for node in 3..6 {
+			writer.create(NodeId(node), NodeKind::Container);
+		}
+		set(writer, 1, [
+			Prop::Position(Position::Absolute),
+			Prop::InsetLeft(Length::Dp(0.)),
+			Prop::InsetRight(Length::Dp(0.)),
+			Prop::TrackedFrame(Some(HEADER)),
+		]);
+		set(writer, 2, [Prop::Text("Title")]);
+		children(writer, 1, [2]);
+		if out_of_flow {
+			set(writer, 3, [Prop::Position(Position::Absolute)]);
+		}
+		let height = FrameLength {
+			prop: PropId::Height,
+			frame: HEADER,
+			quantity: FrameQuantity::Height,
+			scale: 1.,
+			offset: 0.,
+		};
+		follow(writer, 4, [height]);
+		follow(writer, 5, [FrameLength {
+			prop: PropId::TranslateY,
+			..height
+		}]);
+		children(writer, 3, [4, 5]);
+		children(writer, 0, [1, 3]);
+		writer.set_root(NodeId(0));
+	});
+	tree
+}
+
+#[test]
+fn a_height_follows_a_frame_as_its_text_grows_and_moves_no_frame_that_is_followed() {
+	let mut tree = under_a_header(true);
+	// The title takes one line, 20 pixels tall.
+	let shown = resolved_measuring(&mut tree, text(10.));
+	assert_eq!(shown, [
+		(4, Prop::Height(Length::Dp(10.))),
+		(5, Prop::TranslateY(DefiniteLength::Dp(10.))),
+	]);
+	for &(node, prop) in &shown {
+		tree.show(NodeId(node), prop);
+	}
+	assert_eq!(
+		resolved_measuring(&mut tree, text(10.)),
+		[],
+		"the second layout resolves the same lengths"
+	);
+	assert_eq!(frames(&tree)[4][3], 20.);
+	// A larger font scale breaks the title into two lines.
+	tree.measure_again(NodeId(2));
+	assert_eq!(resolved_measuring(&mut tree, text(60.)), [
+		(4, Prop::Height(Length::Dp(20.))),
+		(5, Prop::TranslateY(DefiniteLength::Dp(20.))),
+	]);
+}
+
+#[test]
+fn a_height_in_flow_shows_its_own_and_a_drawn_length_follows_anyway() {
+	let mut tree = under_a_header(false);
+	assert_eq!(resolved_measuring(&mut tree, text(10.)), [(
+		5,
+		Prop::TranslateY(DefiniteLength::Dp(10.))
 	)]);
 }
 
@@ -457,14 +543,17 @@ fn a_node_made_again_under_the_id_of_one_that_stopped_following_shows_nothing_of
 #[test]
 fn a_length_for_a_prop_that_follows_no_frame_or_a_second_one_for_a_prop_is_refused() {
 	let mut tree = tabs(true);
-	let height = try_apply(&mut tree, |writer| {
-		follow(writer, 3, [of_tab(PropId::Height, FrameQuantity::Width)]);
+	let padding = try_apply(&mut tree, |writer| {
+		follow(writer, 3, [of_tab(
+			PropId::PaddingTop,
+			FrameQuantity::Height,
+		)]);
 	});
 	assert_eq!(
-		height,
+		padding,
 		Err(ApplyError::FrameLengthForUnsupportedProp {
 			node: NodeId(3),
-			prop: PropId::Height,
+			prop: PropId::PaddingTop,
 		})
 	);
 	let mut tree = tabs(true);
@@ -479,12 +568,17 @@ fn a_length_for_a_prop_that_follows_no_frame_or_a_second_one_for_a_prop_is_refus
 			prop: PropId::Width,
 		})
 	);
-	let mut tree = tabs(true);
-	let from_left = try_apply(&mut tree, |writer| {
-		follow(writer, 3, [of_tab(PropId::Width, FrameQuantity::Left)]);
-	});
-	assert_eq!(
-		from_left,
-		Err(ApplyError::WidthFromFrameLeft { node: NodeId(3) })
-	);
+	for prop in [PropId::Width, PropId::Height] {
+		let mut tree = tabs(true);
+		let from_left = try_apply(&mut tree, |writer| {
+			follow(writer, 3, [of_tab(prop, FrameQuantity::Left)]);
+		});
+		assert_eq!(
+			from_left,
+			Err(ApplyError::SizeFromFrameLeft {
+				node: NodeId(3),
+				prop,
+			})
+		);
+	}
 }

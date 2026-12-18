@@ -136,6 +136,33 @@ class MeasureTest {
 	}
 
 	@Test
+	fun barsBesideTheHeaderFollowItsHeightInEachFrameAsItsTitleGrows() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val short = shortTitle(scenario)
+			val header = onActivity(scenario) { Header(it, TITLE) }
+			val drawn = frames({ header.heights() }) { click(it, TITLE) }
+			for (frame in drawn) assertTrue("the bars follow the header in $frame", frame.followed)
+			assertTrue("the header grows from ${short.header} to ${drawn.last().header}", drawn.last().header > short.header)
+		}
+	}
+
+	@EmulatorOnly(Needs.DEVICE_SETTINGS)
+	@Test
+	fun barsBesideTheHeaderFollowItsHeightAsTheFontScaleGrows() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val before = shortTitle(scenario)
+			val fontScale = shell("settings get system font_scale").trim()
+			try {
+				fontScale(scenario, "1.5")
+				val after = followed(scenario, TITLE)
+				assertTrue("the header grows from ${before.header} to ${after.header}", after.header > before.header)
+			} finally {
+				fontScale(scenario, fontScale)
+			}
+		}
+	}
+
+	@Test
 	fun theBoxInTheStripSaysWhereItIsDrawnInTheWindowAsAPictureInPictureHintIsMeasured() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val placed = placed(scenario) { true }
@@ -156,6 +183,41 @@ class MeasureTest {
 			assertEquals(before.x, after.x, TOLERANCE)
 			assertIsPlaceOfView(scenario, after)
 		}
+	}
+
+	private class Header(activity: GpuiActivity, title: String) {
+		private val header = element(activity, title)
+		private val tall = described(activity, AS_TALL)
+		private val under = described(activity, UNDER)
+
+		fun heights() = Heights(header.height, tall.height, under.translationY)
+	}
+
+	private data class Heights(val header: Int, val tall: Int, val under: Float) {
+		val followed get() = header > 0 && abs(tall - header) <= 1 && abs(under - header) <= 1
+	}
+
+	private fun shortTitle(scenario: ActivityScenario<GpuiActivity>): Heights {
+		val texts = texts(scenario) { texts -> texts.any { it.text == TITLE || it.text == LONG_TITLE } }
+		if (texts.any { it.text == LONG_TITLE }) tap(scenario, LONG_TITLE)
+		return followed(scenario, TITLE)
+	}
+
+	private fun followed(scenario: ActivityScenario<GpuiActivity>, title: String): Heights {
+		texts(scenario, ::laidOut) { texts -> texts.any { it.text == title } }
+		var heights: Heights? = null
+		await("the bars beside the header to follow its height") {
+			heights = onActivity(scenario) { Header(it, title).heights() }
+			heights!!.followed
+		}
+		return heights!!
+	}
+
+	// "null" is a font scale that the system has not been given.
+	private fun fontScale(scenario: ActivityScenario<GpuiActivity>, scale: String) {
+		shell(if (scale == "null") "settings delete system font_scale" else "settings put system font_scale $scale")
+		val target = scale.toFloatOrNull() ?: 1f
+		texts(scenario, { it.resources.configuration.fontScale == target && laidOut(it) }) { true }
 	}
 
 	private data class Said(val text: String, val x: Float, val y: Float, val width: Float, val height: Float)
@@ -271,6 +333,10 @@ class MeasureTest {
 		const val BAR = "Bar"
 		val BARS = listOf(BAR, "Bar at the end")
 		const val BAR_WIDTH = 24
+		const val TITLE = "Header"
+		const val LONG_TITLE = "Header\nover two lines"
+		const val AS_TALL = "As tall as the header"
+		const val UNDER = "Under the header"
 		val TOLD = Regex("""Frames the box was told of: (\d+)""")
 		const val ROWS = 3
 		const val IN_WINDOW = "In the window: "

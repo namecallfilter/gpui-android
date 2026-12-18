@@ -16,7 +16,9 @@ pub(crate) struct FrameProps {
 #[derive(Debug, Default)]
 struct Own {
 	width: Option<Length>,
+	height: Option<Length>,
 	translate_x: Option<DefiniteLength>,
+	translate_y: Option<DefiniteLength>,
 	border_gap_length: Option<f32>,
 }
 
@@ -38,7 +40,9 @@ pub(crate) struct Followed {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Following {
 	Width,
+	Height,
 	TranslateX,
+	TranslateY,
 	BorderGapLength,
 }
 
@@ -75,7 +79,7 @@ impl FrameProps {
 	/// # Errors
 	///
 	/// Fails if a length is for a prop that cannot follow a frame, for one that another of the
-	/// node's lengths is for, or for a width from a left edge.
+	/// node's lengths is for, or for a size from a left edge.
 	pub(crate) fn change(
 		&mut self, node: NodeId, change: PropChange<'_>,
 		restores: &mut Vec<(NodeId, Prop<'static>)>,
@@ -108,8 +112,8 @@ impl FrameProps {
 			if follows.iter().any(|earlier| earlier.prop == following) {
 				return Err(ApplyError::TwoFrameLengthsForProp { node, prop });
 			}
-			if following == Following::Width && length.quantity == FrameQuantity::Left {
-				return Err(ApplyError::WidthFromFrameLeft { node });
+			if following.lays_out() && length.quantity == FrameQuantity::Left {
+				return Err(ApplyError::SizeFromFrameLeft { node, prop });
 			}
 			let was = self.follows.iter().find(|was| was.prop == following);
 			follows.push(Followed {
@@ -140,9 +144,17 @@ impl Own {
 				self.width = Some(length);
 				Some(Following::Width)
 			}
+			Prop::Height(length) => {
+				self.height = Some(length);
+				Some(Following::Height)
+			}
 			Prop::TranslateX(length) => {
 				self.translate_x = Some(length);
 				Some(Following::TranslateX)
+			}
+			Prop::TranslateY(length) => {
+				self.translate_y = Some(length);
+				Some(Following::TranslateY)
 			}
 			Prop::BorderGapLength(length) => {
 				self.border_gap_length = Some(length);
@@ -156,7 +168,9 @@ impl Own {
 		let default = || prop.id().default_value();
 		match prop {
 			Following::Width => self.width.map_or_else(default, Prop::Width),
+			Following::Height => self.height.map_or_else(default, Prop::Height),
 			Following::TranslateX => self.translate_x.map_or_else(default, Prop::TranslateX),
+			Following::TranslateY => self.translate_y.map_or_else(default, Prop::TranslateY),
 			Following::BorderGapLength => self
 				.border_gap_length
 				.map_or_else(default, Prop::BorderGapLength),
@@ -167,7 +181,7 @@ impl Own {
 impl Followed {
 	/// Whether the prop is laid out, so that its length can move frames.
 	pub(crate) fn lays_out(&self) -> bool {
-		self.prop == Following::Width
+		self.prop.lays_out()
 	}
 
 	/// The length in dp that the prop takes from a frame whose quantity is `pixels`, laid out with
@@ -181,16 +195,24 @@ impl Following {
 	fn of(prop: PropId) -> Option<Self> {
 		match prop {
 			PropId::Width => Some(Self::Width),
+			PropId::Height => Some(Self::Height),
 			PropId::TranslateX => Some(Self::TranslateX),
+			PropId::TranslateY => Some(Self::TranslateY),
 			PropId::BorderGapLength => Some(Self::BorderGapLength),
 			_ => None,
 		}
 	}
 
+	fn lays_out(self) -> bool {
+		matches!(self, Self::Width | Self::Height)
+	}
+
 	fn id(self) -> PropId {
 		match self {
 			Self::Width => PropId::Width,
+			Self::Height => PropId::Height,
 			Self::TranslateX => PropId::TranslateX,
+			Self::TranslateY => PropId::TranslateY,
 			Self::BorderGapLength => PropId::BorderGapLength,
 		}
 	}
@@ -198,7 +220,9 @@ impl Following {
 	fn at(self, dp: f32) -> Prop<'static> {
 		match self {
 			Self::Width => Prop::Width(Length::Dp(dp)),
+			Self::Height => Prop::Height(Length::Dp(dp)),
 			Self::TranslateX => Prop::TranslateX(DefiniteLength::Dp(dp)),
+			Self::TranslateY => Prop::TranslateY(DefiniteLength::Dp(dp)),
 			Self::BorderGapLength => Prop::BorderGapLength(dp),
 		}
 	}
