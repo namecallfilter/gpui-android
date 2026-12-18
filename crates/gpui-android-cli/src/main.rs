@@ -1,13 +1,30 @@
 //! `gpui-android new <path>` makes a new gpui-android app in `path`, named after its last
 //! component: a Rust library and an Android app that the Gradle plugin builds it for, which use
 //! the engine and host of the checkout of gpui-android that this program is built from.
+//!
+//! `gpui-android dev` builds an app in WASM mode for `wasm32-unknown-unknown` each time a file of
+//! its Cargo workspace changes, and writes each build to the connected device, where the debuggable
+//! app loads it in place of the one that runs, as `gpui-android-wasm` describes.
+
+mod adb;
+mod dev;
+mod watch;
 
 use std::path::Path;
 use std::{env, fs};
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, anyhow, bail, ensure};
 
-const USAGE: &str = "usage: gpui-android new <path>";
+const USAGE: &str = "\
+usage: gpui-android new <path>
+       gpui-android dev [<options>]
+
+Options of `dev`:
+    --app-id <id>           the app's application ID, if its Gradle build files give none or several
+    -s <serial>             the device, if several are connected
+    --profile <name>        the Cargo profile to build with, release if not given
+    --manifest-path <path>  the app's Cargo.toml, if not that of the current directory
+    --once                  builds and pushes the app once, without watching its files";
 
 /// The text files of a new app, each at its path in the app, with `{{name}}`, `{{library}}` and
 /// `{{gpui}}` for the app's name, its library's and the path of the checkout.
@@ -59,19 +76,28 @@ const WRAPPER: [(&str, &[u8]); 4] = [
 ];
 
 fn main() -> Result<()> {
-	let args: Vec<_> = env::args_os().skip(1).collect();
-	let [command, path] = args.as_slice() else {
-		bail!(USAGE);
-	};
-	ensure!(command == "new", USAGE);
-	let dir = Path::new(path);
-	new(dir)?;
-	println!(
-		"Made {}. Build it and install it on the connected device with:\n\n\tcd {}\n\t./gradlew installDebug",
-		dir.display(),
-		dir.display()
-	);
-	Ok(())
+	let mut args = env::args_os().skip(1);
+	match args.next() {
+		Some(command) if command == "new" => {
+			let (Some(path), None) = (args.next(), args.next()) else {
+				bail!(USAGE);
+			};
+			let dir = Path::new(&path);
+			new(dir)?;
+			println!(
+				"Made {}. Build it and install it on the connected device with:\n\n\tcd {}\n\t./gradlew installDebug",
+				dir.display(),
+				dir.display()
+			);
+			Ok(())
+		}
+		Some(command) if command == "dev" => {
+			let options =
+				dev::Options::parse(args).map_err(|error| anyhow!("{error}\n\n{USAGE}"))?;
+			dev::run(options)
+		}
+		_ => bail!(USAGE),
+	}
 }
 
 fn new(dir: &Path) -> Result<()> {

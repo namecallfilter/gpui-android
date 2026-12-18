@@ -1,7 +1,7 @@
 [package]
 name = "gpui-android-cli"
 version.workspace = true
-description = "`gpui-android new`, which makes a new gpui-android app."
+description = "`gpui-android new`, which makes a new gpui-android app, and `gpui-android dev`, which builds an app in WASM mode on each change and pushes the build to the device."
 # An app that it makes builds the engine, the host and the Gradle plugin from the checkout that it is built from.
 publish = false
 edition.workspace = true
@@ -15,6 +15,8 @@ doc = false
 
 [dependencies]
 anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
 gpui = { package = "gpui-android", path = "../gpui-android", features = ["test-support"] }
