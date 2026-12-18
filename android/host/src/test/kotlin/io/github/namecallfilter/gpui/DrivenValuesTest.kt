@@ -21,4 +21,10 @@ class DrivenValuesTest {
 		assertEquals("a list with its first row out of sight", 120f, movedNumber(120f, 0f, Float.MAX_VALUE, 0f..120f), 0f)
 		assertEquals("a value less far than the content", 10f, movedNumber(10f, 0f, 30f, 0f..120f), 0f)
 	}
+
+	@Test
+	fun aMovementRangeThatFollowsAFrameRunsFromZeroToItsLengthEitherWay() {
+		assertEquals(0f..56f, movementRangeTo(56f))
+		assertEquals("a length below 0", -8f..0f, movementRangeTo(-8f))
+	}
 }

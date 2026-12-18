@@ -2256,11 +2256,11 @@ fn a_source_that_no_engine_writes_is_rejected() {
 		parse_error(HEADER_BYTES, &ops)
 	};
 	let at_source = 12 + 9;
-	assert_eq!(create(&[6]), DecodeError {
+	assert_eq!(create(&[7]), DecodeError {
 		offset: at_source,
 		kind: DecodeErrorKind::UnknownCode {
 			type_name: "ValueSourceKind",
-			code: 6,
+			code: 7,
 		},
 	});
 	let period_malformed = DecodeError {
@@ -2303,6 +2303,25 @@ fn a_source_that_no_engine_writes_is_rejected() {
 		let source = [&[3, 1][..], &min.to_le_bytes(), &max.to_le_bytes()].concat();
 		assert_eq!(create(&source), range_malformed, "from {min} to {max}");
 	}
+	let length_malformed = DecodeError {
+		offset: at_source + 7,
+		kind: DecodeErrorKind::Malformed {
+			type_name: "ValueSource",
+		},
+	};
+	for (scale, offset) in [(f32::NAN, 0.0_f32), (1.0, f32::INFINITY)] {
+		let source = [
+			&[6, 1, 0, 0, 0, 0, 2][..],
+			&scale.to_le_bytes(),
+			&offset.to_le_bytes(),
+		]
+		.concat();
+		assert_eq!(
+			create(&source),
+			length_malformed,
+			"{scale} times a height, plus {offset}"
+		);
+	}
 }
 
 #[test]
@@ -2330,6 +2349,32 @@ fn a_scroll_source_is_its_kind_its_axis_and_for_the_movement_its_range() {
 		"CreateValue { value: ValueId(6), number: 0.0, source: ScrollOffset { axis: Vertical } }",
 		"CreateValue { value: ValueId(7), number: 0.0, source: ScrollMovement { axis: \
 		 Horizontal, min: 0.0, max: 56.0 } }",
+	]);
+}
+
+#[test]
+fn a_scroll_movement_to_a_frame_is_its_axis_and_the_frame_length_it_goes_to() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.create_value(ValueId(7), 0.0, ValueSource::ScrollMovementToFrame {
+		axis: Axis::Vertical,
+		frame: FrameId(3),
+		quantity: FrameQuantity::Height,
+		scale: -1.0,
+		offset: 8.0,
+	});
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		70, 7, 0, 0, 0, 0x00, 0x00, 0x00, 0x00, // CreateValue 7 at 0.0
+		6, 1,                                   // the vertical movement to a frame
+		3, 0, 0, 0,                             // frame 3
+		2,                                      // its height
+		0x00, 0x00, 0x80, 0xbf,                 // times -1.0
+		0x00, 0x00, 0x00, 0x41,                 // plus 8.0
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"CreateValue { value: ValueId(7), number: 0.0, source: ScrollMovementToFrame { axis: \
+		 Vertical, frame: FrameId(3), quantity: Height, scale: -1.0, offset: 8.0 } }"
 	]);
 }
 

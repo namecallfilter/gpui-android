@@ -5,7 +5,9 @@
 mod batches;
 
 use batches::batches;
-use gpui::android::{AttachmentId, DrivenValue, Environment, HostEvent, NodeId, TestApp};
+use gpui::android::{
+	AttachmentId, DrivenValue, Environment, FrameHandle, HostEvent, NodeId, TestApp,
+};
 use gpui::prelude::*;
 use gpui::{
 	Axis, Entity, ListAlignment, ListState, ScrollHandle, Window, WindowOptions, div, list, point,
@@ -127,6 +129,31 @@ fn a_list_s_scrolls_move_the_values_of_its_state() {
 		.expect("the list names the values");
 	assert!(ops[named].starts_with("SetProps { node: NodeId(2)"));
 	assert!(create < named, "{ops:?}");
+}
+
+#[test]
+fn a_list_movement_can_range_up_to_a_frame_s_length() {
+	let mut app = TestApp::new();
+	let state = ListState::new(3, ListAlignment::Top, px(0.));
+	let _value = app.update(|cx| {
+		let header = FrameHandle::new(cx);
+		let travel = header.height().times(-1.) + px(8.);
+		cx.new(|cx| DrivenValue::list_movement(&state, travel, cx))
+	});
+	open(&mut app, Screen {
+		handle: None,
+		tracked: false,
+		list: Some(state),
+	});
+	let ops = batches(&mut app).concat();
+	assert!(
+		ops.contains(
+			&"CreateValue { value: ValueId(0), number: 0.0, source: ScrollMovementToFrame { \
+			  axis: Vertical, frame: FrameId(0), quantity: Height, scale: -1.0, offset: 8.0 } }"
+				.to_owned()
+		),
+		"{ops:?}"
+	);
 }
 
 #[test]

@@ -85,6 +85,28 @@ fn a_height_and_a_translation_down_take_their_lengths_from_a_frame_s_height() {
 }
 
 #[test]
+fn each_padding_takes_its_length_from_a_frame() {
+	let sent = sent(|tabs| {
+		div()
+			.pt_frame(tabs.first.height())
+			.pr_frame(tabs.first.width())
+			.pb_frame(tabs.second.height())
+			.pl_frame(tabs.second.width())
+			.into_any_element()
+	});
+	let followed = "SetProps { node: NodeId(3), props: [Set(FrameLengths([FrameLength { prop: \
+	                PaddingTop, frame: FrameId(0), quantity: Height, scale: 1.0, offset: 0.0 }, \
+	                FrameLength { prop: PaddingRight, frame: FrameId(0), quantity: Width, scale: \
+	                1.0, offset: 0.0 }, FrameLength { prop: PaddingBottom, frame: FrameId(1), \
+	                quantity: Height, scale: 1.0, offset: 0.0 }, FrameLength { prop: PaddingLeft, \
+	                frame: FrameId(1), quantity: Width, scale: 1.0, offset: 0.0 }]))] }";
+	assert!(
+		sent.iter().any(|line| line == followed),
+		"{followed} in {sent:#?}"
+	);
+}
+
+#[test]
 fn a_later_length_for_a_prop_replaces_the_earlier_one() {
 	let sent = sent(|tabs| {
 		div()

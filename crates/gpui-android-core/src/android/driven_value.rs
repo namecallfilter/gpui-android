@@ -12,7 +12,7 @@ use gpui_android_wire::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::{Animated, Drag, Pinch, Timing};
+use super::{Animated, Drag, FrameLength, Pinch, Timing};
 use crate::node_props::{definite_length, dp, finite_scale, opacity, rgba};
 use crate::{
 	AbsoluteLength, App, Axis, Context, DefiniteLength, Entity, Hsla, InteractiveElement,
@@ -52,6 +52,30 @@ pub struct DrivenValue {
 	animation: Option<Animation>,
 	/// The task of each animation that has not settled, by token.
 	tasks: Vec<(u32, oneshot::Sender<Settled>)>,
+}
+
+/// The range that the scrolls of a [`scroll_movement`](DrivenValue::scroll_movement) or a
+/// [`list_movement`](DrivenValue::list_movement) keep it in: a range of numbers, or from 0 to a
+/// [`FrameLength`], as `0.0..=56.0` or `header.height()` makes one.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MovementRange(Range);
+
+#[derive(Debug, Clone, PartialEq)]
+enum Range {
+	Numbers(RangeInclusive<f32>),
+	ToFrame(FrameLength),
+}
+
+impl From<RangeInclusive<f32>> for MovementRange {
+	fn from(range: RangeInclusive<f32>) -> Self {
+		Self(Range::Numbers(range))
+	}
+}
+
+impl From<FrameLength> for MovementRange {
+	fn from(length: FrameLength) -> Self {
+		Self(Range::ToFrame(length))
+	}
 }
 
 /// An animation of a value to `target` with `timing`.
@@ -144,7 +168,8 @@ impl DrivenValue {
 	/// A value that the host moves by each distance, in logical pixels, that the element that
 	/// tracks `handle` scrolls along `axis`, whether or not the app thread is free: up as the
 	/// element's content moves up or left, and down as it moves back, kept in `range`. It starts
-	/// at the start of `range`.
+	/// at the start of `range`, which can follow a frame as a
+	/// [`list_movement`](Self::list_movement)'s does.
 	///
 	/// The user's scrolls move it, as do those that accessibility services make and those that
 	/// bring a focused view into sight. A jump to where the handle asks does not, nor a scroll
@@ -161,17 +186,26 @@ impl DrivenValue {
 	///
 	/// Panics if an end of `range` is not a finite number, or its start is after its end.
 	pub fn scroll_movement(
-		handle: &ScrollHandle, axis: Axis, range: RangeInclusive<f32>, cx: &mut Context<Self>,
+		handle: &ScrollHandle, axis: Axis, range: impl Into<MovementRange>, cx: &mut Context<Self>,
 	) -> Self {
 		let id = cx.value_ids.next();
 		handle.link(cx.entity(), id);
-		Self::movement(id, axis, &range)
+		Self::movement(id, axis, range.into())
 	}
 
 	/// A value that the host moves by each distance, in logical pixels, that a list that shows
 	/// `list` scrolls, whether or not the app thread is free: up as the list's items move up, or
 	/// toward its start if it is [horizontal](super::ListElement::horizontal), and down as they
 	/// move back, kept in `range`. It starts at the start of `range`.
+	///
+	/// `range` is a range of numbers, or a [`FrameLength`], which keeps the value from 0 to that
+	/// length, or from the length to 0 if it is below 0. The host takes the length from the frame
+	/// as it takes one for a prop of the list, such as
+	/// [`translate_y_frame`](super::FrameElement::translate_y_frame), in each layout that lays out
+	/// both, before it draws them. So the value that slides a header out with `header.height()`
+	/// goes as far as the header is tall, as its height changes, and a header that gets shorter
+	/// than the value takes the value down with it. The value is kept at 0 until the host first
+	/// lays the frame out, and keeps the last length it took while it follows no frame.
 	///
 	/// The user's scrolls move it, as do those that accessibility services make and those that
 	/// bring a focused view into sight. A [`scroll_to`](ListState::scroll_to) of the state does
@@ -187,11 +221,11 @@ impl DrivenValue {
 	///
 	/// Panics if an end of `range` is not a finite number, or its start is after its end.
 	pub fn list_movement(
-		list: &ListState, range: RangeInclusive<f32>, cx: &mut Context<Self>,
+		list: &ListState, range: impl Into<MovementRange>, cx: &mut Context<Self>,
 	) -> Self {
 		let id = cx.value_ids.next();
 		list.link(cx.entity(), id);
-		Self::movement(id, Axis::Vertical, &range)
+		Self::movement(id, Axis::Vertical, range.into())
 	}
 
 	/// A value that the host keeps at how far, in logical pixels, the items of a list that shows
@@ -276,19 +310,20 @@ impl DrivenValue {
 		}
 	}
 
-	fn movement(id: ValueId, axis: Axis, range: &RangeInclusive<f32>) -> Self {
-		let (&min, &max) = (range.start(), range.end());
-		assert!(
-			min.is_finite() && max.is_finite() && min <= max,
-			"a scroll moves a value in a range of finite numbers, from the lower to the higher, not \
-			 {min}..={max}"
-		);
-		let source = ValueSource::ScrollMovement {
-			axis: wire_axis(axis),
-			min,
-			max,
-		};
-		Self::new(id, source, min)
+	fn movement(id: ValueId, axis: Axis, range: MovementRange) -> Self {
+		let axis = wire_axis(axis);
+		match range.0 {
+			Range::Numbers(range) => {
+				let (&min, &max) = (range.start(), range.end());
+				assert!(
+					min.is_finite() && max.is_finite() && min <= max,
+					"a scroll moves a value in a range of finite numbers, from the lower to the \
+					 higher, not {min}..={max}"
+				);
+				Self::new(id, ValueSource::ScrollMovement { axis, min, max }, min)
+			}
+			Range::ToFrame(length) => Self::new(id, length.scroll_movement(axis), 0.),
+		}
 	}
 
 	/// The number as the app last set it or was told of it.

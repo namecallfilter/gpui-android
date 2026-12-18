@@ -1,8 +1,9 @@
 //! Exercises `on_layout` frame reporting on a resizable box and `uniform_list` rows, toggling
 //! measurement, host-driven `FrameHandle` bars that follow or detach from the box's frame under
 //! transitions, bars that follow the height of a header whose title grows (one in a `list` row,
-//! whose refresh offset follows it too, and one that the strip's scrolling slides by a fraction
-//! of it), and `on_layout_in_window` on a box in a strip that scrolls.
+//! whose refresh offset follows it too, one that the strip's scrolling slides by a fraction of
+//! it, one padded down by it, and one that the strip's scrolling moves no further than it), and
+//! `on_layout_in_window` on a box in a strip that scrolls.
 
 use std::ops::Range;
 use std::time::Duration;
@@ -50,6 +51,7 @@ pub struct Measure {
 	placed: Option<Bounds<Pixels>>,
 	strip: ScrollHandle,
 	strip_scrolled: Entity<DrivenValue>,
+	strip_moved: Entity<DrivenValue>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -233,7 +235,8 @@ impl Measure {
 
 	/// A header that tracks [`header_frame`](Self::header_frame), whose title a tap makes longer
 	/// or shorter, and beside it a bar as tall as the header, one drawn under it, one that slides
-	/// under it as the strip scrolls by [`STRIP`], and a list whose one row is as tall as it.
+	/// under it as the strip scrolls by [`STRIP`], a list whose one row is as tall as it, a bar under
+	/// a padding as tall as it, and one that the strip's scrolling moves down as far as it is tall.
 	fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
 		let bar = || div().w(px(BAR)).bg(rgb(0xe0_6c2f));
 		let height = self.header_frame.height();
@@ -290,6 +293,22 @@ impl Measure {
 								Bound::translate_y([(0., relative(0.)), (STRIP, relative(1.))]),
 							)
 							.accessibility(|a| a.label("Slid under the header")),
+					)
+					.child(
+						div().w(px(BAR)).pt_frame(height).child(
+							bar()
+								.h(px(4.))
+								.accessibility(|a| a.label("Padded under the header")),
+						),
+					)
+					.child(
+						bar()
+							.h(px(4.))
+							.bind(
+								&self.strip_moved,
+								Bound::translate_y([(0., px(0.)), (HEADER_ROOM, px(HEADER_ROOM))]),
+							)
+							.accessibility(|a| a.label("Moved as far as the header is tall")),
 					)
 					.child(
 						list(self.beside_header.clone(), row)
@@ -349,6 +368,8 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Measure>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
 		cx.new(|cx| {
 			let strip = ScrollHandle::new();
+			let header_frame = FrameHandle::new(cx);
+			let travel = header_frame.height();
 			Measure {
 				wide: false,
 				measuring: true,
@@ -357,11 +378,13 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Measure>> {
 				rows: [None; ROWS],
 				box_frame: FrameHandle::new(cx),
 				bar: Bar::Following,
-				header_frame: FrameHandle::new(cx),
+				header_frame,
 				long_title: false,
 				beside_header: ListState::new(1, ListAlignment::Top, px(0.)),
 				placed: None,
 				strip_scrolled: cx.new(|cx| DrivenValue::scroll_offset(&strip, Axis::Vertical, cx)),
+				strip_moved: cx
+					.new(|cx| DrivenValue::scroll_movement(&strip, Axis::Vertical, travel, cx)),
 				strip,
 			}
 		})

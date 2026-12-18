@@ -62,6 +62,12 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 				val axis = buffer.get().toInt()
 				scroll = Scroll(axis, buffer.getFloat()..buffer.getFloat())
 			}
+			// The layout tree resolves the frame, and ranges() takes its length.
+			Wire.ValueSourceKind.SCROLL_MOVEMENT_TO_FRAME -> {
+				val axis = buffer.get().toInt()
+				buffer.position(buffer.position() + FRAME_LENGTH_BYTES)
+				scroll = Scroll(axis, movementRangeTo(0f))
+			}
 			Wire.ValueSourceKind.PRESSED -> press = Press(Wire.readTiming(buffer), Wire.readTiming(buffer))
 			Wire.ValueSourceKind.BACK -> back = Back(Wire.readTiming(buffer))
 		}
@@ -252,6 +258,17 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		wake()
 	}
 
+	// Entries of a little-endian value id and the length its range goes to, as Bridge.nativeValueRanges gives them.
+	fun ranges(buffer: ByteBuffer) {
+		while (buffer.hasRemaining()) {
+			val value = values[buffer.getInt()]!!
+			val range = movementRangeTo(buffer.getFloat())
+			value.scroll!!.range = range
+			moveTo(value, value.number.coerceIn(range))
+		}
+		wake()
+	}
+
 	fun forget(node: Int) {
 		linked.remove(node)
 		val bindings = bound[node] ?: return
@@ -414,7 +431,7 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		var pressing = 0
 	}
 
-	private class Scroll(val axis: Int, val range: ClosedFloatingPointRange<Float>?)
+	private class Scroll(val axis: Int, var range: ClosedFloatingPointRange<Float>?)
 
 	private class Loop(private val period: Float, private val repeat: Int) {
 		private var elapsed = 0.0
@@ -574,6 +591,9 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 
 	private companion object {
 		const val PRECISION = 0.001f
+
+		// A frame id, a frame quantity, a scale and an offset.
+		const val FRAME_LENGTH_BYTES = 4 + 1 + 4 + 4
 	}
 
 	private fun readDrawings(node: Int, value: Value, buffer: ByteBuffer): Drawings {
@@ -639,3 +659,6 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 // hide it with the content at its start, where no scroll is left to bring it back.
 internal fun movedNumber(number: Float, distance: Float, offset: Float, range: ClosedFloatingPointRange<Float>): Float =
 	minOf(number + distance, range.start + offset).coerceIn(range)
+
+// A range that follows a frame runs from 0 to the frame's length, which can be below 0.
+internal fun movementRangeTo(length: Float): ClosedFloatingPointRange<Float> = minOf(0f, length)..maxOf(0f, length)
