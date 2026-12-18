@@ -55,7 +55,7 @@ enum Guest {
 	Unstarted,
 	/// The entry point runs, with the host's end of the queue it was connected to.
 	Starting(EventSender),
-	Running(Running),
+	Running(Box<Running>),
 }
 
 /// The app that a guest runs.
@@ -97,11 +97,11 @@ pub(crate) fn launched(engine: Engine, queue: EventQueue) {
 		let Guest::Starting(events) = mem::replace(guest, Guest::Unstarted) else {
 			panic!("a guest runs one app, from its entry point");
 		};
-		*guest = Guest::Running(Running {
+		*guest = Guest::Running(Box::new(Running {
 			engine,
 			queue,
 			events,
-		});
+		}));
 	});
 }
 
