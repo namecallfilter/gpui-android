@@ -81,7 +81,8 @@ pub struct EventQueue {
 }
 
 impl EventQueue {
-	/// Waits for the next message.
+	/// Waits for the next message. A guest built for `wasm32` has one thread, which never waits.
+	#[cfg(not(target_arch = "wasm32"))]
 	pub(crate) fn recv(&mut self) -> Message {
 		let message = self.next.take().unwrap_or_else(|| {
 			self.messages

@@ -104,7 +104,10 @@
 //!   `Activity` has focus goes to the window whose `GpuiView` was added last, and a scroll handle,
 //!   list state, text input state or driven value is for the elements of one window. [`list`] and
 //!   [`uniform_list`] are each a `RecyclerView`, and the host scrolls them, a frame at a time where
-//!   [`android::ListStateExt`] or [`android::UniformListScrollHandleExt`] asks it to.
+//!   [`android::ListStateExt`] or [`android::UniformListScrollHandleExt`] asks it to. Built for
+//!   `wasm32-unknown-unknown`, as a guest that a native host runs ([`android::wasm`]),
+//!   [`Application::run`] returns once the app has launched, and the tasks of the
+//!   [`BackgroundExecutor`] run on the app's one thread, between its turns.
 //! - **Absent:** among others, `anchored` and `deferred`, which [overlays](android::overlay) take
 //!   the place of, the `aria_` methods, which [`android::AccessibleElement`] takes the place of,
 //!   `with_spring`, which [`android::Timing::spring`] takes the place of, cached views, task

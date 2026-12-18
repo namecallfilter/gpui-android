@@ -1,8 +1,8 @@
 //! Android-specific extensions and host integration beyond GPUI's cross-platform API.
 //!
 //! - **Host & bridge:** the [`Host`] boundary, [`main`](macro@main), [`HostMethod`]/[`HostStream`]
-//!   calls to Kotlin, [`AppMethod`] callbacks from Kotlin, [`NativeView`] embeds, and `TestApp`
-//!   (with `test-support`).
+//!   calls to Kotlin, [`AppMethod`] callbacks from Kotlin, [`NativeView`] embeds, `TestApp`
+//!   (with `test-support`), and the [`wasm`] ABI of an app built for `wasm32-unknown-unknown`.
 //! - **Elements & styling:** [`text_input`], [`LiveText`], [`overlay`], [`InlineImage`],
 //!   [`InlineElement`], [`ClippedElement`], [`StyledExt`] (blur, transforms, scrollbar colors),
 //!   [`radial_gradient`], [`AccessibleElement`], [`RippleElement`], [`TouchTargetElement`],
@@ -82,8 +82,14 @@ mod text_input;
 mod touch_target;
 mod trace_section;
 mod transition;
+pub mod wasm;
 mod window_controls;
 mod window_ext;
+
+// The clock that turns and timers are timed with. A guest built for `wasm32` has none of its own,
+// and times them with its host's, `wasm::Instant`.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use std::time::Instant;
 
 pub use accessibility::{Accessibility, AccessibleElement, DismissAction, RangeAction};
 pub(crate) use activity::ActivityState;
@@ -120,6 +126,10 @@ pub use gestures::{DoubleTapEvent, GestureElement, LongPressEvent};
 /// desktop, so it does not return. The app's crate is built as a `cdylib`, which the host's
 /// `Activity` loads by name. A library without an entry point fails to load, with an
 /// `UnsatisfiedLinkError` that names `gpui_android_main`.
+///
+/// Built for `wasm32-unknown-unknown`, the function is the entry point of a guest: its
+/// `gpui_android_start` export runs it once, and it returns once the app has launched. See
+/// [`wasm`].
 ///
 /// ```no_run
 /// use gpui::Application;
@@ -209,6 +219,8 @@ pub use touch_target::TouchTargetElement;
 pub(crate) use trace_section::TraceSection;
 pub(crate) use transition::seal::Transitioned;
 pub use transition::{Animated, CubicBezier, Timing, TransitionElement};
+#[cfg(target_arch = "wasm32")]
+pub(crate) use wasm::Instant;
 pub use window_controls::ScreenOrientation;
 pub(crate) use window_controls::SetFullscreen;
 pub use window_ext::{TimedContent, WindowExt};

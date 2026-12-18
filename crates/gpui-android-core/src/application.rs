@@ -4,8 +4,12 @@
 use std::fmt::{self, Debug, Formatter};
 use std::sync::Arc;
 
+use crate::android::Engine;
 use crate::android::connection::{self, Connection};
-use crate::android::{Engine, Message};
+#[cfg(target_arch = "wasm32")]
+use crate::android::wasm;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::android::{EventQueue, Message};
 use crate::{App, AssetSource};
 
 /// A reference to a GPUI application, typically constructed in the `main` function of your app.
@@ -49,29 +53,41 @@ impl Application {
 	/// app is fully launched.
 	///
 	/// This runs the app's turns on the calling thread until the host is gone, which on Android
-	/// is the life of the process.
+	/// is the life of the process. Built for `wasm32`, it returns once the app has launched, and
+	/// the guest's host runs the app's turns from then on: see
+	/// [`android::wasm`](crate::android::wasm).
 	pub fn run<F>(self, on_finish_launching: F)
 	where
 		F: 'static + FnOnce(&mut App),
 	{
-		let Connection { host, mut queue } = self.connection;
+		let Connection { host, queue } = self.connection;
 		let mut engine = Engine::new(host, queue.executor(), self.asset_source);
 		engine.turn(on_finish_launching);
-		loop {
-			let message = if engine.has_pending_effects() {
-				let Some(message) = queue.try_recv() else {
-					engine.turn(|_| {});
-					continue;
-				};
-				message
-			} else {
-				queue.recv()
+		#[cfg(not(target_arch = "wasm32"))]
+		run_until_host_gone(engine, queue);
+		#[cfg(target_arch = "wasm32")]
+		wasm::launched(engine, queue);
+	}
+}
+
+/// Runs the turns of the app that `engine` runs, as `queue` brings its events and tasks, until the
+/// host is gone.
+#[cfg(not(target_arch = "wasm32"))]
+fn run_until_host_gone(mut engine: Engine, mut queue: EventQueue) {
+	loop {
+		let message = if engine.has_pending_effects() {
+			let Some(message) = queue.try_recv() else {
+				engine.turn(|_| {});
+				continue;
 			};
-			match message {
-				Message::Host(event) => engine.handle(event),
-				Message::Task(task) => engine.run_task(task),
-				Message::HostGone => break,
-			}
+			message
+		} else {
+			queue.recv()
+		};
+		match message {
+			Message::Host(event) => engine.handle(event),
+			Message::Task(task) => engine.run_task(task),
+			Message::HostGone => break,
 		}
 	}
 }
