@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-iw/strings.xml`, Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-iw/strings.xml`, and Material Components for Android 1.14.0, `lib/java/com/google/android/material/sidesheet/res/values-iw/strings.xml`.
+  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-iw/strings.xml`, Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-iw/strings.xml`, Material Components for Android 1.14.0, `lib/java/com/google/android/material/sidesheet/res/values-iw/strings.xml`, and the Android 16 Settings app, android-16.0.0_r1, `res/values-iw/strings.xml`.
 
   Copyright 2021 The Android Open Source Project
 
@@ -78,4 +78,6 @@
 	<string name="gpui_hour_error">השעה חייבת להיות 1 עד 12</string>
 	<string name="gpui_hour_error_24h">השעה חייבת להיות 0 עד 23</string>
 	<string name="gpui_minute_error">הדקה חייבת להיות 0 עד 59</string>
+	<string name="gpui_move_up">הזזה למעלה</string>
+	<string name="gpui_move_down">הזזה למטה</string>
 </resources>

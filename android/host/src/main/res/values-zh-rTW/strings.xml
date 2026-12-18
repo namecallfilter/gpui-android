@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-zh-rTW/strings.xml`, Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-zh-rTW/strings.xml`, and Material Components for Android 1.14.0, `lib/java/com/google/android/material/sidesheet/res/values-zh-rTW/strings.xml`.
+  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-zh-rTW/strings.xml`, Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-zh-rTW/strings.xml`, Material Components for Android 1.14.0, `lib/java/com/google/android/material/sidesheet/res/values-zh-rTW/strings.xml`, and the Android 16 Settings app, android-16.0.0_r1, `res/values-zh-rTW/strings.xml`.
 
   Copyright 2021 The Android Open Source Project
 
@@ -78,4 +78,6 @@
 	<string name="gpui_hour_error">小時值須介於 1 至 12 之間</string>
 	<string name="gpui_hour_error_24h">小時值須介於 0 至 23 之間</string>
 	<string name="gpui_minute_error">分鐘值須介於 0 至 59 之間</string>
+	<string name="gpui_move_up">向上移</string>
+	<string name="gpui_move_down">向下移</string>
 </resources>

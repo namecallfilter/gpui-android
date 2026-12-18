@@ -19,7 +19,9 @@ fn changes(app: &mut TestApp) -> Vec<String> {
 						match change {
 							PropChange::Set(Prop::Text(text)) => changes.push(text.to_owned()),
 							PropChange::Set(
-								prop @ (Prop::ListAnimated(_) | Prop::ListReorderable(_)),
+								prop @ (Prop::ListAnimated(_)
+								| Prop::ListReorderable(_)
+								| Prop::ListReorderableRows(_)),
 							) => {
 								changes.push(format!("{prop:?}"));
 							}
@@ -55,7 +57,8 @@ fn the_buttons_add_move_and_remove_the_top_task_and_each_task_keeps_its_node() {
 		"Move".to_owned(),
 		"ListAnimated(true)".to_owned(),
 		"ListReorderable(true)".to_owned(),
-		format!("0 rows out and {TASKS} in at 0"),
+		format!("ListReorderableRows([0, {TASKS}])"),
+		format!("0 rows out and {} in at 0", TASKS + 1),
 	]);
 	app.list_range(LIST, 1, 0..3);
 	assert_eq!(changes(&mut app), [
@@ -65,8 +68,10 @@ fn the_buttons_add_move_and_remove_the_top_task_and_each_task_keeps_its_node() {
 		"3 rows from 0"
 	]);
 
+	// The row after the tasks stays out of the rows that the user can move.
 	app.click(ADD);
 	assert_eq!(changes(&mut app), [
+		format!("ListReorderableRows([0, {}])", TASKS + 1),
 		"0 rows out and 1 in at 0".to_owned(),
 		format!("Task {TASKS}"),
 		"1 rows from 0".to_owned(),
@@ -77,7 +82,10 @@ fn the_buttons_add_move_and_remove_the_top_task_and_each_task_keeps_its_node() {
 	assert_eq!(changes(&mut app), [format!("row 0 moved to {MOVED_BY}")]);
 
 	app.click(REMOVE);
-	assert_eq!(changes(&mut app), ["1 rows out and 0 in at 0"]);
+	assert_eq!(changes(&mut app), [
+		format!("ListReorderableRows([0, {TASKS}])"),
+		"1 rows out and 0 in at 0".to_owned(),
+	]);
 }
 
 #[test]

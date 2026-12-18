@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-am/strings.xml`, Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-am/strings.xml`, and Material Components for Android 1.14.0, `lib/java/com/google/android/material/sidesheet/res/values-am/strings.xml`.
+  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-am/strings.xml`, Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-am/strings.xml`, Material Components for Android 1.14.0, `lib/java/com/google/android/material/sidesheet/res/values-am/strings.xml`, and the Android 16 Settings app, android-16.0.0_r1, `res/values-am/strings.xml`.
 
   Copyright 2021 The Android Open Source Project
 
@@ -78,4 +78,6 @@
 	<string name="gpui_hour_error">ሰዓት ከ1–12 መሆን አለበት</string>
 	<string name="gpui_hour_error_24h">ሰዓት ከ0–23 መሆን አለበት</string>
 	<string name="gpui_minute_error">ደቂቃ ከ0–59 መሆን አለበት</string>
+	<string name="gpui_move_up">ወደ ላይ ውሰድ</string>
+	<string name="gpui_move_down">ወደ ታች ውሰድ</string>
 </resources>

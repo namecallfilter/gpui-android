@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-be/strings.xml`, Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-be/strings.xml`, and Material Components for Android 1.14.0, `lib/java/com/google/android/material/sidesheet/res/values-be/strings.xml`.
+  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-be/strings.xml`, Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-be/strings.xml`, Material Components for Android 1.14.0, `lib/java/com/google/android/material/sidesheet/res/values-be/strings.xml`, and the Android 16 Settings app, android-16.0.0_r1, `res/values-be/strings.xml`.
 
   Copyright 2021 The Android Open Source Project
 
@@ -78,4 +78,6 @@
 	<string name="gpui_hour_error">Укажыце ад 1 да 12 гадз</string>
 	<string name="gpui_hour_error_24h">Укажыце ад 0 да 23 гадз</string>
 	<string name="gpui_minute_error">Укажыце ад 0 да 59 хв</string>
+	<string name="gpui_move_up">Перамясціць вышэй</string>
+	<string name="gpui_move_down">Перамясціць ніжэй</string>
 </resources>

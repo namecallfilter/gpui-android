@@ -335,6 +335,27 @@ fn the_sticky_headers_prop_is_its_code_the_number_of_rows_and_each_row() {
 }
 
 #[test]
+fn the_reorderable_rows_prop_is_its_code_the_number_of_rows_and_each_row() {
+	let mut runs = RowIndicesBuf::default();
+	for row in [1, 0x0102] {
+		runs.push(&row);
+	}
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	let runs = Prop::ListReorderableRows(runs.as_records());
+	writer.set_props(NodeId(3), [PropChange::Set(runs)]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		0x77, 2, 2, 0, 0, 0, 1, 0, 0, 0, 2, 1, 0, 0,  // ListReorderableRows = [1, 0x0102]
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(ListReorderableRows([1, 258]))] }"
+	]);
+}
+
+#[test]
 fn the_scroll_snap_offsets_prop_is_its_code_the_number_of_offsets_and_each_offset() {
 	let mut offsets = SnapPointsBuf::default();
 	for offset in [0., 96.5] {
