@@ -65,6 +65,9 @@ type ExpandedChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 /// hides the keyboard. The user searches with the keyboard's search key, which the app hears of as
 /// a [`TextInputEvent::Submit`](gpui::android::TextInputEvent::Submit) of its state.
 ///
+/// An [inline](Self::inline) search bar is only its field, which never expands, as a filter at the
+/// top of a list is.
+///
 /// The search bar is 360 dp wide unless the app's style sizes it, at most 720 dp, and its field is
 /// 56 dp tall, round at its ends while it is collapsed. Accessibility services are told the field
 /// is "Search", and while the results are shown that it has "Suggestions below", in the user's
@@ -75,7 +78,7 @@ pub struct SearchBar {
 	id: ElementId,
 	state: Entity<TextInputState>,
 	expanded: bool,
-	on_expanded_change: ExpandedChange,
+	on_expanded_change: Option<ExpandedChange>,
 	placeholder: Option<SharedString>,
 	leading_icon: Option<AnyElement>,
 	trailing_icon: Option<AnyElement>,
@@ -103,10 +106,20 @@ impl SearchBar {
 		on_expanded_change: impl Fn(&bool, &mut Window, &mut App) + 'static,
 	) -> Self {
 		Self {
+			expanded,
+			on_expanded_change: Some(Rc::new(on_expanded_change)),
+			..Self::inline(id, state)
+		}
+	}
+
+	/// A search bar whose field edits `state` and that never expands, so it shows none of its
+	/// children.
+	pub fn inline(id: impl Into<ElementId>, state: &Entity<TextInputState>) -> Self {
+		Self {
 			id: id.into(),
 			state: state.clone(),
-			expanded,
-			on_expanded_change: Rc::new(on_expanded_change),
+			expanded: false,
+			on_expanded_change: None,
 			placeholder: None,
 			leading_icon: None,
 			trailing_icon: None,
@@ -177,16 +190,18 @@ impl RenderOnce for SearchBar {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let expanded = self.expanded;
 		let change = self.on_expanded_change;
-		let field = self.state.read(cx).focus_handle().clone();
-		let coupling = window.use_keyed_state(self.id.clone(), cx, |window, cx| {
-			Coupling::new(&field, Rc::clone(&change), expanded, window, cx)
-		});
-		let was_expanded = coupling.update(cx, |coupling, _| {
-			coupling.change = Rc::clone(&change);
-			mem::replace(&mut coupling.expanded, expanded)
-		});
-		if was_expanded && !expanded && field.is_focused(window) {
-			window.blur(cx);
+		if let Some(change) = &change {
+			let field = self.state.read(cx).focus_handle().clone();
+			let coupling = window.use_keyed_state(self.id.clone(), cx, |window, cx| {
+				Coupling::new(&field, Rc::clone(change), expanded, window, cx)
+			});
+			let was_expanded = coupling.update(cx, |coupling, _| {
+				coupling.change = Rc::clone(change);
+				mem::replace(&mut coupling.expanded, expanded)
+			});
+			if was_expanded && !expanded && field.is_focused(window) {
+				window.blur(cx);
+			}
 		}
 
 		let theme = Theme::global(cx);
@@ -264,9 +279,11 @@ impl RenderOnce for SearchBar {
 			.w(px(WIDTH))
 			.max_w(px(MAX_WIDTH));
 		root.style().refine(&self.style);
-		root.child(bar).children(results).when(expanded, |root| {
-			root.on_back(move |_, window, cx| change(&false, window, cx))
-		})
+		root.child(bar)
+			.children(results)
+			.when_some(change.filter(|_| expanded), |root, change| {
+				root.on_back(move |_, window, cx| change(&false, window, cx))
+			})
 	}
 }
 

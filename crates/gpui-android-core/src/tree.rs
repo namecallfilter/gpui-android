@@ -26,9 +26,9 @@ use refineable::Refineable;
 use values::HostValues;
 
 use crate::android::{
-	Accessibility, DrivenValue, ElementBinding, FrameHandle, InputNode, ListLayout, LiveText,
-	NamedValues, NodeBinding, Notification, Overlay as OverlayElement, RenderCause, TextBinding,
-	TextInputState, Timing, ViewRender,
+	Accessibility, DrivenValue, FrameHandle, InputNode, ListLayout, LiveText, NamedValues,
+	NodeBinding, Notification, Overlay as OverlayElement, RenderCause, TextBinding, TextInputState,
+	Timing, ViewRender,
 };
 use crate::element::{ElementKind, NodeElement, PaintCanvas, RenderRows, RowCount, index};
 use crate::elements::{SvgSource, TextClicks};
@@ -40,7 +40,7 @@ use crate::window::ElementStates;
 use crate::{
 	AnyElement, AnyView, App, ElementId, Entity, EntityId, FocusHandle, ImageSource, ImageStyle,
 	Interactivity, ListScrollEvent, ListState, Pixels, Point, ScrollHandle, SharedString, Size,
-	Style, StyledText, TextStyle, Window,
+	Style, StyledText, Window,
 };
 
 /// The node tree as the host has it after the last batch.
@@ -1051,7 +1051,7 @@ impl Commit<'_> {
 				children,
 				inline_at,
 			} => {
-				let placed = |props: NodeProps, _: &TextStyle| props.with_inline_at(inline_at);
+				let placed = |props: NodeProps, _: &InheritedText| props.with_inline_at(inline_at);
 				let made = self.interactive(existing, kind, interactivity, placed, text, around);
 				Made {
 					held: Held::Children(children),
@@ -1088,21 +1088,15 @@ impl Commit<'_> {
 				interactivity,
 				source,
 			} => {
-				let color = interactivity.base_style.text.color;
-				let bound = interactivity
-					.bindings
-					.iter()
-					.any(ElementBinding::binds_text_color);
-				let document = source
-					.filter(|_| color.is_some() || bound)
-					.and_then(|source| match source {
-						SvgSource::Asset(path) => self.cx.svg_document(path),
-						SvgSource::Document(document) => Some(document),
-					});
-				let shown = |props: NodeProps, _: &TextStyle| match document {
-					Some(document) => props.with_svg(document, color),
-					None => props,
-				};
+				let document = source.and_then(|source| match source {
+					SvgSource::Asset(path) => self.cx.svg_document(path),
+					SvgSource::Document(document) => Some(document),
+				});
+				let shown =
+					|props: NodeProps, text: &InheritedText| match document.zip(text.svg_color()) {
+						Some((document, color)) => props.with_svg(document, color),
+						None => props,
+					};
 				self.interactive(existing, kind, interactivity, shown, text, around)
 			}
 			NodeElement::TextInput(mut input) => {
@@ -1113,8 +1107,8 @@ impl Commit<'_> {
 					.get_or_insert_with(|| state.focus_handle().clone());
 				let highlighted = StyledText::new(state.text().clone())
 					.with_highlights(mem::take(&mut input.highlights));
-				let shown = |props: NodeProps, style: &TextStyle| {
-					props.with_text_input(&input, highlighted, style)
+				let shown = |props: NodeProps, text: &InheritedText| {
+					props.with_text_input(&input, highlighted, &text.style)
 				};
 				let made = self.interactive(existing, kind, interactivity, shown, text, around);
 				Made {
@@ -1128,7 +1122,7 @@ impl Commit<'_> {
 				arguments,
 			} => {
 				let shown =
-					|props: NodeProps, _: &TextStyle| props.with_native_view(name, arguments);
+					|props: NodeProps, _: &InheritedText| props.with_native_view(name, arguments);
 				self.interactive(existing, kind, interactivity, shown, text, around)
 			}
 			NodeElement::Overlay(element) => {
@@ -1224,7 +1218,7 @@ impl Commit<'_> {
 				.filter(|node| node.props.image_source() == source.uri())
 				.and_then(|node| node.image_load)
 		};
-		let shown = |props: NodeProps, _: &TextStyle| props.with_image(source, style);
+		let shown = |props: NodeProps, _: &InheritedText| props.with_image(source, style);
 		let kind = NodeKind::Image;
 		let made = self.interactive(existing, kind, interactivity, shown, text, around);
 		self.nodes.get_mut(made.id).image_load = load;
@@ -1274,7 +1268,7 @@ impl Commit<'_> {
 			!reorderable || matches!(rows, RowCount::Tracked(_)),
 			"a list that is reordered has a `ListState` to move its items in"
 		);
-		let aligned = |props: NodeProps, _: &TextStyle| {
+		let aligned = |props: NodeProps, _: &InheritedText| {
 			props
 				.with_list_alignment(alignment)
 				.with_list_layout(layout, refreshable)
@@ -1304,7 +1298,7 @@ impl Commit<'_> {
 			}
 		};
 		let images = self.window.take_canvas_images();
-		let drawn = |props: NodeProps, _: &TextStyle| props.with_display_list(list);
+		let drawn = |props: NodeProps, _: &InheritedText| props.with_display_list(list);
 		let kind = NodeKind::Canvas;
 		let made = self.interactive(existing, kind, interactivity, drawn, text, around);
 		self.nodes
@@ -1337,8 +1331,9 @@ impl Commit<'_> {
 				.get_or_insert_with(|| kept_handle.unwrap_or_else(FocusHandle::new))
 				.clone()
 		});
-		let shown =
-			|props: NodeProps, _: &TextStyle| props.with_overlay(modal, anchor, edge_margin, order);
+		let shown = |props: NodeProps, _: &InheritedText| {
+			props.with_overlay(modal, anchor, edge_margin, order)
+		};
 		let kind = NodeKind::Overlay;
 		let made = self.interactive(existing, kind, interactivity, shown, text, around);
 		Made {
@@ -1362,7 +1357,7 @@ impl Commit<'_> {
 	)]
 	fn interactive<'update>(
 		&mut self, existing: Option<NodeId>, kind: NodeKind, interactivity: Interactivity,
-		of_kind: impl FnOnce(NodeProps, &TextStyle) -> NodeProps,
+		of_kind: impl FnOnce(NodeProps, &InheritedText) -> NodeProps,
 		text: Cow<'update, InheritedText>, around: Around<'update>,
 	) -> Made<'update> {
 		let Interactivity {
@@ -1444,7 +1439,7 @@ impl Commit<'_> {
 		});
 		let focus_handle = tracked_focus_handle.as_ref().or(own_focus_handle.as_ref());
 		let tab_place = focus_handle.map_or(tab_place, |handle| handle.tab_place().or(tab_place));
-		let props = of_kind(props, &text.style)
+		let props = of_kind(props, &text)
 			.with_focusable(focus_handle.is_some())
 			.with_tab_place(tab_place)
 			.with_accessibility(

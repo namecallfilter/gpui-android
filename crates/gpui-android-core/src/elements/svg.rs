@@ -8,8 +8,9 @@ use crate::{
 
 /// An SVG element.
 ///
-/// It shows an SVG asset of the app, or the SVG it is given, in one color, the text color of its
-/// own style, and nothing if its style gives it none. The SVG is scaled until it is as wide as the
+/// It shows an SVG asset of the app, or the SVG it is given, in one color: the text color of its
+/// own style, or else the one that an element around it gives, which moves as that element says,
+/// and nothing if neither gives it one. The SVG is scaled until it is as wide as the
 /// element, keeps its proportions, and is in the middle of the element. It is cut to the element.
 ///
 /// An SVG has no size of its own: an element whose style leaves its width or its height auto is

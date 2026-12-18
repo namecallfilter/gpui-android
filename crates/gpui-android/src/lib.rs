@@ -104,7 +104,9 @@
 //!   `Activity` has focus goes to the window whose `GpuiView` was added last, and a scroll handle,
 //!   list state, text input state or driven value is for the elements of one window. [`list`] and
 //!   [`uniform_list`] are each a `RecyclerView`, and the host scrolls them, a frame at a time where
-//!   [`android::ListStateExt`] or [`android::UniformListScrollHandleExt`] asks it to. Built for
+//!   [`android::ListStateExt`] or [`android::UniformListScrollHandleExt`] asks it to. An [`svg`]
+//!   that is given no text color of its own takes the one that an element around it gives, where
+//!   GPUI's shows nothing. Built for
 //!   `wasm32-unknown-unknown`, as a guest that a native host runs ([`android::wasm`]),
 //!   [`Application::run`] returns once the app has launched, and the tasks of the
 //!   [`BackgroundExecutor`] run on the app's one thread, between its turns.
