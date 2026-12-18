@@ -9,9 +9,10 @@
 //!   [`FrameElement`] / [`FrameHandle`], [`MeasuredElement`], and [`SafeAreaElement`] /
 //!   [`KeyboardAvoidingElement`].
 //! - **Motion & gestures:** [`DrivenValue`], [`DrivenElement`], [`driven_canvas`] /
-//!   [`driven_canvas2`], [`TransitionElement`], [`Drag`], [`Pinch`], [`GestureElement`] (long press
-//!   and double tap), [`ScrollSnapElement`], [`ScrollHandleExt`], [`ListStateExt`] and
-//!   [`UniformListScrollHandleExt`] (animated scrolls), and [`BackHandlingElement`].
+//!   [`driven_canvas2`], [`TransitionElement`], [`Drag`], [`DragHandleElement`], [`Pinch`],
+//!   [`GestureElement`] (long press and double tap), [`ScrollSnapElement`], [`ScrollHandleExt`],
+//!   [`ListStateExt`] and [`UniformListScrollHandleExt`] (animated scrolls), and
+//!   [`BackHandlingElement`].
 //! - **Android platform & services:** [`ContextExt`] (Activity lifecycle), [`Environment`],
 //!   [`SystemPalette`], [`SystemBarIcons`], [`ScreenOrientation`], [`HapticFeedback`],
 //!   [`ToastDuration`], [`Intents`] (permissions, pickers, share), [`ContentFiles`],
@@ -30,6 +31,7 @@ mod clipped_element;
 pub(crate) mod connection;
 mod content;
 mod drag;
+mod drag_handle;
 mod drawing;
 mod driven_canvas;
 mod driven_value;
@@ -106,6 +108,7 @@ pub use content::{
 };
 pub(crate) use drag::NodeDrag;
 pub use drag::{Drag, DragBound, DragEnded};
+pub use drag_handle::DragHandleElement;
 pub use drawing::{
 	ImageDrawing, StrokeTrim, TextDrawing, Transform, TransformedDrawing, radial_gradient,
 };

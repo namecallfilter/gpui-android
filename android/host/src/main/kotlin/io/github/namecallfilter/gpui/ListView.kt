@@ -304,6 +304,18 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		return if (lanes > 1) ItemTouchHelper.UP or ItemTouchHelper.DOWN or ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT else along
 	}
 
+	// The slot of the row that has a drag handle at (x, y), found as a touch there would be.
+	fun slotWithHandleAt(x: Float, y: Float): ViewHolder? {
+		val point = floatArrayOf(x, y)
+		val slot = host.childAt(this, point) as? RowView ?: return null
+		var view: View? = slot
+		while (view is ViewGroup) {
+			view = host.childAt(view, point)
+			if (view?.getTag(R.id.gpui_drag_handle) != null) return getChildViewHolder(slot)
+		}
+		return null
+	}
+
 	fun dropsOver(from: Int, target: ViewHolder) =
 		dragDirections(target) != 0 && headerOf(from) == headerOf(target.bindingAdapterPosition)
 

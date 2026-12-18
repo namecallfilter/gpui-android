@@ -1,5 +1,9 @@
 package io.github.namecallfilter.gpui
 
+import android.graphics.Outline
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewOutlineProvider
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -62,10 +66,46 @@ internal class ListReorder(private val list: ListView, private val report: (vers
 		override fun onSelectedChanged(slot: RecyclerView.ViewHolder?, actionState: Int) {
 			super.onSelectedChanged(slot, actionState)
 			when {
-				actionState == ItemTouchHelper.ACTION_STATE_DRAG -> lifted = slot
+				actionState == ItemTouchHelper.ACTION_STATE_DRAG -> {
+					lifted = slot
+					slot?.itemView?.let(::lift)
+				}
 				actionState == ItemTouchHelper.ACTION_STATE_IDLE && dragging -> dropped()
 			}
 		}
+
+		// Called once a dropped or cancelled row has settled back into its place.
+		override fun clearView(list: RecyclerView, slot: RecyclerView.ViewHolder) {
+			super.clearView(list, slot)
+			flatten(slot.itemView)
+		}
+	}
+
+	// Registered before ItemTouchHelper's own listener, so that the helper intercepts the touch-down that a handle starts
+	// a drag on, before the row under the finger is pressed.
+	private val handles = object : RecyclerView.SimpleOnItemTouchListener() {
+		override fun onInterceptTouchEvent(view: RecyclerView, event: MotionEvent): Boolean {
+			if (event.actionMasked == MotionEvent.ACTION_DOWN) list.slotWithHandleAt(event.x, event.y)?.let { helper?.startDrag(it) }
+			return false
+		}
+	}
+
+	private val density = list.resources.displayMetrics.density
+
+	private val liftedOutline = object : ViewOutlineProvider() {
+		override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, LIFTED_CORNER * density)
+	}
+
+	private fun lift(slot: View) {
+		slot.outlineProvider = liftedOutline
+		slot.clipToOutline = true
+		slot.translationZ = LIFTED_ELEVATION * density
+	}
+
+	private fun flatten(slot: View) {
+		slot.outlineProvider = ViewOutlineProvider.BACKGROUND
+		slot.clipToOutline = false
+		slot.translationZ = 0f
 	}
 
 	private fun dropped() {
@@ -81,13 +121,15 @@ internal class ListReorder(private val list: ListView, private val report: (vers
 	fun reorderable(reorderable: Boolean) {
 		if (reorderable == (helper != null)) return
 		if (reorderable) {
+			list.addOnItemTouchListener(handles)
 			helper = ItemTouchHelper(callback).also { it.attachToRecyclerView(list) }
 			return
 		}
 		// Detaching ItemTouchHelper mid-drag leaves the item visually lifted and retains internal state if re-attached.
 		helper?.attachToRecyclerView(null)
 		helper = null
-		lifted?.let { ItemTouchHelper.Callback.getDefaultUIUtil().clearView(it.itemView) }
+		list.removeOnItemTouchListener(handles)
+		lifted?.let { callback.clearView(list, it) }
 		lifted = null
 		undo()
 	}
@@ -129,6 +171,11 @@ internal class ListReorder(private val list: ListView, private val report: (vers
 	private data class Move(val id: Int, val label: Int, val by: Int)
 
 	private companion object {
+		// Material 3's elevation of a dragged component, level 4, and the large corners that an Expressive list item takes
+		// while it is pressed.
+		const val LIFTED_ELEVATION = 8f
+		const val LIFTED_CORNER = 16f
+
 		val MOVES = listOf(Move(R.id.gpui_move_up, R.string.gpui_move_up, -1), Move(R.id.gpui_move_down, R.string.gpui_move_down, 1))
 	}
 }

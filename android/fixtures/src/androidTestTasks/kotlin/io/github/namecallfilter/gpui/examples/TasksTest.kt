@@ -123,6 +123,36 @@ class TasksTest {
 	}
 
 	@Test
+	fun aTaskTouchedOnItsHandleLiftsAtOnceFollowsTheFingerAndIsLaidBackDownWhereItIsLetGoOf() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val tasks = started(scenario)
+			val top = tasks.first()
+			val bounds = texts(scenario) { texts -> texts.any { it.text == tasks[4] } }
+			val handle = onActivity(scenario) { activity -> Rect().also { handleOf(activity, top).getGlobalVisibleRect(it) } }
+			val toY = (bounds.first { it.text == tasks[3] }.bounds.exactCenterY() + bounds.first { it.text == tasks[4] }.bounds.exactCenterY()) / 2
+			val held = Rect()
+			var lifted = 0f to false
+			drag(handle, toY, hold = 0) {
+				scenario.onActivity { activity ->
+					val slot = slotOf(activity, top)
+					slot.getGlobalVisibleRect(held)
+					lifted = slot.translationZ to slot.clipToOutline
+				}
+			}
+
+			assertTrue("$top follows the finger: it is at $held", held.contains(handle.centerX(), toY.toInt()))
+			assertTrue("$top is lifted, with its corners rounded, while it is held: $lifted", lifted.first > 0f && lifted.second)
+			await("the tasks to settle") { onActivity(scenario) { settled(it) && order(it).take(4) == tasks.drop(1).take(3) + top } }
+			assertEquals("$top is laid back down", 0f to false, onActivity(scenario) { slotOf(it, top).let { slot -> slot.translationZ to slot.clipToOutline } })
+
+			// The app moved its own tasks as the list moved them, so "Move" moves the task now at the top.
+			onActivity(scenario) { click(it, "Move") }
+			val moved = listOf(tasks[2], tasks[3], tasks[1], top) + tasks.drop(4)
+			await("the top task to move") { onActivity(scenario) { settled(it) && order(it).take(tasks.size) == moved.take(tasks.size) } }
+		}
+	}
+
+	@Test
 	fun servicesMoveATaskAPlaceAmongTheTasksAndTheListMovesItOnceTheAppHasIt() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val tasks = started(scenario)
@@ -172,8 +202,8 @@ class TasksTest {
 		}
 	}
 
-	// Presses and holds the middle of `from`, moves the finger to `toY`, runs `held` and lets go there.
-	private fun drag(from: Rect, toY: Float, held: () -> Unit) {
+	// Presses the middle of `from` for `hold` ms, moves the finger to `toY`, runs `held` and lets go there.
+	private fun drag(from: Rect, toY: Float, hold: Long = ViewConfiguration.getLongPressTimeout() + 300L, held: () -> Unit) {
 		val x = from.exactCenterX()
 		val down = SystemClock.uptimeMillis()
 		fun finger(action: Int, y: Float) {
@@ -183,7 +213,7 @@ class TasksTest {
 			event.recycle()
 		}
 		finger(MotionEvent.ACTION_DOWN, from.exactCenterY())
-		SystemClock.sleep(ViewConfiguration.getLongPressTimeout() + 300L)
+		SystemClock.sleep(hold)
 		val steps = 10
 		for (step in 1..steps) {
 			finger(MotionEvent.ACTION_MOVE, from.exactCenterY() + (toY - from.exactCenterY()) * step / steps)
@@ -217,6 +247,10 @@ class TasksTest {
 		while (view.parent !== list) view = view.parent as View
 		return view as ViewGroup
 	}
+
+	// The handle comes last in a task, after its text.
+	private fun handleOf(activity: GpuiActivity, task: String): View =
+		(slotOf(activity, task).getChildAt(0) as ViewGroup).let { it.getChildAt(it.childCount - 1) }
 
 	private fun order(activity: GpuiActivity): List<String> = slots(activity).sortedBy(View::getTop).mapNotNull(::taskIn)
 

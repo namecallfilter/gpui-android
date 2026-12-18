@@ -103,3 +103,27 @@ fn a_dragged_task_keeps_its_node_and_the_app_moves_it_with_the_list() {
 	app.list_range(LIST, 2, 0..5);
 	assert_eq!(changes(&mut app), ["Task 4", "1 rows from 4"]);
 }
+
+#[test]
+fn each_task_and_not_the_row_after_them_has_a_drag_handle() {
+	let mut app = TestApp::new();
+	app.update(fixture_tasks::open)
+		.expect("the app has no window yet");
+	app.take_batches();
+	let tasks = u32::try_from(TASKS).expect("the app starts with few tasks");
+
+	app.list_range(LIST, 1, tasks - 2..tasks + 1);
+
+	let mut handles = 0;
+	for bytes in app.take_batches() {
+		let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+		for op in batch.ops() {
+			if let Op::SetProps { props, .. } = op {
+				handles += props
+					.filter(|change| matches!(change, PropChange::Set(Prop::DragHandle(true))))
+					.count();
+			}
+		}
+	}
+	assert_eq!(handles, 2);
+}

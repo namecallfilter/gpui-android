@@ -148,8 +148,9 @@ pub trait ListElement: Sealed {
 	#[must_use]
 	fn animated(self) -> Self;
 
-	/// Let the user drag the list's items to reorder them. An item that is pressed and held lifts
-	/// and follows the finger, the items it passes make way, and it stays where it is let go of.
+	/// Let the user drag the list's items to reorder them. An item that is pressed and held, or
+	/// touched on its [drag handle](crate::android::DragHandleElement::drag_handle), lifts and
+	/// follows the finger, the items it passes make way, and it stays where it is let go of.
 	/// The host runs the drag on Android's UI thread, whether or not the app's thread is busy.
 	/// When the user lets go of an item away from where it was, the list's
 	/// [`ListState`](crate::ListState) [moves](ListStateExt::move_item) it there, and `listener` is

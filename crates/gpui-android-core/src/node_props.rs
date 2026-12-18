@@ -84,6 +84,8 @@ pub(crate) struct NodeProps {
 	/// Whether the node's view takes every touch that starts on it, and the hover and the wheel of a
 	/// pointer over it.
 	occludes: bool,
+	/// Whether a finger that goes down on the node lifts the row of a reorderable list that it is in.
+	drag_handle: bool,
 	/// The props that follow a driven value, each once. A bound prop has the value the binding
 	/// gives it, and not the one the fields above give it.
 	bindings: Vec<NodeBinding>,
@@ -489,6 +491,7 @@ impl NodeProps {
 			transitions: self.transitions.clone(),
 			avoids_keyboard: self.avoids_keyboard,
 			occludes: self.occludes,
+			drag_handle: self.drag_handle,
 			bindings: self.bindings.clone(),
 			scroll_link: self.scroll_link.clone(),
 			scroll_snap: self.scroll_snap.clone(),
@@ -795,6 +798,13 @@ impl NodeProps {
 		self
 	}
 
+	/// These props for a node that lifts the row of a reorderable list that it is in at a touch if
+	/// `drag_handle`.
+	pub(crate) fn with_drag_handle(mut self, drag_handle: bool) -> Self {
+		self.drag_handle = drag_handle;
+		self
+	}
+
 	/// The driven values that the props follow, the node's scrolls move, it presses, it drags, it
 	/// pinches or its back gesture moves.
 	pub(crate) fn values(&self) -> impl Iterator<Item = &Entity<DrivenValue>> {
@@ -1046,6 +1056,7 @@ impl NodeProps {
 			exit: self.exit.clone(),
 			avoids_keyboard: self.avoids_keyboard,
 			occludes: self.occludes,
+			drag_handle: self.drag_handle,
 			bindings: self.bindings.clone(),
 			scroll_link: self.scroll_link.clone(),
 			scroll_snap: self.scroll_snap.clone(),
@@ -1144,6 +1155,7 @@ impl NodeProps {
 			exit,
 			avoids_keyboard,
 			occludes,
+			drag_handle,
 			bindings: _,
 			scroll_link,
 			scroll_snap,
@@ -1246,6 +1258,7 @@ impl NodeProps {
 			}
 			PropId::DefaultFocusHighlight => Prop::DefaultFocusHighlight(focus.default_highlight()),
 			PropId::Occlude => Prop::Occlude(*occludes),
+			PropId::DragHandle => Prop::DragHandle(*drag_handle),
 			PropId::LongPressable => Prop::LongPressable(*long_pressable),
 			PropId::DoubleTappable => Prop::DoubleTappable(*double_tappable),
 			PropId::DragAcross => {
@@ -1424,6 +1437,7 @@ impl Default for NodeProps {
 			exit: wire::AnimatedValuesBuf::default(),
 			avoids_keyboard: false,
 			occludes: false,
+			drag_handle: false,
 			bindings: Vec::new(),
 			scroll_link: NamedValues::default(),
 			scroll_snap: wire::SnapPointsBuf::default(),

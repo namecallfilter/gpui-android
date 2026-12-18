@@ -172,6 +172,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::DuplicatesParentState(_)
 		| Prop::DefaultFocusHighlight(_)
 		| Prop::Occlude(_)
+		| Prop::DragHandle(_)
 		| Prop::LongPressable(_)
 		| Prop::DoubleTappable(_)
 		| Prop::DragAcross(_)
