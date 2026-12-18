@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Color
 import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -23,7 +24,7 @@ class LoadingIndicatorsTest {
 	fun eachIndicatorFillsItsShapeOverItsMiddleAndAContainedOneIsOnACircle() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Loading")
-			val indicators = awaitDrawn(2 * ROW, MIDDLE)
+			val indicators = awaitDrawn(CANVASES, MIDDLE)
 			val shape = indicators.first().at(MIDDLE, MIDDLE)
 			val onContainer = indicators[ROW].at(MIDDLE, MIDDLE)
 			assertNotEquals("a contained indicator is in the color of its container's content", shape, onContainer)
@@ -54,7 +55,7 @@ class LoadingIndicatorsTest {
 	fun eachIndeterminateIndicatorMorphsAndTurns() = ActivityScenario.launch(GpuiActivity::class.java).use {
 		withAnimators(it) {
 			choose("Loading")
-			awaitDrawn(2 * ROW, MIDDLE)
+			awaitDrawn(CANVASES, MIDDLE)
 			for (index in listOf(ROW - 1, 2 * ROW - 1)) {
 				val steps = HashSet<Float>()
 				val turns = HashSet<Float>()
@@ -78,12 +79,50 @@ class LoadingIndicatorsTest {
 		}
 	}
 
+	@Test
+	fun aDrivenIndicatorMorphsAndTurnsBackAsAHeldPressMovesItsValueAndBackOnceLetGo() =
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			withAnimators(scenario) {
+				choose("Loading")
+				awaitDrawn(CANVASES, MIDDLE)
+				assertTrue("at rest the indicator is a circle", driven().second.all { it })
+				val hold = texts(scenario) { texts -> texts.any { it.text == HOLD } }.first { it.text == HOLD }
+				val down = SystemClock.uptimeMillis()
+				val turns = HashSet<Float>()
+				touch(hold, MotionEvent.ACTION_DOWN, down)
+				try {
+					await("the held press to turn the indicator half a turn back, through $turns") {
+						val (turn, ring) = driven()
+						turns.add(turn)
+						turn == -180f && !ring.all { it }
+					}
+				} finally {
+					touch(hold, MotionEvent.ACTION_UP, down)
+				}
+				assertTrue("the indicator turns with each frame of the value: $turns", turns.any { it > -170f && it < -10f })
+				await("the indicator to come back to a circle once let go") {
+					val (turn, ring) = driven()
+					turn == 0f && ring.all { it }
+				}
+			}
+		}
+
+	private fun driven(): Pair<Float, List<Boolean>> = now { activity ->
+		val canvas = canvases(activity)[CANVASES - 1]
+		(canvas.parent as View).rotation to Drawn(canvas).ring()
+	}
+
 	private fun Drawn.ring(): List<Boolean> = RING.map { (x, y) -> Color.alpha(at(x, y)) == 0xff }
 
 	private companion object {
 		val PROGRESSES = listOf(0f, 0.5f, 1f)
 
 		val ROW = PROGRESSES.size + 1
+
+		// Two rows of indicators, and the one that holding a press drives.
+		val CANVASES = 2 * ROW + 1
+
+		const val HOLD = "Hold to load"
 
 		const val MIDDLE = 24
 
