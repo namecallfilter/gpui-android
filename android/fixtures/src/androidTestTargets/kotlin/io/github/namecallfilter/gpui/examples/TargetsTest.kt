@@ -155,14 +155,61 @@ class TargetsTest {
 	}
 
 	@Test
-	fun theBoxIsCutWhereTheParentEndsForTouchesAndForAccessibilityServices() {
+	fun theBoxIsCutWhereAParentThatClipsEndsForTouchesAndForAccessibilityServices() {
 		show { scenario ->
 			val cut = bounds(scenario, "Cut")
 			only(scenario, "Cut", 1) {
-				tapAt(cut.centerX(), cut.bottom + dp(scenario, 6))
+				tapAt(cut.right + dp(scenario, 6), cut.centerY())
 				tapAt(cut.centerX(), cut.bottom - dp(scenario, 2))
 			}
 			assertEquals("a box cut to its parent, its own", cut, onActivity(scenario) { described(box(it, "Cut")) })
+		}
+	}
+
+	@Test
+	fun aTouchPastATightRowInTheBoxOfABoxInItPressesAndClicksTheBox() {
+		show { scenario ->
+			val back = bounds(scenario, "Back")
+			only(scenario, "Back", 2) {
+				val down = SystemClock.uptimeMillis()
+				touchAt(back.centerX(), back.top - dp(scenario, 8), MotionEvent.ACTION_DOWN, down)
+				touchAt(back.centerX(), back.top - dp(scenario, 9), MotionEvent.ACTION_MOVE, down)
+				assertTrue("the box is pressed, and shows its ripple", onActivity(scenario) { box(it, "Back").isPressed })
+				touchAt(back.centerX(), back.top - dp(scenario, 9), MotionEvent.ACTION_UP, down)
+				tapAt(back.centerX(), back.bottom + dp(scenario, 8))
+			}
+		}
+	}
+
+	@Test
+	fun whereTheBoxesOfTwoBoxesInATightRowOverlapTheNearerBoxTakesTheTouchInTheRowAndPastIt() {
+		show { scenario ->
+			val back = bounds(scenario, "Back")
+			val menu = bounds(scenario, "Menu")
+			only(scenario, "Back", 2) {
+				tapAt(back.right + dp(scenario, 2), back.centerY())
+				tapAt(back.right + dp(scenario, 2), back.top - dp(scenario, 8))
+			}
+			only(scenario, "Menu", 2) {
+				tapAt(menu.left - dp(scenario, 2), menu.centerY())
+				tapAt(menu.left - dp(scenario, 2), menu.bottom + dp(scenario, 8))
+			}
+		}
+	}
+
+	@Test
+	fun accessibilityServicesAreToldTheWholeBoxOfABoxInATightRow() {
+		show { scenario ->
+			val back = bounds(scenario, "Back")
+			val half = onActivity(scenario) { 24 * it.resources.displayMetrics.density }
+			val described = onActivity(scenario) { described(box(it, "Back")) }
+			val edges = listOf(
+				described.left to back.exactCenterX() - half,
+				described.top to back.exactCenterY() - half,
+				described.right to back.exactCenterX() + half,
+				described.bottom to back.exactCenterY() + half,
+			)
+			assertTrue("$described is 48 dp square around $back", edges.all { (edge, at) -> abs(edge - at) <= 1 })
 		}
 	}
 
@@ -258,6 +305,6 @@ class TargetsTest {
 	private fun touchAt(x: Int, y: Int, action: Int, downTime: Long) = touch(Text("", Rect(x, y, x, y)), action, downTime)
 
 	private companion object {
-		val BOXES = listOf("Small", "Left", "Right", "Covered", "Under", "Cut", "Late")
+		val BOXES = listOf("Small", "Left", "Right", "Covered", "Under", "Cut", "Late", "Back", "Menu")
 	}
 }

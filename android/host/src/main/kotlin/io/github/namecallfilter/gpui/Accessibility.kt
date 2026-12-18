@@ -286,7 +286,8 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 	}
 
 	private fun widen(host: View, info: AccessibilityNodeInfo, box: Rect) {
-		val parent = host.parent as? View ?: return
+		var parent = host.parent as? View ?: return
+		while (parent.letsBoxesOut) parent = parent.parent as? View ?: return
 		val inWindow = IntArray(2)
 		host.getLocationInWindow(inWindow)
 		box.offset(inWindow[0], inWindow[1])
