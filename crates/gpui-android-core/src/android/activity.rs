@@ -73,9 +73,11 @@ pub trait ContextExt<T>: Sealed {
 	/// The part is first taken now, so `on_change` is not called for it. The notifies of a turn are
 	/// told of once, after it, so a turn that changes the part and changes it back calls nothing.
 	///
-	/// A view whose render reads `entity` is rendered again at each notify of it, so a view that
-	/// is to be rendered only for the part keeps the part in its own state and notifies itself
-	/// from `on_change`.
+	/// A render tracks the entities it reads: a view whose `render` calls `entity.read(cx)` is
+	/// rendered again at each notify of `entity`, with no `observe` of its own and whatever
+	/// `select` takes. So a view that is to be rendered only for the part keeps the part in its
+	/// own state, notifies itself from `on_change`, and does not read `entity` in `render`, as the
+	/// badge below does.
 	///
 	/// # Panics
 	///
@@ -127,6 +129,10 @@ pub trait ContextExt<T>: Sealed {
 	/// Observe the part of `entity` that `select` takes from it, as
 	/// [`observe_selected`](Self::observe_selected) does, with `on_change` given `window` as
 	/// [`Context::observe_in`] gives it.
+	///
+	/// As there, a view whose `render` reads `entity` is rendered again at each notify of it, so a
+	/// view that is to be rendered only for the part keeps the part in its own state and does not
+	/// read `entity` in `render`.
 	///
 	/// # Panics
 	///

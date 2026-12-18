@@ -68,6 +68,7 @@ internal class TextNodeView(
 	private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
 
 	private var text = ""
+	private var label = ""
 	private var runs = emptyList<Wire.TextRun>()
 	private var background = 0
 	private var clickable = emptyList<Wire.TextRange>()
@@ -131,6 +132,12 @@ internal class TextNodeView(
 		selection?.close()
 		textChanged()
 		notifyAccessibilityChange(this, AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT)
+	}
+
+	fun label(value: String) {
+		if (label == value) return
+		label = value
+		notifyAccessibilityChange(this, AccessibilityEvent.CONTENT_CHANGE_TYPE_CONTENT_DESCRIPTION)
 	}
 
 	fun runs(value: List<Wire.TextRun>) {
@@ -264,13 +271,14 @@ internal class TextNodeView(
 
 	// DroidSim's dump-views reads this off the view and never asks for its node. Set rather than overridden, it would
 	// send services an event for each change and be in every event of this view.
-	override fun getContentDescription(): CharSequence? = text.ifEmpty { null }
+	override fun getContentDescription(): CharSequence? = label.ifEmpty { text }.ifEmpty { null }
 
 	// Keeps the underlying text of inline-image runs as the accessible label.
 	override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
 		super.onInitializeAccessibilityNodeInfo(info)
-		// View fills these in from contentDescription, but services are told the words only as the node's text.
-		info.contentDescription = null
+		// View fills these in from contentDescription, but services are told the words as the node's text, and its
+		// label, if it has one, as its content description, which they read in its place.
+		info.contentDescription = label.ifEmpty { null }
 		info.movementGranularities = 0
 		info.removeAction(AccessibilityAction.ACTION_SET_SELECTION)
 		info.removeAction(AccessibilityAction.ACTION_NEXT_AT_MOVEMENT_GRANULARITY)

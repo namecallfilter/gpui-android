@@ -2518,7 +2518,10 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 		override fun pinch(value: Wire.Pinch?) = pinches.declare(node, value)
 
-		override fun accessibilityLabel(value: String) = described { it.label = value }
+		override fun accessibilityLabel(value: String) = when (val view = view) {
+			is TextNodeView -> view.label(value)
+			else -> described { it.label = value }
+		}
 
 		override fun accessibilityRole(value: Int?) = described { it.role = value }
 

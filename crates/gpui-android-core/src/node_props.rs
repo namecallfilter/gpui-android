@@ -908,6 +908,13 @@ impl NodeProps {
 		self
 	}
 
+	/// These props for a node that accessibility services read as `label` in place of its text,
+	/// or as its text if `label` is empty.
+	pub(crate) fn with_accessibility_label(mut self, label: SharedString) -> Self {
+		self.accessibility.label = label;
+		self
+	}
+
 	/// These props for a text input that `input` describes, whose state has `text` and whose text
 	/// is in `style`. The input's text itself reaches the host by `SetText`, and only its runs by
 	/// these props.

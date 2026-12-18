@@ -4,7 +4,9 @@
 mod batches;
 
 use batches::batches;
-use gpui::android::{AttachmentId, BatchSeq, Environment, HostEvent, LiveText, NodeId, TestApp};
+use gpui::android::{
+	AccessibleElement, AttachmentId, BatchSeq, Environment, HostEvent, LiveText, NodeId, TestApp,
+};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, Entity, FontWeight, SharedString, Window, WindowOptions, div, px, red,
@@ -414,4 +416,171 @@ fn a_live_text_in_two_windows_changes_in_both() {
 	]);
 	assert_eq!(renders(&mut app, &left), 1);
 	assert_eq!(renders(&mut app, &right), 1);
+}
+
+fn label(app: &mut TestApp, text: &LiveText, to: &'static str) {
+	app.update(|cx| text.set_accessibility_label(to, cx));
+}
+
+fn set_labelled(app: &mut TestApp, text: &LiveText, to: &'static str, label: &'static str) {
+	app.update(|cx| {
+		text.set(to, cx);
+		text.set_accessibility_label(label, cx);
+	});
+}
+
+#[test]
+fn a_text_and_its_label_set_together_go_out_in_one_set_props_with_no_render() {
+	let mut app = TestApp::new();
+	let (screen, texts) = open(&mut app, &["2.3s"], boxed);
+
+	set_labelled(&mut app, &texts[0], "2.4s", "2.4 seconds behind");
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(Text(\"2.4s\")), Set(AccessibilityLabel(\"2.4 seconds behind\"))] }"
+	]]);
+	set_labelled(&mut app, &texts[0], "2.5s", "2.5 seconds behind");
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(Text(\"2.5s\")), Set(AccessibilityLabel(\"2.5 seconds behind\"))] }"
+	]]);
+	assert_eq!(renders(&mut app, &screen), 1);
+}
+
+#[test]
+fn setting_the_text_and_label_a_live_text_has_sends_nothing() {
+	let mut app = TestApp::new();
+	let (screen, texts) = open(&mut app, &["2.3s"], boxed);
+	set_labelled(&mut app, &texts[0], "2.3s", "2.3 seconds behind");
+	app.take_batches();
+	read_first(&mut app, &screen);
+
+	set_labelled(&mut app, &texts[0], "2.3s", "2.3 seconds behind");
+	assert_eq!(batches(&mut app), NO_BATCHES);
+	assert_eq!(renders(&mut app, &screen), 2);
+}
+
+#[test]
+fn a_label_changes_alone_and_stays_as_the_text_changes_until_it_is_cleared() {
+	let mut app = TestApp::new();
+	let (screen, texts) = open(&mut app, &["3"], boxed);
+	read_first(&mut app, &screen);
+
+	label(&mut app, &texts[0], "3 unread");
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(AccessibilityLabel(\"3 unread\"))] }"
+	]]);
+	assert_eq!(
+		renders(&mut app, &screen),
+		2,
+		"a view that reads the text is not rendered for its label"
+	);
+	set(&mut app, &texts[0], "4");
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(Text(\"4\"))] }"
+	]]);
+	label(&mut app, &texts[0], "");
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Reset(AccessibilityLabel)] }"
+	]]);
+}
+
+#[test]
+fn a_node_is_created_with_the_label_and_a_render_keeps_it() {
+	let mut app = TestApp::new();
+	let (screen, texts) = open(&mut app, &["0:00"], |_| div().into_any_element());
+	label(&mut app, &texts[0], "no time");
+	assert_eq!(batches(&mut app), NO_BATCHES, "no node shows the text");
+
+	show(&mut app, &screen, boxed);
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(1), kind: Text }",
+		"SetProps { node: NodeId(1), props: [Set(Text(\"0:00\")), Set(AccessibilityLabel(\"no time\"))] }",
+		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
+	]]);
+	rerender(&mut app, &screen);
+	assert_eq!(
+		batches(&mut app),
+		NO_BATCHES,
+		"the node's props are as a render makes them"
+	);
+}
+
+#[test]
+fn a_node_given_another_text_takes_its_label_or_none() {
+	let mut app = TestApp::new();
+	let (screen, texts) = open(&mut app, &["a", "b"], boxed);
+	label(&mut app, &texts[0], "label a");
+	app.take_batches();
+
+	show(&mut app, &screen, |screen| {
+		div().child(screen.texts[1].clone()).into_any_element()
+	});
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(Text(\"b\")), Reset(AccessibilityLabel)] }"
+	]]);
+	label(&mut app, &texts[0], "label a2");
+	assert_eq!(batches(&mut app), NO_BATCHES, "the node shows `b` now");
+
+	show(&mut app, &screen, boxed);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(Text(\"a\")), Set(AccessibilityLabel(\"label a2\"))] }"
+	]]);
+	show(&mut app, &screen, |_| {
+		div().child("fixed").into_any_element()
+	});
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(Text(\"fixed\")), Reset(AccessibilityLabel)] }"
+	]]);
+	label(&mut app, &texts[0], "label a3");
+	assert_eq!(batches(&mut app), NO_BATCHES, "the node shows a string now");
+}
+
+#[test]
+fn a_removed_node_no_longer_follows_its_label() {
+	let mut app = TestApp::new();
+	let (screen, texts) = open(&mut app, &["0:00"], boxed);
+
+	show(&mut app, &screen, |_| div().into_any_element());
+	app.take_batches();
+	label(&mut app, &texts[0], "no time");
+	assert_eq!(batches(&mut app), NO_BATCHES);
+}
+
+#[test]
+fn a_host_that_attaches_later_is_sent_the_label_as_it_is_then() {
+	let mut app = TestApp::new();
+	let (_, texts) = open(&mut app, &["0:00"], boxed);
+	app.send(HostEvent::Detached {
+		attachment: AttachmentId(1),
+	});
+	set_labelled(&mut app, &texts[0], "0:05", "5 seconds");
+	app.take_batches();
+
+	app.send(attached(2, None));
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(0), kind: Container }",
+		"Create { node: NodeId(1), kind: Text }",
+		"SetProps { node: NodeId(1), props: [Set(Text(\"0:05\")), Set(AccessibilityLabel(\"5 seconds\"))] }",
+		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
+		"SetRoot { node: NodeId(0) }",
+	]]);
+	label(&mut app, &texts[0], "6 seconds");
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(AccessibilityLabel(\"6 seconds\"))] }"
+	]]);
+}
+
+#[test]
+fn a_label_on_the_box_around_a_live_text_is_left_to_the_box() {
+	let mut app = TestApp::new();
+	let (_, texts) = open(&mut app, &["2.3s"], |screen| {
+		div()
+			.accessibility(|a| a.label("Lap time"))
+			.child(screen.texts[0].clone())
+			.into_any_element()
+	});
+
+	label(&mut app, &texts[0], "2.3 seconds");
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(AccessibilityLabel(\"2.3 seconds\"))] }"
+	]]);
 }
