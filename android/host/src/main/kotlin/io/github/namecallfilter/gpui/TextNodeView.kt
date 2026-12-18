@@ -96,6 +96,7 @@ internal class TextNodeView(
 	private var content: SpannableString? = null
 
 	private var images = emptyList<InlineImage>()
+	private var building = false
 	private val imageBackground = Paint()
 	override var weight = 400f
 		private set
@@ -589,6 +590,7 @@ internal class TextNodeView(
 	}
 
 	private fun content(): SpannableString = content ?: run {
+		building = true
 		// Replace each image run with a single U+FFFC so StaticLayout never splits it across lines.
 		val shown = StringBuilder(text)
 		for (run in runs.asReversed()) if (run.image != null) shown.replace(run.start, run.end, OBJECT_REPLACEMENT)
@@ -622,6 +624,7 @@ internal class TextNodeView(
 		for (image in before) image.loaded?.detach()
 		this.images = images
 		content = spanned
+		building = false
 		spanned
 	}
 
@@ -648,10 +651,10 @@ internal class TextNodeView(
 				.also { layout = it }
 	}
 
-	// A load that ends while content() builds the spans is measured with them.
 	private fun imageSized() {
-		if (content == null) return
 		contentChanged()
+		// A load that ends while content() builds the spans is measured with them.
+		if (building) return
 		measureAgain()
 		requestLayout()
 	}
