@@ -61,7 +61,6 @@ class ChatTest {
 				!list(activity).isLayoutRequested
 			}) {
 				check(it.rows.isNotEmpty()) { "no message is in sight: $seen" }
-				// Each message comes as a blank that its view then takes the place of, and every third is taller than a blank.
 				assertEquals("the last message that came is the last in sight", "Message ${it.count - 1}", it.rows.last().text)
 				assertTrue("the log is not scrolled", it.none { text -> text.text == "Latest" })
 				it.count >= START + 40
@@ -199,7 +198,10 @@ class ChatTest {
 
 			scenario.recreate()
 
-			val rows = shown(scenario) { it.rows.last().text == "Message ${START - 1}" }.rows
+			val rows = shown(scenario) {
+				assertTrue("the log is not scrolled", it.none { text -> text.text == "Latest" })
+				it.rows.last().text == "Message ${START - 1}"
+			}.rows
 			assertInOrder(rows)
 			assertAtItsEnd(scenario)
 		}
