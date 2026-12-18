@@ -1,6 +1,6 @@
 //! Exercises `on_layout` frame reporting on a resizable box and `uniform_list` rows, toggling
-//! measurement, and host-driven `FrameHandle` bars that follow or detach from the box's frame
-//! under transitions.
+//! measurement, host-driven `FrameHandle` bars that follow or detach from the box's frame under
+//! transitions, and `on_layout_in_window` on a box in a strip that scrolls.
 
 use std::ops::Range;
 use std::time::Duration;
@@ -18,6 +18,7 @@ use gpui::{
 const ROWS: usize = 3;
 const BAR: f32 = 24.;
 const MOVE: Duration = Duration::from_millis(600);
+const STRIP: f32 = 64.;
 
 #[gpui::android::main]
 fn main() {
@@ -36,6 +37,7 @@ pub struct Measure {
 	rows: [Option<Bounds<Pixels>>; ROWS],
 	box_frame: FrameHandle,
 	bar: Bar,
+	placed: Option<Bounds<Pixels>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,6 +62,10 @@ impl Render for Measure {
 		});
 		let rows = cx.processor(|measure: &mut Self, rows: Range<usize>, _, cx| {
 			rows.map(|row| measure.row(row, cx)).collect::<Vec<_>>()
+		});
+		let placed = cx.listener(|measure: &mut Self, placed: &Bounds<Pixels>, _, cx| {
+			measure.placed = Some(*placed);
+			cx.notify();
 		});
 		let sidebar = if self.wide { 200. } else { 100. };
 		div()
@@ -125,6 +131,24 @@ impl Render for Measure {
 						row.child(self.render_bar(edge))
 					})
 			}))
+			.child(
+				div()
+					.id("strip")
+					.h(px(STRIP))
+					.overflow_y_scroll()
+					.bg(rgb(0xee_eeee))
+					.child(
+						div()
+							.mt(px(16.))
+							.ml(px(24.))
+							.p(px(8.))
+							.bg(rgb(0x3b_6ea5))
+							.text_color(white())
+							.on_layout_in_window(placed)
+							.child(format!("In the window: {}", said(self.placed))),
+					)
+					.child(div().h(px(2. * STRIP))),
+			)
 			.child(uniform_list("rows", ROWS, rows).flex_grow_1())
 	}
 }
@@ -248,6 +272,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Measure>> {
 			rows: [None; ROWS],
 			box_frame: FrameHandle::new(cx),
 			bar: Bar::Following,
+			placed: None,
 		})
 	})
 }

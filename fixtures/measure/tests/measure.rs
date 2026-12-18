@@ -7,6 +7,8 @@ use gpui_android_wire::{Batch, Op, Prop, PropChange};
 const MEASURED: NodeId = NodeId(3);
 const NARROW: NodeId = NodeId(5);
 const WIDE: NodeId = NodeId(7);
+// The box in the strip, below the buttons and the bars, and its text the node after it.
+const PLACED: NodeId = NodeId(21);
 
 fn changes(app: &mut TestApp) -> Vec<String> {
 	let mut changes = Vec::new();
@@ -21,6 +23,9 @@ fn changes(app: &mut TestApp) -> Vec<String> {
 						}
 						PropChange::Set(Prop::ReportsLayout(true)) => {
 							changes.push(format!("{node:?} reports its layout"));
+						}
+						PropChange::Set(Prop::ReportsLayoutInWindow(true)) => {
+							changes.push(format!("{node:?} reports its place in the window"));
 						}
 						PropChange::Set(Prop::Width(width)) => {
 							changes.push(format!("{node:?} is {width:?} wide"));
@@ -85,4 +90,24 @@ fn the_box_says_each_frame_it_is_laid_out_in() {
 
 	app.click(NARROW);
 	assert_eq!(changes(&mut app), ["NodeId(2) is Dp(100.0) wide"]);
+}
+
+#[test]
+fn the_box_in_the_strip_says_where_it_is_in_the_window() {
+	let mut app = TestApp::new();
+	app.update(fixture_measure::open)
+		.expect("the app has no window yet");
+	let changes_at_open = changes(&mut app);
+	assert!(
+		changes_at_open.contains(&"NodeId(21) reports its place in the window".to_owned()),
+		"{changes_at_open:?}"
+	);
+
+	app.laid_out_in_window(
+		PLACED,
+		bounds(point(px(32.), px(530.5)), size(px(372.), px(36.))),
+	);
+	assert_eq!(changes(&mut app), [
+		"NodeId(22) says In the window: 372.0 by 36.0 dp at 32.0, 530.5"
+	]);
 }

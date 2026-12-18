@@ -133,6 +133,9 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		if (attachesAtLayout && isLaidOut) attach() else reportAndLayOut()
 	}
 
+	// After every pre-draw listener, as Overlays moves anchored overlays in its own.
+	private val placesInWindow = ViewTreeObserver.OnDrawListener(::reportPlaces)
+
 	private var attachesAtLayout = false
 
 	private var firstDrawDeadline = 0L
@@ -306,6 +309,10 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 	private val reportedFrames = SparseArray<FloatArray>()
 
+	// [x from the start edge, y, width, height] in dp, as last reported.
+	private val reportedPlaces = SparseArray<FloatArray>()
+	private val drawnPlace = RectF()
+
 	private val props = Props()
 
 	private val transitions = Transitions(object : Transitions.Host {
@@ -467,6 +474,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		viewTreeObserver.addOnTouchModeChangeListener(touchModeChanges)
 		viewTreeObserver.addOnGlobalLayoutListener(layoutsInWindow)
 		viewTreeObserver.addOnPreDrawListener(animatedImages)
+		viewTreeObserver.addOnDrawListener(placesInWindow)
 		// A window that was laid out before the view joined it goes on drawing what else it shows.
 		if (!rootView.isLaidOut) {
 			firstDrawDeadline = SystemClock.uptimeMillis() + FIRST_DRAW_HOLD
@@ -526,6 +534,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		viewTreeObserver.removeOnGlobalLayoutListener(layoutsInWindow)
 		viewTreeObserver.removeOnPreDrawListener(animatedImages)
 		viewTreeObserver.removeOnPreDrawListener(firstDraw)
+		viewTreeObserver.removeOnDrawListener(placesInWindow)
 		scaleWatch.close()
 		timeoutsWatch.close()
 		touchExplorationWatch.close()
@@ -713,6 +722,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		overlays.clear()
 		nodes.clear()
 		reportedFrames.clear()
+		reportedPlaces.clear()
 		translations.clear()
 		layoutLengths.clear()
 		debugNames.clear()
@@ -1834,6 +1844,27 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		Bridge.nativeLaidOut(attachmentId, applied, node, x / density, y / density, width / density, height / density)
 	}
 
+	private fun reportPlaces() {
+		if (attachment == null) return
+		val density = resources.displayMetrics.density
+		for (index in 0 until reportedPlaces.size()) {
+			val node = reportedPlaces.keyAt(index)
+			val view = nodes.getOrNull(node) ?: continue
+			if (!view.isLaidOut || !drawnBounds(view, this, drawnPlace)) continue
+			val x = (if (rtl) width - drawnPlace.right else drawnPlace.left) / density
+			val y = drawnPlace.top / density
+			val placeWidth = drawnPlace.width() / density
+			val placeHeight = drawnPlace.height() / density
+			val reported = reportedPlaces.valueAt(index)
+			if (reported[0] == x && reported[1] == y && reported[2] == placeWidth && reported[3] == placeHeight) continue
+			reported[0] = x
+			reported[1] = y
+			reported[2] = placeWidth
+			reported[3] = placeHeight
+			Bridge.nativeLaidOutInWindow(attachmentId, applied, node, x, y, placeWidth, placeHeight)
+		}
+	}
+
 	private fun available(measureSpec: Int): Float =
 		if (MeasureSpec.getMode(measureSpec) == MeasureSpec.UNSPECIFIED) {
 			Float.NaN
@@ -2565,6 +2596,10 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 		override fun reportsLayout(value: Boolean) {
 			if (value) reportedFrames.put(node, FloatArray(4) { Float.NaN }) else reportedFrames.remove(node)
+		}
+
+		override fun reportsLayoutInWindow(value: Boolean) {
+			if (value) reportedPlaces.put(node, FloatArray(4) { Float.NaN }) else reportedPlaces.remove(node)
 		}
 
 		override fun liveRegion(value: Int) {

@@ -79,6 +79,15 @@ pub(crate) struct ListListeners {
 	pub(crate) reorder: Option<ElementListener<ReorderEvent>>,
 }
 
+/// What a frame that the host reports of a node is measured from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LayoutSpace {
+	/// The top left of the node it is in, before that node scrolls it.
+	Parent,
+	/// The top left of the window, after every node it is in is scrolled and translated.
+	Window,
+}
+
 /// The listeners of one element.
 #[derive(Debug, Default)]
 pub(crate) struct Listeners {
@@ -101,6 +110,8 @@ pub(crate) struct Listeners {
 	pub(crate) range_action: Vec<ElementListener<RangeAction>>,
 	pub(crate) dismiss_action: Vec<ElementListener<DismissAction>>,
 	pub(crate) layout: Vec<ElementListener<Bounds<Pixels>>>,
+	/// Those for where the element is in its window.
+	pub(crate) layout_in_window: Vec<ElementListener<Bounds<Pixels>>>,
 	pub(crate) back: Vec<ElementListener<BackEvent>>,
 	/// Those of an overlay for a touch outside it.
 	pub(crate) click_outside: Vec<ElementListener<ClickEvent>>,
@@ -126,6 +137,7 @@ impl Listeners {
 			range_action,
 			dismiss_action,
 			layout,
+			layout_in_window,
 			back,
 			click_outside,
 			keys,
@@ -144,9 +156,18 @@ impl Listeners {
 			&& range_action.is_empty()
 			&& dismiss_action.is_empty()
 			&& layout.is_empty()
+			&& layout_in_window.is_empty()
 			&& back.is_empty()
 			&& click_outside.is_empty()
 			&& keys.is_none()
+	}
+
+	/// The listeners for the element's frame in `space`.
+	pub(crate) fn layout(&self, space: LayoutSpace) -> &[ElementListener<Bounds<Pixels>>] {
+		match space {
+			LayoutSpace::Parent => &self.layout,
+			LayoutSpace::Window => &self.layout_in_window,
+		}
 	}
 
 	/// The listeners for keys and actions, which the element has from when one is added.

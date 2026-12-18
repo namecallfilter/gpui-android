@@ -389,6 +389,30 @@ impl TestApp {
 		});
 	}
 
+	/// Reports the view of `node`, as the host has it, drawn in `bounds`, in dp from the start
+	/// edge and the top of the host's view. The host has it as the last batch reported applied
+	/// left it.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, or the node has no listener for where it is in the window in
+	/// that batch.
+	pub fn laid_out_in_window(&mut self, node: NodeId, bounds: Bounds<Pixels>) {
+		let attached = self
+			.attached
+			.last()
+			.expect("a place in the window is of a view of the host that is attached");
+		self.send(HostEvent::LayoutInWindow {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+			x: bounds.origin.x.into(),
+			y: bounds.origin.y.into(),
+			width: bounds.size.width.into(),
+			height: bounds.size.height.into(),
+		});
+	}
+
 	/// Takes back for `node`, as the host has it, which is as the last batch reported applied left
 	/// it, at the end of a predictive back gesture if `gesture`, which settled no back value.
 	///
@@ -1014,6 +1038,7 @@ impl TestApp {
 			| HostEvent::RangeAction { .. }
 			| HostEvent::DismissAction { .. }
 			| HostEvent::Layout { .. }
+			| HostEvent::LayoutInWindow { .. }
 			| HostEvent::Back { .. }
 			| HostEvent::Pointer { .. }
 			| HostEvent::Hover { .. }

@@ -321,7 +321,6 @@ impl Render for Video {
 		}
 		let video = video.w(px(if self.large { LARGE } else { SMALL }));
 		let frame = px(if self.framed { FRAME } else { 0. });
-		// The root is the whole window, so where its child is in it is where it is in the window.
 		let laid_out = cx.listener(|video: &mut Self, bounds: &Bounds<Pixels>, _, cx| {
 			video.controls.video_bounds = Some(*bounds);
 			video.pop_out_on_leaving(cx);
@@ -343,7 +342,7 @@ impl Render for Video {
 			.child(
 				div()
 					.id("video")
-					.on_layout(laid_out)
+					.on_layout_in_window(laid_out)
 					.child(video.p(frame).bg(white())),
 			)
 			.child(

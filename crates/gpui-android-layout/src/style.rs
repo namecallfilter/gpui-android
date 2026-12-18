@@ -212,6 +212,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::ClickLabel(_)
 		| Prop::LongPressLabel(_)
 		| Prop::ReportsLayout(_)
+		| Prop::ReportsLayoutInWindow(_)
 		| Prop::TrackedFrame(_)
 		| Prop::FrameLengths(_)
 		| Prop::DisplayList(_) => return Effect::None,

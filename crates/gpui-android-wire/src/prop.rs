@@ -602,6 +602,10 @@ props! {
 	/// a view brought into sight in it, as a focused one is, to the nearest that shows it. With
 	/// none, it rests wherever it is let go.
 	ScrollSnapOffsets = 626 => SnapPoints<'text> = SnapPoints::NONE,
+	/// Whether the host reports where the node is in the window once it lays the node out, and
+	/// again whenever that changes, as the node or a node it is in is laid out, scrolled or
+	/// translated.
+	ReportsLayoutInWindow = 627 => bool = false,
 }
 
 pub(crate) const END: u16 = 0;

@@ -142,6 +142,8 @@ enum State {
 	Selection(AttachmentId, NodeId),
 	/// The frame a node is laid out in.
 	Layout(AttachmentId, NodeId),
+	/// Where a node is in its window.
+	LayoutInWindow(AttachmentId, NodeId),
 	/// The size a canvas is laid out at.
 	CanvasSize(AttachmentId, NodeId),
 	/// What the host's view is and the screen it is on.
@@ -176,6 +178,9 @@ impl State {
 			Message::Host(HostEvent::Layout {
 				attachment, node, ..
 			}) => Some(Self::Layout(attachment, node)),
+			Message::Host(HostEvent::LayoutInWindow {
+				attachment, node, ..
+			}) => Some(Self::LayoutInWindow(attachment, node)),
 			Message::Host(HostEvent::CanvasSize {
 				attachment, node, ..
 			}) => Some(Self::CanvasSize(attachment, node)),
@@ -211,6 +216,38 @@ mod tests {
 			sender.send(moved(attachment, x)).unwrap();
 		}
 		for expected in [moved(1, 2.), moved(2, 3.), moved(1, 4.)] {
+			let Message::Host(event) = queue.recv() else {
+				panic!("the host sent only events");
+			};
+			assert_eq!(event, expected);
+		}
+	}
+
+	#[test]
+	fn a_place_in_the_window_and_a_frame_of_one_node_do_not_replace_each_other() {
+		let (sender, mut queue) = event_queue();
+		let frame = |x| HostEvent::Layout {
+			attachment: AttachmentId(1),
+			seq: BatchSeq(1),
+			node: NodeId(1),
+			x,
+			y: 0.,
+			width: 10.,
+			height: 10.,
+		};
+		let place = |x| HostEvent::LayoutInWindow {
+			attachment: AttachmentId(1),
+			seq: BatchSeq(1),
+			node: NodeId(1),
+			x,
+			y: 0.,
+			width: 10.,
+			height: 10.,
+		};
+		for event in [frame(1.), place(2.), place(3.), frame(4.)] {
+			sender.send(event).unwrap();
+		}
+		for expected in [frame(1.), place(3.), frame(4.)] {
 			let Message::Host(event) = queue.recv() else {
 				panic!("the host sent only events");
 			};

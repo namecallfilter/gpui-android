@@ -16,6 +16,7 @@ use crate::app::WindowId;
 use crate::element::index;
 use crate::event_targets::EventTargets;
 use crate::key_dispatch::OfferedKey;
+use crate::listeners::LayoutSpace;
 use crate::tree::ListScrolled;
 use crate::{App, AssetSource, Bounds, ForegroundExecutor, TextSystem, point, px, size};
 
@@ -233,7 +234,21 @@ impl Engine {
 			} => {
 				let bounds = Bounds::new(point(px(x), px(y)), size(px(width), px(height)));
 				self.on_views(attachment, seq, |app, window, shown| {
-					app.laid_out(window, node, bounds, shown);
+					app.laid_out(window, node, LayoutSpace::Parent, bounds, shown);
+				});
+			}
+			HostEvent::LayoutInWindow {
+				attachment,
+				seq,
+				node,
+				x,
+				y,
+				width,
+				height,
+			} => {
+				let bounds = Bounds::new(point(px(x), px(y)), size(px(width), px(height)));
+				self.on_views(attachment, seq, |app, window, shown| {
+					app.laid_out(window, node, LayoutSpace::Window, bounds, shown);
 				});
 			}
 			HostEvent::Back {
