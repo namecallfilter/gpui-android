@@ -26,7 +26,7 @@ use gpui::{
 };
 
 use crate::navigation_item::{self, Grows, ICON_SIZE, NavigationItem, Parts};
-use crate::{ColorScheme, Theme, TypeStyleExt, Typography, state};
+use crate::{ColorScheme, SnackbarHost, Theme, TypeStyleExt, Typography, state};
 
 const CONTAINER_HEIGHT: f32 = 64.;
 const TOP_INDICATOR_WIDTH: f32 = 56.;
@@ -54,10 +54,14 @@ const START_ICON_TO_LABEL: f32 = 4.;
 /// The bar lays its items out itself, so it takes them with [`item`](Self::item) and
 /// [`items`](Self::items) rather than as children. The style that the app gives the bar is its
 /// own.
+///
+/// A bar that is given a [`snackbar_host`](Self::snackbar_host) shows the host's snackbars above
+/// itself.
 #[derive(IntoElement, Default)]
 #[must_use]
 pub struct ShortNavigationBar {
 	items: Vec<ShortNavigationBarItem>,
+	snackbar_host: Option<SnackbarHost>,
 	style: StyleRefinement,
 }
 
@@ -86,6 +90,16 @@ impl ShortNavigationBar {
 		self.items.extend(items);
 		self
 	}
+
+	/// Shows the snackbars of `host` 12 dp above the bar's top, in place of the bottom of the
+	/// window, and above the on-screen keyboard while it reaches higher than the bar. The host is
+	/// in an overlay that the bar holds, as it is on its own, so its snackbars show only while the
+	/// bar does, and it is placed there whether or not it is [inline](SnackbarHost::inline). A
+	/// [`Scaffold`](crate::Scaffold) places its own snackbar host above its navigation bar.
+	pub fn snackbar_host(mut self, host: SnackbarHost) -> Self {
+		self.snackbar_host = Some(host);
+		self
+	}
 }
 
 impl Styled for ShortNavigationBar {
@@ -106,7 +120,7 @@ impl RenderOnce for ShortNavigationBar {
 			.map(|item| item.drawn(&scheme, &theme.typography, ripple, motion));
 		let mut bar = div().w_full().bg(scheme.surface_container);
 		bar.style().refine(&self.style);
-		bar.child(
+		let bar = bar.child(
 			div()
 				.safe_area_padding_at(Sides::RIGHT | Sides::BOTTOM | Sides::LEFT)
 				.child(
@@ -116,7 +130,11 @@ impl RenderOnce for ShortNavigationBar {
 						.accessibility(Accessibility::selectable_group)
 						.children(items),
 				),
-		)
+		);
+		match self.snackbar_host {
+			Some(host) => host.above(bar, window, cx),
+			None => bar,
+		}
 	}
 }
 

@@ -1,7 +1,7 @@
 //! A snackbar host shows its state's snackbars one at a time, in order, at the bottom of the
-//! window, or where the app lays an inline host out, drawn with Compose's tokens and the theme's
-//! colors, and each snackbar tells the app what ended it: its action, a dismiss or its time.
-//! Dropping its task takes it away.
+//! window, above a short navigation bar that holds it, or where the app lays an inline host out,
+//! drawn with Compose's tokens and the theme's colors, and each snackbar tells the app what ended
+//! it: its action, a dismiss or its time. Dropping its task takes it away.
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -10,9 +10,10 @@ use gpui::android::{
 	AccessibleElement, Environment, NodeId, Role, SafeAreaElement, Sides, TestApp,
 };
 use gpui::prelude::*;
-use gpui::{Edges, Entity, Task, div, px, size, svg};
+use gpui::{Bounds, Edges, Entity, Task, div, point, px, size, svg};
 use gpui_android_components::{
-	SnackbarDuration, SnackbarHost, SnackbarHostState, SnackbarResult, SnackbarVisuals,
+	ShortNavigationBar, ShortNavigationBarItem, SnackbarDuration, SnackbarHost, SnackbarHostState,
+	SnackbarResult, SnackbarVisuals,
 };
 use gpui_android_layout::{LayoutTree, Size};
 use gpui_android_wire::{
@@ -353,6 +354,93 @@ fn an_inline_host_over_the_content_shows_its_snackbars_12_dp_above_a_bottom_bar_
 		})
 	});
 	assert!(!overlays, "the app places the inline host itself");
+}
+
+/// The frames, in the window, of a short navigation bar under a column of content, and of a snackbar
+/// that the host that `host` makes shows once the bar is laid out.
+struct AboveABar {
+	snackbar: [f32; 4],
+	bar: [f32; 4],
+}
+
+fn shown_above_a_bar(
+	environment: &Environment, host: fn(SnackbarHost) -> SnackbarHost,
+) -> AboveABar {
+	let mut app = TestApp::with_assets(Icons);
+	app.environment_changed(environment.clone());
+	let state = app.update(|cx| cx.new(|_| SnackbarHostState::default()));
+	let held = state.clone();
+	support::open(&mut app, move || {
+		let snackbars = SnackbarHost::new("snackbars", held.clone(), svg().path("add.svg"));
+		let home = ShortNavigationBarItem::new("home", "Home", svg().path("add.svg"), true);
+		div()
+			.flex()
+			.flex_col()
+			.w(px(400.))
+			.h(px(800.))
+			.child(div().flex_1())
+			.child(
+				ShortNavigationBar::new()
+					.item(home)
+					.snackbar_host(host(snackbars)),
+			)
+			.into_any_element()
+	});
+	let mut batches = app.take_batches();
+	let [bar] = support::live_with(&batches, &Prop::ReportsLayoutInWindow(true))[..] else {
+		panic!("the bar reports where it is in the window");
+	};
+	let [x, y, width, height] = support::window_frames(&batches, 100., environment)[&bar];
+	app.laid_out_in_window(bar, Bounds {
+		origin: point(px(x), px(y)),
+		size: size(px(width), px(height)),
+	});
+	batches.push(support::batch(&mut app));
+	let _shown = show(&mut app, &state, indefinite("Draft saved"));
+	batches.push(support::batch(&mut app));
+	let frames = support::window_frames(&batches, 100., environment);
+	let snackbars = support::live_with(&batches, &Prop::LiveRegion(LiveRegion::Polite));
+	let [snackbar] = snackbars[..] else {
+		panic!("one snackbar is shown: {snackbars:?}");
+	};
+	AboveABar {
+		snackbar: frames[&snackbar],
+		bar: frames[&bar],
+	}
+}
+
+#[test]
+fn a_host_that_a_short_navigation_bar_holds_shows_its_snackbars_12_dp_above_the_bar_inline_or_not()
+{
+	let environment = Environment {
+		safe_area: Edges {
+			top: px(24.),
+			right: px(0.),
+			bottom: px(16.),
+			left: px(0.),
+		},
+		..window(400.)
+	};
+	let hosts: [fn(SnackbarHost) -> SnackbarHost; 2] = [|host| host, SnackbarHost::inline];
+	for host in hosts {
+		let AboveABar { snackbar, bar } = shown_above_a_bar(&environment, host);
+		assert!(
+			bar[3] > 64. + 16.,
+			"the bar pads itself by the safe area: {bar:?}"
+		);
+		assert_eq!(snackbar, [12., bar[1] - 12. - 48., 376., 48.]);
+	}
+}
+
+#[test]
+fn a_snackbar_above_a_short_navigation_bar_is_above_the_keyboard_while_it_reaches_higher() {
+	let environment = Environment {
+		keyboard_inset: px(300.),
+		..window(400.)
+	};
+	let AboveABar { snackbar, bar } = shown_above_a_bar(&environment, |host| host);
+	assert!(800. - bar[1] < 300., "the keyboard reaches higher: {bar:?}");
+	assert_eq!(snackbar, [12., 800. - 300. - 12. - 48., 376., 48.]);
 }
 
 #[test]

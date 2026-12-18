@@ -256,13 +256,21 @@ pub fn window_frames(
 ) -> HashMap<NodeId, [f32; 4]> {
 	let mut tree = LayoutTree::new(1.);
 	let mut parents = HashMap::new();
+	let mut overlays = Vec::new();
 	for bytes in batches {
 		let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 		tree.apply(&batch)
 			.expect("the engine sends a well-formed tree");
 		for op in batch.ops() {
-			if let Op::SetChildren { node, children } = op {
-				parents.extend(children.map(|child| (child, node)));
+			match op {
+				Op::SetChildren { node, children } => {
+					parents.extend(children.map(|child| (child, node)));
+				}
+				Op::Create {
+					node,
+					kind: NodeKind::Overlay,
+				} => overlays.push(node),
+				_ => {}
 			}
 		}
 	}
@@ -289,6 +297,7 @@ pub fn window_frames(
 			let mut at = node;
 			while let Some(parent) = parents
 				.get(&at)
+				.filter(|_| !overlays.contains(&at))
 				.and_then(|parent| own.get_key_value(parent))
 			{
 				x += parent.1.x;
