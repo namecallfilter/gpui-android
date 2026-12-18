@@ -840,7 +840,7 @@ checksum = "1033caf0b349c518623b5396bfb2cf0bddf44f0306d543a250e5743297aafd10"
 
 [[package]]
 name = "gpui-android"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "gpui-android-components",
  "gpui-android-core",
@@ -848,7 +848,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-android-cli"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "gpui-android",
@@ -859,7 +859,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-android-components"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "futures-channel",
  "gpui-android-core",
@@ -871,7 +871,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-android-core"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "android_logger",
  "anyhow",
@@ -906,7 +906,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-android-layout"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "gpui-android-wire",
  "taffy",
@@ -915,18 +915,18 @@ dependencies = [
 
 [[package]]
 name = "gpui-android-macros"
-version = "0.5.0"
+version = "0.6.0"
 
 [[package]]
 name = "gpui-android-material-symbols"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "gpui-android-core",
 ]
 
 [[package]]
 name = "gpui-android-preview"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "fixture_counter",
  "gpui-android-core",
@@ -938,7 +938,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-android-video"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "gpui-android-core",
  "gpui-android-wire",
@@ -947,7 +947,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-android-wasm"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "gpui-android-core",
  "gpui-android-wire",
@@ -960,7 +960,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-android-webview"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "gpui-android-core",
  "gpui-android-wire",
@@ -970,7 +970,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-android-wire"
-version = "0.5.0"
+version = "0.6.0"
 
 [[package]]
 name = "gpui-macros"

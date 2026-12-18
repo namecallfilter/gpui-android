@@ -11,10 +11,10 @@
 //!
 //! ```toml
 //! [dependencies]
-//! gpui = { package = "gpui-android", version = "0.5", features = ["components"] }
+//! gpui = { package = "gpui-android", version = "0.6", features = ["components"] }
 //!
 //! [dev-dependencies]
-//! gpui = { package = "gpui-android", version = "0.5", features = ["test-support"] }
+//! gpui = { package = "gpui-android", version = "0.6", features = ["test-support"] }
 //! ```
 //!
 //! # Quick start
@@ -129,7 +129,7 @@
 //! Gradle settings include the same checkout's `android/` builds. An app that takes the crate from
 //! crates.io takes the host, `io.github.namecallfilter.gpui:host`, and the Gradle plugin,
 //! `io.github.namecallfilter.gpui`, of the same version from Maven Central, or includes the
-//! `android/` builds from a checkout of the same release's tag, such as `v0.5.0`.
+//! `android/` builds from a checkout of the same release's tag, such as `v0.6.0`.
 //!
 //! The library and the host speak a binary format, the wire, which `gpui-android-wire` defines and
 //! `gpui_android_wire::WIRE_VERSION` numbers, so they must come from the same release or commit:

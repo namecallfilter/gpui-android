@@ -15,7 +15,7 @@ use crate::value_source::ValueSource;
 ///
 /// It changes at a release, and not with each change to the format. Between releases it does not
 /// tell two formats apart, so a host and a library are built from the same commit.
-pub const WIRE_VERSION: u32 = 21;
+pub const WIRE_VERSION: u32 = 22;
 
 /// Names one node of the tree. The host keeps its nodes in an array indexed by this.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
