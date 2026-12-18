@@ -874,8 +874,15 @@ impl NodeProps {
 	/// `listeners` are for, and the long presses of if it is a click target that takes none itself
 	/// and `long_pressed_around` gives the label of the long presses of an element around it that
 	/// takes them, which its long press then has.
+	///
+	/// A node that takes long presses and neither clicks nor double taps is not clickable unless
+	/// `clicked_around`, a click on it going on to a click listener around it, as Android presses
+	/// a view that it reports long presses on as it presses a clickable one. So services offer no
+	/// click that would do nothing. It can take focus instead, which Android gives on its own only
+	/// to a clickable view, so that Enter or Space held down long presses it.
 	pub(crate) fn with_taps(
 		mut self, listeners: &Listeners, long_pressed_around: Option<&SharedString>,
+		clicked_around: bool,
 	) -> Self {
 		let own = !listeners.long_press.is_empty();
 		let around = long_pressed_around.filter(|_| self.clickable && !own);
@@ -884,6 +891,10 @@ impl NodeProps {
 			self.accessibility.long_press_label = label.clone();
 		}
 		self.double_tappable = !listeners.double_tap.is_empty();
+		if own && listeners.click.is_empty() && !self.double_tappable && !clicked_around {
+			self.clickable = false;
+			self.focusable = true;
+		}
 		self
 	}
 
@@ -1002,6 +1013,12 @@ impl NodeProps {
 
 	pub(crate) fn clickable(&self) -> bool {
 		self.clickable
+	}
+
+	/// Whether Android presses the node's view itself, as it does one that is clickable or that it
+	/// reports long presses on.
+	pub(crate) fn pressed_itself(&self) -> bool {
+		self.clickable || self.long_pressable
 	}
 
 	/// The label of the node's long presses, if the host reports them.

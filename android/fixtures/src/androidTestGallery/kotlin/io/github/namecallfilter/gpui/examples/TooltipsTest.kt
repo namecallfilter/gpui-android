@@ -13,6 +13,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -126,6 +127,26 @@ class TooltipsTest {
 			val longClick = info.actionList.single { it.id == AccessibilityNodeInfo.ACTION_LONG_CLICK }
 			assertEquals("Show tooltip", longClick.label?.toString())
 			assertTrue(add.performAccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, null))
+		}
+		line(scenario, PLAIN_SHOWN)
+		awaitHidden(scenario)
+	}
+
+	@Test
+	fun theBoxAroundTheAddButtonIsOfferedALongClickAndNoClickWhileTheButtonIsOfferedBoth() = show { scenario ->
+		now { activity ->
+			val add = described(activity, "Add")
+			val button = add.createAccessibilityNodeInfo()
+			assertTrue("the button is offered a click and a long click", button.isClickable && button.isLongClickable)
+			val box = generateSequence(add.parent as? View) { it.parent as? View }.first { it.isLongClickable }
+			val info = box.createAccessibilityNodeInfo()
+			assertFalse(
+				"a click on the box does nothing, so services are offered none",
+				info.isClickable || info.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK },
+			)
+			val longClick = info.actionList.single { it.id == AccessibilityNodeInfo.ACTION_LONG_CLICK }
+			assertEquals("Show tooltip", longClick.label?.toString())
+			assertTrue(box.performAccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, null))
 		}
 		line(scenario, PLAIN_SHOWN)
 		awaitHidden(scenario)
