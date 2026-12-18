@@ -53,7 +53,7 @@ use serde::Serialize;
 
 pub use crate::browsing_data::{Cookies, clear_browsing_data, cookies, set_cookie};
 pub use crate::event::PageEvent;
-pub use crate::page::{UrlRule, WebPage, WebPageOptions};
+pub use crate::page::{PageTheme, UrlRule, WebPage, WebPageOptions};
 
 /// The name that the plugin's Android library registers the factory of the view of a [`web_view`]
 /// as.

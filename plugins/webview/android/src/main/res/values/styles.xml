@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<!-- What a page's context lays over its theme, whose `isLightTheme` is the page's `prefers-color-scheme`. -->
+	<style name="GpuiWebPageLight">
+		<item name="android:isLightTheme">true</item>
+	</style>
+	<style name="GpuiWebPageDark">
+		<item name="android:isLightTheme">false</item>
+	</style>
+</resources>

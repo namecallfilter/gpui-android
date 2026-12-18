@@ -3,7 +3,7 @@ use std::fmt::{self, Debug, Formatter};
 use gpui::android::{
 	AppExt, HostCall, HostError, HostItems, HostMethod, HostStream, NativeView, native_view,
 };
-use gpui::{App, Global};
+use gpui::{App, Global, Hsla};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -34,6 +34,11 @@ pub struct WebPageOptions<'a> {
 	/// The URLs whose requests the app is told of with a [`PageEvent::Requested`], which are those
 	/// that any of these rules match. The `WebView` goes on with the requests as it does with others.
 	pub observe_requests: &'a [UrlRule<'a>],
+	/// Whether the page is light or dark, until [`WebPage::set_theme`] says otherwise.
+	pub theme: PageTheme,
+	/// What the page shows where it has drawn nothing, as before it draws its first document, or
+	/// `None` for white.
+	pub background_color: Option<Hsla>,
 }
 
 impl Debug for WebPageOptions<'_> {
@@ -44,8 +49,23 @@ impl Debug for WebPageOptions<'_> {
 			.field("dom_storage", &self.dom_storage)
 			.field("block_urls", &self.block_urls)
 			.field("observe_requests", &self.observe_requests)
+			.field("theme", &self.theme)
+			.field("background_color", &self.background_color)
 			.finish()
 	}
+}
+
+/// Whether a [`WebPage`] is light or dark: the CSS `prefers-color-scheme` that its documents are
+/// given, by which those that have a dark theme choose it. The `WebView` darkens a dark page's
+/// documents that have none.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PageTheme {
+	/// Dark while the system's dark theme is on.
+	#[default]
+	System,
+	Light,
+	Dark,
 }
 
 /// Which URLs an option of a [`WebPage`] is about.
@@ -140,6 +160,14 @@ impl WebPage {
 	/// Returns whether the page's history has a page that [`go_back`](Self::go_back) takes it to.
 	pub fn can_go_back(self, cx: &App) -> HostCall<bool> {
 		cx.call_host(&CanGoBack { page: self.id })
+	}
+
+	/// Makes the page light or dark as `theme` says, the document that it shows included.
+	pub fn set_theme(self, cx: &App, theme: PageTheme) -> HostCall<()> {
+		cx.call_host(&SetTheme {
+			page: self.id,
+			theme,
+		})
 	}
 
 	/// Runs `script` in the page's document, and returns the value of its last expression.
@@ -248,6 +276,18 @@ impl HostMethod for CanGoBack {
 	type Output = bool;
 
 	const NAME: &'static str = "io.github.namecallfilter.gpui.webview.can_go_back";
+}
+
+#[derive(Serialize)]
+struct SetTheme {
+	page: u64,
+	theme: PageTheme,
+}
+
+impl HostMethod for SetTheme {
+	type Output = ();
+
+	const NAME: &'static str = "io.github.namecallfilter.gpui.webview.set_theme";
 }
 
 #[derive(Serialize)]

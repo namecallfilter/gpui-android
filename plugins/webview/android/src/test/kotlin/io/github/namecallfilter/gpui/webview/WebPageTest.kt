@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.MutableContextWrapper
 import android.view.View
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.widget.FrameLayout
 import kotlinx.coroutines.Job
@@ -16,6 +17,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
@@ -28,10 +31,7 @@ class WebPageTest {
 	@Test
 	fun aPageIsMadeInTheActivityThatShowsTheAppAndHoldsItOnlyWhileAViewThereShowsIt() {
 		val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
-		val arguments = JSONObject(
-			"""{"page":1,"url":"https://example.com/","user_agent":null,"dom_storage":true,"block_urls":[],"observe_requests":[]}""",
-		)
-		val page = WebPage(activity, arguments, Channel(), Job())
+		val page = WebPage(activity, arguments(), Channel(), Job())
 		val context = page.web.context as MutableContextWrapper
 
 		assertSame(activity, MadeIn.base)
@@ -43,6 +43,41 @@ class WebPageTest {
 		assertSame(activity, context.baseContext)
 		page.close()
 		assertSame(activity.application, context.baseContext)
+	}
+
+	@Test
+	fun aPageIsAsDarkAsTheAppOrTheSystemSaysAndShowsItsBackgroundBeforeItDrawsADocument() {
+		val application = RuntimeEnvironment.getApplication()
+		val opened = arguments().put("theme", "dark").put("background_color", "#11223344")
+		val page = WebPage(application, opened, Channel(), Job())
+		val asDark = { dark: Boolean -> Darkness(theme = dark, forced = dark) }
+
+		assertEquals(0x44112233, shadowOf(page.web).backgroundColor)
+		assertEquals(asDark(true), darkness(page))
+		page.setTheme("light")
+		assertEquals(asDark(false), darkness(page))
+		page.setTheme("system")
+		assertEquals(asDark(false), darkness(page))
+
+		RuntimeEnvironment.setQualifiers("+night")
+		application.onConfigurationChanged(application.resources.configuration)
+		assertEquals(asDark(true), darkness(page))
+		page.close()
+	}
+
+	private fun arguments() = JSONObject(
+		"""{"page":1,"url":"https://example.com/","user_agent":null,"dom_storage":true,"block_urls":[],"observe_requests":[],"theme":"system","background_color":null}""",
+	)
+
+	/** Whether the page is dark where Chromium reads it: in its context's theme, and in `forceDark` before Android 13. */
+	private data class Darkness(val theme: Boolean, val forced: Boolean)
+
+	private fun darkness(page: WebPage): Darkness {
+		val theme = page.web.context.theme.obtainStyledAttributes(intArrayOf(android.R.attr.isLightTheme))
+		val light = theme.getBoolean(0, true)
+		theme.recycle()
+		@Suppress("DEPRECATION")
+		return Darkness(theme = !light, forced = page.web.settings.forceDark == WebSettings.FORCE_DARK_ON)
 	}
 
 	/** Records the context that a WebView is made in as Chromium would see it. */

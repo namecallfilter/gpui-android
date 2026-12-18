@@ -1,14 +1,21 @@
 package io.github.namecallfilter.gpui.webview
 
+import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.MutableContextWrapper
+import android.content.res.Configuration
+import android.content.res.Configuration.UI_MODE_NIGHT_MASK
+import android.content.res.Configuration.UI_MODE_NIGHT_YES
+import android.content.res.Resources
 import android.graphics.Bitmap
+import android.os.Build
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -35,8 +42,14 @@ internal class WebPage(
 	val stream: Job,
 ) {
 	private val application = opener.applicationContext
-	private val context = MutableContextWrapper(opener)
+	private val context = PageContext(opener)
 	private val evaluations = SupervisorJob()
+	private val systemTheme = object : ComponentCallbacks {
+		override fun onConfigurationChanged(newConfig: Configuration) = showTheme()
+
+		@Deprecated("onTrimMemory has taken its place since Android 4.")
+		override fun onLowMemory() = Unit
+	}
 
 	val web = WebView(context).apply {
 		importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES
@@ -46,11 +59,33 @@ internal class WebPage(
 		settings.javaScriptEnabled = true
 		settings.domStorageEnabled = arguments.getBoolean("dom_storage")
 		if (!arguments.isNull("user_agent")) settings.userAgentString = arguments.getString("user_agent")
-		loadUrl(arguments.getString("url"))
+		if (!arguments.isNull("background_color")) setBackgroundColor(color(arguments.getString("background_color")))
 	}
 
 	init {
 		context.baseContext = application
+		setTheme(arguments.getString("theme"))
+		application.registerComponentCallbacks(systemTheme)
+		web.loadUrl(arguments.getString("url"))
+	}
+
+	fun setTheme(theme: String) {
+		context.dark = when (theme) {
+			"light" -> false
+			"dark" -> true
+			else -> null
+		}
+		showTheme()
+	}
+
+	// From Android 13, for an app that targets it, Chromium gives the page the theme of its context, which it reads again
+	// as a setting of the page changes, as algorithmic darkening does with the theme. Before, it gives it that of
+	// `forceDark`.
+	private fun showTheme() {
+		val dark = context.isDark
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) web.settings.isAlgorithmicDarkeningAllowed = dark
+		@Suppress("DEPRECATION")
+		web.settings.forceDark = if (dark) WebSettings.FORCE_DARK_ON else WebSettings.FORCE_DARK_OFF
 	}
 
 	/** Runs [script] and returns the JSON of its value, or throws once the page is closed, as the WebView then never answers. */
@@ -69,6 +104,7 @@ internal class WebPage(
 	}
 
 	fun close() {
+		application.unregisterComponentCallbacks(systemTheme)
 		evaluations.cancel(CancellationException("the web page was closed"))
 		web.stopLoading()
 		showIn(null)
@@ -133,6 +169,23 @@ internal class WebPage(
 		}
 	}
 }
+
+/** The context of a page's WebView, whose theme's `isLightTheme` says whether the page is light or dark. */
+private class PageContext(base: Context) : MutableContextWrapper(base) {
+	/** Whether the page is dark, or `null` for whether the system is. */
+	var dark: Boolean? = null
+
+	val isDark: Boolean
+		get() = dark ?: ((applicationContext.resources.configuration.uiMode and UI_MODE_NIGHT_MASK) == UI_MODE_NIGHT_YES)
+
+	override fun getTheme(): Resources.Theme = resources.newTheme().apply {
+		setTo(baseContext.theme)
+		applyStyle(if (isDark) R.style.GpuiWebPageDark else R.style.GpuiWebPageLight, true)
+	}
+}
+
+/** The Android color of one that the Rust crate wrote as `#rrggbbaa`. */
+private fun color(rgba: String) = rgba.removePrefix("#").toLong(16).toInt().rotateRight(8)
 
 /** The pages that are open, and the views in windows that show them. Main-thread only. */
 internal object WebPages {
