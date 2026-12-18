@@ -164,7 +164,7 @@ impl<R> Screen<R> {
 			route,
 			shown: Shown {
 				view,
-				dismissed: cx.new(|cx| DrivenValue::back(settle(), cx)),
+				dismissed: dismissal(cx),
 			},
 			result: None,
 		}
@@ -400,20 +400,14 @@ impl<R: 'static> Render for Navigator<R> {
 			None => drawn.push(top),
 		}
 		let takes_back = !self.below.is_empty();
-		let scale = [(-1., DISMISSED_SCALE), (0., 1.), (1., DISMISSED_SCALE)];
 		let screens = drawn.iter().enumerate().map(|(index, screen)| {
 			let id = screen.dismissed.entity_id();
 			let shown = div()
 				.id(("screen", id.as_u64()))
 				.absolute()
 				.inset_0()
-				.child(screen.view.clone())
-				.bind(&screen.dismissed, Bound::scale_x(scale))
-				.bind(&screen.dismissed, Bound::scale_y(scale))
-				.bind(
-					&screen.dismissed,
-					Bound::opacity([(-1., 0.), (0., 1.), (1., 0.)]),
-				)
+				.child(screen.view.clone());
+			let shown = dismissed_by(shown, &screen.dismissed)
 				.when_some(drawn.get(index + 1), |shown, over| {
 					shown.bind(&over.dismissed, Bound::hidden_at(0.))
 				});
@@ -431,6 +425,22 @@ impl<R: 'static> Render for Navigator<R> {
 		});
 		div().relative().size_full().children(screens)
 	}
+}
+
+/// A value of how far a screen is dismissed, at 0 where it is shown, that the system's predictive
+/// back gesture moves and settles with Navigation 3's spring.
+pub(crate) fn dismissal(cx: &mut App) -> Entity<DrivenValue> {
+	cx.new(|cx| DrivenValue::back(settle(), cx))
+}
+
+/// Has `dismissed` scale `screen` down to 0.7 and fade it out as the value goes from 0 to either
+/// end, as Navigation 3's predictive pop does.
+pub(crate) fn dismissed_by<E: DrivenElement>(screen: E, dismissed: &Entity<DrivenValue>) -> E {
+	let scale = [(-1., DISMISSED_SCALE), (0., 1.), (1., DISMISSED_SCALE)];
+	screen
+		.bind(dismissed, Bound::scale_x(scale))
+		.bind(dismissed, Bound::scale_y(scale))
+		.bind(dismissed, Bound::opacity([(-1., 0.), (0., 1.), (1., 0.)]))
 }
 
 fn motion() -> Timing {

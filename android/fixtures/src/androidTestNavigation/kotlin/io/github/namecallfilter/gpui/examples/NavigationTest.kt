@@ -11,6 +11,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import androidx.core.widget.NestedScrollView
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
@@ -58,12 +59,39 @@ class NavigationTest {
 			awaitTop(scenario, "Message 7")
 			EdgeFinger(scenario, fromRight = false).use { finger ->
 				finger.moveTo(1 / 3f)
-				until(scenario, "the gesture to scale message 7 down over the inbox") { activity ->
-					screen(activity, "Message 7").scaleX < 0.95f && shown(activity, "Messages")
-				}
+				awaitMovedOut(scenario, "Message 7", over = "Messages")
 			}
 			awaitTop(scenario, "Messages")
 		}
+	}
+
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@EmulatorOnly(Needs.BACK_GESTURE)
+	@Test
+	fun aBackGestureMovesAnotherTabThanTheFirstOutOverTheFirstAndACancelledOneMovesItBack() = byGestures { scenario ->
+		reset(scenario)
+		withAnimators(scenario) {
+			open("notes")
+			awaitTop(scenario, "Your notes")
+			EdgeFinger(scenario, fromRight = false).use { finger ->
+				finger.moveTo(1 / 3f)
+				awaitMovedOut(scenario, "Your notes", over = "Messages")
+				finger.moveTo(0f)
+			}
+			awaitTop(scenario, "Your notes")
+
+			EdgeFinger(scenario, fromRight = false).use { finger ->
+				finger.moveTo(1 / 3f)
+				awaitMovedOut(scenario, "Your notes", over = "Messages")
+			}
+			awaitTop(scenario, "Messages")
+		}
+	}
+
+	@Test
+	fun backAtTheFirstScreenOfTheFirstTabLeavesTheApp() = launch { scenario ->
+		back()
+		await("the activity to leave the front") { !scenario.state.isAtLeast(Lifecycle.State.RESUMED) }
 	}
 
 	@Test
@@ -156,9 +184,14 @@ class NavigationTest {
 		var titles = emptyList<String>()
 		until(scenario, "\"$title\" to be the only screen shown, where $titles are") { activity ->
 			titles = textViews(activity).filter { it.isShown }.mapNotNull(::textOf).filter(TITLE::matches)
-			titles == listOf(title) && screen(activity, title).run { scaleX == 1f && alpha == 1f }
+			titles == listOf(title) && around(activity, title).all { it.scaleX == 1f && it.alpha == 1f }
 		}
 	}
+
+	private fun awaitMovedOut(scenario: ActivityScenario<GpuiActivity>, title: String, over: String) =
+		until(scenario, "the gesture to scale \"$title\" down over \"$over\"") { activity ->
+			around(activity, title).any { it.scaleX < 0.95f } && shown(activity, over)
+		}
 
 	private fun awaitShown(scenario: ActivityScenario<GpuiActivity>, text: String) =
 		until(scenario, "\"$text\" to be shown") { shown(it, text) }
@@ -196,8 +229,9 @@ class NavigationTest {
 
 	private fun shown(activity: GpuiActivity, text: String): Boolean = textViews(activity).any { it.isShown && textOf(it) == text }
 
-	private fun screen(activity: GpuiActivity, title: String): View =
-		textViews(activity).single { textOf(it) == title }.parent.parent as View
+	// The title and the views around it, each of which can scale or fade it: its screen, and the tab of its screen.
+	private fun around(activity: GpuiActivity, title: String): Sequence<View> =
+		generateSequence(textViews(activity).single { textOf(it) == title }) { it.parent as? View }
 
 	private fun rows(activity: GpuiActivity): NestedScrollView =
 		generateSequence(textViews(activity).single { textOf(it) == "Open message 1" }.parent) { it.parent }
