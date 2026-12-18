@@ -3,7 +3,9 @@ use std::time::Duration;
 use gpui_android_wire::Sides;
 
 use crate::android::{HostCalendar, HostStrings, SystemPalette};
-use crate::{Edges, InteractiveElement, Pixels, SharedString, Size, WindowAppearance, px, size};
+use crate::{
+	Corners, Edges, InteractiveElement, Pixels, SharedString, Size, WindowAppearance, px, size,
+};
 
 /// What a host tells the app of its view and the screen the view is on. The host tells it when it
 /// attaches and whenever it changes, and every view is rendered again then.
@@ -33,6 +35,15 @@ pub struct Environment {
 	pub touch_exploration_enabled: bool,
 	/// How far the system bars and the display cutout cover the host's view at each edge.
 	pub safe_area: Edges<Pixels>,
+	/// How far the system bars and the display cutout cover the host's view at each edge while the
+	/// bars are shown, as Android's `WindowInsets.getInsetsIgnoringVisibility` has it: the
+	/// [`safe_area`](Self::safe_area) while the bars are shown, and what they would cover while
+	/// they are hidden, as in a full-screen video player.
+	pub stable_safe_area: Edges<Pixels>,
+	/// The radius of the display's rounded corner at each corner of the host's window, as
+	/// Android's `WindowInsets.getRoundedCorner` has it from Android 12 on: 0 where the window does
+	/// not reach a rounded corner of the display, and before Android 12.
+	pub display_corner_radii: Corners<Pixels>,
 	/// How far up from the bottom of the host's view the keyboard covers it.
 	pub keyboard_inset: Pixels,
 	/// The width that Android first measures a dialog window that wraps its content at, the
@@ -69,6 +80,8 @@ impl Default for Environment {
 			non_interactive_ui_timeout: Duration::ZERO,
 			touch_exploration_enabled: false,
 			safe_area: Edges::default(),
+			stable_safe_area: Edges::default(),
+			display_corner_radii: Corners::default(),
 			keyboard_inset: px(0.),
 			preferred_dialog_width: px(320.),
 			appearance: WindowAppearance::Light,

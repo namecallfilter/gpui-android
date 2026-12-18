@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use crate::android::{HostCalendar, HostStrings, LayoutDirection, SystemBarIcons, SystemPalette};
 use crate::element::seal::Sealed;
-use crate::{Edges, Pixels, SharedString, Window};
+use crate::{Corners, Edges, Pixels, SharedString, Window};
 
 /// What this engine adds to [`Window`]: the Activity that shows it, the icons of the system bars,
 /// what covers the host's view, how large the system draws text, how long animations take, how
@@ -62,6 +62,21 @@ pub trait WindowExt: Sealed {
 	///
 	/// Every view is rendered again when they change.
 	fn safe_area_insets(&self) -> Edges<Pixels>;
+
+	/// How far the system bars and the display cutout cover the host's view at each edge while the
+	/// bars are shown, which stays what [`safe_area_insets`](Self::safe_area_insets) is with the
+	/// bars shown while they are hidden. A full-screen video player that hides the bars keeps its
+	/// controls inside it, so they do not move as the bars come and go, nor sit under them as they
+	/// show.
+	///
+	/// Every view is rendered again when it changes.
+	fn stable_safe_area_insets(&self) -> Edges<Pixels>;
+
+	/// The radius of the display's rounded corner at each corner of the host's window, which is 0
+	/// where the window does not reach a rounded corner of the display, and before Android 12.
+	///
+	/// Every view is rendered again when it changes.
+	fn display_corner_radii(&self) -> Corners<Pixels>;
 
 	/// How far up from the bottom of the host's view the keyboard covers it, which is 0 while the
 	/// keyboard is hidden.
@@ -202,6 +217,14 @@ impl WindowExt for Window {
 
 	fn safe_area_insets(&self) -> Edges<Pixels> {
 		self.environment().safe_area
+	}
+
+	fn stable_safe_area_insets(&self) -> Edges<Pixels> {
+		self.environment().stable_safe_area
+	}
+
+	fn display_corner_radii(&self) -> Corners<Pixels> {
+		self.environment().display_corner_radii
 	}
 
 	fn keyboard_inset(&self) -> Pixels {

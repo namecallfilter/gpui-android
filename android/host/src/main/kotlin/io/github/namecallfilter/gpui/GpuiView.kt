@@ -28,6 +28,7 @@ import android.util.SparseIntArray
 import android.view.Choreographer
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.RoundedCorner
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewParent
@@ -518,8 +519,9 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		attachmentId = with(environment) {
 			Bridge.nativeAttach(
 				windowName, width, height, density, fontScale, durationScale, interactiveTimeout, nonInteractiveTimeout,
-				touchExploration, top, right, bottom, left, keyboard, dialogWidth, dark, palette?.toIntArray(), rtl, locales,
-				hostStrings.toTypedArray(), calendar.toTypedArray(), firstDayOfWeek, today,
+				touchExploration, top, right, bottom, left, stableTop, stableRight, stableBottom, stableLeft, topLeftRadius,
+				topRightRadius, bottomRightRadius, bottomLeftRadius, keyboard, dialogWidth, dark, palette?.toIntArray(), rtl,
+				locales, hostStrings.toTypedArray(), calendar.toTypedArray(), firstDayOfWeek, today,
 			)
 		}
 		attachment = attachmentId
@@ -623,8 +625,9 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		return with(environment) {
 			Bridge.nativeEnvironment(
 				attachmentId, width, height, density, fontScale, durationScale, interactiveTimeout, nonInteractiveTimeout,
-				touchExploration, top, right, bottom, left, keyboard, dialogWidth, dark, palette?.toIntArray(), rtl, locales,
-				hostStrings.toTypedArray(), calendar.toTypedArray(), firstDayOfWeek, today,
+				touchExploration, top, right, bottom, left, stableTop, stableRight, stableBottom, stableLeft, topLeftRadius,
+				topRightRadius, bottomRightRadius, bottomLeftRadius, keyboard, dialogWidth, dark, palette?.toIntArray(), rtl,
+				locales, hostStrings.toTypedArray(), calendar.toTypedArray(), firstDayOfWeek, today,
 			)
 		}
 	}
@@ -635,15 +638,20 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		val accessibility = context.getSystemService(AccessibilityManager::class.java)
 		val insets = rootWindowInsets
 		val bars: IntArray
+		val stable: IntArray
 		val keyboard: Int
 		when {
 			insets == null -> {
 				bars = IntArray(4)
+				stable = IntArray(4)
 				keyboard = 0
 			}
 			Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
-				val covered = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+				val covering = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+				val covered = insets.getInsets(covering)
 				bars = intArrayOf(covered.left, covered.top, covered.right, covered.bottom)
+				val shown = insets.getInsetsIgnoringVisibility(covering)
+				stable = intArrayOf(shown.left, shown.top, shown.right, shown.bottom)
 				keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
 			}
 			else -> {
@@ -659,6 +667,13 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 					maxOf(bottom, cutout?.safeInsetBottom ?: 0),
 				)
 				@Suppress("DEPRECATION")
+				stable = intArrayOf(
+					maxOf(insets.stableInsetLeft, cutout?.safeInsetLeft ?: 0),
+					maxOf(insets.stableInsetTop, cutout?.safeInsetTop ?: 0),
+					maxOf(insets.stableInsetRight, cutout?.safeInsetRight ?: 0),
+					maxOf(insets.stableInsetBottom, cutout?.safeInsetBottom ?: 0),
+				)
+				@Suppress("DEPRECATION")
 				keyboard = if (insets.systemWindowInsetBottom > bottom) insets.systemWindowInsetBottom else 0
 			}
 		}
@@ -670,6 +685,17 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		fun fromTop(inset: Int) = (inset - y).coerceIn(0, height).toFloat()
 		fun fromRight(inset: Int) = (x + width - (window.width - inset)).coerceIn(0, width).toFloat()
 		val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+		val corners = if (insets != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+			val clockwise = intArrayOf(
+				RoundedCorner.POSITION_TOP_LEFT,
+				RoundedCorner.POSITION_TOP_RIGHT,
+				RoundedCorner.POSITION_BOTTOM_RIGHT,
+				RoundedCorner.POSITION_BOTTOM_LEFT,
+			)
+			clockwise.map { insets.getRoundedCorner(it)?.radius?.toFloat() ?: 0f }
+		} else {
+			List(4) { 0f }
+		}
 		val locales = configuration.locales.toLanguageTags()
 		val locale = configuration.locales[0]
 		return Environment(
@@ -685,6 +711,14 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			right = if (rtl) fromLeft(bars[0]) else fromRight(bars[2]),
 			bottom = fromWindowBottom(bars[3]),
 			left = if (rtl) fromRight(bars[2]) else fromLeft(bars[0]),
+			stableTop = fromTop(stable[1]),
+			stableRight = if (rtl) fromLeft(stable[0]) else fromRight(stable[2]),
+			stableBottom = fromWindowBottom(stable[3]),
+			stableLeft = if (rtl) fromRight(stable[2]) else fromLeft(stable[0]),
+			topLeftRadius = corners[if (rtl) 1 else 0],
+			topRightRadius = corners[if (rtl) 0 else 1],
+			bottomRightRadius = corners[if (rtl) 3 else 2],
+			bottomLeftRadius = corners[if (rtl) 2 else 3],
 			keyboard = fromWindowBottom(keyboard),
 			dialogWidth = if (PREF_DIALOG_WIDTH == 0) 0f else resources.getDimension(PREF_DIALOG_WIDTH),
 			dark = dark,
@@ -3227,6 +3261,14 @@ private data class Environment(
 	val right: Float,
 	val bottom: Float,
 	val left: Float,
+	val stableTop: Float,
+	val stableRight: Float,
+	val stableBottom: Float,
+	val stableLeft: Float,
+	val topLeftRadius: Float,
+	val topRightRadius: Float,
+	val bottomRightRadius: Float,
+	val bottomLeftRadius: Float,
 	val keyboard: Float,
 	val dialogWidth: Float,
 	val dark: Boolean,

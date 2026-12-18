@@ -15,15 +15,16 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyView, Application, Edges, Entity, MouseButton, Subscription, Window, WindowAppearance,
-	WindowOptions, div, px, size,
+	AnyView, Application, Corners, Edges, Entity, MouseButton, Subscription, Window,
+	WindowAppearance, WindowOptions, div, px, size,
 };
 
 const TEXT: NodeId = NodeId(1);
 /// What [`Screen`] shows in [`phone`].
 const ON_THE_PHONE: &str = concat!(
 	"400px by 800px at 2.5 with text at 1.3 and animations at 0.5, Dark, ",
-	"24px/0px/48px/0px with the keyboard at 300px, timeouts 10s/30s/30s, dialogs at 360px, ",
+	"24px/0px/0px/0px or 24px/0px/48px/0px with the bars shown, corners of 40px/40px/52px/52px, ",
+	"the keyboard at 300px, timeouts 10s/30s/30s, dialogs at 360px, ",
 	"touch exploration on, RightToLeft in ar-EG/en-US"
 );
 /// How long the UI that [`Screen`] shows the timeouts of stays unless the user asked for longer.
@@ -49,8 +50,8 @@ const TIMED: [TimedContent; 3] = [
 
 /// A phone in portrait, in dark mode, with animations taking half as long as their own, UI that
 /// hides itself kept 10 s or, with controls, 30 s, and touch exploration on, drawn under its
-/// system bars with the keyboard up, which prefers dialogs 360 dp wide, of a user who reads Arabic and
-/// then English.
+/// status bar with its navigation bar hidden and the keyboard up, with rounded corners larger at
+/// the bottom, which prefers dialogs 360 dp wide, of a user who reads Arabic and then English.
 fn phone() -> Environment {
 	Environment {
 		viewport_size: size(px(400.), px(800.)),
@@ -63,8 +64,20 @@ fn phone() -> Environment {
 		safe_area: Edges {
 			top: px(24.),
 			right: px(0.),
+			bottom: px(0.),
+			left: px(0.),
+		},
+		stable_safe_area: Edges {
+			top: px(24.),
+			right: px(0.),
 			bottom: px(48.),
 			left: px(0.),
+		},
+		display_corner_radii: Corners {
+			top_left: px(40.),
+			top_right: px(40.),
+			bottom_right: px(52.),
+			bottom_left: px(52.),
 		},
 		keyboard_inset: px(300.),
 		preferred_dialog_width: px(360.),
@@ -92,8 +105,11 @@ impl Render for Screen {
 		self.renders += 1;
 		let viewport = window.viewport_size();
 		let safe_area = window.safe_area_insets();
+		let stable = window.stable_safe_area_insets();
+		let corners = window.display_corner_radii();
 		let text = format!(
-			"{} by {} at {} with text at {} and animations at {}, {:?}, {}/{}/{}/{} with the keyboard at {}, \
+			"{} by {} at {} with text at {} and animations at {}, {:?}, {}/{}/{}/{} or {}/{}/{}/{} \
+			 with the bars shown, corners of {}/{}/{}/{}, the keyboard at {}, \
 			 timeouts {:?}/{:?}/{:?}, dialogs at {}, touch exploration {}, {:?} in {}",
 			viewport.width,
 			viewport.height,
@@ -105,6 +121,14 @@ impl Render for Screen {
 			safe_area.right,
 			safe_area.bottom,
 			safe_area.left,
+			stable.top,
+			stable.right,
+			stable.bottom,
+			stable.left,
+			corners.top_left,
+			corners.top_right,
+			corners.bottom_right,
+			corners.bottom_left,
 			window.keyboard_inset(),
 			window.recommended_timeout(TIMEOUT, TIMED[0]),
 			window.recommended_timeout(TIMEOUT, TIMED[1]),

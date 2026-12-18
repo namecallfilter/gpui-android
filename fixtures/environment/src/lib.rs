@@ -1,6 +1,7 @@
 //! Exercises host environment readouts (viewport size, density, font scale, appearance and change
-//! count, safe-area and keyboard insets, accessibility recommended timeouts, and touch
-//! exploration) and window controls (fullscreen bars, keep-screen-on, and orientation lock).
+//! count, safe-area and keyboard insets, accessibility recommended timeouts, touch exploration,
+//! the safe area with the system bars shown, and the display's rounded corners) and window
+//! controls (fullscreen bars, keep-screen-on, and orientation lock).
 
 use std::time::Duration;
 
@@ -94,6 +95,8 @@ impl Render for Status {
 	fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let viewport = window.viewport_size();
 		let safe_area = window.safe_area_insets();
+		let stable = window.stable_safe_area_insets();
+		let corners = window.display_corner_radii();
 		let appearance = window.appearance();
 		let (background, color) = match appearance {
 			WindowAppearance::Dark | WindowAppearance::VibrantDark => (rgb(0x1e_1f22), white()),
@@ -145,6 +148,20 @@ impl Render for Status {
 				} else {
 					"off"
 				}
+			))
+			.child(format!(
+				"Stable safe area: {:.2} {:.2} {:.2} {:.2}",
+				f32::from(stable.top),
+				f32::from(stable.right),
+				f32::from(stable.bottom),
+				f32::from(stable.left)
+			))
+			.child(format!(
+				"Display corners: {:.2} {:.2} {:.2} {:.2}",
+				f32::from(corners.top_left),
+				f32::from(corners.top_right),
+				f32::from(corners.bottom_right),
+				f32::from(corners.bottom_left)
 			))
 			.child(
 				text_input(&self.input)

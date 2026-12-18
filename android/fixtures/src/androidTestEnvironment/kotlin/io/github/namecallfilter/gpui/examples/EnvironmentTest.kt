@@ -8,6 +8,7 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.view.RoundedCorner
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -88,6 +89,8 @@ class EnvironmentTest {
 					status.shows("Scale", density) &&
 					status.shows("Font scale", configuration.fontScale) &&
 					status.shows("Safe area", bars.top / density, bars.right / density, bars.bottom / density, bars.left / density) &&
+					status.shows("Stable safe area", bars.top / density, bars.right / density, bars.bottom / density, bars.left / density) &&
+					status.shows("Display corners", *corners(view).map { it / density }.toFloatArray()) &&
 					status.shows("Keyboard", 0f) &&
 					status.line("Appearance")?.startsWith(if (dark) "Dark," else "Light,") == true
 			}
@@ -451,13 +454,13 @@ class EnvironmentTest {
 
 	@EmulatorOnly(Needs.SYSTEM_BARS)
 	@Test
-	fun hiddenSystemBarsLeaveTheSafeAreaWithTheDisplaysCutoutInEachActivityUntilTheyShow() {
+	fun hiddenSystemBarsLeaveTheSafeAreaWithTheDisplaysCutoutAndTheStableOneAsItWasInEachActivityUntilTheyShow() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			awaitSafeArea(scenario, barsShown = true)
+			val shown = awaitSafeArea(scenario, barsShown = true)
 			whileToggled(scenario, "Hide bars", "Show bars") {
-				awaitSafeArea(scenario, barsShown = false)
+				awaitSafeArea(scenario, barsShown = false, stable = shown)
 				scenario.recreate()
-				awaitSafeArea(scenario, barsShown = false)
+				awaitSafeArea(scenario, barsShown = false, stable = shown)
 			}
 			awaitSafeArea(scenario, barsShown = true)
 		}
@@ -491,20 +494,25 @@ class EnvironmentTest {
 	}
 
 	// Skips window-focus wait because Android's first-time immersive-mode dialog steals focus.
-	private fun awaitSafeArea(scenario: ActivityScenario<GpuiActivity>, barsShown: Boolean) {
+	// Returns what covers the view. The stable safe area is to be `stable`, or what covers the view while the bars are shown.
+	private fun awaitSafeArea(scenario: ActivityScenario<GpuiActivity>, barsShown: Boolean, stable: Insets? = null): Insets {
+		var covered = Insets.NONE
 		await("the safe area with the system bars ${if (barsShown) "shown" else "hidden"}") {
 			onActivity(scenario) { activity ->
 				val view = gpuiView(activity)
 				val density = view.density
 				val shown = insets(view, WindowInsetsCompat.Type.systemBars())
-				val covered = if (barsShown) bars(view) else insets(view, WindowInsetsCompat.Type.displayCutout())
+				covered = if (barsShown) bars(view) else insets(view, WindowInsetsCompat.Type.displayCutout())
+				val kept = stable ?: covered
 				val line = find(view) { it.createAccessibilityNodeInfo().text?.startsWith("Viewport: ") == true }
 				val (x, y) = IntArray(2).also { line?.getLocationInWindow(it) }
 				(if (barsShown) shown.top > 0 && shown.bottom > 0 else shown == Insets.NONE) &&
 					Status(lines(view)).shows("Safe area", covered.top / density, covered.right / density, covered.bottom / density, covered.left / density) &&
+					Status(lines(view)).shows("Stable safe area", kept.top / density, kept.right / density, kept.bottom / density, kept.left / density) &&
 					abs(x - (covered.left + 16 * density)) <= 1 && abs(y - (covered.top + 16 * density)) <= 1
 			}
 		}
+		return covered
 	}
 
 	private fun whileToggled(scenario: ActivityScenario<GpuiActivity>, on: String, off: String, block: () -> Unit) {
@@ -584,6 +592,18 @@ class EnvironmentTest {
 
 	private fun bars(view: View): Insets =
 		insets(view, WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+
+	// From the top left, clockwise; Android has no rounded corners before Android 12.
+	private fun corners(view: View): FloatArray {
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return FloatArray(4)
+		val clockwise = intArrayOf(
+			RoundedCorner.POSITION_TOP_LEFT,
+			RoundedCorner.POSITION_TOP_RIGHT,
+			RoundedCorner.POSITION_BOTTOM_RIGHT,
+			RoundedCorner.POSITION_BOTTOM_LEFT,
+		)
+		return FloatArray(4) { view.rootWindowInsets.getRoundedCorner(clockwise[it])?.radius?.toFloat() ?: 0f }
+	}
 
 	// Uses requestedOrientation rather than UiAutomation.setRotation, which API 29 SystemUI resets after density/nav overlay changes.
 	private fun <A : Activity> turnToLandscape(scenario: ActivityScenario<A>) {
