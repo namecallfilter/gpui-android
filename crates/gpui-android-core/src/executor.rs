@@ -5,20 +5,19 @@
 use std::collections::BTreeMap;
 use std::fmt::{self, Debug, Display, Formatter};
 use std::marker::PhantomData;
-use std::num::NonZero;
+use std::mem;
 use std::panic::Location;
 use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::mpsc::{self, Sender};
 use std::task::{Context, Poll};
-use std::time::{Duration, Instant};
-use std::{mem, thread};
+use std::time::Duration;
 
 use async_task::Runnable;
-use parking_lot::Mutex;
 
 use crate::App;
+use crate::android::Instant;
 
 /// A pointer to the executor that is currently running,
 /// for spawning background tasks.
@@ -27,6 +26,10 @@ use crate::App;
 /// if their number is unknown, and one more thread that keeps the timers. An app has one pool.
 /// Its threads end once the app, every clone of this pointer and every task and timer of the
 /// executor are gone.
+///
+/// Built for `wasm32`, which has one thread, the executor has none of its own: the guest's host
+/// runs its tasks on the app's thread, between the app's turns, and its timers once they are due.
+/// See [`android::wasm`](crate::android::wasm).
 #[derive(Clone, Debug)]
 pub struct BackgroundExecutor {
 	/// To the pool's threads: the tasks that can make progress.
@@ -44,13 +47,11 @@ struct Timer {
 impl BackgroundExecutor {
 	pub(crate) fn new() -> Self {
 		let (ready, tasks) = mpsc::channel();
-		let tasks = Arc::new(Mutex::new(tasks));
-		for _ in 0..thread::available_parallelism().map_or(1, NonZero::get) {
-			let tasks = Arc::clone(&tasks);
-			start_thread("gpui-background", move || run_tasks(&tasks));
-		}
 		let (started_timers, timers) = mpsc::channel();
-		start_thread("gpui-timers", move || run_timers(&timers));
+		#[cfg(not(target_arch = "wasm32"))]
+		threads::start(tasks, timers);
+		#[cfg(target_arch = "wasm32")]
+		host_driven::start(tasks, timers);
 		Self {
 			ready,
 			started_timers,
@@ -87,6 +88,8 @@ impl BackgroundExecutor {
 	///
 	/// Panics if the time that is `duration` from now is later than an [`Instant`] can hold, or
 	/// if a panic that did not abort the process has ended the timer thread.
+	///
+	/// [`Instant`]: std::time::Instant
 	pub fn timer(&self, duration: Duration) -> Task<()> {
 		if duration.is_zero() {
 			return Task::ready(());
@@ -105,54 +108,155 @@ impl BackgroundExecutor {
 	}
 }
 
-fn start_thread(name: &str, run: impl FnOnce() + Send + 'static) {
-	thread::Builder::new()
-		.name(name.to_owned())
-		.spawn(run)
-		.expect("the process can start the threads of an executor");
-}
-
-/// Runs the tasks that are ready, one at a time, until every sender of `ready` is gone.
-fn run_tasks(ready: &Mutex<Receiver<Runnable>>) {
-	loop {
-		// The lock is released before the task runs, so that another thread of the pool takes
-		// the next one meanwhile.
-		let next = ready.lock().recv();
-		let Ok(task) = next else {
-			return;
-		};
-		task.run();
-	}
-}
-
-/// Runs each timer of `started` when it is due, until every sender of `started` is gone.
-fn run_timers(started: &Receiver<Timer>) {
+/// The timers that wait, in the order they are due.
+#[derive(Default)]
+struct Timers {
 	// Keyed by when the timer is due, and then by how many were started before it, which tells
 	// two timers of the same instant apart.
-	let mut waiting: BTreeMap<(Instant, u64), Runnable> = BTreeMap::new();
-	let mut started_count = 0;
-	loop {
-		let now = Instant::now();
-		while let Some(first) = waiting.first_entry()
-			&& first.key().0 <= now
-		{
-			first.remove().run();
+	waiting: BTreeMap<(Instant, u64), Runnable>,
+	started: u64,
+}
+
+impl Timers {
+	fn start(&mut self, Timer { due, runnable }: Timer) {
+		self.waiting.insert((due, self.started), runnable);
+		self.started += 1;
+	}
+
+	/// Takes out the first timer, if it is due at `now`.
+	fn take_due(&mut self, now: Instant) -> Option<Runnable> {
+		let first = self.waiting.first_entry()?;
+		(first.key().0 <= now).then(|| first.remove())
+	}
+
+	/// When the first timer is due, if one waits.
+	fn first_due(&self) -> Option<Instant> {
+		self.waiting.first_key_value().map(|(&(due, _), _)| due)
+	}
+}
+
+/// The threads of the pool, and the timer thread.
+#[cfg(not(target_arch = "wasm32"))]
+mod threads {
+	use std::num::NonZero;
+	use std::sync::Arc;
+	use std::sync::mpsc::{Receiver, RecvTimeoutError};
+	use std::thread;
+	use std::time::Instant;
+
+	use async_task::Runnable;
+	use parking_lot::Mutex;
+
+	use super::{Timer, Timers};
+
+	/// Starts the threads of the pool, which run `tasks`, and the timer thread, which runs each
+	/// timer of `started` when it is due.
+	pub(super) fn start(tasks: Receiver<Runnable>, started: Receiver<Timer>) {
+		let tasks = Arc::new(Mutex::new(tasks));
+		for _ in 0..thread::available_parallelism().map_or(1, NonZero::get) {
+			let tasks = Arc::clone(&tasks);
+			start_thread("gpui-background", move || run_tasks(&tasks));
 		}
-		let next = match waiting.first_key_value() {
-			Some((&(due, _), _)) => started.recv_timeout(due.duration_since(now)),
-			None => started.recv().map_err(RecvTimeoutError::from),
-		};
-		match next {
-			Ok(Timer { due, runnable }) => {
-				waiting.insert((due, started_count), runnable);
-				started_count += 1;
+		start_thread("gpui-timers", move || run_timers(&started));
+	}
+
+	fn start_thread(name: &str, run: impl FnOnce() + Send + 'static) {
+		thread::Builder::new()
+			.name(name.to_owned())
+			.spawn(run)
+			.expect("the process can start the threads of an executor");
+	}
+
+	/// Runs the tasks that are ready, one at a time, until every sender of `ready` is gone.
+	fn run_tasks(ready: &Mutex<Receiver<Runnable>>) {
+		loop {
+			// The lock is released before the task runs, so that another thread of the pool takes
+			// the next one meanwhile.
+			let next = ready.lock().recv();
+			let Ok(task) = next else {
+				return;
+			};
+			task.run();
+		}
+	}
+
+	/// Runs each timer of `started` when it is due, until every sender of `started` is gone.
+	fn run_timers(started: &Receiver<Timer>) {
+		let mut timers = Timers::default();
+		loop {
+			let now = Instant::now();
+			while let Some(due) = timers.take_due(now) {
+				due.run();
 			}
-			Err(RecvTimeoutError::Timeout) => {}
-			// A timer that waits holds a sender, so none does.
-			Err(RecvTimeoutError::Disconnected) => return,
+			let next = match timers.first_due() {
+				Some(due) => started.recv_timeout(due.duration_since(now)),
+				None => started.recv().map_err(RecvTimeoutError::from),
+			};
+			match next {
+				Ok(timer) => timers.start(timer),
+				Err(RecvTimeoutError::Timeout) => {}
+				// A timer that waits holds a sender, so none does.
+				Err(RecvTimeoutError::Disconnected) => return,
+			}
 		}
 	}
 }
+
+/// What runs the tasks and the timers of an app built for `wasm32`: the guest's host, through
+/// [`run_background`].
+#[cfg(any(target_arch = "wasm32", test))]
+mod host_driven {
+	use std::cell::RefCell;
+	use std::sync::mpsc::Receiver;
+
+	use async_task::Runnable;
+
+	use super::{Timer, Timers};
+	use crate::android::Instant;
+
+	thread_local! {
+		// `wasm32` has one thread, which makes the app's executor and runs it.
+		static WORKERS: RefCell<Option<Workers>> = const { RefCell::new(None) };
+	}
+
+	struct Workers {
+		tasks: Receiver<Runnable>,
+		started: Receiver<Timer>,
+		timers: Timers,
+	}
+
+	impl Workers {
+		/// Takes the next task that is ready, or else the first timer, if it is due.
+		fn next(&mut self) -> Option<Runnable> {
+			for timer in self.started.try_iter() {
+				self.timers.start(timer);
+			}
+			let ready = self.tasks.try_recv().ok();
+			ready.or_else(|| self.timers.take_due(Instant::now()))
+		}
+	}
+
+	/// Has [`run_background`] run `tasks`, and the timers of `started`.
+	pub(super) fn start(tasks: Receiver<Runnable>, started: Receiver<Timer>) {
+		WORKERS.set(Some(Workers {
+			tasks,
+			started,
+			timers: Timers::default(),
+		}));
+	}
+
+	/// Runs the background tasks that are ready and the timers that are due until none is, and
+	/// returns when the first timer that waits is due.
+	pub(crate) fn run_background() -> Option<Instant> {
+		while let Some(next) = WORKERS.with_borrow_mut(|workers| workers.as_mut()?.next()) {
+			next.run();
+		}
+		WORKERS.with_borrow(|workers| workers.as_ref()?.timers.first_due())
+	}
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) use host_driven::run_background;
 
 /// A pointer to the executor that is currently running, for spawning tasks on the app thread.
 ///
@@ -297,5 +401,73 @@ impl<T> Future for Task<T> {
 			}
 			TaskState::Spawned(task) => Pin::new(task).poll(cx),
 		}
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use std::thread;
+
+	use parking_lot::Mutex;
+
+	use super::*;
+
+	/// An executor whose tasks and timers [`host_driven::run_background`] runs on this thread, as
+	/// the host of a guest does.
+	fn host_driven() -> BackgroundExecutor {
+		let (ready, tasks) = mpsc::channel();
+		let (started_timers, timers) = mpsc::channel();
+		host_driven::start(tasks, timers);
+		BackgroundExecutor {
+			ready,
+			started_timers,
+		}
+	}
+
+	#[test]
+	fn a_host_driven_executor_runs_ready_tasks_and_due_timers_only_when_its_host_runs_it() {
+		let executor = host_driven();
+		let ran = Arc::new(Mutex::new(Vec::new()));
+		let delay = Duration::from_millis(10);
+		let started = Instant::now();
+		executor
+			.spawn({
+				let executor = executor.clone();
+				let ran = Arc::clone(&ran);
+				async move {
+					ran.lock().push("outer");
+					executor
+						.spawn(async move { ran.lock().push("inner") })
+						.detach();
+				}
+			})
+			.detach();
+		executor
+			.spawn({
+				let timer = executor.timer(delay);
+				let ran = Arc::clone(&ran);
+				async move {
+					timer.await;
+					ran.lock().push("timer");
+				}
+			})
+			.detach();
+		assert!(
+			ran.lock().is_empty(),
+			"nothing runs before the host runs it"
+		);
+
+		let first_due = host_driven::run_background();
+
+		assert_eq!(*ran.lock(), ["outer", "inner"]);
+		assert!(
+			first_due.is_some_and(|due| due >= started + delay),
+			"the timer is due {delay:?} after it started, not at {first_due:?}"
+		);
+
+		thread::sleep(delay);
+
+		assert_eq!(host_driven::run_background(), None);
+		assert_eq!(*ran.lock(), ["outer", "inner", "timer"]);
 	}
 }

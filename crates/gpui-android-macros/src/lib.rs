@@ -3,8 +3,8 @@
 
 use proc_macro::{Ident, Span, TokenStream, TokenTree};
 
-/// Exports the function to the Android host as `gpui_android_main`, the symbol that the host
-/// runs.
+/// Exports the function as `gpui_android_main`, the symbol that the Android host runs, and that the
+/// `gpui_android_start` export of a guest built for `wasm32` runs.
 ///
 /// The function itself is left as it is. It can have any name and visibility, but it takes no
 /// parameters, and is neither `async` nor generic.

@@ -3,14 +3,14 @@ use std::ffi::CStr;
 use std::fmt::{self, Debug, Formatter};
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use async_task::Runnable;
 
 use crate::android::attachment::Attachment;
 use crate::android::{
 	ActivityState, AttachmentId, BackEvent, BatchSeq, ClickSource, DoubleTapEvent, Host, HostEvent,
-	LongPressEvent, NodeId, TextChange, TextReport, TraceSection, app_method,
+	Instant, LongPressEvent, NodeId, TextChange, TextReport, TraceSection, app_method,
 };
 use crate::app::WindowId;
 use crate::element::index;

@@ -30,6 +30,7 @@ bash .github/scripts/rust-checks.sh
 # cargo clippy --workspace --all-targets --all-features -- -D warnings
 # cargo clippy -p gpui-android -p gpui-android-core -p gpui-android-components -p gpui-android-video -p gpui-android-webview -- -D warnings
 # cargo clippy --workspace --exclude 'fixture_*' --exclude gpui-android-cli --exclude gpui-android-preview --target aarch64-linux-android -- -D warnings -A clippy::missing_const_for_thread_local
+# cargo clippy -p gpui-android -p gpui-android-core -p gpui-android-components -p hello --target wasm32-unknown-unknown -- -D warnings
 # RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace
 # cargo test --workspace --all-features
 

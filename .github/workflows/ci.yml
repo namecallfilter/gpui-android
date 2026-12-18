@@ -38,7 +38,7 @@ jobs:
       - id: changes
         run: python3 .github/scripts/changed_checks.py --event "${{ github.event_name }}"
       - if: steps.changes.outputs.run_rust == 'true'
-        run: rustup toolchain install stable --profile minimal --component clippy --no-self-update --target aarch64-linux-android
+        run: rustup toolchain install stable --profile minimal --component clippy --no-self-update --target aarch64-linux-android --target wasm32-unknown-unknown
       - if: steps.changes.outputs.run_rust == 'true'
         run: rustup toolchain install nightly --profile minimal --component rustfmt --no-self-update
       - if: steps.changes.outputs.run_rust == 'true'

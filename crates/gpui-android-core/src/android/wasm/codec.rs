@@ -1,0 +1,745 @@
+//! How a [`HostEvent`] and [`KeyClaims`] cross between a guest and its host: as bytes, little-endian
+//! and unpadded, as a batch does.
+//!
+//! ```text
+//! u8 u32 u64 i64 f32
+//! bool        = 0:u8 | 1:u8
+//! char        = scalar:u32
+//! usize       = u64
+//! string      = len:u32 utf8:u8*
+//! option      = 0:u8 | 1:u8 value
+//! list        = count:u32 value*
+//! array       = value*                  as many as the array holds
+//! duration    = secs:u64 nanos:u32
+//! struct      = field*                  each field in the order of the tables below
+//! enum        = code:u8 field*          the code of the variant in the tables below, and its fields
+//! ```
+
+use std::ops::Range;
+use std::time::Duration;
+
+use gpui_android_wire::{
+	AttachmentId, BatchSeq, ClickSource, ImageLoad, NodeId, PointerPhase, ValueId,
+};
+use thiserror::Error;
+
+use crate::android::{
+	AppCallId, DragEnded, Environment, HostCalendar, HostError, HostEvent, HostStrings, KeyClaims,
+	KeyId, LayoutDirection, RangeAction, RequestId, Settled, SystemPalette, TonalPalette,
+};
+use crate::{
+	Edges, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, Pixels, Rgba, SharedString, Size,
+	WindowAppearance,
+};
+
+/// Encodes `event` as a host writes it into a guest's inbox.
+#[must_use]
+pub fn encode_event(event: &HostEvent) -> Vec<u8> {
+	encode(event)
+}
+
+/// Decodes an event that [`encode_event`] encoded.
+///
+/// # Errors
+///
+/// Returns an error if `bytes` are not an encoded event, whole.
+pub fn decode_event(bytes: &[u8]) -> Result<HostEvent, DecodeError> {
+	decode(bytes)
+}
+
+/// Encodes `claims` as a guest passes them to `host_claim_keys`.
+#[must_use]
+pub fn encode_key_claims(claims: &KeyClaims) -> Vec<u8> {
+	encode(claims)
+}
+
+/// Decodes the claims that [`encode_key_claims`] encoded.
+///
+/// # Errors
+///
+/// Returns an error if `bytes` are not encoded claims, whole.
+pub fn decode_key_claims(bytes: &[u8]) -> Result<KeyClaims, DecodeError> {
+	decode(bytes)
+}
+
+/// Why bytes are not what they were decoded as.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+#[non_exhaustive]
+pub enum DecodeError {
+	/// The bytes from `offset` end before a `what` does, or are not one.
+	#[error("the bytes from {offset} are not a {what}")]
+	Invalid { what: &'static str, offset: usize },
+	/// The value ends at `offset`, and bytes follow it.
+	#[error("bytes follow the value, from {offset}")]
+	Trailing { offset: usize },
+}
+
+fn encode(value: &impl Value) -> Vec<u8> {
+	let mut out = Vec::new();
+	value.write(&mut out);
+	out
+}
+
+fn decode<T: Value>(bytes: &[u8]) -> Result<T, DecodeError> {
+	let mut input = Input { bytes, offset: 0 };
+	let value = T::read(&mut input)?;
+	if input.offset < bytes.len() {
+		return Err(DecodeError::Trailing {
+			offset: input.offset,
+		});
+	}
+	Ok(value)
+}
+
+/// What crosses as bytes.
+trait Value: Sized {
+	fn write(&self, out: &mut Vec<u8>);
+
+	fn read(input: &mut Input<'_>) -> Result<Self, DecodeError>;
+}
+
+/// The bytes that values are read from, and how many of them have been.
+struct Input<'bytes> {
+	bytes: &'bytes [u8],
+	offset: usize,
+}
+
+impl<'bytes> Input<'bytes> {
+	/// Takes the next `len` bytes, which are of a `what`.
+	fn take(&mut self, len: usize, what: &'static str) -> Result<&'bytes [u8], DecodeError> {
+		let taken = self.bytes[self.offset..]
+			.get(..len)
+			.ok_or_else(|| invalid(what, self.offset))?;
+		self.offset += len;
+		Ok(taken)
+	}
+}
+
+/// The error of the bytes from `offset`, which are not a `what`.
+fn invalid(what: &'static str, offset: usize) -> DecodeError {
+	DecodeError::Invalid { what, offset }
+}
+
+/// Implements [`Value`] for each number, as its bytes.
+macro_rules! numbers {
+	($($type:ident),+) => {$(
+		impl Value for $type {
+			fn write(&self, out: &mut Vec<u8>) {
+				out.extend_from_slice(&self.to_le_bytes());
+			}
+
+			fn read(input: &mut Input<'_>) -> Result<Self, DecodeError> {
+				let bytes = input.take(size_of::<Self>(), stringify!($type))?;
+				Ok(Self::from_le_bytes(bytes.try_into().expect("as many bytes were taken as the number has")))
+			}
+		}
+	)+};
+}
+
+numbers!(u8, u32, u64, i64, f32);
+
+/// Implements [`Value`] for each wrapper of one value.
+macro_rules! newtypes {
+	($($type:ident),+) => {$(
+		impl Value for $type {
+			fn write(&self, out: &mut Vec<u8>) {
+				self.0.write(out);
+			}
+
+			fn read(input: &mut Input<'_>) -> Result<Self, DecodeError> {
+				Value::read(input).map(Self)
+			}
+		}
+	)+};
+}
+
+newtypes!(
+	AppCallId,
+	AttachmentId,
+	BatchSeq,
+	KeyId,
+	NodeId,
+	Pixels,
+	RequestId,
+	ValueId
+);
+
+/// Implements [`Value`] for each enum of the wire, as its code.
+macro_rules! codes {
+	($($type:ident),+) => {$(
+		impl Value for $type {
+			fn write(&self, out: &mut Vec<u8>) {
+				out.push(*self as u8);
+			}
+
+			fn read(input: &mut Input<'_>) -> Result<Self, DecodeError> {
+				let offset = input.offset;
+				let code = u8::read(input)?;
+				Self::from_code(code).ok_or_else(|| invalid(stringify!($type), offset))
+			}
+		}
+	)+};
+}
+
+codes!(ClickSource, ImageLoad, PointerPhase);
+
+/// Implements [`Value`] for a struct, as each of `fields` in turn, which are all of its fields.
+macro_rules! record {
+	($type:ty { $($field:ident),+ $(,)? }) => {
+		impl Value for $type {
+			fn write(&self, out: &mut Vec<u8>) {
+				let Self { $($field),+ } = self;
+				$($field.write(out);)+
+			}
+
+			fn read(input: &mut Input<'_>) -> Result<Self, DecodeError> {
+				Ok(Self { $($field: Value::read(input)?),+ })
+			}
+		}
+	};
+}
+
+/// Implements [`Value`] for an enum, as the code of its variant and then each of the variant's
+/// fields in turn, which are all of them.
+macro_rules! variants {
+	($type:ident {
+		$($code:literal => $variant:ident $(($($item:ident),+))? $({ $($field:ident),+ $(,)? })?,)+
+	}) => {
+		impl Value for $type {
+			fn write(&self, out: &mut Vec<u8>) {
+				match self {
+					$(Self::$variant $(($($item),+))? $({ $($field),+ })? => {
+						out.push($code);
+						$($($item.write(out);)+)?
+						$($($field.write(out);)+)?
+					})+
+				}
+			}
+
+			fn read(input: &mut Input<'_>) -> Result<Self, DecodeError> {
+				let offset = input.offset;
+				Ok(match u8::read(input)? {
+					$($code => Self::$variant
+						$(($({
+							let $item = Value::read(input)?;
+							$item
+						}),+))?
+						$({ $($field: Value::read(input)?),+ })?,
+					)+
+					_ => return Err(invalid(stringify!($type), offset)),
+				})
+			}
+		}
+	};
+}
+
+impl Value for bool {
+	fn write(&self, out: &mut Vec<u8>) {
+		out.push(u8::from(*self));
+	}
+
+	fn read(input: &mut Input<'_>) -> Result<Self, DecodeError> {
+		let offset = input.offset;
+		match u8::read(input)? {
+			0 => Ok(false),
+			1 => Ok(true),
+			_ => Err(invalid("bool", offset)),
+		}
+	}
+}
+
+impl Value for char {
+	fn write(&self, out: &mut Vec<u8>) {
+		u32::from(*self).write(out);
+	}
+
+	fn read(input: &mut Input<'_>) -> Result<Self, DecodeError> {
+		let offset = input.offset;
+		char::from_u32(u32::read(input)?).ok_or_else(|| invalid("char", offset))
+	}
+}
+
+impl Value for usize {
+	fn write(&self, out: &mut Vec<u8>) {
+		u64::try_from(*self)
+			.expect("a usize has 64 bits at most")
+			.write(out);
+	}
+
+	fn read(input: &mut Input<'_>) -> Result<Self, DecodeError> {
+		let offset = input.offset;
+		usize::try_from(u64::read(input)?).map_err(|_| invalid("usize", offset))
+	}
+}
+
+/// Writes `len`, the length of a string or of a list.
+fn write_len(len: usize, out: &mut Vec<u8>) {
+	u32::try_from(len)
+		.expect("what crosses fits in a guest's memory of 4 GiB")
+		.write(out);
+}
+
+fn write_str(text: &str, out: &mut Vec<u8>) {
+	write_len(text.len(), out);
+	out.extend_from_slice(text.as_bytes());
+}
+
+impl Value for String {
+	fn write(&self, out: &mut Vec<u8>) {
+		write_str(self, out);
+	}
+
+	fn read(input: &mut Input<'_>) -> Result<Self, DecodeError> {
+		let offset = input.offset;
+		let len = usize::try_from(u32::read(input)?).map_err(|_| invalid("string", offset))?;
+		let utf8 = input.take(len, "string")?;
+		str::from_utf8(utf8)
+			.map(str::to_owned)
+			.map_err(|_| invalid("string", offset))
+	}
+}
+
+impl Value for SharedString {
+	fn write(&self, out: &mut Vec<u8>) {
+		write_str(self, out);
+	}
+
+	fn read(input: &mut Input<'_>) -> Result<Self, DecodeError> {
+		String::read(input).map(Self::from)
+	}
+}
+
+impl<T: Value> Value for Option<T> {
+	fn write(&self, out: &mut Vec<u8>) {
+		match self {
+			None => out.push(0),
+			Some(value) => {
+				out.push(1);
+				value.write(out);
+			}
+		}
+	}
+
+	fn read(input: &mut Input<'_>) -> Result<Self, DecodeError> {
+		let offset = input.offset;
+		match u8::read(input)? {
+			0 => Ok(None),
+			1 => T::read(input).map(Some),
+			_ => Err(invalid("option", offset)),
+		}
+	}
+}
+
+impl<T: Value> Value for Box<T> {
+	fn write(&self, out: &mut Vec<u8>) {
+		T::write(self, out);
+	}
+
+	fn read(input: &mut Input<'_>) -> Result<Self, DecodeError> {
+		T::read(input).map(Box::new)
+	}
+}
+
+impl<T: Value> Value for Vec<T> {
+	fn write(&self, out: &mut Vec<u8>) {
+		write_len(self.len(), out);
+		for item in self {
+			item.write(out);
+		}
+	}
+
+	fn read(input: &mut Input<'_>) -> Result<Self, DecodeError> {
+		let count = u32::read(input)?;
+		(0..count).map(|_| T::read(input)).collect()
+	}
+}
+
+impl<T: Value, const N: usize> Value for [T; N] {
+	fn write(&self, out: &mut Vec<u8>) {
+		for item in self {
+			item.write(out);
+		}
+	}
+
+	fn read(input: &mut Input<'_>) -> Result<Self, DecodeError> {
+		let items: Vec<T> = (0..N).map(|_| T::read(input)).collect::<Result<_, _>>()?;
+		Ok(items
+			.try_into()
+			.ok()
+			.expect("as many items were read as the array holds"))
+	}
+}
+
+impl Value for Duration {
+	fn write(&self, out: &mut Vec<u8>) {
+		self.as_secs().write(out);
+		self.subsec_nanos().write(out);
+	}
+
+	fn read(input: &mut Input<'_>) -> Result<Self, DecodeError> {
+		let offset = input.offset;
+		let secs = u64::read(input)?;
+		let nanos = u32::read(input)?;
+		Duration::from_secs(secs)
+			.checked_add(Duration::from_nanos(nanos.into()))
+			.filter(|_| nanos < 1_000_000_000)
+			.ok_or_else(|| invalid("duration", offset))
+	}
+}
+
+record!(Range<u32> { start, end });
+record!(Size<Pixels> { width, height });
+record!(Edges<Pixels> { top, right, bottom, left });
+record!(Rgba { r, g, b, a });
+record!(TonalPalette { shades });
+record!(SystemPalette {
+	accent1,
+	accent2,
+	accent3,
+	neutral1,
+	neutral2,
+	error
+});
+record!(Modifiers {
+	control,
+	alt,
+	shift,
+	platform,
+	function
+});
+record!(Keystroke {
+	modifiers,
+	key,
+	key_char
+});
+record!(KeyDownEvent { keystroke, is_held });
+record!(KeyUpEvent { keystroke });
+record!(HostCalendar {
+	today,
+	first_day_of_week,
+	months,
+	standalone_months,
+	short_months,
+	weekdays,
+	standalone_weekdays,
+	narrow_weekdays,
+	short_date_pattern,
+	year_month_pattern,
+	year_abbr_month_day_pattern,
+	year_month_weekday_day_pattern,
+	zero_digit,
+});
+record!(HostStrings {
+	bottom_sheet,
+	drag_handle,
+	dialog,
+	alert,
+	dismiss,
+	navigation_rail,
+	navigation_menu,
+	tooltip,
+	show_tooltip,
+	range_start,
+	range_end,
+	side_sheet,
+	menu_expanded,
+	menu_collapsed,
+	toggle_dropdown_menu,
+	search,
+	suggestions_available,
+	date_picker_title,
+	date_picker_headline,
+	date_picker_switch_to_year_selection,
+	date_picker_switch_to_day_selection,
+	date_picker_switch_to_next_month,
+	date_picker_switch_to_previous_month,
+	date_picker_navigate_to_year_description,
+	date_picker_headline_description,
+	date_picker_no_selection_description,
+	date_picker_today_description,
+	date_picker_year_picker_pane_title,
+	date_input_title,
+	date_input_headline,
+	date_input_label,
+	date_input_headline_description,
+	date_input_no_input_description,
+	date_input_invalid_not_allowed,
+	date_input_invalid_for_pattern,
+	date_input_invalid_year_range,
+	date_picker_switch_to_calendar_mode,
+	date_picker_switch_to_input_mode,
+	am,
+	pm,
+	select_am_or_pm,
+	select_hour,
+	select_minutes,
+	hour_suffix,
+	hour_24h_suffix,
+	minute_suffix,
+	hour,
+	minute,
+	hour_text_field,
+	minute_text_field,
+	hour_error,
+	hour_error_24h,
+	minute_error,
+});
+record!(Environment {
+	viewport_size,
+	scale_factor,
+	font_scale,
+	animator_duration_scale,
+	interactive_ui_timeout,
+	non_interactive_ui_timeout,
+	touch_exploration_enabled,
+	safe_area,
+	keyboard_inset,
+	preferred_dialog_width,
+	appearance,
+	system_palette,
+	layout_direction,
+	locales,
+	host_strings,
+	host_calendar,
+});
+
+variants!(WindowAppearance {
+	0 => Light,
+	1 => VibrantLight,
+	2 => Dark,
+	3 => VibrantDark,
+});
+variants!(LayoutDirection {
+	0 => LeftToRight,
+	1 => RightToLeft,
+});
+variants!(RangeAction {
+	0 => Set(number),
+	1 => Increment,
+	2 => Decrement,
+});
+variants!(Settled {
+	0 => Completed(number),
+	1 => Interrupted(number),
+});
+variants!(DragEnded {
+	0 => Settled { snap, number },
+	1 => Cancelled(number),
+});
+variants!(HostError {
+	0 => NotRegistered(name),
+	1 => NoActivity,
+	2 => Failed(exception),
+	3 => Arguments(reason),
+	4 => Value(reason),
+});
+variants!(KeyClaims {
+	0 => All,
+	1 => Only(keystrokes),
+});
+variants!(HostEvent {
+	0 => Attached { attachment, window, environment },
+	1 => Environment { attachment, environment },
+	2 => Detached { attachment },
+	3 => Applied { attachment, seq },
+	4 => Click { attachment, seq, node, source },
+	5 => LongPress { attachment, seq, node, source, x, y },
+	6 => DoubleTap { attachment, seq, node, x, y },
+	7 => TextClick { attachment, seq, node, range },
+	8 => ListRefresh { attachment, seq, node },
+	9 => ListReorder { attachment, seq, node, version, from, to },
+	10 => OutsideClick { attachment, seq, node },
+	11 => RangeAction { attachment, seq, node, action },
+	12 => DismissAction { attachment, seq, node },
+	13 => Layout { attachment, seq, node, x, y, width, height },
+	14 => LayoutInWindow { attachment, seq, node, x, y, width, height },
+	15 => Back { attachment, seq, node, gesture, settled },
+	16 => Pointer { attachment, seq, node, phase, x, y },
+	17 => Hover { attachment, seq, node, hovered },
+	18 => Scroll { attachment, node, x, y },
+	19 => CanvasSize { attachment, node, width, height },
+	20 => ImageLoad { attachment, node, source, load },
+	21 => ListRange { attachment, node, version, start, end },
+	22 => ListScroll { attachment, node, version, first, end, offset, at_start },
+	23 => FocusChanged { attachment, seq, node },
+	24 => WindowActive { attachment, active },
+	25 => Resumed { attachment },
+	26 => Paused { attachment },
+	27 => Started { attachment },
+	28 => Stopped { attachment },
+	29 => Frame { attachment, time },
+	30 => KeyDown { attachment, key, event },
+	31 => KeyUp { attachment, event },
+	32 => RowReleased { attachment, node, row },
+	33 => TextChanged { attachment, seq, node, revision, text, selection },
+	34 => SelectionChanged { attachment, seq, node, revision, selection },
+	35 => Submit { attachment, seq, node, revision, text },
+	36 => ValueChanged { attachment, seq, value, number },
+	37 => ValueSettled { attachment, value, token, settled },
+	38 => DragEnded { attachment, seq, value, ended },
+	39 => Reply { request, value },
+	40 => StreamItem { request, value },
+	41 => StreamEnded { request },
+	42 => RequestFailed { request, error },
+	43 => MethodCalled { call, name, arguments },
+	44 => CallCancelled { call },
+});
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	fn click() -> HostEvent {
+		HostEvent::Click {
+			attachment: AttachmentId(1),
+			seq: BatchSeq(0x0302),
+			node: NodeId(4),
+			source: ClickSource::Keyboard,
+		}
+	}
+
+	#[test]
+	fn an_event_is_the_code_of_its_variant_and_then_its_fields_in_little_endian() {
+		assert_eq!(encode_event(&click()), [
+			4, 1, 0, 0, 0, 2, 3, 0, 0, 4, 0, 0, 0, 1
+		]);
+	}
+
+	#[test]
+	fn every_kind_of_field_comes_back_as_it_was_encoded() {
+		let attachment = AttachmentId(7);
+		let seq = BatchSeq(3);
+		let node = NodeId(9);
+		let mut environment = Environment {
+			interactive_ui_timeout: Duration::new(3, 5),
+			system_palette: Some(Box::new(SystemPalette::from_argb(
+				&(0..78).map(|shade| shade * 0x0001_0203).collect::<Vec<_>>(),
+			))),
+			layout_direction: LayoutDirection::RightToLeft,
+			appearance: WindowAppearance::Dark,
+			locales: vec!["ar-EG".into(), "en".into()],
+			..Environment::default()
+		};
+		environment.host_calendar.zero_digit = '٠';
+		environment.host_strings.am = "ص".into();
+		let events = [
+			HostEvent::Attached {
+				attachment,
+				window: Some("settings".into()),
+				environment,
+			},
+			HostEvent::KeyDown {
+				attachment,
+				key: KeyId(2),
+				event: KeyDownEvent {
+					keystroke: Keystroke::parse("ctrl-shift-a").unwrap(),
+					is_held: true,
+				},
+			},
+			HostEvent::Pointer {
+				attachment,
+				seq,
+				node: None,
+				phase: PointerPhase::Hover,
+				x: -1.5,
+				y: f32::MAX,
+			},
+			HostEvent::TextChanged {
+				attachment,
+				seq,
+				node,
+				revision: 4,
+				text: "héllo".into(),
+				selection: 1..3,
+			},
+			HostEvent::RangeAction {
+				attachment,
+				seq,
+				node,
+				action: RangeAction::Set(0.25),
+			},
+			HostEvent::ValueSettled {
+				attachment,
+				value: ValueId(5),
+				token: 6,
+				settled: Settled::Interrupted(1.),
+			},
+			HostEvent::DragEnded {
+				attachment,
+				seq,
+				value: ValueId(5),
+				ended: DragEnded::Settled {
+					snap: Some(2),
+					number: 0.5,
+				},
+			},
+			HostEvent::Frame {
+				attachment,
+				time: Duration::from_nanos(123_456_789_012),
+			},
+			HostEvent::RequestFailed {
+				request: RequestId(u64::MAX),
+				error: HostError::Failed("java.lang.IllegalStateException".into()),
+			},
+		];
+		for event in events {
+			assert_eq!(decode_event(&encode_event(&event)), Ok(event));
+		}
+	}
+
+	#[test]
+	fn claims_of_every_key_or_of_some_come_back_as_they_were_encoded() {
+		let some = KeyClaims::Only(vec![
+			Keystroke::parse("ctrl-s").unwrap(),
+			Keystroke::parse("f5").unwrap(),
+		]);
+		for claims in [KeyClaims::All, some] {
+			assert_eq!(decode_key_claims(&encode_key_claims(&claims)), Ok(claims));
+		}
+	}
+
+	#[test]
+	fn bytes_that_end_early_have_an_unknown_code_or_go_on_are_not_an_event() {
+		let click = encode_event(&click());
+
+		assert_eq!(
+			decode_event(&click[..click.len() - 1]),
+			Err(DecodeError::Invalid {
+				what: "u8",
+				offset: 13
+			})
+		);
+		assert_eq!(
+			decode_event(&[255]),
+			Err(DecodeError::Invalid {
+				what: "HostEvent",
+				offset: 0
+			})
+		);
+		assert_eq!(
+			decode_event(&[click.as_slice(), &[0]].concat()),
+			Err(DecodeError::Trailing { offset: 14 })
+		);
+	}
+
+	#[test]
+	fn a_string_that_is_not_utf8_is_not_one() {
+		let submit = HostEvent::Submit {
+			attachment: AttachmentId(1),
+			seq: BatchSeq(1),
+			node: NodeId(1),
+			revision: 1,
+			text: "a".into(),
+		};
+		let mut bytes = encode_event(&submit);
+		*bytes.last_mut().unwrap() = 0xff;
+
+		assert_eq!(
+			decode_event(&bytes),
+			Err(DecodeError::Invalid {
+				what: "string",
+				offset: 17
+			})
+		);
+	}
+}
