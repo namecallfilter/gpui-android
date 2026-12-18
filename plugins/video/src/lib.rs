@@ -26,6 +26,9 @@
 //! and [`Player::playback`] asks for that again as it plays on. [`Player::video_tracks`] lists a
 //! stream's qualities, of which [`Player::select_video`] picks one, and [`Player::metadata`] gives
 //! its ID3 tags.
+//!
+//! A player takes Android's audio focus and pauses as headphones are unplugged, as [`Audio`] says,
+//! and [`decoders`] asks which of the phone's decoders play a type of media.
 
 use std::fmt::{self, Debug, Formatter};
 use std::time::Duration;
@@ -34,9 +37,11 @@ use gpui::android::{AppExt, HostCall, HostItems, HostMethod, HostStream, NativeV
 use gpui::{App, Global};
 use serde::{Deserialize, Serialize, Serializer};
 
+mod decoder;
 mod metadata;
 mod tracks;
 
+pub use decoder::{Decoder, decoders};
 pub use metadata::{Id3Frame, TimedMetadata};
 pub use tracks::{VideoSelection, VideoTrack};
 
@@ -58,6 +63,8 @@ pub struct Media<'a> {
 	pub looping: bool,
 	/// Whether the player plays the video as soon as it can.
 	pub playing: bool,
+	/// How the player's sound goes with other apps' and with the phone's outputs.
+	pub audio: Audio,
 	/// How much of the video the player loads ahead, or `None` for as much as the app's Android
 	/// code has its players load, which is Media3's own choice unless the app makes another.
 	pub buffering: Option<Buffering>,
@@ -70,12 +77,17 @@ pub struct Media<'a> {
 
 impl<'a> Media<'a> {
 	/// The video at `uri`, which a player opens paused, plays once and loads ahead as Media3 does.
+	/// It takes the audio focus as it plays, and pauses as the headphones that it plays in go.
 	#[must_use]
 	pub const fn new(uri: &'a str) -> Self {
 		Self {
 			uri,
 			looping: false,
 			playing: false,
+			audio: Audio {
+				focus: true,
+				pause_when_noisy: true,
+			},
 			buffering: None,
 			id3_emsg_schemes: &[],
 		}
@@ -88,6 +100,7 @@ impl Debug for Media<'_> {
 			uri: _,
 			looping,
 			playing,
+			audio,
 			buffering,
 			id3_emsg_schemes,
 		} = self;
@@ -95,10 +108,24 @@ impl Debug for Media<'_> {
 			.field("uri", &"[redacted]")
 			.field("looping", looping)
 			.field("playing", playing)
+			.field("audio", audio)
 			.field("buffering", buffering)
 			.field("id3_emsg_schemes", id3_emsg_schemes)
 			.finish()
 	}
+}
+
+/// How a player's sound goes with the sound of other apps and with the phone's outputs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+pub struct Audio {
+	/// Whether the player takes Android's audio focus as it plays, for which other apps' media
+	/// pauses, and gives way with it: it pauses as another app's media plays, and plays quieter or
+	/// pauses for as long as a notification's sound or a call needs the focus. A player of a video
+	/// without sound, such as one that loops behind the app's screen, leaves the focus to others.
+	pub focus: bool,
+	/// Whether the player pauses as its sound is about to come out of the phone's speaker, as the
+	/// headphones that it plays in are unplugged or disconnect.
+	pub pause_when_noisy: bool,
 }
 
 /// How much of a video a player loads ahead of where it plays.

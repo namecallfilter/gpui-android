@@ -54,6 +54,9 @@ class Decoders : ExternalResource() {
 	}
 }
 
+/** How a player's sound goes, as the crate's `Audio` says. */
+internal fun audio(focus: Boolean, pauseWhenNoisy: Boolean): JSONObject = JSONObject().put("focus", focus).put("pause_when_noisy", pauseWhenNoisy)
+
 /** A player that the plugin opens of the HLS stream [files], which fills and then plays on with 4 seconds of it. */
 internal class Stream(private val files: Map<String, ByteArray> = STREAM) : AutoCloseable {
 	private val plugin = VideoPlugin()
@@ -76,7 +79,12 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 	 * Opens the player, and runs [inTheSameTurn] in the next message, as a method that the app calls in the turn that it
 	 * opens the player runs.
 	 */
-	fun open(playing: Boolean, schemes: List<String> = emptyList(), inTheSameTurn: () -> Unit = {}) = apply {
+	fun open(
+		playing: Boolean,
+		schemes: List<String> = emptyList(),
+		audio: JSONObject = audio(focus = true, pauseWhenNoisy = true),
+		inTheSameTurn: () -> Unit = {},
+	) = apply {
 		VideoPlugin.playerBuilder = { context ->
 			val clock = FakeClock(/* isAutoAdvancing= */ true)
 			val analytics = object : DefaultAnalyticsCollector(clock) {
@@ -109,6 +117,7 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 			.put("uri", "https://example.com/stream.m3u8")
 			.put("looping", false)
 			.put("playing", playing)
+			.put("audio", audio)
 			.put("buffering", buffering)
 			.put("id3_emsg_schemes", JSONArray(schemes))
 		playback = collect { plugin.openPlayer(RuntimeEnvironment.getApplication(), arguments) }

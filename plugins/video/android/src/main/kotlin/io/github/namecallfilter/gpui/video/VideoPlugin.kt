@@ -46,6 +46,7 @@ class VideoPlugin : GpuiPlugin {
 		GpuiHost.registerMethod("$PREFIX.prepare") { Players.open(it).player.prepare() }
 		GpuiHost.registerMethod("$PREFIX.current_playback") { playback(Players.open(it).player) }
 		GpuiHost.registerMethod("$PREFIX.set_speed") { Players.open(it).player.setPlaybackSpeed(it.getDouble("speed").toFloat()) }
+		GpuiHost.registerMethod("$PREFIX.decoders") { decoders(it.getString("mime")) }
 		GpuiView.registerNativeView("$PREFIX.player", Views)
 	}
 
@@ -68,6 +69,9 @@ class VideoPlugin : GpuiPlugin {
 			} else {
 				setMediaItem(item)
 			}
+			val audio = arguments.getJSONObject("audio")
+			setAudioAttributes(audioAttributes, audio.getBoolean("focus"))
+			setHandleAudioBecomingNoisy(audio.getBoolean("pause_when_noisy"))
 			repeatMode = if (arguments.getBoolean("looping")) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
 			playWhenReady = arguments.getBoolean("playing")
 			prepare()

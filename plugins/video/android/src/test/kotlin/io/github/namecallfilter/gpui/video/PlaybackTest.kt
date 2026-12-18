@@ -125,7 +125,7 @@ class PlaybackTest {
 		val scope = CoroutineScope(Dispatchers.Main)
 		try {
 			val arguments = JSONObject().put("player", 7).put("uri", URI).put("looping", false).put("playing", true)
-				.put("id3_emsg_schemes", JSONArray())
+				.put("audio", audio(focus = true, pauseWhenNoisy = true)).put("id3_emsg_schemes", JSONArray())
 			val told = ArrayList<JSONObject>()
 			scope.launch { VideoPlugin().openPlayer(RuntimeEnvironment.getApplication(), arguments).collect(told::add) }
 			runMainLooperUntil { told.lastOrNull()?.has("error") == true }

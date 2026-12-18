@@ -7,8 +7,8 @@ use gpui::android::{HostEvent, HostRequest, RequestId, TestApp};
 use gpui::prelude::*;
 use gpui::{Window, WindowOptions};
 use gpui_android_video::{
-	Buffering, Id3Frame, LivePosition, Media, NATIVE_VIEW, Playback, PlaybackError, PlaybackState,
-	Player, TimedMetadata, VideoSelection, VideoTrack,
+	Audio, Buffering, Decoder, Id3Frame, LivePosition, Media, NATIVE_VIEW, Playback, PlaybackError,
+	PlaybackState, Player, TimedMetadata, VideoSelection, VideoTrack, decoders,
 };
 use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
@@ -26,7 +26,7 @@ fn a_player_is_open_while_its_playback_is_kept_and_tells_where_it_is() {
 		name: "io.github.namecallfilter.gpui.video.playback",
 		arguments: concat!(
 			r#"{"player":1,"uri":"asset:///quadrants.mp4","looping":true,"playing":false,"#,
-			r#""buffering":null,"id3_emsg_schemes":[]}"#
+			r#""audio":{"focus":true,"pause_when_noisy":true},"buffering":null,"id3_emsg_schemes":[]}"#
 		)
 		.to_owned(),
 	}]);
@@ -202,6 +202,50 @@ fn a_player_tells_of_the_id3_frames_that_it_comes_to() {
 	);
 }
 
+#[test]
+fn the_app_asks_for_the_phones_decoders_of_a_media_type() {
+	let mut app = TestApp::new();
+	let asked = app.update(|cx| decoders(cx, "video/hevc"));
+	let [
+		HostRequest::Call {
+			request,
+			name,
+			arguments,
+		},
+	] = &app.take_host_requests()[..]
+	else {
+		panic!("the app calls one method");
+	};
+	assert_eq!(
+		(*name, arguments.as_str()),
+		(
+			"io.github.namecallfilter.gpui.video.decoders",
+			r#"{"mime":"video/hevc"}"#
+		)
+	);
+	app.send(HostEvent::Reply {
+		request: *request,
+		value: concat!(
+			r#"[{"name":"c2.vendor.hevc.decoder","hardware_accelerated":true},"#,
+			r#"{"name":"c2.android.hevc.decoder","hardware_accelerated":false}]"#
+		)
+		.to_owned(),
+	});
+	assert_eq!(
+		app.block_on(asked),
+		Ok(vec![
+			Decoder {
+				name: "c2.vendor.hevc.decoder".to_owned(),
+				hardware_accelerated: true,
+			},
+			Decoder {
+				name: "c2.android.hevc.decoder".to_owned(),
+				hardware_accelerated: false,
+			},
+		])
+	);
+}
+
 /// The request for the stream named `name` that the app opened of its first player.
 fn opened(app: &mut TestApp, name: &str) -> RequestId {
 	app.take_host_requests()
@@ -218,8 +262,12 @@ fn opened(app: &mut TestApp, name: &str) -> RequestId {
 }
 
 #[test]
-fn media_says_how_much_to_buffer_and_where_its_id3_is_and_its_debug_output_redacts_its_uri() {
+fn media_says_how_it_plays_and_its_debug_output_redacts_its_uri() {
 	let media = Media {
+		audio: Audio {
+			focus: false,
+			pause_when_noisy: true,
+		},
 		buffering: Some(Buffering {
 			min: Duration::from_secs(4),
 			max: Duration::from_secs(20),
@@ -233,6 +281,7 @@ fn media_says_how_much_to_buffer_and_where_its_id3_is_and_its_debug_output_redac
 		format!("{media:?}"),
 		concat!(
 			r#"Media { uri: "[redacted]", looping: false, playing: false, "#,
+			"audio: Audio { focus: false, pause_when_noisy: true }, ",
 			"buffering: Some(Buffering { min: 4s, max: 20s, for_playback: 500ms, after_rebuffer: 2s }), ",
 			r#"id3_emsg_schemes: ["urn:example:id3"] }"#
 		)
@@ -245,6 +294,7 @@ fn media_says_how_much_to_buffer_and_where_its_id3_is_and_its_debug_output_redac
 	};
 	assert!(
 		arguments.ends_with(concat!(
+			r#""audio":{"focus":false,"pause_when_noisy":true},"#,
 			r#""buffering":{"min_millis":4000,"max_millis":20000,"#,
 			r#""for_playback_millis":500,"after_rebuffer_millis":2000},"#,
 			r#""id3_emsg_schemes":["urn:example:id3"]}"#
