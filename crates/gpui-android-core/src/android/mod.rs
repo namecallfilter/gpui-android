@@ -100,7 +100,7 @@ pub use app_method::{AppCallId, AppMethod};
 pub(crate) use attachment::Base;
 pub use back::{BackEvent, BackHandlingElement};
 pub use clipped_element::ClippedElement;
-pub use connection::connect;
+pub use connection::{Connection, connect, take_connection};
 pub use content::{
 	ContentFiles, ContentInfo, KeepContentAccess, KeptContent, QueryContent, ReleaseContentAccess,
 };
@@ -196,7 +196,7 @@ pub use picture_in_picture::PictureInPicture;
 pub(crate) use pinch::NodePinch;
 pub use pinch::Pinch;
 pub(crate) use queue::Message;
-pub use queue::{AppGone, EventQueue, EventSender, event_queue};
+pub use queue::{AppGone, EventQueue, EventSender, Received, event_queue};
 pub(crate) use render_cause::Notifier;
 pub use render_cause::{Notification, NotifySource, RenderCause, ViewRender};
 pub use ripple::RippleElement;

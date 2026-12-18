@@ -32,7 +32,7 @@ impl Application {
 	)]
 	#[must_use]
 	pub fn new() -> Self {
-		let connection = connection::take().expect(
+		let connection = connection::take_connection().expect(
 			"`Application::new` needs a host connected to this thread, and takes the connection",
 		);
 		Self {
