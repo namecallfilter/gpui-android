@@ -26,6 +26,9 @@ private val TILE_HEIGHTS = floatArrayOf(40f, 60f, 80f, 100f)
 
 private const val LANES = 3
 
+// The lanes fixture's BANNER.
+private const val BANNER = 100
+
 @RunWith(AndroidJUnit4::class)
 class LanesTest {
 	@Test
@@ -76,6 +79,44 @@ class LanesTest {
 			stacked(scenario, moved, width, fromLeft = true)
 			val views = onActivity(scenario) { masonry(it).childCount }
 			assertTrue("the staggered grid has $views views for its thousand notes", views < 40)
+		}
+	}
+
+	@Test
+	fun theBannerTakesALineOfTheGridToItselfAndTheTilesAfterItFillTheLanesFromTheFirst() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val width = onActivity(scenario) { grid(it).width }
+			// The second time, the grid shows the tiles in slots that it showed others in on the way.
+			repeat(2) {
+				atStart(scenario, ::grid)
+				val slots = toBanner(scenario, ::grid)
+				val banner = slots.single { it.index == BANNER }
+				assertEquals("Tile $BANNER", banner.label)
+				assertEquals("the banner spans the grid", 0 to width, banner.left to banner.right)
+				assertEquals("the banner is under the line before it", slots.single { it.index == BANNER - 1 }.bottom, banner.top)
+				for (slot in slots.filter { it.index in BANNER + 1..BANNER + LANES }) {
+					assertNear("where tile ${slot.index} starts", width * laneOf(slot.index) / LANES, slot.left)
+					assertEquals("tile ${slot.index} is in the line under the banner", banner.bottom, slot.top)
+				}
+			}
+		}
+	}
+
+	@Test
+	fun theBannerTakesALineOfTheStaggeredGridToItselfAfterItsLongestLaneAndTheLanesStartInLineAfterIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val width = onActivity(scenario) { masonry(it).width }
+			repeat(2) {
+				atStart(scenario, ::masonry)
+				val slots = toBanner(scenario, ::masonry)
+				val banner = slots.single { it.index == BANNER }
+				assertEquals("Note $BANNER", banner.label)
+				assertEquals("the banner spans the staggered grid", 0 to width, banner.left to banner.right)
+				assertEquals("the banner comes after the longest lane", slots.filter { it.index < BANNER }.maxOf { it.bottom }, banner.top)
+				val after = slots.filter { it.index in BANNER + 1..BANNER + LANES }
+				assertEquals("the lanes start in line after the banner", List(LANES) { banner.bottom }, after.map { it.top })
+				for ((lane, start) in after.map { it.left }.sorted().withIndex()) assertNear("where lane $lane starts", width * lane / LANES, start)
+			}
 		}
 	}
 
@@ -138,6 +179,16 @@ class LanesTest {
 		}
 	}
 
+	// Scrolls `which` down until the banner is in sight, with the item before it and the one after it in each lane.
+	private fun toBanner(scenario: ActivityScenario<GpuiActivity>, which: (GpuiActivity) -> RecyclerView): List<Slot> {
+		while (true) {
+			val slots = shown(scenario, which)
+			if (slots.any { it.index == BANNER - 1 } && slots.any { it.index == BANNER + LANES }) return slots
+			check(slots.first().index < BANNER) { "the list went past the banner to $slots" }
+			scenario.onActivity { which(it).scrollBy(0, which(it).height / 3) }
+		}
+	}
+
 	private fun slotsOf(list: RecyclerView): List<Slot> {
 		val slots = (0 until list.childCount).map { list.getChildAt(it) as ViewGroup }
 		val inSight = slots.filter { it.right > 0 && it.left < list.width && it.bottom > 0 && it.top < list.height }
@@ -174,12 +225,12 @@ class LanesTest {
 	private fun lines(scenario: ActivityScenario<GpuiActivity>, slots: List<Slot>, width: Int, fromLeft: Boolean) {
 		val margin = dp(scenario, TILE_MARGIN)
 		assertEquals((slots.first().index..slots.last().index).toList(), slots.map { it.index })
-		val lines = slots.groupBy { it.index / LANES }.values.filter { it.size == LANES }
+		val lines = slots.groupBy { it.index - laneOf(it.index) }.values.filter { it.size == LANES }
 		assertTrue("the grid shows ${lines.size} whole lines", lines.size >= 2)
 		for (line in lines) {
 			val tallest = line.maxOf { TILE_HEIGHTS[it.index % TILE_HEIGHTS.size] }
 			for (slot in line) {
-				val lane = slot.index % LANES
+				val lane = laneOf(slot.index)
 				val start = if (fromLeft) slot.left else width - slot.right
 				assertEquals("Tile ${slot.index}", slot.label)
 				assertNear("where tile ${slot.index} starts in lane $lane", width * lane / LANES, start)
@@ -192,6 +243,9 @@ class LanesTest {
 		}
 		lines.zipWithNext { above, below -> assertEquals("a line is under the one before", above[0].bottom, below[0].top) }
 	}
+
+	// The tiles after the banner fill the lanes from the first again.
+	private fun laneOf(tile: Int) = (if (tile > BANNER) tile - BANNER - 1 else tile) % LANES
 
 	private fun staggered(scenario: ActivityScenario<GpuiActivity>, slots: List<Slot>, width: Int, fromLeft: Boolean) {
 		stacked(scenario, slots, width, fromLeft)
