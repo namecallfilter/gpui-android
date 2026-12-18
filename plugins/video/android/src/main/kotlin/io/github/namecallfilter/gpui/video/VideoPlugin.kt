@@ -18,6 +18,7 @@ import io.github.namecallfilter.gpui.GpuiHost
 import io.github.namecallfilter.gpui.GpuiPlugin
 import io.github.namecallfilter.gpui.GpuiView
 import io.github.namecallfilter.gpui.NativeViewFactory
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -46,6 +48,8 @@ class VideoPlugin : GpuiPlugin {
 		GpuiHost.registerMethod("$PREFIX.prepare") { Players.open(it).player.prepare() }
 		GpuiHost.registerMethod("$PREFIX.current_playback") { playback(Players.open(it).player) }
 		GpuiHost.registerMethod("$PREFIX.set_speed") { Players.open(it).player.setPlaybackSpeed(it.getDouble("speed").toFloat()) }
+		// The process's first MediaCodecList reads the list of the phone's codecs.
+		GpuiHost.registerMethod("$PREFIX.decoders") { withContext(Dispatchers.Default) { decoders(it.getString("mime")) } }
 		GpuiView.registerNativeView("$PREFIX.player", Views)
 	}
 
@@ -68,6 +72,9 @@ class VideoPlugin : GpuiPlugin {
 			} else {
 				setMediaItem(item)
 			}
+			val audio = arguments.getJSONObject("audio")
+			setAudioAttributes(audioAttributes, audio.getBoolean("focus"))
+			setHandleAudioBecomingNoisy(audio.getBoolean("pause_when_noisy"))
 			repeatMode = if (arguments.getBoolean("looping")) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
 			playWhenReady = arguments.getBoolean("playing")
 			prepare()
@@ -204,7 +211,8 @@ class VideoPlugin : GpuiPlugin {
 		/**
 		 * Makes the builder of each player that the app opens. An app sets it before it opens a player, such as in
 		 * `Application.onCreate`, to give its players other renderers or a cache. The player is given its own track selector,
-		 * and loads an HLS stream with what [dataSourceFactory] makes, whatever the builder has.
+		 * loads an HLS stream with what [dataSourceFactory] makes, and takes the audio focus and pauses as its audio becomes
+		 * noisy as the crate's `Audio` says, whatever the builder has.
 		 */
 		@JvmStatic
 		var playerBuilder: (Context) -> ExoPlayer.Builder = { ExoPlayer.Builder(it) }

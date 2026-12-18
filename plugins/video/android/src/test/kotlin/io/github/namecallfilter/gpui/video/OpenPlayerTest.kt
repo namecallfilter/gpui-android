@@ -23,6 +23,7 @@ class OpenPlayerTest {
 			.put("uri", "https://example.com/video.mp4")
 			.put("looping", false)
 			.put("playing", false)
+			.put("audio", audio(focus = true, pauseWhenNoisy = true))
 
 		plugin.openPlayer(RuntimeEnvironment.getApplication(), arguments)
 
