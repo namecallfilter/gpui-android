@@ -3,6 +3,7 @@ package io.github.namecallfilter.gpui.webview
 import android.content.Context
 import android.content.MutableContextWrapper
 import android.graphics.Bitmap
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
@@ -23,22 +24,33 @@ import org.json.JSONObject
 /**
  * A page of the Rust crate's `WebPage::open`. Its WebView outlives the views that show it, so its context is that of the
  * Activity that shows it only while one does.
+ *
+ * Chromium gives a WebView the autofill of the Activity that it is made in, which it keeps until the WebView is destroyed,
+ * and none if it is made in no Activity, so the WebView is made in [opener], the Activity that shows the app if one does.
  */
 internal class WebPage(
-	private val application: Context,
+	opener: Context,
 	arguments: JSONObject,
 	events: SendChannel<JSONObject>,
 	val stream: Job,
 ) {
-	private val context = MutableContextWrapper(application)
+	private val application = opener.applicationContext
+	private val context = MutableContextWrapper(opener)
 	private val evaluations = SupervisorJob()
 
 	val web = WebView(context).apply {
+		importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES
+		isFocusable = true
+		isFocusableInTouchMode = true
 		webViewClient = Client(arguments, events)
 		settings.javaScriptEnabled = true
 		settings.domStorageEnabled = arguments.getBoolean("dom_storage")
 		if (!arguments.isNull("user_agent")) settings.userAgentString = arguments.getString("user_agent")
 		loadUrl(arguments.getString("url"))
+	}
+
+	init {
+		context.baseContext = application
 	}
 
 	/** Runs [script] and returns the JSON of its value, or throws once the page is closed, as the WebView then never answers. */

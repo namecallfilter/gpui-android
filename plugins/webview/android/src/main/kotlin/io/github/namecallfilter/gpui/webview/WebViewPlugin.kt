@@ -11,6 +11,7 @@ import io.github.namecallfilter.gpui.GpuiHost
 import io.github.namecallfilter.gpui.GpuiPlugin
 import io.github.namecallfilter.gpui.GpuiView
 import io.github.namecallfilter.gpui.NativeViewFactory
+import io.github.namecallfilter.gpui.NoActivityException
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -49,7 +50,13 @@ class WebViewPlugin : GpuiPlugin {
 	internal fun events(context: Context, arguments: JSONObject): Flow<JSONObject> = flow {
 		val id = arguments.getLong("page")
 		val events = Channel<JSONObject>(Channel.UNLIMITED)
-		WebPages.opened(id, WebPage(context, arguments, events, currentCoroutineContext().job))
+		val stream = currentCoroutineContext().job
+		val page = try {
+			GpuiHost.withActivity { WebPage(it, arguments, events, stream) }
+		} catch (_: NoActivityException) {
+			WebPage(context, arguments, events, stream)
+		}
+		WebPages.opened(id, page)
 		try {
 			for (event in events) emit(event)
 		} finally {
