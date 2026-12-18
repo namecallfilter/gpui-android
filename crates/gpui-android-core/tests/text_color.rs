@@ -224,7 +224,7 @@ fn a_text_input_follows_the_binding_of_the_element_around_it_unless_it_gives_its
 }
 
 #[test]
-fn an_svg_moves_its_color_only_as_its_own_transition_or_binding_says() {
+fn an_svg_moves_its_color_as_the_element_that_gives_it_its_color_says() {
 	let shown = shown(
 		|screen| {
 			div()
@@ -246,13 +246,20 @@ fn an_svg_moves_its_color_only_as_its_own_transition_or_binding_says() {
 							&screen.value,
 							Bound::text_color([(0., rgb(0xff_0000)), (1., rgb(0x00_00ff))]),
 						)
-						.child(svg().path("icons/icon.svg").text_color(rgb(0xff_0000))),
+						.child(svg().path("icons/icon.svg").text_color(rgb(0xff_0000)))
+						.child(svg().path("icons/icon.svg")),
+				)
+				.child(
+					div()
+						.text_color(rgb(0x00_00ff))
+						.transition(Animated::TextColor, spring())
+						.child(svg().path("icons/icon.svg")),
 				)
 				.into_any_element()
 		},
 		&[],
 	);
-	let svgs: Vec<Vec<&str>> = [2, 3, 5].map(|node| set_on(&shown[0], node)).into();
+	let svgs: Vec<Vec<&str>> = [2, 3, 5, 6, 8].map(|node| set_on(&shown[0], node)).into();
 	assert_eq!(svgs, [
 		vec![format!(
 			"[Set(TextColor(Rgba(0xff0000ff))), Set(SvgDocument({ICON:?}))] }}"
@@ -263,6 +270,15 @@ fn an_svg_moves_its_color_only_as_its_own_transition_or_binding_says() {
 		)],
 		vec![format!(
 			"[Set(TextColor(Rgba(0xff0000ff))), Set(SvgDocument({ICON:?}))] }}"
+		)],
+		vec![format!(
+			"[Bind(Binding {{ value: ValueId(0), mapping: Stops([(0.0, \
+			 TextColor(Rgba(0xff0000ff))), (1.0, TextColor(Rgba(0x0000ffff)))]) }}), \
+			 Set(SvgDocument({ICON:?}))] }}"
+		)],
+		vec![format!(
+			"[Set(TextColor(Rgba(0x0000ffff))), Set(SvgDocument({ICON:?})), \
+			 Set(Transitions([Transition {{ prop: TextColor, timing: {SPRING} }}]))] }}"
 		)],
 	]);
 }

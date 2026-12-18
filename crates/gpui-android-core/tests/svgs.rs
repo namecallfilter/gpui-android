@@ -1,4 +1,5 @@
-//! An SVG reaches the host as an SVG node with the text of its asset and the color it is shown in.
+//! An SVG reaches the host as an SVG node with the text of its asset and the color it is shown in,
+//! its own or the one that an element around it gives.
 
 mod batches;
 mod support;
@@ -7,7 +8,7 @@ use std::borrow::Cow;
 
 use gpui::android::{StyledExt, TestApp};
 use gpui::prelude::*;
-use gpui::{AnyElement, AssetSource, Result, SharedString, div, rgb, svg};
+use gpui::{AnyElement, AssetSource, Result, SharedString, div, px, rgb, svg};
 
 const STAR: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"/>"#;
 
@@ -95,11 +96,34 @@ fn an_svg_that_is_mirrored_where_the_window_is_tells_the_host_so() {
 }
 
 #[test]
-fn an_svg_with_no_text_color_of_its_own_or_no_asset_shows_nothing() {
-	let builds: [fn() -> AnyElement; 3] = [
+fn an_svg_with_no_text_color_of_its_own_takes_the_one_around_it() {
+	let shown = shown(
 		|| {
 			div()
 				.text_color(rgb(0xff_0000))
+				.child(svg().path("icons/star.svg"))
+				.child(svg().path("icons/star.svg").text_color(rgb(0x00_00ff)))
+				.into_any_element()
+		},
+		&[],
+	);
+	let svg = |node: u32, color: &str| {
+		format!(
+			"SetProps {{ node: NodeId({node}), props: [Set(TextColor(Rgba({color}))), \
+			 Set(SvgDocument({STAR:?}))] }}"
+		)
+	};
+	for wanted in [svg(1, "0xff0000ff"), svg(2, "0x0000ffff")] {
+		assert!(shown[0].contains(&wanted), "{wanted} is not in {shown:#?}");
+	}
+}
+
+#[test]
+fn an_svg_with_no_text_color_or_no_asset_shows_nothing() {
+	let builds: [fn() -> AnyElement; 3] = [
+		|| {
+			div()
+				.text_size(px(20.))
 				.child(svg().path("icons/star.svg"))
 				.into_any_element()
 		},

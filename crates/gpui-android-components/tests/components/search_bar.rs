@@ -1,17 +1,18 @@
 //! A docked search bar asks the app to expand it when its field gains focus, shows its results
 //! under the field while the app has it expanded, asks to collapse it on back, and takes focus
-//! from its field once the app collapses it.
+//! from its field once the app collapses it. An inline one is only its field, and an icon in either
+//! takes the color of its slot unless it has its own.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use gpui::android::{NodeId, TestApp, TextInputState};
 use gpui::prelude::*;
-use gpui::{Entity, div};
+use gpui::{Entity, div, rgb, svg};
 use gpui_android_components::SearchBar;
-use gpui_android_wire::Prop;
+use gpui_android_wire::{Prop, Rgba};
 
-use crate::support;
+use crate::support::{self, Icons};
 
 struct Shown {
 	app: TestApp,
@@ -118,4 +119,75 @@ fn a_collapsed_search_bar_does_not_handle_back() {
 			.any(|prop| matches!(prop, Prop::BackHandler(Some(_)))),
 		"back goes to what is under it"
 	);
+}
+
+#[test]
+fn an_inline_search_bar_never_expands_or_shows_its_children() {
+	let mut app = TestApp::new();
+	app.window_active(true);
+	let state: Entity<TextInputState> = app.update(|cx| cx.new(TextInputState::new));
+	support::open(&mut app, move || {
+		SearchBar::inline("search", &state)
+			.placeholder("Filter")
+			.child(div().child("Apple"))
+			.into_any_element()
+	});
+	let bytes = support::batch(&mut app);
+	let field = *support::props(&bytes)
+		.iter()
+		.find(|(_, props)| props.contains(&Prop::Hint("Filter")))
+		.expect("the field is shown")
+		.0;
+	assert!(sends(&bytes, &Prop::AccessibilityLabel("Search")));
+
+	assert!(!sends(&bytes, &Prop::Text("Apple")), "no results");
+	assert!(!sends(&bytes, &Prop::StateDescription("Suggestions below")));
+	assert!(
+		!support::props(&bytes)
+			.values()
+			.flatten()
+			.any(|prop| matches!(prop, Prop::BackHandler(Some(_)))),
+		"back goes to what is under it"
+	);
+
+	app.focus_changed(Some(field));
+	assert!(
+		app.take_batches().is_empty(),
+		"focus on the field changes nothing"
+	);
+}
+
+#[test]
+fn an_svg_icon_takes_the_color_of_its_slot_unless_it_has_its_own() {
+	let mut app = TestApp::with_assets(Icons);
+	let state: Entity<TextInputState> = app.update(|cx| cx.new(TextInputState::new));
+	support::open(&mut app, move || {
+		SearchBar::inline("search", &state)
+			.leading_icon(svg().path("add.svg").size_6())
+			.trailing_icon(svg().path("add.svg").size_6().text_color(rgb(0xff_0000)))
+			.into_any_element()
+	});
+	let bytes = support::batch(&mut app);
+	let icons: Vec<Prop<'_>> = support::props(&bytes)
+		.into_values()
+		.filter(|props| {
+			props
+				.iter()
+				.any(|prop| matches!(prop, Prop::SvgDocument(_)))
+		})
+		.filter_map(|props| {
+			props
+				.into_iter()
+				.find(|prop| matches!(prop, Prop::TextColor(_)))
+		})
+		.collect();
+	// The leading icon in `onSurface`, and the trailing one in its own red rather than its slot's
+	// `onSurfaceVariant`.
+	assert_eq!(icons.len(), 2, "{icons:#?}");
+	for color in [Rgba(0x1d1b_20ff), Rgba(0xff00_00ff)] {
+		assert!(
+			icons.contains(&Prop::TextColor(color)),
+			"{color:?} in {icons:#?}"
+		);
+	}
 }

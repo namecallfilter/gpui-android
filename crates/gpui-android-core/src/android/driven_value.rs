@@ -1008,11 +1008,6 @@ pub(crate) struct NodeBinding {
 }
 
 impl ElementBinding {
-	/// Whether this binds the color that the element's text style gives.
-	pub(crate) fn binds_text_color(&self) -> bool {
-		self.bound.prop == BoundProp::TextColor
-	}
-
 	/// The binding of a canvas's drawing to `value`, and to `across` if it follows two values,
 	/// which move it through `drawings`.
 	pub(crate) fn drawings(

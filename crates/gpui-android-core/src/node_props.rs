@@ -921,11 +921,9 @@ impl NodeProps {
 
 	/// These props for an SVG node that renders `document` in `color`, or in the color that a
 	/// binding gives it.
-	pub(crate) fn with_svg(mut self, document: SharedString, color: Option<Hsla>) -> Self {
+	pub(crate) fn with_svg(mut self, document: SharedString, color: Hsla) -> Self {
 		self.svg = document;
-		if let Some(color) = color {
-			self.text.color = rgba(color);
-		}
+		self.text.color = rgba(color);
 		self
 	}
 
