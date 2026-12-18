@@ -2717,6 +2717,18 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			(view as? ListView)?.refresh?.refreshing(value)
 		}
 
+		override fun listRefreshOffset(value: Float) {
+			(view as? ListView)?.refresh?.offset(value)
+		}
+
+		override fun listRefreshColor(rgba: Int?) {
+			(view as? ListView)?.refresh?.color(rgba?.let { argb(it) })
+		}
+
+		override fun listRefreshContainerColor(rgba: Int?) {
+			(view as? ListView)?.refresh?.containerColor(rgba?.let { argb(it) })
+		}
+
 		override fun listStickyHeaders(value: IntArray) {
 			(view as? ListView)?.stick(value)
 		}

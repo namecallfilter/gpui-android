@@ -1,13 +1,13 @@
 use gpui_android_wire as wire;
 
 use crate::element::seal::Sealed;
-use crate::{App, ListOffset, Pixels, ScrollStrategy, Window};
+use crate::{App, Hsla, ListOffset, Pixels, ScrollStrategy, Window};
 
 /// What this engine adds to [`list`](crate::list) and [`uniform_list`](crate::uniform_list): which
 /// way the list lays its items out, in how many lanes, how long a blank is that the list shows for
-/// an item whose views have yet to come, whether the user can pull it to refresh it, which items
-/// head its sections, whether it is a pager, whether it animates its items, and whether the user
-/// can drag them to reorder it.
+/// an item whose views have yet to come, whether the user can pull it to refresh it and where and
+/// in which colors it shows that it refreshes, which items head its sections, whether it is a
+/// pager, whether it animates its items, and whether the user can drag them to reorder it.
 pub trait ListElement: Sealed {
 	/// Have the list show a blank `height` tall, or `height` wide if the list is
 	/// [horizontal](Self::horizontal), for each item whose views have yet to come, until it has
@@ -72,6 +72,24 @@ pub trait ListElement: Sealed {
 	/// When the list is rendered, panics if it is refreshing and [horizontal](Self::horizontal).
 	#[must_use]
 	fn refreshing(self, refreshing: bool) -> Self;
+
+	/// Have the indicator that the list [refreshes](Self::on_refresh) come down from `offset`
+	/// below the top of the list as it is pulled, rather than from its top, and rest that much
+	/// lower while the list refreshes, as it would below a header that floats over the list. The
+	/// indicator is not drawn above that. The default is zero.
+	#[must_use]
+	fn refresh_offset(self, offset: Pixels) -> Self;
+
+	/// Have the indicator that the list [refreshes](Self::on_refresh) draw its arrow and its
+	/// spinner in `color`. The default is black, or near white while the system's theme is dark.
+	#[must_use]
+	fn refresh_color(self, color: impl Into<Hsla>) -> Self;
+
+	/// Have the indicator that the list [refreshes](Self::on_refresh) draw the circle that its
+	/// arrow and its spinner are on in `color`. The default is near white, or a dark gray while the
+	/// system's theme is dark.
+	#[must_use]
+	fn refresh_container_color(self, color: impl Into<Hsla>) -> Self;
 
 	/// Have the items `items`, which are in ascending order, head the sections of the list, which
 	/// each run up to the next. The header of the section that the first item in sight is in
@@ -206,8 +224,8 @@ pub struct ReorderEvent {
 	pub to: usize,
 }
 
-/// How a list lays its items out, whether it shows that it refreshes, which items head its
-/// sections, whether it is a pager and whether it animates its items, as its [`ListElement`]
+/// How a list lays its items out, whether, where and in which colors it shows that it refreshes,
+/// which items head its sections, whether it is a pager and whether it animates its items, as its [`ListElement`]
 /// methods set it.
 #[derive(Debug, Clone)]
 #[expect(
@@ -222,6 +240,9 @@ pub(crate) struct ListLayout {
 	pub(crate) lanes: u16,
 	pub(crate) staggered: bool,
 	pub(crate) refreshing: bool,
+	pub(crate) refresh_offset: Pixels,
+	pub(crate) refresh_color: Option<Hsla>,
+	pub(crate) refresh_container_color: Option<Hsla>,
 	pub(crate) sticky_headers: wire::RowIndicesBuf,
 	pub(crate) paged: bool,
 	pub(crate) animated: bool,
@@ -268,6 +289,9 @@ impl Default for ListLayout {
 			lanes: 1,
 			staggered: false,
 			refreshing: false,
+			refresh_offset: Pixels::ZERO,
+			refresh_color: None,
+			refresh_container_color: None,
 			sticky_headers: wire::RowIndicesBuf::default(),
 			paged: false,
 			animated: false,

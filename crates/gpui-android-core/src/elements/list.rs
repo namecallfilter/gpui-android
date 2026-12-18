@@ -22,8 +22,8 @@ use crate::element::{
 };
 use crate::listeners::ElementListener;
 use crate::{
-	AnyElement, App, Element, ElementId, Entity, Interactivity, Pixels, StyleRefinement, Styled,
-	Window,
+	AnyElement, App, Element, ElementId, Entity, Hsla, Interactivity, Pixels, StyleRefinement,
+	Styled, Window,
 };
 
 /// Construct a new list element.
@@ -110,6 +110,21 @@ impl ListElement for List {
 
 	fn refreshing(mut self, refreshing: bool) -> Self {
 		self.layout.refreshing = refreshing;
+		self
+	}
+
+	fn refresh_offset(mut self, offset: Pixels) -> Self {
+		self.layout.refresh_offset = offset;
+		self
+	}
+
+	fn refresh_color(mut self, color: impl Into<Hsla>) -> Self {
+		self.layout.refresh_color = Some(color.into());
+		self
+	}
+
+	fn refresh_container_color(mut self, color: impl Into<Hsla>) -> Self {
+		self.layout.refresh_container_color = Some(color.into());
 		self
 	}
 

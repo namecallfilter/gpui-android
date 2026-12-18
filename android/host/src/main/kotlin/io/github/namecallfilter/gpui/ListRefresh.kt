@@ -1,7 +1,9 @@
 package io.github.namecallfilter.gpui
 
 import android.animation.ValueAnimator
+import android.content.res.Configuration
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.drawable.Drawable
 import android.os.SystemClock
@@ -38,6 +40,9 @@ internal class ListRefresh(private val list: RecyclerView, private val report: (
 	private val density = list.resources.displayMetrics.density
 	private val rest = 64 * density
 	private val diameter = 40 * density
+	private var offset = 0f
+	private var givenColor: Int? = null
+	private var givenContainerColor: Int? = null
 	private var pulled = 0f
 	private var travel = 0f
 	private var settling: ValueAnimator? = null
@@ -61,7 +66,6 @@ internal class ListRefresh(private val list: RecyclerView, private val report: (
 	}
 
 	private val circle = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-		color = 0xFFFAFAFA.toInt()
 		setShadowLayer(3.5f * density, 0f, 1.75f * density, 0x1E000000)
 	}
 
@@ -136,6 +140,21 @@ internal class ListRefresh(private val list: RecyclerView, private val report: (
 		show()
 	}
 
+	fun offset(dp: Float) {
+		offset = dp * density
+		list.invalidate()
+	}
+
+	fun color(argb: Int?) {
+		givenColor = argb
+		list.invalidate()
+	}
+
+	fun containerColor(argb: Int?) {
+		givenContainerColor = argb
+		list.invalidate()
+	}
+
 	private fun show() {
 		if (state.shown) {
 			if (!spinner.isRunning) {
@@ -164,11 +183,31 @@ internal class ListRefresh(private val list: RecyclerView, private val report: (
 
 	fun draw(canvas: Canvas) {
 		if (travel <= 0f) return
+		// GpuiActivity handles uiMode changes itself, so the theme can turn dark under a list that stays.
+		val dark = list.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+		circle.color = givenContainerColor ?: if (dark) DARK_CONTAINER else LIGHT_CONTAINER
+		val color = givenColor ?: if (dark) DARK_COLOR else LIGHT_COLOR
+		if (spinner.colorSchemeColors.singleOrNull() != color) {
+			spinner.setColorSchemeColors(color)
+			// CircularProgressDrawable paints its colors at its own alpha, not theirs.
+			spinner.alpha = Color.alpha(color)
+		}
 		val radius = diameter / 2
 		val x = list.width / 2f
-		val y = travel - radius
+		val y = offset + travel - radius
+		val saved = canvas.save()
+		canvas.clipRect(0f, offset, list.width.toFloat(), list.height.toFloat())
 		canvas.drawCircle(x, y, radius, circle)
 		spinner.setBounds((x - radius).toInt(), (y - radius).toInt(), (x + radius).toInt(), (y + radius).toInt())
 		spinner.draw(canvas)
+		canvas.restoreToCount(saved)
+	}
+
+	private companion object {
+		// SwipeRefreshLayout's circle and CircularProgressDrawable's arrow and spinner.
+		const val LIGHT_CONTAINER = 0xFFFAFAFA.toInt()
+		const val LIGHT_COLOR = 0xFF000000.toInt()
+		const val DARK_CONTAINER = 0xFF2D2D2D.toInt()
+		const val DARK_COLOR = 0xFFFAFAFA.toInt()
 	}
 }

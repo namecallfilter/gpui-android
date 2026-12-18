@@ -606,6 +606,18 @@ props! {
 	/// again whenever that changes, as the node or a node it is in is laid out, scrolled or
 	/// translated.
 	ReportsLayoutInWindow = 627 => bool = false,
+	/// How far below the top of a list, in dp, the indicator that it refreshes comes down from as
+	/// the list is pulled, and so how much lower it rests while the list refreshes. The indicator
+	/// is not drawn above that. Only a vertical list reads it.
+	ListRefreshOffset = 628 => f32 = 0.,
+	/// The color of the arrow and the spinner of the indicator that a list refreshes. None is the
+	/// host's, which suits whether the system's theme is light or dark. Only a vertical list reads
+	/// it.
+	ListRefreshColor = 629 => Option<Rgba> = None,
+	/// The color of the circle that the indicator that a list refreshes draws its arrow and its
+	/// spinner on. None is the host's, which suits whether the system's theme is light or dark.
+	/// Only a vertical list reads it.
+	ListRefreshContainerColor = 630 => Option<Rgba> = None,
 }
 
 pub(crate) const END: u16 = 0;

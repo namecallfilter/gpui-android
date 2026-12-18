@@ -287,6 +287,33 @@ fn the_list_axis_lanes_staggered_refresh_paged_animated_and_reorderable_props_ha
 }
 
 #[test]
+fn the_list_refresh_offset_and_colors_have_the_pinned_bytes() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(
+		NodeId(3),
+		[
+			Prop::ListRefreshOffset(48.),
+			Prop::ListRefreshColor(Some(Rgba(0x1122_33ff))),
+			Prop::ListRefreshContainerColor(None),
+		]
+		.map(PropChange::Set),
+	);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		0x74, 2, 0, 0, 0x40, 0x42,           // ListRefreshOffset = 48
+		0x75, 2, 1, 0xff, 0x33, 0x22, 0x11,  // ListRefreshColor = Some(0x112233ff)
+		0x76, 2, 0,                          // ListRefreshContainerColor = None
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(ListRefreshOffset(48.0)), \
+		 Set(ListRefreshColor(Some(Rgba(0x112233ff)))), Set(ListRefreshContainerColor(None))] }"
+	]);
+}
+
+#[test]
 fn the_sticky_headers_prop_is_its_code_the_number_of_rows_and_each_row() {
 	let mut headers = RowIndicesBuf::default();
 	for row in [0, 0x0102] {

@@ -12,7 +12,8 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Entity, ListAlignment, ListOffset, ListState, Window, WindowOptions, div, list, px, size,
+	App, Entity, ListAlignment, ListOffset, ListState, Pixels, Window, WindowOptions, div, list,
+	px, rgb, size,
 };
 
 /// The list of every [`Log`].
@@ -628,6 +629,67 @@ fn a_list_with_a_refresh_listener_can_be_pulled_and_shows_while_it_refreshes() {
 	});
 	assert_eq!(batches(&mut app), [[
 		"SetProps { node: NodeId(1), props: [Set(ListRefreshing(true))] }"
+	]]);
+}
+
+/// How much lower than its top an [`Indicated`] list shows that it refreshes.
+const OFFSET: Pixels = px(56.);
+/// The color of the arrow and the spinner of an [`Indicated`] list.
+const COLOR: u32 = 0x58_65f2;
+/// The color of the circle of an [`Indicated`] list.
+const CONTAINER_COLOR: u32 = 0x2b_2d31;
+
+/// Shows a list of one item, node 1, which shows that it refreshes [`OFFSET`] lower and in
+/// [`COLOR`] on [`CONTAINER_COLOR`] while `indicated`.
+struct Indicated {
+	state: ListState,
+	indicated: bool,
+}
+
+impl Render for Indicated {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		let item = |item, _: &mut Window, _: &mut App| format!("item {item}").into_any_element();
+		let list = list(self.state.clone(), item).when(self.indicated, |list| {
+			list.refresh_offset(OFFSET)
+				.refresh_color(rgb(COLOR))
+				.refresh_container_color(rgb(CONTAINER_COLOR))
+		});
+		div().child(list)
+	}
+}
+
+#[test]
+fn a_list_tells_the_host_where_and_in_which_colors_it_shows_that_it_refreshes_until_it_does_not() {
+	let mut app = TestApp::new();
+	let view = app.update(|cx| {
+		let view = cx.new(|_| Indicated {
+			state: ListState::new(1, ListAlignment::Top, px(0.)),
+			indicated: false,
+		});
+		let root = view.clone();
+		cx.open_window(WindowOptions::default(), |_, _| root)
+			.expect("the app has no window yet");
+		view
+	});
+	app.take_batches();
+	let mut indicate = |indicated| {
+		app.update(|cx| {
+			view.update(cx, |view, cx| {
+				view.indicated = indicated;
+				cx.notify();
+			});
+		});
+		batches(&mut app)
+	};
+
+	assert_eq!(indicate(true), [[
+		"SetProps { node: NodeId(1), props: [Set(ListRefreshOffset(56.0)), \
+		 Set(ListRefreshColor(Some(Rgba(0x5865f2ff)))), \
+		 Set(ListRefreshContainerColor(Some(Rgba(0x2b2d31ff))))] }"
+	]]);
+	assert_eq!(indicate(false), [[
+		"SetProps { node: NodeId(1), props: [Reset(ListRefreshOffset), Reset(ListRefreshColor), \
+		 Reset(ListRefreshContainerColor)] }"
 	]]);
 }
 
