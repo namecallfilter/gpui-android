@@ -1,4 +1,4 @@
-// Adapted from Compose Material 3 1.5.0, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Menu.kt`, `compose/material3/material3/src/androidMain/kotlin/androidx/compose/material3/AndroidMenu.android.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/MenuDefaults.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/MenuTokens.kt` and `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ListTokens.kt`.
+// Adapted from Compose Material 3 1.5.0, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Menu.kt`, `compose/material3/material3/src/androidMain/kotlin/androidx/compose/material3/AndroidMenu.android.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/MenuDefaults.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/MenuTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/StandardMenuTokens.kt` and `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ListTokens.kt`.
 //
 // Copyright 2021 The Android Open Source Project
 //
@@ -24,12 +24,12 @@ use std::rc::Rc;
 pub use exposed::ExposedDropdownMenu;
 use gpui::android::{
 	AccessibleElement, AnchorAlign, AnchorSide, Animated, BackHandlingElement, Overlay,
-	RippleElement, StyledExt, TransitionElement, WindowExt, overlay,
+	RippleElement, Role, StyledExt, TransitionElement, WindowExt, overlay,
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, ClickEvent, ElementId, Hsla, Pixels, ReadGlobal, SharedString, Svg, Window,
-	div, px,
+	AnyElement, App, ClickEvent, ElementId, Hsla, Pixels, ReadGlobal, Rgba, SharedString, Svg,
+	Window, div, px,
 };
 
 use crate::dialog::DismissHandler;
@@ -62,8 +62,9 @@ const DISABLED_CONTENT_OPACITY: f32 = 0.38;
 /// taller than the window's safe area above the keyboard.
 ///
 /// The menu changes its position depending on the available space, always trying to be fully
-/// visible. First it tries to line its start up with the start of its anchor, then its end with
-/// the end of its anchor, and then to go against the edge of the window. Vertically, it tries to
+/// visible. First it tries to line its start up with the start of its anchor, or its end with the
+/// end of its anchor if it is [aligned](Self::align) so, then the other way, and then to go
+/// against the edge of the window. Vertically, it tries to
 /// put its top against the bottom of its anchor, then its bottom against the top of its anchor,
 /// then its middle on the top of its anchor, and then to go against the edge of the window, 48 dp
 /// inside the window's safe area and above the keyboard.
@@ -79,6 +80,7 @@ const DISABLED_CONTENT_OPACITY: f32 = 0.38;
 pub struct DropdownMenu {
 	id: ElementId,
 	on_dismiss_request: DismissHandler,
+	align: AnchorAlign,
 	children: Vec<AnyElement>,
 }
 
@@ -86,6 +88,7 @@ impl fmt::Debug for DropdownMenu {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		f.debug_struct("DropdownMenu")
 			.field("id", &self.id)
+			.field("align", &self.align)
 			.finish_non_exhaustive()
 	}
 }
@@ -101,8 +104,16 @@ impl DropdownMenu {
 		Self {
 			id: id.into(),
 			on_dismiss_request: Rc::new(on_dismiss_request),
+			align: AnchorAlign::Start,
 			children: Vec::new(),
 		}
+	}
+
+	/// How the menu lines up with its anchor below or above it: by their starts, the default,
+	/// their middles or their ends, such as under a trigger at the end of a bar.
+	pub fn align(mut self, align: AnchorAlign) -> Self {
+		self.align = align;
+		self
 	}
 }
 
@@ -116,7 +127,7 @@ impl RenderOnce for DropdownMenu {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let on_click_outside = Rc::clone(&self.on_dismiss_request);
 		let on_back = self.on_dismiss_request;
-		surface(self.id, None, self.children, window, cx)
+		surface(self.id, self.align, None, self.children, window, cx)
 			.modal()
 			.on_click_outside(move |_, window, cx| {
 				on_click_outside(&DismissRequest::ClickOutside, window, cx);
@@ -125,11 +136,13 @@ impl RenderOnce for DropdownMenu {
 	}
 }
 
-/// The overlay of a menu of `children`, placed against the element it is declared in, and its
-/// surface, as wide as the widest child, or `width` wide if that is given, with the children in a
-/// column that scrolls, whose `id` keeps where it is scrolled to while it is shown.
+/// The overlay of a menu of `children`, placed against the element it is declared in and lined
+/// up with it by `align`, and its surface, as wide as the widest child, or `width` wide if that is
+/// given, with the children in a column that scrolls, whose `id` keeps where it is scrolled to
+/// while it is shown.
 fn surface(
-	id: ElementId, width: Option<Pixels>, children: Vec<AnyElement>, window: &Window, cx: &App,
+	id: ElementId, align: AnchorAlign, width: Option<Pixels>, children: Vec<AnyElement>,
+	window: &Window, cx: &App,
 ) -> Overlay {
 	let theme = Theme::global(cx);
 	let scheme = theme.colors.scheme(window);
@@ -140,7 +153,7 @@ fn surface(
 		- safe_area.top
 		- safe_area.bottom.max(window.keyboard_inset());
 	overlay()
-		.anchor(AnchorSide::Bottom, AnchorAlign::Start)
+		.anchor(AnchorSide::Bottom, align)
 		.edge_margin(px(0.), px(VERTICAL_MARGIN))
 		.flex()
 		.flex_col()
@@ -179,7 +192,8 @@ fn surface(
 /// icons, which the item sizes and colors. It is at least 112 and at most 280 dp wide, and at
 /// least 48 dp tall, and stretches across the menu. Its text wraps where it is too long for that.
 /// It is pressed with a ripple, and accessibility services read its text and offer to click it,
-/// once it is given [`on_click`](Self::on_click).
+/// once it is given [`on_click`](Self::on_click). An item given [`selected`](Self::selected) is
+/// one of a choice, as a sort order is.
 #[derive(IntoElement)]
 #[must_use]
 pub struct DropdownMenuItem {
@@ -189,6 +203,7 @@ pub struct DropdownMenuItem {
 	trailing_icon: Option<Svg>,
 	on_click: Option<ClickHandler>,
 	disabled: bool,
+	selected: Option<bool>,
 	stretches: bool,
 }
 
@@ -202,6 +217,7 @@ impl fmt::Debug for DropdownMenuItem {
 			.field("leading_icon", &self.leading_icon)
 			.field("trailing_icon", &self.trailing_icon)
 			.field("disabled", &self.disabled)
+			.field("selected", &self.selected)
 			.finish_non_exhaustive()
 	}
 }
@@ -217,6 +233,7 @@ impl DropdownMenuItem {
 			trailing_icon: None,
 			on_click: None,
 			disabled: false,
+			selected: None,
 			stretches: false,
 		}
 	}
@@ -248,6 +265,15 @@ impl DropdownMenuItem {
 		self
 	}
 
+	/// Whether this item is the one chosen of the menu's items given this. A selected item is on
+	/// the theme's tertiary container color, its text and icons in the color on that, and
+	/// accessibility services are told that each item given this is a radio button, selected or
+	/// not, as Compose's selectable item is.
+	pub fn selected(mut self, selected: bool) -> Self {
+		self.selected = Some(selected);
+		self
+	}
+
 	/// The item stretched across a menu wider than its greatest width, as Compose's item fills an
 	/// exposed dropdown menu as wide as its field.
 	fn stretched(mut self) -> Self {
@@ -260,11 +286,21 @@ impl RenderOnce for DropdownMenuItem {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let theme = Theme::global(cx);
 		let scheme = theme.colors.scheme(window);
-		let (text_color, icon_color) = if self.disabled {
-			let content = Hsla::from(scheme.on_surface).alpha(DISABLED_CONTENT_OPACITY);
-			(content, content)
+		let (container, content, icon_content) = if self.selected == Some(true) {
+			let content = scheme.on_tertiary_container;
+			(Some(scheme.tertiary_container), content, content)
 		} else {
-			(scheme.on_surface.into(), scheme.on_surface_variant.into())
+			(None, scheme.on_surface, scheme.on_surface_variant)
+		};
+		let (container, text_color, icon_color) = if self.disabled {
+			let dim = |color: Rgba| Hsla::from(color).alpha(DISABLED_CONTENT_OPACITY);
+			(container.map(dim), dim(content), dim(content))
+		} else {
+			(
+				container.map(Hsla::from),
+				content.into(),
+				icon_content.into(),
+			)
 		};
 		let icon = |icon: Svg| icon.flex_none().size(px(ICON_SIZE)).text_color(icon_color);
 		let leading = self.leading_icon.is_some();
@@ -278,11 +314,18 @@ impl RenderOnce for DropdownMenuItem {
 			.min_h(px(ITEM_MIN_HEIGHT))
 			.px(px(ITEM_PADDING))
 			.type_style(theme.typography.label_large)
-			.accessibility(|a| a.disabled(self.disabled))
+			.when_some(container, Styled::bg)
+			.accessibility(|a| {
+				let a = a.disabled(self.disabled);
+				match self.selected {
+					Some(selected) => a.role(Role::RadioButton).selected(selected),
+					None => a,
+				}
+			})
 			.when_some(
 				self.on_click.filter(|_| !self.disabled),
 				|item, on_click| {
-					item.ripple(state::ripple(scheme.on_surface.into()))
+					item.ripple(state::ripple(content.into()))
 						.on_click(on_click)
 				},
 			)
