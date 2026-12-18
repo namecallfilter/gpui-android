@@ -7,7 +7,6 @@ version = "0.5.0"
 edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/namecallfilter/gpui-android"
-readme = "README.md"
 keywords = ["gpui", "android", "ui", "gui", "mobile"]
 categories = ["gui", "os::android-apis"]
 
