@@ -1,17 +1,20 @@
 //! Tabs show the navigator of the selected tab and keep the others mounted, invisible. They take
 //! back that nothing in the selected tab takes, which selects the first tab, while another tab is
-//! selected, and a deep link selects the tab whose stack starts with the bottom of the link's
-//! stack. Lazy tabs make each tab other than the first only once something reaches it.
+//! selected, and whose predictive gesture moves the selected tab out over the first as a
+//! navigator's moves its top screen out. A deep link selects the tab whose stack starts with the
+//! bottom of the link's stack. Lazy tabs make each tab other than the first only once something
+//! reaches it.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use gpui::android::{BackHandlingElement, NodeId, TestApp};
+use gpui::android::{BackHandlingElement, NodeId, TestApp, ValueId};
 use gpui::prelude::*;
 use gpui::{AnyView, Entity, Window, WindowOptions, div};
 use gpui_android_components::{Navigator, Route, TabNavigator};
 
+use crate::navigator::{FADE, SCALE_X, SCALE_Y, SETTLE, bind};
 use crate::support;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -55,6 +58,8 @@ type Tabs = TabNavigator<Page>;
 struct Opened {
 	tabs: Entity<Tabs>,
 	back: NodeId,
+	/// The value that back moves, which says how far the selected tab is moved out.
+	dismissed: ValueId,
 	inbox: NodeId,
 	contacts: NodeId,
 	notes: NodeId,
@@ -119,9 +124,15 @@ fn open_making(
 	let [back, inbox, contacts, notes] = mounted[..] else {
 		panic!("the back handler and three tabs are mounted: {ops:#?}");
 	};
+	let dismissed: u32 = props_of(&ops, back)
+		.split("Set(BackValue(Some(ValueId(")
+		.nth(1)
+		.and_then(|id| id.split(')').next()?.parse().ok())
+		.unwrap_or_else(|| panic!("the back handler has a back value: {ops:#?}"));
 	Opened {
 		tabs,
 		back,
+		dismissed: ValueId(dismissed),
 		inbox,
 		contacts,
 		notes,
@@ -195,6 +206,12 @@ fn shows(ops: &[String], text: &str) -> bool {
 		.any(|op| op.contains(&format!("Set(Text({text:?}))")))
 }
 
+/// Whether `ops` hide the first tab, `inbox`, as they do while another is selected: but while back
+/// moves the selected tab out, which `dismissed` says how far it has.
+fn shows_only_under_back(ops: &[String], inbox: NodeId, dismissed: ValueId) -> bool {
+	props_of(ops, inbox).contains(&bind(dismissed, "HiddenAt(0.0)"))
+}
+
 #[test]
 fn the_first_tab_is_shown_and_the_others_are_mounted_invisible() {
 	let mut app = TestApp::new();
@@ -223,39 +240,115 @@ fn selecting_a_tab_shows_it_and_hides_the_one_shown_without_unmounting_either() 
 	let mut app = TestApp::new();
 	let Opened {
 		tabs,
+		dismissed,
 		inbox,
 		contacts,
+		notes,
 		..
 	} = open(&mut app);
-	let ops = change(&mut app, &tabs, |tabs, cx| tabs.select(1, cx));
+	let mut ops = change(&mut app, &tabs, |tabs, cx| tabs.select(1, cx));
 	assert_eq!(app.update(|cx| tabs.read(cx).selected()), 1);
-	assert!(
-		props_of(&ops, inbox).contains("Set(Hidden(true))"),
-		"{ops:#?}"
-	);
+	assert!(shows_only_under_back(&ops, inbox, dismissed), "{ops:#?}");
 	assert!(
 		props_of(&ops, contacts).contains("Reset(Hidden)"),
 		"{ops:#?}"
 	);
+
+	ops.extend(change(&mut app, &tabs, |tabs, cx| tabs.select(2, cx)));
+	assert!(
+		props_of(&ops, contacts).contains("Set(Hidden(true))"),
+		"{ops:#?}"
+	);
+	assert!(props_of(&ops, notes).contains("Reset(Hidden)"), "{ops:#?}");
 	assert!(!ops.iter().any(|op| op.starts_with("Delete")), "{ops:#?}");
 }
 
 #[test]
-fn back_at_the_root_of_another_tab_than_the_first_selects_the_first() {
+fn back_moves_another_tab_than_the_first_out_over_the_first_as_a_navigator_moves_a_screen() {
 	let mut app = TestApp::new();
 	let Opened {
 		tabs,
 		back,
+		dismissed,
+		inbox,
+		notes,
+		ops: opened,
+		..
+	} = open(&mut app);
+	let mut ops = opened.clone();
+	ops.extend(change(&mut app, &tabs, |tabs, cx| tabs.select(2, cx)));
+	assert!(props_of(&ops, back).contains("Reset(Hidden)"), "{ops:#?}");
+	let moved = props_of(&ops, notes);
+	for mapping in [FADE, SCALE_X, SCALE_Y] {
+		assert!(moved.contains(&bind(dismissed, mapping)), "{moved}");
+	}
+	assert!(shows_only_under_back(&ops, inbox, dismissed), "{ops:#?}");
+	assert!(
+		!props_of(&ops, inbox).contains("Stops"),
+		"the first tab stays where it is under the tab that back moves: {ops:#?}"
+	);
+	assert!(
+		opened.contains(&format!(
+			"CreateValue {{ value: {dismissed:?}, number: 0.0, {SETTLE}"
+		)),
+		"{opened:#?}"
+	);
+}
+
+#[test]
+fn back_at_the_root_of_another_tab_than_the_first_selects_the_first() {
+	for gesture in [false, true] {
+		let mut app = TestApp::new();
+		let Opened {
+			tabs,
+			back,
+			inbox,
+			notes,
+			..
+		} = open(&mut app);
+		let ops = change(&mut app, &tabs, |tabs, cx| tabs.select(2, cx));
+		assert!(props_of(&ops, back).contains("Reset(Hidden)"), "{ops:#?}");
+
+		app.back(back, gesture);
+		let ops = support::ops(&mut app);
+		assert_eq!(app.update(|cx| tabs.read(cx).selected()), 0);
+		assert!(props_of(&ops, inbox).contains("Reset(Hidden)"), "{ops:#?}");
+		assert!(
+			props_of(&ops, notes).contains("Set(Hidden(true))"),
+			"{ops:#?}"
+		);
+		assert!(
+			props_of(&ops, back).contains("Set(Hidden(true))"),
+			"back at the first tab is left to the system: {ops:#?}"
+		);
+		assert!(
+			!ops.iter().any(|op| op.contains("Value {")),
+			"a back that settled no value leaves it alone: {ops:#?}"
+		);
+	}
+}
+
+#[test]
+fn a_completed_back_gesture_selects_the_first_tab_and_puts_the_tab_it_moved_out_back_unseen() {
+	let mut app = TestApp::new();
+	let Opened {
+		tabs,
+		back,
+		dismissed,
 		inbox,
 		notes,
 		..
 	} = open(&mut app);
-	let ops = change(&mut app, &tabs, |tabs, cx| tabs.select(2, cx));
-	assert!(props_of(&ops, back).contains("Reset(Hidden)"), "{ops:#?}");
+	change(&mut app, &tabs, |tabs, cx| tabs.select(2, cx));
 
-	app.back(back, false);
+	app.value_changed(dismissed, 1.);
+	app.settled_back(back);
 	let ops = support::ops(&mut app);
 	assert_eq!(app.update(|cx| tabs.read(cx).selected()), 0);
+	assert!(
+		ops.contains(&format!("SetValue {{ value: {dismissed:?}, number: 0.0 }}")),
+		"{ops:#?}"
+	);
 	assert!(props_of(&ops, inbox).contains("Reset(Hidden)"), "{ops:#?}");
 	assert!(
 		props_of(&ops, notes).contains("Set(Hidden(true))"),
@@ -263,8 +356,22 @@ fn back_at_the_root_of_another_tab_than_the_first_selects_the_first() {
 	);
 	assert!(
 		props_of(&ops, back).contains("Set(Hidden(true))"),
-		"{ops:#?}"
+		"back at the first tab is left to the system: {ops:#?}"
 	);
+}
+
+#[test]
+fn a_cancelled_back_gesture_leaves_the_tab_selected() {
+	let mut app = TestApp::new();
+	let Opened {
+		tabs, dismissed, ..
+	} = open(&mut app);
+	change(&mut app, &tabs, |tabs, cx| tabs.select(2, cx));
+
+	app.value_changed(dismissed, 0.4);
+	app.value_changed(dismissed, 0.);
+	assert_eq!(support::ops(&mut app), Vec::<String>::new());
+	assert_eq!(app.update(|cx| tabs.read(cx).selected()), 2);
 }
 
 #[test]
@@ -335,6 +442,7 @@ fn a_deep_link_selects_the_tab_whose_stack_starts_with_the_bottom_of_its_stack_a
 	let mut app = TestApp::new();
 	let Opened {
 		tabs,
+		dismissed,
 		inbox,
 		contacts,
 		..
@@ -354,10 +462,7 @@ fn a_deep_link_selects_the_tab_whose_stack_starts_with_the_bottom_of_its_stack_a
 		props_of(&ops, contacts).contains("Reset(Hidden)"),
 		"{ops:#?}"
 	);
-	assert!(
-		props_of(&ops, inbox).contains("Set(Hidden(true))"),
-		"{ops:#?}"
-	);
+	assert!(shows_only_under_back(&ops, inbox, dismissed), "{ops:#?}");
 	assert_eq!(routes(&mut app, &tabs, 0), [Page::Inbox]);
 }
 

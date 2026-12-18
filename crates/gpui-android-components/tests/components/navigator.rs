@@ -34,14 +34,17 @@ struct Shown {
 	value: ValueId,
 }
 
-const FADE: &str = "Stops([(-1.0, Opacity(0.0)), (0.0, Opacity(1.0)), (1.0, Opacity(0.0))])";
-const SCALE_X: &str = "Stops([(-1.0, ScaleX(0.7)), (0.0, ScaleX(1.0)), (1.0, ScaleX(0.7))])";
-const SCALE_Y: &str = "Stops([(-1.0, ScaleY(0.7)), (0.0, ScaleY(1.0)), (1.0, ScaleY(0.7))])";
+pub(super) const FADE: &str =
+	"Stops([(-1.0, Opacity(0.0)), (0.0, Opacity(1.0)), (1.0, Opacity(0.0))])";
+pub(super) const SCALE_X: &str =
+	"Stops([(-1.0, ScaleX(0.7)), (0.0, ScaleX(1.0)), (1.0, ScaleX(0.7))])";
+pub(super) const SCALE_Y: &str =
+	"Stops([(-1.0, ScaleY(0.7)), (0.0, ScaleY(1.0)), (1.0, ScaleY(0.7))])";
 
 const MOTION: &str = "timing: Timing { kind: Tween, duration: 700.0, x1: 0.4, y1: 0.0, x2: 0.2, \
                       y2: 1.0, stiffness: 0.0, damping_ratio: 0.0 } }";
 
-const SETTLE: &str = "source: Back { settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: \
+pub(super) const SETTLE: &str = "source: Back { settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: \
                       0.0, x2: 0.0, y2: 0.0, stiffness: 1600.0, damping_ratio: 1.0 } } }";
 
 fn open(app: &mut TestApp) -> (Entity<Pages>, Shown) {
@@ -168,7 +171,7 @@ fn props_of(ops: &[String], node: NodeId) -> String {
 		.join(", ")
 }
 
-fn bind(value: ValueId, mapping: &str) -> String {
+pub(super) fn bind(value: ValueId, mapping: &str) -> String {
 	format!("Bind(Binding {{ value: {value:?}, mapping: {mapping} }})")
 }
 

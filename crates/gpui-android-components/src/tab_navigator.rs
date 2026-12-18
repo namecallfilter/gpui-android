@@ -3,10 +3,11 @@
 use std::fmt;
 use std::rc::Rc;
 
-use gpui::android::{BackEvent, BackHandlingElement};
+use gpui::android::{BackEvent, BackHandlingElement, Bound, DrivenElement, DrivenValue};
 use gpui::prelude::*;
 use gpui::{AnyView, Entity, Subscription, Window, div};
 
+use crate::navigator::{dismissal, dismissed_by};
 use crate::{Navigator, Route};
 
 /// Tabs that each have a [`Navigator`] of their own, whose stack stays as it is while another tab is
@@ -30,8 +31,11 @@ use crate::{Navigator, Route};
 /// The selected tab's navigator takes back while its stack has more than one screen, and so does
 /// any element of its screens that takes back. While a tab other than the first is selected, back
 /// that nothing in the tab takes selects the first tab, as Android's Navigation goes back to the
-/// start destination of a navigation bar. With the first tab selected, back that nothing in the
-/// tab takes is left to the system.
+/// start destination of a navigation bar. Android's predictive back gesture then moves the selected
+/// tab out with the finger, as a [`Navigator`] moves its top screen out, over the first tab, which
+/// shows under it while the gesture is under way. A cancelled gesture moves the tab back, and a
+/// completed one selects the first tab. With the first tab selected, back that nothing in the tab
+/// takes is left to the system.
 ///
 /// [`open`](Self::open) opens a deep link: it selects the tab whose stack starts with the route at
 /// the bottom of the route's [`stack`](Route::stack), and sets the tab's stack to it. The tabs
@@ -41,6 +45,8 @@ pub struct TabNavigator<R> {
 	tabs: Vec<Tab<R>>,
 	view: Rc<ViewOf<R>>,
 	selected: usize,
+	/// How far back moves the selected tab out, over the first.
+	dismissed: Entity<DrivenValue>,
 }
 
 type ViewOf<R> = dyn Fn(&R, &mut Context<Navigator<R>>) -> AnyView;
@@ -100,6 +106,7 @@ impl<R: 'static> TabNavigator<R> {
 			tabs,
 			view: Rc::new(view),
 			selected: 0,
+			dismissed: dismissal(cx),
 		};
 		tabs.tab(0, cx);
 		tabs
@@ -200,15 +207,24 @@ impl<R: 'static> Render for TabNavigator<R> {
 		let back = div()
 			.id("back")
 			.when(selected == 0, Styled::invisible)
-			.on_back(cx.listener(|tabs: &mut Self, _: &BackEvent, _, cx| {
+			.on_back(cx.listener(|tabs: &mut Self, event: &BackEvent, _, cx| {
+				if event.settled {
+					tabs.dismissed
+						.update(cx, |dismissed, cx| dismissed.set(0., cx));
+				}
 				tabs.select(0, cx);
-			}));
+			}))
+			.back_value(&self.dismissed);
+		let dismissed = &self.dismissed;
 		let tabs = self.tabs().enumerate().map(|(index, tab)| {
-			div()
-				.absolute()
-				.inset_0()
-				.when(index != selected, Styled::invisible)
-				.children(tab.cloned())
+			let shown = div().absolute().inset_0().children(tab.cloned());
+			if index == 0 {
+				shown.when(selected != 0, |first| {
+					first.bind(dismissed, Bound::hidden_at(0.))
+				})
+			} else {
+				dismissed_by(shown, dismissed).when(index != selected, Styled::invisible)
+			}
 		});
 		div().relative().size_full().child(back).children(tabs)
 	}
