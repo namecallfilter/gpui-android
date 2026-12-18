@@ -22,11 +22,13 @@ const LIST: NodeId = NodeId(2);
 const NO_BATCHES: [[&str; 0]; 0] = [];
 
 /// A title, and a list of the tasks in `numbers` that the user can drag to reorder, which moves
-/// them as the list's state moves its items and keeps what the listener was told.
+/// them as the list's state moves its items and keeps what the listener was told. The user can move
+/// only the tasks in `movable` if it is set.
 struct Tasks {
 	title: &'static str,
 	numbers: Vec<usize>,
 	state: ListState,
+	movable: Option<Range<usize>>,
 	reordered: Vec<ReorderEvent>,
 }
 
@@ -40,19 +42,29 @@ impl Render for Tasks {
 			tasks.numbers.insert(event.to, number);
 			tasks.reordered.push(*event);
 		});
-		div()
-			.child(self.title)
-			.child(list(self.state.clone(), task).on_reorder(reorder))
+		let list = list(self.state.clone(), task).on_reorder(reorder);
+		let list = match &self.movable {
+			Some(items) => list.reorderable_items(items.clone()),
+			None => list,
+		};
+		div().child(self.title).child(list)
 	}
 }
 
 /// Opens a window that shows ten tasks, and has the host want the first four.
 fn open(app: &mut TestApp) -> Entity<Tasks> {
+	open_moving(app, None)
+}
+
+/// Does what [`open`] does, with the tasks in `movable` the only ones that the user can move if it
+/// is set.
+fn open_moving(app: &mut TestApp, movable: Option<Range<usize>>) -> Entity<Tasks> {
 	let tasks = app.update(|cx| {
 		let tasks = cx.new(|_| Tasks {
 			title: "Tasks",
 			numbers: (0..10).collect(),
 			state: ListState::new(10, ListAlignment::Top, px(0.)),
+			movable,
 			reordered: Vec::new(),
 		});
 		let root = tasks.clone();
@@ -80,6 +92,17 @@ fn a_list_with_a_reorder_listener_tells_the_host_that_its_items_can_be_dragged()
 			.contains(&"SetProps { node: NodeId(2), props: [Set(ListReorderable(true))] }".into()),
 		"{opened:#?}"
 	);
+}
+
+#[test]
+fn a_list_tells_the_host_which_of_its_items_the_user_can_move() {
+	let mut app = TestApp::new();
+	open_moving(&mut app, Some(2..5));
+
+	let opened = batches(&mut app).concat();
+	let props = "SetProps { node: NodeId(2), props: [Set(ListReorderable(true)), \
+	             Set(ListReorderableRows([2, 5]))] }";
+	assert!(opened.contains(&props.into()), "{opened:#?}");
 }
 
 #[test]

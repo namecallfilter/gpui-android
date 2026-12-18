@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-si/strings.xml`, Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-si/strings.xml`, and Material Components for Android 1.14.0, `lib/java/com/google/android/material/sidesheet/res/values-si/strings.xml`.
+  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-si/strings.xml`, Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-si/strings.xml`, Material Components for Android 1.14.0, `lib/java/com/google/android/material/sidesheet/res/values-si/strings.xml`, and the Android 16 Settings app, android-16.0.0_r1, `res/values-si/strings.xml`.
 
   Copyright 2021 The Android Open Source Project
 
@@ -78,4 +78,6 @@
 	<string name="gpui_hour_error">පැය 1–12 විය යුතු යි</string>
 	<string name="gpui_hour_error_24h">පැය 0–23 විය යුතු යි</string>
 	<string name="gpui_minute_error">මිනිත්තුව 0–59 විය යුතු යි</string>
+	<string name="gpui_move_up">ඉහළට ගෙන යන්න</string>
+	<string name="gpui_move_down">පහළට ගෙන යන්න</string>
 </resources>

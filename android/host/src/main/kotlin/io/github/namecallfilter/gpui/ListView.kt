@@ -10,6 +10,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.EdgeEffect
 import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.DefaultItemAnimator
@@ -99,6 +100,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	val reorder = ListReorder(this) { version, from, to -> host.reordered(node, version, from, to) }
 
 	private var headers = IntArray(0)
+	private var reorderable = IntArray(0)
 	private var pinned: RowView? = null
 	private val pages = PagerSnapHelper()
 	private var paged = false
@@ -291,16 +293,24 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		itemAnimator = if (animated) animator else null
 	}
 
+	fun reorderableRows(rows: IntArray) {
+		reorderable = rows
+	}
+
 	fun dragDirections(slot: ViewHolder): Int {
 		val view = slot.itemView as RowView
-		val header = headers.binarySearch(slot.bindingAdapterPosition) >= 0
-		if (view === pinned || view.leaving || view.childCount == 0 || header) return 0
+		if (view === pinned || view.leaving || view.childCount == 0 || !movable(slot.bindingAdapterPosition)) return 0
 		val along = if (horizontal) ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT else ItemTouchHelper.UP or ItemTouchHelper.DOWN
 		return if (lanes > 1) ItemTouchHelper.UP or ItemTouchHelper.DOWN or ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT else along
 	}
 
 	fun dropsOver(from: Int, target: ViewHolder) =
 		dragDirections(target) != 0 && headerOf(from) == headerOf(target.bindingAdapterPosition)
+
+	fun movesTo(from: Int, to: Int) = to in 0 until count && movable(from) && movable(to) && headerOf(from) == headerOf(to)
+
+	private fun movable(row: Int) =
+		headers.binarySearch(row) < 0 && (reorderable.isEmpty() || row >= reorderable[0] && row < reorderable[1])
 
 	private fun headerOf(row: Int): Int {
 		val found = headers.binarySearch(row)
@@ -863,6 +873,20 @@ internal class RowView(context: Context, private val list: ListView, private val
 	}
 
 	override fun takes(x: Float, y: Float) = !leaving
+
+	fun offerMoves(info: AccessibilityNodeInfo) = list.reorder.offerMoves(this, info)
+
+	fun move(action: Int) = list.reorder.move(this, action)
+
+	// TalkBack focuses a row's root if it can focus it alone, as it can a clickable one, and the slot otherwise, so
+	// NodeAccessibility offers the moves on the root as well.
+	override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+		super.onInitializeAccessibilityNodeInfo(info)
+		offerMoves(info)
+	}
+
+	override fun performAccessibilityAction(action: Int, arguments: Bundle?) =
+		move(action) || super.performAccessibilityAction(action, arguments)
 
 	override fun dispatchTouchEvent(event: MotionEvent) = !leaving && super.dispatchTouchEvent(event)
 

@@ -1,7 +1,11 @@
 //! A gpui-android app that shows a list of tasks, which animates them as they come, go and move.
 //! "Add" puts a new task at the top, "Remove" takes the top task away, and "Move" moves the top
-//! task down [`MOVED_BY`] places. A task that is pressed and held can be dragged to another place.
-//! Each task keeps the number it was given.
+//! task down [`MOVED_BY`] places. A task that is pressed and held can be dragged to another place
+//! among the tasks, and accessibility services can move it a place up or down. After the tasks the
+//! list has a row that says [`HINT`], which stays last. A task that is clicked is struck through as
+//! done, or no longer. Each task keeps the number it was given.
+
+use std::collections::HashSet;
 
 use gpui::android::{ListElement, ListStateExt, ReorderEvent, SafeAreaElement};
 use gpui::prelude::*;
@@ -16,6 +20,9 @@ pub const TASKS: usize = 20;
 /// How many places "Move" moves the top task down.
 pub const MOVED_BY: usize = 2;
 
+/// What the row after the tasks says.
+pub const HINT: &str = "Hold a task to move it";
+
 #[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
@@ -27,6 +34,7 @@ fn main() {
 #[derive(Debug)]
 pub struct Tasks {
 	numbers: Vec<usize>,
+	done: HashSet<usize>,
 	next: usize,
 	list: ListState,
 }
@@ -54,13 +62,20 @@ impl Tasks {
 	}
 }
 
-fn task(number: usize) -> AnyElement {
+fn task(number: usize, done: bool, cx: &Context<Tasks>) -> AnyElement {
 	div()
 		.id(("task", number))
 		.p_4()
 		.border_b_1()
 		.border_color(rgb(0x3f_4147))
 		.bg(rgb(0x2b_2d31))
+		.when(done, Styled::line_through)
+		.on_click(cx.listener(move |tasks: &mut Tasks, _, _, cx| {
+			if !tasks.done.remove(&number) {
+				tasks.done.insert(number);
+			}
+			cx.notify();
+		}))
 		.child(format!("Task {number}"))
 		.into_any_element()
 }
@@ -80,7 +95,13 @@ fn button(label: &'static str, change: fn(&mut Tasks), cx: &Context<Tasks>) -> S
 
 impl Render for Tasks {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-		let tasks = cx.processor(|tasks: &mut Self, index: usize, _, _| task(tasks.numbers[index]));
+		let tasks =
+			cx.processor(
+				|tasks: &mut Self, index: usize, _, cx| match tasks.numbers.get(index) {
+					Some(&number) => task(number, tasks.done.contains(&number), cx),
+					None => div().p_4().child(HINT).into_any_element(),
+				},
+			);
 		let reorder = cx.listener(|tasks: &mut Self, event: &ReorderEvent, _, _| {
 			let task = tasks.numbers.remove(event.from);
 			tasks.numbers.insert(event.to, task);
@@ -105,12 +126,13 @@ impl Render for Tasks {
 				list(self.list.clone(), tasks)
 					.animated()
 					.on_reorder(reorder)
+					.reorderable_items(0..self.numbers.len())
 					.flex_grow_1(),
 			)
 	}
 }
 
-/// Opens the app's window, with [`TASKS`] tasks numbered from 0.
+/// Opens the app's window, with [`TASKS`] tasks numbered from 0 and the row after them.
 ///
 /// # Errors
 ///
@@ -119,8 +141,9 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Tasks>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
 		cx.new(|_| Tasks {
 			numbers: (0..TASKS).collect(),
+			done: HashSet::new(),
 			next: TASKS,
-			list: ListState::new(TASKS, ListAlignment::Top, px(0.)),
+			list: ListState::new(TASKS + 1, ListAlignment::Top, px(0.)),
 		})
 	})
 }

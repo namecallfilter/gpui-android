@@ -21,6 +21,11 @@ import org.junit.runner.RunWith
 
 private const val MOVED_BY = 2
 
+private const val HINT = "Hold a task to move it"
+
+private const val MOVE_UP = "Move up"
+private const val MOVE_DOWN = "Move down"
+
 private const val SLOWER = 10
 
 @RunWith(AndroidJUnit4::class)
@@ -103,26 +108,10 @@ class TasksTest {
 			val from = bounds.first { it.text == top }.bounds
 			// A dragged row passes another once its far edge does, so the finger stops past the fourth task's middle.
 			val toY = (bounds.first { it.text == tasks[3] }.bounds.exactCenterY() + bounds.first { it.text == tasks[4] }.bounds.exactCenterY()) / 2
-			val x = from.exactCenterX()
+			var held = Rect()
+			drag(from, toY) { held = onActivity(scenario) { activity -> Rect().also { slotOf(activity, top).getGlobalVisibleRect(it) } } }
 
-			val down = SystemClock.uptimeMillis()
-			fun finger(action: Int, y: Float) {
-				val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
-				event.source = InputDevice.SOURCE_TOUCHSCREEN
-				inject(event)
-				event.recycle()
-			}
-			finger(MotionEvent.ACTION_DOWN, from.exactCenterY())
-			SystemClock.sleep(ViewConfiguration.getLongPressTimeout() + 300L)
-			val steps = 10
-			for (step in 1..steps) {
-				finger(MotionEvent.ACTION_MOVE, from.exactCenterY() + (toY - from.exactCenterY()) * step / steps)
-				SystemClock.sleep(30)
-			}
-			val held = onActivity(scenario) { activity -> Rect().also { slotOf(activity, top).getGlobalVisibleRect(it) } }
-			finger(MotionEvent.ACTION_UP, toY)
-
-			assertTrue("$top follows the finger: it is at $held", held.contains(x.toInt(), toY.toInt()))
+			assertTrue("$top follows the finger: it is at $held", held.contains(from.centerX(), toY.toInt()))
 			await("the tasks to settle") { onActivity(scenario) { settled(it) && order(it).take(4) == tasks.drop(1).take(3) + top } }
 			assertSame("$top keeps its views", text, onActivity(scenario) { textView(it, top) })
 
@@ -131,6 +120,85 @@ class TasksTest {
 			val moved = listOf(tasks[2], tasks[3], tasks[1], top) + tasks.drop(4)
 			await("the top task to move") { onActivity(scenario) { settled(it) && order(it).take(tasks.size) == moved.take(tasks.size) } }
 		}
+	}
+
+	@Test
+	fun servicesMoveATaskAPlaceAmongTheTasksAndTheListMovesItOnceTheAppHasIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val tasks = started(scenario)
+			val top = tasks.first()
+			assertEquals("the top task moves only down", listOf(MOVE_DOWN), onActivity(scenario) { moves(slotOf(it, top)) })
+			assertEquals(listOf(MOVE_UP, MOVE_DOWN), onActivity(scenario) { moves(slotOf(it, tasks[1])) })
+			// Services focus a task itself, which can be clicked, rather than its slot.
+			val task = onActivity(scenario) { activity -> element(activity, tasks[1]).also { assertSame(slotOf(activity, tasks[1]), it.parent) } }
+			assertEquals(listOf(MOVE_UP, MOVE_DOWN), onActivity(scenario) { moves(task) })
+
+			assertTrue(onActivity(scenario) { move(slotOf(it, top), MOVE_DOWN) })
+			await("$top to move down a place") { onActivity(scenario) { settled(it) && order(it).take(3) == listOf(tasks[1], top, tasks[2]) } }
+			assertTrue(onActivity(scenario) { move(element(it, tasks[2]), MOVE_UP) })
+			await("${tasks[2]} to move up a place") { onActivity(scenario) { settled(it) && order(it).take(3) == listOf(tasks[1], tasks[2], top) } }
+
+			// The app moved its own tasks as the list moved them, so "Move" moves the task now at the top.
+			onActivity(scenario) { click(it, "Move") }
+			val moved = listOf(tasks[2], top, tasks[1]) + tasks.drop(3)
+			await("the top task to move") { onActivity(scenario) { settled(it) && order(it).take(tasks.size) == moved.take(tasks.size) } }
+		}
+	}
+
+	@Test
+	fun theHintAfterTheTasksIsNotDraggedOrMovedAndNoTaskIsDroppedOrMovedOntoIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			started(scenario)
+			scenario.onActivity { list(it).scrollBy(0, 3_000_000) }
+			await("the list to be at its end") { onActivity(scenario) { settled(it) && order(it).lastOrNull() == HINT } }
+			val order = onActivity(scenario) { order(it) }
+			val last = order[order.size - 2]
+			assertEquals("the hint offers no moves", emptyList<String>(), onActivity(scenario) { moves(slotOf(it, HINT)) })
+			assertEquals("the last task moves only up", listOf(MOVE_UP), onActivity(scenario) { moves(slotOf(it, last)) })
+
+			val bounds = texts(scenario) { texts -> texts.any { it.text == HINT } }
+			val task = bounds.first { it.text == last }.bounds
+			val hint = bounds.first { it.text == HINT }.bounds
+			var lifted = 0f
+			drag(task, hint.bottom - 1f) { lifted = onActivity(scenario) { slotOf(it, last).translationY } }
+			assertTrue("$last follows the finger", lifted > 0f)
+			await("$last to go back") { onActivity(scenario) { settled(it) } }
+			assertEquals("$last stays before the hint", order, onActivity(scenario) { order(it) })
+
+			drag(hint, task.exactCenterY()) { lifted = onActivity(scenario) { slotOf(it, HINT).translationY } }
+			assertEquals("the hint is not lifted", 0f, lifted)
+			await("the rows to settle") { onActivity(scenario) { settled(it) } }
+			assertEquals("the hint stays last", order, onActivity(scenario) { order(it) })
+		}
+	}
+
+	// Presses and holds the middle of `from`, moves the finger to `toY`, runs `held` and lets go there.
+	private fun drag(from: Rect, toY: Float, held: () -> Unit) {
+		val x = from.exactCenterX()
+		val down = SystemClock.uptimeMillis()
+		fun finger(action: Int, y: Float) {
+			val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
+			event.source = InputDevice.SOURCE_TOUCHSCREEN
+			inject(event)
+			event.recycle()
+		}
+		finger(MotionEvent.ACTION_DOWN, from.exactCenterY())
+		SystemClock.sleep(ViewConfiguration.getLongPressTimeout() + 300L)
+		val steps = 10
+		for (step in 1..steps) {
+			finger(MotionEvent.ACTION_MOVE, from.exactCenterY() + (toY - from.exactCenterY()) * step / steps)
+			SystemClock.sleep(30)
+		}
+		held()
+		finger(MotionEvent.ACTION_UP, toY)
+	}
+
+	private fun moves(view: View): List<String> =
+		view.createAccessibilityNodeInfo().actionList.mapNotNull { it.label?.toString() }.filter { it == MOVE_UP || it == MOVE_DOWN }
+
+	private fun move(view: View, label: String): Boolean {
+		val action = view.createAccessibilityNodeInfo().actionList.first { it.label?.toString() == label }
+		return view.performAccessibilityAction(action.id, null)
 	}
 
 	private fun started(scenario: ActivityScenario<GpuiActivity>): List<String> {

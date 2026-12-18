@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-ja/strings.xml`, Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-ja/strings.xml`, and Material Components for Android 1.14.0, `lib/java/com/google/android/material/sidesheet/res/values-ja/strings.xml`.
+  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-ja/strings.xml`, Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-ja/strings.xml`, Material Components for Android 1.14.0, `lib/java/com/google/android/material/sidesheet/res/values-ja/strings.xml`, and the Android 16 Settings app, android-16.0.0_r1, `res/values-ja/strings.xml`.
 
   Copyright 2021 The Android Open Source Project
 
@@ -78,4 +78,6 @@
 	<string name="gpui_hour_error">時間は 1～12 の範囲で指定してください</string>
 	<string name="gpui_hour_error_24h">時間は 0～23 の範囲で指定してください</string>
 	<string name="gpui_minute_error">分は 0～59 の範囲で指定してください</string>
+	<string name="gpui_move_up">上に移動します</string>
+	<string name="gpui_move_down">下に移動します</string>
 </resources>

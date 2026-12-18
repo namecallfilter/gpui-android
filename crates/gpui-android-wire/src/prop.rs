@@ -593,7 +593,9 @@ props! {
 	/// and follows the finger, and the rows it passes make way. The host tells the app where the
 	/// row went when the user lets go of it, as of the list's version. A `ListMove` op of that row
 	/// at the next version answers it, and any other op that gives the list a version undoes the
-	/// drag first. Only a list reads it.
+	/// drag first. Accessibility services are offered to move a row up or down a place, which the
+	/// host tells the app of as it does a drag, and moves only when that op comes. Only a list
+	/// reads it.
 	ListReorderable = 625 => bool = false,
 	/// Where a node that scrolls sideways settles once a finger lets it go, in dp from the start
 	/// of its content, in ascending order, besides the two ends of its content: a fling on the
@@ -618,6 +620,10 @@ props! {
 	/// spinner on. None is the host's, which suits whether the system's theme is light or dark.
 	/// Only a vertical list reads it.
 	ListRefreshContainerColor = 630 => Option<Rgba> = None,
+	/// The rows of a reorderable list that the user can move, as the first of them and the row
+	/// past the last: the others are not moved, and stay where they are. With none, the user can
+	/// move every row. Only a list reads it.
+	ListReorderableRows = 631 => RowIndices<'text> = RowIndices::NONE,
 }
 
 pub(crate) const END: u16 = 0;

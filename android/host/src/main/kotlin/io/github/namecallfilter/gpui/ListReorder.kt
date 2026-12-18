@@ -1,5 +1,7 @@
 package io.github.namecallfilter.gpui
 
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import kotlin.math.max
@@ -100,5 +102,33 @@ internal class ListReorder(private val list: ListView, private val report: (vers
 		val drag = drag ?: return
 		this.drag = null
 		list.moveRows(drag.to, drag.from)
+	}
+
+	// A service's move goes to the app as a drag does, and the list makes it with the ListMove that answers it.
+	fun offerMoves(slot: RowView, info: AccessibilityNodeInfo) {
+		val row = rowOf(slot) ?: return
+		for ((id, label, by) in MOVES) {
+			if (list.movesTo(row, row + by)) info.addAction(AccessibilityAction(id, list.resources.getString(label)))
+		}
+	}
+
+	fun move(slot: RowView, action: Int): Boolean {
+		val by = MOVES.firstOrNull { it.id == action }?.by ?: return false
+		val row = rowOf(slot) ?: return false
+		if (!list.movesTo(row, row + by)) return false
+		report(list.version, row, row + by)
+		return true
+	}
+
+	// While a drag is shown, rows are not where the app has them.
+	private fun rowOf(slot: RowView): Int? {
+		if (helper == null || drag != null || dragging) return null
+		return list.getChildAdapterPosition(slot).takeIf { it != RecyclerView.NO_POSITION }
+	}
+
+	private data class Move(val id: Int, val label: Int, val by: Int)
+
+	private companion object {
+		val MOVES = listOf(Move(R.id.gpui_move_up, R.string.gpui_move_up, -1), Move(R.id.gpui_move_down, R.string.gpui_move_down, 1))
 	}
 }

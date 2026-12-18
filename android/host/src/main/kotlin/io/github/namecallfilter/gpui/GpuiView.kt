@@ -2745,6 +2745,10 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			(view as? ListView)?.reorder?.reorderable(value)
 		}
 
+		override fun listReorderableRows(value: IntArray) {
+			(view as? ListView)?.reorderableRows(value)
+		}
+
 		override fun scrollSnapOffsets(value: FloatArray) {
 			(view as? ScrollXView)?.snapOffsets = value
 		}

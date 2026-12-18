@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use gpui_android_wire as wire;
 
 use crate::element::seal::Sealed;
@@ -7,7 +9,8 @@ use crate::{App, Hsla, ListOffset, Pixels, ScrollStrategy, Window};
 /// way the list lays its items out, in how many lanes, how long a blank is that the list shows for
 /// an item whose views have yet to come, whether the user can pull it to refresh it and where and
 /// in which colors it shows that it refreshes, which items head its sections, whether it is a
-/// pager, whether it animates its items, and whether the user can drag them to reorder it.
+/// pager, whether it animates its items, and whether and which of them the user can drag to reorder
+/// it.
 pub trait ListElement: Sealed {
 	/// Have the list show a blank `height` tall, or `height` wide if the list is
 	/// [horizontal](Self::horizontal), for each item whose views have yet to come, until it has
@@ -136,7 +139,14 @@ pub trait ListElement: Sealed {
 	/// called to move what the app shows in the items to match. A drag that the app changes the
 	/// list's items or asks it to scroll before it hears of is undone. A
 	/// [sticky header](Self::sticky_headers) is not dragged, and an item is dragged only within
-	/// its section.
+	/// its section and among the [`reorderable_items`](Self::reorderable_items).
+	///
+	/// Accessibility services are offered "Move up" and "Move down", in the user's language, to
+	/// move an item that can be dragged a place to where it could be dragged. Such a move calls
+	/// `listener` as a drag does, and the list moves the item once the app has handled the call. A
+	/// move that the app changes the list's items or asks it to scroll before it hears of is not
+	/// made. The host offers the moves on the item's root element if services focus that, as they
+	/// do one that is clickable, and on the slot that the list shows the item in otherwise.
 	///
 	/// # Panics
 	///
@@ -144,6 +154,12 @@ pub trait ListElement: Sealed {
 	/// has no state to move the item in.
 	#[must_use]
 	fn on_reorder(self, listener: impl Fn(&ReorderEvent, &mut Window, &mut App) + 'static) -> Self;
+
+	/// Let the user [reorder](Self::on_reorder) only the items in `items`, among themselves: the
+	/// others are not dragged or moved, and stay where they are, and no item is dragged or moved
+	/// onto them. The default is every item.
+	#[must_use]
+	fn reorderable_items(self, items: Range<usize>) -> Self;
 }
 
 /// What this engine adds to [`ListState`](crate::ListState): moving an item, and scrolls that the
@@ -225,8 +241,8 @@ pub struct ReorderEvent {
 }
 
 /// How a list lays its items out, whether, where and in which colors it shows that it refreshes,
-/// which items head its sections, whether it is a pager and whether it animates its items, as its [`ListElement`]
-/// methods set it.
+/// which items head its sections, whether it is a pager, whether it animates its items and which of
+/// them the user can reorder, as its [`ListElement`] methods set it.
 #[derive(Debug, Clone)]
 #[expect(
 	clippy::struct_excessive_bools,
@@ -246,6 +262,9 @@ pub(crate) struct ListLayout {
 	pub(crate) sticky_headers: wire::RowIndicesBuf,
 	pub(crate) paged: bool,
 	pub(crate) animated: bool,
+	/// The first item that the user can reorder and the item past the last, or none if the user
+	/// can reorder every item.
+	pub(crate) reorderable_items: wire::RowIndicesBuf,
 }
 
 impl ListLayout {
@@ -279,6 +298,15 @@ impl ListLayout {
 		}
 		self.sticky_headers = headers;
 	}
+
+	/// See [`ListElement::reorderable_items`].
+	pub(crate) fn reorderable(&mut self, items: Range<usize>) {
+		let mut rows = wire::RowIndicesBuf::default();
+		for item in [items.start, items.end] {
+			rows.push(&u32::try_from(item).expect("a list has fewer than 2^32 rows"));
+		}
+		self.reorderable_items = rows;
+	}
 }
 
 impl Default for ListLayout {
@@ -295,6 +323,7 @@ impl Default for ListLayout {
 			sticky_headers: wire::RowIndicesBuf::default(),
 			paged: false,
 			animated: false,
+			reorderable_items: wire::RowIndicesBuf::default(),
 		}
 	}
 }

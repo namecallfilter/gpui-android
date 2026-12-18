@@ -149,6 +149,11 @@ impl ListElement for List {
 		self.interactivity.listeners.list_mut().reorder = Some(ElementListener::new(listener));
 		self
 	}
+
+	fn reorderable_items(mut self, items: Range<usize>) -> Self {
+		self.layout.reorderable(items);
+		self
+	}
 }
 
 impl Element for List {
