@@ -14,8 +14,6 @@ crate-type = ["cdylib", "rlib"]
 [dev-dependencies]
 {{published}}gpui = { package = "gpui-android", version = "{{version}}", features = ["test-support"] }
 {{checkout}}gpui = { package = "gpui-android", path = "{{gpui}}/crates/gpui-android", features = ["test-support"] }
-{{published}}gpui-android-wire = "{{version}}"
-{{checkout}}gpui-android-wire = { path = "{{gpui}}/crates/gpui-android-wire" }
 
 [profile.release]
 opt-level = 2
