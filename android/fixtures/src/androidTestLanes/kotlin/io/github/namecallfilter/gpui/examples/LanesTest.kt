@@ -36,6 +36,10 @@ private const val LANES = 3
 // The lanes fixture's BANNER.
 private const val BANNER = 100
 
+private const val HEADER_HEIGHT = 306f
+
+private const val HEADER_TILE_HEIGHT = 215f
+
 @RunWith(AndroidJUnit4::class)
 class LanesTest {
 	@Test
@@ -192,6 +196,60 @@ class LanesTest {
 		}
 	}
 
+	@Test
+	fun theFirstGridLineBelowATallFullSpanHeaderMatchesItsTileHeightWithoutScrolling() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val headerHeight = dp(scenario, HEADER_HEIGHT)
+			val tileHeight = dp(scenario, HEADER_TILE_HEIGHT)
+			tap(texts(scenario) { it.any { text -> text.text == "Header grid" } }.first { it.text == "Header grid" })
+			try {
+				shown(scenario, ::masonry) { slots -> slots.any { it.label == "Header" } && slots.any { it.label == "Footer" } }
+
+				tap(texts(scenario) { it.any { text -> text.text == "Populate" } }.first { it.text == "Populate" })
+				val populated = shown(scenario, ::masonry) { slots ->
+					slots.any { it.index == 0 && it.label == "Header" } && (1..6).all { i -> slots.any { it.index == i && it.label == "Item $i" } }
+				}
+				val header = populated.single { it.index == 0 }
+				assertNear("the full-span header height", headerHeight, header.bottom - header.top)
+				val firstLine = populated.filter { it.index in 1..LANES }
+				assertEquals("all lanes appear in the first line", LANES, firstLine.size)
+				for (slot in firstLine) {
+					assertEquals("tile ${slot.index} sits directly below the header", header.bottom, slot.top)
+					assertNear("the first grid line height for tile ${slot.index}", tileHeight, slot.bottom - slot.top)
+					assertNear("the item height of tile ${slot.index}", tileHeight, slot.itemHeight)
+				}
+				val secondLine = populated.filter { it.index in (LANES + 1)..(2 * LANES) }
+				assertEquals("all lanes appear in the second line", LANES, secondLine.size)
+				for (slot in secondLine) {
+					assertEquals("tile ${slot.index} sits directly below the first line", firstLine.first().bottom, slot.top)
+					assertNear("the second grid line height for tile ${slot.index}", tileHeight, slot.bottom - slot.top)
+				}
+
+				val resizeButton = texts(scenario) { it.any { text -> text.text == "Resize tile" } }.first { it.text == "Resize tile" }
+				tap(resizeButton)
+				val expanded = shown(scenario, ::masonry) { slots ->
+					val tile3 = slots.firstOrNull { it.index == 3 }
+					tile3 != null && abs(tile3.itemHeight - headerHeight) <= 1
+				}
+				for (slot in expanded.filter { it.index in 1..LANES }) {
+					assertNear("expanded first line height for tile ${slot.index}", headerHeight, slot.bottom - slot.top)
+				}
+
+				tap(resizeButton)
+				val collapsed = shown(scenario, ::masonry) { slots ->
+					val tile3 = slots.firstOrNull { it.index == 3 }
+					tile3 != null && abs(tile3.itemHeight - tileHeight) <= 1
+				}
+				for (slot in collapsed.filter { it.index in 1..LANES }) {
+					assertNear("collapsed first line height for tile ${slot.index}", tileHeight, slot.bottom - slot.top)
+				}
+			} finally {
+				tap(texts(scenario) { it.any { text -> text.text == "Back" } }.first { it.text == "Back" })
+				texts(scenario) { it.any { text -> text.text == "Header grid" } }
+			}
+		}
+	}
+
 	private data class Slot(
 		val index: Int,
 		val label: String?,
@@ -203,9 +261,9 @@ class LanesTest {
 		val itemHeight: Int,
 	)
 
-	private fun strip(activity: GpuiActivity): RecyclerView = (masonry(activity).parent as ViewGroup).getChildAt(0) as RecyclerView
+	private fun strip(activity: GpuiActivity): RecyclerView = (masonry(activity).parent as ViewGroup).getChildAt(1) as RecyclerView
 
-	private fun grid(activity: GpuiActivity): RecyclerView = (masonry(activity).parent as ViewGroup).getChildAt(1) as RecyclerView
+	private fun grid(activity: GpuiActivity): RecyclerView = (masonry(activity).parent as ViewGroup).getChildAt(2) as RecyclerView
 
 	private fun masonry(activity: GpuiActivity): RecyclerView = list(activity) as RecyclerView
 

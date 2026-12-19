@@ -302,6 +302,10 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		setItemViewCacheSize(ITEM_VIEW_CACHE_SIZE)
 		line.isItemPrefetchEnabled = true
 		grid.isItemPrefetchEnabled = true
+		// GridLayoutManager's second pass stretches shorter siblings with an EXACTLY along-axis spec,
+		// but RecyclerView's measurement cache treats UNSPECIFIED as always up-to-date and skips
+		// Pass 1 re-measures on later layouts; View.mMeasureCache + RowView still cache natural sizes.
+		grid.isMeasurementCacheEnabled = false
 		masonry.isItemPrefetchEnabled = true
 		estimateRowHeight(Wire.Defaults.ROW_HEIGHT_ESTIMATE)
 		addItemDecoration(laneDecoration)
