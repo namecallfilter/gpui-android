@@ -65,7 +65,7 @@ pluginManagement {
 ```kotlin
 // build.gradle.kts
 plugins {
-    id("io.github.namecallfilter.gpui") version "0.8.0" apply false
+    id("io.github.namecallfilter.gpui") version "0.8.1" apply false
 }
 ```
 
@@ -81,7 +81,7 @@ gpui {
 }
 
 dependencies {
-    implementation("io.github.namecallfilter.gpui:host:0.8.0")
+    implementation("io.github.namecallfilter.gpui:host:0.8.1")
 }
 ```
 
