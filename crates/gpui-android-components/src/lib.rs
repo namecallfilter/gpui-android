@@ -91,6 +91,25 @@
 //! A component that is never clicked, such as a progress indicator or a divider, has no box around
 //! what it draws, and the style that the app gives it is its own.
 //!
+//! ## Interactivity
+//!
+//! A control, such as a button, a chip, a checkbox, a slider or a text field, implements
+//! [`InteractiveElement`](gpui::InteractiveElement) and
+//! [`StatefulInteractiveElement`](gpui::StatefulInteractiveElement), so the app can give it
+//! listeners, focus, a test tag, accessibility, bindings and the rest of what those traits and the
+//! traits that build on them give an element. They go to the element that accessibility services
+//! read the control as, which it is clicked through: a button's container, a slider's track or a
+//! text field's input. They join what the control gives that element, as
+//! [`Interactivity::merge`](gpui::Interactivity::merge) says, so that the two are one node. A
+//! control that has no such element, as a checkbox with no listener, gives them to what it draws,
+//! and a range slider, which has one for each thumb, gives them to its box.
+//!
+//! A control's own `on_click` is its listener, which
+//! [`StatefulInteractiveElement::on_click`](gpui::StatefulInteractiveElement::on_click) adds
+//! another beside. A control keeps the id that its constructor takes:
+//! [`InteractiveElement::id`](gpui::InteractiveElement::id) wraps it in a
+//! [`Stateful`](gpui::Stateful), which is not an element.
+//!
 //! # Example
 //!
 //! ```

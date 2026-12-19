@@ -23,11 +23,11 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, ClickEvent, ElementId, Hsla, Pixels, ReadGlobal, SharedString, StyleRefinement, Svg,
-	Window, div, px, transparent_black,
+	App, ClickEvent, ElementId, Hsla, Interactivity, Pixels, ReadGlobal, SharedString,
+	StyleRefinement, Svg, Window, div, px, transparent_black,
 };
 
-use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
+use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, MergedElement, interactive_box};
 use crate::{ButtonSize, ColorScheme, Theme, state};
 
 /// Upstream's `outlinedIconButtonVibrantBorder` uses 1 dp at every size, even though the large and
@@ -70,6 +70,7 @@ pub struct IconButton {
 	disabled: bool,
 	content_color: Option<Hsla>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -152,6 +153,7 @@ impl IconButton {
 			disabled: false,
 			content_color: None,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -197,6 +199,14 @@ impl Styled for IconButton {
 		&mut self.style
 	}
 }
+
+impl InteractiveElement for IconButton {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for IconButton {}
 
 impl RenderOnce for IconButton {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
@@ -245,6 +255,7 @@ impl RenderOnce for IconButton {
 						container.on_click(on_click)
 					})
 			})
+			.merged(self.interactivity)
 			.child(
 				self.icon
 					.flex_none()

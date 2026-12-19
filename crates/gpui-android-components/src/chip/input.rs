@@ -20,8 +20,8 @@ use std::fmt;
 
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, ClickEvent, ElementId, ReadGlobal, SharedString, StyleRefinement, Svg, Window,
-	div,
+	AnyElement, App, ClickEvent, ElementId, Interactivity, ReadGlobal, SharedString,
+	StyleRefinement, Svg, Window, div,
 };
 
 use super::parts::{Content, HORIZONTAL_PADDING, Kind, Look, Parts, Slot};
@@ -120,6 +120,14 @@ impl Styled for InputChip {
 		&mut self.parts.style
 	}
 }
+
+impl InteractiveElement for InputChip {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.parts.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for InputChip {}
 
 impl RenderOnce for InputChip {
 	fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {

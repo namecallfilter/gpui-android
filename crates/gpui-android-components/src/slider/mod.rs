@@ -25,11 +25,12 @@ use gpui::android::{
 use gpui::prelude::*;
 use gpui::{
 	App, Axis, BorderStyle, Bounds, Canvas, Context, Corners, Div, ElementId, Entity, Hsla,
-	PaintQuad, Pixels, Point, ReadGlobal, Refineable, Rgba, SharedString, Size, Stateful,
-	StyleRefinement, Subscription, Window, div, point, px, quad, relative, size, transparent_black,
+	Interactivity, PaintQuad, Pixels, Point, ReadGlobal, Refineable, Rgba, SharedString, Size,
+	Stateful, StyleRefinement, Subscription, Window, div, point, px, quad, relative, size,
+	transparent_black,
 };
 
-use crate::interactive::{ChangeHandler, MINIMUM_INTERACTIVE_SIZE, interactive_box};
+use crate::interactive::{ChangeHandler, MINIMUM_INTERACTIVE_SIZE, MergedElement, interactive_box};
 use crate::{ColorScheme, Theme};
 
 mod range;
@@ -80,6 +81,7 @@ pub struct Slider {
 	on_change: Option<ChangeHandler<f32>>,
 	disabled: bool,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for Slider {
@@ -120,6 +122,7 @@ impl Slider {
 			on_change: None,
 			disabled: false,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -175,6 +178,14 @@ impl Styled for Slider {
 	}
 }
 
+impl InteractiveElement for Slider {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for Slider {}
+
 impl RenderOnce for Slider {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let scheme = Theme::global(cx).colors.scheme(window);
@@ -220,7 +231,8 @@ impl RenderOnce for Slider {
 					if let Some(asked) = track.asked(value, *action, track.start..=track.end) {
 						state.update(cx, |position, cx| position.tell(asked, window, cx));
 					}
-				});
+				})
+				.merged(self.interactivity);
 			slider
 				.child(wide)
 				.child(narrow)
@@ -231,9 +243,12 @@ impl RenderOnce for Slider {
 				.child(drawing(&moved, track, THUMB_WIDTH))
 				.children(dots(&moved, track));
 			if listens {
-				slider.child(touch(self.id, self.label, value, track, self.disabled))
+				slider.child(
+					touch(self.id, self.label, value, track, self.disabled)
+						.merged(self.interactivity),
+				)
 			} else {
-				slider
+				slider.merged(self.interactivity)
 			}
 		};
 		interactive_box(&style, THUMB_WIDTH, window).child(slider)

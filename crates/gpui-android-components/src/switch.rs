@@ -25,12 +25,13 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Div, ElementId, Entity, Hsla, ReadGlobal, Rgba, SharedString, StyleRefinement, Window,
-	div, px, transparent_black,
+	App, Div, ElementId, Entity, Hsla, Interactivity, ReadGlobal, Rgba, SharedString,
+	StyleRefinement, Window, div, px, transparent_black,
 };
 
 use crate::interactive::{
-	ChangeHandler, MINIMUM_INTERACTIVE_SIZE, drawn_box, interactive_box, pressed_value,
+	ChangeHandler, MINIMUM_INTERACTIVE_SIZE, MergedElement, drawn_box, interactive_box,
+	pressed_value,
 };
 use crate::{ColorScheme, Theme, state};
 
@@ -70,6 +71,7 @@ pub struct Switch {
 	on_change: Option<ChangeHandler>,
 	disabled: bool,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for Switch {
@@ -95,6 +97,7 @@ impl Switch {
 			on_change: None,
 			disabled: false,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -152,6 +155,14 @@ impl Styled for Switch {
 	}
 }
 
+impl InteractiveElement for Switch {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for Switch {}
+
 impl RenderOnce for Switch {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let theme = Theme::global(cx);
@@ -202,6 +213,7 @@ impl RenderOnce for Switch {
 			.child(track);
 		let Some(on_change) = self.on_change else {
 			return drawn_box(&self.style, 0.)
+				.merged(self.interactivity)
 				.child(container.child(thumb))
 				.into_any_element();
 		};
@@ -213,7 +225,8 @@ impl RenderOnce for Switch {
 					.label(self.label)
 					.checked(self.checked)
 					.disabled(self.disabled)
-			});
+			})
+			.merged(self.interactivity);
 		let container = if self.disabled {
 			container.child(thumb)
 		} else {

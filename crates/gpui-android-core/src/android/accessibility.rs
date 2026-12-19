@@ -210,6 +210,53 @@ impl Accessibility {
 		self.long_press_label = label.into();
 		self
 	}
+
+	/// Tells what `other` tells, in place of what this tells of the same: each text that it gives,
+	/// each value that it sets and each flag that it raises.
+	pub(crate) fn merge(&mut self, other: Self) {
+		let Self {
+			label,
+			role,
+			checked,
+			selected,
+			expanded,
+			disabled,
+			range,
+			state_description,
+			live_region,
+			pane_title,
+			error,
+			hidden,
+			selectable_group,
+			test_tag,
+			click_label,
+			long_press_label,
+		} = other;
+		for (own, given) in [
+			(&mut self.label, label),
+			(&mut self.state_description, state_description),
+			(&mut self.pane_title, pane_title),
+			(&mut self.test_tag, test_tag),
+			(&mut self.click_label, click_label),
+			(&mut self.long_press_label, long_press_label),
+		] {
+			if !given.is_empty() {
+				*own = given;
+			}
+		}
+		self.role = role.or(self.role);
+		self.checked = checked.or(self.checked);
+		self.selected = selected.or(self.selected);
+		self.expanded = expanded.or(self.expanded);
+		self.disabled |= disabled;
+		self.range = range.or(self.range);
+		if live_region != LiveRegion::Off {
+			self.live_region = live_region;
+		}
+		self.error = error.or(self.error.take());
+		self.hidden |= hidden;
+		self.selectable_group |= selectable_group;
+	}
 }
 
 impl Default for Accessibility {

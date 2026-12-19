@@ -61,6 +61,24 @@ pub(crate) struct KeyListeners {
 }
 
 impl KeyListeners {
+	/// Adds the listeners of `other` after these.
+	fn merge(&mut self, other: Self) {
+		let Self {
+			down,
+			capture_down,
+			up,
+			capture_up,
+			action,
+			capture_action,
+		} = other;
+		self.down.extend(down);
+		self.capture_down.extend(capture_down);
+		self.up.extend(up);
+		self.capture_up.extend(capture_up);
+		self.action.extend(action);
+		self.capture_action.extend(capture_action);
+	}
+
 	/// Whether any is for the keys themselves, and not for an action.
 	pub(crate) fn listen_to_keys(&self) -> bool {
 		!(self.down.is_empty()
@@ -165,6 +183,58 @@ impl Listeners {
 			&& back.is_empty()
 			&& click_outside.is_empty()
 			&& keys.is_none()
+	}
+
+	/// Adds the listeners of `other` after these, with the listeners that an element has one of
+	/// in place of these.
+	pub(crate) fn merge(&mut self, other: Self) {
+		let Self {
+			click,
+			long_press,
+			double_tap,
+			text_click,
+			text_long_press,
+			list,
+			mouse_down,
+			mouse_move,
+			mouse_up,
+			mouse_up_out,
+			hover,
+			focus_within,
+			range_action,
+			dismiss_action,
+			layout,
+			layout_in_window,
+			back,
+			click_outside,
+			keys,
+		} = other;
+		self.click.extend(click);
+		self.long_press.extend(long_press);
+		self.double_tap.extend(double_tap);
+		self.text_click = text_click.or(self.text_click.take());
+		self.text_long_press = text_long_press.or(self.text_long_press.take());
+		if let Some(list) = list {
+			let ListListeners { refresh, reorder } = *list;
+			let own = self.list_mut();
+			own.refresh = refresh.or(own.refresh.take());
+			own.reorder = reorder.or(own.reorder.take());
+		}
+		self.mouse_down.extend(mouse_down);
+		self.mouse_move.extend(mouse_move);
+		self.mouse_up.extend(mouse_up);
+		self.mouse_up_out.extend(mouse_up_out);
+		self.hover.extend(hover);
+		self.focus_within.extend(focus_within);
+		self.range_action.extend(range_action);
+		self.dismiss_action.extend(dismiss_action);
+		self.layout.extend(layout);
+		self.layout_in_window.extend(layout_in_window);
+		self.back.extend(back);
+		self.click_outside.extend(click_outside);
+		if let Some(keys) = keys {
+			self.keys_mut().merge(*keys);
+		}
 	}
 
 	/// The listeners for the element's frame in `space`.

@@ -23,11 +23,11 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, BorderStyle, Bounds, ClickEvent, ElementId, Hsla, ReadGlobal, SharedString,
+	App, BorderStyle, Bounds, ClickEvent, ElementId, Hsla, Interactivity, ReadGlobal, SharedString,
 	StyleRefinement, Window, canvas, div, px, quad, size, transparent_black,
 };
 
-use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, drawn_box, interactive_box};
+use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, MergedElement, drawn_box, interactive_box};
 use crate::{Theme, state};
 
 const STATE_LAYER_SIZE: f32 = 40.;
@@ -58,6 +58,7 @@ pub struct RadioButton {
 	on_click: Option<ClickHandler>,
 	disabled: bool,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -84,6 +85,7 @@ impl RadioButton {
 			on_click: None,
 			disabled: false,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -110,6 +112,14 @@ impl Styled for RadioButton {
 		&mut self.style
 	}
 }
+
+impl InteractiveElement for RadioButton {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for RadioButton {}
 
 impl RenderOnce for RadioButton {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
@@ -153,6 +163,7 @@ impl RenderOnce for RadioButton {
 		});
 		let Some(on_click) = self.on_click else {
 			return drawn_box(&self.style, RADIO_BUTTON_PADDING)
+				.merged(self.interactivity)
 				.child(drawing)
 				.into_any_element();
 		};
@@ -176,6 +187,7 @@ impl RenderOnce for RadioButton {
 					.ripple(state::ripple(Hsla::from(scheme.on_surface)))
 					.on_click(on_click)
 			})
+			.merged(self.interactivity)
 			.child(drawing);
 		interactive_box(&self.style, MINIMUM_INTERACTIVE_SIZE, window)
 			.justify_center()

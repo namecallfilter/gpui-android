@@ -21,11 +21,11 @@ use std::fmt;
 use gpui::android::{AccessibleElement, RippleElement, StyledExt};
 use gpui::prelude::*;
 use gpui::{
-	AlignSelf, AnyElement, App, ClickEvent, ElementId, Hsla, ReadGlobal, Rgba, StyleRefinement,
-	Window, div, px,
+	AlignSelf, AnyElement, App, ClickEvent, ElementId, Hsla, Interactivity, ReadGlobal, Rgba,
+	StyleRefinement, Window, div, px,
 };
 
-use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
+use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, MergedElement, interactive_box};
 use crate::{ColorScheme, Theme, state};
 
 const OUTLINE_WIDTH: f32 = 1.;
@@ -61,6 +61,7 @@ pub struct Card {
 	on_click: Option<ClickHandler>,
 	disabled: bool,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -115,6 +116,7 @@ impl Card {
 			on_click: None,
 			disabled: false,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -145,6 +147,14 @@ impl Styled for Card {
 		&mut self.style
 	}
 }
+
+impl InteractiveElement for Card {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for Card {}
 
 impl RenderOnce for Card {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
@@ -179,6 +189,7 @@ impl RenderOnce for Card {
 						.on_click(on_click)
 				})
 			})
+			.merged(self.interactivity)
 			.children(self.children);
 		container.style().align_self = Some(AlignSelf::Stretch);
 		interactive_box(&self.style, MINIMUM_INTERACTIVE_SIZE, window).child(container)

@@ -17,7 +17,10 @@
 //! Material's filter chips.
 
 use gpui::prelude::*;
-use gpui::{App, ClickEvent, ElementId, ReadGlobal, SharedString, StyleRefinement, Svg, Window};
+use gpui::{
+	App, ClickEvent, ElementId, Interactivity, ReadGlobal, SharedString, StyleRefinement, Svg,
+	Window,
+};
 
 use super::parts::{Content, HORIZONTAL_PADDING, Kind, Look, Parts, Slot};
 use crate::Theme;
@@ -109,6 +112,14 @@ impl Styled for FilterChip {
 		&mut self.parts.style
 	}
 }
+
+impl InteractiveElement for FilterChip {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.parts.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for FilterChip {}
 
 impl RenderOnce for FilterChip {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {

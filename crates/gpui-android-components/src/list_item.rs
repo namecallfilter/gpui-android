@@ -21,11 +21,11 @@ use std::fmt;
 use gpui::android::{AccessibleElement, Animated, RippleElement, Role, TransitionElement};
 use gpui::prelude::*;
 use gpui::{
-	AlignSelf, AnyElement, App, ClickEvent, ElementId, Hsla, ReadGlobal, StyleRefinement, Window,
-	div, px,
+	AlignSelf, AnyElement, App, ClickEvent, ElementId, Hsla, Interactivity, ReadGlobal,
+	StyleRefinement, Window, div, px,
 };
 
-use crate::interactive::{ChangeHandler, MINIMUM_INTERACTIVE_SIZE, interactive_box};
+use crate::interactive::{ChangeHandler, MINIMUM_INTERACTIVE_SIZE, MergedElement, interactive_box};
 use crate::{ColorScheme, Theme, TypeStyle, TypeStyleExt, state};
 
 const LINE_HEIGHTS: [f32; 3] = [56., 72., 88.];
@@ -80,6 +80,7 @@ pub struct ListItem {
 	on_change: Option<ChangeHandler>,
 	disabled: bool,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -135,6 +136,7 @@ impl ListItem {
 			on_change: None,
 			disabled: false,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -191,6 +193,14 @@ impl Styled for ListItem {
 		&mut self.style
 	}
 }
+
+impl InteractiveElement for ListItem {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for ListItem {}
 
 impl RenderOnce for ListItem {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
@@ -255,6 +265,7 @@ impl RenderOnce for ListItem {
 					.active(|style| style.rounded(theme.shapes.large))
 					.when_some(listener, StatefulInteractiveElement::on_click)
 			})
+			.merged(self.interactivity)
 			.when_some(self.leading, |container, leading| {
 				container.child(
 					slot(colors.supporting, typography.title_medium)

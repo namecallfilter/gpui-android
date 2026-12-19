@@ -24,11 +24,11 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, Div, Edges, ElementId, Entity, Hsla, Pixels, Point, ReadGlobal, SharedString,
-	StyleRefinement, Window, div, point, px, relative,
+	AnyElement, App, Div, Edges, ElementId, Entity, Hsla, Interactivity, Pixels, Point, ReadGlobal,
+	SharedString, StyleRefinement, Window, div, point, px, relative,
 };
 
-use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
+use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, MergedElement, interactive_box};
 use crate::{ColorScheme, MotionScheme, Theme, TypeStyleExt, Typography};
 
 const MIN_WIDTH: f32 = 280.;
@@ -100,6 +100,7 @@ pub struct TextField {
 	ime_action: ImeAction,
 	configure_input: Option<ConfigureInput>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 /// What changes the input of a text field or a search bar once the component has set it up.
@@ -163,6 +164,7 @@ impl TextField {
 			ime_action: ImeAction::Done,
 			configure_input: None,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -321,6 +323,14 @@ impl Styled for TextField {
 	}
 }
 
+impl InteractiveElement for TextField {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for TextField {}
+
 impl RenderOnce for TextField {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let notched = self.kind == Kind::Outlined && self.label.is_some();
@@ -345,6 +355,7 @@ impl RenderOnce for TextField {
 		let placement = Placement::of(&self, typography, window);
 		let input = self
 			.input(placement.padding, &colors, focused, typography)
+			.merged(self.interactivity)
 			.when_some(self.configure_input, |input, configure| configure(input));
 		let moved = if minimized {
 			placement.minimized

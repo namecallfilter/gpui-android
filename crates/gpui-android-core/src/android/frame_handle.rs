@@ -274,7 +274,14 @@ fn follow<E: InteractiveElement>(mut element: E, prop: PropId, length: FrameLeng
 /// Has `prop` of the element whose interactivity is `interactivity` take `length`, in place of
 /// any length it took before.
 pub(crate) fn follow_in(interactivity: &mut Interactivity, prop: PropId, length: FrameLength) {
-	let lengths = &mut interactivity.extras_mut().frame_lengths;
-	lengths.retain(|length| length.prop != prop);
-	lengths.push(length.of(prop));
+	follow_length(
+		&mut interactivity.extras_mut().frame_lengths,
+		length.of(prop),
+	);
+}
+
+/// Adds `length` to `lengths`, in place of any length they had for its prop.
+pub(crate) fn follow_length(lengths: &mut Vec<wire::FrameLength>, length: wire::FrameLength) {
+	lengths.retain(|kept| kept.prop != length.prop);
+	lengths.push(length);
 }

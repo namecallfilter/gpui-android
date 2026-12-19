@@ -24,11 +24,11 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, ClickEvent, Div, ElementId, Hsla, Pixels, ReadGlobal, Rgba, SharedString, Stateful,
-	StyleRefinement, Svg, Window, div, px, transparent_black,
+	App, ClickEvent, Div, ElementId, Hsla, Interactivity, Pixels, ReadGlobal, Rgba, SharedString,
+	Stateful, StyleRefinement, Svg, Window, div, px, transparent_black,
 };
 
-use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
+use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, MergedElement, interactive_box};
 use crate::{ButtonSize, ColorScheme, Theme, ToggleRole, TypeStyle, TypeStyleExt, state};
 
 pub(crate) const MIN_WIDTH: f32 = 58.;
@@ -82,6 +82,7 @@ pub struct Button {
 	disabled: bool,
 	content_color: Option<Hsla>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -202,6 +203,7 @@ impl Button {
 			disabled: false,
 			content_color: None,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -332,7 +334,8 @@ impl Button {
 					.when_some(self.on_click, |container, on_click| {
 						container.on_click(on_click)
 					})
-			});
+			})
+			.merged(self.interactivity);
 		let icon = self.icon.map(|icon| {
 			icon.flex_none()
 				.size(px(metrics.icon_size))
@@ -362,6 +365,14 @@ impl Styled for Button {
 		&mut self.style
 	}
 }
+
+impl InteractiveElement for Button {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for Button {}
 
 impl RenderOnce for Button {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {

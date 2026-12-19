@@ -24,12 +24,14 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, BorderStyle, Bounds, ElementId, Hsla, LineCap, Path, PathBuilder, PathStyle, Pixels,
-	ReadGlobal, SharedString, StrokeOptions, StyleRefinement, Window, canvas, div, point, px, quad,
-	transparent_black,
+	App, BorderStyle, Bounds, ElementId, Hsla, Interactivity, LineCap, Path, PathBuilder,
+	PathStyle, Pixels, ReadGlobal, SharedString, StrokeOptions, StyleRefinement, Window, canvas,
+	div, point, px, quad, transparent_black,
 };
 
-use crate::interactive::{ChangeHandler, MINIMUM_INTERACTIVE_SIZE, drawn_box, interactive_box};
+use crate::interactive::{
+	ChangeHandler, MINIMUM_INTERACTIVE_SIZE, MergedElement, drawn_box, interactive_box,
+};
 use crate::{ColorScheme, Theme, state};
 
 const STATE_LAYER_SIZE: f32 = 40.;
@@ -61,6 +63,7 @@ pub struct Checkbox {
 	on_change: Option<ChangeHandler>,
 	disabled: bool,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for Checkbox {
@@ -85,6 +88,7 @@ impl Checkbox {
 			on_change: None,
 			disabled: false,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -130,6 +134,14 @@ impl Styled for Checkbox {
 	}
 }
 
+impl InteractiveElement for Checkbox {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for Checkbox {}
+
 impl RenderOnce for Checkbox {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let theme = Theme::global(cx);
@@ -165,6 +177,7 @@ impl RenderOnce for Checkbox {
 		});
 		let Some(on_change) = self.on_change else {
 			return drawn_box(&self.style, CHECKBOX_PADDING)
+				.merged(self.interactivity)
 				.child(drawing)
 				.into_any_element();
 		};
@@ -189,6 +202,7 @@ impl RenderOnce for Checkbox {
 					.ripple(state::ripple(Hsla::from(scheme.on_surface)))
 					.on_click(move |_, window, cx| on_change(&toggled, window, cx))
 			})
+			.merged(self.interactivity)
 			.child(drawing);
 		interactive_box(&self.style, MINIMUM_INTERACTIVE_SIZE, window)
 			.justify_center()

@@ -19,6 +19,7 @@ mod floating_action_button_menu;
 mod frame_lengths;
 mod host_strings;
 mod icon_button;
+mod interactive;
 mod linear_progress_indicator;
 mod linear_wavy_progress_indicator;
 mod list_detail_pane_scaffold;
