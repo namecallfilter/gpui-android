@@ -1323,6 +1323,14 @@ impl App {
 		.expect("a host has values to tell of only once the app has opened its window");
 	}
 
+	/// Records that a finger took the driven value `value` to move it.
+	pub(crate) fn drag_started(&mut self, window: WindowId, value: ValueId) {
+		self.with_presentation(window, |presentation, cx| {
+			presentation.tree_mut().values_mut().drag_started(value, cx);
+		})
+		.expect("a host has values to tell of only once the app has opened its window");
+	}
+
 	/// Records that a drag of the driven value `value` ended as `ended` says, when `seq` was the
 	/// last batch the host applied.
 	pub(crate) fn drag_ended(

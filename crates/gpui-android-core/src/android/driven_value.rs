@@ -1,9 +1,9 @@
 //! Numbers that live on the host and move props without a render, which GPUI has no need of on a
 //! desktop, where the app thread draws every frame.
 
-use std::iter;
 use std::ops::RangeInclusive;
 use std::time::Duration;
+use std::{iter, mem};
 
 use futures_channel::oneshot;
 use gpui_android_wire::{
@@ -12,7 +12,7 @@ use gpui_android_wire::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::{Animated, Drag, FrameLength, Pinch, Timing};
+use super::{Animated, Drag, DragEnded, DragStarted, FrameLength, Pinch, Timing};
 use crate::node_props::{definite_length, dp, finite_scale, opacity, rgba};
 use crate::{
 	AbsoluteLength, App, Axis, Context, DefiniteLength, Entity, Hsla, InteractiveElement,
@@ -52,6 +52,8 @@ pub struct DrivenValue {
 	animation: Option<Animation>,
 	/// The task of each animation that has not settled, by token.
 	tasks: Vec<(u32, oneshot::Sender<Settled>)>,
+	/// Whether the host told of a drag of the value that it has not told the end of.
+	dragging: bool,
 }
 
 /// The range that the scrolls of a [`scroll_movement`](DrivenValue::scroll_movement) or a
@@ -307,6 +309,7 @@ impl DrivenValue {
 			commands: 0,
 			animation: None,
 			tasks: Vec::new(),
+			dragging: false,
 		}
 	}
 
@@ -330,6 +333,15 @@ impl DrivenValue {
 	#[must_use]
 	pub fn number(&self) -> f32 {
 		self.number
+	}
+
+	/// Whether a finger moves the value with a [`Drag`] or a [`Pinch`]: from the [`DragStarted`]
+	/// that the value emits until the [`DragEnded`] that follows it, once the finger has lifted
+	/// and the value come to rest, or until the host detaches. A change to it notifies the views
+	/// that read the value and the value's observers, as a change to its number does.
+	#[must_use]
+	pub fn is_dragging(&self) -> bool {
+		self.dragging
 	}
 
 	/// Sets the number. The value has it at once, and the host at the end of the turn, which moves
@@ -455,8 +467,12 @@ impl DrivenValue {
 
 	/// Records that the host detached, having told how each animation it had ended, so it never
 	/// had one it did not tell of. Such an animation is left for the next host if it is the app's
-	/// last command, and the others end here, where the value is.
-	pub(crate) fn host_detached(&mut self) {
+	/// last command, and the others end here, where the value is. A drag whose end the host did
+	/// not tell of ends here too, cancelled where the value is.
+	pub(crate) fn host_detached(&mut self, cx: &mut Context<Self>) {
+		if self.dragging {
+			self.drag_ended(DragEnded::Cancelled(self.number), cx);
+		}
 		let last = self.animation.as_mut().map(|animation| {
 			animation.sent = false;
 			self.commands
@@ -482,6 +498,22 @@ impl DrivenValue {
 		}
 		self.number = number;
 		cx.notify();
+	}
+
+	/// Records that a finger took the value to move it, which the value emits as [`DragStarted`].
+	pub(crate) fn drag_started(&mut self, cx: &mut Context<Self>) {
+		if !mem::replace(&mut self.dragging, true) {
+			cx.notify();
+		}
+		cx.emit(DragStarted);
+	}
+
+	/// Records that the drag that moved the value ended as `ended` says, which the value emits.
+	pub(crate) fn drag_ended(&mut self, ended: DragEnded, cx: &mut Context<Self>) {
+		if mem::replace(&mut self.dragging, false) {
+			cx.notify();
+		}
+		cx.emit(ended);
 	}
 
 	/// Records that the animation `token` ended as `settled` says, which tells the value of its

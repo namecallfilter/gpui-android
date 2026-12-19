@@ -1,14 +1,15 @@
 //! Exercises host-driven `Drag` and `DrivenValue` interactions: a bottom sheet with
 //! Compose-matching snap thresholds and a nested scrolling list, swipe-to-dismiss rows with a
 //! pull-to-refresh header, nested horizontal and vertical drags, position and stepped sliders with
-//! press-dimming, scaled coordinates, and animated value glides.
+//! press-dimming, scaled coordinates, animated value glides, and the start of each drag and which
+//! values a finger drags.
 
 use std::thread;
 use std::time::Duration;
 
 use gpui::android::{
-	Bound, CubicBezier, Drag, DragBound, DragEnded, DrivenElement, DrivenValue, SafeAreaElement,
-	StyledExt, Timing,
+	Bound, CubicBezier, Drag, DragBound, DragEnded, DragStarted, DrivenElement, DrivenValue,
+	SafeAreaElement, StyledExt, Timing,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -55,7 +56,8 @@ pub struct Screen {
 	sheet: Entity<DrivenValue>,
 	note: Entity<DrivenValue>,
 	level: Entity<DrivenValue>,
-	level_heard: Option<f32>,
+	/// The level's number and whether a finger dragged it, as the app last heard them.
+	level_heard: Option<(f32, bool)>,
 	level_repeats: u32,
 	volume: Entity<DrivenValue>,
 	brightness: Entity<DrivenValue>,
@@ -76,6 +78,8 @@ pub struct Screen {
 	resets: u32,
 	ends: u32,
 	ended: Option<(String, DragEnded)>,
+	starts: u32,
+	started: Option<&'static str>,
 	clicked: Option<usize>,
 	lifted: Option<usize>,
 }
@@ -102,17 +106,24 @@ impl Screen {
 			(&brightness, "Brightness"),
 			(&zoom, "Zoom"),
 		] {
-			cx.subscribe(value, move |screen: &mut Self, _, ended, cx| {
+			cx.subscribe(value, move |screen: &mut Self, _, ended: &DragEnded, cx| {
 				screen.ended(what.to_owned(), *ended, cx);
+			})
+			.detach();
+			cx.subscribe(value, move |screen: &mut Self, _, _: &DragStarted, cx| {
+				screen.starts += 1;
+				screen.started = Some(what);
+				cx.notify();
 			})
 			.detach();
 		}
 		cx.observe(&level, |screen: &mut Self, level, cx| {
-			let number = level.read(cx).number();
-			if screen.level_heard == Some(number) {
+			let level = level.read(cx);
+			let heard = (level.number(), level.is_dragging());
+			if screen.level_heard == Some(heard) {
 				screen.level_repeats += 1;
 			}
-			screen.level_heard = Some(number);
+			screen.level_heard = Some(heard);
 		})
 		.detach();
 		let rows = Self::new_rows(cx);
@@ -159,6 +170,8 @@ impl Screen {
 			resets: 0,
 			ends: 0,
 			ended: None,
+			starts: 0,
+			started: None,
 			clicked: None,
 			lifted: None,
 		}
@@ -251,6 +264,34 @@ impl Screen {
 			Some((what, DragEnded::Cancelled(number))) => {
 				format!("Ended {ends}: {what} cancelled at {number:.2}")
 			}
+		}
+	}
+
+	fn started_line(&self) -> String {
+		format!(
+			"Started {}: {}",
+			self.starts,
+			self.started.unwrap_or("nothing")
+		)
+	}
+
+	fn dragging_line(&self, cx: &App) -> String {
+		let dragged: Vec<_> = [
+			("Sheet", &self.sheet),
+			("Note", &self.note),
+			("Level", &self.level),
+			("Volume", &self.volume),
+			("Brightness", &self.brightness),
+			("Zoom", &self.zoom),
+		]
+		.into_iter()
+		.filter(|(_, value)| value.read(cx).is_dragging())
+		.map(|(what, _)| what)
+		.collect();
+		if dragged.is_empty() {
+			"Dragging: nothing".to_owned()
+		} else {
+			format!("Dragging: {}", dragged.join(", "))
 		}
 	}
 
@@ -610,8 +651,21 @@ impl Render for Screen {
 					.px(px(16.))
 					.child(self.resets_pin_and_lock(cx))
 					.child(self.ended_line())
-					.child(div().flex().gap_x(px(16.)).child(clicked).child(lifted))
-					.child(refreshes)
+					.child(
+						div()
+							.flex()
+							.gap_x(px(16.))
+							.child(clicked)
+							.child(lifted)
+							.child(self.started_line()),
+					)
+					.child(
+						div()
+							.flex()
+							.gap_x(px(16.))
+							.child(refreshes)
+							.child(self.dragging_line(cx)),
+					)
 					.child(
 						div()
 							.flex()

@@ -109,7 +109,7 @@ pub use content::{
 	ContentFiles, ContentInfo, KeepContentAccess, KeptContent, QueryContent, ReleaseContentAccess,
 };
 pub(crate) use drag::NodeDrag;
-pub use drag::{Drag, DragBound, DragEnded};
+pub use drag::{Drag, DragBound, DragEnded, DragStarted};
 pub use drag_handle::DragHandleElement;
 pub use drawing::{
 	ImageDrawing, StrokeTrim, TextDrawing, Transform, TransformedDrawing, radial_gradient,

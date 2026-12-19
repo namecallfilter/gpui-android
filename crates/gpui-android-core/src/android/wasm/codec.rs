@@ -584,6 +584,7 @@ variants!(HostEvent {
 	43 => MethodCalled { call, name, arguments },
 	44 => CallCancelled { call },
 	45 => TextLongPress { attachment, seq, node, range },
+	46 => DragStarted { attachment, value },
 });
 
 #[cfg(test)]
@@ -673,6 +674,10 @@ mod tests {
 					snap: Some(2),
 					number: 0.5,
 				},
+			},
+			HostEvent::DragStarted {
+				attachment,
+				value: ValueId(5),
 			},
 			HostEvent::Frame {
 				attachment,

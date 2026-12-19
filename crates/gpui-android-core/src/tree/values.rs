@@ -139,15 +139,28 @@ impl HostValues {
 			if settled {
 				value.told(ended.number(), cx);
 			}
-			cx.emit(ended);
+			value.drag_ended(ended, cx);
 		});
+	}
+
+	/// Tells `value` that a finger took it to move it, unless the host no longer has the value or
+	/// the app has dropped it.
+	pub(crate) fn drag_started(&self, value: ValueId, cx: &mut App) {
+		let Some(value) = self
+			.values
+			.get(&value)
+			.and_then(|host| host.value.upgrade())
+		else {
+			return;
+		};
+		value.update(cx, DrivenValue::drag_started);
 	}
 
 	/// Tells each value the app has not dropped that the host detached.
 	pub(crate) fn detached(&self, cx: &mut App) {
 		for host in self.values.values() {
 			if let Some(value) = host.value.upgrade() {
-				value.update(cx, |value, _| value.host_detached());
+				value.update(cx, DrivenValue::host_detached);
 			}
 		}
 	}

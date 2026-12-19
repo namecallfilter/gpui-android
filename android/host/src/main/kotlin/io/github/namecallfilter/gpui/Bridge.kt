@@ -156,6 +156,9 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeValueSettled(attachment: Int, value: Int, token: Int, completed: Boolean, number: Float)
 
+	@JvmStatic
+	external fun nativeDragStarted(attachment: Int, value: Int)
+
 	// snap is NO_SNAP if the drag did not settle on a snap point.
 	@JvmStatic
 	external fun nativeDragEnded(attachment: Int, seq: Int, value: Int, cancelled: Boolean, snap: Int, number: Float)

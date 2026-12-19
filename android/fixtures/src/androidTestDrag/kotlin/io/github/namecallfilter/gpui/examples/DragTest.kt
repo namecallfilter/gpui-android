@@ -843,6 +843,26 @@ class DragTest {
 	}
 
 	@Test
+	fun theAppHearsTheVolumesDragStartOnceAsTheFingerTakesItAndSeesItDraggingUntilItSettles() {
+		show { scenario ->
+			val starts = line(scenario, "Started ").removePrefix("Started ").substringBefore(':').toInt()
+			val ends = ends(scenario)
+			assertEquals("Dragging: nothing", line(scenario, "Dragging: "))
+			val track = bounds(scenario) { volume(it).parent as View }
+			val finger = Finger(track.left + track.width() * 0.2f, track.exactCenterY())
+			finger.moveBy(SLOP, 0f)
+			texts(scenario) { texts -> texts.any { it.text == "Started ${starts + 1}: Volume" } && texts.any { it.text == "Dragging: Volume" } }
+			repeat(2) { finger.moveBy(track.width() * 0.2f, 0f) }
+			assertEquals("a drag starts once however far the finger moves", "Started ${starts + 1}: Volume", line(scenario, "Started "))
+			assertEquals("Dragging: Volume", line(scenario, "Dragging: "))
+			finger.rest()
+			finger.lift()
+			texts(scenario) { texts -> texts.any { it.text.startsWith("Ended ${ends + 1}: Volume settled on ") } && texts.any { it.text == "Dragging: nothing" } }
+			assertEquals("Started ${starts + 1}: Volume", line(scenario, "Started "))
+		}
+	}
+
+	@Test
 	fun aVolumeFlungAsTheFingerLiftsSettlesOnTheTenthNearestToWhereItWasLetGo() {
 		show { scenario ->
 			val ends = ends(scenario)

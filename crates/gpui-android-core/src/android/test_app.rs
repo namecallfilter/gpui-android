@@ -817,6 +817,23 @@ impl TestApp {
 		});
 	}
 
+	/// Reports that a finger took the driven value `value` to move it, as the host does as a drag
+	/// or a pinch of it starts.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn drag_started(&mut self, value: ValueId) {
+		let attached = self
+			.attached
+			.last()
+			.expect("the host that is attached runs its drags");
+		self.send(HostEvent::DragStarted {
+			attachment: attached.id,
+			value,
+		});
+	}
+
 	/// Reports that a drag of the driven value `value` ended as `ended` says, as the host has it,
 	/// which is as the last batch reported applied left it.
 	///
@@ -1083,6 +1100,7 @@ impl TestApp {
 			| HostEvent::Submit { .. }
 			| HostEvent::ValueChanged { .. }
 			| HostEvent::ValueSettled { .. }
+			| HostEvent::DragStarted { .. }
 			| HostEvent::DragEnded { .. }
 			| HostEvent::Environment { .. }
 			| HostEvent::Reply { .. }

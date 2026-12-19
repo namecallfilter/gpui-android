@@ -28,6 +28,8 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 
 		fun settled(value: Int, token: Int, completed: Boolean, number: Float)
 
+		fun dragStarted(value: Int)
+
 		fun dragEnded(value: Int, cancelled: Boolean, snap: Int, number: Float)
 	}
 
@@ -108,6 +110,7 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		val held = values[value]!!
 		takeOver(value, held, AnimationUtils.currentAnimationTimeMillis())
 		held.holder = holder
+		host.dragStarted(value)
 		return held.number
 	}
 
