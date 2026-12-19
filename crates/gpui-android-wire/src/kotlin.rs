@@ -29,7 +29,7 @@ use crate::prop::{self, PropChange, PropId};
 use crate::source_rect::SourceRect;
 use crate::svg_path::SvgPath;
 use crate::system_bar_icons::SystemBarIcons;
-use crate::text_paint::{ColorStop, TextPaint, TextPaintKind, TextShadow};
+use crate::text_paint::{ColorStop, RadialShape, RadialSize, TextPaint, TextPaintKind, TextShadow};
 use crate::text_runs::{InlineImage, TextRange, TextRun};
 use crate::timing::{Timing, TimingKind};
 use crate::transition::Transition;
@@ -88,6 +88,8 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("PathSegment", SegmentTag::VARIANTS),
 	("GradientKind", GradientKind::VARIANTS),
 	("TextPaintKind", TextPaintKind::VARIANTS),
+	("RadialShape", RadialShape::VARIANTS),
+	("RadialSize", RadialSize::VARIANTS),
 	("TimingKind", TimingKind::VARIANTS),
 	("TravelUnit", TravelUnit::VARIANTS),
 	("DragKind", DragKind::VARIANTS),
@@ -235,7 +237,7 @@ impl One {
 			| "LiveRegion" | "LineCap" | "LineJoin" | "TimingKind" | "AnchorSide"
 			| "AnchorAlign" | "FrameQuantity" | "Axis" | "TravelUnit" | "DragKind"
 			| "ContentScroll" | "Sides" | "ImageCachePolicy" | "GradientKind" | "FillRule"
-			| "TextPaintKind" => Kind::Code,
+			| "TextPaintKind" | "RadialShape" | "RadialSize" => Kind::Code,
 			"u32" | "i32" | "ValueId" | "FrameId" => Kind::Count,
 			"f32" | "NonNegative" => Kind::Float,
 			"Rgba" => Kind::Rgba,

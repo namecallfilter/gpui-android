@@ -10,11 +10,11 @@ use gpui_android_wire::{
 	GridPlacement, GridStopsBuf, Header, ImageLoad, ImageRect, InlineImage, Interval, Length,
 	LineCap, LineJoin, LinearGradient, LiveRegion, Mapping, MappingBuf, NodeId, NodeKind,
 	ObjectFit, Op, OutlineBuf, Paint, Pinch, PointerPhase, Position, Prop, PropChange, PropId,
-	Quad, RadialGradient, Repeat, RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment, Sides,
-	SnapPointsBuf, SourceRect, StopsBuf, Stroke, SvgPath, SystemBarIcons, TextLine, TextPaint,
-	TextPaintKind, TextRange, TextRangesBuf, TextRun, TextRunsBuf, TextShadow, TextShadowsBuf,
-	Timing, TimingKind, Toggled, Transform, Transition, TransitionsBuf, TravelUnit, ValueId,
-	ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
+	Quad, RadialGradient, RadialShape, RadialSize, Repeat, RevealAt, Rgba, Role, RowIndicesBuf,
+	Rows, Segment, Sides, SnapPointsBuf, SourceRect, StopsBuf, Stroke, SvgPath, SystemBarIcons,
+	TextLine, TextPaint, TextPaintKind, TextRange, TextRangesBuf, TextRun, TextRunsBuf, TextShadow,
+	TextShadowsBuf, Timing, TimingKind, Toggled, Transform, Transition, TransitionsBuf, TravelUnit,
+	ValueId, ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -984,6 +984,8 @@ fn the_paint_of_a_run_is_its_kind_place_repeat_stops_and_image_and_a_shadow_a_co
 			center_x: 0.5,
 			center_y: 0.25,
 			radius: 2.,
+			radial_shape: RadialShape::Ellipse,
+			radial_size: RadialSize::FarthestCorner,
 			repeat: true,
 			stops: stops.as_records(),
 			source: "i",
@@ -1007,6 +1009,7 @@ fn the_paint_of_a_run_is_its_kind_place_repeat_stops_and_image_and_a_shadow_a_co
 		0x00, 0x00, 0x00, 0x3f,           // from 0.5 across
 		0x00, 0x00, 0x80, 0x3e,           // and 0.25 down
 		0x00, 0x00, 0x00, 0x40,           // out to 2.0
+		1, 1,                             // ellipse, farthest-corner
 		1,                                // repeated
 		2, 0, 0, 0,                       // through two stops
 		0x00, 0x00, 0x00, 0x00, 0xff, 0x33, 0x22, 0x11,

@@ -521,6 +521,16 @@ internal object Wire {
 		const val IMAGE = 2
 	}
 
+	object RadialShape {
+		const val CIRCLE = 0
+		const val ELLIPSE = 1
+	}
+
+	object RadialSize {
+		const val BOX = 0
+		const val FARTHEST_CORNER = 1
+	}
+
 	object TimingKind {
 		const val TWEEN = 0
 		const val SPRING = 1
@@ -617,6 +627,8 @@ internal object Wire {
 		val centerX: Float,
 		val centerY: Float,
 		val radius: Float,
+		val radialShape: Int,
+		val radialSize: Int,
 		val repeat: Boolean,
 		val stops: List<ColorStop>,
 		val source: String,
@@ -629,6 +641,8 @@ internal object Wire {
 			buffer.getFloat(),
 			buffer.getFloat(),
 			buffer.getFloat(),
+			buffer.get().toInt(),
+			buffer.get().toInt(),
 			buffer.get().toInt() != 0,
 			readColorStops(buffer),
 			readString(buffer),

@@ -604,6 +604,75 @@ class TextTest {
 	}
 
 	@Test
+	fun aFarthestCornerCircleGradientSpansAWideRunFromAnOffCenterOrigin() {
+		val (origin, mid, left, right) = read { views ->
+			val ink = Ink(views[RADIAL_FARTHEST_CORNER])
+			val letters = (0 until ink.width).flatMap { x -> (0 until ink.height).map { y -> x to y } }
+				.filter { (x, y) -> Color.alpha(ink.pixel(x, y)) == 255 }
+			val nearest = { targetX: Float, targetY: Float ->
+				val (x, y) = letters.minBy { (x, y) -> hypot(x - targetX, y - targetY) }
+				ink.pixel(x, y)
+			}
+			val midY = ink.height / 2f
+			listOf(
+				nearest(ink.width * 0.25f, midY),
+				nearest(ink.width * 0.55f, midY),
+				nearest(letters.minOf { it.first }.toFloat(), midY),
+				nearest(letters.maxOf { it.first }.toFloat(), midY),
+			)
+		}
+		assertTrue("near the off-center origin is red, not #${Integer.toHexString(origin)}", Color.red(origin) > 200 && Color.blue(origin) < 80)
+		assertTrue(
+			"mid-run is still blended instead of clamped to blue, got #${Integer.toHexString(mid)}",
+			Color.red(mid) > 80 && Color.blue(mid) > 40,
+		)
+		assertTrue("the nearer left edge stays redder than the far right edge", Color.red(left) > Color.red(right) + 80)
+		assertTrue("the far right edge reaches blue, not #${Integer.toHexString(right)}", Color.blue(right) > 180 && Color.red(right) < 80)
+	}
+
+	@Test
+	fun aFarthestCornerEllipseGradientSpansAWideRunHorizontallyAndVertically() {
+		val (horizontal, tops) = read { views ->
+			val ink = Ink(views[RADIAL_ELLIPSE_FARTHEST_CORNER])
+			val letters = (0 until ink.width).flatMap { x -> (0 until ink.height).map { y -> x to y } }
+				.filter { (x, y) -> Color.alpha(ink.pixel(x, y)) == 255 }
+			val nearest = { targetX: Float, targetY: Float ->
+				val (x, y) = letters.minBy { (x, y) -> hypot(x - targetX, y - targetY) }
+				ink.pixel(x, y)
+			}
+			val midX = ink.width / 2f
+			val midY = ink.height / 2f
+			val ellipseTop = letters.filter { (x, _) -> abs(x - midX) <= ink.width * 0.08f }.minBy { (_, y) -> y }
+
+			val circleInk = Ink(views[RADIAL_FARTHEST_CORNER])
+			val circleOriginX = circleInk.width * 0.25f
+			val circleTop = (0 until circleInk.width).flatMap { x -> (0 until circleInk.height).map { y -> x to y } }
+				.filter { (x, y) -> Color.alpha(circleInk.pixel(x, y)) == 255 && abs(x - circleOriginX) <= circleInk.width * 0.08f }
+				.minBy { (_, y) -> y }
+			listOf(
+				nearest(midX, midY),
+				nearest(ink.width * 0.25f, midY),
+				nearest(letters.minOf { it.first }.toFloat(), midY),
+				nearest(letters.maxOf { it.first }.toFloat(), midY),
+			) to (ink.pixel(ellipseTop.first, ellipseTop.second) to circleInk.pixel(circleTop.first, circleTop.second))
+		}
+		val (center, quarter, left, right) = horizontal
+		val (ellipseTop, circleTop) = tops
+		assertTrue("the center is red, not #${Integer.toHexString(center)}", Color.red(center) > 200 && Color.blue(center) < 80)
+		assertTrue(
+			"a quarter across the wide run is still mostly red, not #${Integer.toHexString(quarter)}",
+			Color.red(quarter) > Color.blue(quarter) && Color.blue(quarter) > 40,
+		)
+		assertTrue("the left edge transitions toward blue, not #${Integer.toHexString(left)}", Color.blue(left) > Color.red(left))
+		assertTrue("the right edge transitions toward blue, not #${Integer.toHexString(right)}", Color.blue(right) > Color.red(right))
+		// Unlike a circle spanning the wide run, the ellipse scales vertically to the run height so top ink near center is visibly bluer.
+		assertTrue(
+			"top ink near ellipse center (#${Integer.toHexString(ellipseTop)}) is bluer than above circle origin (#${Integer.toHexString(circleTop)})",
+			Color.blue(ellipseTop) > Color.blue(circleTop) + 40,
+		)
+	}
+
+	@Test
 	fun anImageFillsTheLettersOfItsRunOnceItIsLoaded() {
 		val black = read(::imagesDrawn) { views -> Ink(views[IMAGE_PAINT]).box(Color.BLACK) }
 		assertNull("no letter is still black", black)
@@ -910,7 +979,7 @@ class TextTest {
 	}
 
 	private companion object {
-		const val TEXTS = 59
+		const val TEXTS = 61
 
 		const val RESTYLE = 0
 		const val REGULAR = 1
@@ -971,6 +1040,8 @@ class TextTest {
 		const val SHADOWED = 56
 		const val BACKED = 57
 		const val WRAPPED_RUN = 58
+		const val RADIAL_FARTHEST_CORNER = 59
+		const val RADIAL_ELLIPSE_FARTHEST_CORNER = 60
 
 		val IMAGES = listOf(
 			IMAGE_IN_LINE to Color.RED,

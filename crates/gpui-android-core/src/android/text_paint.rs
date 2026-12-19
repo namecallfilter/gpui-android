@@ -32,6 +32,28 @@ pub struct TextPaint {
 	repeat: bool,
 }
 
+/// The shape of a radial [`TextPaint`] gradient.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum RadialShape {
+	/// A circle with equal horizontal and vertical radii.
+	#[default]
+	Circle,
+	/// An ellipse whose horizontal and vertical radii scale independently with the run's box.
+	Ellipse,
+}
+
+/// How the ending radii of a radial [`TextPaint`] gradient are measured from the run's box.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum RadialSize {
+	/// Scales the box's shorter side (for [`RadialShape::Circle`]) or its width and height (for
+	/// [`RadialShape::Ellipse`]) by `radius`.
+	#[default]
+	Box,
+	/// Reaches from `center` to the farthest corner of the run's box (CSS `farthest-corner`),
+	/// scaled by `radius` (so `1.0` matches CSS `farthest-corner`).
+	FarthestCorner,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 enum Fill {
 	Linear {
@@ -41,6 +63,8 @@ enum Fill {
 	Radial {
 		center: Point<f32>,
 		radius: f32,
+		shape: RadialShape,
+		size: RadialSize,
 		stops: Vec<LinearColorStop>,
 	},
 	Image(ImageSource),
@@ -64,11 +88,15 @@ impl TextPaint {
 		}
 	}
 
-	/// A gradient out from `center` in a circle, as
+	/// A gradient out from `center` in a circle by default, as
 	/// [`android::radial_gradient`](super::radial_gradient) is: `center` is in fractions of the
 	/// width and the height of the box it fills, `radius` is a fraction of the box's shorter
 	/// side, and a stop's percentage is how far out from the center it is, where 1 is at the
 	/// radius.
+	///
+	/// Chain [`ellipse`](Self::ellipse) and/or [`farthest_corner`](Self::farthest_corner) (or
+	/// [`radial_shape`](Self::radial_shape) / [`radial_size`](Self::radial_size)) for CSS
+	/// elliptical or `farthest-corner` sizing.
 	///
 	/// # Panics
 	///
@@ -82,10 +110,54 @@ impl TextPaint {
 			fill: Fill::Radial {
 				center,
 				radius,
+				shape: RadialShape::Circle,
+				size: RadialSize::Box,
 				stops,
 			},
 			repeat: false,
 		}
+	}
+
+	/// Uses an elliptical shape for a radial gradient, scaling its horizontal and vertical radii
+	/// independently to the run's box. Has no effect on a linear gradient or image.
+	#[must_use]
+	pub fn ellipse(self) -> Self {
+		self.radial_shape(RadialShape::Ellipse)
+	}
+
+	/// Sizes a radial gradient to reach the farthest corner of the run's box (CSS
+	/// `farthest-corner`), scaled by its `radius` (so `1.0` matches CSS `farthest-corner`). Has
+	/// no effect on a linear gradient or image.
+	#[must_use]
+	pub fn farthest_corner(self) -> Self {
+		self.radial_size(RadialSize::FarthestCorner)
+	}
+
+	/// Sets the shape of a radial gradient. Has no effect on a linear gradient or image.
+	#[must_use]
+	pub fn radial_shape(mut self, shape: RadialShape) -> Self {
+		if let Fill::Radial {
+			shape: ref mut current,
+			..
+		} = self.fill
+		{
+			*current = shape;
+		}
+		self
+	}
+
+	/// Sets how the ending radii of a radial gradient are measured from the run's box. Has no
+	/// effect on a linear gradient or image.
+	#[must_use]
+	pub fn radial_size(mut self, size: RadialSize) -> Self {
+		if let Fill::Radial {
+			size: ref mut current,
+			..
+		} = self.fill
+		{
+			*current = size;
+		}
+		self
 	}
 
 	/// The image loaded from `source`, as [`img`](crate::img) loads one, covering the box it
@@ -141,6 +213,8 @@ impl TextPaint {
 			center_x: 0.,
 			center_y: 0.,
 			radius: 0.,
+			radial_shape: wire::RadialShape::Circle,
+			radial_size: wire::RadialSize::Box,
 			repeat: self.repeat,
 			stops: stops.as_records(),
 			source,
@@ -151,11 +225,25 @@ impl TextPaint {
 				angle: *angle,
 				..none
 			},
-			Fill::Radial { center, radius, .. } => wire::TextPaint {
+			Fill::Radial {
+				center,
+				radius,
+				shape,
+				size,
+				..
+			} => wire::TextPaint {
 				kind: wire::TextPaintKind::Radial,
 				center_x: center.x,
 				center_y: center.y,
 				radius: *radius,
+				radial_shape: match shape {
+					RadialShape::Circle => wire::RadialShape::Circle,
+					RadialShape::Ellipse => wire::RadialShape::Ellipse,
+				},
+				radial_size: match size {
+					RadialSize::Box => wire::RadialSize::Box,
+					RadialSize::FarthestCorner => wire::RadialSize::FarthestCorner,
+				},
 				..none
 			},
 			Fill::Image(_) => wire::TextPaint {
@@ -195,11 +283,15 @@ impl Hash for TextPaint {
 			Fill::Radial {
 				center,
 				radius,
+				shape,
+				size,
 				stops,
 			} => {
 				center.x.to_bits().hash(state);
 				center.y.to_bits().hash(state);
 				radius.to_bits().hash(state);
+				shape.hash(state);
+				size.hash(state);
 				hash_stops(stops, state);
 			}
 			Fill::Image(source) => source.hash(state),
