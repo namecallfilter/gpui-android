@@ -1449,6 +1449,30 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		drivenValues.cancelBack(settle.value)
 	}
 
+	internal var probingIncludeNotImportant = false
+		private set
+
+	private val a11yProbe = ArrayList<View>(2)
+
+	// Android keeps FLAG_SERVICE_REQUESTS_INCLUDE_NOT_IMPORTANT_VIEWS internal on View.AttachInfo;
+	// `overlays` is always a visible, unimportant child of GpuiView, so ViewGroup.addChildrenForAccessibility
+	// adds it directly iff the current accessibility query includes unimportant views.
+	internal fun includesNotImportantViews(): Boolean {
+		if (probingIncludeNotImportant || !isAttachedToWindow) return false
+		a11yProbe.clear()
+		probingIncludeNotImportant = true
+		try {
+			super.addChildrenForAccessibility(a11yProbe)
+			for (index in 0 until a11yProbe.size) {
+				if (a11yProbe[index] === overlays) return true
+			}
+			return false
+		} finally {
+			probingIncludeNotImportant = false
+			a11yProbe.clear()
+		}
+	}
+
 	// Hide views beneath the topmost modal overlay from accessibility and keyboard focus traversal.
 	override fun addChildrenForAccessibility(outChildren: ArrayList<View>) {
 		val from = outChildren.size
@@ -3169,6 +3193,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		val nextHidden = hidden || flat.hidden
 		flat.effectiveHidden = nextHidden
 		val nextA11yHidden = a11yHidden || flat.accessibilityHidden || nextHidden
+		flat.effectiveA11yHidden = nextA11yHidden
 
 		if (parentFlat == null && flat is FlatContainer && hasMaterializedDescendant(node)) {
 			cursor.layer.addOp(cursor.segmentIndex, FlatOp.KIND_SPLIT_FILL, flat, cx, cy)
@@ -3190,7 +3215,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			parentFlat.flatChildren.add(flat)
 		}
 
-		if (flat is FlatText && !nextA11yHidden) {
+		if (flat is FlatText && !nextHidden) {
 			cursor.layer.addAccessibleText(flat)
 		}
 

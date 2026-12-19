@@ -265,6 +265,7 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 	}
 
 	override fun addChildrenForAccessibility(outChildren: ArrayList<View>) {
+		if (gpui.probingIncludeNotImportant) return
 		val from = outChildren.size
 		super.addChildrenForAccessibility(outChildren)
 		dropBeneathModal(outChildren, from)
