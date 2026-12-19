@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.View
 import androidx.test.core.app.ActivityScenario
@@ -20,12 +21,19 @@ class ChipsTest {
 		show { scenario ->
 			onActivity(scenario) { activity ->
 				val density = activity.resources.displayMetrics.density
-				for (chip in listOf("Assist", "Bus", "Input", "Elevated suggestion")) {
+				val chips = listOf("Assist", "Bus", "Input", "Elevated suggestion")
+				val tops = chips.map { chip ->
 					val container = container(activity, chip)
+					val screen = onScreen(container)
+					val box = Rect().also { container.createAccessibilityNodeInfo().getBoundsInScreen(it) }
 					// Each view's bounds are whole pixels, so a length is to within a pixel of its dp.
 					assertEquals("$chip's container", 32 * density, container.height.toFloat(), 1f)
-					assertEquals("$chip's box", 48 * density, (container.parent as View).height.toFloat(), 1f)
-					assertEquals("$chip's container's top in its box", 8 * density, container.top.toFloat(), 1f)
+					assertEquals("$chip's box", 48 * density, box.height().toFloat(), 1f)
+					assertEquals("$chip's container's top in its box", 8 * density, (screen.top - box.top).toFloat(), 1f)
+					screen.top
+				}
+				for ((first, next) in tops.zipWithNext()) {
+					assertEquals("rows are 48 dp apart", 48 * density, (next - first).toFloat(), 1f)
 				}
 			}
 		}

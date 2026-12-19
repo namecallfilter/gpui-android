@@ -166,7 +166,7 @@ class MenusTest {
 		generateSequence(item(activity, item)) { it.parent as? View }.elementAt(3)
 
 	private fun anchor(activity: GpuiActivity, button: String): View =
-		generateSequence(element(activity, button)) { it.parent as? View }.elementAt(2)
+		element(activity, button).parent as View
 
 	private companion object {
 		const val DIALOG = "What to do with the file?"

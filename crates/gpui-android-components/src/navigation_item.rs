@@ -164,6 +164,7 @@ impl NavigationItem {
 			on_click,
 			disabled,
 		} = self;
+		let interactive = !disabled && on_click.is_some();
 		let root = div()
 			.id(id)
 			.group(ITEM)
@@ -171,7 +172,12 @@ impl NavigationItem {
 			.when(!disabled, |item| {
 				item.when_some(on_click, |item, on_click| item.on_click(on_click))
 			});
-		Parts { root, label, icon }
+		Parts {
+			root,
+			label,
+			icon,
+			interactive,
+		}
 	}
 }
 
@@ -179,6 +185,7 @@ pub(crate) struct Parts {
 	pub(crate) root: Stateful<Div>,
 	pub(crate) label: SharedString,
 	pub(crate) icon: Svg,
+	pub(crate) interactive: bool,
 }
 
 /// What fills the element it is in, as round as it can be, with the ripple of a press on the item

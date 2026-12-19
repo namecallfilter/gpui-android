@@ -106,6 +106,6 @@ impl RenderOnce for SuggestionChip {
 			kind: Kind::Button,
 			spacing: Spacing::STANDARD,
 		};
-		self.parts.render(&look, theme, &scheme, window)
+		self.parts.render(&look, &scheme, window, cx)
 	}
 }

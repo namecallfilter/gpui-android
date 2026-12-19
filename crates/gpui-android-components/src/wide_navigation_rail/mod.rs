@@ -393,7 +393,12 @@ impl WideNavigationRailItem {
 		};
 		let colors = self.item.colors(look.scheme, beside);
 		let indicator = self.item.indicator(look.scheme, look.spatial, Grows::Start);
-		let Parts { root, label, icon } = self.item.into_parts();
+		let Parts {
+			root,
+			label,
+			icon,
+			interactive,
+		} = self.item.into_parts();
 		let labels =
 			|id: &'static str,
 			 style: TypeStyle,
@@ -424,7 +429,11 @@ impl WideNavigationRailItem {
 				.child(parts.icon.child(icon))
 				.child(parts.under.child(under))
 				.child(parts.beside.child(next_to))
-				.child(indicator_place(layout, index).child(navigation_item::ripple(look.ripple))),
+				.when(interactive, |content| {
+					content.child(
+						indicator_place(layout, index).child(navigation_item::ripple(look.ripple)),
+					)
+				}),
 		)
 	}
 }

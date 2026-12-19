@@ -110,8 +110,10 @@ class FabsTest {
 			val collapsing = widths(::collapsible) { toggle(it, "Collapse") }
 			val collapsed = now { activity ->
 				val container = collapsible(activity)
+				val density = activity.resources.displayMetrics.density
 				assertTrue("the collapsed container is 56 dp square: ${Size(container)}", Size(container).isDp(56, 56))
-				assertEquals("its box is as wide as it", container.width, (container.parent as View).width)
+				val gap = onScreen(element(activity, "Expand")).left - onScreen(container).right
+				assertEquals("its box is as wide as it", 16 * density, gap.toFloat(), 1f)
 				assertEquals("its text is hidden", View.INVISIBLE, element(activity, COLLAPSIBLE).visibility)
 				assertEquals("a service reads its text", COLLAPSIBLE, container.createAccessibilityNodeInfo().contentDescription?.toString())
 				container.width

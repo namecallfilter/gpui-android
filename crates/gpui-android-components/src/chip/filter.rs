@@ -133,6 +133,6 @@ impl RenderOnce for FilterChip {
 				.parts
 				.compact_spacing(HORIZONTAL_PADDING, HORIZONTAL_PADDING),
 		};
-		self.parts.render(&look, theme, &scheme, window)
+		self.parts.render(&look, &scheme, window, cx)
 	}
 }

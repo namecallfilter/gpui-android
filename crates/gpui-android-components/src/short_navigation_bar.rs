@@ -211,7 +211,12 @@ impl ShortNavigationBarItem {
 		let top = self.icon_position == IconPosition::Top;
 		let colors = self.item.colors(scheme, !top);
 		let indicator = self.item.indicator(scheme, motion, Grows::Middle);
-		let Parts { root, label, icon } = self.item.into_parts();
+		let Parts {
+			root,
+			label,
+			icon,
+			interactive,
+		} = self.item.into_parts();
 		let label = div()
 			.type_style(typography.label_medium)
 			.text_color(colors.label)
@@ -239,7 +244,9 @@ impl ShortNavigationBarItem {
 			.child(indicator)
 			.child(icon.flex_none().size(px(ICON_SIZE)).text_color(colors.icon))
 			.children(beside)
-			.child(navigation_item::ripple(ripple));
+			.when(interactive, |pill| {
+				pill.child(navigation_item::ripple(ripple))
+			});
 		root.flex()
 			.flex_col()
 			.items_center()

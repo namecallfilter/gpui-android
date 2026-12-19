@@ -114,7 +114,7 @@ class TopAppBarsTest {
 				val drawn = ArrayList<Boolean>()
 				now { activity ->
 					activity.window.decorView.viewTreeObserver.addOnDrawListener {
-						if (describedOrNull(activity, "Close") != null) drawn += rows(activity).let { it.isNotEmpty() && it.all { row -> row.childCount > 0 } }
+						if (describedOrNull(activity, "Close") != null) drawn += rows(activity).let { it.isNotEmpty() && it.all { row -> rowShown(activity, row) } }
 					}
 				}
 				tap(button)
@@ -134,7 +134,7 @@ class TopAppBarsTest {
 			texts(scenario, { activity -> elementOrNull(activity, "Line $LINES") != null }) { true }
 			now { list(it).scrollBy(0, -3_000_000) }
 			awaitBar("the bar expands as the list comes back to its first line, every row shown", 112f) { activity ->
-				rows(activity).all { it.childCount > 0 }
+				rows(activity).all { rowShown(activity, it) }
 			}
 			// A screen and a half on, the list lets go of the views of the room and the first lines, and keeps those of the
 			// lines after them, so a jump back shows blanks for the room and the first lines over lines that are shown.
@@ -142,7 +142,7 @@ class TopAppBarsTest {
 			now { activity ->
 				list(activity).scrollBy(0, -3_000_000)
 				val rows = rows(activity)
-				check(rows.first().childCount == 0 && rows.last().childCount > 0) {
+				check(!rowShown(activity, rows.first()) && rowShown(activity, rows.last())) {
 					"right after the jump, the room is a blank over lines that are shown"
 				}
 			}
@@ -226,6 +226,10 @@ class TopAppBarsTest {
 
 	private fun rows(activity: GpuiActivity): List<ViewGroup> =
 		(list(activity) as ViewGroup).let { list -> (0 until list.childCount).map { list.getChildAt(it) as ViewGroup } }
+
+	// Row 0 is a bare layout-only spacer with no child views; its height matches the expanded bar once bound.
+	private fun rowShown(activity: GpuiActivity, row: ViewGroup): Boolean =
+		row.childCount > 0 || (list(activity) as RecyclerView).getChildAdapterPosition(row) == 0 && row.height >= bar(activity).height - 1.5f
 
 	private fun lowerTitleWhole(activity: GpuiActivity): Boolean {
 		val bar = bar(activity)

@@ -139,7 +139,7 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		}
 		labelAction(info, AccessibilityAction.ACTION_CLICK, clickLabel)
 		labelAction(info, AccessibilityAction.ACTION_LONG_CLICK, longPressLabel)
-		(host.parent as? RowView)?.offerMoves(info)
+		(host.parent as? RowView)?.takeIf { (host as? NodeView)?.node == it.rowNode }?.offerMoves(info)
 		if (selectableGroup) tellGroup(host, info)
 		selected?.let { tellItem(host, info, it) }
 		expanded?.let { expanded ->
@@ -178,7 +178,7 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 	}
 
 	override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
-		if ((host.parent as? RowView)?.move(action) == true) return true
+		if ((host.parent as? RowView)?.takeIf { (host as? NodeView)?.node == it.rowNode }?.move(action) == true) return true
 		val node = (host as NodeView).node
 		val range = range
 		if (adjustable && range != null) {

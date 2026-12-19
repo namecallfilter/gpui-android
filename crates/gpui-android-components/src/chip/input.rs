@@ -166,6 +166,6 @@ impl RenderOnce for InputChip {
 			},
 			spacing: self.parts.compact_spacing(start, end),
 		};
-		self.parts.render(&look, theme, &scheme, window)
+		self.parts.render(&look, &scheme, window, cx)
 	}
 }

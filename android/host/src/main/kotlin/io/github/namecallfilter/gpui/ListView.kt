@@ -6,6 +6,7 @@ import android.graphics.Point
 import android.graphics.Rect
 import android.os.Bundle
 import android.util.SparseArray
+import android.util.SparseIntArray
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -93,7 +94,8 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	var version = 0
 		private set
 	private var count = 0
-	private var rows = SparseArray<View>()
+	private var rows = SparseIntArray()
+	private val boundSlots = SparseArray<RowView>()
 	private var wantedStart = 0
 	private var wantedEnd = 0
 	private val target = ListTarget()
@@ -144,7 +146,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		supportsChangeAnimations = false
 	}
 
-	private val moved = ArrayList<View>()
+	private val moved = ArrayList<Int>()
 
 	private val laneDecoration = object : ItemDecoration() {
 		override fun getItemOffsets(outRect: Rect, view: View, parent: RecyclerView, state: State) {
@@ -274,29 +276,15 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		override fun onBindViewHolder(slot: Slot, position: Int) {
 			val view = slot.itemView as RowView
 			syncSlotLayoutParams(view, position)
-			val row = rows[position]
-			if (view.getChildAt(0) === row) {
-				if (row == null) view.invalidateLayout()
-				return
-			}
-			val previous = view.getChildAt(0)
-			view.removeAllViews()
-			view.invalidateLayout()
-			if (previous != null) releaseUnwanted()
-			if (row == null) return
-			// Never steal a sticky header from `pinned` during prefetch or off-screen bind; unpinRow hands it back.
-			val pinned = pinned
-			if (pinned != null && row.parent === pinned && view !== pinned) return
-			detach(row)
-			view.addView(row)
+			bindSlot(view, rows.get(position, NO_NODE))
 		}
 
 		override fun onViewRecycled(slot: Slot) {
 			val view = slot.itemView as RowView
 			if (view.leaving) return view.stopLeaving()
 			view.resetMeasurement()
-			val row = view.getChildAt(0) ?: return
-			view.removeAllViews()
+			val row = unbindSlot(view)
+			if (row == NO_NODE) return
 			val index = rows.indexOfValue(row)
 			if (index >= 0 && !wants(rows.keyAt(index))) {
 				rows.removeAt(index)
@@ -483,7 +471,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	fun dragDirections(slot: ViewHolder): Int {
 		val view = slot.itemView as RowView
-		if (view === pinned || view.leaving || view.childCount == 0 || !movable(slot.bindingAdapterPosition)) return 0
+		if (view === pinned || view.leaving || view.rowNode == NO_NODE || !movable(slot.bindingAdapterPosition)) return 0
 		val along = if (horizontal) ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT else ItemTouchHelper.UP or ItemTouchHelper.DOWN
 		return if (lanes > 1) ItemTouchHelper.UP or ItemTouchHelper.DOWN or ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT else along
 	}
@@ -552,11 +540,11 @@ internal class ListView(context: Context, override val node: Int, private val ho
 			}
 		}
 		val header = first?.let { headerOf(manager.getPosition(it)) } ?: -1
-		val node = rows[header]
+		val node = rows.get(header, NO_NODE)
 		val own = slotOf(manager, header)
-		if (node == null || own != null && startOf(own) >= 0) return unpin(manager, recycler)
+		if (node == NO_NODE || own != null && startOf(own) >= 0) return unpin(manager, recycler)
 		var slot = pinned
-		val shown = slot != null && manager.getPosition(slot) == header && slot.getChildAt(0) === node
+		val shown = slot != null && manager.getPosition(slot) == header && slot.rowNode == node
 		if (slot == null) {
 			slot = recycler.getViewForPosition(header) as RowView
 			manager.addView(slot)
@@ -587,14 +575,16 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	}
 
 	private fun unpinRow(manager: LayoutManager, slot: RowView) {
-		val node = slot.getChildAt(0) ?: return
-		slot.removeView(node)
+		val node = unbindSlot(slot)
+		if (node == NO_NODE) return
 		val index = rows.indexOfValue(node)
 		if (index < 0) return
 		val own = slotOf(manager, rows.keyAt(index)) as RowView? ?: return
-		own.addView(node)
+		own.rowNode = node
+		boundSlots.put(node, own)
+		host.fillRow(own, node)
 		if (own.isLaidOut) {
-			host.place(node, own.width)
+			host.placeRow(node, own.width)
 			own.markPlaced(node, own.width)
 			own.layout(own.left, own.top, own.right, own.bottom)
 		} else {
@@ -603,18 +593,54 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	}
 
 	fun attachIfUnbound(slot: RowView) {
-		if (slot === pinned) return
+		if (slot === pinned || slot.rowNode != NO_NODE) return
 		val position = getChildLayoutPosition(slot)
 		if (position == NO_POSITION) return
-		val row = rows[position] ?: return
-		if (row.parent != null) return
-		slot.addView(row)
+		val row = rows.get(position, NO_NODE)
+		if (row == NO_NODE || boundSlots[row] != null) return
+		slot.rowNode = row
+		boundSlots.put(row, slot)
+		host.fillRow(slot, row)
 		slot.invalidateLayout()
 	}
 
-	fun pinnedNodeOf(slot: RowView): View? {
-		val node = pinned?.getChildAt(0) ?: return null
-		return node.takeIf { slot !== pinned && rows[getChildLayoutPosition(slot)] === it }
+	fun pinnedNodeOf(slot: RowView): Int {
+		val node = pinned?.rowNode ?: return NO_NODE
+		if (node == NO_NODE || slot === pinned) return NO_NODE
+		return if (rows.get(getChildLayoutPosition(slot), NO_NODE) == node) node else NO_NODE
+	}
+
+	fun boundSlotOf(rowNode: Int): RowView? = boundSlots[rowNode]
+
+	private fun bindSlot(slot: RowView, rowNode: Int) {
+		if (slot.rowNode == rowNode) {
+			if (rowNode == NO_NODE) slot.invalidateLayout()
+			return
+		}
+		val previous = unbindSlot(slot)
+		slot.invalidateLayout()
+		if (previous != NO_NODE) releaseUnwanted()
+		if (rowNode == NO_NODE) return
+		// Never steal a sticky header from `pinned` during prefetch or off-screen bind; unpinRow hands it back.
+		val current = boundSlots[rowNode]
+		if (pinned != null && current === pinned && slot !== pinned) return
+		if (current != null && current !== slot) {
+			unbindSlot(current)
+			current.invalidateLayout()
+		}
+		slot.rowNode = rowNode
+		boundSlots.put(rowNode, slot)
+		host.fillRow(slot, rowNode)
+	}
+
+	private fun unbindSlot(slot: RowView): Int {
+		val node = slot.rowNode
+		if (node == NO_NODE) return NO_NODE
+		if (boundSlots[node] === slot) boundSlots.remove(node)
+		slot.rowNode = NO_NODE
+		slot.touchDelegate = null
+		slot.removeAllViews()
+		return node
 	}
 
 	private fun slotOf(manager: LayoutManager, row: Int): View? {
@@ -640,7 +666,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		}
 		if (manager !== rowLayout) {
 			// Switching LayoutManager detaches all children, including `pinned`.
-			pinned?.removeAllViews()
+			pinned?.let(::unbindSlot)
 			pinned = null
 			rowLayout = manager
 			layoutManager = manager
@@ -656,7 +682,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		val new = if (start in wantedStart..wantedEnd) min(inserted, wantedEnd - wantedStart) else 0
 		wantedEnd = min(wantedEnd, start) + new
 		wantedStart = min(wantedStart, wantedEnd)
-		val kept = SparseArray<View>(rows.size())
+		val kept = SparseIntArray(rows.size())
 		for (index in 0 until rows.size()) {
 			val row = rows.keyAt(index)
 			if (row < start) {
@@ -674,11 +700,19 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		slots.notifyItemRangeInserted(start, inserted)
 	}
 
-	private fun remove(row: View) {
-		val slot = row.parent as? RowView
-		if (itemAnimator == null || !isAttachedToWindow || slot == null || slot.parent !== this || slot === pinned) return detach(row)
+	private fun remove(row: Int) {
+		val slot = boundSlots[row]
+		if (itemAnimator == null || !isAttachedToWindow || slot == null || slot.parent !== this || slot === pinned) {
+			if (slot != null) {
+				unbindSlot(slot)
+				slot.invalidateLayout()
+			}
+			return
+		}
+		boundSlots.remove(row)
+		slot.rowNode = NO_NODE
 		slot.leaving = true
-		host.keepRemovedRow(row)
+		host.keepRemovedRow(slot)
 	}
 
 	fun move(version: Int, from: Int, to: Int) {
@@ -687,14 +721,15 @@ internal class ListView(context: Context, override val node: Int, private val ho
 			return
 		}
 		versioned(version)
-		rows[from]?.let(moved::add)
+		val row = rows.get(from, NO_NODE)
+		if (row != NO_NODE) moved.add(row)
 		moveRows(from, to)
 	}
 
 	fun moveRows(from: Int, to: Int) {
 		target.moveRow(from, to)
 		moveGlide { it.afterMove(from, to) }
-		val after = SparseArray<View>(rows.size())
+		val after = SparseIntArray(rows.size())
 		for (index in 0 until rows.size()) after.put(movedRow(rows.keyAt(index), from, to), rows.valueAt(index))
 		rows = after
 		needsRowsLayout = true
@@ -846,7 +881,8 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	private fun lengthOf(row: Int): Int {
 		pageLength?.let { return it }
-		val node = rows[row] as NodeView? ?: return blankLength()
+		val node = rows.get(row, NO_NODE)
+		if (node == NO_NODE) return blankLength()
 		val parentAcross = if (horizontal) rowLayout.height else rowLayout.width
 		val contentAcross = max(parentAcross - contentPaddingStartPx - contentPaddingEndPx, 0)
 		val across = if (spansLanes(row) || lanes <= 1) {
@@ -854,7 +890,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		} else {
 			max((contentAcross - (lanes - 1) * laneGapPx) / lanes, 0)
 		}
-		return host.layoutRow(node.node, across)
+		return host.layoutRow(node, across)
 	}
 
 	private fun scrollRowTo(row: Int, offset: Int) {
@@ -877,9 +913,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		var held: View? = null
 		for (index in 0 until rowLayout.childCount) {
 			val slot = rowLayout.getChildAt(index) as RowView
-			val row = slot.getChildAt(0)
+			val row = slot.rowNode
 			if (endOf(slot) <= 0 || startOf(slot) >= length || row in moved) continue
-			if (row != null && !slot.leaving) {
+			if (row != NO_NODE && !slot.leaving) {
 				held = slot
 				break
 			}
@@ -891,7 +927,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private fun laidOut() {
 		moved.clear()
 		laidOutLength = length
-		target.laidOut(count) { rows[it] != null }
+		target.laidOut(count) { rows.indexOfKey(it) >= 0 }
 		target.startGlide()?.let(::startGlide)
 	}
 
@@ -905,24 +941,29 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	private fun endOf(view: View) = startOf(view) + if (horizontal) view.width else view.height
 
-	fun giveRow(ofApp: Int, row: View) {
+	fun giveRow(ofApp: Int, row: Int) {
 		val index = reorder.drag?.shown(ofApp) ?: ofApp
-		val had = rows[index]
-		if (had == null && !wants(index)) {
+		val had = rows.get(index, NO_NODE)
+		if (had == NO_NODE && !wants(index)) {
 			release(row)
 			return
 		}
-		had?.let(::detach)
+		if (had != NO_NODE && had != row) {
+			boundSlots[had]?.let {
+				unbindSlot(it)
+				it.invalidateLayout()
+			}
+		}
 		rows.put(index, row)
 		needsRowsLayout = true
 		slots.notifyItemChanged(index)
 	}
 
-	fun markRowDirty(rowView: View?): Boolean {
-		val slot = rowView?.parent as? RowView ?: return false
+	fun markRowDirty(rowNode: Int): Boolean {
+		val slot = boundSlots[rowNode] ?: return false
 		slot.invalidateLayout()
 		if (slot === pinned) {
-			val index = rows.indexOfValue(rowView)
+			val index = rows.indexOfValue(rowNode)
 			if (index >= 0) (slotOf(rowLayout, rows.keyAt(index)) as? RowView)?.invalidateLayout()
 		}
 		if (slot.parent === this || slot === pinned) {
@@ -934,8 +975,8 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	fun invalidateAllRows() {
 		needsRowsLayout = true
-		for (index in 0 until rows.size()) {
-			(rows.valueAt(index).parent as? RowView)?.invalidateLayout()
+		for (index in 0 until boundSlots.size()) {
+			boundSlots.valueAt(index).invalidateLayout()
 		}
 		for (index in 0 until childCount) {
 			(getChildAt(index) as? RowView)?.invalidateLayout()
@@ -992,7 +1033,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		var length = 0
 		for (index in 0 until childCount) {
 			val slot = getChildAt(index) as RowView
-			if (slot !== pinned && slot.childCount > 0 && !slot.leaving) {
+			if (slot !== pinned && slot.rowNode != NO_NODE && !slot.leaving) {
 				shown++
 				length += if (horizontal) slot.measuredWidth else slot.measuredHeight
 			}
@@ -1103,7 +1144,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private fun releaseUnwanted() {
 		for (index in rows.size() - 1 downTo 0) {
 			val row = rows.valueAt(index)
-			if (!wants(rows.keyAt(index)) && row.parent == null) {
+			if (!wants(rows.keyAt(index)) && boundSlots[row] == null) {
 				rows.removeAt(index)
 				release(row)
 			}
@@ -1138,20 +1179,15 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private fun wants(index: Int): Boolean =
 		index >= wantedStart && index < wantedEnd || index < wantedStart && wantedStart < wantedEnd && index == headerOf(wantedStart)
 
-	private fun release(row: View) {
-		val rowNode = (row as NodeView).node
-		host.rowReleased(rowNode)
-		Bridge.nativeRowReleased(host.attachmentId, node, rowNode)
-	}
-
-	// Remove immediately so touches cannot hit a row whose node Rust may delete before the next layout pass.
-	private fun detach(row: View) {
-		(row.parent as ViewGroup?)?.removeView(row)
+	private fun release(row: Int) {
+		host.rowReleased(row)
+		Bridge.nativeRowReleased(host.attachmentId, node, row)
 	}
 
 	private class Slot(view: RowView) : ViewHolder(view)
 
 	private companion object {
+		const val NO_NODE = -1
 		const val GLIDE_SCREENS = 3
 		const val ITEM_VIEW_CACHE_SIZE = 6
 	}
@@ -1160,12 +1196,13 @@ internal class ListView(context: Context, override val node: Int, private val ho
 internal class RowView(context: Context, private val list: ListView, private val host: GpuiView) :
 	NodeContent(context),
 	PassesTouches {
+	var rowNode = NO_NODE
 	private var measuredNode = NO_NODE
 	private var measuredAcross = -1
 	private var measuredPageLength = -1
 	private var measuredAlong = 0
 	private var layoutDirty = true
-	private var placedChild: View? = null
+	private var placedNode = NO_NODE
 	private var placedWidth = -1
 	private var needsPlace = true
 	private var placingRow = false
@@ -1192,23 +1229,23 @@ internal class RowView(context: Context, private val list: ListView, private val
 		measuredPageLength = -1
 		measuredAlong = 0
 		layoutDirty = true
-		placedChild = null
+		placedNode = NO_NODE
 		placedWidth = -1
 		needsPlace = true
 	}
 
-	fun markPlaced(child: View, width: Int) {
-		placedChild = child
+	fun markPlaced(node: Int, width: Int) {
+		placedNode = node
 		placedWidth = width
 		needsPlace = false
 	}
 
 	fun stopLeaving() {
-		val row = getChildAt(0)
+		touchDelegate = null
 		removeAllViews()
 		leaving = false
 		resetMeasurement()
-		host.endRemovedRow(row)
+		host.endRemovedRow(this)
 	}
 
 	@Suppress("SENSELESS_COMPARISON")
@@ -1223,9 +1260,9 @@ internal class RowView(context: Context, private val list: ListView, private val
 
 	override fun onAttachedToWindow() {
 		super.onAttachedToWindow()
-		if (!leaving && childCount == 0) {
+		if (!leaving && rowNode == NO_NODE) {
 			list.attachIfUnbound(this)
-			if (childCount == 0) invalidateLayout()
+			if (rowNode == NO_NODE) invalidateLayout()
 		}
 	}
 
@@ -1255,23 +1292,21 @@ internal class RowView(context: Context, private val list: ListView, private val
 		val horizontal = list.horizontal
 		val across = MeasureSpec.getSize(if (horizontal) heightMeasureSpec else widthMeasureSpec)
 		val alongSpec = if (horizontal) widthMeasureSpec else heightMeasureSpec
-		val child = getChildAt(0)
-		val row = child ?: list.pinnedNodeOf(this)
+		val row = if (rowNode != NO_NODE) rowNode else list.pinnedNodeOf(this)
 		val pageLength = list.pageLength
 		val pageKey = pageLength ?: -1
-		val laidOut = if (row == null) {
+		val laidOut = if (row == NO_NODE) {
 			measuredNode = NO_NODE
 			measuredAcross = across
 			measuredPageLength = pageKey
 			layoutDirty = false
 			list.blankLength()
 		} else {
-			val node = (row as NodeView).node
-			if (child != null && !layoutDirty && measuredNode == node && measuredAcross == across && measuredPageLength == pageKey) {
+			if (rowNode != NO_NODE && !layoutDirty && measuredNode == row && measuredAcross == across && measuredPageLength == pageKey) {
 				measuredAlong
 			} else {
-				val along = host.layoutRow(node, across)
-				measuredNode = node
+				val along = host.layoutRow(row, across)
+				measuredNode = row
 				measuredAcross = across
 				measuredPageLength = pageKey
 				measuredAlong = along
@@ -1287,16 +1322,17 @@ internal class RowView(context: Context, private val list: ListView, private val
 
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
 		if (leaving) return
-		val child = getChildAt(0) ?: return
+		val row = rowNode
+		if (row == NO_NODE) return
 		val width = right - left
-		if (!needsPlace && placedChild === child && placedWidth == width) return
+		if (!needsPlace && placedNode == row && placedWidth == width) return
 		placingRow = true
 		try {
-			host.place(child, width)
+			host.placeRow(row, width)
 		} finally {
 			placingRow = false
 		}
-		placedChild = child
+		placedNode = row
 		placedWidth = width
 		needsPlace = false
 	}

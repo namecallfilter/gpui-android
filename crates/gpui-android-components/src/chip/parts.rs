@@ -24,8 +24,8 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, ClickEvent, Div, ElementId, Hsla, Pixels, Rgba, SharedString, StyleRefinement,
-	Svg, Window, div, px, transparent_black,
+	AnyElement, App, ClickEvent, Div, ElementId, Hsla, Pixels, ReadGlobal, Rgba, SharedString,
+	Stateful, StyleRefinement, Svg, Window, div, px, transparent_black,
 };
 
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
@@ -139,15 +139,25 @@ impl Parts {
 	}
 
 	pub(super) fn render(
-		self, look: &Look, theme: &Theme, scheme: &ColorScheme, window: &Window,
+		self, look: &Look, scheme: &ColorScheme, window: &mut Window, cx: &mut App,
 	) -> Div {
 		let disabled = self.disabled;
 		let colors = Colors::of(scheme, look, disabled);
 		let spacing = &look.spacing;
-		let opening = match look.kind {
+		let slot_states = match look.kind {
 			Kind::Button => None,
-			Kind::Selectable { .. } => Some(&theme.motion),
+			Kind::Selectable { .. } => Some(track_slots(
+				&self.id,
+				ChipSlots {
+					leading_kept: self.leading.is_some(),
+					trailing_kept: self.trailing.is_some(),
+				},
+				window,
+				cx,
+			)),
 		};
+		let theme = Theme::global(cx);
+		let (leading_mode, trailing_mode) = slot_modes(slot_states, &theme.motion);
 		let container = div()
 			.id(self.id)
 			.flex()
@@ -189,7 +199,7 @@ impl Parts {
 					.ripple(state::ripple(colors.label))
 					.when_some(self.on_click, StatefulInteractiveElement::on_click)
 			})
-			.children(slot(self.leading, colors.leading, opening))
+			.children(slot("leading", self.leading, colors.leading, leading_mode))
 			.child(
 				div()
 					.flex_grow_1()
@@ -199,25 +209,118 @@ impl Parts {
 					.child(self.label),
 			)
 			.children(
-				slot(self.trailing.map(Slot::Icon), colors.trailing, opening).map(Div::justify_end),
+				slot(
+					"trailing",
+					self.trailing.map(Slot::Icon),
+					colors.trailing,
+					trailing_mode,
+				)
+				.map(Styled::justify_end),
 			);
 		interactive_box(&self.style, MINIMUM_INTERACTIVE_SIZE, window).child(container)
 	}
 }
 
+#[derive(Clone, Copy)]
+struct ChipSlots {
+	leading_kept: bool,
+	trailing_kept: bool,
+}
+
+#[derive(Clone, Copy)]
+struct SlotPresence {
+	mounted: bool,
+	start_closed: bool,
+}
+
+fn track_slots(
+	id: &ElementId, shown: ChipSlots, window: &mut Window, cx: &mut App,
+) -> (SlotPresence, SlotPresence) {
+	let state = window.with_id(id.clone(), |window| {
+		window.use_keyed_state("slots", cx, |_, _| shown)
+	});
+	let prev = *state.read(cx);
+	let leading_enter = shown.leading_kept && !prev.leading_kept;
+	let trailing_enter = shown.trailing_kept && !prev.trailing_kept;
+	if leading_enter || trailing_enter {
+		state.update(cx, |slots, _| {
+			slots.leading_kept |= shown.leading_kept;
+			slots.trailing_kept |= shown.trailing_kept;
+		});
+		window.request_animation_frame();
+	}
+	(
+		SlotPresence {
+			mounted: shown.leading_kept || prev.leading_kept,
+			start_closed: leading_enter,
+		},
+		SlotPresence {
+			mounted: shown.trailing_kept || prev.trailing_kept,
+			start_closed: trailing_enter,
+		},
+	)
+}
+
+fn slot_modes(
+	presence: Option<(SlotPresence, SlotPresence)>, motion: &MotionScheme,
+) -> (SlotMode<'_>, SlotMode<'_>) {
+	let Some((leading, trailing)) = presence else {
+		return (SlotMode::Static, SlotMode::Static);
+	};
+	let mode = |slot: SlotPresence| {
+		if slot.mounted {
+			SlotMode::Opening {
+				motion,
+				start_closed: slot.start_closed,
+			}
+		} else {
+			SlotMode::Omitted
+		}
+	};
+	(mode(leading), mode(trailing))
+}
+
+#[derive(Clone, Copy)]
+enum SlotMode<'a> {
+	Static,
+	Omitted,
+	Opening {
+		motion: &'a MotionScheme,
+		start_closed: bool,
+	},
+}
+
 /// The slot of `content`, if it is shown, with an icon in `color`.
 ///
-/// With the `opening` motion of a filter or input chip, the slot is there whether it holds content
-/// or not, and it opens and fades in as an icon comes into it, and closes as one fades out of it,
-/// as Compose's `AnimatingChipContent` has it. Its content is cut where the slot ends.
-fn slot(content: Option<Slot>, color: Hsla, opening: Option<&MotionScheme>) -> Option<Div> {
-	let width = match content {
-		Some(Slot::Icon(_)) => Some(ICON_SIZE),
-		Some(Slot::Avatar(_)) => None,
-		None => Some(0.),
+/// With the `opening` motion of a filter or input chip, a slot is omitted until content first
+/// appears in it; on first dynamic appearance it mounts closed for one frame so the next frame
+/// opens it with the chip's transitions, and stays mounted thereafter so it closes as content
+/// fades out of it, as Compose's `AnimatingChipContent` has it. Its content is cut where the slot
+/// ends.
+fn slot(
+	id: &'static str, content: Option<Slot>, color: Hsla, mode: SlotMode<'_>,
+) -> Option<Stateful<Div>> {
+	let opening = match mode {
+		SlotMode::Omitted => return None,
+		SlotMode::Static => None,
+		SlotMode::Opening {
+			motion,
+			start_closed,
+		} => Some((motion, start_closed)),
 	};
 	let shown = content.is_some();
+	let open = shown && !matches!(opening, Some((_, true)));
+	let width = if open {
+		match content {
+			Some(Slot::Icon(_)) => Some(ICON_SIZE),
+			Some(Slot::Avatar(_)) => None,
+			None => Some(0.),
+		}
+	} else {
+		Some(0.)
+	};
 	let slot = div()
+		.id(id)
 		.flex()
 		.flex_none()
 		.items_center()
@@ -227,7 +330,7 @@ fn slot(content: Option<Slot>, color: Hsla, opening: Option<&MotionScheme>) -> O
 					.flex_none()
 					.size(px(ICON_SIZE))
 					.text_color(color)
-					.when_some(opening, |icon, motion| {
+					.when_some(opening, |icon, (motion, _)| {
 						icon.transition(Animated::Opacity, motion.default_effects)
 							.exit(|style| style.opacity(0.))
 					})
@@ -237,10 +340,10 @@ fn slot(content: Option<Slot>, color: Hsla, opening: Option<&MotionScheme>) -> O
 		}));
 	match opening {
 		None => shown.then_some(slot),
-		Some(motion) => Some(
+		Some((motion, _)) => Some(
 			slot.overflow_hidden()
 				.when_some(width, |slot, width| slot.w(px(width)))
-				.opacity(if shown { 1. } else { 0. })
+				.opacity(if open { 1. } else { 0. })
 				.transition(Animated::Size, motion.fast_spatial)
 				.transition(Animated::Opacity, motion.default_effects),
 		),
