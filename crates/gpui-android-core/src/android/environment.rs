@@ -1,4 +1,6 @@
 use std::time::Duration;
+#[cfg(any(target_os = "android", test))]
+use std::{array, str};
 
 use gpui_android_wire::Sides;
 
@@ -140,3 +142,223 @@ pub trait SafeAreaElement: InteractiveElement {
 }
 
 impl<E: InteractiveElement> SafeAreaElement for E {}
+
+#[cfg(any(target_os = "android", test))]
+#[derive(Debug, Clone)]
+pub(crate) struct CalendarNames {
+	months: [SharedString; 12],
+	standalone_months: [SharedString; 12],
+	short_months: [SharedString; 12],
+	weekdays: [SharedString; 7],
+	standalone_weekdays: [SharedString; 7],
+	narrow_weekdays: [SharedString; 7],
+	short_date_pattern: SharedString,
+	year_month_pattern: SharedString,
+	year_abbr_month_day_pattern: SharedString,
+	year_month_weekday_day_pattern: SharedString,
+	zero_digit: char,
+}
+
+#[cfg(any(target_os = "android", test))]
+impl CalendarNames {
+	pub(crate) fn to_host_calendar(&self, first_day_of_week: u8, today: i64) -> Box<HostCalendar> {
+		Box::new(HostCalendar {
+			today,
+			first_day_of_week,
+			months: self.months.clone(),
+			standalone_months: self.standalone_months.clone(),
+			short_months: self.short_months.clone(),
+			weekdays: self.weekdays.clone(),
+			standalone_weekdays: self.standalone_weekdays.clone(),
+			narrow_weekdays: self.narrow_weekdays.clone(),
+			short_date_pattern: self.short_date_pattern.clone(),
+			year_month_pattern: self.year_month_pattern.clone(),
+			year_abbr_month_day_pattern: self.year_abbr_month_day_pattern.clone(),
+			year_month_weekday_day_pattern: self.year_month_weekday_day_pattern.clone(),
+			zero_digit: self.zero_digit,
+		})
+	}
+}
+
+/// Locale tags, localized host strings, and calendar names unpacked from a single JNI byte buffer
+/// encoded by Kotlin's `LocaleStrings`.
+#[cfg(any(target_os = "android", test))]
+#[derive(Debug, Clone)]
+pub(crate) struct PackedLocaleStrings {
+	pub(crate) locales: Vec<SharedString>,
+	pub(crate) host_strings: Box<HostStrings>,
+	pub(crate) calendar_names: Box<CalendarNames>,
+}
+
+#[cfg(any(target_os = "android", test))]
+impl PackedLocaleStrings {
+	/// Decodes `bytes`, which holds little-endian `u32`-length-prefixed UTF-8 strings: first the
+	/// comma-separated `locales` tag list, then the 53 [`HostStrings`] fields, then the 62
+	/// [`CalendarNames`] fields.
+	///
+	/// # Panics
+	///
+	/// Panics if `bytes` is truncated, contains invalid UTF-8, has trailing bytes, or gives an
+	/// empty zero-digit string.
+	pub(crate) fn decode(mut bytes: &[u8]) -> Self {
+		fn next_str<'a>(bytes: &mut &'a [u8]) -> &'a str {
+			let (len_bytes, rest) = bytes
+				.split_first_chunk::<4>()
+				.expect("packed locale strings hold a 4-byte length for each string");
+			let len = usize::try_from(u32::from_le_bytes(*len_bytes))
+				.expect("a packed string length fits in `usize`");
+			let (utf8, rest) = rest
+				.split_at_checked(len)
+				.expect("packed locale strings hold the full UTF-8 bytes of each string");
+			*bytes = rest;
+			str::from_utf8(utf8).expect("the host encodes packed strings as UTF-8")
+		}
+		let locales = next_str(&mut bytes)
+			.split(',')
+			.map(|tag| tag.to_owned().into())
+			.collect();
+		let mut next = || -> SharedString { next_str(&mut bytes).to_owned().into() };
+		let host_strings = Box::new(HostStrings {
+			bottom_sheet: next(),
+			drag_handle: next(),
+			dialog: next(),
+			alert: next(),
+			dismiss: next(),
+			navigation_rail: next(),
+			navigation_menu: next(),
+			tooltip: next(),
+			show_tooltip: next(),
+			range_start: next(),
+			range_end: next(),
+			side_sheet: next(),
+			menu_expanded: next(),
+			menu_collapsed: next(),
+			toggle_dropdown_menu: next(),
+			search: next(),
+			suggestions_available: next(),
+			date_picker_title: next(),
+			date_picker_headline: next(),
+			date_picker_switch_to_year_selection: next(),
+			date_picker_switch_to_day_selection: next(),
+			date_picker_switch_to_next_month: next(),
+			date_picker_switch_to_previous_month: next(),
+			date_picker_navigate_to_year_description: next(),
+			date_picker_headline_description: next(),
+			date_picker_no_selection_description: next(),
+			date_picker_today_description: next(),
+			date_picker_year_picker_pane_title: next(),
+			date_input_title: next(),
+			date_input_headline: next(),
+			date_input_label: next(),
+			date_input_headline_description: next(),
+			date_input_no_input_description: next(),
+			date_input_invalid_not_allowed: next(),
+			date_input_invalid_for_pattern: next(),
+			date_input_invalid_year_range: next(),
+			date_picker_switch_to_calendar_mode: next(),
+			date_picker_switch_to_input_mode: next(),
+			am: next(),
+			pm: next(),
+			select_am_or_pm: next(),
+			select_hour: next(),
+			select_minutes: next(),
+			hour_suffix: next(),
+			hour_24h_suffix: next(),
+			minute_suffix: next(),
+			hour: next(),
+			minute: next(),
+			hour_text_field: next(),
+			minute_text_field: next(),
+			hour_error: next(),
+			hour_error_24h: next(),
+			minute_error: next(),
+		});
+		let calendar_names = Box::new(CalendarNames {
+			months: array::from_fn(|_| next()),
+			standalone_months: array::from_fn(|_| next()),
+			short_months: array::from_fn(|_| next()),
+			weekdays: array::from_fn(|_| next()),
+			standalone_weekdays: array::from_fn(|_| next()),
+			narrow_weekdays: array::from_fn(|_| next()),
+			short_date_pattern: next(),
+			year_month_pattern: next(),
+			year_abbr_month_day_pattern: next(),
+			year_month_weekday_day_pattern: next(),
+			zero_digit: next()
+				.chars()
+				.next()
+				.expect("the host gives the zero digit as a string of it"),
+		});
+		assert!(
+			bytes.is_empty(),
+			"packed locale strings had {} unexpected trailing bytes",
+			bytes.len()
+		);
+		Self {
+			locales,
+			host_strings,
+			calendar_names,
+		}
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	fn pack(strings: &[&str]) -> Vec<u8> {
+		let mut out = Vec::new();
+		for text in strings {
+			let len = u32::try_from(text.len()).expect("test string fits in u32");
+			out.extend_from_slice(&len.to_le_bytes());
+			out.extend_from_slice(text.as_bytes());
+		}
+		out
+	}
+
+	#[test]
+	fn decodes_packed_locales_host_strings_and_calendar_names() {
+		let mut strings: Vec<String> = Vec::with_capacity(1 + 53 + 62);
+		strings.push("ar-EG,en-US".to_owned());
+		for index in 0..53 {
+			strings.push(format!("host-{index}"));
+		}
+		for index in 0..57 {
+			strings.push(format!("cal-{index}"));
+		}
+		strings.push("d/M/yy".to_owned());
+		strings.push("MMMM y".to_owned());
+		strings.push("d MMM y".to_owned());
+		strings.push("EEEE، d MMMM y".to_owned());
+		strings.push("٠".to_owned());
+
+		let refs: Vec<&str> = strings.iter().map(String::as_str).collect();
+		let decoded = PackedLocaleStrings::decode(&pack(&refs));
+
+		assert_eq!(decoded.locales, [
+			SharedString::from("ar-EG"),
+			SharedString::from("en-US")
+		]);
+		assert_eq!(decoded.host_strings.bottom_sheet, "host-0");
+		assert_eq!(decoded.host_strings.minute_error, "host-52");
+
+		let calendar = decoded.calendar_names.to_host_calendar(6, 20_000);
+		assert_eq!(calendar.first_day_of_week, 6);
+		assert_eq!(calendar.today, 20_000);
+		assert_eq!(calendar.months[0], "cal-0");
+		assert_eq!(calendar.narrow_weekdays[6], "cal-56");
+		assert_eq!(calendar.year_month_weekday_day_pattern, "EEEE، d MMMM y");
+		assert_eq!(calendar.zero_digit, '٠');
+	}
+
+	#[test]
+	#[should_panic(expected = "unexpected trailing bytes")]
+	fn rejects_trailing_bytes_in_packed_locale_strings() {
+		let mut strings: Vec<String> = vec!["0".to_owned(); 1 + 53 + 62];
+		strings[0] = "en-US".to_owned();
+		let refs: Vec<&str> = strings.iter().map(String::as_str).collect();
+		let mut bytes = pack(&refs);
+		bytes.push(0);
+		let _ = PackedLocaleStrings::decode(&bytes);
+	}
+}

@@ -48,6 +48,8 @@ import java.nio.FloatBuffer
 import java.time.LocalDate
 import java.time.temporal.WeekFields
 import java.util.BitSet
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
 import kotlin.math.max
 import org.json.JSONObject
 
@@ -78,13 +80,17 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 	private var applied = 0
 
+	private var firstBatchDeferred = false
+
 	private var environment: Environment? = null
 
 	// Rust/wire/layout coordinates always measure from the start edge (called "left" on the wire);
 	// when rtl is true, the host mirrors x when placing, drawing, and reporting coordinates.
 	internal val rtl: Boolean get() = environment!!.rtl
 
-	private var palette: List<Int>? = null
+	private var palette: IntArray? = null
+
+	private var prewarmedPalette: FutureTask<IntArray?>? = null
 
 	private var settlingTouches = 0
 
@@ -264,8 +270,47 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		clipChildren = false
 		GpuiHost.start(context)
 		activity()?.let(GpuiHost::shows)
+		if (loaded) Bridge.nativeStart(framePeriodNanos())
+		prewarmStartup()
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setWindowInsetsAnimationCallback(KeyboardMoves())
 		addOnUnhandledKeyEventListener { _, event -> attachment != null && keys.offerUnhandled(event) }
+	}
+
+	private fun prewarmStartup() {
+		val localeTask = LocaleStrings.preparePrewarm(resources)
+		val paletteTask = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+			FutureTask { systemPalette(resources) }.also { prewarmedPalette = it }
+		} else {
+			null
+		}
+		if (localeTask == null && paletteTask == null) return
+		Thread({
+			localeTask?.run()
+			paletteTask?.run()
+		}, "gpui-startup-prewarm").apply {
+			isDaemon = true
+			start()
+		}
+	}
+
+	private fun takePrewarmedPalette(): IntArray? {
+		val task = prewarmedPalette ?: return systemPalette(resources)
+		prewarmedPalette = null
+		task.run()
+		return try {
+			task.get()
+		} catch (e: ExecutionException) {
+			throw e.cause ?: e
+		}
+	}
+
+	private fun framePeriodNanos(): Long {
+		val rate = display?.refreshRate ?: if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+			runCatching { context.display.refreshRate }.getOrNull()
+		} else {
+			null
+		}
+		return if (rate != null && rate > 0f) (1_000_000_000.0 / rate).toLong() else DEFAULT_FRAME_PERIOD_NANOS
 	}
 
 	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
@@ -473,6 +518,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 	override fun onAttachedToWindow() {
 		super.onAttachedToWindow()
+		if (loaded) Bridge.nativeStart(framePeriodNanos())
 		scaleWatch = DurationScale.watch(context) {
 			drivenValues.wake()
 			animatedImages.update()
@@ -523,8 +569,9 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		SavedState.app.restore(null)
 		attachesAtLayout = false
 		applied = 0
+		firstBatchDeferred = false
 		reportedFocus = NO_NODE
-		palette = systemPalette(context)
+		palette = takePrewarmedPalette()
 		val environment = environment()
 		this.environment = environment
 		keyboardPadded = environment.keyboard
@@ -532,8 +579,8 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			Bridge.nativeAttach(
 				windowName, width, height, density, fontScale, durationScale, interactiveTimeout, nonInteractiveTimeout,
 				touchExploration, top, right, bottom, left, stableTop, stableRight, stableBottom, stableLeft, topLeftRadius,
-				topRightRadius, bottomRightRadius, bottomLeftRadius, keyboard, dialogWidth, dark, palette?.toIntArray(), rtl,
-				locales, hostStrings.toTypedArray(), calendar.toTypedArray(), firstDayOfWeek, today,
+				topRightRadius, bottomRightRadius, bottomLeftRadius, keyboard, dialogWidth, dark, palette, rtl,
+				packedStrings, firstDayOfWeek, today, framePeriodNanos(),
 			)
 		}
 		attachment = attachmentId
@@ -605,6 +652,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 	override fun onConfigurationChanged(newConfig: Configuration) {
 		super.onConfigurationChanged(newConfig)
+		prewarmedPalette = null
 		val reported = environment ?: return
 		if (attachment == null) return
 		val environment = environment()
@@ -613,7 +661,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		if (environment.density != reported.density || environment.fontScale != reported.fontScale || environment.locales != reported.locales) {
 			attachAgain()
 		} else {
-			palette = systemPalette(context)
+			palette = systemPalette(resources)
 		}
 	}
 
@@ -633,15 +681,17 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	}
 
 	private fun reportEnvironment(): Boolean {
+		val previous = this.environment
 		val environment = environment()
-		if (environment == this.environment) return false
+		if (environment == previous) return false
 		this.environment = environment
+		val packedStrings = if (previous?.locales == environment.locales) null else environment.packedStrings
 		return with(environment) {
 			Bridge.nativeEnvironment(
 				attachmentId, width, height, density, fontScale, durationScale, interactiveTimeout, nonInteractiveTimeout,
 				touchExploration, top, right, bottom, left, stableTop, stableRight, stableBottom, stableLeft, topLeftRadius,
-				topRightRadius, bottomRightRadius, bottomLeftRadius, keyboard, dialogWidth, dark, palette?.toIntArray(), rtl,
-				locales, hostStrings.toTypedArray(), calendar.toTypedArray(), firstDayOfWeek, today,
+				topRightRadius, bottomRightRadius, bottomLeftRadius, keyboard, dialogWidth, dark, palette, rtl,
+				packedStrings, firstDayOfWeek, today, framePeriodNanos(),
 			)
 		}
 	}
@@ -739,8 +789,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			palette = palette,
 			rtl = rtl,
 			locales = locales,
-			hostStrings = environment?.takeIf { it.locales == locales }?.hostStrings ?: hostStrings(resources),
-			calendar = environment?.takeIf { it.locales == locales }?.calendar ?: calendarNames(locale),
+			packedStrings = LocaleStrings.get(resources, locales, locale),
 			firstDayOfWeek = WeekFields.of(locale).firstDayOfWeek.value,
 			today = LocalDate.now().toEpochDay(),
 		)
@@ -804,6 +853,15 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	}
 
 	private fun submit(slot: Int, batch: ByteBuffer, len: Int) {
+		if (attachment == null) {
+			Bridge.nativeReleaseBatch(slot)
+			return
+		}
+		if (applied == 0 && !holdsBatches() && !firstBatchDeferred) {
+			applyBatch(slot, batch, len, null)
+			return
+		}
+		if (applied == 0) firstBatchDeferred = true
 		Choreographer.getInstance().postFrameCallback { time ->
 			when {
 				attachment == null -> Bridge.nativeReleaseBatch(slot)
@@ -3311,6 +3369,9 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		}
 
 		private const val LIBRARY = "io.github.namecallfilter.gpui.library"
+		private const val DEFAULT_FRAME_PERIOD_NANOS = 1_000_000_000L / 60L
+
+		private var loaded = false
 
 		/**
 		 * Loads the Rust shared library (`lib<name>.so`) declared in the manifest's `<application>`
@@ -3321,7 +3382,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		 * <meta-data android:name="io.github.namecallfilter.gpui.library" android:value="hello" />
 		 * ```
 		 *
-		 * The Rust app starts on the first view attachment or [GpuiHost.callApp] call. [GpuiActivity]
+		 * The Rust app starts on the first view creation/attachment or [GpuiHost.callApp] call. [GpuiActivity]
 		 * invokes this automatically; custom Activities hosting a [GpuiView] must call it before showing
 		 * the view.
 		 */
@@ -3335,6 +3396,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			checkWireVersion("lib$name.so", Bridge.nativeWireVersion())
 			Plugins.register(context, metaData)
 			WasmModules.start(context, metaData)
+			loaded = true
 		}
 
 		internal fun attachAllAgain(between: () -> Unit) {
@@ -3421,14 +3483,78 @@ private data class Environment(
 	val keyboard: Float,
 	val dialogWidth: Float,
 	val dark: Boolean,
-	val palette: List<Int>?,
+	val palette: IntArray?,
 	val rtl: Boolean,
 	val locales: String,
-	val hostStrings: List<String>,
-	val calendar: List<String>,
+	val packedStrings: ByteArray,
 	val firstDayOfWeek: Int,
 	val today: Long,
-)
+) {
+	override fun equals(other: Any?): Boolean {
+		if (this === other) return true
+		if (other !is Environment) return false
+		return width == other.width &&
+			height == other.height &&
+			density == other.density &&
+			fontScale == other.fontScale &&
+			durationScale == other.durationScale &&
+			interactiveTimeout == other.interactiveTimeout &&
+			nonInteractiveTimeout == other.nonInteractiveTimeout &&
+			touchExploration == other.touchExploration &&
+			top == other.top &&
+			right == other.right &&
+			bottom == other.bottom &&
+			left == other.left &&
+			stableTop == other.stableTop &&
+			stableRight == other.stableRight &&
+			stableBottom == other.stableBottom &&
+			stableLeft == other.stableLeft &&
+			topLeftRadius == other.topLeftRadius &&
+			topRightRadius == other.topRightRadius &&
+			bottomRightRadius == other.bottomRightRadius &&
+			bottomLeftRadius == other.bottomLeftRadius &&
+			keyboard == other.keyboard &&
+			dialogWidth == other.dialogWidth &&
+			dark == other.dark &&
+			palette.contentEquals(other.palette) &&
+			rtl == other.rtl &&
+			locales == other.locales &&
+			firstDayOfWeek == other.firstDayOfWeek &&
+			today == other.today
+	}
+
+	override fun hashCode(): Int {
+		var result = width.hashCode()
+		result = 31 * result + height.hashCode()
+		result = 31 * result + density.hashCode()
+		result = 31 * result + fontScale.hashCode()
+		result = 31 * result + durationScale.hashCode()
+		result = 31 * result + interactiveTimeout
+		result = 31 * result + nonInteractiveTimeout
+		result = 31 * result + touchExploration.hashCode()
+		result = 31 * result + top.hashCode()
+		result = 31 * result + right.hashCode()
+		result = 31 * result + bottom.hashCode()
+		result = 31 * result + left.hashCode()
+		result = 31 * result + stableTop.hashCode()
+		result = 31 * result + stableRight.hashCode()
+		result = 31 * result + stableBottom.hashCode()
+		result = 31 * result + stableLeft.hashCode()
+		result = 31 * result + topLeftRadius.hashCode()
+		result = 31 * result + topRightRadius.hashCode()
+		result = 31 * result + bottomRightRadius.hashCode()
+		result = 31 * result + bottomLeftRadius.hashCode()
+		result = 31 * result + keyboard.hashCode()
+		result = 31 * result + dialogWidth.hashCode()
+		result = 31 * result + dark.hashCode()
+		result = 31 * result + palette.contentHashCode()
+		result = 31 * result + rtl.hashCode()
+		result = 31 * result + locales.hashCode()
+		result = 31 * result + firstDayOfWeek
+		result = 31 * result + today.hashCode()
+		return result
+	}
+}
 
 // Convert between wire 0xRRGGBBAA and Android 0xAARRGGBB.
 internal fun argb(rgba: Int): Int = (rgba ushr 8) or (rgba shl 24)

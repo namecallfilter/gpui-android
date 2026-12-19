@@ -26,7 +26,7 @@ use refineable::Refineable;
 use values::HostValues;
 
 use crate::android::{
-	Accessibility, DrivenValue, FrameHandle, InputNode, ListLayout, LiveText, NamedValues,
+	Accessibility, Base, DrivenValue, FrameHandle, InputNode, ListLayout, LiveText, NamedValues,
 	NodeBinding, Notification, Overlay as OverlayElement, RenderCause, TextBinding, TextInputState,
 	Timing, ViewRender,
 };
@@ -504,7 +504,7 @@ impl Tree {
 	/// ops.
 	pub(crate) fn update(
 		&mut self, root: AnyView, window: &mut Window, cx: &mut App, writer: &mut BatchWriter,
-		focus_changed: bool,
+		focus_changed: bool, base: Base,
 	) -> EventTargets {
 		let mut event_targets = EventTargets::default();
 		let mut focus_moves = FocusMoves::default();
@@ -522,7 +522,7 @@ impl Tree {
 			window: &mut *window,
 			cx,
 			focus_changed,
-			entering: true,
+			entering: base == Base::LastBatch,
 			current_view_node: None,
 			extend_reads: false,
 		};
@@ -2231,11 +2231,13 @@ impl Commit<'_> {
 			warned_groups: Vec::new(),
 			warned_focus_group: None,
 		});
-		self.writer.create(id, kind);
 		let props = &self.nodes.get(id).props;
 		if let Some(changes) = props.changes_from(self.default_props, self.default_props) {
 			self.values.create(props.values(), self.writer, self.cx);
+			self.writer.create(id, kind);
 			self.writer.set_props(id, changes);
+		} else {
+			self.writer.create(id, kind);
 		}
 		id
 	}

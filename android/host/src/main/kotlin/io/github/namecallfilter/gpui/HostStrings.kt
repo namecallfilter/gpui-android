@@ -1,9 +1,75 @@
 package io.github.namecallfilter.gpui
 
 import android.content.res.Resources
+import java.util.Locale
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
 
-// Order must match Rust HostStrings fields.
-internal fun hostStrings(resources: Resources): List<String> = HOST_STRINGS.map(resources::getString)
+// Encodes strings as little-endian u32 UTF-8 byte lengths followed by UTF-8 bytes; matches Rust PackedLocaleStrings.
+internal fun packStrings(strings: List<String>): ByteArray {
+	val encoded = Array(strings.size) { strings[it].toByteArray(Charsets.UTF_8) }
+	var total = 0
+	for (bytes in encoded) total += 4 + bytes.size
+	val packed = ByteArray(total)
+	var offset = 0
+	for (bytes in encoded) {
+		val len = bytes.size
+		packed[offset] = len.toByte()
+		packed[offset + 1] = (len ushr 8).toByte()
+		packed[offset + 2] = (len ushr 16).toByte()
+		packed[offset + 3] = (len ushr 24).toByte()
+		bytes.copyInto(packed, offset + 4)
+		offset += 4 + len
+	}
+	return packed
+}
+
+// Main-thread cache of packed locale strings (locales + hostStrings + calendarNames) with background prewarming.
+internal object LocaleStrings {
+	private var cachedLocales: String? = null
+	private var cached: ByteArray? = null
+	private var pending: FutureTask<ByteArray>? = null
+
+	fun preparePrewarm(resources: Resources): FutureTask<ByteArray>? {
+		val config = resources.configuration
+		val locales = config.locales.toLanguageTags()
+		if (cachedLocales == locales) return null
+		val locale = config.locales[0]
+		cachedLocales = locales
+		cached = null
+		return FutureTask { pack(resources, locales, locale) }.also { pending = it }
+	}
+
+	fun get(resources: Resources, locales: String, locale: Locale): ByteArray {
+		if (cachedLocales == locales) {
+			cached?.let { return it }
+			pending?.let { task ->
+				task.run()
+				val packed = try {
+					task.get()
+				} catch (e: ExecutionException) {
+					throw e.cause ?: e
+				}
+				cached = packed
+				pending = null
+				return packed
+			}
+		}
+		val packed = pack(resources, locales, locale)
+		cachedLocales = locales
+		cached = packed
+		pending = null
+		return packed
+	}
+
+	private fun pack(resources: Resources, locales: String, locale: Locale): ByteArray {
+		val all = ArrayList<String>(1 + HOST_STRINGS.size + 62)
+		all.add(locales)
+		for (id in HOST_STRINGS) all.add(resources.getString(id))
+		all.addAll(calendarNames(locale))
+		return packStrings(all)
+	}
+}
 
 private val HOST_STRINGS = intArrayOf(
 	R.string.gpui_bottom_sheet,
