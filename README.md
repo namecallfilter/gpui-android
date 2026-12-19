@@ -121,27 +121,88 @@ so the Rust engine, Android host and Gradle plugin build from the same commit.
 ## Architecture
 
 ```mermaid
-sequenceDiagram
-    participant App as gpui-app (Rust)
-    participant Host as Android main thread
+flowchart TB
+    subgraph rust["Rust App Thread (gpui-app: elevated priority + ADPF)"]
+        views["App Views & Material 3 Components (gpui-android, gpui-android-components, gpui-android-material-symbols)"]
+        reconciler["Reconciler & Element Tree (gpui-android-core)"]
+        wire["Incremental Binary Wire Batches (gpui-android-wire)"]
+        wasm["Optional Debug WASM Mode (gpui-android-wasm)"]
+        views --> reconciler --> wire
+        wasm -.->|"debug hot reload"| wire
+    end
 
-    Host-)App: Click on "Add one"
-    Note over App: Update state<br/>Render and diff
-    App-)Host: Binary batch via JNI
-    Note over Host: Bridge.nativeApply updates Taffy<br/>GpuiView updates View tree
-    Host--)App: Batch applied
-    Note over Host: Taffy computes layout<br/>Android lays out and draws Views
+    subgraph boundary["JNI / Zero-Copy Boundary (Bridge)"]
+        batches["Zero-Copy DirectByteBuffer Batches (Rust to Host)"]
+        layout["SoA Taffy Layout Engine (gpui-android-layout + MeasureCache)"]
+        frames["Shared Direct FloatBuffer (computed frames[])"]
+        events["Host Events: input, scroll, list, lifecycle (Host to Rust)"]
+        layout --> frames
+    end
+
+    subgraph host["Android Main Thread (android/host: GpuiView / GpuiActivity)"]
+        apply["Single-Pass Batch Apply"]
+        hybrid["Hybrid Rendering: FlatLayer / RenderNode visual subtrees + native Android Views & RecyclerView + TalkBack FlatAccessibilityProvider"]
+        hostdriven["Zero-Rust-Turn Host Paths: scrolling, DrivenValue gestures & springs, transitions"]
+        plugins["Native Plugins: video, webview, custom NativeSlotView"]
+        apply --> hybrid
+        apply --> hostdriven
+        apply --> plugins
+    end
+
+    wire --> batches --> apply
+    apply -->|"nativeApply / nativeLayout"| layout
+    frames --> hybrid
+    hybrid --> events
+    hostdriven -.->|"state sync"| events
+    plugins --> events
+    events --> reconciler
 ```
 
-When the [Kotlin host](android/host) attaches, the [Rust engine](crates/gpui-android-core) sends the full tree;
-subsequent [batches](crates/gpui-android-wire) carry incremental diffs and commands verified against a matching
-`WIRE_VERSION` between Rust and host. Applying a batch updates both the Rust [Taffy layout tree](crates/gpui-android-layout)
-(`Bridge.nativeApply`) and the Kotlin `View` tree before acknowledging the batch (`Bridge.nativeApplied`) and running
-measure, layout, and draw.
+The [Rust engine](crates/gpui-android-core) runs app state, rendering, and tree diffing on a dedicated `gpui-app`
+thread (with `ANDROID_PRIORITY_DISPLAY` priority and an ADPF `PerformanceHintSession` on supported devices, or inside a
+[Wasmi](crates/gpui-android-wasm) interpreter during debug WASM hot reload). On attach, it encodes the full tree;
+subsequent [wire batches](crates/gpui-android-wire) carry incremental diffs verified against a matching `WIRE_VERSION`
+in pooled, zero-copy `DirectByteBuffer`s.
 
-Scrolling (`RecyclerView` / `ScrollNode`), transitions, and `DrivenValue` gestures and animations run directly on
-Android's main thread without round-tripping to Rust every frame. One app can render either a single full-screen
-`GpuiActivity` or multiple independent `GpuiView` windows embedded in an existing Android or Compose UI.
+On the Android main thread, the [Kotlin host](android/host) (`GpuiView` / `GpuiActivity`) applies each batch in a
+single pass: `Bridge.nativeApply` updates the Rust [SoA Taffy layout tree](crates/gpui-android-layout) (backed by
+`MeasureCache`), the host updates its hybrid UI tree, and `Bridge.nativeApplied` returns the batch buffer to the pool.
+Non-interactive visual subtrees draw flat through `FlatLayer` / `RenderNode` with virtual TalkBack nodes via
+`FlatAccessibilityProvider`, while interactive widgets, text input, `RecyclerView` lists, and
+[native plugins](plugins/README.md) (`video`, `webview`, custom `NativeSlotView`) remain real Android `View`s. During
+measure, `Bridge.nativeLayout` writes computed `frames[]` into a shared direct `FloatBuffer` without per-node JNI
+calls.
+
+Scrolling (`RecyclerView` / `ScrollNode`), transitions, and `DrivenValue` gestures and spring animations run directly
+on Android's main thread with zero Rust turns per frame. One app can host a full-screen `GpuiActivity` or embed
+multiple independent `GpuiView` windows inside an existing Android or Compose UI.
+
+## Benchmarks
+
+Measured with [Jetpack Macrobenchmark](benchmarks/README.md) on two release apps drawing the same screens (60-story
+News feed and Chat with attachment sheet) with R8 and refreshed baseline profiles on a **Pixel 11 Pro** (Android 17,
+120 Hz, `arm64-v8a`, medians of 10 iterations; 9 recorded for warm News):
+
+| Benchmark / Metric | gpui-android | Jetpack Compose |
+| --- | --- | --- |
+| News cold startup (TTFD) | 207.6 ms | 226.8 ms |
+| News warm startup (TTFD) | 46.5 ms | 53.6 ms |
+| `flingFeed` frame CPU P50 / P99 | 4.0 / 9.4 ms | 4.3 / 7.4 ms |
+| `flingFeed` main-thread `doFrame` avg / `Record View#draw()` | 1.3 ms / 0.16 ms | 1.3 ms / 0.26 ms |
+| `flingFeed` jank | 0.0% | 0.0% |
+| `dragSheet` main-thread `doFrame` avg | 0.7 ms | 1.5 ms |
+| `dragSheet` main-thread updates (per run) | 0 `gpui:apply` (0.0 ms) | 218 recompositions (36.3 ms) |
+| `dragSheet` frame CPU P50 / P99, jank | 4.1 / 7.3 ms, 0.0% | 3.6 / 6.9 ms, 0.0% |
+| `typeAndSend` frame CPU P50 / P99, jank | 3.2 / 6.3 ms, 0.0% | 3.1 / 5.9 ms, 0.0% |
+| News APK — total (Dex / Native `arm64-v8a`) | 4.44 MB (1.33 / 2.46 MB) | 2.68 MB (2.23 / 0.01 MB) |
+| News memory — PSS (Graphics in PSS) | 163.2 MB (121.6 MB) | 157.4 MB (122.6 MB) |
+| News Android `View`s in window | 35 | 8 |
+
+Both apps hold 0.0% median jank across scroll, sheet drag, and chat typing. `gpui-android` achieves faster News TTFD
+and runs sheet-drag frames on the main thread with no `gpui:apply` batches, while Compose has a smaller APK (no native
+engine `.so`), lower `flingFeed` P99 frame CPU (7.4 vs 9.4 ms), and lower `typeAndSend` `inputToDrawMs` (P50 4.8 vs
+11.7 ms, as Rust state updates cross the `gpui-app` thread). See [benchmarks/README.md](benchmarks/README.md) for full
+methodology, Greeting startup, `frameOverrunMs`, `inputToDrawMs` percentiles, and Perfetto trace breakdowns.
 
 ## Documentation
 
