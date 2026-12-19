@@ -265,10 +265,6 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeValueRanges(attachment: Int): ByteArray?
 
-	// 1-byte alpha coverage mask, row-major from top, scaled to `width` px; height follows SVG aspect ratio.
-	@JvmStatic
-	external fun nativeSvgMask(document: String, width: Int): ByteArray?
-
 	// Thread-safe.
 	@JvmStatic
 	external fun nativeImageBytes(uri: String): ByteArray?

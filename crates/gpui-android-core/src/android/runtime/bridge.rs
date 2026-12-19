@@ -21,7 +21,6 @@ use crate::android::{
 };
 use crate::{
 	Corners, Edges, KeyDownEvent, KeyUpEvent, SharedString, WindowAppearance, image_location, px,
-	svg_renderer,
 };
 
 thread_local! {
@@ -1505,26 +1504,6 @@ pub fn native_value_ranges<'local>(
 fn write_followed(followed: &mut Vec<u8>, node: NodeId, prop: Prop<'static>) {
 	followed.extend_from_slice(&node.0.to_le_bytes());
 	prop.write_entry(followed);
-}
-
-/// Returns how much of each pixel the SVG `document` covers once it is scaled until it is `width`
-/// pixels wide, one byte a pixel, row by row from the top. The number of rows follows from the
-/// SVG's proportions. Returns null, and logs why, if the document cannot be shown at that width.
-#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
-pub fn native_svg_mask<'local>(
-	mut env: EnvUnowned<'local>, _class: JClass<'local>, document: JString<'local>, width: jint,
-) -> JByteArray<'local> {
-	env.with_env_no_catch(|env| -> Result<JByteArray<'local>> {
-		let document = document.try_to_string(env)?;
-		match svg_renderer::mask(&document, width.cast_unsigned()) {
-			Ok(mask) => env.byte_array_from_slice(&mask),
-			Err(error) => {
-				log::error!("failed to render an SVG {width} pixels wide: {error:?}");
-				Ok(JByteArray::default())
-			}
-		}
-	})
-	.resolve::<ThrowRuntimeExAndDefault>()
 }
 
 /// Returns the bytes of the encoded image that the app has in memory at `uri`, or null if it shows

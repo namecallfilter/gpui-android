@@ -34,7 +34,7 @@ use crate::element::{ElementKind, NodeElement, PaintCanvas, RenderRows, RowCount
 use crate::elements::{PressedRanges, SvgSource, TextPresses};
 use crate::event_targets::{EventTarget, EventTargets};
 use crate::listeners::Listeners;
-use crate::node_props::NodeProps;
+use crate::node_props::{NodeProps, SvgContent};
 use crate::tab_order::TabOrder;
 use crate::window::ElementStates;
 use crate::{
@@ -1095,13 +1095,14 @@ impl Commit<'_> {
 				interactivity,
 				source,
 			} => {
-				let document = source.and_then(|source| match source {
-					SvgSource::Asset(path) => self.cx.svg_document(path),
-					SvgSource::Document(document) => Some(document),
+				let content = source.and_then(|source| match source {
+					SvgSource::Asset(path) => self.cx.svg_document(path).map(SvgContent::Document),
+					SvgSource::Document(document) => Some(SvgContent::Document(document)),
+					SvgSource::Path(path) => Some(SvgContent::Path(path)),
 				});
 				let shown =
-					|props: NodeProps, text: &InheritedText| match document.zip(text.svg_color()) {
-						Some((document, color)) => props.with_svg(document, color),
+					|props: NodeProps, text: &InheritedText| match content.zip(text.svg_color()) {
+						Some((content, color)) => props.with_svg(content, color),
 						None => props,
 					};
 				self.interactive(existing, kind, interactivity, shown, text, around)

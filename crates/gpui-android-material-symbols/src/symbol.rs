@@ -1,15 +1,16 @@
-//! A symbol, and the SVG documents of its elements.
+//! A symbol, and the vector paths of its elements.
 
-use gpui::{Svg, svg};
+use gpui::android::SvgElement;
+use gpui::{SharedString, Svg, svg};
 
 /// A symbol of Material Symbols, such as [`ARROW_BACK`](super::ARROW_BACK).
 ///
-/// It holds the paths of its documents itself, so the app's library keeps those of the symbols
+/// It holds the paths of its symbols itself, so the app's library keeps those of the symbols
 /// that the app uses and no others.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Symbol {
 	pub(super) name: &'static str,
-	pub(super) view_box: &'static str,
+	pub(super) view_box: [i16; 4],
 	pub(super) outlined: &'static str,
 	/// `None` when the symbol has no area to fill, and is drawn filled as it is outlined.
 	pub(super) filled: Option<&'static str>,
@@ -35,11 +36,16 @@ impl Symbol {
 		self.element(self.filled.unwrap_or(self.outlined))
 	}
 
-	fn element(self, path: &str) -> Svg {
-		let view_box = self.view_box;
-		let document = format!(
-			r#"<svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="{view_box}" width="24"><path d="{path}"/></svg>"#
-		);
-		svg().data(document.as_bytes())
+	fn element(self, path: &'static str) -> Svg {
+		let [min_x, min_y, width, height] = self.view_box;
+		svg().vector_path(
+			[
+				f32::from(min_x),
+				f32::from(min_y),
+				f32::from(width),
+				f32::from(height),
+			],
+			SharedString::new_static(path),
+		)
 	}
 }

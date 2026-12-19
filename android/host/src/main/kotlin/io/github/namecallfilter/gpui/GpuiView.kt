@@ -2046,9 +2046,15 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 		override fun flexShrink(value: Float) = Unit
 
-		override fun width(tag: Int, value: Float) = setLayout { it.width(tag, value) }
+		override fun width(tag: Int, value: Float) {
+			(viewOrNull as? ImageNodeView)?.styledWidth(tag, value)
+			setLayout { it.width(tag, value) }
+		}
 
-		override fun height(tag: Int, value: Float) = setLayout { it.height(tag, value) }
+		override fun height(tag: Int, value: Float) {
+			(viewOrNull as? ImageNodeView)?.styledHeight(tag, value)
+			setLayout { it.height(tag, value) }
+		}
 
 		override fun paddingTop(tag: Int, value: Float) = setLayout { it.paddingTop(tag, value) }
 
@@ -2400,6 +2406,11 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 		// Defer nativeShowLayout calls while applying a batch until all SetProps ops have updated layoutLengths.
 		private fun showLayout(prop: Int, tag: Int, length: Float) {
+			if (prop == Wire.PropId.WIDTH) {
+				(viewOrNull as? ImageNodeView)?.styledWidth(tag, length)
+			} else if (prop == Wire.PropId.HEIGHT) {
+				(viewOrNull as? ImageNodeView)?.styledHeight(tag, length)
+			}
 			val lengths = lengths()
 			lengths.show(prop, tag, length)
 			if (!laysOut(prop, viewOrNull)) return
@@ -2950,6 +2961,10 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 		override fun svgDocument(value: String) {
 			(view as? SvgNodeView)?.document(value)
+		}
+
+		override fun svgPath(value: Wire.SvgPath?) {
+			(view as? SvgNodeView)?.vectorPath(value)
 		}
 
 		override fun nativeViewName(value: String) {

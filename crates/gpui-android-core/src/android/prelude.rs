@@ -27,6 +27,7 @@ pub use super::{
 	ImageElement as _, InteractiveTextExt as _, KeyboardAvoidingElement as _, ListElement as _,
 	ListStateExt as _, MeasuredElement as _, RippleElement as _, SafeAreaElement as _,
 	ScrollHandleExt as _, ScrollSnapElement as _, StrokeTrim as _, StyledExt as _,
-	StyledTextExt as _, TextDrawing as _, TouchTargetElement as _, TransformedDrawing as _,
-	TransitionElement as _, UniformListScrollHandleExt as _, WindowExt as _,
+	StyledTextExt as _, SvgElement as _, TextDrawing as _, TouchTargetElement as _,
+	TransformedDrawing as _, TransitionElement as _, UniformListScrollHandleExt as _,
+	WindowExt as _,
 };

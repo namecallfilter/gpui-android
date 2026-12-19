@@ -9,6 +9,8 @@ import coil3.request.CachePolicy
 import coil3.request.Disposable
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
+import coil3.size.Precision
+import coil3.size.Scale
 import coil3.size.Size
 
 internal class LoadedImage(
@@ -16,6 +18,7 @@ internal class LoadedImage(
 	private val animatedImages: AnimatedImages,
 	private val uri: String,
 	private val size: Size,
+	private val scale: Scale = Scale.FIT,
 	// A drawable is drawn into a Bitmap's software Canvas only if it holds no hardware bitmap.
 	private val software: Boolean = false,
 	private val failed: () -> Unit = {},
@@ -24,20 +27,37 @@ internal class LoadedImage(
 	var drawable: Drawable? = null
 		private set
 
+	var isSampled = true
+		private set
+
 	private var loading: Disposable? = null
 
 	fun attach(cachePolicy: Int = Wire.ImageCachePolicy.MEMORY_AND_DISK) {
 		drawable?.let { return animatedImages.add(it, view) }
+		if (loading != null) return
+		var finished = false
 		val request = ImageRequest.Builder(view.context)
 			.data(uri)
 			.fetcherFactory(InMemoryImages)
 			.size(size)
-			.target(onError = { failed() }, onSuccess = { image ->
-				val drawable = image.asDrawable(view.resources)
-				this.drawable = drawable
-				animatedImages.add(drawable, view)
-				loaded(image, drawable)
-			})
+			.scale(scale)
+			.precision(Precision.INEXACT)
+			.listener(
+				onError = { _, _ ->
+					finished = true
+					loading = null
+					failed()
+				},
+				onSuccess = { _, result ->
+					finished = true
+					loading = null
+					isSampled = result.isSampled
+					val drawable = result.image.asDrawable(view.resources)
+					this.drawable = drawable
+					animatedImages.add(drawable, view)
+					loaded(result.image, drawable)
+				},
+			)
 		if (software) request.allowHardware(false)
 		if (cachePolicy == Wire.ImageCachePolicy.DISK || cachePolicy == Wire.ImageCachePolicy.NONE) {
 			request.memoryCachePolicy(CachePolicy.DISABLED)
@@ -45,7 +65,8 @@ internal class LoadedImage(
 		if (cachePolicy == Wire.ImageCachePolicy.MEMORY || cachePolicy == Wire.ImageCachePolicy.NONE) {
 			request.diskCachePolicy(CachePolicy.DISABLED)
 		}
-		loading = SingletonImageLoader.get(view.context).enqueue(request.build())
+		val disposable = SingletonImageLoader.get(view.context).enqueue(request.build())
+		if (!finished && !disposable.isDisposed) loading = disposable
 	}
 
 	fun detach() {

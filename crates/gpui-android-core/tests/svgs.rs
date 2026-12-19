@@ -6,7 +6,7 @@ mod support;
 
 use std::borrow::Cow;
 
-use gpui::android::{StyledExt, TestApp};
+use gpui::android::{StyledExt, SvgElement, TestApp};
 use gpui::prelude::*;
 use gpui::{AnyElement, AssetSource, Result, SharedString, div, px, rgb, svg};
 
@@ -168,4 +168,83 @@ fn an_svg_that_changes_color_is_sent_only_its_color() {
 		["SetProps { node: NodeId(0), props: [Reset(TextColor), Reset(SvgDocument)] }"],
 		"an SVG that loses its color shows nothing"
 	);
+}
+
+#[test]
+fn a_vector_path_sends_svg_path_and_switches_cleanly_with_document() {
+	let shown = shown(
+		|| {
+			svg()
+				.vector_path([0., -960., 960., 960.], "M0 0Z")
+				.text_color(rgb(0xff_0000))
+				.into_any_element()
+		},
+		&[
+			|| {
+				svg()
+					.path("icons/star.svg")
+					.text_color(rgb(0xff_0000))
+					.into_any_element()
+			},
+			|| {
+				svg()
+					.vector_path([0., 0., 24., 24.], "M1 1Z")
+					.text_color(rgb(0x00_00ff))
+					.into_any_element()
+			},
+			|| {
+				svg()
+					.vector_path([0., 0., 24., 24.], "M1 1Z")
+					.into_any_element()
+			},
+		],
+	);
+	assert_eq!(shown[0], [
+		"Create { node: NodeId(0), kind: Svg }",
+		"SetProps { node: NodeId(0), props: [Set(TextColor(Rgba(0xff0000ff))), Set(SvgPath(Some(SvgPath { min_x: 0.0, min_y: -960.0, width: 960.0, height: 960.0, data: \"M0 0Z\" })))] }",
+		"SetRoot { node: NodeId(0) }",
+	]);
+	assert_eq!(shown[1], [format!(
+		"SetProps {{ node: NodeId(0), props: [Set(SvgDocument({STAR:?})), Reset(SvgPath)] }}"
+	)]);
+	assert_eq!(shown[2], [
+		"SetProps { node: NodeId(0), props: [Set(TextColor(Rgba(0x0000ffff))), Reset(SvgDocument), Set(SvgPath(Some(SvgPath { min_x: 0.0, min_y: 0.0, width: 24.0, height: 24.0, data: \"M1 1Z\" })))] }",
+	]);
+	assert_eq!(shown[3], [
+		"SetProps { node: NodeId(0), props: [Reset(TextColor), Reset(SvgPath)] }",
+	]);
+}
+
+#[test]
+fn an_invalid_vector_path_shows_nothing() {
+	let builds: [fn() -> AnyElement; 4] = [
+		|| {
+			svg()
+				.vector_path([0., 0., 0., 24.], "M0 0Z")
+				.text_color(rgb(0xff_0000))
+				.into_any_element()
+		},
+		|| {
+			svg()
+				.vector_path([0., 0., 24., -1.], "M0 0Z")
+				.text_color(rgb(0xff_0000))
+				.into_any_element()
+		},
+		|| {
+			svg()
+				.vector_path([f32::NAN, 0., 24., 24.], "M0 0Z")
+				.text_color(rgb(0xff_0000))
+				.into_any_element()
+		},
+		|| {
+			svg()
+				.vector_path([0., 0., 24., 24.], "")
+				.text_color(rgb(0xff_0000))
+				.into_any_element()
+		},
+	];
+	for build in builds {
+		let ops = shown(build, &[]).concat();
+		assert!(ops.iter().all(|op| !op.contains("SvgPath")), "{ops:#?}");
+	}
 }
