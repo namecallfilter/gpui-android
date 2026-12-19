@@ -23,9 +23,13 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -694,6 +698,27 @@ class AccessibilityTest {
 				listOf(true, true, "Last backup failed"),
 				listOf(info.isScreenReaderFocusable, info.isContentInvalid, info.error?.toString()),
 			)
+		}
+	}
+
+	@Test
+	fun uiAutomatorFindsHiddenCardPreviewWhileDirectAccessibilityInfoHidesIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			shown(scenario, "Card preview")
+			val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+			assertNotNull("UiAutomator finds hidden Card preview text", device.wait(Until.findObject(By.text("Card preview")), 5_000))
+			assertNotNull("UiAutomator finds hidden Try it button text", device.wait(Until.findObject(By.text("Try it")), 5_000))
+			val previewNodes = InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow
+				?.findAccessibilityNodeInfosByText("Card preview").orEmpty()
+			assertTrue(
+				"UiAutomator marks hidden Card preview text as unimportant: $previewNodes",
+				previewNodes.any { it.text?.toString() == "Card preview" && !it.isImportantForAccessibility },
+			)
+			onActivity(scenario) { activity ->
+				val preview = textNode(activity, "Card preview")
+				assertNull("Card preview text is hidden from screen readers", preview.accessibilityNodeInfo())
+				assertNull("NO_HIDE_DESCENDANTS preview host hides its provider from screen readers", preview.host.accessibilityNodeProvider)
+			}
 		}
 	}
 

@@ -140,5 +140,12 @@ class FlatLayerTest {
 
 		first.clipRight = 50
 		assertNotEquals(baseline, accessibleSignature(listOf(first, realView, second)))
+		first.clipRight = Int.MAX_VALUE
+		assertEquals(baseline, accessibleSignature(listOf(first, realView, second)))
+
+		first.effectiveA11yHidden = true
+		assertNotEquals(baseline, accessibleSignature(listOf(first, realView, second)))
+		first.effectiveA11yHidden = false
+		assertEquals(baseline, accessibleSignature(listOf(first, realView, second)))
 	}
 }

@@ -125,7 +125,7 @@ internal abstract class ChildrenView(context: Context) : ViewGroup(context) {
 	}
 
 	override fun addChildrenForAccessibility(outChildren: ArrayList<View>) {
-		if (suppressingChildA11y) return
+		if (suppressingChildA11y || gpuiHost()?.probingIncludeNotImportant == true) return
 		super.addChildrenForAccessibility(outChildren)
 	}
 

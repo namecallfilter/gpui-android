@@ -16,12 +16,28 @@ import android.widget.EditText
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class FieldsTest {
+	@Test
+	fun uiObject2SetTextReachesTheApp() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+			val codeField = device.wait(Until.findObject(By.clazz(EditText::class.java)), 5_000)
+			assertNotNull("Code EditText is shown", codeField)
+			codeField!!.text = "http://one.example:8080/path"
+			status(scenario, "Code: http://one.example:8080/path")
+		}
+	}
 	@Test
 	fun eachKindOfCodeGivesTheKeyboardItsType() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->

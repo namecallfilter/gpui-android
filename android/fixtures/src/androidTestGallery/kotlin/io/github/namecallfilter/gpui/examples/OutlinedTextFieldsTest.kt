@@ -8,9 +8,13 @@ import android.widget.EditText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -95,6 +99,24 @@ class OutlinedTextFieldsTest {
 				gap == Gap.OPEN
 			}
 			assertFalse("the gap opens in one frame: $gaps", Gap.OPENING in gaps)
+		}
+	}
+
+	@Test
+	fun uiAutomatorSetsTextAndFindsSupportingText() {
+		show { scenario ->
+			val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+			val username = device.wait(Until.findObject(By.hint("Username, Letters and digits only")), 5_000)
+			assertNotNull("Outlined Username field is shown", username)
+			username!!.text = "a b"
+			await("Outlined Username to tell its error after UiObject2.setText") {
+				val info = node(scenario, "Username")
+				info.text?.toString() == "a b" && info.isContentInvalid && info.error?.toString() == "Letters and digits only"
+			}
+			assertNotNull(
+				"UiAutomator finds outlined supporting text",
+				device.wait(Until.findObject(By.text("Letters and digits only")), 5_000),
+			)
 		}
 	}
 
