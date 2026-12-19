@@ -7,7 +7,7 @@ use std::fmt::Debug;
 
 use gpui::android::{HostError, HostEvent, HostRequest, RequestId, TestApp};
 use gpui::prelude::*;
-use gpui::{App, Window, WindowOptions, rgb};
+use gpui::{App, Window, WindowOptions, rgb, rgba};
 use gpui_android_webview::{
 	Cookies, PageEvent, PageTheme, UrlRule, WebPage, WebPageOptions, clear_browsing_data, cookies,
 	set_cookie,
@@ -240,7 +240,21 @@ fn each_page_names_itself_in_its_methods() {
 	);
 	assert_eq!(
 		answer(&mut app, "null", |cx| page.set_theme(cx, PageTheme::Light)),
-		("set_theme", json!({"page": 2, "theme": "light"}), none)
+		(
+			"set_theme",
+			json!({"page": 2, "theme": "light"}),
+			none.clone()
+		)
+	);
+	assert_eq!(
+		answer(&mut app, "null", |cx| {
+			page.set_background_color(cx, rgba(0x11_22_33_44))
+		}),
+		(
+			"set_background_color",
+			json!({"page": 2, "color": "#11223344"}),
+			none
+		)
 	);
 }
 
