@@ -60,9 +60,10 @@ mod geometry;
 mod layout_tree;
 mod measure_cache;
 mod style;
+mod taffy_tree;
 mod values;
 
-pub use apply_error::ApplyError;
+pub use apply_error::{ApplyError, ApplyStreamError};
 pub use geometry::{Constraint, Frame, Insets, Size};
 pub use layout_tree::LayoutTree;
 pub use measure_cache::{MeasureCache, MeasuredNode};

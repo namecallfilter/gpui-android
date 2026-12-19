@@ -106,6 +106,11 @@ impl<'text> Value<'text> for AnimatedProp<'text> {
 		}
 		Prop::read_value(id, reader).map(Self)
 	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		let id = PropId::read(reader)?;
+		Prop::skip_value(id, reader)
+	}
 }
 
 /// Values of props that a transition can move, each prop once: what a node's props show while its

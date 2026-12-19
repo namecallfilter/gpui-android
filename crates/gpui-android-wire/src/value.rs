@@ -5,8 +5,27 @@ use crate::reader::Reader;
 
 /// A type with one fixed encoding, so a value on the wire needs no type tag.
 pub(crate) trait Value<'text>: Sized {
+	/// Encoded byte length when every value of this type has the same size on the wire.
+	const FIXED_SIZE: Option<u32> = None;
+
 	fn write(&self, out: &mut Vec<u8>);
 	fn read(reader: &mut Reader<'text>) -> Result<Self, DecodeError>;
+
+	/// Advances `reader` past one encoded value without decoding or UTF-8 validating its payload.
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError>;
+}
+
+pub(crate) const fn sum_fixed(sizes: &[Option<u32>]) -> Option<u32> {
+	let mut total = 0_u32;
+	let mut i = 0;
+	while i < sizes.len() {
+		match sizes[i] {
+			Some(size) => total += size,
+			None => return None,
+		}
+		i += 1;
+	}
+	Some(total)
 }
 
 /// Defines an enum sent as its one-byte code.
@@ -25,6 +44,8 @@ macro_rules! wire_enum {
 		}
 
 		impl $crate::value::Value<'_> for $name {
+			const FIXED_SIZE: Option<u32> = Some(1);
+
 			fn write(&self, out: &mut Vec<u8>) {
 				out.push(*self as u8);
 			}
@@ -43,6 +64,12 @@ macro_rules! wire_enum {
 						},
 					}),
 				}
+			}
+
+			fn skip(
+				reader: &mut $crate::reader::Reader<'_>,
+			) -> Result<(), $crate::decode_error::DecodeError> {
+				reader.skip(1)
 			}
 		}
 	};
@@ -71,6 +98,9 @@ macro_rules! wire_struct {
 		}
 
 		impl<'text> $crate::value::Value<'text> for $name $(<$text>)? {
+			const FIXED_SIZE: Option<u32> =
+				$crate::value::sum_fixed(&[$(<$value as $crate::value::Value>::FIXED_SIZE,)+]);
+
 			fn write(&self, out: &mut Vec<u8>) {
 				$(self.$field.write(out);)+
 			}
@@ -82,12 +112,24 @@ macro_rules! wire_struct {
 					$($field: $crate::value::Value::read(reader)?,)+
 				})
 			}
+
+			fn skip(
+				reader: &mut $crate::reader::Reader<'_>,
+			) -> Result<(), $crate::decode_error::DecodeError> {
+				if let Some(size) = Self::FIXED_SIZE {
+					return reader.skip(usize::try_from(size).expect("wire struct size fits in usize"));
+				}
+				$(<$value as $crate::value::Value>::skip(reader)?;)+
+				Ok(())
+			}
 		}
 	};
 }
 pub(crate) use wire_struct;
 
 impl Value<'_> for bool {
+	const FIXED_SIZE: Option<u32> = Some(1);
+
 	fn write(&self, out: &mut Vec<u8>) {
 		out.push(u8::from(*self));
 	}
@@ -106,6 +148,10 @@ impl Value<'_> for bool {
 			}),
 		}
 	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		reader.skip(1)
+	}
 }
 
 impl<'text, V: Value<'text>> Value<'text> for Option<V> {
@@ -123,9 +169,18 @@ impl<'text, V: Value<'text>> Value<'text> for Option<V> {
 			Ok(None)
 		}
 	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		if reader.u8()? != 0 {
+			V::skip(reader)?;
+		}
+		Ok(())
+	}
 }
 
 impl Value<'_> for f32 {
+	const FIXED_SIZE: Option<u32> = Some(4);
+
 	fn write(&self, out: &mut Vec<u8>) {
 		out.extend_from_slice(&self.to_le_bytes());
 	}
@@ -133,9 +188,15 @@ impl Value<'_> for f32 {
 	fn read(reader: &mut Reader<'_>) -> Result<Self, DecodeError> {
 		reader.f32()
 	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		reader.skip(4)
+	}
 }
 
 impl Value<'_> for i32 {
+	const FIXED_SIZE: Option<u32> = Some(4);
+
 	fn write(&self, out: &mut Vec<u8>) {
 		out.extend_from_slice(&self.to_le_bytes());
 	}
@@ -143,9 +204,15 @@ impl Value<'_> for i32 {
 	fn read(reader: &mut Reader<'_>) -> Result<Self, DecodeError> {
 		reader.u32().map(u32::cast_signed)
 	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		reader.skip(4)
+	}
 }
 
 impl Value<'_> for u16 {
+	const FIXED_SIZE: Option<u32> = Some(2);
+
 	fn write(&self, out: &mut Vec<u8>) {
 		out.extend_from_slice(&self.to_le_bytes());
 	}
@@ -153,15 +220,25 @@ impl Value<'_> for u16 {
 	fn read(reader: &mut Reader<'_>) -> Result<Self, DecodeError> {
 		reader.u16()
 	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		reader.skip(2)
+	}
 }
 
 impl Value<'_> for u32 {
+	const FIXED_SIZE: Option<u32> = Some(4);
+
 	fn write(&self, out: &mut Vec<u8>) {
 		out.extend_from_slice(&self.to_le_bytes());
 	}
 
 	fn read(reader: &mut Reader<'_>) -> Result<Self, DecodeError> {
 		reader.u32()
+	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		reader.skip(4)
 	}
 }
 
@@ -174,6 +251,10 @@ impl<'text> Value<'text> for &'text str {
 
 	fn read(reader: &mut Reader<'text>) -> Result<Self, DecodeError> {
 		reader.str()
+	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		reader.skip_str()
 	}
 }
 
@@ -188,12 +269,18 @@ impl Debug for Rgba {
 }
 
 impl Value<'_> for Rgba {
+	const FIXED_SIZE: Option<u32> = Some(4);
+
 	fn write(&self, out: &mut Vec<u8>) {
 		out.extend_from_slice(&self.0.to_le_bytes());
 	}
 
 	fn read(reader: &mut Reader<'_>) -> Result<Self, DecodeError> {
 		reader.u32().map(Self)
+	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		reader.skip(4)
 	}
 }
 
@@ -268,9 +355,18 @@ impl Value<'_> for Length {
 			LengthTag::Fraction => Self::Fraction(reader.f32()?),
 		})
 	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		match LengthTag::read(reader)? {
+			LengthTag::Auto => Ok(()),
+			LengthTag::Dp | LengthTag::Fraction => reader.skip(4),
+		}
+	}
 }
 
 impl Value<'_> for DefiniteLength {
+	const FIXED_SIZE: Option<u32> = Some(5);
+
 	fn write(&self, out: &mut Vec<u8>) {
 		Length::from(*self).write(out);
 	}
@@ -288,6 +384,10 @@ impl Value<'_> for DefiniteLength {
 				},
 			}),
 		}
+	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		reader.skip(5)
 	}
 }
 
@@ -345,6 +445,13 @@ impl Value<'_> for GridPlacement {
 			GridPlacementTag::Line => Self::Line(reader.u16()?.cast_signed()),
 			GridPlacementTag::Span => Self::Span(reader.u16()?),
 		})
+	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		match GridPlacementTag::read(reader)? {
+			GridPlacementTag::Auto => Ok(()),
+			GridPlacementTag::Line | GridPlacementTag::Span => reader.skip(2),
+		}
 	}
 }
 

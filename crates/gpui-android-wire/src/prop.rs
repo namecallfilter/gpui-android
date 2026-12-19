@@ -98,6 +98,18 @@ macro_rules! props {
 					$(PropId::$name => Value::read(reader).map(Self::$name),)+
 				}
 			}
+
+			pub(crate) fn fixed_value_size(id: PropId) -> Option<u32> {
+				match id {
+					$(PropId::$name => <$value as Value>::FIXED_SIZE,)+
+				}
+			}
+
+			pub(crate) fn skip_value(id: PropId, reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+				match id {
+					$(PropId::$name => <$value as Value>::skip(reader),)+
+				}
+			}
 		}
 	};
 }
@@ -685,6 +697,8 @@ pub enum PropChange<'text> {
 }
 
 impl Value<'_> for PropId {
+	const FIXED_SIZE: Option<u32> = Some(2);
+
 	fn write(&self, out: &mut Vec<u8>) {
 		out.extend_from_slice(&self.code().to_le_bytes());
 	}
@@ -699,6 +713,10 @@ impl Value<'_> for PropId {
 				code,
 			},
 		})
+	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		reader.skip(2)
 	}
 }
 

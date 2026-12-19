@@ -3,19 +3,20 @@ use std::collections::hash_map::Entry;
 use std::{iter, mem};
 
 use gpui_android_wire::{
-	Axis, Batch, FrameId, FrameQuantity, NodeId, NodeIds, NodeKind, Op, Prop, PropChange, PropId,
-	Props, Rows, Sides, ValueId,
+	Axis, Batch, BatchReader, FrameId, FrameQuantity, NodeId, NodeIds, NodeKind, Op, Prop,
+	PropChange, PropHeader, PropId, PropReader, Props, Rows, Sides, StreamOp, ValueId,
 };
 use taffy::{
-	AvailableSpace, Dimension, Display, ExpandedDimension, ExpandedLengthPercentage,
-	LengthPercentage, MaybeResolve, Rect, SizingMode, Style, TaffyTree,
+	AvailableSpace, Cache, ClearState, DetailedLayoutInfo, Dimension, Display, ExpandedDimension,
+	ExpandedLengthPercentage, LengthPercentage, Rect,
 };
 
-use crate::apply_error::ApplyError;
+use crate::apply_error::{ApplyError, ApplyStreamError};
 use crate::followed::{Followed, FrameProps, FromFrame};
 use crate::geometry::{Constraint, Frame, Insets, Size};
 use crate::measure_cache::MeasuredNode;
-use crate::style::{self, Effect};
+use crate::style::{self, Effect, LayoutStyle, StreamProp};
+use crate::taffy_tree::{self, NodeLayout};
 use crate::values::Values;
 
 /// The layout of one attachment's node tree, in device pixels.
@@ -24,7 +25,6 @@ use crate::values::Values;
 /// tree: a host whose density changes attaches again and gets a new one.
 #[derive(Debug)]
 pub struct LayoutTree {
-	taffy: TaffyTree<NodeId>,
 	nodes: Nodes,
 	root: Option<NodeId>,
 	density: f32,
@@ -32,14 +32,10 @@ pub struct LayoutTree {
 	safe_area: Insets,
 	/// How far up from the bottom of the host's view the keyboard covers it.
 	keyboard: f32,
-	/// The style of a new node: every prop at its wire default.
-	default_style: Style,
 	values: Values,
 	/// The nodes the batch being applied created or took out of their place. Each must have a
 	/// place again, or be deleted, by the end of the batch.
 	displaced: Vec<NodeId>,
-	/// Reused by every `SetChildren`.
-	taffy_children: Vec<taffy::NodeId>,
 	/// The nodes that were last laid out: the root or the node of a row, and then every node
 	/// inside it, each after the node it is a child of, and after the root each overlay that has
 	/// a place and the nodes inside it in the same way.
@@ -69,32 +65,55 @@ pub struct LayoutTree {
 	next_measure_version: u64,
 }
 
-/// Indexed by [`NodeId`], as the host's views are.
-#[derive(Debug)]
-struct Nodes(Vec<Option<Node>>);
+/// Indexed by [`NodeId`], split into dense layout arrays (`styles`, `caches`, `layouts`,
+/// `children`) and cold per-node metadata so Taffy traversal and rounding stay cache-local.
+#[derive(Debug, Default)]
+pub(crate) struct Nodes {
+	meta: Vec<Option<Node>>,
+	pub(crate) styles: Vec<LayoutStyle>,
+	pub(crate) caches: Vec<Cache>,
+	pub(crate) layouts: Vec<NodeLayout>,
+	/// Layout children (`Place::ChildOf`), read directly by Taffy's tree traversal traits.
+	pub(crate) children: Vec<Vec<NodeId>>,
+	/// Out-of-flow (`position: absolute`) children hoisted to their containing block; populated
+	/// only for nodes whose `NodeLayout::has_hoisted` is true.
+	pub(crate) hoisted: HashMap<NodeId, Vec<NodeId>>,
+	/// Cached CSS Grid track/item info for grid containers.
+	pub(crate) detailed: HashMap<NodeId, DetailedLayoutInfo<String>>,
+}
 
 #[derive(Debug)]
-struct Node {
-	kind: NodeKind,
-	taffy: taffy::NodeId,
+pub(crate) struct Node {
+	pub(crate) kind: NodeKind,
 	place: Place,
-	children: Vec<NodeId>,
+	/// Overlay children (`Place::OverlayOf`), laid out independently from this node.
+	overlay_children: Vec<NodeId>,
 	/// Present on a list.
-	list: Option<List>,
+	list: Option<Box<List>>,
 	/// Present on an image.
-	image: Option<Image>,
+	image: Option<Box<Image>>,
 	/// What pads the node beyond the padding that its props give it, which its style has added to
 	/// that padding.
-	padded: Option<Padded>,
+	padded: Option<Box<Padded>>,
 	/// The border that the node's props give it, while it is an overlay, which its style gives no
 	/// room.
-	overlaid_border: Option<Rect<LengthPercentage>>,
+	overlaid_border: Option<Box<Rect<LengthPercentage>>>,
 	/// The id that names the node's frame, if it has one.
 	tracks: Option<FrameId>,
 	/// The node's props that can follow a frame.
 	frame_props: FrameProps,
 	/// Advances whenever content-affecting props, text, or `measure_again` invalidate measurement.
-	content_version: u64,
+	pub(crate) content_version: u64,
+}
+
+impl Node {
+	#[inline]
+	pub(crate) fn is_measured(&self) -> bool {
+		matches!(
+			self.kind,
+			NodeKind::Text | NodeKind::NativeView | NodeKind::TextInput
+		)
+	}
 }
 
 /// What pads a node beyond the padding that its props give it.
@@ -143,25 +162,75 @@ struct Image {
 	loaded: Option<Size<f32>>,
 }
 
+/// Effective style snapshot taken lazily on the first layout-affecting prop in a `SetProps` op.
+struct StyleEdit {
+	old_style: LayoutStyle,
+	pads_safe_area: Sides,
+	avoids_keyboard: bool,
+	overlays_border: bool,
+}
+
+/// Tracks lazy style editing during a single `SetProps` pass so visual-only updates avoid
+/// touching `LayoutStyle` or dirtying Taffy.
+struct RestyleState {
+	style_edit: Option<StyleEdit>,
+	content_changed: bool,
+	tracks_changed: bool,
+	follows_changed: bool,
+}
+
+impl RestyleState {
+	fn new() -> Self {
+		Self {
+			style_edit: None,
+			content_changed: false,
+			tracks_changed: false,
+			follows_changed: false,
+		}
+	}
+
+	/// Snapshots the node's effective style and restores its raw prop-backed `size`, `padding`,
+	/// and `border` once before the first layout-affecting prop mutates `style`.
+	fn begin_style_edit(&mut self, node: &Node, style: &mut LayoutStyle) -> &mut StyleEdit {
+		self.style_edit.get_or_insert_with(|| {
+			let old_style = *style;
+			if let Some(image) = &node.image {
+				style.size = image.styled;
+			}
+			let mut pads_safe_area = Sides::NONE;
+			let mut avoids_keyboard = false;
+			if let Some(padded) = node.padded.as_deref() {
+				style.padding = padded.own;
+				pads_safe_area = padded.safe_area;
+				avoids_keyboard = padded.keyboard;
+			}
+			let mut overlays_border = false;
+			if let Some(border) = node.overlaid_border.as_deref() {
+				style.border = *border;
+				overlays_border = true;
+			}
+			StyleEdit {
+				old_style,
+				pads_safe_area,
+				avoids_keyboard,
+				overlays_border,
+			}
+		})
+	}
+}
+
 impl LayoutTree {
 	/// Creates an empty tree for a screen with `density` device pixels to the dp.
 	#[must_use]
 	pub fn new(density: f32) -> Self {
-		let mut default_style = Style::default();
-		for prop in PropId::ALL {
-			style::apply(&mut default_style, prop.default_value(), density);
-		}
 		Self {
-			taffy: TaffyTree::new(),
-			nodes: Nodes(Vec::new()),
+			nodes: Nodes::default(),
 			root: None,
 			density,
 			safe_area: Insets::default(),
 			keyboard: 0.,
-			default_style,
 			values: Values::default(),
 			displaced: Vec::new(),
-			taffy_children: Vec::new(),
 			laid_out: Vec::new(),
 			overlays: Vec::new(),
 			restores: Vec::new(),
@@ -235,23 +304,9 @@ impl LayoutTree {
 					self.nodes.get(node)?;
 				}
 				Op::ScrollTo { node, .. } | Op::AnimateScrollTo { node, .. } => {
-					let kind = self.nodes.get(node)?.kind;
-					if !kind.scrolls() {
-						return Err(ApplyError::NotAScroll { node, kind });
-					}
+					self.check_scroll(node)?;
 				}
-				Op::SetText { node, .. } => {
-					let entry = self.nodes.get_mut(node)?;
-					let kind = entry.kind;
-					if kind != NodeKind::TextInput {
-						return Err(ApplyError::NotATextInput { node, kind });
-					}
-					entry.content_version = next_version(&mut self.next_measure_version);
-					let taffy = entry.taffy;
-					self.taffy
-						.mark_dirty(taffy)
-						.expect("a live node has a taffy node");
-				}
+				Op::SetText { node, .. } => self.set_text(node)?,
 				Op::ListSplice {
 					node,
 					start,
@@ -260,29 +315,15 @@ impl LayoutTree {
 					..
 				} => self.list_splice(node, start, removed, inserted)?,
 				Op::ListRows { node, start, rows } => self.list_rows(node, start, rows)?,
-				Op::ListMove { node, from, to, .. } => {
-					let list = self.nodes.list_mut(node)?;
-					if from >= list.count || to >= list.count {
-						return Err(ApplyError::RowsOutOfRange { node });
-					}
-					list.rows.move_row(from, to);
-				}
+				Op::ListMove { node, from, to, .. } => self.list_move(node, from, to)?,
 				Op::ListScrollTo { node, row, .. }
 				| Op::ListAnimateScrollTo { node, row, .. }
 				| Op::ListReveal { node, row, .. }
-				| Op::ListAnimateReveal { node, row, .. } => {
-					if row > self.nodes.list_mut(node)?.count {
-						return Err(ApplyError::RowsOutOfRange { node });
-					}
-				}
+				| Op::ListAnimateReveal { node, row, .. } => self.check_list_row(node, row)?,
 				Op::ListScrollToStart { node, .. } | Op::ListRefreshed { node } => {
 					self.nodes.list_mut(node)?;
 				}
-				Op::ListWanted { node, start, end } => {
-					if start > end || end > self.nodes.list_mut(node)?.count {
-						return Err(ApplyError::RowsOutOfRange { node });
-					}
-				}
+				Op::ListWanted { node, start, end } => self.check_list_wanted(node, start, end)?,
 				Op::CreateValue { value, source, .. } => self.values.create(value, source)?,
 				Op::DeleteValue { value } => self.values.delete(value)?,
 				Op::SetValue { value, .. }
@@ -292,6 +333,76 @@ impl LayoutTree {
 				}
 			}
 		}
+		self.finish_apply()
+	}
+
+	/// Applies a wire batch in a single pass directly from `reader`, fast-skipping non-layout
+	/// prop payloads (`DisplayList`, `TextRuns`, strings, visual/paint props) while enforcing the
+	/// same tree, list, driven-value, and frame-following invariants as [`apply`](Self::apply).
+	///
+	/// # Errors
+	///
+	/// Fails if an op fails wire decoding or breaks a tree rule. Ops before the failure stay
+	/// applied, so the tree must not be used again.
+	///
+	/// # Panics
+	///
+	/// May panic if an earlier call failed.
+	pub fn apply_stream(&mut self, mut reader: BatchReader<'_>) -> Result<(), ApplyStreamError> {
+		self.laid_out.clear();
+		while let Some(op) = reader.next_op()? {
+			match op {
+				StreamOp::Create { node, kind } => self.create(node, kind)?,
+				StreamOp::Delete { node } => self.delete(node)?,
+				StreamOp::SetProps { node, mut props } => {
+					self.set_props_stream(node, &mut props)?;
+				}
+				StreamOp::SetChildren { node, children } => self.set_children(node, children)?,
+				StreamOp::SetRoot { node } => self.set_root(node)?,
+				StreamOp::Focus { node }
+				| StreamOp::Blur { node }
+				| StreamOp::FinishActivity { node }
+				| StreamOp::RequestFrame { node }
+				| StreamOp::SetSystemBarIcons { node }
+				| StreamOp::Enter { node } => {
+					self.nodes.get(node)?;
+				}
+				StreamOp::ScrollTo { node } | StreamOp::AnimateScrollTo { node } => {
+					self.check_scroll(node)?;
+				}
+				StreamOp::SetText { node } => self.set_text(node)?,
+				StreamOp::ListSplice {
+					node,
+					start,
+					removed,
+					inserted,
+				} => self.list_splice(node, start, removed, inserted)?,
+				StreamOp::ListRows { node, start, rows } => self.list_rows(node, start, rows)?,
+				StreamOp::ListMove { node, from, to } => self.list_move(node, from, to)?,
+				StreamOp::ListScrollTo { node, row }
+				| StreamOp::ListAnimateScrollTo { node, row }
+				| StreamOp::ListReveal { node, row }
+				| StreamOp::ListAnimateReveal { node, row } => self.check_list_row(node, row)?,
+				StreamOp::ListScrollToStart { node } | StreamOp::ListRefreshed { node } => {
+					self.nodes.list_mut(node)?;
+				}
+				StreamOp::ListWanted { node, start, end } => {
+					self.check_list_wanted(node, start, end)?;
+				}
+				StreamOp::CreateValue { value, source } => self.values.create(value, source)?,
+				StreamOp::DeleteValue { value } => self.values.delete(value)?,
+				StreamOp::SetValue { value }
+				| StreamOp::ObserveValue { value }
+				| StreamOp::AnimateValue { value } => {
+					self.values.get(value)?;
+				}
+			}
+		}
+		self.finish_apply()?;
+		Ok(())
+	}
+
+	fn finish_apply(&mut self) -> Result<(), ApplyError> {
 		for node in self.displaced.drain(..) {
 			if self.root != Some(node)
 				&& let Some(Node {
@@ -303,6 +414,48 @@ impl LayoutTree {
 			}
 		}
 		self.refollow();
+		Ok(())
+	}
+
+	fn check_scroll(&self, node: NodeId) -> Result<(), ApplyError> {
+		let kind = self.nodes.get(node)?.kind;
+		if !kind.scrolls() {
+			return Err(ApplyError::NotAScroll { node, kind });
+		}
+		Ok(())
+	}
+
+	fn set_text(&mut self, node: NodeId) -> Result<(), ApplyError> {
+		let entry = self.nodes.get_mut(node)?;
+		let kind = entry.kind;
+		if kind != NodeKind::TextInput {
+			return Err(ApplyError::NotATextInput { node, kind });
+		}
+		entry.content_version = next_version(&mut self.next_measure_version);
+		self.nodes.mark_dirty(node);
+		Ok(())
+	}
+
+	fn list_move(&mut self, node: NodeId, from: u32, to: u32) -> Result<(), ApplyError> {
+		let list = self.nodes.list_mut(node)?;
+		if from >= list.count || to >= list.count {
+			return Err(ApplyError::RowsOutOfRange { node });
+		}
+		list.rows.move_row(from, to);
+		Ok(())
+	}
+
+	fn check_list_row(&mut self, node: NodeId, row: u32) -> Result<(), ApplyError> {
+		if row > self.nodes.list_mut(node)?.count {
+			return Err(ApplyError::RowsOutOfRange { node });
+		}
+		Ok(())
+	}
+
+	fn check_list_wanted(&mut self, node: NodeId, start: u32, end: u32) -> Result<(), ApplyError> {
+		if start > end || end > self.nodes.list_mut(node)?.count {
+			return Err(ApplyError::RowsOutOfRange { node });
+		}
 		Ok(())
 	}
 
@@ -339,12 +492,14 @@ impl LayoutTree {
 	/// Panics if `node` is not an image node, and may panic if an earlier [`apply`](Self::apply)
 	/// failed.
 	pub fn set_image_size(&mut self, node: NodeId, size: Size<f32>) -> bool {
-		let node = self.nodes.live_mut(node);
-		let image = node.image.as_mut();
+		let density = self.density;
+		let index = slot_index(node);
+		let entry = self.nodes.live_mut(node);
+		let image = entry.image.as_deref_mut();
 		let image = image.expect("a host loads an image only for an image node");
 		let loaded = (size.width > 0. && size.height > 0.).then_some(Size {
-			width: size.width * self.density,
-			height: size.height * self.density,
+			width: size.width * density,
+			height: size.height * density,
 		});
 		let before = image.size();
 		image.loaded = loaded;
@@ -352,12 +507,8 @@ impl LayoutTree {
 		if size == before {
 			return false;
 		}
-		let style = self.taffy.style(node.taffy);
-		let mut style = style.expect("a live node has a taffy node").clone();
-		style.size = size;
-		self.taffy
-			.set_style(node.taffy, style)
-			.expect("a live node has a taffy node");
+		self.nodes.styles[index].size = size;
+		self.nodes.mark_dirty(node);
 		true
 	}
 
@@ -400,21 +551,21 @@ impl LayoutTree {
 	/// pads one differently.
 	fn pad_again(&mut self, by: impl Fn(Padded) -> bool) -> bool {
 		let mut padded_anew = false;
-		for node in self.nodes.0.iter().flatten() {
-			let Some(padded) = node.padded.filter(|&padded| by(padded)) else {
+		let len = self.nodes.meta.len();
+		for index in 0..len {
+			let Some(node) = self.nodes.meta[index].as_ref() else {
 				continue;
 			};
-			let style = self.taffy.style(node.taffy);
-			let style = style.expect("a live node has a taffy node");
+			let Some(padded) = node.padded.as_deref().copied().filter(|&padded| by(padded)) else {
+				continue;
+			};
 			let padding = padding(padded, self.safe_area, self.keyboard);
-			if style.padding == padding {
+			if self.nodes.styles[index].padding == padding {
 				continue;
 			}
-			let mut style = style.clone();
-			style.padding = padding;
-			self.taffy
-				.set_style(node.taffy, style)
-				.expect("a live node has a taffy node");
+			self.nodes.styles[index].padding = padding;
+			let id = NodeId(u32::try_from(index).expect("node index fits in u32"));
+			self.nodes.mark_dirty(id);
 			padded_anew = true;
 		}
 		padded_anew
@@ -438,7 +589,9 @@ impl LayoutTree {
 	/// May panic if an earlier [`apply`](Self::apply) failed.
 	pub fn show(&mut self, node: NodeId, prop: Prop<'_>) {
 		if self.nodes.slot(node).is_some() {
-			self.restyle(node, [prop]);
+			let mut state = RestyleState::new();
+			self.apply_style_prop(node, prop, &mut state);
+			self.finish_restyle(node, &state);
 		}
 	}
 
@@ -452,17 +605,9 @@ impl LayoutTree {
 	///
 	/// May panic if an earlier [`apply`](Self::apply) failed.
 	pub fn measure_again(&mut self, node: NodeId) {
-		let Self {
-			taffy,
-			nodes,
-			next_measure_version,
-			..
-		} = self;
-		if let Some(node) = nodes.slot_mut(node) {
-			node.content_version = next_version(next_measure_version);
-			taffy
-				.mark_dirty(node.taffy)
-				.expect("a live node has a taffy node");
+		if let Some(entry) = self.nodes.slot_mut(node) {
+			entry.content_version = next_version(&mut self.next_measure_version);
+			self.nodes.mark_dirty(node);
 		}
 	}
 
@@ -499,7 +644,6 @@ impl LayoutTree {
 		mut measure: impl FnMut(MeasuredNode, Size<Constraint>) -> Size<f32>,
 	) {
 		let Self {
-			taffy,
 			nodes,
 			root,
 			laid_out,
@@ -517,10 +661,10 @@ impl LayoutTree {
 			width: available_space(available.width),
 			height: available_space(available.height),
 		};
-		lay_out(taffy, nodes, laid_out, root, available, &mut measure);
+		lay_out(nodes, laid_out, root, available, &mut measure);
 		for &overlay in &*overlays {
 			if let Place::OverlayOf(_) = nodes.live(overlay).place {
-				lay_out(taffy, nodes, laid_out, overlay, available, &mut measure);
+				lay_out(nodes, laid_out, overlay, available, &mut measure);
 			}
 		}
 	}
@@ -568,10 +712,10 @@ impl LayoutTree {
 			horizontal, paged, ..
 		} = list_node
 			.list
-			.as_ref()
+			.as_deref()
 			.expect("a node that shows a row is in a list");
 		let along = if paged {
-			let size = self.layout(list_node).size;
+			let size = self.nodes.layouts[slot_index(list)].final_layout.size;
 			AvailableSpace::Definite(if horizontal { size.width } else { size.height })
 		} else {
 			AvailableSpace::MaxContent
@@ -588,24 +732,13 @@ impl LayoutTree {
 			}
 		};
 		self.laid_out.clear();
-		lay_out(
-			&mut self.taffy,
-			&self.nodes,
-			&mut self.laid_out,
-			row,
-			available,
-			measure,
-		);
-		let node = self.nodes.live(row);
-		let style = self
-			.taffy
-			.style(node.taffy)
-			.expect("a live node has a taffy node");
+		lay_out(&mut self.nodes, &mut self.laid_out, row, available, measure);
+		let row_index = slot_index(row);
 		// taffy resolves the margins of a root that is not displayed.
-		if style.display == Display::None {
+		if self.nodes.styles[row_index].display == Display::None {
 			return 0.;
 		}
-		let &taffy::Layout { margin, size, .. } = self.layout(node);
+		let taffy::Layout { margin, size, .. } = self.nodes.layouts[row_index].final_layout;
 		let along = if horizontal {
 			margin.left + size.width + margin.right
 		} else {
@@ -628,7 +761,7 @@ impl LayoutTree {
 	/// May panic if an earlier [`apply`](Self::apply) failed.
 	pub fn frames(&self) -> impl Iterator<Item = (NodeId, Frame)> {
 		self.laid_out.iter().map(|&id| {
-			let layout = self.layout(self.nodes.live(id));
+			let layout = &self.nodes.layouts[slot_index(id)].final_layout;
 			let frame = Frame {
 				x: layout.location.x,
 				y: layout.location.y,
@@ -652,16 +785,17 @@ impl LayoutTree {
 		let scrolling = laid_out
 			.map(|&id| (id, self.nodes.live(id)))
 			.filter(|(_, node)| node.kind.scrolls());
-		scrolling.map(|(id, node)| {
+		scrolling.map(|(id, _)| {
+			let index = slot_index(id);
 			let (mut right, mut bottom) = (0_f32, 0_f32);
-			for child in self.nodes.held_by(id) {
-				let child = self.layout(self.nodes.live(child));
+			for &child in &self.nodes.children[index] {
+				let child = &self.nodes.layouts[slot_index(child)].final_layout;
 				right = right.max(child.location.x + child.size.width);
 				bottom = bottom.max(child.location.y + child.size.height);
 			}
 			let taffy::Layout {
 				padding, border, ..
-			} = self.layout(node);
+			} = self.nodes.layouts[index].final_layout;
 			let size = Size {
 				width: right + padding.right + border.right,
 				height: bottom + padding.bottom + border.bottom,
@@ -682,10 +816,10 @@ impl LayoutTree {
 		let inset = laid_out
 			.map(|&id| (id, self.nodes.live(id)))
 			.filter(|(_, node)| matches!(node.kind, NodeKind::NativeView | NodeKind::TextInput));
-		inset.map(|(id, node)| {
+		inset.map(|(id, _)| {
 			let taffy::Layout {
 				padding, border, ..
-			} = self.layout(node);
+			} = self.nodes.layouts[slot_index(id)].final_layout;
 			let insets = Insets {
 				top: padding.top + border.top,
 				right: padding.right + border.right,
@@ -733,7 +867,6 @@ impl LayoutTree {
 	/// May panic if an earlier [`apply`](Self::apply) failed.
 	pub fn resolve_frame_lengths(&mut self, mut shown: impl FnMut(NodeId, Prop<'static>)) {
 		let Self {
-			taffy,
 			nodes,
 			root,
 			density,
@@ -746,8 +879,7 @@ impl LayoutTree {
 		for &reader in &*laid_out {
 			for (index, followed) in nodes.live(reader).frame_props.follows().iter().enumerate() {
 				if let Some(source) = followed.source {
-					let length =
-						nodes.followed_length(taffy, reader, source, &followed.from, *density);
+					let length = nodes.followed_length(reader, source, &followed.from, *density);
 					resolved.push((reader, index, length));
 				}
 			}
@@ -761,7 +893,7 @@ impl LayoutTree {
 			let source = followed
 				.source
 				.expect("a prop that follows a frame outside its row follows one");
-			let length = nodes.followed_length(taffy, reader, source, &followed.from, *density);
+			let length = nodes.followed_length(reader, source, &followed.from, *density);
 			resolved.push((reader, index, length));
 		}
 		for &(reader, index, length) in &*resolved {
@@ -775,7 +907,6 @@ impl LayoutTree {
 	/// from, and has each that takes it from none show its own value.
 	fn refollow(&mut self) {
 		let Self {
-			taffy,
 			nodes,
 			restores,
 			trackers,
@@ -786,6 +917,10 @@ impl LayoutTree {
 			values,
 			..
 		} = self;
+		if trackers.is_empty() && followers.is_empty() && values.ranges_mut().is_empty() {
+			outer_follows.clear();
+			return;
+		}
 		named.clear();
 		for &id in &*trackers {
 			let frame = nodes.live(id).tracks.expect("each tracker tracks a frame");
@@ -806,7 +941,7 @@ impl LayoutTree {
 				sources.push((
 					reader,
 					index,
-					nodes.followed_source(taffy, named, reader, followed),
+					nodes.followed_source(named, reader, followed),
 				));
 			}
 		}
@@ -842,7 +977,6 @@ impl LayoutTree {
 	/// May panic if an earlier [`apply`](Self::apply) failed.
 	pub fn resolve_value_ranges(&mut self, mut ranged: impl FnMut(ValueId, NodeId, f32)) {
 		let Self {
-			taffy,
 			nodes,
 			root,
 			density,
@@ -862,235 +996,398 @@ impl LayoutTree {
 			if !laid_out_now {
 				continue;
 			}
-			let length = nodes.followed_length(taffy, reader, source, &range.from, *density);
+			let length = nodes.followed_length(reader, source, &range.from, *density);
 			if range.show(length) {
 				ranged(range.value, reader, length);
 			}
 		}
 	}
 
-	fn layout(&self, node: &Node) -> &taffy::Layout {
-		self.taffy
-			.layout(node.taffy)
-			.expect("a live node has a taffy node")
-	}
-
 	fn create(&mut self, id: NodeId, kind: NodeKind) -> Result<(), ApplyError> {
-		let slots = &mut self.nodes.0;
 		let index = slot_index(id);
-		if index > slots.len() {
+		if index > self.nodes.meta.len() {
 			return Err(ApplyError::SparseId { node: id });
 		}
-		if index == slots.len() {
-			slots.push(None);
-		}
-		if slots[index].is_some() {
+		if index < self.nodes.meta.len() && self.nodes.meta[index].is_some() {
 			return Err(ApplyError::Exists { node: id });
 		}
-		let mut style = self.default_style.clone();
-		let taffy = match kind {
-			// A list has no children: its rows are laid out on their own.
-			NodeKind::Container
-			| NodeKind::List
-			| NodeKind::Image
-			| NodeKind::Svg
-			| NodeKind::Canvas
-			| NodeKind::ScrollX
-			| NodeKind::ScrollY => self.taffy.new_leaf(style),
-			// The context marks the node as one the host measures.
-			NodeKind::Text | NodeKind::NativeView | NodeKind::TextInput => {
-				self.taffy.new_leaf_with_context(style, id)
-			}
-			NodeKind::Overlay => {
-				style.size = OVERLAY_SIZE;
-				self.overlays.push(id);
-				self.taffy.new_leaf(style)
-			}
-		};
-		slots[index] = Some(Node {
+		let mut style = LayoutStyle::DEFAULT;
+		if kind == NodeKind::Overlay {
+			style.size = OVERLAY_SIZE;
+			self.overlays.push(id);
+		}
+		let node = Node {
 			kind,
-			taffy: taffy.expect("taffy creates a leaf without failing"),
 			place: Place::Nowhere,
-			children: Vec::new(),
-			list: (kind == NodeKind::List).then(List::default),
-			image: (kind == NodeKind::Image).then_some(Image {
-				styled: self.default_style.size,
-				loaded: None,
+			overlay_children: Vec::new(),
+			list: (kind == NodeKind::List).then(|| Box::new(List::default())),
+			image: (kind == NodeKind::Image).then(|| {
+				Box::new(Image {
+					styled: LayoutStyle::DEFAULT.size,
+					loaded: None,
+				})
 			}),
 			padded: None,
 			overlaid_border: None,
 			tracks: None,
 			frame_props: FrameProps::default(),
 			content_version: next_version(&mut self.next_measure_version),
-		});
+		};
+		if index == self.nodes.meta.len() {
+			self.nodes.meta.push(Some(node));
+			self.nodes.styles.push(style);
+			self.nodes.caches.push(Cache::new());
+			self.nodes.layouts.push(NodeLayout::new());
+			self.nodes.children.push(Vec::new());
+		} else {
+			self.nodes.meta[index] = Some(node);
+			self.nodes.styles[index] = style;
+			self.nodes.caches[index] = Cache::new();
+			self.nodes.layouts[index] = NodeLayout::new();
+			self.nodes.children[index].clear();
+		}
 		self.displaced.push(id);
 		Ok(())
 	}
 
 	fn delete(&mut self, id: NodeId) -> Result<(), ApplyError> {
-		let slot = self.nodes.0.get_mut(slot_index(id));
+		let index = slot_index(id);
+		let slot = self.nodes.meta.get_mut(index);
 		let node = slot
 			.and_then(Option::take)
 			.ok_or(ApplyError::Missing { node: id })?;
 		if node.place != Place::Nowhere || self.root == Some(id) {
 			return Err(ApplyError::DeletedInUse { node: id });
 		}
+		if self.nodes.layouts[index].has_hoisted {
+			self.nodes.layouts[index].has_hoisted = false;
+			self.nodes.hoisted.remove(&id);
+		}
+		if !self.nodes.detailed.is_empty() {
+			self.nodes.detailed.remove(&id);
+		}
 		let rows = node.list.iter().flat_map(|list| list.rows.iter());
-		let inside = node
-			.children
+		let inside = self.nodes.children[index]
 			.iter()
 			.copied()
+			.chain(node.overlay_children.iter().copied())
 			.chain(rows.map(|(_, row)| row));
 		for inside in inside {
-			self.nodes.live_mut(inside).place = Place::Nowhere;
+			self.nodes.meta[slot_index(inside)]
+				.as_mut()
+				.expect("the tree links only to nodes that exist")
+				.place = Place::Nowhere;
 			self.displaced.push(inside);
 		}
+		self.nodes.children[index].clear();
 		if node.kind == NodeKind::Overlay {
 			self.overlays.retain(|&overlay| overlay != id);
 		}
 		self.restores.retain(|&(restored, _)| restored != id);
 		list(&mut self.trackers, id, false);
 		list(&mut self.followers, id, false);
-		self.taffy
-			.remove(node.taffy)
-			.expect("a live node has a taffy node");
 		self.values.forget(id);
 		Ok(())
 	}
 
 	fn set_props(&mut self, id: NodeId, props: Props<'_>) -> Result<(), ApplyError> {
 		let kind = self.nodes.get(id)?.kind;
-		for change in props.clone() {
-			if let PropChange::Set(Prop::Drag(Some(drag)) | Prop::DragAcross(Some(drag))) = change {
+		let mut state = RestyleState::new();
+		for change in props {
+			match change {
+				PropChange::Set(prop) => self.apply_set_prop(id, kind, prop, &mut state)?,
+				PropChange::Reset(prop_id) => {
+					self.values.clear_prop(id, prop_id);
+					self.apply_non_value_prop(id, prop_id.default_value(), &mut state)?;
+				}
+				PropChange::Bind(binding) => {
+					self.values.bind(id, binding.prop(), binding.value)?;
+				}
+			}
+		}
+		self.finish_set_props(id, &state);
+		Ok(())
+	}
+
+	fn set_props_stream(
+		&mut self, id: NodeId, props: &mut PropReader<'_, '_>,
+	) -> Result<(), ApplyStreamError> {
+		let kind = self.nodes.get(id)?.kind;
+		let index = slot_index(id);
+		let mut state = RestyleState::new();
+		while let Some(header) = props.next_header()? {
+			match header {
+				PropHeader::Set(prop_id) => match style::classify(prop_id) {
+					StreamProp::Skip => {
+						self.values.clear_prop(id, prop_id);
+					}
+					StreamProp::SkipContent => {
+						self.values.clear_prop(id, prop_id);
+						state.content_changed = true;
+					}
+					StreamProp::SkipImage => {
+						self.values.clear_prop(id, prop_id);
+						let (node, style) = self.nodes.live_and_style_mut(index);
+						if node.image.is_some() {
+							state.begin_style_edit(node, style);
+							if let Some(image) = &mut node.image {
+								image.loaded = None;
+							}
+						}
+					}
+					StreamProp::DecodeStyle => {
+						let prop = props.read_value()?;
+						self.values.clear_prop(id, prop_id);
+						let density = self.density;
+						let (node, style) = self.nodes.live_and_style_mut(index);
+						if matches!(
+							prop_id,
+							PropId::Width
+								| PropId::Height
+								| PropId::PaddingTop
+								| PropId::PaddingRight
+								| PropId::PaddingBottom
+								| PropId::PaddingLeft
+						) {
+							node.frame_props.change(
+								id,
+								PropChange::Set(prop),
+								&mut self.restores,
+							)?;
+						}
+						state.begin_style_edit(node, style);
+						let effect = style::apply(style, prop, density);
+						debug_assert_eq!(effect, Effect::Style);
+					}
+					StreamProp::Decode => {
+						let prop = props.read_value()?;
+						self.apply_set_prop(id, kind, prop, &mut state)?;
+					}
+				},
+				PropHeader::Reset(prop_id) => {
+					self.values.clear_prop(id, prop_id);
+					match style::classify(prop_id) {
+						StreamProp::Skip => {}
+						StreamProp::SkipContent => {
+							state.content_changed = true;
+						}
+						StreamProp::SkipImage => {
+							let (node, style) = self.nodes.live_and_style_mut(index);
+							if node.image.is_some() {
+								state.begin_style_edit(node, style);
+								if let Some(image) = &mut node.image {
+									image.loaded = None;
+								}
+							}
+						}
+						StreamProp::DecodeStyle | StreamProp::Decode => {
+							self.apply_non_value_prop(id, prop_id.default_value(), &mut state)?;
+						}
+					}
+				}
+				PropHeader::Bind { prop, value } => {
+					self.values.bind(id, prop, value)?;
+				}
+			}
+		}
+		self.finish_set_props(id, &state);
+		Ok(())
+	}
+
+	fn apply_set_prop(
+		&mut self, id: NodeId, kind: NodeKind, prop: Prop<'_>, state: &mut RestyleState,
+	) -> Result<(), ApplyError> {
+		match prop {
+			Prop::Drag(Some(drag)) | Prop::DragAcross(Some(drag)) => {
 				if !drag.scrolls_content_at.allowed_on(kind) {
 					return Err(ApplyError::ContentBoundOnScroll { node: id, kind });
 				}
 				if !drag.scrolls_content_at.allowed_along(drag.axis) {
 					return Err(ApplyError::ContentBoundOnHorizontalDrag { node: id });
 				}
+				self.values.change(id, PropChange::Set(prop))?;
+				return Ok(());
 			}
-			self.values.change(id, change)?;
-			let node = self.nodes.live_mut(id);
-			match change {
-				PropChange::Set(Prop::TrackedFrame(frame)) => node.tracks = frame,
-				PropChange::Reset(PropId::TrackedFrame) => node.tracks = None,
-				change => node.frame_props.change(id, change, &mut self.restores)?,
+			Prop::Drag(None)
+			| Prop::DragAcross(None)
+			| Prop::ScrollValues(_)
+			| Prop::PressValues(_)
+			| Prop::Pinch(_)
+			| Prop::BackValue(_) => {
+				self.values.change(id, PropChange::Set(prop))?;
+				return Ok(());
 			}
+			_ => self.values.clear_prop(id, prop.id()),
 		}
-		let node = self.nodes.live(id);
-		list(&mut self.trackers, id, node.tracks.is_some());
-		list(
-			&mut self.followers,
-			id,
-			!node.frame_props.follows().is_empty(),
-		);
-		self.restyle(
-			id,
-			props.filter_map(|change| match change {
-				PropChange::Set(prop) => Some(prop),
-				PropChange::Reset(prop) => Some(prop.default_value()),
-				// A bound prop is drawn, or shown by the host as its value moves.
-				PropChange::Bind(_) => None,
-			}),
-		);
+		self.apply_non_value_prop(id, prop, state)
+	}
+
+	fn apply_non_value_prop(
+		&mut self, id: NodeId, prop: Prop<'_>, state: &mut RestyleState,
+	) -> Result<(), ApplyError> {
+		match prop {
+			Prop::TrackedFrame(frame) => {
+				self.nodes.live_mut(id).tracks = frame;
+				state.tracks_changed = true;
+				return Ok(());
+			}
+			Prop::FrameLengths(_) => {
+				self.nodes.live_mut(id).frame_props.change(
+					id,
+					PropChange::Set(prop),
+					&mut self.restores,
+				)?;
+				state.follows_changed = true;
+				return Ok(());
+			}
+			Prop::Width(_)
+			| Prop::Height(_)
+			| Prop::PaddingTop(_)
+			| Prop::PaddingRight(_)
+			| Prop::PaddingBottom(_)
+			| Prop::PaddingLeft(_)
+			| Prop::TranslateX(_)
+			| Prop::TranslateY(_)
+			| Prop::TranslateXRelativeTo(_)
+			| Prop::TranslateYRelativeTo(_)
+			| Prop::BorderGapLength(_)
+			| Prop::ListRefreshOffset(_) => {
+				self.nodes.live_mut(id).frame_props.change(
+					id,
+					PropChange::Set(prop),
+					&mut self.restores,
+				)?;
+			}
+			_ => {}
+		}
+		self.apply_style_prop(id, prop, state);
 		Ok(())
 	}
 
-	/// Gives the live node `id` each of `props` in turn.
-	fn restyle<'prop>(&mut self, id: NodeId, props: impl IntoIterator<Item = Prop<'prop>>) {
-		let node = self.nodes.live_mut(id);
-		let taffy = node.taffy;
-		let style = self.taffy.style(taffy);
-		let mut style = style.expect("a live node has a taffy node").clone();
-		if let Some(image) = &node.image {
-			style.size = image.styled;
-		}
-		if let Some(padded) = node.padded {
-			style.padding = padded.own;
-		}
-		if let Some(border) = node.overlaid_border {
-			style.border = border;
-		}
-		let mut overlays_border = node.overlaid_border.is_some();
-		let mut pads_safe_area = node.padded.map_or(Sides::NONE, |padded| padded.safe_area);
-		let mut avoids_keyboard = node.padded.is_some_and(|padded| padded.keyboard);
-		let (mut style_changed, mut content_changed) = (false, false);
-		for prop in props {
-			match style::apply(&mut style, prop, self.density) {
-				Effect::None => {}
-				Effect::Style => style_changed = true,
-				Effect::Content => content_changed = true,
-				Effect::Image => {
+	fn apply_style_prop(&mut self, id: NodeId, prop: Prop<'_>, state: &mut RestyleState) {
+		let density = self.density;
+		let (node, style) = self.nodes.live_and_style_mut(slot_index(id));
+		match prop {
+			Prop::ListAxis(axis) => {
+				if let Some(list) = &mut node.list {
+					list.horizontal = axis == Axis::Horizontal;
+				}
+				return;
+			}
+			Prop::ListPaged(paged) => {
+				if let Some(list) = &mut node.list {
+					list.paged = paged;
+				}
+				return;
+			}
+			Prop::SafeAreaPadding(pads) => {
+				state.begin_style_edit(node, style).pads_safe_area = pads;
+				return;
+			}
+			Prop::AvoidKeyboard(avoids) => {
+				state.begin_style_edit(node, style).avoids_keyboard = avoids;
+				return;
+			}
+			Prop::BorderOverlay(overlays) => {
+				state.begin_style_edit(node, style).overlays_border = overlays;
+				return;
+			}
+			Prop::ImageSource(_) => {
+				if node.image.is_some() {
+					state.begin_style_edit(node, style);
 					if let Some(image) = &mut node.image {
 						image.loaded = None;
-						style_changed = true;
 					}
 				}
-				Effect::SafeArea(pads) => {
-					pads_safe_area = pads;
-					style_changed = true;
+				return;
+			}
+			_ => {}
+		}
+		match style::classify(prop.id()) {
+			StreamProp::DecodeStyle => {
+				state.begin_style_edit(node, style);
+				let effect = style::apply(style, prop, density);
+				debug_assert_eq!(effect, Effect::Style);
+			}
+			StreamProp::SkipContent => {
+				state.content_changed = true;
+			}
+			StreamProp::Decode | StreamProp::SkipImage | StreamProp::Skip => {}
+		}
+	}
+
+	fn finish_set_props(&mut self, id: NodeId, state: &RestyleState) {
+		if state.tracks_changed {
+			let tracks = self.nodes.live(id).tracks.is_some();
+			list(&mut self.trackers, id, tracks);
+		}
+		if state.follows_changed {
+			let follows = !self.nodes.live(id).frame_props.follows().is_empty();
+			list(&mut self.followers, id, follows);
+		}
+		self.finish_restyle(id, state);
+	}
+
+	fn finish_restyle(&mut self, id: NodeId, state: &RestyleState) {
+		let mut dirty = false;
+		if let Some(edit) = &state.style_edit {
+			let safe_area = self.safe_area;
+			let keyboard = self.keyboard;
+			let (node, style) = self.nodes.live_and_style_mut(slot_index(id));
+			if let Some(image) = &mut node.image {
+				image.styled = style.size;
+				style.size = image.size();
+			}
+			if !edit.pads_safe_area.is_empty() || edit.avoids_keyboard {
+				let next_padded = Padded {
+					own: style.padding,
+					safe_area: edit.pads_safe_area,
+					keyboard: edit.avoids_keyboard,
+				};
+				style.padding = padding(next_padded, safe_area, keyboard);
+				if let Some(padded) = &mut node.padded {
+					**padded = next_padded;
+				} else {
+					node.padded = Some(Box::new(next_padded));
 				}
-				Effect::Keyboard(avoids) => {
-					avoids_keyboard = avoids;
-					style_changed = true;
+			} else {
+				node.padded = None;
+			}
+			if edit.overlays_border {
+				let border = style.border;
+				style.border = Rect::zero();
+				if let Some(overlaid) = &mut node.overlaid_border {
+					**overlaid = border;
+				} else {
+					node.overlaid_border = Some(Box::new(border));
 				}
-				Effect::BorderOverlay(overlays) => {
-					overlays_border = overlays;
-					style_changed = true;
-				}
-				Effect::ListAxis(axis) => {
-					if let Some(list) = &mut node.list {
-						list.horizontal = axis == Axis::Horizontal;
-					}
-				}
-				Effect::ListPaged(paged) => {
-					if let Some(list) = &mut node.list {
-						list.paged = paged;
-					}
-				}
+			} else {
+				node.overlaid_border = None;
+			}
+			if node.kind == NodeKind::Overlay {
+				style.size = OVERLAY_SIZE;
+			}
+			if *style != edit.old_style {
+				dirty = true;
 			}
 		}
-		if let Some(image) = &mut node.image {
-			image.styled = style.size;
-			style.size = image.size();
+		if state.content_changed {
+			self.nodes.live_mut(id).content_version = next_version(&mut self.next_measure_version);
+			dirty = true;
 		}
-		node.padded = (!pads_safe_area.is_empty() || avoids_keyboard).then_some(Padded {
-			own: style.padding,
-			safe_area: pads_safe_area,
-			keyboard: avoids_keyboard,
-		});
-		if let Some(padded) = node.padded {
-			style.padding = padding(padded, self.safe_area, self.keyboard);
+		if dirty {
+			self.nodes.mark_dirty(id);
 		}
-		node.overlaid_border = overlays_border.then_some(style.border);
-		if overlays_border {
-			style.border = Rect::zero();
-		}
-		if node.kind == NodeKind::Overlay {
-			style.size = OVERLAY_SIZE;
-		}
-		if content_changed {
-			node.content_version = next_version(&mut self.next_measure_version);
-		}
-		if style_changed {
-			self.taffy.set_style(taffy, style)
-		} else if content_changed {
-			self.taffy.mark_dirty(taffy)
-		} else {
-			Ok(())
-		}
-		.expect("a live node has a taffy node");
 	}
 
 	fn set_children(&mut self, id: NodeId, children: NodeIds<'_>) -> Result<(), ApplyError> {
 		let Self {
-			taffy,
 			nodes,
 			root,
 			displaced,
-			taffy_children,
 			..
 		} = self;
+		let parent_index = slot_index(id);
 		let parent = nodes.get_mut(id)?;
 		if matches!(
 			parent.kind,
@@ -1105,17 +1402,17 @@ impl LayoutTree {
 				kind: parent.kind,
 			});
 		}
-		let taffy_parent = parent.taffy;
-		// The node's child list is empty while the new one is built in the old one's buffer.
-		// Nothing reads it meanwhile: the loops below only follow the nodes' places.
-		let mut list = mem::take(&mut parent.children);
-		for &child in &list {
+		// The node's child lists are empty while the new ones are built in the old buffers.
+		// Nothing reads them meanwhile: the loops below only follow the nodes' places.
+		let mut overlay_list = mem::take(&mut parent.overlay_children);
+		let mut layout_list = mem::take(&mut nodes.children[parent_index]);
+		for &child in layout_list.iter().chain(&overlay_list) {
 			nodes.live_mut(child).place = Place::Nowhere;
 		}
-		displaced.append(&mut list);
+		displaced.append(&mut layout_list);
+		displaced.append(&mut overlay_list);
 
 		let top = nodes.top(id);
-		taffy_children.clear();
 		for child in children {
 			let overlay = nodes.get(child)?.kind == NodeKind::Overlay;
 			let place = if overlay {
@@ -1123,24 +1420,30 @@ impl LayoutTree {
 			} else {
 				Place::ChildOf
 			};
-			let node = nodes.put(*root, top, id, child, place)?;
-			if !overlay {
-				taffy_children.push(node.taffy);
+			let _ = nodes.put(*root, top, id, child, place)?;
+			let layout = &mut nodes.layouts[slot_index(child)];
+			layout.self_round_dirty = true;
+			layout.subtree_round_dirty = true;
+			if overlay {
+				overlay_list.push(child);
+			} else {
+				layout_list.push(child);
 			}
-			list.push(child);
 		}
-		nodes.live_mut(id).children = list;
-		taffy
-			.set_children(taffy_parent, taffy_children)
-			.expect("live nodes have taffy nodes");
-		nodes.renew_stale_taffy(taffy, id);
+		nodes.children[parent_index] = layout_list;
+		nodes.live_mut(id).overlay_children = overlay_list;
+		nodes.mark_dirty(id);
 		Ok(())
 	}
 
 	fn set_root(&mut self, id: NodeId) -> Result<(), ApplyError> {
-		if self.nodes.get(id)?.place != Place::Nowhere {
+		let node = self.nodes.get_mut(id)?;
+		if node.place != Place::Nowhere {
 			return Err(ApplyError::RootHasParent { node: id });
 		}
+		let layout = &mut self.nodes.layouts[slot_index(id)];
+		layout.self_round_dirty = true;
+		layout.subtree_round_dirty = true;
 		self.displaced.extend(self.root.replace(id));
 		Ok(())
 	}
@@ -1227,11 +1530,11 @@ fn fitted(
 
 impl Nodes {
 	fn slot(&self, id: NodeId) -> Option<&Node> {
-		self.0.get(slot_index(id))?.as_ref()
+		self.meta.get(slot_index(id))?.as_ref()
 	}
 
 	fn slot_mut(&mut self, id: NodeId) -> Option<&mut Node> {
-		self.0.get_mut(slot_index(id))?.as_mut()
+		self.meta.get_mut(slot_index(id))?.as_mut()
 	}
 
 	fn get(&self, id: NodeId) -> Result<&Node, ApplyError> {
@@ -1239,7 +1542,7 @@ impl Nodes {
 	}
 
 	fn get_mut(&mut self, id: NodeId) -> Result<&mut Node, ApplyError> {
-		let slot = self.0.get_mut(slot_index(id)).and_then(Option::as_mut);
+		let slot = self.meta.get_mut(slot_index(id)).and_then(Option::as_mut);
 		slot.ok_or(ApplyError::Missing { node: id })
 	}
 
@@ -1247,19 +1550,54 @@ impl Nodes {
 		let node = self.get_mut(id)?;
 		let kind = node.kind;
 		node.list
-			.as_mut()
+			.as_deref_mut()
 			.ok_or(ApplyError::NotAList { node: id, kind })
 	}
 
-	fn live(&self, id: NodeId) -> &Node {
-		self.slot(id)
+	#[inline]
+	pub(crate) fn live(&self, id: NodeId) -> &Node {
+		self.meta[slot_index(id)]
+			.as_ref()
 			.expect("the tree links only to nodes that exist")
 	}
 
-	fn live_mut(&mut self, id: NodeId) -> &mut Node {
-		self.0[slot_index(id)]
+	#[inline]
+	pub(crate) fn live_mut(&mut self, id: NodeId) -> &mut Node {
+		self.meta[slot_index(id)]
 			.as_mut()
 			.expect("the tree links only to nodes that exist")
+	}
+
+	#[inline]
+	fn live_and_style_mut(&mut self, index: usize) -> (&mut Node, &mut LayoutStyle) {
+		let node = self.meta[index]
+			.as_mut()
+			.expect("the tree links only to nodes that exist");
+		(node, &mut self.styles[index])
+	}
+
+	#[inline]
+	pub(crate) fn clear_hoisted(&mut self, id: NodeId) {
+		self.layouts[slot_index(id)].has_hoisted = false;
+		if let Some(hoisted) = self.hoisted.get_mut(&id) {
+			hoisted.clear();
+		}
+	}
+
+	/// Clears `id`'s layout cache and marks its ancestor chain dirty for layout and rounding.
+	fn mark_dirty(&mut self, mut id: NodeId) {
+		loop {
+			let index = slot_index(id);
+			let clear = self.caches[index].clear();
+			let was_round_dirty = mem::replace(&mut self.layouts[index].subtree_round_dirty, true);
+			if matches!(clear, ClearState::AlreadyEmpty) && was_round_dirty {
+				break;
+			}
+			match self.live(id).place {
+				Place::ChildOf(parent) => id = parent,
+				Place::Nowhere | Place::RowOf(_) | Place::OverlayOf(_) => break,
+			}
+		}
 	}
 
 	fn parent(&self, id: NodeId) -> Option<NodeId> {
@@ -1305,8 +1643,7 @@ impl Nodes {
 		};
 		// A row is not a child of its list: rows come in the order of their nodes.
 		let at = |id| {
-			self.live(holder)
-				.children
+			self.children[slot_index(holder)]
 				.iter()
 				.position(|&child| child == id)
 		};
@@ -1317,18 +1654,13 @@ impl Nodes {
 	/// [`LayoutTree::resolve_frame_lengths`] says: `named` holds the node that each id names, by
 	/// the root, overlay or row it is laid out in and the id.
 	fn followed_source(
-		&self, taffy: &TaffyTree<NodeId>, named: &HashMap<(NodeId, FrameId), NodeId>,
-		reader: NodeId, followed: &Followed,
+		&self, named: &HashMap<(NodeId, FrameId), NodeId>, reader: NodeId, followed: &Followed,
 	) -> Option<NodeId> {
 		let row = self.laid_out_in(reader);
 		let (source, scope) = self.named_source(named, reader, &followed.from)?;
 		if followed.lays_out() {
-			let style = |id: NodeId| {
-				taffy
-					.style(self.live(id).taffy)
-					.expect("a live node has a taffy node")
-			};
-			let absolute = |id: NodeId| style(id).position == taffy::Position::Absolute;
+			let absolute =
+				|id: NodeId| self.styles[slot_index(id)].position == taffy::Position::Absolute;
 			let outer = scope != row;
 			let out_of_flow = self
 				.laid_out_with(reader)
@@ -1368,14 +1700,9 @@ impl Nodes {
 	/// node laid out with it or outside its row, both laid out with `density` device pixels to the
 	/// dp.
 	fn followed_length(
-		&self, taffy: &TaffyTree<NodeId>, reader: NodeId, source: NodeId, from: &FromFrame,
-		density: f32,
+		&self, reader: NodeId, source: NodeId, from: &FromFrame, density: f32,
 	) -> f32 {
-		let layout = |id: NodeId| {
-			taffy
-				.layout(self.live(id).taffy)
-				.expect("a live node has a taffy node")
-		};
+		let layout = |id: NodeId| &self.layouts[slot_index(id)].final_layout;
 		let pixels = match from.quantity {
 			FrameQuantity::Width => layout(source).size.width,
 			FrameQuantity::Height => layout(source).size.height,
@@ -1389,62 +1716,6 @@ impl Nodes {
 			}
 		};
 		from.length(pixels, density)
-	}
-
-	/// Gives `id` a fresh taffy node if taffy's list of the out-of-flow nodes it last laid out in
-	/// `id` names one that `id` no longer holds. taffy rounds the nodes on that list even when it
-	/// next lays `id` out without making the list again, as a leaf or a node that is not displayed,
-	/// so it would read a deleted node or round a moved one from the wrong place
-	/// (<https://github.com/DioxusLabs/taffy/issues/1354>). The node around `id` then gets one too
-	/// if its own list names the taffy node that `id` had. This goes once a taffy release clears
-	/// the list on those paths.
-	fn renew_stale_taffy(&mut self, taffy: &mut TaffyTree<NodeId>, mut id: NodeId) {
-		loop {
-			let old = self.live(id).taffy;
-			let hoisted = taffy
-				.hoisted_children(old)
-				.expect("a live node has a taffy node");
-			let held = |node: &taffy::NodeId| {
-				self.held_by(id)
-					.any(|child| self.live(child).taffy == *node)
-			};
-			if hoisted.iter().all(held) {
-				return;
-			}
-			let style = taffy
-				.style(old)
-				.expect("a live node has a taffy node")
-				.clone();
-			let children = taffy.children(old).expect("a live node has a taffy node");
-			taffy
-				.set_children(old, &[])
-				.expect("a live node has a taffy node");
-			let fresh = taffy
-				.new_with_children(style, &children)
-				.expect("taffy creates a node without failing");
-			let node = self.live_mut(id);
-			node.taffy = fresh;
-			let Place::ChildOf(parent) = node.place else {
-				taffy.remove(old).expect("a live node has a taffy node");
-				return;
-			};
-			let parent_taffy = self.live(parent).taffy;
-			let siblings = taffy
-				.children(parent_taffy)
-				.expect("a live node has a taffy node");
-			let index = siblings.iter().position(|&sibling| sibling == old);
-			let index = index.expect("a child's taffy node is among its parent's");
-			taffy
-				.replace_child_at_index(parent_taffy, index, fresh)
-				.expect("the index is of a child");
-			taffy.remove(old).expect("a live node has a taffy node");
-			id = parent;
-		}
-	}
-
-	fn held_by(&self, id: NodeId) -> impl Iterator<Item = NodeId> {
-		let children = self.live(id).children.iter().copied();
-		children.filter(|&child| !matches!(self.live(child).place, Place::OverlayOf(_)))
 	}
 
 	fn top(&self, id: NodeId) -> NodeId {
@@ -1482,63 +1753,17 @@ impl Nodes {
 /// first and each node after the one it is a child of. An overlay is not inside the node it is a
 /// child of: it is laid out on its own.
 fn lay_out(
-	taffy: &mut TaffyTree<NodeId>, nodes: &Nodes, laid_out: &mut Vec<NodeId>, from: NodeId,
+	nodes: &mut Nodes, laid_out: &mut Vec<NodeId>, from: NodeId,
 	available: taffy::Size<AvailableSpace>,
-	mut measure: impl FnMut(MeasuredNode, Size<Constraint>) -> Size<f32>,
+	measure: impl FnMut(MeasuredNode, Size<Constraint>) -> Size<f32>,
 ) {
-	let taffy_node = nodes.live(from).taffy;
-	taffy
-		.compute_layout_with_measure(taffy_node, available, |inputs, _, node, style| {
-			// The lengths that `compute_leaf_layout` takes as the node's own and passes, less the
-			// padding, as the space available.
-			let decided = match inputs.sizing_mode {
-				SizingMode::ContentSize => inputs.known_dimensions,
-				SizingMode::InherentSize => inputs.known_dimensions.or(style
-					.size
-					.maybe_resolve(inputs.parent_size, |_, _| 0.)
-					.maybe_apply_aspect_ratio(style.aspect_ratio)),
-			};
-			taffy::compute_leaf_layout(
-				inputs,
-				style,
-				|_, _| 0.,
-				|_, space| {
-					let Some(&mut node) = node else {
-						return taffy::Size::ZERO;
-					};
-					let constraints = Size {
-						width: constraint(space.width, decided.width.is_some()),
-						height: constraint(space.height, decided.height.is_some()),
-					};
-					// taffy keeps the decided lengths whatever the node measures.
-					let Size { width, height } = if let Size {
-						width: Constraint::Exactly(width),
-						height: Constraint::Exactly(height),
-					} = constraints
-					{
-						Size { width, height }
-					} else {
-						let entry = nodes.live(node);
-						measure(
-							MeasuredNode {
-								id: node,
-								kind: entry.kind,
-								version: entry.content_version,
-							},
-							constraints,
-						)
-					};
-					taffy::Size { width, height }
-				},
-			)
-		})
-		.expect("a live node has a taffy node");
+	taffy_tree::compute_and_round(nodes, from, available, measure);
 
 	let mut next = laid_out.len();
 	laid_out.push(from);
 	while let Some(&id) = laid_out.get(next) {
 		next += 1;
-		laid_out.extend(nodes.held_by(id));
+		laid_out.extend_from_slice(&nodes.children[slot_index(id)]);
 	}
 }
 
@@ -1554,7 +1779,8 @@ const OVERLAY_SIZE: taffy::Size<Dimension> = taffy::Size {
 	height: Dimension::percent(1.),
 };
 
-fn slot_index(id: NodeId) -> usize {
+#[inline]
+pub(crate) fn slot_index(id: NodeId) -> usize {
 	usize::try_from(id.0).expect("a `u32` fits in `usize` on every supported target")
 }
 
@@ -1566,17 +1792,6 @@ fn list(nodes: &mut Vec<NodeId>, id: NodeId, listed: bool) {
 			nodes.swap_remove(at);
 		}
 		_ => {}
-	}
-}
-
-/// `compute_leaf_layout` has already set a length taffy knows as the space available, and taken
-/// the node's padding off. The length is the node's own if the layout has `decided` it.
-fn constraint(space: AvailableSpace, decided: bool) -> Constraint {
-	match space {
-		AvailableSpace::Definite(length) if decided => Constraint::Exactly(length.max(0.)),
-		AvailableSpace::Definite(length) => Constraint::AtMost(length.max(0.)),
-		AvailableSpace::MinContent => Constraint::MinContent,
-		AvailableSpace::MaxContent => Constraint::MaxContent,
 	}
 }
 
