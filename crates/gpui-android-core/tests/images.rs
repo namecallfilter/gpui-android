@@ -288,7 +288,7 @@ fn a_path_is_a_path_however_it_is_given() {
 }
 
 #[test]
-fn an_image_that_shows_a_part_of_its_image_is_sent_the_part_before_its_source() {
+fn an_image_that_shows_a_part_of_its_image_is_sent_the_part_after_its_source() {
 	let ops = shown(|| {
 		img("https://example.com/sprites.png")
 			.source_rect(Bounds::new(
@@ -299,8 +299,8 @@ fn an_image_that_shows_a_part_of_its_image_is_sent_the_part_before_its_source() 
 	});
 	assert_eq!(
 		ops[1],
-		"SetProps { node: NodeId(0), props: [Set(ImageSourceRect(Some(SourceRect { x: -4, y: 16, \
-		 width: 32, height: 8 }))), Set(ImageSource(\"https://example.com/sprites.png\"))] }"
+		"SetProps { node: NodeId(0), props: [Set(ImageSource(\"https://example.com/sprites.png\")), \
+		 Set(ImageSourceRect(Some(SourceRect { x: -4, y: 16, width: 32, height: 8 })))] }"
 	);
 }
 

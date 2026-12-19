@@ -108,10 +108,10 @@ internal object Wire {
 		const val TEXT_BACKGROUND = 29
 		const val TEXT_RUNS = 30
 		const val IMAGE_CACHE_POLICY = 225
-		const val IMAGE_SOURCE_RECT = 229
 		const val IMAGE_SOURCE = 31
 		const val OBJECT_FIT = 32
 		const val GRAYSCALE = 33
+		const val IMAGE_SOURCE_RECT = 229
 		const val SVG_DOCUMENT = 34
 		const val MARGIN_TOP = 40
 		const val MARGIN_RIGHT = 41
@@ -1371,10 +1371,10 @@ internal object Wire {
 		abstract fun textBackground(rgba: Int)
 		abstract fun textRuns(value: List<TextRun>)
 		abstract fun imageCachePolicy(value: Int)
-		abstract fun imageSourceRect(value: SourceRect?)
 		abstract fun imageSource(value: String)
 		abstract fun objectFit(value: Int)
 		abstract fun grayscale(value: Boolean)
+		abstract fun imageSourceRect(value: SourceRect?)
 		abstract fun svgDocument(value: String)
 		abstract fun marginTop(tag: Int, value: Float)
 		abstract fun marginRight(tag: Int, value: Float)
@@ -1563,10 +1563,10 @@ internal object Wire {
 				PropId.TEXT_BACKGROUND -> textBackground(buffer.getInt())
 				PropId.TEXT_RUNS -> textRuns(readTextRuns(buffer))
 				PropId.IMAGE_CACHE_POLICY -> imageCachePolicy(buffer.get().toInt())
-				PropId.IMAGE_SOURCE_RECT -> imageSourceRect(if (buffer.get().toInt() != 0) readSourceRect(buffer) else null)
 				PropId.IMAGE_SOURCE -> imageSource(readString(buffer))
 				PropId.OBJECT_FIT -> objectFit(buffer.get().toInt())
 				PropId.GRAYSCALE -> grayscale(buffer.get().toInt() != 0)
+				PropId.IMAGE_SOURCE_RECT -> imageSourceRect(if (buffer.get().toInt() != 0) readSourceRect(buffer) else null)
 				PropId.SVG_DOCUMENT -> svgDocument(readString(buffer))
 				PropId.MARGIN_TOP -> readLength(buffer) { tag, value -> marginTop(tag, value) }
 				PropId.MARGIN_RIGHT -> readLength(buffer) { tag, value -> marginRight(tag, value) }
@@ -1758,10 +1758,10 @@ internal object Wire {
 				PropId.TEXT_BACKGROUND -> textBackground(0)
 				PropId.TEXT_RUNS -> textRuns(emptyList())
 				PropId.IMAGE_CACHE_POLICY -> imageCachePolicy(0)
-				PropId.IMAGE_SOURCE_RECT -> imageSourceRect(null)
 				PropId.IMAGE_SOURCE -> imageSource("")
 				PropId.OBJECT_FIT -> objectFit(1)
 				PropId.GRAYSCALE -> grayscale(false)
+				PropId.IMAGE_SOURCE_RECT -> imageSourceRect(null)
 				PropId.SVG_DOCUMENT -> svgDocument("")
 				PropId.MARGIN_TOP -> marginTop(1, 0.0f)
 				PropId.MARGIN_RIGHT -> marginRight(1, 0.0f)
@@ -1952,10 +1952,10 @@ internal object Wire {
 			textBackground(0)
 			textRuns(emptyList())
 			imageCachePolicy(0)
-			imageSourceRect(null)
 			imageSource("")
 			objectFit(1)
 			grayscale(false)
+			imageSourceRect(null)
 			svgDocument("")
 			marginTop(1, 0.0f)
 			marginRight(1, 0.0f)

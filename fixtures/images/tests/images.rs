@@ -77,22 +77,22 @@ fn each_image_is_sent_where_it_is_loaded_from_and_how_it_is_shown() {
 		Prop::ImageSource(FLAG),
 	]);
 	assert_eq!(images[23], [
+		Prop::ImageSource(FLAG),
 		Prop::ImageSourceRect(Some(SourceRect {
 			x: 5,
 			y: 0,
 			width: 10,
 			height: 20,
 		})),
-		Prop::ImageSource(FLAG),
 	]);
 	assert_eq!(images[26], [
+		Prop::ImageSource(FLAG),
 		Prop::ImageSourceRect(Some(SourceRect {
 			x: 30,
 			y: -10,
 			width: 20,
 			height: 20,
 		})),
-		Prop::ImageSource(FLAG),
 	]);
 
 	let (image, square): (NodeId, NodeId) = (nodes[14], nodes[15]);

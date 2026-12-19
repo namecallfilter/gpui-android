@@ -156,17 +156,17 @@ props! {
 	/// Where the image of an image node is kept. A batch has it before the `ImageSource` that it
 	/// changes with, as a host loads the image once it has that.
 	ImageCachePolicy = 225 => ImageCachePolicy = ImageCachePolicy::MemoryAndDisk,
-	/// The part of an image node's image that it shows, as if that part were the whole image: the
-	/// host reports its size as the image's, and `ObjectFit` fits it to the node. None is all of
-	/// it. A batch has it before the `ImageSource` that it changes with, so that the host has it
-	/// when it shows the image.
-	ImageSourceRect = 229 => Option<SourceRect> = None,
 	/// The URI that a host loads the image of an image node from. One that is only a path names
 	/// a file. An empty one is no image.
 	ImageSource = 31 => &'text str = "",
 	ObjectFit = 32 => ObjectFit = ObjectFit::Contain,
 	/// Whether an image is drawn in shades of gray.
 	Grayscale = 33 => bool = false,
+	/// The part of an image node's image that it shows, as if that part were the whole image: the
+	/// host reports its size as the image's, and `ObjectFit` fits it to the node. None is all of
+	/// it. A batch has it after the `ImageSource` that it changes with, so that the host cuts the
+	/// new image and not the one it replaces.
+	ImageSourceRect = 229 => Option<SourceRect> = None,
 	/// The text of the SVG document that a host renders in an SVG node. An empty one is no SVG.
 	SvgDocument = 34 => &'text str = "",
 	MarginTop = 40 => Length = Length::Dp(0.),
