@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-	namespace = "com.example.{{library}}"
+	namespace = "{{app-id}}"
 	compileSdk = 37
 
 	defaultConfig {
-		applicationId = "com.example.{{library}}"
+		applicationId = "{{app-id}}"
 		minSdk = 29
 		targetSdk = 37
 		versionCode = 1
@@ -22,7 +22,7 @@ gpui {
 }
 
 dependencies {
-	implementation("io.github.namecallfilter.gpui:host")
+	implementation("io.github.namecallfilter.gpui:host:{{version}}")
 	androidTestImplementation("androidx.test:core:1.7.0")
 	androidTestImplementation("androidx.test:runner:1.7.0")
 	androidTestImplementation("androidx.test.ext:junit:1.3.0")

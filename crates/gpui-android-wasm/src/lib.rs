@@ -44,15 +44,15 @@
 //! if it was written there after the app was installed, and loads each module that is written
 //! there from then on, once the file is closed or moved there. `gpui-android dev` builds the app's
 //! module each time a file of its Cargo workspace changes and writes it there, for the app whose
-//! application ID its Gradle build files give or `--app-id` names. It builds with the release
-//! profile, as the interpreter runs a debug build of the engine slowly, unless `--profile` names
-//! another:
+//! application ID its Gradle build files give, with an `applicationIdSuffix` that they give if the
+//! app is installed with it, or that `--app-id` names. It builds with the release profile, as the
+//! interpreter runs a debug build of the engine slowly, unless `--profile` names another:
 //!
 //! ```sh
 //! # In the app's Android project
 //! ./gradlew installDebug -Pgpui.wasm=true
-//! # In a checkout of gpui-android
-//! cargo run -p gpui-android-cli -- dev --manifest-path ../my-app/Cargo.toml
+//! # In the app's Cargo workspace, with `cargo install gpui-android-cli`
+//! gpui-android dev
 //! ```
 //!
 //! It writes each build with `adb`, as these commands do:

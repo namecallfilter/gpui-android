@@ -4,10 +4,10 @@
 
 use std::collections::BTreeSet;
 use std::ffi::{OsStr, OsString};
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{self, Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Instant, SystemTime};
+use std::{env, fs, io};
 
 use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
@@ -23,9 +23,15 @@ const TARGET: &str = "wasm32-unknown-unknown";
 pub struct Options {
 	app_id: Option<AppId>,
 	serial: Option<OsString>,
+	package: Option<OsString>,
+	features: Option<OsString>,
 	profile: Option<OsString>,
 	manifest_path: Option<OsString>,
+	watch: Vec<PathBuf>,
+	ignore: Vec<PathBuf>,
 	once: bool,
+	/// The arguments after `--`, which `cargo build` takes.
+	cargo_args: Vec<OsString>,
 }
 
 impl Options {
@@ -41,9 +47,17 @@ impl Options {
 			match arg.to_str() {
 				Some("--app-id") => options.app_id = Some(value()?.to_string_lossy().parse()?),
 				Some("-s") => options.serial = Some(value()?),
+				Some("-p" | "--package") => options.package = Some(value()?),
+				Some("--features") => options.features = Some(value()?),
 				Some("--profile") => options.profile = Some(value()?),
 				Some("--manifest-path") => options.manifest_path = Some(value()?),
+				Some("--watch") => options.watch.push(value()?.into()),
+				Some("--ignore") => options.ignore.push(value()?.into()),
 				Some("--once") => options.once = true,
+				Some("--") => {
+					options.cargo_args = args.collect();
+					break;
+				}
 				_ => bail!("{} is not an option of `gpui-android dev`", arg.display()),
 			}
 		}
@@ -52,7 +66,8 @@ impl Options {
 }
 
 /// Builds the app and writes the build to the device, and then, unless `options.once`, does so again
-/// each time the files of the app's Cargo workspace change and settle, until the process is ended.
+/// each time the files of the app's Cargo workspace, and those that `options.watch` names, change
+/// and settle, until the process is ended.
 ///
 /// A build that fails, or that cannot be written to the device, is reported, and the next change is
 /// waited for, unless `options.once`, when it is returned.
@@ -60,21 +75,44 @@ pub fn run(options: Options) -> Result<()> {
 	let Options {
 		app_id,
 		serial,
+		package,
+		features,
 		profile,
 		manifest_path,
+		watch,
+		ignore,
 		once,
+		cargo_args,
 	} = options;
 	check_target()?;
-	let cargo = Cargo::new(manifest_path, profile)?;
+	let mut build_args = vec![
+		OsString::from("--profile"),
+		profile.unwrap_or_else(|| "release".into()),
+	];
+	if let Some(features) = features {
+		build_args.extend(["--features".into(), features]);
+	}
+	build_args.extend(cargo_args);
+	let cargo = Cargo::new(manifest_path, package.as_deref(), build_args)?;
 	let root = cargo.workspace_root()?;
-	let mut watch =
-		Watch::new(root).context("the files of the app's Cargo workspace cannot be read")?;
-	let app_id = match app_id {
-		Some(app_id) => app_id,
-		None => find_app_id(watch.files())?,
+	let absolute = |paths: &[PathBuf]| -> Result<Vec<PathBuf>> {
+		paths
+			.iter()
+			.map(|path| {
+				absolute(path).with_context(|| format!("{} cannot be found", path.display()))
+			})
+			.collect()
+	};
+	let mut roots = vec![root.clone()];
+	roots.extend(absolute(&watch)?);
+	let mut watch = Watch::new(roots, absolute(&ignore)?)
+		.context("the files of the app's Cargo workspace cannot be read")?;
+	let app_ids = match app_id {
+		Some(app_id) => vec![app_id],
+		None => find_app_ids(watch.files().filter(|file| file.starts_with(&root)))?,
 	};
 	let adb = Adb::new(serial);
-	adb.check(&app_id)?;
+	let app_id = adb.first_debuggable(app_ids)?;
 
 	let mut session = Session {
 		cargo,
@@ -83,7 +121,12 @@ pub fn run(options: Options) -> Result<()> {
 		pushed: None,
 	};
 	if !once {
-		println!("Watching {} for changes.", watch.root().display());
+		let roots: Vec<String> = watch
+			.roots()
+			.iter()
+			.map(|root| root.display().to_string())
+			.collect();
+		println!("Watching {} for changes.", roots.join(", "));
 	}
 	loop {
 		let reloaded = session.reload();
@@ -101,7 +144,7 @@ pub fn run(options: Options) -> Result<()> {
 
 /// Checks that the Rust toolchain has the standard library for `wasm32-unknown-unknown`.
 fn check_target() -> Result<()> {
-	let output = Command::new("rustc")
+	let output = tool("RUSTC", "rustc")
 		.args(["--print", "target-libdir", "--target", TARGET])
 		.output()
 		.context("rustc cannot be run")?;
@@ -118,17 +161,21 @@ fn check_target() -> Result<()> {
 	Ok(())
 }
 
-/// The application ID that the Gradle build files among `files` give the app, if they give one
-/// alone.
-fn find_app_id<'a>(files: impl Iterator<Item = &'a Path>) -> Result<AppId> {
+/// The application IDs that the app can have on the device, if the Gradle build files among `files`
+/// give it one alone: that one with each `applicationIdSuffix` that they give, and then without.
+fn find_app_ids<'a>(files: impl Iterator<Item = &'a Path>) -> Result<Vec<AppId>> {
 	let mut ids = BTreeSet::new();
+	let mut suffixes = BTreeSet::new();
 	for file in files.filter(|file| {
 		file.file_name()
 			.is_some_and(|name| name == "build.gradle.kts" || name == "build.gradle")
 	}) {
 		let gradle = fs::read_to_string(file)
 			.with_context(|| format!("{} cannot be read", file.display()))?;
-		ids.extend(gradle.lines().filter_map(application_id));
+		for line in gradle.lines() {
+			ids.extend(setting(line, "applicationId").and_then(|id| id.parse::<AppId>().ok()));
+			suffixes.extend(setting(line, "applicationIdSuffix").map(str::to_owned));
+		}
 	}
 	if ids.len() > 1 {
 		let ids: Vec<String> = ids.iter().map(AppId::to_string).collect();
@@ -137,22 +184,45 @@ fn find_app_id<'a>(files: impl Iterator<Item = &'a Path>) -> Result<AppId> {
 			ids.join(", ")
 		);
 	}
-	ids.pop_first().context(
+	let id = ids.pop_first().context(
 		"no Gradle build file of the app's Cargo workspace gives an application ID: pass the app's with --app-id",
-	)
+	)?;
+	let mut app_ids: Vec<AppId> = suffixes
+		.iter()
+		.filter_map(|suffix| format!("{id}{suffix}").parse().ok())
+		.collect();
+	app_ids.push(id);
+	Ok(app_ids)
 }
 
-/// The application ID that a line of a Gradle build file sets, if it sets one to a string, as
-/// `applicationId = "com.example.app"` does.
-fn application_id(line: &str) -> Option<AppId> {
-	let value = line
-		.trim_start()
-		.strip_prefix("applicationId")?
-		.trim_start();
+/// The string that a line of a Gradle build file sets `name` to, if it sets it to one, as
+/// `applicationId = "com.example.app"` and `applicationId 'com.example.app'` do.
+fn setting<'a>(line: &'a str, name: &str) -> Option<&'a str> {
+	let value = line.trim_start().strip_prefix(name)?.trim_start();
 	let value = value.strip_prefix('=').unwrap_or(value).trim_start();
 	let quote = value.chars().next().filter(|c| matches!(c, '"' | '\''))?;
-	let (id, _) = value.strip_prefix(quote)?.split_once(quote)?;
-	id.parse().ok()
+	let (setting, _) = value.strip_prefix(quote)?.split_once(quote)?;
+	Some(setting)
+}
+
+/// `path` made absolute with each `..` taken off lexically, as [`path::absolute`] does on Windows
+/// alone, so that it is the path of the files that the watch walks to from the workspace's root.
+fn absolute(path: &Path) -> io::Result<PathBuf> {
+	let mut absolute = PathBuf::new();
+	for component in path::absolute(path)?.components() {
+		if component == Component::ParentDir {
+			absolute.pop();
+		} else {
+			absolute.push(component);
+		}
+	}
+	Ok(absolute)
+}
+
+/// The Cargo and rustc that `CARGO` and `RUSTC` name, as Cargo's own subcommands and Cargo run
+/// them, or else those on `PATH`.
+fn tool(variable: &str, default: &str) -> Command {
+	Command::new(env::var_os(variable).unwrap_or_else(|| default.into()))
 }
 
 /// Cargo, for the app's package.
@@ -160,21 +230,30 @@ fn application_id(line: &str) -> Option<AppId> {
 struct Cargo {
 	/// The package's manifest, as Cargo names it in its messages.
 	manifest: PathBuf,
-	/// The profile to build with, `release` if `None`.
-	profile: Option<OsString>,
+	/// The arguments that `cargo build` takes besides those that build the module.
+	build_args: Vec<OsString>,
 }
 
 impl Cargo {
-	/// Finds the package of the manifest that `manifest_path` names, or else of the one in the
-	/// current directory.
-	fn new(manifest_path: Option<OsString>, profile: Option<OsString>) -> Result<Self> {
-		let mut locate = Command::new("cargo");
-		locate.arg("locate-project");
-		if let Some(manifest_path) = manifest_path {
-			locate.arg("--manifest-path").arg(manifest_path);
-		}
-		let manifest = locate_project(&mut locate).context("the app's package cannot be found")?;
-		Ok(Self { manifest, profile })
+	/// Finds the package that `package` names in the Cargo workspace, or else the package, of the
+	/// manifest that `manifest_path` names, or else of the one in the current directory.
+	fn new(
+		manifest_path: Option<OsString>, package: Option<&OsStr>, build_args: Vec<OsString>,
+	) -> Result<Self> {
+		let manifest = if let Some(package) = package {
+			package_manifest(manifest_path, package)?
+		} else {
+			let mut locate = tool("CARGO", "cargo");
+			locate.arg("locate-project");
+			if let Some(manifest_path) = manifest_path {
+				locate.arg("--manifest-path").arg(manifest_path);
+			}
+			locate_project(&mut locate).context("the app's package cannot be found")?
+		};
+		Ok(Self {
+			manifest,
+			build_args,
+		})
 	}
 
 	fn workspace_root(&self) -> Result<PathBuf> {
@@ -192,8 +271,8 @@ impl Cargo {
 		let output = self
 			.command("build")
 			.args(["--lib", "--target", TARGET])
-			.args(["--message-format", "json-render-diagnostics", "--profile"])
-			.arg(self.profile.as_deref().unwrap_or(OsStr::new("release")))
+			.args(["--message-format", "json-render-diagnostics"])
+			.args(&self.build_args)
 			.stderr(Stdio::inherit())
 			.output()
 			.context("cargo cannot be run")?;
@@ -202,13 +281,45 @@ impl Cargo {
 	}
 
 	fn command(&self, subcommand: &str) -> Command {
-		let mut cargo = Command::new("cargo");
+		let mut cargo = tool("CARGO", "cargo");
 		cargo
 			.arg(subcommand)
 			.arg("--manifest-path")
 			.arg(&self.manifest);
 		cargo
 	}
+}
+
+/// The manifest of the package named `package` in the Cargo workspace of the manifest that
+/// `manifest_path` names, or else of the one in the current directory.
+fn package_manifest(manifest_path: Option<OsString>, package: &OsStr) -> Result<PathBuf> {
+	#[derive(Deserialize)]
+	struct Metadata {
+		packages: Vec<Package>,
+	}
+	#[derive(Deserialize)]
+	struct Package {
+		name: String,
+		manifest_path: PathBuf,
+	}
+
+	let mut metadata = tool("CARGO", "cargo");
+	metadata.args(["metadata", "--no-deps", "--format-version", "1"]);
+	if let Some(manifest_path) = manifest_path {
+		metadata.arg("--manifest-path").arg(manifest_path);
+	}
+	let output = metadata
+		.stderr(Stdio::inherit())
+		.output()
+		.context("cargo cannot be run")?;
+	ensure!(output.status.success(), "`cargo metadata` failed");
+	let Metadata { packages } =
+		serde_json::from_slice(&output.stdout).context("Cargo wrote metadata that is not JSON")?;
+	packages
+		.into_iter()
+		.find(|found| found.name.as_str() == package)
+		.map(|found| found.manifest_path)
+		.with_context(|| format!("the Cargo workspace has no package {}", package.display()))
 }
 
 fn locate_project(command: &mut Command) -> Result<PathBuf> {
@@ -293,7 +404,7 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
-	use std::{env, process};
+	use std::process;
 
 	use super::*;
 
@@ -308,10 +419,21 @@ mod tests {
 			"com.example.my_app",
 			"-s",
 			"emulator-5554",
+			"-p",
+			"my-app",
+			"--features",
+			"logging",
 			"--profile",
 			"dev",
 			"--manifest-path",
 			"../my-app/Cargo.toml",
+			"--watch",
+			"../widgets",
+			"--ignore",
+			"assets",
+			"--once",
+			"--",
+			"--locked",
 			"--once",
 		])
 		.unwrap();
@@ -319,16 +441,25 @@ mod tests {
 		assert_eq!(options, Options {
 			app_id: Some("com.example.my_app".parse().unwrap()),
 			serial: Some("emulator-5554".into()),
+			package: Some("my-app".into()),
+			features: Some("logging".into()),
 			profile: Some("dev".into()),
 			manifest_path: Some("../my-app/Cargo.toml".into()),
+			watch: vec!["../widgets".into()],
+			ignore: vec!["assets".into()],
 			once: true,
+			cargo_args: vec!["--locked".into(), "--once".into()],
 		});
+		assert_eq!(
+			parse(&["--package", "my-app"]).unwrap().package,
+			Some("my-app".into())
+		);
 		assert_eq!(parse(&[]).unwrap(), Options::default());
 	}
 
 	#[test]
 	fn takes_no_unknown_option_option_without_its_value_or_unsafe_app_id() {
-		for args in [&["--watch"][..], &["--profile"], &[
+		for args in [&["--verbose"][..], &["--watch"], &["--profile"], &[
 			"--app-id",
 			"com.example.app; reboot",
 		]] {
@@ -337,46 +468,61 @@ mod tests {
 	}
 
 	#[test]
-	fn reads_the_application_id_that_a_gradle_line_sets() {
-		for (line, id) in [
+	fn makes_a_path_that_climbs_out_of_the_current_directory_the_one_it_names() {
+		let current = env::current_dir().unwrap();
+		let parent = current.parent().unwrap();
+		assert_eq!(
+			absolute(Path::new("../app/./assets/../assets")).unwrap(),
+			parent.join("app").join("assets")
+		);
+	}
+
+	#[test]
+	fn reads_the_string_that_a_gradle_line_sets() {
+		for (line, name, value) in [
 			(
 				"\t\tapplicationId = \"com.example.my_app\"",
+				"applicationId",
 				Some("com.example.my_app"),
 			),
 			(
 				"applicationId \"com.example.groovy\"",
+				"applicationId",
 				Some("com.example.groovy"),
 			),
 			(
 				"applicationId 'com.example.quoted'",
+				"applicationId",
 				Some("com.example.quoted"),
 			),
-			("applicationIdSuffix = \".debug\"", None),
+			("applicationIdSuffix = \".debug\"", "applicationId", None),
 			(
-				"applicationId = \"io.github.namecallfilter.gpui.$example\"",
-				None,
+				"applicationIdSuffix = \".debug\"",
+				"applicationIdSuffix",
+				Some(".debug"),
 			),
-			("namespace = \"com.example.my_app\"", None),
+			("namespace = \"com.example.my_app\"", "applicationId", None),
 		] {
-			assert_eq!(
-				application_id(line).map(|id| id.to_string()).as_deref(),
-				id,
-				"{line}"
-			);
+			assert_eq!(setting(line, name), value, "{line}");
 		}
 	}
 
 	#[test]
-	fn finds_the_application_id_in_the_workspace_if_one_alone_is_given() {
+	fn finds_the_application_id_in_the_workspace_if_one_alone_is_given_with_its_suffixes() {
 		let root = env::temp_dir().join(format!("gpui-android-cli-app-id-{}", process::id()));
 		let write = |file: &str, gradle: &str| {
 			let file = root.join(file);
 			fs::create_dir_all(file.parent().unwrap()).unwrap();
 			fs::write(file, gradle).unwrap();
 		};
+		let app_ids = || {
+			let watch = Watch::new(vec![root.clone()], Vec::new()).unwrap();
+			find_app_ids(watch.files())
+				.map(|ids| ids.iter().map(AppId::to_string).collect::<Vec<_>>())
+		};
 		write(
 			"app/build.gradle.kts",
-			"android {\n\tdefaultConfig {\n\t\tapplicationId = \"com.example.my_app\"\n\t}\n}\n",
+			"android {\n\tdefaultConfig {\n\t\tapplicationId = \"com.example.my_app\"\n\t}\n\tbuildTypes {\n\t\tdebug {\n\t\t\tapplicationIdSuffix = \".debug\"\n\t\t}\n\t}\n}\n",
 		);
 		write("build.gradle.kts", "plugins {}\n");
 		write(
@@ -384,15 +530,16 @@ mod tests {
 			"applicationId = \"com.example.built\"\n",
 		);
 
-		let app_id = find_app_id(Watch::new(root.clone()).unwrap().files());
-		assert_eq!(app_id.unwrap().to_string(), "com.example.my_app");
+		assert_eq!(app_ids().unwrap(), [
+			"com.example.my_app.debug",
+			"com.example.my_app"
+		]);
 
 		write(
 			"other/build.gradle",
 			"applicationId \"com.example.other\"\n",
 		);
-		let app_id = find_app_id(Watch::new(root.clone()).unwrap().files());
-		let error = app_id.unwrap_err().to_string();
+		let error = app_ids().unwrap_err().to_string();
 		assert!(
 			error.contains("com.example.my_app, com.example.other"),
 			"{error}"

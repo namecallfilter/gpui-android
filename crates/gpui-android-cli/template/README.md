@@ -1,8 +1,10 @@
 # {{name}}
 
 A [gpui-android](https://github.com/namecallfilter/gpui-android) app. `src/lib.rs` is its Rust library and `app/` the
-Android app that shows it, which builds the engine and the host from the checkout of gpui-android in `{{gpui}}`. The
-`components` and `material-symbols` features of its `gpui` dependency add Material's components and icons, as
+Android app that shows it.
+{{published}}It uses the engine, the host and the Gradle plugin of gpui-android {{version}} from crates.io and Maven Central.
+{{checkout}}It builds the engine, the host and the Gradle plugin from the checkout of gpui-android in `{{gpui}}`.
+The `components` and `material-symbols` features of its `gpui` dependency add Material's components and icons, as
 `gpui::components` and `gpui::material_symbols`.
 
 Building it needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
@@ -22,7 +24,9 @@ in an interpreter, and `gpui-android dev` builds the app on each change and load
 
 ```sh
 ./gradlew installDebug -Pgpui.wasm=true
-cargo run --manifest-path {{gpui}}/Cargo.toml -p gpui-android-cli -- dev
+{{published}}cargo install gpui-android-cli --version {{version}}
+{{published}}gpui-android dev
+{{checkout}}cargo run --manifest-path {{gpui}}/Cargo.toml -p gpui-android-cli -- dev
 ```
 
 The count and the button have test tags, which the headless tests in `src/lib.rs` find them by. The device tests in
