@@ -6,11 +6,12 @@ use std::sync::{Arc, Weak};
 #[cfg(any(target_os = "android", test))]
 use std::time::Duration;
 
+use gpui_util::collections::FxHashMap;
 use parking_lot::Mutex;
 
 #[cfg(target_arch = "wasm32")]
 use crate::android::wasm;
-use crate::{Image, RenderImage, SharedString};
+use crate::{AssetSource, Image, ImageFormat, RenderImage, SharedString};
 
 /// The images in memory that a location is held of, by their URIs. The host's threads have nothing
 /// else of the app to look in.
@@ -63,6 +64,37 @@ impl ImageLocation {
 impl Default for ImageLocation {
 	fn default() -> Self {
 		Self::Uri(SharedString::default())
+	}
+}
+
+/// The images of an app's assets that elements showed, in the app's memory for the host to read,
+/// by path. None is dropped, as [`SvgRenderer`](crate::svg_renderer::SvgRenderer) drops no SVG.
+#[derive(Default)]
+pub(crate) struct EmbeddedImages(FxHashMap<SharedString, ImageLocation>);
+
+impl EmbeddedImages {
+	/// Where the host loads the image of the asset at `path` from: the app's memory once `assets`
+	/// has loaded it, or nowhere if `assets` has no asset there or fails to load it. A failure is
+	/// logged, and the asset is asked for again the next time.
+	pub(crate) fn location(
+		&mut self, assets: &dyn AssetSource, path: &SharedString,
+	) -> ImageLocation {
+		if let Some(location) = self.0.get(path) {
+			return location.clone();
+		}
+		let bytes = match assets.load(path) {
+			Ok(Some(bytes)) => bytes,
+			Ok(None) => return ImageLocation::default(),
+			Err(error) => {
+				log::error!("failed to load the image asset {path}: {error:?}");
+				return ImageLocation::default();
+			}
+		};
+		// The host goes by the bytes for the format that they are in.
+		let image = Image::from_bytes(ImageFormat::Png, bytes.into_owned());
+		let location = ImageLocation::in_memory(ImageData::Encoded(Arc::new(image)));
+		self.0.insert(path.clone(), location.clone());
+		location
 	}
 }
 

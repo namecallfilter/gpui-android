@@ -9,6 +9,8 @@ import coil3.Image
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.asDrawable
+import coil3.network.NetworkHeaders
+import coil3.network.httpHeaders
 import coil3.request.CachePolicy
 import coil3.request.Disposable
 import coil3.request.ImageRequest
@@ -16,6 +18,7 @@ import coil3.request.allowHardware
 import coil3.size.Precision
 import coil3.size.Scale
 import coil3.size.Size
+import org.json.JSONObject
 
 internal class LoadedImage(
 	private var view: View,
@@ -25,7 +28,8 @@ internal class LoadedImage(
 	private val scale: Scale = Scale.FIT,
 	// A drawable is drawn into a Bitmap's software Canvas only if it holds no hardware bitmap.
 	private val software: Boolean = false,
-	private val failed: () -> Unit = {},
+	private val requested: RequestedImage = RequestedImage.NONE,
+	private val failed: (Throwable) -> Unit = {},
 	private val loaded: (Image, Drawable) -> Unit,
 ) {
 	var drawable: Drawable? = null
@@ -49,10 +53,10 @@ internal class LoadedImage(
 			.scale(scale)
 			.precision(Precision.INEXACT)
 			.listener(
-				onError = { _, _ ->
+				onError = { _, result ->
 					finished = true
 					loading = null
-					failed()
+					failed(result.throwable)
 				},
 				onSuccess = { _, result ->
 					finished = true
@@ -71,7 +75,7 @@ internal class LoadedImage(
 		if (cachePolicy == Wire.ImageCachePolicy.MEMORY || cachePolicy == Wire.ImageCachePolicy.NONE) {
 			request.diskCachePolicy(CachePolicy.DISABLED)
 		}
-		val built = request.build()
+		val built = requested.build(request, uri)
 		val start: (ImageLoader) -> Unit = { loader ->
 			val disposable = loader.enqueue(built)
 			if (!finished && !disposable.isDisposed) loading = disposable
@@ -114,6 +118,33 @@ internal class LoadedImage(
 		pendingStart = null
 		loading?.dispose()
 		loading = null
+	}
+}
+
+// What the app asks of the request for an image node's image besides its URI: an ImageRequest prop.
+// NONE is the request of an image that the app prefetches, and of media artwork.
+internal class RequestedImage(json: String) {
+	val headers: NetworkHeaders
+	val options: JSONObject
+
+	init {
+		val request = if (json.isEmpty()) JSONObject() else JSONObject(json)
+		val pairs = request.optJSONArray("headers")
+		headers = NetworkHeaders.Builder().apply {
+			if (pairs != null) for (index in 0 until pairs.length()) pairs.getJSONArray(index).let { add(it.getString(0), it.getString(1)) }
+		}.build()
+		options = request.optJSONObject("options") ?: JSONObject()
+	}
+
+	// The app's interceptors get the request as the host has set it up, and can change any of it.
+	fun build(request: ImageRequest.Builder, uri: String): ImageRequest {
+		request.httpHeaders(headers)
+		GpuiHost.interceptImageRequest(request, ImageRequestContext(uri, headers, options))
+		return request.build()
+	}
+
+	companion object {
+		val NONE = RequestedImage("")
 	}
 }
 

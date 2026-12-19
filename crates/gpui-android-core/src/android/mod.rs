@@ -168,7 +168,8 @@ pub use host_request::{
 };
 pub(crate) use host_request::{HostRequests, HostValue};
 pub use host_strings::HostStrings;
-pub use image_element::ImageElement;
+pub(crate) use image_element::ImageRequest;
+pub use image_element::{ImageElement, ImageLoadEvent};
 pub use inline_element::{InlineElement, TextWithElements};
 pub use inline_image::{InlineImage, StyledTextExt};
 pub use intents::{

@@ -85,8 +85,7 @@ internal object MediaSessions {
 				},
 				onError = { _, result -> Log.w("gpui", "the media session's artwork does not load", result.throwable) },
 			)
-			.build()
-		artwork.loading = SingletonImageLoader.get(context).enqueue(request)
+		artwork.loading = SingletonImageLoader.get(context).enqueue(RequestedImage.NONE.build(request, uri))
 		return artwork
 	}
 

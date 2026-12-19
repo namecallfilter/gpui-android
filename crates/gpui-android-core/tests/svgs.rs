@@ -8,7 +8,7 @@ use std::borrow::Cow;
 
 use gpui::android::{StyledExt, SvgElement, TestApp};
 use gpui::prelude::*;
-use gpui::{AnyElement, AssetSource, Result, SharedString, div, px, rgb, svg};
+use gpui::{AnyElement, AssetSource, ObjectFit, Result, SharedString, div, px, rgb, svg};
 
 const STAR: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"/>"#;
 
@@ -247,4 +247,58 @@ fn an_invalid_vector_path_shows_nothing() {
 		let ops = shown(build, &[]).concat();
 		assert!(ops.iter().all(|op| !op.contains("SvgPath")), "{ops:#?}");
 	}
+}
+
+#[test]
+fn an_svg_in_its_own_colors_needs_no_text_color_but_a_vector_path_does() {
+	let shown = shown(
+		|| {
+			svg()
+				.path("icons/star.svg")
+				.preserve_colors()
+				.into_any_element()
+		},
+		&[|| {
+			svg()
+				.vector_path([0., 0., 24., 24.], "M0 0 L24 24")
+				.preserve_colors()
+				.into_any_element()
+		}],
+	);
+	assert_eq!(
+		shown[0][1],
+		format!(
+			"SetProps {{ node: NodeId(0), props: [Set(SvgPreservesColors(true)), \
+			 Set(SvgDocument({STAR:?}))] }}"
+		)
+	);
+	assert_eq!(shown[1], [
+		"SetProps { node: NodeId(0), props: [Reset(SvgPreservesColors), Reset(SvgDocument)] }"
+	]);
+}
+
+#[test]
+fn an_svg_is_sent_how_it_is_fitted_only_when_it_is_given_a_fit() {
+	let shown = shown(
+		|| {
+			svg()
+				.path("icons/star.svg")
+				.text_color(rgb(0xff_0000))
+				.object_fit(ObjectFit::Contain)
+				.into_any_element()
+		},
+		&[|| {
+			svg()
+				.path("icons/star.svg")
+				.text_color(rgb(0xff_0000))
+				.into_any_element()
+		}],
+	);
+	assert!(
+		shown[0][1].contains("Set(SvgObjectFit(Some(Contain)))"),
+		"{shown:#?}"
+	);
+	assert_eq!(shown[1], [
+		"SetProps { node: NodeId(0), props: [Reset(SvgObjectFit)] }"
+	]);
 }

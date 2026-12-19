@@ -11,14 +11,15 @@ fn batch(app: &mut TestApp) -> Vec<u8> {
 	batches.remove(0)
 }
 
-#[test]
-fn each_image_is_sent_where_it_is_loaded_from_and_how_it_is_shown() {
-	let mut app = TestApp::new();
+fn opened() -> TestApp {
+	let mut app = TestApp::with_assets(fixture_images::Assets);
 	app.update(fixture_images::open)
 		.expect("the app has no window yet");
+	app
+}
 
-	let bytes = batch(&mut app);
-	let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+/// The image nodes that `batch` creates, and the props that it sets on each.
+fn images<'batch>(batch: &Batch<'batch>) -> (Vec<NodeId>, Vec<Vec<Prop<'batch>>>) {
 	let mut nodes = Vec::new();
 	let mut images = Vec::new();
 	for op in batch.ops() {
@@ -40,10 +41,19 @@ fn each_image_is_sent_where_it_is_loaded_from_and_how_it_is_shown() {
 			_ => {}
 		}
 	}
+	(nodes, images)
+}
+
+#[test]
+fn each_image_is_sent_where_it_is_loaded_from_and_how_it_is_shown() {
+	let mut app = opened();
+	let bytes = batch(&mut app);
+	let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+	let (nodes, images) = images(&batch);
 	assert_eq!(
 		images.len(),
-		28,
-		"the screen has twenty-eight images outside its list"
+		30,
+		"the screen has thirty images outside its list"
 	);
 	assert_eq!(images[0], [Prop::ImageSource(FLAG)]);
 	assert_eq!(images[1], [
@@ -114,4 +124,29 @@ fn each_image_is_sent_where_it_is_loaded_from_and_how_it_is_shown() {
 		clicked(),
 		both("Set(ImageSource(\"file:///android_asset/flag.png\"))")
 	);
+}
+
+#[test]
+fn an_asset_is_shown_from_memory_and_an_image_is_sent_its_request() {
+	let mut app = opened();
+	let bytes = batch(&mut app);
+	let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+	let (_, images) = images(&batch);
+	let [Prop::ImageSource(embedded)] = images[28].as_slice() else {
+		panic!("the image of the app's assets is sent only its source");
+	};
+	assert!(
+		embedded.starts_with("gpui-image:encoded/"),
+		"the image of the app's assets is loaded from its memory"
+	);
+	assert_eq!(images[29], [
+		Prop::Width(Length::Dp(40.)),
+		Prop::Height(Length::Dp(20.)),
+		Prop::Clickable(true),
+		Prop::ImageRequest(
+			r#"{"headers":[["X-Flag","red"]],"options":{"fixture":"blue"},"retry_key":0}"#
+		),
+		Prop::ImageSource("http://127.0.0.1:8317/asked.png"),
+		Prop::ReportsImageLoad(true),
+	]);
 }

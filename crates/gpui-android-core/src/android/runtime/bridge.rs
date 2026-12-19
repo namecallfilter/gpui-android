@@ -789,11 +789,12 @@ pub fn native_canvas_size<'local>(
 }
 
 /// Tells the app that the load of the image at `source` for the image `node` stands as `load`, the
-/// code of an [`ImageLoad`].
+/// code of an [`ImageLoad`], with the image's `width` and `height` once it is loaded and the
+/// `error` that it failed with, as [`HostEvent::ImageLoad`] has them.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_image_load<'local>(
 	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, node: jint,
-	source: JString<'local>, load: jint,
+	source: JString<'local>, load: jint, width: jint, height: jint, error: JString<'local>,
 ) {
 	let load = u8::try_from(load)
 		.ok()
@@ -801,6 +802,7 @@ pub fn native_image_load<'local>(
 		.expect("the host has the image loads of the wire version it checked when it loaded");
 	env.with_env_no_catch(|env| -> Result<()> {
 		let source = source.try_to_string(env)?;
+		let error = error.try_to_string(env)?;
 		MAIN_THREAD.with_borrow_mut(|main| {
 			let attachment = main.attached(attachment).id;
 			main.send(HostEvent::ImageLoad {
@@ -808,6 +810,9 @@ pub fn native_image_load<'local>(
 				node: NodeId(node.cast_unsigned()),
 				source,
 				load,
+				width: width.cast_unsigned(),
+				height: height.cast_unsigned(),
+				error,
 			});
 		});
 		Ok(())

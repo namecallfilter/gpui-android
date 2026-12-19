@@ -47,8 +47,9 @@ internal object SystemServices {
 			Toast.makeText(app, it.getString("text"), it.getInt("duration")).show()
 		}
 		GpuiHost.registerBuiltInMethod("gpui.prefetch_image") {
-			val request = ImageRequest.Builder(app).data(it.getString("uri")).size(Size.ORIGINAL).build()
-			(SingletonImageLoader.get(app).execute(request) as? ErrorResult)?.let { error -> throw error.throwable }
+			val uri = it.getString("uri")
+			val request = ImageRequest.Builder(app).data(uri).size(Size.ORIGINAL)
+			(SingletonImageLoader.get(app).execute(RequestedImage.NONE.build(request, uri)) as? ErrorResult)?.let { error -> throw error.throwable }
 		}
 		GpuiHost.registerBuiltInMethod("gpui.query_content") { queryContent(Uri.parse(it.getString("uri"))) }
 		GpuiHost.registerBuiltInMethod("gpui.keep_content_access") {

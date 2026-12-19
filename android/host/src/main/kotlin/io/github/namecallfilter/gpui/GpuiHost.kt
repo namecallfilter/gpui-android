@@ -7,8 +7,11 @@ import android.content.Intent
 import android.media.session.MediaSession
 import android.os.Bundle
 import androidx.activity.result.contract.ActivityResultContract
+import coil3.network.NetworkHeaders
+import coil3.request.ImageRequest
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -38,6 +41,7 @@ import org.json.JSONObject
 object GpuiHost {
 	private val methods = ConcurrentHashMap<String, suspend (JSONObject) -> Any?>()
 	private val streams = ConcurrentHashMap<String, (JSONObject) -> Flow<Any?>>()
+	private val imageRequestInterceptors = CopyOnWriteArrayList<(ImageRequest.Builder, ImageRequestContext) -> Unit>()
 
 	// Ordered by most recently shown; accessed on the main thread only.
 	private val activities = LinkedHashMap<Activity, ShownActivity>()
@@ -107,6 +111,29 @@ object GpuiHost {
 	 */
 	fun registerStream(name: String, stream: (arguments: JSONObject) -> Flow<Any?>) {
 		streams[name] = stream
+	}
+
+	/**
+	 * Registers [interceptor] to change each request with which the host loads an image: one that an
+	 * image element shows, one that Rust `App::prefetch_image` prefetches, and the artwork of the media
+	 * session that Rust `App::set_media_session` sets. With it, an app adds the headers or the
+	 * parameters that its image server wants, or changes where the image is loaded from.
+	 *
+	 * Invoked on the main thread, after the host has set up the request, in the order registered.
+	 * [ImageRequestContext] has the headers and the options that the app gave the element. Headers that
+	 * the interceptor sets replace those, so it adds to [ImageRequestContext.headers]. The request's
+	 * listener and target are the host's: leave them as they are.
+	 *
+	 * ```kotlin
+	 * GpuiHost.registerImageRequestInterceptor { request, context ->
+	 *     val auth = context.options.optJSONObject("com.example.auth") ?: return@registerImageRequestInterceptor
+	 *     val token = auth.getString("token")
+	 *     request.httpHeaders(context.headers.newBuilder().set("Authorization", "Bearer $token").build())
+	 * }
+	 * ```
+	 */
+	fun registerImageRequestInterceptor(interceptor: (request: ImageRequest.Builder, context: ImageRequestContext) -> Unit) {
+		imageRequestInterceptors += interceptor
 	}
 
 	/**
@@ -273,6 +300,10 @@ object GpuiHost {
 		(context.applicationContext as Application).registerActivityLifecycleCallbacks(lifecycle)
 	}
 
+	internal fun interceptImageRequest(request: ImageRequest.Builder, context: ImageRequestContext) {
+		for (interceptor in imageRequestInterceptors) interceptor(request, context)
+	}
+
 	internal fun method(name: String) = methods[name]
 
 	internal fun stream(name: String) = streams[name]
@@ -313,6 +344,19 @@ class RustPanic(message: String, frames: String) : Error(message) {
 		}.toList().toTypedArray()
 	}
 }
+
+/**
+ * What the host knows of an image that it loads, which an interceptor that
+ * [GpuiHost.registerImageRequestInterceptor] registers is given with the request. The headers and
+ * the options are empty for an image that the app prefetches and for media artwork.
+ *
+ * @property uri The URI that the image is loaded from.
+ * @property headers The HTTP headers that the app gave the image element with Rust's `headers`, which
+ *   the request has.
+ * @property options What the app gave the image element with Rust's `request_options`, each value
+ *   as JSON by its tag.
+ */
+class ImageRequestContext internal constructor(val uri: String, val headers: NetworkHeaders, val options: JSONObject)
 
 /** Thrown by [GpuiHost.callApp] when the target method is unregistered, receives invalid arguments, or fails. */
 class AppCallException(message: String) : Exception(message)

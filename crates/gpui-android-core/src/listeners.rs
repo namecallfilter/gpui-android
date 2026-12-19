@@ -4,8 +4,8 @@ use std::fmt::{self, Debug, Formatter};
 use gpui_android_wire::PointerEvents;
 
 use crate::android::{
-	BackEvent, DismissAction, DoubleTapEvent, LongPressEvent, RangeAction, RefreshEvent,
-	ReorderEvent,
+	BackEvent, DismissAction, DoubleTapEvent, ImageLoadEvent, LongPressEvent, RangeAction,
+	RefreshEvent, ReorderEvent,
 };
 use crate::{
 	Action, App, Bounds, ClickEvent, KeyDownEvent, KeyUpEvent, MouseDownEvent, MouseMoveEvent,
@@ -117,6 +117,8 @@ pub(crate) struct Listeners {
 	/// The one of an `InteractiveText` for a long press on one of its ranges, told the index of the
 	/// range.
 	pub(crate) text_long_press: Option<ElementListener<usize>>,
+	/// The one of an image for the end of each load of its image.
+	pub(crate) image_load: Option<ElementListener<ImageLoadEvent>>,
 	/// Those of a list, boxed as only a list has them.
 	pub(crate) list: Option<Box<ListListeners>>,
 	pub(crate) mouse_down: Vec<ElementListener<MouseDownEvent>>,
@@ -149,6 +151,7 @@ impl Listeners {
 			double_tap,
 			text_click,
 			text_long_press,
+			image_load,
 			list,
 			mouse_down,
 			mouse_move,
@@ -169,6 +172,7 @@ impl Listeners {
 			&& double_tap.is_empty()
 			&& text_click.is_none()
 			&& text_long_press.is_none()
+			&& image_load.is_none()
 			&& list.is_none()
 			&& mouse_down.is_empty()
 			&& mouse_move.is_empty()
@@ -194,6 +198,7 @@ impl Listeners {
 			double_tap,
 			text_click,
 			text_long_press,
+			image_load,
 			list,
 			mouse_down,
 			mouse_move,
@@ -214,6 +219,7 @@ impl Listeners {
 		self.double_tap.extend(double_tap);
 		self.text_click = text_click.or(self.text_click.take());
 		self.text_long_press = text_long_press.or(self.text_long_press.take());
+		self.image_load = image_load.or(self.image_load.take());
 		if let Some(list) = list {
 			let ListListeners { refresh, reorder } = *list;
 			let own = self.list_mut();

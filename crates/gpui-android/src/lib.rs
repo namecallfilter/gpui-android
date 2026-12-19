@@ -154,8 +154,11 @@
 //!
 //! # Networking
 //!
-//! The engine has no HTTP client. An [`img`] loads a network image on the host, and the host's
-//! manifest gives every app the `INTERNET` permission. An app makes its own requests one of two
+//! The engine has no HTTP client. An [`img`] loads a network image on the host, with Coil, and the
+//! host's manifest gives every app the `INTERNET` permission. The request has the HTTP headers that
+//! [`android::ImageElement::headers`] gives it, and a Kotlin interceptor that the app registers with
+//! `GpuiHost.registerImageRequestInterceptor` changes any request for an image, with the options
+//! of [`android::ImageElement::request_options`]. An app makes its own requests one of two
 //! ways, either of which runs them off the app thread and off Android's main thread:
 //!
 //! - **In Kotlin**, behind an [`android::HostMethod`] that [`android::AppExt::call_host`] calls,

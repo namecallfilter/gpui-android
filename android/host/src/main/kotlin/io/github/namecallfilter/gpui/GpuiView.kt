@@ -2206,7 +2206,7 @@ class GpuiView private constructor(
 		val created = when (nodeKinds[node].toInt()) {
 			Wire.NodeKind.CONTAINER -> FlatContainer(node)
 			Wire.NodeKind.TEXT -> FlatText(node, TextRenderer(this, rtl) { invalidateFlat(node) })
-			Wire.NodeKind.SVG -> FlatSvg(node, SvgRenderer { invalidateFlat(node) })
+			Wire.NodeKind.SVG -> FlatSvg(node, SvgRenderer(resources.displayMetrics.density) { invalidateFlat(node) })
 			Wire.NodeKind.IMAGE -> FlatImage(
 				node,
 				ImageRenderer(node, this, onInvalidate = { invalidateFlat(node) }, onAnimatedLoaded = { promoteAnimatedImage(node) }),
@@ -2387,7 +2387,7 @@ class GpuiView private constructor(
 		when (kind) {
 			Wire.NodeKind.CONTAINER -> Unit
 			Wire.NodeKind.TEXT -> flatNodes[node] = FlatText(node, TextRenderer(this, rtl) { invalidateFlat(node) })
-			Wire.NodeKind.SVG -> flatNodes[node] = FlatSvg(node, SvgRenderer { invalidateFlat(node) })
+			Wire.NodeKind.SVG -> flatNodes[node] = FlatSvg(node, SvgRenderer(resources.displayMetrics.density) { invalidateFlat(node) })
 			Wire.NodeKind.IMAGE -> flatNodes[node] = FlatImage(
 				node,
 				ImageRenderer(node, this, onInvalidate = { invalidateFlat(node) }, onAnimatedLoaded = { promoteAnimatedImage(node) }),
@@ -3211,7 +3211,7 @@ class GpuiView private constructor(
 		flat.clipRight = clipR
 		flat.clipBottom = clipB
 		when (flat) {
-			is FlatSvg -> flat.renderer.setSize(cw)
+			is FlatSvg -> flat.renderer.setSize(cw, ch)
 			is FlatImage -> {
 				flat.renderer.setSize(cw, ch, rtl)
 				if (nodes[node] != null) {
@@ -4574,6 +4574,10 @@ class GpuiView private constructor(
 			(view as? ScrollXView)?.snapOffsets = value
 		}
 
+		override fun imageRequest(value: String) {
+			(viewOrNull as? ImageNodeView)?.request(value) ?: (flatOrNull as? FlatImage)?.renderer?.request(value)
+		}
+
 		override fun imageSource(value: String) {
 			(viewOrNull as? ImageNodeView)?.source(value) ?: (flatOrNull as? FlatImage)?.renderer?.source(value)
 		}
@@ -4598,6 +4602,14 @@ class GpuiView private constructor(
 
 		override fun imageSourceRect(value: Wire.SourceRect?) {
 			(viewOrNull as? ImageNodeView)?.sourceRect(value) ?: (flatOrNull as? FlatImage)?.renderer?.sourceRect(value)
+		}
+
+		override fun svgPreservesColors(value: Boolean) {
+			(viewOrNull as? SvgNodeView)?.renderer?.preservesColors(value) ?: (flatOrNull as? FlatSvg)?.renderer?.preservesColors(value)
+		}
+
+		override fun svgObjectFit(value: Int?) {
+			(viewOrNull as? SvgNodeView)?.renderer?.fit(value) ?: (flatOrNull as? FlatSvg)?.renderer?.fit(value)
 		}
 
 		override fun svgDocument(value: String) {
@@ -5070,6 +5082,8 @@ class GpuiView private constructor(
 			set(Wire.PropId.LETTER_SPACING)
 			set(Wire.PropId.SVG_DOCUMENT)
 			set(Wire.PropId.SVG_PATH)
+			set(Wire.PropId.SVG_PRESERVES_COLORS)
+			set(Wire.PropId.SVG_OBJECT_FIT)
 			set(Wire.PropId.AUTO_MIRRORED)
 			set(Wire.PropId.IMAGE_SOURCE, Wire.PropId.GRAYSCALE + 1)
 			set(Wire.PropId.IMAGE_CACHE_POLICY)

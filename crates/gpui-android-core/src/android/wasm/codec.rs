@@ -726,7 +726,7 @@ variants!(HostEvent {
 	17 => Hover { attachment, seq, node, hovered },
 	18 => Scroll { attachment, node, x, y },
 	19 => CanvasSize { attachment, node, width, height },
-	20 => ImageLoad { attachment, node, source, load },
+	20 => ImageLoad { attachment, node, source, load, width, height, error },
 	21 => ListRange { attachment, node, version, start, end },
 	22 => ListScroll { attachment, node, version, first, end, offset, at_start },
 	23 => FocusChanged { attachment, seq, node },

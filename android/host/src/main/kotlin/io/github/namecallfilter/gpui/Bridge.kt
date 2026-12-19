@@ -158,7 +158,7 @@ internal object Bridge {
 	external fun nativeCanvasSize(attachment: Int, node: Int, width: Float, height: Float)
 
 	@JvmStatic
-	external fun nativeImageLoad(attachment: Int, node: Int, source: String, load: Int)
+	external fun nativeImageLoad(attachment: Int, node: Int, source: String, load: Int, width: Int, height: Int, error: String)
 
 	@JvmStatic
 	external fun nativeListRange(attachment: Int, node: Int, version: Int, start: Int, end: Int)

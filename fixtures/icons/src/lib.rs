@@ -1,14 +1,14 @@
 //! SVG icons scaled to the widths of their elements, in their colors, and icons that a touch
-//! changes, and a symbol of `gpui::material_symbols`. The icons are built into the example's
-//! library.
+//! changes, a symbol of `gpui::material_symbols`, and icons in their own colors or fitted to their
+//! elements another way. The icons are built into the example's library.
 
 use std::borrow::Cow;
 
-use gpui::android::SafeAreaElement;
+use gpui::android::{SafeAreaElement, SvgElement};
 use gpui::material_symbols::ADD;
 use gpui::prelude::*;
 use gpui::{
-	App, Application, AssetSource, Div, Result, SharedString, Svg, Window, WindowHandle,
+	App, Application, AssetSource, Div, ObjectFit, Result, SharedString, Svg, Window, WindowHandle,
 	WindowOptions, div, px, rgb, svg, white,
 };
 
@@ -16,13 +16,16 @@ const HALF: &str = "icons/half.svg";
 
 const TALL: &str = "icons/tall.svg";
 
+const COLORS: &str = "icons/colors.svg";
+
 const MISSING: &str = "icons/missing.svg";
 
 const NOT_AN_SVG: &str = "icons/not-an-svg.txt";
 
-const ICONS: [(&str, &str); 3] = [
+const ICONS: [(&str, &str); 4] = [
 	(HALF, include_str!("../assets/icons/half.svg")),
 	(TALL, include_str!("../assets/icons/tall.svg")),
+	(COLORS, include_str!("../assets/icons/colors.svg")),
 	(NOT_AN_SVG, include_str!("../assets/icons/not-an-svg.txt")),
 ];
 
@@ -101,6 +104,17 @@ impl Render for Screen {
 					.text_color(rgb(0xff_0000))
 					.overflow_hidden(),
 				ADD.svg().size(px(40.)).text_color(rgb(0xff_0000)),
+			]))
+			.child(row([
+				icon(COLORS).size(px(40.)).preserve_colors(),
+				icon(COLORS)
+					.size(px(40.))
+					.preserve_colors()
+					.object_fit(ObjectFit::Fill),
+				icon(HALF)
+					.size(px(40.))
+					.text_color(rgb(0xff_0000))
+					.object_fit(ObjectFit::Cover),
 			]))
 	}
 }

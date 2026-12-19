@@ -82,6 +82,9 @@ pub trait ImageDrawing {
 	/// drawn in its place until it is loaded, or if it cannot be. An animated image plays while the
 	/// canvas is shown. A corner is no rounder than half the shorter side of `bounds`.
 	///
+	/// An embedded resource, which an image element loads from the app's
+	/// [`AssetSource`](crate::AssetSource), draws nothing: give its bytes as an [`Image`](crate::Image).
+	///
 	/// # Panics
 	///
 	/// Panics outside of a canvas's closures.

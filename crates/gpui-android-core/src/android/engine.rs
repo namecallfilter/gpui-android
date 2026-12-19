@@ -11,8 +11,8 @@ use async_task::Runnable;
 use crate::android::attachment::Attachment;
 use crate::android::{
 	ActivityState, AttachmentId, BackEvent, BatchSeq, ClickSource, DoubleTapEvent, EventQueue,
-	Host, HostEvent, HostValue, Instant, LongPressEvent, Message, NodeId, TextChange, TextReport,
-	TraceSection, app_method,
+	Host, HostEvent, HostValue, ImageLoad, ImageLoadEvent, Instant, LongPressEvent, Message,
+	NodeId, TextChange, TextReport, TraceSection, app_method,
 };
 use crate::app::WindowId;
 use crate::element::index;
@@ -411,9 +411,23 @@ impl Engine {
 				node,
 				source,
 				load,
-			} => self.told_by(attachment, |app, window| {
-				app.host_told(window, |tree| tree.image_load(node, &source, load));
-			}),
+				width,
+				height,
+				error,
+			} => {
+				let ended = match load {
+					ImageLoad::Loading => None,
+					ImageLoad::Loaded => Some(ImageLoadEvent::Loaded {
+						size: size(width.into(), height.into()),
+					}),
+					ImageLoad::Failed => Some(ImageLoadEvent::Failed {
+						error: error.into(),
+					}),
+				};
+				self.told_by(attachment, |app, window| {
+					app.image_load(window, node, &source, load, ended.as_ref());
+				});
+			}
 			HostEvent::ListRange {
 				attachment,
 				node,
