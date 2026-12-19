@@ -71,7 +71,7 @@ class GpuiPluginTest {
 	fun debugApkHasTheDevProfileLibraryOfEachAbiItIsBuiltFor() {
 		build("assembleDebug", "-Pabis=x86_64")
 
-		assertEquals(listOf("ndk --platform 29 -t x86_64 -o <out> build -p fixture-app"), cargoRuns())
+		assertEquals(listOf("ndk --platform 29 -t x86_64 -o <out> build --package fixture-app --profile dev"), cargoRuns())
 		assertEquals(listOf(""), cargoReleaseProfileEnvs())
 		assertEquals(listOf("lib/x86_64/libfixture_app.so"), libraries("build/outputs/apk/debug/app-debug.apk"))
 	}
@@ -80,7 +80,7 @@ class GpuiPluginTest {
 	fun releaseBundleHasTheReleaseProfileLibraryOfEachDefaultAbi() {
 		build("bundleRelease")
 
-		assertEquals(listOf("ndk --platform 29 -t arm64-v8a -t x86_64 -o <out> build -p fixture-app --release"), cargoRuns())
+		assertEquals(listOf("ndk --platform 29 -t arm64-v8a -t x86_64 -o <out> build --package fixture-app --profile release"), cargoRuns())
 		assertEquals(listOf(DEFAULT_RELEASE_ENV), cargoReleaseProfileEnvs())
 		assertEquals(
 			listOf("base/lib/arm64-v8a/libfixture_app.so", "base/lib/x86_64/libfixture_app.so"),
@@ -139,6 +139,43 @@ class GpuiPluginTest {
 	}
 
 	@Test
+	fun aBuildTypeAddsToAndOverridesTheProjectsCargoSettings() {
+		project.root.resolve("build.gradle.kts").appendText(
+			"""
+
+			gpui {
+				features.add("logging")
+				extraCargoArgs.add("--locked")
+				environment.put("CARGO_PROFILE_RELEASE_LTO", "fat")
+			}
+
+			android {
+				buildTypes {
+					release {
+						configure<io.github.namecallfilter.gpui.gradle.GpuiExtension> {
+							profile = "dist"
+							features.add("tracing")
+							noDefaultFeatures = true
+						}
+					}
+				}
+			}
+			""".trimIndent(),
+		)
+
+		build("cargoDebug", "cargoRelease", "-Pabis=x86_64")
+
+		assertEquals(
+			listOf(
+				"ndk --platform 29 -t x86_64 -o <out> build --package fixture-app --profile dev --features logging --locked",
+				"ndk --platform 29 -t x86_64 -o <out> build --package fixture-app --profile dist --features logging,tracing --no-default-features --locked",
+			),
+			cargoRuns().sorted(),
+		)
+		assertEquals(listOf("CARGO_PROFILE_RELEASE_LTO=fat", "CARGO_PROFILE_RELEASE_LTO=fat"), cargoReleaseProfileEnvs())
+	}
+
+	@Test
 	fun anAbiThatTheNextBuildLeavesOutIsNotPackaged() {
 		build("assembleDebug", "-Pabis=arm64-v8a,x86_64")
 		build("assembleDebug", "-Pabis=x86_64")
@@ -184,14 +221,14 @@ class GpuiPluginTest {
 
 		assertEquals(
 			listOf(
-				"build --package fixture-app --lib --target wasm32-unknown-unknown --release --message-format=json-render-diagnostics",
-				"ndk --platform 29 -t x86_64 -o <out> build -p fixture-app --release",
-				"ndk --platform 29 -t x86_64 -o <out> build -p gpui-android-wasm",
+				"build --package fixture-app --profile release --lib --target wasm32-unknown-unknown --message-format=json-render-diagnostics",
+				"ndk --platform 29 -t x86_64 -o <out> build --package fixture-app --profile release",
+				"ndk --platform 29 -t x86_64 -o <out> build --package gpui-android-wasm --profile dev",
 			),
 			cargoRuns().sorted(),
 		)
 		assertEquals(listOf("lib/x86_64/libgpui_android_wasm.so"), libraries("build/outputs/apk/debug/app-debug.apk"))
-		assertEquals("the module of fixture_app", asset("build/outputs/apk/debug/app-debug.apk", "fixture-app.wasm"))
+		assertEquals("the module of fixture", asset("build/outputs/apk/debug/app-debug.apk", "fixture-app.wasm"))
 		assertEquals(
 			mapOf("io.github.namecallfilter.gpui.library" to "gpui_android_wasm", "io.github.namecallfilter.gpui.wasm" to "fixture-app.wasm"),
 			metaData("debug"),
@@ -201,7 +238,7 @@ class GpuiPluginTest {
 	}
 
 	@Test
-	fun aFlavorRunsInWasmModeWithItsOwnPackage() {
+	fun aFlavorRunsInWasmModeWithItsOwnPackageAndProfile() {
 		writeWasmLibrary()
 		project.root.resolve("build.gradle.kts").appendText(
 			"""
@@ -213,6 +250,7 @@ class GpuiPluginTest {
 						configure<io.github.namecallfilter.gpui.gradle.GpuiExtension> {
 							cargoPackage = "dev-app"
 							wasm = true
+							wasmProfile = "dev"
 						}
 					}
 					create("prod")
@@ -225,13 +263,13 @@ class GpuiPluginTest {
 
 		assertEquals(
 			listOf(
-				"build --package dev-app --lib --target wasm32-unknown-unknown --release --message-format=json-render-diagnostics",
-				"ndk --platform 29 -t x86_64 -o <out> build -p fixture-app",
-				"ndk --platform 29 -t x86_64 -o <out> build -p gpui-android-wasm",
+				"build --package dev-app --profile dev --lib --target wasm32-unknown-unknown --message-format=json-render-diagnostics",
+				"ndk --platform 29 -t x86_64 -o <out> build --package fixture-app --profile dev",
+				"ndk --platform 29 -t x86_64 -o <out> build --package gpui-android-wasm --profile dev",
 			),
 			cargoRuns().sorted(),
 		)
-		assertEquals("the module of dev_app", asset("build/outputs/apk/dev/debug/app-dev-debug.apk", "dev-app.wasm"))
+		assertEquals("the module of dev", asset("build/outputs/apk/dev/debug/app-dev-debug.apk", "dev-app.wasm"))
 		assertEquals("dev-app.wasm", metaData("devDebug")["io.github.namecallfilter.gpui.wasm"])
 		assertEquals(listOf("lib/x86_64/libfixture_app.so"), libraries("build/outputs/apk/prod/debug/app-prod-debug.apk"))
 	}
