@@ -13,8 +13,9 @@ use std::{future, mem};
 use futures_channel::mpsc::{self, UnboundedReceiver, UnboundedSender};
 use futures_core::Stream;
 use gpui_util::collections::FxHashMap;
-use serde::Serialize;
-use serde::de::DeserializeOwned;
+use serde::de::value::SeqDeserializer;
+use serde::de::{self, DeserializeOwned, Visitor};
+use serde::{Deserialize, Deserializer, Serialize};
 use thiserror::Error;
 
 use crate::android::AppCallId;
@@ -59,7 +60,8 @@ use crate::android::AppCallId;
 /// }
 /// ```
 pub trait HostMethod: Serialize {
-	/// What the method returns, read from the JSON of what the Android code returned.
+	/// What the method returns, read from the JSON of what the Android code returned, or the
+	/// [`HostBytes`] of a `ByteArray` that it returned.
 	type Output: DeserializeOwned;
 
 	/// The name that the Android code registers the method as. All the methods of an app share one
@@ -74,7 +76,8 @@ pub trait HostMethod: Serialize {
 /// [`AppExt::open_host_stream`](crate::android::AppExt::open_host_stream) opens it. The arguments are
 /// as a [`HostMethod`]'s are.
 pub trait HostStream: Serialize {
-	/// What the stream gives, each read from the JSON of a value that the Android code emitted.
+	/// What the stream gives, each read from the JSON of a value that the Android code emitted, or
+	/// the [`HostBytes`] of a `ByteArray` that it emitted.
 	type Item: DeserializeOwned;
 
 	/// The name that the Android code registers the stream as, in a set of names that the app's
@@ -96,6 +99,15 @@ pub enum HostError {
 	/// The Android code threw this exception.
 	#[error("the app's Android code failed: {0}")]
 	Failed(String),
+	/// The Android code threw a `HostCallException`, which gives why it failed as `code`, a reason
+	/// that the app can match, and `message`, with `details`, the JSON of a `JSONObject` that tells
+	/// more, if it gave one.
+	#[error("the app's Android code failed with `{code}`: {message}")]
+	Coded {
+		code: String,
+		message: String,
+		details: Option<String>,
+	},
 	/// The arguments have no JSON, for this reason. The Android code was not asked.
 	#[error("the arguments have no JSON: {0}")]
 	Arguments(String),
@@ -103,6 +115,82 @@ pub enum HostError {
 	/// says, for this reason.
 	#[error("what the app's Android code gave is of another type: {0}")]
 	Value(String),
+}
+
+/// The bytes of a `ByteArray` that the Android code returned or emitted, which cross as they are
+/// rather than as JSON. A [`HostMethod::Output`] or a [`HostStream::Item`] of this type takes them,
+/// as does an `Option` of it or a newtype around it, and so does a `Vec<u8>`. Bytes that reach any
+/// other type, and JSON that reaches this one, fail with [`HostError::Value`].
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
+pub struct HostBytes(pub Vec<u8>);
+
+impl<'de> Deserialize<'de> for HostBytes {
+	fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+		struct Bytes;
+
+		impl Visitor<'_> for Bytes {
+			type Value = HostBytes;
+
+			fn expecting(&self, f: &mut Formatter<'_>) -> fmt::Result {
+				f.write_str("the bytes of a `ByteArray`")
+			}
+
+			fn visit_byte_buf<E: de::Error>(self, bytes: Vec<u8>) -> Result<HostBytes, E> {
+				Ok(HostBytes(bytes))
+			}
+		}
+
+		deserializer.deserialize_byte_buf(Bytes)
+	}
+}
+
+/// What the Android code gave a request: the JSON of a value, or the bytes of a `ByteArray`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum HostValue {
+	Json(String),
+	Bytes(Vec<u8>),
+}
+
+impl HostValue {
+	fn read<T: DeserializeOwned>(self) -> Result<T, HostError> {
+		match self {
+			Self::Json(json) => serde_json::from_str(&json),
+			Self::Bytes(bytes) => T::deserialize(OwnedBytes(bytes)),
+		}
+		.map_err(|error| HostError::Value(error.to_string()))
+	}
+}
+
+/// Hands the visitor the bytes themselves, which a type that takes bytes, such as [`HostBytes`],
+/// accepts, or one by one to a type that asks for a sequence, such as `Vec<u8>`, which read a
+/// `ByteArray` as a JSON array before it crossed as bytes.
+struct OwnedBytes(Vec<u8>);
+
+impl<'de> Deserializer<'de> for OwnedBytes {
+	type Error = serde_json::Error;
+
+	serde::forward_to_deserialize_any! {
+		bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string bytes byte_buf unit
+		unit_struct tuple tuple_struct map struct enum identifier ignored_any
+	}
+
+	fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
+		visitor.visit_byte_buf(self.0)
+	}
+
+	fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
+		visitor.visit_some(self)
+	}
+
+	fn deserialize_newtype_struct<V: Visitor<'de>>(
+		self, _name: &'static str, visitor: V,
+	) -> Result<V::Value, Self::Error> {
+		visitor.visit_newtype_struct(self)
+	}
+
+	fn deserialize_seq<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
+		SeqDeserializer::new(self.0.into_iter()).deserialize_any(visitor)
+	}
 }
 
 /// A call of a [`HostMethod`], which returns what the method returned. Dropping it cancels the call.
@@ -134,7 +222,7 @@ impl<T: DeserializeOwned> Future for HostCall<T> {
 pub struct HostItems<T> {
 	request: RequestId,
 	requests: HostRequests,
-	replies: UnboundedReceiver<Result<String, HostError>>,
+	replies: UnboundedReceiver<Result<HostValue, HostError>>,
 	item: PhantomData<fn() -> T>,
 }
 
@@ -179,9 +267,7 @@ impl<T: DeserializeOwned> Stream for HostItems<T> {
 
 	fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
 		let reply = ready!(Pin::new(&mut self.replies).poll_next(cx));
-		Poll::Ready(reply.map(|reply| {
-			serde_json::from_str(&reply?).map_err(|error| HostError::Value(error.to_string()))
-		}))
+		Poll::Ready(reply.map(|reply| reply?.read()))
 	}
 }
 
@@ -243,7 +329,7 @@ struct State {
 	/// The id of the last request, or 0 before the first.
 	last: u64,
 	/// Where the answers of each request go that the host has not ended and the app not dropped.
-	open: FxHashMap<RequestId, UnboundedSender<Result<String, HostError>>>,
+	open: FxHashMap<RequestId, UnboundedSender<Result<HostValue, HostError>>>,
 	/// What the host is to be given when the turn ends.
 	unsent: Vec<HostRequest>,
 }
@@ -284,16 +370,16 @@ impl HostRequests {
 		mem::take(&mut self.0.borrow_mut().unsent)
 	}
 
-	/// Gives the stream `request` the JSON of its next item, unless the app has dropped it.
-	pub(crate) fn item(&self, request: RequestId, item: String) {
+	/// Gives the stream `request` its next item, unless the app has dropped it.
+	pub(crate) fn item(&self, request: RequestId, item: HostValue) {
 		if let Some(replies) = self.0.borrow().open.get(&request) {
 			send(replies, Ok(item));
 		}
 	}
 
-	/// Ends `request`, after the JSON of what it returned or why it failed if `reply` is either,
-	/// unless the app has dropped it.
-	pub(crate) fn end(&self, request: RequestId, reply: Option<Result<String, HostError>>) {
+	/// Ends `request`, after what it returned or why it failed if `reply` is either, unless the app
+	/// has dropped it.
+	pub(crate) fn end(&self, request: RequestId, reply: Option<Result<HostValue, HostError>>) {
 		let replies = self.0.borrow_mut().open.remove(&request);
 		if let Some((replies, reply)) = replies.zip(reply) {
 			send(&replies, reply);
@@ -308,7 +394,9 @@ impl HostRequests {
 	}
 }
 
-fn send(replies: &UnboundedSender<Result<String, HostError>>, reply: Result<String, HostError>) {
+fn send(
+	replies: &UnboundedSender<Result<HostValue, HostError>>, reply: Result<HostValue, HostError>,
+) {
 	replies
 		.unbounded_send(reply)
 		.expect("a request that is dropped is not open, and only dropping it closes its channel");

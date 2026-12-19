@@ -11,7 +11,7 @@ use async_task::Runnable;
 use crate::android::attachment::Attachment;
 use crate::android::{
 	ActivityState, AttachmentId, BackEvent, BatchSeq, ClickSource, DoubleTapEvent, EventQueue,
-	Host, HostEvent, Instant, LongPressEvent, Message, NodeId, TextChange, TextReport,
+	Host, HostEvent, HostValue, Instant, LongPressEvent, Message, NodeId, TextChange, TextReport,
 	TraceSection, app_method,
 };
 use crate::app::WindowId;
@@ -568,10 +568,21 @@ impl Engine {
 			}),
 			HostEvent::Reply { request, value } => {
 				let app = self.app.borrow();
-				app.host_requests.end(request, Some(Ok(value)));
+				app.host_requests
+					.end(request, Some(Ok(HostValue::Json(value))));
 			}
 			HostEvent::StreamItem { request, value } => {
-				self.app.borrow().host_requests.item(request, value);
+				let app = self.app.borrow();
+				app.host_requests.item(request, HostValue::Json(value));
+			}
+			HostEvent::BytesReply { request, value } => {
+				let app = self.app.borrow();
+				app.host_requests
+					.end(request, Some(Ok(HostValue::Bytes(value))));
+			}
+			HostEvent::BytesStreamItem { request, value } => {
+				let app = self.app.borrow();
+				app.host_requests.item(request, HostValue::Bytes(value));
 			}
 			HostEvent::StreamEnded { request } => {
 				self.app.borrow().host_requests.end(request, None);

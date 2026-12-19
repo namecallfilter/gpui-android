@@ -85,7 +85,9 @@ object GpuiHost {
 	 *
 	 * Invoked on the main thread; switch dispatchers with `withContext` for blocking work. Return
 	 * `null`, `Unit`, or any value accepted by [JSONObject.wrap] (boolean, number, string, list, map,
-	 * or [JSONObject]). Throwing an exception fails the call on the Rust side.
+	 * or [JSONObject]), or a [ByteArray], whose bytes reach a Rust `Output` of `HostBytes` without
+	 * JSON. Throwing an exception fails the call on the Rust side, with the code of a
+	 * [HostCallException].
 	 *
 	 * Calls may outlive a single Activity, so access an Activity only inside [withActivity]. Dropping
 	 * the Rust future cancels the coroutine; use `suspendCancellableCoroutine` to clean up callbacks.

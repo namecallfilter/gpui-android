@@ -1307,6 +1307,28 @@ pub fn native_stream_item<'local>(
 	});
 }
 
+/// Tells the app that the method that `request` called returned `value`, a `ByteArray`.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_reply_bytes<'local>(
+	env: EnvUnowned<'local>, _class: JClass<'local>, request: jlong, value: JByteArray<'local>,
+) {
+	send_bytes(env, &value, |value| HostEvent::BytesReply {
+		request: RequestId(request.cast_unsigned()),
+		value,
+	});
+}
+
+/// Tells the app that the stream that `request` opened emitted `value`, a `ByteArray`.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_stream_item_bytes<'local>(
+	env: EnvUnowned<'local>, _class: JClass<'local>, request: jlong, value: JByteArray<'local>,
+) {
+	send_bytes(env, &value, |value| HostEvent::BytesStreamItem {
+		request: RequestId(request.cast_unsigned()),
+		value,
+	});
+}
+
 /// Tells the app that the stream that `request` opened has ended.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_stream_ended<'local>(
@@ -1354,6 +1376,31 @@ pub fn native_request_failed<'local>(
 	});
 }
 
+/// Tells the app that `request` failed with a `HostCallException` of `code` and `message`, and of
+/// `details`, the JSON of a `JSONObject`, unless that is null.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_request_coded<'local>(
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, request: jlong, code: JString<'local>,
+	message: JString<'local>, details: JString<'local>,
+) {
+	env.with_env_no_catch(|env| -> Result<()> {
+		let details = if details.is_null() {
+			None
+		} else {
+			Some(details.try_to_string(env)?)
+		};
+		let error = HostError::Coded {
+			code: code.try_to_string(env)?,
+			message: message.try_to_string(env)?,
+			details,
+		};
+		let request = RequestId(request.cast_unsigned());
+		MAIN_THREAD.with_borrow(|main| main.send(HostEvent::RequestFailed { request, error }));
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
 /// Makes `call` of the method that the app registered as `name` with `arguments`, which are JSON. The
 /// app is started if it does not run.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
@@ -1391,6 +1438,17 @@ pub fn native_cancel_app_call<'local>(
 fn send_text(mut env: EnvUnowned<'_>, text: &JString<'_>, event: impl FnOnce(String) -> HostEvent) {
 	env.with_env_no_catch(|env| -> Result<()> {
 		let event = event(text.try_to_string(env)?);
+		MAIN_THREAD.with_borrow(|main| main.send(event));
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+fn send_bytes(
+	mut env: EnvUnowned<'_>, bytes: &JByteArray<'_>, event: impl FnOnce(Vec<u8>) -> HostEvent,
+) {
+	env.with_env_no_catch(|env| -> Result<()> {
+		let event = event(env.convert_byte_array(bytes)?);
 		MAIN_THREAD.with_borrow(|main| main.send(event));
 		Ok(())
 	})

@@ -163,10 +163,10 @@ pub use group_focus::GroupFocusElement;
 pub use host::{Clipboard, Fonts, Host};
 pub use host_calendar::HostCalendar;
 pub use host_event::HostEvent;
-pub(crate) use host_request::HostRequests;
 pub use host_request::{
-	HostCall, HostError, HostItems, HostMethod, HostRequest, HostStream, RequestId,
+	HostBytes, HostCall, HostError, HostItems, HostMethod, HostRequest, HostStream, RequestId,
 };
+pub(crate) use host_request::{HostRequests, HostValue};
 pub use host_strings::HostStrings;
 pub use image_element::ImageElement;
 pub use inline_element::{InlineElement, TextWithElements};

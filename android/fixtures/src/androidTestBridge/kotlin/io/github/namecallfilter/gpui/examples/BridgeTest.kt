@@ -31,6 +31,14 @@ class BridgeTest {
 	}
 
 	@Test
+	fun aByteArrayReachesRustAsItsBytesAndAHostCallExceptionAsItsCode() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			awaitText(scenario, "Signature: ${"GPUI".toByteArray().toList()}")
+			awaitText(scenario, """Unlock: locked, the vault is locked, {"tries":3}""")
+		}
+	}
+
+	@Test
 	fun aDialogOfTheActivityAnswersACall() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			for ((button, answer) in listOf("Yes" to "Answer: yes", "No" to "Answer: no")) {

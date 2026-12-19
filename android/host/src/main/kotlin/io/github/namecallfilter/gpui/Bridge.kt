@@ -15,11 +15,18 @@ internal object Bridge {
 		HostRequests(object : HostRequests.Answers {
 			override fun reply(request: Long, value: String) = nativeReply(request, value)
 
+			override fun replyBytes(request: Long, value: ByteArray) = nativeReplyBytes(request, value)
+
 			override fun streamItem(request: Long, value: String) = nativeStreamItem(request, value)
+
+			override fun streamItemBytes(request: Long, value: ByteArray) = nativeStreamItemBytes(request, value)
 
 			override fun streamEnded(request: Long) = nativeStreamEnded(request)
 
 			override fun notRegistered(request: Long, name: String) = nativeNotRegistered(request, name)
+
+			override fun coded(request: Long, exception: HostCallException) =
+				nativeRequestCoded(request, exception.code, exception.message, exception.details?.toString())
 
 			override fun failed(request: Long, exception: Exception) {
 				if (exception is NoActivityException) return nativeNoActivity(request)
@@ -299,7 +306,13 @@ internal object Bridge {
 	external fun nativeReply(request: Long, value: String)
 
 	@JvmStatic
+	external fun nativeReplyBytes(request: Long, value: ByteArray)
+
+	@JvmStatic
 	external fun nativeStreamItem(request: Long, value: String)
+
+	@JvmStatic
+	external fun nativeStreamItemBytes(request: Long, value: ByteArray)
 
 	@JvmStatic
 	external fun nativeStreamEnded(request: Long)
@@ -312,6 +325,9 @@ internal object Bridge {
 
 	@JvmStatic
 	external fun nativeRequestFailed(request: Long, exception: String)
+
+	@JvmStatic
+	external fun nativeRequestCoded(request: Long, code: String, message: String, details: String?)
 
 	// Starts the Rust app if not yet running; Rust responds via replyToCall or failCall.
 	@JvmStatic

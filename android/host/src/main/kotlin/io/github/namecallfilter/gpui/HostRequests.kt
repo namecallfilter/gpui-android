@@ -14,11 +14,17 @@ internal class HostRequests(private val answers: Answers) {
 	interface Answers {
 		fun reply(request: Long, value: String)
 
+		fun replyBytes(request: Long, value: ByteArray)
+
 		fun streamItem(request: Long, value: String)
+
+		fun streamItemBytes(request: Long, value: ByteArray)
 
 		fun streamEnded(request: Long)
 
 		fun notRegistered(request: Long, name: String)
+
+		fun coded(request: Long, exception: HostCallException)
 
 		fun failed(request: Long, exception: Exception)
 	}
@@ -28,12 +34,20 @@ internal class HostRequests(private val answers: Answers) {
 
 	fun call(request: Long, name: String, arguments: String) = start(request) {
 		val method = GpuiHost.method(name) ?: return@start answers.notRegistered(request, name)
-		answers.reply(request, json(method(parse(arguments))))
+		when (val value = method(parse(arguments))) {
+			is ByteArray -> answers.replyBytes(request, value)
+			else -> answers.reply(request, json(value))
+		}
 	}
 
 	fun openStream(request: Long, name: String, arguments: String) = start(request) {
 		val stream = GpuiHost.stream(name) ?: return@start answers.notRegistered(request, name)
-		stream(parse(arguments)).collect { answers.streamItem(request, json(it)) }
+		stream(parse(arguments)).collect {
+			when (it) {
+				is ByteArray -> answers.streamItemBytes(request, it)
+				else -> answers.streamItem(request, json(it))
+			}
+		}
 		answers.streamEnded(request)
 	}
 
@@ -50,7 +64,7 @@ internal class HostRequests(private val answers: Answers) {
 			} catch (e: Exception) {
 				// Rethrow request cancellation while still reporting TimeoutCancellationException from user code as a failure.
 				ensureActive()
-				answers.failed(request, e)
+				if (e is HostCallException) answers.coded(request, e) else answers.failed(request, e)
 			} finally {
 				running.remove(request)
 			}

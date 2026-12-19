@@ -64,4 +64,4 @@ pub(crate) use guest::{Instant, launched};
 /// and [`encode_key_claims`]. It changes with any of them, including a change to what a
 /// [`HostEvent`](super::HostEvent) holds. A host runs only a guest whose
 /// `gpui_android_abi_version` returns its own.
-pub const ABI_VERSION: u32 = 2;
+pub const ABI_VERSION: u32 = 3;

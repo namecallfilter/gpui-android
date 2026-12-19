@@ -446,6 +446,10 @@ pub enum HostEvent {
 	Reply { request: RequestId, value: String },
 	/// The stream that `request` opened emitted `value`, which is JSON.
 	StreamItem { request: RequestId, value: String },
+	/// The method that `request` called returned `value`, the bytes of a `ByteArray`.
+	BytesReply { request: RequestId, value: Vec<u8> },
+	/// The stream that `request` opened emitted `value`, the bytes of a `ByteArray`.
+	BytesStreamItem { request: RequestId, value: Vec<u8> },
 	/// The stream that `request` opened has ended.
 	StreamEnded { request: RequestId },
 	/// The call or the stream `request` ended with `error`.
