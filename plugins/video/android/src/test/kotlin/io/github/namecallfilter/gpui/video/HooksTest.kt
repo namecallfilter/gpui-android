@@ -69,7 +69,7 @@ class HooksTest {
 			view.useController = true
 		}
 		try {
-			val view = VideoPlugin.Views.create(RuntimeEnvironment.getApplication())
+			val view = VideoPlugin.Views.surface.create(RuntimeEnvironment.getApplication())
 
 			assertEquals(listOf<PlayerView>(view), made)
 			assertTrue(view.useController)

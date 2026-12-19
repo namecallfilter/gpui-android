@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui.video
 
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -27,6 +28,11 @@ internal fun playback(player: Player): JSONObject {
 		.put("live", live(player))
 		.put("error", player.playerError?.let { JSONObject().put("code", it.errorCode).put("message", describe(it)) })
 	if (player.duration != C.TIME_UNSET) playback.put("duration_millis", player.duration)
+	val size = player.videoSize
+	if (size.width > 0 && size.height > 0) {
+		val videoSize = JSONObject().put("width", size.width).put("height", size.height)
+		playback.put("video_size", videoSize.put("pixel_aspect_ratio", size.pixelWidthHeightRatio.toDouble()))
+	}
 	return playback
 }
 
@@ -57,4 +63,31 @@ internal fun loadControl(buffering: JSONObject): DefaultLoadControl {
 	return DefaultLoadControl.Builder()
 		.setBufferDurationsMs(millis("min"), millis("max"), millis("for_playback"), millis("after_rebuffer"))
 		.build()
+}
+
+/** [current] with the content type and usage of the crate's `Audio` that [audio] is, where it gives them. */
+internal fun audioAttributes(current: AudioAttributes, audio: JSONObject): AudioAttributes = current.buildUpon().apply {
+	if (!audio.isNull("content_type")) setContentType(audioContentType(audio.getString("content_type")))
+	if (!audio.isNull("usage")) setUsage(audioUsage(audio.getString("usage")))
+}.build()
+
+private fun audioContentType(name: String) = when (name) {
+	"speech" -> C.AUDIO_CONTENT_TYPE_SPEECH
+	"music" -> C.AUDIO_CONTENT_TYPE_MUSIC
+	"movie" -> C.AUDIO_CONTENT_TYPE_MOVIE
+	"sonification" -> C.AUDIO_CONTENT_TYPE_SONIFICATION
+	else -> throw IllegalArgumentException("unknown audio content type $name")
+}
+
+private fun audioUsage(name: String) = when (name) {
+	"media" -> C.USAGE_MEDIA
+	"game" -> C.USAGE_GAME
+	"voice_communication" -> C.USAGE_VOICE_COMMUNICATION
+	"alarm" -> C.USAGE_ALARM
+	"notification" -> C.USAGE_NOTIFICATION
+	"accessibility" -> C.USAGE_ASSISTANCE_ACCESSIBILITY
+	"navigation_guidance" -> C.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE
+	"sonification" -> C.USAGE_ASSISTANCE_SONIFICATION
+	"assistant" -> C.USAGE_ASSISTANT
+	else -> throw IllegalArgumentException("unknown audio usage $name")
 }

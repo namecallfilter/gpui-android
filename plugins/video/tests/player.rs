@@ -5,11 +5,12 @@ use std::time::Duration;
 
 use gpui::android::{HostEvent, HostRequest, RequestId, TestApp};
 use gpui::prelude::*;
-use gpui::{Window, WindowOptions};
+use gpui::{Window, WindowOptions, div, transparent_black};
 use gpui_android_video::{
-	Artwork, Audio, Background, Buffering, Decoder, Id3Frame, LivePosition, Media, NATIVE_VIEW,
-	Playback, PlaybackError, PlaybackState, Player, TimedMetadata, VideoSelection, VideoTrack,
-	decoders,
+	Artwork, Audio, AudioContentType, AudioUsage, Background, Buffering, Decoder, Id3Frame,
+	LivePosition, Media, NATIVE_TEXTURE_VIEW, NATIVE_VIEW, Playback, PlaybackError, PlaybackState,
+	Player, PlayerViewOptions, ResizeMode, SurfaceType, TimedMetadata, VideoSelection, VideoSize,
+	VideoTrack, decoders,
 };
 use gpui_android_wire::{Batch, Op, Prop, PropChange};
 use serde_json::json;
@@ -27,8 +28,10 @@ fn a_player_is_open_while_its_playback_is_kept_and_tells_where_it_is() {
 		request: RequestId(1),
 		name: "io.github.namecallfilter.gpui.video.playback",
 		arguments: concat!(
-			r#"{"player":1,"uri":"asset:///quadrants.mp4","looping":true,"playing":false,"#,
-			r#""audio":{"focus":true,"pause_when_noisy":true},"buffering":null,"#,
+			r#"{"player":1,"uri":"asset:///quadrants.mp4","mime_type":null,"headers":{},"#,
+			r#""looping":true,"playing":false,"#,
+			r#""audio":{"focus":true,"pause_when_noisy":true,"content_type":null,"usage":null},"#,
+			r#""buffering":null,"#,
 			r#""id3_emsg_schemes":[],"background":null,"tag":null,"extras":null}"#
 		)
 		.to_owned(),
@@ -62,6 +65,7 @@ fn a_player_is_open_while_its_playback_is_kept_and_tells_where_it_is() {
 			speed: 1.25,
 			live: None,
 			error: None,
+			video_size: None,
 		}
 	);
 	assert_eq!(
@@ -98,7 +102,8 @@ fn a_player_is_asked_what_it_does_now_and_tells_of_its_live_edge_and_its_error()
 			r#"{"playing":true,"is_playing":false,"state":"idle","position_millis":20000,"#,
 			r#""buffered_millis":20000,"duration_millis":30000,"speed":1,"#,
 			r#""live":{"offset_millis":10500,"window_start_epoch_millis":1700000000123},"#,
-			r#""error":{"code":1002,"message":"ERROR_CODE_BEHIND_LIVE_WINDOW"}}"#
+			r#""error":{"code":1002,"message":"ERROR_CODE_BEHIND_LIVE_WINDOW"},"#,
+			r#""video_size":{"width":1440,"height":1080,"pixel_aspect_ratio":1.3333334}}"#
 		)
 		.to_owned(),
 	});
@@ -120,6 +125,11 @@ fn a_player_is_asked_what_it_does_now_and_tells_of_its_live_edge_and_its_error()
 			error: Some(PlaybackError {
 				code: 1002,
 				message: "ERROR_CODE_BEHIND_LIVE_WINDOW".to_owned(),
+			}),
+			video_size: Some(VideoSize {
+				width: 1440,
+				height: 1080,
+				pixel_aspect_ratio: 1.333_333_4,
 			}),
 		})
 	);
@@ -265,12 +275,19 @@ fn opened(app: &mut TestApp, name: &str) -> RequestId {
 }
 
 #[test]
-fn media_says_how_it_plays_and_its_debug_output_redacts_its_uri_and_extras() {
+fn media_says_how_it_plays_and_its_debug_output_redacts_its_uri_headers_and_extras() {
 	let extras = json!({ "license_token": "super-secret-value" });
 	let media = Media {
+		mime_type: Some("application/x-mpegURL"),
+		headers: &[
+			("Authorization", "Bearer super-secret-value"),
+			("X-Client", "tv"),
+		],
 		audio: Audio {
 			focus: false,
-			pause_when_noisy: true,
+			content_type: Some(AudioContentType::Speech),
+			usage: Some(AudioUsage::Media),
+			..Audio::new()
 		},
 		buffering: Some(Buffering {
 			min: Duration::from_secs(4),
@@ -288,13 +305,15 @@ fn media_says_how_it_plays_and_its_debug_output_redacts_its_uri_and_extras() {
 		}),
 		tag: Some("episode-1"),
 		extras: Some(&extras),
-		..Media::new("https://example.com/live.m3u8?token=super-secret-value")
+		..Media::new("https://cdn.example.com/live?token=super-secret-value")
 	};
 	assert_eq!(
 		format!("{media:?}"),
 		concat!(
-			r#"Media { uri: "[redacted]", looping: false, playing: false, "#,
-			"audio: Audio { focus: false, pause_when_noisy: true }, ",
+			r#"Media { uri: "[redacted]", mime_type: Some("application/x-mpegURL"), "#,
+			r#"headers: {"Authorization": "[redacted]", "X-Client": "[redacted]"}, "#,
+			"looping: false, playing: false, ",
+			"audio: Audio { focus: false, pause_when_noisy: true, content_type: Some(Speech), usage: Some(Media) }, ",
 			"buffering: Some(Buffering { min: 4s, max: 20s, for_playback: 500ms, after_rebuffer: 2s }), ",
 			r#"id3_emsg_schemes: ["urn:example:id3"], "#,
 			r#"background: Some(Background { title: "Episode 1", artist: "The Podcast", "#,
@@ -310,7 +329,11 @@ fn media_says_how_it_plays_and_its_debug_output_redacts_its_uri_and_extras() {
 	};
 	assert!(
 		arguments.ends_with(concat!(
-			r#""audio":{"focus":false,"pause_when_noisy":true},"#,
+			r#""uri":"https://cdn.example.com/live?token=super-secret-value","#,
+			r#""mime_type":"application/x-mpegURL","#,
+			r#""headers":{"Authorization":"Bearer super-secret-value","X-Client":"tv"},"#,
+			r#""looping":false,"playing":false,"#,
+			r#""audio":{"focus":false,"pause_when_noisy":true,"content_type":"speech","usage":"media"},"#,
 			r#""buffering":{"min_millis":4000,"max_millis":20000,"#,
 			r#""for_playback_millis":500,"after_rebuffer_millis":2000},"#,
 			r#""id3_emsg_schemes":["urn:example:id3"],"#,
@@ -337,6 +360,8 @@ fn each_player_names_itself_by_its_own_id_in_its_views_and_its_methods() {
 			player.set_playing(cx, true),
 			player.seek_to(cx, Duration::from_millis(2500)),
 			player.set_speed(cx, 1.5),
+			player.set_volume(cx, 0.25),
+			player.set_looping(cx, false),
 			player.seek_to_live(cx),
 			player.prepare(cx),
 			player.select_video(cx, VideoSelection::Auto),
@@ -359,6 +384,8 @@ fn each_player_names_itself_by_its_own_id_in_its_views_and_its_methods() {
 		r#"io.github.namecallfilter.gpui.video.set_playing {"player":2,"playing":true}"#,
 		r#"io.github.namecallfilter.gpui.video.seek_to {"player":2,"millis":2500}"#,
 		r#"io.github.namecallfilter.gpui.video.set_speed {"player":2,"speed":1.5}"#,
+		r#"io.github.namecallfilter.gpui.video.set_volume {"player":2,"volume":0.25}"#,
+		r#"io.github.namecallfilter.gpui.video.set_looping {"player":2,"looping":false}"#,
 		r#"io.github.namecallfilter.gpui.video.seek_to_live {"player":2}"#,
 		r#"io.github.namecallfilter.gpui.video.prepare {"player":2}"#,
 		r#"io.github.namecallfilter.gpui.video.select_video {"player":2,"selection":"auto"}"#,
@@ -389,13 +416,25 @@ fn each_player_names_itself_by_its_own_id_in_its_views_and_its_methods() {
 			}
 		}
 	}
-	assert_eq!(sent, [NATIVE_VIEW, r#"{"player":2}"#]);
+	assert_eq!(sent, [
+		NATIVE_VIEW,
+		r##"{"keep_screen_on":false,"player":2,"resize_mode":"fit","shutter_color":"#000000ff"}"##,
+		NATIVE_TEXTURE_VIEW,
+		r##"{"keep_screen_on":true,"player":2,"resize_mode":"zoom","shutter_color":"#00000000"}"##,
+	]);
 }
 
 struct Shows(Player);
 
 impl Render for Shows {
 	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-		self.0.view()
+		div()
+			.child(self.0.view())
+			.child(self.0.view_with(&PlayerViewOptions {
+				resize_mode: ResizeMode::Zoom,
+				surface_type: SurfaceType::Texture,
+				keep_screen_on: true,
+				shutter_color: transparent_black(),
+			}))
 	}
 }
