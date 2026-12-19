@@ -61,8 +61,12 @@ impl NativeView {
 	/// Has the host know the element's view by `key`, which no other native view in the window has
 	/// at the same time. When the element moves to another place in the window, under another
 	/// parent or among other siblings, where GPUI makes it again, the host gives the new element
-	/// the view of the old one of the same name rather than having the factory make another, so
-	/// what the view plays or shows goes on.
+	/// the view of the old one of the same name rather than having the factory make another.
+	///
+	/// Android detaches the view from the window as it moves and attaches it again, so what the
+	/// view plays or shows goes on only if it outlasts that. A `ComposeView`, for one, disposes
+	/// its composition as it is detached unless it is given a `ViewCompositionStrategy` such as
+	/// `DisposeOnViewTreeLifecycleDestroyed`.
 	///
 	/// # Examples
 	///
