@@ -27,7 +27,8 @@ use crate::android::runtime::performance_hint::{
 };
 use crate::android::runtime::turn_times::TurnTimes;
 use crate::android::{
-	self, Clipboard, ContentFiles, EventSender, Fonts, Host, HostRequest, KeyClaims, KeyId,
+	self, Clipboard, ContentFiles, ContentMode, EventSender, Fonts, Host, HostRequest, KeyClaims,
+	KeyId,
 };
 
 // SAFETY: `#[gpui::android::main]` is what defines this symbol, as a safe function of this signature.
@@ -49,6 +50,7 @@ struct BridgeMethods {
 	open_content: JStaticMethodID,
 	read_clipboard: JStaticMethodID,
 	write_clipboard: JStaticMethodID,
+	clipboard_mime_types: JStaticMethodID,
 	add_fonts: JStaticMethodID,
 }
 
@@ -80,7 +82,7 @@ impl BridgeMethods {
 			open_content: env.get_static_method_id(
 				class,
 				jni_str!("openContent"),
-				jni_sig!("(Ljava/lang/String;)I"),
+				jni_sig!("(Ljava/lang/String;Ljava/lang/String;)I"),
 			)?,
 			read_clipboard: env.get_static_method_id(
 				class,
@@ -90,7 +92,12 @@ impl BridgeMethods {
 			write_clipboard: env.get_static_method_id(
 				class,
 				jni_str!("writeClipboard"),
-				jni_sig!("(Ljava/lang/String;Ljava/lang/String;)V"),
+				jni_sig!("(Ljava/lang/String;Ljava/lang/String;Z)V"),
+			)?,
+			clipboard_mime_types: env.get_static_method_id(
+				class,
+				jni_str!("clipboardMimeTypes"),
+				jni_sig!("()[Ljava/lang/String;"),
 			)?,
 			add_fonts: env.get_static_method_id(
 				class,
@@ -320,13 +327,24 @@ impl Host for AppHost {
 }
 
 impl ContentFiles for Bridge {
-	fn open(&self, uri: &str) -> io::Result<File> {
+	fn open(&self, uri: &str, mode: ContentMode) -> io::Result<File> {
+		// The modes of `ContentResolver.openFileDescriptor`, which leaves what "w" does not write in the
+		// file on some providers.
+		let mode = match mode {
+			ContentMode::Read => "r",
+			ContentMode::Write => "wt",
+			ContentMode::ReadWrite => "rw",
+		};
 		let fd = self
 			.vm
 			.attach_current_thread(|env| {
 				let uri = env.new_string(uri)?;
-				let args = [JValue::Object(&uri).as_jni()];
-				// SAFETY: `open_content` matches `(Ljava/lang/String;)I` on `Bridge`.
+				let mode = env.new_string(mode)?;
+				let args = [
+					JValue::Object(&uri).as_jni(),
+					JValue::Object(&mode).as_jni(),
+				];
+				// SAFETY: `open_content` matches `(Ljava/lang/String;Ljava/lang/String;)I` on `Bridge`.
 				unsafe {
 					env.call_static_method_unchecked(
 						&*self.class,
@@ -387,6 +405,40 @@ impl Clipboard for Bridge {
 	}
 
 	fn write(&self, item: ClipboardItem) {
+		self.write_clip(&item, false);
+	}
+
+	fn write_sensitive(&self, item: ClipboardItem) {
+		self.write_clip(&item, true);
+	}
+
+	fn mime_types(&self) -> Vec<String> {
+		self.vm
+			.attach_current_thread(|env| {
+				// SAFETY: `clipboard_mime_types` matches `()[Ljava/lang/String;` on `Bridge`.
+				let types = unsafe {
+					env.call_static_method_unchecked(
+						&*self.class,
+						self.methods.clipboard_mime_types,
+						ReturnType::Array,
+						&[],
+					)?
+				}
+				.l()?;
+				let types = env.cast_local::<JObjectArray<JString>>(types)?;
+				(0..types.len(env)?)
+					.map(|index| types.get_element(env, index)?.try_to_string(env))
+					.collect()
+			})
+			.unwrap_or_else(|error: Error| {
+				log::error!("the clipboard's types could not be read: {error}");
+				Vec::new()
+			})
+	}
+}
+
+impl Bridge {
+	fn write_clip(&self, item: &ClipboardItem, sensitive: bool) {
 		let text = item.text().unwrap_or_default();
 		self.vm
 			.attach_current_thread(|env| {
@@ -398,8 +450,10 @@ impl Clipboard for Bridge {
 				let args = [
 					JValue::Object(&text).as_jni(),
 					JValue::Object(&metadata).as_jni(),
+					JValue::Bool(sensitive).as_jni(),
 				];
-				// SAFETY: `write_clipboard` matches `(Ljava/lang/String;Ljava/lang/String;)V` on `Bridge`.
+				// SAFETY: `write_clipboard` matches `(Ljava/lang/String;Ljava/lang/String;Z)V` on
+				// `Bridge`.
 				unsafe {
 					env.call_static_method_unchecked(
 						&*self.class,

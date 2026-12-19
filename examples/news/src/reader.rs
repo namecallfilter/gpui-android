@@ -63,7 +63,7 @@ impl Reader {
 	fn share(&self, cx: &mut Context<Self>) {
 		let article = self.article;
 		let text = format!("{}\n{}", article.title, article.link());
-		let share = cx.call_host(&Share::Text(&text));
+		let share = cx.call_host(&Share::text(&text));
 		cx.spawn(async move |_, _| share.await)
 			.detach_and_log_err(cx);
 	}

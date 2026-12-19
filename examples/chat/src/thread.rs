@@ -127,7 +127,7 @@ impl Thread {
 
 	fn share(&mut self, text: &str, cx: &mut Context<Self>) {
 		cx.foreground_executor()
-			.spawn(cx.call_host(&Share::Text(text)))
+			.spawn(cx.call_host(&Share::text(text)))
 			.detach_and_log_err(cx);
 		self.close_actions(cx);
 	}

@@ -7,9 +7,9 @@ use std::collections::BTreeMap;
 use std::io::{self, Read as _};
 
 use gpui::android::{
-	AppExt, CheckPermissions, ContentInfo, HostCall, HostError, Intents, KeepContentAccess,
-	KeptContent, MediaKind, PermissionStatus, PickFiles, PickMedia, QueryContent,
-	ReleaseContentAccess, RequestPermissions, SafeAreaElement, Share,
+	AppExt, CheckPermissions, ContentInfo, ContentMode, HostCall, HostError, Intent, Intents,
+	KeepContentAccess, KeptContent, MediaKind, PermissionStatus, PickFiles, PickMedia,
+	QueryContent, ReleaseContentAccess, RequestPermissions, SafeAreaElement, Share,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -141,7 +141,10 @@ impl Screen {
 
 	fn keep_file(&self, cx: &mut Context<Self>) {
 		if let Some(uri) = &self.file {
-			let keep = cx.call_host(&KeepContentAccess { uri });
+			let keep = cx.call_host(&KeepContentAccess {
+				uri,
+				mode: ContentMode::Read,
+			});
 			Self::show_kept_after(keep, cx);
 		}
 	}
@@ -177,12 +180,9 @@ impl Screen {
 	fn share(&self, cx: &mut Context<Self>) {
 		let uris: Vec<&str> = self.photos.iter().map(String::as_str).collect();
 		let share = cx.call_host(&if uris.is_empty() {
-			Share::Text("Shared from gpui-android")
+			Share::text("Shared from gpui-android")
 		} else {
-			Share::Files {
-				uris: &uris,
-				mime_type: "image/*",
-			}
+			Share::files(&uris, "image/*")
 		});
 		show(cx, share, |screen, shared| {
 			screen.shared = match shared {
@@ -229,7 +229,7 @@ fn follow_links(cx: &mut Context<Screen>) {
 	let mut intents = cx.open_host_stream(&Intents);
 	let followed: Task<Result<()>> = cx.spawn(async move |screen, cx| {
 		while let Some(intent) = intents.next().await {
-			let Some(link) = intent?.data else {
+			let Some(link) = describe_intent(intent?) else {
 				continue;
 			};
 			screen.update(cx, |screen, cx| {
@@ -241,6 +241,23 @@ fn follow_links(cx: &mut Context<Screen>) {
 		Ok(())
 	});
 	followed.detach_and_log_err(cx);
+}
+
+/// The link that `intent` opens, or the type, files and extras of what it shares.
+fn describe_intent(intent: Intent) -> Option<String> {
+	if let Some(link) = intent.data {
+		return Some(link);
+	}
+	let mime_type = intent.mime_type?;
+	let extras = intent
+		.extras
+		.iter()
+		.map(|(name, value)| format!("{name}={value}"));
+	let described: Vec<String> = [mime_type, intent.clip_uris.join(" ")]
+		.into_iter()
+		.chain(extras)
+		.collect();
+	Some(described.join(", "))
 }
 
 impl Render for Screen {

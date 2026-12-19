@@ -92,6 +92,14 @@ pub trait Clipboard {
 	/// Puts `item` on the clipboard in place of what is there, where [`read`](Self::read) finds it as
 	/// soon as this returns.
 	fn write(&self, item: ClipboardItem);
+
+	/// Puts `item` on the clipboard as [`write`](Self::write) does, marked as sensitive, as a password
+	/// is.
+	fn write_sensitive(&self, item: ClipboardItem);
+
+	/// Returns the MIME types of what is on the clipboard without reading it, or none if there is
+	/// nothing or the app may not read it now.
+	fn mime_types(&self) -> Vec<String>;
 }
 
 /// A clipboard that only the app has.
@@ -105,5 +113,17 @@ impl Clipboard for AppClipboard {
 
 	fn write(&self, item: ClipboardItem) {
 		self.0.replace(Some(item));
+	}
+
+	fn write_sensitive(&self, item: ClipboardItem) {
+		self.write(item);
+	}
+
+	fn mime_types(&self) -> Vec<String> {
+		self.0
+			.borrow()
+			.iter()
+			.map(|_| "text/plain".to_owned())
+			.collect()
 	}
 }

@@ -1,5 +1,5 @@
 //! The files behind `content` URIs, such as those that the system's pickers return: what they are,
-//! reading them, and keeping the app's access to them. The host has these methods in
+//! reading and writing them, and keeping the app's access to them. The host has these methods in
 //! `SystemServices.kt`.
 
 use std::fs::File;
@@ -11,21 +11,39 @@ use crate::android::HostMethod;
 
 /// How a host opens the files behind `content` URIs, from any thread.
 pub trait ContentFiles: Send + Sync {
-	/// Opens the file at the `content` URI `uri` for reading. It blocks until the app that has the
-	/// file gives it, which can take as long as that app needs to fetch it.
+	/// Opens the file at the `content` URI `uri` for `mode`. It blocks until the app that has the file
+	/// gives it, which can take as long as that app needs to fetch it.
 	///
 	/// # Errors
 	///
 	/// Returns an error of [`ErrorKind::NotFound`] if there is no such file, and of
-	/// [`ErrorKind::PermissionDenied`] if the app may not read it.
-	fn open(&self, uri: &str) -> io::Result<File>;
+	/// [`ErrorKind::PermissionDenied`] if the app may not open it for `mode`.
+	fn open(&self, uri: &str, mode: ContentMode) -> io::Result<File>;
+}
+
+/// What the app does with the file at a `content` URI: what
+/// [`open_content_with_mode`](crate::android::AppExt::open_content_with_mode) opens it for, and what
+/// [`KeepContentAccess`] keeps its access to.
+///
+/// The system's document picker lets the app write a file that its provider lets be written, and the
+/// photo picker lets it only read what it returns.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum ContentMode {
+	#[default]
+	Read,
+	/// Writes the file from its start, in place of what it had.
+	Write,
+	/// Reads the file and writes it where it is read, keeping what is not written.
+	ReadWrite,
 }
 
 /// The content files of a host that has none.
 pub(crate) struct NoContentFiles;
 
 impl ContentFiles for NoContentFiles {
-	fn open(&self, uri: &str) -> io::Result<File> {
+	fn open(&self, uri: &str, _mode: ContentMode) -> io::Result<File> {
 		Err(io::Error::new(
 			ErrorKind::Unsupported,
 			format!("the host opens no content URIs, such as {uri}"),
@@ -67,10 +85,13 @@ pub struct ContentInfo {
 /// [`KeptContent`] returns the URIs that it has kept. Android lets an app keep up to 512 of them, 128
 /// before Android 11, and lets go of those it kept first beyond that.
 ///
-/// It fails for a URI that Android lets no app keep, as one of the app's own files.
+/// It fails for a URI that Android lets no app keep, as one of the app's own files, and for a `mode`
+/// that the app was not let open the file for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct KeepContentAccess<'a> {
 	pub uri: &'a str,
+	/// What the app keeps its access for. Keeping it again for another mode keeps both.
+	pub mode: ContentMode,
 }
 
 impl HostMethod for KeepContentAccess<'_> {
@@ -79,8 +100,8 @@ impl HostMethod for KeepContentAccess<'_> {
 	const NAME: &'static str = "gpui.keep_content_access";
 }
 
-/// Lets go of the access to a `content` URI that [`KeepContentAccess`] kept. The app can read the file
-/// for as long as it could have without it. It fails if the app did not keep the URI.
+/// Lets go of the access to a `content` URI that [`KeepContentAccess`] kept, for every mode. The app can
+/// open the file for as long as it could have without it. It fails if the app did not keep the URI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct ReleaseContentAccess<'a> {
 	pub uri: &'a str,

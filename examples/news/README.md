@@ -9,7 +9,7 @@ in light and dark mode.
 | A navigation bar on a phone, and on a window of expanded width a rail and the list beside the story that is open | [`src/lib.rs`](src/lib.rs) |
 | The feed: a search bar over a `Carousel` of the editor's picks, and a `TabPager` of topics whose pages are lists with filter chips and pull to refresh, which brings two new stories the first time | [`src/feed.rs`](src/feed.rs) |
 | Story cards with pictures that show a placeholder while they load and a stand-in if they cannot, a reading-time badge and a bookmark, prefetched as the pager turns to their page | [`src/cards.rs`](src/cards.rs) |
-| The reader: a hero picture with parallax that the top bar takes over as the story scrolls, a serif headline, a byline, a pull quote, more stories in the topic, and sharing with `Share::Text` | [`src/reader.rs`](src/reader.rs) |
+| The reader: a hero picture with parallax that the top bar takes over as the story scrolls, a serif headline, a byline, a pull quote, more stories in the topic, and sharing with `Share::text` | [`src/reader.rs`](src/reader.rs) |
 | A tap on the hero opens it full screen, where two fingers zoom, one finger pans, a double tap zooms, and a swipe down closes it | [`src/lightbox.rs`](src/lightbox.rs) |
 | Saved stories, kept with `WritePreference` and read back with `ReadPreference`, and snackbars that view or undo a change | [`src/library.rs`](src/library.rs), [`src/saved.rs`](src/saved.rs) |
 | The Topics screen, whose tiles open the feed at their topic's page | [`src/topics.rs`](src/topics.rs) |

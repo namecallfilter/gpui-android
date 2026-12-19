@@ -8,6 +8,7 @@ import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.MediaStore
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
@@ -192,6 +193,24 @@ class IntentsTest {
 			assertNotSame(started, onActivity(scenario) { it })
 			context.startActivity(link("again").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 			assertEquals("the Activity made again is given no link again", first + 2, awaitLink(scenario, "again"))
+		}
+	}
+
+	@Test
+	fun aSharedIntentReachesTheAppWithItsFilesAndTheExtrasThatJsonHolds() {
+		val context = instrumentation.targetContext
+		// No provider has this authority, so Android grants nothing for it and throws nothing.
+		val file = Uri.parse("content://gpui-intents.none/1")
+		val shared = Intent(Intent.ACTION_SEND).setClass(context, GpuiActivity::class.java)
+			.setType("text/plain")
+			.putExtra(Intent.EXTRA_TEXT, "Hi")
+			.putExtra(Intent.EXTRA_STREAM, file)
+			.putExtra("counts", intArrayOf(1, 2))
+			.putExtra("ratio", Double.NaN)
+			.putExtra("nested", Bundle())
+
+		ActivityScenario.launch<GpuiActivity>(shared).use { scenario ->
+			awaitText(scenario, "Link 1: text/plain, $file, android.intent.extra.TEXT=\"Hi\", counts=[1,2]")
 		}
 	}
 

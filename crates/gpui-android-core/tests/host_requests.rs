@@ -9,7 +9,7 @@ use std::path::Path;
 
 use gpui::Task;
 use gpui::android::{
-	AppDirs, AppExt, AttachmentId, CancelNotification, CheckPermissions, ContentInfo,
+	AppDirs, AppExt, AttachmentId, CancelNotification, CheckPermissions, ContentInfo, ContentMode,
 	CreateNotificationChannel, CreatePasskey, DeleteNotificationChannel, Environment, GetPasskey,
 	HostBytes, HostError, HostEvent, HostItems, HostMethod, HostRequest, HostStream, Intent,
 	Intents, KeepContentAccess, KeptContent, MediaKind, MemoryTrim, MemoryTrims,
@@ -462,14 +462,19 @@ fn the_hosts_own_methods_are_called_as_it_has_them() {
 		["content://a"]
 	);
 
-	let text = Share::Text("hello");
-	answered(&text, "gpui.share", r#"{"text":"hello"}"#, "null");
-	let files = Share::Files {
-		uris: &["content://a"],
-		mime_type: "image/png",
-	};
-	let arguments = r#"{"files":{"uris":["content://a"],"mime_type":"image/png"}}"#;
+	let text = Share::text("hello");
+	let arguments = r#"{"text":"hello","uris":[],"mime_type":null,"subject":null,"title":null}"#;
+	answered(&text, "gpui.share", arguments, "null");
+	let files = Share::files(&["content://a"], "image/png")
+		.with_text("caption")
+		.with_subject("Photos")
+		.with_title("Beach");
+	let arguments = r#"{"text":"caption","uris":["content://a"],"mime_type":"image/png","subject":"Photos","title":"Beach"}"#;
 	answered(&files, "gpui.share", arguments, "null");
+	let html = Share::text("<b>hello</b>").with_mime_type("text/html");
+	let arguments =
+		r#"{"text":"<b>hello</b>","uris":[],"mime_type":"text/html","subject":null,"title":null}"#;
+	answered(&html, "gpui.share", arguments, "null");
 }
 
 #[test]
@@ -552,6 +557,37 @@ fn an_intent_has_the_action_and_the_data_that_it_was_sent_with() {
 		("MAIN".to_owned(), None),
 		("VIEW".to_owned(), Some("app:a".to_owned()))
 	]);
+}
+
+#[test]
+fn a_shared_intent_has_its_type_categories_files_and_extras() {
+	let mut app = TestApp::new();
+	let next = app.update(|cx| {
+		let mut intents = cx.open_host_stream(&Intents);
+		cx.foreground_executor()
+			.spawn(async move { intents.next().await })
+	});
+	app.take_host_requests();
+
+	app.send(item(
+		FIRST,
+		r#"{"action":"SEND","data":null,"mime_type":"image/*","categories":["DEFAULT"],"clip_uris":["content://a"],"extras":{"TEXT":"Hi","SIZES":[1,2.5],"FLAG":true}}"#,
+	));
+
+	let Intent {
+		mime_type,
+		categories,
+		clip_uris,
+		extras,
+		..
+	} = app.block_on(next).unwrap().unwrap();
+	assert_eq!(mime_type.as_deref(), Some("image/*"));
+	assert_eq!(categories, ["DEFAULT"]);
+	assert_eq!(clip_uris, ["content://a"]);
+	assert_eq!(
+		serde_json::Value::Object(extras),
+		serde_json::json!({"TEXT": "Hi", "SIZES": [1, 2.5], "FLAG": true})
+	);
 }
 
 #[test]
@@ -804,15 +840,18 @@ fn content_is_asked_about_and_kept_as_the_host_has_it() {
 		"a provider that has no row for the file says nothing of its name and size"
 	);
 
-	let keep = KeepContentAccess {
-		uri: "content://a/1",
-	};
-	answered(
-		&keep,
-		"gpui.keep_content_access",
-		r#"{"uri":"content://a/1"}"#,
-		"null",
-	);
+	for (mode, name) in [
+		(ContentMode::Read, "read"),
+		(ContentMode::Write, "write"),
+		(ContentMode::ReadWrite, "read_write"),
+	] {
+		let keep = KeepContentAccess {
+			uri: "content://a/1",
+			mode,
+		};
+		let arguments = format!(r#"{{"uri":"content://a/1","mode":"{name}"}}"#);
+		answered(&keep, "gpui.keep_content_access", &arguments, "null");
+	}
 	let release = ReleaseContentAccess {
 		uri: "content://a/1",
 	};
