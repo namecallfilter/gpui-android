@@ -34,9 +34,7 @@ class WebViewPluginTest {
 		val context = RuntimeEnvironment.getApplication()
 		val plugin = WebViewPlugin()
 		val host = CoroutineScope(Dispatchers.Main)
-		val arguments = JSONObject(
-			"""{"page":1,"url":"https://example.com/","user_agent":null,"dom_storage":true,"block_urls":[],"observe_requests":[],"theme":"system","background_color":null,"headless":false}""",
-		)
+		val arguments = pageArguments()
 		val events = host.launch { plugin.events(context, arguments).collect() }
 		idle()
 		val page = shadowOf(WebPages.open(arguments).web)
@@ -56,9 +54,7 @@ class WebViewPluginTest {
 	fun theHooksAreGivenEachWebViewThatThePluginMakesBeforeItLoadsAndAPageIsFoundByItsIdWhileItIsOpen() {
 		val context = RuntimeEnvironment.getApplication()
 		val host = CoroutineScope(Dispatchers.Main)
-		val arguments = JSONObject(
-			"""{"page":7,"url":"https://example.com/","user_agent":null,"dom_storage":true,"block_urls":[],"observe_requests":[],"theme":"system","background_color":null,"headless":false,"tag":"login","extras":{"account":3}}""",
-		)
+		val arguments = pageArguments().put("page", 7).put("tag", "login").put("extras", JSONObject().put("account", 3))
 		val chrome = WebChromeClient()
 		val created = ArrayList<Created>()
 		WebViewPlugin.webChromeClientFactory = { _, _ -> chrome }

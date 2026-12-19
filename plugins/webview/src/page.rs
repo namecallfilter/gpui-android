@@ -52,6 +52,81 @@ pub struct WebPageOptions<'a> {
 	pub tag: Option<&'a str>,
 	/// What else those hooks are given with the page's `WebView`, as JSON.
 	pub extras: Option<&'a Value>,
+	/// Scripts that run in each document of the page whose origin one of
+	/// [`script_origins`](Self::script_origins) matches, in the main frame and in frames within it,
+	/// before any script of the document's own.
+	pub init_scripts: &'a [&'a str],
+	/// The origins whose documents run [`init_scripts`](Self::init_scripts) and post messages to the
+	/// app, each such as `https://example.com`, `https://*.example.com`, or `*` for every origin.
+	///
+	/// The scripts of those documents have a `gpui` object, whose `postMessage(text)` sends the app
+	/// a [`PageEvent::Message`], and which is sent a `message` event, whose `data` is the text, for
+	/// each [`WebPage::post_message`]. With no origins the page has neither the scripts nor the
+	/// object.
+	pub script_origins: &'a [&'a str],
+}
+
+/// What a [`WebPage`] loads. A URL is one too:
+///
+/// ```
+/// use gpui::App;
+/// use gpui_android_webview::{LoadRequest, WebPage};
+///
+/// fn show(page: WebPage, cx: &App) {
+/// 	let _home = page.load(cx, "https://example.com/");
+/// 	let _hello = page.load(cx, LoadRequest::Html {
+/// 		html: "<h1>Hello</h1>",
+/// 		base_url: Some("https://example.com/"),
+/// 		mime_type: None,
+/// 	});
+/// }
+/// ```
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum LoadRequest<'a> {
+	/// The document at `url`, asked for with `headers`, as `(name, value)`, besides those that the
+	/// `WebView` sends. The requests for what the document loads do not have them.
+	Url {
+		url: &'a str,
+		headers: &'a [(&'a str, &'a str)],
+	},
+	/// `html` as the document at `base_url`, which its relative URLs are relative to and which its
+	/// origin is that of, or at `about:blank` if `None`. Its MIME type is `mime_type`, or
+	/// `text/html` if `None`.
+	Html {
+		html: &'a str,
+		base_url: Option<&'a str>,
+		mime_type: Option<&'a str>,
+	},
+}
+
+impl<'a> From<&'a str> for LoadRequest<'a> {
+	fn from(url: &'a str) -> Self {
+		Self::Url { url, headers: &[] }
+	}
+}
+
+impl Debug for LoadRequest<'_> {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		match self {
+			Self::Url { .. } => f
+				.debug_struct("Url")
+				.field("url", &Redacted)
+				.field("headers", &Redacted)
+				.finish(),
+			Self::Html {
+				base_url,
+				mime_type,
+				..
+			} => f
+				.debug_struct("Html")
+				.field("html", &Redacted)
+				.field("base_url", &base_url.map(|_| Redacted))
+				.field("mime_type", mime_type)
+				.finish(),
+		}
+	}
 }
 
 impl Debug for WebPageOptions<'_> {
@@ -67,6 +142,8 @@ impl Debug for WebPageOptions<'_> {
 			.field("headless", &self.headless)
 			.field("tag", &self.tag)
 			.field("extras", &self.extras.map(|_| Redacted))
+			.field("init_scripts", &Redacted)
+			.field("script_origins", &self.script_origins)
 			.finish()
 	}
 }
@@ -160,9 +237,12 @@ impl WebPage {
 		native_view(PAGE_VIEW).arguments(&PageArguments { page: self.id })
 	}
 
-	/// Starts to load `url` in the page.
-	pub fn load(self, cx: &App, url: &str) -> HostCall<()> {
-		cx.call_host(&Load { page: self.id, url })
+	/// Starts to load `request` in the page, which is a URL or a [`LoadRequest`].
+	pub fn load<'a>(self, cx: &App, request: impl Into<LoadRequest<'a>>) -> HostCall<()> {
+		cx.call_host(&Load {
+			page: self.id,
+			request: request.into(),
+		})
 	}
 
 	/// Starts to load the page's document again.
@@ -184,6 +264,29 @@ impl WebPage {
 	/// Returns whether the page's history has a page that [`go_back`](Self::go_back) takes it to.
 	pub fn can_go_back(self, cx: &App) -> HostCall<bool> {
 		cx.call_host(&CanGoBack { page: self.id })
+	}
+
+	/// Takes the page on to the one after it in its history, which [`go_back`](Self::go_back) left,
+	/// if there is one.
+	pub fn go_forward(self, cx: &App) -> HostCall<()> {
+		cx.call_host(&GoForward { page: self.id })
+	}
+
+	/// Returns whether the page's history has a page that [`go_forward`](Self::go_forward) takes it
+	/// to.
+	pub fn can_go_forward(self, cx: &App) -> HostCall<bool> {
+		cx.call_host(&CanGoForward { page: self.id })
+	}
+
+	/// Sends `message` to the `gpui` object of the page's main-frame document that last posted the
+	/// app a [`PageEvent::Message`], as [`script_origins`](WebPageOptions::script_origins) tells.
+	///
+	/// The call fails if no document of the main frame has posted a message.
+	pub fn post_message(self, cx: &App, message: &str) -> HostCall<()> {
+		cx.call_host(&PostMessage {
+			page: self.id,
+			message,
+		})
 	}
 
 	/// Makes the page light or dark as `theme` says, the document that it shows included.
@@ -258,7 +361,8 @@ impl HostStream for Open<'_> {
 #[derive(Serialize)]
 struct Load<'a> {
 	page: u64,
-	url: &'a str,
+	#[serde(flatten)]
+	request: LoadRequest<'a>,
 }
 
 impl HostMethod for Load<'_> {
@@ -309,6 +413,40 @@ impl HostMethod for CanGoBack {
 	type Output = bool;
 
 	const NAME: &'static str = "io.github.namecallfilter.gpui.webview.can_go_back";
+}
+
+#[derive(Serialize)]
+struct GoForward {
+	page: u64,
+}
+
+impl HostMethod for GoForward {
+	type Output = ();
+
+	const NAME: &'static str = "io.github.namecallfilter.gpui.webview.go_forward";
+}
+
+#[derive(Serialize)]
+struct CanGoForward {
+	page: u64,
+}
+
+impl HostMethod for CanGoForward {
+	type Output = bool;
+
+	const NAME: &'static str = "io.github.namecallfilter.gpui.webview.can_go_forward";
+}
+
+#[derive(Serialize)]
+struct PostMessage<'a> {
+	page: u64,
+	message: &'a str,
+}
+
+impl HostMethod for PostMessage<'_> {
+	type Output = ();
+
+	const NAME: &'static str = "io.github.namecallfilter.gpui.webview.post_message";
 }
 
 #[derive(Serialize)]

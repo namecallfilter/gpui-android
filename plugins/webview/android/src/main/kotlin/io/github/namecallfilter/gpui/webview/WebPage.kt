@@ -25,6 +25,10 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import androidx.webkit.JavaScriptReplyProxy
+import androidx.webkit.WebMessageCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import io.github.namecallfilter.gpui.NativeViewFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -32,6 +36,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.joinAll
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -63,6 +68,19 @@ internal class WebPage(
 		@Deprecated("onTrimMemory has taken its place since Android 4.")
 		override fun onLowMemory() = Unit
 	}
+	private val scriptOrigins = strings(arguments.getJSONArray("script_origins")).toSet()
+
+	/** The `gpui` object of the main-frame document that last posted a message. */
+	private var replies: JavaScriptReplyProxy? = null
+
+	init {
+		if (scriptOrigins.isNotEmpty()) {
+			check(
+				WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) &&
+					WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER),
+			) { "the WebView cannot run scripts as a document starts or take its messages" }
+		}
+	}
 
 	val web = WebView(context).apply {
 		importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES
@@ -74,6 +92,22 @@ internal class WebPage(
 		if (!arguments.isNull("user_agent")) settings.userAgentString = arguments.getString("user_agent")
 		if (!arguments.isNull("background_color")) setBackgroundColor(color(arguments.getString("background_color")))
 		webChromeClient = WebViewPlugin.webChromeClientFactory?.invoke(this, info)
+		if (scriptOrigins.isNotEmpty()) {
+			for (script in strings(arguments.getJSONArray("init_scripts"))) {
+				WebViewCompat.addDocumentStartJavaScript(this, script, scriptOrigins)
+			}
+			WebViewCompat.addWebMessageListener(this, "gpui", scriptOrigins) { _, message, origin, mainFrame, reply ->
+				if (message.type != WebMessageCompat.TYPE_STRING) return@addWebMessageListener
+				if (mainFrame) replies = reply
+				events.trySend(
+					JSONObject()
+						.put("event", "message")
+						.put("data", message.data)
+						.put("origin", origin.toString())
+						.put("main_frame", mainFrame),
+				)
+			}
+		}
 	}
 
 	init {
@@ -94,6 +128,26 @@ internal class WebPage(
 	}
 
 	fun setBackgroundColor(rgba: String) = web.setBackgroundColor(color(rgba))
+
+	/** Loads the `LoadRequest` of the Rust crate that [request] is. */
+	fun load(request: JSONObject) {
+		if (request.getString("kind") == "url") {
+			val headers = request.getJSONArray("headers")
+			val named = (0 until headers.length()).associate { headers.getJSONArray(it).run { getString(0) to getString(1) } }
+			web.loadUrl(request.getString("url"), named)
+		} else {
+			web.loadDataWithBaseURL(
+				if (request.isNull("base_url")) null else request.getString("base_url"),
+				request.getString("html"),
+				if (request.isNull("mime_type")) "text/html" else request.getString("mime_type"),
+				"utf-8",
+				null,
+			)
+		}
+	}
+
+	fun postMessage(message: String) =
+		checkNotNull(replies) { "no document of the page's main frame has posted a message" }.postMessage(message)
 
 	// From Android 13, for an app that targets it, Chromium gives the page the theme of its context, which it reads again
 	// as a setting of the page changes, as algorithmic darkening does with the theme. Before, it gives it that of
@@ -241,6 +295,8 @@ private class Offscreen(context: Context) {
 		frames.close()
 	}
 }
+
+private fun strings(array: JSONArray) = List(array.length(), array::getString)
 
 /** The Android color of one that the Rust crate wrote as `#rrggbbaa`. */
 private fun color(rgba: String) = rgba.removePrefix("#").toLong(16).toInt().rotateRight(8)
