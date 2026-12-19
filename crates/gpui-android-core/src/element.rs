@@ -284,6 +284,14 @@ impl NodeElement {
 			Self::Text(_) | Self::LiveText(_) => None,
 		}
 	}
+
+	/// The key of a native view, which is empty for none and for an element of another kind.
+	pub(crate) fn native_view_key(&self) -> &str {
+		match self {
+			Self::NativeView { view, .. } => &view.key,
+			_ => "",
+		}
+	}
 }
 
 /// Renders the rows of a list.

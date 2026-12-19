@@ -224,3 +224,27 @@ fn a_keyed_native_view_moved_into_another_parent_is_a_new_node_with_its_key() {
 		"Delete { node: NodeId(2) }",
 	]]);
 }
+
+#[test]
+fn a_native_view_of_another_key_put_before_a_keyed_one_is_not_given_its_node() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || div().child(trailer()).into_any_element());
+	app.take_batches();
+
+	support::show(&mut app, &screen, || {
+		div()
+			.child(native_view("player").key("ad"))
+			.child(trailer())
+			.into_any_element()
+	});
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(2), kind: NativeView }",
+		"SetProps { node: NodeId(2), props: [Set(NativeViewName(\"player\")), \
+		 Set(NativeViewKey(\"ad\"))] }",
+		"Create { node: NodeId(3), kind: NativeView }",
+		"SetProps { node: NodeId(3), props: [Set(NativeViewName(\"player\")), \
+		 Set(NativeViewKey(\"trailer\"))] }",
+		"SetChildren { node: NodeId(0), children: [NodeId(2), NodeId(3)] }",
+		"Delete { node: NodeId(1) }",
+	]]);
+}

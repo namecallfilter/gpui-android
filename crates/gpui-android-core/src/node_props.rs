@@ -1016,6 +1016,11 @@ impl NodeProps {
 		self
 	}
 
+	/// The key of the node's native view, which is empty for none.
+	pub(crate) fn native_view_key(&self) -> &str {
+		&self.native_view.key
+	}
+
 	/// These props for a node that a developer knows as `name`.
 	pub(crate) fn with_debug_name(mut self, name: SharedString) -> Self {
 		self.debug_name = name;
