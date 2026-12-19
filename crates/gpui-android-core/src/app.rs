@@ -1377,6 +1377,14 @@ impl App {
 		self.with_presentation(window, Presentation::host_detached);
 	}
 
+	pub(crate) fn has_app_invalidation(&self, window: WindowId) -> bool {
+		let state = &self.windows[window];
+		let WindowSlot::Open(presentation) = &state.slot else {
+			return false;
+		};
+		state.render_state == RenderState::Invalidated || presentation.focus_changed()
+	}
+
 	/// Renders the views that are out of date if anything invalidated the window, and returns the
 	/// batch that takes a host from `base` to what was rendered. Returns `None` if the host
 	/// already shows it, or the app has not opened its window.

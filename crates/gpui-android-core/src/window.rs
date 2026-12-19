@@ -906,6 +906,11 @@ impl Presentation {
 		(&mut self.window, self.tree.event_targets())
 	}
 
+	/// Whether focus or window activation changed since the last render.
+	pub(crate) fn focus_changed(&self) -> bool {
+		self.window.focus.has_changed()
+	}
+
 	/// Whether an element of the window has focus, as far as the app knows.
 	pub(crate) fn has_focus(&self) -> bool {
 		self.focused_node.is_some() || self.window.focus.target().is_some()
@@ -1055,7 +1060,7 @@ impl Presentation {
 			tree.event_targets().node_tracking(handle)
 		};
 		let tracked_before = tracking(window, tree);
-		let fresh = tree.root().is_none() && render_state == RenderState::Invalidated;
+		let fresh = tree.root().is_none() && render_state.is_invalidated();
 		let mut writer = BatchWriter::new(Vec::new(), header);
 		let mut shown = render_tree(
 			window,
@@ -1122,7 +1127,7 @@ fn render_tree(
 	window: &mut Window, tree: &mut Tree, cx: &mut App, render_state: RenderState,
 	focus_changed: bool, base: Base, writer: &mut BatchWriter,
 ) -> Option<EventTargets> {
-	if render_state == RenderState::Invalidated {
+	if render_state.is_invalidated() {
 		let _section = TraceSection::begin(c"gpui:render");
 		cx.windows[window.id].render_state = RenderState::Rendering;
 		cx.renders.clear();

@@ -43,10 +43,18 @@ pub(crate) struct AppWindow {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RenderState {
 	UpToDate,
+	/// Only host state reports (such as scrolls) invalidated views since the last render.
+	InvalidatedByHost,
 	/// The views that are out of date are rendered again at the end of a turn, once the host is
 	/// ready for a batch.
 	Invalidated,
 	Rendering,
+}
+
+impl RenderState {
+	pub(crate) fn is_invalidated(self) -> bool {
+		matches!(self, Self::InvalidatedByHost | Self::Invalidated)
+	}
 }
 
 pub(super) enum WindowSlot {
@@ -132,8 +140,18 @@ impl AppWindow {
 			return;
 		}
 		self.notified.entry(entity).or_insert(source);
-		if self.render_state != RenderState::Rendering {
-			self.render_state = RenderState::Invalidated;
+		match self.render_state {
+			RenderState::UpToDate => {
+				self.render_state = if source == NotifySource::Host {
+					RenderState::InvalidatedByHost
+				} else {
+					RenderState::Invalidated
+				};
+			}
+			RenderState::InvalidatedByHost if source != NotifySource::Host => {
+				self.render_state = RenderState::Invalidated;
+			}
+			RenderState::InvalidatedByHost | RenderState::Invalidated | RenderState::Rendering => {}
 		}
 	}
 
