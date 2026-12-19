@@ -1,6 +1,7 @@
 use gpui::android::{NodeId, TestApp};
 use gpui_android_wire::{
-	Batch, InlineImage, Op, Prop, PropChange, Rgba, TextAlign, TextPaintKind, TextRun,
+	Batch, InlineImage, Op, Prop, PropChange, RadialShape, RadialSize, Rgba, TextAlign,
+	TextPaintKind, TextRun,
 };
 
 // The root is node 0, and each text is in an element of its own, which is the node before the
@@ -36,7 +37,7 @@ fn texts(bytes: &[u8]) -> Vec<Vec<Prop<'_>>> {
 			texts.push(style.collect::<Vec<_>>());
 		}
 	}
-	assert_eq!(texts.len(), 59, "the screen has fifty-nine texts");
+	assert_eq!(texts.len(), 61, "the screen has sixty-one texts");
 	texts
 }
 
@@ -218,7 +219,15 @@ fn each_painted_text_is_sent_what_fills_its_letters_and_how_many_shadows_they_ca
 		(None, 2),
 		(Some(TextPaintKind::Linear), 1),
 		(None, 1),
+		(Some(TextPaintKind::Radial), 0),
+		(Some(TextPaintKind::Radial), 0),
 	]);
+	let farthest_circle = runs(&texts[59])[0].paint.expect("farthest-corner circle");
+	assert_eq!(farthest_circle.radial_shape, RadialShape::Circle);
+	assert_eq!(farthest_circle.radial_size, RadialSize::FarthestCorner);
+	let farthest_ellipse = runs(&texts[60])[0].paint.expect("farthest-corner ellipse");
+	assert_eq!(farthest_ellipse.radial_shape, RadialShape::Ellipse);
+	assert_eq!(farthest_ellipse.radial_size, RadialSize::FarthestCorner);
 }
 
 /// An image from `source` that is `width` by `height` dp and has none of the other styles.

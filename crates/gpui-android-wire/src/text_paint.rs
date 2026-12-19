@@ -6,10 +6,32 @@ wire_enum! {
 	pub enum TextPaintKind {
 		/// A gradient along a line.
 		Linear = 0,
-		/// A gradient out from a point, in a circle.
+		/// A gradient out from a point.
 		Radial = 1,
 		/// An image.
 		Image = 2,
+	}
+}
+
+wire_enum! {
+	/// The shape of a radial text gradient.
+	pub enum RadialShape {
+		/// A circle with equal horizontal and vertical radii.
+		Circle = 0,
+		/// An ellipse whose horizontal and vertical radii scale with the run's box.
+		Ellipse = 1,
+	}
+}
+
+wire_enum! {
+	/// How the ending radii of a radial text gradient are measured from the run's box.
+	pub enum RadialSize {
+		/// Scales the box's shorter side (for [`RadialShape::Circle`]) or its width and height
+		/// (for [`RadialShape::Ellipse`]) by `radius`.
+		Box = 0,
+		/// Reaches from the center to the farthest corner of the run's box (CSS
+		/// `farthest-corner`), scaled by `radius`.
+		FarthestCorner = 1,
 	}
 }
 
@@ -42,8 +64,12 @@ wire_struct! {
 		center_x: f32,
 		/// Where a radial gradient starts, as a fraction of the box's height from its top edge.
 		center_y: f32,
-		/// How far from there a radial gradient ends, as a fraction of the box's shorter side.
+		/// How far from there a radial gradient ends, as a fraction of the reference extent.
 		radius: f32,
+		/// The shape of a radial gradient.
+		radial_shape: RadialShape,
+		/// How a radial gradient's reference extent is measured from the box.
+		radial_size: RadialSize,
 		/// Whether a gradient repeats its stops, from its first to its last, before and past them,
 		/// rather than having the nearer stop's color there.
 		repeat: bool,

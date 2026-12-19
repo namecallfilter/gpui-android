@@ -44,7 +44,7 @@
 //! runs        = count:u32 run*
 //! run         = start:u32 end:u32 option* count:u32 text_shadow*   one option for each other field of a `TextRun` but its `shadows`
 //! image       = source:string width:option height:f32 font_scaled:bool background:option overlay:bool   the value of a run's `image`
-//! paint       = kind:u8 angle:f32 center_x:f32 center_y:f32 radius:f32 repeat:bool count:u32 (at:f32 color:u32)* source:string   the value of a run's `paint`
+//! paint       = kind:u8 angle:f32 center_x:f32 center_y:f32 radius:f32 radial_shape:u8 radial_size:u8 repeat:bool count:u32 (at:f32 color:u32)* source:string   the value of a run's `paint`
 //! text_shadow = color:u32 x:f32 y:f32 blur:f32   one of a run's `shadows`
 //! shadows     = count:u32 shadow*
 //! shadow      = color:u32 x:f32 y:f32 blur:f32 spread:f32
@@ -168,8 +168,8 @@ pub use stream::{BatchReader, PropHeader, PropReader, StreamOp};
 pub use svg_path::SvgPath;
 pub use system_bar_icons::SystemBarIcons;
 pub use text_paint::{
-	ColorStop, ColorStops, ColorStopsBuf, TextPaint, TextPaintKind, TextShadow, TextShadows,
-	TextShadowsBuf,
+	ColorStop, ColorStops, ColorStopsBuf, RadialShape, RadialSize, TextPaint, TextPaintKind,
+	TextShadow, TextShadows, TextShadowsBuf,
 };
 pub use text_runs::{
 	InlineImage, TextRange, TextRanges, TextRangesBuf, TextRun, TextRuns, TextRunsBuf,

@@ -272,7 +272,7 @@ fn drawn_images() -> [Div; 4] {
 	]
 }
 
-fn painted() -> [Div; 6] {
+fn painted() -> [Div; 8] {
 	let from_red = || [linear_color_stop(red(), 0.), linear_color_stop(blue(), 1.)];
 	let filled = |paint| HighlightStyle {
 		paint: Some(paint),
@@ -321,7 +321,30 @@ fn painted() -> [Div; 6] {
 			..HighlightStyle::default()
 		},
 	));
-	[linear, radial, image, shadowed, backed, wrapped]
+	let [farthest_circle, farthest_ellipse] = [
+		filled(TextPaint::radial_gradient(point(0.25, 0.5), 1., from_red()).farthest_corner()),
+		filled(
+			TextPaint::radial_gradient(point(0.5, 0.5), 1., from_red())
+				.ellipse()
+				.farthest_corner(),
+		),
+	]
+	.map(|highlight| {
+		as_wide_as_it_is()
+			.text_size(px(32.))
+			.font_weight(FontWeight::BLACK)
+			.child(highlighted("WIDE RADIAL", 0..11, highlight))
+	});
+	[
+		linear,
+		radial,
+		image,
+		shadowed,
+		backed,
+		wrapped,
+		farthest_circle,
+		farthest_ellipse,
+	]
 }
 
 fn with_images<const N: usize>(

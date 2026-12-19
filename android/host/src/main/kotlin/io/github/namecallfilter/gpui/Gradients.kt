@@ -9,9 +9,12 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+
+private const val SQRT_2 = 1.4142135f
 
 internal fun shader(gradient: Wire.Gradient, width: Float, height: Float): Shader {
 	val startColor = argb(gradient.startColor)
@@ -43,8 +46,43 @@ internal fun gradientLine(angle: Float, width: Float, height: Float): FloatArray
 	return floatArrayOf((width - x) / 2, (height - y) / 2, (width + x) / 2, (height + y) / 2)
 }
 
+internal fun radialRadii(
+	width: Float,
+	height: Float,
+	centerX: Float,
+	centerY: Float,
+	radius: Float,
+	shape: Int,
+	size: Int,
+): FloatArray {
+	val rx: Float
+	val ry: Float
+	if (size == Wire.RadialSize.FARTHEST_CORNER) {
+		val cx = width * centerX
+		val cy = height * centerY
+		val dx = max(abs(cx), abs(width - cx))
+		val dy = max(abs(cy), abs(height - cy))
+		if (shape == Wire.RadialShape.ELLIPSE) {
+			rx = dx * SQRT_2 * radius
+			ry = dy * SQRT_2 * radius
+		} else {
+			val r = hypot(dx, dy) * radius
+			rx = r
+			ry = r
+		}
+	} else if (shape == Wire.RadialShape.ELLIPSE) {
+		rx = width * radius
+		ry = height * radius
+	} else {
+		val r = min(width, height) * radius
+		rx = r
+		ry = r
+	}
+	return floatArrayOf(rx, ry)
+}
+
 // Skia pins stops to 0..1 and starts a repeat at the line's start or the circle's center, so a line is cut to the
-// first and last stops, and the stops of a circle are turned to start a repeat at its center.
+// first and last stops, and the stops of a radial gradient are turned to start a repeat at its center.
 internal fun shader(paint: Wire.TextPaint, bounds: RectF): Shader? {
 	if (bounds.isEmpty) return null
 	val stops = paint.stops
@@ -55,28 +93,36 @@ internal fun shader(paint: Wire.TextPaint, bounds: RectF): Shader? {
 	val tile = if (repeat) Shader.TileMode.REPEAT else Shader.TileMode.CLAMP
 	val colors = IntArray(stops.size) { argb(stops[it].color) }
 	val along = FloatArray(stops.size) { if (span > 0f) (stops[it].at - first) / span else stops[it].at }
-	val shader = if (paint.kind == Wire.TextPaintKind.RADIAL) {
-		val radius = min(bounds.width(), bounds.height()) * paint.radius
-		if (radius <= 0f) return null
-		val x = bounds.width() * paint.centerX
-		val y = bounds.height() * paint.centerY
-		if (repeat) {
+	if (paint.kind == Wire.TextPaintKind.RADIAL) {
+		val width = bounds.width()
+		val height = bounds.height()
+		val (rx, ry) = radialRadii(width, height, paint.centerX, paint.centerY, paint.radius, paint.radialShape, paint.radialSize)
+		val cx = width * paint.centerX
+		val cy = height * paint.centerY
+		if (!rx.isFinite() || !ry.isFinite() || rx <= 0f || ry <= 0f || !cx.isFinite() || !cy.isFinite()) return null
+		val shader = if (repeat) {
 			val phase = -first / span
 			val (positions, phasedColors) = phased(along, colors, phase - floor(phase))
-			RadialGradient(x, y, radius * span, phasedColors, positions, tile)
+			RadialGradient(0f, 0f, span, phasedColors, positions, tile)
 		} else {
 			val outer = if (last > 0f) last else 1f
-			RadialGradient(x, y, radius * outer, colors, FloatArray(stops.size) { stops[it].at / outer }, tile)
+			RadialGradient(0f, 0f, outer, colors, FloatArray(stops.size) { stops[it].at / outer }, tile)
 		}
-	} else {
-		val (startX, startY, endX, endY) = gradientLine(paint.angle, bounds.width(), bounds.height())
-		val (from, to) = if (span > 0f) first to last else 0f to 1f
-		val dx = endX - startX
-		val dy = endY - startY
-		LinearGradient(startX + dx * from, startY + dy * from, startX + dx * to, startY + dy * to, colors, along, tile)
+		shader.setLocalMatrix(
+			Matrix().apply {
+				setScale(rx, ry)
+				postTranslate(bounds.left + cx, bounds.top + cy)
+			},
+		)
+		return shader
 	}
-	shader.setLocalMatrix(Matrix().apply { setTranslate(bounds.left, bounds.top) })
-	return shader
+	val (startX, startY, endX, endY) = gradientLine(paint.angle, bounds.width(), bounds.height())
+	val (from, to) = if (span > 0f) first to last else 0f to 1f
+	val dx = endX - startX
+	val dy = endY - startY
+	return LinearGradient(startX + dx * from, startY + dy * from, startX + dx * to, startY + dy * to, colors, along, tile).apply {
+		setLocalMatrix(Matrix().apply { setTranslate(bounds.left, bounds.top) })
+	}
 }
 
 // The stops, from 0 to 1, of a repeat that starts `phase` of the way into the repeat of `positions`.

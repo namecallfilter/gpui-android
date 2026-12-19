@@ -224,7 +224,7 @@ pub use text_input::{
 };
 pub(crate) use text_input::{InputNode, TextChange, TextReport};
 pub(crate) use text_paint::wire_shadows;
-pub use text_paint::{TextPaint, TextShadow};
+pub use text_paint::{RadialShape, RadialSize, TextPaint, TextShadow};
 pub use touch_target::TouchTargetElement;
 pub(crate) use trace_section::TraceSection;
 pub(crate) use transition::seal::Transitioned;

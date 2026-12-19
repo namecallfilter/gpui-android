@@ -7,7 +7,9 @@ mod support;
 
 use std::path::Path;
 
-use gpui::android::{InlineImage, StyledExt, StyledTextExt, TestApp, TextPaint, TextShadow};
+use gpui::android::{
+	InlineImage, RadialShape, RadialSize, StyledExt, StyledTextExt, TestApp, TextPaint, TextShadow,
+};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, FontStyle, FontWeight, HighlightStyle, StrikethroughStyle, StyledText, TextStyle,
@@ -792,6 +794,8 @@ fn paint_sent(kind: wire::TextPaintKind) -> wire::TextPaint<'static> {
 		center_x: 0.,
 		center_y: 0.,
 		radius: 0.,
+		radial_shape: wire::RadialShape::Circle,
+		radial_size: wire::RadialSize::Box,
 		repeat: false,
 		stops: wire::ColorStops::NONE,
 		source: "",
@@ -915,6 +919,83 @@ fn a_paint_over_an_inline_image_is_on_the_text_on_either_side_of_it() {
 				TextRun {
 					paint: Some(paint),
 					..TextRun::new(9, 12)
+				},
+			]);
+		},
+	);
+}
+
+#[test]
+fn a_radial_paint_sends_its_shape_and_size_and_ignores_them_on_other_paints() {
+	check_runs(
+		|| {
+			let circle_fc =
+				TextPaint::radial_gradient(point(0.25, 0.5), 1., red_to_green()).farthest_corner();
+			let ellipse_box =
+				TextPaint::radial_gradient(point(0.5, 0.5), 0.5, red_to_green()).ellipse();
+			let ellipse_fc = TextPaint::radial_gradient(point(0.75, 0.25), 1., red_to_green())
+				.radial_shape(RadialShape::Ellipse)
+				.radial_size(RadialSize::FarthestCorner)
+				.repeating();
+			let linear = TextPaint::linear_gradient(45., red_to_green())
+				.ellipse()
+				.farthest_corner();
+			StyledText::new("aaa bbb ccc ddd")
+				.with_highlights([
+					(0..3, painted(circle_fc)),
+					(4..7, painted(ellipse_box)),
+					(8..11, painted(ellipse_fc)),
+					(12..15, painted(linear)),
+				])
+				.into_any_element()
+		},
+		|runs| {
+			let stops = red_to_green_sent();
+			assert_eq!(runs, [
+				TextRun {
+					paint: Some(wire::TextPaint {
+						center_x: 0.25,
+						center_y: 0.5,
+						radius: 1.,
+						radial_shape: wire::RadialShape::Circle,
+						radial_size: wire::RadialSize::FarthestCorner,
+						stops: stops.as_records(),
+						..paint_sent(wire::TextPaintKind::Radial)
+					}),
+					..TextRun::new(0, 3)
+				},
+				TextRun {
+					paint: Some(wire::TextPaint {
+						center_x: 0.5,
+						center_y: 0.5,
+						radius: 0.5,
+						radial_shape: wire::RadialShape::Ellipse,
+						radial_size: wire::RadialSize::Box,
+						stops: stops.as_records(),
+						..paint_sent(wire::TextPaintKind::Radial)
+					}),
+					..TextRun::new(4, 7)
+				},
+				TextRun {
+					paint: Some(wire::TextPaint {
+						center_x: 0.75,
+						center_y: 0.25,
+						radius: 1.,
+						radial_shape: wire::RadialShape::Ellipse,
+						radial_size: wire::RadialSize::FarthestCorner,
+						repeat: true,
+						stops: stops.as_records(),
+						..paint_sent(wire::TextPaintKind::Radial)
+					}),
+					..TextRun::new(8, 11)
+				},
+				TextRun {
+					paint: Some(wire::TextPaint {
+						angle: 45.,
+						stops: stops.as_records(),
+						..paint_sent(wire::TextPaintKind::Linear)
+					}),
+					..TextRun::new(12, 15)
 				},
 			]);
 		},

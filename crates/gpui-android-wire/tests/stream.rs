@@ -5,11 +5,11 @@ use gpui_android_wire::{
 	FrameId, FrameLength, FrameLengthsBuf, FrameQuantity, Gradient, GradientKind, GridPlacement,
 	GridStopsBuf, Header, ImageRect, InlineImage, Interval, Length, LineCap, LineJoin,
 	LinearGradient, Mapping, NodeId, NodeKind, ObjectFit, OutlineBuf, Paint, Pinch, Prop,
-	PropChange, PropHeader, PropId, Quad, RadialGradient, Repeat, RevealAt, Rgba, RowIndicesBuf,
-	Segment, SnapPointsBuf, SourceRect, StopsBuf, StreamOp, Stroke, SystemBarIcons, TextLine,
-	TextPaint, TextPaintKind, TextRange, TextRangesBuf, TextRun, TextRunsBuf, TextShadow,
-	TextShadowsBuf, Timing, TimingKind, Transform, Transition, TransitionsBuf, TravelUnit, ValueId,
-	ValueIdsBuf, ValueRange, ValueSource,
+	PropChange, PropHeader, PropId, Quad, RadialGradient, RadialShape, RadialSize, Repeat,
+	RevealAt, Rgba, RowIndicesBuf, Segment, SnapPointsBuf, SourceRect, StopsBuf, StreamOp, Stroke,
+	SystemBarIcons, TextLine, TextPaint, TextPaintKind, TextRange, TextRangesBuf, TextRun,
+	TextRunsBuf, TextShadow, TextShadowsBuf, Timing, TimingKind, Transform, Transition,
+	TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource,
 };
 
 fn header() -> Header {
@@ -190,6 +190,8 @@ fn sample_text_runs() -> TextRunsBuf {
 		center_x: 0.,
 		center_y: 0.,
 		radius: 0.,
+		radial_shape: RadialShape::Circle,
+		radial_size: RadialSize::Box,
 		repeat: false,
 		stops: color_stops.as_records(),
 		source: "grad",
