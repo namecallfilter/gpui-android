@@ -48,8 +48,9 @@ gpui = { package = "gpui-android", version = "0.8", features = ["components"] }
 ```
 
 In your Android build, enable `mavenCentral()` in `settings.gradle.kts` (including under `pluginManagement` so Gradle
-resolves the `io.github.namecallfilter.gpui` plugin), declare the plugin in the root `build.gradle.kts` so its bundled
-Android Gradle plugin is on the classpath, and apply it alongside the host dependency in `app/build.gradle.kts`:
+resolves the `io.github.namecallfilter.gpui` plugin), declare the plugin in the root `build.gradle.kts` next to the
+Android Gradle plugin (9.2 or later) and the Kotlin Gradle plugin (2.4.10 or later, which Coil in the host's API needs),
+and apply it alongside the host dependency in `app/build.gradle.kts`:
 
 ```kotlin
 // settings.gradle.kts
@@ -65,6 +66,8 @@ pluginManagement {
 ```kotlin
 // build.gradle.kts
 plugins {
+    id("com.android.application") version "9.2.0" apply false
+    id("org.jetbrains.kotlin.android") version "2.4.10" apply false
     id("io.github.namecallfilter.gpui") version "0.8.0" apply false
 }
 ```
@@ -88,6 +91,10 @@ dependencies {
 In `app/src/main/AndroidManifest.xml`, point `<meta-data android:name="io.github.namecallfilter.gpui.library" ... />`
 at your library name (`my_app` for `my-app`) and declare `io.github.namecallfilter.gpui.GpuiActivity` as your launcher
 activity (see the [template manifest](crates/gpui-android-cli/template/app/src/main/AndroidManifest.xml)).
+
+The `gpui` block, which build types and product flavors also have, takes more Cargo settings, such as `workingDir`,
+`abis`, `profile`, `features` and `extraCargoArgs`, which
+[`GpuiExtension`](android/gradle-plugin/src/main/kotlin/io/github/namecallfilter/gpui/gradle/GpuiPlugin.kt) lists.
 
 First-party plugins (`gpui-android-video` / `io.github.namecallfilter.gpui:video` and `gpui-android-webview` /
 `io.github.namecallfilter.gpui:webview`) are published under the same version. The Rust crates and the Android host

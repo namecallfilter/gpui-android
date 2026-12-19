@@ -29,12 +29,20 @@ kotlin {
 	}
 }
 
+// The apps that the tests build apply the Android Gradle plugin from the plugin under test's classpath, and compile
+// against the host with a Kotlin Gradle plugin as new as the one that built Coil in its API.
+val testedWith: Configuration by configurations.creating
+
 dependencies {
-	// Bundle AGP and a newer Kotlin Gradle plugin (required by Coil in the host API); keep KGP runtimeOnly
-	// so this plugin does not compile against a newer Kotlin version than Gradle's embedded Kotlin.
-	implementation("com.android.tools.build:gradle:9.2.0")
-	runtimeOnly("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.10")
+	// An app brings its own Android and Kotlin Gradle plugins.
+	compileOnly("com.android.tools.build:gradle-api:9.2.0")
+	testedWith("com.android.tools.build:gradle:9.2.0")
+	testedWith("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.10")
 	testImplementation("junit:junit:4.13.2")
+}
+
+tasks.pluginUnderTestMetadata {
+	pluginClasspath.from(testedWith)
 }
 
 // The plugin adds the WASM mode library of its own version to an app.
