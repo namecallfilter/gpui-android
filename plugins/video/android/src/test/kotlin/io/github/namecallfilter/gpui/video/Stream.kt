@@ -67,6 +67,9 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 	/** Each file that the player loaded, and from where in it. */
 	val loaded = ArrayList<Pair<String, Long>>()
 
+	/** The HTTP headers of each request that the player made. */
+	val requestHeaders = ArrayList<Map<String, String>>()
+
 	/** Follow what the plugin tells of the player, its playback first. */
 	val follows = ArrayList<Job>()
 
@@ -138,7 +141,10 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 		}
 		VideoPlugin.dataSourceFactory = {
 			ResolvingDataSource.Factory({ ByteArrayDataSource { files.getValue(checkNotNull(it.lastPathSegment)) } }) { spec ->
-				synchronized(loaded) { loaded += checkNotNull(spec.uri.lastPathSegment) to spec.position }
+				synchronized(loaded) {
+					loaded += checkNotNull(spec.uri.lastPathSegment) to spec.position
+					requestHeaders += spec.httpRequestHeaders
+				}
 				spec
 			}
 		}

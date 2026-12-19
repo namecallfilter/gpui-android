@@ -2,6 +2,9 @@ package io.github.namecallfilter.gpui.video
 
 import android.content.Intent
 import android.media.AudioManager
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -61,6 +64,26 @@ class AudioTest {
 
 			assertFalse(listensForNoise())
 		}
+	}
+
+	@Test
+	fun aPlayerPlaysItsSoundAsTheContentTypeAndUsageOfItsMedia() {
+		Stream().use { stream ->
+			stream.open(playing = false, audio = audio(focus = true, pauseWhenNoisy = true).put("content_type", "speech").put("usage", "alarm"))
+
+			assertEquals(C.AUDIO_CONTENT_TYPE_SPEECH, stream.player.audioAttributes.contentType)
+			assertEquals(C.USAGE_ALARM, stream.player.audioAttributes.usage)
+		}
+	}
+
+	@Test
+	fun aPlayerKeepsTheAudioAttributesThatTheAppGivesItsPlayersWhereItsMediaGivesNone() {
+		val game = AudioAttributes.Builder().setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).setUsage(C.USAGE_GAME).build()
+
+		val attributes = audioAttributes(game, audio(focus = true, pauseWhenNoisy = true).put("content_type", "movie"))
+
+		assertEquals(C.AUDIO_CONTENT_TYPE_MOVIE, attributes.contentType)
+		assertEquals(C.USAGE_GAME, attributes.usage)
 	}
 
 	private fun listensForNoise() =

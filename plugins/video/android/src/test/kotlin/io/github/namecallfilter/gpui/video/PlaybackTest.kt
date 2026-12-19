@@ -2,9 +2,11 @@ package io.github.namecallfilter.gpui.video
 
 import android.net.Uri
 import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.common.SimpleBasePlayer.MediaItemData
 import androidx.media3.common.util.Util
 import androidx.media3.datasource.DataSource
@@ -66,6 +68,20 @@ class PlaybackTest {
 	}
 
 	@Test
+	fun aPlayerTellsTheSizeOfItsPictureOnceItKnowsIt() {
+		assertFalse(playback(FakePlayer(Player.STATE_IDLE)).has("video_size"))
+
+		val anamorphic = object : ForwardingPlayer(FakePlayer(Player.STATE_IDLE)) {
+			override fun getVideoSize() = VideoSize(1440, 1080, 4f / 3f)
+		}
+		val size = playback(anamorphic).getJSONObject("video_size")
+
+		assertEquals(1440, size.getInt("width"))
+		assertEquals(1080, size.getInt("height"))
+		assertEquals(4.0 / 3.0, size.getDouble("pixel_aspect_ratio"), 1e-6)
+	}
+
+	@Test
 	fun aLiveStreamThatDoesNotSayWhenItWasRecordedHasNoLivePosition() {
 		val player = FakePlayer(Player.STATE_READY, playlist = listOf(live(C.TIME_UNSET)))
 
@@ -82,11 +98,23 @@ class PlaybackTest {
 	}
 
 	@Test
-	fun theMediaThatTheAppsHooksAreToldOfRedactsItsUriAndExtrasInALog() {
-		assertEquals("MediaContext(playerId=7, uri=[redacted], tag=null, extras=null)", MediaContext(7, URI).toString())
+	fun theMediaThatTheAppsHooksAreToldOfRedactsItsUriHeadersAndExtrasInALog() {
 		assertEquals(
-			"MediaContext(playerId=7, uri=[redacted], tag=episode, extras=[redacted])",
-			MediaContext(7, URI, "episode", JSONObject().put("token", "super-secret-value")).toString(),
+			"MediaContext(playerId=7, uri=[redacted], tag=null, extras=null, mimeType=null, headers={})",
+			MediaContext(7, URI).toString(),
+		)
+		val media = MediaContext(
+			playerId = 7,
+			uri = URI,
+			tag = "episode",
+			extras = JSONObject().put("token", "super-secret-value"),
+			mimeType = "application/x-mpegURL",
+			headers = mapOf("Authorization" to "Bearer super-secret-value"),
+		)
+		assertEquals(
+			"MediaContext(playerId=7, uri=[redacted], tag=episode, extras=[redacted], mimeType=application/x-mpegURL, " +
+				"headers={Authorization=[redacted]})",
+			media.toString(),
 		)
 	}
 

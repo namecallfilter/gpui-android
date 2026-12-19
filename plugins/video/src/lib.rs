@@ -25,7 +25,12 @@
 //! A player also plays HLS, live or recorded. [`Playback::live`] says where it is in a live stream,
 //! and [`Player::playback`] asks for that again as it plays on. [`Player::video_tracks`] lists a
 //! stream's qualities, of which [`Player::select_video`] picks one, and [`Player::metadata`] gives
-//! its ID3 tags.
+//! its ID3 tags. [`Media::headers`] and [`Media::mime_type`] load one from a CDN whose signed URLs
+//! need headers or end without `.m3u8`.
+//!
+//! [`Player::view_with`] shows a player as [`PlayerViewOptions`] say, such as on a `TextureView`
+//! that is clipped with the app's other views, and [`Playback::video_size`] gives its picture's
+//! size.
 //!
 //! A player takes Android's audio focus and pauses as headphones are unplugged, as [`Audio`] says,
 //! and [`decoders`] asks which of the phone's decoders play a type of media.
@@ -79,16 +84,19 @@
 use std::fmt::{self, Debug, Formatter};
 use std::time::Duration;
 
-use gpui::android::{AppExt, HostCall, HostItems, HostMethod, HostStream, NativeView, native_view};
+use gpui::android::{AppExt, HostCall, HostItems, HostMethod, HostStream, NativeView};
 use gpui::{App, Global};
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::Value;
 
+mod audio;
 mod background;
 mod decoder;
 mod metadata;
 mod tracks;
+mod view;
 
+pub use audio::{Audio, AudioContentType, AudioUsage};
 pub use background::{
 	Artwork, Background, BackgroundSession, BackgroundSessionOptions, CommandHandling,
 	SessionCommand, SessionNavigation,
@@ -96,21 +104,28 @@ pub use background::{
 pub use decoder::{Decoder, decoders};
 pub use metadata::{Id3Frame, TimedMetadata};
 pub use tracks::{VideoSelection, VideoTrack};
-
-/// The name that the plugin's Android library registers the factory of a player's views as.
-pub const NATIVE_VIEW: &str = "io.github.namecallfilter.gpui.video.player";
+pub use view::{NATIVE_TEXTURE_VIEW, NATIVE_VIEW, PlayerViewOptions, ResizeMode, SurfaceType};
 
 /// A video that a player plays, and how.
 ///
-/// Its `Debug` output leaves the URI and the extras out, as either can hold a token. Media3 logs the
-/// errors of every player itself, and one that a playlist or a `file:` URI causes can quote it. An
-/// app that has to keep that out of Android's log sets a logger of its own with Media3's
-/// `Log.setLogger`.
+/// Its `Debug` output leaves the URI, the headers' values and the extras out, as each can hold a
+/// token. Media3 logs the errors of every player itself, and one that a playlist or a `file:` URI
+/// causes can quote it. An app that has to keep that out of Android's log sets a logger of its own
+/// with Media3's `Log.setLogger`.
 #[derive(Clone, Copy, Serialize)]
 pub struct Media<'a> {
 	/// Where Media3 loads the video from, such as `asset:///intro.mp4` for an asset of the app or
 	/// an `https:` URL. One whose path ends in `.m3u8` is an HLS playlist.
 	pub uri: &'a str,
+	/// The media type of the video, such as `application/x-mpegURL` for an HLS playlist whose URI
+	/// does not end in `.m3u8`, as a signed URL of a CDN may not, or `None` for the type that the
+	/// URI's extension says.
+	pub mime_type: Option<&'a str>,
+	/// The HTTP headers, as names and values, of each request that the player makes for the video,
+	/// such as for an HLS stream's playlists and segments, with those of the app's
+	/// `VideoPlugin.dataSourceFactory` if it has one.
+	#[serde(serialize_with = "as_map")]
+	pub headers: &'a [(&'a str, &'a str)],
 	/// Whether the player plays the video from the start again when it ends.
 	pub looping: bool,
 	/// Whether the player plays the video as soon as it can.
@@ -157,12 +172,11 @@ impl<'a> Media<'a> {
 	pub const fn new(uri: &'a str) -> Self {
 		Self {
 			uri,
+			mime_type: None,
+			headers: &[],
 			looping: false,
 			playing: false,
-			audio: Audio {
-				focus: true,
-				pause_when_noisy: true,
-			},
+			audio: Audio::new(),
 			buffering: None,
 			id3_emsg_schemes: &[],
 			background: None,
@@ -176,6 +190,8 @@ impl Debug for Media<'_> {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
 		let Self {
 			uri: _,
+			mime_type,
+			headers,
 			looping,
 			playing,
 			audio,
@@ -187,6 +203,8 @@ impl Debug for Media<'_> {
 		} = self;
 		f.debug_struct("Media")
 			.field("uri", &"[redacted]")
+			.field("mime_type", mime_type)
+			.field("headers", &RedactedHeaders(headers))
 			.field("looping", looping)
 			.field("playing", playing)
 			.field("audio", audio)
@@ -199,18 +217,18 @@ impl Debug for Media<'_> {
 	}
 }
 
-/// How a player's sound goes with the sound of other apps and with the phone's outputs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
-pub struct Audio {
-	/// Whether the player takes Android's audio focus as it plays, for which other apps' media and
-	/// the app's other players that take it pause, and gives way with it: it pauses as another
-	/// takes the focus, and plays quieter or pauses for as long as a notification's sound or a call
-	/// needs it. A player of a video without sound, such as one that loops behind the app's screen,
-	/// is better without it, as it takes the focus all the same.
-	pub focus: bool,
-	/// Whether the player pauses as its sound is about to come out of the phone's speaker, as the
-	/// headphones that it plays in are unplugged or disconnect.
-	pub pause_when_noisy: bool,
+struct RedactedHeaders<'a>(&'a [(&'a str, &'a str)]);
+
+impl Debug for RedactedHeaders<'_> {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.debug_map()
+			.entries(self.0.iter().map(|(name, _)| (name, "[redacted]")))
+			.finish()
+	}
+}
+
+fn as_map<S: Serializer>(headers: &&[(&str, &str)], serializer: S) -> Result<S::Ok, S::Error> {
+	serializer.collect_map(headers.iter().copied())
 }
 
 /// How much of a video a player loads ahead of where it plays.
@@ -264,6 +282,9 @@ pub struct Playback {
 	pub live: Option<LivePosition>,
 	/// Why it stopped, until [`Player::prepare`] has it try again.
 	pub error: Option<PlaybackError>,
+	/// The size of the picture that it shows, which is not known until it has decoded the video's
+	/// first frame, or `None` while that is, or for a video without a picture.
+	pub video_size: Option<VideoSize>,
 }
 
 /// What a player does with its video.
@@ -290,6 +311,18 @@ pub struct LivePosition {
 	pub window_start_epoch: Option<Duration>,
 }
 
+/// The size of the picture of a video.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct VideoSize {
+	/// How wide the picture is, in pixels.
+	pub width: u32,
+	/// How high the picture is, in pixels.
+	pub height: u32,
+	/// How many times as wide as high each pixel is shown, which is 1 but in an anamorphic video,
+	/// whose picture is `width * pixel_aspect_ratio` wide.
+	pub pixel_aspect_ratio: f32,
+}
+
 /// Why a player stopped.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
 pub struct PlaybackError {
@@ -311,6 +344,7 @@ struct PlaybackMillis {
 	speed: f32,
 	live: Option<LiveMillis>,
 	error: Option<PlaybackError>,
+	video_size: Option<VideoSize>,
 }
 
 #[derive(Deserialize)]
@@ -335,6 +369,7 @@ impl From<PlaybackMillis> for Playback {
 				window_start_epoch: live.window_start_epoch_millis.map(Duration::from_millis),
 			}),
 			error: playback.error,
+			video_size: playback.video_size,
 		}
 	}
 }
@@ -368,13 +403,19 @@ impl Player {
 		self.id
 	}
 
-	/// An element that shows the player's video, in a Media3 `PlayerView` with no controls. The
-	/// views of several elements can show one player: the last to be attached to a window shows
-	/// its video. An element given a [`key`](NativeView::key) keeps its `PlayerView` as it moves to
-	/// another place in the window.
+	/// An element that shows the player's video, in a Media3 `PlayerView` with no controls, as
+	/// [`PlayerViewOptions::default`] says. The views of several elements can show one player: the
+	/// last to be attached to a window shows its video. An element given a
+	/// [`key`](NativeView::key) keeps its `PlayerView` as it moves to another place in the window.
 	#[must_use]
 	pub fn view(self) -> NativeView {
-		native_view(NATIVE_VIEW).arguments(&Arguments { player: self.id })
+		self.view_with(&PlayerViewOptions::default())
+	}
+
+	/// An element that shows the player's video as [`view`](Self::view) does, as `options` say.
+	#[must_use]
+	pub fn view_with(self, options: &PlayerViewOptions) -> NativeView {
+		view::player_view(self.id, options)
 	}
 
 	/// Plays the video if `playing`, or pauses it.
@@ -441,6 +482,24 @@ impl Player {
 		cx.open_host_stream(&Metadata { player: self.id })
 	}
 
+	/// Plays the video's sound at `volume`, from 0 for none to 1 for all of it, which Media3 keeps
+	/// to.
+	pub fn set_volume(self, cx: &App, volume: f32) -> HostCall<()> {
+		cx.call_host(&SetVolume {
+			player: self.id,
+			volume,
+		})
+	}
+
+	/// Has the player play the video from the start again when it ends if `looping`, as
+	/// [`Media::looping`] does, or stop at its end.
+	pub fn set_looping(self, cx: &App, looping: bool) -> HostCall<()> {
+		cx.call_host(&SetLooping {
+			player: self.id,
+			looping,
+		})
+	}
+
 	/// Plays the video at `speed` times its own speed, at its own pitch. Media3 takes a speed above
 	/// 0, and fails the call for another.
 	pub fn set_speed(self, cx: &App, speed: f32) -> HostCall<()> {
@@ -467,11 +526,6 @@ struct Players {
 }
 
 impl Global for Players {}
-
-#[derive(Serialize)]
-struct Arguments {
-	player: u64,
-}
 
 #[derive(Serialize)]
 struct Open<'a> {
@@ -520,6 +574,30 @@ impl HostMethod for SetSpeed {
 	type Output = ();
 
 	const NAME: &'static str = "io.github.namecallfilter.gpui.video.set_speed";
+}
+
+#[derive(Serialize)]
+struct SetVolume {
+	player: u64,
+	volume: f32,
+}
+
+impl HostMethod for SetVolume {
+	type Output = ();
+
+	const NAME: &'static str = "io.github.namecallfilter.gpui.video.set_volume";
+}
+
+#[derive(Serialize)]
+struct SetLooping {
+	player: u64,
+	looping: bool,
+}
+
+impl HostMethod for SetLooping {
+	type Output = ();
+
+	const NAME: &'static str = "io.github.namecallfilter.gpui.video.set_looping";
 }
 
 #[derive(Serialize)]

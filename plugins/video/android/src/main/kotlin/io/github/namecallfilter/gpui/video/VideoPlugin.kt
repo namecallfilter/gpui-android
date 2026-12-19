@@ -1,6 +1,8 @@
 package io.github.namecallfilter.gpui.video
 
 import android.content.Context
+import android.util.AttributeSet
+import android.util.Xml
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Metadata
@@ -9,9 +11,11 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.Util
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import io.github.namecallfilter.gpui.GpuiHost
 import io.github.namecallfilter.gpui.GpuiPlugin
@@ -33,6 +37,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import org.xmlpull.v1.XmlPullParser
 
 /** Registers the stream that opens each player of the `gpui_android_video` crate, its other streams and methods, and the factory of its views. */
 class VideoPlugin : GpuiPlugin {
@@ -48,13 +53,16 @@ class VideoPlugin : GpuiPlugin {
 		GpuiHost.registerMethod("$PREFIX.prepare") { Players.open(it).player.prepare() }
 		GpuiHost.registerMethod("$PREFIX.current_playback") { playback(Players.open(it).player) }
 		GpuiHost.registerMethod("$PREFIX.set_speed") { Players.open(it).player.setPlaybackSpeed(it.getDouble("speed").toFloat()) }
+		GpuiHost.registerMethod("$PREFIX.set_volume") { Players.open(it).player.volume = it.getDouble("volume").toFloat() }
+		GpuiHost.registerMethod("$PREFIX.set_looping") { Players.open(it).player.repeatMode = repeatMode(it.getBoolean("looping")) }
 		GpuiHost.registerMethod("$PREFIX.set_background") { setPlayerBackground(it) }
 		GpuiHost.registerMethod("$PREFIX.session_set_metadata") { setSessionMetadata(it) }
 		GpuiHost.registerMethod("$PREFIX.session_set_player") { setSessionPlayer(it) }
 		GpuiHost.registerMethod("$PREFIX.session_set_navigation") { setSessionNavigation(it) }
 		// The process's first MediaCodecList reads the list of the phone's codecs.
 		GpuiHost.registerMethod("$PREFIX.decoders") { withContext(Dispatchers.Default) { decoders(it.getString("mime")) } }
-		GpuiView.registerNativeView("$PREFIX.player", Views)
+		GpuiView.registerNativeView("$PREFIX.player", Views.surface)
+		GpuiView.registerNativeView("$PREFIX.player.texture", Views.texture)
 	}
 
 	// The player is open from the message that opens its stream, before any method that the app called after it, and
@@ -65,15 +73,27 @@ class VideoPlugin : GpuiPlugin {
 			uri = arguments.getString("uri"),
 			tag = if (arguments.isNull("tag")) null else arguments.getString("tag"),
 			extras = if (arguments.isNull("extras")) null else arguments.get("extras"),
+			mimeType = if (arguments.isNull("mime_type")) null else arguments.getString("mime_type"),
+			headers = arguments.optJSONObject("headers")?.let { headers -> headers.keys().asSequence().associateWith(headers::getString) }
+				.orEmpty(),
 		)
 		val selector = VideoTrackSelector(context)
 		val builder = playerBuilder(context, media).setTrackSelector(selector)
-		val dataSources = dataSourceFactory?.invoke(media)
+		val dataSources = dataSourceFactory?.invoke(media).let { app ->
+			if (media.headers.isEmpty()) {
+				app
+			} else {
+				ResolvingDataSource.Factory(app ?: DefaultDataSource.Factory(context)) { it.withAdditionalHeaders(media.headers) }
+			}
+		}
 		dataSources?.let { builder.setMediaSourceFactory(DefaultMediaSourceFactory(it)) }
 		arguments.optJSONObject("buffering")?.let { builder.setLoadControl(loadControl(it)) }
 		val background = arguments.optJSONObject("background")
 		val item = mediaItemBuilder(media)
-			.apply { background?.let { setMediaMetadata(AudioPlaybackService.nowPlaying(it)) } }
+			.apply {
+				media.mimeType?.let(::setMimeType)
+				background?.let { setMediaMetadata(AudioPlaybackService.nowPlaying(it)) }
+			}
 			.build()
 		val local = checkNotNull(item.localConfiguration) { "the media item of video player ${media.playerId} has no URI" }
 		val player = builder.build().apply {
@@ -86,9 +106,9 @@ class VideoPlugin : GpuiPlugin {
 				setMediaItem(item)
 			}
 			val audio = arguments.getJSONObject("audio")
-			setAudioAttributes(audioAttributes, audio.getBoolean("focus"))
+			setAudioAttributes(audioAttributes(audioAttributes, audio), audio.getBoolean("focus"))
 			setHandleAudioBecomingNoisy(audio.getBoolean("pause_when_noisy"))
-			repeatMode = if (arguments.getBoolean("looping")) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+			repeatMode = repeatMode(arguments.getBoolean("looping"))
 			playWhenReady = arguments.getBoolean("playing")
 		}
 		val open = OpenPlayer(player, selector)
@@ -247,16 +267,46 @@ class VideoPlugin : GpuiPlugin {
 		}
 	}
 
-	internal object Views : NativeViewFactory<VideoView> {
-		override fun create(context: Context) = VideoView(context).also { onCreatePlayerView?.invoke(it) }
+	internal class Views(private val make: (Context) -> VideoView) : NativeViewFactory<VideoView> {
+		override fun create(context: Context) = make(context).also { onCreatePlayerView?.invoke(it) }
 
 		override fun update(view: VideoView, arguments: JSONObject) {
 			view.shows = arguments.getLong("player")
+			view.resizeMode = resizeMode(arguments.getString("resize_mode"))
+			view.keepScreenOn = arguments.getBoolean("keep_screen_on")
+			view.setShutterBackgroundColor(argb(arguments.getString("shutter_color")))
 			Players.connect(view)
+		}
+
+		companion object {
+			val surface = Views { VideoView(it) }
+
+			// A PlayerView takes its surface type from the attributes that it is made with alone.
+			val texture = Views { context ->
+				context.resources.getLayout(R.layout.gpui_video_texture_player).use { parser ->
+					while (parser.next() != XmlPullParser.START_TAG) Unit
+					VideoView(context, Xml.asAttributeSet(parser))
+				}
+			}
+
+			private fun resizeMode(name: String) = when (name) {
+				"fit" -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+				"fixed_width" -> AspectRatioFrameLayout.RESIZE_MODE_FIXED_WIDTH
+				"fixed_height" -> AspectRatioFrameLayout.RESIZE_MODE_FIXED_HEIGHT
+				"fill" -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+				"zoom" -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+				else -> throw IllegalArgumentException("unknown resize mode $name")
+			}
+
+			/** The color that GPUI writes as `#rrggbbaa`, as Android's `0xAARRGGBB`. */
+			private fun argb(rgba: String): Int {
+				val value = rgba.removePrefix("#").toLong(16)
+				return ((value and 0xFF) shl 24 or (value ushr 8)).toInt()
+			}
 		}
 	}
 
-	internal class VideoView(context: Context) : PlayerView(context) {
+	internal class VideoView(context: Context, attributes: AttributeSet? = null) : PlayerView(context, attributes) {
 		var shows = 0L
 
 		init {
@@ -366,16 +416,17 @@ class VideoPlugin : GpuiPlugin {
 
 		/**
 		 * Makes what each player that the app opens loads its media with, such as an HLS stream's playlists and segments, to
-		 * add headers to the requests or to leave some of them out of the player's estimate of the bandwidth. It takes the
-		 * place of a media source factory that [playerBuilder] sets.
+		 * sign the requests or to leave some of them out of the player's estimate of the bandwidth. The crate's
+		 * `Media::headers` are added to its requests. It, or headers, take the place of a media source factory that
+		 * [playerBuilder] sets.
 		 */
 		@JvmStatic
 		var dataSourceFactory: ((MediaContext) -> DataSource.Factory)? = null
 
 		/**
-		 * Makes the builder of the item that each player plays, such as to give it a DRM configuration or the media type of a
-		 * URI without an extension. The plugin then sets the metadata of the crate's `Media::background`, and plays the URI
-		 * and media type that the item has as an HLS stream if they say it is one. An HLS stream plays without the item's
+		 * Makes the builder of the item that each player plays, such as to give it a DRM configuration. The plugin then sets
+		 * the crate's `Media::mime_type` if it has one and the metadata of its `Media::background`, and plays the URI and
+		 * media type that the item has as an HLS stream if they say it is one. An HLS stream plays without the item's
 		 * subtitle configurations and clipping, which only Media3's `DefaultMediaSourceFactory` adds.
 		 */
 		@JvmStatic
@@ -404,3 +455,5 @@ class VideoPlugin : GpuiPlugin {
 		fun player(id: Long): ExoPlayer? = Players.find(id)?.player
 	}
 }
+
+private fun repeatMode(looping: Boolean) = if (looping) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
