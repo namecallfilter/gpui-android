@@ -107,33 +107,47 @@ android/gradlew -p benchmarks :macrobenchmark:connectedNonMinifiedAndroidTest :m
 keeps its names. `copyBaselineProfiles` copies what it recorded into each app's `src/main/baseline-prof.txt`, which R8
 rewrites for the minified build.
 
-## Emulator smoke results
+## Pixel 11 Pro results
 
-From December 11, 2026, on a `Pixel_9_Fast_2` emulator (Android 17, `x86_64`) on a Windows laptop that was building
-and running a second emulator at the same time. They show that every benchmark runs and reports for both apps, not how
-the apps compare: frames far past their deadline are the emulator's, and its timings vary from run to run by more than
-the apps differ. Medians of 10 iterations, except Compose's warm greeting, which recorded 9.
+From December 19, 2026, on a retail Pixel 11 Pro (`grizzly`, Android 17 / API 37, build `CP4A.261205.008.B2`,
+`arm64-v8a`, 120 Hz LTPO/ARR display) at commit `b1eca8e1`, charging over USB, on Do Not Disturb, with freshly
+recorded baseline profiles for both apps. Medians of 10 iterations, except warm Feed in both apps and cold Greeting in
+Compose, which recorded 9.
 
 | Startup, ms | gpui-android TTID | gpui-android TTFD | Compose TTID | Compose TTFD |
 | --- | --- | --- | --- | --- |
-| Greeting, cold | 5433 | 5832 | 5030 | 5030 |
-| Greeting, warm | 2741 | 2741 | 2666 | 2666 |
-| Feed, cold | 5746 | 7124 | 4979 | 6845 |
-| Feed, warm | 3421 | 3422 | 3472 | 5017 |
+| Greeting, cold | 178.6 | 178.6 | 176.1 | 176.1 |
+| Greeting, warm | 43.5 | 43.5 | 43.4 | 43.4 |
+| Feed, cold | 204.7 | 207.6 | 180.4 | 226.8 |
+| Feed, warm | 46.5 | 46.5 | 47.1 | 53.6 |
 
 | Frames | gpui-android | Compose |
 | --- | --- | --- |
-| `flingFeed` `frameDurationCpuMs` P50 / P90 / P99 | 126.7 / 244.7 / 445.0 | 111.7 / 194.0 / 353.3 |
-| `flingFeed` `frameCount`, `jankPercent` | 88.5, 100.0 | 90.5, 99.5 |
-| `typeAndSend` `frameDurationCpuMs` P50 / P90 / P99 | 169.6 / 360.2 / 623.5 | 170.4 / 388.0 / 733.2 |
-| `typeAndSend` `inputToDrawMs` P50 / P90 / P99 | 787.9 / 1135.3 / 1204.0 | 210.0 / 413.1 / 705.4 |
-| `dragSheet` `frameDurationCpuMs` P50 / P90 / P99 | 112.4 / 213.5 / 406.8 | 149.3 / 249.4 / 505.1 |
-| `dragSheet` `frameCount`, `jankPercent` | 134.0, 100.0 | 235.0, 99.0 |
+| `flingFeed` `frameDurationCpuMs` P50 / P90 / P99 | 4.0 / 5.8 / 9.4 | 4.3 / 5.6 / 7.4 |
+| `flingFeed` `frameOverrunMs` P50 / P90 / P99 | -11.0 / -9.4 / -6.0 | -10.8 / -9.5 / -7.7 |
+| `flingFeed` `doFrameAverageMs`, `Record View#draw()` mean | 1.3, 0.16 | 1.3, 0.26 |
+| `flingFeed` `frameCount`, `jankPercent` | 1004.5, 0.0 | 1025.5, 0.0 |
+| `flingFeed` engine work (`gpui:render` / `gpui:apply` vs `Recomposer:recompose`) | 36.2 / 76.3 ms | 9.3 ms |
+| `typeAndSend` `frameDurationCpuMs` P50 / P90 / P99 | 3.2 / 4.4 / 6.3 | 3.1 / 4.3 / 5.9 |
+| `typeAndSend` `frameOverrunMs` P50 / P90 / P99 | -12.7 / -11.3 / -8.9 | -12.5 / -11.2 / -6.4 |
+| `typeAndSend` `doFrameAverageMs` | 1.3 | 1.1 |
+| `typeAndSend` `frameCount`, `jankPercent` | 184.0, 0.0 | 101.0, 0.0 |
+| `typeAndSend` `inputToDrawMs` P50 / P90 / P99 | 11.7 / 17.9 / 40.8 | 4.8 / 9.1 / 14.6 |
+| `typeAndSend` engine work (`gpui:render` / `gpui:apply` vs `Recomposer:recompose`) | 40.5 / 6.0 ms | 23.4 ms |
+| `dragSheet` `frameDurationCpuMs` P50 / P90 / P99 | 4.1 / 5.8 / 7.3 | 3.6 / 5.3 / 6.9 |
+| `dragSheet` `frameOverrunMs` P50 / P90 / P99 | -11.4 / -9.7 / -8.2 | -11.8 / -10.0 / -8.4 |
+| `dragSheet` `doFrameAverageMs` | 0.7 | 1.5 |
+| `dragSheet` `frameCount`, `jankPercent` | 227.0, 0.0 | 292.5, 0.0 |
+| `dragSheet` engine work (`gpui:render` / `gpui:apply` vs `Recomposer:recompose`) | 4.5 / 0.0 ms | 36.3 ms |
 
-| `footprint.py --abi x86_64` | APK MB | Dex MB | Native MB | PSS MB | RSS MB | Peak RSS MB | Views |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| gpui-android | 7.04 | 1.11 | 5.29 | 55.3 | 189.6 | 198.3 | 118 |
-| Compose | 2.68 | 2.23 | 0.01 | 42.5 | 172.3 | 182.9 | 8 |
+| `footprint.py` (`arm64-v8a`) | APK MB | Dex MB | Native MB | PSS MB | Graphics in PSS MB | RSS MB | Peak RSS MB | Views |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| gpui-android | 4.44 | 1.33 | 2.46 | 163.2 | 121.6 | 148.3 | 155.7 | 35 |
+| Compose | 2.68 | 2.23 | 0.01 | 157.4 | 122.6 | 143.6 | 152.7 | 8 |
 
-The emulator reports no graphics memory, since it renders on the host's GPU. A phone's numbers, such as a Pixel 11
-Pro's, should replace these.
+In the Perfetto traces across all 10 iterations, `flingFeed` missed the app deadline on 2 of 9,964 frames in
+gpui-android and 3 of 10,240 in Compose (`Choreographer#doFrame` max 15.80 ms vs 28.30 ms; `DrawFrame` max 15.68 ms vs
+34.23 ms). `dragSheet` runs on the Android main thread via `DrivenValue` with zero `gpui:apply` batches (0.0 ms) and
+zero layouts across all 3,782 `doFrame`s, versus 218 median Compose recompositions (36.3 ms). In `typeAndSend`, both
+apps recorded zero late frames; gpui-android's higher `inputToDrawMs` reflects the cross-thread hop to `gpui-app` and
+back (37 inputs applied in 0 frames, 22 in 1 frame, 1 in 2 frames).
