@@ -32,8 +32,9 @@ interface NativeViewFactory<V : View> {
 	fun dispose(view: V) {}
 
 	/**
-	 * Whether a touch that starts on one of the views stays with it rather than going to the drags of
-	 * the elements around it, as a map's pans or a canvas's strokes should. `false` by default.
+	 * Whether a touch that starts on one of the views stays with it rather than going to the drags and
+	 * pinches of the elements around it, as a map's pans or a canvas's strokes should. `false` by
+	 * default.
 	 */
 	val keepsTouches: Boolean get() = false
 }

@@ -431,12 +431,12 @@ internal fun locationFromFinger(view: View, touch: MotionEvent, location: IntArr
 	location[1] = Math.round(-finger[1])
 }
 
-// RecyclerView dispatches nested scroll even when its items don't fill the viewport; ScrollYView and a native view
-// (whose own nested scroll reaches the drag through ContainerView) only when scrollable.
+// RecyclerView dispatches nested scroll even when its items don't fill the viewport; ScrollYView only when scrollable,
+// and a native view only when scrollable and nested scrolling, which reaches the drag through ContainerView.
 private fun scrollsUpAndDown(view: View) =
 	view is ListView && !view.horizontal ||
 		view is ScrollYView && scrollsVertically(view) ||
-		view is NativeSlotView && view.getChildAt(0)?.let(::scrollsVertically) == true
+		view is NativeSlotView && view.getChildAt(0)?.let { it.isNestedScrollingEnabled && scrollsVertically(it) } == true
 
 private fun scrollsVertically(view: View) = view.canScrollVertically(1) || view.canScrollVertically(-1)
 

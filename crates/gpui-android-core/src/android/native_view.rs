@@ -17,7 +17,7 @@ use crate::{
 /// outside of them. The host hands each view it lets go of for good, as the element leaves or the
 /// host's view stops showing the window, to the factory's `NativeViewFactory.dispose`. A factory
 /// whose `NativeViewFactory.keepsTouches` is `true`, as a map's or a canvas's should be, keeps each
-/// touch that starts on its view from the drags of the elements around it.
+/// touch that starts on its view from the drags and pinches of the elements around it.
 #[derive(Debug)]
 pub struct NativeView {
 	interactivity: Interactivity,
