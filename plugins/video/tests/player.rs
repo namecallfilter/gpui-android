@@ -7,8 +7,9 @@ use gpui::android::{HostEvent, HostRequest, RequestId, TestApp};
 use gpui::prelude::*;
 use gpui::{Window, WindowOptions};
 use gpui_android_video::{
-	Audio, Background, Buffering, Decoder, Id3Frame, LivePosition, Media, NATIVE_VIEW, Playback,
-	PlaybackError, PlaybackState, Player, TimedMetadata, VideoSelection, VideoTrack, decoders,
+	Artwork, Audio, Background, Buffering, Decoder, Id3Frame, LivePosition, Media, NATIVE_VIEW,
+	Playback, PlaybackError, PlaybackState, Player, TimedMetadata, VideoSelection, VideoTrack,
+	decoders,
 };
 use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
@@ -279,6 +280,9 @@ fn media_says_how_it_plays_and_its_debug_output_redacts_its_uri() {
 		background: Some(Background {
 			title: "Episode 1",
 			artist: "The Podcast",
+			artwork: Some(Artwork::Uri(
+				"https://example.com/art.png?token=super-secret-value",
+			)),
 		}),
 		..Media::new("https://example.com/live.m3u8?token=super-secret-value")
 	};
@@ -289,7 +293,8 @@ fn media_says_how_it_plays_and_its_debug_output_redacts_its_uri() {
 			"audio: Audio { focus: false, pause_when_noisy: true }, ",
 			"buffering: Some(Buffering { min: 4s, max: 20s, for_playback: 500ms, after_rebuffer: 2s }), ",
 			r#"id3_emsg_schemes: ["urn:example:id3"], "#,
-			r#"background: Some(Background { title: "Episode 1", artist: "The Podcast" }) }"#
+			r#"background: Some(Background { title: "Episode 1", artist: "The Podcast", "#,
+			r#"artwork: Some(Uri("[redacted]")) }) }"#
 		)
 	);
 
@@ -304,7 +309,8 @@ fn media_says_how_it_plays_and_its_debug_output_redacts_its_uri() {
 			r#""buffering":{"min_millis":4000,"max_millis":20000,"#,
 			r#""for_playback_millis":500,"after_rebuffer_millis":2000},"#,
 			r#""id3_emsg_schemes":["urn:example:id3"],"#,
-			r#""background":{"title":"Episode 1","artist":"The Podcast"}}"#
+			r#""background":{"title":"Episode 1","artist":"The Podcast","#,
+			r#""artwork":{"uri":"https://example.com/art.png?token=super-secret-value"}}}"#
 		)),
 		"{arguments}"
 	);
@@ -330,6 +336,7 @@ fn each_player_names_itself_by_its_own_id_in_its_views_and_its_methods() {
 			player.select_video(cx, VideoSelection::Auto),
 			player.select_video(cx, VideoSelection::Track("main:1".to_owned())),
 			player.select_video(cx, VideoSelection::Off),
+			player.set_background(cx, &Background::new("Episode 2", "The Podcast")),
 		]
 	});
 	let arguments: Vec<_> = app
@@ -351,6 +358,7 @@ fn each_player_names_itself_by_its_own_id_in_its_views_and_its_methods() {
 		r#"io.github.namecallfilter.gpui.video.select_video {"player":2,"selection":"auto"}"#,
 		r#"io.github.namecallfilter.gpui.video.select_video {"player":2,"selection":{"track":"main:1"}}"#,
 		r#"io.github.namecallfilter.gpui.video.select_video {"player":2,"selection":"off"}"#,
+		r#"io.github.namecallfilter.gpui.video.set_background {"player":2,"background":{"title":"Episode 2","artist":"The Podcast","artwork":null}}"#,
 	]);
 	assert_eq!(player.id(), 2);
 

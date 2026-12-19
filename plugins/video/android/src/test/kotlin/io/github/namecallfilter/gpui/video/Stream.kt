@@ -59,7 +59,7 @@ internal fun audio(focus: Boolean, pauseWhenNoisy: Boolean): JSONObject = JSONOb
 
 /** A player that the plugin opens of the HLS stream [files], which fills and then plays on with 4 seconds of it. */
 internal class Stream(private val files: Map<String, ByteArray> = STREAM) : AutoCloseable {
-	private val plugin = VideoPlugin()
+	internal val plugin = VideoPlugin()
 	private val scope = CoroutineScope(Dispatchers.Main)
 	private val playerBuilder = VideoPlugin.playerBuilder
 
@@ -75,6 +75,8 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 	lateinit var playback: List<JSONObject>
 		private set
 
+	private var latestPlayer: ExoPlayer? = null
+
 	/**
 	 * Opens the player, and runs [inTheSameTurn] in the next message, as a method that the app calls in the turn that it
 	 * opens the player runs.
@@ -86,12 +88,40 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 		background: JSONObject? = null,
 		inTheSameTurn: () -> Unit = {},
 	) = apply {
+		configureFactories()
+		latestPlayer = null
+		playback = collect { plugin.openPlayer(RuntimeEnvironment.getApplication(), openArguments(1, playing, schemes, audio, background)) }
+		Handler(Looper.getMainLooper()).post(inTheSameTurn)
+		until { latestPlayer != null }
+		player = checkNotNull(latestPlayer)
+	}
+
+	/** Opens an additional player with [playerId], returning its [ExoPlayer] and the [Job] keeping it open. */
+	fun openAdditional(
+		playerId: Long,
+		playing: Boolean,
+		background: JSONObject? = null,
+	): Pair<ExoPlayer, Job> {
+		configureFactories()
+		latestPlayer = null
+		val job = scope.launch {
+			plugin.openPlayer(
+				RuntimeEnvironment.getApplication(),
+				openArguments(playerId, playing, emptyList(), audio(focus = true, pauseWhenNoisy = true), background),
+			).collect {}
+		}
+		follows += job
+		until { latestPlayer != null }
+		return checkNotNull(latestPlayer) to job
+	}
+
+	private fun configureFactories() {
 		VideoPlugin.playerBuilder = { context ->
 			val clock = FakeClock(/* isAutoAdvancing= */ true)
 			val analytics = object : DefaultAnalyticsCollector(clock) {
 				override fun setPlayer(player: Player, looper: Looper) {
 					super.setPlayer(player, looper)
-					this@Stream.player = player as ExoPlayer
+					latestPlayer = player as ExoPlayer
 				}
 			}
 			// Robolectric's `AudioTrack` has played what is written to it at once, so a player of real audio is ahead of the clock.
@@ -109,12 +139,22 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 				spec
 			}
 		}
+	}
+
+	private fun openArguments(
+		playerId: Long,
+		playing: Boolean,
+		schemes: List<String>,
+		audio: JSONObject,
+		background: JSONObject?,
+	): JSONObject {
 		val buffering = JSONObject()
 			.put("min_millis", 4_000)
 			.put("max_millis", 4_000)
 			.put("for_playback_millis", 500)
 			.put("after_rebuffer_millis", 500)
-		val arguments = arguments()
+		return JSONObject()
+			.put("player", playerId)
 			.put("uri", "https://example.com/stream.m3u8")
 			.put("looping", false)
 			.put("playing", playing)
@@ -122,9 +162,15 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 			.put("buffering", buffering)
 			.put("id3_emsg_schemes", JSONArray(schemes))
 			.put("background", background)
-		playback = collect { plugin.openPlayer(RuntimeEnvironment.getApplication(), arguments) }
-		Handler(Looper.getMainLooper()).post(inTheSameTurn)
-		until { ::player.isInitialized }
+	}
+
+	fun openBackgroundSession(arguments: JSONObject): Pair<List<JSONObject>, Job> {
+		val items = ArrayList<JSONObject>()
+		val job = scope.launch {
+			plugin.openBackgroundSession(RuntimeEnvironment.getApplication(), arguments).collect(items::add)
+		}
+		follows += job
+		return items to job
 	}
 
 	fun tracks() = collect { plugin.videoTracks(arguments()) }
@@ -136,7 +182,9 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 	fun until(done: () -> Boolean) = try {
 		runMainLooperUntil(done)
 	} catch (_: TimeoutException) {
-		throw AssertionError("the player loaded $loaded and is ${playback.lastOrNull()}", player.playerError)
+		val error = if (::player.isInitialized) player.playerError else null
+		val last = if (::playback.isInitialized) playback.lastOrNull() else null
+		throw AssertionError("the player loaded $loaded and is $last", error)
 	}
 
 	/**

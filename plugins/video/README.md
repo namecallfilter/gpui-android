@@ -23,7 +23,7 @@ dependencies {
 
 ## Background playback
 
-A player opened with `Media::background` plays on after the user leaves the app. It runs in the plugin's `AudioPlaybackService`, a foreground service with Media3's media notification. The plugin's manifest leaves the service out, because Google Play asks every app that declares a media foreground service to justify it. An app that uses background playback declares the service itself in `app/src/main/AndroidManifest.xml`:
+A player opened with `Media::background` — or an app-managed `BackgroundSession` — plays on after the user leaves the app. It runs in the plugin's `AudioPlaybackService`, a foreground service with Media3's media notification (title, artist, and optional artwork URI or image bytes). `BackgroundSession` also supports live metadata/artwork updates, intercepting notification/lock-screen/headset playback commands in Rust, and handing off between `Player`s without restarting the service or creating duplicate `MediaSession`s. The plugin's manifest leaves the service out, because Google Play asks every app that declares a media foreground service to justify it. An app that uses background playback declares the service itself in `app/src/main/AndroidManifest.xml`:
 
 ```xml
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">

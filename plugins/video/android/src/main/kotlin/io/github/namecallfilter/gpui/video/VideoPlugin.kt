@@ -41,6 +41,7 @@ class VideoPlugin : GpuiPlugin {
 		GpuiHost.registerStream("$PREFIX.playback") { openPlayer(context, it) }
 		GpuiHost.registerStream("$PREFIX.video_tracks", ::videoTracks)
 		GpuiHost.registerStream("$PREFIX.metadata", ::metadata)
+		GpuiHost.registerStream("$PREFIX.background_session") { openBackgroundSession(context, it) }
 		GpuiHost.registerMethod("$PREFIX.select_video") { selectVideo(it) }
 		GpuiHost.registerMethod("$PREFIX.set_playing") { Players.open(it).player.playWhenReady = it.getBoolean("playing") }
 		GpuiHost.registerMethod("$PREFIX.seek_to") { Players.open(it).player.seekTo(it.getLong("millis")) }
@@ -48,6 +49,10 @@ class VideoPlugin : GpuiPlugin {
 		GpuiHost.registerMethod("$PREFIX.prepare") { Players.open(it).player.prepare() }
 		GpuiHost.registerMethod("$PREFIX.current_playback") { playback(Players.open(it).player) }
 		GpuiHost.registerMethod("$PREFIX.set_speed") { Players.open(it).player.setPlaybackSpeed(it.getDouble("speed").toFloat()) }
+		GpuiHost.registerMethod("$PREFIX.set_background") { setPlayerBackground(it) }
+		GpuiHost.registerMethod("$PREFIX.session_set_metadata") { setSessionMetadata(it) }
+		GpuiHost.registerMethod("$PREFIX.session_set_player") { setSessionPlayer(it) }
+		GpuiHost.registerMethod("$PREFIX.session_set_navigation") { setSessionNavigation(it) }
 		// The process's first MediaCodecList reads the list of the phone's codecs.
 		GpuiHost.registerMethod("$PREFIX.decoders") { withContext(Dispatchers.Default) { decoders(it.getString("mime")) } }
 		GpuiView.registerNativeView("$PREFIX.player", Views)
@@ -82,9 +87,23 @@ class VideoPlugin : GpuiPlugin {
 			playWhenReady = arguments.getBoolean("playing")
 			prepare()
 		}
-		Players.opened(media.playerId, OpenPlayer(player, selector))
+		val open = OpenPlayer(player, selector)
+		Players.opened(media.playerId, open)
 		try {
-			background?.let { AudioPlaybackService.Background(context, player, media.playerId) }.use {
+			val session = background?.let {
+				AudioPlaybackService.Session(
+					context = context,
+					id = "player.${media.playerId}",
+					initialPlayer = player,
+					metadata = AudioPlaybackService.nowPlaying(it),
+					interceptCommands = false,
+					hasNext = false,
+					hasPrevious = false,
+					onCommand = {},
+				)
+			}
+			open.background = session
+			session.use {
 				emitAll(
 					callbackFlow {
 						val listener = object : Player.Listener {
@@ -99,6 +118,8 @@ class VideoPlugin : GpuiPlugin {
 				)
 			}
 		} finally {
+			open.background = null
+			BackgroundSessions.playerClosed(media.playerId)
 			Players.closed(media.playerId)
 			player.release()
 		}
@@ -132,7 +153,79 @@ class VideoPlugin : GpuiPlugin {
 		}.buffer(Channel.UNLIMITED)
 	}
 
-	private class OpenPlayer(val player: ExoPlayer, val selector: VideoTrackSelector) {
+	internal fun setPlayerBackground(arguments: JSONObject) {
+		val id = arguments.getLong("player")
+		val session = checkNotNull(Players.open(arguments).background) { "video player $id has no background session" }
+		session.updateMetadata(AudioPlaybackService.nowPlaying(arguments.getJSONObject("background")))
+	}
+
+	internal fun openBackgroundSession(context: Context, arguments: JSONObject): Flow<JSONObject> = flow {
+		val id = arguments.getLong("session")
+		val playerId = if (arguments.isNull("player")) null else arguments.getLong("player")
+		val attached = playerId?.let(::attachablePlayer)
+		val metadata = AudioPlaybackService.nowPlaying(arguments.getJSONObject("metadata"))
+		val interceptCommands = arguments.getString("commands") == "intercept"
+		val navigation = arguments.getJSONObject("navigation")
+		val hasNext = navigation.getBoolean("has_next")
+		val hasPrevious = navigation.getBoolean("has_previous")
+		val commands = Channel<JSONObject>(Channel.UNLIMITED)
+		val session = AudioPlaybackService.Session(
+			context = context,
+			id = "managed.$id",
+			initialPlayer = attached?.player,
+			metadata = metadata,
+			interceptCommands = interceptCommands,
+			hasNext = hasNext,
+			hasPrevious = hasPrevious,
+			onCommand = { commands.trySend(it) },
+		)
+		playerId?.let { BackgroundSessions.detachPlayerFromOthers(it, except = id) }
+		BackgroundSessions.opened(id, ManagedSession(id, session, playerId))
+		try {
+			for (command in commands) emit(command)
+		} finally {
+			BackgroundSessions.closed(id)
+			session.close()
+			commands.close()
+		}
+	}
+
+	internal fun setSessionMetadata(arguments: JSONObject) {
+		val managed = BackgroundSessions.open(arguments)
+		managed.session.updateMetadata(AudioPlaybackService.nowPlaying(arguments.getJSONObject("metadata")))
+	}
+
+	internal fun setSessionPlayer(arguments: JSONObject) {
+		val managed = BackgroundSessions.open(arguments)
+		val playerId = if (arguments.isNull("player")) null else arguments.getLong("player")
+		if (playerId == null) {
+			managed.playerId = null
+			managed.session.detachPlayer()
+			return
+		}
+		val target = attachablePlayer(playerId)
+		BackgroundSessions.detachPlayerFromOthers(playerId, except = managed.id)
+		managed.playerId = playerId
+		managed.session.attachPlayer(target.player)
+	}
+
+	internal fun setSessionNavigation(arguments: JSONObject) {
+		val managed = BackgroundSessions.open(arguments)
+		val navigation = arguments.getJSONObject("navigation")
+		managed.session.updateNavigation(navigation.getBoolean("has_next"), navigation.getBoolean("has_previous"))
+	}
+
+	private fun attachablePlayer(playerId: Long): OpenPlayer {
+		val open = Players.open(playerId)
+		check(open.background == null) { "video player $playerId already has a Media::background session" }
+		return open
+	}
+
+	private class OpenPlayer(
+		val player: ExoPlayer,
+		val selector: VideoTrackSelector,
+		var background: AudioPlaybackService.Session? = null,
+	) {
 		val closed = Job()
 
 		/** What the listener that [listen] makes sends, until the player closes. */
@@ -180,10 +273,9 @@ class VideoPlugin : GpuiPlugin {
 		private val open = HashMap<Long, OpenPlayer>()
 		private val inWindows = ArrayList<VideoView>()
 
-		fun open(arguments: JSONObject): OpenPlayer {
-			val id = arguments.getLong("player")
-			return checkNotNull(open[id]) { "video player $id is not open" }
-		}
+		fun open(arguments: JSONObject): OpenPlayer = open(arguments.getLong("player"))
+
+		fun open(id: Long): OpenPlayer = checkNotNull(open[id]) { "video player $id is not open" }
 
 		fun opened(id: Long, player: OpenPlayer) {
 			open[id] = player
@@ -207,6 +299,48 @@ class VideoPlugin : GpuiPlugin {
 
 		fun connect(view: VideoView) {
 			view.player = if (view in inWindows) open[view.shows]?.player else null
+		}
+	}
+
+	private class ManagedSession(
+		val id: Long,
+		val session: AudioPlaybackService.Session,
+		var playerId: Long?,
+	)
+
+	// Main-thread only.
+	private object BackgroundSessions {
+		private val open = HashMap<Long, ManagedSession>()
+
+		fun open(arguments: JSONObject): ManagedSession {
+			val id = arguments.getLong("session")
+			return checkNotNull(open[id]) { "background session $id is not open" }
+		}
+
+		fun opened(id: Long, session: ManagedSession) {
+			open[id] = session
+		}
+
+		fun closed(id: Long) {
+			open.remove(id)
+		}
+
+		fun detachPlayerFromOthers(playerId: Long, except: Long) {
+			for (managed in open.values) {
+				if (managed.id != except && managed.playerId == playerId) {
+					managed.playerId = null
+					managed.session.detachPlayer()
+				}
+			}
+		}
+
+		fun playerClosed(playerId: Long) {
+			for (managed in open.values) {
+				if (managed.playerId == playerId) {
+					managed.playerId = null
+					managed.session.detachPlayer()
+				}
+			}
 		}
 	}
 

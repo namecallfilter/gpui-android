@@ -32,11 +32,12 @@
 //!
 //! # Playing in the background
 //!
-//! A player whose [`Media::background`] is set plays on as the user leaves the app, from the
-//! plugin's `AudioPlaybackService`: a foreground service while the player plays, with Media3's
-//! media notification of it. An app that opens such a player declares the service in its
-//! `AndroidManifest.xml`, with the permissions of a foreground service that plays media. The
-//! plugin's own manifest leaves them out, as Google Play asks each app that has them why.
+//! A player whose [`Media::background`] is set — or a [`BackgroundSession`] that the app manages
+//! across players — plays on as the user leaves the app, from the plugin's `AudioPlaybackService`:
+//! a foreground service while the player plays, with Media3's media notification of it. An app that
+//! opens either declares the service in its `AndroidManifest.xml`, with the permissions of a
+//! foreground service that plays media. The plugin's own manifest leaves them out, as Google Play
+//! asks each app that has them why.
 //!
 //! ```xml
 //! <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -64,10 +65,15 @@ use gpui::android::{AppExt, HostCall, HostItems, HostMethod, HostStream, NativeV
 use gpui::{App, Global};
 use serde::{Deserialize, Serialize, Serializer};
 
+mod background;
 mod decoder;
 mod metadata;
 mod tracks;
 
+pub use background::{
+	Artwork, Background, BackgroundSession, BackgroundSessionOptions, CommandHandling,
+	SessionCommand, SessionNavigation,
+};
 pub use decoder::{Decoder, decoders};
 pub use metadata::{Id3Frame, TimedMetadata};
 pub use tracks::{VideoSelection, VideoTrack};
@@ -100,13 +106,18 @@ pub struct Media<'a> {
 	/// `https://aomedia.org/emsg/ID3` and `https://developer.apple.com/streaming/emsg-id3`, which
 	/// need no naming. The ID3 tags of MPEG-TS segments need none either.
 	pub id3_emsg_schemes: &'a [&'a str],
-	/// What Android's media controls show of the video, for a player that plays on in the
+	/// What Android's media controls show of the video, for a single player that plays on in the
 	/// background as the [crate's documentation](crate#playing-in-the-background) says, or `None`
-	/// for one that plays only while Android keeps the app running.
+	/// for one that plays only while Android keeps the app running (or is attached to a
+	/// [`BackgroundSession`]).
 	///
 	/// The buttons of the player's notification, of the lock screen and of headphones control it,
-	/// and its [`Playback`] tells the app what they did. While no view shows the player, it still
-	/// decodes the video, which [`Player::select_video`] with [`VideoSelection::Off`] stops.
+	/// and its [`Playback`] tells the app what they did. [`Player::set_background`] updates its
+	/// metadata and artwork live. While no view shows the player, it still decodes the video, which
+	/// [`Player::select_video`] with [`VideoSelection::Off`] stops.
+	///
+	/// For command interception or handing one background session across multiple players without
+	/// restarting the service, leave this `None` and use [`BackgroundSession`].
 	///
 	/// From Android 12 an app starts a foreground service only while the user sees it, so the app
 	/// opens such a player then: one that it opens in the background, such as for the next episode
@@ -169,16 +180,6 @@ pub struct Audio {
 	/// Whether the player pauses as its sound is about to come out of the phone's speaker, as the
 	/// headphones that it plays in are unplugged or disconnect.
 	pub pause_when_noisy: bool,
-}
-
-/// What Android's media controls, such as its media notification and the lock screen, show of a
-/// player that plays on in the background, as [`Media::background`] has it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
-pub struct Background<'a> {
-	/// The title of what plays.
-	pub title: &'a str,
-	/// Who made what plays, which Android shows under the title.
-	pub artist: &'a str,
 }
 
 /// How much of a video a player loads ahead of where it plays.
@@ -414,6 +415,16 @@ impl Player {
 		cx.call_host(&SetSpeed {
 			player: self.id,
 			speed,
+		})
+	}
+
+	/// Updates the title, artist, and artwork shown in Android's media controls for a player opened
+	/// with [`Media::background`], without interrupting playback or restarting the service. Fails
+	/// if the player was opened without `Media::background`.
+	pub fn set_background(self, cx: &App, background: &Background<'_>) -> HostCall<()> {
+		cx.call_host(&background::SetPlayerBackground {
+			player: self.id,
+			background,
 		})
 	}
 }
