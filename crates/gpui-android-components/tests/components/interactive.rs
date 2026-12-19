@@ -97,7 +97,7 @@ fn what_the_app_gives_a_control_joins_the_node_that_services_read() {
 		role(Role::Button),
 	);
 	joins(
-		|_| Box::new(|| ExtendedFloatingActionButton::new("edit", "Edit", svg())),
+		|_| Box::new(|| ExtendedFloatingActionButton::new("edit", "Edit").icon(svg())),
 		role(Role::Button),
 	);
 	joins(
@@ -224,7 +224,7 @@ fn what_the_app_gives_any_other_component_joins_the_box_that_takes_its_style() {
 	});
 	joins_its_box(|cx| {
 		let state = cx.new(|_| SnackbarHostState::default());
-		Box::new(move || SnackbarHost::new("snackbars", state.clone(), svg()))
+		Box::new(move || SnackbarHost::new("snackbars", state.clone()).dismiss_icon(svg()))
 	});
 	joins_its_box(|_| {
 		Box::new(|| SplitButton::new(Button::filled("save", "Save"), "More", svg(), false))

@@ -122,7 +122,7 @@ fn now_playing(
 				),
 		)
 		.child(
-			IconButton::filled("queue-play", label, icon.filled()).on_click(session::command(
+			IconButton::filled("queue-play", label, icon.svg_filled()).on_click(session::command(
 				entity,
 				|session, _, cx| {
 					session.toggle_playing(cx);

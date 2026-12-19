@@ -6,11 +6,11 @@ use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use gpui::android::{NodeId, Role, TestApp};
+use gpui::android::{AccessibleElement, NodeId, Role, TestApp};
 use gpui::prelude::*;
-use gpui::{Svg, px, svg};
-use gpui_android_components::{ButtonSize, IconButton, IconButtonWidthOption};
-use gpui_android_wire::{Prop, Rgba};
+use gpui::{Svg, div, px, svg};
+use gpui_android_components::{ButtonSize, IconButton, IconButtonWidthOption, IconSlot};
+use gpui_android_wire::{Batch, Prop, Rgba};
 
 use crate::support::{self, ADD, Icons, frames};
 
@@ -267,4 +267,36 @@ fn an_icon_button_of_each_size_is_full_and_squares_to_its_shape_while_pressed() 
 			assert!(set.contains(&prop), "{size:?}: {prop} in {set}");
 		}
 	}
+}
+
+#[test]
+fn a_custom_icon_is_centered_in_a_box_of_the_icon_s_size_and_color() {
+	let bytes = shown(|| {
+		let custom = div()
+			.test_tag("custom")
+			.size(px(18.))
+			.child(add().size_full());
+		IconButton::filled("b", "B", IconSlot::custom(custom))
+	});
+	let nodes = support::props(&bytes);
+	let (custom, _) = nodes
+		.iter()
+		.find(|(_, props)| props.contains(&Prop::TestTag("custom")))
+		.expect("a node is the custom icon");
+	let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+	let (slot, _) = support::children(batch.ops())
+		.into_iter()
+		.find(|(_, children)| children.contains(custom))
+		.expect("a node holds the custom icon");
+	support::assert_sized(&nodes[&slot], 24., 24.);
+	let svg = nodes
+		.values()
+		.find(|props| props.contains(&Prop::SvgDocument(ADD)))
+		.expect("a node shows the custom icon's svg");
+	assert!(
+		svg.contains(&Prop::TextColor(Rgba(0xffff_ffff))),
+		"the svg takes the icon's color: {svg:?}"
+	);
+	let frames = support::node_frames(&[&bytes], 0., []);
+	assert_eq!(frames[custom], [3., 3., 18., 18.]);
 }

@@ -304,7 +304,7 @@ impl EntryForm {
 				.when(selected, |option| {
 					option.child(
 						CHECK_CIRCLE
-							.filled()
+							.svg_filled()
 							.size(px(24.))
 							.text_color(metric.accent(&scheme)),
 					)

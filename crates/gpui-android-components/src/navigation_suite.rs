@@ -19,11 +19,12 @@
 use std::fmt;
 
 use gpui::prelude::*;
-use gpui::{AnyElement, App, ClickEvent, ElementId, SharedString, Svg, Window};
+use gpui::{AnyElement, App, ClickEvent, ElementId, SharedString, Window};
 
 use crate::window_size_class::{SizeClass, WindowSizeClass};
 use crate::{
-	ShortNavigationBar, ShortNavigationBarItem, WideNavigationRail, WideNavigationRailItem,
+	Badge, IconSlot, ShortNavigationBar, ShortNavigationBarItem, WideNavigationRail,
+	WideNavigationRailItem,
 };
 
 /// Which navigation a [`NavigationSuite`] shows.
@@ -145,7 +146,8 @@ impl NavigationSuite {
 pub struct NavigationSuiteItem {
 	id: ElementId,
 	label: SharedString,
-	icon: Svg,
+	icon: IconSlot,
+	badge: Option<Badge>,
 	selected: bool,
 	disabled: bool,
 	on_click: Option<ClickHandler>,
@@ -165,16 +167,25 @@ impl fmt::Debug for NavigationSuiteItem {
 impl NavigationSuiteItem {
 	/// An item that shows `icon`, 24 dp square, with `label`, and is `selected` or not.
 	pub fn new(
-		id: impl Into<ElementId>, label: impl Into<SharedString>, icon: Svg, selected: bool,
+		id: impl Into<ElementId>, label: impl Into<SharedString>, icon: impl Into<IconSlot>,
+		selected: bool,
 	) -> Self {
 		Self {
 			id: id.into(),
 			label: label.into(),
-			icon,
+			icon: icon.into(),
+			badge: None,
 			selected,
 			disabled: false,
 			on_click: None,
 		}
+	}
+
+	/// Draws `badge` over the top right corner of the item's icon, as a
+	/// [`BadgedBox`](crate::BadgedBox) does.
+	pub fn badge(mut self, badge: Badge) -> Self {
+		self.badge = Some(badge);
+		self
 	}
 
 	/// Called when this item is clicked, whether or not it is selected.
@@ -197,6 +208,9 @@ impl NavigationSuiteItem {
 		if icon_at_start {
 			item = item.icon_at_start();
 		}
+		if let Some(badge) = self.badge {
+			item = item.badge(badge);
+		}
 		match self.on_click {
 			Some(handler) => item.on_click(handler),
 			None => item,
@@ -204,8 +218,11 @@ impl NavigationSuiteItem {
 	}
 
 	fn in_rail(self) -> WideNavigationRailItem {
-		let item = WideNavigationRailItem::new(self.id, self.label, self.icon, self.selected)
+		let mut item = WideNavigationRailItem::new(self.id, self.label, self.icon, self.selected)
 			.disabled(self.disabled);
+		if let Some(badge) = self.badge {
+			item = item.badge(badge);
+		}
 		match self.on_click {
 			Some(handler) => item.on_click(handler),
 			None => item,

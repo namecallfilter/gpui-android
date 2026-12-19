@@ -129,7 +129,7 @@ pub(crate) fn show_page(
 						.gap_x(px(8.))
 						.child(
 							Button::filled("play-latest", "Play latest")
-								.icon(PLAY_ARROW.filled())
+								.icon(PLAY_ARROW.svg_filled())
 								.on_click(session::command(entity, move |session, _, cx| {
 									session.play(latest, cx);
 								})),

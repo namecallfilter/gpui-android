@@ -29,12 +29,13 @@ use gpui::android::{
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, ClickEvent, ElementId, Hsla, Interactivity, ReadGlobal, Rgba, SharedString,
-	StyleRefinement, Svg, Window, div, px,
+	StyleRefinement, Window, div, px,
 };
 
 use crate::dialog::DismissHandler;
+use crate::icon_slot::Icon;
 use crate::interactive::MergedElement;
-use crate::{DismissRequest, Theme, TypeStyleExt, state};
+use crate::{DismissRequest, IconSlot, Theme, TypeStyleExt, state};
 
 const VERTICAL_PADDING: f32 = 8.;
 const VERTICAL_MARGIN: f32 = 48.;
@@ -227,8 +228,8 @@ fn surface(
 pub struct DropdownMenuItem {
 	id: ElementId,
 	text: SharedString,
-	leading_icon: Option<Svg>,
-	trailing_icon: Option<Svg>,
+	leading_icon: Option<Icon>,
+	trailing_icon: Option<Icon>,
 	on_click: Option<ClickHandler>,
 	disabled: bool,
 	selected: Option<bool>,
@@ -279,14 +280,14 @@ impl DropdownMenuItem {
 	}
 
 	/// The icon displayed at the beginning of the item's text.
-	pub fn leading_icon(mut self, icon: Svg) -> Self {
-		self.leading_icon = Some(icon);
+	pub fn leading_icon(mut self, icon: impl Into<IconSlot>) -> Self {
+		self.leading_icon = Some(Icon::new(icon));
 		self
 	}
 
 	/// The icon displayed at the end of the item's text.
-	pub fn trailing_icon(mut self, icon: Svg) -> Self {
-		self.trailing_icon = Some(icon);
+	pub fn trailing_icon(mut self, icon: impl Into<IconSlot>) -> Self {
+		self.trailing_icon = Some(Icon::new(icon));
 		self
 	}
 
@@ -348,7 +349,7 @@ impl RenderOnce for DropdownMenuItem {
 				icon_content.into(),
 			)
 		};
-		let icon = |icon: Svg| icon.flex_none().size(px(ICON_SIZE)).text_color(icon_color);
+		let icon = |icon: Icon| icon.flex_none().size(px(ICON_SIZE)).text_color(icon_color);
 		let leading = self.leading_icon.is_some();
 		let trailing = self.trailing_icon.is_some();
 		let mut item = div()

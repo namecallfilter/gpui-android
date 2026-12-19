@@ -241,11 +241,9 @@ impl Render for Mailbox {
 				FloatingActionButton::new("receive", "New message", EDIT.svg())
 					.on_click(cx.listener(|mailbox, _, _, cx| mailbox.receive(cx))),
 			)
-			.snackbar_host(SnackbarHost::new(
-				"snackbars",
-				self.snackbars.clone(),
-				CLOSE.svg(),
-			))
+			.snackbar_host(
+				SnackbarHost::new("snackbars", self.snackbars.clone()).dismiss_icon(CLOSE.svg()),
+			)
 			.child(content)
 	}
 }

@@ -95,7 +95,7 @@ pub fn bookmark_button(
 ) -> IconButton {
 	let saved = library.read(cx).is_saved(article);
 	let (label, icon) = if saved {
-		("Remove from saved", BOOKMARK.filled())
+		("Remove from saved", BOOKMARK.svg_filled())
 	} else {
 		("Save for later", BOOKMARK.svg())
 	};

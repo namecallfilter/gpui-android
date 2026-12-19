@@ -17,10 +17,10 @@
 //! Material's toggle buttons.
 
 use gpui::prelude::*;
-use gpui::{App, ElementId, Interactivity, SharedString, StyleRefinement, Svg, Window};
+use gpui::{App, ElementId, Interactivity, SharedString, StyleRefinement, Window};
 
-use crate::ButtonSize;
 use crate::button::{Button, ToggleVariant};
+use crate::{ButtonSize, IconSlot};
 
 /// [Material Design toggle button](https://m3.material.io/components/buttons/overview).
 ///
@@ -101,7 +101,7 @@ impl ToggleButton {
 	}
 
 	/// Shows `icon` before the label, at the button's icon size and in the color of its content.
-	pub fn icon(mut self, icon: Svg) -> Self {
+	pub fn icon(mut self, icon: impl Into<IconSlot>) -> Self {
 		self.button = self.button.icon(icon);
 		self
 	}

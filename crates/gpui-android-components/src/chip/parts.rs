@@ -25,9 +25,10 @@ use gpui::android::{
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, ClickEvent, Div, ElementId, Hsla, Interactivity, Pixels, ReadGlobal, Rgba,
-	SharedString, Stateful, StyleRefinement, Svg, Window, div, px, transparent_black,
+	SharedString, Stateful, StyleRefinement, Window, div, px, transparent_black,
 };
 
+use crate::icon_slot::Icon;
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, MergedElement, interactive_box};
 use crate::{ColorScheme, MotionScheme, Theme, TypeStyle, TypeStyleExt, state};
 
@@ -48,7 +49,7 @@ pub(super) struct Parts {
 	id: ElementId,
 	label: SharedString,
 	pub(super) leading: Option<Slot>,
-	pub(super) trailing: Option<Svg>,
+	pub(super) trailing: Option<Icon>,
 	pub(super) on_click: Option<ClickHandler>,
 	pub(super) disabled: bool,
 	pub(super) style: StyleRefinement,
@@ -66,7 +67,7 @@ impl fmt::Debug for Parts {
 }
 
 pub(super) enum Slot {
-	Icon(Svg),
+	Icon(Icon),
 	Avatar(AnyElement),
 }
 

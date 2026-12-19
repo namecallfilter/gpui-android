@@ -22,11 +22,12 @@ use gpui::android::{Accessibility, AccessibleElement, SafeAreaElement, Sides, Ti
 use gpui::prelude::*;
 use gpui::{
 	App, ClickEvent, Div, ElementId, Hsla, Interactivity, ReadGlobal, SharedString, Stateful,
-	StyleRefinement, Svg, Window, div, px,
+	StyleRefinement, Window, div, px,
 };
 
-use crate::navigation_item::{self, Grows, ICON_SIZE, NavigationItem, Parts};
-use crate::{ColorScheme, SnackbarHost, Theme, TypeStyleExt, Typography, state};
+use crate::icon_slot::Icon;
+use crate::navigation_item::{self, Grows, NavigationItem, Parts};
+use crate::{Badge, ColorScheme, IconSlot, SnackbarHost, Theme, TypeStyleExt, Typography, state};
 
 const CONTAINER_HEIGHT: f32 = 64.;
 const TOP_INDICATOR_WIDTH: f32 = 56.;
@@ -183,10 +184,11 @@ impl fmt::Debug for ShortNavigationBarItem {
 impl ShortNavigationBarItem {
 	/// An item that shows `icon`, 24 dp square, above `label`, and is `selected` or not.
 	pub fn new(
-		id: impl Into<ElementId>, label: impl Into<SharedString>, icon: Svg, selected: bool,
+		id: impl Into<ElementId>, label: impl Into<SharedString>, icon: impl Into<IconSlot>,
+		selected: bool,
 	) -> Self {
 		Self {
-			item: NavigationItem::new(id, label, icon, selected),
+			item: NavigationItem::new(id, label, Icon::new(icon), selected),
 			icon_position: IconPosition::Top,
 		}
 	}
@@ -195,6 +197,13 @@ impl ShortNavigationBarItem {
 	/// lays out the items of a bar in a window of medium width.
 	pub fn icon_at_start(mut self) -> Self {
 		self.icon_position = IconPosition::Start;
+		self
+	}
+
+	/// Draws `badge` over the top right corner of the item's icon, as a
+	/// [`BadgedBox`](crate::BadgedBox) does.
+	pub fn badge(mut self, badge: Badge) -> Self {
+		self.item.badge(badge);
 		self
 	}
 
@@ -226,7 +235,7 @@ impl ShortNavigationBarItem {
 			label,
 			icon,
 			interactive,
-		} = self.item.into_parts();
+		} = self.item.into_parts(colors.icon);
 		let label = div()
 			.type_style(typography.label_medium)
 			.text_color(colors.label)
@@ -252,7 +261,7 @@ impl ShortNavigationBarItem {
 				}
 			})
 			.child(indicator)
-			.child(icon.flex_none().size(px(ICON_SIZE)).text_color(colors.icon))
+			.child(icon)
 			.children(beside)
 			.when(interactive, |pill| {
 				pill.child(navigation_item::ripple(ripple))

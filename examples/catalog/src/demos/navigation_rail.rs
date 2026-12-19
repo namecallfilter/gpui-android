@@ -79,7 +79,8 @@ impl NavigationRail {
 			rails.expand(expanded, cx);
 		}));
 		div().flex().flex_col().gap_y(px(8.)).child(menu).child(
-			ExtendedFloatingActionButton::new("compose", "Compose", symbols::EDIT.svg())
+			ExtendedFloatingActionButton::new("compose", "Compose")
+				.icon(symbols::EDIT.svg())
 				.expanded(self.expanded),
 		)
 	}

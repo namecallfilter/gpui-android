@@ -15,7 +15,7 @@ const SIZES: [(&str, Size); 4] = [
 	("Large FAB", FloatingActionButton::large),
 ];
 
-type ExtendedSize = fn(ElementId, SharedString, Svg) -> ExtendedFloatingActionButton;
+type ExtendedSize = fn(ElementId, SharedString) -> ExtendedFloatingActionButton;
 
 const EXTENDED_SIZES: [(&str, ExtendedSize); 4] = [
 	("Extended", ExtendedFloatingActionButton::new),
@@ -62,11 +62,15 @@ impl Render for Fabs {
 			fab(label.into(), label.into(), icon()).on_click(Self::clicked(label, cx))
 		});
 		let extended = EXTENDED_SIZES.map(|(text, fab)| {
-			fab(text.into(), text.into(), icon()).on_click(Self::clicked(text, cx))
+			fab(text.into(), text.into())
+				.icon(icon())
+				.on_click(Self::clicked(text, cx))
 		});
-		let wrapped = ExtendedFloatingActionButton::new(WRAPPED, WRAPPED, icon())
+		let wrapped = ExtendedFloatingActionButton::new(WRAPPED, WRAPPED)
+			.icon(icon())
 			.on_click(Self::clicked(WRAPPED, cx));
-		let collapsible = ExtendedFloatingActionButton::new(COLLAPSIBLE, COLLAPSIBLE, icon())
+		let collapsible = ExtendedFloatingActionButton::new(COLLAPSIBLE, COLLAPSIBLE)
+			.icon(icon())
 			.expanded(!self.collapsed)
 			.on_click(Self::clicked(COLLAPSIBLE, cx));
 		let toggle = if self.collapsed { "Expand" } else { "Collapse" };

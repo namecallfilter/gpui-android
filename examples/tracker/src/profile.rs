@@ -46,7 +46,7 @@ impl Passkey {
 		match self {
 			Self::Unasked => LOCK.svg(),
 			Self::Waiting => SYNC.svg(),
-			Self::Created => CHECK_CIRCLE.filled(),
+			Self::Created => CHECK_CIRCLE.svg_filled(),
 			Self::SignedIn => LOCK_OPEN.svg(),
 			Self::Cancelled => CANCEL.svg(),
 			Self::Missing => INFO.svg(),
@@ -178,7 +178,7 @@ impl Profile {
 			.accessibility(|a| a.role(Role::Image).label("Your picture"))
 			.child(if initials.is_empty() {
 				PERSON
-					.filled()
+					.svg_filled()
 					.size(px(36.))
 					.text_color(scheme.on_primary_container)
 					.into_any_element()

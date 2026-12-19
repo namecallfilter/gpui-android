@@ -25,14 +25,17 @@ use gpui::android::{
 use gpui::prelude::*;
 use gpui::{
 	App, ClickEvent, Div, ElementId, Entity, Hsla, Interactivity, Pixels, ReadGlobal, SharedString,
-	Stateful, StyleRefinement, Svg, Window, div, px,
+	Stateful, StyleRefinement, Window, div, px,
 };
 
 use crate::expansion::Expansion;
+use crate::icon_slot::Icon;
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, MergedElement, interactive_box};
 use crate::laid_out_width::{LaidOutWidth, keep_width};
 use crate::motion::lerped;
-use crate::{ColorScheme, MotionScheme, Shapes, Theme, TypeStyle, TypeStyleExt, Typography, state};
+use crate::{
+	ColorScheme, IconSlot, MotionScheme, Shapes, Theme, TypeStyle, TypeStyleExt, Typography, state,
+};
 
 const CONTAINER_ELEVATION: f32 = 6.;
 
@@ -56,7 +59,7 @@ pub struct FloatingActionButton {
 	id: ElementId,
 	size: Size,
 	label: SharedString,
-	icon: Svg,
+	icon: Icon,
 	on_click: Option<ClickHandler>,
 	style: StyleRefinement,
 	interactivity: Interactivity,
@@ -84,33 +87,42 @@ pub(crate) enum Size {
 
 impl FloatingActionButton {
 	/// A FAB, which shows `icon` and whose `label` accessibility services read.
-	pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>, icon: Svg) -> Self {
+	pub fn new(
+		id: impl Into<ElementId>, label: impl Into<SharedString>, icon: impl Into<IconSlot>,
+	) -> Self {
 		Self::sized(id, Size::Baseline, label, icon)
 	}
 
 	/// A small FAB, which shows `icon` and whose `label` accessibility services read.
-	pub fn small(id: impl Into<ElementId>, label: impl Into<SharedString>, icon: Svg) -> Self {
+	pub fn small(
+		id: impl Into<ElementId>, label: impl Into<SharedString>, icon: impl Into<IconSlot>,
+	) -> Self {
 		Self::sized(id, Size::Small, label, icon)
 	}
 
 	/// A medium FAB, which shows `icon` and whose `label` accessibility services read.
-	pub fn medium(id: impl Into<ElementId>, label: impl Into<SharedString>, icon: Svg) -> Self {
+	pub fn medium(
+		id: impl Into<ElementId>, label: impl Into<SharedString>, icon: impl Into<IconSlot>,
+	) -> Self {
 		Self::sized(id, Size::Medium, label, icon)
 	}
 
 	/// A large FAB, which shows `icon` and whose `label` accessibility services read.
-	pub fn large(id: impl Into<ElementId>, label: impl Into<SharedString>, icon: Svg) -> Self {
+	pub fn large(
+		id: impl Into<ElementId>, label: impl Into<SharedString>, icon: impl Into<IconSlot>,
+	) -> Self {
 		Self::sized(id, Size::Large, label, icon)
 	}
 
 	fn sized(
-		id: impl Into<ElementId>, size: Size, label: impl Into<SharedString>, icon: Svg,
+		id: impl Into<ElementId>, size: Size, label: impl Into<SharedString>,
+		icon: impl Into<IconSlot>,
 	) -> Self {
 		Self {
 			id: id.into(),
 			size,
 			label: label.into(),
-			icon,
+			icon: Icon::new(icon),
 			on_click: None,
 			style: StyleRefinement::default(),
 			interactivity: Interactivity::default(),
@@ -194,8 +206,8 @@ impl RenderOnce for FloatingActionButton {
 /// width, and the style the app gives the extended FAB is the box's, as [the crate's docs](crate)
 /// say. Its text wraps where the box is narrower than the extended FAB.
 ///
-/// The app can [collapse](Self::expanded) it to its icon, which its container narrows to as its
-/// text fades, and expand it again.
+/// The app can [collapse](Self::expanded) one with an [`icon`](Self::icon) to its icon, which its
+/// container narrows to as its text fades, and expand it again.
 ///
 /// An accessibility service is told the extended FAB is a button, and reads its text, whether it
 /// is expanded or not.
@@ -205,7 +217,7 @@ pub struct ExtendedFloatingActionButton {
 	id: ElementId,
 	size: Size,
 	text: SharedString,
-	icon: Svg,
+	icon: Option<Icon>,
 	expanded: bool,
 	on_click: Option<ClickHandler>,
 	style: StyleRefinement,
@@ -224,34 +236,32 @@ impl fmt::Debug for ExtendedFloatingActionButton {
 }
 
 impl ExtendedFloatingActionButton {
-	/// An extended FAB, which shows `icon` and then `text`.
-	pub fn new(id: impl Into<ElementId>, text: impl Into<SharedString>, icon: Svg) -> Self {
-		Self::sized(id, Size::Baseline, text, icon)
+	/// An extended FAB, which shows `text`, after its [`icon`](Self::icon) if it has one.
+	pub fn new(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Self {
+		Self::sized(id, Size::Baseline, text)
 	}
 
-	/// A small extended FAB, which shows `icon` and then `text`.
-	pub fn small(id: impl Into<ElementId>, text: impl Into<SharedString>, icon: Svg) -> Self {
-		Self::sized(id, Size::Small, text, icon)
+	/// A small extended FAB, which shows `text`, after its [`icon`](Self::icon) if it has one.
+	pub fn small(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Self {
+		Self::sized(id, Size::Small, text)
 	}
 
-	/// A medium extended FAB, which shows `icon` and then `text`.
-	pub fn medium(id: impl Into<ElementId>, text: impl Into<SharedString>, icon: Svg) -> Self {
-		Self::sized(id, Size::Medium, text, icon)
+	/// A medium extended FAB, which shows `text`, after its [`icon`](Self::icon) if it has one.
+	pub fn medium(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Self {
+		Self::sized(id, Size::Medium, text)
 	}
 
-	/// A large extended FAB, which shows `icon` and then `text`.
-	pub fn large(id: impl Into<ElementId>, text: impl Into<SharedString>, icon: Svg) -> Self {
-		Self::sized(id, Size::Large, text, icon)
+	/// A large extended FAB, which shows `text`, after its [`icon`](Self::icon) if it has one.
+	pub fn large(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Self {
+		Self::sized(id, Size::Large, text)
 	}
 
-	fn sized(
-		id: impl Into<ElementId>, size: Size, text: impl Into<SharedString>, icon: Svg,
-	) -> Self {
+	fn sized(id: impl Into<ElementId>, size: Size, text: impl Into<SharedString>) -> Self {
 		Self {
 			id: id.into(),
 			size,
 			text: text.into(),
-			icon,
+			icon: None,
 			expanded: true,
 			on_click: None,
 			style: StyleRefinement::default(),
@@ -259,8 +269,16 @@ impl ExtendedFloatingActionButton {
 		}
 	}
 
+	/// Shows `icon` before the text, at the FAB's icon size and in the color of its content. An
+	/// extended FAB with no icon is padded at its left as at its right.
+	pub fn icon(mut self, icon: impl Into<IconSlot>) -> Self {
+		self.icon = Some(Icon::new(icon));
+		self
+	}
+
 	/// Controls the expansion state of this FAB. In an expanded state, the FAB will show both the
-	/// icon and text. In a collapsed state, the FAB will show only the icon.
+	/// icon and text. In a collapsed state, the FAB will show only the icon. An extended FAB with no
+	/// icon is always expanded.
 	pub fn expanded(mut self, expanded: bool) -> Self {
 		self.expanded = expanded;
 		self
@@ -291,27 +309,32 @@ impl StatefulInteractiveElement for ExtendedFloatingActionButton {}
 
 impl RenderOnce for ExtendedFloatingActionButton {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+		let expanded = self.expanded || self.icon.is_none();
 		let timings = self
 			.size
-			.extended_timings(&Theme::global(cx).motion, self.expanded);
-		let expansion = window.use_keyed_state(self.id.clone(), cx, |_, cx| {
-			Expansion::new(self.expanded, cx)
-		});
+			.extended_timings(&Theme::global(cx).motion, expanded);
+		let expansion =
+			window.use_keyed_state(self.id.clone(), cx, |_, cx| Expansion::new(expanded, cx));
 		let laid_out = window.use_keyed_state(self.id.clone(), cx, |_, _| LaidOutWidth(None));
 		let text_width = laid_out.read(cx).0;
 		// The row moves by the width of the text, and goes where it is going at once while the host
 		// has not laid the text out.
 		expansion.update(cx, |expansion, cx| {
 			if text_width.is_some() {
-				expansion.go_to(self.expanded, [timings.width, timings.alpha], cx);
+				expansion.go_to(expanded, [timings.width, timings.alpha], cx);
 			} else {
-				expansion.jump_to(self.expanded, cx);
+				expansion.jump_to(expanded, cx);
 			}
 		});
 		let layout = Layout::of(expansion.read(cx), text_width);
 		let theme = Theme::global(cx);
 		let scheme = theme.colors.scheme(window);
 		let spaces = self.size.extended_spaces();
+		let (leading, icon_width) = if self.icon.is_some() {
+			(spaces.leading, self.size.icon() + spaces.icon_label)
+		} else {
+			(spaces.trailing, 0.)
+		};
 		let text = div()
 			.id("text")
 			.on_layout(keep_width(laid_out))
@@ -324,14 +347,13 @@ impl RenderOnce for ExtendedFloatingActionButton {
 			.items_center()
 			.min_w(px(0.))
 			.gap_x(px(spaces.icon_label))
-			.pl(px(spaces.leading))
+			.pl(px(leading))
 			.pr(px(spaces.trailing))
-			.child(
-				self.icon
-					.flex_none()
+			.children(self.icon.map(|icon| {
+				icon.flex_none()
 					.size(px(self.size.icon()))
-					.text_color(scheme.on_primary_container),
-			);
+					.text_color(scheme.on_primary_container)
+			}));
 		// A collapsed row is as wide as it is tall, as upstream's is.
 		let collapsed = self.size.extended_height();
 		let row = match layout {
@@ -342,11 +364,7 @@ impl RenderOnce for ExtendedFloatingActionButton {
 				alpha,
 				text_width,
 			} => {
-				let content = spaces.leading
-					+ self.size.icon()
-					+ spaces.icon_label
-					+ text_width
-					+ spaces.trailing;
+				let content = leading + icon_width + text_width + spaces.trailing;
 				let expanded = content.max(self.size.extended_min_width());
 				row.bind(width, Bound::width(lerped(collapsed, expanded)))
 					.child(unwrapped(text).bind(alpha, Bound::opacity([(0., 0.), (1., 1.)])))

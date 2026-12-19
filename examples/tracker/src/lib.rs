@@ -252,17 +252,17 @@ impl Render for Tracker {
 					.navigation(navigation)
 					.when(self.tab == Tab::Dashboard, |scaffold| {
 						scaffold.floating_action_button(
-							ExtendedFloatingActionButton::new("log-entry", "Log entry", ADD.svg())
+							ExtendedFloatingActionButton::new("log-entry", "Log entry")
+								.icon(ADD.svg())
 								.on_click(
 									cx.listener(|tracker, _, _, cx| tracker.select(Tab::Log, cx)),
 								),
 						)
 					})
-					.snackbar_host(SnackbarHost::new(
-						"snackbars",
-						self.snackbars.clone(),
-						CLOSE.svg(),
-					))
+					.snackbar_host(
+						SnackbarHost::new("snackbars", self.snackbars.clone())
+							.dismiss_icon(CLOSE.svg()),
+					)
 					.child(content),
 			)
 	}

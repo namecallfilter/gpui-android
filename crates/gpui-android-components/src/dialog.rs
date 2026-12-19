@@ -27,10 +27,11 @@ use gpui::android::{
 use gpui::prelude::*;
 use gpui::{
 	AlignSelf, AnyElement, App, Div, Hsla, Interactivity, ReadGlobal, SharedString,
-	StyleRefinement, Svg, Window, div, px,
+	StyleRefinement, Window, div, px,
 };
 
-use crate::{Theme, TypeStyleExt};
+use crate::icon_slot::Icon;
+use crate::{IconSlot, Theme, TypeStyleExt};
 
 const MIN_WIDTH: f32 = 280.;
 const MAX_WIDTH: f32 = 560.;
@@ -101,7 +102,7 @@ pub struct AlertDialog {
 	on_dismiss_request: DismissHandler,
 	confirm_button: AnyElement,
 	dismiss_button: Option<AnyElement>,
-	icon: Option<Svg>,
+	icon: Option<Icon>,
 	title: Option<SharedString>,
 	text: Option<AnyElement>,
 	pane_title: Option<SharedString>,
@@ -153,8 +154,8 @@ impl AlertDialog {
 	/// The icon that will appear above the [title](Self::title) or above the
 	/// [text](Self::text), in case a title was not provided. The dialog gives it its size and its
 	/// color.
-	pub fn icon(mut self, icon: Svg) -> Self {
-		self.icon = Some(icon);
+	pub fn icon(mut self, icon: impl Into<IconSlot>) -> Self {
+		self.icon = Some(Icon::new(icon));
 		self
 	}
 

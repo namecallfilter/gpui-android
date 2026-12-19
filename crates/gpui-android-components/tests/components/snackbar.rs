@@ -43,7 +43,9 @@ fn open(environment: &Environment) -> (TestApp, Entity<SnackbarHostState>) {
 	let state = app.update(|cx| cx.new(|_| SnackbarHostState::default()));
 	let host = state.clone();
 	support::open(&mut app, move || {
-		SnackbarHost::new("snackbars", host.clone(), svg().path("add.svg")).into_any_element()
+		SnackbarHost::new("snackbars", host.clone())
+			.dismiss_icon(svg().path("add.svg"))
+			.into_any_element()
 	});
 	(app, state)
 }
@@ -306,8 +308,9 @@ fn an_inline_host_over_the_content_shows_its_snackbars_12_dp_above_a_bottom_bar_
 	let state = app.update(|cx| cx.new(|_| SnackbarHostState::default()));
 	let host = state.clone();
 	support::open(&mut app, move || {
-		let snackbars =
-			SnackbarHost::new("snackbars", host.clone(), svg().path("add.svg")).inline();
+		let snackbars = SnackbarHost::new("snackbars", host.clone())
+			.dismiss_icon(svg().path("add.svg"))
+			.inline();
 		div()
 			.flex()
 			.flex_col()
@@ -371,7 +374,8 @@ fn shown_above_a_bar(
 	let state = app.update(|cx| cx.new(|_| SnackbarHostState::default()));
 	let held = state.clone();
 	support::open(&mut app, move || {
-		let snackbars = SnackbarHost::new("snackbars", held.clone(), svg().path("add.svg"));
+		let snackbars =
+			SnackbarHost::new("snackbars", held.clone()).dismiss_icon(svg().path("add.svg"));
 		let home = ShortNavigationBarItem::new("home", "Home", svg().path("add.svg"), true);
 		div()
 			.flex()
@@ -467,6 +471,33 @@ fn a_snackbar_without_a_dismiss_button_leaves_8_dp_after_its_message_and_at_its_
 	assert_has(&message_box, &[Prop::PaddingRight(DefiniteLength::Dp(
 		END_SPACE,
 	))]);
+}
+
+#[test]
+fn a_host_with_no_dismiss_icon_draws_no_dismiss_button() {
+	let mut app = TestApp::with_assets(Icons);
+	let state = app.update(|cx| cx.new(|_| SnackbarHostState::default()));
+	let host = state.clone();
+	support::open(&mut app, move || {
+		SnackbarHost::new("snackbars", host.clone()).into_any_element()
+	});
+	app.take_batches();
+	let _shown = show(
+		&mut app,
+		&state,
+		indefinite("Draft saved").with_dismiss_action(true),
+	);
+	let bytes = support::batch(&mut app);
+	let (_, snackbar) = node_with(&bytes, &Prop::LiveRegion(LiveRegion::Polite));
+	assert_has(&snackbar, &[Prop::PaddingRight(DefiniteLength::Dp(
+		END_SPACE,
+	))]);
+	let labels: Vec<_> = support::props(&bytes)
+		.into_values()
+		.flatten()
+		.filter(|prop| matches!(prop, Prop::AccessibilityLabel(_)))
+		.collect();
+	assert!(labels.is_empty(), "no button is drawn: {labels:?}");
 }
 
 #[test]

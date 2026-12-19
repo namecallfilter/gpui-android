@@ -210,7 +210,7 @@ impl News {
 		let typography = &theme.typography;
 		let saved = self.saved[entry.index];
 		let (label, icon) = if saved {
-			("Remove from saved", BOOKMARK.filled())
+			("Remove from saved", BOOKMARK.svg_filled())
 		} else {
 			("Save for later", BOOKMARK.svg())
 		};

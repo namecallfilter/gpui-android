@@ -648,7 +648,7 @@ fn play_button(
 	} else {
 		("Play", PLAY_ARROW)
 	};
-	IconButton::filled(id, label, icon.filled())
+	IconButton::filled(id, label, icon.svg_filled())
 		.button_size(size)
 		.on_click(session::command(entity, |session, _, cx| {
 			session.toggle_playing(cx);

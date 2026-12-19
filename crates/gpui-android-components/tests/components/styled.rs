@@ -49,7 +49,7 @@ fn each_component_sends_the_style_that_the_app_gives_it() {
 	sends_style(|_| Box::new(|| RichTooltip::new().child("Tip")));
 	sends_style(|cx| {
 		let state = cx.new(|_| SnackbarHostState::default());
-		Box::new(move || SnackbarHost::new("snackbars", state.clone(), svg()))
+		Box::new(move || SnackbarHost::new("snackbars", state.clone()).dismiss_icon(svg()))
 	});
 	sends_style(|_| Box::new(|| ModalWideNavigationRail::new("rail", |_, _, _| {})));
 	sends_style(|cx| {

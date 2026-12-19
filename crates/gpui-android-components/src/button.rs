@@ -25,11 +25,12 @@ use gpui::android::{
 use gpui::prelude::*;
 use gpui::{
 	App, ClickEvent, Div, ElementId, Hsla, Interactivity, Pixels, ReadGlobal, Rgba, SharedString,
-	Stateful, StyleRefinement, Svg, Window, div, px, transparent_black,
+	Stateful, StyleRefinement, Window, div, px, transparent_black,
 };
 
+use crate::icon_slot::Icon;
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, MergedElement, interactive_box};
-use crate::{ButtonSize, ColorScheme, Theme, ToggleRole, TypeStyle, TypeStyleExt, state};
+use crate::{ButtonSize, ColorScheme, IconSlot, Theme, ToggleRole, TypeStyle, TypeStyleExt, state};
 
 pub(crate) const MIN_WIDTH: f32 = 58.;
 
@@ -77,7 +78,7 @@ pub struct Button {
 	kind: Kind,
 	size: ButtonSize,
 	label: SharedString,
-	icon: Option<Svg>,
+	icon: Option<Icon>,
 	on_click: Option<ClickHandler>,
 	disabled: bool,
 	content_color: Option<Hsla>,
@@ -208,8 +209,8 @@ impl Button {
 	}
 
 	/// Shows `icon` before the label, at the button's icon size and in the color of its content.
-	pub fn icon(mut self, icon: Svg) -> Self {
-		self.icon = Some(icon);
+	pub fn icon(mut self, icon: impl Into<IconSlot>) -> Self {
+		self.icon = Some(Icon::new(icon));
 		self
 	}
 
@@ -387,7 +388,7 @@ pub(crate) struct Drawn {
 	/// The button's container, with no padding at its sides and nothing in it.
 	pub(crate) container: Stateful<Div>,
 	/// The button's icon, at its size and in the color of its content.
-	pub(crate) icon: Option<Svg>,
+	pub(crate) icon: Option<Icon>,
 	pub(crate) label: SharedString,
 	/// The style that the app gives the button.
 	pub(crate) style: StyleRefinement,

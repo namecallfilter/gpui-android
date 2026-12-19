@@ -44,7 +44,7 @@ impl Tab {
 			Self::Queue => QUEUE_MUSIC,
 		};
 		if selected {
-			symbol.filled()
+			symbol.svg_filled()
 		} else {
 			symbol.svg()
 		}

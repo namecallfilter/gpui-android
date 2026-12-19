@@ -266,14 +266,13 @@ impl Render for Inbox {
 			.type_style(theme.typography.body_large)
 			.top_bar(bar)
 			.floating_action_button(
-				ExtendedFloatingActionButton::new("start-chat", "Start chat", EDIT.svg())
+				ExtendedFloatingActionButton::new("start-chat", "Start chat")
+					.icon(EDIT.svg())
 					.on_click(cx.listener(|inbox, _, _, cx| inbox.start_chat(cx))),
 			)
-			.snackbar_host(SnackbarHost::new(
-				"snackbars",
-				self.snackbars.clone(),
-				CLOSE.svg(),
-			))
+			.snackbar_host(
+				SnackbarHost::new("snackbars", self.snackbars.clone()).dismiss_icon(CLOSE.svg()),
+			)
 			.child(self.search_field(window, cx))
 			.child(
 				div()

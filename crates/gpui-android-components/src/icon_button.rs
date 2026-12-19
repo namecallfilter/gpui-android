@@ -24,11 +24,12 @@ use gpui::android::{
 use gpui::prelude::*;
 use gpui::{
 	App, ClickEvent, ElementId, Hsla, Interactivity, Pixels, ReadGlobal, SharedString,
-	StyleRefinement, Svg, Window, div, px, transparent_black,
+	StyleRefinement, Window, div, px, transparent_black,
 };
 
+use crate::icon_slot::Icon;
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, MergedElement, interactive_box};
-use crate::{ButtonSize, ColorScheme, Theme, state};
+use crate::{ButtonSize, ColorScheme, IconSlot, Theme, state};
 
 /// Upstream's `outlinedIconButtonVibrantBorder` uses 1 dp at every size, even though the large and
 /// extra-large tokens specify 2 dp and 3 dp.
@@ -65,7 +66,7 @@ pub struct IconButton {
 	size: ButtonSize,
 	width: IconButtonWidthOption,
 	label: SharedString,
-	icon: Svg,
+	icon: Icon,
 	on_click: Option<ClickHandler>,
 	disabled: bool,
 	content_color: Option<Hsla>,
@@ -111,12 +112,16 @@ enum Variant {
 
 impl IconButton {
 	/// A standard icon button, which shows `icon` and whose `label` accessibility services read.
-	pub fn standard(id: impl Into<ElementId>, label: impl Into<SharedString>, icon: Svg) -> Self {
+	pub fn standard(
+		id: impl Into<ElementId>, label: impl Into<SharedString>, icon: impl Into<IconSlot>,
+	) -> Self {
 		Self::new(id, Variant::Standard, label, icon)
 	}
 
 	/// A filled icon button, which shows `icon` and whose `label` accessibility services read.
-	pub fn filled(id: impl Into<ElementId>, label: impl Into<SharedString>, icon: Svg) -> Self {
+	pub fn filled(
+		id: impl Into<ElementId>, label: impl Into<SharedString>, icon: impl Into<IconSlot>,
+	) -> Self {
 		Self::new(id, Variant::Filled, label, icon)
 	}
 
@@ -127,7 +132,9 @@ impl IconButton {
 	/// ground between the default [`IconButton::filled`] and [`IconButton::outlined`]. They can be
 	/// used in contexts where the lower-priority icon button requires slightly more emphasis than an
 	/// outline would give.
-	pub fn tonal(id: impl Into<ElementId>, label: impl Into<SharedString>, icon: Svg) -> Self {
+	pub fn tonal(
+		id: impl Into<ElementId>, label: impl Into<SharedString>, icon: impl Into<IconSlot>,
+	) -> Self {
 		Self::new(id, Variant::Tonal, label, icon)
 	}
 
@@ -135,12 +142,15 @@ impl IconButton {
 	///
 	/// Use this "contained" icon button when the component requires more visual separation from
 	/// the background.
-	pub fn outlined(id: impl Into<ElementId>, label: impl Into<SharedString>, icon: Svg) -> Self {
+	pub fn outlined(
+		id: impl Into<ElementId>, label: impl Into<SharedString>, icon: impl Into<IconSlot>,
+	) -> Self {
 		Self::new(id, Variant::Outlined, label, icon)
 	}
 
 	fn new(
-		id: impl Into<ElementId>, variant: Variant, label: impl Into<SharedString>, icon: Svg,
+		id: impl Into<ElementId>, variant: Variant, label: impl Into<SharedString>,
+		icon: impl Into<IconSlot>,
 	) -> Self {
 		Self {
 			id: id.into(),
@@ -148,7 +158,7 @@ impl IconButton {
 			size: ButtonSize::default(),
 			width: IconButtonWidthOption::default(),
 			label: label.into(),
-			icon,
+			icon: Icon::new(icon),
 			on_click: None,
 			disabled: false,
 			content_color: None,

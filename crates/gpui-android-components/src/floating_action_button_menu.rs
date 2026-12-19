@@ -25,12 +25,13 @@ use gpui::android::{
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, ClickEvent, Div, ElementId, Entity, Hsla, Interactivity, ReadGlobal,
-	SharedString, Stateful, StyleRefinement, Svg, Task, Window, div, px, relative,
+	SharedString, Stateful, StyleRefinement, Task, Window, div, px, relative,
 };
 
+use crate::icon_slot::Icon;
 use crate::interactive::{ChangeHandler, MergedElement};
 use crate::motion::lerped;
-use crate::{Theme, TypeStyle, TypeStyleExt, state};
+use crate::{IconSlot, Theme, TypeStyle, TypeStyleExt, state};
 
 const MENU_PADDING_HORIZONTAL: f32 = 16.;
 const BUTTON_PADDING_BOTTOM: f32 = 16.;
@@ -260,7 +261,7 @@ struct ItemLook {
 pub struct FloatingActionButtonMenuItem {
 	id: ElementId,
 	text: SharedString,
-	icon: Svg,
+	icon: Icon,
 	on_click: Option<ClickHandler>,
 }
 
@@ -279,11 +280,13 @@ impl FloatingActionButtonMenuItem {
 	/// An item with `text`, the label displayed inside it, and `icon`, which the item sizes and
 	/// colors. Its `id` tells it apart from the menu's other items, which keeps its views as items
 	/// are added or removed around it.
-	pub fn new(id: impl Into<ElementId>, text: impl Into<SharedString>, icon: Svg) -> Self {
+	pub fn new(
+		id: impl Into<ElementId>, text: impl Into<SharedString>, icon: impl Into<IconSlot>,
+	) -> Self {
 		Self {
 			id: id.into(),
 			text: text.into(),
-			icon,
+			icon: Icon::new(icon),
 			on_click: None,
 		}
 	}
@@ -404,8 +407,8 @@ pub struct ToggleFloatingActionButton {
 	size: ToggleSize,
 	label: SharedString,
 	checked: bool,
-	icon: Svg,
-	checked_icon: Svg,
+	icon: Icon,
+	checked_icon: Icon,
 	on_change: Option<ChangeHandler>,
 	style: StyleRefinement,
 	interactivity: Interactivity,
@@ -426,39 +429,39 @@ impl ToggleFloatingActionButton {
 	/// A toggleable FAB 56 dp square, checked if `checked` is, which accessibility services read
 	/// as `label`, and which shows `icon` while it is not checked and `checked_icon` while it is.
 	pub fn new(
-		id: impl Into<ElementId>, label: impl Into<SharedString>, checked: bool, icon: Svg,
-		checked_icon: Svg,
+		id: impl Into<ElementId>, label: impl Into<SharedString>, checked: bool,
+		icon: impl Into<IconSlot>, checked_icon: impl Into<IconSlot>,
 	) -> Self {
 		Self::sized(id, ToggleSize::Baseline, label, checked, icon, checked_icon)
 	}
 
 	/// A toggleable FAB as [`new`](Self::new) makes, 80 dp square while it is not checked.
 	pub fn medium(
-		id: impl Into<ElementId>, label: impl Into<SharedString>, checked: bool, icon: Svg,
-		checked_icon: Svg,
+		id: impl Into<ElementId>, label: impl Into<SharedString>, checked: bool,
+		icon: impl Into<IconSlot>, checked_icon: impl Into<IconSlot>,
 	) -> Self {
 		Self::sized(id, ToggleSize::Medium, label, checked, icon, checked_icon)
 	}
 
 	/// A toggleable FAB as [`new`](Self::new) makes, 96 dp square while it is not checked.
 	pub fn large(
-		id: impl Into<ElementId>, label: impl Into<SharedString>, checked: bool, icon: Svg,
-		checked_icon: Svg,
+		id: impl Into<ElementId>, label: impl Into<SharedString>, checked: bool,
+		icon: impl Into<IconSlot>, checked_icon: impl Into<IconSlot>,
 	) -> Self {
 		Self::sized(id, ToggleSize::Large, label, checked, icon, checked_icon)
 	}
 
 	fn sized(
 		id: impl Into<ElementId>, size: ToggleSize, label: impl Into<SharedString>, checked: bool,
-		icon: Svg, checked_icon: Svg,
+		icon: impl Into<IconSlot>, checked_icon: impl Into<IconSlot>,
 	) -> Self {
 		Self {
 			id: id.into(),
 			size,
 			label: label.into(),
 			checked,
-			icon,
-			checked_icon,
+			icon: Icon::new(icon),
+			checked_icon: Icon::new(checked_icon),
 			on_change: None,
 			style: StyleRefinement::default(),
 			interactivity: Interactivity::default(),
@@ -501,7 +504,7 @@ impl RenderOnce for ToggleFloatingActionButton {
 		let corner = |corner| Bound::corner_radius(corner, lerped(radius, CHECKED_CORNER_RADIUS));
 		let icon_size = lerped(self.size.icon(), CHECKED_ICON_SIZE);
 		let swapped = ICON_SWAP.next_up();
-		let icon = |mut icon: Svg, opacity: [(f32, f32); 2]| {
+		let icon = |mut icon: Icon, opacity: [(f32, f32); 2]| {
 			// Upstream's `animateIcon` tints the icon over any color of its own.
 			icon.text_style().color = None;
 			icon.absolute()

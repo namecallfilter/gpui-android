@@ -21,10 +21,11 @@ use std::fmt;
 use gpui::android::{AccessibleElement, FrameElement, FrameHandle, RippleElement, Role, WindowExt};
 use gpui::prelude::*;
 use gpui::{
-	App, ClickEvent, Div, ElementId, Hsla, ReadGlobal, SharedString, Stateful, Svg, Window, div, px,
+	App, ClickEvent, Div, ElementId, Hsla, ReadGlobal, SharedString, Stateful, Window, div, px,
 };
 
-use crate::{Theme, TypeStyleExt, state};
+use crate::icon_slot::Icon;
+use crate::{IconSlot, Theme, TypeStyleExt, state};
 
 const SMALL_TAB_HEIGHT: f32 = 48.;
 const LARGE_TAB_HEIGHT: f32 = 72.;
@@ -57,7 +58,7 @@ const BASELINE_ABOVE_LINE_BOTTOM: f32 = 5.2;
 pub struct Tab {
 	id: ElementId,
 	text: SharedString,
-	icon: Option<Svg>,
+	icon: Option<Icon>,
 	layout: Layout,
 	on_click: Option<ClickHandler>,
 	disabled: bool,
@@ -92,13 +93,13 @@ impl Tab {
 
 	/// A tab that shows `icon` and then `text` in a row, 48 dp tall.
 	pub fn leading_icon(
-		id: impl Into<ElementId>, text: impl Into<SharedString>, icon: Svg,
+		id: impl Into<ElementId>, text: impl Into<SharedString>, icon: impl Into<IconSlot>,
 	) -> Self {
-		Self::with_layout(id, text, Some(icon), Layout::Leading)
+		Self::with_layout(id, text, Some(Icon::new(icon)), Layout::Leading)
 	}
 
 	fn with_layout(
-		id: impl Into<ElementId>, text: impl Into<SharedString>, icon: Option<Svg>, layout: Layout,
+		id: impl Into<ElementId>, text: impl Into<SharedString>, icon: Option<Icon>, layout: Layout,
 	) -> Self {
 		Self {
 			id: id.into(),
@@ -115,8 +116,8 @@ impl Tab {
 	/// Shows `icon`, 24 dp square and in the color of the tab's content: above the text of a tab
 	/// made with [`Tab::new`], which makes it 72 dp tall, and in place of the icon of one made with
 	/// [`Tab::leading_icon`].
-	pub fn icon(mut self, icon: Svg) -> Self {
-		self.icon = Some(icon);
+	pub fn icon(mut self, icon: impl Into<IconSlot>) -> Self {
+		self.icon = Some(Icon::new(icon));
 		self
 	}
 

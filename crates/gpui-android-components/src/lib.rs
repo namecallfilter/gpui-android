@@ -10,7 +10,8 @@
 //!   that shows text takes it there, and one that shows none takes the label that accessibility
 //!   services read. A component with no state, no input and no role or label of its own for
 //!   accessibility services takes no id, as a divider or a badge does.
-//! - `icon` takes a [`gpui::Svg`], which the component gives its size and color. A slot that
+//! - `icon` takes an [`IconSlot`]: a [`gpui::Svg`], which the component gives its size and color,
+//!   or any element in a box of that size and color, from [`IconSlot::custom`]. A slot that
 //!   Material fills with any content takes an `impl IntoElement`, as [`TextField::leading_icon`]
 //!   and [`TextField::trailing_icon`] do, whose element the app sizes and colors. A component that
 //!   lays out any number of elements, as a card does in a column, takes them as its children
@@ -163,6 +164,7 @@ mod expansion;
 mod floating_action_button;
 mod floating_action_button_menu;
 mod icon_button;
+mod icon_slot;
 mod interactive;
 mod laid_out_width;
 mod linear_progress_indicator;
@@ -233,6 +235,7 @@ pub use floating_action_button_menu::{
 #[cfg(feature = "material-symbols")]
 pub use gpui_android_material_symbols as material_symbols;
 pub use icon_button::{IconButton, IconButtonWidthOption};
+pub use icon_slot::IconSlot;
 pub use linear_progress_indicator::LinearProgressIndicator;
 pub use linear_wavy_progress_indicator::LinearWavyProgressIndicator;
 pub use list_detail_pane_scaffold::ListDetailPaneScaffold;
