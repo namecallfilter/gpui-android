@@ -781,6 +781,8 @@ class GpuiView private constructor(
 			// Defer handoff until sibling views detaching in the same pass finish detaching.
 			mainThread.post(::handOff)
 		}
+		// A view that another took the window from can still have added its callback since.
+		backCallback.release()
 		super.onDetachedFromWindow()
 	}
 

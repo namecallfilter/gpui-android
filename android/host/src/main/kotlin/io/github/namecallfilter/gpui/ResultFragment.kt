@@ -3,6 +3,7 @@ package io.github.namecallfilter.gpui
 import android.app.Activity
 import android.app.Fragment
 import android.content.Intent
+import android.content.IntentSender
 import android.os.Bundle
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -39,7 +40,12 @@ internal class ResultFragment : Fragment() {
 			StartIntentSenderForResult.ACTION_INTENT_SENDER_REQUEST -> {
 				val extra = StartIntentSenderForResult.EXTRA_INTENT_SENDER_REQUEST
 				val request = IntentCompat.getParcelableExtra(intent, extra, IntentSenderRequest::class.java)!!
-				startIntentSenderForResult(request.intentSender, 0, request.fillInIntent, request.flagsMask, request.flagsValues, 0, null)
+				try {
+					startIntentSenderForResult(request.intentSender, 0, request.fillInIntent, request.flagsMask, request.flagsValues, 0, null)
+				} catch (e: IntentSender.SendIntentException) {
+					val data = Intent(intent.action).putExtra(StartIntentSenderForResult.EXTRA_SEND_INTENT_EXCEPTION, e)
+					complete(ActivityResult(Activity.RESULT_CANCELED, data))
+				}
 			}
 			else -> startActivityForResult(intent, 0)
 		}

@@ -138,7 +138,8 @@ object GpuiHost {
 	 * @throws NoActivityException if no Activity shows the app, or it finishes before the result.
 	 * @throws android.content.ActivityNotFoundException if no Activity handles the contract's intent.
 	 */
-	suspend fun <I, O> launchForResult(contract: ActivityResultContract<I, O>, input: I): O = ResultFragment.await(contract, input)
+	suspend fun <I, O> launchForResult(contract: ActivityResultContract<I, O>, input: I): O =
+		withContext(Dispatchers.Main.immediate) { ResultFragment.await(contract, input) }
 
 	// The host's own methods and streams leave in place what the app registered under their names first.
 	internal fun registerBuiltInMethod(name: String, method: suspend (JSONObject) -> Any?) {
