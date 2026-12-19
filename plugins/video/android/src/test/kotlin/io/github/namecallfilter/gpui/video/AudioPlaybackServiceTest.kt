@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui.video
 
 import android.app.Notification
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
@@ -12,6 +13,7 @@ import android.os.Looper
 import android.util.Base64
 import androidx.media3.common.Player
 import androidx.media3.common.util.Util
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSessionService
 import java.io.ByteArrayOutputStream
 import org.json.JSONObject
@@ -63,6 +65,44 @@ class AudioPlaybackServiceTest {
 			stream.closePlayer()
 			stream.until { service.sessions.isEmpty() && shadowOf(service).isForegroundStopped }
 			assertEquals(component, shadowOf(context).nextStoppedService?.component)
+		}
+	}
+
+	@Test
+	fun theServiceShowsItsMediaNotificationWithTheAppsProvider() {
+		AudioPlaybackService.mediaNotificationProvider = {
+			DefaultMediaNotificationProvider.Builder(it).setChannelId("episodes").setNotificationId(7).build()
+		}
+		try {
+			val service = startService()
+			Stream().use { stream ->
+				stream.open(playing = true, background = metadata("Episode 1", "The Podcast"))
+				stream.until { shadowOf(service).lastForegroundNotification != null }
+
+				assertEquals(7, shadowOf(service).lastForegroundNotificationId)
+				assertEquals("episodes", shadowOf(service).lastForegroundNotification.channelId)
+			}
+		} finally {
+			AudioPlaybackService.mediaNotificationProvider = null
+		}
+	}
+
+	@Test
+	fun theAppSetsUpEachMediaSessionAndThePluginKeepsItsId() {
+		val activity = PendingIntent.getActivity(context, 1, Intent("episodes"), PendingIntent.FLAG_IMMUTABLE)
+		AudioPlaybackService.customizeSession = { it.setSessionActivity(activity).setId("the app's") }
+		try {
+			val service = startService()
+			Stream().use { stream ->
+				stream.open(playing = true, background = metadata("Episode 1", "The Podcast"))
+				stream.until { service.sessions.isNotEmpty() }
+
+				val session = service.sessions.single()
+				assertSame(activity, session.sessionActivity)
+				assertEquals("io.github.namecallfilter.gpui.video.session.player.1", session.id)
+			}
+		} finally {
+			AudioPlaybackService.customizeSession = null
 		}
 	}
 

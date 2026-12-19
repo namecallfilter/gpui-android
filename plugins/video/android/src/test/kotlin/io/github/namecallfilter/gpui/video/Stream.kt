@@ -62,6 +62,7 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 	internal val plugin = VideoPlugin()
 	private val scope = CoroutineScope(Dispatchers.Main)
 	private val playerBuilder = VideoPlugin.playerBuilder
+	private val mediaItemBuilder = VideoPlugin.mediaItemBuilder
 
 	/** Each file that the player loaded, and from where in it. */
 	val loaded = ArrayList<Pair<String, Long>>()
@@ -86,11 +87,13 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 		schemes: List<String> = emptyList(),
 		audio: JSONObject = audio(focus = true, pauseWhenNoisy = true),
 		background: JSONObject? = null,
+		media: JSONObject.() -> Unit = {},
 		inTheSameTurn: () -> Unit = {},
 	) = apply {
 		configureFactories()
 		latestPlayer = null
-		playback = collect { plugin.openPlayer(RuntimeEnvironment.getApplication(), openArguments(1, playing, schemes, audio, background)) }
+		val arguments = openArguments(1, playing, schemes, audio, background).apply(media)
+		playback = collect { plugin.openPlayer(RuntimeEnvironment.getApplication(), arguments) }
 		Handler(Looper.getMainLooper()).post(inTheSameTurn)
 		until { latestPlayer != null }
 		player = checkNotNull(latestPlayer)
@@ -116,7 +119,7 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 	}
 
 	private fun configureFactories() {
-		VideoPlugin.playerBuilder = { context ->
+		VideoPlugin.playerBuilder = { context, _ ->
 			val clock = FakeClock(/* isAutoAdvancing= */ true)
 			val analytics = object : DefaultAnalyticsCollector(clock) {
 				override fun setPlayer(player: Player, looper: Looper) {
@@ -212,6 +215,8 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 	override fun close() {
 		VideoPlugin.playerBuilder = playerBuilder
 		VideoPlugin.dataSourceFactory = null
+		VideoPlugin.mediaItemBuilder = mediaItemBuilder
+		VideoPlugin.onCreatePlayer = null
 		scope.cancel()
 		until { follows.all(Job::isCompleted) }
 	}

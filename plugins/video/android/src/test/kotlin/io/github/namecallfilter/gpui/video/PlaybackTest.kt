@@ -82,8 +82,12 @@ class PlaybackTest {
 	}
 
 	@Test
-	fun theMediaThatADataSourceFactoryIsMadeForRedactsItsUriInALog() {
-		assertEquals("MediaContext(playerId=7, uri=[redacted])", MediaContext(7, URI).toString())
+	fun theMediaThatTheAppsHooksAreToldOfRedactsItsUriAndExtrasInALog() {
+		assertEquals("MediaContext(playerId=7, uri=[redacted], tag=null, extras=null)", MediaContext(7, URI).toString())
+		assertEquals(
+			"MediaContext(playerId=7, uri=[redacted], tag=episode, extras=[redacted])",
+			MediaContext(7, URI, "episode", JSONObject().put("token", "super-secret-value")).toString(),
+		)
 	}
 
 	@Test
@@ -116,8 +120,12 @@ class PlaybackTest {
 	@Test
 	fun aPlayerLoadsHlsWithWhatTheAppMakesForItAndTellsWhyItStoppedWithoutTheUri() {
 		val made = ArrayList<MediaContext>()
+		val built = ArrayList<MediaContext>()
 		val playerBuilder = VideoPlugin.playerBuilder
-		VideoPlugin.playerBuilder = { ExoPlayer.Builder(it).setClock(FakeClock(/* isAutoAdvancing= */ true)) }
+		VideoPlugin.playerBuilder = { context, media ->
+			built += media
+			ExoPlayer.Builder(context).setClock(FakeClock(/* isAutoAdvancing= */ true))
+		}
 		VideoPlugin.dataSourceFactory = { media ->
 			made += media
 			DataSource.Factory { Missing }
@@ -131,6 +139,7 @@ class PlaybackTest {
 			runMainLooperUntil { told.lastOrNull()?.has("error") == true }
 
 			assertEquals(listOf(7L to URI), made.map { it.playerId to it.uri })
+			assertEquals(made, built)
 			val error = told.last().getJSONObject("error")
 			assertEquals("idle", told.last().getString("state"))
 			assertEquals(PlaybackException.ERROR_CODE_IO_UNSPECIFIED, error.getInt("code"))
