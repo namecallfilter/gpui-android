@@ -112,7 +112,7 @@ class AudioPlaybackService : MediaSessionService() {
 			// Releasing the session takes it out of the service.
 			session.release()
 			// Detach from any wrapped ExoPlayer so no listener outlives the session.
-			statePlayer.detach()
+			statePlayer.close()
 			// Media3 leaves the service started once it ran in the foreground.
 			if (openSessions.isEmpty()) context.stopService(Intent(context, AudioPlaybackService::class.java))
 		}
@@ -153,10 +153,34 @@ class AudioPlaybackService : MediaSessionService() {
 
 @OptIn(UnstableApi::class)
 private class StandbyPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
-	override fun getState(): State = State.Builder()
-		.setAvailableCommands(Player.Commands.Builder().add(Player.COMMAND_GET_METADATA).build())
-		.setPlaybackState(Player.STATE_IDLE)
-		.build()
+	private var handoff = false
+
+	fun setHandoff(active: Boolean) {
+		if (handoff == active) return
+		handoff = active
+		invalidateState()
+	}
+
+	override fun getState(): State {
+		if (!handoff) {
+			return State.Builder()
+				.setAvailableCommands(Player.Commands.Builder().add(Player.COMMAND_GET_METADATA).build())
+				.setPlaybackState(Player.STATE_IDLE)
+				.build()
+		}
+		val commands = Player.Commands.Builder()
+			.add(Player.COMMAND_GET_METADATA)
+			.add(Player.COMMAND_GET_CURRENT_MEDIA_ITEM)
+			.add(Player.COMMAND_GET_TIMELINE)
+			.build()
+		return State.Builder()
+			.setAvailableCommands(commands)
+			.setPlaybackState(Player.STATE_BUFFERING)
+			.setPlayWhenReady(true, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+			.setPlaylist(listOf(MediaItemData.Builder("handoff").build()))
+			.setCurrentMediaItemIndex(0)
+			.build()
+	}
 }
 
 @OptIn(UnstableApi::class)
@@ -180,9 +204,25 @@ private class SessionStatePlayer(
 	val activePlayer: Player?
 		get() = player.takeIf { it !== standby }
 
-	fun attach(newPlayer: Player) = setPlayer(newPlayer)
+	fun attach(newPlayer: Player) {
+		setPlayer(newPlayer)
+		standby.setHandoff(false)
+	}
 
-	fun detach() = setPlayer(standby)
+	// Preserve engaged buffering state across a detach while playback was active so Media3 keeps
+	// the foreground service and notification alive across Android 12+ player swaps.
+	fun detach() {
+		val wasEngaged = activePlayer?.let {
+			it.playWhenReady && (it.playbackState == Player.STATE_BUFFERING || it.playbackState == Player.STATE_READY)
+		} == true
+		standby.setHandoff(wasEngaged)
+		setPlayer(standby)
+	}
+
+	fun close() {
+		standby.setHandoff(false)
+		setPlayer(standby)
+	}
 
 	fun updateMetadata(newMetadata: MediaMetadata) {
 		metadata = newMetadata
@@ -218,14 +258,14 @@ private class SessionStatePlayer(
 		if (hasNext) {
 			add(Player.COMMAND_SEEK_TO_NEXT)
 			add(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
-		} else {
+		} else if (interceptCommands) {
 			remove(Player.COMMAND_SEEK_TO_NEXT)
 			remove(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
 		}
 		if (hasPrevious) {
 			add(Player.COMMAND_SEEK_TO_PREVIOUS)
 			add(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
-		} else {
+		} else if (interceptCommands) {
 			remove(Player.COMMAND_SEEK_TO_PREVIOUS)
 			remove(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
 		}
@@ -242,9 +282,17 @@ private class CommandInterceptingPlayer(
 	val activePlayer: Player?
 		get() = statePlayer.activePlayer
 
-	override fun hasNextMediaItem(): Boolean = statePlayer.hasNext
+	override fun hasNextMediaItem(): Boolean = when {
+		statePlayer.hasNext -> true
+		interceptCommands -> false
+		else -> super.hasNextMediaItem()
+	}
 
-	override fun hasPreviousMediaItem(): Boolean = statePlayer.hasPrevious
+	override fun hasPreviousMediaItem(): Boolean = when {
+		statePlayer.hasPrevious -> true
+		interceptCommands -> false
+		else -> super.hasPreviousMediaItem()
+	}
 
 	override fun play() {
 		if (interceptCommands) {
@@ -323,19 +371,35 @@ private class CommandInterceptingPlayer(
 	}
 
 	override fun seekToNext() {
-		if (statePlayer.hasNext) emit("skip_to_next")
+		if (statePlayer.hasNext) {
+			emit("skip_to_next")
+		} else if (!interceptCommands && !statePlayer.isStandby) {
+			super.seekToNext()
+		}
 	}
 
 	override fun seekToNextMediaItem() {
-		if (statePlayer.hasNext) emit("skip_to_next")
+		if (statePlayer.hasNext) {
+			emit("skip_to_next")
+		} else if (!interceptCommands && !statePlayer.isStandby) {
+			super.seekToNextMediaItem()
+		}
 	}
 
 	override fun seekToPrevious() {
-		if (statePlayer.hasPrevious) emit("skip_to_previous")
+		if (statePlayer.hasPrevious) {
+			emit("skip_to_previous")
+		} else if (!interceptCommands && !statePlayer.isStandby) {
+			super.seekToPrevious()
+		}
 	}
 
 	override fun seekToPreviousMediaItem() {
-		if (statePlayer.hasPrevious) emit("skip_to_previous")
+		if (statePlayer.hasPrevious) {
+			emit("skip_to_previous")
+		} else if (!interceptCommands && !statePlayer.isStandby) {
+			super.seekToPreviousMediaItem()
+		}
 	}
 
 	private fun emit(name: String) = onCommand(JSONObject().put("command", name))

@@ -7,6 +7,8 @@ import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.util.Base64
 import androidx.media3.common.Player
 import androidx.media3.common.util.Util
@@ -48,6 +50,15 @@ class AudioPlaybackServiceTest {
 			val notification = shadowOf(service).lastForegroundNotification
 			assertEquals("Episode 1", notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
 			assertEquals("The Podcast", notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+
+			// Default direct-to-ExoPlayer controls (such as restart via previous) remain intact.
+			val sessionPlayer = service.sessions.single().player
+			stream.until { stream.player.playbackState == Player.STATE_READY }
+			assertTrue(sessionPlayer.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS))
+			stream.player.seekTo(4_000L)
+			stream.until { stream.player.currentPosition >= 4_000L }
+			sessionPlayer.seekToPrevious()
+			stream.until { stream.player.currentPosition < 1_000L }
 
 			stream.closePlayer()
 			stream.until { service.sessions.isEmpty() && shadowOf(service).isForegroundStopped }
@@ -146,6 +157,15 @@ class AudioPlaybackServiceTest {
 			)
 			assertEquals(5_000L, commands[2].getLong("position_millis"))
 
+			// Disabling navigation in intercept mode removes both skip commands.
+			stream.plugin.setSessionNavigation(
+				JSONObject()
+					.put("session", 1)
+					.put("navigation", JSONObject().put("has_next", false).put("has_previous", false)),
+			)
+			assertFalse(sessionPlayer.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT))
+			assertFalse(sessionPlayer.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS))
+
 			// Detaching to standby keeps intercepting commands until a new player is attached.
 			stream.plugin.setSessionPlayer(JSONObject().put("session", 1).put("player", JSONObject.NULL))
 			Util.handlePlayButtonAction(sessionPlayer)
@@ -178,12 +198,15 @@ class AudioPlaybackServiceTest {
 			val sessionPlayer = service.sessions.single().player
 
 			assertTrue(sessionPlayer.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT))
-			assertFalse(sessionPlayer.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS))
+			// Direct mode leaves ExoPlayer's own previous command (restart track) intact when has_previous is false.
+			assertTrue(sessionPlayer.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS))
 
 			sessionPlayer.play()
 			stream.until { stream.player.playWhenReady }
-			sessionPlayer.seekTo(2_000L)
-			stream.until { stream.player.currentPosition >= 2_000L }
+			sessionPlayer.seekTo(4_000L)
+			stream.until { stream.player.currentPosition >= 4_000L }
+			sessionPlayer.seekToPrevious()
+			stream.until { stream.player.currentPosition < 1_000L }
 			assertTrue(commands.isEmpty())
 
 			sessionPlayer.seekToNext()
@@ -244,18 +267,27 @@ class AudioPlaybackServiceTest {
 			assertFalse(shadowOf(service).isForegroundStopped)
 			assertNull(shadowOf(context).nextStoppedService)
 
-			// Standby handoff: close player 2 before player 3 exists, keeping the session alive.
+			// Standby handoff: close player 2 before player 3 exists, keeping the session and foreground service alive.
+			stream.until { player2.playbackState == Player.STATE_READY && player2.playWhenReady }
 			player2Job.cancel()
 			stream.until { player2.isReleased }
+			service.triggerNotificationUpdate()
+			var flushed = false
+			Handler(Looper.getMainLooper()).post { flushed = true }
+			stream.until { flushed }
 			assertEquals(1, service.sessions.size)
 			assertSame(originalSession, service.sessions.single())
 			assertNull(AudioPlaybackService.activePlayerOf(originalSession.player))
+			assertTrue(service.isPlaybackOngoing)
+			assertFalse(shadowOf(service).isForegroundStopped)
+			assertNotNull(shadowOf(service).lastForegroundNotification)
 			assertNull(shadowOf(context).nextStoppedService)
 
 			val (player3, _) = stream.openAdditional(playerId = 3, playing = true)
 			stream.plugin.setSessionPlayer(JSONObject().put("session", 1).put("player", 3))
 			assertSame(originalSession, service.sessions.single())
 			assertSame(player3, AudioPlaybackService.activePlayerOf(originalSession.player))
+			assertFalse(shadowOf(service).isForegroundStopped)
 
 			sessionJob.cancel()
 			stream.until { service.sessions.isEmpty() && shadowOf(service).isForegroundStopped }
