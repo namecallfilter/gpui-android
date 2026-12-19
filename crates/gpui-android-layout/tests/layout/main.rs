@@ -659,11 +659,12 @@ fn a_batch_that_would_break_the_tree_is_refused() {
 
 #[test]
 fn a_batch_that_names_a_node_that_does_not_exist_is_refused() {
-	let writes: [Write; 8] = [
+	let writes: [Write; 9] = [
 		|writer| writer.set_root(NodeId(3)),
 		|writer| writer.focus(NodeId(3)),
 		|writer| writer.blur(NodeId(3)),
 		|writer| writer.finish_activity(NodeId(3)),
+		|writer| writer.attach_again(NodeId(3)),
 		|writer| writer.request_frame(NodeId(3)),
 		|writer| writer.set_system_bar_icons(NodeId(3), None, None),
 		|writer| writer.set_props(NodeId(3), [PropChange::Reset(PropId::Width)]),

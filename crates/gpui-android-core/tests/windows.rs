@@ -1,7 +1,9 @@
 //! An app has several windows open at once, each shown by a host of its own.
 
+use std::any::TypeId;
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::time::Duration;
 
 use gpui::android::{
 	AccessibleElement as _, AttachmentId, BatchSeq, ClickSource, Environment, HostEvent,
@@ -9,8 +11,8 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Entity, FocusHandle, KeyBinding, SharedString, Window, WindowOptions, actions, div, px,
-	size,
+	AnyWindowHandle, App, Entity, EventEmitter, FocusHandle, KeyBinding, SharedString, Window,
+	WindowHandle, WindowOptions, actions, div, px, size,
 };
 use gpui_android_wire::Batch;
 
@@ -18,6 +20,8 @@ actions!(windows, [Save, Close]);
 
 const LEFT: AttachmentId = AttachmentId(1);
 const RIGHT: AttachmentId = AttachmentId(2);
+/// The host that shows the right window once its first has attached again.
+const AGAIN: AttachmentId = AttachmentId(3);
 
 /// The pane of either window: both hosts number their nodes alike.
 const PANE: NodeId = NodeId(0);
@@ -65,20 +69,24 @@ impl Render for Pane {
 fn open(
 	app: &mut TestApp, name: Option<&'static str>, pane: &'static str, count: Entity<u32>,
 	log: &Log,
-) {
+) -> WindowHandle<Pane> {
+	app.update(|cx| open_in(cx, name, pane, count, log))
+}
+
+fn open_in(
+	cx: &mut App, name: Option<&'static str>, pane: &'static str, count: Entity<u32>, log: &Log,
+) -> WindowHandle<Pane> {
 	let log = Rc::clone(log);
-	app.update(|cx| {
-		cx.open_window(options(name), |_, cx| {
-			let handle = cx.focus_handle();
-			cx.new(|_| Pane {
-				name: pane,
-				count,
-				handle,
-				log,
-			})
+	cx.open_window(options(name), |_, cx| {
+		let handle = cx.focus_handle();
+		cx.new(|_| Pane {
+			name: pane,
+			count,
+			handle,
+			log,
 		})
-		.expect("no window has that name yet");
-	});
+	})
+	.expect("no window has that name yet")
 }
 
 /// An app with a window that has no name and one called `right`, each shown by its host. The batches
@@ -117,6 +125,35 @@ impl Windows {
 
 	fn sent(&mut self) -> Vec<(AttachmentId, u32, Vec<String>)> {
 		sent(&mut self.app)
+	}
+
+	/// The handles of both windows, the left one first.
+	fn handles(&mut self) -> [WindowHandle<Pane>; 2] {
+		let handles = self.app.update(|cx| cx.windows());
+		let panes = handles
+			.iter()
+			.map(|handle| handle.downcast().expect("each window shows a pane"));
+		let panes: Vec<_> = panes.collect();
+		panes.try_into().expect("both windows are open")
+	}
+
+	/// Removes the right window.
+	fn remove_right(&mut self, right: WindowHandle<Pane>) {
+		self.app
+			.update(|cx| right.update(cx, |_, window, _| window.remove_window()))
+			.expect("the window is open");
+	}
+
+	/// Opens the right window again, with a pane called `again`.
+	fn open_right_again(&mut self) -> WindowHandle<Pane> {
+		let count = self.right.clone();
+		open(&mut self.app, Some("right"), "again", count, &self.log)
+	}
+
+	/// Has the right window's host attach again, as `AttachAgain` tells it.
+	fn attach_right_again(&mut self) {
+		self.app.send(HostEvent::Detached { attachment: RIGHT });
+		self.app.send(attached(AGAIN, Some("right")));
 	}
 }
 
@@ -167,6 +204,24 @@ fn sent(app: &mut TestApp) -> Vec<(AttachmentId, u32, Vec<String>)> {
 
 fn text(attachment: AttachmentId, seq: u32, text: &str) -> (AttachmentId, u32, Vec<String>) {
 	(attachment, seq, vec![text.to_owned()])
+}
+
+/// Which host each batch submitted since the last call is for, its number, and its ops.
+fn ops(app: &mut TestApp) -> Vec<(AttachmentId, u32, Vec<String>)> {
+	let batches = app.take_batches();
+	let batches = batches.iter().map(|bytes| {
+		let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+		let header = batch.header();
+		let ops = batch.ops().map(|op| format!("{op:?}"));
+		(header.attachment, header.seq.0, ops.collect())
+	});
+	batches.collect()
+}
+
+/// The batch that has the host of `attachment` drop the pane's tree and attach again.
+fn attach_again(attachment: AttachmentId, seq: u32) -> (AttachmentId, u32, Vec<String>) {
+	let op = format!("AttachAgain {{ node: {PANE:?} }}");
+	(attachment, seq, vec![op])
 }
 
 #[test]
@@ -581,4 +636,243 @@ fn the_system_bars_are_hidden_while_a_window_on_screen_is_fullscreen() {
 		Some(true),
 		"the window is still fullscreen"
 	);
+}
+
+#[test]
+fn a_handle_updates_the_view_that_its_window_shows() {
+	let mut windows = Windows::open();
+	let [left, right] = windows.handles();
+	let shown = windows.app.update(|cx| {
+		right.update(cx, |pane, window, cx| {
+			raise(&pane.count, cx);
+			(pane.name, window.viewport_size().width)
+		})
+	});
+	assert_eq!(shown.ok(), Some(("right", px(0.))));
+	assert_eq!(windows.sent(), [text(RIGHT, 2, "right 1 0px")]);
+
+	let left = AnyWindowHandle::from(left);
+	let root = windows
+		.app
+		.update(|cx| left.update(cx, |root, _, _| root.entity_type()));
+	assert_eq!(root.ok(), Some(TypeId::of::<Pane>()));
+	assert_eq!(left.downcast::<u32>(), None);
+	let inside = windows
+		.app
+		.update(|cx| left.update(cx, |_, _, cx| left.update(cx, |_, _, _| ()).is_err()));
+	assert_eq!(
+		inside.ok(),
+		Some(true),
+		"a window cannot be updated from inside its own update"
+	);
+}
+
+#[test]
+fn the_active_window_is_the_one_whose_android_window_has_input_focus() {
+	let mut windows = Windows::open();
+	let [left, right] = windows.handles().map(AnyWindowHandle::from);
+	let active = |app: &mut TestApp| app.update(|cx| cx.active_window());
+	assert_eq!(active(&mut windows.app), Some(left), "none has focus");
+
+	windows.app.use_host(RIGHT);
+	windows.app.window_active(true);
+	assert_eq!(active(&mut windows.app), Some(right));
+	let inside = windows
+		.app
+		.update(|cx| left.update(cx, |_, _, cx| cx.active_window()));
+	assert_eq!(
+		inside.ok(),
+		Some(Some(right)),
+		"another window can be updated meanwhile"
+	);
+	let inside = windows
+		.app
+		.update(|cx| right.update(cx, |_, _, cx| cx.active_window()));
+	assert_eq!(
+		inside.ok(),
+		Some(Some(right)),
+		"so can the active window itself"
+	);
+}
+
+#[test]
+fn a_removed_window_leaves_its_host_empty_until_the_app_opens_one_of_that_name() {
+	let mut windows = Windows::open();
+	let [left, right] = windows.handles();
+	let pane = windows.app.update(|cx| {
+		right.update(cx, |_, window, cx| {
+			window.remove_window();
+			cx.weak_entity()
+		})
+	});
+	let pane = pane.expect("the window is open");
+	assert!(pane.upgrade().is_none(), "the app dropped its root view");
+	assert_eq!(windows.app.update(|cx| cx.windows()), [left.into()]);
+	assert_eq!(ops(&mut windows.app), [attach_again(RIGHT, 2)]);
+
+	windows.raise_right();
+	windows.attach_right_again();
+	assert_eq!(windows.sent(), [], "the window is closed");
+	let again = windows.open_right_again();
+	assert_eq!(
+		windows.sent(),
+		[text(AGAIN, 1, "again 1 0px")],
+		"the host that attached again is sent the window from nothing"
+	);
+
+	let reaches = |app: &mut TestApp, handle: WindowHandle<Pane>| {
+		app.update(|cx| handle.update(cx, |_, _, _| ())).is_ok()
+	};
+	assert!(
+		!reaches(&mut windows.app, right),
+		"the old handle reaches neither the removed window nor the one in its place"
+	);
+	assert!(reaches(&mut windows.app, again));
+}
+
+#[test]
+fn a_host_told_to_attach_again_is_sent_nothing_more() {
+	let mut windows = Windows::open();
+	let [_, right] = windows.handles();
+	windows.remove_right(right);
+	assert_eq!(ops(&mut windows.app), [attach_again(RIGHT, 2)]);
+
+	windows.open_right_again();
+	assert_eq!(
+		windows.sent(),
+		[],
+		"the window opened in place of the removed one waits for the host to attach again"
+	);
+	windows.attach_right_again();
+	assert_eq!(windows.sent(), [text(AGAIN, 1, "again 0 0px")]);
+}
+
+#[test]
+fn a_window_removed_again_before_its_host_dropped_the_tree_still_has_it_dropped() {
+	let mut windows = Windows::open();
+	let [_, right] = windows.handles();
+	windows.app.hold_acknowledgements();
+	windows.raise_right();
+	assert_eq!(windows.sent(), [text(RIGHT, 2, "right 1 0px")]);
+
+	windows.remove_right(right);
+	let again = windows.open_right_again();
+	windows.remove_right(again);
+	windows.app.send(HostEvent::Applied {
+		attachment: RIGHT,
+		seq: BatchSeq(2),
+	});
+	assert_eq!(ops(&mut windows.app), [attach_again(RIGHT, 3)]);
+}
+
+#[test]
+fn what_a_host_tells_of_a_window_that_the_app_removed_reaches_no_window() {
+	let mut windows = Windows::open();
+	let [_, right] = windows.handles();
+	windows.app.hold_acknowledgements();
+	windows.raise_right();
+	assert_eq!(windows.sent(), [text(RIGHT, 2, "right 1 0px")]);
+
+	windows.remove_right(right);
+	windows.app.click(PANE);
+	windows.app.frame(Duration::ZERO);
+	windows.open_right_again();
+	windows.app.click(PANE);
+	windows.app.send(HostEvent::Applied {
+		attachment: RIGHT,
+		seq: BatchSeq(2),
+	});
+	assert_eq!(ops(&mut windows.app), [attach_again(RIGHT, 3)]);
+	windows.app.click(PANE);
+	assert_eq!(*windows.log.borrow(), [""; 0]);
+
+	windows.attach_right_again();
+	windows.app.send(HostEvent::Applied {
+		attachment: AGAIN,
+		seq: BatchSeq(1),
+	});
+	windows.app.click(PANE);
+	assert_eq!(*windows.log.borrow(), ["again clicked"]);
+}
+
+#[test]
+fn the_keys_of_a_removed_window_are_answered() {
+	let mut windows = Windows::open();
+	let [_, right] = windows.handles();
+	windows.app.update(|cx| {
+		cx.bind_keys([KeyBinding::new("ctrl-k ctrl-s", Close, None)]);
+	});
+	let waiting = windows.app.key_down("ctrl-k");
+	windows.remove_right(right);
+	let after = windows.app.key_down("ctrl-s");
+	assert_eq!(windows.app.take_key_answers(), [
+		(waiting, true),
+		(after, false)
+	]);
+}
+
+#[test]
+fn an_action_dispatched_in_a_window_that_the_app_then_removes_reaches_no_window() {
+	let mut windows = Windows::open();
+	let [_, right] = windows.handles();
+	let app_log = Rc::clone(&windows.log);
+	windows.app.update(|cx| {
+		cx.on_action(move |_: &Save, _| app_log.borrow_mut().push("app saved".to_owned()));
+	});
+	let dispatch_and_remove = |cx: &mut App, handle: WindowHandle<Pane>| {
+		handle
+			.update(cx, |_, window, cx| {
+				window.dispatch_action(Box::new(Save), cx);
+				window.remove_window();
+			})
+			.expect("the window is open");
+	};
+	windows.app.update(|cx| dispatch_and_remove(cx, right));
+	let again = windows.open_right_again();
+	let (count, log) = (windows.right.clone(), Rc::clone(&windows.log));
+	windows.app.update(|cx| {
+		dispatch_and_remove(cx, again);
+		open_in(cx, Some("right"), "third", count, &log);
+	});
+	assert_eq!(windows.log.take(), [""; 0]);
+}
+
+/// Emits a `()` when told to.
+struct Pinger;
+
+impl EventEmitter<()> for Pinger {}
+
+#[test]
+fn what_listens_to_an_entity_in_a_window_that_the_app_removed_is_called_no_more() {
+	let mut windows = Windows::open();
+	let [_, right] = windows.handles();
+	let pinger = windows.app.update(|cx| cx.new(|_| Pinger));
+	let listener = windows.app.update(|cx| cx.new(|_| ()));
+	let (left, log) = (windows.left.clone(), Rc::clone(&windows.log));
+	let registered = windows.app.update(|cx| {
+		right.update(cx, |_, window, cx| {
+			listener.update(cx, |(), cx| {
+				let observed = Rc::clone(&log);
+				cx.observe_in(&left, window, move |(), _, _, _| {
+					observed.borrow_mut().push("observed".to_owned());
+				})
+				.detach();
+				cx.subscribe_in(&pinger, window, move |(), _, (), _, _| {
+					log.borrow_mut().push("pinged".to_owned());
+				})
+				.detach();
+			});
+		})
+	});
+	registered.expect("the window is open");
+	let ping = |app: &mut TestApp| app.update(|cx| pinger.update(cx, |_, cx| cx.emit(())));
+	windows.raise_left();
+	ping(&mut windows.app);
+	assert_eq!(windows.log.take(), ["observed", "pinged"]);
+
+	windows.remove_right(right);
+	windows.open_right_again();
+	windows.raise_left();
+	ping(&mut windows.app);
+	assert_eq!(windows.log.take(), [""; 0]);
 }

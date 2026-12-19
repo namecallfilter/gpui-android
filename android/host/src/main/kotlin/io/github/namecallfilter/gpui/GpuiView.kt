@@ -1586,6 +1586,7 @@ class GpuiView private constructor(
 			var focus = NO_NODE
 			var commandsFocus = false
 			var asksFrame = false
+			var attachesAgain = false
 			var mainDirty = false
 			needsInvalidateInBatch = false
 			overlaysFollowDirtyInBatch = false
@@ -1622,6 +1623,7 @@ class GpuiView private constructor(
 						commandsFocus = true
 					}
 					Wire.OpCode.FINISH_ACTIVITY -> activity()?.finish()
+					Wire.OpCode.ATTACH_AGAIN -> attachesAgain = true
 					Wire.OpCode.REQUEST_FRAME -> asksFrame = true
 					Wire.OpCode.SET_SYSTEM_BAR_ICONS -> setSystemBarIcons(activity()?.window, buffer)
 					Wire.OpCode.SCROLL_TO, Wire.OpCode.ANIMATE_SCROLL_TO -> {
@@ -1768,6 +1770,7 @@ class GpuiView private constructor(
 			reportFocus(always = commandsFocus)
 			backHandlersChanged()
 			drivenValues.wake()
+			if (attachesAgain) attachAgain()
 		} finally {
 			if (!released) Bridge.nativeReleaseBatch(slot)
 		}

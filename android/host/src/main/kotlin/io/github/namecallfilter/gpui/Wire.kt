@@ -25,6 +25,7 @@ internal object Wire {
 		const val BLUR = 11
 		const val SET_TEXT = 12
 		const val FINISH_ACTIVITY = 13
+		const val ATTACH_AGAIN = 14
 		const val ENTER = 20
 		const val REQUEST_FRAME = 21
 		const val SET_SYSTEM_BAR_ICONS = 22

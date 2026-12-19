@@ -10,8 +10,8 @@ use std::panic::Location;
 use super::Effect;
 use crate::focus::FocusEvent;
 use crate::{
-	App, AppContext, AsyncApp, Entity, EntityId, EventEmitter, FocusHandle, Subscription, Task,
-	WeakEntity, Window,
+	AnyView, AnyWindowHandle, App, AppContext, AsyncApp, Entity, EntityId, EventEmitter,
+	FocusHandle, Result, Subscription, Task, WeakEntity, Window,
 };
 
 /// The app context, with specialized behavior for the given entity.
@@ -91,8 +91,8 @@ impl<'app, T: 'static> Context<'app, T> {
 	/// Observe another entity for changes to its state, as tracked by [`Context::notify`].
 	///
 	/// The callback is given `window`, as the effects of a turn are flushed once its
-	/// listeners have returned. If the window is not there then, the callback is not called for
-	/// that change.
+	/// listeners have returned. If the window is being updated then, the callback is not called for
+	/// that change, and once the app removes the window it is called no more.
 	pub fn observe_in<V2>(
 		&mut self, observed: &Entity<V2>, window: &mut Window,
 		mut on_notify: impl FnMut(&mut T, Entity<V2>, &mut Window, &mut Context<T>) + 'static,
@@ -100,13 +100,16 @@ impl<'app, T: 'static> Context<'app, T> {
 	where
 		V2: 'static,
 	{
-		let window = window.id();
+		let window = window.window_handle();
 		let this = self.weak_entity();
 		self.app.observe_internal(observed, move |observed, cx| {
 			let Some(this) = this.upgrade() else {
 				return false;
 			};
-			cx.with_presentation(window, |presentation, cx| {
+			if !cx.has_window(window) {
+				return false;
+			}
+			cx.with_presentation(window.window_id(), |presentation, cx| {
 				this.update(cx, |this, cx| {
 					on_notify(this, observed, presentation.window_mut(), cx);
 				});
@@ -149,8 +152,9 @@ impl<'app, T: 'static> Context<'app, T> {
 	///
 	/// The callback is invoked with a reference to the current view, a handle to the emitting
 	/// entity, the event, `window` and the context for the entity, as the effects of a
-	/// turn are flushed once its listeners have returned. If the window is not there then, the
-	/// callback is not called for that event.
+	/// turn are flushed once its listeners have returned. If the window is being updated then, the
+	/// callback is not called for that event, and once the app removes the window it is called no
+	/// more.
 	pub fn subscribe_in<Emitter, Evt>(
 		&mut self, emitter: &Entity<Emitter>, window: &Window,
 		mut on_event: impl FnMut(&mut T, &Entity<Emitter>, &Evt, &mut Window, &mut Context<T>) + 'static,
@@ -159,14 +163,17 @@ impl<'app, T: 'static> Context<'app, T> {
 		Emitter: EventEmitter<Evt>,
 		Evt: 'static,
 	{
-		let window = window.id();
+		let window = window.window_handle();
 		let this = self.weak_entity();
 		self.app
 			.subscribe_internal(emitter, move |emitter, event, cx| {
 				let Some(this) = this.upgrade() else {
 					return false;
 				};
-				cx.with_presentation(window, |presentation, cx| {
+				if !cx.has_window(window) {
+					return false;
+				}
+				cx.with_presentation(window.window_id(), |presentation, cx| {
 					this.update(cx, |this, cx| {
 						on_event(this, &emitter, event, presentation.window_mut(), cx);
 					});
@@ -417,6 +424,13 @@ impl<T> AppContext for Context<'_, T> {
 		R: Send + 'static,
 	{
 		self.app.background_executor.spawn(future)
+	}
+
+	fn update_window<R>(
+		&mut self, window: AnyWindowHandle,
+		update: impl FnOnce(AnyView, &mut Window, &mut App) -> R,
+	) -> Result<R> {
+		self.app.update_window(window, update)
 	}
 }
 

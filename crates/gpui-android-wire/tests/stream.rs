@@ -484,6 +484,7 @@ fn streaming_skips_complex_variable_length_props_bindings_and_all_ops() {
 	writer.focus(NodeId(1));
 	writer.blur(NodeId(1));
 	writer.finish_activity(NodeId(0));
+	writer.attach_again(NodeId(0));
 	writer.request_frame(NodeId(0));
 	writer.set_system_bar_icons(
 		NodeId(0),

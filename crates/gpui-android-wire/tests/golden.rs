@@ -1754,6 +1754,15 @@ fn finish_activity_is_its_code_and_the_node() {
 }
 
 #[test]
+fn attach_again_is_its_code_and_the_node() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.attach_again(NodeId(9));
+	let bytes = writer.finish();
+	assert_eq!(bytes[HEADER_BYTES.len()..], [14, 9, 0, 0, 0]);
+	assert_eq!(debug_ops(&bytes), ["AttachAgain { node: NodeId(9) }"]);
+}
+
+#[test]
 fn request_frame_is_its_code_and_the_node() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.request_frame(NodeId(9));

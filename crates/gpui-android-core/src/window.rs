@@ -1,7 +1,7 @@
 mod element_states;
+mod handle;
 
 use std::fmt::{self, Debug, Formatter};
-use std::marker::PhantomData;
 use std::mem;
 use std::ops::Range;
 use std::panic::Location;
@@ -11,6 +11,7 @@ pub(crate) use element_states::ElementStates;
 use element_states::RenderingView;
 use gpui_android_wire::{self as wire, BatchWriter, DisplayListBuf, Header, NodeId};
 use gpui_util::collections::FxHashSet;
+pub use handle::{AnyWindowHandle, WindowHandle};
 
 use crate::android::{
 	ActivityState, Base, Environment, NotifySource, SystemBars, TraceSection, Transform,
@@ -61,8 +62,13 @@ pub enum WindowAppearance {
 pub(crate) type AppearanceObserver = Box<dyn FnMut(&mut Window, &mut App) -> bool>;
 
 /// Holds the state for a specific window.
+#[expect(
+	clippy::struct_excessive_bools,
+	reason = "independent flags: whether the system bars are hidden, and three requests of the app \
+	          that the engine has yet to act on"
+)]
 pub struct Window {
-	id: WindowId,
+	handle: AnyWindowHandle,
 	root: Option<AnyView>,
 	focus: WindowFocus,
 	environment: Environment,
@@ -74,6 +80,8 @@ pub struct Window {
 	pub(crate) locale_observers: SubscriberSet<(), ActivationObserver>,
 	/// Whether the app asked to finish the Activity since the last batch.
 	pub(crate) finishing_activity: bool,
+	/// Whether the app removed the window, which closes once the code that has it returns.
+	pub(crate) removed: bool,
 	pub(crate) system_bars: SystemBars,
 	/// Whether the app has the system bars hidden.
 	fullscreen: bool,
@@ -169,12 +177,13 @@ pub struct ContentMask<P: Clone + Debug + Default + PartialEq> {
 impl Debug for Window {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
 		f.debug_struct("Window")
-			.field("id", &self.id)
+			.field("handle", &self.handle)
 			.field("root", &self.root)
 			.field("focus", &self.focus)
 			.field("environment", &self.environment)
 			.field("activity", &self.activity)
 			.field("finishing_activity", &self.finishing_activity)
+			.field("removed", &self.removed)
 			.field("system_bars", &self.system_bars)
 			.field("fullscreen", &self.fullscreen)
 			.field("fullscreen_toggled", &self.fullscreen_toggled)
@@ -188,10 +197,10 @@ impl Debug for Window {
 }
 
 impl Window {
-	/// A window that has input focus if `active`, in `environment`.
-	pub(crate) fn new(id: WindowId, active: bool, environment: Environment) -> Self {
+	/// The window that `handle` is of, which has input focus if `active`, in `environment`.
+	pub(crate) fn new(handle: AnyWindowHandle, active: bool, environment: Environment) -> Self {
 		Self {
-			id,
+			handle,
 			root: None,
 			focus: WindowFocus::new(active),
 			environment,
@@ -203,6 +212,7 @@ impl Window {
 			drawing: None,
 			canvas_images: Vec::new(),
 			finishing_activity: false,
+			removed: false,
 			system_bars: SystemBars::default(),
 			fullscreen: false,
 			fullscreen_toggled: false,
@@ -213,11 +223,32 @@ impl Window {
 	}
 
 	pub(crate) fn id(&self) -> WindowId {
-		self.id
+		self.handle.window_id()
+	}
+
+	/// The handle of this window.
+	#[must_use]
+	pub fn window_handle(&self) -> AnyWindowHandle {
+		self.handle
 	}
 
 	pub(crate) fn set_root(&mut self, root: AnyView) {
 		self.root = Some(root);
+	}
+
+	pub(crate) fn root(&self) -> AnyView {
+		self.root
+			.clone()
+			.expect("`open_window` sets the root view before the window can be reached")
+	}
+
+	/// Closes the window once the code that has it returns, such as the listener that calls this.
+	///
+	/// The app drops the window's root view, and its handles reach it no more. The `GpuiView` that
+	/// shows the window is left empty until the app opens a window of the same name, which the view
+	/// then shows from the start.
+	pub fn remove_window(&mut self) {
+		self.removed = true;
 	}
 
 	/// Schedule a frame to be drawn on the next animation frame.
@@ -455,11 +486,16 @@ impl Window {
 	/// Dispatch the given action on the currently focused element.
 	///
 	/// It is dispatched once the code that runs now has returned, on the element that has focus now, as
-	/// [`InteractiveElement::on_action`](crate::InteractiveElement::on_action) says.
+	/// [`InteractiveElement::on_action`](crate::InteractiveElement::on_action) says, unless the app
+	/// has removed the window by then.
 	pub fn dispatch_action(&mut self, action: Box<dyn Action>, cx: &mut App) {
-		let window = self.id;
+		let window = self.handle;
 		let focus = self.focus.target().cloned();
-		cx.defer(move |cx| cx.run_action(window, &*action, focus.as_ref()));
+		cx.defer(move |cx| {
+			if cx.has_window(window) {
+				cx.run_action(window.window_id(), &*action, focus.as_ref());
+			}
+		});
 	}
 
 	/// Returns whether this window is focused by the operating system (receiving key events).
@@ -579,7 +615,7 @@ impl Window {
 		let appearance_changed = environment.appearance != self.environment.appearance;
 		let locales_changed = environment.locales != self.environment.locales;
 		self.environment = environment;
-		cx.windows[self.id].refresh();
+		cx.windows[self.id()].refresh();
 		if appearance_changed {
 			let observers = self.appearance_observers.clone();
 			observers.retain((), |observer| observer(self, cx));
@@ -885,6 +921,8 @@ pub(crate) struct Rendered {
 	/// Whether `batch` moves input focus, so that where the host has it until it applies the
 	/// batch is not where the app has it.
 	pub(crate) moves_focus: bool,
+	/// Whether `batch` has the host drop its tree and attach again.
+	pub(crate) attaches_again: bool,
 }
 
 impl Presentation {
@@ -899,6 +937,15 @@ impl Presentation {
 
 	pub(crate) fn window_mut(&mut self) -> &mut Window {
 		&mut self.window
+	}
+
+	pub(crate) fn is_removed(&self) -> bool {
+		self.window.removed
+	}
+
+	/// The root of the tree that a host shows of the window, or `None` before its first render.
+	pub(crate) fn tree_root(&self) -> Option<NodeId> {
+		self.tree.root()
 	}
 
 	/// The window, and the event targets of it as it was last rendered.
@@ -1021,7 +1068,7 @@ impl Presentation {
 		&mut self, cx: &mut App, header: Header, base: Base, flush_deletes: FlushDeletes,
 	) -> Option<Rendered> {
 		let Self { window, tree, .. } = self;
-		let state = &mut cx.windows[window.id];
+		let state = &mut cx.windows[window.id()];
 		for view in tree.views_to_render() {
 			state
 				.notified
@@ -1119,6 +1166,7 @@ impl Presentation {
 			batch: writer.finish(),
 			shown,
 			moves_focus,
+			attaches_again: false,
 		})
 	}
 }
@@ -1129,26 +1177,22 @@ fn render_tree(
 ) -> Option<EventTargets> {
 	if render_state.is_invalidated() {
 		let _section = TraceSection::begin(c"gpui:render");
-		cx.windows[window.id].render_state = RenderState::Rendering;
+		cx.windows[window.id()].render_state = RenderState::Rendering;
 		cx.renders.clear();
 		// The handle is the element's own, as a view's is that a render puts in its tree.
-		let root = window
-			.root
-			.clone()
-			.expect("`open_window` sets the root view before the window can be drawn");
-		let shown = tree.update(root, window, cx, writer, focus_changed, base);
+		let shown = tree.update(window.root(), window, cx, writer, focus_changed, base);
 		window
 			.focus
 			.rendered(tree.event_targets().focusables(), tree.tab_order());
 		cx.keys
-			.rendered(window.id, tree.event_targets().listen_to_keys());
-		let state = &mut cx.windows[window.id];
+			.rendered(window.id(), tree.event_targets().listen_to_keys());
+		let state = &mut cx.windows[window.id()];
 		state.notified.clear();
 		state.render_state = RenderState::UpToDate;
 		Some(shown)
 	} else if tree.has_dirty_lists() {
 		let _section = TraceSection::begin(c"gpui:render");
-		cx.windows[window.id].render_state = RenderState::Rendering;
+		cx.windows[window.id()].render_state = RenderState::Rendering;
 		cx.renders.clear();
 		let delta = tree.update_lists(window, cx, writer);
 		if delta.focus_changed {
@@ -1158,41 +1202,13 @@ fn render_tree(
 		}
 		if delta.keys_changed {
 			cx.keys
-				.rendered(window.id, tree.event_targets().listen_to_keys());
+				.rendered(window.id(), tree.event_targets().listen_to_keys());
 		}
-		let state = &mut cx.windows[window.id];
+		let state = &mut cx.windows[window.id()];
 		state.notified.clear();
 		state.render_state = RenderState::UpToDate;
 		delta.shown
 	} else {
 		None
-	}
-}
-
-/// A handle to a window with a specific root view type.
-/// Note that this does not keep the window alive on its own.
-pub struct WindowHandle<V> {
-	state_type: PhantomData<fn(V) -> V>,
-}
-
-impl<V> WindowHandle<V> {
-	pub(crate) fn new() -> Self {
-		Self {
-			state_type: PhantomData,
-		}
-	}
-}
-
-impl<V> Copy for WindowHandle<V> {}
-
-impl<V> Clone for WindowHandle<V> {
-	fn clone(&self) -> Self {
-		*self
-	}
-}
-
-impl<V> Debug for WindowHandle<V> {
-	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-		f.debug_struct("WindowHandle").finish()
 	}
 }
