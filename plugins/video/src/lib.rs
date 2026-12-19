@@ -39,7 +39,7 @@
 //!
 //! - `playerBuilder`, `dataSourceFactory` and `mediaItemBuilder` make the builder of each player,
 //!   what it loads its media with, and the builder of the item that it plays, such as with a DRM
-//!   configuration or subtitles;
+//!   configuration;
 //! - `onCreatePlayer` sets up each `ExoPlayer` before it prepares, and `onCreatePlayerView` each
 //!   `PlayerView`;
 //! - `VideoPlugin.player` gives the open `ExoPlayer` of a [`Player::id`].

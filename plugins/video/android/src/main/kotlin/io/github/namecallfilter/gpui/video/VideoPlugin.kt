@@ -373,9 +373,10 @@ class VideoPlugin : GpuiPlugin {
 		var dataSourceFactory: ((MediaContext) -> DataSource.Factory)? = null
 
 		/**
-		 * Makes the builder of the item that each player plays, such as to give it a DRM configuration, subtitles or the
-		 * media type of a URI without an extension. The plugin then sets the metadata of the crate's `Media::background`,
-		 * and plays the URI and media type that the item has as an HLS stream if they say it is one.
+		 * Makes the builder of the item that each player plays, such as to give it a DRM configuration or the media type of a
+		 * URI without an extension. The plugin then sets the metadata of the crate's `Media::background`, and plays the URI
+		 * and media type that the item has as an HLS stream if they say it is one. An HLS stream plays without the item's
+		 * subtitle configurations and clipping, which only Media3's `DefaultMediaSourceFactory` adds.
 		 */
 		@JvmStatic
 		var mediaItemBuilder: (MediaContext) -> MediaItem.Builder = { MediaItem.Builder().setUri(it.uri) }
