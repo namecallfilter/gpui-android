@@ -30,6 +30,7 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	TextFont {
 	class InspectionCompanion : NodeInspection<TextInputView>()
 
+	override var placed = false
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
@@ -43,13 +44,13 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	// Guard against TextView's constructor calling onSelectionChanged before subclass fields initialize.
 	private var made = false
 
-	override var weight = 400f
+	override var weight = Wire.Defaults.FONT_WEIGHT
 		private set
 	override var italic = false
 		private set
-	override var family = ""
+	override var family = Wire.Defaults.FONT_FAMILY
 		private set
-	private var lineScale = 0f
+	private var lineScale = Wire.Defaults.LINE_HEIGHT
 	private var multiLine = false
 	private var lineClamp: Int? = null
 	private var mask = ""
@@ -74,6 +75,14 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	init {
 		background = null
 		includeFontPadding = false
+		focusable = FOCUSABLE_AUTO
+		hint = ""
+		setTextSize(TypedValue.COMPLEX_UNIT_SP, Wire.Defaults.TEXT_SIZE)
+		imeOptions = EditorInfo.IME_ACTION_DONE
+		color(argb(Wire.Defaults.TEXT_COLOR))
+		inputTypeChanged()
+		fontChanged()
+		gravityChanged()
 		addTextChangedListener(object : TextWatcher {
 			override fun beforeTextChanged(text: CharSequence, start: Int, count: Int, after: Int) = Unit
 
@@ -105,6 +114,12 @@ internal class TextInputView(context: Context, override val node: Int, private v
 			}
 		}
 		made = true
+	}
+
+	@Suppress("SENSELESS_COMPARISON")
+	override fun requestLayout() {
+		if (host != null && host.ignoringVisualRequestLayout) return
+		super.requestLayout()
 	}
 
 	fun set(base: Int, forced: Boolean, text: String, selection: Wire.TextRange) {

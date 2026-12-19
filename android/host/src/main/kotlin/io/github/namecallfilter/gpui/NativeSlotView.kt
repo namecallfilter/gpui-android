@@ -14,6 +14,7 @@ internal class NativeSlotView(context: Context, override val node: Int, private 
 	OverflowView {
 	class InspectionCompanion : NodeInspection<NativeSlotView>()
 
+	override var placed = false
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
@@ -106,6 +107,7 @@ internal class NativeSlotView(context: Context, override val node: Int, private 
 	// ViewGroup's constructor calls requestLayout() before `host` is initialized.
 	@Suppress("SENSELESS_COMPARISON")
 	override fun requestLayout() {
+		if (host != null && host.ignoringVisualRequestLayout) return
 		super.requestLayout()
 		if (host != null) host.measureAgain(node)
 	}

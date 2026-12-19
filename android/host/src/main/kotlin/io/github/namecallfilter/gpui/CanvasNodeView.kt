@@ -26,6 +26,7 @@ internal class CanvasNodeView(context: Context, override val node: Int, private 
 	View(context), DrawingView {
 	class InspectionCompanion : NodeInspection<CanvasNodeView>()
 
+	override var placed = false
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
@@ -73,12 +74,22 @@ internal class CanvasNodeView(context: Context, override val node: Int, private 
 
 	override fun verifyDrawable(who: Drawable): Boolean = super.verifyDrawable(who) || images.values.any { it.drawable === who }
 
+	@Suppress("SENSELESS_COMPARISON")
+	override fun requestLayout() {
+		if (host != null && host.ignoringVisualRequestLayout) return
+		super.requestLayout()
+	}
+
 	fun draw(value: Drawing) {
 		drawing = value
 		reportedWidth = Float.NaN
 		reportedHeight = Float.NaN
-		// Trigger place() after the batch so Rust is notified if the recorded size differs.
-		requestLayout()
+		// Only trigger place() when not yet placed or the recorded size differs from current bounds.
+		val list = value.list
+		val density = resources.displayMetrics.density
+		if (!placed || abs(width - list.width * density) >= 1f || abs(height - list.height * density) >= 1f) {
+			requestLayout()
+		}
 		invalidate()
 	}
 

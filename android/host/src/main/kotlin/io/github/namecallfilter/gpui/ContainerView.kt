@@ -10,6 +10,48 @@ import androidx.core.view.NestedScrollingParent3
 
 internal interface NodeView {
 	val node: Int
+	var placed: Boolean
+}
+
+internal object AppliedProps {
+	const val VISIBILITY = 1L shl 0
+	const val ALPHA = 1L shl 1
+	const val SCALE = 1L shl 2
+	const val ROTATION = 1L shl 3
+	const val TRANSLATION = 1L shl 4
+	const val BOX = 1L shl 5
+	const val BLUR = 1L shl 6
+	const val FOREGROUND = 1L shl 7
+	const val CLICKABLE = 1L shl 8
+	const val LONG_PRESSABLE = 1L shl 9
+	const val FOCUSABLE = 1L shl 10
+	const val DUPLICATES_PARENT_STATE = 1L shl 11
+	const val LIVE_REGION = 1L shl 12
+	const val TEST_TAG = 1L shl 13
+	const val DRAG_HANDLE = 1L shl 14
+	const val POINTER_EVENTS = 1L shl 15
+	const val TOUCH_TARGET = 1L shl 16
+	const val OCCLUDE = 1L shl 17
+	const val OVERFLOW = 1L shl 18
+	const val ACCESSIBILITY = 1L shl 19
+	const val TEXT = 1L shl 20
+	const val TEXT_COLOR = 1L shl 21
+	const val TEXT_SIZE = 1L shl 22
+	const val FONT = 1L shl 23
+	const val LINE_HEIGHT = 1L shl 24
+	const val LETTER_SPACING = 1L shl 25
+	const val TEXT_ALIGN = 1L shl 26
+	const val TEXT_WRAP = 1L shl 27
+	const val TEXT_ELLIPSIS = 1L shl 28
+	const val LINE_CLAMP = 1L shl 29
+	const val UNDERLINE = 1L shl 30
+	const val STRIKETHROUGH = 1L shl 31
+	const val TEXT_BACKGROUND = 1L shl 32
+	const val TEXT_RUNS = 1L shl 33
+	const val CLICKABLE_RANGES = 1L shl 34
+	const val LONG_PRESS_RANGES = 1L shl 35
+	const val SELECTABLE = 1L shl 36
+	const val TEXT_LABEL = 1L shl 37
 }
 
 internal interface InteractiveView : NodeView {
@@ -57,13 +99,16 @@ internal abstract class NodeContent(context: Context) : ChildrenView(context) {
 	}
 }
 
-internal open class ContainerView(context: Context, final override val node: Int, private val drags: Drags) :
+internal open class ContainerView(context: Context, node: Int, protected val host: GpuiView, private val drags: Drags) :
 	ChildrenView(context),
 	ParentView,
 	OverflowView,
 	NestedScrollingParent3 {
 	class InspectionCompanion : NodeInspection<ContainerView>()
 
+	final override var node = node
+	final override var placed = false
+	var appliedProps = 0L
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
@@ -73,6 +118,12 @@ internal open class ContainerView(context: Context, final override val node: Int
 
 	init {
 		clipChildren = false
+	}
+
+	@Suppress("SENSELESS_COMPARISON")
+	override fun requestLayout() {
+		if (host != null && host.ignoringVisualRequestLayout) return
+		super.requestLayout()
 	}
 
 	// Layout is driven top-down by GpuiView.place.

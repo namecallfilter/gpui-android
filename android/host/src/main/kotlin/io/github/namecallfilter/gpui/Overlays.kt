@@ -285,6 +285,7 @@ internal class OverlayView(context: Context, override val node: Int, private val
 	PassesTouches {
 	class InspectionCompanion : NodeInspection<OverlayView>()
 
+	override var placed = false
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
@@ -294,6 +295,12 @@ internal class OverlayView(context: Context, override val node: Int, private val
 
 	init {
 		clipChildren = false
+	}
+
+	@Suppress("SENSELESS_COMPARISON")
+	override fun requestLayout() {
+		if (gpui != null && gpui.ignoringVisualRequestLayout) return
+		super.requestLayout()
 	}
 
 	var modal = false

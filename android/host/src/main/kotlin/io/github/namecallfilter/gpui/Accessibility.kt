@@ -98,7 +98,7 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		}
 		// Prevent screen readers from skipping past non-clickable semantic containers into child text.
 		view.isScreenReaderFocusable = describes && !hidden
-		if (!relabelled) notifyAccessibilityChange(view, changeType)
+		if (!relabelled) notifyAccessibilityChange(view, changeType, gpui.accessibilityManager)
 	}
 
 	override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
@@ -339,8 +339,8 @@ private fun isRow(items: List<View>): Boolean {
 
 // Send directly from the view for live regions, state descriptions, and errors (matching View.setStateDescription)
 // so the event preserves this view as its source instead of coalescing at the parent.
-internal fun notifyAccessibilityChange(view: View, changeType: Int) {
-	if (!view.context.getSystemService(AccessibilityManager::class.java).isEnabled) return
+internal fun notifyAccessibilityChange(view: View, changeType: Int, accessibility: AccessibilityManager) {
+	if (!accessibility.isEnabled) return
 	if (view.accessibilityLiveRegion == View.ACCESSIBILITY_LIVE_REGION_NONE &&
 		changeType != AccessibilityEventCompat.CONTENT_CHANGE_TYPE_STATE_DESCRIPTION &&
 		changeType != ERROR_CHANGE

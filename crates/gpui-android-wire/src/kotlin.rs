@@ -444,15 +444,7 @@ fn generate() -> String {
 		prop::RESET,
 		prop::BIND,
 	);
-	for (table, variants) in TABLES {
-		write!(kotlin, "\n\tobject {table} {{\n").expect("writing to a String cannot fail");
-		for (variant, code) in *variants {
-			let name = screaming_snake_case(variant);
-			writeln!(kotlin, "\t\tconst val {name} = {code}")
-				.expect("writing to a String cannot fail");
-		}
-		kotlin.push_str("\t}\n");
-	}
+	kotlin.push_str(&tables());
 	kotlin.push_str(&text_runs());
 	kotlin.push_str(&box_shadows());
 	kotlin.push_str(&transitions());
@@ -526,9 +518,24 @@ fn generate() -> String {
 		SvgPath::FIELDS,
 	));
 	kotlin.push_str(&animated_values());
+	kotlin.push_str(&defaults());
 	kotlin.push_str(&prop_reader());
 	kotlin.push_str("}\n");
 	kotlin
+}
+
+fn tables() -> String {
+	let mut out = String::new();
+	for (table, variants) in TABLES {
+		write!(out, "\n\tobject {table} {{\n").expect("writing to a String cannot fail");
+		for (variant, code) in *variants {
+			let name = screaming_snake_case(variant);
+			writeln!(out, "\t\tconst val {name} = {code}")
+				.expect("writing to a String cannot fail");
+		}
+		out.push_str("\t}\n");
+	}
+	out
 }
 
 /// The Kotlin classes that a run of a text, its image and a range of a text are read into, and the
@@ -851,13 +858,49 @@ fn animated_values() -> String {
 	)
 }
 
+/// Non-zero primitive/string wire prop defaults used by freshly constructed host views.
+fn defaults() -> String {
+	let mut entries = String::new();
+	for ((id, (variant, _)), value_type) in PropId::ALL
+		.iter()
+		.zip(PropId::VARIANTS)
+		.zip(PropId::VALUE_TYPES)
+	{
+		let Shape::One(one) = Shape::of(value_type) else {
+			continue;
+		};
+		if one.optional
+			|| !matches!(
+				one.kind,
+				Kind::Bool
+					| Kind::Code
+					| Kind::Short
+					| Kind::Count
+					| Kind::Rgba
+					| Kind::Float
+					| Kind::Text
+			) {
+			continue;
+		}
+		let mut encoded = Vec::new();
+		PropChange::Set(id.default_value()).write(&mut encoded);
+		let value = one.argument(&encoded[2..]);
+		if matches!(value.as_str(), "false" | "0" | "0.0f" | "\"\"") {
+			continue;
+		}
+		let constant = screaming_snake_case(variant);
+		writeln!(entries, "\t\tconst val {constant} = {value}")
+			.expect("writing to a String cannot fail");
+	}
+	format!("\n\tobject Defaults {{\n{entries}\t}}\n")
+}
+
 /// The Kotlin class a host extends to be given each prop's value with its own type. A prop the
 /// host does not handle is then a compile error there.
 fn prop_reader() -> String {
 	let mut methods = Vec::new();
 	let mut reads = Vec::new();
 	let mut resets = Vec::new();
-	let mut reset_all = Vec::new();
 	for ((id, (variant, _)), value_type) in PropId::ALL
 		.iter()
 		.zip(PropId::VARIANTS)
@@ -881,7 +924,6 @@ fn prop_reader() -> String {
 		resets.push(format!(
 			"\t\t\t\tPropId.{constant} -> {method}({default})\n"
 		));
-		reset_all.push(format!("\t\t\t{method}({default})\n"));
 	}
 	format!(
 		"\n\t/**\n\
@@ -906,10 +948,6 @@ fn prop_reader() -> String {
 		 {resets}\
 		 \t\t\t\telse -> throw IllegalArgumentException(\"unknown prop $id\")\n\
 		 \t\t\t}}\n\
-		 \t\t}}\n\n\
-		 \t\t/** Passes on the default of every prop, which is what a new node has. */\n\
-		 \t\tfun resetAll() {{\n\
-		 {reset_all}\
 		 \t\t}}\n\
 		 \t}}\n\n\
 		 \tprivate const val MAX_STRING_SCRATCH = 64 * 1024\n\
@@ -953,7 +991,6 @@ fn prop_reader() -> String {
 		methods = methods.concat(),
 		reads = reads.concat(),
 		resets = resets.concat(),
-		reset_all = reset_all.concat(),
 	)
 }
 
