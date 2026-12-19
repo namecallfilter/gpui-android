@@ -14,6 +14,8 @@ import kotlin.math.roundToInt
 // Main thread only. App-bundled/added families override system families of the same name.
 internal object Fonts {
 	private val families = HashMap<String, Family>()
+	private val systemBases = HashMap<String, Typeface>()
+	private val systemTypefaces = HashMap<String, HashMap<Int, Typeface>>()
 	private var assetsRead = false
 	var version = 0
 		private set
@@ -70,8 +72,23 @@ internal object Fonts {
 	}
 
 	fun add(fonts: List<Pair<FontFace, Font>>) {
-		for ((face, font) in fonts) families.getOrPut(face.family, ::Family).add("an added font", face) { font }
+		for ((face, font) in fonts) {
+			families.getOrPut(face.family, ::Family).add("an added font", face) { font }
+			systemTypefaces.remove(face.family)
+		}
 		if (fonts.isNotEmpty()) version++
+	}
+
+	fun resolve(family: String, weight: Float, italic: Boolean): Typeface {
+		val fontWeight = weight.toInt().coerceIn(1, 1000)
+		typeface(family, fontWeight, italic)?.let { return it }
+		val styleKey = key(fontWeight, if (italic) FontStyle.FONT_SLANT_ITALIC else FontStyle.FONT_SLANT_UPRIGHT)
+		val cached = systemTypefaces[family]
+		cached?.get(styleKey)?.let { return it }
+		val base = systemBases.getOrPut(family) { Typeface.create(family, Typeface.NORMAL) }
+		val built = Typeface.create(base, fontWeight, italic)
+		(cached ?: HashMap<Int, Typeface>(4).also { systemTypefaces[family] = it })[styleKey] = built
+		return built
 	}
 
 	fun typeface(family: String, weight: Int, italic: Boolean): Typeface? {

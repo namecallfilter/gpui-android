@@ -56,19 +56,24 @@ import kotlin.math.roundToInt
 
 internal class TextNodeView(
 	context: Context,
-	override val node: Int,
-	private val animatedImages: AnimatedImages,
-	private val measureAgain: () -> Unit,
-	private val clicked: (range: Int) -> Unit,
-	private val longPressed: (range: Int) -> Unit,
+	node: Int,
+	private val host: GpuiView,
 ) : View(context),
 	NodeView,
 	TextFont {
 	class InspectionCompanion : NodeInspection<TextNodeView>()
 
+	override var node = node
+	override var placed = false
+	var appliedProps = 0L
+
 	private val rtl get() = layoutDirection == LAYOUT_DIRECTION_RTL
 
-	private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
+	private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+		color = argb(Wire.Defaults.TEXT_COLOR)
+		textSize = host.defaultTextSizePx
+		typeface = host.defaultTypeface
+	}
 
 	private var text = ""
 	private var label = ""
@@ -82,18 +87,12 @@ internal class TextNodeView(
 
 	private var pressed = emptyList<Int>()
 	private var held = emptyList<Int>()
-	private val down = PointF()
-	private val slop = ViewConfiguration.get(context).scaledTouchSlop
+	private var downX = 0f
+	private var downY = 0f
 	private var selectable = false
 	private var selection: Selection? = null
 
 	private val longPress = Runnable(::pressedLong)
-
-	private val highlight = Paint().apply {
-		val attributes = context.obtainStyledAttributes(intArrayOf(android.R.attr.textColorHighlight))
-		color = attributes.getColor(0, 0)
-		attributes.recycle()
-	}
 
 	// Built lazily on measure/draw because a batch sets text before updating runs.
 	private var content: SpannableString? = null
@@ -101,16 +100,16 @@ internal class TextNodeView(
 	private var images = emptyList<InlineImage>()
 	private var painted = emptyList<PaintedRun>()
 	private var building = false
-	private val imageBackground = Paint()
-	override var weight = 400f
+	private var imageBackground: Paint? = null
+	override var weight = Wire.Defaults.FONT_WEIGHT
 		private set
 	override var italic = false
 		private set
-	override var family = ""
+	override var family = Wire.Defaults.FONT_FAMILY
 		private set
-	private var lineHeight = 0f
+	private var lineHeight = Wire.Defaults.LINE_HEIGHT
 	private var alignment = Layout.Alignment.ALIGN_NORMAL
-	private var wrap = true
+	private var wrap = Wire.Defaults.TEXT_WRAP
 	private var ellipsis = false
 	private var lineClamp: Int? = null
 	private var desired: Int? = null
@@ -135,39 +134,161 @@ internal class TextNodeView(
 		importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
 	}
 
+	@Suppress("SENSELESS_COMPARISON")
+	override fun requestLayout() {
+		if (host != null && host.ignoringVisualRequestLayout) return
+		super.requestLayout()
+	}
+
+	fun clearForPool() {
+		removeCallbacks(longPress)
+		selection?.close()
+		pressed = emptyList()
+		held = emptyList()
+		accessibleText = null
+		if (images.isNotEmpty()) {
+			for (image in images) image.loaded?.detach()
+			images = emptyList()
+			content = null
+		}
+		if (painted.isNotEmpty()) {
+			for (run in painted) run.loaded?.detach()
+			painted = emptyList()
+			content = null
+		}
+	}
+
+	fun resetApplied(mask: Long) {
+		var resetText = false
+		var resetContent = false
+		var resetFont = false
+		if (mask and AppliedProps.TEXT != 0L) {
+			text = ""
+			accessibleText = null
+			resetText = true
+		}
+		if (mask and AppliedProps.TEXT_COLOR != 0L) {
+			paint.color = argb(Wire.Defaults.TEXT_COLOR)
+		}
+		if (mask and AppliedProps.TEXT_SIZE != 0L) {
+			paint.textSize = host.defaultTextSizePx
+			resetContent = true
+		}
+		if (mask and AppliedProps.FONT != 0L) {
+			weight = Wire.Defaults.FONT_WEIGHT
+			italic = false
+			family = Wire.Defaults.FONT_FAMILY
+			resetFont = true
+			resetContent = true
+		}
+		if (mask and AppliedProps.LINE_HEIGHT != 0L) {
+			lineHeight = Wire.Defaults.LINE_HEIGHT
+			resetContent = true
+		}
+		if (mask and AppliedProps.LETTER_SPACING != 0L) {
+			paint.letterSpacing = 0f
+			resetContent = true
+		}
+		if (mask and AppliedProps.TEXT_ALIGN != 0L) {
+			alignment = Layout.Alignment.ALIGN_NORMAL
+			resetContent = true
+		}
+		if (mask and AppliedProps.TEXT_WRAP != 0L) {
+			wrap = Wire.Defaults.TEXT_WRAP
+			resetContent = true
+		}
+		if (mask and AppliedProps.TEXT_ELLIPSIS != 0L) {
+			ellipsis = false
+			resetContent = true
+		}
+		if (mask and AppliedProps.LINE_CLAMP != 0L) {
+			lineClamp = null
+			resetContent = true
+		}
+		if (mask and AppliedProps.UNDERLINE != 0L) {
+			paint.isUnderlineText = false
+		}
+		if (mask and AppliedProps.STRIKETHROUGH != 0L) {
+			paint.isStrikeThruText = false
+		}
+		if (mask and AppliedProps.TEXT_BACKGROUND != 0L) {
+			background = 0
+			resetText = true
+		}
+		if (mask and AppliedProps.TEXT_RUNS != 0L) {
+			runs = emptyList()
+			resetText = true
+		}
+		if (mask and AppliedProps.CLICKABLE_RANGES != 0L) {
+			clickable = emptyList()
+			accessibleText = null
+		}
+		if (mask and AppliedProps.LONG_PRESS_RANGES != 0L) {
+			longPressable = emptyList()
+		}
+		if (mask and AppliedProps.SELECTABLE != 0L) {
+			selectable = false
+		}
+		if (mask and AppliedProps.TEXT_LABEL != 0L) {
+			label = ""
+		}
+		if (resetFont) paint.typeface = host.defaultTypeface
+		if (resetText) {
+			content = null
+			resetContent = true
+		}
+		if (resetContent) {
+			desired = null
+			unbroken = null
+			layout = null
+			previousLayout = null
+		}
+	}
+
 	fun text(value: String) {
+		appliedProps = appliedProps or AppliedProps.TEXT
+		if (text == value) return
 		text = value
 		accessibleText = null
 		selection?.close()
 		textChanged()
-		notifyAccessibilityChange(this, AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT)
+		notifyAccessibilityChange(this, AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT, host.accessibilityManager)
 	}
 
 	fun label(value: String) {
+		appliedProps = appliedProps or AppliedProps.TEXT_LABEL
 		if (label == value) return
 		label = value
-		notifyAccessibilityChange(this, AccessibilityEvent.CONTENT_CHANGE_TYPE_CONTENT_DESCRIPTION)
+		notifyAccessibilityChange(this, AccessibilityEvent.CONTENT_CHANGE_TYPE_CONTENT_DESCRIPTION, host.accessibilityManager)
 	}
 
 	fun runs(value: List<Wire.TextRun>) {
+		appliedProps = appliedProps or AppliedProps.TEXT_RUNS
+		if (runs.isEmpty() && value.isEmpty()) return
 		runs = value
 		selection?.close()
 		textChanged()
 	}
 
 	fun selectable(value: Boolean) {
+		appliedProps = appliedProps or AppliedProps.SELECTABLE
+		if (selectable == value) return
 		selectable = value
 		if (!value) selection?.close()
 	}
 
 	fun clickableRanges(value: List<Wire.TextRange>) {
+		appliedProps = appliedProps or AppliedProps.CLICKABLE_RANGES
+		if (clickable.isEmpty() && value.isEmpty()) return
 		clickable = value
 		accessibleText = null
 		pressed = emptyList()
-		notifyAccessibilityChange(this, AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT)
+		notifyAccessibilityChange(this, AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT, host.accessibilityManager)
 	}
 
 	fun longPressRanges(value: List<Wire.TextRange>) {
+		appliedProps = appliedProps or AppliedProps.LONG_PRESS_RANGES
+		if (longPressable.isEmpty() && value.isEmpty()) return
 		longPressable = value
 		held = emptyList()
 	}
@@ -175,76 +296,106 @@ internal class TextNodeView(
 	val color: Int get() = paint.color
 
 	fun color(argb: Int) {
+		appliedProps = appliedProps or AppliedProps.TEXT_COLOR
+		if (paint.color == argb) return
 		paint.color = argb
 		invalidate()
 	}
 
 	fun background(argb: Int) {
+		appliedProps = appliedProps or AppliedProps.TEXT_BACKGROUND
+		if (background == argb) return
 		background = argb
 		textChanged()
 	}
 
 	fun size(sp: Float) {
-		paint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics)
+		appliedProps = appliedProps or AppliedProps.TEXT_SIZE
+		val px = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics)
+		if (paint.textSize == px) return
+		paint.textSize = px
 		contentChanged()
 	}
 
 	fun weight(value: Float) {
+		appliedProps = appliedProps or AppliedProps.FONT
+		if (weight == value) return
 		weight = value
 		fontChanged()
 	}
 
 	fun italic(value: Boolean) {
+		appliedProps = appliedProps or AppliedProps.FONT
+		if (italic == value) return
 		italic = value
 		fontChanged()
 	}
 
 	fun family(value: String) {
+		appliedProps = appliedProps or AppliedProps.FONT
+		if (family == value) return
 		family = value
 		fontChanged()
 	}
 
 	fun lineHeight(value: Float) {
+		appliedProps = appliedProps or AppliedProps.LINE_HEIGHT
+		if (lineHeight == value) return
 		lineHeight = value
 		contentChanged()
 	}
 
 	fun letterSpacing(em: Float) {
+		appliedProps = appliedProps or AppliedProps.LETTER_SPACING
+		if (paint.letterSpacing == em) return
 		paint.letterSpacing = em
 		contentChanged()
 	}
 
 	fun align(value: Int) {
-		alignment = when (value) {
+		appliedProps = appliedProps or AppliedProps.TEXT_ALIGN
+		val next = when (value) {
 			Wire.TextAlign.START -> Layout.Alignment.ALIGN_NORMAL
 			Wire.TextAlign.CENTER -> Layout.Alignment.ALIGN_CENTER
 			Wire.TextAlign.END -> Layout.Alignment.ALIGN_OPPOSITE
 			else -> throw IllegalArgumentException("unknown text alignment $value")
 		}
+		if (alignment == next) return
+		alignment = next
 		contentChanged()
 	}
 
 	fun wrap(value: Boolean) {
+		appliedProps = appliedProps or AppliedProps.TEXT_WRAP
+		if (wrap == value) return
 		wrap = value
 		contentChanged()
 	}
 
 	fun ellipsis(value: Boolean) {
+		appliedProps = appliedProps or AppliedProps.TEXT_ELLIPSIS
+		if (ellipsis == value) return
 		ellipsis = value
 		contentChanged()
 	}
 
 	fun lineClamp(value: Int?) {
+		appliedProps = appliedProps or AppliedProps.LINE_CLAMP
+		if (lineClamp == value) return
 		lineClamp = value
 		contentChanged()
 	}
 
 	fun underline(value: Boolean) {
+		appliedProps = appliedProps or AppliedProps.UNDERLINE
+		if (paint.isUnderlineText == value) return
 		paint.isUnderlineText = value
 		invalidate()
 	}
 
 	fun strikethrough(value: Boolean) {
+		appliedProps = appliedProps or AppliedProps.STRIKETHROUGH
+		if (paint.isStrikeThruText == value) return
 		paint.isStrikeThruText = value
 		invalidate()
 	}
@@ -284,7 +435,7 @@ internal class TextNodeView(
 			for (run in painted) run.drawUnder(canvas, content, paint)
 		}
 		val selection = selection
-		if (selection == null) layout.draw(canvas) else layout.draw(canvas, selection.path(layout), highlight, 0)
+		if (selection == null) layout.draw(canvas) else layout.draw(canvas, selection.path(layout), host.textHighlightPaint, 0)
 	}
 
 	override fun onAttachedToWindow() {
@@ -329,7 +480,7 @@ internal class TextNodeView(
 	}
 
 	private inner class RangeSpan(private val index: Int) : ClickableSpan() {
-		override fun onClick(widget: View) = clicked(index)
+		override fun onClick(widget: View) = host.textClicked(node, index)
 	}
 
 	override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -338,18 +489,19 @@ internal class TextNodeView(
 				selection?.close()
 				pressed = rangesAt(clickable, event.x, event.y)
 				held = rangesAt(longPressable, event.x, event.y)
-				down.set(event.x, event.y)
+				downX = event.x
+				downY = event.y
 				if (selectable || held.isNotEmpty()) postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
 				return selectable || pressed.isNotEmpty() || held.isNotEmpty()
 			}
-			MotionEvent.ACTION_MOVE -> if (hypot(event.x - down.x, event.y - down.y) > slop) {
+			MotionEvent.ACTION_MOVE -> if (hypot(event.x - downX, event.y - downY) > host.touchSlop) {
 				pressed = emptyList()
 				held = emptyList()
 				removeCallbacks(longPress)
 			}
 			MotionEvent.ACTION_UP -> {
 				removeCallbacks(longPress)
-				for (range in pressed) clicked(range)
+				for (range in pressed) host.textClicked(node, range)
 				pressed = emptyList()
 				held = emptyList()
 			}
@@ -370,7 +522,7 @@ internal class TextNodeView(
 		}
 		pressed = emptyList()
 		performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-		for (range in held) longPressed(range)
+		for (range in held) host.textLongPressed(node, range)
 		held = emptyList()
 	}
 
@@ -381,7 +533,7 @@ internal class TextNodeView(
 		pressed = emptyList()
 		val shown = content()
 		// Tapping the second half of a word's last character snaps to the offset after it.
-		var at = min(offsetAt(layout, down.x, down.y), end)
+		var at = min(offsetAt(layout, downX, downY), end)
 		if (at == end || at > 0 && !Character.isLetterOrDigit(shown[at]) && Character.isLetterOrDigit(shown[at - 1])) at--
 		val words = BreakIterator.getWordInstance()
 		words.setText(shown.toString())
@@ -695,7 +847,7 @@ internal class TextNodeView(
 			spanned.setSpan(style, start, run.end - taken, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 			if (image == null && (run.paint != null || run.shadows.isNotEmpty())) {
 				val paint = paintedBefore?.find { it.paint == run.paint && it.shadows == run.shadows }?.also(paintedBefore::remove)
-					?: PaintedRun(this, animatedImages, run.paint, run.shadows).also { if (isAttachedToWindow) it.loaded?.attach() }
+					?: PaintedRun(this, host.animatedImages, run.paint, run.shadows).also { if (isAttachedToWindow) it.loaded?.attach() }
 				paint.style = style
 				paint.start = start
 				paint.end = run.end - taken
@@ -764,7 +916,7 @@ internal class TextNodeView(
 		contentChanged()
 		// A load that ends while content() builds the spans is measured with them.
 		if (building) return
-		measureAgain()
+		host.measureAgain(node)
 		requestLayout()
 	}
 
@@ -785,7 +937,7 @@ internal class TextNodeView(
 			null
 		} else {
 			val size = Size(if (image.width == null) Dimension.Undefined else Dimension(width), Dimension(height))
-			LoadedImage(this@TextNodeView, animatedImages, image.source, size) { _, drawable ->
+			LoadedImage(this@TextNodeView, host.animatedImages, image.source, size) { _, drawable ->
 				drawable.callback = this@TextNodeView
 				if (image.width == null) {
 					width = (height.toFloat() * drawable.intrinsicWidth / drawable.intrinsicHeight).roundToInt()
@@ -810,8 +962,9 @@ internal class TextNodeView(
 		private fun drawIn(canvas: Canvas, left: Int, top: Int, bottom: Int) {
 			image.background?.let { color ->
 				val above = (top + bottom - height) / 2
-				imageBackground.color = argb(color)
-				canvas.drawRect(left.toFloat(), above.toFloat(), (left + width).toFloat(), (above + height).toFloat(), imageBackground)
+				val bg = imageBackground ?: Paint().also { imageBackground = it }
+				bg.color = argb(color)
+				canvas.drawRect(left.toFloat(), above.toFloat(), (left + width).toFloat(), (above + height).toFloat(), bg)
 			}
 			val drawable = loaded?.drawable ?: return
 			val scale = min(width.toFloat() / drawable.intrinsicWidth, height.toFloat() / drawable.intrinsicHeight)
@@ -848,11 +1001,7 @@ internal fun textOffset(runs: List<Wire.TextRun>, shown: Int): Int {
 	return shown + taken
 }
 
-internal fun typeface(family: String, weight: Float, italic: Boolean): Typeface {
-	val fontWeight = weight.toInt().coerceIn(1, 1000)
-	return Fonts.typeface(family, fontWeight, italic)
-		?: Typeface.create(Typeface.create(family, Typeface.NORMAL), fontWeight, italic)
-}
+internal fun typeface(family: String, weight: Float, italic: Boolean): Typeface = Fonts.resolve(family, weight, italic)
 
 internal interface TextFont {
 	val family: String

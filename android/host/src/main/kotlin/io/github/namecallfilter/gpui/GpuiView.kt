@@ -10,26 +10,31 @@ import android.content.res.Resources
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.Paint
 import android.graphics.Point
 import android.graphics.PointF
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
+import android.os.LocaleList
 import android.os.Looper
 import android.os.SystemClock
 import android.os.Trace
 import android.util.SparseArray
 import android.util.SparseBooleanArray
 import android.util.SparseIntArray
+import android.util.TypedValue
 import android.view.Choreographer
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.RoundedCorner
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.ViewParent
 import android.view.ViewTreeObserver
@@ -81,6 +86,86 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	private var applied = 0
 
 	private var firstBatchDeferred = false
+
+	internal val accessibilityManager: AccessibilityManager = context.getSystemService(AccessibilityManager::class.java)
+
+	internal val touchSlop: Int = ViewConfiguration.get(context).scaledTouchSlop
+
+	internal var defaultTextSizePx: Float = TypedValue.applyDimension(
+		TypedValue.COMPLEX_UNIT_SP,
+		Wire.Defaults.TEXT_SIZE,
+		resources.displayMetrics,
+	)
+		private set
+
+	internal var defaultTypeface: Typeface = Fonts.resolve(Wire.Defaults.FONT_FAMILY, Wire.Defaults.FONT_WEIGHT, false)
+		private set
+
+	internal val textHighlightPaint: Paint = Paint().apply { color = resolveTextHighlightColor() }
+
+	internal var ignoringVisualRequestLayout = false
+		private set
+
+	private var mainLayoutDirty = true
+
+	private var mainPlaceDirty = false
+
+	private var otherRequestLayout = false
+
+	private var requestingHostLayout = false
+
+	private var requestingListLayout = false
+
+	private val dirtyInBatch = SparseBooleanArray()
+
+	private var needsInvalidateInBatch = false
+
+	private var overlaysFollowDirtyInBatch = false
+
+	private var layingOutRow = NO_NODE
+
+	private val dirtyLists = ArrayList<ListView>()
+
+	private val layoutListsScratch = ArrayList<ListView>()
+
+	private val containerPool = ArrayList<ContainerView>()
+
+	private val textPool = ArrayList<TextNodeView>()
+
+	private val onNodeClick = OnClickListener { taps.click((it as NodeView).node, clickSource) }
+
+	private val onNodeLongClick = OnLongClickListener {
+		taps.longPress((it as NodeView).node, clickSource)
+		true
+	}
+
+	private val windowLocation = IntArray(2)
+
+	private var lastEnvWidth = -1
+
+	private var lastEnvHeight = -1
+
+	private var lastRootWidth = -1
+
+	private var lastRootHeight = -1
+
+	private var lastWindowX = Int.MIN_VALUE
+
+	private var lastWindowY = Int.MIN_VALUE
+
+	private var lastUiMode = Int.MIN_VALUE
+
+	private var lastFontScale = Float.NaN
+
+	private var lastDensity = Float.NaN
+
+	private var lastLayoutDirection = -1
+
+	private var lastLocales: LocaleList? = null
+
+	private var lastRootInsets: WindowInsets? = null
+
+	private var environmentDirty = true
 
 	private var environment: Environment? = null
 
@@ -139,7 +224,11 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	// Global layout can shift this view within its window and change inset overlap; also wait for
 	// initial layout before attaching so the first Rust render sees real bounds and insets.
 	private val layoutsInWindow = ViewTreeObserver.OnGlobalLayoutListener {
-		if (attachesAtLayout && isLaidOut) attach() else reportAndLayOut()
+		if (attachesAtLayout && isLaidOut) {
+			attach()
+		} else if (attachment != null && hasEnvironmentGeometryChanged()) {
+			reportAndLayOut()
+		}
 	}
 
 	// After every pre-draw listener, as Overlays moves anchored overlays in its own.
@@ -159,15 +248,49 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		}
 	}
 
-	private fun reportAndLayOut() {
+	private fun reportAndLayOut(force: Boolean = false) {
+		if (force) environmentDirty = true
 		if (attachment == null) return
 		val reported = reportEnvironment()
 		val padded = padKeyboard(keyboardMoving ?: environment!!.keyboard)
 		val root = root
 		if ((reported || padded) && root != null) {
+			markAllListsDirty()
+			mainLayoutDirty = false
+			mainPlaceDirty = false
+			otherRequestLayout = false
+			dirtyLists.clear()
 			traced("gpui:layout") { layOut() }
 			placeAll(root)
 		}
+	}
+
+	private fun hasEnvironmentGeometryChanged(): Boolean {
+		if (environmentDirty) return true
+		val configuration = resources.configuration
+		val locales = configuration.locales
+		val root = rootView
+		val insets = rootWindowInsets
+		getLocationInWindow(windowLocation)
+		return width != lastEnvWidth ||
+			height != lastEnvHeight ||
+			root.width != lastRootWidth ||
+			root.height != lastRootHeight ||
+			windowLocation[0] != lastWindowX ||
+			windowLocation[1] != lastWindowY ||
+			configuration.uiMode != lastUiMode ||
+			configuration.fontScale != lastFontScale ||
+			resources.displayMetrics.density != lastDensity ||
+			layoutDirection != lastLayoutDirection ||
+			(locales !== lastLocales && locales != lastLocales) ||
+			(insets !== lastRootInsets && insets != lastRootInsets)
+	}
+
+	private fun resolveTextHighlightColor(): Int {
+		val attributes = context.obtainStyledAttributes(intArrayOf(android.R.attr.textColorHighlight))
+		val color = attributes.getColor(0, 0)
+		attributes.recycle()
+		return color
 	}
 
 	private var keyboardMoving: Float? = null
@@ -328,7 +451,10 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			if (running.any(::movesKeyboard)) {
 				val keyboard = fromWindowBottom(insets.getInsets(WindowInsets.Type.ime()).bottom)
 				keyboardMoving = keyboard
-				if (attachment != null && padKeyboard(keyboard)) requestLayout()
+				if (attachment != null && padKeyboard(keyboard)) {
+					markAllListsDirty()
+					requestMainLayout()
+				}
 			}
 			return insets
 		}
@@ -336,17 +462,20 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		override fun onEnd(animation: WindowInsetsAnimation) {
 			if (!movesKeyboard(animation)) return
 			keyboardMoving = null
-			if (attachment != null && padKeyboard(environment().keyboard)) requestLayout()
+			val imeBottom = rootWindowInsets?.getInsets(WindowInsets.Type.ime())?.bottom ?: 0
+			if (attachment != null && padKeyboard(fromWindowBottom(imeBottom))) {
+				markAllListsDirty()
+				requestMainLayout()
+			}
 		}
 
 		private fun movesKeyboard(animation: WindowInsetsAnimation) = animation.typeMask and WindowInsets.Type.ime() != 0
 	}
 
 	private fun padKeyboard(keyboard: Float): Boolean {
-		if (keyboard != keyboardPadded) {
-			keyboardPadded = keyboard
-			overlays.follow()
-		}
+		if (keyboard == keyboardPadded) return false
+		keyboardPadded = keyboard
+		overlays.follow()
 		return Bridge.nativeKeyboard(attachmentId, keyboard)
 	}
 
@@ -522,11 +651,11 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		scaleWatch = DurationScale.watch(context) {
 			drivenValues.wake()
 			animatedImages.update()
-			reportAndLayOut()
+			reportAndLayOut(force = true)
 		}
 		timeoutsWatch = watchTimeouts()
 		touchExplorationWatch = watchTouchExploration()
-		dateWatch = watchDate(context, ::reportAndLayOut)
+		dateWatch = watchDate(context) { reportAndLayOut(force = true) }
 		inWindows.add(0, this)
 		drivenValues.started = started
 		attachesAtLayout = true
@@ -571,6 +700,11 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		applied = 0
 		firstBatchDeferred = false
 		reportedFocus = NO_NODE
+		defaultTextSizePx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, Wire.Defaults.TEXT_SIZE, resources.displayMetrics)
+		defaultTypeface = Fonts.resolve(Wire.Defaults.FONT_FAMILY, Wire.Defaults.FONT_WEIGHT, false)
+		mainLayoutDirty = true
+		mainPlaceDirty = false
+		otherRequestLayout = false
 		palette = takePrewarmedPalette()
 		val environment = environment()
 		this.environment = environment
@@ -626,42 +760,46 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		Bridge.nativeWindowActive(attachmentId, hasWindowFocus)
 		if (!hasWindowFocus) keys.clear()
 		// Below Android 13 there is no listener for accessibility timeout changes made in Settings.
-		if (hasWindowFocus && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) reportAndLayOut()
+		if (hasWindowFocus && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) reportAndLayOut(force = true)
 	}
 
 	// An app-set OnApplyWindowInsetsListener bypasses onApplyWindowInsets, but not dispatchApplyWindowInsets.
 	override fun dispatchApplyWindowInsets(insets: WindowInsets): WindowInsets {
+		environmentDirty = true
 		if (attachment != null) hideStrayKeyboard()
 		return super.dispatchApplyWindowInsets(insets)
 	}
 
 	private fun watchTimeouts(): AutoCloseable {
 		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return AutoCloseable {}
-		val accessibility = context.getSystemService(AccessibilityManager::class.java)
-		val listener = AccessibilityManager.AccessibilityServicesStateChangeListener { reportAndLayOut() }
-		accessibility.addAccessibilityServicesStateChangeListener(context.mainExecutor, listener)
-		return AutoCloseable { accessibility.removeAccessibilityServicesStateChangeListener(listener) }
+		val listener = AccessibilityManager.AccessibilityServicesStateChangeListener { reportAndLayOut(force = true) }
+		accessibilityManager.addAccessibilityServicesStateChangeListener(context.mainExecutor, listener)
+		return AutoCloseable { accessibilityManager.removeAccessibilityServicesStateChangeListener(listener) }
 	}
 
 	private fun watchTouchExploration(): AutoCloseable {
-		val accessibility = context.getSystemService(AccessibilityManager::class.java)
-		val listener = AccessibilityManager.TouchExplorationStateChangeListener { reportAndLayOut() }
-		accessibility.addTouchExplorationStateChangeListener(listener)
-		return AutoCloseable { accessibility.removeTouchExplorationStateChangeListener(listener) }
+		val listener = AccessibilityManager.TouchExplorationStateChangeListener { reportAndLayOut(force = true) }
+		accessibilityManager.addTouchExplorationStateChangeListener(listener)
+		return AutoCloseable { accessibilityManager.removeTouchExplorationStateChangeListener(listener) }
 	}
 
 	override fun onConfigurationChanged(newConfig: Configuration) {
 		super.onConfigurationChanged(newConfig)
 		prewarmedPalette = null
+		textHighlightPaint.color = resolveTextHighlightColor()
+		environmentDirty = true
 		val reported = environment ?: return
 		if (attachment == null) return
-		val environment = environment()
+		val density = resources.displayMetrics.density
+		val fontScale = newConfig.fontScale
+		val locales = newConfig.locales.toLanguageTags()
 		// Layout caches density, text views cache px sizes, and text/native views depend on locale,
 		// so re-attach to rebuild the tree when any of these change.
-		if (environment.density != reported.density || environment.fontScale != reported.fontScale || environment.locales != reported.locales) {
+		if (density != reported.density || fontScale != reported.fontScale || locales != reported.locales) {
 			attachAgain()
 		} else {
 			palette = systemPalette(resources)
+			reportAndLayOut(force = true)
 		}
 	}
 
@@ -699,23 +837,40 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	private fun environment(): Environment {
 		val configuration = resources.configuration
 		val dark = configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-		val accessibility = context.getSystemService(AccessibilityManager::class.java)
 		val insets = rootWindowInsets
-		val bars: IntArray
-		val stable: IntArray
+		val barsLeft: Int
+		val barsTop: Int
+		val barsRight: Int
+		val barsBottom: Int
+		val stableLeftPx: Int
+		val stableTopPx: Int
+		val stableRightPx: Int
+		val stableBottomPx: Int
 		val keyboard: Int
 		when {
 			insets == null -> {
-				bars = IntArray(4)
-				stable = IntArray(4)
+				barsLeft = 0
+				barsTop = 0
+				barsRight = 0
+				barsBottom = 0
+				stableLeftPx = 0
+				stableTopPx = 0
+				stableRightPx = 0
+				stableBottomPx = 0
 				keyboard = 0
 			}
 			Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
 				val covering = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
 				val covered = insets.getInsets(covering)
-				bars = intArrayOf(covered.left, covered.top, covered.right, covered.bottom)
+				barsLeft = covered.left
+				barsTop = covered.top
+				barsRight = covered.right
+				barsBottom = covered.bottom
 				val shown = insets.getInsetsIgnoringVisibility(covering)
-				stable = intArrayOf(shown.left, shown.top, shown.right, shown.bottom)
+				stableLeftPx = shown.left
+				stableTopPx = shown.top
+				stableRightPx = shown.right
+				stableBottomPx = shown.bottom
 				keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
 			}
 			else -> {
@@ -724,41 +879,64 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 				val bottom = minOf(insets.systemWindowInsetBottom, insets.stableInsetBottom)
 				val cutout = insets.displayCutout
 				@Suppress("DEPRECATION")
-				bars = intArrayOf(
-					maxOf(insets.systemWindowInsetLeft, cutout?.safeInsetLeft ?: 0),
-					maxOf(insets.systemWindowInsetTop, cutout?.safeInsetTop ?: 0),
-					maxOf(insets.systemWindowInsetRight, cutout?.safeInsetRight ?: 0),
-					maxOf(bottom, cutout?.safeInsetBottom ?: 0),
-				)
+				barsLeft = maxOf(insets.systemWindowInsetLeft, cutout?.safeInsetLeft ?: 0)
 				@Suppress("DEPRECATION")
-				stable = intArrayOf(
-					maxOf(insets.stableInsetLeft, cutout?.safeInsetLeft ?: 0),
-					maxOf(insets.stableInsetTop, cutout?.safeInsetTop ?: 0),
-					maxOf(insets.stableInsetRight, cutout?.safeInsetRight ?: 0),
-					maxOf(insets.stableInsetBottom, cutout?.safeInsetBottom ?: 0),
-				)
+				barsTop = maxOf(insets.systemWindowInsetTop, cutout?.safeInsetTop ?: 0)
+				@Suppress("DEPRECATION")
+				barsRight = maxOf(insets.systemWindowInsetRight, cutout?.safeInsetRight ?: 0)
+				@Suppress("DEPRECATION")
+				barsBottom = maxOf(bottom, cutout?.safeInsetBottom ?: 0)
+				@Suppress("DEPRECATION")
+				stableLeftPx = maxOf(insets.stableInsetLeft, cutout?.safeInsetLeft ?: 0)
+				@Suppress("DEPRECATION")
+				stableTopPx = maxOf(insets.stableInsetTop, cutout?.safeInsetTop ?: 0)
+				@Suppress("DEPRECATION")
+				stableRightPx = maxOf(insets.stableInsetRight, cutout?.safeInsetRight ?: 0)
+				@Suppress("DEPRECATION")
+				stableBottomPx = maxOf(insets.stableInsetBottom, cutout?.safeInsetBottom ?: 0)
 				@Suppress("DEPRECATION")
 				keyboard = if (insets.systemWindowInsetBottom > bottom) insets.systemWindowInsetBottom else 0
 			}
 		}
-		val at = IntArray(2)
-		getLocationInWindow(at)
+		getLocationInWindow(windowLocation)
 		val window = rootView
-		val (x, y) = at
+		val x = windowLocation[0]
+		val y = windowLocation[1]
+		val windowWidth = window.width
+		val windowHeight = window.height
+		lastEnvWidth = width
+		lastEnvHeight = height
+		lastRootWidth = windowWidth
+		lastRootHeight = windowHeight
+		lastWindowX = x
+		lastWindowY = y
+		if (lastUiMode != Int.MIN_VALUE && configuration.uiMode != lastUiMode) palette = systemPalette(resources)
+		lastUiMode = configuration.uiMode
+		lastFontScale = configuration.fontScale
+		lastDensity = resources.displayMetrics.density
+		lastLayoutDirection = layoutDirection
+		lastLocales = configuration.locales
+		lastRootInsets = insets
+		environmentDirty = false
 		fun fromLeft(inset: Int) = (inset - x).coerceIn(0, width).toFloat()
 		fun fromTop(inset: Int) = (inset - y).coerceIn(0, height).toFloat()
-		fun fromRight(inset: Int) = (x + width - (window.width - inset)).coerceIn(0, width).toFloat()
+		fun fromRight(inset: Int) = (x + width - (windowWidth - inset)).coerceIn(0, width).toFloat()
+		fun fromBottom(inset: Int) = (y + height - (windowHeight - inset)).coerceIn(0, height).toFloat()
 		val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
-		val corners = if (insets != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-			val clockwise = intArrayOf(
-				RoundedCorner.POSITION_TOP_LEFT,
-				RoundedCorner.POSITION_TOP_RIGHT,
-				RoundedCorner.POSITION_BOTTOM_RIGHT,
-				RoundedCorner.POSITION_BOTTOM_LEFT,
-			)
-			clockwise.map { insets.getRoundedCorner(it)?.radius?.toFloat() ?: 0f }
+		val cornerTopLeft: Float
+		val cornerTopRight: Float
+		val cornerBottomRight: Float
+		val cornerBottomLeft: Float
+		if (insets != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+			cornerTopLeft = insets.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)?.radius?.toFloat() ?: 0f
+			cornerTopRight = insets.getRoundedCorner(RoundedCorner.POSITION_TOP_RIGHT)?.radius?.toFloat() ?: 0f
+			cornerBottomRight = insets.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_RIGHT)?.radius?.toFloat() ?: 0f
+			cornerBottomLeft = insets.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_LEFT)?.radius?.toFloat() ?: 0f
 		} else {
-			List(4) { 0f }
+			cornerTopLeft = 0f
+			cornerTopRight = 0f
+			cornerBottomRight = 0f
+			cornerBottomLeft = 0f
 		}
 		val locales = configuration.locales.toLanguageTags()
 		val locale = configuration.locales[0]
@@ -768,22 +946,22 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			density = resources.displayMetrics.density,
 			fontScale = configuration.fontScale,
 			durationScale = DurationScale.current(),
-			interactiveTimeout = accessibility.getRecommendedTimeoutMillis(0, AccessibilityManager.FLAG_CONTENT_CONTROLS),
-			nonInteractiveTimeout = accessibility.getRecommendedTimeoutMillis(0, AccessibilityManager.FLAG_CONTENT_TEXT),
-			touchExploration = accessibility.isTouchExplorationEnabled,
-			top = fromTop(bars[1]),
-			right = if (rtl) fromLeft(bars[0]) else fromRight(bars[2]),
-			bottom = fromWindowBottom(bars[3]),
-			left = if (rtl) fromRight(bars[2]) else fromLeft(bars[0]),
-			stableTop = fromTop(stable[1]),
-			stableRight = if (rtl) fromLeft(stable[0]) else fromRight(stable[2]),
-			stableBottom = fromWindowBottom(stable[3]),
-			stableLeft = if (rtl) fromRight(stable[2]) else fromLeft(stable[0]),
-			topLeftRadius = corners[if (rtl) 1 else 0],
-			topRightRadius = corners[if (rtl) 0 else 1],
-			bottomRightRadius = corners[if (rtl) 3 else 2],
-			bottomLeftRadius = corners[if (rtl) 2 else 3],
-			keyboard = fromWindowBottom(keyboard),
+			interactiveTimeout = accessibilityManager.getRecommendedTimeoutMillis(0, AccessibilityManager.FLAG_CONTENT_CONTROLS),
+			nonInteractiveTimeout = accessibilityManager.getRecommendedTimeoutMillis(0, AccessibilityManager.FLAG_CONTENT_TEXT),
+			touchExploration = accessibilityManager.isTouchExplorationEnabled,
+			top = fromTop(barsTop),
+			right = if (rtl) fromLeft(barsLeft) else fromRight(barsRight),
+			bottom = fromBottom(barsBottom),
+			left = if (rtl) fromRight(barsRight) else fromLeft(barsLeft),
+			stableTop = fromTop(stableTopPx),
+			stableRight = if (rtl) fromLeft(stableLeftPx) else fromRight(stableRightPx),
+			stableBottom = fromBottom(stableBottomPx),
+			stableLeft = if (rtl) fromRight(stableRightPx) else fromLeft(stableLeftPx),
+			topLeftRadius = if (rtl) cornerTopRight else cornerTopLeft,
+			topRightRadius = if (rtl) cornerTopLeft else cornerTopRight,
+			bottomRightRadius = if (rtl) cornerBottomLeft else cornerBottomRight,
+			bottomLeftRadius = if (rtl) cornerBottomRight else cornerBottomLeft,
+			keyboard = fromBottom(keyboard),
 			dialogWidth = if (PREF_DIALOG_WIDTH == 0) 0f else resources.getDimension(PREF_DIALOG_WIDTH),
 			dark = dark,
 			palette = palette,
@@ -796,9 +974,8 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	}
 
 	private fun fromWindowBottom(inset: Int): Float {
-		val at = IntArray(2)
-		getLocationInWindow(at)
-		return (at[1] + height - (rootView.height - inset)).coerceIn(0, height).toFloat()
+		getLocationInWindow(windowLocation)
+		return (windowLocation[1] + height - (rootView.height - inset)).coerceIn(0, height).toFloat()
 	}
 
 	internal fun detach() {
@@ -826,6 +1003,15 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		if (root != null) removeViewAt(0)
 		overlays.clear()
 		nodes.clear()
+		hidden.clear()
+		containerPool.clear()
+		textPool.clear()
+		dirtyInBatch.clear()
+		needsInvalidateInBatch = false
+		overlaysFollowDirtyInBatch = false
+		layingOutRow = NO_NODE
+		dirtyLists.clear()
+		layoutListsScratch.clear()
 		reportedFrames.clear()
 		reportedPlaces.clear()
 		translations.clear()
@@ -847,6 +1033,24 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		parents.clear()
 		tabOrder.clear()
 		focusShownOtherwise.clear()
+		spaceWidth = Float.NaN
+		spaceHeight = Float.NaN
+		mainLayoutDirty = true
+		mainPlaceDirty = false
+		otherRequestLayout = false
+		lastEnvWidth = -1
+		lastEnvHeight = -1
+		lastRootWidth = -1
+		lastRootHeight = -1
+		lastWindowX = Int.MIN_VALUE
+		lastWindowY = Int.MIN_VALUE
+		lastUiMode = Int.MIN_VALUE
+		lastFontScale = Float.NaN
+		lastDensity = Float.NaN
+		lastLayoutDirection = -1
+		lastLocales = null
+		lastRootInsets = null
+		environmentDirty = true
 		frameWaits = false
 		root = null
 		takeBack?.invoke(false)
@@ -1220,6 +1424,9 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			var focus = NO_NODE
 			var commandsFocus = false
 			var asksFrame = false
+			var mainDirty = false
+			needsInvalidateInBatch = false
+			overlaysFollowDirtyInBatch = false
 			while (buffer.hasRemaining()) {
 				val op = buffer.get().toInt()
 				val node = buffer.getInt()
@@ -1232,13 +1439,17 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 						props.node = node
 						props.enter(Wire.readAnimatedValues(buffer))
 					}
-					Wire.OpCode.SET_CHILDREN -> setChildren(node, buffer)
+					Wire.OpCode.SET_CHILDREN -> {
+						setChildren(node, buffer)
+						dirtyInBatch.put(node, true)
+					}
 					Wire.OpCode.SET_ROOT -> {
 						keepView(node)
 						// Root sits at index 0 beneath the overlays container.
 						if (root != null) removeViewAt(0)
 						addView(nodes[node], 0)
 						root = node
+						mainDirty = true
 					}
 					Wire.OpCode.FOCUS -> {
 						focus = node
@@ -1257,42 +1468,57 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 						val y = buffer.getFloat() * density
 						val timing = if (op == Wire.OpCode.ANIMATE_SCROLL_TO) Wire.readTiming(buffer) else null
 						(nodes[node] as ScrollNode).target = ScrollTarget(x, y, timing)
+						dirtyInBatch.put(node, true)
 					}
 					Wire.OpCode.LIST_SPLICE -> {
 						val version = buffer.getInt()
 						val start = buffer.getInt()
 						val removed = buffer.getInt()
-						(nodes[node] as ListView).splice(version, start, removed, buffer.getInt())
+						val list = nodes[node] as ListView
+						list.splice(version, start, removed, buffer.getInt())
+						markListNeedsLayout(list)
 					}
 					Wire.OpCode.LIST_ROWS -> {
 						val list = nodes[node] as ListView
 						val start = buffer.getInt()
-						for (offset in 0 until buffer.getInt()) {
+						val count = buffer.getInt()
+						for (offset in 0 until count) {
 							val row = buffer.getInt()
 							rowLists.put(row, list)
 							keepView(row)
 							list.giveRow(start + offset, nodes[row]!!)
 						}
+						if (count > 0) markListNeedsLayout(list)
 					}
 					Wire.OpCode.LIST_SCROLL_TO, Wire.OpCode.LIST_ANIMATE_SCROLL_TO -> {
 						val version = buffer.getInt()
 						val row = buffer.getInt()
 						val animated = op == Wire.OpCode.LIST_ANIMATE_SCROLL_TO
-						(nodes[node] as ListView).scrollTo(version, row, buffer.getFloat(), animated)
+						val list = nodes[node] as ListView
+						list.scrollTo(version, row, buffer.getFloat(), animated)
+						markListNeedsLayout(list)
 					}
-					Wire.OpCode.LIST_SCROLL_TO_START -> (nodes[node] as ListView).scrollToStart(buffer.getInt())
+					Wire.OpCode.LIST_SCROLL_TO_START -> {
+						val list = nodes[node] as ListView
+						list.scrollToStart(buffer.getInt())
+						markListNeedsLayout(list)
+					}
 					Wire.OpCode.LIST_WANTED -> (nodes[node] as ListView).want(buffer.getInt(), buffer.getInt())
 					Wire.OpCode.LIST_REVEAL, Wire.OpCode.LIST_ANIMATE_REVEAL -> {
 						val version = buffer.getInt()
 						val row = buffer.getInt()
 						val animated = op == Wire.OpCode.LIST_ANIMATE_REVEAL
-						(nodes[node] as ListView).reveal(version, row, buffer.get().toInt(), animated)
+						val list = nodes[node] as ListView
+						list.reveal(version, row, buffer.get().toInt(), animated)
+						markListNeedsLayout(list)
 					}
 					Wire.OpCode.LIST_REFRESHED -> (nodes[node] as ListView).refresh.refreshed()
 					Wire.OpCode.LIST_MOVE -> {
 						val version = buffer.getInt()
 						val from = buffer.getInt()
-						(nodes[node] as ListView).move(version, from, buffer.getInt())
+						val list = nodes[node] as ListView
+						list.move(version, from, buffer.getInt())
+						markListNeedsLayout(list)
 					}
 					Wire.OpCode.SET_TEXT -> {
 						val base = buffer.getInt()
@@ -1300,6 +1526,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 						val text = Wire.readString(buffer)
 						val selection = Wire.readTextRange(buffer)
 						(nodes[node] as TextInputView).set(base, forced, text, selection)
+						dirtyInBatch.put(node, true)
 					}
 					// The id of a value op is the value's.
 					Wire.OpCode.CREATE_VALUE -> drivenValues.create(node, buffer)
@@ -1318,10 +1545,15 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			showFrameLengths()
 			for (index in 0 until shownInBatch.size()) {
 				val node = shownInBatch.keyAt(index)
-				if (layoutLengths[node]?.layOutAll(node) == true) nodes[node]?.requestLayout()
+				if (layoutLengths[node]?.layOutAll(node) == true) dirtyInBatch.put(node, true)
 			}
 			shownInBatch.clear()
-			overlays.update()
+			val overlaysChanged = overlays.update()
+			if (overlaysChanged || overlaysFollowDirtyInBatch) {
+				overlaysFollowDirtyInBatch = false
+				overlays.follow()
+				overlays.invalidate()
+			}
 			if (focus != NO_NODE && !isShownHere(nodes[focus]!!)) {
 				findFocus()?.clearFocus()
 				focus = NO_NODE
@@ -1337,8 +1569,35 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			if (commandsFocus || keyboardStale) keyboardFollowsFocus()
 			keyboardStale = false
 			applying = false
+			var requestMain = mainDirty
+			var listsDirty = false
+			for (index in 0 until dirtyInBatch.size()) {
+				val dirtyNode = dirtyInBatch.keyAt(index)
+				if (dirtyNode >= nodes.size) continue
+				val row = rowOf(dirtyNode)
+				if (row == NO_NODE) {
+					requestMain = true
+				} else {
+					val list = rowLists[row]
+					if (list == null) {
+						requestMain = true
+					} else if (list.markRowDirty(nodes[row])) {
+						if (list !in dirtyLists) dirtyLists.add(list)
+						listsDirty = true
+					}
+				}
+			}
+			dirtyInBatch.clear()
+			val invalidateNow = needsInvalidateInBatch
+			needsInvalidateInBatch = false
 			ensureFramesCapacity(4 * nodes.size)
-			requestLayout()
+			if (requestMain) {
+				requestMainLayout()
+			} else if (listsDirty || dirtyLists.isNotEmpty()) {
+				for (index in 0 until dirtyLists.size) dirtyLists[index].requestLayout()
+			} else if (invalidateNow) {
+				invalidate()
+			}
 			applied = seq
 			Bridge.nativeApplied(attachmentId, seq, slot)
 			released = true
@@ -1535,8 +1794,13 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		}
 		val over = focusHighlight?.callback as? View
 		if (over === view) return
-		over?.foreground = null
-		focusHighlight = view?.let { FocusHighlight(context).also { highlight -> it.foreground = highlight } }
+		withoutVisualLayout {
+			over?.foreground = null
+			focusHighlight = view?.let {
+				markApplied(it, AppliedProps.FOREGROUND)
+				FocusHighlight(context).also { highlight -> it.foreground = highlight }
+			}
+		}
 	}
 
 	// Android allows requestFocus() inside an INVISIBLE/GONE ancestor; check ancestor visibility
@@ -1572,6 +1836,11 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		children[node] = null
 		parents.delete(node)
 		debugNames.remove(node)
+		hidden.clear(node)
+		dirtyInBatch.delete(node)
+		reportedFrames.remove(node)
+		reportedPlaces.remove(node)
+		measuringAuto.remove(node)
 		val view = nodes[node] ?: return layoutLengths.remove(node)
 		val exit = exits[node]
 		if (view is OverlayView) {
@@ -1613,6 +1882,29 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		} else {
 			translations.remove(node)
 			transitions.forget(node)
+			if (!isInExit(view) && view.parent == null) poolView(view)
+		}
+	}
+
+	private fun poolView(view: View) {
+		if (view.foreground === focusHighlight) {
+			focusHighlight = null
+			withoutVisualLayout { view.foreground = null }
+		}
+		if (view.isPressed) view.isPressed = false
+		if (view.isHovered) view.isHovered = false
+		if (view.touchDelegate != null) view.touchDelegate = null
+		view.resetPivot()
+		(view as NodeView).placed = false
+		when {
+			view is ContainerView && view::class.java === ContainerView::class.java && view.childCount == 0 &&
+				containerPool.size < VIEW_POOL_CAPACITY -> {
+				containerPool.add(view)
+			}
+			view is TextNodeView && textPool.size < VIEW_POOL_CAPACITY -> {
+				view.clearForPool()
+				textPool.add(view)
+			}
 		}
 	}
 
@@ -1779,43 +2071,126 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	}
 
 	private fun createView(node: Int, kind: Int) {
-		val view = when (kind) {
-			Wire.NodeKind.CONTAINER -> ContainerView(context, node, drags)
-			Wire.NodeKind.TEXT -> TextNodeView(
-				context,
-				node,
-				animatedImages,
-				{ measureAgain(node) },
-				{ range -> Bridge.nativeTextClick(attachmentId, applied, node, range) },
-			) { range -> Bridge.nativeTextLongPress(attachmentId, applied, node, range) }
-			Wire.NodeKind.SCROLL_X -> ScrollXView(context, node, this)
-			Wire.NodeKind.SCROLL_Y -> ScrollYView(context, node, this)
-			Wire.NodeKind.LIST -> ListView(context, node, this)
-			Wire.NodeKind.IMAGE -> ImageNodeView(context, node, this, drags)
-			Wire.NodeKind.SVG -> SvgNodeView(context, node)
-			Wire.NodeKind.TEXT_INPUT -> TextInputView(context, node, this)
-			Wire.NodeKind.NATIVE_VIEW -> NativeSlotView(context, node, this)
-			Wire.NodeKind.CANVAS -> CanvasNodeView(context, node, this)
-			Wire.NodeKind.OVERLAY -> OverlayView(context, node, this)
-			else -> throw IllegalArgumentException("unknown node kind $kind")
+		val recycled = when (kind) {
+			Wire.NodeKind.CONTAINER -> containerPool.removeLastOrNull()?.also { it.node = node }
+			Wire.NodeKind.TEXT -> textPool.removeLastOrNull()?.also { it.node = node }
+			else -> null
 		}
-		// Disable implicit saveLayer on alpha < 1 so shadows/overflowing children are not clipped to bounds.
-		view.forceHasOverlappingRendering(false)
-		// Android only evaluates defaultFocusHighlight on focus gain; highlightFocus manages it explicitly.
-		view.defaultFocusHighlightEnabled = false
-		// Android propagates layoutDirection during measure, which the host bypasses for most views.
-		if (rtl) view.layoutDirection = LAYOUT_DIRECTION_RTL
+		val view = if (recycled != null) {
+			resetRecycled(recycled)
+			recycled
+		} else {
+			when (kind) {
+				Wire.NodeKind.CONTAINER -> ContainerView(context, node, this, drags)
+				Wire.NodeKind.TEXT -> TextNodeView(context, node, this)
+				Wire.NodeKind.SCROLL_X -> ScrollXView(context, node, this)
+				Wire.NodeKind.SCROLL_Y -> ScrollYView(context, node, this)
+				Wire.NodeKind.LIST -> ListView(context, node, this)
+				Wire.NodeKind.IMAGE -> ImageNodeView(context, node, this, drags)
+				Wire.NodeKind.SVG -> SvgNodeView(context, node, this)
+				Wire.NodeKind.TEXT_INPUT -> TextInputView(context, node, this)
+				Wire.NodeKind.NATIVE_VIEW -> NativeSlotView(context, node, this)
+				Wire.NodeKind.CANVAS -> CanvasNodeView(context, node, this)
+				Wire.NodeKind.OVERLAY -> OverlayView(context, node, this).also { overlays.order(it, 0) }
+				else -> throw IllegalArgumentException("unknown node kind $kind")
+			}.apply {
+				// Disable implicit saveLayer on alpha < 1 so shadows/overflowing children are not clipped to bounds.
+				forceHasOverlappingRendering(false)
+				// Android only evaluates defaultFocusHighlight on focus gain; highlightFocus manages it explicitly.
+				defaultFocusHighlightEnabled = false
+				// Android propagates layoutDirection during measure, which the host bypasses for most views.
+				if (rtl) layoutDirection = LAYOUT_DIRECTION_RTL
+			}
+		}
+		(view as NodeView).placed = false
 		nodes[node] = view
-		// Preserve layoutLengths and debugNames already stored for a lazy container before resetAll().
-		val lengths = layoutLengths[node]
-		val name = debugNames[node]
-		layoutLengths.remove(node)
-		propsOf(node) {
-			resetAll()
-			applyTransitions()
+		dirtyInBatch.put(node, true)
+	}
+
+	private fun resetRecycled(view: View) {
+		val mask = when (view) {
+			is ContainerView -> view.appliedProps.also { view.appliedProps = 0L }
+			is TextNodeView -> view.appliedProps.also { view.appliedProps = 0L }
+			else -> return
 		}
-		if (lengths != null) layoutLengths.put(node, lengths)
-		if (name != null) debugNames.put(node, name)
+		if (mask == 0L) return
+		withoutVisualLayout {
+			if (mask and AppliedProps.VISIBILITY != 0L && view.visibility != VISIBLE) view.visibility = VISIBLE
+			if (mask and AppliedProps.BOX != 0L) {
+				if (view.background != null) view.background = null
+				if (view.clipToOutline) view.clipToOutline = false
+				view.invalidateOutline()
+			}
+			if (mask and AppliedProps.FOREGROUND != 0L && view.foreground != null) view.foreground = null
+		}
+		if (mask and AppliedProps.ALPHA != 0L && view.alpha != Wire.Defaults.OPACITY) view.alpha = Wire.Defaults.OPACITY
+		if (mask and AppliedProps.SCALE != 0L) {
+			if (view.scaleX != Wire.Defaults.SCALE_X) view.scaleX = Wire.Defaults.SCALE_X
+			if (view.scaleY != Wire.Defaults.SCALE_Y) view.scaleY = Wire.Defaults.SCALE_Y
+		}
+		if (mask and AppliedProps.ROTATION != 0L && view.rotation != 0f) view.rotation = 0f
+		if (mask and AppliedProps.TRANSLATION != 0L) {
+			if (view.translationX != 0f) view.translationX = 0f
+			if (view.translationY != 0f) view.translationY = 0f
+		}
+		if (mask and AppliedProps.BLUR != 0L) blur(view, 0f)
+		if (mask and AppliedProps.CLICKABLE != 0L) {
+			view.setOnClickListener(null)
+			view.isClickable = false
+		}
+		if (mask and AppliedProps.LONG_PRESSABLE != 0L) {
+			view.setOnLongClickListener(null)
+			view.isLongClickable = false
+		}
+		if (mask and AppliedProps.FOCUSABLE != 0L && view.focusable != FOCUSABLE_AUTO) view.focusable = FOCUSABLE_AUTO
+		if (mask and AppliedProps.DUPLICATES_PARENT_STATE != 0L && view.isDuplicateParentStateEnabled) {
+			view.isDuplicateParentStateEnabled = false
+		}
+		if (mask and AppliedProps.LIVE_REGION != 0L && view.accessibilityLiveRegion != ACCESSIBILITY_LIVE_REGION_NONE) {
+			view.accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_NONE
+		}
+		if (mask and AppliedProps.TEST_TAG != 0L && view.tag != null) view.tag = null
+		if (mask and AppliedProps.DRAG_HANDLE != 0L) view.setTag(R.id.gpui_drag_handle, null)
+		if (view is ContainerView) {
+			if (mask and AppliedProps.POINTER_EVENTS != 0L) view.pointerEvents = Wire.PointerEvents.NONE
+			if (mask and AppliedProps.TOUCH_TARGET != 0L) view.touchTarget = 0f
+			if (mask and AppliedProps.OCCLUDE != 0L && view.occludes) {
+				view.occludes = false
+				view.setOnTouchListener(null)
+				view.setOnGenericMotionListener(null)
+			}
+			if (mask and AppliedProps.OVERFLOW != 0L) {
+				view.overflow.x = Wire.Overflow.VISIBLE
+				view.overflow.y = Wire.Overflow.VISIBLE
+			}
+			if (mask and AppliedProps.ACCESSIBILITY != 0L) {
+				view.accessibility = null
+				view.contentDescription = null
+				view.accessibilityPaneTitle = null
+				view.accessibilityDelegate = null
+				view.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_AUTO
+				view.isScreenReaderFocusable = false
+			}
+		} else if (view is TextNodeView) {
+			view.resetApplied(mask)
+		}
+	}
+
+	private fun markApplied(view: View?, bit: Long) {
+		when (view) {
+			is ContainerView -> view.appliedProps = view.appliedProps or bit
+			is TextNodeView -> view.appliedProps = view.appliedProps or bit
+		}
+	}
+
+	private inline fun withoutVisualLayout(block: () -> Unit) {
+		val was = ignoringVisualRequestLayout
+		ignoringVisualRequestLayout = true
+		try {
+			block()
+		} finally {
+			ignoringVisualRequestLayout = was
+		}
 	}
 
 	private fun setProps(node: Int, buffer: ByteBuffer) {
@@ -1836,16 +2211,19 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 					keepView(node)
 					transitions.stop(node, prop)
 					drivenValues.bind(node, prop, buffer)
+					if (RELAYOUT_PROPS[prop]) dirtyInBatch.put(node, true)
 				}
 				entry and Wire.PROP_RESET != 0 -> {
 					val prop = entry xor Wire.PROP_RESET
 					drivenValues.unbind(node, prop)
 					props.reset(prop)
+					if (RELAYOUT_PROPS[prop]) dirtyInBatch.put(node, true)
 				}
 				else -> {
 					if (!LAYOUT_PROPS[entry]) keepView(node)
 					drivenValues.unbind(node, entry)
 					props.read(entry, buffer)
+					if (RELAYOUT_PROPS[entry]) dirtyInBatch.put(node, true)
 					if (entry == Wire.PropId.EXIT || entry == Wire.PropId.TOUCH_TARGET) inParent = true
 				}
 			}
@@ -1872,11 +2250,13 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	}
 
 	private fun fontsAdded(families: Set<String>) {
+		defaultTypeface = Fonts.resolve(Wire.Defaults.FONT_FAMILY, Wire.Defaults.FONT_WEIGHT, false)
+		textPool.clear()
 		for ((node, view) in nodes.withIndex()) {
 			if (view is CanvasNodeView) view.invalidate()
 			if (view is TextNodeView && view.fontsAdded(families) || view is TextInputView && view.fontsAdded(families)) {
 				measureAgain(node)
-				view.requestLayout()
+				markNodeLayoutDirty(node)
 			}
 		}
 	}
@@ -1884,8 +2264,15 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	internal fun debugName(node: Int): String? = debugNames[node]
 
 	internal fun measureAgain(node: Int) {
-		if (attachment != null) Bridge.nativeMeasureAgain(attachmentId, node)
+		if (attachment != null) {
+			Bridge.nativeMeasureAgain(attachmentId, node)
+			markNodeLayoutDirty(node, request = false)
+		}
 	}
+
+	internal fun textClicked(node: Int, range: Int) = Bridge.nativeTextClick(attachmentId, applied, node, range)
+
+	internal fun textLongPressed(node: Int, range: Int) = Bridge.nativeTextLongPress(attachmentId, applied, node, range)
 
 	private fun scrollContent(node: Int, width: Float, height: Float) {
 		val content = (nodes[node] as ScrollNode).content
@@ -1909,7 +2296,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			return
 		}
 		Bridge.nativeTextChanged(attachmentId, applied, node, revision, text, start, end)
-		requestLayout()
+		markNodeLayoutDirty(node)
 	}
 
 	internal fun textSelected(node: Int, revision: Int, start: Int, end: Int) =
@@ -1918,7 +2305,75 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	internal fun textSubmitted(node: Int, revision: Int, text: String) = Bridge.nativeSubmit(attachmentId, applied, node, revision, text)
 
 	internal fun imageLoaded(node: Int, width: Int, height: Int) {
-		if (Bridge.nativeImageSize(attachmentId, node, width.toFloat(), height.toFloat())) requestLayout()
+		if (Bridge.nativeImageSize(attachmentId, node, width.toFloat(), height.toFloat())) markNodeLayoutDirty(node)
+	}
+
+	override fun requestLayout() {
+		if (ignoringVisualRequestLayout) return
+		if (!requestingHostLayout && !requestingListLayout) {
+			otherRequestLayout = true
+		}
+		super.requestLayout()
+	}
+
+	private fun requestMainLayout() {
+		mainLayoutDirty = true
+		mainPlaceDirty = true
+		val was = requestingHostLayout
+		requestingHostLayout = true
+		try {
+			super.requestLayout()
+		} finally {
+			requestingHostLayout = was
+		}
+	}
+
+	internal inline fun requestListLayout(list: ListView, propagate: () -> Unit) {
+		if (list !in dirtyLists) dirtyLists.add(list)
+		val was = requestingListLayout
+		requestingListLayout = true
+		try {
+			propagate()
+		} finally {
+			requestingListLayout = was
+		}
+	}
+
+	private fun markListNeedsLayout(list: ListView) {
+		if (list !in dirtyLists) dirtyLists.add(list)
+	}
+
+	private fun markAllListsDirty() {
+		for (index in 0 until nodes.size) {
+			val list = nodes[index] as? ListView ?: continue
+			list.invalidateAllRows()
+		}
+	}
+
+	private fun markNodeLayoutDirty(node: Int, request: Boolean = true) {
+		if (applying) {
+			dirtyInBatch.put(node, true)
+			return
+		}
+		val row = rowOf(node)
+		if (layingOutRow != NO_NODE && row == layingOutRow) return
+		if (row == NO_NODE) {
+			mainLayoutDirty = true
+			mainPlaceDirty = true
+			if (request) requestMainLayout()
+		} else {
+			val list = rowLists[row]
+			if (list == null) {
+				mainLayoutDirty = true
+				mainPlaceDirty = true
+				if (request) requestMainLayout()
+			} else if (list.markRowDirty(nodes[row])) {
+				if (list !in dirtyLists) dirtyLists.add(list)
+				// Always request list layout because markRowDirty sets PFLAG_FORCE_LAYOUT on RowView,
+				// which stops a caller's own bubbling requestLayout() from reaching ListView.
+				list.requestLayout()
+			}
+		}
 	}
 
 	override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -1926,9 +2381,16 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		var height = 0f
 		val root = root
 		if (root != null) {
-			spaceWidth = available(widthMeasureSpec)
-			spaceHeight = available(heightMeasureSpec)
-			traced("gpui:layout") { layOut() }
+			val nextWidth = available(widthMeasureSpec)
+			val nextHeight = available(heightMeasureSpec)
+			val sizeChanged = !sameSpace(spaceWidth, nextWidth) || !sameSpace(spaceHeight, nextHeight)
+			if (mainLayoutDirty || sizeChanged) {
+				spaceWidth = nextWidth
+				spaceHeight = nextHeight
+				mainLayoutDirty = false
+				mainPlaceDirty = true
+				traced("gpui:layout") { layOut() }
+			}
 			width = frames.get(4 * root + 2)
 			height = frames.get(4 * root + 3)
 		}
@@ -1937,6 +2399,8 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			resolveSize(height.toInt(), heightMeasureSpec),
 		)
 	}
+
+	private fun sameSpace(a: Float, b: Float) = a == b || (a.isNaN() && b.isNaN())
 
 	private fun layOut() {
 		hasPendingFollowed = Bridge.nativeLayout(attachmentId, spaceWidth, spaceHeight, this)
@@ -1947,8 +2411,59 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	override fun shouldDelayChildPressedState(): Boolean = false
 
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+		val root = root
+		if (root == null) {
+			overlays.layout(0, 0, right - left, bottom - top)
+			mainPlaceDirty = false
+			otherRequestLayout = false
+			dirtyLists.clear()
+			return
+		}
+		if (!changed && !mainPlaceDirty && !otherRequestLayout && !hasPendingFollowed && measuringAuto.isEmpty() && layoutDirtyListsOnly()) {
+			return
+		}
+		mainPlaceDirty = false
+		otherRequestLayout = false
+		dirtyLists.clear()
 		overlays.layout(0, 0, right - left, bottom - top)
-		placeAll(root ?: return)
+		placeAll(root)
+	}
+
+	private fun layoutDirtyListsOnly(): Boolean {
+		if (dirtyLists.isEmpty()) return false
+		for (index in 0 until dirtyLists.size) {
+			val list = dirtyLists[index]
+			if (!list.placed || !hasContainerAncestorsOnly(list)) return false
+		}
+		layoutListsScratch.clear()
+		layoutListsScratch.addAll(dirtyLists)
+		dirtyLists.clear()
+		for (index in 0 until layoutListsScratch.size) {
+			val list = layoutListsScratch[index]
+			clearContainerForceLayout(list)
+			list.layoutRows(list.left, list.top, list.width, list.height)
+		}
+		layoutListsScratch.clear()
+		overlays.follow()
+		return true
+	}
+
+	private fun hasContainerAncestorsOnly(view: View): Boolean {
+		var parent = view.parent
+		while (parent != null && parent !== this) {
+			if (parent !is ContainerView) return false
+			parent = parent.parent
+		}
+		return parent === this
+	}
+
+	// Clearing PFLAG_FORCE_LAYOUT on ContainerView ancestors prevents subsequent child requestLayout() calls from being swallowed.
+	private fun clearContainerForceLayout(view: View) {
+		var parent = view.parent
+		while (parent is ContainerView) {
+			parent.layout(parent.left, parent.top, parent.right, parent.bottom)
+			parent = parent.parent
+		}
 	}
 
 	// Placing scroll/list views, frame-driven lengths, or auto-size transitions can dirty layout props
@@ -1959,7 +2474,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		if (shownWhilePlacing) {
 			traced("gpui:layout again") { layOut() }
 			placeOnce(root)
-			if (shownWhilePlacing) postOnAnimation { requestLayout() }
+			if (shownWhilePlacing) postOnAnimation { requestMainLayout() }
 		}
 		shownAtOnce.clear()
 	}
@@ -1983,21 +2498,27 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	// Re-lays out once if frame-driven lengths or auto-size measurements resolved during the first pass,
 	// since RecyclerView lays out rows inside measure where requestLayout() cannot propagate back.
 	internal fun layoutRow(row: Int, across: Int): Int {
-		var along = traced("gpui:layout row") { Bridge.nativeLayoutRow(attachmentId, row, across.toFloat(), this) }
-		hasPendingFollowed = false
-		val laidOutAtOnce = readResults()?.let { buffer ->
-			applyScrollAndInsets(buffer)
-			applyFollowed(buffer)
-		} ?: false
-		if (laidOutAtOnce or moveToAutoSizes(row)) {
-			along = traced("gpui:layout row again") { Bridge.nativeLayoutRow(attachmentId, row, across.toFloat(), this) }
+		val previousRow = layingOutRow
+		layingOutRow = row
+		try {
+			var along = traced("gpui:layout row") { Bridge.nativeLayoutRow(attachmentId, row, across.toFloat(), this) }
 			hasPendingFollowed = false
-			readResults()?.let { buffer ->
+			val laidOutAtOnce = readResults()?.let { buffer ->
 				applyScrollAndInsets(buffer)
 				applyFollowed(buffer)
+			} ?: false
+			if (laidOutAtOnce or moveToAutoSizes(row)) {
+				along = traced("gpui:layout row again") { Bridge.nativeLayoutRow(attachmentId, row, across.toFloat(), this) }
+				hasPendingFollowed = false
+				readResults()?.let { buffer ->
+					applyScrollAndInsets(buffer)
+					applyFollowed(buffer)
+				}
 			}
+			return along.toInt()
+		} finally {
+			layingOutRow = previousRow
 		}
-		return along.toInt()
 	}
 
 	private fun showFrameLengths(): Boolean {
@@ -2073,7 +2594,8 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	internal fun place(view: View, within: Int) = place(view, 0, 0, within)
 
 	private fun place(view: View, left: Int, top: Int, within: Int) {
-		val node = (view as NodeView).node
+		val nodeView = view as NodeView
+		val node = nodeView.node
 		val x = left + leftOf(node, within)
 		val y = top + frames.get(4 * node + 1).toInt()
 		val width = frames.get(4 * node + 2).toInt()
@@ -2086,6 +2608,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			is CanvasNodeView -> view.place(x, y, width, height)
 			else -> view.layout(x, y, x + width, y + height)
 		}
+		nodeView.placed = true
 		translations[node]?.moveBy(view, resources.displayMetrics.density, rtl)
 		reportedFrames[node]?.let { reportFrame(node, it) }
 		if (view is ParentView) placeIn(node, 0, 0, if (view is ScrollNode) view.content.width else width)
@@ -2106,7 +2629,11 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	private fun placeInline(node: Int, text: Int) {
 		val textView = nodes[text] as? TextNodeView ?: return
 		val image = textView.imageBounds(inlineAt[node])
-		nodes[node]?.visibility = if (image == null) INVISIBLE else VISIBLE
+		val target = nodes[node]
+		if (target != null) {
+			markApplied(target, AppliedProps.VISIBILITY)
+			target.visibility = if (image == null) INVISIBLE else VISIBLE
+		}
 		if (image == null) return
 		val at = 4 * node
 		frames.put(at, frames.get(4 * text) + if (rtl) textView.width - image.right else image.left)
@@ -2139,7 +2666,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		for (index in 0 until reportedPlaces.size()) {
 			val node = reportedPlaces.keyAt(index)
 			val view = nodes.getOrNull(node) ?: continue
-			if (!view.isLaidOut || !drawnBounds(view, this, drawnPlace)) continue
+			if (!(view as NodeView).placed || !drawnBounds(view, this, drawnPlace)) continue
 			val x = (if (rtl) width - drawnPlace.right else drawnPlace.left) / density
 			val y = drawnPlace.top / density
 			val placeWidth = drawnPlace.width() / density
@@ -2185,11 +2712,14 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 		override fun display(value: Int) {
 			if (value == Wire.Display.NONE) keepView(node)
-			viewOrNull?.visibility = when {
+			val target = viewOrNull ?: return
+			val next = when {
 				value == Wire.Display.NONE -> GONE
 				hidden[node] -> INVISIBLE
 				else -> VISIBLE
 			}
+			if (next != VISIBLE) markApplied(target, AppliedProps.VISIBILITY)
+			target.visibility = next
 		}
 
 		override fun flexDirection(value: Int) = Unit
@@ -2284,8 +2814,12 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 		// Use an opaque mask so RippleDrawable stays bounded to the view's outline/corners.
 		override fun ripple(rgba: Int?) {
-			view.foreground = rgba?.let { RippleDrawable(ColorStateList.valueOf(argb(it)), null, ColorDrawable(Color.WHITE)) }
-			if (view.isFocused) highlightFocus()
+			val target = view
+			if (rgba != null) markApplied(target, AppliedProps.FOREGROUND)
+			withoutVisualLayout {
+				target.foreground = rgba?.let { RippleDrawable(ColorStateList.valueOf(argb(it)), null, ColorDrawable(Color.WHITE)) }
+			}
+			if (target.isFocused) highlightFocus()
 		}
 
 		override fun borderTopWidth(value: Float) = setLayout { it.borderTopWidth(value) }
@@ -2336,7 +2870,10 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		private fun translateRelativeTo(x: Boolean, value: Float?) {
 			val translation = translations[node] ?: if (value == null) return else Translation().also { translations.put(node, it) }
 			if (x) translation.xRelativeTo = value else translation.yRelativeTo = value
-			transform { translation.moveBy(it, resources.displayMetrics.density, rtl) }
+			transform {
+				markApplied(it, AppliedProps.TRANSLATION)
+				translation.moveBy(it, resources.displayMetrics.density, rtl)
+			}
 		}
 
 		override fun scaleX(value: Float) = set { it.scaleX(value) }
@@ -2401,11 +2938,11 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		private fun viewState(needed: Boolean): ViewState? {
 			viewStates[node]?.let { return it }
 			if (!needed) return null
-			val node = node
-			val drawn = view.drawableState
+			val target = view
+			val drawn = target.drawableState
 			val state = ViewState(android.R.attr.state_pressed in drawn, android.R.attr.state_focused in drawn, node in hover)
 			viewStates.put(node, state)
-			box { box -> box.onState = { pressed, focused -> stateChanged(node, pressed, focused) } }
+			box { box -> box.onState = { pressed, focused -> stateChanged((target as NodeView).node, pressed, focused) } }
 			return state
 		}
 
@@ -2484,7 +3021,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			val lengths = layoutLengths[node] ?: if (LayoutLengths.isDefault(prop, reader.tag, length)) return else lengths()
 			lengths.laidOut(prop, reader.tag, length)
 			setRead()
-			if (laysOut(prop, viewOrNull) && lengths.layOut(node, prop)) viewOrNull?.requestLayout()
+			if (laysOut(prop, viewOrNull) && lengths.layOut(node, prop)) markNodeLayoutDirty(node)
 		}
 
 		private fun lengths(): LayoutLengths = layoutLengths[node] ?: LayoutLengths(attachmentId).also { layoutLengths.put(node, it) }
@@ -2499,7 +3036,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 				}
 			}
 			reader.read(followed, buffer)
-			if (viewOrNull?.isLaidOut == true && !shownAtOnce[node]) {
+			if ((viewOrNull as? NodeView)?.placed == true && !shownAtOnce[node]) {
 				setRead()
 				return false
 			}
@@ -2527,7 +3064,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 		private fun moveSize(prop: Int, tag: Int, length: FloatArray): Boolean {
 			if (prop != Wire.PropId.WIDTH && prop != Wire.PropId.HEIGHT || node < 0) return false
-			if (viewOrNull?.isLaidOut != true || !transitions.moves(node, prop)) return false
+			if ((viewOrNull as? NodeView)?.placed != true || !transitions.moves(node, prop)) return false
 			val lengths = lengths()
 			val shown = lengths.tag(prop)
 			when {
@@ -2569,7 +3106,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			if (applying) {
 				shownInBatch.put(node, true)
 			} else if (lengths.layOut(node, prop)) {
-				viewOrNull?.requestLayout()
+				markNodeLayoutDirty(node)
 				if (placing) shownWhilePlacing = true
 			}
 		}
@@ -2627,17 +3164,30 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 				Wire.PropId.OPACITY -> {
 					val alpha = value[0].coerceIn(0f, 1f)
 					if (alpha != view.alpha) {
+						markApplied(view, AppliedProps.ALPHA)
 						view.alpha = alpha
 						fadeShadows(view)
 					}
 				}
-				Wire.PropId.SCALE_X -> transform { it.scaleX = value[0] }
-				Wire.PropId.SCALE_Y -> transform { it.scaleY = value[0] }
-				Wire.PropId.ROTATION -> transform { it.rotation = value[0] }
+				Wire.PropId.SCALE_X -> transform {
+					markApplied(it, AppliedProps.SCALE)
+					it.scaleX = value[0]
+				}
+				Wire.PropId.SCALE_Y -> transform {
+					markApplied(it, AppliedProps.SCALE)
+					it.scaleY = value[0]
+				}
+				Wire.PropId.ROTATION -> transform {
+					markApplied(it, AppliedProps.ROTATION)
+					it.rotation = value[0]
+				}
 				Wire.PropId.TRANSLATE_X, Wire.PropId.TRANSLATE_Y -> {
 					val translation = translations[node]!!
 					if (prop == Wire.PropId.TRANSLATE_X) translation.x = value[0] else translation.y = value[0]
-					transform { translation.moveBy(it, resources.displayMetrics.density, rtl) }
+					transform {
+						markApplied(it, AppliedProps.TRANSLATION)
+						translation.moveBy(it, resources.displayMetrics.density, rtl)
+					}
 				}
 				Wire.PropId.BACKGROUND -> box { it.color = color(value) }
 				Wire.PropId.BORDER_COLOR -> box { it.borderColor = color(value) }
@@ -2652,6 +3202,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 				Wire.PropId.BLUR -> {
 					val blur = pixels(max(value[0], 0f))
 					if (blur != ((view.background as? Box)?.blur ?: 0f)) {
+						markApplied(view, AppliedProps.BLUR)
 						box { it.blur = blur }
 						blur(view, blur)
 					}
@@ -2706,6 +3257,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		override fun hidden(value: Boolean) {
 			hidden[node] = value
 			val focused = value && view.hasFocus()
+			if (value) markApplied(view, AppliedProps.VISIBILITY)
 			if (view.visibility != GONE) view.visibility = if (value) INVISIBLE else VISIBLE
 			// Hiding clears focus without hiding the IME; defer hide during batch because Android 10
 			// can execute an earlier hideSoftInput after a later showSoftInput.
@@ -2725,14 +3277,18 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			change(box)
 			if (box.isEmpty) {
 				if (box !== spare) {
-					view.background = null
+					withoutVisualLayout { view.background = null }
 					spare = box
 				}
 			} else if (box === spare) {
-				view.background = box
+				markApplied(view, AppliedProps.BOX)
+				withoutVisualLayout { view.background = box }
 				spare = Box()
 			}
-			if (view.clipToOutline != box.roundsOutline) view.clipToOutline = box.roundsOutline
+			if (view.clipToOutline != box.roundsOutline) {
+				markApplied(view, AppliedProps.BOX)
+				view.clipToOutline = box.roundsOutline
+			}
 			view.invalidateOutline()
 			if (hadShadows || box.castsShadows) (view.parent as? View)?.invalidate()
 		}
@@ -2842,8 +3398,8 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 		override fun clickable(value: Boolean) {
 			if (value) {
-				val node = node
-				view.setOnClickListener { taps.click(node, clickSource) }
+				markApplied(view, AppliedProps.CLICKABLE)
+				view.setOnClickListener(onNodeClick)
 			} else if (view.isClickable) {
 				taps.drop(node)
 				view.setOnClickListener(null)
@@ -2856,11 +3412,8 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 		override fun longPressable(value: Boolean) {
 			if (value) {
-				val node = node
-				view.setOnLongClickListener {
-					taps.longPress(node, clickSource)
-					true
-				}
+				markApplied(view, AppliedProps.LONG_PRESSABLE)
+				view.setOnLongClickListener(onNodeLongClick)
 			} else if (view.isLongClickable) {
 				view.setOnLongClickListener(null)
 				// A long press selects the text of a text input.
@@ -2918,14 +3471,25 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		}
 
 		override fun reportsLayout(value: Boolean) {
-			if (value) reportedFrames.put(node, FloatArray(4) { Float.NaN }) else reportedFrames.remove(node)
+			if (value) {
+				reportedFrames.put(node, FloatArray(4) { Float.NaN })
+				if (applying) dirtyInBatch.put(node, true) else markNodeLayoutDirty(node)
+			} else {
+				reportedFrames.remove(node)
+			}
 		}
 
 		override fun reportsLayoutInWindow(value: Boolean) {
-			if (value) reportedPlaces.put(node, FloatArray(4) { Float.NaN }) else reportedPlaces.remove(node)
+			if (value) {
+				reportedPlaces.put(node, FloatArray(4) { Float.NaN })
+				if (applying) needsInvalidateInBatch = true else invalidate()
+			} else {
+				reportedPlaces.remove(node)
+			}
 		}
 
 		override fun liveRegion(value: Int) {
+			if (value != Wire.LiveRegion.OFF) markApplied(view, AppliedProps.LIVE_REGION)
 			view.accessibilityLiveRegion = when (value) {
 				Wire.LiveRegion.POLITE -> ACCESSIBILITY_LIVE_REGION_POLITE
 				Wire.LiveRegion.ASSERTIVE -> ACCESSIBILITY_LIVE_REGION_ASSERTIVE
@@ -2940,6 +3504,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		override fun accessibilityHidden(value: Boolean) = described { it.hidden = value }
 
 		override fun testTag(value: String) {
+			if (value.isNotEmpty()) markApplied(view, AppliedProps.TEST_TAG)
 			view.tag = value.ifEmpty { null }
 			described { it.testTag = value }
 		}
@@ -2971,6 +3536,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 				view.accessibility = null
 				spareAccessibility = accessibility
 			} else if (accessibility === spareAccessibility) {
+				markApplied(view as View, AppliedProps.ACCESSIBILITY)
 				view.accessibility = accessibility
 				spareAccessibility = NodeAccessibility(this@GpuiView)
 			}
@@ -2979,22 +3545,29 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		}
 
 		override fun pointerEvents(value: Int) {
+			if (value != Wire.PointerEvents.NONE) markApplied(view, AppliedProps.POINTER_EVENTS)
 			(view as? InteractiveView)?.pointerEvents = value
 		}
 
 		override fun touchTarget(value: Float) {
 			val target = pixels(value)
+			if (target > 0f) markApplied(view, AppliedProps.TOUCH_TARGET)
 			(view as? InteractiveView)?.touchTarget = target
 			touchReach = max(touchReach, target / 2)
 		}
 
-		override fun dragHandle(value: Boolean) = view.setTag(R.id.gpui_drag_handle, if (value) true else null)
+		override fun dragHandle(value: Boolean) {
+			if (value) markApplied(view, AppliedProps.DRAG_HANDLE)
+			view.setTag(R.id.gpui_drag_handle, if (value) true else null)
+		}
 
 		override fun overflowX(value: Int) {
+			if (value != Wire.Overflow.VISIBLE) markApplied(view, AppliedProps.OVERFLOW)
 			(view as? OverflowView)?.overflow?.x = value
 		}
 
 		override fun overflowY(value: Int) {
+			if (value != Wire.Overflow.VISIBLE) markApplied(view, AppliedProps.OVERFLOW)
 			(view as? OverflowView)?.overflow?.y = value
 		}
 
@@ -3002,7 +3575,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		override fun borderOverlay(value: Boolean) {
 			box { it.borderOverlay = value }
 			if (value) return
-			if (applying) shownInBatch.put(node, true) else if (layoutLengths[node]?.layOutAll(node) == true) view.requestLayout()
+			if (applying) shownInBatch.put(node, true) else if (layoutLengths[node]?.layOutAll(node) == true) markNodeLayoutDirty(node)
 		}
 
 		override fun borderGapEdge(value: Int) = box { it.gapEdge = edgeOf(value) }
@@ -3146,10 +3719,12 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		// Leave non-explicitly-focusable views on FOCUSABLE_AUTO (clickable views remain keyboard-focusable)
 		// and keep scroll/list containers focusable so hardware keyboards can scroll them.
 		override fun focusable(value: Boolean) {
+			if (value) markApplied(view, AppliedProps.FOCUSABLE)
 			view.focusable = if (value || view is ScrollNode || view is ListView) FOCUSABLE else FOCUSABLE_AUTO
 		}
 
 		override fun duplicatesParentState(value: Boolean) {
+			if (value) markApplied(view, AppliedProps.DUPLICATES_PARENT_STATE)
 			view.isDuplicateParentStateEnabled = value
 			view.refreshDrawableState()
 		}
@@ -3168,6 +3743,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		override fun occlude(value: Boolean) {
 			val view = view as? InteractiveView ?: return
 			if (view.occludes == value) return
+			if (value) markApplied(this.view, AppliedProps.OCCLUDE)
 			view.occludes = value
 			val occlusion = if (value) Occlusion else null
 			this.view.setOnTouchListener(occlusion)
@@ -3232,22 +3808,36 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 		override fun anchorSide(value: Int?) {
 			(view as? OverlayView)?.anchorSide = value
+			markOverlayFollowDirty()
 		}
 
 		override fun anchorAlign(value: Int) {
 			(view as? OverlayView)?.anchorAlign = value
+			markOverlayFollowDirty()
 		}
 
 		override fun overlayOrder(value: Int) {
 			(view as? OverlayView)?.let { overlays.order(it, value) }
+			markOverlayFollowDirty()
 		}
 
 		override fun overlayEdgeMarginX(value: Float) {
 			(view as? OverlayView)?.edgeMarginX = value
+			markOverlayFollowDirty()
 		}
 
 		override fun overlayEdgeMarginY(value: Float) {
 			(view as? OverlayView)?.edgeMarginY = value
+			markOverlayFollowDirty()
+		}
+
+		private fun markOverlayFollowDirty() {
+			if (applying) {
+				overlaysFollowDirtyInBatch = true
+			} else {
+				overlays.follow()
+				overlays.invalidate()
+			}
 		}
 	}
 
@@ -3259,6 +3849,8 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		private const val INITIAL_FRAMES_FLOATS = 256
 
 		private const val INITIAL_RESULTS_BYTES = 4096
+
+		private const val VIEW_POOL_CAPACITY = 64
 
 		// A batch starts with the wire version.
 		private const val ATTACHMENT_AT = Int.SIZE_BYTES
@@ -3283,6 +3875,29 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			set(Wire.PropId.SAFE_AREA_PADDING)
 			set(Wire.PropId.TRACKED_FRAME)
 			set(Wire.PropId.DEBUG_NAME)
+		}
+
+		// Props that affect Taffy layout, measured size, or host child placement.
+		private val RELAYOUT_PROPS = BitSet().apply {
+			set(Wire.PropId.DISPLAY, Wire.PropId.PADDING_LEFT + 1)
+			set(Wire.PropId.TEXT)
+			set(Wire.PropId.TEXT_SIZE)
+			set(Wire.PropId.FLEX_SHRINK)
+			set(Wire.PropId.FONT_WEIGHT, Wire.PropId.LINE_HEIGHT + 1)
+			set(Wire.PropId.TEXT_WRAP, Wire.PropId.LINE_CLAMP + 1)
+			set(Wire.PropId.TEXT_RUNS, Wire.PropId.IMAGE_SOURCE + 1)
+			set(Wire.PropId.MARGIN_TOP, Wire.PropId.BORDER_LEFT_WIDTH + 1)
+			set(Wire.PropId.HINT, Wire.PropId.INPUT_TYPE + 1)
+			set(Wire.PropId.AVOID_KEYBOARD)
+			set(Wire.PropId.GRID_COLUMNS, Wire.PropId.GRID_ROW_END + 1)
+			set(Wire.PropId.SAFE_AREA_PADDING)
+			set(Wire.PropId.OVERFLOW_X, Wire.PropId.BORDER_OVERLAY + 1)
+			set(Wire.PropId.INLINE_AT)
+			set(Wire.PropId.NATIVE_VIEW_NAME)
+			set(Wire.PropId.NATIVE_VIEW_ARGUMENTS)
+			set(Wire.PropId.LETTER_SPACING)
+			set(Wire.PropId.TRACKED_FRAME, Wire.PropId.FRAME_LENGTHS + 1)
+			set(Wire.PropId.NATIVE_VIEW_KEY)
 		}
 
 		// Non-public framework resource; 0 if absent on a device.

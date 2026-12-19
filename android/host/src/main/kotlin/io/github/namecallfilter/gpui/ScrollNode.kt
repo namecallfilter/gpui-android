@@ -77,6 +77,7 @@ internal class ScrollYView(context: Context, override val node: Int, override va
 	ScrollNode {
 	class InspectionCompanion : NodeInspection<ScrollYView>()
 
+	override var placed = false
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
@@ -95,10 +96,17 @@ internal class ScrollYView(context: Context, override val node: Int, override va
 
 	init {
 		clipChildren = false
+		focusable = FOCUSABLE
 		// `NestedScrollView` reads this only as it brings its focused view into sight on a size change, which it does only
 		// if the view was in sight at the old height. Keyboard avoidance shrinks this view on frame after frame, faster
 		// than a smooth scroll, so it scrolls at once.
 		isSmoothScrollingEnabled = false
+	}
+
+	@Suppress("SENSELESS_COMPARISON")
+	override fun requestLayout() {
+		if (host != null && host.ignoringVisualRequestLayout) return
+		super.requestLayout()
 	}
 
 	// What goes past the end of a view that is shown from right to left is to its left, where `NestedScrollView` never
@@ -174,6 +182,7 @@ internal class ScrollXView(context: Context, override val node: Int, override va
 	ScrollNode {
 	class InspectionCompanion : NodeInspection<ScrollXView>()
 
+	override var placed = false
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
@@ -198,7 +207,14 @@ internal class ScrollXView(context: Context, override val node: Int, override va
 
 	init {
 		clipChildren = false
+		focusable = FOCUSABLE
 		if (rtl) (content.layoutParams as LayoutParams).gravity = Gravity.TOP or Gravity.END
+	}
+
+	@Suppress("SENSELESS_COMPARISON")
+	override fun requestLayout() {
+		if (host != null && host.ignoringVisualRequestLayout) return
+		super.requestLayout()
 	}
 
 	override fun setLayoutDirection(layoutDirection: Int) {

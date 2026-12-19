@@ -30,13 +30,29 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	InteractiveView {
 	class InspectionCompanion : NodeInspection<ListView>()
 
+	override var placed = false
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
 	override var occludes = false
 
+	private var needsRowsLayout = true
+	private var layingOutRows = false
+
 	init {
 		clipChildren = false
+		focusable = FOCUSABLE
+	}
+
+	@Suppress("SENSELESS_COMPARISON")
+	override fun requestLayout() {
+		if (host != null && host.ignoringVisualRequestLayout) return
+		if (!layingOutRows) needsRowsLayout = true
+		if (host != null && !layingOutRows) {
+			host.requestListLayout(this) { super.requestLayout() }
+		} else {
+			super.requestLayout()
+		}
 	}
 
 	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
@@ -219,10 +235,18 @@ internal class ListView(context: Context, override val node: Int, private val ho
 				params.isFullSpan = spansLanes(position)
 			}
 			val row = rows[position]
-			if (view.getChildAt(0) === row) return
+			if (view.getChildAt(0) === row) {
+				if (row == null) view.invalidateLayout()
+				return
+			}
+			val previous = view.getChildAt(0)
 			view.removeAllViews()
+			view.invalidateLayout()
+			if (previous != null) releaseUnwanted()
 			if (row == null) return
-			// Detach in case the header view is currently hosted in `pinned`.
+			// Never steal a sticky header from `pinned` during prefetch or off-screen bind; unpinRow hands it back.
+			val pinned = pinned
+			if (pinned != null && row.parent === pinned && view !== pinned) return
 			detach(row)
 			view.addView(row)
 		}
@@ -230,10 +254,11 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		override fun onViewRecycled(slot: Slot) {
 			val view = slot.itemView as RowView
 			if (view.leaving) return view.stopLeaving()
+			view.resetMeasurement()
 			val row = view.getChildAt(0) ?: return
 			view.removeAllViews()
 			val index = rows.indexOfValue(row)
-			if (!wants(rows.keyAt(index))) {
+			if (index >= 0 && !wants(rows.keyAt(index))) {
 				rows.removeAt(index)
 				release(row)
 			}
@@ -244,11 +269,11 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		layoutManager = rowLayout
 		adapter = slots
 		itemAnimator = null
-		// Disable RecyclerView's view cache and prefetch so off-screen slots aren't retained with stale layouts.
-		setItemViewCacheSize(0)
-		line.isItemPrefetchEnabled = false
-		grid.isItemPrefetchEnabled = false
-		masonry.isItemPrefetchEnabled = false
+		setItemViewCacheSize(ITEM_VIEW_CACHE_SIZE)
+		line.isItemPrefetchEnabled = true
+		grid.isItemPrefetchEnabled = true
+		masonry.isItemPrefetchEnabled = true
+		estimateRowHeight(Wire.Defaults.ROW_HEIGHT_ESTIMATE)
 		edgeEffectFactory = edges
 		grid.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
 			override fun getSpanSize(position: Int) = if (spansLanes(position)) grid.spanCount else 1
@@ -262,40 +287,59 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	}
 
 	fun align(alignment: Int) {
-		line.stackFromEnd = alignment == Wire.ListAlignment.BOTTOM
+		val stack = alignment == Wire.ListAlignment.BOTTOM
+		if (line.stackFromEnd == stack) return
+		line.stackFromEnd = stack
+		needsRowsLayout = true
+		requestLayout()
 	}
 
 	fun orient(axis: Int) {
-		horizontal = axis == Wire.Axis.HORIZONTAL
+		val next = axis == Wire.Axis.HORIZONTAL
+		if (horizontal == next) return
+		horizontal = next
 		arrange()
+		invalidateAllRows()
 		edgeEffectFactory = edges
+		requestLayout()
 	}
 
 	fun refreshable(refreshable: Boolean) {
+		if (refresh.state.refreshable == refreshable) return
 		refresh.state.refreshable = refreshable
 		// Reassigning forces RecyclerView to recreate its cached EdgeEffect instances.
 		edgeEffectFactory = edges
 	}
 
 	fun lanes(lanes: Int) {
+		if (this.lanes == lanes) return
 		this.lanes = lanes
 		arrange()
+		invalidateAllRows()
+		requestLayout()
 	}
 
 	fun stagger(staggered: Boolean) {
+		if (this.staggered == staggered) return
 		this.staggered = staggered
 		arrange()
+		invalidateAllRows()
+		requestLayout()
 	}
 
 	fun stick(headers: IntArray) {
+		if (this.headers.contentEquals(headers)) return
 		this.headers = headers
 		releaseUnwanted()
+		invalidateAllRows()
 		requestLayout()
 	}
 
 	fun spanLanes(rows: IntArray) {
+		if (fullSpans.contentEquals(rows)) return
 		fullSpans = rows
 		masonry.invalidateSpanAssignments()
+		invalidateAllRows()
 		requestLayout()
 	}
 
@@ -303,6 +347,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		if (this.paged == paged) return
 		this.paged = paged
 		pages.attachToRecyclerView(if (paged) this else null)
+		invalidateAllRows()
 		requestLayout()
 	}
 
@@ -422,7 +467,27 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private fun unpinRow(manager: LayoutManager, slot: RowView) {
 		val node = slot.getChildAt(0) ?: return
 		slot.removeView(node)
-		(slotOf(manager, rows.keyAt(rows.indexOfValue(node))) as RowView?)?.addView(node)
+		val index = rows.indexOfValue(node)
+		if (index < 0) return
+		val own = slotOf(manager, rows.keyAt(index)) as RowView? ?: return
+		own.addView(node)
+		if (own.isLaidOut) {
+			host.place(node, own.width)
+			own.markPlaced(node, own.width)
+			own.layout(own.left, own.top, own.right, own.bottom)
+		} else {
+			own.invalidateLayout()
+		}
+	}
+
+	fun attachIfUnbound(slot: RowView) {
+		if (slot === pinned) return
+		val position = getChildLayoutPosition(slot)
+		if (position == NO_POSITION) return
+		val row = rows[position] ?: return
+		if (row.parent != null) return
+		slot.addView(row)
+		slot.invalidateLayout()
 	}
 
 	fun pinnedNodeOf(slot: RowView): View? {
@@ -481,13 +546,14 @@ internal class ListView(context: Context, override val node: Int, private val ho
 			}
 		}
 		rows = kept
+		needsRowsLayout = true
 		slots.notifyItemRangeRemoved(start, removed)
 		slots.notifyItemRangeInserted(start, inserted)
 	}
 
 	private fun remove(row: View) {
 		val slot = row.parent as? RowView
-		if (itemAnimator == null || !isAttachedToWindow || slot == null || slot === pinned) return detach(row)
+		if (itemAnimator == null || !isAttachedToWindow || slot == null || slot.parent !== this || slot === pinned) return detach(row)
 		slot.leaving = true
 		host.keepRemovedRow(row)
 	}
@@ -508,6 +574,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		val after = SparseArray<View>(rows.size())
 		for (index in 0 until rows.size()) after.put(movedRow(rows.keyAt(index), from, to), rows.valueAt(index))
 		rows = after
+		needsRowsLayout = true
 		slots.notifyItemMoved(from, to)
 	}
 
@@ -521,18 +588,24 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		stopScroll()
 		val px = (offset * resources.displayMetrics.density).roundToInt()
 		if (animated && DurationScale.current() != 0f) target.glideTo(ListTarget.Row(row, px)) else target.scrollTo(row, px)
+		needsRowsLayout = true
+		requestLayout()
 	}
 
 	fun reveal(version: Int, row: Int, at: Int, animated: Boolean) {
 		versioned(version)
 		stopScroll()
 		if (animated && DurationScale.current() != 0f) target.glideTo(ListTarget.Reveal(row, at, moving = false)) else target.reveal(row, at)
+		needsRowsLayout = true
+		requestLayout()
 	}
 
 	fun scrollToStart(version: Int) {
 		versioned(version)
 		stopScroll()
 		target.scrollToStart()
+		needsRowsLayout = true
+		requestLayout()
 	}
 
 	fun want(start: Int, end: Int) {
@@ -710,23 +783,67 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		}
 		had?.let(::detach)
 		rows.put(index, row)
+		needsRowsLayout = true
 		slots.notifyItemChanged(index)
 	}
 
-	// Force-layout children because batch updates mutate row content without calling View.requestLayout().
+	fun markRowDirty(rowView: View?): Boolean {
+		val slot = rowView?.parent as? RowView ?: return false
+		slot.invalidateLayout()
+		if (slot === pinned) {
+			val index = rows.indexOfValue(rowView)
+			if (index >= 0) (slotOf(rowLayout, rows.keyAt(index)) as? RowView)?.invalidateLayout()
+		}
+		if (slot.parent === this || slot === pinned) {
+			needsRowsLayout = true
+			return true
+		}
+		return false
+	}
+
+	fun invalidateAllRows() {
+		needsRowsLayout = true
+		for (index in 0 until rows.size()) {
+			(rows.valueAt(index).parent as? RowView)?.invalidateLayout()
+		}
+		for (index in 0 until childCount) {
+			(getChildAt(index) as? RowView)?.invalidateLayout()
+		}
+		pinned?.invalidateLayout()
+	}
+
 	fun layoutRows(left: Int, top: Int, width: Int, height: Int) {
-		forceLayout()
-		for (index in 0 until childCount) getChildAt(index).forceLayout()
-		measure(
-			MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
-			MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY),
-		)
-		layout(left, top, left + width, top + height)
+		val sizeChanged = width != this.width || height != this.height
+		if (!needsRowsLayout && !sizeChanged && !isLayoutRequested && isLaidOut) {
+			val dx = left - this.left
+			val dy = top - this.top
+			if (dx != 0) offsetLeftAndRight(dx)
+			if (dy != 0) offsetTopAndBottom(dy)
+			return
+		}
+		needsRowsLayout = false
+		layingOutRows = true
+		try {
+			forceLayout()
+			measure(
+				MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+				MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY),
+			)
+			layout(left, top, left + width, top + height)
+		} finally {
+			layingOutRows = false
+		}
 	}
 
 	fun estimateRowHeight(height: Float) {
 		// Clamp >= 1px so placeholder rows do not all pile into the initial viewport.
-		estimate = max((height * resources.displayMetrics.density).roundToInt(), 1)
+		val next = max((height * resources.displayMetrics.density).roundToInt(), 1)
+		if (estimate == next) return
+		estimate = next
+		if (measured == 0) {
+			invalidateAllRows()
+			requestLayout()
+		}
 	}
 
 	fun blankLength(): Int {
@@ -883,12 +1000,23 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	private companion object {
 		const val GLIDE_SCREENS = 3
+		const val ITEM_VIEW_CACHE_SIZE = 6
 	}
 }
 
 internal class RowView(context: Context, private val list: ListView, private val host: GpuiView) :
 	NodeContent(context),
 	PassesTouches {
+	private var measuredNode = NO_NODE
+	private var measuredAcross = -1
+	private var measuredPageLength = -1
+	private var measuredAlong = 0
+	private var layoutDirty = true
+	private var placedChild: View? = null
+	private var placedWidth = -1
+	private var needsPlace = true
+	private var placingRow = false
+
 	init {
 		clipChildren = false
 	}
@@ -899,11 +1027,53 @@ internal class RowView(context: Context, private val list: ListView, private val
 			importantForAccessibility = if (leaving) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
 		}
 
+	fun invalidateLayout() {
+		layoutDirty = true
+		needsPlace = true
+		forceLayout()
+	}
+
+	fun resetMeasurement() {
+		measuredNode = NO_NODE
+		measuredAcross = -1
+		measuredPageLength = -1
+		measuredAlong = 0
+		layoutDirty = true
+		placedChild = null
+		placedWidth = -1
+		needsPlace = true
+	}
+
+	fun markPlaced(child: View, width: Int) {
+		placedChild = child
+		placedWidth = width
+		needsPlace = false
+	}
+
 	fun stopLeaving() {
 		val row = getChildAt(0)
 		removeAllViews()
 		leaving = false
+		resetMeasurement()
 		host.endRemovedRow(row)
+	}
+
+	@Suppress("SENSELESS_COMPARISON")
+	override fun requestLayout() {
+		if (host != null && host.ignoringVisualRequestLayout) return
+		super.requestLayout()
+		if (!placingRow && !leaving) {
+			layoutDirty = true
+			needsPlace = true
+		}
+	}
+
+	override fun onAttachedToWindow() {
+		super.onAttachedToWindow()
+		if (!leaving && childCount == 0) {
+			list.attachIfUnbound(this)
+			if (childCount == 0) invalidateLayout()
+		}
 	}
 
 	override fun takes(x: Float, y: Float) = !leaving
@@ -932,19 +1102,58 @@ internal class RowView(context: Context, private val list: ListView, private val
 		val horizontal = list.horizontal
 		val across = MeasureSpec.getSize(if (horizontal) heightMeasureSpec else widthMeasureSpec)
 		val alongSpec = if (horizontal) widthMeasureSpec else heightMeasureSpec
-		val row = getChildAt(0) ?: list.pinnedNodeOf(this)
-		val laidOut = if (row == null) list.blankLength() else host.layoutRow((row as NodeView).node, across)
+		val child = getChildAt(0)
+		val row = child ?: list.pinnedNodeOf(this)
+		val pageLength = list.pageLength
+		val pageKey = pageLength ?: -1
+		val laidOut = if (row == null) {
+			measuredNode = NO_NODE
+			measuredAcross = across
+			measuredPageLength = pageKey
+			layoutDirty = false
+			list.blankLength()
+		} else {
+			val node = (row as NodeView).node
+			if (child != null && !layoutDirty && measuredNode == node && measuredAcross == across && measuredPageLength == pageKey) {
+				measuredAlong
+			} else {
+				val along = host.layoutRow(node, across)
+				measuredNode = node
+				measuredAcross = across
+				measuredPageLength = pageKey
+				measuredAlong = along
+				layoutDirty = false
+				needsPlace = true
+				along
+			}
+		}
 		// Respect GridLayoutManager's second-pass EXACTLY remeasure matching the tallest item in the row.
-		val along = list.pageLength ?: if (MeasureSpec.getMode(alongSpec) == MeasureSpec.EXACTLY) MeasureSpec.getSize(alongSpec) else laidOut
+		val along = pageLength ?: if (MeasureSpec.getMode(alongSpec) == MeasureSpec.EXACTLY) MeasureSpec.getSize(alongSpec) else laidOut
 		if (horizontal) setMeasuredDimension(along, across) else setMeasuredDimension(across, along)
 	}
 
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-		if (!leaving) getChildAt(0)?.let { host.place(it, width) }
+		if (leaving) return
+		val child = getChildAt(0) ?: return
+		val width = right - left
+		if (!needsPlace && placedChild === child && placedWidth == width) return
+		placingRow = true
+		try {
+			host.place(child, width)
+		} finally {
+			placingRow = false
+		}
+		placedChild = child
+		placedWidth = width
+		needsPlace = false
 	}
 
 	override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
 		drawShadows(canvas, child)
 		return super.drawChild(canvas, child, drawingTime)
+	}
+
+	private companion object {
+		const val NO_NODE = -1
 	}
 }

@@ -16,8 +16,8 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
-internal class ImageNodeView(context: Context, node: Int, private val host: GpuiView, drags: Drags) :
-	ContainerView(context, node, drags),
+internal class ImageNodeView(context: Context, node: Int, host: GpuiView, drags: Drags) :
+	ContainerView(context, node, host, drags),
 	DrawingView {
 	override var mirrored = false
 		set(value) {

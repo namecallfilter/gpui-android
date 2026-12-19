@@ -14,9 +14,10 @@ import com.caverock.androidsvg.SVG
 import com.caverock.androidsvg.SVGParseException
 import kotlin.math.roundToInt
 
-internal class SvgNodeView(context: Context, override val node: Int) : View(context), DrawingView, OverflowView {
+internal class SvgNodeView(context: Context, override val node: Int, private val host: GpuiView) : View(context), DrawingView, OverflowView {
 	class InspectionCompanion : NodeInspection<SvgNodeView>()
 
+	override var placed = false
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
@@ -34,7 +35,16 @@ internal class SvgNodeView(context: Context, override val node: Int) : View(cont
 
 	private var mask: Bitmap? = null
 
-	private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+	private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+		style = Paint.Style.FILL
+		color = argb(Wire.Defaults.TEXT_COLOR)
+	}
+
+	@Suppress("SENSELESS_COMPARISON")
+	override fun requestLayout() {
+		if (host != null && host.ignoringVisualRequestLayout) return
+		super.requestLayout()
+	}
 
 	fun document(value: String) {
 		if (value == document) return
