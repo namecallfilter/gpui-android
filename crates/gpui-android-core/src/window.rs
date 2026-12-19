@@ -1121,9 +1121,6 @@ fn render_tree(
 			.clone()
 			.expect("`open_window` sets the root view before the window can be drawn");
 		let shown = tree.update(root, window, cx, writer, focus_changed);
-		if tree.has_dirty_lists() {
-			let _ = tree.update_lists(window, cx, writer);
-		}
 		window
 			.focus
 			.rendered(tree.event_targets().focusables(), tree.tab_order());

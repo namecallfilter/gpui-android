@@ -533,18 +533,34 @@ impl Tree {
 			self.root = Some(new_root);
 			writer.set_root(new_root);
 		}
-		self.nodes
-			.delete(&mut self.removed, writer, &mut focus_moves);
-		self.dirty_lists.retain(|&id| {
-			self.nodes
-				.slots
-				.get(slot_index(id))
-				.and_then(Option::as_ref)
-				.and_then(|node| node.list.as_ref())
-				.is_some_and(List::is_dirty)
-		});
-		cx.windows[window.id()].set_read_entities(self.nodes.read_entities());
+		self.nodes.teardown(
+			&mut self.removed,
+			&mut self.pending_deletes,
+			&mut focus_moves,
+		);
 		let shown = mem::replace(&mut self.event_targets, event_targets);
+		let dirty = mem::take(&mut self.dirty_lists);
+		if !dirty.is_empty() {
+			let before_targets = self.event_targets.len();
+			let empty_targets = EventTargets::default();
+			for id in dirty {
+				self.update_dirty_list(id, window, cx, writer, &mut focus_moves, &empty_targets);
+			}
+			if !self.removed.is_empty() {
+				self.nodes.teardown(
+					&mut self.removed,
+					&mut self.pending_deletes,
+					&mut focus_moves,
+				);
+			}
+			let added = self.event_targets.tail_summary(before_targets);
+			if self.event_targets.len() > before_targets
+				&& (self.event_targets.has_mouse_up_out() || added.focus == AddedFocus::Duplicate)
+			{
+				self.reorder_event_targets();
+			}
+		}
+		cx.windows[window.id()].set_read_entities(self.nodes.read_entities());
 		focus_moves.apply(
 			&mut self.nodes,
 			new_root,
@@ -575,8 +591,11 @@ impl Tree {
 		}
 
 		if !self.removed.is_empty() {
-			self.nodes
-				.delete(&mut self.removed, writer, &mut focus_moves);
+			self.nodes.teardown(
+				&mut self.removed,
+				&mut self.pending_deletes,
+				&mut focus_moves,
+			);
 		}
 
 		let added = self.event_targets.tail_summary(before_targets);
@@ -2492,24 +2511,23 @@ impl Nodes {
 		NodeId(id)
 	}
 
-	/// Deletes the subtrees rooted at `removed`, leaving it empty, and records in `focus_moves`
-	/// the overlays that go.
+	/// Tears down the subtrees rooted at `removed`, leaving it empty, records in `focus_moves`
+	/// the overlays that go, and appends the torn-down ids to `pending_deletes` in
+	/// parent-before-children order.
 	///
-	/// This runs after an update's other ops, and only here do the ids become free: the batch's
-	/// `Create` ops are already written, so none of them can have reused an id that one of its
-	/// `Delete` ops names.
-	fn delete(
-		&mut self, removed: &mut Vec<NodeId>, writer: &mut BatchWriter,
+	/// Wire `Delete` ops and id freeing happen later in `Tree::write_pending_deletes`, after every
+	/// `Create` of the batch has been written, so no batch can both delete and create the same id.
+	fn teardown(
+		&mut self, removed: &mut Vec<NodeId>, pending_deletes: &mut Vec<NodeId>,
 		focus_moves: &mut FocusMoves,
 	) {
-		// `removed` grows while it is walked, because deleting a node removes its children.
+		// `removed` grows while it is walked, because tearing down a node removes its children.
 		let mut next = 0;
 		while let Some(&id) = removed.get(next) {
 			next += 1;
 			let mut node = self.slots[slot_index(id)]
 				.take()
 				.expect("a node is removed once, by the one parent that held it");
-			writer.delete(id);
 			if let Some(overlay) = node.overlay.take() {
 				overlay.deleted(id, focus_moves);
 				self.overlays.retain(|&other| other != id);
@@ -2525,7 +2543,7 @@ impl Nodes {
 			}
 			removed.extend(node.inside());
 		}
-		self.free.append(removed);
+		pending_deletes.append(removed);
 	}
 }
 

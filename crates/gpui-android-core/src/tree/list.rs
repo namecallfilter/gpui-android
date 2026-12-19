@@ -154,10 +154,6 @@ impl List {
 			.collect()
 	}
 
-	pub(super) fn is_dirty(&self) -> bool {
-		self.range_dirty || self.focus_dirty
-	}
-
 	pub(super) fn refresh_context(&mut self, owner_node: NodeId, event_target: Option<NodeId>) {
 		if let Some(context) = &mut self.row_context {
 			context.owner_node = owner_node;

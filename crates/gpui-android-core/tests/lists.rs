@@ -1434,3 +1434,92 @@ fn pending_row_deletes_flush_once_high_water_mark_is_reached() {
 	);
 	assert_eq!(flushed[0].len(), 256);
 }
+
+#[test]
+fn a_batch_that_re_renders_a_parent_and_delta_renders_a_list_never_reuses_a_deleted_node_id() {
+	use std::collections::HashSet;
+
+	struct InnerList;
+
+	impl Render for InnerList {
+		fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+			uniform_list("inner", 10, |rows, _, _| {
+				rows.map(|row| format!("row {row}")).collect::<Vec<_>>()
+			})
+		}
+	}
+
+	struct Shell {
+		show_header: bool,
+		inner: Entity<InnerList>,
+	}
+
+	impl Render for Shell {
+		fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+			div()
+				.when(self.show_header, |this| this.child("header"))
+				.child(self.inner.clone())
+		}
+	}
+
+	let mut app = TestApp::new();
+	let shell = app.update(|cx| {
+		let inner = cx.new(|_| InnerList);
+		let shell = cx.new(|_| Shell {
+			show_header: true,
+			inner,
+		});
+		let root = shell.clone();
+		cx.open_window(WindowOptions::default(), |_, _| root)
+			.expect("the app has no window yet");
+		shell
+	});
+	// NodeId(0) = root div, NodeId(1) = "header", NodeId(2) = InnerList list.
+	app.take_batches();
+	app.hold_acknowledgements();
+
+	// Put batch 2 in flight so the next update and list_range coalesce into one batch.
+	app.list_range(NodeId(2), 1, 0..1);
+	let _ = app.take_batches();
+
+	// While batch 2 is in flight, drop the header in the parent view AND request a missing row
+	// in the kept child list so both land in batch 3.
+	app.update(|cx| {
+		shell.update(cx, |shell, cx| {
+			shell.show_header = false;
+			cx.notify();
+		});
+	});
+	app.list_range(NodeId(2), 1, 1..2);
+	app.send(HostEvent::Applied {
+		attachment: AttachmentId(1),
+		seq: BatchSeq(2),
+	});
+
+	let raw_batches = app.take_batches();
+	assert_eq!(raw_batches.len(), 1);
+	let parsed = gpui_android_wire::Batch::parse(&raw_batches[0]).expect("valid batch");
+	let mut created = HashSet::new();
+	let mut deleted = HashSet::new();
+	for op in parsed.ops() {
+		match op {
+			gpui_android_wire::Op::Create { node, .. } => {
+				assert!(
+					!deleted.contains(&node),
+					"batch must not Create {node:?} after deleting it in the same batch"
+				);
+				created.insert(node);
+			}
+			gpui_android_wire::Op::Delete { node } => {
+				assert!(
+					!created.contains(&node),
+					"batch must not Delete {node:?} that it also Created"
+				);
+				deleted.insert(node);
+			}
+			_ => {}
+		}
+	}
+	assert!(!created.is_empty(), "delta row was created");
+	assert!(!deleted.is_empty(), "parent header was deleted");
+}
