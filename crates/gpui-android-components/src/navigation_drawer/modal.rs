@@ -20,7 +20,7 @@ use std::fmt;
 
 use gpui::android::{Accessibility, AccessibleElement, Bound, DrivenElement, Overlay, overlay};
 use gpui::prelude::*;
-use gpui::{AnyElement, App, Entity, Hsla, ReadGlobal, Window, div};
+use gpui::{AnyElement, App, Entity, Hsla, ReadGlobal, StyleRefinement, Window, div};
 
 use super::sheet::{DrawerSheet, Sliding};
 use super::state::{Anchor, DRAWER, DrawerState, DrawerValue};
@@ -49,6 +49,8 @@ use crate::dialog::SCRIM_OPACITY;
 ///
 /// Accessibility services see only the sheet while the drawer is open, and are told it is a pane
 /// titled "Navigation menu", in the user's language. They do not see the scrim.
+///
+/// The style that the app gives the drawer is that of the column of its children.
 #[derive(IntoElement)]
 #[must_use]
 pub struct ModalNavigationDrawer {
@@ -56,6 +58,7 @@ pub struct ModalNavigationDrawer {
 	sheet: DrawerSheet,
 	gestures_enabled: bool,
 	children: Vec<AnyElement>,
+	style: StyleRefinement,
 }
 
 impl fmt::Debug for ModalNavigationDrawer {
@@ -75,6 +78,7 @@ impl ModalNavigationDrawer {
 			sheet,
 			gestures_enabled: true,
 			children: Vec::new(),
+			style: StyleRefinement::default(),
 		}
 	}
 
@@ -92,6 +96,12 @@ impl ParentElement for ModalNavigationDrawer {
 	}
 }
 
+impl Styled for ModalNavigationDrawer {
+	fn style(&mut self) -> &mut StyleRefinement {
+		&mut self.style
+	}
+}
+
 impl RenderOnce for ModalNavigationDrawer {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let Self {
@@ -99,19 +109,22 @@ impl RenderOnce for ModalNavigationDrawer {
 			sheet,
 			gestures_enabled,
 			children,
+			style,
 		} = self;
 		let drawer = state.read(cx);
 		let opens = gestures_enabled.then(|| drawer.drag(DRAWER));
 		let sheet = sheet.sliding(&state, Sliding::Modal, window, cx);
 		let layer = modal_layer(&state, DRAWER, gestures_enabled, sheet, window, cx);
-		div()
+		let mut root = div()
 			.id(("navigation-drawer", state.entity_id().as_u64()))
 			.flex()
 			.flex_col()
 			.size_full()
 			.when_some(opens, DrivenElement::drag)
 			.children(children)
-			.child(layer)
+			.child(layer);
+		root.style().refine(&style);
+		root
 	}
 }
 

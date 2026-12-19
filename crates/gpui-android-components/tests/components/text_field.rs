@@ -390,3 +390,20 @@ fn a_label_and_icons_that_come_in_take_nodes_of_their_own() {
 		);
 	}
 }
+
+#[test]
+fn the_app_configures_the_input_beside_the_field_s_own_label_and_clamps_its_lines() {
+	let shown = Shown::new(TextField::filled, "", |field| {
+		field
+			.max_lines(3)
+			.configure_input(|input| input.test_tag("name").mask("##"))
+	});
+	let input = shown.props(shown.with(|props| props.contains(&Prop::TestTag("name"))));
+	for prop in [
+		Prop::InputMask("##"),
+		Prop::LineClamp(Some(3)),
+		Prop::AccessibilityLabel("Name"),
+	] {
+		assert!(input.contains(&prop), "{prop:?} is not in {input:?}");
+	}
+}

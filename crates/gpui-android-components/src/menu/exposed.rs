@@ -203,8 +203,9 @@ impl RenderOnce for ExposedDropdownMenu {
 				.into_iter()
 				.map(|item| item.stretched().into_any_element())
 				.collect();
-			let width = width.read(cx).0.map(px);
-			let menu = surface("menu".into(), AnchorAlign::Start, width, items, window, cx);
+			let mut sized = StyleRefinement::default();
+			sized.size.width = width.read(cx).0.map(|laid_out| px(laid_out).into());
+			let menu = surface("menu".into(), AnchorAlign::Start, &sized, items, window, cx);
 			let close = Rc::clone(&change);
 			if editable {
 				menu.on_click_outside(move |_, window, cx| {

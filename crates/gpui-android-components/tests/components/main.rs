@@ -39,6 +39,7 @@ mod side_sheet;
 mod slider;
 mod snackbar;
 mod split_button;
+mod styled;
 mod support;
 mod swipe_to_dismiss_box;
 mod switch;

@@ -28,7 +28,7 @@ use gpui::android::{
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Axis, Bounds, Div, Entity, EventEmitter, Hsla, Pixels, ReadGlobal,
-	SharedString, Size, Stateful, Subscription, Task, Window, div, px, relative,
+	SharedString, Size, Stateful, StyleRefinement, Subscription, Task, Window, div, px, relative,
 };
 
 use crate::dialog::{DismissHandler, SCRIM_OPACITY};
@@ -420,7 +420,8 @@ impl SheetState {
 /// Its children are laid out in a column, under the drag handle if it has one, as wide as the
 /// sheet, which is as wide as the window up to 640 dp, in the middle, and as tall as its children,
 /// up to the window's height under the status bar. They are padded by the bottom of the safe area
-/// and by the keyboard, which the sheet reaches behind.
+/// and by the keyboard, which the sheet reaches behind. The style that the app gives the sheet is
+/// that of the box that its container fills.
 ///
 /// Accessibility services see only the sheet while it is shown, as for a dialog, and are told it
 /// is a pane titled "Bottom Sheet", in the user's language, unless the app gives it another title with
@@ -437,6 +438,7 @@ pub struct ModalBottomSheet {
 	drag_handle: bool,
 	container_color: Option<Hsla>,
 	children: Vec<AnyElement>,
+	style: StyleRefinement,
 }
 
 impl fmt::Debug for ModalBottomSheet {
@@ -465,6 +467,7 @@ impl ModalBottomSheet {
 			drag_handle: true,
 			container_color: None,
 			children: Vec::new(),
+			style: StyleRefinement::default(),
 		}
 	}
 
@@ -502,6 +505,12 @@ impl ParentElement for ModalBottomSheet {
 	}
 }
 
+impl Styled for ModalBottomSheet {
+	fn style(&mut self) -> &mut StyleRefinement {
+		&mut self.style
+	}
+}
+
 impl RenderOnce for ModalBottomSheet {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let Self {
@@ -511,6 +520,7 @@ impl RenderOnce for ModalBottomSheet {
 			drag_handle: has_drag_handle,
 			container_color,
 			children,
+			style,
 		} = self;
 		let key = ("modal-bottom-sheet", state.entity_id().as_u64());
 		let presence = window.use_keyed_state(key, cx, |window, cx| {
@@ -562,6 +572,29 @@ impl RenderOnce for ModalBottomSheet {
 		let laid_out = state.clone();
 		let backed = state.clone();
 		let on_click_outside = state;
+		let mut sheet = div()
+			.id(key)
+			.flex()
+			.flex_col()
+			.w_full()
+			.max_w(px(MAX_WIDTH))
+			.max_h_full()
+			.accessibility(|a| a.pane_title(pane_title))
+			.on_layout(move |bounds: &Bounds<Pixels>, window, cx| {
+				let window_height = window.viewport_size().height;
+				laid_out.update(cx, |state, cx| {
+					state.laid_out(bounds.size, window_height, cx);
+				});
+			})
+			.on_back(move |_, _, cx| backed.update(cx, SheetState::back))
+			.back_value(&back)
+			.bind(
+				&shown,
+				Bound::translate_y([(0., relative(1.)), (1., relative(0.))]),
+			)
+			.when_some(drag, DrivenElement::drag)
+			.child(container);
+		sheet.style().refine(&style);
 		overlay()
 			.modal()
 			.safe_area_padding_at(Sides::TOP)
@@ -576,30 +609,7 @@ impl RenderOnce for ModalBottomSheet {
 					state.dismiss(DismissRequest::ClickOutside, cx);
 				});
 			})
-			.child(
-				div()
-					.id(key)
-					.flex()
-					.flex_col()
-					.w_full()
-					.max_w(px(MAX_WIDTH))
-					.max_h_full()
-					.accessibility(|a| a.pane_title(pane_title))
-					.on_layout(move |bounds: &Bounds<Pixels>, window, cx| {
-						let window_height = window.viewport_size().height;
-						laid_out.update(cx, |state, cx| {
-							state.laid_out(bounds.size, window_height, cx);
-						});
-					})
-					.on_back(move |_, _, cx| backed.update(cx, SheetState::back))
-					.back_value(&back)
-					.bind(
-						&shown,
-						Bound::translate_y([(0., relative(1.)), (1., relative(0.))]),
-					)
-					.when_some(drag, DrivenElement::drag)
-					.child(container),
-			)
+			.child(sheet)
 	}
 }
 

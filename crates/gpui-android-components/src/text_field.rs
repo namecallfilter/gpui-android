@@ -72,6 +72,10 @@ const TEXT_SELECTION_BACKGROUND_OPACITY: f32 = 0.4;
 /// An accessibility service reads the field as one edit box: its text, and its label and its
 /// supporting text as the input's label. The supporting text of a field in error is the input's
 /// error instead.
+///
+/// What the field does not set of its input, such as a [mask](TextInput::mask) or
+/// [autofill hints](TextInput::autofill_hints), the app sets with
+/// [`configure_input`](Self::configure_input).
 #[derive(IntoElement)]
 #[must_use]
 #[expect(
@@ -91,10 +95,15 @@ pub struct TextField {
 	disabled: bool,
 	read_only: bool,
 	single_line: bool,
+	max_lines: Option<usize>,
 	input_type: InputType,
 	ime_action: ImeAction,
+	configure_input: Option<ConfigureInput>,
 	style: StyleRefinement,
 }
+
+/// What changes the input of a text field or a search bar once the component has set it up.
+pub(crate) type ConfigureInput = Box<dyn FnOnce(TextInput) -> TextInput>;
 
 impl fmt::Debug for TextField {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -108,6 +117,7 @@ impl fmt::Debug for TextField {
 			.field("disabled", &self.disabled)
 			.field("read_only", &self.read_only)
 			.field("single_line", &self.single_line)
+			.field("max_lines", &self.max_lines)
 			.field("input_type", &self.input_type)
 			.field("ime_action", &self.ime_action)
 			.finish_non_exhaustive()
@@ -148,8 +158,10 @@ impl TextField {
 			disabled: false,
 			read_only: false,
 			single_line: false,
+			max_lines: None,
 			input_type: InputType::Text,
 			ime_action: ImeAction::Done,
+			configure_input: None,
 			style: StyleRefinement::default(),
 		}
 	}
@@ -215,6 +227,19 @@ impl TextField {
 		self
 	}
 
+	/// The most lines that a text field that is not [single-line](Self::single_line) grows to,
+	/// past which it scrolls its text to keep the cursor in sight. With none, which is the
+	/// default, it grows with all of its text.
+	///
+	/// # Panics
+	///
+	/// Panics if `lines` is 0.
+	pub fn max_lines(mut self, lines: usize) -> Self {
+		assert!(lines > 0, "a text field shows at least one line");
+		self.max_lines = Some(lines);
+		self
+	}
+
 	/// What is typed in the text field, which is [`InputType::Text`] unless this says otherwise.
 	/// A change of it keeps the text, the cursor and the keyboard of a focused field.
 	pub fn input_type(mut self, input_type: InputType) -> Self {
@@ -226,6 +251,18 @@ impl TextField {
 	/// [`ImeAction::Done`] unless this says otherwise.
 	pub fn ime_action(mut self, action: ImeAction) -> Self {
 		self.ime_action = action;
+		self
+	}
+
+	/// Has `configure` change the field's input once the field has set it up, for what the field
+	/// does not set itself, such as a [mask](TextInput::mask),
+	/// [autofill hints](TextInput::autofill_hints) or a
+	/// [test tag](AccessibleElement::test_tag). What it sets takes the place of what the field
+	/// set, but the field places its label for its own padding and type style.
+	pub fn configure_input(
+		mut self, configure: impl FnOnce(TextInput) -> TextInput + 'static,
+	) -> Self {
+		self.configure_input = Some(Box::new(configure));
 		self
 	}
 
@@ -259,6 +296,7 @@ impl TextField {
 			.cursor_color(colors.cursor)
 			.selection_color(colors.selection)
 			.when(!self.single_line, TextInput::multi_line)
+			.when_some(self.max_lines, TextInput::max_lines)
 			.flex_1()
 			.min_w(px(0.))
 			.pt(padding.top)
@@ -305,7 +343,9 @@ impl RenderOnce for TextField {
 		};
 		let colors = Colors::of(&scheme, look);
 		let placement = Placement::of(&self, typography, window);
-		let input = self.input(placement.padding, &colors, focused, typography);
+		let input = self
+			.input(placement.padding, &colors, focused, typography)
+			.when_some(self.configure_input, |input, configure| configure(input));
 		let moved = if minimized {
 			placement.minimized
 		} else {

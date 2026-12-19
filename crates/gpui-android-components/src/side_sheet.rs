@@ -20,7 +20,7 @@ use std::fmt;
 
 use gpui::android::{AccessibleElement, Bound, DrivenElement, StyledExt, WindowExt};
 use gpui::prelude::*;
-use gpui::{AnyElement, App, Entity, ReadGlobal, Window, div, px};
+use gpui::{AnyElement, App, Entity, ReadGlobal, StyleRefinement, Window, div, px};
 
 use crate::navigation_drawer::{Anchor, container, modal_layer, slide_in};
 use crate::side_back::Edge;
@@ -47,6 +47,8 @@ const MODAL_ELEVATION: f32 = 1.;
 /// Its children are laid out in a column, as tall as the window and padded by the top, the bottom
 /// and the right of the safe area, in a sheet 256 dp wide unless the window is narrower, on the
 /// theme's surface container low color, with the theme's large corners at its left, raised 1 dp.
+/// The style that the app gives it is the sheet's, though it slides in at its own width, which a
+/// width or margin in the style does not change.
 ///
 /// A finger that drags the sheet or the scrim right closes it, whether or not the app thread is
 /// free, and it settles open or closed by the way the finger flings it, and else by which is
@@ -60,6 +62,7 @@ const MODAL_ELEVATION: f32 = 1.;
 pub struct ModalSideSheet {
 	state: Entity<DrawerState>,
 	children: Vec<AnyElement>,
+	style: StyleRefinement,
 }
 
 impl fmt::Debug for ModalSideSheet {
@@ -76,6 +79,7 @@ impl ModalSideSheet {
 		Self {
 			state: state.clone(),
 			children: Vec::new(),
+			style: StyleRefinement::default(),
 		}
 	}
 }
@@ -86,18 +90,29 @@ impl ParentElement for ModalSideSheet {
 	}
 }
 
+impl Styled for ModalSideSheet {
+	fn style(&mut self) -> &mut StyleRefinement {
+		&mut self.style
+	}
+}
+
 impl RenderOnce for ModalSideSheet {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-		let Self { state, children } = self;
+		let Self {
+			state,
+			children,
+			style,
+		} = self;
 		let scheme = Theme::global(cx).colors.scheme(window);
 		let corner = Theme::global(cx).shapes.large;
-		let sheet = container(&state, SHEET.edge, children, cx)
+		let mut sheet = container(&state, SHEET.edge, children, cx)
 			.bg(scheme.surface_container_low)
 			.text_color(scheme.on_surface)
 			.rounded_tl(corner)
 			.rounded_bl(corner)
 			.elevation(px(MODAL_ELEVATION))
 			.accessibility(|a| a.pane_title(window.host_strings().side_sheet.clone()));
+		sheet.style().refine(&style);
 		let sheet = slide_in(&state, SHEET, sheet, cx);
 		modal_layer(
 			&state, SHEET, // gestures_enabled=
@@ -117,7 +132,9 @@ impl RenderOnce for ModalSideSheet {
 /// closed. Its state's [`open`](DrawerState::open) and [`close`](DrawerState::close) move it.
 ///
 /// Its children are laid out in a column, as tall as the sheet and padded by the top, the bottom
-/// and the right of the safe area, in a sheet on the theme's surface color.
+/// and the right of the safe area, in a sheet on the theme's surface color. The style that the app
+/// gives it is the sheet's, though it opens to 256 dp wide, which a width or margin in the style
+/// does not change.
 ///
 /// A finger that drags the sheet right closes it, whether or not the app thread is free, and it
 /// settles open or closed by the way the finger flings it, and else by which is nearer. Back and an
@@ -131,6 +148,7 @@ impl RenderOnce for ModalSideSheet {
 pub struct StandardSideSheet {
 	state: Entity<DrawerState>,
 	children: Vec<AnyElement>,
+	style: StyleRefinement,
 }
 
 impl fmt::Debug for StandardSideSheet {
@@ -147,6 +165,7 @@ impl StandardSideSheet {
 		Self {
 			state: state.clone(),
 			children: Vec::new(),
+			style: StyleRefinement::default(),
 		}
 	}
 }
@@ -157,14 +176,25 @@ impl ParentElement for StandardSideSheet {
 	}
 }
 
+impl Styled for StandardSideSheet {
+	fn style(&mut self) -> &mut StyleRefinement {
+		&mut self.style
+	}
+}
+
 impl RenderOnce for StandardSideSheet {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-		let Self { state, children } = self;
+		let Self {
+			state,
+			children,
+			style,
+		} = self;
 		let scheme = Theme::global(cx).colors.scheme(window);
-		let sheet = container(&state, SHEET.edge, children, cx)
+		let mut sheet = container(&state, SHEET.edge, children, cx)
 			.bg(scheme.surface)
 			.text_color(scheme.on_surface)
 			.accessibility(|a| a.pane_title(window.host_strings().side_sheet.clone()));
+		sheet.style().refine(&style);
 		let drawer = state.read(cx);
 		let value = drawer.value();
 		div()

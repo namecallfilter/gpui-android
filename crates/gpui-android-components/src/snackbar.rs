@@ -28,8 +28,8 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, AsyncApp, ElementId, Entity, Pixels, ReadGlobal, SharedString, Svg, Task,
-	WeakEntity, Window, div, px,
+	AnyElement, App, AsyncApp, ElementId, Entity, Pixels, ReadGlobal, SharedString,
+	StyleRefinement, Svg, Task, WeakEntity, Window, div, px,
 };
 
 use crate::{Button, IconButton, Theme, TypeStyleExt};
@@ -278,7 +278,9 @@ pub enum SnackbarResult {
 /// 600 dp and its padding, and at least 48 dp tall, and the message wraps where it is too long for
 /// a line. A touch beside the snackbar goes to what is beneath it. A host that a
 /// [`ShortNavigationBar`](crate::ShortNavigationBar) holds shows its snackbars 12 dp above the bar
-/// instead, and an [inline](Self::inline) host is laid out by its parent, as a scaffold's is.
+/// instead, and an [inline](Self::inline) host is laid out by its parent, as a scaffold's is. The
+/// style that the app gives the host is that of the overlay or the inline box that holds the
+/// snackbar.
 ///
 /// A snackbar fades in and grows from 80% of its size as it appears, and fades out and shrinks as
 /// it goes, while the next one appears in its place. It is dismissed once it has been shown for its
@@ -344,6 +346,7 @@ pub struct SnackbarHost {
 	state: Entity<SnackbarHostState>,
 	dismiss_icon: Svg,
 	placement: Placement,
+	style: StyleRefinement,
 }
 
 /// Where a [`SnackbarHost`] shows its snackbars.
@@ -378,6 +381,7 @@ impl SnackbarHost {
 			state,
 			dismiss_icon,
 			placement: Placement::Window,
+			style: StyleRefinement::default(),
 		}
 	}
 
@@ -477,6 +481,12 @@ impl SnackbarHost {
 	}
 }
 
+impl Styled for SnackbarHost {
+	fn style(&mut self) -> &mut StyleRefinement {
+		&mut self.style
+	}
+}
+
 /// Where in the window the host laid out the top of the bar that holds a snackbar host, once it
 /// has.
 struct BarTop(Option<Pixels>);
@@ -499,6 +509,7 @@ impl RenderOnce for SnackbarHost {
 			state,
 			dismiss_icon,
 			placement,
+			style,
 		} = self;
 		let shown = state
 			.read(cx)
@@ -584,38 +595,44 @@ impl RenderOnce for SnackbarHost {
 				})
 				.children(dismiss_button)
 		});
-		placement.holding(id, snackbar, window)
+		placement.holding(id, snackbar, &style, window)
 	}
 }
 
 impl Placement {
 	fn holding(
-		self, id: ElementId, snackbar: Option<impl IntoElement>, window: &Window,
+		self, id: ElementId, snackbar: Option<impl IntoElement>, style: &StyleRefinement,
+		window: &Window,
 	) -> AnyElement {
 		match self {
 			Self::Window => {
 				let host = overlay().id(id).safe_area_padding().avoid_keyboard();
-				holding(host, snackbar).into_any_element()
+				holding(host, snackbar, style).into_any_element()
 			}
-			Self::Inline => holding(div().id(id), snackbar).into_any_element(),
+			Self::Inline => holding(div().id(id), snackbar, style).into_any_element(),
 			Self::Above { bar } => {
 				let host = overlay()
 					.id(id)
 					.safe_area_padding_at(Sides::TOP | Sides::LEFT | Sides::RIGHT);
 				let bottom = bar.max(window.keyboard_inset()) + px(MARGIN);
-				holding(host, snackbar).pb(bottom).into_any_element()
+				holding(host, snackbar, style).pb(bottom).into_any_element()
 			}
 		}
 	}
 }
 
-fn holding<E: Styled + ParentElement>(host: E, snackbar: Option<impl IntoElement>) -> E {
-	host.p(px(MARGIN))
+fn holding<E: Styled + ParentElement>(
+	host: E, snackbar: Option<impl IntoElement>, style: &StyleRefinement,
+) -> E {
+	let mut host = host
+		.p(px(MARGIN))
 		.flex()
 		.flex_col()
 		.justify_end()
 		.items_center()
-		.children(snackbar)
+		.children(snackbar);
+	host.style().refine(style);
+	host
 }
 
 fn answer<E: 'static>(

@@ -20,7 +20,7 @@ use std::fmt;
 
 use gpui::android::{Bound, DrivenElement};
 use gpui::prelude::*;
-use gpui::{AnyElement, App, Entity, Window, div, px};
+use gpui::{AnyElement, App, Entity, StyleRefinement, Window, div, px};
 
 use super::sheet::{DrawerSheet, Sliding};
 use super::state::{DRAWER, DrawerState};
@@ -45,6 +45,8 @@ use super::state::{DRAWER, DrawerState};
 ///
 /// Accessibility services see the sheet while the drawer is open, and are told it is a pane
 /// titled "Navigation menu", in the user's language.
+///
+/// The style that the app gives the drawer is that of the box of its sheet and its children.
 #[derive(IntoElement)]
 #[must_use]
 pub struct DismissibleNavigationDrawer {
@@ -52,6 +54,7 @@ pub struct DismissibleNavigationDrawer {
 	sheet: DrawerSheet,
 	gestures_enabled: bool,
 	children: Vec<AnyElement>,
+	style: StyleRefinement,
 }
 
 impl fmt::Debug for DismissibleNavigationDrawer {
@@ -71,6 +74,7 @@ impl DismissibleNavigationDrawer {
 			sheet,
 			gestures_enabled: true,
 			children: Vec::new(),
+			style: StyleRefinement::default(),
 		}
 	}
 
@@ -87,6 +91,12 @@ impl ParentElement for DismissibleNavigationDrawer {
 	}
 }
 
+impl Styled for DismissibleNavigationDrawer {
+	fn style(&mut self) -> &mut StyleRefinement {
+		&mut self.style
+	}
+}
+
 impl RenderOnce for DismissibleNavigationDrawer {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let Self {
@@ -94,6 +104,7 @@ impl RenderOnce for DismissibleNavigationDrawer {
 			sheet,
 			gestures_enabled,
 			children,
+			style,
 		} = self;
 		let drawer = state.read(cx);
 		let id = state.entity_id().as_u64();
@@ -106,12 +117,14 @@ impl RenderOnce for DismissibleNavigationDrawer {
 			.size_full()
 			.bind(value, Bound::translate_x([(0., px(0.)), (1., width)]))
 			.children(children);
-		div()
+		let mut root = div()
 			.id(("navigation-drawer", id))
 			.relative()
 			.size_full()
 			.when_some(drag, DrivenElement::drag)
 			.child(content)
-			.child(sheet.sliding(&state, Sliding::Dismissible, window, cx))
+			.child(sheet.sliding(&state, Sliding::Dismissible, window, cx));
+		root.style().refine(&style);
+		root
 	}
 }
