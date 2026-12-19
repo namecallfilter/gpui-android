@@ -19,6 +19,9 @@ internal enum class Needs {
 	// Gesture navigation, whose edge swipes are SystemUI's.
 	BACK_GESTURE,
 
+	// A clipboard whose clip description keeps its extras, such as the mark of a sensitive clip.
+	CLIPBOARD_EXTRAS,
+
 	// A font scale, a density or a system palette that changes while the app runs, a screen that keeps to the
 	// orientation an app asks for, and an animator duration scale that is not a number.
 	DEVICE_SETTINGS,

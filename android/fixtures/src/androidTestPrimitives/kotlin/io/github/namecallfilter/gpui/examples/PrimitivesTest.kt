@@ -42,6 +42,7 @@ class PrimitivesTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.CLIPBOARD_EXTRAS)
 	@Test
 	fun whatTheAppCopiesAsASecretIsMarkedSensitive() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
