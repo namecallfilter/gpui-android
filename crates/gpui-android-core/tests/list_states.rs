@@ -523,7 +523,7 @@ fn rows_that_a_host_asks_for_before_it_is_given_rows_ahead_are_not_rendered() {
 		"the host was given those"
 	);
 	app.list_range(LIST, 3, 0..5);
-	assert_eq!(asked_for(&mut app, &log), [0, 1, 2, 3, 4]);
+	assert_eq!(asked_for(&mut app, &log), [4]);
 }
 
 #[test]

@@ -42,7 +42,8 @@ use crate::{
 /// list itself takes the size its style gives it and none from its items.
 ///
 /// `f` is called again for every item the host has views for each time the view that renders the
-/// list is rendered, and that view is rendered whenever the host asks for other items.
+/// list is rendered. When the host asks for additional items while that view is up to date, `f` is
+/// called only for the newly requested items without re-rendering the view.
 ///
 /// # Panics
 ///

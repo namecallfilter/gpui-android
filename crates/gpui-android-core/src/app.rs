@@ -18,6 +18,7 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::fmt::{self, Debug, Formatter};
 use std::mem;
+use std::ops::Range;
 use std::panic::Location;
 use std::rc::Weak;
 use std::sync::Arc;
@@ -46,7 +47,7 @@ use crate::listeners::{ElementListener, LayoutSpace};
 use crate::subscription::SubscriberSet;
 use crate::svg_renderer::SvgRenderer;
 use crate::tree::{ListScrolled, Tree};
-use crate::window::{Presentation, Rendered};
+use crate::window::{FlushDeletes, Presentation, Rendered};
 use crate::{
 	Action, ActionBuildError, AssetSource, BackgroundExecutor, Bounds, ClickEvent, ClipboardItem,
 	FocusHandle, ForegroundExecutor, Global, KeyBinding, KeyUpEvent, Modifiers, MouseButton,
@@ -1289,6 +1290,31 @@ impl App {
 		.expect("a host has views to tell of only once the app has opened its window");
 	}
 
+	/// Records which rows of the list `node` the host wants.
+	pub(crate) fn list_range(
+		&mut self, window: WindowId, node: NodeId, version: u32, wanted: Range<u32>,
+	) {
+		self.with_presentation(window, |presentation, _| {
+			presentation.list_range(node, version, wanted);
+		})
+		.expect("a host has views to tell of only once the app has opened its window");
+	}
+
+	/// Records that the host let go of `row` of the list `node`.
+	pub(crate) fn row_released(&mut self, window: WindowId, node: NodeId, row: NodeId) {
+		self.with_presentation(window, |presentation, cx| {
+			presentation.row_released(cx, node, row);
+		})
+		.expect("a host has views to tell of only once the app has opened its window");
+	}
+
+	pub(crate) fn has_deferred_deletes(&self, window: WindowId) -> bool {
+		match &self.windows[window].slot {
+			WindowSlot::Open(presentation) => presentation.has_deferred_deletes(),
+			WindowSlot::Closed | WindowSlot::Leased => false,
+		}
+	}
+
 	/// Records what the host told of the text of the text input `node`, and tells the input's
 	/// state.
 	pub(crate) fn text_reported(&mut self, window: WindowId, node: NodeId, report: TextReport) {
@@ -1355,10 +1381,10 @@ impl App {
 	/// batch that takes a host from `base` to what was rendered. Returns `None` if the host
 	/// already shows it, or the app has not opened its window.
 	pub(crate) fn render(
-		&mut self, window: WindowId, header: Header, base: Base,
+		&mut self, window: WindowId, header: Header, base: Base, flush_deletes: FlushDeletes,
 	) -> Option<Rendered> {
 		self.with_presentation(window, |presentation, cx| {
-			presentation.batch(cx, header, base)
+			presentation.batch(cx, header, base, flush_deletes)
 		})
 		.flatten()
 	}

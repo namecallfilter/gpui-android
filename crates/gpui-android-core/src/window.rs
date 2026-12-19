@@ -3,6 +3,7 @@ mod element_states;
 use std::fmt::{self, Debug, Formatter};
 use std::marker::PhantomData;
 use std::mem;
+use std::ops::Range;
 use std::panic::Location;
 use std::time::Duration;
 
@@ -321,6 +322,38 @@ impl Window {
 			.finish()
 	}
 
+	/// Ends a delta render, merging newly used states back into the view's previous states.
+	pub(crate) fn end_delta_render(&mut self) -> ElementStates {
+		let rendering = self.rendering.pop();
+		rendering
+			.expect("a render that ends is one that started")
+			.finish_delta()
+	}
+
+	/// Element ids active inside the innermost view currently being rendered.
+	pub(crate) fn current_view_element_ids(&self) -> Vec<ElementId> {
+		let depth = self
+			.rendering
+			.last()
+			.expect("element ids are captured while a view is being rendered")
+			.depth();
+		self.element_ids[depth..]
+			.iter()
+			.flatten()
+			.cloned()
+			.collect()
+	}
+
+	pub(crate) fn push_element_ids(&mut self, ids: &[ElementId]) -> usize {
+		let saved = self.element_ids.len();
+		self.element_ids.extend(ids.iter().cloned().map(Some));
+		saved
+	}
+
+	pub(crate) fn truncate_element_ids(&mut self, len: usize) {
+		self.element_ids.truncate(len);
+	}
+
 	/// Makes the element with the id `id`, or with none, the innermost one whose node is being
 	/// placed, until [`end_element`](Self::end_element).
 	pub(crate) fn start_element(&mut self, id: Option<ElementId>) {
@@ -635,6 +668,10 @@ impl Window {
 		&self.focus
 	}
 
+	pub(crate) fn focus_state_mut(&mut self) -> &mut WindowFocus {
+		&mut self.focus
+	}
+
 	/// Records whether the host's window has input focus, and tells the activation observers if
 	/// that changed.
 	pub(crate) fn set_active(&mut self, active: bool, cx: &mut App) {
@@ -831,6 +868,13 @@ pub(crate) struct Presentation {
 	focus_within: Vec<NodeId>,
 }
 
+/// Whether [`Presentation::batch`] should emit a batch solely to flush deferred row deletions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FlushDeletes {
+	Defer,
+	Flush,
+}
+
 /// What takes a host to the window as it was last rendered.
 #[derive(Debug)]
 pub(crate) struct Rendered {
@@ -941,6 +985,21 @@ impl Presentation {
 		}
 	}
 
+	/// Records in the tree which rows the host wants of the list `node`.
+	pub(crate) fn list_range(&mut self, node: NodeId, version: u32, wanted: Range<u32>) {
+		self.tree.list_range(node, version, wanted);
+	}
+
+	/// Records in the tree that the host released `row` of the list `node`.
+	pub(crate) fn row_released(&mut self, cx: &mut App, node: NodeId, row: NodeId) {
+		let Self { window, tree, .. } = self;
+		tree.row_released(node, row, window, cx);
+	}
+
+	pub(crate) fn has_deferred_deletes(&self) -> bool {
+		self.tree.has_deferred_deletes()
+	}
+
 	/// Renders the views that are out of date if the window was invalidated or focus changed, and
 	/// returns the batch that takes a host from `base` to what was rendered, with the texts of the
 	/// live texts its nodes show as they now are, scrolls what a handle was asked to, moves focus,
@@ -953,7 +1012,9 @@ impl Presentation {
 	/// no views yet. When the app moved focus to a handle that no element tracks, or blurred the
 	/// window, the batch takes focus from every view. A host with no views yet has none focused
 	/// until a batch focuses one, so when no element tracks the focused handle, nothing has focus.
-	pub(crate) fn batch(&mut self, cx: &mut App, header: Header, base: Base) -> Option<Rendered> {
+	pub(crate) fn batch(
+		&mut self, cx: &mut App, header: Header, base: Base, flush_deletes: FlushDeletes,
+	) -> Option<Rendered> {
 		let Self { window, tree, .. } = self;
 		let state = &mut cx.windows[window.id];
 		for view in tree.views_to_render() {
@@ -971,8 +1032,12 @@ impl Presentation {
 		if base == Base::Nothing {
 			window.frames.attached();
 		}
+		let should_flush_deletes = tree.has_urgent_deletes()
+			|| (flush_deletes == FlushDeletes::Flush && tree.has_deferred_deletes());
 		if base == Base::LastBatch
 			&& render_state == RenderState::UpToDate
+			&& !tree.has_dirty_lists()
+			&& !should_flush_deletes
 			&& !tree.has_scroll_requests()
 			&& !tree.has_refreshes_to_answer()
 			&& !tree.values_mut().has_changes(cx)
@@ -991,27 +1056,9 @@ impl Presentation {
 		};
 		let tracked_before = tracking(window, tree);
 		let mut writer = BatchWriter::new(Vec::new(), header);
-		let mut shown = None;
-		if render_state == RenderState::Invalidated {
-			let _section = TraceSection::begin(c"gpui:render");
-			cx.windows[window.id].render_state = RenderState::Rendering;
-			cx.renders.clear();
-			// The handle is the element's own, as a view's is that a render puts in its tree.
-			let root = window
-				.root
-				.clone()
-				.expect("`open_window` sets the root view before the window can be drawn");
-			shown = Some(tree.update(root, window, cx, &mut writer, focus_changed));
-			window
-				.focus
-				.rendered(tree.event_targets().focusables(), tree.tab_order());
-			cx.keys
-				.rendered(window.id, tree.event_targets().listen_to_keys());
-			let state = &mut cx.windows[window.id];
-			state.notified.clear();
-			state.render_state = RenderState::UpToDate;
-		}
+		let mut shown = render_tree(window, tree, cx, render_state, focus_changed, &mut writer);
 		tree.write_live_texts(&mut writer, cx);
+		tree.write_pending_deletes(&mut writer);
 		window.frames.batched();
 		if base == Base::Nothing {
 			// The ops so far change a tree this host does not have. The ops that build the tree
@@ -1057,6 +1104,52 @@ impl Presentation {
 			shown,
 			moves_focus,
 		})
+	}
+}
+
+fn render_tree(
+	window: &mut Window, tree: &mut Tree, cx: &mut App, render_state: RenderState,
+	focus_changed: bool, writer: &mut BatchWriter,
+) -> Option<EventTargets> {
+	if render_state == RenderState::Invalidated {
+		let _section = TraceSection::begin(c"gpui:render");
+		cx.windows[window.id].render_state = RenderState::Rendering;
+		cx.renders.clear();
+		// The handle is the element's own, as a view's is that a render puts in its tree.
+		let root = window
+			.root
+			.clone()
+			.expect("`open_window` sets the root view before the window can be drawn");
+		let shown = tree.update(root, window, cx, writer, focus_changed);
+		window
+			.focus
+			.rendered(tree.event_targets().focusables(), tree.tab_order());
+		cx.keys
+			.rendered(window.id, tree.event_targets().listen_to_keys());
+		let state = &mut cx.windows[window.id];
+		state.notified.clear();
+		state.render_state = RenderState::UpToDate;
+		Some(shown)
+	} else if tree.has_dirty_lists() {
+		let _section = TraceSection::begin(c"gpui:render");
+		cx.windows[window.id].render_state = RenderState::Rendering;
+		cx.renders.clear();
+		let delta = tree.update_lists(window, cx, writer);
+		if delta.focus_changed {
+			window
+				.focus
+				.rendered(tree.event_targets().focusables(), tree.tab_order());
+		}
+		if delta.keys_changed {
+			cx.keys
+				.rendered(window.id, tree.event_targets().listen_to_keys());
+		}
+		let state = &mut cx.windows[window.id];
+		state.notified.clear();
+		state.render_state = RenderState::UpToDate;
+		delta.shown
+	} else {
+		None
 	}
 }
 

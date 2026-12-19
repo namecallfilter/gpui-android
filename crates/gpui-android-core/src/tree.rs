@@ -18,8 +18,8 @@ use gpui_android_wire::{
 };
 use gpui_util::collections::FxHashSet;
 use inherited_text::InheritedText;
-use list::List;
 pub(crate) use list::ListScrolled;
+use list::{List, OwnedAround, OwnedNearest, RowContext};
 use old_children::{Key, OldChildren};
 use overlay::{FocusMoves, Overlay};
 use refineable::Refineable;
@@ -32,7 +32,7 @@ use crate::android::{
 };
 use crate::element::{ElementKind, NodeElement, PaintCanvas, RenderRows, RowCount, index};
 use crate::elements::{PressedRanges, SvgSource, TextPresses};
-use crate::event_targets::{EventTarget, EventTargets};
+use crate::event_targets::{AddedFocus, EventTarget, EventTargets};
 use crate::listeners::Listeners;
 use crate::node_props::{NodeProps, SvgContent};
 use crate::tab_order::TabOrder;
@@ -43,6 +43,19 @@ use crate::{
 	Style, StyledText, Window,
 };
 
+/// Pending row-release deletes accumulate until the next batch, or flush once this many nodes
+/// await deletion so host memory stays bounded during rapid downward-only shrinking.
+const DEFERRED_DELETE_HIGH_WATER: usize = 256;
+
+/// What a list-only delta update changed that affects window focus, keys, or in-flight events.
+#[derive(Debug, Default)]
+pub(crate) struct ListDelta {
+	/// Event targets before the delta update, only when a new row added a `mouse_up_out` target.
+	pub(crate) shown: Option<EventTargets>,
+	pub(crate) focus_changed: bool,
+	pub(crate) keys_changed: bool,
+}
+
 /// The node tree as the host has it after the last batch.
 ///
 /// On every render the views that are out of date are rendered and what they return is compared
@@ -50,9 +63,15 @@ use crate::{
 #[derive(Debug)]
 pub(crate) struct Tree {
 	nodes: Nodes,
-	/// The roots of the subtrees that the update in progress took out of the tree, and of the
-	/// rows that a host has let go of since the last update.
+	/// The roots of the subtrees that the update in progress took out of the tree.
 	removed: Vec<NodeId>,
+	/// Lists whose wanted range has missing rows or whose `focus_shown_inside` needs rechecking.
+	dirty_lists: Vec<NodeId>,
+	/// Nodes already torn down in Rust (in parent-before-children order) awaiting wire `Delete`
+	/// ops before their ids return to `nodes.free`.
+	pending_deletes: Vec<NodeId>,
+	/// Whether `pending_deletes` must flush in this turn rather than waiting for the next batch.
+	urgent_deletes: bool,
 	root: Option<NodeId>,
 	default_props: NodeProps,
 	/// The text style the root inherits.
@@ -180,6 +199,11 @@ struct Commit<'update> {
 	/// Whether a node created now runs its entrance, which one in a list's row that the list had no
 	/// node for does not.
 	entering: bool,
+	/// Node whose `views[0]` is the innermost view currently being placed.
+	current_view_node: Option<NodeId>,
+	/// Whether newly rendered child views should extend the window's `read_entities` directly
+	/// (used in delta list updates, which do not rescan the whole tree).
+	extend_reads: bool,
 }
 
 /// What an element takes from the elements around it.
@@ -269,6 +293,46 @@ impl<'update> Nearest<'update> {
 		match self {
 			Self::Nothing => None,
 			Self::Target { group } => group,
+		}
+	}
+}
+
+impl Around<'_> {
+	fn to_owned(self) -> OwnedAround {
+		OwnedAround {
+			event_target: self.event_target,
+			pressed_with: self.pressed_with.to_owned(),
+			focused_with: self.focused_with.to_owned(),
+			long_pressed_with: self.long_pressed_with.cloned(),
+		}
+	}
+
+	fn from_owned(owned: &OwnedAround) -> Around<'_> {
+		Around {
+			event_target: owned.event_target,
+			pressed_with: Nearest::from_owned(&owned.pressed_with),
+			focused_with: Nearest::from_owned(&owned.focused_with),
+			long_pressed_with: owned.long_pressed_with.as_ref(),
+		}
+	}
+}
+
+impl Nearest<'_> {
+	fn to_owned(self) -> OwnedNearest {
+		match self {
+			Self::Nothing => OwnedNearest::Nothing,
+			Self::Target { group } => OwnedNearest::Target {
+				group: group.cloned(),
+			},
+		}
+	}
+
+	fn from_owned(owned: &OwnedNearest) -> Nearest<'_> {
+		match owned {
+			OwnedNearest::Nothing => Nearest::Nothing,
+			OwnedNearest::Target { group } => Nearest::Target {
+				group: group.as_ref(),
+			},
 		}
 	}
 }
@@ -384,6 +448,9 @@ impl Tree {
 		Self {
 			nodes: Nodes::default(),
 			removed: Vec::new(),
+			dirty_lists: Vec::new(),
+			pending_deletes: Vec::new(),
+			urgent_deletes: false,
 			root: None,
 			default_props: NodeProps::default(),
 			text: InheritedText::default(),
@@ -392,6 +459,30 @@ impl Tree {
 			values: HostValues::default(),
 			overlays: 0,
 		}
+	}
+
+	pub(crate) fn has_dirty_lists(&self) -> bool {
+		!self.dirty_lists.is_empty()
+	}
+
+	pub(crate) fn has_deferred_deletes(&self) -> bool {
+		!self.pending_deletes.is_empty()
+	}
+
+	pub(crate) fn has_urgent_deletes(&self) -> bool {
+		self.urgent_deletes
+	}
+
+	/// Writes wire `Delete` ops for nodes already torn down by `row_released` and frees their ids.
+	pub(crate) fn write_pending_deletes(&mut self, writer: &mut BatchWriter) {
+		self.urgent_deletes = false;
+		if self.pending_deletes.is_empty() {
+			return;
+		}
+		for &id in &self.pending_deletes {
+			writer.delete(id);
+		}
+		self.nodes.free.append(&mut self.pending_deletes);
 	}
 
 	/// Makes the tree show `root` as it now renders, and writes the ops that do the same to the
@@ -432,6 +523,8 @@ impl Tree {
 			cx,
 			focus_changed,
 			entering: true,
+			current_view_node: None,
+			extend_reads: false,
 		};
 		let root = Content::Element(Lowered::View(root), &self.text);
 		let root = commit.open(self.root, root, Around::default());
@@ -440,10 +533,34 @@ impl Tree {
 			self.root = Some(new_root);
 			writer.set_root(new_root);
 		}
-		self.nodes
-			.delete(&mut self.removed, writer, &mut focus_moves);
-		cx.windows[window.id()].set_read_entities(self.nodes.read_entities());
+		self.nodes.teardown(
+			&mut self.removed,
+			&mut self.pending_deletes,
+			&mut focus_moves,
+		);
 		let shown = mem::replace(&mut self.event_targets, event_targets);
+		let dirty = mem::take(&mut self.dirty_lists);
+		if !dirty.is_empty() {
+			let before_targets = self.event_targets.len();
+			let empty_targets = EventTargets::default();
+			for id in dirty {
+				self.update_dirty_list(id, window, cx, writer, &mut focus_moves, &empty_targets);
+			}
+			if !self.removed.is_empty() {
+				self.nodes.teardown(
+					&mut self.removed,
+					&mut self.pending_deletes,
+					&mut focus_moves,
+				);
+			}
+			let added = self.event_targets.tail_summary(before_targets);
+			if self.event_targets.len() > before_targets
+				&& (self.event_targets.has_mouse_up_out() || added.focus == AddedFocus::Duplicate)
+			{
+				self.reorder_event_targets();
+			}
+		}
+		cx.windows[window.id()].set_read_entities(self.nodes.read_entities());
 		focus_moves.apply(
 			&mut self.nodes,
 			new_root,
@@ -453,6 +570,186 @@ impl Tree {
 			cx,
 		);
 		shown
+	}
+
+	/// Renders only missing rows (or rechecks `focus_shown_inside`) for lists marked dirty by
+	/// `list_range` or `row_released`, without re-rendering enclosing views or kept rows.
+	pub(crate) fn update_lists(
+		&mut self, window: &mut Window, cx: &mut App, writer: &mut BatchWriter,
+	) -> ListDelta {
+		let dirty = mem::take(&mut self.dirty_lists);
+		if dirty.is_empty() {
+			return ListDelta::default();
+		}
+		let before_targets = self.event_targets.len();
+		let before_overlays = self.nodes.overlays.len();
+		let mut focus_moves = FocusMoves::default();
+		let empty_targets = EventTargets::default();
+
+		for id in dirty {
+			self.update_dirty_list(id, window, cx, writer, &mut focus_moves, &empty_targets);
+		}
+
+		if !self.removed.is_empty() {
+			self.nodes.teardown(
+				&mut self.removed,
+				&mut self.pending_deletes,
+				&mut focus_moves,
+			);
+		}
+
+		let added = self.event_targets.tail_summary(before_targets);
+		let shown = added
+			.has_mouse_up_out
+			.then(|| self.event_targets.clone_prefix(before_targets));
+		if self.event_targets.len() > before_targets
+			&& (self.event_targets.has_mouse_up_out() || added.focus == AddedFocus::Duplicate)
+		{
+			self.reorder_event_targets();
+		}
+
+		let added_overlay = self.nodes.overlays.len() > before_overlays;
+		if added_overlay || !focus_moves.is_empty() {
+			let root = self.root.expect("a tree with a list has a root");
+			focus_moves.apply(
+				&mut self.nodes,
+				root,
+				&empty_targets,
+				&self.event_targets,
+				window,
+				cx,
+			);
+		}
+
+		ListDelta {
+			shown,
+			focus_changed: added.focus != AddedFocus::None || added_overlay,
+			keys_changed: added.has_keys,
+		}
+	}
+
+	fn update_dirty_list(
+		&mut self, id: NodeId, window: &mut Window, cx: &mut App, writer: &mut BatchWriter,
+		focus_moves: &mut FocusMoves, empty_targets: &EventTargets,
+	) {
+		let Some(node) = self
+			.nodes
+			.slots
+			.get_mut(slot_index(id))
+			.and_then(Option::as_mut)
+		else {
+			return;
+		};
+		let sticky = node.props.sticky_headers();
+		let Some(list) = node.list.as_mut() else {
+			return;
+		};
+		let range_dirty = mem::take(&mut list.range_dirty);
+		let focus_dirty = mem::take(&mut list.focus_dirty);
+		if !range_dirty && !focus_dirty {
+			return;
+		}
+		let missing = if range_dirty {
+			list.missing_rows(sticky)
+		} else {
+			Vec::new()
+		};
+		if missing.is_empty() {
+			if focus_dirty {
+				follow_focus_inside(
+					&mut self.nodes,
+					id,
+					&self.default_props,
+					&mut self.values,
+					writer,
+					cx,
+				);
+			}
+			return;
+		}
+		// Nothing reads `render` or `row_context` on this list while its missing rows render.
+		let mut render = list
+			.render
+			.take()
+			.expect("a reconciled list retains its row renderer");
+		let row_context = list
+			.row_context
+			.take()
+			.expect("a reconciled list retains its row context");
+
+		let owner_node = row_context.owner_node;
+		let (reads_around, saved_ids) = start_owner_delta_render(
+			&mut self.nodes,
+			owner_node,
+			&row_context.element_ids,
+			window,
+			cx,
+		);
+
+		{
+			let inherited = Inherited {
+				text: &row_context.text,
+				around: Around::from_owned(&row_context.around),
+			};
+			let mut commit = Commit {
+				nodes: &mut self.nodes,
+				removed: &mut self.removed,
+				default_props: &self.default_props,
+				writer: &mut *writer,
+				shown: empty_targets,
+				event_targets: &mut self.event_targets,
+				back_handlers: &mut self.back_handlers,
+				values: &mut self.values,
+				overlays: &mut self.overlays,
+				focus_moves,
+				window: &mut *window,
+				cx: &mut *cx,
+				focus_changed: false,
+				entering: false,
+				current_view_node: Some(owner_node),
+				extend_reads: true,
+			};
+			commit.reconcile_missing_rows(id, &missing, &mut render, inherited);
+		}
+
+		finish_owner_delta_render(
+			&mut self.nodes,
+			owner_node,
+			reads_around,
+			saved_ids,
+			window,
+			cx,
+		);
+
+		let list = self.nodes.get_mut(id).list_mut();
+		list.render = Some(render);
+		list.row_context = Some(row_context);
+		follow_focus_inside(
+			&mut self.nodes,
+			id,
+			&self.default_props,
+			&mut self.values,
+			writer,
+			cx,
+		);
+	}
+
+	fn reorder_event_targets(&mut self) {
+		let Some(root) = self.root else {
+			return;
+		};
+		let mut order = Vec::with_capacity(self.event_targets.len());
+		let mut stack = vec![root];
+		while let Some(id) = stack.pop() {
+			if self.event_targets.contains(id) {
+				order.push(id);
+			}
+			let node = self.nodes.get(id);
+			let before = stack.len();
+			stack.extend(node.inside());
+			stack[before..].reverse();
+		}
+		self.event_targets.reorder(order.into_iter());
 	}
 
 	/// The order that the app moves focus in through the elements that the last update placed.
@@ -522,8 +819,8 @@ impl Tree {
 	}
 
 	/// Records that the host wants the rows `wanted` of the list `node`, which it has as of
-	/// `version`: those it shows and some around them. If they are other rows than it wanted,
-	/// returns the view that gave the list its element, whose render gives the host the rows.
+	/// `version`: those it shows and some around them. If any wanted row (or its sticky header) is
+	/// not yet held, marks the list dirty so only missing rows are rendered.
 	///
 	/// A host tells of the list as it has it, which is without the last batch until it applies
 	/// it. The node can be gone.
@@ -531,15 +828,24 @@ impl Tree {
 	/// # Panics
 	///
 	/// Panics if the list has fewer rows than the host asks for, which is a bug in the host.
-	pub(crate) fn list_range(
-		&mut self, node: NodeId, version: u32, wanted: Range<u32>,
-	) -> Option<EntityId> {
-		let slot = self.nodes.slots.get_mut(slot_index(node));
-		let list = slot.and_then(Option::as_mut)?.list.as_mut()?;
-		if list.want(version, wanted) {
-			self.rendered_by(node)
-		} else {
-			None
+	pub(crate) fn list_range(&mut self, node: NodeId, version: u32, wanted: Range<u32>) {
+		let Some(node_ref) = self
+			.nodes
+			.slots
+			.get_mut(slot_index(node))
+			.and_then(Option::as_mut)
+		else {
+			return;
+		};
+		let sticky = node_ref.props.sticky_headers();
+		let Some(list) = node_ref.list.as_mut() else {
+			return;
+		};
+		if list.want(version, wanted) && list.has_missing_rows(sticky) {
+			list.range_dirty = true;
+			if !self.dirty_lists.contains(&node) {
+				self.dirty_lists.push(node);
+			}
 		}
 	}
 
@@ -561,19 +867,129 @@ impl Tree {
 	}
 
 	/// Records that the host has let go of `row`, a node that showed a row of the list `node`,
-	/// and takes that node out of the tree. Returns the view that gave the list its element: its
-	/// render gives the host a node for the row again if the host has asked for the row since.
+	/// tearing down its Rust subtree immediately and queuing wire `Delete` ops to piggyback on the
+	/// next batch (or flush promptly for overlays, native views, or high pending count).
 	///
 	/// A host tells of the nodes it has, which are without the last batch until it applies it.
 	/// The list can be gone, and so can the row, with the node that showed it. The id of a node
 	/// that is gone names no other node here: an id is used again only in the batch after the
 	/// one that deletes its node, which is written once the host has applied that one.
-	pub(crate) fn row_released(&mut self, node: NodeId, row: NodeId) -> Option<EntityId> {
-		let slot = self.nodes.slots.get_mut(slot_index(node));
-		let list = slot.and_then(Option::as_mut)?.list.as_mut()?;
-		list.rows.remove(row)?;
-		self.removed.push(row);
-		self.rendered_by(node)
+	pub(crate) fn row_released(
+		&mut self, node: NodeId, row: NodeId, window: &mut Window, cx: &mut App,
+	) {
+		let (still_wanted, list_focus_shown) = {
+			let Some(list_node) = self
+				.nodes
+				.slots
+				.get_mut(slot_index(node))
+				.and_then(Option::as_mut)
+			else {
+				return;
+			};
+			let sticky = list_node.props.sticky_headers();
+			let list_focus_shown = list_node.props.focus_shown_inside();
+			let Some(list) = list_node.list.as_mut() else {
+				return;
+			};
+			let Some(row_index) = list.rows.remove(row) else {
+				return;
+			};
+			(list.wants_row(sticky, row_index), list_focus_shown)
+		};
+
+		let row_duplicates_focus = self
+			.nodes
+			.slots
+			.get(slot_index(row))
+			.and_then(Option::as_ref)
+			.is_some_and(|node| node.props.duplicates_parent_state());
+		let needs_focus_recheck = list_focus_shown && row_duplicates_focus;
+		if still_wanted || needs_focus_recheck {
+			let list = self.nodes.get_mut(node).list_mut();
+			list.range_dirty |= still_wanted;
+			list.focus_dirty |= needs_focus_recheck;
+			if !self.dirty_lists.contains(&node) {
+				self.dirty_lists.push(node);
+			}
+		}
+
+		let mut focus_moves = FocusMoves::default();
+		let (start, has_views_with_reads, urgent) =
+			self.teardown_released_row(row, &mut focus_moves);
+
+		let before_targets = (!focus_moves.is_empty()).then(|| self.event_targets.clone());
+		let mut removed_focus = false;
+		let mut removed_keys = false;
+		for &id in &self.pending_deletes[start..] {
+			if let Some(removed) = self.event_targets.remove(id) {
+				removed_focus |= removed.had_focus;
+				removed_keys |= removed.had_keys;
+			}
+		}
+		if let Some(before) = before_targets {
+			let root = self.root.expect("a tree with a released row has a root");
+			focus_moves.apply(
+				&mut self.nodes,
+				root,
+				&before,
+				&self.event_targets,
+				window,
+				cx,
+			);
+		}
+		if removed_focus {
+			window
+				.focus_state_mut()
+				.rendered(self.event_targets.focusables(), self.tab_order());
+		}
+		if removed_keys {
+			cx.keys
+				.rendered(window.id(), self.event_targets.listen_to_keys());
+		}
+		if has_views_with_reads {
+			cx.windows[window.id()].set_read_entities(self.nodes.read_entities());
+		}
+		if urgent || self.pending_deletes.len() >= DEFERRED_DELETE_HIGH_WATER {
+			self.urgent_deletes = true;
+		}
+	}
+
+	fn teardown_released_row(
+		&mut self, row: NodeId, focus_moves: &mut FocusMoves,
+	) -> (usize, bool, bool) {
+		let start = self.pending_deletes.len();
+		self.pending_deletes.push(row);
+		let mut next = start;
+		let mut has_views_with_reads = false;
+		let mut urgent = false;
+		while let Some(&id) = self.pending_deletes.get(next) {
+			next += 1;
+			let mut torn = self.nodes.slots[slot_index(id)]
+				.take()
+				.expect("a released row node is in the tree once");
+			if matches!(torn.kind, NodeKind::Overlay | NodeKind::NativeView) {
+				urgent = true;
+			}
+			if let Some(overlay) = torn.overlay.take() {
+				overlay.deleted(id, focus_moves);
+				self.nodes.overlays.retain(|&other| other != id);
+			}
+			if torn.scroll.is_some() {
+				self.nodes.scrolling.retain(|&other| other != id);
+			}
+			if torn.list.is_some() {
+				self.nodes.lists.retain(|&other| other != id);
+				self.dirty_lists.retain(|&other| other != id);
+			}
+			if torn.live_text.is_some() {
+				self.nodes.live_texts.remove(&id);
+			}
+			if torn.views.iter().any(|view| !view.read_entities.is_empty()) {
+				has_views_with_reads = true;
+			}
+			self.pending_deletes.extend(torn.inside());
+		}
+		(start, has_views_with_reads, urgent)
 	}
 
 	/// Records that the host laid the canvas `node` out at `size`. If the canvas was drawn at
@@ -759,6 +1175,9 @@ impl Tree {
 	/// order, so the new host's ids are as dense as a first host's. Every driven value that the
 	/// last host had and the app has not dropped is created first, at the app's number.
 	pub(crate) fn snapshot(&mut self, writer: &mut BatchWriter, cx: &App) {
+		self.pending_deletes.clear();
+		self.urgent_deletes = false;
+		self.dirty_lists.clear();
 		self.values.snapshot(writer, cx);
 		let Some(root) = self.root else {
 			return;
@@ -773,7 +1192,7 @@ impl Tree {
 			writer: &mut *writer,
 			cx,
 		};
-		let root = renumber.subtree(root, None);
+		let root = renumber.subtree(root, None, None);
 		self.root = Some(root);
 		writer.set_root(root);
 	}
@@ -906,6 +1325,12 @@ impl Commit<'_> {
 	/// Places what is still to be placed in the node that `opened` is in its place, and returns
 	/// the node.
 	fn place(&mut self, opened: Opened<'_>) -> NodeId {
+		let node_id = match &opened.inside {
+			Inside::Made(made) => made.id,
+			Inside::Kept(id) => *id,
+		};
+		let previous_view_node =
+			(!opened.views.is_empty()).then(|| self.current_view_node.replace(node_id));
 		let id = match opened.inside {
 			Inside::Made(made) => self.place_held(made),
 			Inside::Kept(id) => {
@@ -913,6 +1338,9 @@ impl Commit<'_> {
 				id
 			}
 		};
+		if let Some(previous) = previous_view_node {
+			self.current_view_node = previous;
+		}
 		self.close(id, opened.existing, opened.views, opened.around);
 		id
 	}
@@ -935,6 +1363,10 @@ impl Commit<'_> {
 					let states = self.window.end_render();
 					let reads_focus = self.window.focus_state().end_reads(reads_around);
 					let accessed = self.cx.take_accessed_entities(self.window.id());
+					if self.extend_reads && !accessed.read.is_empty() {
+						self.cx.windows[self.window.id()]
+							.extend_read_entities(accessed.read.iter().copied());
+					}
 					RenderedView {
 						view,
 						text,
@@ -961,9 +1393,14 @@ impl Commit<'_> {
 	/// Does what [`open`](Self::open) and [`place`](Self::place) do for the content of `id`,
 	/// which its place keeps.
 	fn place_kept(&mut self, id: NodeId, around: Around<'_>) -> NodeId {
-		let mut views = self.nodes.get(id).views.iter();
-		if views.all(|view| self.is_up_to_date(view)) {
+		let node = self.nodes.get(id);
+		if node.views.iter().all(|view| self.is_up_to_date(view)) {
+			let previous_view_node =
+				(!node.views.is_empty()).then(|| self.current_view_node.replace(id));
 			self.keep(id, around);
+			if let Some(previous) = previous_view_node {
+				self.current_view_node = previous;
+			}
 			return id;
 		}
 		let opened = self.open_kept(id, around);
@@ -1016,6 +1453,9 @@ impl Commit<'_> {
 			.insert_shared(id, self.shown, id, around.event_target)
 		{
 			around.event_target = Some(id);
+		}
+		if let Some(list) = self.nodes.get_mut(id).list.as_mut() {
+			list.refresh_event_target(around.event_target);
 		}
 		let mut changed = false;
 		for index in 0..self.nodes.get(id).children.len() {
@@ -1556,15 +1996,14 @@ impl Commit<'_> {
 	/// is placed: its view then takes its parent's state, or goes without Android's default
 	/// highlight if Android focuses it.
 	fn follow_focus_inside(&mut self, id: NodeId) {
-		let node = self.nodes.get(id);
-		let shown_inside = node
-			.inside()
-			.any(|inner| self.nodes.get(inner).props.duplicates_parent_state());
-		if shown_inside == node.props.focus_shown_inside() {
-			return;
-		}
-		let props = node.props.clone().with_focus_shown_inside(shown_inside);
-		self.update_props(id, props);
+		follow_focus_inside(
+			self.nodes,
+			id,
+			self.default_props,
+			self.values,
+			self.writer,
+			self.cx,
+		);
 	}
 
 	/// Has the host report events on `id` as `target` says, and the elements inside it find it as
@@ -1692,7 +2131,41 @@ impl Commit<'_> {
 			}
 			self.give_rows(id, row, &mut given);
 		}
-		self.nodes.get_mut(id).list_mut().rows = rows;
+		let list = self.nodes.get_mut(id).list_mut();
+		list.rows = rows;
+		list.render = Some(render);
+		list.row_context = Some(RowContext {
+			text: inherited.text.clone(),
+			around: inherited.around.to_owned(),
+			owner_node: self
+				.current_view_node
+				.expect("a list is rendered inside a view"),
+			element_ids: self.window.current_view_element_ids(),
+		});
+		list.range_dirty = false;
+		list.focus_dirty = false;
+	}
+
+	/// Renders only the missing row indices in `missing` (which must be strictly ascending) and
+	/// inserts their new nodes into list `id`.
+	fn reconcile_missing_rows(
+		&mut self, id: NodeId, missing: &[u32], render: &mut RenderRows, inherited: Inherited<'_>,
+	) {
+		let mut given = Vec::new();
+		for run in missing.chunk_by(|row, next| row + 1 == *next) {
+			let first = run[0];
+			let range = index(first)..index(first) + run.len();
+			let mut elements = render.render(range, self.window, self.cx).into_iter();
+			let mut row = first;
+			while !elements.as_slice().is_empty() {
+				let opened = self.open_row(&mut elements, None, inherited);
+				let placed = self.place(opened);
+				self.nodes.get_mut(id).list_mut().rows.set(row, placed);
+				given.push(placed);
+				row += 1;
+			}
+			self.give_rows(id, row, &mut given);
+		}
 	}
 
 	/// Opens the next of `elements`, which are rows of a list, in the place of the node that its
@@ -1814,12 +2287,20 @@ impl Commit<'_> {
 impl Renumber<'_> {
 	/// Moves the subtree at `id` out of the tree as it was numbered, giving each node the next
 	/// id, and writes the ops that create it under its new ids. `event_target` is the new id of
-	/// the nearest node around it that is an event target. Returns the new id of `id`.
-	fn subtree(&mut self, id: NodeId, mut event_target: Option<NodeId>) -> NodeId {
+	/// the nearest node around it that is an event target. `view_node` is the new id of the
+	/// nearest node around it that holds a view. Returns the new id of `id`.
+	fn subtree(
+		&mut self, id: NodeId, mut event_target: Option<NodeId>, view_node: Option<NodeId>,
+	) -> NodeId {
 		let mut node = self.numbered_before[slot_index(id)]
 			.take()
 			.expect("a node is in the tree once");
 		let new_id = self.nodes.insert_slot();
+		let current_view_node = if node.views.is_empty() {
+			view_node
+		} else {
+			Some(new_id)
+		};
 		self.create(new_id, &node);
 		let is_target =
 			self.event_targets
@@ -1833,15 +2314,19 @@ impl Renumber<'_> {
 			scroll_to(self.writer, new_id, scroll.offset, None);
 		}
 		if let Some(list) = &mut node.list {
+			list.refresh_context(
+				current_view_node.expect("a list is inside a view"),
+				event_target,
+			);
 			let header = list::header_before(node.props.sticky_headers(), list.wanted.clone());
 			let rows = list.snapshot(new_id, header, self.writer);
-			self.rows(new_id, list, &rows, event_target);
+			self.rows(new_id, list, &rows, event_target, current_view_node);
 		}
 		if let Some(input) = &mut node.input {
 			input.snapshot(new_id, self.writer, self.cx);
 		}
 		for child in &mut node.children {
-			*child = self.subtree(*child, event_target);
+			*child = self.subtree(*child, event_target, current_view_node);
 		}
 		if !node.children.is_empty() {
 			self.writer.set_children(new_id, &node.children);
@@ -1854,10 +2339,13 @@ impl Renumber<'_> {
 	/// it was numbered as [`subtree`](Self::subtree) does, gives them to `list` and writes the ops
 	/// that give them to the host. `event_target` is the new id of the nearest node around them
 	/// that is an event target.
-	fn rows(&mut self, id: NodeId, list: &mut List, rows: &Rows, event_target: Option<NodeId>) {
+	fn rows(
+		&mut self, id: NodeId, list: &mut List, rows: &Rows, event_target: Option<NodeId>,
+		view_node: Option<NodeId>,
+	) {
 		let mut given = Vec::with_capacity(rows.iter().len());
 		for (row, node) in rows.iter() {
-			given.push((row, self.subtree(node, event_target)));
+			given.push((row, self.subtree(node, event_target, view_node)));
 		}
 		for run in given.chunk_by(|(row, _), (next, _)| row + 1 == *next) {
 			let nodes: Vec<NodeId> = run.iter().map(|&(_, node)| node).collect();
@@ -2024,24 +2512,23 @@ impl Nodes {
 		NodeId(id)
 	}
 
-	/// Deletes the subtrees rooted at `removed`, leaving it empty, and records in `focus_moves`
-	/// the overlays that go.
+	/// Tears down the subtrees rooted at `removed`, leaving it empty, records in `focus_moves`
+	/// the overlays that go, and appends the torn-down ids to `pending_deletes` in
+	/// parent-before-children order.
 	///
-	/// This runs after an update's other ops, and only here do the ids become free: the batch's
-	/// `Create` ops are already written, so none of them can have reused an id that one of its
-	/// `Delete` ops names.
-	fn delete(
-		&mut self, removed: &mut Vec<NodeId>, writer: &mut BatchWriter,
+	/// Wire `Delete` ops and id freeing happen later in `Tree::write_pending_deletes`, after every
+	/// `Create` of the batch has been written, so no batch can both delete and create the same id.
+	fn teardown(
+		&mut self, removed: &mut Vec<NodeId>, pending_deletes: &mut Vec<NodeId>,
 		focus_moves: &mut FocusMoves,
 	) {
-		// `removed` grows while it is walked, because deleting a node removes its children.
+		// `removed` grows while it is walked, because tearing down a node removes its children.
 		let mut next = 0;
 		while let Some(&id) = removed.get(next) {
 			next += 1;
 			let mut node = self.slots[slot_index(id)]
 				.take()
 				.expect("a node is removed once, by the one parent that held it");
-			writer.delete(id);
 			if let Some(overlay) = node.overlay.take() {
 				overlay.deleted(id, focus_moves);
 				self.overlays.retain(|&other| other != id);
@@ -2057,7 +2544,68 @@ impl Nodes {
 			}
 			removed.extend(node.inside());
 		}
-		self.free.append(removed);
+		pending_deletes.append(removed);
+	}
+}
+
+fn start_owner_delta_render(
+	nodes: &mut Nodes, owner_node: NodeId, element_ids: &[ElementId], window: &mut Window,
+	cx: &mut App,
+) -> (bool, usize) {
+	cx.record_accessed_entities();
+	let reads_around = window.focus_state().start_reads();
+	let owner = nodes
+		.get_mut(owner_node)
+		.views
+		.first_mut()
+		.expect("a list's owner node keeps its rendered view");
+	let states = mem::take(&mut owner.states);
+	window.start_render(&owner.view, states);
+	let saved_ids = window.push_element_ids(element_ids);
+	(reads_around, saved_ids)
+}
+
+fn finish_owner_delta_render(
+	nodes: &mut Nodes, owner_node: NodeId, reads_around: bool, saved_ids: usize,
+	window: &mut Window, cx: &mut App,
+) {
+	window.truncate_element_ids(saved_ids);
+	let states = window.end_delta_render();
+	let reads_focus = window.focus_state().end_reads(reads_around);
+	let accessed = cx.take_accessed_entities(window.id());
+	let owner = nodes
+		.get_mut(owner_node)
+		.views
+		.first_mut()
+		.expect("a list's owner node keeps its rendered view");
+	owner.states = states;
+	owner.reads_focus |= reads_focus;
+	owner.accessed_entities.extend(accessed.entities);
+	if !accessed.read.is_empty() {
+		owner.read_entities.extend(accessed.read.iter().copied());
+		cx.windows[window.id()].extend_read_entities(accessed.read);
+	}
+}
+
+fn follow_focus_inside(
+	nodes: &mut Nodes, id: NodeId, default_props: &NodeProps, values: &mut HostValues,
+	writer: &mut BatchWriter, cx: &App,
+) {
+	let node = nodes.get(id);
+	let shown_inside = node
+		.inside()
+		.any(|inner| nodes.get(inner).props.duplicates_parent_state());
+	if shown_inside == node.props.focus_shown_inside() {
+		return;
+	}
+	let props = node.props.clone().with_focus_shown_inside(shown_inside);
+	let node = nodes.get_mut(id);
+	if node.props != props {
+		if let Some(changes) = props.changes_from(&node.props, default_props) {
+			values.create(props.values(), writer, cx);
+			writer.set_props(id, changes);
+		}
+		node.props = props;
 	}
 }
 

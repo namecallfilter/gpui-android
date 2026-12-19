@@ -79,6 +79,10 @@ impl Overlay {
 }
 
 impl FocusMoves {
+	pub(super) fn is_empty(&self) -> bool {
+		self.giving_back.is_empty()
+	}
+
 	fn gone(&mut self, order: u32, id: NodeId, modal: Modal) {
 		if modal.shown {
 			self.giving_back.push((order, id, modal));

@@ -649,6 +649,12 @@ impl TestApp {
 		});
 	}
 
+	/// Flushes deferred row deletions immediately, as the runtime does after an idle delay.
+	pub fn flush_deferred_deletes(&mut self) {
+		self.engine.flush_deferred_deletes();
+		self.run_until_parked();
+	}
+
 	/// Reports input focus on the view of `node`, or on none of the host's views, as the host has
 	/// them, which is as the last batch reported applied left them.
 	///

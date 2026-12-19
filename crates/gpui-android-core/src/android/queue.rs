@@ -1,6 +1,9 @@
+use std::collections::VecDeque;
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::mpsc::RecvTimeoutError;
 use std::sync::mpsc::{self, Receiver, Sender};
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::Duration;
 
 use async_task::Runnable;
 use gpui_android_wire::{AttachmentId, NodeId, PointerPhase, ValueId};
@@ -16,6 +19,8 @@ use crate::executor::send_task;
 #[derive(Debug)]
 pub(crate) enum Message {
 	Host(HostEvent),
+	/// A contiguous burst of coalesced list scroll/range/release events handled in one turn.
+	HostBatch(Vec<HostEvent>),
 	/// A task of the foreground executor can make progress.
 	Task(Runnable),
 	/// The queue's [`EventSender`] was dropped.
@@ -33,7 +38,9 @@ pub fn event_queue() -> (EventSender, EventQueue) {
 	let queue = EventQueue {
 		messages,
 		sender,
-		next: None,
+		pending: VecDeque::new(),
+		#[cfg(not(target_arch = "wasm32"))]
+		drained_events: VecDeque::new(),
 	};
 	(host_end, queue)
 }
@@ -91,20 +98,39 @@ pub struct EventQueue {
 	// ends are: a `Receiver` drops the messages it holds when it is dropped.
 	messages: Receiver<Message>,
 	sender: Sender<Message>,
-	/// The message that was taken to see whether it replaces the one before it.
-	next: Option<Message>,
+	/// Messages read ahead while coalescing a state report or list burst.
+	pending: VecDeque<Message>,
+	/// Events unpacked from a coalesced `HostBatch` for single-event callers of [`recv_event`].
+	#[cfg(not(target_arch = "wasm32"))]
+	drained_events: VecDeque<HostEvent>,
 }
 
 impl EventQueue {
 	/// Waits for the next message. A guest built for `wasm32` has one thread, which never waits.
 	#[cfg(not(target_arch = "wasm32"))]
 	pub(crate) fn recv(&mut self) -> Message {
-		let message = self.next.take().unwrap_or_else(|| {
+		let message = self.pending.pop_front().unwrap_or_else(|| {
 			self.messages
 				.recv()
 				.expect("the queue holds a sender of its own, so it is never disconnected")
 		});
 		self.latest(message)
+	}
+
+	/// Waits up to `timeout` for the next message, returning `None` if it elapses first.
+	#[cfg(not(target_arch = "wasm32"))]
+	pub(crate) fn recv_timeout(&mut self, timeout: Duration) -> Option<Message> {
+		let message = match self.pending.pop_front() {
+			Some(message) => message,
+			None => match self.messages.recv_timeout(timeout) {
+				Ok(message) => message,
+				Err(RecvTimeoutError::Timeout) => return None,
+				Err(RecvTimeoutError::Disconnected) => {
+					unreachable!("the queue holds a sender of its own, so it is never disconnected")
+				}
+			},
+		};
+		Some(self.latest(message))
 	}
 
 	/// Waits for the host's next event until `deadline`, or for as long as it takes if that is
@@ -113,61 +139,141 @@ impl EventQueue {
 	/// [`EventSender::send`] says.
 	#[cfg(not(target_arch = "wasm32"))]
 	pub fn recv_event(&mut self, deadline: Option<Instant>) -> Received {
-		let message = match deadline {
-			None => self.recv(),
-			Some(deadline) => {
-				let message = match self.next.take() {
-					Some(message) => message,
-					None => match self
-						.messages
-						.recv_timeout(deadline.saturating_duration_since(Instant::now()))
-					{
-						Ok(message) => message,
-						Err(RecvTimeoutError::Timeout) => return Received::TimedOut,
-						Err(RecvTimeoutError::Disconnected) => {
-							unreachable!(
-								"the queue holds a sender of its own, so it is never disconnected"
-							)
-						}
-					},
-				};
-				self.latest(message)
+		loop {
+			if let Some(event) = self.drained_events.pop_front() {
+				return Received::Event(event);
 			}
-		};
-		match message {
-			Message::Host(event) => Received::Event(event),
-			Message::HostGone => Received::HostGone,
-			Message::Task(_) => {
-				unreachable!("only an app's engine makes the executor whose tasks the queue brings")
+			let message = match deadline {
+				None => self.recv(),
+				Some(deadline) => {
+					let Some(message) =
+						self.recv_timeout(deadline.saturating_duration_since(Instant::now()))
+					else {
+						return Received::TimedOut;
+					};
+					message
+				}
+			};
+			match message {
+				Message::Host(event) => return Received::Event(event),
+				Message::HostBatch(events) => self.drained_events.extend(events),
+				Message::HostGone => return Received::HostGone,
+				Message::Task(_) => {
+					unreachable!(
+						"only an app's engine makes the executor whose tasks the queue brings"
+					)
+				}
 			}
 		}
 	}
 
 	/// The next message, if one is waiting.
 	pub(crate) fn try_recv(&mut self) -> Option<Message> {
-		let message = self.next.take().or_else(|| self.messages.try_recv().ok())?;
+		let message = self
+			.pending
+			.pop_front()
+			.or_else(|| self.messages.try_recv().ok())?;
 		Some(self.latest(message))
 	}
 
+	fn try_pop(&mut self) -> Option<Message> {
+		self.pending
+			.pop_front()
+			.or_else(|| self.messages.try_recv().ok())
+	}
+
 	/// `message`, unless it reports a [`State`] that other reports of the same state follow at
-	/// once: then the last of them. An app that is behind is told where the pointer or a
-	/// scrolled node is, which rows of a list are wanted, what a text input has and what of it is
-	/// selected, the frame a node is laid out in, the size a canvas is laid out at, the host's
-	/// environment and where a driven value is, and not each place, row, text, selection, frame,
-	/// size, environment or number that has been.
+	/// once: then the last of them. Contiguous bursts of `ListRange`, `RowReleased`, and
+	/// `ListScroll` are coalesced across one another so interleaved row releases do not prevent
+	/// range/scroll coalescing.
 	/// No other message is ever skipped.
 	fn latest(&mut self, mut message: Message) -> Message {
+		if is_list_burst(&message) {
+			return self.coalesce_list_burst(message);
+		}
 		while let Some(state) = State::reported_by(&message) {
-			match self.messages.try_recv() {
-				Ok(next) if State::reported_by(&next) == Some(state) => message = next,
-				Ok(next) => {
-					self.next = Some(next);
+			match self.try_pop() {
+				Some(next) if State::reported_by(&next) == Some(state) => message = next,
+				Some(next) => {
+					self.pending.push_front(next);
 					break;
 				}
-				Err(_) => break,
+				None => break,
 			}
 		}
 		message
+	}
+
+	fn coalesce_list_burst(&mut self, first: Message) -> Message {
+		let mut ranges: Vec<((AttachmentId, NodeId), HostEvent)> = Vec::new();
+		let mut releases: Vec<((AttachmentId, NodeId, NodeId), HostEvent)> = Vec::new();
+		let mut scrolls: Vec<((AttachmentId, NodeId), HostEvent)> = Vec::new();
+
+		let mut push = |message: Message| {
+			let Message::Host(event) = message else {
+				unreachable!("only host list events enter a list burst");
+			};
+			match event {
+				HostEvent::ListRange {
+					attachment, node, ..
+				} => {
+					let key = (attachment, node);
+					if let Some((_, existing)) = ranges.iter_mut().find(|(k, _)| *k == key) {
+						*existing = event;
+					} else {
+						ranges.push((key, event));
+					}
+				}
+				HostEvent::RowReleased {
+					attachment,
+					node,
+					row,
+				} => {
+					let key = (attachment, node, row);
+					if !releases.iter().any(|(k, _)| *k == key) {
+						releases.push((key, event));
+					}
+				}
+				HostEvent::ListScroll {
+					attachment, node, ..
+				} => {
+					let key = (attachment, node);
+					if let Some((_, existing)) = scrolls.iter_mut().find(|(k, _)| *k == key) {
+						*existing = event;
+					} else {
+						scrolls.push((key, event));
+					}
+				}
+				_ => unreachable!("only list burst events are pushed"),
+			}
+		};
+
+		push(first);
+		while let Some(next) = self.try_pop() {
+			if is_list_burst(&next) {
+				push(next);
+			} else {
+				self.pending.push_front(next);
+				break;
+			}
+		}
+
+		let total = ranges.len() + releases.len() + scrolls.len();
+		if total == 1 {
+			let event = ranges
+				.into_iter()
+				.map(|(_, event)| event)
+				.chain(releases.into_iter().map(|(_, event)| event))
+				.chain(scrolls.into_iter().map(|(_, event)| event))
+				.next()
+				.expect("total is 1");
+			return Message::Host(event);
+		}
+		let mut batch = Vec::with_capacity(total);
+		batch.extend(ranges.into_iter().map(|(_, event)| event));
+		batch.extend(releases.into_iter().map(|(_, event)| event));
+		batch.extend(scrolls.into_iter().map(|(_, event)| event));
+		Message::HostBatch(batch)
 	}
 
 	/// An executor whose tasks are run by the thread that takes this queue's messages.
@@ -177,6 +283,17 @@ impl EventQueue {
 	}
 }
 
+fn is_list_burst(message: &Message) -> bool {
+	matches!(
+		message,
+		Message::Host(
+			HostEvent::ListRange { .. }
+				| HostEvent::RowReleased { .. }
+				| HostEvent::ListScroll { .. }
+		)
+	)
+}
+
 /// Something of the host's whose latest value is all the app needs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum State {
@@ -184,10 +301,6 @@ enum State {
 	Pointer(AttachmentId),
 	/// How far a node is scrolled.
 	Scroll(AttachmentId, NodeId),
-	/// Which rows of a list the host wants.
-	ListRange(AttachmentId, NodeId),
-	/// Where a list is scrolled to.
-	ListScroll(AttachmentId, NodeId),
 	/// The text of a text input.
 	Text(AttachmentId, NodeId),
 	/// What is selected of the text of a text input that the user does not change.
@@ -215,12 +328,6 @@ impl State {
 			Message::Host(HostEvent::Scroll {
 				attachment, node, ..
 			}) => Some(Self::Scroll(attachment, node)),
-			Message::Host(HostEvent::ListRange {
-				attachment, node, ..
-			}) => Some(Self::ListRange(attachment, node)),
-			Message::Host(HostEvent::ListScroll {
-				attachment, node, ..
-			}) => Some(Self::ListScroll(attachment, node)),
 			Message::Host(HostEvent::TextChanged {
 				attachment, node, ..
 			}) => Some(Self::Text(attachment, node)),
@@ -242,7 +349,7 @@ impl State {
 			Message::Host(HostEvent::ValueChanged {
 				attachment, value, ..
 			}) => Some(Self::Value(attachment, value)),
-			Message::Host(_) | Message::Task(_) | Message::HostGone => None,
+			Message::Host(_) | Message::HostBatch(_) | Message::Task(_) | Message::HostGone => None,
 		}
 	}
 }
@@ -333,5 +440,105 @@ mod tests {
 
 		drop(sender);
 		assert!(matches!(queue.recv_event(None), Received::HostGone));
+	}
+
+	#[test]
+	fn list_range_row_released_and_list_scroll_coalesce_into_one_ordered_burst() {
+		let (sender, mut queue) = event_queue();
+		let range = |start, end| HostEvent::ListRange {
+			attachment: AttachmentId(1),
+			node: NodeId(1),
+			version: 1,
+			start,
+			end,
+		};
+		let released = |row| HostEvent::RowReleased {
+			attachment: AttachmentId(1),
+			node: NodeId(1),
+			row: NodeId(row),
+		};
+		let scroll = |first, end| HostEvent::ListScroll {
+			attachment: AttachmentId(1),
+			node: NodeId(1),
+			version: 1,
+			first,
+			end,
+			offset: 0.,
+			at_start: false,
+		};
+		let applied = HostEvent::Applied {
+			attachment: AttachmentId(1),
+			seq: BatchSeq(1),
+		};
+
+		for event in [
+			released(2),
+			range(1, 11),
+			released(3),
+			scroll(1, 6),
+			released(2),
+			range(2, 12),
+			scroll(2, 7),
+			applied.clone(),
+			range(3, 13),
+		] {
+			sender.send(event).unwrap();
+		}
+
+		let Message::HostBatch(burst) = queue.recv() else {
+			panic!("expected a coalesced list burst");
+		};
+		assert_eq!(burst, [
+			range(2, 12),
+			released(2),
+			released(3),
+			scroll(2, 7)
+		]);
+
+		let Message::Host(barrier) = queue.recv() else {
+			panic!("expected Applied barrier");
+		};
+		assert_eq!(barrier, applied);
+
+		let Message::Host(after) = queue.recv() else {
+			panic!("expected single ListRange after barrier");
+		};
+		assert_eq!(after, range(3, 13));
+	}
+
+	#[test]
+	fn recv_event_unpacks_coalesced_list_bursts_one_event_at_a_time() {
+		let (sender, mut queue) = event_queue();
+		let range_1 = HostEvent::ListRange {
+			attachment: AttachmentId(1),
+			node: NodeId(1),
+			version: 1,
+			start: 1,
+			end: 10,
+		};
+		let released = HostEvent::RowReleased {
+			attachment: AttachmentId(1),
+			node: NodeId(1),
+			row: NodeId(2),
+		};
+		let range_2 = HostEvent::ListRange {
+			attachment: AttachmentId(1),
+			node: NodeId(1),
+			version: 1,
+			start: 2,
+			end: 11,
+		};
+		for event in [range_1, released.clone(), range_2.clone()] {
+			sender.send(event).unwrap();
+		}
+
+		let Received::Event(first) = queue.recv_event(None) else {
+			panic!("expected first coalesced event");
+		};
+		assert_eq!(first, range_2);
+		let Received::Event(second) = queue.recv_event(None) else {
+			panic!("expected second coalesced event");
+		};
+		assert_eq!(second, released);
 	}
 }

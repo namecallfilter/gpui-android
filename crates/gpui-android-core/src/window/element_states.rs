@@ -56,6 +56,17 @@ impl RenderingView {
 		self.now
 	}
 
+	/// Merges the states kept by a delta render back into the last render's states so elements
+	/// outside the delta keep theirs.
+	pub(super) fn finish_delta(mut self) -> ElementStates {
+		self.before.0.extend(self.now.0);
+		self.before
+	}
+
+	pub(super) fn depth(&self) -> usize {
+		self.depth
+	}
+
 	/// The key of the state of type `S` with the id `id`, in the elements with the ids
 	/// `element_ids`, from the outermost element that the window places in.
 	pub(super) fn key<S: 'static>(&self, element_ids: &[Option<ElementId>], id: ElementId) -> Key {

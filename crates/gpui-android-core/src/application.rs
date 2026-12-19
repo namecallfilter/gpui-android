@@ -3,14 +3,18 @@
 
 use std::fmt::{self, Debug, Formatter};
 use std::sync::Arc;
+use std::time::Duration;
 
 use crate::android::Engine;
 use crate::android::connection::{self, Connection};
 #[cfg(target_arch = "wasm32")]
 use crate::android::wasm;
 #[cfg(not(target_arch = "wasm32"))]
-use crate::android::{EventQueue, Message};
+use crate::android::{EventQueue, Instant, Message};
 use crate::{App, AssetSource};
+
+/// How long deferred row deletions wait to piggyback on another batch before flushing on idle.
+pub(crate) const DEFER_DELETE_DELAY: Duration = Duration::from_millis(50);
 
 /// A reference to a GPUI application, typically constructed in the `main` function of your app.
 /// You won't interact with this type much outside of initial configuration and startup.
@@ -74,6 +78,7 @@ impl Application {
 /// host is gone.
 #[cfg(not(target_arch = "wasm32"))]
 fn run_until_host_gone(mut engine: Engine, mut queue: EventQueue) {
+	let mut flush_at: Option<Instant> = None;
 	loop {
 		let message = if engine.has_pending_effects() {
 			let Some(message) = queue.try_recv() else {
@@ -81,11 +86,23 @@ fn run_until_host_gone(mut engine: Engine, mut queue: EventQueue) {
 				continue;
 			};
 			message
+		} else if engine.has_deferred_deletes() {
+			let deadline = *flush_at.get_or_insert_with(|| Instant::now() + DEFER_DELETE_DELAY);
+			let Some(message) =
+				queue.recv_timeout(deadline.saturating_duration_since(Instant::now()))
+			else {
+				flush_at = None;
+				engine.flush_deferred_deletes();
+				continue;
+			};
+			message
 		} else {
+			flush_at = None;
 			queue.recv()
 		};
 		match message {
 			Message::Host(event) => engine.handle(event),
+			Message::HostBatch(events) => engine.handle_batch(events),
 			Message::Task(task) => engine.run_task(task),
 			Message::HostGone => break,
 		}
