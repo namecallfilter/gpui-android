@@ -22,10 +22,10 @@ use crate::android::Instant;
 /// A pointer to the executor that is currently running,
 /// for spawning background tasks.
 ///
-/// The executor is a pool with one thread for each core the process may use, or a single thread
-/// if their number is unknown, and one more thread that keeps the timers. An app has one pool.
-/// Its threads end once the app, every clone of this pointer and every task and timer of the
-/// executor are gone.
+/// The executor is a pool with up to one thread for each core the process may use, or a single
+/// thread if their number is unknown, and one more thread that keeps the timers. Threads are
+/// started lazily when tasks or timers are first submitted. An app has one pool. Its threads end
+/// once the app, every clone of this pointer and every task and timer of the executor are gone.
 ///
 /// Built for `wasm32`, which has one thread, the executor has none of its own: the guest's host
 /// runs its tasks on the app's thread, between the app's turns, and its timers once they are due.
@@ -36,6 +36,9 @@ pub struct BackgroundExecutor {
 	ready: Sender<Runnable>,
 	/// To the timer thread.
 	started_timers: Sender<Timer>,
+	/// Lazily starts the worker pool and timer thread on first use.
+	#[cfg(not(target_arch = "wasm32"))]
+	pool: Option<Arc<threads::Pool>>,
 }
 
 struct Timer {
@@ -49,12 +52,14 @@ impl BackgroundExecutor {
 		let (ready, tasks) = mpsc::channel();
 		let (started_timers, timers) = mpsc::channel();
 		#[cfg(not(target_arch = "wasm32"))]
-		threads::start(tasks, timers);
+		let pool = Some(Arc::new(threads::Pool::new(tasks, timers)));
 		#[cfg(target_arch = "wasm32")]
 		host_driven::start(tasks, timers);
 		Self {
 			ready,
 			started_timers,
+			#[cfg(not(target_arch = "wasm32"))]
+			pool,
 		}
 	}
 
@@ -69,7 +74,13 @@ impl BackgroundExecutor {
 		R: Send + 'static,
 	{
 		let ready = self.ready.clone();
+		#[cfg(not(target_arch = "wasm32"))]
+		let pool = self.pool.as_ref().map(Arc::clone);
 		let (runnable, task) = async_task::spawn(future, move |runnable| {
+			#[cfg(not(target_arch = "wasm32"))]
+			if let Some(pool) = &pool {
+				pool.on_task_scheduled();
+			}
 			ready
 				.send(runnable)
 				.expect("a thread of the pool is left, as no task has panicked on every one");
@@ -97,6 +108,10 @@ impl BackgroundExecutor {
 		let due = Instant::now()
 			.checked_add(duration)
 			.expect("a timer is due at a time that an `Instant` can hold");
+		#[cfg(not(target_arch = "wasm32"))]
+		if let Some(pool) = &self.pool {
+			pool.ensure_timer_started();
+		}
 		let started_timers = self.started_timers.clone();
 		let (runnable, task) = async_task::spawn(async {}, move |runnable| {
 			started_timers.send(Timer { due, runnable }).expect(
@@ -139,8 +154,9 @@ impl Timers {
 #[cfg(not(target_arch = "wasm32"))]
 mod threads {
 	use std::num::NonZero;
-	use std::sync::Arc;
+	use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 	use std::sync::mpsc::{Receiver, RecvTimeoutError};
+	use std::sync::{Arc, Weak};
 	use std::thread;
 	use std::time::Instant;
 
@@ -149,15 +165,113 @@ mod threads {
 
 	use super::{Timer, Timers};
 
-	/// Starts the threads of the pool, which run `tasks`, and the timer thread, which runs each
-	/// timer of `started` when it is due.
-	pub(super) fn start(tasks: Receiver<Runnable>, started: Receiver<Timer>) {
-		let tasks = Arc::new(Mutex::new(tasks));
-		for _ in 0..thread::available_parallelism().map_or(1, NonZero::get) {
-			let tasks = Arc::clone(&tasks);
-			start_thread("gpui-background", move || run_tasks(&tasks));
+	#[derive(Debug)]
+	pub(super) struct Pool {
+		workers: Mutex<Workers>,
+		spawned_workers: AtomicUsize,
+		max_workers: AtomicUsize,
+		active_tasks: Arc<AtomicUsize>,
+		timers: Mutex<Option<Receiver<Timer>>>,
+		timer_started: AtomicBool,
+	}
+
+	#[derive(Debug)]
+	struct Workers {
+		idle: Option<Receiver<Runnable>>,
+		/// Weak so that if every worker panics and exits, the receiver drops and `spawn` panics
+		/// instead of queuing into an abandoned channel.
+		running: Weak<Mutex<Receiver<Runnable>>>,
+		spawned: usize,
+		max: usize,
+	}
+
+	impl Pool {
+		pub(super) fn new(tasks: Receiver<Runnable>, timers: Receiver<Timer>) -> Self {
+			Self {
+				workers: Mutex::new(Workers {
+					idle: Some(tasks),
+					running: Weak::new(),
+					spawned: 0,
+					max: 0,
+				}),
+				spawned_workers: AtomicUsize::new(0),
+				max_workers: AtomicUsize::new(usize::MAX),
+				active_tasks: Arc::new(AtomicUsize::new(0)),
+				timers: Mutex::new(Some(timers)),
+				timer_started: AtomicBool::new(false),
+			}
 		}
-		start_thread("gpui-timers", move || run_timers(&started));
+
+		pub(super) fn on_task_scheduled(&self) {
+			let needed = self.active_tasks.fetch_add(1, Ordering::AcqRel) + 1;
+			let spawned = self.spawned_workers.load(Ordering::Acquire);
+			if needed > spawned && spawned < self.max_workers.load(Ordering::Relaxed) {
+				self.spawn_workers(needed);
+			}
+		}
+
+		fn spawn_workers(&self, needed: usize) {
+			let (tasks, to_spawn) = {
+				let mut workers = self.workers.lock();
+				if let Some(rx) = workers.idle.take() {
+					let max = thread::available_parallelism().map_or(1, NonZero::get);
+					workers.max = max;
+					self.max_workers.store(max, Ordering::Relaxed);
+					let tasks = Arc::new(Mutex::new(rx));
+					workers.running = Arc::downgrade(&tasks);
+					let count = needed.min(max);
+					workers.spawned = count;
+					self.spawned_workers.store(count, Ordering::Release);
+					(tasks, count)
+				} else {
+					let target = needed.min(workers.max);
+					let count = target.saturating_sub(workers.spawned);
+					if count == 0 {
+						return;
+					}
+					let Some(tasks) = workers.running.upgrade() else {
+						return;
+					};
+					workers.spawned = target;
+					self.spawned_workers.store(target, Ordering::Release);
+					(tasks, count)
+				}
+			};
+			for _ in 0..to_spawn {
+				let tasks = Arc::clone(&tasks);
+				let active = Arc::clone(&self.active_tasks);
+				start_thread("gpui-background", move || run_tasks(&tasks, &active));
+			}
+		}
+
+		pub(super) fn ensure_timer_started(&self) {
+			if self.timer_started.load(Ordering::Acquire) {
+				return;
+			}
+			let started = self.timers.lock().take();
+			if let Some(started) = started {
+				self.timer_started.store(true, Ordering::Release);
+				start_thread("gpui-timers", move || run_timers(&started));
+			}
+		}
+
+		#[cfg(test)]
+		pub(super) fn spawned_workers(&self) -> usize {
+			self.spawned_workers.load(Ordering::Acquire)
+		}
+
+		#[cfg(test)]
+		pub(super) fn timer_started(&self) -> bool {
+			self.timer_started.load(Ordering::Acquire)
+		}
+	}
+
+	struct ActiveGuard<'a>(&'a AtomicUsize);
+
+	impl Drop for ActiveGuard<'_> {
+		fn drop(&mut self) {
+			self.0.fetch_sub(1, Ordering::AcqRel);
+		}
 	}
 
 	fn start_thread(name: &str, run: impl FnOnce() + Send + 'static) {
@@ -167,8 +281,21 @@ mod threads {
 			.expect("the process can start the threads of an executor");
 	}
 
+	/// Resets a worker's nice value to `ANDROID_PRIORITY_DEFAULT` (0) so threads lazily spawned
+	/// from `gpui-app` do not inherit `ANDROID_PRIORITY_DISPLAY` (-4).
+	#[cfg(target_os = "android")]
+	fn reset_thread_priority() {
+		// SAFETY: On Linux/Android, `setpriority(PRIO_PROCESS, 0, 0)` sets only the calling
+		// thread's nice value and dereferences no pointers.
+		unsafe {
+			libc::setpriority(libc::PRIO_PROCESS, 0, 0);
+		}
+	}
+
 	/// Runs the tasks that are ready, one at a time, until every sender of `ready` is gone.
-	fn run_tasks(ready: &Mutex<Receiver<Runnable>>) {
+	fn run_tasks(ready: &Mutex<Receiver<Runnable>>, active: &AtomicUsize) {
+		#[cfg(target_os = "android")]
+		reset_thread_priority();
 		loop {
 			// The lock is released before the task runs, so that another thread of the pool takes
 			// the next one meanwhile.
@@ -176,12 +303,15 @@ mod threads {
 			let Ok(task) = next else {
 				return;
 			};
+			let _guard = ActiveGuard(active);
 			task.run();
 		}
 	}
 
 	/// Runs each timer of `started` when it is due, until every sender of `started` is gone.
 	fn run_timers(started: &Receiver<Timer>) {
+		#[cfg(target_os = "android")]
+		reset_thread_priority();
 		let mut timers = Timers::default();
 		loop {
 			let now = Instant::now();
@@ -421,7 +551,79 @@ mod tests {
 		BackgroundExecutor {
 			ready,
 			started_timers,
+			#[cfg(not(target_arch = "wasm32"))]
+			pool: None,
 		}
+	}
+
+	#[cfg(not(target_arch = "wasm32"))]
+	#[test]
+	fn background_and_timer_threads_start_lazily_on_first_use() {
+		let executor = BackgroundExecutor::new();
+		let pool = executor.pool.as_ref().expect("native executor has a pool");
+		assert_eq!(pool.spawned_workers(), 0, "no worker spawns at startup");
+		assert!(!pool.timer_started(), "no timer thread spawns at startup");
+
+		let _zero = executor.timer(Duration::ZERO);
+		assert!(
+			!pool.timer_started(),
+			"a zero-duration timer starts no thread"
+		);
+
+		let (done_tx, done_rx) = mpsc::channel();
+		executor
+			.spawn(async move {
+				done_tx.send(()).expect("test waits for task");
+			})
+			.detach();
+		done_rx
+			.recv_timeout(Duration::from_secs(5))
+			.expect("first task runs on a lazily spawned worker");
+		assert_eq!(
+			pool.spawned_workers(),
+			1,
+			"a single task starts only one worker"
+		);
+		assert!(
+			!pool.timer_started(),
+			"spawning a task does not start the timer thread"
+		);
+
+		let _timer = executor.timer(Duration::from_millis(1));
+		assert!(
+			pool.timer_started(),
+			"a non-zero timer starts the timer thread"
+		);
+	}
+
+	#[cfg(not(target_arch = "wasm32"))]
+	#[test]
+	fn concurrent_background_tasks_scale_up_workers() {
+		use std::num::NonZero;
+		use std::sync::Barrier;
+
+		if thread::available_parallelism().map_or(1, NonZero::get) < 2 {
+			return;
+		}
+		let executor = BackgroundExecutor::new();
+		let barrier = Arc::new(Barrier::new(2));
+		let (tx, rx) = mpsc::channel();
+		for _ in 0..2 {
+			let barrier = Arc::clone(&barrier);
+			let tx = tx.clone();
+			executor
+				.spawn(async move {
+					barrier.wait();
+					tx.send(()).expect("test collects both tasks");
+				})
+				.detach();
+		}
+		for _ in 0..2 {
+			rx.recv_timeout(Duration::from_secs(5))
+				.expect("both concurrent tasks proceed past the barrier");
+		}
+		let pool = executor.pool.as_ref().expect("native executor has a pool");
+		assert!(pool.spawned_workers() >= 2);
 	}
 
 	#[test]

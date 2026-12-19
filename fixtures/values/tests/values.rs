@@ -23,9 +23,17 @@ fn the_scrim_and_the_panel_follow_one_value_that_a_click_moves_without_a_render(
 	app.update(fixture_values::open)
 		.expect("the app has no window yet");
 	let shown = ops(&mut app);
-	assert_eq!(
-		shown[0], "CreateValue { value: ValueId(0), number: 0.0, source: Free }",
-		"{shown:#?}"
+	let create = shown
+		.iter()
+		.position(|op| op == "CreateValue { value: ValueId(0), number: 0.0, source: Free }")
+		.expect("the host is given the value");
+	let scrim = shown
+		.iter()
+		.position(|op| op.starts_with("SetProps { node: NodeId(2),"))
+		.expect("the scrim is given its props");
+	assert!(
+		create < scrim,
+		"the value is created before the scrim binds it: {shown:#?}"
 	);
 	let bound = |node: u32| {
 		let prefix = format!("SetProps {{ node: NodeId({node}),");

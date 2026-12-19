@@ -3,8 +3,9 @@ use std::fs::File;
 use std::io::{self, ErrorKind};
 use std::os::fd::{FromRawFd as _, OwnedFd};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::Duration;
-use std::{panic, process, thread};
+use std::{mem, panic, process, thread};
 
 use android_logger::Config;
 use anyhow::{Context as _, bail};
@@ -21,6 +22,9 @@ use parking_lot::Mutex;
 use crate::ClipboardItem;
 use crate::android::runtime::buffers::{BatchBuffer, BatchPool};
 use crate::android::runtime::panic_report;
+use crate::android::runtime::performance_hint::{
+	self, DEFAULT_FRAME_PERIOD_NANOS, PerformanceHintSession,
+};
 use crate::android::runtime::turn_times::TurnTimes;
 use crate::android::{
 	self, Clipboard, ContentFiles, EventSender, Fonts, Host, HostRequest, KeyClaims, KeyId,
@@ -97,21 +101,31 @@ impl BridgeMethods {
 	}
 }
 
-/// The Kotlin `Bridge` class, as the app thread reaches it, and as the app's text system and the
-/// content files it opens reach it from any thread.
+/// The Kotlin `Bridge` class, as the app's text system, clipboard and content files reach it from
+/// any thread.
 #[derive(Clone)]
 struct Bridge {
 	vm: JavaVM,
 	class: Arc<Global<JClass<'static>>>,
 	methods: BridgeMethods,
+}
+
+/// The host boundary owned exclusively by the `gpui-app` thread.
+struct AppHost {
+	bridge: Bridge,
 	batches: Arc<BatchPool>,
 	turns: Arc<TurnTimes>,
 	key_claims: Arc<Mutex<KeyClaims>>,
+	frame_period_nanos: Arc<AtomicI64>,
+	performance_hint: Option<PerformanceHintSession>,
+	submitted_batch: bool,
 }
 
-impl Host for Bridge {
+impl Host for AppHost {
 	fn submit(&mut self, batch: Vec<u8>) {
-		self.vm
+		self.submitted_batch = true;
+		self.bridge
+			.vm
 			.attach_current_thread(|env| {
 				let len = jint::try_from(batch.len()).expect("wire batches are smaller than 2 GiB");
 				let (slot, buffer) = self.batches.checkout(&batch, |capacity| {
@@ -119,11 +133,11 @@ impl Host for Bridge {
 						jint::try_from(capacity).expect("batch buffer capacity fits in jint");
 					let args = [JValue::Int(capacity).as_jni()];
 					// SAFETY: `allocate_batch_buffer` matches `(I)Ljava/nio/ByteBuffer;` on `Bridge`,
-					// whose class global ref is retained by `self.class`.
+					// whose class global ref is retained by `self.bridge.class`.
 					let object = unsafe {
 						env.call_static_method_unchecked(
-							&*self.class,
-							self.methods.allocate_batch_buffer,
+							&*self.bridge.class,
+							self.bridge.methods.allocate_batch_buffer,
 							ReturnType::Object,
 							&args,
 						)?
@@ -139,11 +153,11 @@ impl Host for Bridge {
 					JValue::Int(len).as_jni(),
 				];
 				// SAFETY: `submit` matches `(ILjava/nio/ByteBuffer;I)V` on `Bridge`, whose class
-				// global ref is retained by `self.class`.
+				// global ref is retained by `self.bridge.class`.
 				unsafe {
 					env.call_static_method_unchecked(
-						&*self.class,
-						self.methods.submit,
+						&*self.bridge.class,
+						self.bridge.methods.submit,
 						ReturnType::Primitive(Primitive::Void),
 						&args,
 					)
@@ -154,7 +168,8 @@ impl Host for Bridge {
 	}
 
 	fn request(&mut self, request: HostRequest) {
-		self.vm
+		self.bridge
+			.vm
 			.attach_current_thread(|env| {
 				let void = ReturnType::Primitive(Primitive::Void);
 				match request {
@@ -173,8 +188,8 @@ impl Host for Bridge {
 						// SAFETY: `call` matches `(JLjava/lang/String;Ljava/lang/String;)V` on `Bridge`.
 						unsafe {
 							env.call_static_method_unchecked(
-								&*self.class,
-								self.methods.call,
+								&*self.bridge.class,
+								self.bridge.methods.call,
 								void,
 								&args,
 							)
@@ -196,8 +211,8 @@ impl Host for Bridge {
 						// SAFETY: `open_stream` matches `(JLjava/lang/String;Ljava/lang/String;)V` on `Bridge`.
 						unsafe {
 							env.call_static_method_unchecked(
-								&*self.class,
-								self.methods.open_stream,
+								&*self.bridge.class,
+								self.bridge.methods.open_stream,
 								void,
 								&args,
 							)
@@ -209,8 +224,8 @@ impl Host for Bridge {
 						// SAFETY: `cancel` matches `(J)V` on `Bridge`.
 						unsafe {
 							env.call_static_method_unchecked(
-								&*self.class,
-								self.methods.cancel,
+								&*self.bridge.class,
+								self.bridge.methods.cancel,
 								void,
 								&args,
 							)
@@ -226,8 +241,8 @@ impl Host for Bridge {
 						// SAFETY: `reply_to_call` matches `(JLjava/lang/String;)V` on `Bridge`.
 						unsafe {
 							env.call_static_method_unchecked(
-								&*self.class,
-								self.methods.reply_to_call,
+								&*self.bridge.class,
+								self.bridge.methods.reply_to_call,
 								void,
 								&args,
 							)
@@ -243,8 +258,8 @@ impl Host for Bridge {
 						// SAFETY: `fail_call` matches `(JLjava/lang/String;)V` on `Bridge`.
 						unsafe {
 							env.call_static_method_unchecked(
-								&*self.class,
-								self.methods.fail_call,
+								&*self.bridge.class,
+								self.bridge.methods.fail_call,
 								void,
 								&args,
 							)
@@ -261,7 +276,8 @@ impl Host for Bridge {
 	}
 
 	fn key_answered(&mut self, key: KeyId, used: bool) {
-		self.vm
+		self.bridge
+			.vm
 			.attach_current_thread(|env| {
 				let args = [
 					JValue::Int(key.0.cast_signed()).as_jni(),
@@ -270,8 +286,8 @@ impl Host for Bridge {
 				// SAFETY: `key_answered` matches `(IZ)V` on `Bridge`.
 				unsafe {
 					env.call_static_method_unchecked(
-						&*self.class,
-						self.methods.key_answered,
+						&*self.bridge.class,
+						self.bridge.methods.key_answered,
 						ReturnType::Primitive(Primitive::Void),
 						&args,
 					)
@@ -283,18 +299,23 @@ impl Host for Bridge {
 
 	fn turn_took(&mut self, took: Duration) {
 		self.turns.add(took);
+		if mem::take(&mut self.submitted_batch)
+			&& let Some(session) = &mut self.performance_hint
+		{
+			session.report(took, self.frame_period_nanos.load(Ordering::Relaxed));
+		}
 	}
 
 	fn fonts(&self) -> Arc<dyn Fonts> {
-		Arc::new(self.clone())
+		Arc::new(self.bridge.clone())
 	}
 
 	fn clipboard(&self) -> Box<dyn Clipboard> {
-		Box::new(self.clone())
+		Box::new(self.bridge.clone())
 	}
 
 	fn content_files(&self) -> Arc<dyn ContentFiles> {
-		Arc::new(self.clone())
+		Arc::new(self.bridge.clone())
 	}
 }
 
@@ -437,11 +458,15 @@ pub(super) struct AppThread {
 	pub(super) key_claims: Arc<Mutex<KeyClaims>>,
 	/// Pooled direct buffers shared with the app thread for zero-copy batch delivery.
 	pub(super) batches: Arc<BatchPool>,
+	/// The active display refresh period in nanoseconds, used as the ADPF target work duration.
+	pub(super) frame_period_nanos: Arc<AtomicI64>,
 }
 
 /// Starts the app thread after resolving `Bridge`'s static JNI method IDs. `class` is the Kotlin
 /// `Bridge`.
-pub(super) fn start(env: &mut Env<'_>, class: &JClass<'_>) -> Result<AppThread> {
+pub(super) fn start(
+	env: &mut Env<'_>, class: &JClass<'_>, frame_period_nanos: i64,
+) -> Result<AppThread> {
 	let vm = env.get_java_vm()?;
 	let methods = BridgeMethods::resolve(env, class)?;
 	let class = Arc::new(env.new_global_ref(class)?);
@@ -464,17 +489,29 @@ pub(super) fn start(env: &mut Env<'_>, class: &JClass<'_>) -> Result<AppThread> 
 	let app_key_claims = Arc::clone(&key_claims);
 	let batches = Arc::new(BatchPool::default());
 	let app_batches = Arc::clone(&batches);
+	let initial_period = if frame_period_nanos > 0 {
+		frame_period_nanos
+	} else {
+		DEFAULT_FRAME_PERIOD_NANOS
+	};
+	let frame_period_nanos = Arc::new(AtomicI64::new(initial_period));
+	let app_frame_period = Arc::clone(&frame_period_nanos);
 	thread::Builder::new()
 		.name("gpui-app".to_owned())
 		.spawn(move || {
+			performance_hint::set_display_priority();
+			let performance_hint = PerformanceHintSession::for_current_thread(
+				app_frame_period.load(Ordering::Relaxed),
+			);
 			android::connect(
-				Bridge {
-					vm,
-					class,
-					methods,
+				AppHost {
+					bridge: Bridge { vm, class, methods },
 					batches: app_batches,
 					turns: app_turns,
 					key_claims: app_key_claims,
+					frame_period_nanos: app_frame_period,
+					performance_hint,
+					submitted_batch: false,
 				},
 				queue,
 			);
@@ -487,5 +524,6 @@ pub(super) fn start(env: &mut Env<'_>, class: &JClass<'_>) -> Result<AppThread> 
 		turns,
 		key_claims,
 		batches,
+		frame_period_nanos,
 	})
 }

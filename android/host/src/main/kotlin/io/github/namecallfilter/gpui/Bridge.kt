@@ -36,6 +36,9 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeWireVersion(): Int
 
+	@JvmStatic
+	external fun nativeStart(framePeriodNanos: Long)
+
 	// Returns the attachment id, which every function about that view takes first; parameters match nativeEnvironment.
 	@JvmStatic
 	external fun nativeAttach(
@@ -65,11 +68,10 @@ internal object Bridge {
 		dark: Boolean,
 		palette: IntArray?,
 		rtl: Boolean,
-		locales: String,
-		hostStrings: Array<String>,
-		calendar: Array<String>,
+		packedStrings: ByteArray,
 		firstDayOfWeek: Int,
 		today: Long,
+		framePeriodNanos: Long,
 	): Int
 
 	@JvmStatic
@@ -188,6 +190,7 @@ internal object Bridge {
 	// Each radius is the display's rounded corner at that corner of the window, or 0 (always before Android 12).
 	// firstDayOfWeek: 1 (Monday)..7 (Sunday); today: LocalDate.toEpochDay().
 	// Returns whether any node's padding changed and requires relayout.
+	// packedStrings is null when locales did not change since attach.
 	@JvmStatic
 	external fun nativeEnvironment(
 		attachment: Int,
@@ -216,11 +219,10 @@ internal object Bridge {
 		dark: Boolean,
 		palette: IntArray?,
 		rtl: Boolean,
-		locales: String,
-		hostStrings: Array<String>,
-		calendar: Array<String>,
+		packedStrings: ByteArray?,
 		firstDayOfWeek: Int,
 		today: Long,
+		framePeriodNanos: Long,
 	): Boolean
 
 	// Per-frame IME overlap in px (distinct from nativeEnvironment's target keyboard height during IME animations).

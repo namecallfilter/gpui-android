@@ -1,16 +1,16 @@
 package io.github.namecallfilter.gpui
 
-import android.content.Context
+import android.content.res.Resources
 import android.os.Build
 
 // Matches Bridge.nativeEnvironment order: accent1..3, neutral1..2 (API 31+), plus error (API 35+).
-internal fun systemPalette(context: Context): List<Int>? {
+internal fun systemPalette(resources: Resources): IntArray? {
 	val ids = when {
 		Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM -> TONAL_PALETTES + ERROR_PALETTE
 		Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> TONAL_PALETTES
 		else -> return null
 	}
-	return ids.map(context::getColor)
+	return IntArray(ids.size) { resources.getColor(ids[it], null) }
 }
 
 private val TONAL_PALETTES = intArrayOf(

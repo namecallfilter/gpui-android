@@ -1,4 +1,5 @@
 use std::cell::RefCell;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use gpui_android_layout::{Constraint, Insets, LayoutTree, MeasureCache, Size};
@@ -8,23 +9,21 @@ use gpui_android_wire::{
 };
 use jni::errors::{Result, ThrowRuntimeExAndDefault};
 use jni::objects::{
-	Global, JByteArray, JByteBuffer, JClass, JIntArray, JLongArray, JMethodID, JObject,
-	JObjectArray, JString,
+	Global, JByteArray, JByteBuffer, JClass, JIntArray, JLongArray, JMethodID, JObject, JString,
 };
 use jni::signature::{Primitive, ReturnType};
 use jni::sys::{jboolean, jfloat, jint, jlong};
 use jni::{Env, EnvUnowned, JValue, jni_mangle, jni_sig, jni_str};
 
 use crate::android::android_key::AndroidKey;
+use crate::android::environment::PackedLocaleStrings;
 use crate::android::runtime::app_thread::{self, AppThread};
 use crate::android::runtime::buffers::DirectBuffer;
 use crate::android::{
-	AppCallId, DragEnded, Environment, HostCalendar, HostError, HostEvent, HostStrings, KeyClaims,
-	KeyId, LayoutDirection, RangeAction, RequestId, Settled, SystemPalette,
+	AppCallId, DragEnded, Environment, HostError, HostEvent, KeyClaims, KeyId, LayoutDirection,
+	RangeAction, RequestId, Settled, SystemPalette,
 };
-use crate::{
-	Corners, Edges, KeyDownEvent, KeyUpEvent, SharedString, WindowAppearance, image_location, px,
-};
+use crate::{Corners, Edges, KeyDownEvent, KeyUpEvent, WindowAppearance, image_location, px};
 
 thread_local! {
 	// Android calls every native here that uses this on the main thread.
@@ -67,11 +66,19 @@ impl MainThread {
 			.expect("the host calls this only while it is attached")
 	}
 
-	/// Starts the app thread, unless it runs. `class` is the Kotlin `Bridge`.
-	fn start(&mut self, env: &mut Env<'_>, class: &JClass<'_>) -> Result<()> {
-		if self.app.is_none() {
-			self.app = Some(app_thread::start(env, class)?);
+	/// Starts the app thread, unless it runs, and updates its ADPF frame period when positive.
+	/// `class` is the Kotlin `Bridge`.
+	fn start(
+		&mut self, env: &mut Env<'_>, class: &JClass<'_>, frame_period_nanos: jlong,
+	) -> Result<()> {
+		if let Some(app) = &self.app {
+			if frame_period_nanos > 0 {
+				app.frame_period_nanos
+					.store(frame_period_nanos, Ordering::Relaxed);
+			}
+			return Ok(());
 		}
+		self.app = Some(app_thread::start(env, class, frame_period_nanos)?);
 		Ok(())
 	}
 
@@ -122,11 +129,25 @@ struct Attached {
 	followed: Vec<u8>,
 	/// The driven values whose ranges follow frames and changed since the host last drained them.
 	ranged: Vec<u8>,
+	/// Cached locale strings from attach (or an environment update that replaced them).
+	locale_strings: PackedLocaleStrings,
 }
 
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_wire_version<'local>(_env: EnvUnowned<'local>, _class: JClass<'local>) -> jint {
 	WIRE_VERSION.cast_signed()
+}
+
+/// Starts the app thread if it is not running yet, with `frame_period_nanos` as its initial ADPF
+/// target work duration.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_start<'local>(
+	mut env: EnvUnowned<'local>, class: JClass<'local>, frame_period_nanos: jlong,
+) {
+	env.with_env_no_catch(|env| -> Result<()> {
+		MAIN_THREAD.with_borrow_mut(|main| main.start(env, &class, frame_period_nanos))
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
 }
 
 /// What a host tells of its view and the screen the view is on, in pixels.
@@ -161,14 +182,12 @@ struct Screen {
 	palette: Option<Box<SystemPalette>>,
 	/// Whether the host lays its view out from right to left.
 	rtl: bool,
-	/// The language tags of the user's locales, with a comma between them.
-	locales: String,
-	host_strings: Box<HostStrings>,
-	host_calendar: Box<HostCalendar>,
+	first_day_of_week: u8,
+	today: jlong,
 }
 
 impl Screen {
-	fn environment(self) -> Environment {
+	fn environment(self, strings: &PackedLocaleStrings) -> Environment {
 		let dp = |pixels: f32| px(pixels / self.density);
 		Environment {
 			viewport_size: crate::size(dp(self.width), dp(self.height)),
@@ -203,13 +222,11 @@ impl Screen {
 			} else {
 				LayoutDirection::LeftToRight
 			},
-			locales: self
-				.locales
-				.split(',')
-				.map(|tag| tag.to_owned().into())
-				.collect(),
-			host_strings: self.host_strings,
-			host_calendar: self.host_calendar,
+			locales: strings.locales.clone(),
+			host_strings: strings.host_strings.clone(),
+			host_calendar: strings
+				.calendar_names
+				.to_host_calendar(self.first_day_of_week, self.today),
 		}
 	}
 }
@@ -230,118 +247,15 @@ fn system_palette(env: &Env<'_>, colors: &JIntArray<'_>) -> Result<Option<Box<Sy
 	Ok(Some(Box::new(SystemPalette::from_argb(&argb))))
 }
 
-/// The strings that `strings` holds, in the order that the host's `hostStrings` reads them in.
-fn read_host_strings<'local>(
-	env: &mut Env<'local>, strings: &JObjectArray<'local, JString<'local>>,
-) -> Result<Box<HostStrings>> {
-	let mut at = 0;
-	let mut next = || -> Result<SharedString> {
-		let string = strings.get_element(env, at)?.try_to_string(env)?;
-		at += 1;
-		Ok(string.into())
-	};
-	Ok(Box::new(HostStrings {
-		bottom_sheet: next()?,
-		drag_handle: next()?,
-		dialog: next()?,
-		alert: next()?,
-		dismiss: next()?,
-		navigation_rail: next()?,
-		navigation_menu: next()?,
-		tooltip: next()?,
-		show_tooltip: next()?,
-		range_start: next()?,
-		range_end: next()?,
-		side_sheet: next()?,
-		menu_expanded: next()?,
-		menu_collapsed: next()?,
-		toggle_dropdown_menu: next()?,
-		search: next()?,
-		suggestions_available: next()?,
-		date_picker_title: next()?,
-		date_picker_headline: next()?,
-		date_picker_switch_to_year_selection: next()?,
-		date_picker_switch_to_day_selection: next()?,
-		date_picker_switch_to_next_month: next()?,
-		date_picker_switch_to_previous_month: next()?,
-		date_picker_navigate_to_year_description: next()?,
-		date_picker_headline_description: next()?,
-		date_picker_no_selection_description: next()?,
-		date_picker_today_description: next()?,
-		date_picker_year_picker_pane_title: next()?,
-		date_input_title: next()?,
-		date_input_headline: next()?,
-		date_input_label: next()?,
-		date_input_headline_description: next()?,
-		date_input_no_input_description: next()?,
-		date_input_invalid_not_allowed: next()?,
-		date_input_invalid_for_pattern: next()?,
-		date_input_invalid_year_range: next()?,
-		date_picker_switch_to_calendar_mode: next()?,
-		date_picker_switch_to_input_mode: next()?,
-		am: next()?,
-		pm: next()?,
-		select_am_or_pm: next()?,
-		select_hour: next()?,
-		select_minutes: next()?,
-		hour_suffix: next()?,
-		hour_24h_suffix: next()?,
-		minute_suffix: next()?,
-		hour: next()?,
-		minute: next()?,
-		hour_text_field: next()?,
-		minute_text_field: next()?,
-		hour_error: next()?,
-		hour_error_24h: next()?,
-		minute_error: next()?,
-	}))
-}
-
-/// The calendar of a host whose locale's names, patterns and zero digit `strings` holds, in the
-/// order that the host's `calendarNames` reads them in, whose week starts on `first_day_of_week`
-/// and where today is `today` days since 1 January 1970.
-fn read_host_calendar<'local>(
-	env: &mut Env<'local>, strings: &JObjectArray<'local, JString<'local>>,
-	first_day_of_week: jint, today: jlong,
-) -> Result<Box<HostCalendar>> {
-	let mut at = 0;
-	let mut next = || -> Result<SharedString> {
-		let string = strings.get_element(env, at)?.try_to_string(env)?;
-		at += 1;
-		Ok(string.into())
-	};
-	let months = names(&mut next)?;
-	let standalone_months = names(&mut next)?;
-	let short_months = names(&mut next)?;
-	let weekdays = names(&mut next)?;
-	let standalone_weekdays = names(&mut next)?;
-	let narrow_weekdays = names(&mut next)?;
-	Ok(Box::new(HostCalendar {
-		today,
-		first_day_of_week: u8::try_from(first_day_of_week)
-			.expect("the host numbers the days of the week from 1 to 7"),
-		months,
-		standalone_months,
-		short_months,
-		weekdays,
-		standalone_weekdays,
-		narrow_weekdays,
-		short_date_pattern: next()?,
-		year_month_pattern: next()?,
-		year_abbr_month_day_pattern: next()?,
-		year_month_weekday_day_pattern: next()?,
-		zero_digit: next()?
-			.chars()
-			.next()
-			.expect("the host gives the zero digit as a string of it"),
-	}))
-}
-
-fn names<const N: usize>(
-	next: &mut impl FnMut() -> Result<SharedString>,
-) -> Result<[SharedString; N]> {
-	let names: Vec<SharedString> = (0..N).map(|_| next()).collect::<Result<_>>()?;
-	Ok(names.try_into().expect("N strings were read"))
+/// Decodes `packed_strings` in a single JNI byte-array transfer, or returns `None` when null.
+fn read_packed_strings(
+	env: &Env<'_>, packed_strings: &JByteArray<'_>,
+) -> Result<Option<PackedLocaleStrings>> {
+	if packed_strings.is_null() {
+		return Ok(None);
+	}
+	let bytes = env.convert_byte_array(packed_strings)?;
+	Ok(Some(PackedLocaleStrings::decode(&bytes)))
 }
 
 /// Attaches a host that shows the window called `window`, or the one with no name if that is null,
@@ -356,10 +270,12 @@ pub fn native_attach<'local>(
 	stable_right: jfloat, stable_bottom: jfloat, stable_left: jfloat, top_left_radius: jfloat,
 	top_right_radius: jfloat, bottom_right_radius: jfloat, bottom_left_radius: jfloat,
 	keyboard: jfloat, dialog_width: jfloat, dark: jboolean, palette: JIntArray<'local>,
-	rtl: jboolean, locales: JString<'local>, host_strings: JObjectArray<'local, JString<'local>>,
-	calendar: JObjectArray<'local, JString<'local>>, first_day_of_week: jint, today: jlong,
+	rtl: jboolean, packed_strings: JByteArray<'local>, first_day_of_week: jint, today: jlong,
+	frame_period_nanos: jlong,
 ) -> jint {
 	env.with_env_no_catch(|env| -> Result<jint> {
+		let locale_strings = read_packed_strings(env, &packed_strings)?
+			.expect("`Bridge.nativeAttach` always passes packed locale strings");
 		let screen = Screen {
 			width,
 			height,
@@ -392,9 +308,9 @@ pub fn native_attach<'local>(
 			dark,
 			palette: system_palette(env, &palette)?,
 			rtl,
-			locales: locales.try_to_string(env)?,
-			host_strings: read_host_strings(env, &host_strings)?,
-			host_calendar: read_host_calendar(env, &calendar, first_day_of_week, today)?,
+			first_day_of_week: u8::try_from(first_day_of_week)
+				.expect("the host numbers the days of the week from 1 to 7"),
+			today,
 		};
 		let window = if window.is_null() {
 			None
@@ -402,7 +318,7 @@ pub fn native_attach<'local>(
 			Some(window.try_to_string(env)?.into())
 		};
 		MAIN_THREAD.with_borrow_mut(|main| {
-			main.start(env, &class)?;
+			main.start(env, &class, frame_period_nanos)?;
 			main.attachments = main
 				.attachments
 				.checked_add(1)
@@ -411,6 +327,7 @@ pub fn native_attach<'local>(
 			let mut tree = LayoutTree::new(density);
 			tree.set_safe_area(screen.safe_area);
 			tree.set_keyboard(screen.keyboard);
+			let environment = screen.environment(&locale_strings);
 			main.attached.push(Attached {
 				id,
 				tree,
@@ -420,11 +337,12 @@ pub fn native_attach<'local>(
 				report_buf: Vec::new(),
 				followed: Vec::new(),
 				ranged: Vec::new(),
+				locale_strings,
 			});
 			main.send(HostEvent::Attached {
 				attachment: id,
 				window,
-				environment: screen.environment(),
+				environment,
 			});
 			Ok(id.0.cast_signed())
 		})
@@ -1112,11 +1030,10 @@ pub fn native_drag_ended<'local>(
 /// mode. `palette` is the colors of the system's palette, as the host's `systemPalette` reads
 /// them, or null where it has none. The host shows the mirror image of the layout if `rtl`, and
 /// each x that crosses this bridge is then from the right, each right and left swapped with it.
-/// `locales` is the language tags of the user's locales, as `LocaleList.toLanguageTags` writes
-/// them, and `host_strings` the strings of [`HostStrings`] in the user's language, as the host's
-/// `hostStrings` reads them. `calendar` is the names, patterns and zero digit of [`HostCalendar`],
-/// as the host's `calendarNames` reads them, `first_day_of_week` the day its weeks start on and
-/// `today` today's date as a number of days since 1 January 1970.
+/// `packed_strings` is null when the locales are unchanged since attach, or holds the packed
+/// language tags, host strings and calendar names encoded by `LocaleStrings`. `first_day_of_week`
+/// is the day its weeks start on, `today` is today's date as a number of days since 1 January
+/// 1970, and `frame_period_nanos` is the display's refresh period in nanoseconds.
 ///
 /// Returns whether that pads a node differently, which is when the host lays its views out again.
 /// A host whose density, font scale, layout direction or locales change attaches again instead.
@@ -1129,10 +1046,11 @@ pub fn native_environment<'local>(
 	stable_right: jfloat, stable_bottom: jfloat, stable_left: jfloat, top_left_radius: jfloat,
 	top_right_radius: jfloat, bottom_right_radius: jfloat, bottom_left_radius: jfloat,
 	keyboard: jfloat, dialog_width: jfloat, dark: jboolean, palette: JIntArray<'local>,
-	rtl: jboolean, locales: JString<'local>, host_strings: JObjectArray<'local, JString<'local>>,
-	calendar: JObjectArray<'local, JString<'local>>, first_day_of_week: jint, today: jlong,
+	rtl: jboolean, packed_strings: JByteArray<'local>, first_day_of_week: jint, today: jlong,
+	frame_period_nanos: jlong,
 ) -> jboolean {
 	env.with_env_no_catch(|env| -> Result<jboolean> {
+		let updated_strings = read_packed_strings(env, &packed_strings)?;
 		let screen = Screen {
 			width,
 			height,
@@ -1165,17 +1083,26 @@ pub fn native_environment<'local>(
 			dark,
 			palette: system_palette(env, &palette)?,
 			rtl,
-			locales: locales.try_to_string(env)?,
-			host_strings: read_host_strings(env, &host_strings)?,
-			host_calendar: read_host_calendar(env, &calendar, first_day_of_week, today)?,
+			first_day_of_week: u8::try_from(first_day_of_week)
+				.expect("the host numbers the days of the week from 1 to 7"),
+			today,
 		};
 		Ok(MAIN_THREAD.with_borrow_mut(|main| {
+			if frame_period_nanos > 0 {
+				main.app()
+					.frame_period_nanos
+					.store(frame_period_nanos, Ordering::Relaxed);
+			}
 			let attached = main.attached(attachment);
+			if let Some(locale_strings) = updated_strings {
+				attached.locale_strings = locale_strings;
+			}
 			let padded_anew = attached.tree.set_safe_area(screen.safe_area);
+			let environment = screen.environment(&attached.locale_strings);
 			let attachment = attached.id;
 			main.send(HostEvent::Environment {
 				attachment,
-				environment: screen.environment(),
+				environment,
 			});
 			padded_anew
 		}))
@@ -1441,7 +1368,7 @@ pub fn native_call_app<'local>(
 			arguments: arguments.try_to_string(env)?,
 		};
 		MAIN_THREAD.with_borrow_mut(|main| {
-			main.start(env, &class)?;
+			main.start(env, &class, 0)?;
 			main.send(event);
 			Ok(())
 		})

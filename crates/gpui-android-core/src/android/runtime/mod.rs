@@ -8,4 +8,5 @@ mod app_thread;
 mod bridge;
 mod buffers;
 mod panic_report;
+mod performance_hint;
 mod turn_times;

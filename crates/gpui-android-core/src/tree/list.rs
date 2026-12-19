@@ -458,7 +458,9 @@ impl List {
 		&mut self, id: NodeId, header: Option<u32>, writer: &mut BatchWriter,
 	) -> Rows {
 		self.given_ahead = None;
-		writer.list_splice(id, self.version, 0, 0, self.count);
+		if self.count > 0 || self.version != 0 {
+			writer.list_splice(id, self.version, 0, 0, self.count);
+		}
 		if !self.wanted.is_empty() {
 			writer.list_wanted(id, self.wanted.start, self.wanted.end);
 		}

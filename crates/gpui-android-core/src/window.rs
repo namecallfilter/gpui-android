@@ -1055,17 +1055,28 @@ impl Presentation {
 			tree.event_targets().node_tracking(handle)
 		};
 		let tracked_before = tracking(window, tree);
+		let fresh = tree.root().is_none() && render_state == RenderState::Invalidated;
 		let mut writer = BatchWriter::new(Vec::new(), header);
-		let mut shown = render_tree(window, tree, cx, render_state, focus_changed, &mut writer);
+		let mut shown = render_tree(
+			window,
+			tree,
+			cx,
+			render_state,
+			focus_changed,
+			base,
+			&mut writer,
+		);
 		tree.write_live_texts(&mut writer, cx);
 		tree.write_pending_deletes(&mut writer);
 		window.frames.batched();
 		if base == Base::Nothing {
-			// The ops so far change a tree this host does not have. The ops that build the tree
-			// as it now is take their place, and this host has no view to touch until it applies
-			// them.
-			writer = BatchWriter::new(writer.finish(), header);
-			tree.snapshot(&mut writer, cx);
+			if !fresh {
+				// The ops so far change a tree this host does not have. The ops that build the tree
+				// as it now is take their place, and this host has no view to touch until it applies
+				// them.
+				writer = BatchWriter::new(writer.finish(), header);
+				tree.snapshot(&mut writer, cx);
+			}
 			shown = Some(EventTargets::default());
 		}
 		tree.take_scroll_requests(&mut writer);
@@ -1109,7 +1120,7 @@ impl Presentation {
 
 fn render_tree(
 	window: &mut Window, tree: &mut Tree, cx: &mut App, render_state: RenderState,
-	focus_changed: bool, writer: &mut BatchWriter,
+	focus_changed: bool, base: Base, writer: &mut BatchWriter,
 ) -> Option<EventTargets> {
 	if render_state == RenderState::Invalidated {
 		let _section = TraceSection::begin(c"gpui:render");
@@ -1120,7 +1131,7 @@ fn render_tree(
 			.root
 			.clone()
 			.expect("`open_window` sets the root view before the window can be drawn");
-		let shown = tree.update(root, window, cx, writer, focus_changed);
+		let shown = tree.update(root, window, cx, writer, focus_changed, base);
 		window
 			.focus
 			.rendered(tree.event_targets().focusables(), tree.tab_order());

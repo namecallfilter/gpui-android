@@ -455,7 +455,6 @@ fn a_state_that_is_scrolled_before_a_list_shows_it_has_the_list_start_there() {
 		[[
 			"Create { node: NodeId(0), kind: Container }",
 			"Create { node: NodeId(1), kind: List }",
-			"ListSplice { node: NodeId(1), version: 0, start: 0, removed: 0, inserted: 0 }",
 			"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
 			"SetRoot { node: NodeId(0) }",
 			"ListScrollTo { node: NodeId(1), version: 1, row: 0, offset: 0.0 }",
