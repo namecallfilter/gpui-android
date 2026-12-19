@@ -1,15 +1,15 @@
 //! Hybrid layout fixture embedding a Jetpack Compose view (registered on Android under `"compose"`)
 //! between two native text views, with two more windows for host views of their own, and one whose
-//! panel a drag slides around two more native views.
+//! panel a drag slides and a pinch scales around two more native views.
 //!
 //! Verifies that the Compose view takes the padded width and shifts trailing content as its
 //! measured height changes, that it keeps its view as a button moves it into a box under the texts
-//! and back, that the host shows each window in its own view, that the drag leaves a touch to a
-//! native view that scrolls or keeps its touches, and that the host disposes of a native view once
+//! and back, that the host shows each window in its own view, that the drag and the pinch leave a
+//! touch to a native view that scrolls or keeps its touches, and that the host disposes of a native view once
 //! its element leaves or its host view does.
 
 use gpui::android::{
-	Bound, Drag, DragBound, DrivenElement, DrivenValue, SafeAreaElement, native_view,
+	Bound, Drag, DragBound, DrivenElement, DrivenValue, Pinch, SafeAreaElement, native_view,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -152,6 +152,7 @@ struct Lines {
 #[derive(Debug)]
 pub struct Sheet {
 	slid: Entity<DrivenValue>,
+	zoom: Entity<DrivenValue>,
 	/// Whether the panel shows its native views.
 	shown: bool,
 }
@@ -203,6 +204,7 @@ impl Render for Sheet {
 					.snap_points([0., 1.])
 					.scrolls_content_at(DragBound::Start),
 			)
+			.pinch(Pinch::new().scale(&self.zoom, 1.0..=2.))
 	}
 }
 
@@ -217,6 +219,11 @@ pub fn open_sheet(cx: &mut App) -> Result<WindowHandle<Sheet>> {
 	};
 	cx.open_window(options, |_, cx| {
 		let slid = cx.new(|cx| DrivenValue::free(0., cx));
-		cx.new(|_| Sheet { slid, shown: true })
+		let zoom = cx.new(|cx| DrivenValue::free(1., cx));
+		cx.new(|_| Sheet {
+			slid,
+			zoom,
+			shown: true,
+		})
 	})
 }

@@ -150,6 +150,9 @@ class HybridTest {
 			assertEquals("the strokes keep the touch to its end", MotionEvent.ACTION_UP, onActivity(scenario) { strokes.lastAction })
 			assertEquals("the panel stays as the strokes keep the touch", top, handle().top)
 
+			pinch(onScreen(scenario, strokes))
+			assertEquals("the strokes keep both fingers to their end", MotionEvent.ACTION_UP, onActivity(scenario) { strokes.lastAction })
+
 			swipe(handle(), SWIPE)
 			await("the panel to slide down under the finger") { handle().top > top }
 
@@ -184,6 +187,22 @@ class HybridTest {
 			touch(at(by * step / SWIPE_MOVES), MotionEvent.ACTION_MOVE, down)
 		}
 		touch(at(by), MotionEvent.ACTION_UP, down)
+	}
+
+	// Two fingers across the middle of `over` that move apart to twice as far.
+	private fun pinch(over: Rect) {
+		val apart = PINCH * instrumentation.targetContext.resources.displayMetrics.density
+		fun at(x: Float) = Text("", Rect(x.toInt(), over.centerY(), x.toInt(), over.centerY()))
+		fun spread(by: Float) = arrayOf(0 to at(over.exactCenterX() - by), 1 to at(over.exactCenterX() + by))
+		val down = SystemClock.uptimeMillis()
+		touch(at(over.exactCenterX() - apart), MotionEvent.ACTION_DOWN, down)
+		fingers(second(MotionEvent.ACTION_POINTER_DOWN), down, *spread(apart))
+		for (step in 1..SWIPE_MOVES) {
+			SystemClock.sleep(25)
+			fingers(MotionEvent.ACTION_MOVE, down, *spread(apart * (1 + step.toFloat() / SWIPE_MOVES)))
+		}
+		fingers(second(MotionEvent.ACTION_POINTER_UP), down, *spread(apart * 2))
+		touch(at(over.exactCenterX() - apart * 2), MotionEvent.ACTION_UP, down)
 	}
 
 	private fun taps(texts: List<Text>): Map<String, Int> =
@@ -224,6 +243,7 @@ class HybridTest {
 		const val LINES = 60
 		const val SWIPE = 120
 		const val SWIPE_MOVES = 8
+		const val PINCH = 40
 		val PANE = Regex("(left|right): (\\d+) taps")
 	}
 }
