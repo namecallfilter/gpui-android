@@ -22,7 +22,7 @@ pub trait TouchTargetElement: InteractiveElement {
 	/// The box only takes touches: the element's ripple, corners and pressed style are its own.
 	#[must_use]
 	fn touch_target(mut self, size: Pixels) -> Self {
-		self.interactivity().touch_target = Some(size);
+		self.interactivity().extras_mut().touch_target = Some(size);
 		self
 	}
 }

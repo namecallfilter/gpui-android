@@ -396,7 +396,7 @@ impl AutofillHint {
 
 impl Styled for TextInput {
 	fn style(&mut self) -> &mut StyleRefinement {
-		&mut self.interactivity.base_style
+		self.interactivity.style_mut()
 	}
 }
 

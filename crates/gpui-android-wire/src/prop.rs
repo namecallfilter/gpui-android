@@ -59,8 +59,26 @@ macro_rules! props {
 				}
 			}
 
-			fn code(self) -> u16 {
+			const fn code(self) -> u16 {
 				self as u16
+			}
+
+			/// Returns the dense index of this prop in [`ALL`](Self::ALL), in `0..Self::ALL.len()`.
+			#[must_use]
+			pub const fn index(self) -> usize {
+				const fn position(target: u16) -> usize {
+					let mut index = 0;
+					while index < PropId::ALL.len() {
+						if PropId::ALL[index].code() == target {
+							return index;
+						}
+						index += 1;
+					}
+					panic!("every PropId variant is listed in PropId::ALL")
+				}
+				match self {
+					$(Self::$name => const { position($code) },)+
+				}
 			}
 
 			/// The prop whose id is `code`, if there is one.

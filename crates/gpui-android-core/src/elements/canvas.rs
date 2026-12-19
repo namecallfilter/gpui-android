@@ -5,7 +5,7 @@ use std::marker::PhantomData;
 
 use crate::android::Transitioned;
 use crate::element::seal::Sealed;
-use crate::element::{ElementKind, NodeElement, PaintCanvas};
+use crate::element::{CanvasNodeElement, ElementKind, NodeElement, PaintCanvas};
 use crate::{
 	AnyElement, App, Bounds, Element, Interactivity, Pixels, StyleRefinement, Styled, Window,
 };
@@ -63,7 +63,7 @@ impl<T> Debug for Canvas<T> {
 
 impl<T> Styled for Canvas<T> {
 	fn style(&mut self) -> &mut StyleRefinement {
-		&mut self.interactivity.base_style
+		self.interactivity.style_mut()
 	}
 }
 
@@ -77,9 +77,11 @@ impl<T> Transitioned for Canvas<T> {
 
 impl<T: 'static> Element for Canvas<T> {
 	fn into_any(self) -> AnyElement {
-		AnyElement(ElementKind::Node(NodeElement::Canvas {
-			interactivity: self.interactivity,
-			paint: self.paint,
-		}))
+		AnyElement(ElementKind::Node(NodeElement::Canvas(Box::new(
+			CanvasNodeElement {
+				interactivity: self.interactivity,
+				paint: self.paint,
+			},
+		))))
 	}
 }

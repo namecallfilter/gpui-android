@@ -24,7 +24,7 @@ pub trait FocusWithinElement: InteractiveElement {
 		mut self, listener: impl Fn(&bool, &mut Window, &mut App) + 'static,
 	) -> Self {
 		self.interactivity()
-			.listeners
+			.listeners_mut()
 			.focus_within
 			.push(ElementListener::new(listener));
 		self

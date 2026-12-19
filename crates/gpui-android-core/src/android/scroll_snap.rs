@@ -31,7 +31,7 @@ pub trait ScrollSnapElement: InteractiveElement {
 				&& offsets.windows(2).all(|pair| pair[0] < pair[1]),
 			"snap offsets are finite numbers, each above the one before: {offsets:?}"
 		);
-		self.interactivity().snap_offsets = offsets.into_boxed_slice();
+		self.interactivity().extras_mut().snap_offsets = offsets.into_boxed_slice();
 		self
 	}
 }

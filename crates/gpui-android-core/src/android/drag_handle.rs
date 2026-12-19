@@ -12,7 +12,7 @@ pub trait DragHandleElement: InteractiveElement {
 	/// In an item that the user cannot move, the element takes touches as it would without this.
 	#[must_use]
 	fn drag_handle(mut self) -> Self {
-		self.interactivity().drag_handle = true;
+		self.interactivity().extras_mut().drag_handle = true;
 		self
 	}
 }

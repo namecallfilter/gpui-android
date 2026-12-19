@@ -55,7 +55,7 @@ pub trait MeasuredElement: InteractiveElement {
 		mut self, listener: impl Fn(&Bounds<Pixels>, &mut Window, &mut App) + 'static,
 	) -> Self {
 		self.interactivity()
-			.listeners
+			.listeners_mut()
 			.layout
 			.push(ElementListener::new(listener));
 		self
@@ -105,7 +105,7 @@ pub trait MeasuredElement: InteractiveElement {
 		mut self, listener: impl Fn(&Bounds<Pixels>, &mut Window, &mut App) + 'static,
 	) -> Self {
 		self.interactivity()
-			.listeners
+			.listeners_mut()
 			.layout_in_window
 			.push(ElementListener::new(listener));
 		self

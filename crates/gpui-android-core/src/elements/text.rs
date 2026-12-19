@@ -56,13 +56,18 @@ impl Element for SharedString {
 #[derive(Debug, Clone)]
 pub struct StyledText {
 	text: SharedString,
+	extras: Option<Box<StyledTextExtras>>,
+	/// Whether a long press selects a word of the text, as
+	/// [`StyledTextExt::selectable`](crate::android::StyledTextExt::selectable) says.
+	pub(crate) selectable: bool,
+}
+
+#[derive(Debug, Clone, Default)]
+struct StyledTextExtras {
 	runs: Option<Vec<TextRun>>,
 	delayed_highlights: Option<Vec<(Range<usize>, HighlightStyle)>>,
 	delayed_font_family_overrides: Option<Vec<(Range<usize>, SharedString)>>,
 	inline_images: InlineImages,
-	/// Whether a long press selects a word of the text, as
-	/// [`StyledTextExt::selectable`](crate::android::StyledTextExt::selectable) says.
-	pub(crate) selectable: bool,
 }
 
 impl StyledText {
@@ -70,12 +75,13 @@ impl StyledText {
 	pub fn new(text: impl Into<SharedString>) -> Self {
 		Self {
 			text: text.into(),
-			runs: None,
-			delayed_highlights: None,
-			delayed_font_family_overrides: None,
-			inline_images: Vec::new(),
+			extras: None,
 			selectable: false,
 		}
+	}
+
+	fn extras_mut(&mut self) -> &mut StyledTextExtras {
+		self.extras.get_or_insert_default()
 	}
 
 	/// Gives the text the style `default_style`, with each of the `highlights` over the range of
@@ -92,7 +98,9 @@ impl StyledText {
 		highlights: impl IntoIterator<Item = (Range<usize>, HighlightStyle)>,
 	) -> Self {
 		debug_assert!(
-			self.delayed_highlights.is_none(),
+			self.extras
+				.as_deref()
+				.is_none_or(|extras| extras.delayed_highlights.is_none()),
 			"Can't use `with_default_highlights` and `with_highlights`"
 		);
 		let runs = Self::compute_runs(&self.text, default_style, highlights);
@@ -112,7 +120,9 @@ impl StyledText {
 		mut self, highlights: impl IntoIterator<Item = (Range<usize>, HighlightStyle)>,
 	) -> Self {
 		debug_assert!(
-			self.runs.is_none(),
+			self.extras
+				.as_deref()
+				.is_none_or(|extras| extras.runs.is_none()),
 			"Can't use `with_highlights` and `with_default_highlights`"
 		);
 		let highlights: Vec<_> = highlights.into_iter().collect();
@@ -124,7 +134,7 @@ impl StyledText {
 			);
 			ix = range.end;
 		}
-		self.delayed_highlights = Some(highlights);
+		self.extras_mut().delayed_highlights = Some(highlights);
 		self
 	}
 
@@ -147,7 +157,9 @@ impl StyledText {
 			);
 			ix = range.end;
 		}
-		self.inline_images = images;
+		if !images.is_empty() || self.extras.is_some() {
+			self.extras_mut().inline_images = images;
+		}
 		self
 	}
 
@@ -160,7 +172,10 @@ impl StyledText {
 	pub(crate) fn with_placeholders(
 		mut self, sizes: impl IntoIterator<Item = (Range<usize>, Size<Pixels>)>,
 	) -> Self {
-		let mut images = mem::take(&mut self.inline_images);
+		let mut images = self
+			.extras
+			.as_deref_mut()
+			.map_or_else(Vec::new, |extras| mem::take(&mut extras.inline_images));
 		images.extend(
 			sizes
 				.into_iter()
@@ -215,15 +230,14 @@ impl StyledText {
 	pub fn with_font_family_overrides(
 		mut self, overrides: impl IntoIterator<Item = (Range<usize>, SharedString)>,
 	) -> Self {
-		self.delayed_font_family_overrides = Some(
-			overrides
-				.into_iter()
-				.inspect(|(range, _)| {
-					debug_assert!(self.text.is_char_boundary(range.start));
-					debug_assert!(self.text.is_char_boundary(range.end));
-				})
-				.collect(),
-		);
+		let overrides: Vec<_> = overrides
+			.into_iter()
+			.inspect(|(range, _)| {
+				debug_assert!(self.text.is_char_boundary(range.start));
+				debug_assert!(self.text.is_char_boundary(range.end));
+			})
+			.collect();
+		self.extras_mut().delayed_font_family_overrides = Some(overrides);
 		self
 	}
 
@@ -271,7 +285,7 @@ impl StyledText {
 			text = text.get(run.len..).expect("invalid text run");
 		}
 		assert!(text.is_empty(), "invalid text run");
-		self.runs = Some(runs);
+		self.extras_mut().runs = Some(runs);
 		self
 	}
 
@@ -280,15 +294,24 @@ impl StyledText {
 	pub(crate) fn into_runs(
 		self, inherited: &TextStyle,
 	) -> (SharedString, Option<Vec<TextRun>>, InlineImages) {
-		let mut runs = self.runs.or_else(|| {
-			let highlights = self.delayed_highlights?;
+		let Some(extras) = self.extras else {
+			return (self.text, None, Vec::new());
+		};
+		let StyledTextExtras {
+			runs,
+			delayed_highlights,
+			delayed_font_family_overrides,
+			inline_images,
+		} = *extras;
+		let mut runs = runs.or_else(|| {
+			let highlights = delayed_highlights?;
 			Some(Self::compute_runs(&self.text, inherited, highlights))
 		});
-		if let Some(overrides) = self.delayed_font_family_overrides {
+		if let Some(overrides) = delayed_font_family_overrides {
 			let whole = runs.unwrap_or_else(|| vec![inherited.to_run(self.text.len())]);
 			runs = Some(Self::with_families(whole, &overrides));
 		}
-		(self.text, runs, self.inline_images)
+		(self.text, runs, inline_images)
 	}
 }
 
@@ -409,6 +432,8 @@ impl Sealed for InteractiveText {}
 
 impl Element for InteractiveText {
 	fn into_any(self) -> AnyElement {
-		AnyElement(ElementKind::Node(NodeElement::InteractiveText(self)))
+		AnyElement(ElementKind::Node(NodeElement::InteractiveText(Box::new(
+			self,
+		))))
 	}
 }

@@ -167,7 +167,7 @@ impl Overlay {
 		mut self, listener: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 	) -> Self {
 		self.interactivity
-			.listeners
+			.listeners_mut()
 			.click_outside
 			.push(ElementListener::new(listener));
 		self
@@ -182,7 +182,7 @@ impl ParentElement for Overlay {
 
 impl Styled for Overlay {
 	fn style(&mut self) -> &mut StyleRefinement {
-		&mut self.interactivity.base_style
+		self.interactivity.style_mut()
 	}
 }
 
@@ -196,6 +196,6 @@ impl Sealed for Overlay {}
 
 impl Element for Overlay {
 	fn into_any(self) -> AnyElement {
-		AnyElement(ElementKind::Node(NodeElement::Overlay(self)))
+		AnyElement(ElementKind::Node(NodeElement::Overlay(Box::new(self))))
 	}
 }

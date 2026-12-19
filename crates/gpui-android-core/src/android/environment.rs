@@ -136,7 +136,7 @@ pub trait SafeAreaElement: InteractiveElement {
 	/// replace any that an earlier call named, so `Sides::NONE` stops the padding.
 	#[must_use]
 	fn safe_area_padding_at(mut self, sides: Sides) -> Self {
-		self.interactivity().safe_area_padding = sides;
+		self.interactivity().extras_mut().safe_area_padding = sides;
 		self
 	}
 }

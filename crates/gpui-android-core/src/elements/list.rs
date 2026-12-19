@@ -19,7 +19,8 @@ use crate::android::{
 };
 use crate::element::seal::Sealed;
 use crate::element::{
-	ElementKind, NodeElement, RenderRows, RowChange, RowCount, Splice, index, row_count,
+	ElementKind, ListNodeElement, NodeElement, RenderRows, RowChange, RowCount, Splice, index,
+	row_count,
 };
 use crate::listeners::ElementListener;
 use crate::{
@@ -76,7 +77,7 @@ pub struct List {
 
 impl Styled for List {
 	fn style(&mut self) -> &mut StyleRefinement {
-		&mut self.interactivity.base_style
+		self.interactivity.style_mut()
 	}
 }
 
@@ -106,7 +107,8 @@ impl ListElement for List {
 	fn on_refresh(
 		mut self, listener: impl Fn(&RefreshEvent, &mut Window, &mut App) + 'static,
 	) -> Self {
-		self.interactivity.listeners.list_mut().refresh = Some(ElementListener::new(listener));
+		self.interactivity.listeners_mut().list_mut().refresh =
+			Some(ElementListener::new(listener));
 		self
 	}
 
@@ -167,7 +169,8 @@ impl ListElement for List {
 	fn on_reorder(
 		mut self, listener: impl Fn(&ReorderEvent, &mut Window, &mut App) + 'static,
 	) -> Self {
-		self.interactivity.listeners.list_mut().reorder = Some(ElementListener::new(listener));
+		self.interactivity.listeners_mut().list_mut().reorder =
+			Some(ElementListener::new(listener));
 		self
 	}
 
@@ -179,12 +182,14 @@ impl ListElement for List {
 
 impl Element for List {
 	fn into_any(self) -> AnyElement {
-		AnyElement(ElementKind::Node(NodeElement::List {
-			interactivity: self.interactivity,
-			rows: RowCount::Tracked(self.state),
-			render: self.render_items,
-			layout: self.layout,
-		}))
+		AnyElement(ElementKind::Node(NodeElement::List(Box::new(
+			ListNodeElement {
+				interactivity: self.interactivity,
+				rows: RowCount::Tracked(self.state),
+				render: self.render_items,
+				layout: self.layout,
+			},
+		))))
 	}
 }
 
@@ -580,8 +585,11 @@ impl ListState {
 
 	/// Whether the state has a value to move that `named`, the link of a list that shows the
 	/// state, does not name.
-	pub(crate) fn has_unnamed_values(&self, named: &NamedValues) -> bool {
-		self.0.borrow().link != *named
+	pub(crate) fn has_unnamed_values(&self, named: Option<&NamedValues>) -> bool {
+		let state = self.0.borrow();
+		named.map_or(!state.link.values().is_empty(), |named| {
+			state.link != *named
+		})
 	}
 
 	fn reveal(row: u32, animated: bool) -> ScrollRequest {

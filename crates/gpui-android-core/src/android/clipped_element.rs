@@ -12,7 +12,7 @@ pub trait ClippedElement: InteractiveElement {
 	/// bounds.
 	#[must_use]
 	fn clip_path(mut self, path: &Path, view_box: Size<Pixels>) -> Self {
-		self.interactivity().clip_shape = Some(path.clip_shape(view_box));
+		self.interactivity().extras_mut().clip_shape = Some(path.clip_shape(view_box));
 		self
 	}
 }

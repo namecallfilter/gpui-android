@@ -11,7 +11,7 @@ pub trait RippleElement: InteractiveElement {
 	/// A touch does not press an element that scrolls.
 	#[must_use]
 	fn ripple(mut self, color: impl Into<Hsla>) -> Self {
-		self.interactivity().press.ripple = Some(color.into());
+		self.interactivity().extras_mut().press.ripple = Some(color.into());
 		self
 	}
 
@@ -22,7 +22,7 @@ pub trait RippleElement: InteractiveElement {
 	/// [`group_active`](crate::StatefulInteractiveElement::group_active) says of its styles.
 	#[must_use]
 	fn group_ripple(mut self, group_name: impl Into<SharedString>, color: impl Into<Hsla>) -> Self {
-		self.interactivity().press.group_ripple = Some(GroupFeedback {
+		self.interactivity().extras_mut().press.group_ripple = Some(GroupFeedback {
 			group: group_name.into(),
 			shown: color.into(),
 		});

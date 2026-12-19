@@ -8,7 +8,7 @@ use gpui_android_wire::{ImageCachePolicy, ImageLoad};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC};
 
 use crate::element::seal::Sealed;
-use crate::element::{ElementKind, NodeElement};
+use crate::element::{ElementKind, ImgNodeElement, NodeElement};
 use crate::image_location::{ImageData, ImageLocation};
 use crate::{
 	AnyElement, Bounds, DevicePixels, Element, Image, InteractiveElement, Interactivity, ObjectFit,
@@ -263,7 +263,7 @@ pub fn img(source: impl Into<ImageSource>) -> Img {
 
 impl Styled for Img {
 	fn style(&mut self) -> &mut StyleRefinement {
-		&mut self.interactivity.base_style
+		self.interactivity.style_mut()
 	}
 }
 
@@ -277,10 +277,12 @@ impl Sealed for Img {}
 
 impl Element for Img {
 	fn into_any(self) -> AnyElement {
-		AnyElement(ElementKind::Node(NodeElement::Img {
-			interactivity: self.interactivity,
-			source: self.source,
-			style: self.style,
-		}))
+		AnyElement(ElementKind::Node(NodeElement::Img(Box::new(
+			ImgNodeElement {
+				interactivity: self.interactivity,
+				source: self.source,
+				style: self.style,
+			},
+		))))
 	}
 }

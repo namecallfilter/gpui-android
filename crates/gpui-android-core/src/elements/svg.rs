@@ -1,7 +1,7 @@
 // Adapted from gpui 0.3.0, `src/elements/svg.rs`.
 
 use crate::element::seal::Sealed;
-use crate::element::{ElementKind, NodeElement};
+use crate::element::{ElementKind, NodeElement, SvgNodeElement};
 use crate::{
 	AnyElement, Element, InteractiveElement, Interactivity, SharedString, StyleRefinement, Styled,
 };
@@ -101,7 +101,7 @@ impl Svg {
 
 impl Styled for Svg {
 	fn style(&mut self) -> &mut StyleRefinement {
-		&mut self.interactivity.base_style
+		self.interactivity.style_mut()
 	}
 }
 
@@ -115,9 +115,11 @@ impl Sealed for Svg {}
 
 impl Element for Svg {
 	fn into_any(self) -> AnyElement {
-		AnyElement(ElementKind::Node(NodeElement::Svg {
-			interactivity: self.interactivity,
-			source: self.source,
-		}))
+		AnyElement(ElementKind::Node(NodeElement::Svg(Box::new(
+			SvgNodeElement {
+				interactivity: self.interactivity,
+				source: self.source,
+			},
+		))))
 	}
 }

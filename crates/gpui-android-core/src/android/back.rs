@@ -67,7 +67,7 @@ pub trait BackHandlingElement: InteractiveElement {
 	#[must_use]
 	fn on_back(mut self, listener: impl Fn(&BackEvent, &mut Window, &mut App) + 'static) -> Self {
 		self.interactivity()
-			.listeners
+			.listeners_mut()
 			.back
 			.push(ElementListener::new(listener));
 		self
@@ -83,7 +83,7 @@ pub trait BackHandlingElement: InteractiveElement {
 	/// element has no [`on_back`](Self::on_back) listener.
 	#[must_use]
 	fn back_value(mut self, value: &Entity<DrivenValue>) -> Self {
-		self.interactivity().back_value = Some(value.clone());
+		self.interactivity().extras_mut().back_value = Some(value.clone());
 		self
 	}
 }
