@@ -24,7 +24,7 @@ internal class TouchTargets(private val parent: ViewGroup, private val gpui: Gpu
 		point[1] = event.y
 		val action = event.actionMasked
 		val child = if (action == MotionEvent.ACTION_DOWN) {
-			gpui.childAt(parent, point).also { target = it }
+			takerAt().also { target = it }
 		} else {
 			passedOn()
 		} ?: return false
@@ -42,9 +42,15 @@ internal class TouchTargets(private val parent: ViewGroup, private val gpui: Gpu
 		return taken
 	}
 
+	private fun takerAt(): View? {
+		var view = gpui.boxAt(parent, point)
+		while (view is ViewGroup && !inBox(view, point, 0f)) view = gpui.childAt(view, point)
+		return view
+	}
+
 	private fun passedOn(): View? {
 		val child = target ?: return null
-		if (child.parent === parent && gpui.toChild(parent, child, point)) return child
+		if (gpui.toDescendant(parent, child, point)) return child
 		target = null
 		val cancel = MotionEvent.obtain(0, 0, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
 		child.dispatchTouchEvent(cancel)
@@ -55,24 +61,37 @@ internal class TouchTargets(private val parent: ViewGroup, private val gpui: Gpu
 	override fun getTouchDelegateInfo(): TouchDelegateInfo {
 		val targets = ArrayMap<Region, View>()
 		val bounds = Rect(parent.scrollX, parent.scrollY, parent.scrollX + parent.width, parent.scrollY + parent.height)
-		for (index in 0 until parent.childCount) {
-			val child = parent.getChildAt(index)
-			if (child.visibility != View.VISIBLE) continue
-			val box = touchBox(child) ?: continue
-			box.offset(child.left, child.top)
-			if (!box.intersect(bounds)) continue
-			box.offset(-parent.scrollX, -parent.scrollY)
-			targets[Region(box)] = child
-		}
+		addBoxes(parent, 0, 0, bounds, targets)
 		// TouchDelegateInfo rejects an empty target map.
 		if (targets.isEmpty()) targets[Region()] = parent
 		return TouchDelegateInfo(targets)
+	}
+
+	private fun addBoxes(group: ViewGroup, left: Int, top: Int, bounds: Rect, targets: ArrayMap<Region, View>) {
+		for (index in 0 until group.childCount) {
+			val child = group.getChildAt(index)
+			if (child.visibility != View.VISIBLE) continue
+			val childLeft = left + child.left
+			val childTop = top + child.top
+			val box = touchBox(child)
+			if (box != null) {
+				box.offset(childLeft, childTop)
+				if (box.intersect(bounds)) {
+					box.offset(-parent.scrollX, -parent.scrollY)
+					targets[Region(box)] = child
+				}
+			}
+			if (child.letsBoxesOut) addBoxes(child as ViewGroup, childLeft - child.scrollX, childTop - child.scrollY, bounds, targets)
+		}
 	}
 }
 
 private fun growth(target: Float, size: Int): Float = max(0f, (target - size) / 2)
 
 internal fun clamp(at: Float, size: Int): Float = at.coerceIn(0f, size - 1f)
+
+// A view that does not cut what is in it lets the boxes in it reach past it.
+internal val View.letsBoxesOut: Boolean get() = this is ContainerView && !overflow.cuts
 
 internal fun touchBox(view: View): Rect? {
 	val target = (view as? InteractiveView)?.touchTarget ?: return null
@@ -96,3 +115,7 @@ internal fun touchDistance(view: View, point: FloatArray): Float {
 	}
 	return hypot(max(max(-point[0], point[0] - view.width), 0f), max(max(-point[1], point[1] - view.height), 0f))
 }
+
+// How far past the view's bounds `point` is on the axis it is farther past them on.
+internal fun beyond(view: View, point: FloatArray): Float =
+	max(max(-point[0], point[0] - view.width), max(-point[1], point[1] - view.height))

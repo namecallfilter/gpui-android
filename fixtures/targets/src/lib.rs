@@ -1,6 +1,7 @@
 //! Exercises `touch_target` hit-area expansion on 24 dp boxes to 48 dp targets: centered with an
 //! inner `stop_propagation` child, overlapping adjacent targets, non-occluding and occluding
-//! sibling overlays, parent-clipped bounds, and dynamically enabling `touch_target`.
+//! sibling overlays, bounds cut by a parent that clips, targets reaching past a tight header row,
+//! and dynamically enabling `touch_target`.
 
 use gpui::android::{AccessibleElement, RippleElement, TouchTargetElement};
 use gpui::prelude::*;
@@ -18,12 +19,14 @@ fn main() {
 
 const SIDE: f32 = 24.;
 const TARGET: f32 = 48.;
-const BOXES: [&str; 7] = ["Small", "Left", "Right", "Covered", "Under", "Cut", "Late"];
+const BOXES: [&str; 9] = [
+	"Small", "Left", "Right", "Covered", "Under", "Cut", "Late", "Back", "Menu",
+];
 
 /// The app's one screen.
 #[derive(Debug, Default)]
 pub struct Targets {
-	clicks: [u32; 7],
+	clicks: [u32; 9],
 	pressed: Option<&'static str>,
 	downs_around: u32,
 	late_box: bool,
@@ -93,7 +96,7 @@ impl Render for Targets {
 			.p(px(16.))
 			.bg(white())
 			.text_xs()
-			.children(counts)
+			.child(div().flex().flex_wrap().gap_x(px(16.)).children(counts))
 			.child(format!("Pressed: {}", self.pressed.unwrap_or("none")))
 			.child(format!("Around: {}", self.downs_around))
 			.child(
@@ -159,7 +162,22 @@ impl Render for Targets {
 							.occlude(),
 					),
 			)
-			.child(div().flex_none().size(px(SIDE)).child(Self::target(5, cx)))
+			.child(
+				div()
+					.flex_none()
+					.size(px(SIDE))
+					.overflow_hidden()
+					.child(Self::target(5, cx)),
+			)
+			.child(
+				div()
+					.flex()
+					.gap_x(px(8.))
+					.h(px(SIDE))
+					.bg(rgb(0xee_eeee))
+					.child(div().child(Self::target(7, cx)))
+					.child(div().child(Self::target(8, cx))),
+			)
 			.child(self.late(cx))
 	}
 }

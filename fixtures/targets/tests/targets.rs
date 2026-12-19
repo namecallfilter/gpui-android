@@ -30,7 +30,7 @@ fn each_box_takes_touches_in_a_box_48_dp_square_and_a_click_on_one_counts() {
 		.iter()
 		.filter(|(_, props)| props.contains(&Prop::TouchTarget(48.)))
 		.collect();
-	assert_eq!(boxes.len(), 6, "each box takes touches in a box: {nodes:?}");
+	assert_eq!(boxes.len(), 8, "each box takes touches in a box: {nodes:?}");
 	let (small, _) = boxes
 		.iter()
 		.find(|(_, props)| props.contains(&Prop::AccessibilityLabel("Small")))

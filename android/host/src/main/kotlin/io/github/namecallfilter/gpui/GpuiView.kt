@@ -30,6 +30,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewParent
 import android.view.ViewTreeObserver
 import android.view.WindowInsets
 import android.view.WindowInsetsAnimation
@@ -890,8 +891,32 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	private val pointIn = FloatArray(2)
 	private val inverse = Matrix()
 
+	// The farthest any box has reached past its view, past which no view holds a box that reaches a point.
+	private var touchReach = 0f
+
 	// Mirrors Android hit-testing with TouchTargets fallback; mutates `point` into child coordinates.
 	internal fun childAt(parent: ViewGroup, point: FloatArray): View? {
+		val x = point[0]
+		val y = point[1]
+		for (index in parent.childCount - 1 downTo 0) {
+			val child = parent.getChildAt(index)
+			if (child.visibility != VISIBLE) continue
+			point[0] = x
+			point[1] = y
+			if (!toChild(parent, child, point)) continue
+			if (point[0] < 0 || point[0] >= child.width || point[1] < 0 || point[1] >= child.height) continue
+			if (child is PassesTouches && !child.takes(point[0], point[1])) continue
+			return child
+		}
+		point[0] = x
+		point[1] = y
+		return boxAt(parent, point)
+	}
+
+	// The child whose box, or a box in it, holds `point`, the nearest where several do, and none where `point` is on a
+	// child that takes touches. `point` goes into the child's coordinates, at the nearest point of its bounds if the box
+	// is its own, and as it is otherwise so that a walk on into the child finds the box.
+	internal fun boxAt(parent: ViewGroup, point: FloatArray): View? {
 		val x = point[0]
 		val y = point[1]
 		var nearest: View? = null
@@ -902,23 +927,50 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			point[0] = x
 			point[1] = y
 			if (!toChild(parent, child, point)) continue
-			if (point[0] < 0 || point[0] >= child.width || point[1] < 0 || point[1] >= child.height) {
-				val distance = touchDistance(child, point)
-				if (distance < nearestDistance) {
-					nearest = child
-					nearestDistance = distance
-				}
-				continue
+			if (point[0] >= 0 && point[0] < child.width && point[1] >= 0 && point[1] < child.height) {
+				if (child is PassesTouches && !child.takes(point[0], point[1])) continue
+				point[0] = x
+				point[1] = y
+				return null
 			}
-			if (child is PassesTouches && !child.takes(point[0], point[1])) continue
-			return child
+			val distance = reachOf(child, point)
+			if (distance < nearestDistance) {
+				nearest = child
+				nearestDistance = distance
+			}
 		}
 		point[0] = x
 		point[1] = y
 		if (nearest == null || !toChild(parent, nearest, point)) return null
-		point[0] = clamp(point[0], nearest.width)
-		point[1] = clamp(point[1], nearest.height)
+		if (touchDistance(nearest, point).isFinite()) {
+			point[0] = clamp(point[0], nearest.width)
+			point[1] = clamp(point[1], nearest.height)
+		}
 		return nearest
+	}
+
+	// How far `point` is from the view whose box holds it, of `view` and the views in it that boxes reach out of.
+	private fun reachOf(view: View, point: FloatArray): Float {
+		val own = touchDistance(view, point)
+		if (own.isFinite() || !view.letsBoxesOut || beyond(view, point) > touchReach) return own
+		view as ViewGroup
+		val x = point[0]
+		val y = point[1]
+		var nearest = Float.POSITIVE_INFINITY
+		for (index in 0 until view.childCount) {
+			val child = view.getChildAt(index)
+			if (child.visibility == VISIBLE && toChild(view, child, point)) nearest = minOf(nearest, reachOf(child, point))
+			point[0] = x
+			point[1] = y
+		}
+		return nearest
+	}
+
+	// Maps `point` from `ancestor`'s coordinates into `view`'s; false if `view` is not in `ancestor`.
+	internal fun toDescendant(ancestor: ViewGroup, view: View, point: FloatArray): Boolean {
+		val parent = view.parent as? ViewGroup ?: return false
+		if (parent !== ancestor && !toDescendant(ancestor, parent, point)) return false
+		return toChild(parent, view, point)
 	}
 
 	// Returns false when the child's transform matrix is singular (e.g. zero scale).
@@ -931,8 +983,14 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		return true
 	}
 
+	// A box can reach past the views around it, so each of them up to this one passes on the touches in it that no view
+	// in it takes.
 	private fun delegateTouches(parent: ViewGroup) {
-		if (parent.touchDelegate !is TouchTargets) parent.touchDelegate = TouchTargets(parent, this)
+		var view: ViewParent? = parent
+		while (view is ViewGroup && view !== this && view.touchDelegate !is TouchTargets) {
+			view.touchDelegate = TouchTargets(view, this)
+			view = view.parent
+		}
 	}
 
 	internal fun outsideClick(node: Int) = Bridge.nativeOutsideClick(attachmentId, applied, node)
@@ -1520,7 +1578,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 				index = fill(container, index, child)
 				continue
 			}
-			if (hasTouchBox(child)) delegateTouches(container)
+			if (hasTouchBox(child) || view.touchDelegate is TouchTargets) delegateTouches(container)
 			when (view.parent) {
 				container -> while (container.getChildAt(index) !== view) container.removeViewAt(index)
 				null -> {
@@ -2704,7 +2762,9 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		}
 
 		override fun touchTarget(value: Float) {
-			(view as? InteractiveView)?.touchTarget = pixels(value)
+			val target = pixels(value)
+			(view as? InteractiveView)?.touchTarget = target
+			touchReach = max(touchReach, target / 2)
 		}
 
 		override fun dragHandle(value: Boolean) = view.setTag(R.id.gpui_drag_handle, if (value) true else null)
