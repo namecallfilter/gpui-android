@@ -22,16 +22,14 @@
 //! Building an app needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
 //! [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), JDK 17 or later, and the Android SDK with an
 //! NDK of r28 or later, named by `ANDROID_HOME` or by `sdk.dir` in `local.properties`.
-//! `gpui-android new` makes an app that builds the engine and the host from the checkout that it
-//! was run from:
+//! `gpui-android new` makes an app that uses the engine, the host and the Gradle plugin of its own
+//! version, or, with `--gpui-path`, builds them from a checkout of gpui-android:
 //!
 //! ```sh
 //! rustup target add aarch64-linux-android x86_64-linux-android
-//! cargo install cargo-ndk
-//! git clone https://github.com/namecallfilter/gpui-android
-//! cd gpui-android
-//! cargo run -p gpui-android-cli -- new ../my-app
-//! cd ../my-app
+//! cargo install cargo-ndk gpui-android-cli
+//! gpui-android new my-app
+//! cd my-app
 //! cargo test               # the app's headless tests
 //! ./gradlew installDebug   # builds the library and the app, and installs it on the connected device
 //! ```
@@ -129,10 +127,10 @@
 //! # Stability and the wire version
 //!
 //! Until version 1.0, a new minor version, such as `0.2.0`, can change the API or the wire format,
-//! and any commit between two releases can. An app that `gpui-android new` makes treats a commit as
-//! the version: its `Cargo.toml` depends on a checkout's `crates/gpui-android` by path, and its
-//! Gradle settings include the same checkout's `android/` builds. An app that takes the crate from
-//! crates.io takes the host, `io.github.namecallfilter.gpui:host`, and the Gradle plugin,
+//! and any commit between two releases can. An app that `gpui-android new --gpui-path` makes treats
+//! a commit as the version: its `Cargo.toml` depends on a checkout's `crates/gpui-android` by path,
+//! and its Gradle settings include the same checkout's `android/` builds. An app that takes the
+//! crate from crates.io takes the host, `io.github.namecallfilter.gpui:host`, and the Gradle plugin,
 //! `io.github.namecallfilter.gpui`, of the same version from Maven Central, or includes the
 //! `android/` builds from a checkout of the same release's tag, such as `v0.8.0`.
 //!
@@ -188,8 +186,7 @@
 //!   interpreter, and loads each new build of it in its place while it runs. The Gradle plugin puts
 //!   an app's debug builds in this WASM mode with `-Pgpui.wasm=true`.
 //! - `gpui-android-cli` is `gpui-android new`, which makes an app, and `gpui-android dev`, which
-//!   loads each new build of an app in WASM mode into it while it runs. It is not on crates.io, and
-//!   is run from a checkout of gpui-android.
+//!   loads each new build of an app in WASM mode into it while it runs.
 
 pub use gpui::*;
 #[cfg(feature = "components")]

@@ -1,4 +1,4 @@
-//! Waits for the files of a directory to change, by reading them again and again.
+//! Waits for the files of directories to change, by reading them again and again.
 
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
@@ -10,10 +10,12 @@ use std::{fs, io, thread};
 /// next, as they do once an editor or `git` has written them all.
 const POLL: Duration = Duration::from_millis(250);
 
-/// The files of a directory, which it waits to change.
+/// The files of directories, which it waits to change.
 #[derive(Debug)]
 pub struct Watch {
-	root: PathBuf,
+	roots: Vec<PathBuf>,
+	/// The files and directories that are left out.
+	ignored: Vec<PathBuf>,
 	/// The files as they were when they last settled.
 	settled: Snapshot,
 	/// The files as they were when last read, if they differ from `settled`.
@@ -21,21 +23,23 @@ pub struct Watch {
 }
 
 impl Watch {
-	pub fn new(root: PathBuf) -> io::Result<Self> {
-		let settled = Snapshot::take(&root)?;
+	pub fn new(roots: Vec<PathBuf>, ignored: Vec<PathBuf>) -> io::Result<Self> {
+		let settled = Snapshot::take(&roots, &ignored)?;
 		Ok(Self {
-			root,
+			roots,
+			ignored,
 			settled,
 			changed: None,
 		})
 	}
 
-	pub fn root(&self) -> &Path {
-		&self.root
+	pub fn roots(&self) -> &[PathBuf] {
+		&self.roots
 	}
 
 	/// The files as they were when they last settled, but those in hidden directories and in
-	/// directories named `target` or `build`, which Cargo and Gradle write to.
+	/// directories named `target` or `build`, which Cargo and Gradle write to, the Kotlin, XML and
+	/// Markdown files, which no module is built from, and those that are ignored.
 	pub fn files(&self) -> impl Iterator<Item = &Path> {
 		self.settled.modified.keys().map(PathBuf::as_path)
 	}
@@ -44,7 +48,7 @@ impl Watch {
 	pub fn wait(&mut self) -> io::Result<()> {
 		loop {
 			thread::sleep(POLL);
-			if self.settle(Snapshot::take(&self.root)?) {
+			if self.settle(Snapshot::take(&self.roots, &self.ignored)?) {
 				return Ok(());
 			}
 		}
@@ -63,29 +67,35 @@ impl Watch {
 	}
 }
 
-/// When each file of a directory was last modified.
+/// When each file of directories was last modified.
 #[derive(Debug, PartialEq, Eq)]
 struct Snapshot {
 	modified: BTreeMap<PathBuf, SystemTime>,
 }
 
 impl Snapshot {
-	fn take(root: &Path) -> io::Result<Self> {
+	fn take(roots: &[PathBuf], ignored: &[PathBuf]) -> io::Result<Self> {
 		let mut modified = BTreeMap::new();
-		let mut dirs = vec![root.to_owned()];
+		let mut dirs = roots.to_vec();
 		while let Some(dir) = dirs.pop() {
 			let Some(entries) = unless_removed(fs::read_dir(dir))? else {
 				continue;
 			};
 			for entry in entries {
 				let entry = entry?;
+				let path = entry.path();
+				if ignored.contains(&path) {
+					continue;
+				}
 				let Some(metadata) = unless_removed(entry.metadata())? else {
 					continue;
 				};
 				if !metadata.is_dir() {
-					modified.insert(entry.path(), metadata.modified()?);
-				} else if watched(&entry.file_name()) {
-					dirs.push(entry.path());
+					if watched_file(&path) {
+						modified.insert(path, metadata.modified()?);
+					}
+				} else if watched_dir(&entry.file_name()) {
+					dirs.push(path);
 				}
 			}
 		}
@@ -93,8 +103,14 @@ impl Snapshot {
 	}
 }
 
-fn watched(dir: &OsStr) -> bool {
+fn watched_dir(dir: &OsStr) -> bool {
 	!(dir.as_encoded_bytes().starts_with(b".") || dir == "target" || dir == "build")
+}
+
+fn watched_file(file: &Path) -> bool {
+	!file
+		.extension()
+		.is_some_and(|extension| ["kt", "xml", "md"].iter().any(|other| extension == *other))
 }
 
 // A file can be removed between listing its directory and reading it, as an editor's temporary
@@ -114,34 +130,43 @@ mod tests {
 	use super::*;
 
 	#[test]
-	fn watches_the_files_that_cargo_and_gradle_do_not_write() {
-		let root = env::temp_dir().join(format!("gpui-android-cli-watch-{}", process::id()));
+	fn watches_the_files_of_each_root_that_a_module_can_be_built_from_but_those_ignored() {
+		let base = env::temp_dir().join(format!("gpui-android-cli-watch-{}", process::id()));
 		for file in [
-			"Cargo.toml",
-			"src/lib.rs",
-			"app/src/main/AndroidManifest.xml",
-			"target/wasm32-unknown-unknown/release/my_app.wasm",
-			"app/build/outputs/apk/debug/app-debug.apk",
-			".git/HEAD",
-			".gradle/file-system.probe",
+			"my-app/Cargo.toml",
+			"my-app/README.md",
+			"my-app/src/lib.rs",
+			"my-app/app/build.gradle.kts",
+			"my-app/app/src/main/AndroidManifest.xml",
+			"my-app/app/src/main/kotlin/App.kt",
+			"my-app/assets/model.bin",
+			"my-app/target/wasm32-unknown-unknown/release/my_app.wasm",
+			"my-app/app/build/outputs/apk/debug/app-debug.apk",
+			"my-app/.git/HEAD",
+			"my-app/.gradle/file-system.probe",
+			"widgets/src/lib.rs",
 		] {
-			let file = root.join(file);
+			let file = base.join(file);
 			fs::create_dir_all(file.parent().unwrap()).unwrap();
 			fs::write(file, "").unwrap();
 		}
 
-		let watch = Watch::new(root.clone()).unwrap();
+		let watch = Watch::new(vec![base.join("my-app"), base.join("widgets")], vec![
+			base.join("my-app/assets"),
+		])
+		.unwrap();
 
 		let files: Vec<&Path> = watch
 			.files()
-			.map(|file| file.strip_prefix(&root).unwrap())
+			.map(|file| file.strip_prefix(&base).unwrap())
 			.collect();
 		assert_eq!(files, [
-			Path::new("Cargo.toml"),
-			Path::new("app/src/main/AndroidManifest.xml"),
-			Path::new("src/lib.rs"),
+			Path::new("my-app/Cargo.toml"),
+			Path::new("my-app/app/build.gradle.kts"),
+			Path::new("my-app/src/lib.rs"),
+			Path::new("widgets/src/lib.rs"),
 		]);
-		fs::remove_dir_all(root).unwrap();
+		fs::remove_dir_all(base).unwrap();
 	}
 
 	#[test]
@@ -153,7 +178,8 @@ mod tests {
 			)]),
 		};
 		let mut watch = Watch {
-			root: PathBuf::new(),
+			roots: Vec::new(),
+			ignored: Vec::new(),
 			settled: saved(0),
 			changed: None,
 		};

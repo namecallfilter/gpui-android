@@ -1,10 +1,10 @@
 //! Writes a module where a debuggable app in WASM mode loads its next one from, with `adb`.
 
 use std::ffi::{OsStr, OsString};
-use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::str::FromStr;
+use std::{env, fmt};
 
 use anyhow::{Context, Result, ensure};
 
@@ -42,17 +42,34 @@ impl fmt::Display for AppId {
 /// connected alone.
 #[derive(Debug)]
 pub struct Adb {
+	program: PathBuf,
 	serial: Option<OsString>,
 }
 
 impl Adb {
 	pub fn new(serial: Option<OsString>) -> Self {
-		Self { serial }
+		Self {
+			program: program(env::var_os("ADB"), env::var_os("ANDROID_HOME")),
+			serial,
+		}
+	}
+
+	/// The first of `app_ids` that is a debuggable app on the device, or else the last one's error.
+	pub fn first_debuggable(&self, app_ids: Vec<AppId>) -> Result<AppId> {
+		let mut app_ids = app_ids.into_iter();
+		let mut app_id = app_ids.next().expect("the app has an application ID");
+		loop {
+			match (self.check(&app_id), app_ids.next()) {
+				(Ok(()), _) => return Ok(app_id),
+				(Err(error), None) => return Err(error),
+				(Err(_), Some(next)) => app_id = next,
+			}
+		}
 	}
 
 	/// Checks that the app is installed on the device and debuggable, so that `run-as` can write its
 	/// files.
-	pub fn check(&self, app_id: &AppId) -> Result<()> {
+	fn check(&self, app_id: &AppId) -> Result<()> {
 		run(self.shell(&format!("run-as {app_id} true"))).with_context(|| {
 			format!("{app_id} is not a debuggable app on the device: install a debug build of it")
 		})
@@ -91,7 +108,7 @@ impl Adb {
 	}
 
 	fn adb(&self) -> Command {
-		let mut adb = Command::new("adb");
+		let mut adb = Command::new(&self.program);
 		if let Some(serial) = &self.serial {
 			adb.arg("-s").arg(serial);
 		}
@@ -99,10 +116,22 @@ impl Adb {
 	}
 }
 
+/// The `adb` that `ADB` names, or else the one of the SDK that `ANDROID_HOME` names, or else the one
+/// on `PATH`.
+fn program(adb: Option<OsString>, android_home: Option<OsString>) -> PathBuf {
+	match (adb, android_home) {
+		(Some(adb), _) => adb.into(),
+		(None, Some(sdk)) => Path::new(&sdk)
+			.join("platform-tools")
+			.join(format!("adb{}", env::consts::EXE_SUFFIX)),
+		(None, None) => "adb".into(),
+	}
+}
+
 fn run(mut command: Command) -> Result<()> {
 	let output = command
 		.output()
-		.context("adb cannot be run: is the Android SDK's platform-tools directory on PATH?")?;
+		.context("adb cannot be run: set ADB or ANDROID_HOME, or put the Android SDK's platform-tools directory on PATH")?;
 	let args: Vec<_> = command.get_args().map(OsStr::to_string_lossy).collect();
 	ensure!(
 		output.status.success(),
@@ -138,8 +167,25 @@ mod tests {
 	}
 
 	#[test]
+	fn runs_the_adb_that_adb_names_or_else_that_of_android_home_or_else_that_on_the_path() {
+		let adb = format!("adb{}", env::consts::EXE_SUFFIX);
+		assert_eq!(
+			program(Some("/tools/adb".into()), Some("/sdk".into())),
+			Path::new("/tools/adb")
+		);
+		assert_eq!(
+			program(None, Some("/sdk".into())),
+			Path::new("/sdk/platform-tools").join(adb)
+		);
+		assert_eq!(program(None, None), Path::new("adb"));
+	}
+
+	#[test]
 	fn pushes_to_the_device_and_moves_a_whole_copy_into_the_app() {
-		let adb = Adb::new(Some("emulator-5554".into()));
+		let adb = Adb {
+			program: "adb".into(),
+			serial: Some("emulator-5554".into()),
+		};
 		let app_id = "com.example.my_app".parse().unwrap();
 
 		let commands = adb.push_commands(&app_id, Path::new("target/my_app.wasm"));

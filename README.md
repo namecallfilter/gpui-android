@@ -105,15 +105,23 @@ with `./gradlew installDebug -Pgpui.wasm=true` (or `wasm = true` in the `gpui` b
 plugin then builds the app for `wasm32-unknown-unknown` (`rustup target add wasm32-unknown-unknown`) and packages it
 with the interpreter from `io.github.namecallfilter.gpui:wasm`. Release builds stay native.
 
-### Scaffold from a local checkout
+### Scaffold an app
 
-To try gpui-android from a local clone, scaffold and install a counter app from the repository root:
+`gpui-android new` makes a counter app that uses the crates, the host and the Gradle plugin of its own version:
 
 ```sh
-cargo run -p gpui-android-cli -- new ../my-app
-cd ../my-app
+cargo install gpui-android-cli
+gpui-android new my-app
+cd my-app
 cargo test
 ./gradlew installDebug
+```
+
+To try gpui-android from a local clone, scaffold it from the repository root with `--gpui-path`, which builds the engine,
+the host and the Gradle plugin from the checkout:
+
+```sh
+cargo run -p gpui-android-cli -- new ../my-app --gpui-path .
 ```
 
 Open **my-app** and tap **Add one**. The count should change from 0 to 1. The
@@ -122,8 +130,8 @@ Open **my-app** and tap **Add one**. The count should change from 0 to 1. The
 Gradle builds for `arm64-v8a` and `x86_64` by default. For an `x86_64` emulator, add `-Pabis=x86_64` to skip
 the ARM build. On Windows, use `.\gradlew.bat` in place of `./gradlew`.
 
-Keep the checkout in place. The generated app stores its absolute path in `Cargo.toml` and `settings.gradle.kts`
-so the Rust engine, Android host and Gradle plugin build from the same commit.
+Keep the checkout in place. An app made with `--gpui-path` stores its absolute path in `Cargo.toml` and
+`settings.gradle.kts` so the Rust engine, Android host and Gradle plugin build from the same commit.
 
 ## Architecture
 
