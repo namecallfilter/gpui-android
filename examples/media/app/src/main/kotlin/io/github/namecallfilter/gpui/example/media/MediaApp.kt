@@ -15,7 +15,7 @@ class MediaApp : Application() {
 		super.onCreate()
 		// The hardware decoders of the Android 17 emulator fail on their first input: the emulator's policy denies
 		// their process the app's queue to them. The app's clip is small enough for a software decoder on any phone.
-		VideoPlugin.playerBuilder = { context ->
+		VideoPlugin.playerBuilder = { context, _ ->
 			val renderers = DefaultRenderersFactory(context).setMediaCodecSelector { mimeType, secure, tunneling ->
 				MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, secure, tunneling).sortedBy { it.hardwareAccelerated }
 			}

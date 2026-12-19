@@ -16,7 +16,7 @@ class VideoApp : Application() {
 	override fun onCreate() {
 		super.onCreate()
 		// Prefer software decoders on Android 17 emulators, where hardware decoders fail on first input due to SELinux policy.
-		VideoPlugin.playerBuilder = { context ->
+		VideoPlugin.playerBuilder = { context, _ ->
 			val renderers = DefaultRenderersFactory(context).setMediaCodecSelector { mimeType, secure, tunneling ->
 				MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, secure, tunneling).sortedBy { it.hardwareAccelerated }
 			}

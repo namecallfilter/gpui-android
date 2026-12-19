@@ -12,6 +12,7 @@ use gpui_android_video::{
 	decoders,
 };
 use gpui_android_wire::{Batch, Op, Prop, PropChange};
+use serde_json::json;
 
 const MEDIA: Media<'static> = Media {
 	looping: true,
@@ -28,7 +29,7 @@ fn a_player_is_open_while_its_playback_is_kept_and_tells_where_it_is() {
 		arguments: concat!(
 			r#"{"player":1,"uri":"asset:///quadrants.mp4","looping":true,"playing":false,"#,
 			r#""audio":{"focus":true,"pause_when_noisy":true},"buffering":null,"#,
-			r#""id3_emsg_schemes":[],"background":null}"#
+			r#""id3_emsg_schemes":[],"background":null,"tag":null,"extras":null}"#
 		)
 		.to_owned(),
 	}]);
@@ -264,7 +265,8 @@ fn opened(app: &mut TestApp, name: &str) -> RequestId {
 }
 
 #[test]
-fn media_says_how_it_plays_and_its_debug_output_redacts_its_uri() {
+fn media_says_how_it_plays_and_its_debug_output_redacts_its_uri_and_extras() {
+	let extras = json!({ "license_token": "super-secret-value" });
 	let media = Media {
 		audio: Audio {
 			focus: false,
@@ -284,6 +286,8 @@ fn media_says_how_it_plays_and_its_debug_output_redacts_its_uri() {
 				"https://example.com/art.png?token=super-secret-value",
 			)),
 		}),
+		tag: Some("episode-1"),
+		extras: Some(&extras),
 		..Media::new("https://example.com/live.m3u8?token=super-secret-value")
 	};
 	assert_eq!(
@@ -294,7 +298,8 @@ fn media_says_how_it_plays_and_its_debug_output_redacts_its_uri() {
 			"buffering: Some(Buffering { min: 4s, max: 20s, for_playback: 500ms, after_rebuffer: 2s }), ",
 			r#"id3_emsg_schemes: ["urn:example:id3"], "#,
 			r#"background: Some(Background { title: "Episode 1", artist: "The Podcast", "#,
-			r#"artwork: Some(Uri("[redacted]")) }) }"#
+			r#"artwork: Some(Uri("[redacted]")) }), "#,
+			r#"tag: Some("episode-1"), extras: Some("[redacted]") }"#
 		)
 	);
 
@@ -310,7 +315,8 @@ fn media_says_how_it_plays_and_its_debug_output_redacts_its_uri() {
 			r#""for_playback_millis":500,"after_rebuffer_millis":2000},"#,
 			r#""id3_emsg_schemes":["urn:example:id3"],"#,
 			r#""background":{"title":"Episode 1","artist":"The Podcast","#,
-			r#""artwork":{"uri":"https://example.com/art.png?token=super-secret-value"}}}"#
+			r#""artwork":{"uri":"https://example.com/art.png?token=super-secret-value"}},"#,
+			r#""tag":"episode-1","extras":{"license_token":"super-secret-value"}}"#
 		)),
 		"{arguments}"
 	);

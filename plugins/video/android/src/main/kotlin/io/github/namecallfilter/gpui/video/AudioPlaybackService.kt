@@ -17,6 +17,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
+import androidx.media3.session.MediaNotification
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionToken
@@ -32,6 +33,12 @@ import org.json.JSONObject
  * background playback declares it in its manifest, as the crate's documentation shows.
  */
 class AudioPlaybackService : MediaSessionService() {
+	@OptIn(UnstableApi::class)
+	override fun onCreate() {
+		super.onCreate()
+		mediaNotificationProvider?.let { setMediaNotificationProvider(it(this)) }
+	}
+
 	override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
 		val hints = controllerInfo.connectionHints
 		if (hints.containsKey(SESSION)) return hints.getString(SESSION)?.let(openSessions::get)
@@ -78,8 +85,9 @@ class AudioPlaybackService : MediaSessionService() {
 			var builtSession: MediaSession? = null
 			try {
 				builtSession = MediaSession.Builder(context, sessionPlayer)
-					.setId("$SESSION.$id")
 					.apply { app?.let { setSessionActivity(PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE)) } }
+					.apply { customizeSession?.invoke(this) }
+					.setId("$SESSION.$id")
 					.build()
 				session = builtSession
 				openSessions[session.id] = session
@@ -118,14 +126,29 @@ class AudioPlaybackService : MediaSessionService() {
 		}
 	}
 
-	internal companion object {
+	companion object {
+		/**
+		 * Makes the provider of the service's media notification in place of Media3's `DefaultMediaNotificationProvider`,
+		 * such as one with the app's own small icon, channel or buttons. An app sets it before a player plays in the
+		 * background, such as in `Application.onCreate`.
+		 */
+		@JvmStatic
+		var mediaNotificationProvider: ((Context) -> MediaNotification.Provider)? = null
+
+		/**
+		 * Sets up the builder of each media session, such as to give it a callback, extras or another session activity than
+		 * the app's launch activity, which the plugin gives it. The plugin keeps the session's id, which it finds it by.
+		 */
+		@JvmStatic
+		var customizeSession: ((MediaSession.Builder) -> Unit)? = null
+
 		private const val SESSION = "io.github.namecallfilter.gpui.video.session"
 
 		// Main thread only.
 		private val openSessions = LinkedHashMap<String, MediaSession>()
 
 		/** What Android's media controls show of what plays, as the crate's `Background` says. */
-		fun nowPlaying(background: JSONObject): MediaMetadata {
+		internal fun nowPlaying(background: JSONObject): MediaMetadata {
 			val builder = MediaMetadata.Builder()
 				.setTitle(background.getString("title"))
 				.setArtist(background.getString("artist"))

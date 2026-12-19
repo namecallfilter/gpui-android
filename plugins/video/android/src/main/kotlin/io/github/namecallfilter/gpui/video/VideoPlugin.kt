@@ -1,7 +1,6 @@
 package io.github.namecallfilter.gpui.video
 
 import android.content.Context
-import android.net.Uri
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Metadata
@@ -61,18 +60,24 @@ class VideoPlugin : GpuiPlugin {
 	// The player is open from the message that opens its stream, before any method that the app called after it, and
 	// released even if the app dropped the stream in the turn that it opened it.
 	internal fun openPlayer(context: Context, arguments: JSONObject): Flow<JSONObject> = flow {
-		val media = MediaContext(arguments.getLong("player"), arguments.getString("uri"))
+		val media = MediaContext(
+			playerId = arguments.getLong("player"),
+			uri = arguments.getString("uri"),
+			tag = if (arguments.isNull("tag")) null else arguments.getString("tag"),
+			extras = if (arguments.isNull("extras")) null else arguments.get("extras"),
+		)
 		val selector = VideoTrackSelector(context)
-		val builder = playerBuilder(context).setTrackSelector(selector)
+		val builder = playerBuilder(context, media).setTrackSelector(selector)
 		val dataSources = dataSourceFactory?.invoke(media)
 		dataSources?.let { builder.setMediaSourceFactory(DefaultMediaSourceFactory(it)) }
 		arguments.optJSONObject("buffering")?.let { builder.setLoadControl(loadControl(it)) }
 		val background = arguments.optJSONObject("background")
+		val item = mediaItemBuilder(media)
+			.apply { background?.let { setMediaMetadata(AudioPlaybackService.nowPlaying(it)) } }
+			.build()
+		val local = checkNotNull(item.localConfiguration) { "the media item of video player ${media.playerId} has no URI" }
 		val player = builder.build().apply {
-			val item = MediaItem.Builder().setUri(media.uri)
-				.apply { background?.let { setMediaMetadata(AudioPlaybackService.nowPlaying(it)) } }
-				.build()
-			if (Util.inferContentType(Uri.parse(media.uri)) == C.CONTENT_TYPE_HLS) {
+			if (Util.inferContentTypeForUriAndMimeType(local.uri, local.mimeType) == C.CONTENT_TYPE_HLS) {
 				val schemes = arguments.getJSONArray("id3_emsg_schemes")
 				val hls = HlsMediaSource.Factory(dataSources ?: DefaultDataSource.Factory(context))
 					.setExtractorFactory(Id3ExtractorFactory((0 until schemes.length()).mapTo(HashSet(), schemes::getString)))
@@ -85,11 +90,12 @@ class VideoPlugin : GpuiPlugin {
 			setHandleAudioBecomingNoisy(audio.getBoolean("pause_when_noisy"))
 			repeatMode = if (arguments.getBoolean("looping")) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
 			playWhenReady = arguments.getBoolean("playing")
-			prepare()
 		}
 		val open = OpenPlayer(player, selector)
 		Players.opened(media.playerId, open)
 		try {
+			onCreatePlayer?.invoke(player, media)
+			player.prepare()
 			val session = background?.let {
 				AudioPlaybackService.Session(
 					context = context,
@@ -241,8 +247,8 @@ class VideoPlugin : GpuiPlugin {
 		}
 	}
 
-	private object Views : NativeViewFactory<VideoView> {
-		override fun create(context: Context) = VideoView(context)
+	internal object Views : NativeViewFactory<VideoView> {
+		override fun create(context: Context) = VideoView(context).also { onCreatePlayerView?.invoke(it) }
 
 		override fun update(view: VideoView, arguments: JSONObject) {
 			view.shows = arguments.getLong("player")
@@ -250,7 +256,7 @@ class VideoPlugin : GpuiPlugin {
 		}
 	}
 
-	private class VideoView(context: Context) : PlayerView(context) {
+	internal class VideoView(context: Context) : PlayerView(context) {
 		var shows = 0L
 
 		init {
@@ -275,7 +281,9 @@ class VideoPlugin : GpuiPlugin {
 
 		fun open(arguments: JSONObject): OpenPlayer = open(arguments.getLong("player"))
 
-		fun open(id: Long): OpenPlayer = checkNotNull(open[id]) { "video player $id is not open" }
+		fun open(id: Long): OpenPlayer = checkNotNull(find(id)) { "video player $id is not open" }
+
+		fun find(id: Long): OpenPlayer? = open[id]
 
 		fun opened(id: Long, player: OpenPlayer) {
 			open[id] = player
@@ -348,13 +356,13 @@ class VideoPlugin : GpuiPlugin {
 		private const val PREFIX = "io.github.namecallfilter.gpui.video"
 
 		/**
-		 * Makes the builder of each player that the app opens. An app sets it before it opens a player, such as in
-		 * `Application.onCreate`, to give its players other renderers or a cache. The player is given its own track selector,
-		 * loads an HLS stream with what [dataSourceFactory] makes, and takes the audio focus and pauses as its audio becomes
-		 * noisy as the crate's `Audio` says, whatever the builder has.
+		 * Makes the builder of each player that the app opens, for the media that it plays. An app sets it, as each hook of
+		 * the plugin, before it opens a player, such as in `Application.onCreate`, to give its players other renderers or a
+		 * cache. The player is given its own track selector, loads an HLS stream with what [dataSourceFactory] makes, and
+		 * takes the audio focus and pauses as its audio becomes noisy as the crate's `Audio` says, whatever the builder has.
 		 */
 		@JvmStatic
-		var playerBuilder: (Context) -> ExoPlayer.Builder = { ExoPlayer.Builder(it) }
+		var playerBuilder: (Context, MediaContext) -> ExoPlayer.Builder = { context, _ -> ExoPlayer.Builder(context) }
 
 		/**
 		 * Makes what each player that the app opens loads its media with, such as an HLS stream's playlists and segments, to
@@ -363,5 +371,35 @@ class VideoPlugin : GpuiPlugin {
 		 */
 		@JvmStatic
 		var dataSourceFactory: ((MediaContext) -> DataSource.Factory)? = null
+
+		/**
+		 * Makes the builder of the item that each player plays, such as to give it a DRM configuration, subtitles or the
+		 * media type of a URI without an extension. The plugin then sets the metadata of the crate's `Media::background`,
+		 * and plays the URI and media type that the item has as an HLS stream if they say it is one.
+		 */
+		@JvmStatic
+		var mediaItemBuilder: (MediaContext) -> MediaItem.Builder = { MediaItem.Builder().setUri(it.uri) }
+
+		/**
+		 * Sets up each player that the app opens once the plugin has, before it prepares, such as to add an analytics
+		 * listener or to change what the crate's `Media` set. The player stays the plugin's, which releases it as the
+		 * crate's `Player` closes.
+		 */
+		@JvmStatic
+		var onCreatePlayer: ((ExoPlayer, MediaContext) -> Unit)? = null
+
+		/**
+		 * Sets up each `PlayerView` that the plugin makes, which shows no controls unless this gives it them, such as to
+		 * style its subtitles. A view shows whichever player its element's arguments name, so it is not told of one.
+		 */
+		@JvmStatic
+		var onCreatePlayerView: ((PlayerView) -> Unit)? = null
+
+		/**
+		 * The open player that the crate's `Player::id` names, or `null` if it is not open, for the app's Android code to
+		 * call what the crate does not. The plugin releases it as the crate's `Player` closes. Main-thread only.
+		 */
+		@JvmStatic
+		fun player(id: Long): ExoPlayer? = Players.find(id)?.player
 	}
 }

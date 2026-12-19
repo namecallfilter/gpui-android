@@ -30,6 +30,24 @@
 //! A player takes Android's audio focus and pauses as headphones are unplugged, as [`Audio`] says,
 //! and [`decoders`] asks which of the phone's decoders play a type of media.
 //!
+//! # The app's Android code
+//!
+//! What the crate does not do, the app's Android code does with the hooks that the plugin's
+//! Android library has, which it sets before it opens a player, such as in
+//! `Application.onCreate`. Each hook of `VideoPlugin` is told of the player's media in a
+//! `MediaContext`, with its [`Player::id`], [`Media::tag`] and [`Media::extras`]:
+//!
+//! - `playerBuilder`, `dataSourceFactory` and `mediaItemBuilder` make the builder of each player,
+//!   what it loads its media with, and the builder of the item that it plays, such as with a DRM
+//!   configuration or subtitles;
+//! - `onCreatePlayer` sets up each `ExoPlayer` before it prepares, and `onCreatePlayerView` each
+//!   `PlayerView`;
+//! - `VideoPlugin.player` gives the open `ExoPlayer` of a [`Player::id`].
+//!
+//! `AudioPlaybackService.customizeSession` sets up each media session of a player that plays in
+//! the background, and `AudioPlaybackService.mediaNotificationProvider` makes the provider of its
+//! media notification.
+//!
 //! # Playing in the background
 //!
 //! A player whose [`Media::background`] is set — or a [`BackgroundSession`] that the app manages
@@ -64,6 +82,7 @@ use std::time::Duration;
 use gpui::android::{AppExt, HostCall, HostItems, HostMethod, HostStream, NativeView, native_view};
 use gpui::{App, Global};
 use serde::{Deserialize, Serialize, Serializer};
+use serde_json::Value;
 
 mod background;
 mod decoder;
@@ -83,7 +102,7 @@ pub const NATIVE_VIEW: &str = "io.github.namecallfilter.gpui.video.player";
 
 /// A video that a player plays, and how.
 ///
-/// Its `Debug` output leaves the URI out, as the URI of a stream can hold a token. Media3 logs the
+/// Its `Debug` output leaves the URI and the extras out, as either can hold a token. Media3 logs the
 /// errors of every player itself, and one that a playlist or a `file:` URI causes can quote it. An
 /// app that has to keep that out of Android's log sets a logger of its own with Media3's
 /// `Log.setLogger`.
@@ -123,6 +142,12 @@ pub struct Media<'a> {
 	/// opens such a player then: one that it opens in the background, such as for the next episode
 	/// once the last has ended, plays without the service, for as long as Android keeps the app.
 	pub background: Option<Background<'a>>,
+	/// A name of the app's own for the video, which the app's Android code reads from the
+	/// `MediaContext` that the plugin's hooks are given, such as to pick a DRM scheme for it.
+	pub tag: Option<&'a str>,
+	/// Data of the app's own for its Android code, which reads it from the `MediaContext` that the
+	/// plugin's hooks are given, as `org.json` reads it: a JSON object as a `JSONObject`.
+	pub extras: Option<&'a Value>,
 }
 
 impl<'a> Media<'a> {
@@ -141,6 +166,8 @@ impl<'a> Media<'a> {
 			buffering: None,
 			id3_emsg_schemes: &[],
 			background: None,
+			tag: None,
+			extras: None,
 		}
 	}
 }
@@ -155,6 +182,8 @@ impl Debug for Media<'_> {
 			buffering,
 			id3_emsg_schemes,
 			background,
+			tag,
+			extras,
 		} = self;
 		f.debug_struct("Media")
 			.field("uri", &"[redacted]")
@@ -164,6 +193,8 @@ impl Debug for Media<'_> {
 			.field("buffering", buffering)
 			.field("id3_emsg_schemes", id3_emsg_schemes)
 			.field("background", background)
+			.field("tag", tag)
+			.field("extras", &extras.map(|_| "[redacted]"))
 			.finish()
 	}
 }
@@ -329,8 +360,9 @@ impl Player {
 		(player, playback)
 	}
 
-	/// The id that the app's Android code knows the player by, in the `MediaContext` that it gives
-	/// `VideoPlugin.dataSourceFactory`.
+	/// The id that the app's Android code knows the player by, in the `MediaContext` that the
+	/// plugin's hooks are given, and that it finds the player's `ExoPlayer` by with
+	/// `VideoPlugin.player`.
 	#[must_use]
 	pub fn id(self) -> u64 {
 		self.id

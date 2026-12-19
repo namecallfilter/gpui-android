@@ -942,6 +942,7 @@ dependencies = [
  "gpui-android-core",
  "gpui-android-wire",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
