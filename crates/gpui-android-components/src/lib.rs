@@ -104,6 +104,12 @@
 //! control that has no such element, as a checkbox with no listener, gives them to what it draws,
 //! and a range slider, which has one for each thumb, gives them to its box.
 //!
+//! A text field and a search bar see their focus through the
+//! [`focus_handle`](gpui::android::TextInputState::focus_handle) of their state, which their input
+//! tracks. A handle that the app gives them with
+//! [`track_focus`](gpui::InteractiveElement::track_focus) takes its place, and they no longer see
+//! their focus, so the app focuses them through their state's handle.
+//!
 //! A control's own `on_click` is its listener, which
 //! [`StatefulInteractiveElement::on_click`](gpui::StatefulInteractiveElement::on_click) adds
 //! another beside. A control keeps the id that its constructor takes:
