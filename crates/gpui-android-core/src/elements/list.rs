@@ -32,7 +32,8 @@ use crate::{
 /// The list becomes an Android `RecyclerView`, as a [`uniform_list`](crate::uniform_list) does,
 /// and what is said there of when items are rendered, how they are laid out and what stands in
 /// for one whose views have yet to arrive holds for it. `render_item` is called for each item
-/// that the host asks for or still has views for.
+/// that the host asks for or still has views for when the enclosing view renders, and only for
+/// newly requested items when the host scrolls while that view is up to date.
 ///
 /// The view that renders the list is rendered again at the end of a turn that
 /// [spliced](ListState::splice) its state, whether or not it was notified. Where that leaves the

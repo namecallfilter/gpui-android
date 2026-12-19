@@ -11,6 +11,7 @@ use crate::android::wasm::{ABI_VERSION, decode_event, encode_key_claims};
 use crate::android::{
 	self, Engine, EventQueue, EventSender, Host, HostRequest, KeyClaims, KeyId, Message,
 };
+use crate::application::DEFER_DELETE_DELAY;
 use crate::executor;
 
 #[link(wasm_import_module = "gpui_android")]
@@ -64,6 +65,8 @@ struct Running {
 	queue: EventQueue,
 	/// The host's end of `queue`, which takes the events the host hands the guest.
 	events: EventSender,
+	/// Deadline to flush deferred row deletions if no other batch carries them first.
+	delete_flush_at: Option<Instant>,
 }
 
 impl Running {
@@ -74,12 +77,31 @@ impl Running {
 			let next_timer = executor::run_background();
 			match self.queue.try_recv() {
 				Some(Message::Host(event)) => self.engine.handle(event),
+				Some(Message::HostBatch(events)) => self.engine.handle_batch(events),
 				Some(Message::Task(task)) => self.engine.run_task(task),
 				Some(Message::HostGone) => {
 					unreachable!("the guest keeps the host's end of the queue")
 				}
 				None if self.engine.has_pending_effects() => self.engine.turn(|_| {}),
-				None => return next_timer,
+				None => {
+					if self.engine.has_deferred_deletes() {
+						let now = Instant::now();
+						if let Some(deadline) = self.delete_flush_at
+							&& now >= deadline
+						{
+							self.delete_flush_at = None;
+							self.engine.flush_deferred_deletes();
+							continue;
+						}
+						let deadline = *self.delete_flush_at.get_or_insert_with(|| {
+							now.checked_add(DEFER_DELETE_DELAY)
+								.unwrap_or(Instant(Duration::MAX))
+						});
+						return Some(next_timer.map_or(deadline, |timer| timer.min(deadline)));
+					}
+					self.delete_flush_at = None;
+					return next_timer;
+				}
 			}
 		}
 	}
@@ -101,6 +123,7 @@ pub(crate) fn launched(engine: Engine, queue: EventQueue) {
 			engine,
 			queue,
 			events,
+			delete_flush_at: None,
 		}));
 	});
 }

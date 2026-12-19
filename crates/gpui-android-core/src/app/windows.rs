@@ -156,6 +156,11 @@ impl AppWindow {
 		self.read_entities.extend(read);
 	}
 
+	/// Adds `read` to the entities that the views the window shows read.
+	pub(crate) fn extend_read_entities(&mut self, read: impl IntoIterator<Item = EntityId>) {
+		self.read_entities.extend(read);
+	}
+
 	/// Has a `notify` of one of `entities`, which a view of the window accessed, invalidate it.
 	pub(super) fn track(&mut self, entities: impl IntoIterator<Item = EntityId>) {
 		self.tracked_entities.extend(entities);

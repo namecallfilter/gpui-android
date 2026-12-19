@@ -18,6 +18,7 @@ use crate::event_targets::EventTargets;
 use crate::key_dispatch::OfferedKey;
 use crate::listeners::LayoutSpace;
 use crate::tree::ListScrolled;
+use crate::window::FlushDeletes;
 use crate::{App, AssetSource, Bounds, ForegroundExecutor, TextSystem, point, px, size};
 
 /// How long a host that draws 60 frames a second waits for its next frame.
@@ -86,11 +87,39 @@ impl Engine {
 		self.app.borrow().has_pending_effects()
 	}
 
+	/// Whether any attached host ready for a batch has deferred row deletions waiting to flush.
+	pub(crate) fn has_deferred_deletes(&self) -> bool {
+		let app = self.app.borrow();
+		self.attachments.iter().any(|attachment| {
+			attachment.next_batch().is_some() && app.has_deferred_deletes(attachment.window())
+		})
+	}
+
+	/// Flushes deferred row deletions for ready attachments after an idle interval.
+	pub(crate) fn flush_deferred_deletes(&mut self) {
+		let timer = TurnTimer::start(c"gpui:flush-deletes");
+		self.finish_turn_with(timer, FlushDeletes::Flush);
+	}
+
 	/// Runs the turn that `event` starts. An event from a host that is no longer attached is
 	/// dropped.
-	#[expect(clippy::too_many_lines, reason = "one short arm for each host event")]
 	pub(crate) fn handle(&mut self, event: HostEvent) {
 		let timer = TurnTimer::start(c"gpui:event");
+		self.dispatch_event(event);
+		self.finish_turn(timer);
+	}
+
+	/// Runs a coalesced burst of host events in one turn.
+	pub(crate) fn handle_batch(&mut self, events: Vec<HostEvent>) {
+		let timer = TurnTimer::start(c"gpui:event");
+		for event in events {
+			self.dispatch_event(event);
+		}
+		self.finish_turn(timer);
+	}
+
+	#[expect(clippy::too_many_lines, reason = "one short arm for each host event")]
+	fn dispatch_event(&mut self, event: HostEvent) {
 		match event {
 			HostEvent::Attached {
 				attachment,
@@ -318,7 +347,7 @@ impl Engine {
 				start,
 				end,
 			} => self.told_by(attachment, |app, window| {
-				app.host_told(window, |tree| tree.list_range(node, version, start..end));
+				app.list_range(window, node, version, start..end);
 			}),
 			HostEvent::ListScroll {
 				attachment,
@@ -382,7 +411,7 @@ impl Engine {
 				node,
 				row,
 			} => self.told_by(attachment, |app, window| {
-				app.host_told(window, |tree| tree.row_released(node, row));
+				app.row_released(window, node, row);
 			}),
 			HostEvent::TextChanged {
 				attachment,
@@ -484,7 +513,6 @@ impl Engine {
 			} => app_method::start(&mut self.app.borrow_mut(), call, &name, &arguments),
 			HostEvent::CallCancelled { call } => self.app.borrow_mut().methods.cancel(call),
 		}
-		self.finish_turn(timer);
 	}
 
 	/// Has `handle` handle an event on the views of the window that the host `attachment` showed
@@ -535,13 +563,18 @@ impl Engine {
 	/// not rendered and stays invalidated, so the changes of every turn until then go out as one
 	/// batch.
 	fn finish_turn(&mut self, timer: TurnTimer) {
+		self.finish_turn_with(timer, FlushDeletes::Defer);
+	}
+
+	fn finish_turn_with(&mut self, timer: TurnTimer, flush_deletes: FlushDeletes) {
 		let mut app = self.app.borrow_mut();
 		app.flush_effects();
 		// The render of one window can put another out of date, so there are as many rounds as hosts.
 		for _ in 0..self.attachments.len() {
 			for attachment in &mut self.attachments {
 				if let Some((header, base)) = attachment.next_batch()
-					&& let Some(rendered) = app.render(attachment.window(), header, base)
+					&& let Some(rendered) =
+						app.render(attachment.window(), header, base, flush_deletes)
 				{
 					self.host.submit(rendered.batch);
 					attachment.sent(rendered.shown, rendered.moves_focus);

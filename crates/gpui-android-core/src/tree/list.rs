@@ -4,10 +4,13 @@ use std::ops::Range;
 use gpui_android_wire::{Axis, BatchWriter, ListAlignment, NodeId, RevealAt, RowIndices, Rows};
 
 use crate::android::NamedValues;
-use crate::element::{RowChange, RowCount, Splice, index, row_count};
+use crate::element::{RenderRows, RowChange, RowCount, Splice, index, row_count};
 use crate::elements::{ScrollRequest, ScrollTop, Shown};
 use crate::node_props::ListProps;
-use crate::{ListScrollEvent, ListState, Pixels, Size, UniformListScrollHandle};
+use crate::tree::inherited_text::InheritedText;
+use crate::{
+	ElementId, ListScrollEvent, ListState, Pixels, SharedString, Size, UniformListScrollHandle,
+};
 
 /// Where a host has a list, as of `version`: at its start if `at_start`, and otherwise scrolled
 /// until the top of the first of the rows `in_sight` is `offset` above its own.
@@ -17,6 +20,37 @@ pub(crate) struct ListScrolled {
 	pub(crate) in_sight: Range<u32>,
 	pub(crate) offset: Pixels,
 	pub(crate) at_start: bool,
+}
+
+/// Owned counterpart of [`super::Around`] stored on a list for delta row rendering.
+#[derive(Debug, Default)]
+pub(super) struct OwnedAround {
+	pub(super) event_target: Option<NodeId>,
+	pub(super) pressed_with: OwnedNearest,
+	pub(super) focused_with: OwnedNearest,
+	pub(super) long_pressed_with: Option<SharedString>,
+}
+
+/// Owned counterpart of [`super::Nearest`].
+#[derive(Debug, Default)]
+pub(super) enum OwnedNearest {
+	#[default]
+	Nothing,
+	Target {
+		group: Option<SharedString>,
+	},
+}
+
+/// Rendering context captured when a list is reconciled so later delta row renders inherit the
+/// exact text style, event/press/focus surroundings, owner view, and element id path.
+#[derive(Debug)]
+pub(super) struct RowContext {
+	pub(super) text: InheritedText,
+	pub(super) around: OwnedAround,
+	/// Node whose `views[0]` is the innermost view that rendered this list.
+	pub(super) owner_node: NodeId,
+	/// Element ids from `owner_node`'s view down to and including the list.
+	pub(super) element_ids: Vec<ElementId>,
 }
 
 /// What the tree keeps of a node that is a list.
@@ -62,6 +96,14 @@ pub(super) struct List {
 	handle_request: Option<ScrollRequest>,
 	/// Whether the app handled a pull of the list to refresh it that the host has not been answered.
 	pub(super) refreshed: bool,
+	/// Row renderer retained from the last full render for delta row rendering.
+	pub(super) render: Option<RenderRows>,
+	/// Inherited context retained from the last full render for delta row rendering.
+	pub(super) row_context: Option<RowContext>,
+	/// Whether `wanted` (or its sticky header) has rows not yet in `rows`.
+	pub(super) range_dirty: bool,
+	/// Whether a released row may have cleared `focus_shown_inside` on this list.
+	pub(super) focus_dirty: bool,
 }
 
 impl List {
@@ -88,6 +130,45 @@ impl List {
 		let changed = self.wanted != wanted;
 		self.wanted = wanted;
 		changed
+	}
+
+	pub(super) fn wants_row(&self, headers: RowIndices<'_>, row: u32) -> bool {
+		self.wanted.contains(&row) || header_before(headers, self.wanted.clone()) == Some(row)
+	}
+
+	pub(super) fn has_missing_rows(&self, headers: RowIndices<'_>) -> bool {
+		let header = header_before(headers, self.wanted.clone());
+		header
+			.into_iter()
+			.chain(self.wanted.clone())
+			.any(|row| self.rows.get(row).is_none())
+	}
+
+	/// Strictly ascending indices of rows in `wanted` (and its sticky header) absent from `rows`.
+	pub(super) fn missing_rows(&self, headers: RowIndices<'_>) -> Vec<u32> {
+		let header = header_before(headers, self.wanted.clone());
+		header
+			.into_iter()
+			.chain(self.wanted.clone())
+			.filter(|&row| self.rows.get(row).is_none())
+			.collect()
+	}
+
+	pub(super) fn is_dirty(&self) -> bool {
+		self.range_dirty || self.focus_dirty
+	}
+
+	pub(super) fn refresh_context(&mut self, owner_node: NodeId, event_target: Option<NodeId>) {
+		if let Some(context) = &mut self.row_context {
+			context.owner_node = owner_node;
+			context.around.event_target = event_target;
+		}
+	}
+
+	pub(super) fn refresh_event_target(&mut self, event_target: Option<NodeId>) {
+		if let Some(context) = &mut self.row_context {
+			context.around.event_target = event_target;
+		}
 	}
 
 	/// Records where the host has the list. Returns the state that the list shows, if it shows

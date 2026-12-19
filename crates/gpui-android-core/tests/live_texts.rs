@@ -239,11 +239,12 @@ fn a_row_that_the_host_lets_go_of_no_longer_follows_its_live_text() {
 	app.take_batches();
 
 	app.release_row(LIST, NodeId(2));
-	assert_eq!(batches(&mut app), [["Delete { node: NodeId(2) }"]]);
+	assert_eq!(batches(&mut app), NO_BATCHES);
 	set(&mut app, &texts[0], "read");
 	assert_eq!(batches(&mut app), [[
 		"SetProps { node: NodeId(3), props: [Set(Text(\"read\"))] }",
 		"SetProps { node: NodeId(4), props: [Set(Text(\"read\"))] }",
+		"Delete { node: NodeId(2) }",
 	]]);
 }
 

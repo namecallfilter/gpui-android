@@ -314,7 +314,7 @@ fn the_host_keeps_the_rows_it_does_not_let_go_of_and_is_given_the_others_it_asks
 	asked_for(&mut app, &feed);
 
 	app.list_range(LIST, 1, 1..4);
-	assert_eq!(asked_for(&mut app, &feed), ["0..4"]);
+	assert_eq!(asked_for(&mut app, &feed), ["2..4"]);
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(4), kind: Text }",
 		"SetProps { node: NodeId(4), props: [Set(Text(\"row 2\"))] }",
@@ -326,8 +326,8 @@ fn the_host_keeps_the_rows_it_does_not_let_go_of_and_is_given_the_others_it_asks
 	app.list_range(LIST, 1, 50..51);
 	assert_eq!(
 		asked_for(&mut app, &feed),
-		["0..4", "50..51"],
-		"the list is asked for the rows that follow one another at once"
+		["50..51"],
+		"only the newly requested rows are rendered"
 	);
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(6), kind: Text }",
@@ -398,7 +398,7 @@ fn of_the_rows_that_the_host_asked_for_before_it_ran_a_splice_those_before_the_s
 		seq: BatchSeq(3),
 	});
 
-	assert_eq!(asked_for(&mut app, &feed), ["0..3", "48..50"]);
+	assert_eq!(asked_for(&mut app, &feed), ["48..50"]);
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(5), kind: Text }",
 		"SetProps { node: NodeId(5), props: [Set(Text(\"row 48\"))] }",
@@ -443,15 +443,16 @@ fn a_row_that_the_host_lets_go_of_is_deleted_and_made_again_when_it_is_asked_for
 	asked_for(&mut app, &feed);
 
 	app.release_row(LIST, NodeId(2));
-	assert_eq!(asked_for(&mut app, &feed), ["1..3"]);
-	assert_eq!(batches(&mut app), [["Delete { node: NodeId(2) }"]]);
+	assert_eq!(asked_for(&mut app, &feed), NO_ROWS);
+	assert_eq!(batches(&mut app), NO_BATCHES);
 
 	app.list_range(LIST, 1, 0..3);
-	assert_eq!(asked_for(&mut app, &feed), ["0..3"]);
+	assert_eq!(asked_for(&mut app, &feed), ["0..1"]);
 	assert_eq!(batches(&mut app), [[
-		"Create { node: NodeId(2), kind: Text }",
-		"SetProps { node: NodeId(2), props: [Set(Text(\"row 0\"))] }",
-		"ListRows { node: NodeId(1), start: 0, rows: [NodeId(2)] }",
+		"Create { node: NodeId(5), kind: Text }",
+		"SetProps { node: NodeId(5), props: [Set(Text(\"row 0\"))] }",
+		"ListRows { node: NodeId(1), start: 0, rows: [NodeId(5)] }",
+		"Delete { node: NodeId(2) }",
 	]]);
 }
 
@@ -540,7 +541,7 @@ fn a_list_in_a_row_is_given_its_rows_by_the_view_that_shows_the_list_around_it()
 
 	app.list_range(NodeId(2), 1, 1..2);
 
-	assert_eq!(asked_for(&mut app, &feed), ["0..1"]);
+	assert_eq!(asked_for(&mut app, &feed), NO_ROWS);
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(3), kind: Text }",
 		"SetProps { node: NodeId(3), props: [Set(Text(\"cell\"))] }",
@@ -577,11 +578,13 @@ fn a_row_of_a_list_in_a_row_that_the_host_let_go_of_is_let_go_of_too() {
 	});
 
 	assert_eq!(asked_for(&mut app, &feed), NO_ROWS);
+	assert_eq!(batches(&mut app), NO_BATCHES);
+	app.flush_deferred_deletes();
 	assert_eq!(batches(&mut app), [[
 		"Delete { node: NodeId(2) }",
-		"Delete { node: NodeId(5) }",
 		"Delete { node: NodeId(3) }",
 		"Delete { node: NodeId(4) }",
+		"Delete { node: NodeId(5) }",
 	]]);
 }
 
@@ -727,7 +730,7 @@ fn a_host_that_attaches_later_is_given_the_rows_that_the_last_one_wanted() {
 	assert_eq!(asked_for(&mut app, &feed), NO_ROWS);
 
 	app.list_range(LIST, 1, 7..8);
-	assert_eq!(asked_for(&mut app, &feed), ["0..3", "7..8"]);
+	assert_eq!(asked_for(&mut app, &feed), ["7..8"]);
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(5), kind: Text }",
 		"SetProps { node: NodeId(5), props: [Set(Text(\"row 7\"))] }",
@@ -1042,8 +1045,8 @@ fn of_two_lists_that_track_one_handle_only_the_one_that_reveals_the_row_is_given
 	app.list_range(NodeId(12), 1, 0..12);
 	let asked = asked_for(&mut app);
 	assert!(
-		asked.iter().any(|rows| rows == "second 0..12"),
-		"the other list is given the rows its host asks for: {asked:?}"
+		asked.iter().any(|rows| rows == "second 10..12"),
+		"the other list is given the newly wanted rows its host asks for: {asked:?}"
 	);
 }
 
@@ -1074,16 +1077,16 @@ fn a_host_that_asks_for_rows_in_a_section_is_given_its_header_with_them_and_keep
 	app.list_range(LIST, 1, 61..63);
 	assert_eq!(
 		asked_for(&mut app, &feed),
-		["50..51", "60..63"],
-		"the header that the host holds is rendered once"
+		["62..63"],
+		"the header and rows that the host already holds are not re-rendered"
 	);
 	app.take_batches();
 
 	app.list_range(LIST, 1, 50..52);
 	assert_eq!(
 		asked_for(&mut app, &feed),
-		["50..52", "60..63"],
-		"a host that asks for rows from a header on is given no other header"
+		["51..52"],
+		"a host that asks for rows from a held header on is given only the missing rows"
 	);
 }
 
@@ -1160,4 +1163,274 @@ fn a_horizontal_list_with_sticky_headers_panics() {
 		feed.horizontal = true;
 		feed.sticky = vec![0];
 	});
+}
+
+#[test]
+fn scrolling_a_list_renders_only_entering_rows_without_rerendering_the_enclosing_view() {
+	struct ScrollFeed {
+		view_renders: usize,
+		asked_for: Vec<Range<usize>>,
+	}
+
+	impl Render for ScrollFeed {
+		fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+			self.view_renders += 1;
+			div().child(uniform_list(
+				"scroll-feed",
+				100,
+				cx.processor(|this, rows: Range<usize>, _, _| {
+					this.asked_for.push(rows.clone());
+					rows.map(|row| format!("row {row}")).collect::<Vec<_>>()
+				}),
+			))
+		}
+	}
+
+	let mut app = TestApp::new();
+	let feed = app.update(|cx| {
+		let feed = cx.new(|_| ScrollFeed {
+			view_renders: 0,
+			asked_for: Vec::new(),
+		});
+		let root = feed.clone();
+		cx.open_window(WindowOptions::default(), |_, _| root)
+			.expect("the app has no window yet");
+		feed
+	});
+	app.list_range(LIST, 1, 0..10);
+	app.take_batches();
+	app.update(|cx| feed.update(cx, |feed, _| feed.asked_for.clear()));
+
+	app.list_range(LIST, 1, 1..11);
+	app.release_row(LIST, NodeId(2));
+	app.list_range(LIST, 1, 2..11);
+
+	let (view_renders, asked) = app.update(|cx| {
+		let feed = feed.read(cx);
+		(feed.view_renders, feed.asked_for.clone())
+	});
+	assert_eq!(
+		view_renders, 1,
+		"scrolling does not re-render the enclosing view"
+	);
+	assert_eq!(
+		asked.len(),
+		1,
+		"shrinking and releasing do not render rows: {asked:?}"
+	);
+	assert_eq!(asked[0], 10..11);
+	let sent = batches(&mut app);
+	assert_eq!(
+		sent.len(),
+		1,
+		"RowReleased and shrinking ListRange emit no extra batches"
+	);
+	assert_eq!(sent[0], [
+		"Create { node: NodeId(12), kind: Text }",
+		"SetProps { node: NodeId(12), props: [Set(Text(\"row 10\"))] }",
+		"ListRows { node: NodeId(1), start: 10, rows: [NodeId(12)] }",
+	]);
+}
+
+#[test]
+fn delta_rendered_rows_keep_keyed_state_and_track_accessed_entities() {
+	struct RowData {
+		label: &'static str,
+	}
+
+	struct StatefulFeed {
+		data: Entity<RowData>,
+		states: Vec<(usize, Entity<u32>)>,
+	}
+
+	impl Render for StatefulFeed {
+		fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+			div().id("wrapper").child(uniform_list(
+				"stateful",
+				10,
+				cx.processor(|this, rows: Range<usize>, window, cx| {
+					rows.map(|row| {
+						let counter = window.use_keyed_state(("row-state", row), cx, |_, _| 0u32);
+						this.states.push((row, counter.clone()));
+						let count = *counter.read(cx);
+						let prefix = if row == 5 {
+							this.data.read(cx).label
+						} else {
+							"item"
+						};
+						format!("{prefix} {row}: {count}")
+					})
+					.collect::<Vec<_>>()
+				}),
+			))
+		}
+	}
+
+	let mut app = TestApp::new();
+	let (feed, data) = app.update(|cx| {
+		let data = cx.new(|_| RowData { label: "v1" });
+		let feed = cx.new(|_| StatefulFeed {
+			data: data.clone(),
+			states: Vec::new(),
+		});
+		let root = feed.clone();
+		cx.open_window(WindowOptions::default(), |_, _| root)
+			.expect("the app has no window yet");
+		(feed, data)
+	});
+	app.list_range(LIST, 1, 0..2);
+	app.list_range(LIST, 1, 5..6);
+	app.take_batches();
+
+	let state_0 = app.update(|cx| {
+		feed.read(cx)
+			.states
+			.iter()
+			.find(|(row, _)| *row == 0)
+			.expect("row 0 was rendered")
+			.1
+			.clone()
+	});
+	let state_5 = app.update(|cx| {
+		feed.read(cx)
+			.states
+			.iter()
+			.find(|(row, _)| *row == 5)
+			.expect("row 5 was delta-rendered")
+			.1
+			.clone()
+	});
+
+	app.update(|cx| {
+		state_5.update(cx, |count, cx| {
+			*count = 7;
+			cx.notify();
+		});
+	});
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(4), props: [Set(Text(\"v1 5: 7\"))] }",
+	]]);
+
+	// Row 0 kept its keyed state across row 5's delta render.
+	let state_0_after = app.update(|cx| {
+		feed.read(cx)
+			.states
+			.iter()
+			.rev()
+			.find(|(row, _)| *row == 0)
+			.expect("row 0 was reconciled")
+			.1
+			.clone()
+	});
+	assert_eq!(state_0.entity_id(), state_0_after.entity_id());
+
+	// Entity read only inside delta-rendered row 5 still invalidates the owner view.
+	app.update(|cx| {
+		data.update(cx, |data, cx| {
+			data.label = "v2";
+			cx.notify();
+		});
+	});
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(4), props: [Set(Text(\"v2 5: 7\"))] }",
+	]]);
+}
+
+#[test]
+fn delta_rendered_rows_route_clicks_and_mouse_up_outside_in_paint_order() {
+	use std::cell::RefCell;
+	use std::rc::Rc;
+
+	use gpui::android::PointerPhase;
+	use gpui::{InteractiveElement as _, StatefulInteractiveElement as _};
+
+	struct MouseFeed(Rc<RefCell<Vec<&'static str>>>);
+
+	impl Render for MouseFeed {
+		fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+			let log_rows = Rc::clone(&self.0);
+			let log_tail = Rc::clone(&self.0);
+			div()
+				.child(uniform_list("rows", 5, move |rows, _, _| {
+					let log_rows = Rc::clone(&log_rows);
+					rows.map(|row| {
+						let log_click = Rc::clone(&log_rows);
+						let log_out = Rc::clone(&log_rows);
+						div()
+							.id(("r", row))
+							.on_click(move |_, _, _| {
+								log_click.borrow_mut().push(if row == 0 {
+									"click-0"
+								} else {
+									"click-1"
+								});
+							})
+							.on_mouse_up_out(gpui::MouseButton::Left, move |_, _, _| {
+								log_out
+									.borrow_mut()
+									.push(if row == 0 { "out-0" } else { "out-1" });
+							})
+					})
+					.collect::<Vec<_>>()
+				}))
+				.child(
+					div().on_mouse_up_out(gpui::MouseButton::Left, move |_, _, _| {
+						log_tail.borrow_mut().push("out-tail");
+					}),
+				)
+		}
+	}
+
+	let log: Rc<RefCell<Vec<&'static str>>> = Rc::default();
+	let log_for_rows = Rc::clone(&log);
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		let root = cx.new(|_| MouseFeed(Rc::clone(&log_for_rows)));
+		cx.open_window(WindowOptions::default(), |_, _| root)
+			.expect("the app has no window yet");
+	});
+	app.list_range(LIST, 1, 0..1);
+	app.take_batches();
+
+	// Hold ack while delta-rendering row 1 so an event on the prior batch must not hit row 1.
+	app.hold_acknowledgements();
+	app.list_range(LIST, 1, 0..2);
+	app.pointer(None, PointerPhase::Up, 0., 0.);
+	assert_eq!(*log.borrow(), ["out-0", "out-tail"]);
+	log.borrow_mut().clear();
+
+	app.send(HostEvent::Applied {
+		attachment: AttachmentId(1),
+		seq: BatchSeq(3),
+	});
+	app.click(NodeId(4));
+	app.pointer(None, PointerPhase::Up, 0., 0.);
+	assert_eq!(*log.borrow(), ["click-1", "out-0", "out-1", "out-tail"]);
+}
+
+#[test]
+fn pending_row_deletes_flush_once_high_water_mark_is_reached() {
+	let mut app = TestApp::new();
+	let _feed = open(&mut app, 300, texts);
+	app.list_range(LIST, 1, 0..260);
+	app.list_range(LIST, 1, 260..260);
+	app.take_batches();
+
+	for id in 2..257u32 {
+		app.release_row(LIST, NodeId(id));
+	}
+	assert_eq!(
+		batches(&mut app),
+		NO_BATCHES,
+		"below high-water mark, deletes defer without stalling"
+	);
+
+	app.release_row(LIST, NodeId(257));
+	let flushed = batches(&mut app);
+	assert_eq!(
+		flushed.len(),
+		1,
+		"hitting the high-water mark flushes in one batch"
+	);
+	assert_eq!(flushed[0].len(), 256);
 }
