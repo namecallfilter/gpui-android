@@ -698,6 +698,19 @@ props! {
 	/// deleted in the same batch, takes that view, rather than having the factory make one, wherever
 	/// it is in the window. An empty one is none.
 	NativeViewKey = 635 => &'text str = "",
+	/// The space in dp between neighboring lanes of a list in more than one lane: between columns
+	/// in a vertical list, or between rows in a horizontal one. Each lane shares the remaining room
+	/// across the list evenly, and full-span rows and sticky headers span all lanes with no gap.
+	/// Only a list in more than one lane reads it.
+	ListLaneGap = 636 => f32 = 0.,
+	/// The padding in dp across a list before its first lane (at its left in a vertical list, or
+	/// its right in a right-to-left locale, and at its top in a horizontal list). Full-span rows
+	/// and sticky headers share this outer edge. Only a list reads it.
+	ListContentPaddingStart = 637 => f32 = 0.,
+	/// The padding in dp across a list after its last lane (at its right in a vertical list, or
+	/// its left in a right-to-left locale, and at its bottom in a horizontal list). Full-span rows
+	/// and sticky headers share this outer edge. Only a list reads it.
+	ListContentPaddingEnd = 638 => f32 = 0.,
 }
 
 pub(crate) const END: u16 = 0;

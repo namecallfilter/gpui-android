@@ -288,6 +288,33 @@ fn the_list_axis_lanes_staggered_refresh_paged_animated_and_reorderable_props_ha
 }
 
 #[test]
+fn the_list_lane_gap_and_content_padding_props_have_the_pinned_bytes() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(
+		NodeId(3),
+		[
+			Prop::ListLaneGap(10.),
+			Prop::ListContentPaddingStart(16.),
+			Prop::ListContentPaddingEnd(12.),
+		]
+		.map(PropChange::Set),
+	);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		0x7c, 2, 0, 0, 0x20, 0x41, // ListLaneGap = 10
+		0x7d, 2, 0, 0, 0x80, 0x41, // ListContentPaddingStart = 16
+		0x7e, 2, 0, 0, 0x40, 0x41, // ListContentPaddingEnd = 12
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(ListLaneGap(10.0)), \
+		 Set(ListContentPaddingStart(16.0)), Set(ListContentPaddingEnd(12.0))] }"
+	]);
+}
+
+#[test]
 fn the_list_refresh_offset_and_colors_have_the_pinned_bytes() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(

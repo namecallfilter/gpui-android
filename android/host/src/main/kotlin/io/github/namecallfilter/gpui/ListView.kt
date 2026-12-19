@@ -38,15 +38,18 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	private var needsRowsLayout = true
 	private var layingOutRows = false
+	private var suppressingRequestLayout = false
 
 	init {
 		clipChildren = false
+		clipToPadding = false
 		focusable = FOCUSABLE
 	}
 
 	@Suppress("SENSELESS_COMPARISON")
 	override fun requestLayout() {
 		if (host != null && host.ignoringVisualRequestLayout) return
+		if (suppressingRequestLayout) return
 		if (!layingOutRows) needsRowsLayout = true
 		if (host != null && !layingOutRows) {
 			host.requestListLayout(this) { super.requestLayout() }
@@ -110,6 +113,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		private set
 
 	private var lanes = 1
+	private var laneGapPx = 0
+	private var contentPaddingStartPx = 0
+	private var contentPaddingEndPx = 0
 	private var staggered = false
 
 	val refresh = ListRefresh(this) { host.pulledToRefresh(node) }
@@ -139,6 +145,44 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	}
 
 	private val moved = ArrayList<View>()
+
+	private val laneDecoration = object : ItemDecoration() {
+		override fun getItemOffsets(outRect: Rect, view: View, parent: RecyclerView, state: State) {
+			if (laneGapPx <= 0 || lanes <= 1 || view === pinned) {
+				outRect.setEmpty()
+				return
+			}
+			val parentAcross = if (horizontal) rowLayout.height else rowLayout.width
+			val contentAcross = max(parentAcross - contentPaddingStartPx - contentPaddingEndPx, 0)
+			when (val params = view.layoutParams) {
+				is GridLayoutManager.LayoutParams -> {
+					val spanIndex = params.spanIndex
+					if (params.spanSize >= lanes || spanIndex < 0) {
+						outRect.setEmpty()
+						return
+					}
+					val physicalLane = if (!horizontal && host.rtl) lanes - 1 - spanIndex else spanIndex
+					val offsets = gridLaneOffsets(contentAcross, lanes, laneGapPx, physicalLane)
+					if (horizontal) outRect.set(0, offsets.start, 0, offsets.end) else outRect.set(offsets.start, 0, offsets.end, 0)
+				}
+				is StaggeredGridLayoutManager.LayoutParams -> {
+					val spanIndex = params.spanIndex
+					if (params.isFullSpan || spanIndex < 0) {
+						outRect.setEmpty()
+						return
+					}
+					val logicalLane = if (!horizontal && host.rtl) lanes - 1 - spanIndex else spanIndex
+					val offsets = staggeredLaneOffsets(contentAcross, lanes, laneGapPx, logicalLane)
+					when {
+						horizontal -> outRect.set(0, offsets.start, 0, offsets.end)
+						host.rtl -> outRect.set(offsets.end, 0, offsets.start, 0)
+						else -> outRect.set(offsets.start, 0, offsets.end, 0)
+					}
+				}
+				else -> outRect.setEmpty()
+			}
+		}
+	}
 
 	private val line = object : LinearLayoutManager(context) {
 		override fun onLayoutChildren(recycler: Recycler, state: State) = layOut(this, recycler) {
@@ -223,17 +267,13 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 		override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Slot {
 			val view = RowView(context, this@ListView, host)
-			view.layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
+			view.layoutParams = slotLayoutParams()
 			return Slot(view)
 		}
 
 		override fun onBindViewHolder(slot: Slot, position: Int) {
 			val view = slot.itemView as RowView
-			if (rowLayout === masonry) {
-				val params = view.layoutParams as? StaggeredGridLayoutManager.LayoutParams
-					?: StaggeredGridLayoutManager.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).also { view.layoutParams = it }
-				params.isFullSpan = spansLanes(position)
-			}
+			syncSlotLayoutParams(view, position)
 			val row = rows[position]
 			if (view.getChildAt(0) === row) {
 				if (row == null) view.invalidateLayout()
@@ -274,6 +314,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		grid.isItemPrefetchEnabled = true
 		masonry.isItemPrefetchEnabled = true
 		estimateRowHeight(Wire.Defaults.ROW_HEIGHT_ESTIMATE)
+		addItemDecoration(laneDecoration)
 		edgeEffectFactory = edges
 		grid.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
 			override fun getSpanSize(position: Int) = if (spansLanes(position)) grid.spanCount else 1
@@ -299,9 +340,43 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		if (horizontal == next) return
 		horizontal = next
 		arrange()
+		for (index in 0 until childCount) {
+			val child = getChildAt(index)
+			child.layoutParams?.let {
+				it.width = slotWidth
+				it.height = slotHeight
+			}
+		}
+		applyPadding()
+		if (laneGapPx > 0 && lanes > 1) invalidateItemDecorations()
 		invalidateAllRows()
 		edgeEffectFactory = edges
 		requestLayout()
+	}
+
+	// Fill the cross axis with MATCH_PARENT so LayoutManagers pass an EXACTLY spec and re-measure
+	// when a slot moves to a wider lane (WRAP_CONTENT yields AT_MOST, which skips widening re-measures).
+	private val slotWidth get() = if (horizontal) LayoutParams.WRAP_CONTENT else LayoutParams.MATCH_PARENT
+
+	private val slotHeight get() = if (horizontal) LayoutParams.MATCH_PARENT else LayoutParams.WRAP_CONTENT
+
+	private fun slotLayoutParams(): LayoutParams = if (rowLayout === masonry) {
+		StaggeredGridLayoutManager.LayoutParams(slotWidth, slotHeight)
+	} else {
+		LayoutParams(slotWidth, slotHeight)
+	}
+
+	private fun syncSlotLayoutParams(view: RowView, position: Int) {
+		val params = if (rowLayout === masonry) {
+			(view.layoutParams as? StaggeredGridLayoutManager.LayoutParams
+				?: StaggeredGridLayoutManager.LayoutParams(slotWidth, slotHeight).also { view.layoutParams = it }).also {
+				it.isFullSpan = spansLanes(position)
+			}
+		} else {
+			view.layoutParams ?: LayoutParams(slotWidth, slotHeight).also { view.layoutParams = it }
+		}
+		params.width = slotWidth
+		params.height = slotHeight
 	}
 
 	fun refreshable(refreshable: Boolean) {
@@ -315,14 +390,59 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		if (this.lanes == lanes) return
 		this.lanes = lanes
 		arrange()
+		if (laneGapPx > 0) invalidateItemDecorations()
 		invalidateAllRows()
 		requestLayout()
+	}
+
+	fun laneGap(dp: Float) {
+		val next = max((dp * resources.displayMetrics.density).roundToInt(), 0)
+		if (laneGapPx == next) return
+		laneGapPx = next
+		invalidateItemDecorations()
+		invalidateAllRows()
+		requestLayout()
+	}
+
+	fun contentPaddingStart(dp: Float) {
+		val next = max((dp * resources.displayMetrics.density).roundToInt(), 0)
+		if (contentPaddingStartPx == next) return
+		contentPaddingStartPx = next
+		applyCrossAxisPadding()
+	}
+
+	fun contentPaddingEnd(dp: Float) {
+		val next = max((dp * resources.displayMetrics.density).roundToInt(), 0)
+		if (contentPaddingEndPx == next) return
+		contentPaddingEndPx = next
+		applyCrossAxisPadding()
+	}
+
+	private fun applyCrossAxisPadding() {
+		applyPadding()
+		if (laneGapPx > 0 && lanes > 1) invalidateItemDecorations()
+		invalidateAllRows()
+		requestLayout()
+	}
+
+	private fun applyPadding() {
+		if (horizontal) {
+			setPadding(0, contentPaddingStartPx, 0, contentPaddingEndPx)
+		} else {
+			setPadding(
+				if (host.rtl) contentPaddingEndPx else contentPaddingStartPx,
+				0,
+				if (host.rtl) contentPaddingStartPx else contentPaddingEndPx,
+				0,
+			)
+		}
 	}
 
 	fun stagger(staggered: Boolean) {
 		if (this.staggered == staggered) return
 		this.staggered = staggered
 		arrange()
+		if (laneGapPx > 0 && lanes > 1) invalidateItemDecorations()
 		invalidateAllRows()
 		requestLayout()
 	}
@@ -331,6 +451,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		if (this.headers.contentEquals(headers)) return
 		this.headers = headers
 		releaseUnwanted()
+		if (laneGapPx > 0 && lanes > 1) invalidateItemDecorations()
 		invalidateAllRows()
 		requestLayout()
 	}
@@ -339,6 +460,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		if (fullSpans.contentEquals(rows)) return
 		fullSpans = rows
 		masonry.invalidateSpanAssignments()
+		if (laneGapPx > 0 && lanes > 1) invalidateItemDecorations()
 		invalidateAllRows()
 		requestLayout()
 	}
@@ -447,7 +569,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		if (!shown) releaseUnwanted()
 		if (laidOut || !shown) {
 			manager.measureChildWithMargins(slot, 0, 0)
-			manager.layoutDecoratedWithMargins(slot, 0, 0, slot.measuredWidth, slot.measuredHeight)
+			manager.layoutDecoratedWithMargins(slot, paddingLeft, 0, paddingLeft + slot.measuredWidth, slot.measuredHeight)
 		}
 		val next = headers.getOrNull(headers.binarySearch(header) + 1)?.let { slotOf(manager, it) }
 		slot.translationY = if (next == null) 0f else min(startOf(next) - slot.measuredHeight, 0).toFloat()
@@ -547,6 +669,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		}
 		rows = kept
 		needsRowsLayout = true
+		if (laneGapPx > 0 && lanes > 1) invalidateItemDecorations()
 		slots.notifyItemRangeRemoved(start, removed)
 		slots.notifyItemRangeInserted(start, inserted)
 	}
@@ -575,6 +698,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		for (index in 0 until rows.size()) after.put(movedRow(rows.keyAt(index), from, to), rows.valueAt(index))
 		rows = after
 		needsRowsLayout = true
+		if (laneGapPx > 0 && lanes > 1) invalidateItemDecorations()
 		slots.notifyItemMoved(from, to)
 	}
 
@@ -723,7 +847,14 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private fun lengthOf(row: Int): Int {
 		pageLength?.let { return it }
 		val node = rows[row] as NodeView? ?: return blankLength()
-		return host.layoutRow(node.node, (if (horizontal) height else width) / if (spansLanes(row)) 1 else lanes)
+		val parentAcross = if (horizontal) rowLayout.height else rowLayout.width
+		val contentAcross = max(parentAcross - contentPaddingStartPx - contentPaddingEndPx, 0)
+		val across = if (spansLanes(row) || lanes <= 1) {
+			contentAcross
+		} else {
+			max((contentAcross - (lanes - 1) * laneGapPx) / lanes, 0)
+		}
+		return host.layoutRow(node.node, across)
 	}
 
 	private fun scrollRowTo(row: Int, offset: Int) {
@@ -824,6 +955,16 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		needsRowsLayout = false
 		layingOutRows = true
 		try {
+			// StaggeredGridLayoutManager can reassign attached/cached tiles to different lanes
+			// without rebinding (on giveRow, row resize, or checkForGaps), so refresh insets before layout.
+			if (laneGapPx > 0 && lanes > 1 && (sizeChanged || rowLayout === masonry)) {
+				suppressingRequestLayout = true
+				try {
+					invalidateItemDecorations()
+				} finally {
+					suppressingRequestLayout = false
+				}
+			}
 			forceLayout()
 			measure(
 				MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
@@ -1156,4 +1297,46 @@ internal class RowView(context: Context, private val list: ListView, private val
 	private companion object {
 		const val NO_NODE = -1
 	}
+}
+
+internal data class LaneOffsets(val start: Int, val end: Int)
+
+// Matches AndroidX GridLayoutManager.calculateItemBorders(totalSpace, spanCount) without allocating.
+internal fun gridBorderAt(totalSpace: Int, lanes: Int, index: Int): Int {
+	if (index <= 0) return 0
+	if (index >= lanes) return totalSpace
+	val base = totalSpace / lanes
+	val remainder = totalSpace % lanes
+	var consumed = 0
+	var additional = 0
+	for (i in 1..index) {
+		var size = base
+		additional += remainder
+		if (additional > 0 && lanes - additional < remainder) {
+			size += 1
+			additional -= lanes
+		}
+		consumed += size
+	}
+	return consumed
+}
+
+internal fun gridLaneOffsets(contentAcross: Int, lanes: Int, gap: Int, physicalLane: Int): LaneOffsets {
+	if (lanes <= 1 || gap <= 0 || contentAcross <= 0 || physicalLane !in 0 until lanes) return LaneOffsets(0, 0)
+	val effectiveGap = min(gap, contentAcross / (lanes - 1))
+	val totalTiles = contentAcross - effectiveGap * (lanes - 1)
+	val cellStart = gridBorderAt(contentAcross, lanes, physicalLane)
+	val cellEnd = gridBorderAt(contentAcross, lanes, physicalLane + 1)
+	val laneStart = gridBorderAt(totalTiles, lanes, physicalLane) + physicalLane * effectiveGap
+	val laneEnd = gridBorderAt(totalTiles, lanes, physicalLane + 1) + physicalLane * effectiveGap
+	return LaneOffsets(laneStart - cellStart, cellEnd - laneEnd)
+}
+
+internal fun staggeredLaneOffsets(contentAcross: Int, lanes: Int, gap: Int, lane: Int): LaneOffsets {
+	if (lanes <= 1 || gap <= 0 || contentAcross <= 0 || lane !in 0 until lanes) return LaneOffsets(0, 0)
+	val cell = contentAcross / lanes
+	val effectiveGap = min(gap, (lanes * cell) / (lanes - 1))
+	val start = lane * effectiveGap / lanes
+	val end = effectiveGap - (lane + 1) * effectiveGap / lanes
+	return LaneOffsets(start, end)
 }

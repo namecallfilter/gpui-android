@@ -3604,6 +3604,18 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			(view as? ListView)?.lanes(value)
 		}
 
+		override fun listLaneGap(value: Float) {
+			(view as? ListView)?.laneGap(value)
+		}
+
+		override fun listContentPaddingStart(value: Float) {
+			(view as? ListView)?.contentPaddingStart(value)
+		}
+
+		override fun listContentPaddingEnd(value: Float) {
+			(view as? ListView)?.contentPaddingEnd(value)
+		}
+
 		override fun listStaggered(value: Boolean) {
 			(view as? ListView)?.stagger(value)
 		}

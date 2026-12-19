@@ -18,6 +18,9 @@ const CARD: f32 = 120.;
 const CARD_GAP: f32 = 8.;
 const STRIP: f32 = 96.;
 const TILE_MARGIN: f32 = 4.;
+const LANE_GAP: f32 = 10.;
+const PADDING_START: f32 = 16.;
+const PADDING_END: f32 = 12.;
 
 /// The item of each grid that takes a line of its lanes to itself.
 pub const BANNER: usize = 100;
@@ -63,12 +66,16 @@ impl Render for Lanes {
 			.child(
 				uniform_list("tiles", TILES, tiles)
 					.lanes(LANES)
+					.lane_gap(px(LANE_GAP))
+					.content_padding_across(px(PADDING_START), px(PADDING_END))
 					.full_span_items([BANNER])
 					.flex_grow_1(),
 			)
 			.child(
 				uniform_list("notes", TILES, notes)
 					.lanes(LANES)
+					.lane_gap(px(LANE_GAP))
+					.content_padding_across(px(PADDING_START), px(PADDING_END))
 					.staggered()
 					.full_span_items([BANNER])
 					.flex_grow_1(),
@@ -89,7 +96,7 @@ fn card(index: usize) -> Div {
 fn tile(name: &str, index: usize) -> Div {
 	div()
 		.h(px(tile_height(index)))
-		.m(px(TILE_MARGIN))
+		.my(px(TILE_MARGIN))
 		.p(px(8.))
 		.bg(rgb(0x3b_3d44))
 		.child(format!("{name} {index}"))

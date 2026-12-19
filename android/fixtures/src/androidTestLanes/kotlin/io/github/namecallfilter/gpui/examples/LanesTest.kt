@@ -22,6 +22,12 @@ private const val STRIP = 96f
 
 private const val TILE_MARGIN = 4f
 
+private const val LANE_GAP = 10f
+
+private const val PADDING_START = 16f
+
+private const val PADDING_END = 12f
+
 private val TILE_HEIGHTS = floatArrayOf(40f, 60f, 80f, 100f)
 
 private const val LANES = 3
@@ -79,6 +85,12 @@ class LanesTest {
 			stacked(scenario, moved, width, fromLeft = true)
 			val views = onActivity(scenario) { masonry(it).childCount }
 			assertTrue("the staggered grid has $views views for its thousand notes", views < 40)
+
+			repeat(4) {
+				scenario.onActivity { masonry(it).scrollBy(0, -masonry(it).height) }
+				stacked(scenario, shown(scenario, ::masonry), width, fromLeft = true)
+			}
+			staggered(scenario, atStart(scenario, ::masonry), width, fromLeft = true)
 		}
 	}
 
@@ -86,18 +98,27 @@ class LanesTest {
 	fun theBannerTakesALineOfTheGridToItselfAndTheTilesAfterItFillTheLanesFromTheFirst() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val width = onActivity(scenario) { grid(it).width }
+			val padStart = dp(scenario, PADDING_START)
+			val padEnd = dp(scenario, PADDING_END)
+			val gap = dp(scenario, LANE_GAP)
 			// The second time, the grid shows the tiles in slots that it showed others in on the way.
 			repeat(2) {
 				atStart(scenario, ::grid)
 				val slots = toBanner(scenario, ::grid)
 				val banner = slots.single { it.index == BANNER }
 				assertEquals("Tile $BANNER", banner.label)
-				assertEquals("the banner spans the grid", 0 to width, banner.left to banner.right)
+				assertEquals("the banner aligns to outer content padding", padStart to width - padEnd, banner.left to banner.right)
 				assertEquals("the banner is under the line before it", slots.single { it.index == BANNER - 1 }.bottom, banner.top)
-				for (slot in slots.filter { it.index in BANNER + 1..BANNER + LANES }) {
-					assertNear("where tile ${slot.index} starts", width * laneOf(slot.index) / LANES, slot.left)
+				val after = slots.filter { it.index in BANNER + 1..BANNER + LANES }.sortedBy { laneOf(it.index) }
+				assertEquals("all lanes appear after the banner", LANES, after.size)
+				assertEquals("first lane aligns with banner start", banner.left, after.first().left)
+				assertEquals("last lane aligns with banner end", banner.right, after.last().right)
+				for (slot in after) {
 					assertEquals("tile ${slot.index} is in the line under the banner", banner.bottom, slot.top)
 				}
+				after.zipWithNext { left, right -> assertEquals("consistent gutter after banner", gap, right.left - left.right) }
+				val widths = after.map { it.right - it.left }
+				assertTrue("equal tile widths after banner: $widths", widths.max() - widths.min() <= 1)
 			}
 		}
 	}
@@ -106,17 +127,50 @@ class LanesTest {
 	fun theBannerTakesALineOfTheStaggeredGridToItselfAfterItsLongestLaneAndTheLanesStartInLineAfterIt() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val width = onActivity(scenario) { masonry(it).width }
+			val padStart = dp(scenario, PADDING_START)
+			val padEnd = dp(scenario, PADDING_END)
+			val gap = dp(scenario, LANE_GAP)
 			repeat(2) {
 				atStart(scenario, ::masonry)
 				val slots = toBanner(scenario, ::masonry)
 				val banner = slots.single { it.index == BANNER }
 				assertEquals("Note $BANNER", banner.label)
-				assertEquals("the banner spans the staggered grid", 0 to width, banner.left to banner.right)
+				assertEquals("the banner aligns to outer content padding", padStart to width - padEnd, banner.left to banner.right)
 				assertEquals("the banner comes after the longest lane", slots.filter { it.index < BANNER }.maxOf { it.bottom }, banner.top)
-				val after = slots.filter { it.index in BANNER + 1..BANNER + LANES }
+				val after = slots.filter { it.index in BANNER + 1..BANNER + LANES }.sortedBy { it.left }
 				assertEquals("the lanes start in line after the banner", List(LANES) { banner.bottom }, after.map { it.top })
-				for ((lane, start) in after.map { it.left }.sorted().withIndex()) assertNear("where lane $lane starts", width * lane / LANES, start)
+				assertEquals("first lane aligns with banner start", banner.left, after.first().left)
+				assertNear("last lane aligns with banner end", banner.right, after.last().right)
+				after.zipWithNext { left, right -> assertEquals("consistent staggered gutter after banner", gap, right.left - left.right) }
+				val widths = after.map { it.right - it.left }
+				assertTrue("equal staggered widths after banner: $widths", widths.max() - widths.min() <= 1)
 			}
+		}
+	}
+
+	@Test
+	fun theGridsMirrorLaneGapAndAsymmetricContentPaddingInRightToLeft() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			atStart(scenario, ::grid)
+			onActivity(scenario) { it.findViewById<View>(android.R.id.content).layoutDirection = View.LAYOUT_DIRECTION_RTL }
+			await("the lists re-attach in RTL") {
+				onActivity(scenario) {
+					given(it) && grid(it).layoutDirection == View.LAYOUT_DIRECTION_RTL && masonry(it).layoutDirection == View.LAYOUT_DIRECTION_RTL
+				}
+			}
+			val gridWidth = onActivity(scenario) { grid(it).width }
+			val masonryWidth = onActivity(scenario) { masonry(it).width }
+			val padStart = dp(scenario, PADDING_START)
+			val padEnd = dp(scenario, PADDING_END)
+			lines(scenario, atStart(scenario, ::grid), gridWidth, fromLeft = false)
+			staggered(scenario, atStart(scenario, ::masonry), masonryWidth, fromLeft = false)
+
+			val bannerSlots = toBanner(scenario, ::grid)
+			val banner = bannerSlots.single { it.index == BANNER }
+			assertEquals("RTL banner mirrors start and end outer padding", padEnd to gridWidth - padStart, banner.left to banner.right)
+			val after = bannerSlots.filter { it.index in BANNER + 1..BANNER + LANES }.sortedBy { laneOf(it.index) }
+			assertEquals("RTL lane 0 aligns with banner right edge", banner.right, after.first().right)
+			assertEquals("RTL last lane aligns with banner left edge", banner.left, after.last().left)
 		}
 	}
 
@@ -224,18 +278,30 @@ class LanesTest {
 
 	private fun lines(scenario: ActivityScenario<GpuiActivity>, slots: List<Slot>, width: Int, fromLeft: Boolean) {
 		val margin = dp(scenario, TILE_MARGIN)
+		val padStart = dp(scenario, PADDING_START)
+		val padEnd = dp(scenario, PADDING_END)
+		val gap = dp(scenario, LANE_GAP)
+		val expectedWidth = (width - padStart - padEnd - (LANES - 1) * gap) / LANES
 		assertEquals((slots.first().index..slots.last().index).toList(), slots.map { it.index })
 		val lines = slots.groupBy { it.index - laneOf(it.index) }.values.filter { it.size == LANES }
 		assertTrue("the grid shows ${lines.size} whole lines", lines.size >= 2)
 		for (line in lines) {
-			val tallest = line.maxOf { TILE_HEIGHTS[it.index % TILE_HEIGHTS.size] }
-			for (slot in line) {
-				val lane = laneOf(slot.index)
-				val start = if (fromLeft) slot.left else width - slot.right
+			val ordered = line.sortedBy { laneOf(it.index) }
+			val tallest = ordered.maxOf { TILE_HEIGHTS[it.index % TILE_HEIGHTS.size] }
+			val firstStart = if (fromLeft) ordered.first().left else width - ordered.first().right
+			val lastEnd = if (fromLeft) ordered.last().right else width - ordered.last().left
+			assertEquals("first lane respects start padding", padStart, firstStart)
+			assertEquals("last lane respects end padding", width - padEnd, lastEnd)
+			ordered.zipWithNext { before, after ->
+				val gutter = if (fromLeft) after.left - before.right else before.left - after.right
+				assertEquals("consistent gutter between lanes", gap, gutter)
+			}
+			val widths = ordered.map { it.right - it.left }
+			assertTrue("equal tile widths across lanes: $widths", widths.max() - widths.min() <= 1)
+			for (slot in ordered) {
 				assertEquals("Tile ${slot.index}", slot.label)
-				assertNear("where tile ${slot.index} starts in lane $lane", width * lane / LANES, start)
-				assertNear("the width of tile ${slot.index}'s lane", width / LANES, slot.right - slot.left)
-				assertEquals("tile ${slot.index} is in line with the first of its line", line[0].top, slot.top)
+				assertNear("the width of tile ${slot.index}'s lane", expectedWidth, slot.right - slot.left)
+				assertEquals("tile ${slot.index} is in line with the first of its line", ordered[0].top, slot.top)
 				assertNear("the height of tile ${slot.index}'s line", dp(scenario, tallest + 2 * TILE_MARGIN), slot.bottom - slot.top)
 				assertNear("the top of tile ${slot.index} in its slot", margin, slot.itemTop)
 				assertNear("the height of tile ${slot.index}", dp(scenario, TILE_HEIGHTS[slot.index % TILE_HEIGHTS.size]), slot.itemHeight)
@@ -249,14 +315,19 @@ class LanesTest {
 
 	private fun staggered(scenario: ActivityScenario<GpuiActivity>, slots: List<Slot>, width: Int, fromLeft: Boolean) {
 		stacked(scenario, slots, width, fromLeft)
-		val lane = width / LANES
+		val padStart = dp(scenario, PADDING_START)
+		val padEnd = dp(scenario, PADDING_END)
+		val gap = dp(scenario, LANE_GAP)
+		val contentWidth = width - padStart - padEnd
+		val cell = contentWidth / LANES
 		val ends = IntArray(LANES)
 		val first = slots.withIndex().takeWhile { (index, slot) -> slot.index == index }.map { it.value }
 		assertTrue("the staggered grid shows ${first.size} notes from its first", first.size >= 2 * LANES)
 		for (slot in first) {
 			val nearest = ends.indices.minBy { ends[it] }
 			val start = if (fromLeft) slot.left else width - slot.right
-			assertNear("where note ${slot.index} starts in lane $nearest", nearest * lane, start)
+			val expectedStart = padStart + nearest * cell + nearest * gap / LANES
+			assertEquals("where note ${slot.index} starts in lane $nearest", expectedStart, start)
 			assertEquals("the top of note ${slot.index}", ends[nearest], slot.top)
 			ends[nearest] = slot.bottom
 		}
@@ -264,18 +335,33 @@ class LanesTest {
 
 	private fun stacked(scenario: ActivityScenario<GpuiActivity>, slots: List<Slot>, width: Int, fromLeft: Boolean) {
 		val margin = dp(scenario, TILE_MARGIN)
-		val lane = width / LANES
+		val padStart = dp(scenario, PADDING_START)
+		val padEnd = dp(scenario, PADDING_END)
+		val gap = dp(scenario, LANE_GAP)
+		val contentWidth = width - padStart - padEnd
+		val cell = contentWidth / LANES
+		val expectedWidth = (contentWidth - (LANES - 1) * gap) / LANES
+		val laneStarts = IntArray(LANES) { lane -> padStart + lane * cell + lane * gap / LANES }
 		for (slot in slots) {
 			val height = TILE_HEIGHTS[slot.index % TILE_HEIGHTS.size]
 			val start = if (fromLeft) slot.left else width - slot.right
 			assertEquals("Note ${slot.index}", slot.label)
-			assertNear("where note ${slot.index} starts in its lane", (start + lane / 2) / lane * lane, start)
-			assertNear("the width of note ${slot.index}'s lane", lane, slot.right - slot.left)
+			assertTrue("note ${slot.index} starts at a lane start ($start not in ${laneStarts.toList()})", start in laneStarts)
+			assertNear("the width of note ${slot.index}'s lane", expectedWidth, slot.right - slot.left)
 			assertNear("the height of note ${slot.index}'s slot", dp(scenario, height + 2 * TILE_MARGIN), slot.bottom - slot.top)
 			assertNear("the top of note ${slot.index} in its slot", margin, slot.itemTop)
 			assertNear("the height of note ${slot.index}", dp(scenario, height), slot.itemHeight)
 		}
-		for (inLane in slots.groupBy { it.left }.values) {
+		val byLane = slots.groupBy { if (fromLeft) it.left else width - it.right }
+		assertEquals("all lanes have notes", LANES, byLane.size)
+		val orderedLanes = byLane.values.map { it.first() }.sortedBy { if (fromLeft) it.left else width - it.right }
+		orderedLanes.zipWithNext { before, after ->
+			val gutter = if (fromLeft) after.left - before.right else before.left - after.right
+			assertEquals("consistent staggered gutter between lanes", gap, gutter)
+		}
+		val widths = orderedLanes.map { it.right - it.left }
+		assertTrue("equal staggered lane widths: $widths", widths.max() - widths.min() <= 1)
+		for (inLane in byLane.values) {
 			inLane.zipWithNext { above, below ->
 				assertEquals("note ${below.index} follows note ${above.index} in its lane", above.bottom, below.top)
 			}

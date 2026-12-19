@@ -531,6 +531,9 @@ pub(crate) fn classify(id: PropId) -> StreamProp {
 		| PropId::ListAlignment
 		| PropId::RowHeightEstimate
 		| PropId::ListLanes
+		| PropId::ListLaneGap
+		| PropId::ListContentPaddingStart
+		| PropId::ListContentPaddingEnd
 		| PropId::ListStaggered
 		| PropId::ListRefreshable
 		| PropId::ListRefreshing
@@ -750,6 +753,9 @@ macro_rules! non_layout_props {
 			| Prop::ListAlignment(_)
 			| Prop::RowHeightEstimate(_)
 			| Prop::ListLanes(_)
+			| Prop::ListLaneGap(_)
+			| Prop::ListContentPaddingStart(_)
+			| Prop::ListContentPaddingEnd(_)
 			| Prop::ListStaggered(_)
 			| Prop::ListRefreshable(_)
 			| Prop::ListRefreshing(_)
