@@ -34,6 +34,23 @@ fn each_part_clicked_is_named_after_those_before_it() {
 	assert!(shows(&mut app, "Mention, Terms"));
 }
 
+#[test]
+fn a_long_press_on_the_mention_is_named_and_a_tap_on_the_posts_after_the_badge_is_too() {
+	let mut app = TestApp::new();
+	app.update(fixture_paragraphs::open)
+		.expect("the app has no window yet");
+	let opened = app.take_batches();
+	let shared = node(&opened[0], |prop| {
+		*prop == Prop::Text("@bo shared :new: posts")
+	})
+	.expect("the page shows it");
+
+	app.long_press_text(shared, 0);
+	assert!(shows(&mut app, "Bo held"));
+	app.click_text(shared, 2);
+	assert!(shows(&mut app, "Bo held, Posts"));
+}
+
 fn parent(bytes: &[u8], child: NodeId) -> Option<NodeId> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	batch.ops().find_map(|op| match op {

@@ -176,6 +176,14 @@ impl Engine {
 			} => self.on_views(attachment, seq, |app, window, shown| {
 				app.text_click(window, node, index(range), shown);
 			}),
+			HostEvent::TextLongPress {
+				attachment,
+				seq,
+				node,
+				range,
+			} => self.on_views(attachment, seq, |app, window, shown| {
+				app.text_long_press(window, node, index(range), shown);
+			}),
 			HostEvent::ListRefresh {
 				attachment,
 				seq,

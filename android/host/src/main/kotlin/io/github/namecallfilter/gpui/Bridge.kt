@@ -87,6 +87,9 @@ internal object Bridge {
 	external fun nativeTextClick(attachment: Int, seq: Int, node: Int, range: Int)
 
 	@JvmStatic
+	external fun nativeTextLongPress(attachment: Int, seq: Int, node: Int, range: Int)
+
+	@JvmStatic
 	external fun nativeListRefresh(attachment: Int, seq: Int, node: Int)
 
 	@JvmStatic

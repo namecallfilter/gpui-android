@@ -304,16 +304,63 @@ impl Element for StyledText {
 #[derive(Debug)]
 pub struct InteractiveText {
 	element_id: ElementId,
-	text: StyledText,
-	clicks: Option<TextClicks>,
+	pub(crate) text: StyledText,
+	pub(crate) presses: TextPresses,
 }
 
-/// The ranges of bytes of an [`InteractiveText`] that a tap clicks, and the listener that is
-/// given the index of the one clicked among them.
+/// The ranges of an [`InteractiveText`] that taps and long presses press.
+#[derive(Debug, Default)]
+pub(crate) struct TextPresses {
+	pub(crate) clicks: Option<PressedRanges>,
+	/// Those that
+	/// [`InteractiveTextExt::on_long_press`](crate::android::InteractiveTextExt::on_long_press)
+	/// gives.
+	pub(crate) long_presses: Option<PressedRanges>,
+}
+
+impl TextPresses {
+	pub(crate) fn clickable(&self) -> &[Range<usize>] {
+		self.clicks.as_ref().map_or(&[], |clicks| &clicks.ranges)
+	}
+
+	pub(crate) fn long_pressable(&self) -> &[Range<usize>] {
+		self.long_presses
+			.as_ref()
+			.map_or(&[], |long_presses| &long_presses.ranges)
+	}
+}
+
+/// The ranges of bytes of an [`InteractiveText`] that a gesture presses, and the listener that is
+/// given the index of the one pressed among them.
 #[derive(Debug)]
-pub(crate) struct TextClicks {
+pub(crate) struct PressedRanges {
 	pub(crate) ranges: Vec<Range<usize>>,
 	pub(crate) listener: ElementListener<usize>,
+}
+
+impl PressedRanges {
+	/// The `ranges` of `text` that `listener` is told the presses of, which a panic calls
+	/// `pressable` ranges.
+	///
+	/// # Panics
+	///
+	/// Panics if a range starts after it ends, ends past the text, or starts or ends between the
+	/// bytes of a character.
+	pub(crate) fn new(
+		text: &StyledText, ranges: Vec<Range<usize>>,
+		listener: impl Fn(usize, &mut Window, &mut App) + 'static, pressable: &str,
+	) -> Self {
+		for range in &ranges {
+			assert!(
+				text.text.get(range.clone()).is_some(),
+				"invalid {pressable} range {range:?}"
+			);
+		}
+		Self {
+			ranges,
+			listener: ElementListener::new(move |&index, window, cx| listener(index, window, cx)),
+		}
+	}
 }
 
 impl InteractiveText {
@@ -322,7 +369,7 @@ impl InteractiveText {
 		Self {
 			element_id: id.into(),
 			text,
-			clicks: None,
+			presses: TextPresses::default(),
 		}
 	}
 
@@ -340,16 +387,12 @@ impl InteractiveText {
 		mut self, ranges: Vec<Range<usize>>,
 		listener: impl Fn(usize, &mut Window, &mut App) + 'static,
 	) -> Self {
-		for range in &ranges {
-			assert!(
-				self.text.text.get(range.clone()).is_some(),
-				"invalid clickable range {range:?}"
-			);
-		}
-		self.clicks = Some(TextClicks {
+		self.presses.clicks = Some(PressedRanges::new(
+			&self.text,
 			ranges,
-			listener: ElementListener::new(move |&index, window, cx| listener(index, window, cx)),
-		});
+			listener,
+			"clickable",
+		));
 		self
 	}
 
@@ -357,8 +400,8 @@ impl InteractiveText {
 		&self.element_id
 	}
 
-	pub(crate) fn into_parts(self) -> (ElementId, StyledText, Option<TextClicks>) {
-		(self.element_id, self.text, self.clicks)
+	pub(crate) fn into_parts(self) -> (ElementId, StyledText, TextPresses) {
+		(self.element_id, self.text, self.presses)
 	}
 }
 

@@ -9,6 +9,7 @@ use crate::android::{
 	NodeBinding, NodeDrag, NodePinch, TextInput, TextPaint, Timing, wire_shadows,
 };
 use crate::color::BackgroundTag;
+use crate::elements::TextPresses;
 use crate::image_location::ImageLocation;
 use crate::listeners::Listeners;
 use crate::tab_order::TabPlace;
@@ -264,6 +265,8 @@ struct TextProps {
 	runs: wire::TextRunsBuf,
 	/// The parts of the text that a host reports taps on.
 	clickable: wire::TextRangesBuf,
+	/// The parts of the text that a host reports long presses on.
+	long_pressable: wire::TextRangesBuf,
 	selectable: bool,
 	/// Where the host loads the images in `runs` from.
 	images: Vec<ImageLocation>,
@@ -969,7 +972,7 @@ impl NodeProps {
 	pub(crate) fn with_text_input(
 		mut self, input: &TextInput, text: StyledText, style: &TextStyle,
 	) -> Self {
-		self.text = TextProps::lower(text, &[], style);
+		self.text = TextProps::lower(text, &TextPresses::default(), style);
 		self.text.text = SharedString::default();
 		self.text.line_clamp = input.max_lines.map(host_lines);
 		self.input = InputProps {
@@ -1045,11 +1048,11 @@ impl NodeProps {
 
 	/// These props with the ones a text node's content and resolved `style` decide replaced.
 	pub(crate) fn with_text(
-		&self, text: StyledText, clickable: &[Range<usize>], style: &TextStyle,
+		&self, text: StyledText, presses: &TextPresses, style: &TextStyle,
 	) -> Self {
 		Self {
 			style: self.style.clone(),
-			text: TextProps::lower(text, clickable, style),
+			text: TextProps::lower(text, presses, style),
 			clickable: self.clickable,
 			long_pressable: self.long_pressable,
 			double_tappable: self.double_tappable,
@@ -1343,6 +1346,7 @@ impl NodeProps {
 			PropId::Blur => Prop::Blur(style.blur),
 			PropId::AutofillHints => Prop::AutofillHints(&input.autofill_hints),
 			PropId::ClickableRanges => Prop::ClickableRanges(text.clickable.as_records()),
+			PropId::LongPressRanges => Prop::LongPressRanges(text.long_pressable.as_records()),
 			PropId::Selectable => Prop::Selectable(text.selectable),
 			PropId::TestTag => Prop::TestTag(&accessibility.test_tag),
 			PropId::InputMask => Prop::InputMask(&input.mask),
@@ -1405,7 +1409,11 @@ impl Default for NodeProps {
 	fn default() -> Self {
 		Self {
 			style: StyleProps::lower(&Style::default()),
-			text: TextProps::lower(StyledText::new(""), &[], &TextStyle::default()),
+			text: TextProps::lower(
+				StyledText::new(""),
+				&TextPresses::default(),
+				&TextStyle::default(),
+			),
 			clickable: false,
 			long_pressable: false,
 			double_tappable: false,
@@ -1588,24 +1596,29 @@ impl StyleProps {
 }
 
 impl TextProps {
-	fn lower(text: StyledText, clickable: &[Range<usize>], style: &TextStyle) -> Self {
+	fn lower(text: StyledText, presses: &TextPresses, style: &TextStyle) -> Self {
 		let selectable = text.selectable;
 		let (text, runs, images) = text.into_runs(style);
 		// A host counts a text in UTF-16 code units.
 		let units = |byte: usize| {
 			let before = text
 				.get(..byte)
-				.expect("an `InteractiveText` checks its clickable ranges against its text");
+				.expect("an `InteractiveText` checks its pressable ranges against its text");
 			u32::try_from(before.encode_utf16().count())
 				.expect("a text on the wire is shorter than 4 GiB")
 		};
-		let mut clickable_units = wire::TextRangesBuf::default();
-		for range in clickable {
-			clickable_units.push(&wire::TextRange {
-				start: units(range.start),
-				end: units(range.end),
-			});
-		}
+		let in_units = |ranges: &[Range<usize>]| {
+			let mut units_of = wire::TextRangesBuf::default();
+			for range in ranges {
+				units_of.push(&wire::TextRange {
+					start: units(range.start),
+					end: units(range.end),
+				});
+			}
+			units_of
+		};
+		let clickable = in_units(presses.clickable());
+		let long_pressable = in_units(presses.long_pressable());
 		let size = dp(style.font_size);
 		let mut props = Self {
 			text,
@@ -1628,7 +1641,8 @@ impl TextProps {
 			strikethrough: style.strikethrough.is_some(),
 			background: text_background(style.background_color),
 			runs: wire::TextRunsBuf::default(),
-			clickable: clickable_units,
+			clickable,
+			long_pressable,
 			selectable,
 			images: images
 				.iter()

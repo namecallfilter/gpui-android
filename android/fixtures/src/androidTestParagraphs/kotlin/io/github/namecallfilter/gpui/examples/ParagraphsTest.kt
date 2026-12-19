@@ -188,6 +188,32 @@ class ParagraphsTest {
 	}
 
 	@Test
+	fun aLongPressOnAMentionRunsItsLongPressAndNoClickAndATapOnItClicksIt() {
+		show { scenario, texts ->
+			val shared = texts.of(SHARED)
+			longPress(shared.bounds.left + 4 * DP, shared.bounds.exactCenterY())
+			clicked(scenario, "Bo held")
+			tapAt(shared.bounds.left + 4 * DP, shared.bounds.exactCenterY())
+			clickedAndNoMore(scenario, "Bo held, Bo")
+		}
+	}
+
+	@Test
+	fun aTapOnABadgeInALinkClicksTheLinkAndATapOnTheWordsAfterTheBadgeClicksTheirs() {
+		show { scenario, texts ->
+			val shared = texts.of(SHARED)
+			val badge = texts.of(SHARED_BADGE)
+			tap(badge)
+			clicked(scenario, "New")
+			// Past the badge's 40 dp and the space after it, on the first letters of the posts.
+			val posts = badge.bounds.left + 48 * DP
+			assertTrue("the posts are at $posts in ${shared.bounds}", posts < shared.bounds.right - 8 * DP)
+			tapAt(posts, shared.bounds.exactCenterY())
+			clickedAndNoMore(scenario, "New, Posts")
+		}
+	}
+
+	@Test
 	fun aBadgeOnALineThatAClampCutsIsNotShown() {
 		show { scenario, _ ->
 			assertFalse("the badge shows", onActivity(scenario) { textView(it, CUT_BADGE).isShown })
@@ -263,7 +289,7 @@ class ParagraphsTest {
 				click(it, line)
 				page(it).scrollTo(0, 0)
 			}
-			val texts = texts(scenario) { it.size == 9 && it[0].text == NOTHING }
+			val texts = texts(scenario) { it.size == 11 && it[0].text == NOTHING }
 			test(scenario, texts)
 		}
 	}
@@ -302,6 +328,8 @@ class ParagraphsTest {
 		const val LIKE = "Tap the button\nto :like: this"
 		const val LIKE_BUTTON = "Like"
 		const val CUT_BADGE = "New"
+		const val SHARED = "@bo shared :new: posts"
+		const val SHARED_BADGE = "new"
 		val DP = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
 	}
 }

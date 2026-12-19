@@ -87,6 +87,15 @@ pub enum HostEvent {
 		node: NodeId,
 		range: u32,
 	},
+	/// A touch long pressed the range `range` of the text `node`, its index among the text's
+	/// `LongPressRanges`, when `seq` was the last batch the host had applied, or 0 if it had applied
+	/// none. A long press on parts of the text that ranges share is reported once for each.
+	TextLongPress {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		node: NodeId,
+		range: u32,
+	},
 	/// The user let go of a pull of the list `node` far enough down to refresh it when `seq` was the
 	/// last batch the host had applied, or 0 if it had applied none. Only a list whose
 	/// `ListRefreshable` prop is set is pulled, and the host shows that it refreshes until a

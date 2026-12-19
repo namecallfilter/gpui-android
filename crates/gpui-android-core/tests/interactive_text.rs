@@ -1,5 +1,5 @@
-//! An `InteractiveText` sends the host its clickable ranges in UTF-16, and a tap on one of them
-//! runs its listener with the index of the range.
+//! An `InteractiveText` sends the host its clickable and long-pressable ranges in UTF-16, and a
+//! tap or a long press on one of them runs its listener with the index of the range.
 #![expect(
 	clippy::single_range_in_vec_init,
 	reason = "`InteractiveText::on_click` takes a list of ranges, which some tests give one"
@@ -12,7 +12,8 @@ use std::mem;
 
 use batches::batches;
 use gpui::android::{
-	AttachmentId, BatchSeq, HostEvent, InlineImage, NodeId, StyledTextExt, TestApp,
+	AttachmentId, BatchSeq, HostEvent, InlineElement, InlineImage, InteractiveTextExt, NodeId,
+	StyledTextExt, TestApp,
 };
 use gpui::prelude::*;
 use gpui::{AnyElement, Entity, InteractiveText, StyledText, Window, WindowOptions, div, px, size};
@@ -90,6 +91,81 @@ fn a_tap_on_a_range_runs_the_listener_with_its_index_and_not_those_around_the_te
 	assert_eq!(logged(&mut app, &paragraph), ["range 0", "card"]);
 }
 
+/// A text whose two mentions log their taps and their long presses.
+fn held_mentions(cx: &mut Context<Paragraph>) -> AnyElement {
+	let (clicks, holds) = (cx.entity(), cx.entity());
+	InteractiveText::new("text", StyledText::new("hi @ann and @bo"))
+		.on_click(vec![3..7, 12..15], move |index, _, cx| {
+			clicks.update(cx, |paragraph, _| {
+				paragraph.log.push(format!("range {index}"));
+			});
+		})
+		.on_long_press(vec![12..15, 3..7], move |index, _, cx| {
+			holds.update(cx, |paragraph, _| {
+				paragraph.log.push(format!("held {index}"));
+			});
+		})
+		.into_any_element()
+}
+
+#[test]
+fn a_long_press_on_a_range_runs_the_long_press_listener_with_its_index_among_its_ranges() {
+	let mut app = TestApp::new();
+	let paragraph = open(&mut app, held_mentions);
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(0), kind: Text }",
+		"SetProps { node: NodeId(0), props: [Set(Text(\"hi @ann and @bo\")), \
+		 Set(ClickableRanges([TextRange { start: 3, end: 7 }, TextRange { start: 12, end: 15 }])), \
+		 Set(LongPressRanges([TextRange { start: 12, end: 15 }, TextRange { start: 3, end: 7 }]))] }",
+		"SetRoot { node: NodeId(0) }",
+	]]);
+
+	app.long_press_text(NodeId(0), 1);
+	app.click_text(NodeId(0), 1);
+	assert_eq!(logged(&mut app, &paragraph), ["held 1", "range 1"]);
+}
+
+#[test]
+fn a_text_with_elements_in_its_ranges_is_sent_them_in_utf16_and_is_the_target_of_their_taps() {
+	let mut app = TestApp::new();
+	let paragraph = open(&mut app, |cx| {
+		let entity = cx.entity();
+		let badge = InlineElement::new(div().child("new"), size(px(40.), px(20.)));
+		InteractiveText::new("text", StyledText::new("\u{e9} :new: posts"))
+			.on_click(vec![3..8, 9..14], move |index, _, cx| {
+				entity.update(cx, |paragraph, _| {
+					paragraph.log.push(format!("range {index}"));
+				});
+			})
+			.with_inline_elements([(3..8, badge)])
+			.into_any_element()
+	});
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(0), kind: Container }",
+		"Create { node: NodeId(1), kind: Text }",
+		"SetProps { node: NodeId(1), props: [Set(Text(\"\u{e9} :new: posts\")), \
+		 Set(TextRuns([TextRun { start: 2, end: 7, text_color: None, text_background: None, \
+		 font_weight: None, font_italic: None, font_family: None, underline: None, \
+		 strikethrough: None, image: Some(InlineImage { source: \"\", width: Some(40.0), \
+		 height: 20.0, font_scaled: false, background: None, overlay: false }), paint: None, \
+		 shadows: [] }])), \
+		 Set(ClickableRanges([TextRange { start: 2, end: 7 }, TextRange { start: 8, end: 13 }]))] }",
+		"Create { node: NodeId(2), kind: Container }",
+		"SetProps { node: NodeId(2), props: [Set(Width(Dp(40.0))), Set(Height(Dp(20.0))), \
+		 Set(Position(Absolute)), Set(InlineAt(Some(2)))] }",
+		"Create { node: NodeId(3), kind: Container }",
+		"Create { node: NodeId(4), kind: Text }",
+		"SetProps { node: NodeId(4), props: [Set(Text(\"new\"))] }",
+		"SetChildren { node: NodeId(3), children: [NodeId(4)] }",
+		"SetChildren { node: NodeId(2), children: [NodeId(3)] }",
+		"SetChildren { node: NodeId(0), children: [NodeId(1), NodeId(2)] }",
+		"SetRoot { node: NodeId(0) }",
+	]]);
+
+	app.click_text(TEXT, 1);
+	assert_eq!(logged(&mut app, &paragraph), ["range 1"]);
+}
+
 #[test]
 fn ranges_are_sent_in_utf16_in_the_order_they_were_given_whatever_images_the_text_has() {
 	let mut app = TestApp::new();
@@ -162,6 +238,7 @@ fn ranges_that_a_render_drops_are_reset() {
 	let screen = support::open(&mut app, || {
 		InteractiveText::new("text", StyledText::new("@ann"))
 			.on_click(vec![0..4], |_, _, _| {})
+			.on_long_press(vec![0..4], |_, _, _| {})
 			.into_any_element()
 	});
 	app.take_batches();
@@ -169,7 +246,7 @@ fn ranges_that_a_render_drops_are_reset() {
 		InteractiveText::new("text", StyledText::new("@ann")).into_any_element()
 	});
 	assert_eq!(batches(&mut app), [[
-		"SetProps { node: NodeId(0), props: [Reset(ClickableRanges)] }"
+		"SetProps { node: NodeId(0), props: [Reset(ClickableRanges), Reset(LongPressRanges)] }"
 	]]);
 }
 
@@ -178,6 +255,13 @@ fn ranges_that_a_render_drops_are_reset() {
 fn a_range_that_ends_inside_a_character_is_refused() {
 	let _ =
 		InteractiveText::new("text", StyledText::new("\u{e9}")).on_click(vec![1..2], |_, _, _| {});
+}
+
+#[test]
+#[should_panic(expected = "invalid long-pressable range 1..2")]
+fn a_long_pressable_range_that_ends_inside_a_character_is_refused() {
+	let _ = InteractiveText::new("text", StyledText::new("\u{e9}"))
+		.on_long_press(vec![1..2], |_, _, _| {});
 }
 
 #[test]

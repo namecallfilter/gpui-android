@@ -215,6 +215,7 @@ internal object Wire {
 		const val TEST_TAG = 236
 		const val INPUT_MASK = 237
 		const val INLINE_AT = 238
+		const val LONG_PRESS_RANGES = 239
 		const val DEBUG_NAME = 250
 		const val SCROLLBAR_COLOR = 255
 		const val CLICK_LABEL = 260
@@ -1456,6 +1457,7 @@ internal object Wire {
 		abstract fun testTag(value: String)
 		abstract fun inputMask(value: String)
 		abstract fun inlineAt(value: Int?)
+		abstract fun longPressRanges(value: List<TextRange>)
 		abstract fun debugName(value: String)
 		abstract fun scrollbarColor(rgba: Int?)
 		abstract fun clickLabel(value: String)
@@ -1645,6 +1647,7 @@ internal object Wire {
 				PropId.TEST_TAG -> testTag(readString(buffer))
 				PropId.INPUT_MASK -> inputMask(readString(buffer))
 				PropId.INLINE_AT -> inlineAt(if (buffer.get().toInt() != 0) buffer.getInt() else null)
+				PropId.LONG_PRESS_RANGES -> longPressRanges(readTextRanges(buffer))
 				PropId.DEBUG_NAME -> debugName(readString(buffer))
 				PropId.SCROLLBAR_COLOR -> scrollbarColor(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.CLICK_LABEL -> clickLabel(readString(buffer))
@@ -1837,6 +1840,7 @@ internal object Wire {
 				PropId.TEST_TAG -> testTag("")
 				PropId.INPUT_MASK -> inputMask("")
 				PropId.INLINE_AT -> inlineAt(null)
+				PropId.LONG_PRESS_RANGES -> longPressRanges(emptyList())
 				PropId.DEBUG_NAME -> debugName("")
 				PropId.SCROLLBAR_COLOR -> scrollbarColor(null)
 				PropId.CLICK_LABEL -> clickLabel("")
@@ -2028,6 +2032,7 @@ internal object Wire {
 			testTag("")
 			inputMask("")
 			inlineAt(null)
+			longPressRanges(emptyList())
 			debugName("")
 			scrollbarColor(null)
 			clickLabel("")

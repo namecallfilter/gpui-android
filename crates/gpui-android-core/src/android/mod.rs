@@ -10,9 +10,9 @@
 //!   [`FrameHandle`], [`MeasuredElement`], and [`SafeAreaElement`] / [`KeyboardAvoidingElement`].
 //! - **Motion & gestures:** [`DrivenValue`], [`DrivenElement`], [`driven_canvas`] /
 //!   [`driven_canvas2`], [`TransitionElement`], [`Drag`], [`DragHandleElement`], [`Pinch`],
-//!   [`GestureElement`] (long press and double tap), [`ScrollSnapElement`], [`ScrollHandleExt`],
-//!   [`ListStateExt`] and [`UniformListScrollHandleExt`] (animated scrolls), and
-//!   [`BackHandlingElement`].
+//!   [`GestureElement`] (long press and double tap), [`InteractiveTextExt`] (long presses on a
+//!   text's ranges), [`ScrollSnapElement`], [`ScrollHandleExt`], [`ListStateExt`] and
+//!   [`UniformListScrollHandleExt`] (animated scrolls), and [`BackHandlingElement`].
 //! - **Android platform & services:** [`ContextExt`] (Activity lifecycle), [`Environment`],
 //!   [`SystemPalette`], [`SystemBarIcons`], [`ScreenOrientation`], [`HapticFeedback`],
 //!   [`ToastDuration`], [`Intents`] (permissions, pickers, share), [`ContentFiles`],
@@ -50,6 +50,7 @@ mod image_element;
 mod inline_element;
 mod inline_image;
 mod intents;
+mod interactive_text;
 mod keyboard;
 mod keys;
 mod list_element;
@@ -177,6 +178,7 @@ pub use intents::{
 	CheckPermissions, Intent, Intents, MediaKind, PermissionStatus, PickFiles, PickMedia,
 	RequestPermissions, Share,
 };
+pub use interactive_text::InteractiveTextExt;
 pub use keyboard::KeyboardAvoidingElement;
 pub use keys::{KeyClaims, KeyId};
 pub(crate) use list_element::ListLayout;

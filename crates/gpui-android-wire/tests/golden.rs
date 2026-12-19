@@ -1125,6 +1125,27 @@ fn clickable_ranges_are_prop_234_their_number_and_then_each_start_and_end() {
 }
 
 #[test]
+fn long_press_ranges_are_prop_239_their_number_and_then_each_start_and_end() {
+	let mut ranges = TextRangesBuf::default();
+	ranges.push(&TextRange { start: 4, end: 9 });
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::LongPressRanges(
+		ranges.as_records(),
+	))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		239, 0, 1, 0, 0, 0,
+		4, 0, 0, 0, 9, 0, 0, 0,           // from 4 to 9
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(LongPressRanges([TextRange { start: 4, end: 9 }]))] }"
+	]);
+}
+
+#[test]
 fn a_selectable_text_is_prop_235_a_byte() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(NodeId(3), [PropChange::Set(Prop::Selectable(true))]);

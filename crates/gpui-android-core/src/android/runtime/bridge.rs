@@ -503,6 +503,24 @@ pub fn native_text_click<'local>(
 	});
 }
 
+/// Tells the app that a touch long pressed the range `range`, by its index among the text's
+/// long-pressable ranges, of the text `node` when `seq` was the last batch applied.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_text_long_press<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
+	range: jint,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached(attachment).id;
+		main.send(HostEvent::TextLongPress {
+			attachment,
+			seq: BatchSeq(seq.cast_unsigned()),
+			node: NodeId(node.cast_unsigned()),
+			range: range.cast_unsigned(),
+		});
+	});
+}
+
 /// Tells the app that the user let go of a pull of the list `node` far enough down to refresh it
 /// when `seq` was the last batch applied.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]

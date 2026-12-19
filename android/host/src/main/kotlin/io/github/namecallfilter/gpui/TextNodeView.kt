@@ -60,6 +60,7 @@ internal class TextNodeView(
 	private val animatedImages: AnimatedImages,
 	private val measureAgain: () -> Unit,
 	private val clicked: (range: Int) -> Unit,
+	private val longPressed: (range: Int) -> Unit,
 ) : View(context),
 	NodeView,
 	TextFont {
@@ -74,17 +75,19 @@ internal class TextNodeView(
 	private var runs = emptyList<Wire.TextRun>()
 	private var background = 0
 	private var clickable = emptyList<Wire.TextRange>()
+	private var longPressable = emptyList<Wire.TextRange>()
 
 	// Accessibility services identify ClickableSpans by span ID, so reuse spans until text or ranges change.
 	private var accessibleText: CharSequence? = null
 
 	private var pressed = emptyList<Int>()
+	private var held = emptyList<Int>()
 	private val down = PointF()
 	private val slop = ViewConfiguration.get(context).scaledTouchSlop
 	private var selectable = false
 	private var selection: Selection? = null
 
-	private val longPress = Runnable(::selectWord)
+	private val longPress = Runnable(::pressedLong)
 
 	private val highlight = Paint().apply {
 		val attributes = context.obtainStyledAttributes(intArrayOf(android.R.attr.textColorHighlight))
@@ -161,6 +164,11 @@ internal class TextNodeView(
 		accessibleText = null
 		pressed = emptyList()
 		notifyAccessibilityChange(this, AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT)
+	}
+
+	fun longPressRanges(value: List<Wire.TextRange>) {
+		longPressable = value
+		held = emptyList()
 	}
 
 	val color: Int get() = paint.color
@@ -311,26 +319,42 @@ internal class TextNodeView(
 		when (event.actionMasked) {
 			MotionEvent.ACTION_DOWN -> {
 				selection?.close()
-				pressed = rangesAt(event.x, event.y)
+				pressed = rangesAt(clickable, event.x, event.y)
+				held = rangesAt(longPressable, event.x, event.y)
 				down.set(event.x, event.y)
-				if (selectable) postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
-				return selectable || pressed.isNotEmpty()
+				if (selectable || held.isNotEmpty()) postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
+				return selectable || pressed.isNotEmpty() || held.isNotEmpty()
 			}
 			MotionEvent.ACTION_MOVE -> if (hypot(event.x - down.x, event.y - down.y) > slop) {
 				pressed = emptyList()
+				held = emptyList()
 				removeCallbacks(longPress)
 			}
 			MotionEvent.ACTION_UP -> {
 				removeCallbacks(longPress)
 				for (range in pressed) clicked(range)
 				pressed = emptyList()
+				held = emptyList()
 			}
 			MotionEvent.ACTION_CANCEL -> {
 				removeCallbacks(longPress)
 				pressed = emptyList()
+				held = emptyList()
 			}
 		}
 		return true
+	}
+
+	private fun pressedLong() {
+		if (held.isEmpty()) {
+			// A batch that changes the ranges while the finger is down leaves none held.
+			if (selectable) selectWord()
+			return
+		}
+		pressed = emptyList()
+		performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+		for (range in held) longPressed(range)
+		held = emptyList()
 	}
 
 	private fun selectWord() {
@@ -370,8 +394,8 @@ internal class TextNodeView(
 	private fun offsetAt(layout: Layout, x: Float, y: Float): Int =
 		layout.getOffsetForHorizontal(layout.getLineForVertical(y.toInt()), x - drawnFrom(layout))
 
-	private fun rangesAt(x: Float, y: Float): List<Int> {
-		if (clickable.isEmpty()) return emptyList()
+	private fun rangesAt(ranges: List<Wire.TextRange>, x: Float, y: Float): List<Int> {
+		if (ranges.isEmpty()) return emptyList()
 		val layout = layoutFor(width)
 		val left = x - drawnFrom(layout)
 		val shownEnd = shownEnd(layout)
@@ -386,7 +410,7 @@ internal class TextNodeView(
 			layout.getLineBottom(line),
 		)
 		val under = ArrayList<Int>()
-		clickable.forEachIndexed { index, range ->
+		ranges.forEachIndexed { index, range ->
 			val start = shownOffset(runs, range.start, atStart = true)
 			val end = min(shownOffset(runs, range.end, atStart = false), shownEnd)
 			if (start >= end) return@forEachIndexed
