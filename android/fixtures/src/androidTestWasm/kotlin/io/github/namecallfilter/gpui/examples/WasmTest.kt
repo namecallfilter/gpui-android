@@ -4,7 +4,9 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiHost
 import java.io.File
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -49,6 +51,25 @@ class WasmTest {
 			val greetings = greeting.removePrefix("Greeting: Hello ").toInt()
 			texts(scenario) { texts ->
 				texts.any { it.text == "Greeting: Hello ${greetings + 1}" } && texts.any { it.text == "Count: ${count + 2}" }
+			}
+		}
+	}
+
+	@Test
+	fun aModuleThatTheAppLoadsItselfKeepsTheCountThatTheAppKept() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val greeting = awaitStarting(scenario, "Greeting: Hello ").text
+			val count = awaitStarting(scenario, "Count: ").text.removePrefix("Count: ").toInt()
+			tap(awaitText(scenario, "Add one"))
+			awaitText(scenario, "Count: ${count + 1}")
+
+			val module = File(context.cacheDir, "loaded.wasm")
+			context.assets.open("fixture_wasm.wasm").use { input -> module.outputStream().use { input.copyTo(it) } }
+			runBlocking { GpuiHost.loadWasmModule(context, module) }
+
+			val greetings = greeting.removePrefix("Greeting: Hello ").toInt()
+			texts(scenario) { texts ->
+				texts.any { it.text == "Greeting: Hello ${greetings + 1}" } && texts.any { it.text == "Count: ${count + 1}" }
 			}
 		}
 	}

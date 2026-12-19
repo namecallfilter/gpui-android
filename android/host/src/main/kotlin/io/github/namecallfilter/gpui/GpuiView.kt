@@ -5223,11 +5223,10 @@ class GpuiView private constructor(
 			}
 		}
 
-		internal fun attachAllAgain(between: () -> Unit) {
+		internal fun <T> attachAllAgain(between: () -> T): T {
 			val attached = inWindows.filter { it.attachment != null }
 			attached.forEach(GpuiView::detach)
-			between()
-			attached.forEach(GpuiView::attachAtLayout)
+			return between().also { attached.forEach(GpuiView::attachAtLayout) }
 		}
 	}
 }

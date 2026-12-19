@@ -14,6 +14,12 @@ categories.workspace = true
 # On Android the crate is the app's library: its entry point runs the app's module.
 crate-type = ["cdylib", "rlib"]
 
+[features]
+default = ["entrypoint"]
+# The library's entry point, which runs `run`. An app that runs `run_with` from an entry point of
+# its own goes without it, as two entry points do not link.
+entrypoint = []
+
 [dependencies]
 gpui.workspace = true
 log.workspace = true

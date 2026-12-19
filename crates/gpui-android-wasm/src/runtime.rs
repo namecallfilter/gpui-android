@@ -7,16 +7,17 @@ use std::time::Instant;
 
 use gpui::android::{
 	self, AppCallId, AppMethod, Connection, Host, HostEvent, HostMethod, HostRequest, KeyClaims,
-	Received, RequestId, RestoredState, SaveState,
+	KeyId, Received, RequestId, RestoredState, SaveState,
 };
 use serde::Deserialize;
-use wasmi::Error as Trap;
+use wasmi::errors::LinkerError;
+use wasmi::{Config, Error as Trap, Linker};
 
-use crate::guest::{Asked, Guest, LoadError};
+use crate::guest::{Asked, DefineImports, Guest, Imports, Loader};
 
 /// Loads the module at `path`, an app built for `wasm32-unknown-unknown`, in place of the one that
-/// runs, if any: the method that the Kotlin host calls with `GpuiHost.callApp`, which [`run`]
-/// answers itself.
+/// runs, if any: the method that the Kotlin host calls with `GpuiHost.loadWasmModule`, which
+/// [`run_with`] answers itself.
 ///
 /// The host detaches every view from the app before it loads another module, and attaches them
 /// again after, which renders them anew in the new module's app. That app is restored with the
@@ -25,7 +26,8 @@ use crate::guest::{Asked, Guest, LoadError};
 /// app's methods that the app before it had not answered fail, as its requests are cancelled.
 ///
 /// The call fails, and the app that runs goes on, if the module cannot be read, is not a guest, or
-/// is the guest of another version of the ABI.
+/// is the guest of another version of the ABI. It fails too if the module's entry point traps, and
+/// the runtime then waits for the next module, as [`TrapPolicy::WaitForReload`] says.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct LoadModule {
 	pub path: PathBuf,
@@ -37,49 +39,98 @@ impl AppMethod for LoadModule {
 	const NAME: &'static str = "gpui.wasm.load";
 }
 
-/// Runs the app of the modules that the host loads with [`LoadModule`], on the thread that
-/// [`android::connect`] connected the host to, until the host is gone: hands the guest the host's
-/// events, as the host sends them but for the reports of a state that a later report of it
-/// replaces, wakes the guest when its timers are due, and hands the host what the guest asks of it.
+/// How [`run_with`] runs the app's modules. The default is what [`run`] runs them with.
+#[derive(Default)]
+pub struct RuntimeConfig {
+	wasmi: Config,
+	imports: Option<Box<DefineImports>>,
+	on_trap: TrapPolicy,
+}
+
+impl RuntimeConfig {
+	/// Configures the interpreter of each module with `config`, such as to limit how deep its calls
+	/// go, in place of Wasmi's default configuration.
+	#[must_use]
+	pub fn wasmi(mut self, config: Config) -> Self {
+		self.wasmi = config;
+		self
+	}
+
+	/// Gives each module the imports that `define` defines in its linker, for a module of the app
+	/// that imports more than the module `gpui_android` of the ABI, which the linker has already.
+	/// A module whose imports `define` fails to define is not loaded.
+	#[must_use]
+	pub fn imports(
+		mut self, define: impl Fn(&mut Linker<Imports>) -> Result<(), LinkerError> + 'static,
+	) -> Self {
+		self.imports = Some(Box::new(define));
+		self
+	}
+
+	/// Does what `policy` says when a module traps.
+	#[must_use]
+	pub fn on_trap(mut self, policy: TrapPolicy) -> Self {
+		self.on_trap = policy;
+		self
+	}
+}
+
+/// What [`run_with`] does when a module traps, as a module does when the app panics.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum TrapPolicy {
+	/// Logs the trap, and runs no module until the host loads the next: the requests of the one
+	/// that trapped are cancelled, the calls of the app's methods that it had not answered fail, and
+	/// so do those that the host calls until then. The views keep what they show.
+	#[default]
+	WaitForReload,
+	/// Panics, which ends the process on Android, as a panic of an app built for Android does.
+	Panic,
+}
+
+/// Runs the app of the modules that the host loads with [`LoadModule`], as [`run_with`] runs them
+/// with the default [`RuntimeConfig`].
 ///
 /// # Panics
 ///
-/// Panics if no host is connected to the thread, if the host tells the app anything before it loads
-/// the first module, if that module cannot be loaded, or if a guest traps, as a guest does when it
-/// panics.
+/// Panics if no host is connected to the thread.
 pub fn run() {
+	run_with(RuntimeConfig::default());
+}
+
+/// Runs the app of the modules that the host loads with [`LoadModule`], on the thread that
+/// [`android::connect`] connected the host to, until the host is gone: hands the module that runs
+/// the host's events, as the host sends them but for the reports of a state that a later report of
+/// it replaces, wakes it when its timers are due, and hands the host what it asks of it.
+///
+/// Until the host loads the first module, the calls of the app's methods fail, and the host's other
+/// events are dropped.
+///
+/// # Panics
+///
+/// Panics if no host is connected to the thread, or if a module traps and `config` says to panic.
+pub fn run_with(config: RuntimeConfig) {
 	let Connection { host, mut queue } = android::take_connection()
 		.expect("a host is connected to the thread that runs the app's modules");
-	let epoch = Instant::now();
-	let Received::Event(HostEvent::MethodCalled {
-		call,
-		name,
-		arguments,
-	}) = queue.recv_event(None)
-	else {
-		panic!("the host loads a module before it tells the app anything");
-	};
-	assert_eq!(
-		name,
-		LoadModule::NAME,
-		"the host loads a module before it calls the app"
-	);
-	let guest = load(&arguments, epoch)
-		.unwrap_or_else(|error| panic!("the app's first module could not be loaded: {error}"));
+	let RuntimeConfig {
+		wasmi,
+		imports,
+		on_trap,
+	} = config;
 	let mut runtime = Runtime {
+		loader: Loader::new(wasmi, imports, &*host),
 		host,
-		guest,
-		epoch,
+		guest: None,
+		on_trap,
 		wake: None,
 		requests: Requests::default(),
 		calls: HashSet::new(),
+		offered: HashSet::new(),
 		kept: None,
 		restored: None,
 		answers: VecDeque::new(),
 		names: HashSet::new(),
 	};
-	runtime.run_guest(Guest::start);
-	runtime.host.request(loaded(call));
 	loop {
 		match queue.recv_event(runtime.wake) {
 			Received::Event(event) => runtime.handle(event),
@@ -92,14 +143,17 @@ pub fn run() {
 /// A guest, and what its host keeps of it and of the guests it replaced.
 struct Runtime {
 	host: Box<dyn Host>,
-	guest: Guest,
-	/// Where the host's clock, which the guests read, counts from.
-	epoch: Instant,
+	loader: Loader,
+	/// The guest that runs, or `None` before the first is loaded and after one traps.
+	guest: Option<Guest>,
+	on_trap: TrapPolicy,
 	/// When the guest next wants waking, or `None` while it waits only for its host.
 	wake: Option<Instant>,
 	requests: Requests,
 	/// The calls of the app's methods that the guest has not answered.
 	calls: HashSet<AppCallId>,
+	/// The keys that the guest was offered and has not answered for.
+	offered: HashSet<KeyId>,
 	/// The JSON of the state that a guest last kept with [`SaveState`], or `None` while none has
 	/// kept one.
 	kept: Option<String>,
@@ -123,8 +177,19 @@ impl Runtime {
 				ref name,
 				ref arguments,
 			} if name == LoadModule::NAME => return self.reload(call, arguments),
+			HostEvent::MethodCalled { call, .. } if self.guest.is_none() => {
+				let error = "no module of the app runs".to_owned();
+				return self.host.request(HostRequest::Fail { call, error });
+			}
 			HostEvent::MethodCalled { call, .. } => {
 				self.calls.insert(call);
+				event
+			}
+			HostEvent::KeyDown { key, .. } if self.guest.is_none() => {
+				return self.host.key_answered(key, false);
+			}
+			HostEvent::KeyDown { key, .. } => {
+				self.offered.insert(key);
 				event
 			}
 			HostEvent::CallCancelled { call } => {
@@ -162,24 +227,66 @@ impl Runtime {
 		self.run_guest(|guest| guest.handle(&event));
 	}
 
-	/// Runs the guest with `run`, which calls one of its exports, and hands the host what the guest
-	/// asked, and the guest the answers that the runtime gives itself.
+	/// Runs the guest, if one runs, with `run`, which calls one of its exports, and hands the host
+	/// what the guest asked, and the guest the answers that the runtime gives itself.
 	///
 	/// # Panics
 	///
-	/// Panics if the guest traps.
+	/// Panics if the guest traps and [`TrapPolicy::Panic`] says to.
 	fn run_guest(&mut self, run: impl FnOnce(&mut Guest) -> Result<Option<Instant>, Trap>) {
-		let mut ran = run(&mut self.guest);
+		let Some(guest) = &mut self.guest else {
+			return;
+		};
+		let mut ran = run(guest).map(|wake| (wake, guest.take_asked()));
 		loop {
-			self.wake = ran.unwrap_or_else(|trap| panic!("the app's module trapped: {trap}"));
-			for asked in self.guest.take_asked() {
+			let (wake, asked) = match ran {
+				Ok(ran) => ran,
+				Err(trap) => return self.trapped(&trap),
+			};
+			self.wake = wake;
+			for asked in asked {
 				self.hand_over(asked);
 			}
-			let Some(answer) = self.answers.pop_front() else {
+			let (Some(answer), Some(guest)) = (self.answers.pop_front(), &mut self.guest) else {
 				return;
 			};
-			ran = self.guest.handle(&answer);
+			ran = guest.handle(&answer).map(|wake| (wake, guest.take_asked()));
 		}
+	}
+
+	/// Ends the guest that trapped with `trap`, as [`TrapPolicy`] says.
+	fn trapped(&mut self, trap: &Trap) {
+		match self.on_trap {
+			TrapPolicy::Panic => panic!("the app's module trapped: {trap}"),
+			TrapPolicy::WaitForReload => {
+				log::error!(
+					"the app's module trapped, and waits for the next to be loaded: {trap}"
+				);
+				self.guest = None;
+				self.wake = None;
+				self.answers.clear();
+				self.end_requests("the app's module trapped before it answered");
+			}
+		}
+	}
+
+	/// Ends what the guest that no longer runs had asked of the host: cancels its requests, fails
+	/// the calls that it had not answered with `error`, answers that it used none of the keys it was
+	/// offered and had not answered for, and drops the keys that it claimed.
+	fn end_requests(&mut self, error: &str) {
+		for request in self.requests.forget() {
+			self.host.request(HostRequest::Cancel { request });
+		}
+		for call in self.calls.drain() {
+			self.host.request(HostRequest::Fail {
+				call,
+				error: error.to_owned(),
+			});
+		}
+		for key in self.offered.drain() {
+			self.host.key_answered(key, false);
+		}
+		self.host.claim_keys(KeyClaims::Only(Vec::new()));
 	}
 
 	/// Hands the host what the guest asked, under the host's ids for the guest's requests.
@@ -231,7 +338,10 @@ impl Runtime {
 				HostRequest::Fail { call, error }
 			}
 			Asked::ClaimKeys(claims) => return self.host.claim_keys(claims),
-			Asked::KeyAnswered { key, used } => return self.host.key_answered(key, used),
+			Asked::KeyAnswered { key, used } => {
+				self.offered.remove(&key);
+				return self.host.key_answered(key, used);
+			}
 			Asked::TurnTook(took) => return self.host.turn_took(took),
 		};
 		self.host.request(request);
@@ -240,7 +350,9 @@ impl Runtime {
 	/// Replaces the guest with one of the module that `arguments` of a [`LoadModule`] call name, and
 	/// answers the call.
 	fn reload(&mut self, call: AppCallId, arguments: &str) {
-		let guest = match load(arguments, self.epoch) {
+		let load: LoadModule =
+			serde_json::from_str(arguments).expect("the host names the module to load by its path");
+		let guest = match self.loader.load(&load.path) {
 			Ok(guest) => guest,
 			Err(error) => {
 				let error = error.to_string();
@@ -248,21 +360,17 @@ impl Runtime {
 				return self.host.request(HostRequest::Fail { call, error });
 			}
 		};
-		for request in self.requests.forget() {
-			self.host.request(HostRequest::Cancel { request });
-		}
-		for call in self.calls.drain() {
-			self.host.request(HostRequest::Fail {
-				call,
-				error: "the app's module was replaced before it answered".to_owned(),
-			});
-		}
-		// The keys that the guest claimed go with it, until the new one claims its own.
-		self.host.claim_keys(KeyClaims::Only(Vec::new()));
+		self.end_requests("the app's module was replaced before it answered");
 		self.restored.clone_from(&self.kept);
-		self.guest = guest;
+		self.guest = Some(guest);
 		self.run_guest(Guest::start);
-		self.host.request(loaded(call));
+		self.host.request(match self.guest {
+			Some(_) => loaded(call),
+			None => HostRequest::Fail {
+				call,
+				error: "the app's module trapped as it started".to_owned(),
+			},
+		});
 	}
 }
 
@@ -325,13 +433,6 @@ impl Requests {
 		self.past = self.last;
 		self.open.drain()
 	}
-}
-
-/// Makes a guest of the module that `arguments` of a [`LoadModule`] call name.
-fn load(arguments: &str, epoch: Instant) -> Result<Guest, LoadError> {
-	let load: LoadModule =
-		serde_json::from_str(arguments).expect("the host names the module to load by its path");
-	Guest::load(&load.path, epoch)
 }
 
 /// The answer to the [`LoadModule`] `call`, once the module is loaded.

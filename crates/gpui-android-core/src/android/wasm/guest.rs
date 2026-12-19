@@ -1,20 +1,30 @@
 //! The guest's half of the ABI: the exports that its host drives it with, and the [`Host`] that it
 //! reaches its host through.
 
+use std::borrow::Cow;
 use std::cell::RefCell;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use std::{mem, panic};
 
+use anyhow::anyhow;
 use log::{LevelFilter, Log, Metadata, Record};
 
-use crate::android::wasm::{ABI_VERSION, decode_event, encode_key_claims};
-use crate::android::{self, Engine, EventQueue, EventSender, Host, HostRequest, KeyClaims, KeyId};
+use crate::android::wasm::codec::{encode_fonts, encode_image};
+use crate::android::wasm::{
+	ABI_VERSION, decode_clipboard_item, decode_event, encode_clipboard_item, encode_key_claims,
+};
+use crate::android::{
+	self, Clipboard, Engine, EventQueue, EventSender, Fonts, Host, HostRequest, KeyClaims, KeyId,
+};
 use crate::application::DEFER_DELETE_DELAY;
-use crate::executor;
+use crate::image_location::ImageData;
+use crate::{ClipboardItem, executor};
 
 #[link(wasm_import_module = "gpui_android")]
 // SAFETY: these are the imports that the module documents. A host reads the guest's memory only
-// where a pointer and its length say, before the import returns, and writes none of it.
+// where a pointer and its length say, before the import returns, and writes it only where
+// `host_clipboard_read` is given to, which is therefore unsafe.
 unsafe extern "C" {
 	safe fn host_submit(batch: *const u8, len: usize);
 	safe fn host_call(
@@ -30,7 +40,17 @@ unsafe extern "C" {
 	safe fn host_key_answered(key: u32, used: bool);
 	safe fn host_turn_took(nanos: u64);
 	safe fn host_now() -> u64;
-	safe fn host_log(level: u32, message: *const u8, len: usize);
+	safe fn host_log(
+		level: u32, target: *const u8, target_len: usize, message: *const u8, len: usize,
+	);
+	safe fn host_add_fonts(fonts: *const u8, len: usize) -> bool;
+	/// # Safety
+	///
+	/// `into` is where `cap` bytes of the guest's memory may be written.
+	fn host_clipboard_read(into: *mut u8, cap: usize) -> usize;
+	safe fn host_clipboard_write(item: *const u8, len: usize);
+	safe fn host_image_hold(uri: *const u8, uri_len: usize, image: *const u8, len: usize);
+	safe fn host_image_release(uri: *const u8, uri_len: usize);
 }
 
 // SAFETY: the linker defines it, to run the constructors of the code it links into the guest.
@@ -198,6 +218,71 @@ impl Host for GuestHost {
 	fn turn_took(&mut self, took: Duration) {
 		host_turn_took(u64::try_from(took.as_nanos()).expect("a turn takes less than 584 years"));
 	}
+
+	fn fonts(&self) -> Arc<dyn Fonts> {
+		Arc::new(Self)
+	}
+
+	fn clipboard(&self) -> Box<dyn Clipboard> {
+		Box::new(Self)
+	}
+}
+
+impl Fonts for GuestHost {
+	fn add(&self, fonts: Vec<Cow<'static, [u8]>>) -> anyhow::Result<()> {
+		let fonts = encode_fonts(&fonts);
+		if host_add_fonts(fonts.as_ptr(), fonts.len()) {
+			Ok(())
+		} else {
+			Err(anyhow!(
+				"the host could not read the fonts, and added none, as its log says"
+			))
+		}
+	}
+}
+
+impl Clipboard for GuestHost {
+	fn read(&self) -> Option<ClipboardItem> {
+		let mut item = Vec::new();
+		loop {
+			// SAFETY: `item` holds as many bytes as it says.
+			let len = unsafe { host_clipboard_read(item.as_mut_ptr(), item.len()) };
+			if len == 0 {
+				return None;
+			}
+			// The clipboard can change between two reads, so it is read until the buffer holds it.
+			if len <= item.len() {
+				item.truncate(len);
+				let item = decode_clipboard_item(&item)
+					.unwrap_or_else(|error| panic!("the host wrote no clipboard item: {error}"));
+				return Some(item);
+			}
+			item.resize(len, 0);
+		}
+	}
+
+	fn write(&self, item: ClipboardItem) {
+		let item = encode_clipboard_item(&item);
+		host_clipboard_write(item.as_ptr(), item.len());
+	}
+}
+
+/// When, on the host's clock, the guest first named an image that it has in memory. The clock runs
+/// on across the guests that replace each other, so no guest before this one gave it.
+pub(crate) fn first_image_named() -> u64 {
+	static NAMED: OnceLock<Instant> = OnceLock::new();
+	NAMED.get_or_init(Instant::now).nanos()
+}
+
+/// Gives the host the image `data`, which the app has in memory from now on at `uri`.
+pub(crate) fn hold_image(uri: &str, data: &ImageData) {
+	let image = encode_image(data);
+	host_image_hold(uri.as_ptr(), uri.len(), image.as_ptr(), image.len());
+}
+
+/// Tells the host that the app no longer has the image at `uri`.
+pub(crate) fn release_image(uri: &str) {
+	host_image_release(uri.as_ptr(), uri.len());
 }
 
 /// Hands the records of the `log` crate to the host.
@@ -210,8 +295,15 @@ impl Log for HostLog {
 
 	fn log(&self, record: &Record<'_>) {
 		if self.enabled(record.metadata()) {
+			let target = record.target();
 			let message = record.args().to_string();
-			host_log(record.level() as u32, message.as_ptr(), message.len());
+			host_log(
+				record.level() as u32,
+				target.as_ptr(),
+				target.len(),
+				message.as_ptr(),
+				message.len(),
+			);
 		}
 	}
 

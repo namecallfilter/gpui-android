@@ -7,6 +7,7 @@ import android.content.Intent
 import android.media.session.MediaSession
 import android.os.Bundle
 import androidx.activity.result.contract.ActivityResultContract
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -244,6 +245,24 @@ object GpuiHost {
 	suspend fun callApp(context: Context, name: String, arguments: JSONObject? = null): Any? = withContext(Dispatchers.Main) {
 		GpuiView.load(context)
 		Bridge.appCalls.call(name, arguments)
+	}
+
+	/**
+	 * Loads [module], a build of the app for `wasm32-unknown-unknown`, in place of the module that
+	 * runs in WASM mode, as the app does with each build that `gpui-android dev` writes. The views are
+	 * attached again to the new module's app, which is restored with the state that the app before it
+	 * kept.
+	 *
+	 * @throws AppCallException if the app is not in WASM mode, or [module] cannot be read, is not a
+	 *   module that the app's WASM library runs, or traps as it starts. The module that ran goes on
+	 *   but in the last case.
+	 */
+	suspend fun loadWasmModule(context: Context, module: File) {
+		withContext(Dispatchers.Main) {
+			GpuiView.load(context)
+			start(context)
+			WasmModules.load(module)
+		}.await()
 	}
 
 	internal fun start(context: Context) {

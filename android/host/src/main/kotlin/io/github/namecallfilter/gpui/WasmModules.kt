@@ -10,9 +10,10 @@ import android.util.Log
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
 import org.json.JSONObject
 
 /**
@@ -49,15 +50,19 @@ internal object WasmModules {
 		val dev = File(context.filesDir, "gpui/dev.wasm")
 		val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 		val installed = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
-		load(if (debuggable && dev.lastModified() > installed) dev else copy(context, asset))
+		load(if (debuggable && dev.lastModified() > installed) dev else copy(context, asset, installed))
 		if (debuggable) devModules = watch(dev)
 	}
 
-	// The library reads the module from a file, and an asset is one only inside the APK.
-	private fun copy(context: Context, asset: String): File {
+	// The library reads the module from a file, and an asset is one only inside the APK. A copy made
+	// since the app was installed is of the asset that the APK has.
+	private fun copy(context: Context, asset: String, installed: Long): File {
 		val module = File(context.codeCacheDir, "gpui/$asset")
+		if (module.lastModified() > installed) return module
 		checkNotNull(module.parentFile).mkdirs()
-		context.assets.open(asset).use { input -> module.outputStream().use { input.copyTo(it) } }
+		val part = File("${module.path}.part")
+		context.assets.open(asset).use { input -> part.outputStream().use { input.copyTo(it) } }
+		check(part.renameTo(module)) { "$part could not be moved to $module" }
 		return module
 	}
 
@@ -66,18 +71,23 @@ internal object WasmModules {
 		val mainThread = Handler(Looper.getMainLooper())
 		return object : FileObserver(directory, CLOSE_WRITE or MOVED_TO) {
 			override fun onEvent(event: Int, path: String?) {
-				if (path == dev.name) mainThread.post { GpuiView.attachAllAgain { load(dev) } }
+				if (path == dev.name) mainThread.post { load(dev) }
 			}
 		}.apply { startWatching() }
 	}
 
-	// Undispatched, the app is called before this returns, and so before the views that attach next.
-	private fun load(module: File) {
-		scope.launch(start = CoroutineStart.UNDISPATCHED) {
+	/**
+	 * Loads [module] in place of the module that runs, if any, and attaches the views again to its
+	 * app. Main thread only. The call fails if the module was not loaded, which is logged.
+	 */
+	// Undispatched, the app is called before the coroutine suspends, and so before the views attach again.
+	fun load(module: File): Deferred<Any?> = GpuiView.attachAllAgain {
+		scope.async(start = CoroutineStart.UNDISPATCHED) {
 			try {
 				Bridge.appCalls.call(LOAD, JSONObject().put("path", module.path))
 			} catch (exception: AppCallException) {
 				Log.e("gpui", "the module ${module.path} was not loaded", exception)
+				throw exception
 			}
 		}
 	}
