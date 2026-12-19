@@ -29,6 +29,8 @@ internal class SvgRenderer(private val density: Float, var onInvalidate: () -> U
 	private var document = ""
 	private var vector: VectorPath? = null
 	private var raster: Raster? = null
+	private var rasterX = 0f
+	private var rasterY = 0f
 	private var width = 0
 	private var height = 0
 	private var fit: Int? = null
@@ -83,18 +85,28 @@ internal class SvgRenderer(private val density: Float, var onInvalidate: () -> U
 	}
 
 	private fun render() {
-		raster = rasterOrNull()
+		placeRaster()
 		onInvalidate()
 	}
 
-	private fun rasterOrNull() =
-		if (document.isEmpty() || width == 0) null else rasterOf(RasterKey(document, width, height, fit, preservesColors, density))
+	private fun placeRaster() {
+		raster = null
+		if (document.isEmpty() || width == 0) return
+		val (svgWidth, svgHeight) = documentSize(document) ?: return
+		val placed = placeSvg(fit, svgWidth, svgHeight, width, height, density) ?: return
+		val bitmapWidth = placed.width.roundToInt().coerceAtLeast(1)
+		val bitmapHeight = placed.height.roundToInt().coerceAtLeast(1)
+		if (!rasterFits(bitmapWidth, bitmapHeight)) return
+		rasterX = placed.x.roundToInt().toFloat()
+		rasterY = placed.y.roundToInt().toFloat()
+		raster = rasterOf(RasterKey(document, bitmapWidth, bitmapHeight, fit == Wire.ObjectFit.FILL, preservesColors))
+	}
 
 	fun draw(canvas: Canvas, width: Int, height: Int, overflowX: Int, overflowY: Int, box: Box?, alpha: Float = 1f) {
 		if (width != this.width || height != this.height) {
 			this.width = width
 			this.height = height
-			raster = rasterOrNull()
+			placeRaster()
 		}
 		val vector = vector
 		val raster = if (vector == null) raster else null
@@ -118,14 +130,12 @@ internal class SvgRenderer(private val density: Float, var onInvalidate: () -> U
 			canvas.clipRect(0f, 0f, vector.width, vector.height)
 			canvas.drawPath(vector.path, paint)
 		} else if (raster != null) {
-			val x = raster.x.toFloat()
-			val y = raster.y.toFloat()
 			if (raster.colored) {
 				colors.alpha = (255 * alpha).roundToInt()
-				canvas.drawBitmap(raster.bitmap, x, y, colors)
+				canvas.drawBitmap(raster.bitmap, rasterX, rasterY, colors)
 			} else {
 				// Paint color tints an ALPHA_8 mask bitmap.
-				canvas.drawBitmap(raster.bitmap, x, y, paint)
+				canvas.drawBitmap(raster.bitmap, rasterX, rasterY, paint)
 			}
 		}
 		paint.color = savedColor
@@ -134,10 +144,11 @@ internal class SvgRenderer(private val density: Float, var onInvalidate: () -> U
 
 	private class VectorPath(val path: Path, val width: Float, val height: Float)
 
-	// The bitmap of a document, and where it is drawn in the node: in its own colors, or an ALPHA_8 mask.
-	private class Raster(val bitmap: Bitmap, val x: Int, val y: Int, val colored: Boolean)
+	// The bitmap of a document in its own colors, or an ALPHA_8 mask.
+	private class Raster(val bitmap: Bitmap, val colored: Boolean)
 
-	private data class RasterKey(val document: String, val width: Int, val height: Int, val fit: Int?, val colored: Boolean, val density: Float)
+	// A document drawn [width] by [height] pixels, stretched to them or as large as fits in them.
+	private data class RasterKey(val document: String, val width: Int, val height: Int, val stretched: Boolean, val colored: Boolean)
 
 	private companion object {
 		const val TAG = "gpui"
@@ -145,6 +156,10 @@ internal class SvgRenderer(private val density: Float, var onInvalidate: () -> U
 		const val HIDE_TEXT_CSS = "text, tspan { display: none !important; }"
 
 		val vectors = LruCache<Wire.SvgPath, VectorPath>(VECTOR_CACHE_SIZE)
+
+		// The size of each document in its own units, or `unreadable`.
+		val sizes = LruCache<String, Pair<Float, Float>>(VECTOR_CACHE_SIZE)
+		val unreadable = 0f to 0f
 
 		val rasters by lazy {
 			object : LruCache<RasterKey, Raster>(4 shl 20) {
@@ -174,34 +189,42 @@ internal class SvgRenderer(private val density: Float, var onInvalidate: () -> U
 			return VectorPath(path, spec.width, spec.height).also { vectors.put(spec, it) }
 		}
 
+		fun documentSize(document: String): Pair<Float, Float>? {
+			val size = sizes.get(document) ?: try {
+				svgSize(SVG.getFromString(document)) ?: unreadable
+			} catch (error: SVGParseException) {
+				Log.e(TAG, "failed to read an SVG: ${error.message}")
+				unreadable
+			}.also { sizes.put(document, it) }
+			return size.takeIf { it != unreadable }
+		}
+
+		fun svgSize(svg: SVG): Pair<Float, Float>? {
+			val viewBox = svg.documentViewBox
+			return when {
+				svg.documentWidth > 0f && svg.documentHeight > 0f -> svg.documentWidth to svg.documentHeight
+				viewBox != null && viewBox.width() > 0f && viewBox.height() > 0f -> viewBox.width() to viewBox.height()
+				else -> null
+			}
+		}
+
 		fun rasterOf(key: RasterKey): Raster? {
 			rasters.get(key)?.let { return it }
 			var argb: Bitmap? = null
 			return try {
 				val svg = SVG.getFromString(key.document)
-				val viewBox = svg.documentViewBox
-				val docWidth = svg.documentWidth
-				val docHeight = svg.documentHeight
-				val (svgWidth, svgHeight) = when {
-					docWidth > 0f && docHeight > 0f -> docWidth to docHeight
-					viewBox != null && viewBox.width() > 0f && viewBox.height() > 0f -> viewBox.width() to viewBox.height()
-					else -> return null
-				}
-				val placed = placeSvg(key.fit, svgWidth, svgHeight, key.width, key.height, key.density) ?: return null
-				val bitmapWidth = placed.width.roundToInt().coerceAtLeast(1)
-				val bitmapHeight = placed.height.roundToInt().coerceAtLeast(1)
-				if (!rasterFits(bitmapWidth, bitmapHeight)) return null
-				if (viewBox == null) svg.setDocumentViewBox(0f, 0f, svgWidth, svgHeight)
+				val (svgWidth, svgHeight) = svgSize(svg) ?: return null
+				if (svg.documentViewBox == null) svg.setDocumentViewBox(0f, 0f, svgWidth, svgHeight)
 				svg.setDocumentWidth("100%")
 				svg.setDocumentHeight("100%")
-				argb = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888)
+				argb = Bitmap.createBitmap(key.width, key.height, Bitmap.Config.ARGB_8888)
 				val options = RenderOptions.create()
 					.css(HIDE_TEXT_CSS)
-					.viewPort(0f, 0f, bitmapWidth.toFloat(), bitmapHeight.toFloat())
-				if (key.fit == Wire.ObjectFit.FILL) options.preserveAspectRatio(PreserveAspectRatio.STRETCH)
+					.viewPort(0f, 0f, key.width.toFloat(), key.height.toFloat())
+				if (key.stretched) options.preserveAspectRatio(PreserveAspectRatio.STRETCH)
 				svg.renderToCanvas(Canvas(argb), options)
 				val bitmap = if (key.colored) argb.also { argb = null } else argb.extractAlpha()
-				Raster(bitmap, placed.x.roundToInt(), placed.y.roundToInt(), key.colored).also { rasters.put(key, it) }
+				Raster(bitmap, key.colored).also { rasters.put(key, it) }
 			} catch (error: SVGParseException) {
 				Log.e(TAG, "failed to render an SVG ${key.width} by ${key.height} pixels: ${error.message}")
 				null

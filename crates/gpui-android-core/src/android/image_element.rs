@@ -80,8 +80,8 @@ pub trait ImageElement: StyledImage + Sealed {
 		self
 	}
 
-	/// Call `listener` each time the host's load of the image ends, with how it ended. A host
-	/// that has loaded the image before the element has a listener tells it of that load.
+	/// Call `listener` each time a load of the image ends while the element has it, with how it
+	/// ended.
 	#[must_use]
 	fn on_load(
 		mut self, listener: impl Fn(&ImageLoadEvent, &mut Window, &mut App) + 'static,

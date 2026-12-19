@@ -36,6 +36,7 @@ internal class ImageRenderer(
 	private var source = ""
 	private var requestProp = ""
 	private var requested = RequestedImage.NONE
+	private var requestChanged = false
 	private var image: LoadedImage? = null
 	private var imageSpec: ImageLoadSpec? = null
 	private var pending: LoadedImage? = null
@@ -139,6 +140,7 @@ internal class ImageRenderer(
 	fun source(value: String) {
 		detachImage()
 		source = value
+		requestChanged = false
 		load = null
 		image = null
 		imageSpec = null
@@ -146,11 +148,19 @@ internal class ImageRenderer(
 		syncLoad()
 	}
 
-	// A batch gives a node its request before its source, so a node loads its first image with it.
+	// A batch gives a node its request before its source, so a node loads its first image with it. A
+	// request that changes without the source loads the image again once the node's props are applied,
+	// so that it is never sent to a source that the same batch replaces.
 	fun request(value: String) {
 		if (value == requestProp) return
 		requestProp = value
 		requested = RequestedImage(value)
+		requestChanged = true
+	}
+
+	fun propsApplied() {
+		if (!requestChanged) return
+		requestChanged = false
 		if (source.isNotEmpty()) source(source)
 	}
 

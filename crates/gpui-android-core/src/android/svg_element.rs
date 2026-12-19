@@ -23,7 +23,8 @@ pub trait SvgElement: Sealed {
 	/// Fits the SVG to the element as `fit` says, as [`object_fit`](crate::StyledImage::object_fit)
 	/// fits an image, in place of scaling it until it is as wide as the element. The SVG is as
 	/// large as its own width and height, or its view box's, say in dp for [`ObjectFit::None`] and
-	/// [`ObjectFit::ScaleDown`].
+	/// [`ObjectFit::ScaleDown`]. With [`ObjectFit::None`] it is at the element's top left corner
+	/// whatever the layout direction.
 	#[must_use]
 	fn object_fit(self, fit: ObjectFit) -> Self;
 }

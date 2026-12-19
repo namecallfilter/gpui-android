@@ -2593,6 +2593,7 @@ class GpuiView private constructor(
 					// Apply new transitions after reading props so props changed in the same batch use the previous transitions.
 					props.applyTransitions()
 					(nodes[node] as? NativeSlotView)?.show()
+					props.imagePropsApplied()
 					if (inParent && parents.indexOfKey(node) >= 0) keepViewsIn(parents[node])
 					return
 				}
@@ -3598,6 +3599,10 @@ class GpuiView private constructor(
 
 		override fun transitions(value: List<Wire.Transition>) {
 			givenTransitions = value
+		}
+
+		fun imagePropsApplied() {
+			((viewOrNull as? ImageNodeView)?.renderer ?: (flatOrNull as? FlatImage)?.renderer)?.propsApplied()
 		}
 
 		fun applyTransitions() {
@@ -5087,6 +5092,7 @@ class GpuiView private constructor(
 			set(Wire.PropId.AUTO_MIRRORED)
 			set(Wire.PropId.IMAGE_SOURCE, Wire.PropId.GRAYSCALE + 1)
 			set(Wire.PropId.IMAGE_CACHE_POLICY)
+			set(Wire.PropId.IMAGE_REQUEST)
 			set(Wire.PropId.IMAGE_SOURCE_RECT)
 			set(Wire.PropId.REPORTS_IMAGE_LOAD)
 		}
