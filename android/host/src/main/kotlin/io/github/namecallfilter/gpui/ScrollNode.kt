@@ -173,6 +173,18 @@ internal class ScrollYView(context: Context, override val node: Int, override va
 		super.onScrollChanged(left, top, oldLeft, oldTop)
 		scrolled(this, host, left - oldLeft, top - oldTop)
 	}
+
+	override fun post(action: Runnable?): Boolean = AsyncTouch.post(this, action) || super.post(action)
+
+	override fun removeCallbacks(action: Runnable?): Boolean {
+		AsyncTouch.remove(this, action)
+		return super.removeCallbacks(action)
+	}
+
+	override fun onDetachedFromWindow() {
+		AsyncTouch.clear(this)
+		super.onDetachedFromWindow()
+	}
 }
 
 // HorizontalScrollView always scrolls from the left and flips its offset in RTL on attach.
@@ -258,6 +270,18 @@ internal class ScrollXView(context: Context, override val node: Int, override va
 		// A fling has started a settle of its own.
 		if (ended && snapOffsets.isNotEmpty() && !glide.running) settle(snapPoint(offsetX, 0f, flung = false), 0f)
 		return handled
+	}
+
+	override fun post(action: Runnable?): Boolean = AsyncTouch.post(this, action) || super.post(action)
+
+	override fun removeCallbacks(action: Runnable?): Boolean {
+		AsyncTouch.remove(this, action)
+		return super.removeCallbacks(action)
+	}
+
+	override fun onDetachedFromWindow() {
+		AsyncTouch.clear(this)
+		super.onDetachedFromWindow()
 	}
 
 	// A touch that stops a settle is the view's, as one that stops a fling is `HorizontalScrollView`'s, and clicks no child.

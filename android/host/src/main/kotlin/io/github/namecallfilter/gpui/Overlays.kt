@@ -322,6 +322,18 @@ internal class OverlayView(context: Context, override val node: Int, private val
 
 	override fun dispatchDraw(canvas: Canvas) = drawCut(canvas, overflow) { super.dispatchDraw(it) }
 
+	override fun post(action: Runnable?): Boolean = AsyncTouch.post(this, action) || super.post(action)
+
+	override fun removeCallbacks(action: Runnable?): Boolean {
+		AsyncTouch.remove(this, action)
+		return super.removeCallbacks(action)
+	}
+
+	override fun onDetachedFromWindow() {
+		AsyncTouch.clear(this)
+		super.onDetachedFromWindow()
+	}
+
 	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
 		inSight(super.getChildVisibleRect(child, r, offset), r)
 

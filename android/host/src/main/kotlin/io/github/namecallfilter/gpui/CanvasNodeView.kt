@@ -67,7 +67,15 @@ internal class CanvasNodeView(context: Context, override val node: Int, private 
 		for (image in images.values) image.attach()
 	}
 
+	override fun post(action: Runnable?): Boolean = AsyncTouch.post(this, action) || super.post(action)
+
+	override fun removeCallbacks(action: Runnable?): Boolean {
+		AsyncTouch.remove(this, action)
+		return super.removeCallbacks(action)
+	}
+
 	override fun onDetachedFromWindow() {
+		AsyncTouch.clear(this)
 		for (image in images.values) image.detach()
 		super.onDetachedFromWindow()
 	}

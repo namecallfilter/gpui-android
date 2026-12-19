@@ -4,6 +4,9 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Point
 import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
+import android.os.Message
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.NestedScrollingParent3
@@ -167,4 +170,52 @@ internal open class ContainerView(context: Context, node: Int, protected val hos
 	override fun onNestedPreFling(target: View, velocityX: Float, velocityY: Float) = drags.preFlingNested(this)
 
 	override fun onStopNestedScroll(target: View, type: Int) = drags.stopNested(this, type)
+
+	override fun post(action: Runnable?): Boolean = AsyncTouch.post(this, action) || super.post(action)
+
+	override fun removeCallbacks(action: Runnable?): Boolean {
+		AsyncTouch.remove(this, action)
+		return super.removeCallbacks(action)
+	}
+
+	override fun onDetachedFromWindow() {
+		AsyncTouch.clear(this)
+		super.onDetachedFromWindow()
+	}
+}
+
+// Routes View.onTouchEvent(ACTION_UP) PerformClick / UnsetPressedState runnables through an async
+// main-thread Handler so they bypass ViewRootImpl's traversal sync barrier instead of stalling a
+// full frame behind ripple/pressed invalidations, while still cancelling on detach.
+internal object AsyncTouch {
+	private var handler: Handler? = null
+	var dispatchingUp = false
+	var postedAsync = false
+	var postedClick = false
+	var postedSync = false
+
+	private fun mainThread(): Handler = handler ?: Handler.createAsync(Looper.getMainLooper()).also { handler = it }
+
+	fun post(view: View, action: Runnable?): Boolean {
+		if (!dispatchingUp || !view.isAttachedToWindow || !view.isPressed || action == null) return false
+		postedAsync = true
+		if (view.hasOnClickListeners()) postedClick = true
+		val message = Message.obtain(mainThread(), action)
+		message.obj = view
+		return mainThread().sendMessage(message)
+	}
+
+	fun postSettling(token: Any, action: Runnable) {
+		val message = Message.obtain(mainThread(), action)
+		message.obj = token
+		mainThread().sendMessage(message)
+	}
+
+	fun remove(view: View, action: Runnable?) {
+		if (action != null) handler?.removeCallbacks(action, view)
+	}
+
+	fun clear(token: Any) {
+		handler?.removeCallbacksAndMessages(token)
+	}
 }

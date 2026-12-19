@@ -10,7 +10,7 @@ use crate::android::connection::{self, Connection};
 #[cfg(target_arch = "wasm32")]
 use crate::android::wasm;
 #[cfg(not(target_arch = "wasm32"))]
-use crate::android::{EventQueue, Instant, Message};
+use crate::android::{EventQueue, Instant};
 use crate::{App, AssetSource};
 
 /// How long deferred row deletions wait to piggyback on another batch before flushing on idle.
@@ -100,11 +100,8 @@ fn run_until_host_gone(mut engine: Engine, mut queue: EventQueue) {
 			flush_at = None;
 			queue.recv()
 		};
-		match message {
-			Message::Host(event) => engine.handle(event),
-			Message::HostBatch(events) => engine.handle_batch(events),
-			Message::Task(task) => engine.run_task(task),
-			Message::HostGone => break,
+		if !engine.handle_queued(message, &mut queue) {
+			break;
 		}
 	}
 }

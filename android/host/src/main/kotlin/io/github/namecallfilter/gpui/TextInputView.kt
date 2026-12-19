@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
+import android.os.Trace
 import android.text.Editable
 import android.text.InputType
 import android.text.Spanned
@@ -136,9 +137,14 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	}
 
 	private fun edited() {
-		revision++
-		heard()
-		host.textEdited(node, revision, text.toString(), heardStart, heardEnd)
+		Trace.beginSection("gpui:text")
+		try {
+			revision++
+			heard()
+			host.textEdited(node, revision, text.toString(), heardStart, heardEnd)
+		} finally {
+			Trace.endSection()
+		}
 	}
 
 	fun mask(value: String) {
@@ -321,6 +327,18 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	}
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
+
+	override fun post(action: Runnable?): Boolean = AsyncTouch.post(this, action) || super.post(action)
+
+	override fun removeCallbacks(action: Runnable?): Boolean {
+		AsyncTouch.remove(this, action)
+		return super.removeCallbacks(action)
+	}
+
+	override fun onDetachedFromWindow() {
+		AsyncTouch.clear(this)
+		super.onDetachedFromWindow()
+	}
 
 	// IMM rejects showSoftInput until it has requested an InputConnection for this view.
 	override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {

@@ -94,18 +94,35 @@ class Test:
             self.layouts[row.n].append(row.took / MS)
 
     def add_inputs(self, processor, app):
-        # Excludes inputs superseded before render starts (so tap downs are mostly excluded, leaving ups).
+        # Excludes inputs superseded before render starts (so tap downs are mostly excluded, leaving ups),
+        # and only pairs renders that submitted a wire batch (`gpui:submit`) with `gpui:apply`.
         inputs = slices(app, "s.name like 'deliverInputEvent%'") + " and t.tid = p.pid order by s.ts"
         taken = list(processor.query(inputs))
-        renders = sorted(row.ts for row in processor.query(slices(app, "s.name = 'gpui:render'")))
+        renders = list(processor.query(f"""
+            select s.ts, s.ts + s.dur as finish, coalesce(s.parent_id, -1) as parent
+            from slice s join thread_track tt on s.track_id = tt.id join thread t using (utid) join process p using (upid)
+            where {process(app)} and s.name = 'gpui:render' order by s.ts"""))
+        submits = list(processor.query(f"""
+            select s.ts, coalesce(s.parent_id, -1) as parent
+            from slice s join thread_track tt on s.track_id = tt.id join thread t using (utid) join process p using (upid)
+            where {process(app)} and s.name = 'gpui:submit' order by s.ts"""))
+        submitted = []
+        for idx, render in enumerate(renders):
+            next_render = renders[idx + 1].ts if idx + 1 < len(renders) else float("inf")
+            submit = next(
+                (s.ts for s in submits if s.parent == render.parent and render.finish <= s.ts < next_render),
+                None,
+            )
+            if submit is not None:
+                submitted.append((render.ts, submit))
         applies = list(processor.query(slices(app, "s.name = 'gpui:apply'") + " order by s.ts"))
         starts = [row.ts for row in processor.query(slices(app, "s.name like 'Choreographer#doFrame%' and s.depth = 0"))
                   if row.main]
         for event, following in zip(taken, [*taken[1:], None]):
-            render = next((ts for ts in renders if ts > event.ts), None)
-            if render and following and render > following.ts:
+            pair = next((p for p in submitted if p[0] > event.ts), None)
+            if pair is None or (following and pair[0] > following.ts):
                 continue
-            applied = render and next((row for row in applies if row.ts > render), None)
+            applied = next((row for row in applies if row.ts > pair[1]), None)
             if applied:
                 self.inputs.append(sum(event.ts < start <= applied.ts for start in starts))
 
