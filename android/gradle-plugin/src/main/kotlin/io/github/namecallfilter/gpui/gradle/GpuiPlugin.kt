@@ -23,8 +23,12 @@ import org.gradle.kotlin.dsl.register
  * library with `cargo ndk` and packages it into each variant's APK, App Bundle or AAR.
  *
  * Registers a `cargo<Variant>` task per variant, using Cargo's dev profile for debuggable variants
- * and `--release` otherwise. Target ABIs default to `arm64-v8a,x86_64` and can be overridden with
- * `-Pabis=<abi1,abi2>` (for example, `-Pabis=x86_64` for an emulator).
+ * and `--release` otherwise. When a project's Cargo workspace does not define `[profile.release]`
+ * (and no enclosing `.cargo/config.toml` configures it), release builds default to `opt-level = 2`,
+ * thin LTO, `codegen-units = 1`, `panic = "abort"`, and `strip = true` via `CARGO_PROFILE_RELEASE_*`
+ * without overriding variables already set in the environment. Target ABIs default to
+ * `arm64-v8a,x86_64` and can be overridden with `-Pabis=<abi1,abi2>` (for example, `-Pabis=x86_64`
+ * for an emulator).
  *
  * An app's debuggable variants run in WASM mode if [GpuiExtension.wasm] says so: a
  * `cargoWasm<Variant>` task builds the Cargo package for `wasm32-unknown-unknown` with the release

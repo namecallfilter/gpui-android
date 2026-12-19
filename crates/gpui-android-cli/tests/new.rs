@@ -42,6 +42,7 @@ fn makes_an_app_named_after_its_directory_that_uses_this_checkout() {
 			.expect("the gpui-android crate exists")
 	);
 	assert!(read("Cargo.toml").contains("name = \"my-app\""));
+	assert!(read("Cargo.toml").contains("[profile.release]"));
 	assert!(read("app/build.gradle.kts").contains("cargoPackage = \"my-app\""));
 	assert!(read("app/src/main/AndroidManifest.xml").contains("android:value=\"my_app\""));
 	for path in [

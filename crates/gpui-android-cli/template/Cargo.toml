@@ -13,3 +13,10 @@ gpui = { package = "gpui-android", path = "{{gpui}}/crates/gpui-android" }
 [dev-dependencies]
 gpui = { package = "gpui-android", path = "{{gpui}}/crates/gpui-android", features = ["test-support"] }
 gpui-android-wire = { path = "{{gpui}}/crates/gpui-android-wire" }
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true
