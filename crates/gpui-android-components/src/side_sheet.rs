@@ -47,7 +47,8 @@ const MODAL_ELEVATION: f32 = 1.;
 /// Its children are laid out in a column, as tall as the window and padded by the top, the bottom
 /// and the right of the safe area, in a sheet 256 dp wide unless the window is narrower, on the
 /// theme's surface container low color, with the theme's large corners at its left, raised 1 dp.
-/// The style that the app gives it is the sheet's.
+/// The style that the app gives it is the sheet's, though it slides in at its own width, which a
+/// width or margin in the style does not change.
 ///
 /// A finger that drags the sheet or the scrim right closes it, whether or not the app thread is
 /// free, and it settles open or closed by the way the finger flings it, and else by which is
@@ -132,7 +133,8 @@ impl RenderOnce for ModalSideSheet {
 ///
 /// Its children are laid out in a column, as tall as the sheet and padded by the top, the bottom
 /// and the right of the safe area, in a sheet on the theme's surface color. The style that the app
-/// gives it is the sheet's.
+/// gives it is the sheet's, though it opens to 256 dp wide, which a width or margin in the style
+/// does not change.
 ///
 /// A finger that drags the sheet right closes it, whether or not the app thread is free, and it
 /// settles open or closed by the way the finger flings it, and else by which is nearer. Back and an
