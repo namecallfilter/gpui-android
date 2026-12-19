@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui.webview
 
 import android.os.Looper
+import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceResponse
 import android.webkit.WebStorage
@@ -16,6 +17,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -43,10 +45,33 @@ class WebViewPluginTest {
 
 		// The host runs the app's dropping of a stream and its next call each in a message of its own.
 		host.launch { events.cancel() }
-		host.launch { plugin.clearBrowsingData(context) }
+		host.launch { plugin.clearBrowsingData(context, clearing("cookies", "dom_storage", "cache")) }
 		idle()
 
 		assertEquals(listOf(true), destroyedWhenCleared)
+		host.cancel()
+	}
+
+	@Test
+	fun onlyWhatTheAppAsksForIsCleared() {
+		val context = RuntimeEnvironment.getApplication()
+		val plugin = WebViewPlugin()
+		val host = CoroutineScope(Dispatchers.Main)
+		val cookies = CookieManager.getInstance()
+		val url = "https://example.com/"
+		cookies.setCookie(url, "id=1")
+		var storageCleared = 0
+		Storage.deleted = { storageCleared++ }
+
+		host.launch { plugin.clearBrowsingData(context, clearing("dom_storage")) }
+		idle()
+		assertEquals(1, storageCleared)
+		assertEquals("id=1", cookies.getCookie(url))
+
+		host.launch { plugin.clearBrowsingData(context, clearing("cookies")) }
+		idle()
+		assertEquals(1, storageCleared)
+		assertNull(cookies.getCookie(url))
 		host.cancel()
 	}
 
@@ -70,7 +95,7 @@ class WebViewPluginTest {
 		assertEquals(7L, page?.id)
 		assertEquals("login", page?.tag)
 		assertEquals(3, (page?.extras as JSONObject).getInt("account"))
-		assertSame(chrome, madeChrome)
+		assertTrue(madeChrome is PageChromeClient)
 		assertNull(loaded)
 		assertEquals("https://example.com/", shadowOf(web).lastLoadedUrl)
 
@@ -101,6 +126,10 @@ class WebViewPluginTest {
 	private data class Created(val web: WebView, val page: WebPageInfo?, val chrome: WebChromeClient?, val loaded: String?)
 
 	private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
+	/** The Rust crate's `BrowsingData` of the [parts] that it clears. */
+	private fun clearing(vararg parts: String) =
+		JSONObject().apply { for (part in listOf("cookies", "dom_storage", "cache")) put(part, part in parts) }
 
 	@Implements(WebStorage::class)
 	class Storage : ShadowWebStorage() {

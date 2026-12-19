@@ -61,6 +61,18 @@ pub enum PageEvent {
 		origin: String,
 		main_frame: bool,
 	},
+	/// The page's document has the title `title`.
+	TitleChanged { title: String },
+	/// The page has loaded `progress` percent of its document.
+	ProgressChanged { progress: u8 },
+	/// A script of the page wrote `message` to its console at `line` of `source`, as
+	/// [`console_messages`](crate::WebPageOptions::console_messages) asks.
+	ConsoleMessage {
+		level: ConsoleLevel,
+		message: String,
+		source: String,
+		line: u32,
+	},
 	/// The process that renders the page is gone: it crashed, or else Android took back its memory.
 	/// This is the last event, and the page is closed. The app opens another to show it again.
 	///
@@ -128,10 +140,42 @@ impl Debug for PageEvent {
 				.field("origin", origin)
 				.field("main_frame", main_frame)
 				.finish(),
+			Self::TitleChanged { title: _ } => f
+				.debug_struct("TitleChanged")
+				.field("title", &Redacted)
+				.finish(),
+			Self::ProgressChanged { progress } => f
+				.debug_struct("ProgressChanged")
+				.field("progress", progress)
+				.finish(),
+			Self::ConsoleMessage {
+				level,
+				message: _,
+				source: _,
+				line,
+			} => f
+				.debug_struct("ConsoleMessage")
+				.field("level", level)
+				.field("message", &Redacted)
+				.field("source", &Redacted)
+				.field("line", line)
+				.finish(),
 			Self::RendererGone { crashed } => f
 				.debug_struct("RendererGone")
 				.field("crashed", crashed)
 				.finish(),
 		}
 	}
+}
+
+/// How much a [`PageEvent::ConsoleMessage`] matters, as the method of `console` that wrote it says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum ConsoleLevel {
+	Tip,
+	Log,
+	Warning,
+	Error,
+	Debug,
 }

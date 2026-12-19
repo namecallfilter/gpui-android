@@ -3,10 +3,16 @@ package io.github.namecallfilter.gpui.webview
 import android.app.Activity
 import android.content.Context
 import android.content.MutableContextWrapper
+import android.graphics.Point
 import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.os.Looper
 import android.view.View
+import android.webkit.ConsoleMessage
+import android.webkit.GeolocationPermissions
+import android.webkit.JsPromptResult
+import android.webkit.PermissionRequest
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -20,6 +26,7 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import androidx.webkit.WebViewOutcomeReceiver
 import java.io.ByteArrayInputStream
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import org.json.JSONArray
@@ -42,6 +49,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.annotation.RealObject
+import org.robolectric.shadows.ShadowJsPromptResult
 import org.robolectric.shadows.ShadowWebView
 
 @RunWith(RobolectricTestRunner::class)
@@ -75,14 +83,14 @@ class WebPageTest {
 		val asDark = { dark: Boolean -> Darkness(theme = dark, forced = dark) }
 
 		assertEquals(0x44112233, shadowOf(page.web).backgroundColor)
-		page.setBackgroundColor("#aabbccff")
+		page.configure(JSONObject().put("background_color", "#aabbccff"))
 		assertEquals(0xffaabbcc.toInt(), shadowOf(page.web).backgroundColor)
-		page.setBackgroundColor("#00000000")
+		page.configure(JSONObject().put("background_color", "#00000000"))
 		assertEquals(0x00000000, shadowOf(page.web).backgroundColor)
 		assertEquals(asDark(true), darkness(page))
-		page.setTheme("light")
+		page.configure(JSONObject().put("theme", "light"))
 		assertEquals(asDark(false), darkness(page))
-		page.setTheme("system")
+		page.configure(JSONObject().put("theme", "system"))
 		assertEquals(asDark(false), darkness(page))
 
 		RuntimeEnvironment.setQualifiers("+night")
@@ -95,7 +103,7 @@ class WebPageTest {
 	fun aHeadlessPageIsInAWindowOfItsOwnWhileNoViewShowsIt() {
 		val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
 		val displays = activity.getSystemService(DisplayManager::class.java)
-		val page = WebPage(activity, pageArguments().put("headless", true), Channel(), Job())
+		val page = WebPage(activity, pageArguments().put("headless", JSONObject()), Channel(), Job())
 
 		page.showIn(null)
 		idle()
@@ -197,14 +205,161 @@ class WebPageTest {
 		page.close()
 	}
 
+	@Test
+	fun aPageChangesTheSettingsThatTheAppGivesAndKeepsTheOthers() {
+		val page = WebPage(RuntimeEnvironment.getApplication(), pageArguments().put("user_agent", "app/1"), Channel(), Job())
+		val settings = page.web.settings
+		val changed = { listOf(settings.userAgentString, settings.domStorageEnabled, settings.textZoom) }
+		assertEquals(listOf("app/1", true, 100), changed())
+
+		page.configure(JSONObject().put("text_zoom", 150).put("user_agent", JSONObject.NULL))
+		assertEquals(listOf("app/1", true, 150), changed())
+		page.configure(
+			JSONObject()
+				.put("user_agent", "app/2")
+				.put("dom_storage", false)
+				.put("audio_muted", true)
+				.put("media_playback_requires_gesture", false)
+				.put("third_party_cookies", true),
+		)
+		assertEquals(listOf("app/2", false, 150), changed())
+		assertEquals(true, Compat.muted[page.web])
+		assertFalse(settings.mediaPlaybackRequiresUserGesture)
+		page.close()
+	}
+
+	@Test
+	fun aPageTellsOfItsTitleProgressAndConsoleAndLeavesAllElseToTheAppsClient() {
+		val asked = ArrayList<String>()
+		WebViewPlugin.webChromeClientFactory = { _, _ ->
+			object : WebChromeClient() {
+				override fun onReceivedTitle(view: WebView, title: String?) {
+					asked += "title $title"
+				}
+
+				override fun onPermissionRequest(request: PermissionRequest) {
+					asked += "permission ${request.resources.single()}"
+				}
+
+				override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: GeolocationPermissions.Callback) {
+					asked += "location $origin"
+				}
+
+				override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+					asked += "full screen"
+				}
+
+				override fun onHideCustomView() {
+					asked += "windowed"
+				}
+			}
+		}
+		val told = { console: Boolean ->
+			val events = Channel<JSONObject>(Channel.UNLIMITED)
+			val page = WebPage(RuntimeEnvironment.getApplication(), pageArguments().put("console_messages", console), events, Job())
+			val chrome = shadowOf(page.web).webChromeClient
+			chrome.onReceivedTitle(page.web, "Home")
+			chrome.onProgressChanged(page.web, 40)
+			chrome.onConsoleMessage(ConsoleMessage("hi", "https://example.com/app.js", 3, ConsoleMessage.MessageLevel.WARNING))
+			chrome.onPermissionRequest(Camera())
+			chrome.onGeolocationPermissionsShowPrompt("https://example.com") { _, _, _ -> }
+			assertTrue(fullScreen(chrome))
+			chrome.onShowCustomView(View(page.web.context)) {}
+			chrome.onHideCustomView()
+			page.close()
+			generateSequence { events.tryReceive().getOrNull() }.map { it.fields() }.toList()
+		}
+		val title = mapOf("event" to "title_changed", "title" to "Home")
+		val progress = mapOf("event" to "progress_changed", "progress" to 40)
+		val console = mapOf(
+			"event" to "console_message", "level" to "warning", "message" to "hi", "source" to "https://example.com/app.js",
+			"line" to 3,
+		)
+
+		assertEquals(listOf(title, progress), told(false))
+		assertEquals(listOf(title, progress, console), told(true))
+		val forwarded = listOf("title Home", "permission camera", "location https://example.com", "full screen", "windowed")
+		assertEquals(List(2) { forwarded }.flatten(), asked)
+	}
+
+	@Test
+	fun whatTheAppsClientLeavesAPageAnswersAsAWebViewWithoutAClientDoes() {
+		val chromeOf = { app: WebChromeClient? ->
+			WebViewPlugin.webChromeClientFactory = { _, _ -> app }
+			val page = WebPage(RuntimeEnvironment.getApplication(), pageArguments(), Channel(Channel.UNLIMITED), Job())
+			page.close()
+			page.web to shadowOf(page.web).webChromeClient
+		}
+		val (web, chrome) = chromeOf(null)
+		val dialogs = listOf<(JsPromptResult) -> Boolean>(
+			{ chrome.onJsAlert(web, "https://example.com", "hi", it) },
+			{ chrome.onJsConfirm(web, "https://example.com", "ok?", it) },
+			{ chrome.onJsPrompt(web, "https://example.com", "name?", "", it) },
+			{ chrome.onJsBeforeUnload(web, "https://example.com", "leave?", it) },
+		)
+		for (dialog in dialogs) {
+			val result = ShadowJsPromptResult.newInstance()
+			assertTrue(dialog(result))
+			assertTrue(shadowOf(result).wasCancelled())
+		}
+
+		val showsOnly = object : WebChromeClient() {
+			override fun onShowCustomView(view: View, callback: CustomViewCallback) = Unit
+		}
+		for (app in listOf(null, WebChromeClient(), showsOnly)) {
+			val located = ArrayList<String>()
+			val (_, made) = chromeOf(app)
+			made.onGeolocationPermissionsShowPrompt("https://example.com") { origin, allow, retain ->
+				located += "$origin $allow $retain"
+			}
+			assertEquals(listOf("https://example.com false false"), located)
+			assertFalse(fullScreen(made))
+		}
+	}
+
+	@Test
+	fun aHeadlessPageIsAsLargeAsTheAppSays() {
+		val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+		val sized = JSONObject().put("size", JSONObject().put("width", 320.0).put("height", 200.5))
+		val page = WebPage(activity, pageArguments().put("headless", sized), Channel(), Job())
+		val density = activity.resources.displayMetrics.density
+
+		page.showIn(null)
+		idle()
+		val display = activity.getSystemService(DisplayManager::class.java).displays.last()
+		val size = Point()
+		@Suppress("DEPRECATION")
+		display.getRealSize(size)
+		assertEquals(Point((320 * density).roundToInt(), (200.5 * density).roundToInt()), size)
+		page.close()
+	}
+
 	@After
 	fun forget() {
 		WebViewPlugin.onInterceptRequest = null
+		WebViewPlugin.webChromeClientFactory = null
 		Compat.added.clear()
 		Compat.listeners.clear()
+		Compat.muted.clear()
+	}
+
+	private class Camera : PermissionRequest() {
+		override fun getOrigin(): Uri = Uri.parse("https://example.com")
+
+		override fun getResources() = arrayOf("camera")
+
+		override fun grant(resources: Array<out String>?) = Unit
+
+		override fun deny() = Unit
 	}
 
 	private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
+	/** Whether a WebView lets its page show a view in full screen, which it does if its client declares both methods. */
+	private fun fullScreen(chrome: WebChromeClient) = listOf(
+		chrome.javaClass.getMethod("onShowCustomView", View::class.java, WebChromeClient.CustomViewCallback::class.java),
+		chrome.javaClass.getMethod("onHideCustomView"),
+	).all { it.declaringClass != WebChromeClient::class.java }
 
 	private fun JSONObject.fields() = keys().asSequence().associateWith(::get)
 
@@ -250,6 +405,14 @@ class WebPageTest {
 				listener: WebViewCompat.WebMessageListener,
 			) {
 				listeners[name] = listener
+			}
+
+			val muted = HashMap<WebView, Boolean>()
+
+			@JvmStatic
+			@Implementation
+			fun setAudioMuted(web: WebView, mute: Boolean) {
+				muted[web] = mute
 			}
 		}
 	}
@@ -309,5 +472,5 @@ internal fun request(url: String) = object : WebResourceRequest {
 
 /** The arguments of the stream that opens page 1, as the Rust crate writes them for its default `WebPageOptions`. */
 internal fun pageArguments() = JSONObject(
-	"""{"page":1,"url":"https://example.com/","user_agent":null,"dom_storage":true,"block_urls":[],"observe_requests":[],"theme":"system","background_color":null,"headless":false,"tag":null,"extras":null,"init_scripts":[],"script_origins":[]}""",
+	"""{"page":1,"url":"https://example.com/","user_agent":null,"dom_storage":true,"block_urls":[],"observe_requests":[],"theme":"system","background_color":null,"headless":null,"console_messages":false,"tag":null,"extras":null,"init_scripts":[],"script_origins":[]}""",
 )

@@ -51,9 +51,11 @@ use std::fmt::{self, Debug, Formatter};
 use gpui::android::{NativeView, native_view};
 use serde::Serialize;
 
-pub use crate::browsing_data::{Cookies, clear_browsing_data, cookies, set_cookie};
-pub use crate::event::PageEvent;
-pub use crate::page::{LoadRequest, PageTheme, UrlRule, WebPage, WebPageOptions};
+pub use crate::browsing_data::{BrowsingData, Cookies, clear_browsing_data, cookies, set_cookie};
+pub use crate::event::{ConsoleLevel, PageEvent};
+pub use crate::page::{
+	HeadlessOptions, LoadRequest, PageTheme, UrlRule, WebPage, WebPageConfig, WebPageOptions,
+};
 
 /// The name that the plugin's Android library registers the factory of the view of a [`web_view`]
 /// as.

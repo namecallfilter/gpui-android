@@ -7,10 +7,10 @@ use std::fmt::Debug;
 
 use gpui::android::{HostError, HostEvent, HostRequest, RequestId, TestApp};
 use gpui::prelude::*;
-use gpui::{App, Window, WindowOptions, rgb, rgba};
+use gpui::{App, Window, WindowOptions, px, rgb, rgba, size};
 use gpui_android_webview::{
-	Cookies, LoadRequest, PageEvent, PageTheme, UrlRule, WebPage, WebPageOptions,
-	clear_browsing_data, cookies, set_cookie,
+	BrowsingData, ConsoleLevel, Cookies, HeadlessOptions, LoadRequest, PageEvent, PageTheme,
+	UrlRule, WebPage, WebPageConfig, WebPageOptions, clear_browsing_data, cookies, set_cookie,
 };
 use gpui_android_wire::{Batch, Op, Prop, PropChange};
 use serde_json::{Value, json};
@@ -71,7 +71,10 @@ fn a_page_is_opened_as_its_options_say_and_closed_as_the_app_drops_its_events() 
 			observe_requests: &[UrlRule::Contains("/api/")],
 			theme: PageTheme::Dark,
 			background_color: Some(rgb(0x11_22_33).into()),
-			headless: true,
+			headless: Some(HeadlessOptions {
+				size: Some(size(px(320.), px(480.5))),
+			}),
+			console_messages: true,
 			tag: Some("login"),
 			extras: Some(&json!({"account": 7})),
 			init_scripts: &["window.app = true"],
@@ -90,7 +93,8 @@ fn a_page_is_opened_as_its_options_say_and_closed_as_the_app_drops_its_events() 
 			"observe_requests": [{"contains": "/api/"}],
 			"theme": "dark",
 			"background_color": "#112233ff",
-			"headless": true,
+			"headless": {"size": {"width": 320.0, "height": 480.5}},
+			"console_messages": true,
 			"tag": "login",
 			"extras": {"account": 7},
 			"init_scripts": ["window.app = true"],
@@ -126,7 +130,8 @@ fn the_options_that_the_app_leaves_out_are_the_defaults() {
 			"observe_requests": [],
 			"theme": "system",
 			"background_color": null,
-			"headless": false,
+			"headless": null,
+			"console_messages": false,
 			"tag": null,
 			"extras": null,
 			"init_scripts": [],
@@ -197,15 +202,46 @@ fn the_events_are_those_that_the_host_tells_of() {
 			},
 		),
 		(
+			json!({"event": "title_changed", "title": "Home"}),
+			PageEvent::TitleChanged {
+				title: "Home".to_owned(),
+			},
+		),
+		(
+			json!({"event": "progress_changed", "progress": 40}),
+			PageEvent::ProgressChanged { progress: 40 },
+		),
+		(
+			json!({
+				"event": "console_message",
+				"level": "warning",
+				"message": "hi",
+				"source": url(),
+				"line": 3,
+			}),
+			PageEvent::ConsoleMessage {
+				level: ConsoleLevel::Warning,
+				message: "hi".to_owned(),
+				source: url(),
+				line: 3,
+			},
+		),
+		(
 			json!({"event": "renderer_gone", "crashed": true}),
 			PageEvent::RendererGone { crashed: true },
 		),
 	];
 
+	let (values, expected): (Vec<Value>, Vec<PageEvent>) = told.into_iter().unzip();
+	assert_eq!(events_of(&values), expected);
+}
+
+/// The events of a page whose host tells of each of `told` and then ends their stream.
+fn events_of(told: &[Value]) -> Vec<PageEvent> {
 	let mut app = TestApp::new();
 	let (_, mut events) = app.update(|cx| WebPage::open(cx, &WebPageOptions::default()));
 	let request = RequestId(1);
-	for (value, _) in &told {
+	for value in told {
 		app.send(HostEvent::StreamItem {
 			request,
 			value: value.to_string(),
@@ -213,14 +249,13 @@ fn the_events_are_those_that_the_host_tells_of() {
 	}
 	app.send(HostEvent::StreamEnded { request });
 
-	let events = app.block_on(async move {
+	app.block_on(async move {
 		let mut all = Vec::new();
 		while let Some(event) = events.next().await {
 			all.push(event.expect("the event is one of the crate's"));
 		}
 		all
-	});
-	assert_eq!(events, told.map(|(_, event)| event));
+	})
 }
 
 #[test]
@@ -269,29 +304,79 @@ fn each_page_names_itself_in_its_methods() {
 	);
 	assert_eq!(
 		answer(&mut app, "null", |cx| page.go_forward(cx)),
-		("go_forward", on_page.clone(), none.clone())
+		("go_forward", on_page.clone(), none)
 	);
 	assert_eq!(
 		answer(&mut app, "false", |cx| page.can_go_forward(cx)),
 		("can_go_forward", on_page, Ok(false))
 	);
+}
+
+#[test]
+fn a_page_changes_the_settings_that_the_app_gives() {
+	let mut app = TestApp::new();
+	let (page, _events) = app.update(|cx| WebPage::open(cx, &WebPageOptions::default()));
+	asked(&mut app);
+	let config = |set: Value| {
+		let mut config = json!({
+			"page": 1,
+			"theme": null,
+			"background_color": null,
+			"user_agent": null,
+			"dom_storage": null,
+			"text_zoom": null,
+			"audio_muted": null,
+			"media_playback_requires_gesture": null,
+			"third_party_cookies": null,
+		});
+		config
+			.as_object_mut()
+			.expect("the config is an object")
+			.extend(set.as_object().expect("the settings are an object").clone());
+		("configure", config, Ok(()))
+	};
+
+	let everything = WebPageConfig {
+		theme: Some(PageTheme::Dark),
+		background_color: Some(rgba(0x11_22_33_44).into()),
+		user_agent: Some(SECRET),
+		dom_storage: Some(true),
+		text_zoom: Some(150),
+		audio_muted: Some(true),
+		media_playback_requires_gesture: Some(false),
+		third_party_cookies: Some(true),
+	};
+	assert_eq!(
+		answer(&mut app, "null", |cx| page.configure(cx, &everything)),
+		config(json!({
+			"theme": "dark",
+			"background_color": "#11223344",
+			"user_agent": SECRET,
+			"dom_storage": true,
+			"text_zoom": 150,
+			"audio_muted": true,
+			"media_playback_requires_gesture": false,
+			"third_party_cookies": true,
+		}))
+	);
+	assert_hidden(
+		&WebPageConfig {
+			background_color: None,
+			..everything
+		},
+		"WebPageConfig { theme: Some(Dark), background_color: None, user_agent: Some([redacted]), \
+		 dom_storage: Some(true), text_zoom: Some(150), audio_muted: Some(true), \
+		 media_playback_requires_gesture: Some(false), third_party_cookies: Some(true) }",
+	);
 	assert_eq!(
 		answer(&mut app, "null", |cx| page.set_theme(cx, PageTheme::Light)),
-		(
-			"set_theme",
-			json!({"page": 2, "theme": "light"}),
-			none.clone()
-		)
+		config(json!({"theme": "light"}))
 	);
 	assert_eq!(
 		answer(&mut app, "null", |cx| {
 			page.set_background_color(cx, rgba(0x11_22_33_44))
 		}),
-		(
-			"set_background_color",
-			json!({"page": 2, "color": "#11223344"}),
-			none
-		)
+		config(json!({"background_color": "#11223344"}))
 	);
 }
 
@@ -408,9 +493,25 @@ fn the_cookies_are_read_by_name_set_and_cleared() {
 			Ok(())
 		)
 	);
+	let cookies_only = BrowsingData {
+		cookies: true,
+		..BrowsingData::default()
+	};
 	assert_eq!(
-		answer(&mut app, "null", clear_browsing_data),
-		("clear_browsing_data", Value::Null, Ok(()))
+		answer(&mut app, "null", |cx| clear_browsing_data(cx, cookies_only)),
+		(
+			"clear_browsing_data",
+			json!({"cookies": true, "dom_storage": false, "cache": false}),
+			Ok(())
+		)
+	);
+	assert_eq!(
+		answer(&mut app, "null", |cx| clear_browsing_data(
+			cx,
+			BrowsingData::ALL
+		))
+		.1,
+		json!({"cookies": true, "dom_storage": true, "cache": true})
 	);
 }
 
@@ -470,7 +571,8 @@ fn nothing_secret_is_in_the_debug_of_a_value() {
 			observe_requests: &rules,
 			theme: PageTheme::Dark,
 			background_color: None,
-			headless: true,
+			headless: Some(HeadlessOptions::default()),
+			console_messages: true,
 			tag: Some("login"),
 			extras: Some(&json!({ "token": SECRET })),
 			init_scripts: &[SECRET],
@@ -479,9 +581,9 @@ fn nothing_secret_is_in_the_debug_of_a_value() {
 		"WebPageOptions { url: [redacted], user_agent: Some([redacted]), dom_storage: true, \
 		 block_urls: [Endpoint([redacted]), Prefix([redacted]), Contains([redacted])], \
 		 observe_requests: [Endpoint([redacted]), Prefix([redacted]), Contains([redacted])], \
-		 theme: Dark, background_color: None, headless: true, tag: Some(\"login\"), \
-		 extras: Some([redacted]), init_scripts: [redacted], \
-		 script_origins: [\"https://example.com\"] }",
+		 theme: Dark, background_color: None, headless: Some(HeadlessOptions { size: None }), \
+		 console_messages: true, tag: Some(\"login\"), extras: Some([redacted]), \
+		 init_scripts: [redacted], script_origins: [\"https://example.com\"] }",
 	);
 
 	for (event, shown) in [
@@ -542,6 +644,12 @@ fn nothing_secret_is_in_the_debug_of_a_value() {
 			},
 			"Message { data: [redacted], origin: \"https://example.com\", main_frame: true }",
 		),
+		(
+			PageEvent::TitleChanged {
+				title: SECRET.to_owned(),
+			},
+			"TitleChanged { title: [redacted] }",
+		),
 	] {
 		assert_hidden(&event, shown);
 	}
@@ -582,6 +690,19 @@ fn nothing_secret_is_in_the_debug_of_a_call_or_in_its_error() {
 	let error = value.expect_err("the value is cut short");
 	assert!(matches!(error, HostError::Value(_)));
 	assert!(!format!("{error} {error:?}").contains(SECRET), "{error}");
+}
+
+#[test]
+fn nothing_secret_is_in_the_debug_of_a_console_message() {
+	assert_hidden(
+		&PageEvent::ConsoleMessage {
+			level: ConsoleLevel::Error,
+			message: SECRET.to_owned(),
+			source: format!("https://example.com/{SECRET}.js"),
+			line: 3,
+		},
+		"ConsoleMessage { level: Error, message: [redacted], source: [redacted], line: 3 }",
+	);
 }
 
 fn assert_hidden(value: &impl Debug, shown: &str) {

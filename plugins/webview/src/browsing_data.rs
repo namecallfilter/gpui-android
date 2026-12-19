@@ -65,15 +65,34 @@ pub fn set_cookie(cx: &App, url: &str, cookie: &str) -> HostCall<()> {
 	cx.call_host(&SetCookie { url, cookie })
 }
 
-/// Clears what the app's `WebView`s keep of every site: the cookies, what pages keep in DOM storage,
-/// and the cache of what they loaded. The call returns once the cookies are gone, from the disk as
-/// well.
+/// What [`clear_browsing_data`] clears of every site.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize)]
+pub struct BrowsingData {
+	/// The cookies.
+	pub cookies: bool,
+	/// What pages keep in DOM storage, such as `localStorage`.
+	pub dom_storage: bool,
+	/// The cache of what pages loaded.
+	pub cache: bool,
+}
+
+impl BrowsingData {
+	/// All that the app's `WebView`s keep of a site.
+	pub const ALL: Self = Self {
+		cookies: true,
+		dom_storage: true,
+		cache: true,
+	};
+}
+
+/// Clears what `data` says of what the app's `WebView`s keep of every site. The call returns once
+/// the cookies are gone, from the disk as well, if it clears them.
 ///
 /// The pages that are open stay as they are, and can set cookies again. A page whose
 /// [`PageEvent`](crate::PageEvent) stream the app dropped before the call is closed before anything
 /// is cleared.
-pub fn clear_browsing_data(cx: &App) -> HostCall<()> {
-	cx.call_host(&ClearBrowsingData)
+pub fn clear_browsing_data(cx: &App, data: BrowsingData) -> HostCall<()> {
+	cx.call_host(&ClearBrowsingData(data))
 }
 
 #[derive(Serialize)]
@@ -100,7 +119,7 @@ impl HostMethod for SetCookie<'_> {
 }
 
 #[derive(Serialize)]
-struct ClearBrowsingData;
+struct ClearBrowsingData(BrowsingData);
 
 impl HostMethod for ClearBrowsingData {
 	type Output = ();

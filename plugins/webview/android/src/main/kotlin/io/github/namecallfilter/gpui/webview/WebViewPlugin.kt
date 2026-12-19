@@ -45,14 +45,11 @@ class WebViewPlugin : GpuiPlugin {
 		GpuiHost.registerMethod("$PREFIX.go_forward") { WebPages.open(it).web.goForward() }
 		GpuiHost.registerMethod("$PREFIX.can_go_forward") { WebPages.open(it).web.canGoForward() }
 		GpuiHost.registerMethod("$PREFIX.post_message") { WebPages.open(it).postMessage(it.getString("message")) }
-		GpuiHost.registerMethod("$PREFIX.set_theme") { WebPages.open(it).setTheme(it.getString("theme")) }
-		GpuiHost.registerMethod("$PREFIX.set_background_color") {
-			WebPages.open(it).setBackgroundColor(it.getString("color"))
-		}
+		GpuiHost.registerMethod("$PREFIX.configure") { WebPages.open(it).configure(it) }
 		GpuiHost.registerMethod("$PREFIX.evaluate_javascript") { WebPages.open(it).evaluate(it.getString("script")) }
 		GpuiHost.registerMethod("$PREFIX.cookies") { CookieManager.getInstance().getCookie(it.getString("url")) }
 		GpuiHost.registerMethod("$PREFIX.set_cookie") { setCookie(it.getString("url"), it.getString("cookie")) }
-		GpuiHost.registerMethod("$PREFIX.clear_browsing_data") { clearBrowsingData(context) }
+		GpuiHost.registerMethod("$PREFIX.clear_browsing_data") { clearBrowsingData(context, it) }
 	}
 
 	// The page is open from the message that opens its stream, before any method that the app called after it, and closed
@@ -81,19 +78,24 @@ class WebViewPlugin : GpuiPlugin {
 		save(cookies)
 	}
 
-	internal suspend fun clearBrowsingData(context: Context) {
+	/** Clears what [data], a `BrowsingData` of the Rust crate, says. */
+	internal suspend fun clearBrowsingData(context: Context, data: JSONObject) {
 		// The host cancels the stream of a page that the app dropped before it runs a call that the app made after it, but the
 		// stream ends, and closes its page, only in a later message.
 		WebPages.awaitDropped()
-		WebStorage.getInstance().deleteAllData()
+		if (data.getBoolean("dom_storage")) WebStorage.getInstance().deleteAllData()
 		// The cache is the app's, but only a WebView clears it.
-		WebView(context).run {
-			clearCache(true)
-			destroy()
+		if (data.getBoolean("cache")) {
+			WebView(context).run {
+				clearCache(true)
+				destroy()
+			}
 		}
-		val cookies = CookieManager.getInstance()
-		suspendCancellableCoroutine { removed -> cookies.removeAllCookies { removed.resume(Unit) } }
-		save(cookies)
+		if (data.getBoolean("cookies")) {
+			val cookies = CookieManager.getInstance()
+			suspendCancellableCoroutine { removed -> cookies.removeAllCookies { removed.resume(Unit) } }
+			save(cookies)
+		}
 	}
 
 	private suspend fun save(cookies: CookieManager) = withContext(Dispatchers.IO) { cookies.flush() }
@@ -136,7 +138,12 @@ class WebViewPlugin : GpuiPlugin {
 		@JvmStatic
 		var onInterceptRequest: ((WebView, WebPageInfo?, WebResourceRequest) -> WebResourceResponse?)? = null
 
-		/** Makes the WebChromeClient of each WebView that the plugin makes, before [onCreateWebView] is given the WebView. */
+		/**
+		 * Makes the WebChromeClient of each WebView that the plugin makes, before [onCreateWebView] is given the WebView, such
+		 * as to choose files, grant permissions, show a video in full screen or show JavaScript dialogs. A page's WebView has a
+		 * client of the plugin's, which tells the app of the page's title, progress and console messages and calls this one for
+		 * all that it is asked.
+		 */
 		@JvmStatic
 		var webChromeClientFactory: ((WebView, WebPageInfo?) -> WebChromeClient?)? = null
 	}

@@ -3,7 +3,7 @@ use std::fmt::{self, Debug, Formatter};
 use gpui::android::{
 	AppExt, HostCall, HostError, HostItems, HostMethod, HostStream, NativeView, native_view,
 };
-use gpui::{App, Global, Hsla};
+use gpui::{App, Global, Hsla, Pixels, Size};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -34,18 +34,20 @@ pub struct WebPageOptions<'a> {
 	/// The URLs whose requests the app is told of with a [`PageEvent::Requested`], which are those
 	/// that any of these rules match. The `WebView` goes on with the requests as it does with others.
 	pub observe_requests: &'a [UrlRule<'a>],
-	/// Whether the page is light or dark, until [`WebPage::set_theme`] says otherwise.
+	/// Whether the page is light or dark, until [`WebPage::configure`] says otherwise.
 	pub theme: PageTheme,
 	/// What the page shows where it has drawn nothing, as before it draws its first document, or
-	/// `None` for white, until [`WebPage::set_background_color`] says otherwise.
+	/// `None` for white, until [`WebPage::configure`] says otherwise.
 	pub background_color: Option<Hsla>,
-	/// Whether the page runs headless while no element shows it: in a window of its own that is
-	/// never shown, as large as the screen, where its documents are visible to their scripts and get
-	/// animation frames as they would on screen. The window keeps drawing them while the app is in
-	/// the background, for as long as the page is open. Otherwise a page that no element shows is in
-	/// no window: it has no size, its documents are hidden (`document.hidden`) and get no animation
-	/// frames.
-	pub headless: bool,
+	/// Whether the page runs headless while no element shows it, and how: in a window of its own
+	/// that is never shown, where its documents are visible to their scripts and get animation frames
+	/// as they would on screen. The window keeps drawing them while the app is in the background, for
+	/// as long as the page is open. Otherwise a page that no element shows is in no window: it has no
+	/// size, its documents are hidden (`document.hidden`) and get no animation frames.
+	pub headless: Option<HeadlessOptions>,
+	/// Whether the app is told of what the page's scripts write to their console, with a
+	/// [`PageEvent::ConsoleMessage`] for each message.
+	pub console_messages: bool,
 	/// The app's own name for the page, which the plugin's Android library gives the hooks on
 	/// `WebViewPlugin` that the app's Kotlin code sets, with the page's `WebView`, so that they know
 	/// which page it is.
@@ -64,6 +66,58 @@ pub struct WebPageOptions<'a> {
 	/// each [`WebPage::post_message`]. With no origins the page has neither the scripts nor the
 	/// object.
 	pub script_origins: &'a [&'a str],
+}
+
+/// How a headless [`WebPage`] runs while no element shows it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
+pub struct HeadlessOptions {
+	/// The size of the page's window, or `None` for that of the screen.
+	pub size: Option<Size<Pixels>>,
+}
+
+/// Settings of a [`WebPage`] that [`WebPage::configure`] changes while it is open. Each that is
+/// `None` stays as it is.
+#[derive(Clone, Copy, Default, PartialEq, Serialize)]
+pub struct WebPageConfig<'a> {
+	/// Whether the page is light or dark, the document that it shows included.
+	pub theme: Option<PageTheme>,
+	/// What the page shows where it has drawn nothing, as before it draws a document or during
+	/// overscroll.
+	pub background_color: Option<Hsla>,
+	/// What the page says it is in its `User-Agent` header and to its scripts from the next request
+	/// on, or the `WebView`'s own if empty.
+	pub user_agent: Option<&'a str>,
+	/// Whether the page's scripts have DOM storage, such as `localStorage`.
+	pub dom_storage: Option<bool>,
+	/// The size of the page's text, in percent of what its documents ask for, which is 100 until
+	/// this says otherwise.
+	pub text_zoom: Option<u16>,
+	/// Whether the page's audio is muted.
+	pub audio_muted: Option<bool>,
+	/// Whether the page's media start to play only once the user has touched the page, as they do
+	/// until this says otherwise.
+	pub media_playback_requires_gesture: Option<bool>,
+	/// Whether the page's documents send and take the cookies of other sites, as a frame of another
+	/// site does, which they do not until this says otherwise.
+	pub third_party_cookies: Option<bool>,
+}
+
+impl Debug for WebPageConfig<'_> {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.debug_struct("WebPageConfig")
+			.field("theme", &self.theme)
+			.field("background_color", &self.background_color)
+			.field("user_agent", &self.user_agent.map(|_| Redacted))
+			.field("dom_storage", &self.dom_storage)
+			.field("text_zoom", &self.text_zoom)
+			.field("audio_muted", &self.audio_muted)
+			.field(
+				"media_playback_requires_gesture",
+				&self.media_playback_requires_gesture,
+			)
+			.field("third_party_cookies", &self.third_party_cookies)
+			.finish()
+	}
 }
 
 /// What a [`WebPage`] loads. A URL is one too:
@@ -140,6 +194,7 @@ impl Debug for WebPageOptions<'_> {
 			.field("theme", &self.theme)
 			.field("background_color", &self.background_color)
 			.field("headless", &self.headless)
+			.field("console_messages", &self.console_messages)
 			.field("tag", &self.tag)
 			.field("extras", &self.extras.map(|_| Redacted))
 			.field("init_scripts", &Redacted)
@@ -289,20 +344,33 @@ impl WebPage {
 		})
 	}
 
-	/// Makes the page light or dark as `theme` says, the document that it shows included.
-	pub fn set_theme(self, cx: &App, theme: PageTheme) -> HostCall<()> {
-		cx.call_host(&SetTheme {
+	/// Changes the settings of the page that `config` gives.
+	///
+	/// # Errors
+	///
+	/// The call fails if `config` mutes or unmutes the page's audio and the `WebView` is too old to,
+	/// as Android's `WebViewFeature.MUTE_AUDIO` tells. The settings that come before
+	/// [`audio_muted`](WebPageConfig::audio_muted) in `config` are changed all the same.
+	pub fn configure(self, cx: &App, config: &WebPageConfig<'_>) -> HostCall<()> {
+		cx.call_host(&Configure {
 			page: self.id,
-			theme,
+			config,
 		})
 	}
 
-	/// Sets what the page shows where it has drawn nothing, as before it draws a document or during
-	/// overscroll.
+	/// Makes the page light or dark as `theme` says, as [`configure`](Self::configure) does.
+	pub fn set_theme(self, cx: &App, theme: PageTheme) -> HostCall<()> {
+		self.configure(cx, &WebPageConfig {
+			theme: Some(theme),
+			..WebPageConfig::default()
+		})
+	}
+
+	/// Sets what the page shows where it has drawn nothing, as [`configure`](Self::configure) does.
 	pub fn set_background_color(self, cx: &App, color: impl Into<Hsla>) -> HostCall<()> {
-		cx.call_host(&SetBackgroundColor {
-			page: self.id,
-			color: color.into(),
+		self.configure(cx, &WebPageConfig {
+			background_color: Some(color.into()),
+			..WebPageConfig::default()
 		})
 	}
 
@@ -450,27 +518,16 @@ impl HostMethod for PostMessage<'_> {
 }
 
 #[derive(Serialize)]
-struct SetTheme {
+struct Configure<'a> {
 	page: u64,
-	theme: PageTheme,
+	#[serde(flatten)]
+	config: &'a WebPageConfig<'a>,
 }
 
-impl HostMethod for SetTheme {
+impl HostMethod for Configure<'_> {
 	type Output = ();
 
-	const NAME: &'static str = "io.github.namecallfilter.gpui.webview.set_theme";
-}
-
-#[derive(Serialize)]
-struct SetBackgroundColor {
-	page: u64,
-	color: Hsla,
-}
-
-impl HostMethod for SetBackgroundColor {
-	type Output = ();
-
-	const NAME: &'static str = "io.github.namecallfilter.gpui.webview.set_background_color";
+	const NAME: &'static str = "io.github.namecallfilter.gpui.webview.configure";
 }
 
 #[derive(Serialize)]
