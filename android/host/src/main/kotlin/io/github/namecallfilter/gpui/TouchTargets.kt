@@ -71,8 +71,8 @@ internal class TouchTargets(private val parent: ViewGroup, private val gpui: Gpu
 		for (index in 0 until group.childCount) {
 			val child = group.getChildAt(index)
 			if (child.visibility != View.VISIBLE) continue
-			val childLeft = left + child.left - group.scrollX
-			val childTop = top + child.top - group.scrollY
+			val childLeft = left + child.left
+			val childTop = top + child.top
 			val box = touchBox(child)
 			if (box != null) {
 				box.offset(childLeft, childTop)
@@ -81,7 +81,7 @@ internal class TouchTargets(private val parent: ViewGroup, private val gpui: Gpu
 					targets[Region(box)] = child
 				}
 			}
-			if (child.letsBoxesOut) addBoxes(child as ViewGroup, childLeft, childTop, bounds, targets)
+			if (child.letsBoxesOut) addBoxes(child as ViewGroup, childLeft - child.scrollX, childTop - child.scrollY, bounds, targets)
 		}
 	}
 }
