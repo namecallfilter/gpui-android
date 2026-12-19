@@ -3,6 +3,8 @@ package io.github.namecallfilter.gpui
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 internal object Bridge {
 	// Async handler bypasses Choreographer's Looper sync barrier so submitted batches and added fonts
@@ -73,12 +75,22 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeDetach(attachment: Int)
 
-	// Validates batch for the attachment and extracts layout props.
 	@JvmStatic
-	external fun nativeApply(attachment: Int, batch: ByteArray)
+	external fun nativeSetFramesBuffer(attachment: Int, buffer: ByteBuffer)
 
 	@JvmStatic
-	external fun nativeApplied(attachment: Int, seq: Int)
+	external fun nativeSetResultsBuffer(attachment: Int, buffer: ByteBuffer)
+
+	// Validates the checked-out direct batch in `slot` for the attachment and extracts layout props.
+	// Returns whether pending frame-following props or value ranges need draining.
+	@JvmStatic
+	external fun nativeApply(attachment: Int, slot: Int, len: Int): Boolean
+
+	@JvmStatic
+	external fun nativeApplied(attachment: Int, seq: Int, slot: Int)
+
+	@JvmStatic
+	external fun nativeReleaseBatch(slot: Int)
 
 	@JvmStatic
 	external fun nativeClick(attachment: Int, seq: Int, node: Int, source: Int)
@@ -257,13 +269,9 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeShowLayout(attachment: Int, node: Int, prop: Int, tag: Int, value: Float)
 
-	// Little-endian stream of (nodeId, propId, propValue) entries in SetProps wire format, or null if none.
+	// Drains pending value ranges and frame-following prop changes into the shared direct results buffer.
 	@JvmStatic
-	external fun nativeFrameLengths(attachment: Int): ByteArray?
-
-	// Little-endian stream of (valueId, scrolledNode, rangeLength) entries for values whose movement range follows a frame, or null if none.
-	@JvmStatic
-	external fun nativeValueRanges(attachment: Int): ByteArray?
+	external fun nativeDrainFollowed(attachment: Int)
 
 	// 1-byte alpha coverage mask, row-major from top, scaled to `width` px; height follows SVG aspect ratio.
 	@JvmStatic
@@ -277,14 +285,17 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeImageFrame(uri: String, index: Int): IntArray?
 
-	// NaN width/height means unbounded. Writes [x, y, w, h] px into frames at index 4 * nodeId,
-	// invoking GpuiView.measureNode, scrollContent, and insets callbacks via JNI.
+	// NaN width/height means unbounded. Writes [x, y, w, h] px into the shared direct frames buffer at
+	// 4 * nodeId and packs scrollContent/insets into the shared direct results buffer. Returns whether
+	// pending frame-following props or value ranges need draining.
 	@JvmStatic
-	external fun nativeLayout(attachment: Int, width: Float, height: Float, host: GpuiView, frames: FloatArray)
+	external fun nativeLayout(attachment: Int, width: Float, height: Float, host: GpuiView): Boolean
 
-	// Lays out a single list row constrained to `across` px; returns main-axis length including margins in px.
+	// Lays out a single list row constrained to `across` px, updating only the row's frames in the
+	// shared direct frames buffer and packing scrollContent/insets/valueRanges/frameLengths into the
+	// shared direct results buffer; returns main-axis length including margins in px.
 	@JvmStatic
-	external fun nativeLayoutRow(attachment: Int, row: Int, across: Float, host: GpuiView, frames: FloatArray): Float
+	external fun nativeLayoutRow(attachment: Int, row: Int, across: Float, host: GpuiView): Float
 
 	@JvmStatic
 	external fun nativeReply(request: Long, value: String)
@@ -366,7 +377,11 @@ internal object Bridge {
 	}
 
 	@JvmStatic
-	fun submit(batch: ByteArray) {
-		mainThread.post { GpuiView.submit(batch) }
+	fun allocateBatchBuffer(capacity: Int): ByteBuffer =
+		ByteBuffer.allocateDirect(capacity).order(ByteOrder.LITTLE_ENDIAN)
+
+	@JvmStatic
+	fun submit(slot: Int, batch: ByteBuffer, len: Int) {
+		mainThread.post { GpuiView.submit(slot, batch, len) }
 	}
 }

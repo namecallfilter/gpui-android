@@ -1,20 +1,23 @@
 use std::cell::RefCell;
 use std::time::Duration;
 
-use gpui_android_layout::{Constraint, Insets, LayoutTree, Size};
+use gpui_android_layout::{Constraint, Insets, LayoutTree, MeasureCache, Size};
 use gpui_android_wire::{
 	AccessibilityAction, AttachmentId, Batch, BatchSeq, ClickSource, DefiniteLength, ImageLoad,
 	Length, NodeId, PointerPhase, Prop, PropId, ValueId, WIRE_VERSION,
 };
 use jni::errors::{Result, ThrowRuntimeExAndDefault};
 use jni::objects::{
-	JByteArray, JClass, JFloatArray, JIntArray, JLongArray, JObject, JObjectArray, JString,
+	Global, JByteArray, JByteBuffer, JClass, JIntArray, JLongArray, JMethodID, JObject,
+	JObjectArray, JString,
 };
+use jni::signature::{Primitive, ReturnType};
 use jni::sys::{jboolean, jfloat, jint, jlong};
-use jni::{Env, EnvUnowned, JValue, JValueOwned, jni_mangle, jni_sig, jni_str};
+use jni::{Env, EnvUnowned, JValue, jni_mangle, jni_sig, jni_str};
 
 use crate::android::android_key::AndroidKey;
 use crate::android::runtime::app_thread::{self, AppThread};
+use crate::android::runtime::buffers::DirectBuffer;
 use crate::android::{
 	AppCallId, DragEnded, Environment, HostCalendar, HostError, HostEvent, HostStrings, KeyClaims,
 	KeyId, LayoutDirection, RangeAction, RequestId, Settled, SystemPalette,
@@ -29,6 +32,7 @@ thread_local! {
 	static MAIN_THREAD: RefCell<MainThread> = const {
 		RefCell::new(MainThread {
 			app: None,
+			gpui_view: None,
 			attachments: 0,
 			attached: Vec::new(),
 			keys: 0,
@@ -36,9 +40,17 @@ thread_local! {
 	};
 }
 
+/// Cached `GpuiView` JNI method IDs, kept valid by `_class`'s global ref.
+struct GpuiViewMethods {
+	_class: Global<JClass<'static>>,
+	measure_node: JMethodID,
+}
+
 struct MainThread {
 	/// The app thread, once [`start`](Self::start) has started it.
 	app: Option<AppThread>,
+	/// Cached `GpuiView` method IDs for layout callbacks.
+	gpui_view: Option<GpuiViewMethods>,
 	/// How many attachments there have been. The last one's id is this number.
 	attachments: u32,
 	/// The hosts that are attached now, each for a window of its own.
@@ -59,10 +71,25 @@ impl MainThread {
 	/// Starts the app thread, unless it runs. `class` is the Kotlin `Bridge`.
 	fn start(&mut self, env: &mut Env<'_>, class: &JClass<'_>) -> Result<()> {
 		if self.app.is_none() {
-			let bridge = env.new_global_ref(class)?;
-			self.app = Some(app_thread::start(env.get_java_vm()?, bridge));
+			self.app = Some(app_thread::start(env, class)?);
 		}
 		Ok(())
+	}
+
+	/// Returns the cached `GpuiView.measureNode` method ID, resolving it once on first layout.
+	fn measure_node_method(&mut self, env: &mut Env<'_>, host: &JObject<'_>) -> Result<JMethodID> {
+		if let Some(methods) = &self.gpui_view {
+			return Ok(methods.measure_node);
+		}
+		let class = env.get_object_class(host)?;
+		let measure_node =
+			env.get_method_id(&class, jni_str!("measureNode"), jni_sig!("(IIFIF)J"))?;
+		let global = env.new_global_ref(&class)?;
+		self.gpui_view = Some(GpuiViewMethods {
+			_class: global,
+			measure_node,
+		});
+		Ok(measure_node)
 	}
 
 	fn app(&self) -> &AppThread {
@@ -83,13 +110,18 @@ impl MainThread {
 struct Attached {
 	id: AttachmentId,
 	tree: LayoutTree,
-	/// Four numbers a node, indexed by node id: what the last layout of the node gave it.
-	frames: Vec<f32>,
-	/// The props that follow frames whose values changed since the host last took them, as
-	/// [`native_frame_lengths`] gives them.
+	measure_cache: MeasureCache,
+	/// Shared direct float buffer (`4 * nodeId` floats in native endianness) written directly
+	/// during layout.
+	frames: Option<DirectBuffer>,
+	/// Shared direct byte buffer carrying packed scroll/insets/range/frame-length layout results.
+	results: Option<DirectBuffer>,
+	/// Reusable staging buffer for packed layout results; also retains an overflow payload until
+	/// the host registers a grown `results` buffer.
+	report_buf: Vec<u8>,
+	/// The props that follow frames whose values changed since the host last drained them.
 	followed: Vec<u8>,
-	/// The driven values whose ranges follow frames and changed since the host last took them, as
-	/// [`native_value_ranges`] gives them.
+	/// The driven values whose ranges follow frames and changed since the host last drained them.
 	ranged: Vec<u8>,
 }
 
@@ -383,7 +415,10 @@ pub fn native_attach<'local>(
 			main.attached.push(Attached {
 				id,
 				tree,
-				frames: Vec::new(),
+				measure_cache: MeasureCache::new(),
+				frames: None,
+				results: None,
+				report_buf: Vec::new(),
 				followed: Vec::new(),
 				ranged: Vec::new(),
 			});
@@ -407,21 +442,69 @@ pub fn native_detach<'local>(_env: EnvUnowned<'local>, _class: JClass<'local>, a
 	});
 }
 
-/// Checks `batch`, which is written for `attachment`, and takes its layout props. The
-/// host then gives the same ops to its views, and the props that the batch stopped from following
-/// frames, which [`native_frame_lengths`] gives it.
+/// Registers the direct `ByteBuffer` backing `GpuiView`'s `frames` `FloatBuffer` for `attachment`.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
-pub fn native_apply<'local>(
+pub fn native_set_frames_buffer<'local>(
 	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint,
-	batch: JByteArray<'local>,
+	buffer: JByteBuffer<'local>,
 ) {
 	env.with_env_no_catch(|env| -> Result<()> {
-		let bytes = env.convert_byte_array(&batch)?;
-		let batch = Batch::parse(&bytes).expect("the engine writes batches that decode");
+		let direct = DirectBuffer::from_java(env, &buffer)?;
 		MAIN_THREAD.with_borrow_mut(|main| {
-			let Attached {
-				id, tree, followed, ..
-			} = main.attached(attachment);
+			main.attached(attachment).frames = Some(direct);
+		});
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// Registers the direct `ByteBuffer` carrying packed layout results for `attachment`, flushing any
+/// staged overflow payload into it immediately.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_set_results_buffer<'local>(
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint,
+	buffer: JByteBuffer<'local>,
+) {
+	env.with_env_no_catch(|env| -> Result<()> {
+		let direct = DirectBuffer::from_java(env, &buffer)?;
+		MAIN_THREAD.with_borrow_mut(|main| {
+			let attached = main.attached(attachment);
+			attached.results = Some(direct);
+			attached.flush_report();
+		});
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// Checks the checked-out direct batch in `slot` of `len` bytes, which is written for `attachment`,
+/// and takes its layout props. Returns whether pending frame-following props or value ranges need
+/// draining via [`native_drain_followed`].
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_apply<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, slot: jint, len: jint,
+) -> jboolean {
+	let slot = usize::try_from(slot).expect("batch slot index is non-negative");
+	let len = usize::try_from(len).expect("batch byte length is non-negative");
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let MainThread { app, attached, .. } = main;
+		let batches = &app
+			.as_ref()
+			.expect("the host applies no batch before the app thread starts")
+			.batches;
+		let id = AttachmentId(attachment.cast_unsigned());
+		let Attached {
+			id,
+			tree,
+			followed,
+			ranged,
+			..
+		} = attached
+			.iter_mut()
+			.find(|entry| entry.id == id)
+			.expect("the host calls this only while it is attached");
+		batches.with_checked_out(slot, len, |bytes| {
+			let batch = Batch::parse(bytes).expect("the engine writes batches that decode");
 			assert_eq!(
 				batch.header().attachment,
 				*id,
@@ -431,19 +514,29 @@ pub fn native_apply<'local>(
 				.expect("the engine writes batches that leave one well-formed tree");
 			tree.unfollow_frame_lengths(|node, prop| write_followed(followed, node, prop));
 		});
-		Ok(())
+		!followed.is_empty() || !ranged.is_empty()
 	})
-	.resolve::<ThrowRuntimeExAndDefault>();
 }
 
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_applied<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, slot: jint,
 ) {
+	let slot = usize::try_from(slot).expect("batch slot index is non-negative");
 	MAIN_THREAD.with_borrow_mut(|main| {
+		main.app().batches.release(slot);
 		let attachment = main.attached(attachment).id;
 		let seq = BatchSeq(seq.cast_unsigned());
 		main.send(HostEvent::Applied { attachment, seq });
+	});
+}
+
+/// Returns a checked-out batch slot to the pool when the host drops a batch without applying it.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_release_batch<'local>(_env: EnvUnowned<'local>, _class: JClass<'local>, slot: jint) {
+	let slot = usize::try_from(slot).expect("batch slot index is non-negative");
+	MAIN_THREAD.with_borrow(|main| {
+		main.app().batches.release(slot);
 	});
 }
 
@@ -1456,52 +1549,18 @@ pub fn native_show_layout<'local>(
 	});
 }
 
-/// Returns each prop that a frame has had show another value since the last call, in the order
-/// they changed, or null if there is none: one that a batch stopped from following a frame shows
-/// its own value, and one whose length a layout resolved shows that length. Each is the id of its
-/// node and then the prop's id and its value, as a `SetProps` op has them.
+/// Drains any pending value ranges and frame-following prop changes into the attachment's direct
+/// results buffer.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
-pub fn native_frame_lengths<'local>(
-	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint,
-) -> JByteArray<'local> {
-	env.with_env_no_catch(|env| -> Result<JByteArray<'local>> {
-		MAIN_THREAD.with_borrow_mut(|main| {
-			let followed = &mut main.attached(attachment).followed;
-			if followed.is_empty() {
-				return Ok(JByteArray::default());
-			}
-			let shown = env.byte_array_from_slice(followed)?;
-			followed.clear();
-			Ok(shown)
-		})
-	})
-	.resolve::<ThrowRuntimeExAndDefault>()
+pub fn native_drain_followed<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		main.attached(attachment).drain_followed_report();
+	});
 }
 
-/// Returns the range of each driven value whose range follows a frame and changed since the last
-/// call, or null if there is none: the value's id, the node whose scrolls move it, and then the
-/// length in dp, a little-endian `u32`, `u32` and `f32` each. The value is kept from 0 to the
-/// length, or from the length to 0.
-#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
-pub fn native_value_ranges<'local>(
-	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint,
-) -> JByteArray<'local> {
-	env.with_env_no_catch(|env| -> Result<JByteArray<'local>> {
-		MAIN_THREAD.with_borrow_mut(|main| {
-			let ranged = &mut main.attached(attachment).ranged;
-			if ranged.is_empty() {
-				return Ok(JByteArray::default());
-			}
-			let taken = env.byte_array_from_slice(ranged)?;
-			ranged.clear();
-			Ok(taken)
-		})
-	})
-	.resolve::<ThrowRuntimeExAndDefault>()
-}
-
-/// Writes to `followed` that `node` shows `prop`, a prop that follows a frame, as
-/// [`native_frame_lengths`] gives it.
+/// Writes to `followed` that `node` shows `prop`, a prop that follows a frame.
 fn write_followed(followed: &mut Vec<u8>, node: NodeId, prop: Prop<'static>) {
 	followed.extend_from_slice(&node.0.to_le_bytes());
 	prop.write_entry(followed);
@@ -1564,70 +1623,118 @@ pub fn native_image_frame<'local>(
 }
 
 /// Lays the tree out in `width` by `height` pixels, either of which is NaN for an unbounded axis,
-/// and writes the x, y, width and height of each node it lays out to `frames` at four times the
-/// node's id. The nodes that show the rows of a list are not laid out.
-///
-/// Text, native views and text inputs are measured as [`measure`] says. Each node that scrolls is
-/// given the size of what it has to show with `host.scrollContent(node, width, height)`, and each
-/// native view and text input how far in from the edges of its frame what it holds goes with
-/// `host.insets(node, left, top, right, bottom)`. The props that follow the frames it lays out
-/// and show another value are kept for [`native_frame_lengths`].
+/// writes the frame of each laid-out node directly into the shared frames buffer at four times the
+/// node's id, and packs scroll content sizes and insets into the shared results buffer. Returns
+/// whether pending frame-following props or value ranges need draining via
+/// [`native_drain_followed`].
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_layout<'local>(
 	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, width: jfloat,
-	height: jfloat, host: JObject<'local>, frames: JFloatArray<'local>,
-) {
-	env.with_env_no_catch(|env| -> Result<()> {
+	height: jfloat, host: JObject<'local>,
+) -> jboolean {
+	env.with_env_no_catch(|env| -> Result<jboolean> {
 		MAIN_THREAD.with_borrow_mut(|main| {
+			let measure_node = main.measure_node_method(env, &host)?;
 			let attached = main.attached(attachment);
 			let bound = |length: f32| (!length.is_nan()).then_some(length);
 			let available = Size {
 				width: bound(width),
 				height: bound(height),
 			};
-			attached.tree.compute(available, |node, constraints| {
-				measure(env, &host, node, constraints)
-					.expect("`GpuiView.measureNode` does not throw")
+			let Attached {
+				tree,
+				measure_cache,
+				..
+			} = attached;
+			tree.compute_measured(available, |node, constraints| {
+				measure_cache.measure(node, constraints, |id, constraints| {
+					measure(env, &host, measure_node, id, constraints)
+						.expect("`GpuiView.measureNode` does not throw")
+				})
 			});
-			attached.report(env, &host, &frames)
+			Ok(attached.report_layout())
 		})
 	})
-	.resolve::<ThrowRuntimeExAndDefault>();
+	.resolve::<ThrowRuntimeExAndDefault>()
 }
 
 /// Lays out `row`, a node that shows a row of a list, and the nodes in it, in a space `across`
-/// pixels long across the list and as long along it as what the row shows. The host is told of the
-/// layout as [`native_layout`] tells it. Returns the length in pixels that the row and its margins
-/// take along the list.
+/// pixels long across the list and as long along it as what the row shows. Writes only the row's
+/// laid-out frames into the shared frames buffer and packs scroll content sizes, insets, value
+/// ranges, and frame-following prop changes into the shared results buffer. Returns the length in
+/// pixels that the row and its margins take along the list.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_layout_row<'local>(
 	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, row: jint,
-	across: jfloat, host: JObject<'local>, frames: JFloatArray<'local>,
+	across: jfloat, host: JObject<'local>,
 ) -> jfloat {
 	env.with_env_no_catch(|env| -> Result<jfloat> {
 		MAIN_THREAD.with_borrow_mut(|main| {
+			let measure_node = main.measure_node_method(env, &host)?;
 			let attached = main.attached(attachment);
 			let row = NodeId(row.cast_unsigned());
-			let along = attached.tree.compute_row(row, across, |node, constraints| {
-				measure(env, &host, node, constraints)
-					.expect("`GpuiView.measureNode` does not throw")
+			let Attached {
+				tree,
+				measure_cache,
+				..
+			} = attached;
+			let along = tree.compute_row_measured(row, across, |node, constraints| {
+				measure_cache.measure(node, constraints, |id, constraints| {
+					measure(env, &host, measure_node, id, constraints)
+						.expect("`GpuiView.measureNode` does not throw")
+				})
 			});
-			attached.report(env, &host, &frames)?;
+			attached.report_row();
 			Ok(along)
 		})
 	})
 	.resolve::<ThrowRuntimeExAndDefault>()
 }
 
+const VALUE_RANGE_ENTRY_BYTES: usize = 3 * size_of::<u32>();
+
 impl Attached {
-	/// Tells `host` of the last layout: the frame of each node it laid out goes to `frames`, the
-	/// size of what each of those that scroll has to show to `host.scrollContent`, and the insets
-	/// of each native view and text input to `host.insets`. The props that follow the frames it
-	/// laid out and show another value are kept for [`native_frame_lengths`], and the ranges of
-	/// driven values that follow them and changed for [`native_value_ranges`].
-	fn report(
-		&mut self, env: &mut Env<'_>, host: &JObject<'_>, frames: &JFloatArray<'_>,
-	) -> Result<()> {
+	/// Updates the shared frames buffer for the last full layout, resolves frame lengths and value
+	/// ranges into `followed`/`ranged` (kept for `onLayout`), packs scroll content sizes and insets
+	/// into the shared results buffer, and returns whether `followed` or `ranged` is non-empty.
+	fn report_layout(&mut self) -> bool {
+		self.resolve_and_write_frames();
+		self.report_buf.clear();
+		let has_scroll_or_insets = write_scroll_and_insets(&mut self.report_buf, &self.tree);
+		if !has_scroll_or_insets {
+			self.report_buf.clear();
+		}
+		self.flush_report();
+		!self.followed.is_empty() || !self.ranged.is_empty()
+	}
+
+	/// Updates the shared frames buffer for the laid-out list row only, and packs scroll content
+	/// sizes, insets, value ranges, and frame-following prop changes into the shared results buffer
+	/// in one pass.
+	fn report_row(&mut self) {
+		self.resolve_and_write_frames();
+		self.report_buf.clear();
+		let has_scroll_or_insets = write_scroll_and_insets(&mut self.report_buf, &self.tree);
+		let has_followed =
+			write_followed_and_ranges(&mut self.report_buf, &mut self.ranged, &mut self.followed);
+		if !has_scroll_or_insets && !has_followed {
+			self.report_buf.clear();
+		}
+		self.flush_report();
+	}
+
+	/// Packs pending `ranged` and `followed` into the shared results buffer and clears them.
+	fn drain_followed_report(&mut self) {
+		self.report_buf.clear();
+		let has_followed =
+			write_followed_and_ranges(&mut self.report_buf, &mut self.ranged, &mut self.followed);
+		if !has_followed {
+			self.report_buf.clear();
+		}
+		self.flush_report();
+	}
+
+	fn resolve_and_write_frames(&mut self) {
 		let followed = &mut self.followed;
 		self.tree
 			.resolve_frame_lengths(|node, prop| write_followed(followed, node, prop));
@@ -1638,35 +1745,80 @@ impl Attached {
 			ranged.extend_from_slice(&length.to_le_bytes());
 		});
 
+		let frames = self
+			.frames
+			.as_mut()
+			.expect("host registers the direct frames buffer on attach");
 		for (node, frame) in self.tree.frames() {
 			let at = 4 * usize::try_from(node.0).expect("a `u32` fits in a `usize` here");
-			if self.frames.len() < at + 4 {
-				self.frames.resize(at + 4, 0.);
-			}
-			self.frames[at..at + 4].copy_from_slice(&[frame.x, frame.y, frame.width, frame.height]);
+			frames.write_frame(at, [frame.x, frame.y, frame.width, frame.height]);
 		}
-		// The host reads the frame of a node at the node's id, so it is given every frame and
-		// not the ones that changed, which are scattered.
-		frames.set_region(env, 0, &self.frames)?;
-
-		for (node, size) in self.tree.content_sizes() {
-			env.call_method(host, jni_str!("scrollContent"), jni_sig!("(IFF)V"), &[
-				JValue::Int(node.0.cast_signed()),
-				JValue::Float(size.width),
-				JValue::Float(size.height),
-			])?;
-		}
-		for (node, insets) in self.tree.insets() {
-			env.call_method(host, jni_str!("insets"), jni_sig!("(IFFFF)V"), &[
-				JValue::Int(node.0.cast_signed()),
-				JValue::Float(insets.left),
-				JValue::Float(insets.top),
-				JValue::Float(insets.right),
-				JValue::Float(insets.bottom),
-			])?;
-		}
-		Ok(())
 	}
+
+	fn flush_report(&mut self) {
+		let results = self
+			.results
+			.as_mut()
+			.expect("host registers the direct results buffer on attach");
+		if self.report_buf.is_empty() {
+			results.write_i32_le(0, 0);
+			return;
+		}
+		let payload_len =
+			i32::try_from(self.report_buf.len()).expect("packed layout report fits in i32");
+		if size_of::<i32>() + self.report_buf.len() <= results.len() {
+			results.write_i32_le(0, payload_len);
+			results.write_bytes(size_of::<i32>(), &self.report_buf);
+			self.report_buf.clear();
+		} else {
+			// Signal the required byte length negatively; the host grows the buffer and calls
+			// `native_set_results_buffer`, which flushes `self.report_buf` into it.
+			results.write_i32_le(0, -payload_len);
+		}
+	}
+}
+
+fn write_scroll_and_insets(out: &mut Vec<u8>, tree: &LayoutTree) -> bool {
+	let scroll_count_at = out.len();
+	out.extend_from_slice(&0_u32.to_le_bytes());
+	let mut scroll_count = 0_u32;
+	for (node, size) in tree.content_sizes() {
+		scroll_count += 1;
+		out.extend_from_slice(&node.0.to_le_bytes());
+		out.extend_from_slice(&size.width.to_le_bytes());
+		out.extend_from_slice(&size.height.to_le_bytes());
+	}
+	out[scroll_count_at..scroll_count_at + 4].copy_from_slice(&scroll_count.to_le_bytes());
+
+	let insets_count_at = out.len();
+	out.extend_from_slice(&0_u32.to_le_bytes());
+	let mut insets_count = 0_u32;
+	for (node, insets) in tree.insets() {
+		insets_count += 1;
+		out.extend_from_slice(&node.0.to_le_bytes());
+		out.extend_from_slice(&insets.left.to_le_bytes());
+		out.extend_from_slice(&insets.top.to_le_bytes());
+		out.extend_from_slice(&insets.right.to_le_bytes());
+		out.extend_from_slice(&insets.bottom.to_le_bytes());
+	}
+	out[insets_count_at..insets_count_at + 4].copy_from_slice(&insets_count.to_le_bytes());
+	scroll_count > 0 || insets_count > 0
+}
+
+fn write_followed_and_ranges(
+	out: &mut Vec<u8>, ranged: &mut Vec<u8>, followed: &mut Vec<u8>,
+) -> bool {
+	let range_count =
+		u32::try_from(ranged.len() / VALUE_RANGE_ENTRY_BYTES).expect("range count fits in u32");
+	out.extend_from_slice(&range_count.to_le_bytes());
+	out.extend_from_slice(ranged);
+	ranged.clear();
+
+	let followed_len = u32::try_from(followed.len()).expect("followed byte length fits in u32");
+	out.extend_from_slice(&followed_len.to_le_bytes());
+	out.extend_from_slice(followed);
+	followed.clear();
+	range_count > 0 || followed_len > 0
 }
 
 /// The modes of Android's `View.MeasureSpec`.
@@ -1674,12 +1826,13 @@ const EXACTLY: jint = 0x4000_0000;
 const AT_MOST: jint = 0x8000_0000_u32.cast_signed();
 const UNSPECIFIED: jint = 0;
 
-/// Measures the text, native view or text input node `node` with
-/// `host.measureNode(node, widthMode, width, heightMode, height)`, which is given a mode of
-/// `View.MeasureSpec` and a length in pixels for each axis, and packs the width and the height it
-/// returns as two floats in a long.
+/// Measures the text, native view or text input node `node` with the cached
+/// `host.measureNode(node, widthMode, width, heightMode, height)` method ID, which is given a mode
+/// of `View.MeasureSpec` and a length in pixels for each axis, and packs the width and the height
+/// it returns as two floats in a long.
 fn measure(
-	env: &mut Env<'_>, host: &JObject<'_>, node: NodeId, constraints: Size<Constraint>,
+	env: &mut Env<'_>, host: &JObject<'_>, measure_node: JMethodID, node: NodeId,
+	constraints: Size<Constraint>,
 ) -> Result<Size<f32>> {
 	let spec = |constraint: Constraint| match constraint {
 		Constraint::Exactly(length) => (EXACTLY, length),
@@ -1691,16 +1844,26 @@ fn measure(
 	};
 	let (width_mode, width) = spec(constraints.width);
 	let (height_mode, height) = spec(constraints.height);
-	let packed = env
-		.call_method(host, jni_str!("measureNode"), jni_sig!("(IIFIF)J"), &[
-			JValue::Int(node.0.cast_signed()),
-			JValue::Int(width_mode),
-			JValue::Float(width),
-			JValue::Int(height_mode),
-			JValue::Float(height),
-		])
-		.and_then(JValueOwned::j)?
-		.cast_unsigned();
+	let args = [
+		JValue::Int(node.0.cast_signed()).as_jni(),
+		JValue::Int(width_mode).as_jni(),
+		JValue::Float(width).as_jni(),
+		JValue::Int(height_mode).as_jni(),
+		JValue::Float(height).as_jni(),
+	];
+	// SAFETY: `measure_node` was looked up on `GpuiView` with signature `(IIFIF)J`, matching
+	// `args` and `ReturnType::Primitive(Primitive::Long)`, and `GpuiView`'s class global ref is
+	// kept alive in `MAIN_THREAD`.
+	let packed = unsafe {
+		env.call_method_unchecked(
+			host,
+			measure_node,
+			ReturnType::Primitive(Primitive::Long),
+			&args,
+		)?
+	}
+	.j()?
+	.cast_unsigned();
 	let float = |bits: u64| {
 		let bits = u32::try_from(bits & 0xffff_ffff).expect("masked to 32 bits");
 		f32::from_bits(bits)

@@ -6,5 +6,6 @@
 
 mod app_thread;
 mod bridge;
+mod buffers;
 mod panic_report;
 mod turn_times;
