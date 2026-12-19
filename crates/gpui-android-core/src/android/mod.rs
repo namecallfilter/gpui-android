@@ -2,7 +2,8 @@
 //!
 //! - **Host & bridge:** the [`Host`] boundary, [`main`](macro@main), [`HostMethod`]/[`HostStream`]
 //!   calls to Kotlin, [`AppMethod`] callbacks from Kotlin, [`NativeView`] embeds, `TestApp`
-//!   (with `test-support`), and the [`wasm`] ABI of an app built for `wasm32-unknown-unknown`.
+//!   (with `test-support`) and the [`wire`] of the batches that it gives, and the [`wasm`] ABI of
+//!   an app built for `wasm32-unknown-unknown`.
 //! - **Elements & styling:** [`text_input`], [`LiveText`], [`overlay`], [`InlineImage`],
 //!   [`InlineElement`], [`TextPaint`] and [`TextShadow`] (of highlights), [`ClippedElement`],
 //!   [`StyledExt`] (blur, transforms, scrollbar colors), [`radial_gradient`],
@@ -148,17 +149,12 @@ pub use gestures::{DoubleTapEvent, GestureElement, LongPressEvent};
 /// }
 /// ```
 ///
-/// A library that takes this crate for Android alone adds the attribute there alone. Its function
-/// is `pub`, as the library itself does not use it on another platform:
-///
-/// ```
-/// #[cfg_attr(target_os = "android", gpui::android::main)]
-/// pub fn app() {
-/// 	// Run the app.
-/// }
-/// ```
+/// Built for another target, such as a desktop that runs the app's tests, the crate exports
+/// nothing, so the attribute stays on the function there too, and one binary can link the crates
+/// of several apps.
 #[doc(inline)]
 pub use gpui_android_macros::main;
+pub use gpui_android_wire as wire;
 pub use gpui_android_wire::{
 	AnchorAlign, AnchorSide, AttachmentId, BatchSeq, ClickSource, ImageCachePolicy, ImageLoad,
 	LiveRegion, NodeId, PointerPhase, Repeat, Role, Sides, SystemBarIcons, Toggled, ValueId,

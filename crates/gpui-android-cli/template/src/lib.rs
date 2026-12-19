@@ -72,7 +72,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Counter>> {
 #[cfg(test)]
 mod tests {
 	use gpui::android::TestApp;
-	use gpui_android_wire::{Batch, Op, Prop, PropChange};
+	use gpui::android::wire::{Batch, Op, Prop, PropChange};
 
 	fn texts(app: &mut TestApp) -> Vec<String> {
 		let mut texts = Vec::new();

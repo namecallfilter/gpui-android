@@ -86,6 +86,18 @@ mod qualified {
 	#[gpui_android_macros::main]
 	const extern "C" fn r#loop() {}
 }
+
+mod named_as_the_symbol {
+	#[gpui_android_macros::main]
+	fn gpui_android_main() {}
+}
+
+mod diverging {
+	#[gpui_android_macros::main]
+	fn main() -> ! {
+		loop {}
+	}
+}
 "#;
 
 	assert_eq!(diagnostics("accepted", source), [""; 0]);
@@ -122,6 +134,14 @@ fn generic<T>() {}
 
 #[gpui_android_macros::main]
 fn with_parameters(_count: u32) {}
+
+#[gpui_android_macros::main]
+pub unsafe fn with_requirements() {}
+
+#[gpui_android_macros::main]
+fn returning() -> u32 {
+	0
+}
 "#;
 
 	assert_eq!(diagnostics("rejected", source), [
@@ -133,5 +153,7 @@ fn with_parameters(_count: u32) {}
 		"23:5: error: the app's entry point cannot be `async`",
 		"26:4: error: the app's entry point cannot be generic",
 		"29:19: error: the app's entry point cannot have parameters",
+		"32:5: error: the app's entry point cannot be `unsafe`",
+		"34:1: error[E0308]: mismatched types: expected `()`, found `u32`",
 	]);
 }

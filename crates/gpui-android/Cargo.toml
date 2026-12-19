@@ -12,12 +12,13 @@ categories.workspace = true
 
 [features]
 components = ["dep:gpui-android-components"]
-material-symbols = ["components", "gpui-android-components/material-symbols"]
+material-symbols = ["dep:gpui-android-material-symbols", "gpui-android-components?/material-symbols"]
 test-support = ["gpui/test-support"]
 
 [dependencies]
 gpui.workspace = true
 gpui-android-components = { workspace = true, optional = true }
+gpui-android-material-symbols = { workspace = true, optional = true }
 
 [package.metadata.docs.rs]
 all-features = true
