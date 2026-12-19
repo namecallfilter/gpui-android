@@ -1111,6 +1111,8 @@ impl TestApp {
 			| HostEvent::Environment { .. }
 			| HostEvent::Reply { .. }
 			| HostEvent::StreamItem { .. }
+			| HostEvent::BytesReply { .. }
+			| HostEvent::BytesStreamItem { .. }
 			| HostEvent::StreamEnded { .. }
 			| HostEvent::RequestFailed { .. }
 			| HostEvent::MethodCalled { .. }

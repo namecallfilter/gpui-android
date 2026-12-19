@@ -10,11 +10,12 @@ use gpui::Task;
 use gpui::android::{
 	AppDirs, AppExt, AttachmentId, CancelNotification, CheckPermissions, ContentInfo,
 	CreateNotificationChannel, CreatePasskey, DeleteNotificationChannel, Environment, GetPasskey,
-	HostError, HostEvent, HostItems, HostMethod, HostRequest, HostStream, Intent, Intents,
-	KeepContentAccess, KeptContent, MediaKind, MemoryTrim, MemoryTrims, NotificationImportance,
-	NotificationStatus, PasskeySignIn, PermissionStatus, PickFiles, PickMedia, PostNotification,
-	QueryContent, ReadPreference, ReadSecret, ReleaseContentAccess, RequestId, RequestPermissions,
-	RestoredState, SaveState, Share, TestApp, WritePreference, WriteSecret,
+	HostBytes, HostError, HostEvent, HostItems, HostMethod, HostRequest, HostStream, Intent,
+	Intents, KeepContentAccess, KeptContent, MediaKind, MemoryTrim, MemoryTrims,
+	NotificationImportance, NotificationStatus, PasskeySignIn, PermissionStatus, PickFiles,
+	PickMedia, PostNotification, QueryContent, ReadPreference, ReadSecret, ReleaseContentAccess,
+	RequestId, RequestPermissions, RestoredState, SaveState, Share, TestApp, WritePreference,
+	WriteSecret,
 };
 use gpui::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -155,9 +156,95 @@ fn a_call_fails_as_the_host_says_or_if_the_reply_is_of_another_type() {
 
 	let mut app = TestApp::new();
 	let call = pick(&mut app);
+	let denied = HostError::Coded {
+		code: "denied".to_owned(),
+		message: "the user said no".to_owned(),
+		details: Some(r#"{"retry":false}"#.to_owned()),
+	};
+	app.send(HostEvent::RequestFailed {
+		request: FIRST,
+		error: denied.clone(),
+	});
+	assert_eq!(app.block_on(call), Err(denied));
+
+	let mut app = TestApp::new();
+	let call = pick(&mut app);
 	app.send(reply(FIRST, "null"));
 	let error = app.block_on(call).unwrap_err();
 	assert!(matches!(error, HostError::Value(_)), "{error:?}");
+}
+
+/// A method that returns the bytes of a `ByteArray`.
+#[derive(Serialize)]
+struct Thumbnail;
+
+impl HostMethod for Thumbnail {
+	type Output = HostBytes;
+
+	const NAME: &'static str = "thumbnail";
+}
+
+/// A stream that emits the bytes of `ByteArray`s.
+#[derive(Serialize)]
+struct Chunks;
+
+impl HostStream for Chunks {
+	type Item = HostBytes;
+
+	const NAME: &'static str = "chunks";
+}
+
+#[test]
+fn bytes_that_the_host_gives_reach_what_takes_bytes_and_nothing_else() {
+	let mut app = TestApp::new();
+	let thumbnail = app.update(|cx| cx.foreground_executor().spawn(cx.call_host(&Thumbnail)));
+	app.send(HostEvent::BytesReply {
+		request: FIRST,
+		value: vec![1, 2, 3],
+	});
+	assert_eq!(app.block_on(thumbnail), Ok(HostBytes(vec![1, 2, 3])));
+
+	let mut app = TestApp::new();
+	let thumbnail = app.update(|cx| cx.foreground_executor().spawn(cx.call_host(&Thumbnail)));
+	app.send(reply(FIRST, "[1,2,3]"));
+	let error = app.block_on(thumbnail).unwrap_err();
+	assert!(matches!(error, HostError::Value(_)), "{error:?}");
+
+	let mut app = TestApp::new();
+	let call = pick(&mut app);
+	app.send(HostEvent::BytesReply {
+		request: FIRST,
+		value: vec![1],
+	});
+	let error = app.block_on(call).unwrap_err();
+	assert!(matches!(error, HostError::Value(_)), "{error:?}");
+
+	let mut app = TestApp::new();
+	let collected = app.update(|cx| {
+		let mut chunks = cx.open_host_stream(&Chunks);
+		cx.foreground_executor().spawn(async move {
+			let mut collected = Vec::new();
+			while let Some(chunk) = chunks.next().await {
+				collected.push(chunk);
+			}
+			collected
+		})
+	});
+	app.send(HostEvent::BytesStreamItem {
+		request: FIRST,
+		value: vec![4],
+	});
+	app.send(item(FIRST, "5"));
+	app.send(HostEvent::BytesStreamItem {
+		request: FIRST,
+		value: Vec::new(),
+	});
+	app.send(HostEvent::StreamEnded { request: FIRST });
+	let collected = app.block_on(collected);
+	assert!(
+		matches!(&collected[..], [Ok(first), Err(HostError::Value(_)), Ok(last)] if first.0 == [4] && last.0.is_empty()),
+		"{collected:?}"
+	);
 }
 
 #[test]

@@ -159,7 +159,9 @@
 //! - **In Kotlin**, behind an [`android::HostMethod`] that [`android::AppExt::call_host`] calls,
 //!   where Android's own HTTP stack handles TLS, the trust store, proxies and the network security
 //!   config, and the Rust library does not grow. An exception that the method throws reaches Rust
-//!   as [`android::HostError::Failed`].
+//!   as [`android::HostError::Failed`], or as [`android::HostError::Coded`] if it is a
+//!   `HostCallException`, and a `ByteArray` that it returns, such as a response's body, reaches an
+//!   [`android::HostBytes`] without JSON.
 //! - **In Rust**, with `reqwest` on a Tokio runtime of the app's own, as the engine's two
 //!   executors are not Tokio's. The app spawns a request on the runtime and awaits its
 //!   `JoinHandle` in [`App::spawn`], and never blocks the app thread on it. TLS goes through

@@ -1,10 +1,10 @@
 //! Exercises custom Rust-to-Kotlin `HostMethod` and `HostStream` bridge calls (device SDK lookup,
-//! battery-level stream, battery-threshold wait, Activity confirmation dialog) and panic-stack
-//! reporting from a background thread.
+//! battery-level stream, battery-threshold wait, Activity confirmation dialog, bytes returned as
+//! they are, a failure with a code) and panic-stack reporting from a background thread.
 
 use std::thread;
 
-use gpui::android::{AppExt, HostError, HostMethod, HostStream, SafeAreaElement};
+use gpui::android::{AppExt, HostBytes, HostError, HostMethod, HostStream, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Result, SharedString, Task, Window, WindowHandle, WindowOptions,
@@ -34,6 +34,24 @@ impl HostMethod for GetDevice {
 	type Output = Device;
 
 	const NAME: &'static str = "bridge.device";
+}
+
+#[derive(Serialize)]
+struct GetSignature;
+
+impl HostMethod for GetSignature {
+	type Output = HostBytes;
+
+	const NAME: &'static str = "bridge.signature";
+}
+
+#[derive(Serialize)]
+struct Unlock;
+
+impl HostMethod for Unlock {
+	type Output = ();
+
+	const NAME: &'static str = "bridge.unlock";
 }
 
 #[derive(Serialize)]
@@ -91,6 +109,8 @@ impl Line {
 /// The app's one screen.
 pub struct Screen {
 	device: Line,
+	signature: Line,
+	unlock: Line,
 	battery: Line,
 	charge: Line,
 	answer: Line,
@@ -100,6 +120,8 @@ impl Screen {
 	fn new(cx: &mut Context<Self>) -> Self {
 		let mut screen = Self {
 			device: Line::new("Android"),
+			signature: Line::new("Signature"),
+			unlock: Line::new("Unlock"),
 			battery: Line::new("Battery: not watched"),
 			charge: Line::new("Charge: not awaited"),
 			answer: Line::new("Answer: not asked"),
@@ -108,6 +130,22 @@ impl Screen {
 			screen.device.end(match device {
 				Ok(device) => format!("Android API {}", device.sdk),
 				Err(error) => format!("Android: {error}"),
+			});
+		}));
+		screen.signature.request = Some(call(cx, &GetSignature, |screen, signature| {
+			screen.signature.end(match signature {
+				Ok(HostBytes(bytes)) => format!("Signature: {bytes:?}"),
+				Err(error) => format!("Signature: {error}"),
+			});
+		}));
+		screen.unlock.request = Some(call(cx, &Unlock, |screen, unlocked| {
+			screen.unlock.end(match unlocked {
+				Err(HostError::Coded {
+					code,
+					message,
+					details,
+				}) => format!("Unlock: {code}, {message}, {}", details.unwrap_or_default()),
+				other => format!("Unlock: {other:?}"),
 			});
 		}));
 		screen
@@ -220,6 +258,8 @@ impl Render for Screen {
 					.spawn(|| panic!("the worker gave up"))
 					.expect("Android lets an app start a thread");
 			}))
+			.child(self.signature.text.clone())
+			.child(self.unlock.text.clone())
 	}
 }
 
@@ -241,7 +281,8 @@ fn button(
 		)
 }
 
-/// Opens the app's window, with the Android version asked for and nothing else.
+/// Opens the app's window, with the Android version, the signature and the unlock asked for and
+/// nothing else.
 ///
 /// # Errors
 ///

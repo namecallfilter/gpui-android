@@ -56,11 +56,17 @@ fn opened() -> TestApp {
 	let mut app = TestApp::new();
 	app.update(fixture_bridge::open)
 		.expect("the app has no window yet");
-	assert_eq!(app.take_host_requests(), [HostRequest::Call {
-		request: RequestId(1),
-		name: "bridge.device",
-		arguments: "null".to_owned(),
-	}]);
+	let asked = ["bridge.device", "bridge.signature", "bridge.unlock"];
+	let calls: Vec<HostRequest> = asked
+		.into_iter()
+		.zip(1..)
+		.map(|(name, request)| HostRequest::Call {
+			request: RequestId(request),
+			name,
+			arguments: "null".to_owned(),
+		})
+		.collect();
+	assert_eq!(app.take_host_requests(), calls);
 	app.send(HostEvent::Reply {
 		request: RequestId(1),
 		value: r#"{"sdk":29}"#.to_owned(),

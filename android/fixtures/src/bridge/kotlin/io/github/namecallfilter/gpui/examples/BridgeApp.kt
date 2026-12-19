@@ -10,6 +10,7 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Build
 import io.github.namecallfilter.gpui.GpuiHost
+import io.github.namecallfilter.gpui.HostCallException
 import kotlin.coroutines.resume
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -17,11 +18,14 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
+import org.json.JSONObject
 
 class BridgeApp : Application() {
 	override fun onCreate() {
 		super.onCreate()
 		GpuiHost.registerMethod("bridge.device") { mapOf("sdk" to Build.VERSION.SDK_INT) }
+		GpuiHost.registerMethod("bridge.signature") { "GPUI".toByteArray() }
+		GpuiHost.registerMethod("bridge.unlock") { throw HostCallException("locked", "the vault is locked", JSONObject().put("tries", 3)) }
 		GpuiHost.registerStream("bridge.battery_levels") { batteryLevels() }
 		GpuiHost.registerMethod("bridge.wait_for_battery") { arguments ->
 			val wanted = arguments.getInt("level")

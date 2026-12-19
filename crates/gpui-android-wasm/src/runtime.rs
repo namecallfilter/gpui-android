@@ -139,6 +139,16 @@ impl Runtime {
 				Some(request) => HostEvent::StreamItem { request, value },
 				None => return,
 			},
+			HostEvent::BytesReply { request, value } => match self.requests.end(request) {
+				Some(request) => HostEvent::BytesReply { request, value },
+				None => return,
+			},
+			HostEvent::BytesStreamItem { request, value } => {
+				match self.requests.guest_id(request) {
+					Some(request) => HostEvent::BytesStreamItem { request, value },
+					None => return,
+				}
+			}
 			HostEvent::StreamEnded { request } => match self.requests.end(request) {
 				Some(request) => HostEvent::StreamEnded { request },
 				None => return,

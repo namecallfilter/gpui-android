@@ -11,6 +11,7 @@ import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -35,11 +36,18 @@ class HostRequestsTest {
 		HostRequests(object : HostRequests.Answers {
 			override fun reply(request: Long, value: String) = answer("$request replies $value")
 
+			override fun replyBytes(request: Long, value: ByteArray) = answer("$request replies bytes ${value.toList()}")
+
 			override fun streamItem(request: Long, value: String) = answer("$request gives $value")
+
+			override fun streamItemBytes(request: Long, value: ByteArray) = answer("$request gives bytes ${value.toList()}")
 
 			override fun streamEnded(request: Long) = answer("$request ends")
 
 			override fun notRegistered(request: Long, name: String) = answer("$request finds no $name")
+
+			override fun coded(request: Long, exception: HostCallException) =
+				answer("$request fails with ${exception.code}: ${exception.message} ${exception.details}")
 
 			override fun failed(request: Long, exception: Exception) = answer("$request fails with ${exception.javaClass.simpleName}")
 		})
@@ -98,6 +106,24 @@ class HostRequestsTest {
 			requests.call(3, "value", "null")
 			assertEquals(listOf("3 replies $expected"), answers())
 		}
+	}
+
+	@Test
+	fun aByteArrayCrossesAsItsBytesRatherThanAsJson() {
+		GpuiHost.registerMethod("bytes") { byteArrayOf(1, 2, 3) }
+		GpuiHost.registerStream("bytes") { flowOf(byteArrayOf(4), "text") }
+		requests.call(1, "bytes", "null")
+		requests.openStream(2, "bytes", "null")
+		assertEquals(listOf("1 replies bytes [1, 2, 3]", "2 gives bytes [4]", "2 gives \"text\"", "2 ends"), answers())
+	}
+
+	@Test
+	fun aHostCallExceptionFailsTheRequestWithItsCodeMessageAndDetails() {
+		GpuiHost.registerMethod("denied") { throw HostCallException("denied", "the user said no", JSONObject().put("retry", false)) }
+		GpuiHost.registerStream("gone") { flow<Int> { throw HostCallException("gone", "no more") } }
+		requests.call(1, "denied", "null")
+		requests.openStream(2, "gone", "null")
+		assertEquals(listOf("1 fails with denied: the user said no {\"retry\":false}", "2 fails with gone: no more null"), answers())
 	}
 
 	@Test

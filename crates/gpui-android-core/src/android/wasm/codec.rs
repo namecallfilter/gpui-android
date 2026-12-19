@@ -540,6 +540,7 @@ variants!(HostError {
 	2 => Failed(exception),
 	3 => Arguments(reason),
 	4 => Value(reason),
+	5 => Coded { code, message, details },
 });
 variants!(KeyClaims {
 	0 => All,
@@ -593,6 +594,8 @@ variants!(HostEvent {
 	44 => CallCancelled { call },
 	45 => TextLongPress { attachment, seq, node, range },
 	46 => DragStarted { attachment, value },
+	47 => BytesReply { request, value },
+	48 => BytesStreamItem { request, value },
 });
 
 #[cfg(test)]
@@ -707,6 +710,31 @@ mod tests {
 			HostEvent::RequestFailed {
 				request: RequestId(u64::MAX),
 				error: HostError::Failed("java.lang.IllegalStateException".into()),
+			},
+		];
+		for event in events {
+			assert_eq!(decode_event(&encode_event(&event)), Ok(event));
+		}
+	}
+
+	#[test]
+	fn coded_failures_and_bytes_come_back_as_they_were_encoded() {
+		let events = [
+			HostEvent::RequestFailed {
+				request: RequestId(2),
+				error: HostError::Coded {
+					code: "denied".into(),
+					message: "the user said no".into(),
+					details: Some(r#"{"retry":false}"#.into()),
+				},
+			},
+			HostEvent::BytesReply {
+				request: RequestId(3),
+				value: vec![0, 1, 0xff],
+			},
+			HostEvent::BytesStreamItem {
+				request: RequestId(4),
+				value: Vec::new(),
 			},
 		];
 		for event in events {
