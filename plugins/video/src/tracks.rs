@@ -52,7 +52,7 @@ pub enum TrackSelection {
 	/// What Media3 picks. For video that changes with how fast the video loads and leaves out
 	/// tracks that are larger than the screen. For sound and subtitles it is the language that the
 	/// app's Android code prefers, and for subtitles none unless the video marks them as forced or
-	/// to be shown.
+	/// to be shown, or the phone's caption settings turn captions on.
 	#[default]
 	Auto,
 	/// The track with this [`Track::id`].
