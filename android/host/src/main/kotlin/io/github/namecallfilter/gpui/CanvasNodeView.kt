@@ -333,7 +333,11 @@ private sealed class CompiledPaint {
 	}
 }
 
-private class CompiledPath(private val ops: ByteArray, private val coords: FloatArray) {
+private class CompiledPath(
+	private val ops: ByteArray,
+	private val coords: FloatArray,
+	private val fillType: Path.FillType = Path.FillType.WINDING,
+) {
 	val path = Path()
 
 	init {
@@ -355,6 +359,7 @@ private class CompiledPath(private val ops: ByteArray, private val coords: Float
 
 	private fun rebuild() {
 		path.rewind()
+		path.fillType = fillType
 		var coord = 0
 		for (op in ops) {
 			when (op.toInt()) {
@@ -689,8 +694,7 @@ private class StepReader(commands: ByteArray, private val places: Places) {
 		Wire.DrawCommand.FILL -> {
 			val rule = buffer.get().toInt()
 			val paint = paint()
-			val path = readCompiledPath(buffer, places)
-			path.path.fillType = fillType(rule)
+			val path = readCompiledPath(buffer, places, fillType(rule))
 			Step.Fill(path, paint)
 		}
 		Wire.DrawCommand.STROKE -> {
@@ -790,7 +794,7 @@ internal fun readPath(buffer: ByteBuffer): Path {
 	return path
 }
 
-private fun readCompiledPath(buffer: ByteBuffer, places: Places): CompiledPath {
+private fun readCompiledPath(buffer: ByteBuffer, places: Places, fillType: Path.FillType = Path.FillType.WINDING): CompiledPath {
 	val count = buffer.getInt()
 	val ops = ByteArray(count)
 	var coords = FloatArray(max(count * 2, 8))
@@ -814,7 +818,7 @@ private fun readCompiledPath(buffer: ByteBuffer, places: Places): CompiledPath {
 			else -> throw IllegalArgumentException("unknown path segment $segment")
 		}
 	}
-	return CompiledPath(ops, if (coordSize == coords.size) coords else coords.copyOf(coordSize))
+	return CompiledPath(ops, if (coordSize == coords.size) coords else coords.copyOf(coordSize), fillType)
 }
 
 internal fun fillType(rule: Int): Path.FillType =
