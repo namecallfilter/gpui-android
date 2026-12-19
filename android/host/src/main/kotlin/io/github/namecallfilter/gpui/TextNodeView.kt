@@ -116,6 +116,7 @@ internal class TextNodeView(
 	private var desired: Int? = null
 	private var unbroken: Int? = null
 	private var layout: StaticLayout? = null
+	private var previousLayout: StaticLayout? = null
 
 	private val linePixels: Int get() = (lineHeight * paint.textSize).roundToInt()
 
@@ -253,19 +254,35 @@ internal class TextNodeView(
 		// Skip building unbroken()'s trial layout when most <= desired().
 		val width = if ((wrap || ellipsis) && most <= desired()) most else unbroken()
 		val layout = layoutFor(width)
-		val content = content()
-		val height = (0 until min(layout.lineCount, maxLines)).sumOf { heightOfLine(content, layout.getLineStart(it), layout.getLineEnd(it)) }
+		val lines = min(layout.lineCount, maxLines)
+		val height = if (images.isEmpty()) {
+			lines * linePixels
+		} else {
+			val content = content()
+			var total = 0
+			for (index in 0 until lines) total += heightOfLine(content, layout.getLineStart(index), layout.getLineEnd(index))
+			total
+		}
 		return (width.toFloat().toRawBits().toLong() shl 32) or (height.toFloat().toRawBits().toLong() and 0xFFFF_FFFF)
 	}
 
-	private fun heightOfLine(content: Spanned, start: Int, end: Int): Int =
-		content.getSpans(start, end, InlineImage::class.java).fold(linePixels) { height, image -> max(height, image.height) }
+	private fun heightOfLine(content: Spanned, start: Int, end: Int): Int {
+		if (images.isEmpty()) return linePixels
+		var height = linePixels
+		for (image in content.getSpans(start, end, InlineImage::class.java)) {
+			if (image.height > height) height = image.height
+		}
+		return height
+	}
 
 	override fun onDraw(canvas: Canvas) {
 		val layout = layoutFor(width)
-		canvas.translate(drawnFrom(layout), 0f)
-		val content = content()
-		for (run in painted) run.drawUnder(canvas, content, paint)
+		val offset = drawnFrom(layout)
+		if (offset != 0f) canvas.translate(offset, 0f)
+		if (painted.isNotEmpty()) {
+			val content = content()
+			for (run in painted) run.drawUnder(canvas, content, paint)
+		}
 		val selection = selection
 		if (selection == null) layout.draw(canvas) else layout.draw(canvas, selection.path(layout), highlight, 0)
 	}
@@ -616,31 +633,54 @@ internal class TextNodeView(
 		desired = null
 		unbroken = null
 		layout = null
+		previousLayout = null
 		invalidate()
 	}
 
 	private fun content(): SpannableString = content ?: run {
 		building = true
+		if (runs.isEmpty()) {
+			if (images.isNotEmpty()) {
+				for (image in images) image.loaded?.detach()
+				images = emptyList()
+			}
+			if (painted.isNotEmpty()) {
+				for (run in painted) run.loaded?.detach()
+				painted = emptyList()
+			}
+			val spanned = SpannableString(text)
+			spanned.setSpan(lines, 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+			// StaticLayout only paints paint.bgColor behind text styled by a span.
+			if (background != 0) spanned.setSpan(BackgroundColorSpan(background), 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+			content = spanned
+			building = false
+			return@run spanned
+		}
 		// Replace each image run with a single U+FFFC so StaticLayout never splits it across lines.
-		val shown = StringBuilder(text)
-		for (run in runs.asReversed()) if (run.image != null) shown.replace(run.start, run.end, OBJECT_REPLACEMENT)
+		val shown: CharSequence = if (runs.any { it.image != null }) {
+			StringBuilder(text).also { builder ->
+				for (run in runs.asReversed()) if (run.image != null) builder.replace(run.start, run.end, OBJECT_REPLACEMENT)
+			}
+		} else {
+			text
+		}
 		val spanned = SpannableString(shown)
 		spanned.setSpan(lines, 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
 		// StaticLayout only paints paint.bgColor behind text styled by a span.
 		if (background != 0) spanned.setSpan(BackgroundColorSpan(background), 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
-		val images = ArrayList<InlineImage>()
-		val painted = ArrayList<PaintedRun>()
+		var images: ArrayList<InlineImage>? = null
+		var painted: ArrayList<PaintedRun>? = null
 		// Reuse unchanged inline images and paints so animated drawables keep playing without reloading.
-		val before = this.images.toMutableList()
-		val paintedBefore = this.painted.toMutableList()
+		val before = if (this.images.isEmpty()) null else this.images.toMutableList()
+		val paintedBefore = if (this.painted.isEmpty()) null else this.painted.toMutableList()
 		var taken = 0
 		var base: InlineImage? = null
 		var imageEnd = -1
 		for (run in runs) {
 			val start = run.start - taken
-			val image = run.image?.let { shown ->
-				before.find { it.image == shown }?.also(before::remove)
-					?: InlineImage(shown).also { if (isAttachedToWindow) it.loaded?.attach() }
+			val image = run.image?.let { shownImage ->
+				before?.find { it.image == shownImage }?.also(before::remove)
+					?: InlineImage(shownImage).also { if (isAttachedToWindow) it.loaded?.attach() }
 			}
 			if (image != null) {
 				image.overlays.clear()
@@ -648,56 +688,76 @@ internal class TextNodeView(
 				image.under = under
 				if (under == null) base = image else under.overlays.add(image)
 				imageEnd = run.end
-				images.add(image)
+				(images ?: ArrayList<InlineImage>().also { images = it }).add(image)
 				taken += run.end - run.start - OBJECT_REPLACEMENT.length
 			}
 			val style = image ?: runSpan(run, this)
 			spanned.setSpan(style, start, run.end - taken, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 			if (image == null && (run.paint != null || run.shadows.isNotEmpty())) {
-				val paint = paintedBefore.find { it.paint == run.paint && it.shadows == run.shadows }?.also(paintedBefore::remove)
+				val paint = paintedBefore?.find { it.paint == run.paint && it.shadows == run.shadows }?.also(paintedBefore::remove)
 					?: PaintedRun(this, animatedImages, run.paint, run.shadows).also { if (isAttachedToWindow) it.loaded?.attach() }
 				paint.style = style
 				paint.start = start
 				paint.end = run.end - taken
 				paint.background = run.textBackground?.let(::argb) ?: background
-				painted.add(paint)
+				(painted ?: ArrayList<PaintedRun>().also { painted = it }).add(paint)
 				spanned.setSpan(paint, start, run.end - taken, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 			}
 		}
-		for (image in before) image.loaded?.detach()
-		for (run in paintedBefore) run.loaded?.detach()
-		this.images = images
-		this.painted = painted
+		if (before != null) for (image in before) image.loaded?.detach()
+		if (paintedBefore != null) for (run in paintedBefore) run.loaded?.detach()
+		this.images = images ?: emptyList()
+		this.painted = painted ?: emptyList()
 		content = spanned
 		building = false
 		spanned
 	}
 
-	private fun desired(): Int = desired ?: ceil(Layout.getDesiredWidth(content(), paint)).toInt().also { desired = it }
+	private fun desired(): Int = desired ?: run {
+		if (runs.isEmpty()) {
+			if (text.isEmpty()) 0 else ceil(Layout.getDesiredWidth(text, paint)).toInt()
+		} else {
+			ceil(Layout.getDesiredWidth(content(), paint)).toInt()
+		}
+	}.also { desired = it }
 
 	// Layout.getDesiredWidth can under-measure letter-spaced text by a rounding error vs StaticLayout's line breaker (b/173574230).
 	private fun unbroken(): Int = unbroken ?: run {
+		val width = desired()
+		if (paint.letterSpacing == 0f) return@run width
 		val content = content()
 		val ownLines = content.count { it == '\n' } + 1
-		val broken = StaticLayout.Builder.obtain(content, 0, content.length, paint, desired()).build().lineCount > ownLines
-		if (broken) desired() + 1 else desired()
+		val broken = StaticLayout.Builder.obtain(content, 0, content.length, paint, width).build().lineCount > ownLines
+		if (broken) width + 1 else width
 	}.also { unbroken = it }
 
 	private fun layoutFor(width: Int): StaticLayout {
 		val lineWidth = if (wrap || ellipsis) width else max(width, unbroken())
+		layout?.takeIf { it.width == lineWidth }?.let { return it }
+		previousLayout?.takeIf { it.width == lineWidth }?.let { cached ->
+			previousLayout = layout
+			layout = cached
+			if (painted.isNotEmpty()) {
+				val shownEnd = shownEnd(cached)
+				for (run in painted) run.laidOut(cached, shownEnd)
+			}
+			return cached
+		}
 		val content = content()
-		return layout?.takeIf { it.width == lineWidth }
-			?: StaticLayout.Builder.obtain(content, 0, content.length, paint, lineWidth)
-				.setAlignment(alignment)
-				.setTextDirection(if (rtl) TextDirectionHeuristics.FIRSTSTRONG_RTL else TextDirectionHeuristics.FIRSTSTRONG_LTR)
-				.setMaxLines(maxLines)
-				.setEllipsize(if (ellipsis) TextUtils.TruncateAt.END else null)
-				.build()
-				.also { layout ->
-					this.layout = layout
-					val shownEnd = shownEnd(layout)
-					for (run in painted) run.laidOut(layout, shownEnd)
+		return StaticLayout.Builder.obtain(content, 0, content.length, paint, lineWidth)
+			.setAlignment(alignment)
+			.setTextDirection(if (rtl) TextDirectionHeuristics.FIRSTSTRONG_RTL else TextDirectionHeuristics.FIRSTSTRONG_LTR)
+			.setMaxLines(maxLines)
+			.setEllipsize(if (ellipsis) TextUtils.TruncateAt.END else null)
+			.build()
+			.also { built ->
+				previousLayout = layout
+				layout = built
+				if (painted.isNotEmpty()) {
+					val shownEnd = shownEnd(built)
+					for (run in painted) run.laidOut(built, shownEnd)
 				}
+			}
 	}
 
 	private fun imageSized() {

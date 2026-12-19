@@ -15,6 +15,8 @@ import kotlin.math.roundToInt
 internal object Fonts {
 	private val families = HashMap<String, Family>()
 	private var assetsRead = false
+	var version = 0
+		private set
 
 	fun readAssets(assets: AssetManager) {
 		if (assetsRead) return
@@ -69,6 +71,7 @@ internal object Fonts {
 
 	fun add(fonts: List<Pair<FontFace, Font>>) {
 		for ((face, font) in fonts) families.getOrPut(face.family, ::Family).add("an added font", face) { font }
+		if (fonts.isNotEmpty()) version++
 	}
 
 	fun typeface(family: String, weight: Int, italic: Boolean): Typeface? {

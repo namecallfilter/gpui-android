@@ -530,7 +530,7 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		private val from: Drawing,
 		private val to: Drawing,
 	) {
-		// Snapshot channels up front before Drawing.show() mutates `from`'s command bytes in place.
+		// Snapshot channels up front before Drawing.show() updates `from`'s values in place.
 		private val ends = if (from.matches(to)) Pair(from.channels(), to.channels()) else null
 		private val shown = FloatArray(ends?.first?.size ?: 0)
 
