@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
+import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.widget.ImageView
 import coil3.size.Size
@@ -25,6 +26,8 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 	private var fit = Wire.ObjectFit.CONTAIN
 	private var grayscale = false
 	var cachePolicy = Wire.ImageCachePolicy.MEMORY_AND_DISK
+	private var sourceRect: Wire.SourceRect? = null
+	private var part: Rect? = null
 	private val placement = Matrix()
 
 	var reportsLoad = false
@@ -43,10 +46,13 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 
 	override fun onDraw(canvas: Canvas) {
 		val drawable = image?.drawable ?: return
+		val part = part
+		if (part?.isEmpty == true) return
 		drawCut(canvas, overflow) {
 			val saved = it.save()
 			it.concat(placement)
-			if (mirrored) it.scale(-1f, 1f, drawable.bounds.exactCenterX(), 0f)
+			if (part != null) it.clipRect(part)
+			if (mirrored) it.scale(-1f, 1f, (part ?: drawable.bounds).exactCenterX(), 0f)
 			drawable.draw(it)
 			it.restoreToCount(saved)
 		}
@@ -68,10 +74,10 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 		image = if (value.isEmpty()) {
 			null
 		} else {
-			LoadedImage(this, host.animatedImages, value, Size.ORIGINAL, failed = { ended(Wire.ImageLoad.FAILED) }) { image, drawable ->
+			LoadedImage(this, host.animatedImages, value, Size.ORIGINAL, failed = { ended(Wire.ImageLoad.FAILED) }) { _, drawable ->
 				drawable.callback = this
 				show(drawable)
-				host.imageLoaded(node, image.width, image.height)
+				reportSize(drawable)
 				ended(Wire.ImageLoad.LOADED)
 			}
 		}
@@ -125,6 +131,19 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 		image?.drawable?.let(::show)
 	}
 
+	fun sourceRect(value: Wire.SourceRect?) {
+		if (value == sourceRect) return
+		sourceRect = value
+		val drawable = image?.drawable ?: return
+		show(drawable)
+		reportSize(drawable)
+	}
+
+	private fun reportSize(drawable: Drawable) {
+		val part = part
+		host.imageLoaded(node, part?.width() ?: drawable.intrinsicWidth, part?.height() ?: drawable.intrinsicHeight)
+	}
+
 	override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
 		super.onSizeChanged(width, height, oldWidth, oldHeight)
 		image?.drawable?.let(::show)
@@ -134,7 +153,8 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 		// Mutate before setting colorFilter so shared resource drawables are not tinted globally.
 		drawable.mutate().colorFilter = if (grayscale) GRAY else null
 		invalidate()
-		place(drawable, fit, width, height, resources.displayMetrics.density, layoutDirection == LAYOUT_DIRECTION_RTL, placement)
+		part = sourceRect?.let { cut(it, drawable) }
+		place(drawable, fit, width, height, resources.displayMetrics.density, layoutDirection == LAYOUT_DIRECTION_RTL, placement, part)
 	}
 
 	private companion object {
@@ -144,12 +164,22 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 
 internal val GRAY = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
 
-internal fun place(drawable: Drawable, fit: Int, width: Int, height: Int, natural: Float, fromRight: Boolean, placement: Matrix) {
+// The part of the drawable inside the source rect, which is empty if the rect is wholly outside it.
+internal fun cut(sourceRect: Wire.SourceRect, drawable: Drawable): Rect {
+	val part = Rect(0, 0, drawable.intrinsicWidth, drawable.intrinsicHeight)
+	val inside = part.intersect(sourceRect.x, sourceRect.y, sourceRect.x + sourceRect.width, sourceRect.y + sourceRect.height)
+	if (!inside) part.setEmpty()
+	return part
+}
+
+internal fun place(drawable: Drawable, fit: Int, width: Int, height: Int, natural: Float, fromRight: Boolean, placement: Matrix, part: Rect? = null) {
 	placement.reset()
-	val imageWidth = drawable.intrinsicWidth
-	val imageHeight = drawable.intrinsicHeight
-	if (imageWidth <= 0 || imageHeight <= 0) return drawable.setBounds(0, 0, width, height)
-	drawable.setBounds(0, 0, imageWidth, imageHeight)
+	if (drawable.intrinsicWidth <= 0 || drawable.intrinsicHeight <= 0) return drawable.setBounds(0, 0, width, height)
+	drawable.setBounds(0, 0, drawable.intrinsicWidth, drawable.intrinsicHeight)
+	val shown = part ?: drawable.bounds
+	if (shown.isEmpty) return
+	val imageWidth = shown.width()
+	val imageHeight = shown.height()
 	val across = width.toFloat() / imageWidth
 	val down = height.toFloat() / imageHeight
 	fun centered(scale: Float) {
@@ -167,4 +197,5 @@ internal fun place(drawable: Drawable, fit: Int, width: Int, height: Int, natura
 		}
 		else -> throw IllegalArgumentException("unknown object fit $fit")
 	}
+	placement.preTranslate(-shown.left.toFloat(), -shown.top.toFloat())
 }

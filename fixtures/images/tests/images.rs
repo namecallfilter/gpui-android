@@ -1,5 +1,7 @@
 use gpui::android::{NodeId, TestApp};
-use gpui_android_wire::{Batch, Length, NodeKind, ObjectFit, Op, PointerEvents, Prop, PropChange};
+use gpui_android_wire::{
+	Batch, Length, NodeKind, ObjectFit, Op, PointerEvents, Prop, PropChange, SourceRect,
+};
 
 const FLAG: &str = "file:///android_asset/flag.png";
 
@@ -40,8 +42,8 @@ fn each_image_is_sent_where_it_is_loaded_from_and_how_it_is_shown() {
 	}
 	assert_eq!(
 		images.len(),
-		23,
-		"the screen has twenty-three images outside its list"
+		28,
+		"the screen has twenty-eight images outside its list"
 	);
 	assert_eq!(images[0], [Prop::ImageSource(FLAG)]);
 	assert_eq!(images[1], [
@@ -73,6 +75,24 @@ fn each_image_is_sent_where_it_is_loaded_from_and_how_it_is_shown() {
 		Prop::Height(Length::Dp(40.)),
 		Prop::PointerEvents(PointerEvents::Edges),
 		Prop::ImageSource(FLAG),
+	]);
+	assert_eq!(images[23], [
+		Prop::ImageSource(FLAG),
+		Prop::ImageSourceRect(Some(SourceRect {
+			x: 5,
+			y: 0,
+			width: 10,
+			height: 20,
+		})),
+	]);
+	assert_eq!(images[26], [
+		Prop::ImageSource(FLAG),
+		Prop::ImageSourceRect(Some(SourceRect {
+			x: 30,
+			y: -10,
+			width: 20,
+			height: 20,
+		})),
 	]);
 
 	let (image, square): (NodeId, NodeId) = (nodes[14], nodes[15]);

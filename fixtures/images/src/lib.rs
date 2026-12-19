@@ -1,6 +1,6 @@
 //! Image fixture exercising Android assets, HTTP, file-path, in-memory, inline, and animated
-//! images across sizing, `ObjectFit`, grayscale, clipping, loading/fallback, and prefetching, and
-//! an animated image that fills the letters of a word.
+//! images across sizing, `ObjectFit`, grayscale, clipping, loading/fallback, prefetching, and
+//! parts of an image, and an animated image that fills the letters of a word.
 
 use std::ops::Range;
 use std::path::Path;
@@ -11,9 +11,9 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Div, FontWeight, HighlightStyle, Image, ImageFormat, Img, MouseButton,
-	ObjectFit, RenderImage, Result, SharedUri, StyledText, Window, WindowHandle, WindowOptions,
-	blue, div, green, img, px, size, uniform_list, white,
+	App, Application, Bounds, DevicePixels, Div, FontWeight, HighlightStyle, Image, ImageFormat,
+	Img, MouseButton, ObjectFit, RenderImage, Result, SharedUri, StyledText, Window, WindowHandle,
+	WindowOptions, blue, div, green, img, point, px, size, uniform_list, white,
 };
 use image::{Delay, Frame, Rgba, RgbaImage};
 
@@ -126,6 +126,7 @@ impl Render for Images {
 					.child(presses(self.presses))
 					.child(div().h(px(200.))),
 			)
+			.child(row(parts()))
 	}
 }
 
@@ -159,6 +160,28 @@ fn fits_in_other_elements() -> [Img; 3] {
 			.object_fit(ObjectFit::ScaleDown),
 		asset(FLAG).w(px(60.)).h(px(40.)),
 	]
+}
+
+/// Parts of the flag, which is red for its first 10 pixels across and blue for its other 30.
+fn parts() -> [Img; 5] {
+	let red_and_blue = part(5, 0, 10, 20);
+	[
+		asset(FLAG).source_rect(red_and_blue),
+		asset(FLAG)
+			.source_rect(red_and_blue)
+			.size(px(40.))
+			.object_fit(ObjectFit::Fill),
+		asset(FLAG).source_rect(red_and_blue).size(px(20.)),
+		asset(FLAG).source_rect(part(30, -10, 20, 20)),
+		asset(FLAG).source_rect(part(50, 0, 10, 10)),
+	]
+}
+
+fn part(x: i32, y: i32, width: i32, height: i32) -> Bounds<DevicePixels> {
+	Bounds::new(
+		point(DevicePixels(x), DevicePixels(y)),
+		size(DevicePixels(width), DevicePixels(height)),
+	)
 }
 
 fn replaced() -> Img {

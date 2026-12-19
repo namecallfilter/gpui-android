@@ -11,8 +11,8 @@ use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
 use crate::image_location::{ImageData, ImageLocation};
 use crate::{
-	AnyElement, Element, Image, InteractiveElement, Interactivity, ObjectFit, RenderImage,
-	Resource, SharedString, SharedUri, Stateful, StyleRefinement, Styled,
+	AnyElement, Bounds, DevicePixels, Element, Image, InteractiveElement, Interactivity, ObjectFit,
+	RenderImage, Resource, SharedString, SharedUri, Stateful, StyleRefinement, Styled,
 };
 
 /// A source of image content.
@@ -132,6 +132,7 @@ pub struct ImageStyle {
 	pub(crate) grayscale: bool,
 	pub(crate) object_fit: ObjectFit,
 	pub(crate) cache_policy: ImageCachePolicy,
+	pub(crate) source_rect: Option<Bounds<DevicePixels>>,
 	loading: Option<Box<dyn Fn() -> AnyElement>>,
 	fallback: Option<Box<dyn Fn() -> AnyElement>>,
 }
@@ -159,6 +160,7 @@ impl Debug for ImageStyle {
 			.field("grayscale", &self.grayscale)
 			.field("object_fit", &self.object_fit)
 			.field("cache_policy", &self.cache_policy)
+			.field("source_rect", &self.source_rect)
 			.finish_non_exhaustive()
 	}
 }
@@ -169,6 +171,7 @@ impl Default for ImageStyle {
 			grayscale: false,
 			object_fit: ObjectFit::Contain,
 			cache_policy: ImageCachePolicy::MemoryAndDisk,
+			source_rect: None,
 			loading: None,
 			fallback: None,
 		}

@@ -320,6 +320,7 @@ struct ImageProps {
 	cache_policy: wire::ImageCachePolicy,
 	object_fit: wire::ObjectFit,
 	grayscale: bool,
+	source_rect: Option<wire::SourceRect>,
 	reports_load: bool,
 }
 
@@ -940,6 +941,12 @@ impl NodeProps {
 			cache_policy: style.cache_policy,
 			object_fit: object_fit(style.object_fit),
 			grayscale: style.grayscale,
+			source_rect: style.source_rect.map(|rect| wire::SourceRect {
+				x: rect.origin.x.into(),
+				y: rect.origin.y.into(),
+				width: rect.size.width.into(),
+				height: rect.size.height.into(),
+			}),
 			reports_load: style.has_replacement(),
 		};
 		self
@@ -1242,6 +1249,7 @@ impl NodeProps {
 			PropId::ImageSource => Prop::ImageSource(image.source.uri()),
 			PropId::ObjectFit => Prop::ObjectFit(image.object_fit),
 			PropId::Grayscale => Prop::Grayscale(image.grayscale),
+			PropId::ImageSourceRect => Prop::ImageSourceRect(image.source_rect),
 			PropId::SvgDocument => Prop::SvgDocument(svg),
 			PropId::MarginTop => Prop::MarginTop(style.margin_top),
 			PropId::MarginRight => Prop::MarginRight(style.margin_right),
@@ -1446,6 +1454,7 @@ impl Default for NodeProps {
 				cache_policy: wire::ImageCachePolicy::MemoryAndDisk,
 				object_fit: wire::ObjectFit::Contain,
 				grayscale: false,
+				source_rect: None,
 				reports_load: false,
 			},
 			focusable: false,

@@ -16,6 +16,7 @@ use crate::pinch::Pinch;
 use crate::reader::Reader;
 use crate::rows::RowIndices;
 use crate::sides::Sides;
+use crate::source_rect::SourceRect;
 use crate::text_runs::{TextRanges, TextRuns};
 use crate::transition::Transitions;
 use crate::value::{
@@ -161,6 +162,11 @@ props! {
 	ObjectFit = 32 => ObjectFit = ObjectFit::Contain,
 	/// Whether an image is drawn in shades of gray.
 	Grayscale = 33 => bool = false,
+	/// The part of an image node's image that it shows, as if that part were the whole image: the
+	/// host reports its size as the image's, and `ObjectFit` fits it to the node. None is all of
+	/// it. A batch has it after the `ImageSource` that it changes with, so that the host cuts the
+	/// new image and not the one it replaces.
+	ImageSourceRect = 229 => Option<SourceRect> = None,
 	/// The text of the SVG document that a host renders in an SVG node. An empty one is no SVG.
 	SvgDocument = 34 => &'text str = "",
 	MarginTop = 40 => Length = Length::Dp(0.),
