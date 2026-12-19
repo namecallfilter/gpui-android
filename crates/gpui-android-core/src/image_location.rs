@@ -8,6 +8,8 @@ use std::time::Duration;
 
 use parking_lot::Mutex;
 
+#[cfg(target_arch = "wasm32")]
+use crate::android::wasm;
 use crate::{Image, RenderImage, SharedString};
 
 /// The images in memory that a location is held of, by their URIs. The host's threads have nothing
@@ -30,10 +32,16 @@ pub(crate) enum ImageLocation {
 
 impl ImageLocation {
 	pub(crate) fn in_memory(data: ImageData) -> Self {
-		let uri = data.uri();
+		Self::in_memory_at(data.uri(), data)
+	}
+
+	/// The image `data` at `uri`, or the one that is already held there.
+	pub(crate) fn in_memory_at(uri: SharedString, data: ImageData) -> Self {
 		let mut in_memory = IN_MEMORY.lock();
 		let held = in_memory.get(&uri).and_then(Weak::upgrade);
 		Self::InMemory(held.unwrap_or_else(|| {
+			#[cfg(target_arch = "wasm32")]
+			wasm::hold_image(&uri, &data);
 			let image = Arc::new(ImageInMemory {
 				uri: uri.clone(),
 				data,
@@ -84,6 +92,8 @@ impl Drop for ImageInMemory {
 			.is_some_and(|image| image.strong_count() == 0)
 		{
 			in_memory.remove(&self.uri);
+			#[cfg(target_arch = "wasm32")]
+			wasm::release_image(&self.uri);
 		}
 	}
 }
@@ -101,6 +111,17 @@ impl ImageData {
 	fn uri(&self) -> SharedString {
 		match self {
 			Self::Encoded(image) => format!("gpui-image:encoded/{:x}", image.id()),
+			// A module loaded in place of another numbers its images from 0 again, while the
+			// host's image cache keeps the pixels of the other's at their URIs.
+			#[cfg(target_arch = "wasm32")]
+			Self::Frames(image) => {
+				format!(
+					"gpui-image:frames/{}/{}",
+					wasm::first_image_named(),
+					image.id.0
+				)
+			}
+			#[cfg(not(target_arch = "wasm32"))]
 			Self::Frames(image) => format!("gpui-image:frames/{}", image.id.0),
 		}
 		.into()

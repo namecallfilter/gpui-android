@@ -1,5 +1,5 @@
-//! How a [`HostEvent`] and [`KeyClaims`] cross between a guest and its host: as bytes, little-endian
-//! and unpadded, as a batch does.
+//! How a [`HostEvent`], [`KeyClaims`], fonts, a [`ClipboardItem`] and an image in memory cross
+//! between a guest and its host: as bytes, little-endian and unpadded, as a batch does.
 //!
 //! ```text
 //! u8 u32 u64 i64 f32
@@ -7,6 +7,7 @@
 //! char        = scalar:u32
 //! usize       = u64
 //! string      = len:u32 utf8:u8*
+//! bytes       = len:u32 u8*
 //! option      = 0:u8 | 1:u8 value
 //! list        = count:u32 value*
 //! array       = value*                  as many as the array holds
@@ -15,21 +16,26 @@
 //! enum        = code:u8 field*          the code of the variant in the tables below, and its fields
 //! ```
 
+use std::borrow::Cow;
 use std::ops::Range;
+use std::sync::Arc;
 use std::time::Duration;
 
 use gpui_android_wire::{
 	AttachmentId, BatchSeq, ClickSource, ImageLoad, NodeId, PointerPhase, ValueId,
 };
+use image::{Delay, Frame, RgbaImage};
 use thiserror::Error;
 
 use crate::android::{
 	AppCallId, DragEnded, Environment, HostCalendar, HostError, HostEvent, HostStrings, KeyClaims,
 	KeyId, LayoutDirection, RangeAction, RequestId, Settled, SystemPalette, TonalPalette,
 };
+use crate::image_location::{ImageData, ImageLocation};
 use crate::{
-	Corners, Edges, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, Pixels, Rgba, SharedString,
-	Size, WindowAppearance,
+	ClipboardEntry, ClipboardItem, ClipboardString, Corners, Edges, Image, ImageFormat,
+	KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, Pixels, RenderImage, Rgba, SharedString, Size,
+	WindowAppearance,
 };
 
 /// Encodes `event` as a host writes it into a guest's inbox.
@@ -60,6 +66,64 @@ pub fn encode_key_claims(claims: &KeyClaims) -> Vec<u8> {
 /// Returns an error if `bytes` are not encoded claims, whole.
 pub fn decode_key_claims(bytes: &[u8]) -> Result<KeyClaims, DecodeError> {
 	decode(bytes)
+}
+
+/// Encodes `fonts`, each the bytes of a font, as a guest passes them to `host_add_fonts`.
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) fn encode_fonts(fonts: &[Cow<'static, [u8]>]) -> Vec<u8> {
+	let mut out = Vec::new();
+	write_list(fonts, &mut out);
+	out
+}
+
+/// Decodes the fonts that a guest passed to `host_add_fonts`.
+///
+/// # Errors
+///
+/// Returns an error if `bytes` are not encoded fonts, whole.
+pub fn decode_fonts(bytes: &[u8]) -> Result<Vec<Cow<'static, [u8]>>, DecodeError> {
+	decode(bytes)
+}
+
+/// Encodes `item` as a guest passes it to `host_clipboard_write`, and as a host writes it for
+/// `host_clipboard_read`.
+#[must_use]
+pub fn encode_clipboard_item(item: &ClipboardItem) -> Vec<u8> {
+	encode(item)
+}
+
+/// Decodes an item that [`encode_clipboard_item`] encoded.
+///
+/// # Errors
+///
+/// Returns an error if `bytes` are not an encoded item, whole.
+pub fn decode_clipboard_item(bytes: &[u8]) -> Result<ClipboardItem, DecodeError> {
+	decode(bytes)
+}
+
+/// Encodes `image`, which a guest has in memory, as it passes it to `host_image_hold`.
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) fn encode_image(image: &ImageData) -> Vec<u8> {
+	encode(image)
+}
+
+/// Holds `image`, which a guest passed to `host_image_hold`, where the host's views read it at
+/// `uri`, the URI that the guest gave it.
+///
+/// # Errors
+///
+/// Returns an error if `image` is not an encoded image, whole.
+pub fn decode_image(uri: &str, image: &[u8]) -> Result<HeldImage, DecodeError> {
+	let data: ImageData = decode(image)?;
+	Ok(HeldImage {
+		_location: ImageLocation::in_memory_at(uri.to_owned().into(), data),
+	})
+}
+
+/// An image that a guest has in memory, which its host's views read for as long as this is held.
+#[derive(Debug)]
+pub struct HeldImage {
+	_location: ImageLocation,
 }
 
 /// Why bytes are not what they were decoded as.
@@ -279,21 +343,35 @@ fn write_len(len: usize, out: &mut Vec<u8>) {
 		.write(out);
 }
 
-fn write_str(text: &str, out: &mut Vec<u8>) {
-	write_len(text.len(), out);
-	out.extend_from_slice(text.as_bytes());
+fn write_bytes(bytes: &[u8], out: &mut Vec<u8>) {
+	write_len(bytes.len(), out);
+	out.extend_from_slice(bytes);
+}
+
+/// Reads the bytes, which [`write_bytes`] wrote, of a `what`.
+fn read_bytes<'bytes>(
+	input: &mut Input<'bytes>, what: &'static str,
+) -> Result<&'bytes [u8], DecodeError> {
+	let offset = input.offset;
+	let len = usize::try_from(u32::read(input)?).map_err(|_| invalid(what, offset))?;
+	input.take(len, what)
+}
+
+fn write_list(items: &[impl Value], out: &mut Vec<u8>) {
+	write_len(items.len(), out);
+	for item in items {
+		item.write(out);
+	}
 }
 
 impl Value for String {
 	fn write(&self, out: &mut Vec<u8>) {
-		write_str(self, out);
+		write_bytes(self.as_bytes(), out);
 	}
 
 	fn read(input: &mut Input<'_>) -> Result<Self, DecodeError> {
 		let offset = input.offset;
-		let len = usize::try_from(u32::read(input)?).map_err(|_| invalid("string", offset))?;
-		let utf8 = input.take(len, "string")?;
-		str::from_utf8(utf8)
+		str::from_utf8(read_bytes(input, "string")?)
 			.map(str::to_owned)
 			.map_err(|_| invalid("string", offset))
 	}
@@ -301,7 +379,7 @@ impl Value for String {
 
 impl Value for SharedString {
 	fn write(&self, out: &mut Vec<u8>) {
-		write_str(self, out);
+		write_bytes(self.as_bytes(), out);
 	}
 
 	fn read(input: &mut Input<'_>) -> Result<Self, DecodeError> {
@@ -342,10 +420,7 @@ impl<T: Value> Value for Box<T> {
 
 impl<T: Value> Value for Vec<T> {
 	fn write(&self, out: &mut Vec<u8>) {
-		write_len(self.len(), out);
-		for item in self {
-			item.write(out);
-		}
+		write_list(self, out);
 	}
 
 	fn read(input: &mut Input<'_>) -> Result<Self, DecodeError> {
@@ -384,6 +459,70 @@ impl Value for Duration {
 			.checked_add(Duration::from_nanos(nanos.into()))
 			.filter(|_| nanos < 1_000_000_000)
 			.ok_or_else(|| invalid("duration", offset))
+	}
+}
+
+impl Value for Cow<'static, [u8]> {
+	fn write(&self, out: &mut Vec<u8>) {
+		write_bytes(self, out);
+	}
+
+	fn read(input: &mut Input<'_>) -> Result<Self, DecodeError> {
+		read_bytes(input, "bytes").map(|bytes| Cow::Owned(bytes.to_vec()))
+	}
+}
+
+/// An encoded image, as its format and its bytes.
+impl Value for Arc<Image> {
+	fn write(&self, out: &mut Vec<u8>) {
+		self.format.write(out);
+		write_bytes(&self.bytes, out);
+	}
+
+	fn read(input: &mut Input<'_>) -> Result<Self, DecodeError> {
+		let format = ImageFormat::read(input)?;
+		let bytes = read_bytes(input, "image")?.to_vec();
+		Ok(Arc::new(Image::from_bytes(format, bytes)))
+	}
+}
+
+/// A decoded image, as a list of its frames: each its width, height, delay in milliseconds as a
+/// numerator and a denominator, all `u32`, and pixels as bytes.
+impl Value for Arc<RenderImage> {
+	fn write(&self, out: &mut Vec<u8>) {
+		write_len(self.frame_count(), out);
+		for index in 0..self.frame_count() {
+			let size = self.size(index);
+			let (numer, denom) = self.delay(index).numer_denom_ms();
+			let header = [
+				size.width.0.cast_unsigned(),
+				size.height.0.cast_unsigned(),
+				numer,
+				denom,
+			];
+			header.write(out);
+			let pixels = self
+				.as_bytes(index)
+				.expect("the image has as many frames as it counts");
+			write_bytes(pixels, out);
+		}
+	}
+
+	fn read(input: &mut Input<'_>) -> Result<Self, DecodeError> {
+		let count = u32::read(input)?;
+		let frames: Vec<Frame> = (0..count)
+			.map(|_| {
+				let offset = input.offset;
+				let [width, height, numer, denom] = <[u32; 4]>::read(input)?;
+				let pixels = read_bytes(input, "frame")?.to_vec();
+				let pixels = RgbaImage::from_raw(width, height, pixels)
+					.filter(|_| denom != 0)
+					.ok_or_else(|| invalid("frame", offset))?;
+				let delay = Delay::from_numer_denom_ms(numer, denom);
+				Ok(Frame::from_parts(pixels, 0, 0, delay))
+			})
+			.collect::<Result<_, _>>()?;
+		Ok(Arc::new(RenderImage::new(frames)))
 	}
 }
 
@@ -490,6 +629,8 @@ record!(HostStrings {
 	hour_error_24h,
 	minute_error,
 });
+record!(ClipboardItem { entries });
+record!(ClipboardString { text, metadata });
 record!(Environment {
 	viewport_size,
 	scale_factor,
@@ -511,6 +652,24 @@ record!(Environment {
 	host_calendar,
 });
 
+variants!(ClipboardEntry {
+	0 => String(string),
+});
+variants!(ImageFormat {
+	0 => Png,
+	1 => Jpeg,
+	2 => Webp,
+	3 => Gif,
+	4 => Svg,
+	5 => Bmp,
+	6 => Tiff,
+	7 => Ico,
+	8 => Pnm,
+});
+variants!(ImageData {
+	0 => Encoded(image),
+	1 => Frames(image),
+});
 variants!(WindowAppearance {
 	0 => Light,
 	1 => VibrantLight,
@@ -601,7 +760,7 @@ variants!(HostEvent {
 #[cfg(test)]
 mod tests {
 	use super::*;
-	use crate::px;
+	use crate::{image_location, px};
 
 	fn click() -> HostEvent {
 		HostEvent::Click {
@@ -751,6 +910,40 @@ mod tests {
 		for claims in [KeyClaims::All, some] {
 			assert_eq!(decode_key_claims(&encode_key_claims(&claims)), Ok(claims));
 		}
+	}
+
+	#[test]
+	fn fonts_and_clipboard_items_come_back_as_they_were_encoded() {
+		let fonts = vec![Cow::Borrowed(&b"font"[..]), Cow::Owned(vec![0, 1, 2])];
+		assert_eq!(decode_fonts(&encode_fonts(&fonts)), Ok(fonts));
+		let item = ClipboardItem::new_string_with_metadata("héllo".into(), "{}".into());
+		assert_eq!(
+			decode_clipboard_item(&encode_clipboard_item(&item)),
+			Ok(item)
+		);
+	}
+
+	#[test]
+	fn a_guests_image_is_read_at_its_uri_while_the_host_holds_it() {
+		let gif = Image::from_bytes(ImageFormat::Gif, b"gif".to_vec());
+		let encoded = encode_image(&ImageData::Encoded(Arc::new(gif)));
+		let held = decode_image("gpui-image:encoded/guest", &encoded).unwrap();
+		let read = image_location::read_encoded("gpui-image:encoded/guest").unwrap();
+		assert_eq!(
+			(read.format, read.bytes.as_slice()),
+			(ImageFormat::Gif, &b"gif"[..])
+		);
+		drop(held);
+		assert!(image_location::read_encoded("gpui-image:encoded/guest").is_none());
+
+		let pixels = RgbaImage::from_raw(1, 1, vec![1, 2, 3, 4]).unwrap();
+		let frame = Frame::from_parts(pixels, 0, 0, Delay::from_numer_denom_ms(250, 1));
+		let frames = ImageData::Frames(Arc::new(RenderImage::new(vec![frame])));
+		let _held = decode_image("gpui-image:frames/guest", &encode_image(&frames)).unwrap();
+		assert_eq!(
+			image_location::read_frame("gpui-image:frames/guest", 0),
+			Some(vec![1, 1, 250, i32::from_le_bytes([1, 2, 3, 4])])
+		);
 	}
 
 	#[test]

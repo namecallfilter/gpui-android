@@ -41,27 +41,40 @@
 //! host_key_answered(key: u32, used: bool)                     Host::key_answered
 //! host_turn_took(nanos: u64)                                  Host::turn_took
 //! host_now() -> u64                                           nanoseconds since a point that stays the same while the guest runs
-//! host_log(level: u32, message: *const u8, len: usize)        a record of the `log` crate, from 1 for an error to 5 for a trace
+//! host_log(level: u32, target: *const u8, target_len: usize, message: *const u8, len: usize)
+//!                                                             a record of the `log` crate, from 1 for an error to 5 for a trace
+//! host_add_fonts(fonts: *const u8, len: usize) -> bool        Fonts::add, of the fonts as the codec encodes them: false if it failed
+//! host_clipboard_read(into: *mut u8, cap: usize) -> usize     Clipboard::read: the length of the item as encode_clipboard_item
+//!                                                             encodes it, which the host writes at `into` if `cap` holds it, or 0
+//!                                                             if there is none
+//! host_clipboard_write(item: *const u8, len: usize)           Clipboard::write, of the item as encode_clipboard_item encodes it
+//! host_image_hold(uri: *const u8, uri_len: usize, image: *const u8, len: usize)
+//!                                                             an image that the app has in memory from now on, at its URI, as
+//!                                                             the codec encodes it, which decode_image holds
+//! host_image_release(uri: *const u8, uri_len: usize)          the image at the URI, which the app no longer has
 //! ```
 //!
 //! In WebAssembly a pointer, a `usize`, a `u32` and a `bool`, 0 or 1, are an `i32`, and a `u64` is
 //! an `i64`. Text is UTF-8. A pointer and its length are of the guest's memory, which the host
-//! reads before the import returns and does not write. A panic logs its message as an error, and
-//! then traps.
+//! reads before the import returns, and writes only for `host_clipboard_read`. A panic logs its
+//! message as an error, and then traps.
 //!
-//! A guest has none of the device's fonts, clipboard or content files, but the defaults of
-//! [`Host`](super::Host), and its host cannot read the images that the app has in memory.
+//! A guest has none of the device's content files, but the default of
+//! [`Host`](super::Host).
 
 mod codec;
 #[cfg(target_arch = "wasm32")]
 mod guest;
 
-pub use codec::{DecodeError, decode_event, decode_key_claims, encode_event, encode_key_claims};
+pub use codec::{
+	DecodeError, HeldImage, decode_clipboard_item, decode_event, decode_fonts, decode_image,
+	decode_key_claims, encode_clipboard_item, encode_event, encode_key_claims,
+};
 #[cfg(target_arch = "wasm32")]
-pub(crate) use guest::{Instant, launched};
+pub(crate) use guest::{Instant, first_image_named, hold_image, launched, release_image};
 
-/// The version of this ABI: of the exports, the imports, and the encodings of [`encode_event`]
-/// and [`encode_key_claims`]. It changes with any of them, including a change to what a
-/// [`HostEvent`](super::HostEvent) holds. A host runs only a guest whose
+/// The version of this ABI: of the exports, the imports, and the encodings of the codec, such as
+/// [`encode_event`] and [`encode_key_claims`]. It changes with any of them, including a change to
+/// what a [`HostEvent`](super::HostEvent) holds. A host runs only a guest whose
 /// `gpui_android_abi_version` returns its own.
-pub const ABI_VERSION: u32 = 3;
+pub const ABI_VERSION: u32 = 4;

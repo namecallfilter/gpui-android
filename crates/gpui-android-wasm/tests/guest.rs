@@ -1,19 +1,21 @@
 //! The runtime with a real guest: the app of `fixtures/wasm`, built for `wasm32-unknown-unknown`.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::mem;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::OnceLock;
 use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use gpui::android::{
-	self, AppCallId, AppMethod, AttachmentId, BatchSeq, ClickSource, Environment, EventSender,
-	Host, HostEvent, HostMethod, HostRequest, KeyClaims, NodeId, RequestId, RestoredState,
-	SaveState,
+	self, AppCallId, AppMethod, AttachmentId, BatchSeq, ClickSource, Clipboard, Environment,
+	EventSender, Fonts, Host, HostEvent, HostMethod, HostRequest, KeyClaims, KeyId, NodeId,
+	RequestId, RestoredState, SaveState,
 };
+use gpui::{ClipboardItem, KeyDownEvent, Keystroke};
 use gpui_android_wasm::LoadModule;
 use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
@@ -52,14 +54,18 @@ enum Sent {
 	Batch(Vec<u8>),
 	Request(HostRequest),
 	Keys,
+	KeyAnswered { key: KeyId, used: bool },
 }
 
-struct Sink(Sender<Sent>);
+struct Sink {
+	sent: Sender<Sent>,
+	device: Device,
+}
 
 impl Sink {
 	fn send(&self, sent: Sent) {
 		// A test that has ended takes nothing more.
-		let _: Result<(), _> = self.0.send(sent);
+		let _: Result<(), _> = self.sent.send(sent);
 	}
 }
 
@@ -74,6 +80,52 @@ impl Host for Sink {
 
 	fn claim_keys(&mut self, _claims: KeyClaims) {
 		self.send(Sent::Keys);
+	}
+
+	fn key_answered(&mut self, key: KeyId, used: bool) {
+		self.send(Sent::KeyAnswered { key, used });
+	}
+
+	fn fonts(&self) -> Arc<dyn Fonts> {
+		Arc::new(self.device.clone())
+	}
+
+	fn clipboard(&self) -> Box<dyn Clipboard> {
+		Box::new(self.device.clone())
+	}
+}
+
+/// The fonts that the host was given, and its clipboard, which the test reads and writes too.
+#[derive(Clone, Default)]
+struct Device {
+	fonts: Arc<Mutex<Vec<Vec<u8>>>>,
+	clipboard: Arc<Mutex<Option<ClipboardItem>>>,
+}
+
+impl Fonts for Device {
+	fn add(&self, fonts: Vec<Cow<'static, [u8]>>) -> gpui::Result<()> {
+		let mut added = self
+			.fonts
+			.lock()
+			.expect("no test panics while it holds the fonts");
+		added.extend(fonts.into_iter().map(Cow::into_owned));
+		Ok(())
+	}
+}
+
+impl Clipboard for Device {
+	fn read(&self) -> Option<ClipboardItem> {
+		self.clipboard
+			.lock()
+			.expect("no test panics while it holds the clipboard")
+			.clone()
+	}
+
+	fn write(&self, item: ClipboardItem) {
+		*self
+			.clipboard
+			.lock()
+			.expect("no test panics while it holds the clipboard") = Some(item);
 	}
 }
 
@@ -93,6 +145,9 @@ struct App {
 	tags: HashMap<String, NodeId>,
 	/// The texts that the view has shown since it attached, in the order it showed them.
 	shown: Vec<String>,
+	/// Whether the app used each key that it answered for, in the order it answered.
+	key_answers: Vec<(KeyId, bool)>,
+	device: Device,
 }
 
 impl App {
@@ -100,11 +155,17 @@ impl App {
 	fn start() -> Self {
 		let (events, queue) = android::event_queue();
 		let (sink, sent) = mpsc::channel();
+		let device = Device::default();
+		let host = Sink {
+			sent: sink,
+			device: device.clone(),
+		};
 		let runtime = thread::spawn(move || {
-			android::connect(Sink(sink), queue);
+			android::connect(host, queue);
 			gpui_android_wasm::run();
 		});
 		let mut app = Self {
+			device,
 			events,
 			sent,
 			runtime: Some(runtime),
@@ -114,6 +175,7 @@ impl App {
 			seq: BatchSeq(0),
 			tags: HashMap::new(),
 			shown: Vec::new(),
+			key_answers: Vec::new(),
 		};
 		let load = app.load(module());
 		assert_eq!(app.answer(load), Ok("null".to_owned()));
@@ -124,17 +186,22 @@ impl App {
 		self.events.send(event).expect("the runtime runs");
 	}
 
-	/// Calls the app's method that loads the module at `path`.
-	fn load(&mut self, path: &Path) -> AppCallId {
+	/// Calls the app's method `name` with `arguments`.
+	fn call(&mut self, name: &str, arguments: String) -> AppCallId {
 		self.calls += 1;
 		let call = AppCallId(self.calls);
-		let path = serde_json::to_string(path).expect("a path is JSON");
 		self.send(HostEvent::MethodCalled {
 			call,
-			name: LoadModule::NAME.to_owned(),
-			arguments: format!(r#"{{"path":{path}}}"#),
+			name: name.to_owned(),
+			arguments,
 		});
 		call
+	}
+
+	/// Calls the app's method that loads the module at `path`.
+	fn load(&mut self, path: &Path) -> AppCallId {
+		let path = serde_json::to_string(path).expect("a path is JSON");
+		self.call(LoadModule::NAME, format!(r#"{{"path":{path}}}"#))
 	}
 
 	/// Attaches a view, which the app renders anew.
@@ -220,6 +287,7 @@ impl App {
 			Sent::Batch(bytes) => self.apply(&bytes),
 			Sent::Request(request) => self.requests.push(request),
 			Sent::Keys => {}
+			Sent::KeyAnswered { key, used } => self.key_answers.push((key, used)),
 		}
 	}
 
@@ -365,5 +433,62 @@ fn a_module_that_cannot_be_loaded_leaves_the_app_that_runs() {
 	let error = app.answer(load).expect_err("a manifest is not a module");
 	assert!(error.starts_with("the module is not a guest"), "{error}");
 	app.click("add-one");
+	app.shows("Count: 1");
+}
+
+#[test]
+fn a_guest_adds_fonts_to_its_host_and_pastes_from_and_copies_to_its_clipboard() {
+	let mut app = App::start();
+	app.attach();
+	app.shows("Fonts: added");
+	assert_eq!(
+		*app.device.fonts.lock().unwrap(),
+		[b"fixture font".to_vec()]
+	);
+
+	*app.device.clipboard.lock().unwrap() = Some(ClipboardItem::new_string("from the host".into()));
+	app.click("paste");
+	app.shows("Pasted: from the host");
+	let copied = app
+		.device
+		.clipboard
+		.lock()
+		.unwrap()
+		.as_ref()
+		.and_then(ClipboardItem::text);
+	assert_eq!(copied.as_deref(), Some("Copied at 0"));
+}
+
+#[test]
+fn a_guest_that_traps_leaves_no_app_until_a_new_module_restores_it() {
+	let mut app = App::start();
+	app.attach();
+	app.shows("Count: 0");
+	app.click("add-one");
+	app.shows("Count: 1");
+
+	app.click("panic");
+	let call = app.call("wasm.count", "null".to_owned());
+	assert_eq!(
+		app.answer(call),
+		Err("no module of the app runs".to_owned())
+	);
+	app.send(HostEvent::KeyDown {
+		attachment: app.attachment,
+		key: KeyId(1),
+		event: KeyDownEvent {
+			keystroke: Keystroke::default(),
+			is_held: false,
+		},
+	});
+	while app.key_answers.is_empty() {
+		app.take_next();
+	}
+	assert_eq!(app.key_answers, [(KeyId(1), false)]);
+
+	app.detach();
+	let load = app.load(module());
+	assert_eq!(app.answer(load), Ok("null".to_owned()));
+	app.attach();
 	app.shows("Count: 1");
 }

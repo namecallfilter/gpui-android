@@ -35,8 +35,8 @@
 //! ```
 //!
 //! A variant that is not debuggable is built for Android all the same, and has nothing of WASM
-//! mode. As the app starts, the host copies the asset out of the APK and loads it with
-//! [`LoadModule`].
+//! mode. As the app starts, the host copies the asset out of the APK, unless it has since the app
+//! was installed, and loads it with [`LoadModule`].
 //!
 //! # Loading a new build
 //!
@@ -66,7 +66,34 @@
 //!
 //! The views are then attached again to the new module's app, whose
 //! [`RestoredState`](gpui::android::RestoredState) returns the state that the app before it last
-//! kept. A module that cannot be loaded is logged, and the app that runs goes on.
+//! kept. A module that cannot be loaded is logged, and the app that runs goes on. The app's Android
+//! code loads a module from a file of its own the same way, with `GpuiHost.loadWasmModule`.
+//!
+//! A module that traps, as it does when the app panics, is logged, and the views keep what they
+//! show until the next module is loaded, as [`TrapPolicy::WaitForReload`] says.
+//!
+//! # An entry point of its own
+//!
+//! The crate's library runs [`run`] from its entry point, which its default feature `entrypoint`
+//! has. An app that links the crate into a library of its own turns the feature off and runs
+//! [`run_with`] from its own entry point, with a [`RuntimeConfig`] that configures the interpreter,
+//! gives the app's modules imports of the app's own, or panics when a module traps:
+//!
+//! ```no_run
+//! use gpui_android_wasm::wasmi::Caller;
+//! use gpui_android_wasm::{Imports, RuntimeConfig, TrapPolicy};
+//!
+//! #[gpui::android::main]
+//! fn main() {
+//! 	let config = RuntimeConfig::default()
+//! 		.imports(|linker| {
+//! 			linker.func_wrap("my_app", "answer", |_: Caller<'_, Imports>| 42_u32)?;
+//! 			Ok(())
+//! 		})
+//! 		.on_trap(TrapPolicy::Panic);
+//! 	gpui_android_wasm::run_with(config);
+//! }
+//! ```
 //!
 //! # Caveats
 //!
@@ -75,24 +102,23 @@
 //!   and time is the host's. The app asks its Android code for what the platform has, such as HTTP
 //!   and web sockets, with a [`HostMethod`](gpui::android::HostMethod) or a
 //!   [`HostStream`](gpui::android::HostStream).
-//! - The app has none of the device's fonts, clipboard or content files, and the host cannot read
-//!   the images that the app has in memory, as [`gpui::android::wasm`] says. Fonts that the app adds
-//!   while it runs are not drawn, so it puts them in its assets.
+//! - The app has none of the device's content files, as [`gpui::android::wasm`] says.
 //! - The interpreter runs the app's code several times slower than an app built for Android.
-//! - A guest that traps, as it does when it panics, ends the process, as a panic of an app built for
-//!   Android does.
 //! - Google Play forbids an app to download executable code from anywhere but Google Play, but for
 //!   code that runs in an interpreter that reaches Android's APIs indirectly, which itself must not
 //!   let the app break Google Play's policies: see its
 //!   [Device and Network Abuse policy](https://support.google.com/googleplay/android-developer/answer/16559646).
-//!   This crate loads modules from the APK, and from `adb` in a debuggable app alone.
+//!   The Gradle plugin puts debuggable variants alone in WASM mode, and the host loads modules from
+//!   the APK, `adb` and `GpuiHost.loadWasmModule` alone.
 
 mod guest;
 mod runtime;
 
-pub use runtime::{LoadModule, run};
+pub use guest::Imports;
+pub use runtime::{LoadModule, RuntimeConfig, TrapPolicy, run, run_with};
+pub use wasmi;
 
-#[cfg(target_os = "android")]
+#[cfg(feature = "entrypoint")]
 #[gpui::android::main]
 fn main() {
 	run();

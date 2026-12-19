@@ -1,15 +1,20 @@
 //! A gpui-android app built for `wasm32-unknown-unknown`, which `gpui-android-wasm` runs: a count
 //! that the app keeps with [`SaveState`] and gets back with [`RestoredState`] when a new build of
-//! its module replaces it, a line that a timer changes, and what a method and a stream of its host
-//! give. Its nodes have test tags, which its tests find them by.
+//! its module replaces it, a line that a timer changes, what a method and a stream of its host
+//! give, whether the host took its font, and what it pasted from the host's clipboard. A button
+//! panics, which traps the module. Its nodes have test tags, which its tests find them by.
 
+use std::borrow::Cow;
 use std::time::Duration;
 
 use gpui::android::{
 	AccessibleElement, AppExt, HostMethod, HostStream, RestoredState, SafeAreaElement, SaveState,
 };
 use gpui::prelude::*;
-use gpui::{Application, ClickEvent, SharedString, Task, Window, WindowOptions, div, rgb, white};
+use gpui::{
+	Application, ClickEvent, ClipboardItem, SharedString, Task, Window, WindowOptions, div, rgb,
+	white,
+};
 use serde::Serialize;
 
 /// How long after the screen opens its timer fires.
@@ -49,6 +54,8 @@ struct Counter {
 	timer: &'static str,
 	greeting: SharedString,
 	tick: SharedString,
+	fonts: SharedString,
+	pasted: SharedString,
 	_tasks: [Task<()>; 4],
 }
 
@@ -98,11 +105,20 @@ impl Counter {
 				}
 			}
 		});
+		let fonts = match cx
+			.text_system()
+			.add_fonts(vec![Cow::Borrowed(b"fixture font")])
+		{
+			Ok(()) => "Fonts: added".into(),
+			Err(error) => format!("Fonts: {error}").into(),
+		};
 		Self {
 			count: 0,
 			timer: "Timer: waiting",
 			greeting: "Greeting: waiting".into(),
 			tick: "Tick: none".into(),
+			fonts,
+			pasted: "Pasted: nothing".into(),
 			_tasks: [restore, timer, greet, tick],
 		}
 	}
@@ -117,6 +133,13 @@ impl Render for Counter {
 				state: Some(&count),
 			});
 			cx.foreground_executor().spawn(save).detach_and_log_err(cx);
+			cx.notify();
+		});
+		let paste = cx.listener(|counter: &mut Self, _: &ClickEvent, _, cx| {
+			let pasted = cx.read_from_clipboard().and_then(|item| item.text());
+			counter.pasted = format!("Pasted: {}", pasted.unwrap_or_default()).into();
+			let copied = format!("Copied at {}", counter.count);
+			cx.write_to_clipboard(ClipboardItem::new_string(copied));
 			cx.notify();
 		});
 		div()
@@ -146,5 +169,21 @@ impl Render for Counter {
 			.child(div().test_tag("timer").child(self.timer))
 			.child(div().test_tag("greeting").child(self.greeting.clone()))
 			.child(div().test_tag("tick").child(self.tick.clone()))
+			.child(div().test_tag("fonts").child(self.fonts.clone()))
+			.child(
+				div()
+					.id("paste")
+					.test_tag("paste")
+					.child("Paste")
+					.on_click(paste),
+			)
+			.child(div().test_tag("pasted").child(self.pasted.clone()))
+			.child(
+				div()
+					.id("panic")
+					.test_tag("panic")
+					.child("Panic")
+					.on_click(|_, _, _| panic!("the fixture panics when its button is clicked")),
+			)
 	}
 }
