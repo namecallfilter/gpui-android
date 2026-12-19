@@ -89,6 +89,62 @@ class VideoTracksTest {
 	}
 
 	@Test
+	fun subtitlesAreTracksThatTheAppPicksOrTurnsOffAndThePreferencesOfItsAndroidCodeHold() {
+		VideoPlugin.onCreatePlayer = { player, _ ->
+			player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setPreferredTextLanguage("fr").build()
+		}
+		Stream(SUBTITLED_STREAM).use { stream ->
+			stream.open(playing = false)
+			val tracks = stream.tracks("text")
+			stream.until { tracks.lastOrNull()?.length() == 2 }
+
+			assertEquals(
+				JSONObject()
+					.put("id", ENGLISH)
+					.put("label", "English")
+					.put("language", "en")
+					.put("codecs", "text/vtt")
+					.put("supported", true)
+					.put("selected", false)
+					.toString(),
+				tracks.last().getJSONObject(0).toString(),
+			)
+			stream.until { selected(tracks) == listOf(FRENCH) }
+
+			stream.select(track(ENGLISH), kind = "text")
+			stream.until { selected(tracks) == listOf(ENGLISH) }
+
+			stream.select("off", kind = "text")
+			stream.until { selected(tracks).isEmpty() }
+			assertFalse(stream.player.currentTracks.isTypeSelected(C.TRACK_TYPE_TEXT))
+
+			stream.select("auto", kind = "text")
+			stream.until { selected(tracks) == listOf(FRENCH) }
+
+			assertThrows(IllegalArgumentException::class.java) { stream.select(track("main:0"), kind = "text") }
+		}
+	}
+
+	@Test
+	fun theSoundOfAVideoIsATrack() {
+		Stream().use { stream ->
+			stream.open(playing = false)
+			val tracks = stream.tracks("audio")
+			stream.until { tracks.lastOrNull()?.length() == 1 }
+
+			assertEquals(
+				JSONObject()
+					.put("id", "main:audio:0")
+					.put("codecs", "mp4a.40.2")
+					.put("supported", true)
+					.put("selected", true)
+					.toString(),
+				tracks.last().getJSONObject(0).toString(),
+			)
+		}
+	}
+
+	@Test
 	fun aTrackThatTheVideoDoesNotHaveOrThePhoneCannotPlayCannotBePicked() {
 		val playlist = STREAM.getValue("stream.m3u8").decodeToString()
 		val best = playlist.lastIndexOf("avc1.42c00b")
@@ -106,10 +162,11 @@ class VideoTracksTest {
 	}
 
 	@Test
-	fun theTracksAndTheMetadataOfAPlayerEndAsItCloses() {
+	fun theTracksTheSubtitlesAndTheMetadataOfAPlayerEndAsItCloses() {
 		Stream().use { stream ->
 			stream.open(playing = false)
 			val tracks = stream.tracks()
+			stream.cues()
 			stream.metadata()
 			stream.until { tracks.lastOrNull()?.length() == 2 }
 
@@ -232,5 +289,7 @@ class VideoTracksTest {
 		const val HIGH = 1
 		const val LARGEST = 2
 		val PLAYABLE = intArrayOf(LOW, HIGH, LARGEST)
+		const val ENGLISH = "subtitle:English:0"
+		const val FRENCH = "subtitle:French:0"
 	}
 }

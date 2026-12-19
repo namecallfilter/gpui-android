@@ -8,6 +8,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Metadata
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
+import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.Util
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
@@ -43,10 +44,11 @@ import org.xmlpull.v1.XmlPullParser
 class VideoPlugin : GpuiPlugin {
 	override fun register(context: Context) {
 		GpuiHost.registerStream("$PREFIX.playback") { openPlayer(context, it) }
-		GpuiHost.registerStream("$PREFIX.video_tracks", ::videoTracks)
+		GpuiHost.registerStream("$PREFIX.tracks", ::tracks)
+		GpuiHost.registerStream("$PREFIX.cues", ::cues)
 		GpuiHost.registerStream("$PREFIX.metadata", ::metadata)
 		GpuiHost.registerStream("$PREFIX.background_session") { openBackgroundSession(context, it) }
-		GpuiHost.registerMethod("$PREFIX.select_video") { selectVideo(it) }
+		GpuiHost.registerMethod("$PREFIX.select_track") { selectTrack(it) }
 		GpuiHost.registerMethod("$PREFIX.set_playing") { Players.open(it).player.playWhenReady = it.getBoolean("playing") }
 		GpuiHost.registerMethod("$PREFIX.seek_to") { Players.open(it).player.seekTo(it.getLong("millis")) }
 		GpuiHost.registerMethod("$PREFIX.seek_to_live") { Players.open(it).player.seekToDefaultPosition() }
@@ -151,21 +153,35 @@ class VideoPlugin : GpuiPlugin {
 		}
 	}
 
-	internal fun videoTracks(arguments: JSONObject): Flow<JSONArray> {
+	internal fun tracks(arguments: JSONObject): Flow<JSONArray> {
 		val open = Players.open(arguments)
+		val type = trackType(arguments.getString("kind"))
 		return open.events {
-			launch { open.selector.pinned.collect { trySend(videoTracks(open.player, it)) } }
+			fun send(pinned: String?) = trySend(tracks(open.player, type, pinned))
+			launch { open.selector.pinned.collect { send(it) } }
 			object : Player.Listener {
 				override fun onTracksChanged(tracks: Tracks) {
-					trySend(videoTracks(open.player, open.selector.pinned.value))
+					send(open.selector.pinned.value)
 				}
 			}
 		}.conflate()
 	}
 
-	internal fun selectVideo(arguments: JSONObject) {
+	internal fun selectTrack(arguments: JSONObject) {
 		val open = Players.open(arguments)
-		selectVideo(open.player, open.selector, arguments.get("selection"))
+		selectTrack(open.player, open.selector, trackType(arguments.getString("kind")), arguments.get("selection"))
+	}
+
+	internal fun cues(arguments: JSONObject): Flow<JSONArray> {
+		val open = Players.open(arguments)
+		return open.events {
+			trySend(cues(open.player.currentCues))
+			object : Player.Listener {
+				override fun onCues(cueGroup: CueGroup) {
+					trySend(cues(cueGroup))
+				}
+			}
+		}.conflate()
 	}
 
 	internal fun metadata(arguments: JSONObject): Flow<JSONObject> {
@@ -408,8 +424,9 @@ class VideoPlugin : GpuiPlugin {
 		/**
 		 * Makes the builder of each player that the app opens, for the media that it plays. An app sets it, as each hook of
 		 * the plugin, before it opens a player, such as in `Application.onCreate`, to give its players other renderers or a
-		 * cache. The player is given its own track selector, loads an HLS stream with what [dataSourceFactory] makes, and
-		 * takes the audio focus and pauses as its audio becomes noisy as the crate's `Audio` says, whatever the builder has.
+		 * cache. The player is given its own track selector, whose parameters [onCreatePlayer] sets, loads an HLS stream with
+		 * what [dataSourceFactory] makes, and takes the audio focus and pauses as its audio becomes noisy as the crate's
+		 * `Audio` says, whatever the builder has.
 		 */
 		@JvmStatic
 		var playerBuilder: (Context, MediaContext) -> ExoPlayer.Builder = { context, _ -> ExoPlayer.Builder(context) }
@@ -434,8 +451,9 @@ class VideoPlugin : GpuiPlugin {
 
 		/**
 		 * Sets up each player that the app opens once the plugin has, before it prepares, such as to add an analytics
-		 * listener or to change what the crate's `Media` set. The player stays the plugin's, which releases it as the
-		 * crate's `Player` closes.
+		 * listener, to change what the crate's `Media` set, or to prefer languages of sound and subtitles in its
+		 * `trackSelectionParameters`, which the crate's `Player::select_track` keeps. The player stays the plugin's, which
+		 * releases it as the crate's `Player` closes.
 		 */
 		@JvmStatic
 		var onCreatePlayer: ((ExoPlayer, MediaContext) -> Unit)? = null

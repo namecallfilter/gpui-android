@@ -1,6 +1,6 @@
 # gpui-android-video
 
-First-party [gpui-android](https://github.com/namecallfilter/gpui-android) plugin for video playback backed by AndroidX Media3 `ExoPlayer` and `PlayerView`. Supports local assets and remote streams, HLS (live and recorded), video track selection, buffering controls, ID3 timed metadata, audio focus and pausing as headphones disconnect, signed and extensionless stream URLs, `SurfaceView` or `TextureView` player views, listing the device's decoders of a MIME type, and Kotlin hooks that customize each `ExoPlayer`, `PlayerView`, media item and media session.
+First-party [gpui-android](https://github.com/namecallfilter/gpui-android) plugin for video playback backed by AndroidX Media3 `ExoPlayer` and `PlayerView`. Supports local assets and remote streams, HLS (live and recorded), selection of video, audio and subtitle tracks, subtitle cues for drawing them in GPUI, buffering controls, ID3 timed metadata, audio focus and pausing as headphones disconnect, signed and extensionless stream URLs, `SurfaceView` or `TextureView` player views, listing the device's decoders of a MIME type, and Kotlin hooks that customize each `ExoPlayer`, `PlayerView`, media item and media session.
 
 ## Usage
 
