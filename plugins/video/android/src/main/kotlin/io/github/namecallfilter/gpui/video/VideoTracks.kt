@@ -4,8 +4,10 @@ import android.content.Context
 import android.os.SystemClock
 import androidx.media3.common.C
 import androidx.media3.common.Format
+import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.TrackGroup
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MediaSource.MediaPeriodId
 import androidx.media3.exoplayer.source.chunk.MediaChunk
@@ -22,46 +24,73 @@ import org.json.JSONObject
 
 private fun trackId(group: TrackGroup, index: Int) = "${group.id}:$index"
 
-/** The video tracks of [player], as the crate's `VideoTrack`s read them. */
-internal fun videoTracks(player: ExoPlayer, pinned: String?): JSONArray {
-	// `Player.currentTracks` has each track that can be pinned as selected, and not only those that Media3 picks from.
+/** The `C.TRACK_TYPE_` that the crate's `TrackKind` [kind] is. */
+internal fun trackType(kind: String) = when (kind) {
+	"video" -> C.TRACK_TYPE_VIDEO
+	"audio" -> C.TRACK_TYPE_AUDIO
+	"text" -> C.TRACK_TYPE_TEXT
+	else -> throw IllegalArgumentException("there is no track kind $kind")
+}
+
+/** The tracks of [player] of [type], as the crate's `Track`s read them, of which the video one that is [pinned] plays while one is. */
+internal fun tracks(player: ExoPlayer, type: Int, pinned: String?): JSONArray {
+	// `Player.currentTracks` has each video track that can be pinned as selected, and not only those that Media3 picks from.
 	@Suppress("DEPRECATION")
 	val selections = player.currentTrackSelections
 	val tracks = JSONArray()
 	for (group in player.currentTracks.groups) {
-		if (group.type != C.TRACK_TYPE_VIDEO) continue
-		val plays = selections.all.firstOrNull { it?.trackGroup == group.mediaTrackGroup } as PinnableTrackSelection?
+		if (group.type != type) continue
+		val pinnable = selections.all.firstOrNull { it?.trackGroup == group.mediaTrackGroup } as? PinnableTrackSelection
 		for (index in 0 until group.length) {
 			val id = trackId(group.mediaTrackGroup, index)
 			val format = group.getTrackFormat(index)
+			val selected = when {
+				pinnable == null -> group.isTrackSelected(index)
+				pinned != null -> id == pinned
+				else -> pinnable.auto.indexOf(index) != C.INDEX_UNSET
+			}
 			tracks.put(
 				JSONObject()
 					.put("id", id)
+					.put("label", format.label)
+					.put("language", format.language)
 					.put("width", format.width.takeIf { it != Format.NO_VALUE })
 					.put("height", format.height.takeIf { it != Format.NO_VALUE })
 					.put("frame_rate", format.frameRate.takeIf { it != Format.NO_VALUE.toFloat() }?.toDouble())
+					.put("channel_count", format.channelCount.takeIf { it != Format.NO_VALUE })
+					.put("sample_rate", format.sampleRate.takeIf { it != Format.NO_VALUE })
 					.put("bitrate", format.bitrate.takeIf { it != Format.NO_VALUE })
 					.put("codecs", format.codecs)
 					.put("supported", group.isTrackSupported(index))
-					.put("selected", plays != null && if (pinned != null) id == pinned else plays.auto.indexOf(index) != C.INDEX_UNSET),
+					.put("selected", selected),
 			)
 		}
 	}
 	return tracks
 }
 
-/** Has [player], whose track selector is [selector], play the crate's `VideoSelection` that [selection] is. */
-internal fun selectVideo(player: ExoPlayer, selector: VideoTrackSelector, selection: Any) {
+/**
+ * Has [player], whose track selector is [selector], play the crate's `TrackSelection` that [selection] is of its tracks of
+ * [type], and keeps the other parameters of [selector], such as the languages that the app prefers.
+ */
+internal fun selectTrack(player: Player, selector: VideoTrackSelector, type: Int, selection: Any) {
 	val track = (selection as? JSONObject)?.getString("track")
-	if (track != null) {
-		val playable = player.currentTracks.groups.any { group ->
-			group.type == C.TRACK_TYPE_VIDEO &&
-				(0 until group.length).any { group.isTrackSupported(it) && trackId(group.mediaTrackGroup, it) == track }
+	val override = track?.let { id ->
+		val found = player.currentTracks.groups.firstNotNullOfOrNull { group ->
+			(0 until group.length)
+				.firstOrNull { group.type == type && group.isTrackSupported(it) && trackId(group.mediaTrackGroup, it) == id }
+				?.let { TrackSelectionOverride(group.mediaTrackGroup, it) }
 		}
-		require(playable) { "the video has no track $track that the phone can play" }
+		requireNotNull(found) { "the video has no track $id that the phone can play" }
 	}
-	selector.pin(track)
-	selector.setParameters(selector.buildUponParameters().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, selection == "off"))
+	val parameters = selector.buildUponParameters().setTrackTypeDisabled(type, selection == "off")
+	if (type == C.TRACK_TYPE_VIDEO) {
+		selector.pin(track)
+	} else {
+		parameters.clearOverridesOfType(type)
+		override?.let(parameters::addOverride)
+	}
+	selector.setParameters(parameters)
 }
 
 /** Selects tracks as Media3 does, but for the video track, which is the one that is [pinned] while one is. */

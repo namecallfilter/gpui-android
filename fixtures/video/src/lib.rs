@@ -17,7 +17,7 @@ use gpui::{
 };
 use gpui_android_video::{
 	Buffering, Id3Frame, Media, Playback, PlaybackState as PlayerState, Player, TimedMetadata,
-	VideoSelection, VideoTrack,
+	Track, TrackKind, TrackSelection,
 };
 use serde::de::DeserializeOwned;
 
@@ -72,9 +72,13 @@ impl Opened {
 			player,
 			_followed: [
 				follow(cx, playback, Video::played),
-				follow(cx, player.video_tracks(cx), |video, tracks, _| {
-					video.controls.tracks = tracks;
-				}),
+				follow(
+					cx,
+					player.tracks(cx, TrackKind::Video),
+					|video, tracks, _| {
+						video.controls.tracks = tracks;
+					},
+				),
 				follow(cx, player.metadata(cx), Video::came_to),
 			],
 		}
@@ -85,7 +89,7 @@ struct Controls {
 	opened: Opened,
 	playing: bool,
 	status: SharedString,
-	tracks: Vec<VideoTrack>,
+	tracks: Vec<Track>,
 	segment: SharedString,
 	in_picture_in_picture: bool,
 	pops_out_on_leaving: bool,
@@ -179,14 +183,15 @@ impl Video {
 		}
 	}
 
-	fn select(&self, cx: &App, selection: VideoSelection) {
-		tell(cx, self.controls.opened.player.select_video(cx, selection));
+	fn select(&self, cx: &App, selection: TrackSelection) {
+		let player = self.controls.opened.player;
+		tell(cx, player.select_track(cx, TrackKind::Video, selection));
 	}
 
 	fn select_smallest(&mut self, cx: &mut Context<Self>) {
 		let tracks = &self.controls.tracks;
 		if let Some(smallest) = tracks.iter().min_by_key(|track| track.height) {
-			self.select(cx, VideoSelection::Track(smallest.id.clone()));
+			self.select(cx, TrackSelection::Track(smallest.id.clone()));
 		}
 	}
 
@@ -221,7 +226,7 @@ impl Video {
 			.child(button(cx, "stream", "Open stream", Self::open_stream))
 			.child(button(cx, "smallest", "Smallest", Self::select_smallest))
 			.child(button(cx, "audio", "Audio only", |video, cx| {
-				video.select(cx, VideoSelection::Off);
+				video.select(cx, TrackSelection::Off);
 			}))
 			.child(if plays.is_empty() {
 				"Plays no video".to_owned()

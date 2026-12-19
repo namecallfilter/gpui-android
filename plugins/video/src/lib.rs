@@ -23,9 +23,10 @@
 //! ```
 //!
 //! A player also plays HLS, live or recorded. [`Playback::live`] says where it is in a live stream,
-//! and [`Player::playback`] asks for that again as it plays on. [`Player::video_tracks`] lists a
-//! stream's qualities, of which [`Player::select_video`] picks one, and [`Player::metadata`] gives
-//! its ID3 tags. [`Media::headers`] and [`Media::mime_type`] load one from a CDN whose signed URLs
+//! and [`Player::playback`] asks for that again as it plays on. [`Player::tracks`] lists a
+//! stream's qualities, languages of sound and subtitles, of which [`Player::select_track`] picks
+//! one of each, [`Player::cues`] gives the subtitles that show, and [`Player::metadata`] gives its
+//! ID3 tags. [`Media::headers`] and [`Media::mime_type`] load one from a CDN whose signed URLs
 //! need headers or end without `.m3u8`.
 //!
 //! [`Player::view_with`] shows a player as [`PlayerViewOptions`] say, such as on a `TextureView`
@@ -45,7 +46,8 @@
 //! - `playerBuilder`, `dataSourceFactory` and `mediaItemBuilder` make the builder of each player,
 //!   what it loads its media with, and the builder of the item that it plays, such as with a DRM
 //!   configuration;
-//! - `onCreatePlayer` sets up each `ExoPlayer` before it prepares, and `onCreatePlayerView` each
+//! - `onCreatePlayer` sets up each `ExoPlayer` before it prepares, such as with the languages of
+//!   sound and subtitles that [`TrackSelection::Auto`] prefers, and `onCreatePlayerView` each
 //!   `PlayerView`;
 //! - `VideoPlugin.player` gives the open `ExoPlayer` of a [`Player::id`].
 //!
@@ -91,6 +93,7 @@ use serde_json::Value;
 
 mod audio;
 mod background;
+mod cue;
 mod decoder;
 mod metadata;
 mod tracks;
@@ -101,9 +104,10 @@ pub use background::{
 	Artwork, Background, BackgroundSession, BackgroundSessionOptions, CommandHandling,
 	SessionCommand, SessionNavigation,
 };
+pub use cue::Cue;
 pub use decoder::{Decoder, decoders};
 pub use metadata::{Id3Frame, TimedMetadata};
-pub use tracks::{VideoSelection, VideoTrack};
+pub use tracks::{Track, TrackKind, TrackSelection};
 pub use view::{NATIVE_TEXTURE_VIEW, NATIVE_VIEW, PlayerViewOptions, ResizeMode, SurfaceType};
 
 /// A video that a player plays, and how.
@@ -148,7 +152,7 @@ pub struct Media<'a> {
 	/// The buttons of the player's notification, of the lock screen and of headphones control it,
 	/// and its [`Playback`] tells the app what they did. [`Player::set_background`] updates its
 	/// metadata and artwork live. While no view shows the player, it still decodes the video, which
-	/// [`Player::select_video`] with [`VideoSelection::Off`] stops.
+	/// [`Player::select_track`] with [`TrackKind::Video`] and [`TrackSelection::Off`] stops.
 	///
 	/// For command interception or handing one background session across multiple players without
 	/// restarting the service, leave this `None` and use [`BackgroundSession`].
@@ -453,27 +457,43 @@ impl Player {
 		cx.call_host(&CurrentPlayback { player: self.id })
 	}
 
-	/// The tracks of the player's video, again at each change of them or of which play, until the
-	/// player closes. There are none until the player has read the video.
-	pub fn video_tracks(self, cx: &App) -> HostItems<Vec<VideoTrack>> {
-		cx.open_host_stream(&VideoTracks { player: self.id })
+	/// The player's video's tracks of `kind`, again at each change of them or of which play, until
+	/// the player closes. There are none until the player has read the video.
+	pub fn tracks(self, cx: &App, kind: TrackKind) -> HostItems<Vec<Track>> {
+		cx.open_host_stream(&Tracks {
+			player: self.id,
+			kind,
+		})
 	}
 
-	/// Has the player play `selection` of its video's tracks, or fails if the video has no such
-	/// track that the phone can play.
+	/// Has the player play `selection` of its video's tracks of `kind`, or fails if the video has
+	/// no such track that the phone can play. Other track selection parameters that the app's
+	/// Android code gives the player, such as preferred languages, are kept.
 	///
-	/// In an HLS stream another track comes with the next segment that the player loads, after what
-	/// it has loaded by then, so playback does not stop. How soon that is depends on how far ahead
-	/// the player loads, which [`Media::buffering`] says. Nothing is loaded again, but for the last
-	/// segment of a stream without `EXT-X-INDEPENDENT-SEGMENTS`. A track that fails to load is left
-	/// to what Media3 picks for a minute. Turning the video off or on again can load what plays next
-	/// again, and a stream whose segments have both video and audio still loads the video while it
-	/// is off.
-	pub fn select_video(self, cx: &App, selection: VideoSelection) -> HostCall<()> {
-		cx.call_host(&SelectVideo {
+	/// In an HLS stream another video track comes with the next segment that the player loads,
+	/// after what it has loaded by then, so playback does not stop. How soon that is depends on how
+	/// far ahead the player loads, which [`Media::buffering`] says. Nothing is loaded again, but for
+	/// the last segment of a stream without `EXT-X-INDEPENDENT-SEGMENTS`. A video track that fails
+	/// to load is left to what Media3 picks for a minute. Turning the video off or on again can load
+	/// what plays next again, and a stream whose segments have both video and audio still loads the
+	/// video while it is off. Another audio or text track loads from where the player is.
+	pub fn select_track(
+		self, cx: &App, kind: TrackKind, selection: TrackSelection,
+	) -> HostCall<()> {
+		cx.call_host(&SelectTrack {
 			player: self.id,
+			kind,
 			selection,
 		})
+	}
+
+	/// The subtitles that the player shows, again at each change, until the player closes: none
+	/// while it shows none. They are those of the text track that plays, which
+	/// [`select_track`](Self::select_track) picks, for an app that draws its own: a `PlayerView`
+	/// shows them as well unless `VideoPlugin.onCreatePlayerView` hides its `subtitleView`.
+	/// Subtitles that are images are left out.
+	pub fn cues(self, cx: &App) -> HostItems<Vec<Cue>> {
+		cx.open_host_stream(&Cues { player: self.id })
 	}
 
 	/// The ID3 tags of the player's stream, each as the player comes to it, until the player closes.
@@ -634,26 +654,39 @@ impl HostMethod for CurrentPlayback {
 }
 
 #[derive(Serialize)]
-struct VideoTracks {
+struct Tracks {
 	player: u64,
+	kind: TrackKind,
 }
 
-impl HostStream for VideoTracks {
-	type Item = Vec<VideoTrack>;
+impl HostStream for Tracks {
+	type Item = Vec<Track>;
 
-	const NAME: &'static str = "io.github.namecallfilter.gpui.video.video_tracks";
+	const NAME: &'static str = "io.github.namecallfilter.gpui.video.tracks";
 }
 
 #[derive(Serialize)]
-struct SelectVideo {
+struct SelectTrack {
 	player: u64,
-	selection: VideoSelection,
+	kind: TrackKind,
+	selection: TrackSelection,
 }
 
-impl HostMethod for SelectVideo {
+impl HostMethod for SelectTrack {
 	type Output = ();
 
-	const NAME: &'static str = "io.github.namecallfilter.gpui.video.select_video";
+	const NAME: &'static str = "io.github.namecallfilter.gpui.video.select_track";
+}
+
+#[derive(Serialize)]
+struct Cues {
+	player: u64,
+}
+
+impl HostStream for Cues {
+	type Item = Vec<Cue>;
+
+	const NAME: &'static str = "io.github.namecallfilter.gpui.video.cues";
 }
 
 #[derive(Serialize)]

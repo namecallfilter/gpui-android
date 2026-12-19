@@ -7,10 +7,10 @@ use gpui::android::{HostEvent, HostRequest, RequestId, TestApp};
 use gpui::prelude::*;
 use gpui::{Window, WindowOptions, div, transparent_black};
 use gpui_android_video::{
-	Artwork, Audio, AudioContentType, AudioUsage, Background, Buffering, Decoder, Id3Frame,
+	Artwork, Audio, AudioContentType, AudioUsage, Background, Buffering, Cue, Decoder, Id3Frame,
 	LivePosition, Media, NATIVE_TEXTURE_VIEW, NATIVE_VIEW, Playback, PlaybackError, PlaybackState,
-	Player, PlayerViewOptions, ResizeMode, SurfaceType, TimedMetadata, VideoSelection, VideoSize,
-	VideoTrack, decoders,
+	Player, PlayerViewOptions, ResizeMode, SurfaceType, TimedMetadata, Track, TrackKind,
+	TrackSelection, VideoSize, decoders,
 };
 use gpui_android_wire::{Batch, Op, Prop, PropChange};
 use serde_json::json;
@@ -138,8 +138,12 @@ fn a_player_is_asked_what_it_does_now_and_tells_of_its_live_edge_and_its_error()
 #[test]
 fn a_player_tells_of_its_tracks() {
 	let mut app = TestApp::new();
-	let mut tracks = app.update(|cx| Player::open(cx, &MEDIA).0.video_tracks(cx));
-	let request = opened(&mut app, "io.github.namecallfilter.gpui.video.video_tracks");
+	let mut tracks = app.update(|cx| Player::open(cx, &MEDIA).0.tracks(cx, TrackKind::Video));
+	let request = opened(
+		&mut app,
+		"io.github.namecallfilter.gpui.video.tracks",
+		r#"{"player":1,"kind":"video"}"#,
+	);
 	app.send(HostEvent::StreamItem {
 		request,
 		value: concat!(
@@ -152,8 +156,7 @@ fn a_player_tells_of_its_tracks() {
 	assert_eq!(
 		app.block_on(async move { tracks.next().await }),
 		Some(Ok(vec![
-			VideoTrack {
-				id: "main:0".to_owned(),
+			Track {
 				width: Some(1280),
 				height: Some(720),
 				frame_rate: Some(59.94),
@@ -161,16 +164,90 @@ fn a_player_tells_of_its_tracks() {
 				codecs: Some("avc1.64001f".to_owned()),
 				supported: true,
 				selected: true,
+				..track("main:0")
 			},
-			VideoTrack {
-				id: "main:1".to_owned(),
-				width: None,
-				height: None,
-				frame_rate: None,
-				bitrate: None,
-				codecs: None,
-				supported: false,
-				selected: false,
+			track("main:1"),
+		]))
+	);
+}
+
+#[test]
+fn a_player_tells_of_the_languages_of_its_sound() {
+	let mut app = TestApp::new();
+	let mut tracks = app.update(|cx| Player::open(cx, &MEDIA).0.tracks(cx, TrackKind::Audio));
+	let request = opened(
+		&mut app,
+		"io.github.namecallfilter.gpui.video.tracks",
+		r#"{"player":1,"kind":"audio"}"#,
+	);
+	app.send(HostEvent::StreamItem {
+		request,
+		value: concat!(
+			r#"[{"id":"main:audio:0","label":"English (Surround)","language":"en","channel_count":6,"#,
+			r#""sample_rate":48000,"bitrate":384000,"codecs":"ac-3","supported":true,"selected":true}]"#
+		)
+		.to_owned(),
+	});
+	assert_eq!(
+		app.block_on(async move { tracks.next().await }),
+		Some(Ok(vec![Track {
+			label: Some("English (Surround)".to_owned()),
+			language: Some("en".to_owned()),
+			channel_count: Some(6),
+			sample_rate: Some(48_000),
+			bitrate: Some(384_000),
+			codecs: Some("ac-3".to_owned()),
+			supported: true,
+			selected: true,
+			..track("main:audio:0")
+		}]))
+	);
+}
+
+/// A track that the phone cannot play, of which the video says nothing.
+fn track(id: &str) -> Track {
+	Track {
+		id: id.to_owned(),
+		label: None,
+		language: None,
+		width: None,
+		height: None,
+		frame_rate: None,
+		channel_count: None,
+		sample_rate: None,
+		bitrate: None,
+		codecs: None,
+		supported: false,
+		selected: false,
+	}
+}
+
+#[test]
+fn a_player_tells_of_the_subtitles_that_it_shows() {
+	let mut app = TestApp::new();
+	let mut cues = app.update(|cx| Player::open(cx, &MEDIA).0.cues(cx));
+	let request = opened(
+		&mut app,
+		"io.github.namecallfilter.gpui.video.cues",
+		r#"{"player":1}"#,
+	);
+	app.send(HostEvent::StreamItem {
+		request,
+		value: r#"[{"text":"Hello\nthere","line":0.1,"position":0.2},{"text":"Bonjour"}]"#
+			.to_owned(),
+	});
+	assert_eq!(
+		app.block_on(async move { cues.next().await }),
+		Some(Ok(vec![
+			Cue {
+				text: "Hello\nthere".to_owned(),
+				line: Some(0.1),
+				position: Some(0.2),
+			},
+			Cue {
+				text: "Bonjour".to_owned(),
+				line: None,
+				position: None,
 			},
 		]))
 	);
@@ -180,7 +257,11 @@ fn a_player_tells_of_its_tracks() {
 fn a_player_tells_of_the_id3_frames_that_it_comes_to() {
 	let mut app = TestApp::new();
 	let mut metadata = app.update(|cx| Player::open(cx, &MEDIA).0.metadata(cx));
-	let request = opened(&mut app, "io.github.namecallfilter.gpui.video.metadata");
+	let request = opened(
+		&mut app,
+		"io.github.namecallfilter.gpui.video.metadata",
+		r#"{"player":1}"#,
+	);
 	app.send(HostEvent::StreamItem {
 		request,
 		value: concat!(
@@ -259,16 +340,16 @@ fn the_app_asks_for_the_phones_decoders_of_a_media_type() {
 	);
 }
 
-/// The request for the stream named `name` that the app opened of its first player.
-fn opened(app: &mut TestApp, name: &str) -> RequestId {
+/// The request for the stream named `name` that the app opened with `arguments`.
+fn opened(app: &mut TestApp, name: &str, arguments: &str) -> RequestId {
 	app.take_host_requests()
 		.into_iter()
 		.find_map(|request| match request {
 			HostRequest::OpenStream {
 				request,
 				name: opened,
-				arguments,
-			} if opened == name && arguments == r#"{"player":1}"# => Some(request),
+				arguments: given,
+			} if opened == name && given == arguments => Some(request),
 			_ => None,
 		})
 		.expect("the app opens the stream")
@@ -364,9 +445,13 @@ fn each_player_names_itself_by_its_own_id_in_its_views_and_its_methods() {
 			player.set_looping(cx, false),
 			player.seek_to_live(cx),
 			player.prepare(cx),
-			player.select_video(cx, VideoSelection::Auto),
-			player.select_video(cx, VideoSelection::Track("main:1".to_owned())),
-			player.select_video(cx, VideoSelection::Off),
+			player.select_track(cx, TrackKind::Video, TrackSelection::Auto),
+			player.select_track(
+				cx,
+				TrackKind::Audio,
+				TrackSelection::Track("main:audio:1".to_owned()),
+			),
+			player.select_track(cx, TrackKind::Text, TrackSelection::Off),
 			player.set_background(cx, &Background::new("Episode 2", "The Podcast")),
 		]
 	});
@@ -388,9 +473,9 @@ fn each_player_names_itself_by_its_own_id_in_its_views_and_its_methods() {
 		r#"io.github.namecallfilter.gpui.video.set_looping {"player":2,"looping":false}"#,
 		r#"io.github.namecallfilter.gpui.video.seek_to_live {"player":2}"#,
 		r#"io.github.namecallfilter.gpui.video.prepare {"player":2}"#,
-		r#"io.github.namecallfilter.gpui.video.select_video {"player":2,"selection":"auto"}"#,
-		r#"io.github.namecallfilter.gpui.video.select_video {"player":2,"selection":{"track":"main:1"}}"#,
-		r#"io.github.namecallfilter.gpui.video.select_video {"player":2,"selection":"off"}"#,
+		r#"io.github.namecallfilter.gpui.video.select_track {"player":2,"kind":"video","selection":"auto"}"#,
+		r#"io.github.namecallfilter.gpui.video.select_track {"player":2,"kind":"audio","selection":{"track":"main:audio:1"}}"#,
+		r#"io.github.namecallfilter.gpui.video.select_track {"player":2,"kind":"text","selection":"off"}"#,
 		r#"io.github.namecallfilter.gpui.video.set_background {"player":2,"background":{"title":"Episode 2","artist":"The Podcast","artwork":null}}"#,
 	]);
 	assert_eq!(player.id(), 2);

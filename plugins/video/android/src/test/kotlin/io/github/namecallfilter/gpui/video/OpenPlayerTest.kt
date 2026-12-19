@@ -27,8 +27,8 @@ class OpenPlayerTest {
 
 		plugin.openPlayer(RuntimeEnvironment.getApplication(), arguments)
 
-		val select = JSONObject().put("player", 1).put("selection", "auto")
-		assertThrows(IllegalStateException::class.java) { plugin.selectVideo(select) }
+		val select = JSONObject().put("player", 1).put("kind", "video").put("selection", "auto")
+		assertThrows(IllegalStateException::class.java) { plugin.selectTrack(select) }
 	}
 
 	@Test

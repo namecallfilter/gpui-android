@@ -39,6 +39,27 @@ internal val STREAM = listOf("stream.m3u8", "72p.m3u8", "72p.mp4", "144p.m3u8", 
 	checkNotNull(Stream::class.java.getResource("/stream/$name")).readBytes()
 }
 
+/** [STREAM] with subtitles in English and in French, each a cue that lasts the whole stream. */
+internal val SUBTITLED_STREAM = STREAM + mapOf(
+	"stream.m3u8" to STREAM.getValue("stream.m3u8").decodeToString()
+		.replace(
+			"#EXT-X-INDEPENDENT-SEGMENTS",
+			"""
+				#EXT-X-INDEPENDENT-SEGMENTS
+				#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subtitles",NAME="English",LANGUAGE="en",URI="en.m3u8"
+				#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subtitles",NAME="French",LANGUAGE="fr",URI="fr.m3u8"
+			""".trimIndent(),
+		)
+		.replace("mp4a.40.2\"", "mp4a.40.2\",SUBTITLES=\"subtitles\"")
+		.encodeToByteArray(),
+) + mapOf("en" to " line:10% position:20%\nHello\nthere", "fr" to "\nBonjour").flatMap { (language, cue) ->
+	listOf(
+		"$language.m3u8" to "#EXTM3U\n#EXT-X-TARGETDURATION:12\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:12,\n$language.vtt\n#EXT-X-ENDLIST\n",
+		// The stream's media times start at 1000 seconds, which is 90000000 in MPEG-2's 90 kHz.
+		"$language.vtt" to "WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:90000000,LOCAL:00:00:00.000\n\n00:00:00.000 --> 00:00:12.000$cue\n",
+	)
+}.associate { (name, file) -> name to file.encodeToByteArray() }
+
 /** Has the phone decode the stream's videos, which are of H.264's baseline profile, but not others. */
 class Decoders : ExternalResource() {
 	private val codecs = ShadowMediaCodecConfig.withNoDefaultSupportedCodecs()
@@ -182,11 +203,13 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 		return items to job
 	}
 
-	fun tracks() = collect { plugin.videoTracks(arguments()) }
+	fun tracks(kind: String = "video") = collect { plugin.tracks(arguments().put("kind", kind)) }
+
+	fun cues() = collect { plugin.cues(arguments()) }
 
 	fun metadata() = collect { plugin.metadata(arguments()) }
 
-	fun select(selection: Any) = plugin.selectVideo(arguments().put("selection", selection))
+	fun select(selection: Any, kind: String = "video") = plugin.selectTrack(arguments().put("kind", kind).put("selection", selection))
 
 	fun until(done: () -> Boolean) = try {
 		runMainLooperUntil(done)
