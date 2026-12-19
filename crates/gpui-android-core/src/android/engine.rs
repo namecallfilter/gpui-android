@@ -149,6 +149,10 @@ impl Engine {
 				break;
 			};
 			match next {
+				Message::Host(event) if self.needs_render_before(&event) => {
+					queue.put_back(Message::Host(event));
+					break;
+				}
 				Message::Host(event) => {
 					self.dispatch_event(event);
 					self.app.borrow_mut().flush_effects();
@@ -173,6 +177,19 @@ impl Engine {
 		}
 		self.finish_turn(timer);
 		!host_gone
+	}
+
+	fn needs_render_before(&self, event: &HostEvent) -> bool {
+		let (HostEvent::Scroll { attachment, .. }
+		| HostEvent::KeyDown { attachment, .. }
+		| HostEvent::KeyUp { attachment, .. }) = *event
+		else {
+			return false;
+		};
+		let Some(current) = self.attached(attachment) else {
+			return false;
+		};
+		current.next_batch().is_some() && self.app.borrow().has_app_invalidation(current.window())
 	}
 
 	#[expect(clippy::too_many_lines, reason = "one short arm for each host event")]
@@ -696,12 +713,15 @@ mod tests {
 	use std::sync::atomic::{AtomicUsize, Ordering};
 	use std::sync::mpsc::{self, Receiver, Sender};
 
-	use gpui_android_wire::{Batch, Header, PointerPhase};
+	use gpui_android_wire::{Batch, Header, Op, PointerPhase};
 
 	use super::*;
-	use crate::android::{Environment, EventSender, event_queue};
+	use crate::android::{Environment, EventSender, KeyId, event_queue};
 	use crate::prelude::*;
-	use crate::{ClickEvent, Entity, Window, WindowOptions, div};
+	use crate::{
+		ClickEvent, Entity, FocusHandle, KeyDownEvent, Keystroke, OperatingSystem, ScrollHandle,
+		Window, WindowOptions, div,
+	};
 
 	struct RecordingHost {
 		batches: Sender<Vec<u8>>,
@@ -933,5 +953,233 @@ mod tests {
 		drop(sender);
 		let gone = queue.recv();
 		assert!(!engine.handle_queued(gone, &mut queue));
+	}
+
+	fn attach_root<V: Render>(
+		build: impl FnOnce(&mut Context<V>) -> V,
+	) -> (
+		Engine,
+		EventSender,
+		EventQueue,
+		Receiver<Vec<u8>>,
+		Entity<V>,
+	) {
+		let (batch_tx, batches) = mpsc::channel();
+		let (sender, mut queue) = event_queue();
+		let mut engine = Engine::new(
+			Box::new(RecordingHost {
+				batches: batch_tx,
+				turns: Arc::new(AtomicUsize::new(0)),
+			}),
+			queue.executor(),
+			Arc::new(()),
+		);
+		let root = engine.turn(|cx| {
+			let view = cx.new(build);
+			let root = view.clone();
+			cx.open_window(WindowOptions::default(), |_, _| root)
+				.unwrap();
+			view
+		});
+		sender
+			.send(HostEvent::Attached {
+				attachment: AttachmentId(1),
+				window: None,
+				environment: Environment::default(),
+			})
+			.unwrap();
+		let first = queue.try_recv().expect("attach event is queued");
+		assert!(engine.handle_queued(first, &mut queue));
+		let _ = batches.try_recv().unwrap();
+		sender
+			.send(HostEvent::Applied {
+				attachment: AttachmentId(1),
+				seq: BatchSeq(1),
+			})
+			.unwrap();
+		let applied = queue.try_recv().expect("applied event is queued");
+		assert!(engine.handle_queued(applied, &mut queue));
+		(engine, sender, queue, batches, root)
+	}
+
+	struct TrackablePage {
+		tracked: bool,
+		handle: ScrollHandle,
+	}
+
+	impl Render for TrackablePage {
+		fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+			let toggle = cx.listener(|page: &mut Self, _: &ClickEvent, _, cx| {
+				page.tracked = !page.tracked;
+				cx.notify();
+			});
+			div()
+				.child(
+					div()
+						.id("toggle")
+						.child(if self.tracked { "Untrack" } else { "Track" })
+						.on_click(toggle),
+				)
+				.child(
+					div()
+						.id("page")
+						.overflow_y_scroll()
+						.when(self.tracked, |page| page.track_scroll(&self.handle)),
+				)
+		}
+	}
+
+	#[test]
+	fn handle_queued_renders_app_invalidation_before_scroll() {
+		let (mut engine, sender, mut queue, batches, page) = attach_root(|_| TrackablePage {
+			tracked: false,
+			handle: ScrollHandle::new(),
+		});
+
+		for event in [
+			HostEvent::Click {
+				attachment: AttachmentId(1),
+				seq: BatchSeq(1),
+				node: NodeId(1),
+				source: ClickSource::Touch,
+			},
+			HostEvent::Scroll {
+				attachment: AttachmentId(1),
+				node: NodeId(3),
+				x: 0.,
+				y: 73.,
+			},
+		] {
+			sender.send(event).unwrap();
+		}
+
+		let click = queue.try_recv().expect("click is queued");
+		assert!(engine.handle_queued(click, &mut queue));
+		let retrack_batch = batches.try_recv().unwrap();
+		let parsed = Batch::parse(&retrack_batch).unwrap();
+		assert!(
+			!parsed.ops().any(|op| matches!(op, Op::ScrollTo { .. })),
+			"re-tracking before hearing the queued scroll must not emit ScrollTo"
+		);
+		assert_eq!(
+			engine.turn(|cx| page.read(cx).handle.offset()),
+			point(px(0.), px(0.))
+		);
+
+		let scroll = queue
+			.try_recv()
+			.expect("scroll waits for the re-track render");
+		assert!(engine.handle_queued(scroll, &mut queue));
+		assert_eq!(
+			engine.turn(|cx| page.read(cx).handle.offset()),
+			point(px(0.), px(-73.))
+		);
+
+		sender
+			.send(HostEvent::Applied {
+				attachment: AttachmentId(1),
+				seq: BatchSeq(2),
+			})
+			.unwrap();
+		let applied = queue.try_recv().expect("applied event is queued");
+		assert!(engine.handle_queued(applied, &mut queue));
+		while batches.try_recv().is_ok() {}
+
+		for event in [
+			HostEvent::Click {
+				attachment: AttachmentId(1),
+				seq: BatchSeq(2),
+				node: NodeId(1),
+				source: ClickSource::Touch,
+			},
+			HostEvent::Scroll {
+				attachment: AttachmentId(1),
+				node: NodeId(3),
+				x: 0.,
+				y: 120.,
+			},
+		] {
+			sender.send(event).unwrap();
+		}
+
+		let untrack = queue.try_recv().expect("untrack click is queued");
+		assert!(engine.handle_queued(untrack, &mut queue));
+		let _ = batches.try_recv().unwrap();
+		let scroll_after_untrack = queue
+			.try_recv()
+			.expect("scroll waits for the untrack render");
+		assert!(engine.handle_queued(scroll_after_untrack, &mut queue));
+		assert_eq!(
+			engine.turn(|cx| page.read(cx).handle.offset()),
+			point(px(0.), px(-73.)),
+			"scroll after untracking must not update the detached handle"
+		);
+	}
+
+	struct FocusPanel {
+		open: bool,
+		panel_focus: FocusHandle,
+		keys_received: usize,
+	}
+
+	impl Render for FocusPanel {
+		fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+			let open = cx.listener(|panel: &mut Self, _: &ClickEvent, window, cx| {
+				panel.open = true;
+				panel.panel_focus.focus(window, cx);
+				cx.notify();
+			});
+			let on_key = cx.listener(|panel: &mut Self, _: &KeyDownEvent, _, _| {
+				panel.keys_received += 1;
+			});
+			div()
+				.child(div().id("open").child("Open").on_click(open))
+				.when(self.open, |parent| {
+					parent.child(
+						div()
+							.id("panel")
+							.track_focus(&self.panel_focus)
+							.on_key_down(on_key),
+					)
+				})
+		}
+	}
+
+	#[test]
+	fn handle_queued_renders_app_invalidation_before_key_down() {
+		let (mut engine, sender, mut queue, batches, panel) = attach_root(|cx| FocusPanel {
+			open: false,
+			panel_focus: cx.focus_handle(),
+			keys_received: 0,
+		});
+
+		for event in [
+			HostEvent::Click {
+				attachment: AttachmentId(1),
+				seq: BatchSeq(1),
+				node: NodeId(1),
+				source: ClickSource::Touch,
+			},
+			HostEvent::KeyDown {
+				attachment: AttachmentId(1),
+				key: KeyId(1),
+				event: KeyDownEvent {
+					keystroke: Keystroke::parse_with_os("escape", OperatingSystem::Android)
+						.unwrap(),
+					is_held: false,
+				},
+			},
+		] {
+			sender.send(event).unwrap();
+		}
+
+		let click = queue.try_recv().expect("click is queued");
+		assert!(engine.handle_queued(click, &mut queue));
+		let _ = batches.try_recv().unwrap();
+		let key = queue
+			.try_recv()
+			.expect("key down waits for the panel render");
+		assert!(engine.handle_queued(key, &mut queue));
+		assert_eq!(engine.turn(|cx| panel.read(cx).keys_received), 1);
 	}
 }

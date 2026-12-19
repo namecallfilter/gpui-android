@@ -372,6 +372,11 @@ impl WindowFocus {
 		mem::take(&mut self.requested)
 	}
 
+	/// Whether focus or the window's activation changed since the last render.
+	pub(crate) fn has_changed(&self) -> bool {
+		self.changed
+	}
+
 	/// Whether focus or the window's activation changed since the last call, so that a view that
 	/// asked about them can render something else.
 	pub(crate) fn take_changed(&mut self) -> bool {
