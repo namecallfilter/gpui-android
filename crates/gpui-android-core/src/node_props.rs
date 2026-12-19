@@ -967,12 +967,45 @@ impl NodeProps {
 		self
 	}
 
-	/// These props with `text` in place of their text, for a text node in one style with no
-	/// clickable ranges or images, whose props a text of any length leaves the same but for the
-	/// text, as a [`LiveText`](crate::android::LiveText)'s are.
-	pub(crate) fn with_replaced_text(mut self, text: SharedString) -> Self {
-		self.text.text = text;
-		self
+	/// Updates `Text` and `AccessibilityLabel` in place for a live text node and writes only the
+	/// changed wire props directly without cloning `NodeProps` or diffing all props.
+	pub(crate) fn write_live_text(
+		&mut self, id: wire::NodeId, text: SharedString, accessibility_label: SharedString,
+		writer: &mut wire::BatchWriter,
+	) {
+		debug_assert!(
+			self.bindings
+				.iter()
+				.all(|b| b.prop() != PropId::Text && b.prop() != PropId::AccessibilityLabel),
+			"live text props are never bound to driven values"
+		);
+		let text_changed = self.text.text != text;
+		let label_changed = self.accessibility.label != accessibility_label;
+		if !text_changed && !label_changed {
+			return;
+		}
+		if text_changed {
+			self.text.text = text;
+		}
+		if label_changed {
+			self.accessibility.label = accessibility_label;
+		}
+		let text_change = text_changed.then(|| {
+			if self.text.text.is_empty() {
+				PropChange::Reset(PropId::Text)
+			} else {
+				PropChange::Set(Prop::Text(&self.text.text))
+			}
+		});
+		let label_change = label_changed.then(|| {
+			if self.accessibility.label.is_empty() {
+				PropChange::Reset(PropId::AccessibilityLabel)
+			} else {
+				PropChange::Set(Prop::AccessibilityLabel(&self.accessibility.label))
+			}
+		});
+		// `PropId::Text` precedes `PropId::AccessibilityLabel` in `PropId::ALL`.
+		writer.set_props(id, [text_change, label_change].into_iter().flatten());
 	}
 
 	/// These props for a node that accessibility services read as `label` in place of its text,
@@ -1635,26 +1668,8 @@ impl TextProps {
 	fn lower(text: StyledText, presses: &TextPresses, style: &TextStyle) -> Self {
 		let selectable = text.selectable;
 		let (text, runs, images) = text.into_runs(style);
-		// A host counts a text in UTF-16 code units.
-		let units = |byte: usize| {
-			let before = text
-				.get(..byte)
-				.expect("an `InteractiveText` checks its pressable ranges against its text");
-			u32::try_from(before.encode_utf16().count())
-				.expect("a text on the wire is shorter than 4 GiB")
-		};
-		let in_units = |ranges: &[Range<usize>]| {
-			let mut units_of = wire::TextRangesBuf::default();
-			for range in ranges {
-				units_of.push(&wire::TextRange {
-					start: units(range.start),
-					end: units(range.end),
-				});
-			}
-			units_of
-		};
-		let clickable = in_units(presses.clickable());
-		let long_pressable = in_units(presses.long_pressable());
+		let clickable = ranges_to_utf16(&text, presses.clickable());
+		let long_pressable = ranges_to_utf16(&text, presses.long_pressable());
 		let size = dp(style.font_size);
 		let mut props = Self {
 			text,
@@ -1786,6 +1801,87 @@ impl TextProps {
 		}
 		lowered
 	}
+}
+
+/// Converts UTF-8 byte ranges in `text` to UTF-16 code-unit ranges in linear time.
+fn ranges_to_utf16(text: &str, ranges: &[Range<usize>]) -> wire::TextRangesBuf {
+	let mut units_of = wire::TextRangesBuf::default();
+	if ranges.is_empty() {
+		return units_of;
+	}
+	if text.is_ascii() {
+		for range in ranges {
+			let _ = text
+				.get(..range.start)
+				.expect("an `InteractiveText` checks its pressable ranges against its text");
+			let _ = text
+				.get(..range.end)
+				.expect("an `InteractiveText` checks its pressable ranges against its text");
+			units_of.push(&wire::TextRange {
+				start: u32::try_from(range.start)
+					.expect("a text on the wire is shorter than 4 GiB"),
+				end: u32::try_from(range.end).expect("a text on the wire is shorter than 4 GiB"),
+			});
+		}
+		return units_of;
+	}
+	// Monotonic non-overlapping ranges (the common case) scan `text` once without allocating.
+	let mut prev_byte = 0;
+	let mut prev_units = 0u32;
+	let mut monotonic = true;
+	for range in ranges {
+		if range.start < prev_byte || range.end < range.start {
+			monotonic = false;
+			break;
+		}
+		prev_units += utf16_len(text, prev_byte, range.start);
+		let start = prev_units;
+		prev_byte = range.start;
+		prev_units += utf16_len(text, prev_byte, range.end);
+		let end = prev_units;
+		prev_byte = range.end;
+		units_of.push(&wire::TextRange { start, end });
+	}
+	if monotonic {
+		return units_of;
+	}
+	// Unsorted or overlapping ranges: sort unique endpoints and scan `text` once.
+	let mut offsets = Vec::with_capacity(ranges.len() * 2);
+	for range in ranges {
+		offsets.push(range.start);
+		offsets.push(range.end);
+	}
+	offsets.sort_unstable();
+	offsets.dedup();
+	let mut mapped = Vec::with_capacity(offsets.len());
+	let mut cur_byte = 0;
+	let mut cur_units = 0u32;
+	for &byte in &offsets {
+		cur_units += utf16_len(text, cur_byte, byte);
+		cur_byte = byte;
+		mapped.push(cur_units);
+	}
+	let mut units_of = wire::TextRangesBuf::default();
+	for range in ranges {
+		let start_idx = offsets
+			.binary_search(&range.start)
+			.expect("every range start was collected into offsets");
+		let end_idx = offsets
+			.binary_search(&range.end)
+			.expect("every range end was collected into offsets");
+		units_of.push(&wire::TextRange {
+			start: mapped[start_idx],
+			end: mapped[end_idx],
+		});
+	}
+	units_of
+}
+
+fn utf16_len(text: &str, from: usize, to: usize) -> u32 {
+	let slice = text
+		.get(from..to)
+		.expect("an `InteractiveText` checks its pressable ranges against its text");
+	u32::try_from(slice.encode_utf16().count()).expect("a text on the wire is shorter than 4 GiB")
 }
 
 /// `of_run` if it is not what the text has, and `None` if it is, which leaves the run to the
@@ -2040,5 +2136,65 @@ mod tests {
 		] {
 			assert_eq!(format!("{:?}", align_content(align)), format!("{align:?}"));
 		}
+	}
+
+	#[test]
+	fn ranges_to_utf16_matches_reference_for_ascii_monotonic_and_unsorted_multibyte_ranges() {
+		let reference = |text: &str, ranges: &[Range<usize>]| {
+			let mut expected = wire::TextRangesBuf::default();
+			for range in ranges {
+				expected.push(&wire::TextRange {
+					start: u32::try_from(text[..range.start].encode_utf16().count()).unwrap(),
+					end: u32::try_from(text[..range.end].encode_utf16().count()).unwrap(),
+				});
+			}
+			expected
+		};
+
+		let ascii = "hello world, foo bar baz";
+		for ranges in [vec![], vec![0..5, 6..11, 13..16], vec![
+			13..20,
+			0..11,
+			6..16,
+			0..0,
+		]] {
+			assert_eq!(
+				ranges_to_utf16(ascii, &ranges),
+				reference(ascii, &ranges),
+				"ASCII ranges {ranges:?}"
+			);
+		}
+
+		// Mix of 1-byte ASCII, 2-byte accented, 3-byte CJK, and 4-byte emoji (2 UTF-16 units).
+		let unicode = "a\u{e9}\u{4e2d}\u{1f600}b\u{1f680}c\u{e9}d";
+		let boundaries: Vec<usize> = unicode
+			.char_indices()
+			.map(|(i, _)| i)
+			.chain(iter::once(unicode.len()))
+			.collect();
+		let monotonic = vec![
+			boundaries[0]..boundaries[2],
+			boundaries[2]..boundaries[4],
+			boundaries[4]..boundaries[4],
+			boundaries[5]..boundaries[8],
+		];
+		assert_eq!(
+			ranges_to_utf16(unicode, &monotonic),
+			reference(unicode, &monotonic),
+			"monotonic unicode ranges"
+		);
+
+		let overlapping_unsorted = vec![
+			boundaries[4]..boundaries[8],
+			boundaries[1]..boundaries[5],
+			boundaries[0]..boundaries[3],
+			boundaries[2]..boundaries[6],
+			boundaries[8]..boundaries[8],
+		];
+		assert_eq!(
+			ranges_to_utf16(unicode, &overlapping_unsorted),
+			reference(unicode, &overlapping_unsorted),
+			"overlapping/unsorted unicode ranges"
+		);
 	}
 }

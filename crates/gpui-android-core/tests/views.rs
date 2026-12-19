@@ -15,7 +15,7 @@ use gpui::android::{
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, AnyView, App, ClickEvent, Div, Empty, Entity, MouseButton, MouseDownEvent,
-	ScrollHandle, Stateful, Window, WindowOptions, div, point, px, rgb,
+	ScrollHandle, Stateful, Window, WindowOptions, div, point, px, rgb, uniform_list,
 };
 
 /// The names of the views that rendered and of the listeners that ran, in that order.
@@ -952,4 +952,202 @@ fn an_any_view_is_shown_as_its_entity_is() {
 	assert_eq!(batches(&mut app), [[
 		"SetProps { node: NodeId(2), props: [Set(Text(\"changed\"))] }"
 	]]);
+}
+
+#[test]
+fn a_cached_kept_subtree_re_renders_a_nested_child_view_even_when_its_root_node_replaces() {
+	let mut app = TestApp::new();
+	let log = Log::default();
+	let (root, leaf, sibling) = app.update(|cx| {
+		let leaf = view(cx, "leaf", &log, |_| div().child("v1").into_any_element());
+		let leaf_in_mid = leaf.clone();
+		let mid = view(cx, "mid", &log, move |_| {
+			div()
+				.child(div().child(leaf_in_mid.clone()))
+				.into_any_element()
+		});
+		let sibling = label(cx, "sibling", &log, "s1");
+		let sibling_shown = sibling.clone();
+		let root = view(cx, "root", &log, move |_| {
+			div()
+				.child(mid.clone())
+				.child(sibling_shown.clone())
+				.into_any_element()
+		});
+		(root, leaf, sibling)
+	});
+	open(&mut app, &log, &root);
+
+	// First unrelated update populates mid's SubtreeCache; second hits the cache.
+	show(&mut app, &sibling, |_| div().child("s2").into_any_element());
+	assert_eq!(logged(&log), ["sibling"]);
+	app.take_batches();
+
+	show(&mut app, &sibling, |_| div().child("s3").into_any_element());
+	assert_eq!(logged(&log), ["sibling"]);
+	app.take_batches();
+
+	// Now dirty leaf and replace its root node kind (Container -> Text), so leaf gets a new NodeId.
+	show(&mut app, &leaf, |_| "replaced".into_any_element());
+	assert_eq!(logged(&log), ["leaf"]);
+	let ops = batches(&mut app).concat();
+	assert!(ops.iter().any(|op| op.contains("Text(\"replaced\")")));
+
+	// Dirty sibling again to verify mid's refreshed cache hits cleanly, then dirty leaf a second
+	// time to verify mid's refreshed cache tracked leaf's new NodeId.
+	show(&mut app, &sibling, |_| div().child("s4").into_any_element());
+	assert_eq!(logged(&log), ["sibling"]);
+	app.take_batches();
+
+	show(&mut app, &leaf, |_| "replaced-again".into_any_element());
+	assert_eq!(logged(&log), ["leaf"]);
+	let ops = batches(&mut app).concat();
+	assert!(ops.iter().any(|op| op.contains("Text(\"replaced-again\")")));
+}
+
+#[test]
+fn reparenting_a_clickable_ancestor_above_a_cached_kept_subtree_routes_clicks_to_the_new_ancestor()
+{
+	let mut app = TestApp::new();
+	let log = Log::default();
+	let (root, child) = app.update(|cx| {
+		let listeners = Rc::clone(&log);
+		let child = view(cx, "child", &log, move |_| {
+			div()
+				.child(
+					div()
+						.id("inner-btn")
+						.on_click(log_event::<ClickEvent>("inner clicked", &listeners)),
+				)
+				.into_any_element()
+		});
+		let shown = child.clone();
+		let listeners = Rc::clone(&log);
+		let root = view(cx, "root", &log, move |_| {
+			div()
+				.id("outer")
+				.on_click(log_event::<ClickEvent>("outer-1 clicked", &listeners))
+				.child(div().id("mid").child(shown.clone()))
+				.into_any_element()
+		});
+		(root, child)
+	});
+	open(&mut app, &log, &root);
+
+	// Populate child's SubtreeCache with around.event_target = Some(NodeId(0)) (outer).
+	let (shown, listeners) = (child.clone(), Rc::clone(&log));
+	show(&mut app, &root, move |_| {
+		div()
+			.id("outer")
+			.on_click(log_event::<ClickEvent>("outer-1 clicked", &listeners))
+			.child(div().id("mid").child(shown.clone()))
+			.into_any_element()
+	});
+	assert_eq!(logged(&log), ["root"]);
+
+	// Make mid clickable while outer stays clickable: clicked_around remains true, so child stays
+	// kept and hits its SubtreeCache with around.event_target changed from outer to mid.
+	let listeners = Rc::clone(&log);
+	show(&mut app, &root, move |_| {
+		div()
+			.id("outer")
+			.on_click(log_event::<ClickEvent>("outer-2 clicked", &listeners))
+			.child(
+				div()
+					.id("mid")
+					.on_click(log_event::<ClickEvent>("mid clicked", &listeners))
+					.child(child.clone()),
+			)
+			.into_any_element()
+	});
+	assert_eq!(logged(&log), ["root"], "child stayed kept and hit cache");
+
+	// Node 0 = outer, Node 1 = mid, Node 2 = child root, Node 3 = inner-btn.
+	app.click(NodeId(3));
+	assert_eq!(logged(&log), [
+		"inner clicked",
+		"mid clicked",
+		"outer-2 clicked"
+	]);
+}
+
+#[test]
+fn a_cached_kept_subtree_containing_a_list_invalidates_after_delta_row_release_and_snapshot() {
+	// Node 0 = root div, Node 1 = list_view div, Node 2 = uniform_list.
+	const LIST: NodeId = NodeId(2);
+	let mut app = TestApp::new();
+	let log = Log::default();
+	let (root, sibling, row_views) = app.update(|cx| {
+		let row_views: Vec<Entity<View>> =
+			(0..3).map(|_| label(cx, "row-view", &log, "row")).collect();
+		let rows_for_list = row_views.clone();
+		let list_view = view(cx, "list-view", &log, move |_| {
+			let views = rows_for_list.clone();
+			div()
+				.child(uniform_list("items", views.len(), move |range, _, _| {
+					range.map(|i| views[i].clone()).collect()
+				}))
+				.into_any_element()
+		});
+		let sibling = label(cx, "sibling", &log, "s0");
+		let sibling_shown = sibling.clone();
+		let root = view(cx, "root", &log, move |_| {
+			div()
+				.child(list_view.clone())
+				.child(sibling_shown.clone())
+				.into_any_element()
+		});
+		(root, sibling, row_views)
+	});
+	open(&mut app, &log, &root);
+
+	app.list_range(LIST, 1, 0..3);
+	let range_ops = batches(&mut app).concat();
+	let first_row = range_ops
+		.iter()
+		.find_map(|op| {
+			let (_, rest) =
+				op.split_once("ListRows { node: NodeId(2), start: 0, rows: [NodeId(")?;
+			let (id, _) = rest.split_once(')')?;
+			id.parse::<u32>().ok().map(NodeId)
+		})
+		.expect("list_range should create row 0");
+	logged(&log);
+
+	// Populate list_view's SubtreeCache (which contains row_views[0..3] and has_list == true).
+	show(&mut app, &sibling, |_| div().child("s1").into_any_element());
+	assert_eq!(logged(&log), ["sibling"]);
+	app.take_batches();
+
+	// Release row 0 via delta RowReleased (tears down row_views[0]'s node without full update).
+	app.list_range(LIST, 1, 1..3);
+	app.release_row(LIST, first_row);
+	app.take_batches();
+
+	// Trigger a full Tree::update while list_view is kept: list_generation must invalidate
+	// list_view's SubtreeCache so it never dereferences the released row's view node.
+	show(&mut app, &sibling, |_| div().child("s2").into_any_element());
+	assert_eq!(logged(&log), ["sibling"]);
+
+	// Row 1's view is still live and updates when notified.
+	show(&mut app, &row_views[1], |_| {
+		div().child("row-1-updated").into_any_element()
+	});
+	assert_eq!(logged(&log), ["row-view"]);
+	let ops = batches(&mut app).concat();
+	assert!(ops.iter().any(|op| op.contains("Text(\"row-1-updated\")")));
+
+	// Detach & reattach triggers Tree::snapshot, which clears SubtreeCache on renumbered nodes.
+	app.send(HostEvent::Detached {
+		attachment: AttachmentId(1),
+	});
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+		window: None,
+		environment: Environment::default(),
+	});
+	app.take_batches();
+
+	show(&mut app, &sibling, |_| div().child("s3").into_any_element());
+	assert_eq!(logged(&log), ["sibling"]);
 }

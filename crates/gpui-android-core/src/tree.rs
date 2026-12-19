@@ -9,6 +9,7 @@ mod values;
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::ops::Range;
+use std::rc::Rc;
 use std::{iter, mem, vec};
 
 use canvas::Canvas;
@@ -83,6 +84,9 @@ pub(crate) struct Tree {
 	values: HostValues,
 	/// How many overlays were mounted.
 	overlays: u32,
+	/// Incremented whenever `update_lists` or `row_released` mutates a list's rows so cached
+	/// subtrees containing lists know to refresh on the next `Commit::keep`.
+	list_generation: u64,
 }
 
 #[derive(Debug, Default)]
@@ -98,6 +102,10 @@ struct Nodes {
 	overlays: Vec<NodeId>,
 	/// The nodes that show live texts.
 	live_texts: BTreeSet<NodeId>,
+	/// Nodes that hold at least one [`RenderedView`].
+	views: FxHashSet<NodeId>,
+	/// Number of live nodes with `tab_place().stop == Some(true)`.
+	tab_stops: u32,
 }
 
 #[derive(Debug)]
@@ -133,6 +141,42 @@ struct Node {
 	warned_groups: Vec<SharedString>,
 	/// The group whose focus style the element left out at a commit, which a warning named.
 	warned_focus_group: Option<SharedString>,
+	/// Cached subtree summary for O(1) skipping of unchanged view/row subtrees in `Commit::keep`.
+	subtree_cache: Option<Box<SubtreeCache>>,
+}
+
+/// Cached summary of a kept subtree so `Commit::keep` can skip traversing unchanged descendants.
+#[derive(Debug)]
+struct SubtreeCache {
+	/// Every descendant node (strictly below the cached root) that holds at least one view.
+	descendant_views: Vec<NodeId>,
+	/// All event targets in this subtree in paint order.
+	targets: Vec<CachedTarget>,
+	/// Whether this subtree contains any list node.
+	has_list: bool,
+	/// `Tree::list_generation` when this cache was recorded (checked when `has_list` is true).
+	list_generation: u64,
+	/// `around.event_target` passed into `Commit::keep` when this cache was recorded.
+	around_event_target: Option<NodeId>,
+}
+
+#[derive(Debug)]
+struct CachedTarget {
+	node: NodeId,
+	target: Rc<EventTarget>,
+	/// `Some(parent)` when the target's parent is inside the cached subtree; `None` when its
+	/// parent is the `around.event_target` supplied to `Commit::keep`.
+	internal_parent: Option<NodeId>,
+}
+
+/// Recording frame for building a [`SubtreeCache`] during a cache-miss `Commit::keep`.
+struct KeepFrame {
+	targets_start: usize,
+	descendant_views: Vec<NodeId>,
+	has_list: bool,
+	/// Set when any descendant re-renders during this walk, avoiding wasted cache allocation on
+	/// ancestors along a dirty path.
+	had_dirty_descendant: bool,
 }
 
 /// A view as it was last rendered.
@@ -204,6 +248,10 @@ struct Commit<'update> {
 	/// Whether newly rendered child views should extend the window's `read_entities` directly
 	/// (used in delta list updates, which do not rescan the whole tree).
 	extend_reads: bool,
+	/// Current `Tree::list_generation`, checked by cached subtrees that contain lists.
+	list_generation: u64,
+	/// Active recording frames for cache-miss `Commit::keep` calls.
+	keep_frames: Vec<KeepFrame>,
 }
 
 /// What an element takes from the elements around it.
@@ -458,6 +506,7 @@ impl Tree {
 			back_handlers: 0,
 			values: HostValues::default(),
 			overlays: 0,
+			list_generation: 0,
 		}
 	}
 
@@ -473,7 +522,7 @@ impl Tree {
 		self.urgent_deletes
 	}
 
-	/// Writes wire `Delete` ops for nodes already torn down by `row_released` and frees their ids.
+	/// Writes wire `Delete` ops for torn-down nodes and frees their ids.
 	pub(crate) fn write_pending_deletes(&mut self, writer: &mut BatchWriter) {
 		self.urgent_deletes = false;
 		if self.pending_deletes.is_empty() {
@@ -506,7 +555,7 @@ impl Tree {
 		&mut self, root: AnyView, window: &mut Window, cx: &mut App, writer: &mut BatchWriter,
 		focus_changed: bool,
 	) -> EventTargets {
-		let mut event_targets = EventTargets::default();
+		let mut event_targets = EventTargets::with_capacity(self.event_targets.len());
 		let mut focus_moves = FocusMoves::default();
 		let mut commit = Commit {
 			nodes: &mut self.nodes,
@@ -525,6 +574,8 @@ impl Tree {
 			entering: true,
 			current_view_node: None,
 			extend_reads: false,
+			list_generation: self.list_generation,
+			keep_frames: Vec::new(),
 		};
 		let root = Content::Element(Lowered::View(root), &self.text);
 		let root = commit.open(self.root, root, Around::default());
@@ -686,6 +737,7 @@ impl Tree {
 			cx,
 		);
 
+		let list_generation = self.list_generation;
 		{
 			let inherited = Inherited {
 				text: &row_context.text,
@@ -708,9 +760,12 @@ impl Tree {
 				entering: false,
 				current_view_node: Some(owner_node),
 				extend_reads: true,
+				list_generation,
+				keep_frames: Vec::new(),
 			};
 			commit.reconcile_missing_rows(id, &missing, &mut render, inherited);
 		}
+		self.list_generation = self.list_generation.wrapping_add(1);
 
 		finish_owner_delta_render(
 			&mut self.nodes,
@@ -780,27 +835,17 @@ impl Tree {
 	/// Gives each node the text of the live text it shows if that changed since the node was given
 	/// its text, and writes the op that does the same on the host.
 	pub(crate) fn write_live_texts(&mut self, writer: &mut BatchWriter, cx: &App) {
-		let Self {
-			nodes,
-			default_props,
-			..
-		} = self;
 		let Nodes {
 			slots, live_texts, ..
-		} = nodes;
+		} = &mut self.nodes;
 		for &id in &*live_texts {
 			let node = slots[slot_index(id)].as_mut();
 			let node = node.expect("a node that shows a live text is in the tree");
 			let Some(shown) = node.live_text_mut().take_change(cx) else {
 				continue;
 			};
-			let props = (node.props.clone())
-				.with_replaced_text(shown.text)
-				.with_accessibility_label(shown.accessibility_label);
-			if let Some(changes) = props.changes_from(&node.props, default_props) {
-				writer.set_props(id, changes);
-			}
-			node.props = props;
+			node.props
+				.write_live_text(id, shown.text, shown.accessibility_label, writer);
 		}
 	}
 
@@ -916,6 +961,7 @@ impl Tree {
 		let mut focus_moves = FocusMoves::default();
 		let (start, has_views_with_reads, urgent) =
 			self.teardown_released_row(row, &mut focus_moves);
+		self.list_generation = self.list_generation.wrapping_add(1);
 
 		let before_targets = (!focus_moves.is_empty()).then(|| self.event_targets.clone());
 		let mut removed_focus = false;
@@ -964,25 +1010,12 @@ impl Tree {
 		let mut urgent = false;
 		while let Some(&id) = self.pending_deletes.get(next) {
 			next += 1;
-			let mut torn = self.nodes.slots[slot_index(id)]
-				.take()
-				.expect("a released row node is in the tree once");
+			let torn = self.nodes.take_for_teardown(id, focus_moves);
 			if matches!(torn.kind, NodeKind::Overlay | NodeKind::NativeView) {
 				urgent = true;
 			}
-			if let Some(overlay) = torn.overlay.take() {
-				overlay.deleted(id, focus_moves);
-				self.nodes.overlays.retain(|&other| other != id);
-			}
-			if torn.scroll.is_some() {
-				self.nodes.scrolling.retain(|&other| other != id);
-			}
 			if torn.list.is_some() {
-				self.nodes.lists.retain(|&other| other != id);
 				self.dirty_lists.retain(|&other| other != id);
-			}
-			if torn.live_text.is_some() {
-				self.nodes.live_texts.remove(&id);
 			}
 			if torn.views.iter().any(|view| !view.read_entities.is_empty()) {
 				has_views_with_reads = true;
@@ -1287,14 +1320,17 @@ impl Commit<'_> {
 				}
 			};
 			let (view, text, states, cause) = match view {
-				Ok(shown) => match self.render_cause(&shown) {
-					None => {
+				Ok(shown) => {
+					if self.is_up_to_date(&shown) {
 						views.push(PlacedView::Kept(shown));
 						content = None;
 						continue;
 					}
-					Some(cause) => (shown.view, Cow::Owned(shown.text), shown.states, cause),
-				},
+					let cause = self
+						.render_cause(&shown)
+						.expect("an out-of-date view has a render cause");
+					(shown.view, Cow::Owned(shown.text), shown.states, cause)
+				}
 				Err(rendered) => rendered,
 			};
 			self.cx.record_render(ViewRender {
@@ -1329,12 +1365,18 @@ impl Commit<'_> {
 			Inside::Made(made) => made.id,
 			Inside::Kept(id) => *id,
 		};
-		let previous_view_node =
-			(!opened.views.is_empty()).then(|| self.current_view_node.replace(node_id));
+		let has_views = !opened.views.is_empty();
+		if has_views
+			&& let Some(frame) = self.keep_frames.last_mut()
+			&& !frame.had_dirty_descendant
+		{
+			frame.descendant_views.push(node_id);
+		}
+		let previous_view_node = has_views.then(|| self.current_view_node.replace(node_id));
 		let id = match opened.inside {
 			Inside::Made(made) => self.place_held(made),
 			Inside::Kept(id) => {
-				self.keep(id, opened.around);
+				self.keep(id, opened.around, has_views);
 				id
 			}
 		};
@@ -1382,7 +1424,7 @@ impl Commit<'_> {
 				}
 			});
 		}
-		self.nodes.get_mut(id).views = rendered;
+		self.nodes.set_views(id, rendered);
 		if let Some(existing) = existing
 			&& existing != id
 		{
@@ -1392,16 +1434,25 @@ impl Commit<'_> {
 
 	/// Does what [`open`](Self::open) and [`place`](Self::place) do for the content of `id`,
 	/// which its place keeps.
-	fn place_kept(&mut self, id: NodeId, around: Around<'_>) -> NodeId {
+	fn place_kept(&mut self, id: NodeId, around: Around<'_>, is_list_row: bool) -> NodeId {
 		let node = self.nodes.get(id);
 		if node.views.iter().all(|view| self.is_up_to_date(view)) {
-			let previous_view_node =
-				(!node.views.is_empty()).then(|| self.current_view_node.replace(id));
-			self.keep(id, around);
+			let has_views = !node.views.is_empty();
+			if has_views
+				&& let Some(frame) = self.keep_frames.last_mut()
+				&& !frame.had_dirty_descendant
+			{
+				frame.descendant_views.push(id);
+			}
+			let previous_view_node = has_views.then(|| self.current_view_node.replace(id));
+			self.keep(id, around, has_views || is_list_row);
 			if let Some(previous) = previous_view_node {
 				self.current_view_node = previous;
 			}
 			return id;
+		}
+		for frame in &mut self.keep_frames {
+			frame.had_dirty_descendant = true;
 		}
 		let opened = self.open_kept(id, around);
 		self.place(opened)
@@ -1416,7 +1467,23 @@ impl Commit<'_> {
 
 	/// Whether `view` would render what it rendered last.
 	fn is_up_to_date(&self, view: &RenderedView) -> bool {
-		self.render_cause(view).is_none()
+		if self.focus_changed && view.reads_focus {
+			return false;
+		}
+		let notified = &self.cx.windows[self.window.id()].notified;
+		if notified.is_empty() {
+			return true;
+		}
+		if notified.len() < view.accessed_entities.len() {
+			!notified
+				.keys()
+				.any(|entity| view.accessed_entities.contains(entity))
+		} else {
+			!view
+				.accessed_entities
+				.iter()
+				.any(|entity| notified.contains_key(entity))
+		}
 	}
 
 	/// Why `view` is out of date, or `None` if it would render what it rendered last.
@@ -1441,41 +1508,150 @@ impl Commit<'_> {
 	}
 
 	/// Keeps the node and what is in it as they are, apart from the views in it that are to be
-	/// rendered again.
-	fn keep(&mut self, id: NodeId, around: Around<'_>) {
-		let node = self.nodes.get(id);
-		let group = node.group.clone();
-		let long_pressed = node.props.long_pressed_with().cloned();
-		let around = around.at(node.kind);
-		let mut around = around.inside(&node.props, group.as_ref(), long_pressed.as_ref());
+	/// rendered again. Skips unchanged subtrees in O(targets) via [`SubtreeCache`].
+	fn keep(&mut self, id: NodeId, around: Around<'_>, cacheable: bool) {
+		if let Some(cache) = self.nodes.get(id).subtree_cache.as_deref()
+			&& self.can_skip_subtree(cache, around.event_target)
+		{
+			self.event_targets.reserve(cache.targets.len());
+			for cached in &cache.targets {
+				let parent = cached.internal_parent.or(around.event_target);
+				self.event_targets
+					.insert_rc(cached.node, Rc::clone(&cached.target), parent);
+			}
+			if let Some(parent_frame) = self.keep_frames.last_mut()
+				&& !parent_frame.had_dirty_descendant
+			{
+				parent_frame
+					.descendant_views
+					.extend(cache.descendant_views.iter().copied());
+				parent_frame.has_list |= cache.has_list;
+			}
+			return;
+		}
+		if self.nodes.get(id).subtree_cache.is_some() {
+			self.nodes.get_mut(id).subtree_cache = None;
+		}
+
+		let outer_event_target = around.event_target;
+		if cacheable {
+			self.keep_frames.push(KeepFrame {
+				targets_start: self.event_targets.len(),
+				descendant_views: Vec::new(),
+				has_list: false,
+				had_dirty_descendant: false,
+			});
+		}
+
+		let (kind, has_children, has_list) = {
+			let node = self.nodes.get(id);
+			(node.kind, !node.children.is_empty(), node.list.is_some())
+		};
+		if has_list && let Some(frame) = self.keep_frames.last_mut() {
+			frame.has_list = true;
+		}
+		let mut around = around.at(kind);
 		if self
 			.event_targets
 			.insert_shared(id, self.shown, id, around.event_target)
 		{
 			around.event_target = Some(id);
 		}
-		if let Some(list) = self.nodes.get_mut(id).list.as_mut() {
-			list.refresh_event_target(around.event_target);
+		if has_list {
+			self.nodes
+				.get_mut(id)
+				.list_mut()
+				.refresh_event_target(around.event_target);
 		}
-		let mut changed = false;
-		for index in 0..self.nodes.get(id).children.len() {
-			let child = self.nodes.get(id).children[index];
-			let placed = self.place_kept(child, around);
-			if placed != child {
-				self.nodes.get_mut(id).children[index] = placed;
-				changed = true;
-			}
-		}
-		if changed {
-			self.writer.set_children(id, &self.nodes.get(id).children);
+		if has_children || has_list {
+			self.keep_descendants(id, around);
 		}
 
-		let list = self.nodes.get(id).list.as_ref();
-		let rows = list.map_or(0, |list| list.rows.iter().len());
+		if cacheable {
+			let frame = self
+				.keep_frames
+				.pop()
+				.expect("keep_frames matches cacheable push");
+			if !frame.had_dirty_descendant {
+				let targets = self
+					.event_targets
+					.entries_from(frame.targets_start)
+					.map(|(node, target, parent)| CachedTarget {
+						node,
+						target: Rc::clone(target),
+						internal_parent: (parent != outer_event_target).then_some(parent).flatten(),
+					})
+					.collect();
+				if let Some(parent_frame) = self.keep_frames.last_mut()
+					&& !parent_frame.had_dirty_descendant
+				{
+					parent_frame
+						.descendant_views
+						.extend(frame.descendant_views.iter().copied());
+					parent_frame.has_list |= frame.has_list;
+				}
+				self.nodes.get_mut(id).subtree_cache = Some(Box::new(SubtreeCache {
+					descendant_views: frame.descendant_views,
+					targets,
+					has_list: frame.has_list,
+					list_generation: self.list_generation,
+					around_event_target: outer_event_target,
+				}));
+			}
+		}
+	}
+
+	fn can_skip_subtree(&self, cache: &SubtreeCache, around_event_target: Option<NodeId>) -> bool {
+		if cache.has_list
+			&& (cache.list_generation != self.list_generation
+				|| cache.around_event_target != around_event_target)
+		{
+			return false;
+		}
+		cache.descendant_views.iter().all(|&view_node| {
+			self.nodes
+				.get(view_node)
+				.views
+				.iter()
+				.all(|view| self.is_up_to_date(view))
+		})
+	}
+
+	fn keep_descendants(&mut self, id: NodeId, around: Around<'_>) {
+		let (group, long_pressed) = {
+			let node = self.nodes.get(id);
+			(node.group.clone(), node.props.long_pressed_with().cloned())
+		};
+		let around = around.inside(
+			&self.nodes.get(id).props,
+			group.as_ref(),
+			long_pressed.as_ref(),
+		);
+		let children = self.nodes.get(id).children.len();
+		if children > 0 {
+			let mut changed = false;
+			for index in 0..children {
+				let child = self.nodes.get(id).children[index];
+				let placed = self.place_kept(child, around, false);
+				if placed != child {
+					self.nodes.get_mut(id).children[index] = placed;
+					changed = true;
+				}
+			}
+			if changed {
+				self.writer.set_children(id, &self.nodes.get(id).children);
+			}
+		}
+		let rows = self
+			.nodes
+			.get(id)
+			.list
+			.as_ref()
+			.map_or(0, |list| list.rows.iter().len());
 		for at in 0..rows {
 			let held = self.nodes.get(id).list().rows.iter().nth(at);
 			let (row, node) = held.expect("a list that is kept keeps its rows");
-			let placed = self.place_kept(node, around);
+			let placed = self.place_kept(node, around, true);
 			if placed != node {
 				self.nodes.get_mut(id).list_mut().rows.set(row, placed);
 				self.writer.list_rows(id, row, &[placed]);
@@ -1723,6 +1899,9 @@ impl Commit<'_> {
 				.with_list_reorderable(reorderable)
 				.with_scroll_link(link)
 		};
+		if let Some(frame) = self.keep_frames.last_mut() {
+			frame.has_list = true;
+		}
 		let kind = NodeKind::List;
 		self.interactive(existing, kind, interactivity, aligned, text, around)
 	}
@@ -1961,6 +2140,7 @@ impl Commit<'_> {
 			text,
 			around,
 		} = made;
+		self.nodes.get_mut(id).subtree_cache = None;
 		let node = self.nodes.get(id);
 		let long_pressed = node.props.long_pressed_with().cloned();
 		let inherited = Inherited {
@@ -2230,6 +2410,7 @@ impl Commit<'_> {
 			group: None,
 			warned_groups: Vec::new(),
 			warned_focus_group: None,
+			subtree_cache: None,
 		});
 		self.writer.create(id, kind);
 		let props = &self.nodes.get(id).props;
@@ -2244,11 +2425,20 @@ impl Commit<'_> {
 	fn update_props(&mut self, id: NodeId, props: NodeProps) {
 		let node = self.nodes.get_mut(id);
 		if node.props != props {
+			let was_stop = node.props.tab_place().stop == Some(true);
+			let is_stop = props.tab_place().stop == Some(true);
 			if let Some(changes) = props.changes_from(&node.props, self.default_props) {
 				self.values.create(props.values(), self.writer, self.cx);
 				self.writer.set_props(id, changes);
 			}
 			node.props = props;
+			if was_stop != is_stop {
+				if is_stop {
+					self.nodes.tab_stops += 1;
+				} else {
+					self.nodes.tab_stops -= 1;
+				}
+			}
 		}
 	}
 
@@ -2295,6 +2485,7 @@ impl Renumber<'_> {
 		let mut node = self.numbered_before[slot_index(id)]
 			.take()
 			.expect("a node is in the tree once");
+		node.subtree_cache = None;
 		let new_id = self.nodes.insert_slot();
 		let current_view_node = if node.views.is_empty() {
 			view_node
@@ -2470,8 +2661,17 @@ impl Nodes {
 	}
 
 	fn read_entities(&self) -> impl Iterator<Item = EntityId> {
-		let views = self.slots.iter().flatten().flat_map(|node| &node.views);
+		let views = self.views.iter().flat_map(|&id| &self.get(id).views);
 		views.flat_map(|view| view.read_entities.iter().copied())
+	}
+
+	fn set_views(&mut self, id: NodeId, views: Vec<RenderedView>) {
+		if views.is_empty() {
+			self.views.remove(&id);
+		} else {
+			self.views.insert(id);
+		}
+		self.get_mut(id).views = views;
 	}
 
 	fn insert(&mut self, node: Node) -> NodeId {
@@ -2493,6 +2693,12 @@ impl Nodes {
 		if node.live_text.is_some() {
 			self.live_texts.insert(id);
 		}
+		if !node.views.is_empty() {
+			self.views.insert(id);
+		}
+		if node.props.tab_place().stop == Some(true) {
+			self.tab_stops += 1;
+		}
 		self.slots[slot_index(id)] = Some(node);
 	}
 
@@ -2512,6 +2718,31 @@ impl Nodes {
 		NodeId(id)
 	}
 
+	fn take_for_teardown(&mut self, id: NodeId, focus_moves: &mut FocusMoves) -> Node {
+		let mut node = self.slots[slot_index(id)]
+			.take()
+			.expect("a node is removed once, by the one parent that held it");
+		if let Some(overlay) = node.overlay.take() {
+			overlay.deleted(id, focus_moves);
+			self.overlays.retain(|&other| other != id);
+		}
+		if node.scroll.is_some() {
+			self.scrolling.retain(|&scrolling| scrolling != id);
+		}
+		if node.list.is_some() {
+			self.lists.retain(|&list| list != id);
+		}
+		if node.live_text.is_some() {
+			self.live_texts.remove(&id);
+		}
+		// Unconditional because `Commit::open` may have taken `node.views` before replacing `id`.
+		self.views.remove(&id);
+		if node.props.tab_place().stop == Some(true) {
+			self.tab_stops -= 1;
+		}
+		node
+	}
+
 	/// Tears down the subtrees rooted at `removed`, leaving it empty, records in `focus_moves`
 	/// the overlays that go, and appends the torn-down ids to `pending_deletes` in
 	/// parent-before-children order.
@@ -2526,22 +2757,7 @@ impl Nodes {
 		let mut next = 0;
 		while let Some(&id) = removed.get(next) {
 			next += 1;
-			let mut node = self.slots[slot_index(id)]
-				.take()
-				.expect("a node is removed once, by the one parent that held it");
-			if let Some(overlay) = node.overlay.take() {
-				overlay.deleted(id, focus_moves);
-				self.overlays.retain(|&other| other != id);
-			}
-			if node.scroll.is_some() {
-				self.scrolling.retain(|&scrolling| scrolling != id);
-			}
-			if node.list.is_some() {
-				self.lists.retain(|&list| list != id);
-			}
-			if node.live_text.is_some() {
-				self.live_texts.remove(&id);
-			}
+			let node = self.take_for_teardown(id, focus_moves);
 			removed.extend(node.inside());
 		}
 		pending_deletes.append(removed);
