@@ -26,6 +26,7 @@ class HybridApp : Application() {
 	override fun onCreate() {
 		super.onCreate()
 		GpuiHost.registerPlugin(ComposeViews { Taps() })
+		SheetViews.register()
 	}
 
 	companion object {

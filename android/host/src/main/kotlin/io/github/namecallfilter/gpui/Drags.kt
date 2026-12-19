@@ -132,6 +132,11 @@ internal class Drags(context: Context, private val host: Host, private val value
 	private fun down(event: MotionEvent) {
 		end()
 		host.forEachNodeAt(event.x, event.y) { node, view, x, y ->
+			if (view is NativeSlotView && view.keepsTouches) {
+				horizontal = null
+				vertical = null
+				return@forEachNodeAt
+			}
 			val around = vertical?.let { declared[it.node] }
 			if (around != null && around.scrollsContentAt != Wire.ContentScroll.NEVER && scrollsUpAndDown(view)) vertical = null
 			val drag = candidate(declared, node, view, x, y) ?: return@forEachNodeAt
@@ -426,10 +431,14 @@ internal fun locationFromFinger(view: View, touch: MotionEvent, location: IntArr
 	location[1] = Math.round(-finger[1])
 }
 
-// RecyclerView dispatches nested scroll even when its items don't fill the viewport; ScrollYView only when scrollable.
+// RecyclerView dispatches nested scroll even when its items don't fill the viewport; ScrollYView only when scrollable,
+// and a native view only when scrollable and nested scrolling, which reaches the drag through ContainerView.
 private fun scrollsUpAndDown(view: View) =
 	view is ListView && !view.horizontal ||
-		view is ScrollYView && (view.canScrollVertically(1) || view.canScrollVertically(-1))
+		view is ScrollYView && scrollsVertically(view) ||
+		view is NativeSlotView && view.getChildAt(0)?.let { it.isNestedScrollingEnabled && scrollsVertically(it) } == true
+
+private fun scrollsVertically(view: View) = view.canScrollVertically(1) || view.canScrollVertically(-1)
 
 internal fun position(along: Float, size: Float, travel: Float, min: Float, max: Float): Float =
 	min + (along - if (travel > 0) 0f else size) / travel * (max - min)

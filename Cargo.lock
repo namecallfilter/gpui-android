@@ -443,6 +443,7 @@ dependencies = [
  "gpui-android",
  "gpui-android-layout",
  "gpui-android-wire",
+ "serde",
 ]
 
 [[package]]

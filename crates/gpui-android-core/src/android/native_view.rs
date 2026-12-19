@@ -14,7 +14,10 @@ use crate::{
 /// with the Activity's `Context` when it makes the element's view, which is again for each new
 /// Activity and for a list row that comes back after the list let go of it, and the view belongs
 /// to the host from then on. What the app wants to keep across views, such as the player, it keeps
-/// outside of them.
+/// outside of them. The host hands each view it lets go of for good, as the element leaves or the
+/// host's view stops showing the window, to the factory's `NativeViewFactory.dispose`. A factory
+/// whose `NativeViewFactory.keepsTouches` is `true`, as a map's or a canvas's should be, keeps each
+/// touch that starts on its view from the drags and pinches of the elements around it.
 #[derive(Debug)]
 pub struct NativeView {
 	interactivity: Interactivity,
@@ -23,8 +26,8 @@ pub struct NativeView {
 
 impl NativeView {
 	/// Gives the factory `arguments`, which have to be a JSON object, as a struct with named fields
-	/// is. The host hands them to the factory's `NativeViewFactory.update` with each view it makes,
-	/// and again each time they change.
+	/// is. The host hands them to the factory's `NativeViewFactory.create` and
+	/// `NativeViewFactory.update` as it makes each view, and to `update` again each time they change.
 	///
 	/// # Panics
 	///
@@ -61,7 +64,8 @@ impl NativeView {
 	/// Has the host know the element's view by `key`, which no other native view in the window has
 	/// at the same time. When the element moves to another place in the window, under another
 	/// parent or among other siblings, where GPUI makes it again, the host gives the new element
-	/// the view of the old one of the same name rather than having the factory make another.
+	/// the view of the old one of the same name rather than having the factory make another. The
+	/// app's Kotlin code finds the view by its key with `GpuiView.findNativeView`.
 	///
 	/// Android detaches the view from the window as it moves and attaches it again, so what the
 	/// view plays or shows goes on only if it outlasts that. A `ComposeView`, for one, disposes

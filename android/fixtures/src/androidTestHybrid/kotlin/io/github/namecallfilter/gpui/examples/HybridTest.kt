@@ -1,8 +1,11 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Rect
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.LinearLayout
 import androidx.compose.ui.platform.ComposeView
 import androidx.test.core.app.ActivityScenario
@@ -125,6 +128,83 @@ class HybridTest {
 		}
 	}
 
+	@Test
+	fun theNativeViewsOfASlidingPanelKeepTheTouchesTheyScrollOrTakeAndAreDisposedOfAsTheyLeave() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario) { texts -> texts.any { it.text == MOVE } }
+			val disposed = onActivity(scenario) { SheetViews.disposed }
+			val sheet = onActivity(scenario) { activity ->
+				GpuiView(activity, SHEET).also { activity.addContentView(it, ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
+			}
+			fun handle() = texts(scenario) { texts -> texts.any { it.text == HANDLE } }.single { it.text == HANDLE }.bounds
+			val top = handle().top
+			val (lines, strokes) = onActivity(scenario) {
+				sheet.findNativeView("lines") as LinesView to find(sheet, StrokesView::class.java)!!
+			}
+			assertEquals("the lines that the arguments make it with", LINES, lines.lines)
+
+			swipe(onScreen(scenario, lines), -SWIPE)
+			await("the lines to scroll under the finger") { onActivity(scenario) { lines.scrollY > 0 } }
+
+			swipe(onScreen(scenario, strokes), SWIPE)
+			assertEquals("the strokes keep the touch to its end", MotionEvent.ACTION_UP, onActivity(scenario) { strokes.lastAction })
+			assertEquals("the panel stays as the strokes keep the touch", top, handle().top)
+
+			pinch(onScreen(scenario, strokes))
+			assertEquals("the strokes keep both fingers to their end", MotionEvent.ACTION_UP, onActivity(scenario) { strokes.lastAction })
+
+			swipe(handle(), SWIPE)
+			await("the panel to slide down under the finger") { handle().top > top }
+
+			fun toggle() = tap(texts(scenario) { texts -> texts.any { it.text == TOGGLE } }.single { it.text == TOGGLE })
+			toggle()
+			await("both native views to be disposed of as their elements leave") {
+				onActivity(scenario) { SheetViews.disposed } == disposed + 2
+			}
+			toggle()
+			await("the lines to be made again") { onActivity(scenario) { sheet.findNativeView("lines").let { it != null && it !== lines } } }
+			scenario.onActivity { content(it).removeView(sheet) }
+			await("both native views to be disposed of as their view leaves") {
+				onActivity(scenario) { SheetViews.disposed } == disposed + 4
+			}
+		}
+	}
+
+	private fun <A : GpuiActivity> onScreen(scenario: ActivityScenario<A>, view: View) =
+		onActivity(scenario) { Rect().also { view.getGlobalVisibleRect(it) } }
+
+	private fun swipe(from: Rect, dp: Int) {
+		val by = dp * instrumentation.targetContext.resources.displayMetrics.density
+		fun at(moved: Float): Text {
+			val y = (from.exactCenterY() + moved).toInt()
+			return Text("", Rect(from.centerX(), y, from.centerX(), y))
+		}
+		val down = SystemClock.uptimeMillis()
+		touch(at(0f), MotionEvent.ACTION_DOWN, down)
+		for (step in 1..SWIPE_MOVES) {
+			// Android makes up where a finger is between moves that are closer together.
+			SystemClock.sleep(25)
+			touch(at(by * step / SWIPE_MOVES), MotionEvent.ACTION_MOVE, down)
+		}
+		touch(at(by), MotionEvent.ACTION_UP, down)
+	}
+
+	// Two fingers across the middle of `over` that move apart to twice as far.
+	private fun pinch(over: Rect) {
+		val apart = PINCH * instrumentation.targetContext.resources.displayMetrics.density
+		fun at(x: Float) = Text("", Rect(x.toInt(), over.centerY(), x.toInt(), over.centerY()))
+		fun spread(by: Float) = arrayOf(0 to at(over.exactCenterX() - by), 1 to at(over.exactCenterX() + by))
+		val down = SystemClock.uptimeMillis()
+		touch(at(over.exactCenterX() - apart), MotionEvent.ACTION_DOWN, down)
+		fingers(second(MotionEvent.ACTION_POINTER_DOWN), down, *spread(apart))
+		for (step in 1..SWIPE_MOVES) {
+			SystemClock.sleep(25)
+			fingers(MotionEvent.ACTION_MOVE, down, *spread(apart * (1 + step.toFloat() / SWIPE_MOVES)))
+		}
+		fingers(second(MotionEvent.ACTION_POINTER_UP), down, *spread(apart * 2))
+		touch(at(over.exactCenterX() - apart * 2), MotionEvent.ACTION_UP, down)
+	}
+
 	private fun taps(texts: List<Text>): Map<String, Int> =
 		texts.mapNotNull { PANE.matchEntire(it.text)?.destructured }.associate { (name, taps) -> name to taps.toInt() }
 
@@ -157,6 +237,13 @@ class HybridTest {
 		const val BELOW = "Below the Compose view"
 		const val GAP = 16
 		const val MOVE = "Move the Compose view"
+		const val SHEET = "sheet"
+		const val HANDLE = "Drag the panel"
+		const val TOGGLE = "Toggle the native views"
+		const val LINES = 60
+		const val SWIPE = 120
+		const val SWIPE_MOVES = 8
+		const val PINCH = 40
 		val PANE = Regex("(left|right): (\\d+) taps")
 	}
 }
