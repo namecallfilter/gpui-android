@@ -69,7 +69,7 @@
 //! - `components`: `gpui::components`, the Material 3 Expressive components of
 //!   `gpui-android-components`.
 //! - `material-symbols`: `gpui::material_symbols`, the Material Symbols of
-//!   `gpui-android-material-symbols`, built into the app's library. It turns on `components`.
+//!   `gpui-android-material-symbols`, built into the app's library.
 //! - `test-support`: `gpui::android::TestApp`, a headless app whose batches a test reads back.
 //!
 //! # Compatibility with GPUI
@@ -179,8 +179,9 @@
 //!
 //! # Other crates
 //!
-//! - `gpui-android-wire` is the protocol between the engine and the Android host, with which a test
-//!   reads the batches of a `TestApp`, and `gpui-android-layout` is the layout that the host runs.
+//! - `gpui-android-wire`, which [`android::wire`] re-exports, is the protocol between the engine
+//!   and the Android host, with which a test reads the batches of a `TestApp`, and
+//!   `gpui-android-layout` is the layout that the host runs.
 //! - `gpui-android-preview` draws an app's screen as an SVG on a desktop.
 //! - `gpui-android-wasm` runs an app built for `wasm32-unknown-unknown` on Android, in an
 //!   interpreter, and loads each new build of it in its place while it runs. The Gradle plugin puts
@@ -192,4 +193,4 @@ pub use gpui::*;
 #[cfg(feature = "components")]
 pub use gpui_android_components as components;
 #[cfg(feature = "material-symbols")]
-pub use gpui_android_components::material_symbols;
+pub use gpui_android_material_symbols as material_symbols;

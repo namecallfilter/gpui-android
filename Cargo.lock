@@ -844,6 +844,7 @@ version = "0.8.0"
 dependencies = [
  "gpui-android-components",
  "gpui-android-core",
+ "gpui-android-material-symbols",
 ]
 
 [[package]]

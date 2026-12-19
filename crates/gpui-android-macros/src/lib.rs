@@ -4,10 +4,13 @@
 use proc_macro::{Ident, Span, TokenStream, TokenTree};
 
 /// Exports the function as `gpui_android_main`, the symbol that the Android host runs, and that the
-/// `gpui_android_start` export of a guest built for `wasm32` runs.
+/// `gpui_android_start` export of a guest built for `wasm32` runs. Built for another target, such as
+/// a desktop that runs the app's tests, the crate exports nothing, so one binary can link the
+/// crates of several apps.
 ///
-/// The function itself is left as it is. It can have any name and visibility, but it takes no
-/// parameters, and is neither `async` nor generic.
+/// The function itself is left as it is. It can be any function of a module, with any name and
+/// visibility, but it takes no parameters, returns nothing, and is neither `async`, `unsafe` nor
+/// generic.
 #[proc_macro_attribute]
 pub fn main(attr: TokenStream, item: TokenStream) -> TokenStream {
 	let added = match entry_point(attr, item.clone()) {
@@ -30,13 +33,17 @@ fn entry_point(attr: TokenStream, item: TokenStream) -> Result<Ident, TokenStrea
 	}
 
 	let mut tokens = item.into_iter();
+	let mut unsafety = None;
 	// rustc has parsed the item, so what comes before `fn` is in order, and the tokens there that are
 	// not words belong to attributes, a visibility or an ABI.
 	loop {
 		match tokens.next() {
 			Some(TokenTree::Ident(word)) => match word.to_string().as_str() {
 				"fn" => break,
-				"pub" | "const" | "unsafe" | "extern" => {}
+				"pub" | "const" | "extern" => {}
+				// `unsafe extern` also begins a block of foreign items, so the word alone does not
+				// make the item a function.
+				"unsafe" => unsafety = Some(word.span()),
 				"async" => {
 					return Err(compile_error(
 						word.span(),
@@ -48,6 +55,12 @@ fn entry_point(attr: TokenStream, item: TokenStream) -> Result<Ident, TokenStrea
 			Some(_) => {}
 			None => return Err(not_a_function(Span::call_site())),
 		}
+	}
+	if let Some(span) = unsafety {
+		return Err(compile_error(
+			span,
+			"the app's entry point cannot be `unsafe`",
+		));
 	}
 	let Some(TokenTree::Ident(name)) = tokens.next() else {
 		return Err(not_a_function(Span::call_site()));
@@ -65,10 +78,24 @@ fn entry_point(attr: TokenStream, item: TokenStream) -> Result<Ident, TokenStrea
 	}
 }
 
+/// Returns the function that runs the entry point, which Android and `wasm32` export.
+///
+/// Every target makes it, so that each checks the entry point alike, and a desktop, which exports
+/// nothing, still uses the entry point. It calls the entry point through `self`, so that one named
+/// `gpui_android_main` is not the function itself, and returns what the entry point returns, which
+/// is therefore `()` or `!`.
 fn bridge(entry_point: &Ident) -> TokenStream {
-	format!("#[unsafe(no_mangle)] fn gpui_android_main() {{ {entry_point}(); }}")
-		.parse()
-		.expect("a function that calls a function is valid Rust")
+	format!(
+		"const _: () = {{
+			#[cfg_attr(any(target_os = \"android\", target_arch = \"wasm32\"), unsafe(no_mangle))]
+			fn gpui_android_main() {{
+				self::{entry_point}()
+			}}
+			let _ = gpui_android_main;
+		}};"
+	)
+	.parse()
+	.expect("a constant that names a function that calls a function is valid Rust")
 }
 
 fn not_a_function(span: Span) -> TokenStream {
