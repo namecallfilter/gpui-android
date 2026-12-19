@@ -313,13 +313,13 @@ impl App {
 		// The slot is `Leased` while `build_root_view` runs, so an `open_window` call for the same
 		// name inside it gets the error above.
 		state.slot = WindowSlot::Leased;
-		let mut window = Window::new(id, state.active, state.environment.clone());
+		state.opened = state.opened.wrapping_add(1);
+		let handle = AnyWindowHandle::new(id, state.opened, TypeId::of::<V>());
+		let mut window = Window::new(handle, state.active, state.environment.clone());
 		window.activity = state.activity;
 		let root_view = build_root_view(&mut window, self);
 		self.entities.assert_valid_context(&root_view);
-		let root = AnyView::from(root_view);
-		let handle = AnyWindowHandle::new(id, &root);
-		window.set_root(root);
+		window.set_root(AnyView::from(root_view));
 		let state = &mut self.windows[id];
 		state.handle = Some(handle);
 		state.render_state = RenderState::Invalidated;
@@ -342,6 +342,11 @@ impl App {
 	#[must_use]
 	pub fn active_window(&self) -> Option<AnyWindowHandle> {
 		self.windows.active().and_then(|id| self.windows[id].handle)
+	}
+
+	/// Whether the window that `handle` is of is open: the app has not removed it.
+	pub(crate) fn has_window(&self, handle: AnyWindowHandle) -> bool {
+		self.windows[handle.window_id()].handle == Some(handle)
 	}
 
 	/// Arrange a callback to be invoked when the given entity calls `notify` on its respective
@@ -1675,11 +1680,10 @@ impl AppContext for App {
 		&mut self, handle: AnyWindowHandle,
 		update: impl FnOnce(AnyView, &mut Window, &mut App) -> R,
 	) -> Result<R> {
-		let id = handle.window_id();
-		if self.windows[id].handle != Some(handle) {
+		if !self.has_window(handle) {
 			bail!("the app has removed the window");
 		}
-		self.with_presentation(id, |presentation, cx| {
+		self.with_presentation(handle.window_id(), |presentation, cx| {
 			let window = presentation.window_mut();
 			update(window.root(), window, cx)
 		})

@@ -11,8 +11,8 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyWindowHandle, App, Entity, FocusHandle, KeyBinding, SharedString, Window, WindowHandle,
-	WindowOptions, actions, div, px, size,
+	AnyWindowHandle, App, Entity, EventEmitter, FocusHandle, KeyBinding, SharedString, Window,
+	WindowHandle, WindowOptions, actions, div, px, size,
 };
 use gpui_android_wire::Batch;
 
@@ -70,19 +70,23 @@ fn open(
 	app: &mut TestApp, name: Option<&'static str>, pane: &'static str, count: Entity<u32>,
 	log: &Log,
 ) -> WindowHandle<Pane> {
+	app.update(|cx| open_in(cx, name, pane, count, log))
+}
+
+fn open_in(
+	cx: &mut App, name: Option<&'static str>, pane: &'static str, count: Entity<u32>, log: &Log,
+) -> WindowHandle<Pane> {
 	let log = Rc::clone(log);
-	app.update(|cx| {
-		cx.open_window(options(name), |_, cx| {
-			let handle = cx.focus_handle();
-			cx.new(|_| Pane {
-				name: pane,
-				count,
-				handle,
-				log,
-			})
+	cx.open_window(options(name), |_, cx| {
+		let handle = cx.focus_handle();
+		cx.new(|_| Pane {
+			name: pane,
+			count,
+			handle,
+			log,
 		})
-		.expect("no window has that name yet")
 	})
+	.expect("no window has that name yet")
 }
 
 /// An app with a window that has no name and one called `right`, each shown by its host. The batches
@@ -805,4 +809,66 @@ fn the_keys_of_a_removed_window_are_answered() {
 		(waiting, true),
 		(after, false)
 	]);
+}
+
+#[test]
+fn an_action_dispatched_in_a_window_that_the_app_then_removes_reaches_no_window() {
+	let mut windows = Windows::open();
+	let [_, right] = windows.handles();
+	let dispatch_and_remove = |cx: &mut App, handle: WindowHandle<Pane>| {
+		handle
+			.update(cx, |_, window, cx| {
+				window.dispatch_action(Box::new(Save), cx);
+				window.remove_window();
+			})
+			.expect("the window is open");
+	};
+	windows.app.update(|cx| dispatch_and_remove(cx, right));
+	let again = windows.open_right_again();
+	let (count, log) = (windows.right.clone(), Rc::clone(&windows.log));
+	windows.app.update(|cx| {
+		dispatch_and_remove(cx, again);
+		open_in(cx, Some("right"), "third", count, &log);
+	});
+	assert_eq!(windows.log.take(), [""; 0]);
+}
+
+/// Emits a `()` when told to.
+struct Pinger;
+
+impl EventEmitter<()> for Pinger {}
+
+#[test]
+fn what_listens_to_an_entity_in_a_window_that_the_app_removed_is_called_no_more() {
+	let mut windows = Windows::open();
+	let [_, right] = windows.handles();
+	let pinger = windows.app.update(|cx| cx.new(|_| Pinger));
+	let listener = windows.app.update(|cx| cx.new(|_| ()));
+	let (left, log) = (windows.left.clone(), Rc::clone(&windows.log));
+	let registered = windows.app.update(|cx| {
+		right.update(cx, |_, window, cx| {
+			listener.update(cx, |(), cx| {
+				let observed = Rc::clone(&log);
+				cx.observe_in(&left, window, move |(), _, _, _| {
+					observed.borrow_mut().push("observed".to_owned());
+				})
+				.detach();
+				cx.subscribe_in(&pinger, window, move |(), _, (), _, _| {
+					log.borrow_mut().push("pinged".to_owned());
+				})
+				.detach();
+			});
+		})
+	});
+	registered.expect("the window is open");
+	let ping = |app: &mut TestApp| app.update(|cx| pinger.update(cx, |_, cx| cx.emit(())));
+	windows.raise_left();
+	ping(&mut windows.app);
+	assert_eq!(windows.log.take(), ["observed", "pinged"]);
+
+	windows.remove_right(right);
+	windows.open_right_again();
+	windows.raise_left();
+	ping(&mut windows.app);
+	assert_eq!(windows.log.take(), [""; 0]);
 }

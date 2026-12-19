@@ -24,6 +24,8 @@ pub(crate) struct AppWindow {
 	pub(super) slot: WindowSlot,
 	/// The handle of the window as the app last opened it, or `None` while it is closed.
 	pub(super) handle: Option<AnyWindowHandle>,
+	/// How many times the app has opened the window.
+	pub(super) opened: u32,
 	/// Whether an element of the window had focus when the code that had it last returned.
 	has_focus: bool,
 	/// The root of the tree that the host shows of a window that the app removed, until the host is
@@ -128,6 +130,7 @@ impl AppWindow {
 			name,
 			slot: WindowSlot::Closed,
 			handle: None,
+			opened: 0,
 			has_focus: false,
 			removed_root: None,
 			active: false,

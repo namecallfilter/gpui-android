@@ -68,7 +68,7 @@ pub(crate) type AppearanceObserver = Box<dyn FnMut(&mut Window, &mut App) -> boo
 	          that the engine has yet to act on"
 )]
 pub struct Window {
-	id: WindowId,
+	handle: AnyWindowHandle,
 	root: Option<AnyView>,
 	focus: WindowFocus,
 	environment: Environment,
@@ -177,7 +177,7 @@ pub struct ContentMask<P: Clone + Debug + Default + PartialEq> {
 impl Debug for Window {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
 		f.debug_struct("Window")
-			.field("id", &self.id)
+			.field("handle", &self.handle)
 			.field("root", &self.root)
 			.field("focus", &self.focus)
 			.field("environment", &self.environment)
@@ -197,10 +197,10 @@ impl Debug for Window {
 }
 
 impl Window {
-	/// A window that has input focus if `active`, in `environment`.
-	pub(crate) fn new(id: WindowId, active: bool, environment: Environment) -> Self {
+	/// The window that `handle` is of, which has input focus if `active`, in `environment`.
+	pub(crate) fn new(handle: AnyWindowHandle, active: bool, environment: Environment) -> Self {
 		Self {
-			id,
+			handle,
 			root: None,
 			focus: WindowFocus::new(active),
 			environment,
@@ -223,7 +223,13 @@ impl Window {
 	}
 
 	pub(crate) fn id(&self) -> WindowId {
-		self.id
+		self.handle.window_id()
+	}
+
+	/// The handle of this window.
+	#[must_use]
+	pub fn window_handle(&self) -> AnyWindowHandle {
+		self.handle
 	}
 
 	pub(crate) fn set_root(&mut self, root: AnyView) {
@@ -480,11 +486,16 @@ impl Window {
 	/// Dispatch the given action on the currently focused element.
 	///
 	/// It is dispatched once the code that runs now has returned, on the element that has focus now, as
-	/// [`InteractiveElement::on_action`](crate::InteractiveElement::on_action) says.
+	/// [`InteractiveElement::on_action`](crate::InteractiveElement::on_action) says, unless the app
+	/// has removed the window by then.
 	pub fn dispatch_action(&mut self, action: Box<dyn Action>, cx: &mut App) {
-		let window = self.id;
+		let window = self.handle;
 		let focus = self.focus.target().cloned();
-		cx.defer(move |cx| cx.run_action(window, &*action, focus.as_ref()));
+		cx.defer(move |cx| {
+			if cx.has_window(window) {
+				cx.run_action(window.window_id(), &*action, focus.as_ref());
+			}
+		});
 	}
 
 	/// Returns whether this window is focused by the operating system (receiving key events).
@@ -604,7 +615,7 @@ impl Window {
 		let appearance_changed = environment.appearance != self.environment.appearance;
 		let locales_changed = environment.locales != self.environment.locales;
 		self.environment = environment;
-		cx.windows[self.id].refresh();
+		cx.windows[self.id()].refresh();
 		if appearance_changed {
 			let observers = self.appearance_observers.clone();
 			observers.retain((), |observer| observer(self, cx));
@@ -1057,7 +1068,7 @@ impl Presentation {
 		&mut self, cx: &mut App, header: Header, base: Base, flush_deletes: FlushDeletes,
 	) -> Option<Rendered> {
 		let Self { window, tree, .. } = self;
-		let state = &mut cx.windows[window.id];
+		let state = &mut cx.windows[window.id()];
 		for view in tree.views_to_render() {
 			state
 				.notified
@@ -1166,7 +1177,7 @@ fn render_tree(
 ) -> Option<EventTargets> {
 	if render_state.is_invalidated() {
 		let _section = TraceSection::begin(c"gpui:render");
-		cx.windows[window.id].render_state = RenderState::Rendering;
+		cx.windows[window.id()].render_state = RenderState::Rendering;
 		cx.renders.clear();
 		// The handle is the element's own, as a view's is that a render puts in its tree.
 		let shown = tree.update(window.root(), window, cx, writer, focus_changed, base);
@@ -1174,14 +1185,14 @@ fn render_tree(
 			.focus
 			.rendered(tree.event_targets().focusables(), tree.tab_order());
 		cx.keys
-			.rendered(window.id, tree.event_targets().listen_to_keys());
-		let state = &mut cx.windows[window.id];
+			.rendered(window.id(), tree.event_targets().listen_to_keys());
+		let state = &mut cx.windows[window.id()];
 		state.notified.clear();
 		state.render_state = RenderState::UpToDate;
 		Some(shown)
 	} else if tree.has_dirty_lists() {
 		let _section = TraceSection::begin(c"gpui:render");
-		cx.windows[window.id].render_state = RenderState::Rendering;
+		cx.windows[window.id()].render_state = RenderState::Rendering;
 		cx.renders.clear();
 		let delta = tree.update_lists(window, cx, writer);
 		if delta.focus_changed {
@@ -1191,9 +1202,9 @@ fn render_tree(
 		}
 		if delta.keys_changed {
 			cx.keys
-				.rendered(window.id, tree.event_targets().listen_to_keys());
+				.rendered(window.id(), tree.event_targets().listen_to_keys());
 		}
-		let state = &mut cx.windows[window.id];
+		let state = &mut cx.windows[window.id()];
 		state.notified.clear();
 		state.render_state = RenderState::UpToDate;
 		delta.shown

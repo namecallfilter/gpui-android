@@ -5,7 +5,7 @@ use std::fmt::{self, Debug, Formatter};
 use std::hash::{Hash, Hasher};
 use std::marker::PhantomData;
 
-use crate::{AnyView, App, AppContext, Context, EntityId, Result, Window, WindowId};
+use crate::{AnyView, App, AppContext, Context, Result, Window, WindowId};
 
 /// A handle to a window with a specific root view type.
 /// Note that this does not keep the window alive on its own.
@@ -96,17 +96,19 @@ impl<V> From<WindowHandle<V>> for AnyWindowHandle {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AnyWindowHandle {
 	id: WindowId,
-	root: EntityId,
+	/// How many times the app had opened the window `id`, this time included.
+	opened: u32,
 	state_type: TypeId,
 }
 
 impl AnyWindowHandle {
-	/// The handle of the window `id` that the app opened with `root` as its root view.
-	pub(crate) fn new(id: WindowId, root: &AnyView) -> Self {
+	/// The handle of the window `id` as the app opened it for the `opened`th time, with a root
+	/// view of the type `state_type`.
+	pub(crate) fn new(id: WindowId, opened: u32, state_type: TypeId) -> Self {
 		Self {
 			id,
-			root: root.entity_id(),
-			state_type: root.entity_type(),
+			opened,
+			state_type,
 		}
 	}
 
