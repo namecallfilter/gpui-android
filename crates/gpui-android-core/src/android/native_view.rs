@@ -2,6 +2,7 @@ use serde::Serialize;
 
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
+use crate::node_props::NativeViewProps;
 use crate::{
 	AnyElement, Element, InteractiveElement, Interactivity, SharedString, StyleRefinement, Styled,
 };
@@ -17,8 +18,7 @@ use crate::{
 #[derive(Debug)]
 pub struct NativeView {
 	interactivity: Interactivity,
-	name: SharedString,
-	arguments: SharedString,
+	view: NativeViewProps,
 }
 
 impl NativeView {
@@ -52,9 +52,40 @@ impl NativeView {
 		assert!(
 			value.is_object(),
 			"the arguments of native view {:?} are a JSON object, not {value}",
-			self.name
+			self.view.name
 		);
-		self.arguments = value.to_string().into();
+		self.view.arguments = value.to_string().into();
+		self
+	}
+
+	/// Has the host know the element's view by `key`, which no other native view in the window has
+	/// at the same time. When the element moves to another place in the window, under another
+	/// parent or among other siblings, where GPUI makes it again, the host gives the new element
+	/// the view of the old one of the same name rather than having the factory make another.
+	///
+	/// Android detaches the view from the window as it moves and attaches it again, so what the
+	/// view plays or shows goes on only if it outlasts that. A `ComposeView`, for one, disposes
+	/// its composition as it is detached unless it is given a `ViewCompositionStrategy` such as
+	/// `DisposeOnViewTreeLifecycleDestroyed`.
+	///
+	/// # Examples
+	///
+	/// ```
+	/// use gpui::android::native_view;
+	/// use gpui::div;
+	/// use gpui::prelude::*;
+	///
+	/// let full_screen = false;
+	/// let player = native_view("player").key("trailer");
+	/// let screen = if full_screen {
+	/// 	div().size_full().child(player)
+	/// } else {
+	/// 	div().child("Trailer").child(div().p_4().child(player))
+	/// };
+	/// ```
+	#[must_use]
+	pub fn key(mut self, key: impl Into<SharedString>) -> Self {
+		self.view.key = key.into();
 		self
 	}
 }
@@ -80,8 +111,10 @@ impl NativeView {
 pub fn native_view(name: impl Into<SharedString>) -> NativeView {
 	NativeView {
 		interactivity: Interactivity::default(),
-		name: name.into(),
-		arguments: SharedString::default(),
+		view: NativeViewProps {
+			name: name.into(),
+			..NativeViewProps::default()
+		},
 	}
 }
 
@@ -103,8 +136,7 @@ impl Element for NativeView {
 	fn into_any(self) -> AnyElement {
 		AnyElement(ElementKind::Node(NodeElement::NativeView {
 			interactivity: self.interactivity,
-			name: self.name,
-			arguments: self.arguments,
+			view: self.view,
 		}))
 	}
 }

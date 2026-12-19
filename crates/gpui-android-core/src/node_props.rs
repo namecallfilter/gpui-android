@@ -325,11 +325,13 @@ struct ImageProps {
 
 /// The props of a native view node, which are empty on a node of another kind.
 #[derive(Debug, Clone, Default, PartialEq)]
-struct NativeViewProps {
+pub(crate) struct NativeViewProps {
 	/// The name of the factory that makes the node's view.
-	name: SharedString,
+	pub(crate) name: SharedString,
 	/// The JSON object that the host gives the factory, which is empty for one with no members.
-	arguments: SharedString,
+	pub(crate) arguments: SharedString,
+	/// What the host knows the node's view by as it moves to another node, which is empty for none.
+	pub(crate) key: SharedString,
 }
 
 /// How an element is pressed: the style it has while it is, the color of the ripple drawn over it
@@ -1008,11 +1010,15 @@ impl NodeProps {
 		self
 	}
 
-	/// These props for a native view node whose view the factory registered as `name` makes, given
-	/// the JSON object `arguments`.
-	pub(crate) fn with_native_view(mut self, name: SharedString, arguments: SharedString) -> Self {
-		self.native_view = NativeViewProps { name, arguments };
+	/// These props for a native view node of `native_view`.
+	pub(crate) fn with_native_view(mut self, native_view: NativeViewProps) -> Self {
+		self.native_view = native_view;
 		self
+	}
+
+	/// The key of the node's native view, which is empty for none.
+	pub(crate) fn native_view_key(&self) -> &str {
+		&self.native_view.key
 	}
 
 	/// These props for a node that a developer knows as `name`.
@@ -1394,6 +1400,7 @@ impl NodeProps {
 			}
 			PropId::ListStickyHeaders => Prop::ListStickyHeaders(sticky_headers.as_records()),
 			PropId::ListFullSpanRows => Prop::ListFullSpanRows(full_span_rows.as_records()),
+			PropId::NativeViewKey => Prop::NativeViewKey(&native_view.key),
 			PropId::ListPaged => Prop::ListPaged(list.paged),
 			PropId::ListAnimated => Prop::ListAnimated(list.animated),
 			PropId::ListReorderable => Prop::ListReorderable(list.reorderable),

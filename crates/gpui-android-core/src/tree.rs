@@ -1125,11 +1125,9 @@ impl Commit<'_> {
 			}
 			NodeElement::NativeView {
 				interactivity,
-				name,
-				arguments,
+				view,
 			} => {
-				let shown =
-					|props: NodeProps, _: &InheritedText| props.with_native_view(name, arguments);
+				let shown = |props: NodeProps, _: &InheritedText| props.with_native_view(view);
 				self.interactive(existing, kind, interactivity, shown, text, around)
 			}
 			NodeElement::Overlay(element) => {
@@ -1959,10 +1957,13 @@ impl Node {
 		}
 	}
 
-	/// Whether this node is of the element's kind and the two have the same id, or neither has
-	/// one.
+	/// Whether this node is of the element's kind and native view key, and the two have the same
+	/// id, or neither has one. A native view of another key is given a new node, so that the host
+	/// can hand this node's view to the element of this node's key.
 	fn fits(&self, element: &NodeElement) -> bool {
-		self.kind == element.kind() && self.element_id.as_ref() == element.id()
+		self.kind == element.kind()
+			&& self.element_id.as_ref() == element.id()
+			&& self.props.native_view_key() == element.native_view_key()
 	}
 }
 

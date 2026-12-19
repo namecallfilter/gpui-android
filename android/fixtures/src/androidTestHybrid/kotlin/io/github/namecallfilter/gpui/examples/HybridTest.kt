@@ -49,9 +49,29 @@ class HybridTest {
 	}
 
 	@Test
+	fun theComposeViewKeepsItsViewAsTheAppMovesItIntoAnotherParentAndBack() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario) { texts -> texts.map(Text::text) == listOf(ABOVE, BELOW, MOVE) }
+			val compose = onActivity(scenario) { find(content(it), ComposeView::class.java)!! }
+			var slot = onActivity(scenario) { compose.parent }
+			fun move(where: String) {
+				onActivity(scenario) { click(it, MOVE) }
+				await("the Compose view to move $where") {
+					onActivity(scenario) { compose.parent !== slot && compose.isAttachedToWindow }
+				}
+				slot = onActivity(scenario) { compose.parent }
+				assertSame("the Compose view is not made anew", compose, onActivity(scenario) { find(content(it), ComposeView::class.java) })
+			}
+			move("into the box under the texts")
+			move("back between the texts")
+			await("the Compose view to be laid out between the texts again") { laidOut(scenario).spaced }
+		}
+	}
+
+	@Test
 	fun aSecondViewInTheActivityTakesTheAppAndGivesItBackAsItLeavesWithoutBeingKept() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			texts(scenario) { texts -> texts.map(Text::text) == listOf(ABOVE, BELOW) }
+			texts(scenario) { texts -> texts.map(Text::text) == listOf(ABOVE, BELOW, MOVE) }
 			var second = WeakReference<GpuiView>(null)
 			scenario.onActivity { activity ->
 				val view = GpuiView(activity)
@@ -64,7 +84,7 @@ class HybridTest {
 
 			scenario.onActivity { content(it).removeViewAt(1) }
 			await("the first view to take the app back") { onActivity(scenario) { views(it).single().let(::shows) } }
-			texts(scenario) { texts -> texts.map(Text::text) == listOf(ABOVE, BELOW) }
+			texts(scenario) { texts -> texts.map(Text::text) == listOf(ABOVE, BELOW, MOVE) }
 			await("the second view to be let go of") {
 				Runtime.getRuntime().gc()
 				System.runFinalization()
@@ -76,7 +96,7 @@ class HybridTest {
 	@Test
 	fun viewsOfTwoMoreWindowsWorkBesideTheFirstAndEachLeavesWithoutTheOthers() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			texts(scenario) { texts -> texts.map(Text::text) == listOf(ABOVE, BELOW) }
+			texts(scenario) { texts -> texts.map(Text::text) == listOf(ABOVE, BELOW, MOVE) }
 			val (row, panes) = onActivity(scenario) { activity ->
 				val row = LinearLayout(activity)
 				activity.addContentView(row, FrameLayout.LayoutParams(MATCH_PARENT, content(activity).height / 3, Gravity.BOTTOM))
@@ -143,6 +163,7 @@ class HybridTest {
 		const val ABOVE = "Above the Compose view"
 		const val BELOW = "Below the Compose view"
 		const val GAP = 16
+		const val MOVE = "Move the Compose view"
 		val PANE = Regex("(left|right): (\\d+) taps")
 	}
 }

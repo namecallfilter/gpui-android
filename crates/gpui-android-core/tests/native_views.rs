@@ -192,3 +192,59 @@ fn a_native_view_in_a_row_that_the_host_lets_go_of_is_made_again_when_it_is_aske
 		"ListRows { node: NodeId(0), start: 0, rows: [NodeId(1)] }",
 	]]);
 }
+
+/// The `player` view that the host knows by `trailer`.
+fn trailer() -> AnyElement {
+	native_view("player").key("trailer").into_any_element()
+}
+
+#[test]
+fn a_keyed_native_view_moved_into_another_parent_is_a_new_node_with_its_key() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || {
+		div()
+			.child(div().child(trailer()))
+			.child(div())
+			.into_any_element()
+	});
+	app.take_batches();
+
+	support::show(&mut app, &screen, || {
+		div()
+			.child(div())
+			.child(div().child(trailer()))
+			.into_any_element()
+	});
+	assert_eq!(batches(&mut app), [[
+		"SetChildren { node: NodeId(1), children: [] }",
+		"Create { node: NodeId(4), kind: NativeView }",
+		"SetProps { node: NodeId(4), props: [Set(NativeViewName(\"player\")), \
+		 Set(NativeViewKey(\"trailer\"))] }",
+		"SetChildren { node: NodeId(3), children: [NodeId(4)] }",
+		"Delete { node: NodeId(2) }",
+	]]);
+}
+
+#[test]
+fn a_native_view_of_another_key_put_before_a_keyed_one_is_not_given_its_node() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || div().child(trailer()).into_any_element());
+	app.take_batches();
+
+	support::show(&mut app, &screen, || {
+		div()
+			.child(native_view("player").key("ad"))
+			.child(trailer())
+			.into_any_element()
+	});
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(2), kind: NativeView }",
+		"SetProps { node: NodeId(2), props: [Set(NativeViewName(\"player\")), \
+		 Set(NativeViewKey(\"ad\"))] }",
+		"Create { node: NodeId(3), kind: NativeView }",
+		"SetProps { node: NodeId(3), props: [Set(NativeViewName(\"player\")), \
+		 Set(NativeViewKey(\"trailer\"))] }",
+		"SetChildren { node: NodeId(0), children: [NodeId(2), NodeId(3)] }",
+		"Delete { node: NodeId(1) }",
+	]]);
+}

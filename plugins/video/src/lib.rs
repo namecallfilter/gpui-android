@@ -337,7 +337,8 @@ impl Player {
 
 	/// An element that shows the player's video, in a Media3 `PlayerView` with no controls. The
 	/// views of several elements can show one player: the last to be attached to a window shows
-	/// its video.
+	/// its video. An element given a [`key`](NativeView::key) keeps its `PlayerView` as it moves to
+	/// another place in the window.
 	#[must_use]
 	pub fn view(self) -> NativeView {
 		native_view(NATIVE_VIEW).arguments(&Arguments { player: self.id })

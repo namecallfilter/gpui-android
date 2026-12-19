@@ -221,6 +221,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::ScrollbarColor(_)
 		| Prop::ClickLabel(_)
 		| Prop::LongPressLabel(_)
+		| Prop::NativeViewKey(_)
 		| Prop::ReportsLayout(_)
 		| Prop::ReportsLayoutInWindow(_)
 		| Prop::TrackedFrame(_)

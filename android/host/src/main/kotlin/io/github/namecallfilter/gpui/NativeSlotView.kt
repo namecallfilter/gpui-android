@@ -23,6 +23,7 @@ internal class NativeSlotView(context: Context, override val node: Int, private 
 	private val insets = Rect()
 	var name = ""
 	var arguments = ""
+	var key = ""
 	private var factory: NativeViewFactory<View>? = null
 	private var made = ""
 	private var given: String? = null
@@ -43,12 +44,25 @@ internal class NativeSlotView(context: Context, override val node: Int, private 
 			given = null
 			@Suppress("UNCHECKED_CAST")
 			factory = if (name.isEmpty()) null else GpuiView.nativeViewFactory(name) as NativeViewFactory<View>
-			factory?.let { addView(it.create(context)) }
+			factory?.let { factory ->
+				val keeper = host.keptNativeView(key)?.takeIf { it !== this && it.made == name }
+				given = keeper?.given
+				addView(keeper?.giveUp() ?: factory.create(context))
+			}
 		}
+		if (key.isNotEmpty() && made.isNotEmpty()) host.keepNativeView(this)
 		val factory = factory ?: return
 		if (arguments == given) return
 		given = arguments
 		factory.update(getChildAt(0), JSONObject(arguments.ifEmpty { "{}" }))
+	}
+
+	private fun giveUp(): View {
+		val view = getChildAt(0)
+		removeViewAt(0)
+		made = ""
+		given = null
+		return view
 	}
 
 	fun measure(widthMode: Int, width: Float, heightMode: Int, height: Float): Long {
