@@ -1,11 +1,8 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Rect
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewGroup.LayoutParams.MATCH_PARENT
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.compose.ui.platform.ComposeView
 import androidx.test.core.app.ActivityScenario
@@ -94,18 +91,14 @@ class HybridTest {
 	}
 
 	@Test
-	fun viewsOfTwoMoreWindowsWorkBesideTheFirstAndEachLeavesWithoutTheOthers() {
-		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			texts(scenario) { texts -> texts.map(Text::text) == listOf(ABOVE, BELOW, MOVE) }
+	fun viewsOfTwoMoreWindowsInALayoutWorkBesideTheFirstAndEachLeavesWithoutTheOthers() {
+		ActivityScenario.launch(PanesActivity::class.java).use { scenario ->
 			val (row, panes) = onActivity(scenario) { activity ->
-				val row = LinearLayout(activity)
-				activity.addContentView(row, FrameLayout.LayoutParams(MATCH_PARENT, content(activity).height / 3, Gravity.BOTTOM))
-				row to mapOf("left" to 1f, "right" to 2f).mapValues { (name, share) ->
-					GpuiView(activity, name).also { row.addView(it, LinearLayout.LayoutParams(0, MATCH_PARENT, share)) }
-				}
+				val row = activity.findViewById<LinearLayout>(R.id.panes)
+				row to (0 until row.childCount).map { row.getChildAt(it) as GpuiView }.associateBy { it.windowName!! }
 			}
 			// The app outlives the activities of earlier tests, and has counted their taps.
-			val taps = HashMap(taps(texts(scenario) { taps(it).keys == panes.keys }))
+			val taps = HashMap(taps(texts(scenario) { texts -> texts.any { it.text == MOVE } && taps(texts).keys == panes.keys }))
 			scenario.onActivity {
 				for ((name, pane) in panes) assertEquals("the width of $name", pane.width, pane.getChildAt(0).width)
 				assertTrue("the panes have widths of their own", panes.getValue("left").width < panes.getValue("right").width)
@@ -137,7 +130,7 @@ class HybridTest {
 
 	private data class LaidOut(val compose: Rect, val below: Rect, val spaced: Boolean)
 
-	private fun laidOut(scenario: ActivityScenario<GpuiActivity>): LaidOut {
+	private fun <A : GpuiActivity> laidOut(scenario: ActivityScenario<A>): LaidOut {
 		val below = texts(scenario) { texts -> texts.any { it.text == BELOW } }.single { it.text == BELOW }.bounds
 		val compose = onActivity(scenario) { activity ->
 			Rect().also { find(content(activity), ComposeView::class.java)!!.getGlobalVisibleRect(it) }

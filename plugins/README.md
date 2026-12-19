@@ -65,7 +65,9 @@ The library's manifest names the class in a meta-data entry of its `application`
 Android's manifest merger puts the entry in the app's manifest. `GpuiView.load`, which `GpuiActivity` and
 `GpuiHost.callApp` call before the app starts, makes each plugin that the manifest names with its constructor that takes
 no arguments, and calls its `register` once a process, on the main thread. The host's consumer rules keep the classes
-that implement `GpuiPlugin` from R8.
+that implement `GpuiPlugin` from R8. A plugin that takes dependencies, such as those that Hilt or Koin inject, is made by
+the app, which gives it to `GpuiHost.registerPlugin` in `Application.onCreate`; `GpuiView.load` then registers it in
+place of making one of its class.
 
 The host makes a native view's view again for each new Activity, and for a row of a list that comes back after the list
 let go of it, so what has to outlive a view, such as a player or a map's camera, the library keeps outside of it. An

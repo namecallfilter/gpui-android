@@ -295,6 +295,27 @@ class HostRequestsTest {
 		answers()
 	}
 
+	@Test
+	fun theAppsOwnMethodOfAHostNameTakesThePlaceOfTheHostsWhicheverRegistersFirst() {
+		GpuiHost.registerMethod("gpui.share") { "the app's" }
+		SystemIntents.register()
+		requests.call(1, "gpui.share", "null")
+		assertEquals(listOf("1 replies \"the app's\""), answers())
+	}
+
+	@Test
+	fun anActivityControlAppliesToTheActivityShowingTheAppAndAgainToEachShownAfter() {
+		val applied = ArrayList<Pair<Activity, Int>>()
+		GpuiHost.registerActivityControl("level") { activity, arguments -> applied += activity to arguments.getInt("level") }
+		requests.call(1, "level", """{"level":1}""")
+		assertEquals("a call with no Activity succeeds", listOf("1 replies null"), answers())
+		val first = show()
+		requests.call(2, "level", """{"level":2}""")
+		assertEquals(listOf("2 replies null"), answers())
+		val second = show()
+		assertEquals(listOf(first to 1, first to 2, second to 2), applied)
+	}
+
 	private fun intent(action: String, data: String?, flags: Int = 0) = object : Intent() {
 		override fun getAction() = action
 

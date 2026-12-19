@@ -25,6 +25,7 @@ import android.os.LocaleList
 import android.os.Looper
 import android.os.SystemClock
 import android.os.Trace
+import android.util.AttributeSet
 import android.util.SparseArray
 import android.util.SparseBooleanArray
 import android.util.SparseIntArray
@@ -66,6 +67,14 @@ import org.json.JSONObject
  *
  * Shows the window that the app opened with the name [windowName], or with no name if that is `null`.
  * Several views can show the app at once, each another of its windows, in one Activity or in several.
+ * A layout gives the name with the `gpuiWindowName` attribute:
+ *
+ * ```xml
+ * <io.github.namecallfilter.gpui.GpuiView
+ *     android:layout_width="match_parent"
+ *     android:layout_height="match_parent"
+ *     app:gpuiWindowName="settings" />
+ * ```
  *
  * Only one [GpuiView] hosts a window at a time across the process. A view takes ownership of its
  * window on its first layout (detaching the window's previous host) and hands it back to the most
@@ -79,7 +88,19 @@ import org.json.JSONObject
  * batch (or for up to 1 second) so the Android starting window remains visible instead of flashing
  * an empty frame.
  */
-class GpuiView @JvmOverloads constructor(context: Context, val windowName: String? = null) : ViewGroup(context) {
+class GpuiView private constructor(
+	context: Context,
+	attrs: AttributeSet?,
+	defStyleAttr: Int,
+	val windowName: String?,
+) : ViewGroup(context, attrs, defStyleAttr) {
+	@JvmOverloads
+	constructor(context: Context, windowName: String? = null) : this(context, null, 0, windowName)
+
+	@JvmOverloads
+	constructor(context: Context, attrs: AttributeSet?, defStyleAttr: Int = 0) :
+		this(context, attrs, defStyleAttr, windowNameIn(context, attrs, defStyleAttr))
+
 	private var attachment: Int? = null
 
 	// Outlives `attachment` in detach(), which still reports how gestures and animations ended.
@@ -384,7 +405,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 	internal val keys = Keys(this)
 
-	private val takeBack = takeBackFor(this)
+	private val backCallback = BackCallback(this)
 
 	private val resumed: Boolean get() = activity()?.let(GpuiHost::resumed) ?: false
 
@@ -1080,7 +1101,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		environmentDirty = true
 		frameWaits = false
 		root = null
-		takeBack?.invoke(false)
+		backCallback.release()
 	}
 
 	private fun submit(slot: Int, batch: ByteBuffer, len: Int) {
@@ -1440,7 +1461,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	}
 
 	internal fun backHandlersChanged() {
-		takeBack?.invoke(backNode() != null)
+		backCallback.update(backNode() != null)
 		backStart?.let { if (!handlesBack(it)) backStart = null }
 		backGesture?.let { if (!handlesBack(it.node)) drivenValues.cancelBack(it.value) }
 		val settle = backSettle ?: return
@@ -1823,9 +1844,11 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	 * Dispatches a back press to the active Rust back handler if one is visible, returning `true` if
 	 * handled.
 	 *
-	 * Call from `Activity.onBackPressed()` on Android 12 and lower (falling through to `super` only
-	 * when this returns `false`). On Android 13+, this view registers its own `OnBackInvokedCallback`
-	 * when `android:enableOnBackInvokedCallback="true"` is set in the manifest.
+	 * In a `ComponentActivity`, this view adds its own `OnBackPressedCallback` to the Activity's
+	 * `OnBackPressedDispatcher`, which orders it among the app's other callbacks. In another Activity,
+	 * call this from `Activity.onBackPressed()` on Android 12 and lower (falling through to `super`
+	 * only when this returns `false`); on Android 13+, this view registers its own
+	 * `OnBackInvokedCallback` when `android:enableOnBackInvokedCallback="true"` is set in the manifest.
 	 */
 	fun onBackPressed(): Boolean = back(gesture = false)
 
@@ -5138,7 +5161,8 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		 *
 		 * The Rust app starts on the first view creation/attachment or [GpuiHost.callApp] call. [GpuiActivity]
 		 * invokes this automatically; custom Activities hosting a [GpuiView] must call it before showing
-		 * the view.
+		 * the view, in `onCreate` for the app to get back its saved state when the view is made later, as
+		 * in a Fragment.
 		 */
 		fun load(context: Context) {
 			val application = context.packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
@@ -5150,7 +5174,17 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			checkWireVersion("lib$name.so", Bridge.nativeWireVersion())
 			Plugins.register(context, metaData)
 			WasmModules.start(context, metaData)
+			GpuiHost.start(context)
 			loaded = true
+		}
+
+		private fun windowNameIn(context: Context, attrs: AttributeSet?, defStyleAttr: Int): String? {
+			val values = context.obtainStyledAttributes(attrs, R.styleable.GpuiView, defStyleAttr, 0)
+			return try {
+				values.getString(R.styleable.GpuiView_gpuiWindowName)
+			} finally {
+				values.recycle()
+			}
 		}
 
 		internal fun attachAllAgain(between: () -> Unit) {

@@ -16,10 +16,10 @@ internal class Notifications(private val context: Context) {
 	private val manager = context.getSystemService(NotificationManager::class.java)
 
 	fun registerMethods() {
-		GpuiHost.registerMethod("gpui.create_notification_channel") { createChannel(it) }
-		GpuiHost.registerMethod("gpui.delete_notification_channel") { manager.deleteNotificationChannel(it.getString("id")) }
-		GpuiHost.registerMethod("gpui.post_notification") { post(it) }
-		GpuiHost.registerMethod("gpui.cancel_notification") { manager.cancel(it.getInt("id")) }
+		GpuiHost.registerBuiltInMethod("gpui.create_notification_channel") { createChannel(it) }
+		GpuiHost.registerBuiltInMethod("gpui.delete_notification_channel") { manager.deleteNotificationChannel(it.getString("id")) }
+		GpuiHost.registerBuiltInMethod("gpui.post_notification") { post(it) }
+		GpuiHost.registerBuiltInMethod("gpui.cancel_notification") { manager.cancel(it.getInt("id")) }
 	}
 
 	private fun createChannel(arguments: JSONObject) {

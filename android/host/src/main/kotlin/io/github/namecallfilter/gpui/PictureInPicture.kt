@@ -17,7 +17,7 @@ internal object PictureInPicture {
 	private var onLeave: PictureInPictureParams? = null
 
 	fun registerMethods() {
-		GpuiHost.registerMethod("gpui.enter_picture_in_picture") { arguments ->
+		GpuiHost.registerBuiltInMethod("gpui.enter_picture_in_picture") { arguments ->
 			val picture = arguments.getJSONObject("picture")
 			GpuiHost.withActivity { it.enterPictureInPictureMode(params(it, picture).build()) }
 		}
@@ -30,7 +30,7 @@ internal object PictureInPicture {
 				onLeave = picture?.let { params.build() }
 			}
 		}
-		GpuiHost.registerStream("gpui.picture_in_picture_changes") { shown }
+		GpuiHost.registerBuiltInStream("gpui.picture_in_picture_changes") { shown }
 	}
 
 	fun onUserLeaveHint(activity: Activity) {

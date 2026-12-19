@@ -35,7 +35,7 @@ internal object MediaSessions {
 	}
 
 	fun registerMethods(context: Context) {
-		GpuiHost.registerMethod("gpui.set_media_session") { arguments ->
+		GpuiHost.registerBuiltInMethod("gpui.set_media_session") { arguments ->
 			val played = arguments.optJSONObject("session")
 			if (played == null) {
 				stop()
@@ -45,7 +45,7 @@ internal object MediaSessions {
 				artwork?.loading?.job?.join()
 			}
 		}
-		GpuiHost.registerStream("gpui.media_actions") { actions }
+		GpuiHost.registerBuiltInStream("gpui.media_actions") { actions }
 	}
 
 	private fun show(context: Context, played: JSONObject, artworkUri: String?) {

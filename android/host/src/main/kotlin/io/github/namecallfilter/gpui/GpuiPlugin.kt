@@ -14,7 +14,8 @@ import android.os.Bundle
  * ```
  *
  * [GpuiView.load] instantiates each declared plugin via its no-arg constructor and calls [register]
- * once per process on the main thread.
+ * once per process on the main thread. An app gives [GpuiHost.registerPlugin] an instance of a
+ * plugin that takes dependencies, which [GpuiView.load] then registers in place of its own.
  */
 interface GpuiPlugin {
 	/** Registers the plugin's native views, methods, and streams using the application [context]. */
@@ -22,16 +23,26 @@ interface GpuiPlugin {
 }
 
 internal object Plugins {
-	private var registered = false
+	private val given = ArrayList<GpuiPlugin>()
+	private var context: Context? = null
+
+	fun add(plugin: GpuiPlugin) {
+		val context = context
+		if (context != null) plugin.register(context) else given += plugin
+	}
 
 	fun register(context: Context, metaData: Bundle) {
-		if (registered) return
-		registered = true
+		if (this.context != null) return
+		val app = context.applicationContext
+		this.context = app
 		for (key in metaData.keySet()) {
 			// Meta-data values may be numbers or booleans, for which getString logs a warning.
 			@Suppress("DEPRECATION")
 			if (metaData.get(key) != GpuiPlugin::class.java.name) continue
-			(Class.forName(key).getDeclaredConstructor().newInstance() as GpuiPlugin).register(context.applicationContext)
+			val type = Class.forName(key)
+			if (given.none(type::isInstance)) (type.getDeclaredConstructor().newInstance() as GpuiPlugin).register(app)
 		}
+		given.forEach { it.register(app) }
+		given.clear()
 	}
 }

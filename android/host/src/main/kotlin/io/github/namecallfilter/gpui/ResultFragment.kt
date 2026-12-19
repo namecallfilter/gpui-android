@@ -5,7 +5,11 @@ import android.app.Fragment
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.result.ActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContract
+import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
+import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
+import androidx.core.content.IntentCompat
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 
@@ -14,13 +18,31 @@ import kotlinx.coroutines.CompletableDeferred
 internal class ResultFragment : Fragment() {
 	override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) = complete(ActivityResult(resultCode, data))
 
-	// Interrupted permission dialogs deliver empty arrays, so callers re-check grant status themselves.
-	override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) =
-		complete(ActivityResult(Activity.RESULT_OK, null))
+	// Answers as ComponentActivity does; interrupted permission dialogs deliver empty arrays.
+	override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+		val data = Intent()
+			.putExtra(RequestMultiplePermissions.EXTRA_PERMISSIONS, permissions)
+			.putExtra(RequestMultiplePermissions.EXTRA_PERMISSION_GRANT_RESULTS, grantResults)
+		complete(ActivityResult(Activity.RESULT_OK, data))
+	}
 
 	override fun onDestroy() {
 		super.onDestroy()
 		if (activity.isFinishing) takeWaiting()?.completeExceptionally(NoActivityException())
+	}
+
+	// ComponentActivity's ActivityResultRegistry starts these two actions other than as an Activity, and so does this.
+	private fun start(intent: Intent) {
+		when (intent.action) {
+			RequestMultiplePermissions.ACTION_REQUEST_PERMISSIONS ->
+				requestPermissions(intent.getStringArrayExtra(RequestMultiplePermissions.EXTRA_PERMISSIONS)!!, 0)
+			StartIntentSenderForResult.ACTION_INTENT_SENDER_REQUEST -> {
+				val extra = StartIntentSenderForResult.EXTRA_INTENT_SENDER_REQUEST
+				val request = IntentCompat.getParcelableExtra(intent, extra, IntentSenderRequest::class.java)!!
+				startIntentSenderForResult(request.intentSender, 0, request.fillInIntent, request.flagsMask, request.flagsValues, 0, null)
+			}
+			else -> startActivityForResult(intent, 0)
+		}
 	}
 
 	private fun complete(result: ActivityResult) {
@@ -41,15 +63,7 @@ internal class ResultFragment : Fragment() {
 		private val waiting = HashMap<String, CompletableDeferred<ActivityResult>>()
 
 		suspend fun <I, O> await(contract: ActivityResultContract<I, O>, input: I): O {
-			val result = await { startActivityForResult(contract.createIntent(activity, input), 0) }
-			return contract.parseResult(result.resultCode, result.data)
-		}
-
-		suspend fun awaitPermissions(permissions: List<String>) {
-			await { requestPermissions(permissions.toTypedArray(), 0) }
-		}
-
-		private suspend fun await(start: ResultFragment.() -> Unit): ActivityResult {
+			GpuiHost.withActivity { contract.getSynchronousResult(it, input) }?.let { return it.value }
 			val request = UUID.randomUUID().toString()
 			val result = CompletableDeferred<ActivityResult>()
 			waiting[request] = result
@@ -59,13 +73,14 @@ internal class ResultFragment : Fragment() {
 					fragment.arguments = Bundle().apply { putString(REQUEST, request) }
 					activity.fragmentManager.beginTransaction().add(fragment, null).commitNowAllowingStateLoss()
 					try {
-						fragment.start()
+						fragment.start(contract.createIntent(activity, input))
 					} catch (e: Exception) {
 						fragment.remove()
 						throw e
 					}
 				}
-				return result.await()
+				val answer = result.await()
+				return contract.parseResult(answer.resultCode, answer.data)
 			} finally {
 				waiting.remove(request)
 			}
