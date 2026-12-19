@@ -1,9 +1,11 @@
 use std::collections::HashMap;
 use std::fmt::{self, Write};
+use std::ops::Range;
 
-use gpui_android_layout::{Constraint, Frame, LayoutTree, Size};
+use gpui_android_layout::{Constraint, Frame, Insets, LayoutTree, Size};
 use gpui_android_wire::{Batch, NodeId, NodeKind, Op, Prop, PropChange, PropId};
 
+use crate::list::List;
 use crate::look::Look;
 use crate::screen::{BackHandler, Overlay, Screen, Takes};
 use crate::semantics::Semantics;
@@ -12,6 +14,7 @@ use crate::view_node::{Rect, ViewNode};
 pub(crate) struct Scene {
 	tree: LayoutTree,
 	nodes: HashMap<NodeId, Node>,
+	lists: HashMap<NodeId, List>,
 	root: Option<NodeId>,
 }
 
@@ -30,6 +33,7 @@ impl Default for Scene {
 		Self {
 			tree: LayoutTree::new(1.),
 			nodes: HashMap::new(),
+			lists: HashMap::new(),
 			root: None,
 		}
 	}
@@ -43,6 +47,9 @@ impl Scene {
 		for op in batch.ops() {
 			match op {
 				Op::Create { node, kind } => {
+					if kind == NodeKind::List {
+						self.lists.insert(node, List::default());
+					}
 					let created = Node {
 						kind,
 						children: Vec::new(),
@@ -54,11 +61,16 @@ impl Scene {
 				}
 				Op::Delete { node } => {
 					self.nodes.remove(&node);
+					self.lists.remove(&node);
 				}
 				Op::SetProps { node, props } => {
 					let Node {
 						look, semantics, ..
-					} = self.node_mut(node);
+					} = self
+						.nodes
+						.get_mut(&node)
+						.expect("the engine names only nodes it created");
+					let mut list = self.lists.get_mut(&node);
 					for change in props {
 						let prop = match change {
 							PropChange::Set(prop) => prop,
@@ -67,6 +79,9 @@ impl Scene {
 						};
 						look.set(prop);
 						semantics.set(prop);
+						if let Some(list) = &mut list {
+							list.set(prop);
+						}
 					}
 				}
 				Op::SetChildren { node, children } => {
@@ -86,6 +101,17 @@ impl Scene {
 						input.revision = base;
 					}
 				}
+				Op::ListSplice { node, .. }
+				| Op::ListRows { node, .. }
+				| Op::ListMove { node, .. }
+				| Op::ListScrollTo { node, .. }
+				| Op::ListAnimateScrollTo { node, .. }
+				| Op::ListScrollToStart { node, .. }
+				| Op::ListReveal { node, .. }
+				| Op::ListAnimateReveal { node, .. } => {
+					let list = self.lists.get_mut(&node);
+					list.expect("the engine runs list ops on lists").apply(op);
+				}
 				_ => {}
 			}
 		}
@@ -103,6 +129,32 @@ impl Scene {
 		let revision = input.revision;
 		self.tree.measure_again(node);
 		Some(revision)
+	}
+
+	/// The revision and the text of the text input `node`, as its host has them, or `None` if the
+	/// input takes no edit.
+	pub(crate) fn text_input(&self, node: NodeId) -> Option<(u32, &str)> {
+		let input = &self.nodes[&node];
+		let editable = input.semantics.is_editable();
+		editable.then(|| (input.revision, input.look.text()))
+	}
+
+	/// Pads the nodes that avoid the system bars and the keyboard by `safe_area`, and those that
+	/// avoid the keyboard by `keyboard` where that is more.
+	pub(crate) fn set_insets(&mut self, safe_area: Insets, keyboard: f32) {
+		self.tree.set_safe_area(safe_area);
+		self.tree.set_keyboard(keyboard);
+	}
+
+	/// Lays the screen out, and returns the rows that each list that it shows wants next, as its
+	/// host asks for them, with the list's version.
+	pub(crate) fn wanted_rows(&mut self, screen: Size<f32>) -> Vec<(NodeId, u32, Range<u32>)> {
+		self.lay_out(screen);
+		let wanted = self.lists.iter_mut().filter_map(|(&node, list)| {
+			let rows = list.wanted()?;
+			Some((node, list.version, rows))
+		});
+		wanted.collect()
 	}
 
 	pub(crate) fn svg(&mut self, screen: Size<f32>) -> String {
@@ -144,7 +196,9 @@ impl Scene {
 	/// own value first, and each that follows one at that frame's length after, which takes a
 	/// second layout if the frame's length moved a width.
 	fn lay_out(&mut self, screen: Size<f32>) -> HashMap<NodeId, Frame> {
-		let Self { tree, nodes, .. } = self;
+		let Self {
+			tree, nodes, lists, ..
+		} = self;
 		let available = Size {
 			width: Some(screen.width),
 			height: Some(screen.height),
@@ -163,10 +217,13 @@ impl Scene {
 				break;
 			}
 		}
-		tree.frames().collect()
+		let mut frames = tree.frames().collect();
+		lay_out_rows(tree, nodes, lists, &mut frames);
+		frames
 	}
 
-	/// The overlays that are shown, from the bottom one to the top one.
+	/// The overlays that are shown, from the bottom one to the top one, as the last layout left the
+	/// rows of lists.
 	fn overlays(&self) -> Vec<NodeId> {
 		let mut overlays = Vec::new();
 		let mut pending = Vec::from_iter(self.root);
@@ -177,6 +234,7 @@ impl Scene {
 					overlays.push(id);
 				}
 				pending.extend(&node.children);
+				pending.extend(self.lists.get(&id).into_iter().flat_map(List::shown));
 			}
 		}
 		overlays.sort_by_key(|overlay| self.nodes[overlay].semantics.overlay_order);
@@ -213,13 +271,18 @@ impl Scene {
 		}
 		let frame = frames[&node];
 		look.open(&frame, svg)?;
-		if matches!(kind, NodeKind::Text | NodeKind::TextInput) {
-			look.draw_text(frame.width, svg)?;
+		match kind {
+			NodeKind::Text | NodeKind::TextInput => look.draw_text(frame.width, svg)?,
+			NodeKind::Svg => look.draw_svg(node, &frame, svg)?,
+			_ => {}
 		}
 		for &child in children {
 			if self.nodes[&child].kind != NodeKind::Overlay {
 				self.draw(child, frames, svg)?;
 			}
+		}
+		for row in self.lists.get(&node).into_iter().flat_map(List::shown) {
+			self.draw(row, frames, svg)?;
 		}
 		look.close(&frame, svg)
 	}
@@ -276,6 +339,9 @@ impl Shown<'_> {
 		for &child in children {
 			shown_children.extend(self.view(child, (x, y), overlay));
 		}
+		for row in scene.lists.get(&id).into_iter().flat_map(List::shown) {
+			shown_children.extend(self.view(row, (x, y), overlay));
+		}
 		let given = |value: &str| (!value.is_empty()).then(|| value.to_owned());
 		Some(ViewNode {
 			id,
@@ -297,6 +363,58 @@ impl Shown<'_> {
 			focusable: semantics.focusable,
 			children: shown_children,
 		})
+	}
+}
+
+/// Lays out the rows of each list in `frames` that have a node, from the first on until they fill
+/// the list, one after another from its start, as nothing is scrolled, and the rows of the lists
+/// in them. Each row's frame is put in `frames`, and those of the nodes in it.
+fn lay_out_rows(
+	tree: &mut LayoutTree, nodes: &HashMap<NodeId, Node>, lists: &mut HashMap<NodeId, List>,
+	frames: &mut HashMap<NodeId, Frame>,
+) {
+	for list in lists.values_mut() {
+		list.hide();
+	}
+	let mut pending: Vec<NodeId> = frames
+		.keys()
+		.filter(|node| lists.contains_key(node))
+		.copied()
+		.collect();
+	while let Some(node) = pending.pop() {
+		let list = lists.get_mut(&node).expect("only lists are pending");
+		let frame = frames[&node];
+		let (across, length) = if list.horizontal {
+			(frame.height, frame.width)
+		} else {
+			(frame.width, frame.height)
+		};
+		let mut along = 0.;
+		let mut shown = 0;
+		for row in list.given() {
+			if along >= length {
+				break;
+			}
+			let start = along;
+			along += tree.compute_row(row, across, |measured, constraint| {
+				measure(&nodes[&measured], constraint)
+			});
+			for (laid_out, mut frame) in tree.frames() {
+				if laid_out == row {
+					*if list.horizontal {
+						&mut frame.x
+					} else {
+						&mut frame.y
+					} += start;
+				}
+				if nodes[&laid_out].kind == NodeKind::List {
+					pending.push(laid_out);
+				}
+				frames.insert(laid_out, frame);
+			}
+			shown += 1;
+		}
+		list.laid_out(shown, along >= length);
 	}
 }
 

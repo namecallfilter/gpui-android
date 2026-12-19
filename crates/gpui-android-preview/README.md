@@ -2,7 +2,7 @@
 
 Render and interact with [gpui-android](https://github.com/namecallfilter/gpui-android) screens on the desktop without an Android device or emulator.
 
-`Preview` runs an app in `TestApp`, lays it out with `gpui-android-layout`, renders the screen to SVG (`Preview::svg`) or PNG (`Preview::png`), exposes the view tree (`Preview::tree`), and replays user actions such as `tap`, `tap_tag`, `tap_text`, `tap_label`, `enter_text`, and `back`.
+`Preview` runs an app in `TestApp`, lays it out with `gpui-android-layout`, renders the screen to SVG (`Preview::svg`) or PNG (`Preview::png`), exposes the view tree (`Preview::tree`), and replays user actions such as `tap`, `tap_tag`, `tap_text`, `tap_label`, `enter_text`, `submit_text`, and `back`.
 
 ## Usage
 
