@@ -116,7 +116,7 @@ class ImageNodeViewTest {
 	}
 
 	@Test
-	fun singleDpAxisWithAutoOtherAxisConstrainsOnlyThatAxis() {
+	fun singleDpAxisUsesLargerOfStyledLengthAndLaidOutDimension() {
 		assertEquals(
 			ImageLoadSpec(Size(Dimension.Pixels(210), Dimension.Undefined), Scale.FIT),
 			targetLoadSpec(
@@ -126,6 +126,20 @@ class ImageNodeViewTest {
 				styledHeight = 0f,
 				viewWidth = 0,
 				viewHeight = 0,
+				density = 2.625f,
+				fit = Wire.ObjectFit.CONTAIN,
+				hasSourceRect = false,
+			),
+		)
+		assertEquals(
+			ImageLoadSpec(Size(Dimension.Pixels(400), Dimension.Undefined), Scale.FIT),
+			targetLoadSpec(
+				styledWidthTag = Wire.LengthTag.DP,
+				styledWidth = 40f,
+				styledHeightTag = Wire.LengthTag.AUTO,
+				styledHeight = 0f,
+				viewWidth = 400,
+				viewHeight = 200,
 				density = 2.625f,
 				fit = Wire.ObjectFit.CONTAIN,
 				hasSourceRect = false,
@@ -143,6 +157,58 @@ class ImageNodeViewTest {
 				density = 2.625f,
 				fit = Wire.ObjectFit.CONTAIN,
 				hasSourceRect = false,
+			),
+		)
+	}
+
+	@Test
+	fun zoomScaleEnlargesTargetWithoutShrinkingBelowOne() {
+		assertEquals(
+			ImageLoadSpec(Size(2500, 1500), Scale.FIT),
+			targetLoadSpec(
+				styledWidthTag = Wire.LengthTag.FRACTION,
+				styledWidth = 1f,
+				styledHeightTag = Wire.LengthTag.FRACTION,
+				styledHeight = 1f,
+				viewWidth = 1000,
+				viewHeight = 600,
+				density = 2.625f,
+				fit = Wire.ObjectFit.CONTAIN,
+				hasSourceRect = false,
+				scaleX = 2.5f,
+				scaleY = 2.5f,
+			),
+		)
+		assertEquals(
+			ImageLoadSpec(Size(1000, 600), Scale.FIT),
+			targetLoadSpec(
+				styledWidthTag = Wire.LengthTag.FRACTION,
+				styledWidth = 1f,
+				styledHeightTag = Wire.LengthTag.FRACTION,
+				styledHeight = 1f,
+				viewWidth = 1000,
+				viewHeight = 600,
+				density = 2.625f,
+				fit = Wire.ObjectFit.CONTAIN,
+				hasSourceRect = false,
+				scaleX = 0.25f,
+				scaleY = -0.5f,
+			),
+		)
+		assertEquals(
+			ImageLoadSpec(Size.ORIGINAL, Scale.FIT),
+			targetLoadSpec(
+				styledWidthTag = Wire.LengthTag.DP,
+				styledWidth = 100f,
+				styledHeightTag = Wire.LengthTag.DP,
+				styledHeight = 100f,
+				viewWidth = 200,
+				viewHeight = 200,
+				density = 2f,
+				fit = Wire.ObjectFit.CONTAIN,
+				hasSourceRect = false,
+				scaleX = Float.POSITIVE_INFINITY,
+				scaleY = Float.POSITIVE_INFINITY,
 			),
 		)
 	}

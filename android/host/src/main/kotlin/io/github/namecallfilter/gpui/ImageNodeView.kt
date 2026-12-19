@@ -11,6 +11,7 @@ import android.widget.ImageView
 import coil3.size.Dimension
 import coil3.size.Scale
 import coil3.size.Size
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -39,6 +40,7 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 	private var styledWidth = 0f
 	private var styledHeightTag = Wire.LengthTag.AUTO
 	private var styledHeight = 0f
+	private var stopped = false
 
 	var reportsLoad = false
 		set(value) {
@@ -101,7 +103,20 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 		syncLoad()
 	}
 
+	override fun setScaleX(scaleX: Float) {
+		val changed = this.scaleX != scaleX
+		super.setScaleX(scaleX)
+		if (changed) syncLoad()
+	}
+
+	override fun setScaleY(scaleY: Float) {
+		val changed = this.scaleY != scaleY
+		super.setScaleY(scaleY)
+		if (changed) syncLoad()
+	}
+
 	fun stopLoading() {
+		stopped = true
 		removeCallbacks(stillLoading)
 		image?.stopLoading()
 		cancelPending()
@@ -129,7 +144,7 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 	}
 
 	private fun syncLoad(reattach: Boolean = false) {
-		if (!isAttachedToWindow || source.isEmpty()) return
+		if (stopped || !isAttachedToWindow || source.isEmpty()) return
 		val desired = targetLoadSpec(
 			styledWidthTag = styledWidthTag,
 			styledWidth = styledWidth,
@@ -140,17 +155,28 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 			density = resources.displayMetrics.density,
 			fit = fit,
 			hasSourceRect = sourceRect != null,
+			scaleX = scaleX,
+			scaleY = scaleY,
 		) ?: return
 		val currentImage = image
 		val activeSpec = pendingSpec ?: imageSpec
 		val fullRes = currentImage?.drawable != null && pending == null && !currentImage.isSampled
 		if (activeSpec != null && !needsReload(activeSpec, desired, fullRes)) {
 			if (reattach) {
-				if (pending != null) pending?.attach(cachePolicy) else attachImage()
+				if (pending != null) {
+					attachImage()
+					pending?.attach(cachePolicy)
+				} else {
+					attachImage()
+				}
 			}
 			return
 		}
 		if (currentImage?.drawable == null) {
+			if (currentImage != null && desired.size != Size.ORIGINAL) {
+				if (reattach) attachImage()
+				return
+			}
 			detachImage()
 			imageSpec = desired
 			lateinit var next: LoadedImage
@@ -167,10 +193,16 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 				show(drawable)
 				reportSize(drawable)
 				ended(Wire.ImageLoad.LOADED)
+				syncLoad()
 			}
 			image = next
 			attachImage()
 		} else {
+			if (reattach) attachImage()
+			if (pending != null && desired.size != Size.ORIGINAL) {
+				if (reattach) pending?.attach(cachePolicy)
+				return
+			}
 			cancelPending()
 			pendingSpec = desired
 			lateinit var replacement: LoadedImage
@@ -196,6 +228,7 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 				drawable.callback = this
 				show(drawable)
 				reportSize(drawable)
+				syncLoad()
 			}
 			pending = replacement
 			replacement.attach(cachePolicy)
@@ -261,7 +294,8 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 		// Mutate before setting colorFilter so shared resource drawables are not tinted globally.
 		drawable.mutate().colorFilter = if (grayscale) GRAY else null
 		invalidate()
-		part = sourceRect?.let { cut(it, drawable) }
+		val activeSourceRect = sourceRect?.takeIf { imageSpec?.size == Size.ORIGINAL || image?.isSampled == false }
+		part = activeSourceRect?.let { cut(it, drawable) }
 		place(drawable, fit, width, height, resources.displayMetrics.density, layoutDirection == LAYOUT_DIRECTION_RTL, placement, part)
 	}
 
@@ -284,6 +318,8 @@ internal fun targetLoadSpec(
 	density: Float,
 	fit: Int,
 	hasSourceRect: Boolean,
+	scaleX: Float = 1f,
+	scaleY: Float = 1f,
 ): ImageLoadSpec? {
 	if (hasSourceRect || fit == Wire.ObjectFit.NONE || (fit == Wire.ObjectFit.SCALE_DOWN && density < 1f)) {
 		return ImageLoadSpec(Size.ORIGINAL, Scale.FIT)
@@ -293,19 +329,32 @@ internal fun targetLoadSpec(
 	if (widthAuto && heightAuto) return ImageLoadSpec(Size.ORIGINAL, Scale.FIT)
 	if (widthAuto) {
 		if (styledHeightTag != Wire.LengthTag.DP) return ImageLoadSpec(Size.ORIGINAL, Scale.FIT)
-		val targetHeight = ceil(styledHeight * density).toInt()
+		val targetHeight = max(ceil(styledHeight * density).toInt(), viewHeight)
 		if (targetHeight <= 0) return null
-		return ImageLoadSpec(Size(Dimension.Undefined, Dimension.Pixels(targetHeight)), Scale.FIT)
+		return ImageLoadSpec(Size(Dimension.Undefined, scaledDimension(targetHeight, scaleY)), Scale.FIT)
 	}
 	if (heightAuto) {
 		if (styledWidthTag != Wire.LengthTag.DP) return ImageLoadSpec(Size.ORIGINAL, Scale.FIT)
-		val targetWidth = ceil(styledWidth * density).toInt()
+		val targetWidth = max(ceil(styledWidth * density).toInt(), viewWidth)
 		if (targetWidth <= 0) return null
-		return ImageLoadSpec(Size(Dimension.Pixels(targetWidth), Dimension.Undefined), Scale.FIT)
+		return ImageLoadSpec(Size(scaledDimension(targetWidth, scaleX), Dimension.Undefined), Scale.FIT)
 	}
 	if (viewWidth <= 0 || viewHeight <= 0) return null
+	val targetWidth = scaledDimension(viewWidth, scaleX)
+	val targetHeight = scaledDimension(viewHeight, scaleY)
+	if (targetWidth == Dimension.Undefined && targetHeight == Dimension.Undefined) {
+		return ImageLoadSpec(Size.ORIGINAL, Scale.FIT)
+	}
 	val scale = if (fit == Wire.ObjectFit.COVER || fit == Wire.ObjectFit.FILL) Scale.FILL else Scale.FIT
-	return ImageLoadSpec(Size(viewWidth, viewHeight), scale)
+	return ImageLoadSpec(Size(targetWidth, targetHeight), scale)
+}
+
+private fun scaledDimension(pixels: Int, scale: Float): Dimension {
+	val factor = max(abs(scale), 1f)
+	if (!factor.isFinite()) return Dimension.Undefined
+	val scaled = ceil(pixels.toDouble() * factor.toDouble())
+	if (!scaled.isFinite() || scaled > Int.MAX_VALUE) return Dimension.Undefined
+	return Dimension.Pixels(scaled.toInt())
 }
 
 internal fun needsReload(current: ImageLoadSpec, desired: ImageLoadSpec, fullResolution: Boolean): Boolean {

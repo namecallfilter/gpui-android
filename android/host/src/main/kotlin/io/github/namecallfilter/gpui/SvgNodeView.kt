@@ -79,6 +79,7 @@ internal class SvgNodeView(context: Context, override val node: Int) : View(cont
 					val saved = it.save()
 					it.translate(0f, dy)
 					it.scale(scale, scale)
+					it.clipRect(0f, 0f, vector.width, vector.height)
 					it.drawPath(vector.path, paint)
 					it.restoreToCount(saved)
 				}
@@ -133,33 +134,36 @@ internal class SvgNodeView(context: Context, override val node: Int) : View(cont
 			if (width <= 0 || width > MAX_SVG_MASK_DIMENSION) return null
 			val key = Pair(document, width)
 			masks.get(key)?.let { return it }
-			val svg = try {
-				SVG.getFromString(document)
+			var argb: Bitmap? = null
+			return try {
+				val svg = SVG.getFromString(document)
+				val viewBox = svg.documentViewBox
+				val docWidth = svg.documentWidth
+				val docHeight = svg.documentHeight
+				val (svgWidth, svgHeight) = when {
+					docWidth > 0f && docHeight > 0f -> docWidth to docHeight
+					viewBox != null && viewBox.width() > 0f && viewBox.height() > 0f -> viewBox.width() to viewBox.height()
+					else -> return null
+				}
+				val scaledHeight = scaledMaskHeight(svgWidth, svgHeight, width) ?: return null
+				if (viewBox == null) svg.setDocumentViewBox(0f, 0f, svgWidth, svgHeight)
+				svg.setDocumentWidth("100%")
+				svg.setDocumentHeight("100%")
+				argb = Bitmap.createBitmap(width, scaledHeight, Bitmap.Config.ARGB_8888)
+				val options = RenderOptions.create()
+					.css(HIDE_TEXT_CSS)
+					.viewPort(0f, 0f, width.toFloat(), scaledHeight.toFloat())
+				svg.renderToCanvas(Canvas(argb), options)
+				argb.extractAlpha().also { masks.put(key, it) }
 			} catch (error: SVGParseException) {
 				Log.e(TAG, "failed to render an SVG $width pixels wide: ${error.message}")
-				return null
+				null
+			} catch (error: IllegalArgumentException) {
+				Log.e(TAG, "failed to render an SVG $width pixels wide: ${error.message}")
+				null
+			} finally {
+				argb?.recycle()
 			}
-			val viewBox = svg.documentViewBox
-			val docWidth = svg.documentWidth
-			val docHeight = svg.documentHeight
-			val (svgWidth, svgHeight) = when {
-				docWidth > 0f && docHeight > 0f -> docWidth to docHeight
-				viewBox != null && viewBox.width() > 0f && viewBox.height() > 0f -> viewBox.width() to viewBox.height()
-				else -> return null
-			}
-			val scaledHeight = scaledMaskHeight(svgWidth, svgHeight, width) ?: return null
-			if (viewBox == null) svg.setDocumentViewBox(0f, 0f, svgWidth, svgHeight)
-			svg.setDocumentWidth("100%")
-			svg.setDocumentHeight("100%")
-			val argb = Bitmap.createBitmap(width, scaledHeight, Bitmap.Config.ARGB_8888)
-			val options = RenderOptions.create()
-				.css(HIDE_TEXT_CSS)
-				.viewPort(0f, 0f, width.toFloat(), scaledHeight.toFloat())
-			svg.renderToCanvas(Canvas(argb), options)
-			val mask = argb.extractAlpha()
-			argb.recycle()
-			masks.put(key, mask)
-			return mask
 		}
 	}
 }

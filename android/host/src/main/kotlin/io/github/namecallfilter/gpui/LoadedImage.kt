@@ -46,19 +46,18 @@ internal class LoadedImage(
 				onError = { _, _ ->
 					finished = true
 					loading = null
+					failed()
 				},
 				onSuccess = { _, result ->
 					finished = true
 					loading = null
 					isSampled = result.isSampled
+					val drawable = result.image.asDrawable(view.resources)
+					this.drawable = drawable
+					animatedImages.add(drawable, view)
+					loaded(result.image, drawable)
 				},
 			)
-			.target(onError = { failed() }, onSuccess = { image ->
-				val drawable = image.asDrawable(view.resources)
-				this.drawable = drawable
-				animatedImages.add(drawable, view)
-				loaded(image, drawable)
-			})
 		if (software) request.allowHardware(false)
 		if (cachePolicy == Wire.ImageCachePolicy.DISK || cachePolicy == Wire.ImageCachePolicy.NONE) {
 			request.memoryCachePolicy(CachePolicy.DISABLED)
