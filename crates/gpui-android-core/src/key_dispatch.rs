@@ -91,6 +91,15 @@ impl KeyDispatch {
 		self.claims_changed |= self.listens.insert(window, listens) != Some(listens);
 	}
 
+	/// Records that the app removed `window`: none of its elements listens to keys, and the keys
+	/// that went down in it of a binding that has more wait no longer.
+	pub(crate) fn removed(&mut self, window: WindowId) {
+		self.rendered(window, false);
+		if let Some(pending) = self.pending.take_if(|pending| pending.window == window) {
+			self.used(pending.keys);
+		}
+	}
+
 	/// The keys that the app could use, if they have changed since this last returned them. An app
 	/// that has rendered no window could use none.
 	pub(crate) fn take_changed_claims(&mut self) -> Option<KeyClaims> {

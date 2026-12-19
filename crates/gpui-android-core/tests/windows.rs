@@ -790,3 +790,19 @@ fn what_a_host_tells_of_a_window_that_the_app_removed_reaches_no_window() {
 	windows.app.click(PANE);
 	assert_eq!(*windows.log.borrow(), ["again clicked"]);
 }
+
+#[test]
+fn the_keys_of_a_removed_window_are_answered() {
+	let mut windows = Windows::open();
+	let [_, right] = windows.handles();
+	windows.app.update(|cx| {
+		cx.bind_keys([KeyBinding::new("ctrl-k ctrl-s", Close, None)]);
+	});
+	let waiting = windows.app.key_down("ctrl-k");
+	windows.remove_right(right);
+	let after = windows.app.key_down("ctrl-s");
+	assert_eq!(windows.app.take_key_answers(), [
+		(waiting, true),
+		(after, false)
+	]);
+}

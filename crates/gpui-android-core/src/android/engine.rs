@@ -451,9 +451,14 @@ impl Engine {
 				attachment,
 				key,
 				event,
-			} => self.told_by(attachment, |app, window| {
-				app.key_down(window, OfferedKey { id: key, event });
-			}),
+			} => {
+				let window = self.attached(attachment).map(Attachment::window);
+				let mut app = self.app.borrow_mut();
+				match window {
+					Some(window) => app.key_down(window, OfferedKey { id: key, event }),
+					None => app.keys.unused(key),
+				}
+			}
 			HostEvent::KeyUp { attachment, event } => {
 				self.told_by(attachment, |app, window| app.key_up(window, &event));
 			}

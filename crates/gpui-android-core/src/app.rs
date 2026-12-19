@@ -1566,7 +1566,7 @@ impl App {
 			return;
 		}
 		presentation.host_detached(self);
-		self.keys.rendered(window, false);
+		self.keys.removed(window);
 		self.windows[window].removed(presentation.tree_root());
 	}
 
