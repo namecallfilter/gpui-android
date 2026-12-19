@@ -99,8 +99,12 @@
 //!   window's [`name`](WindowOptions::name): `GpuiActivity` shows the window that has none, and
 //!   `GpuiView(context, "player")` the one called `"player"`. Windows of different names can be
 //!   on screen at once, in one `Activity` or several, each with its own views, focus and input,
-//!   and removing a `GpuiView` leaves the others as they are. An app cannot close a window: it
-//!   stays open, with its state, while no `GpuiView` shows it. A key pressed while nothing in the
+//!   and removing a `GpuiView` leaves the others as they are. A window stays open, with its state,
+//!   while no `GpuiView` shows it, until [`Window::remove_window`] closes it: the app drops its
+//!   root view, the `GpuiView` that showed it is left empty, and a window of that name that the
+//!   app opens again is shown there from the start. A [`WindowId`] is that of the name, while a
+//!   [`WindowHandle`], which [`App::windows`] and [`App::active_window`] also give, reaches only
+//!   the window that one [`App::open_window`] opened. A key pressed while nothing in the
 //!   `Activity` has focus goes to the window whose `GpuiView` was added last, and a scroll handle,
 //!   list state, text input state or driven value is for the elements of one window. [`list`] and
 //!   [`uniform_list`] are each a `RecyclerView`, and the host scrolls them, a frame at a time where

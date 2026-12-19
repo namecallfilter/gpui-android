@@ -24,15 +24,18 @@ use std::rc::Weak;
 use std::sync::Arc;
 use std::time::Duration;
 
-use anyhow::bail;
+use anyhow::{anyhow, bail};
 pub use async_context::AsyncApp;
 pub use context::Context;
 use entity_map::{Accessed, EntityMap};
 pub use entity_map::{AnyEntity, AnyWeakEntity, Entity, EntityId, WeakEntity};
-use gpui_android_wire::{BatchSeq, ClickSource, Header, NodeId, PointerPhase, ValueId};
+use gpui_android_wire::{
+	BatchSeq, BatchWriter, ClickSource, Header, NodeId, PointerPhase, ValueId,
+};
 use gpui_util::collections::{FxHashMap, FxHashSet};
+pub(crate) use windows::RenderState;
+pub use windows::WindowId;
 use windows::{AppWindow, WindowSlot, Windows};
-pub(crate) use windows::{RenderState, WindowId};
 
 use crate::android::{
 	ActivityState, AppExt, AppMethods, BackEvent, Base, Clipboard, ContentFiles, DismissAction,
@@ -49,11 +52,11 @@ use crate::svg_renderer::SvgRenderer;
 use crate::tree::{ListScrolled, Tree};
 use crate::window::{FlushDeletes, Presentation, Rendered};
 use crate::{
-	Action, ActionBuildError, AssetSource, BackgroundExecutor, Bounds, ClickEvent, ClipboardItem,
-	FocusHandle, ForegroundExecutor, Global, KeyBinding, KeyUpEvent, Modifiers, MouseButton,
-	MouseDownEvent, MouseMoveEvent, MouseUpEvent, OperatingSystem, Pixels, PlatformInfo,
-	PlatformTarget, Point, Render, SharedString, Subscription, Task, TaskExt as _, TextSystem,
-	WeakFocusHandle, Window, WindowHandle, WindowOptions, action,
+	Action, ActionBuildError, AnyView, AnyWindowHandle, AssetSource, BackgroundExecutor, Bounds,
+	ClickEvent, ClipboardItem, FocusHandle, ForegroundExecutor, Global, KeyBinding, KeyUpEvent,
+	Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, OperatingSystem, Pixels,
+	PlatformInfo, PlatformTarget, Point, Render, Result, SharedString, Subscription, Task,
+	TaskExt as _, TextSystem, WeakFocusHandle, Window, WindowHandle, WindowOptions, action,
 };
 
 /// The effects one turn flushes before it leaves the rest to the next turn, so that effects that
@@ -92,6 +95,17 @@ pub trait AppContext {
 	fn background_spawn<R>(&self, future: impl Future<Output = R> + Send + 'static) -> Task<R>
 	where
 		R: Send + 'static;
+
+	/// Updates the window that `window` is a handle of, given its root view.
+	///
+	/// # Errors
+	///
+	/// Fails if the app has removed the window, or the window is being updated: this is called
+	/// from inside its own listener, render or update.
+	fn update_window<R>(
+		&mut self, window: AnyWindowHandle,
+		update: impl FnOnce(AnyView, &mut Window, &mut App) -> R,
+	) -> Result<R>;
 }
 
 /// A trait for tying together the types of a GPUI entity and the events it can
@@ -277,7 +291,8 @@ impl App {
 	///
 	/// The window is shown by the host's view that asks for the one called
 	/// [`WindowOptions::name`], and is rendered once there is one. An app can have several windows
-	/// open at once, each in a view of its own, and they stay open for as long as the app runs.
+	/// open at once, each in a view of its own, and each stays open until the app
+	/// [removes](Window::remove_window) it.
 	///
 	/// # Errors
 	///
@@ -302,11 +317,31 @@ impl App {
 		window.activity = state.activity;
 		let root_view = build_root_view(&mut window, self);
 		self.entities.assert_valid_context(&root_view);
-		window.set_root(root_view.into());
+		let root = AnyView::from(root_view);
+		let handle = AnyWindowHandle::new(id, &root);
+		window.set_root(root);
 		let state = &mut self.windows[id];
-		state.slot = WindowSlot::Open(Box::new(Presentation::new(window)));
+		state.handle = Some(handle);
 		state.render_state = RenderState::Invalidated;
-		Ok(WindowHandle::new())
+		self.put_back(id, Box::new(Presentation::new(window)));
+		Ok(WindowHandle::new(handle))
+	}
+
+	/// The windows that the app has open.
+	#[must_use]
+	pub fn windows(&self) -> Vec<AnyWindowHandle> {
+		self.windows
+			.iter()
+			.filter_map(|window| window.handle)
+			.collect()
+	}
+
+	/// The open window that has input focus: the one with a focused element in an Android window
+	/// that has it, or else the first that is in such a window, or else the first. Returns `None`
+	/// if the app has no window open.
+	#[must_use]
+	pub fn active_window(&self) -> Option<AnyWindowHandle> {
+		self.windows.active().and_then(|id| self.windows[id].handle)
 	}
 
 	/// Arrange a callback to be invoked when the given entity calls `notify` on its respective
@@ -1391,6 +1426,19 @@ impl App {
 	pub(crate) fn render(
 		&mut self, window: WindowId, header: Header, base: Base, flush_deletes: FlushDeletes,
 	) -> Option<Rendered> {
+		// A host that has just attached has no tree of a removed window to drop.
+		if let Some(root) = self.windows[window].removed_root.take()
+			&& base == Base::LastBatch
+		{
+			let mut writer = BatchWriter::new(Vec::new(), header);
+			writer.attach_again(root);
+			return Some(Rendered {
+				batch: writer.finish(),
+				shown: Some(EventTargets::default()),
+				moves_focus: false,
+				attaches_again: true,
+			});
+		}
 		self.with_presentation(window, |presentation, cx| {
 			presentation.batch(cx, header, base, flush_deletes)
 		})
@@ -1494,7 +1542,7 @@ impl App {
 		match mem::replace(&mut self.windows[window].slot, WindowSlot::Leased) {
 			WindowSlot::Open(mut presentation) => {
 				let result = f(&mut presentation, self);
-				self.windows[window].slot = WindowSlot::Open(presentation);
+				self.put_back(window, presentation);
 				Some(result)
 			}
 			slot @ (WindowSlot::Closed | WindowSlot::Leased) => {
@@ -1502,6 +1550,18 @@ impl App {
 				None
 			}
 		}
+	}
+
+	/// Ends the lease of `window`: opens it again, or closes it if the app removed it meanwhile, with
+	/// what its host showed of it gone as when the host detaches.
+	fn put_back(&mut self, window: WindowId, mut presentation: Box<Presentation>) {
+		if !presentation.is_removed() {
+			self.windows[window].put_back(presentation);
+			return;
+		}
+		presentation.host_detached(self);
+		self.keys.rendered(window, false);
+		self.windows[window].removed(presentation.tree_root());
 	}
 
 	/// # Panics
@@ -1603,6 +1663,21 @@ impl AppContext for App {
 		R: Send + 'static,
 	{
 		self.background_executor.spawn(future)
+	}
+
+	fn update_window<R>(
+		&mut self, handle: AnyWindowHandle,
+		update: impl FnOnce(AnyView, &mut Window, &mut App) -> R,
+	) -> Result<R> {
+		let id = handle.window_id();
+		if self.windows[id].handle != Some(handle) {
+			bail!("the app has removed the window");
+		}
+		self.with_presentation(id, |presentation, cx| {
+			let window = presentation.window_mut();
+			update(window.root(), window, cx)
+		})
+		.ok_or_else(|| anyhow!("the window is being updated"))
 	}
 }
 

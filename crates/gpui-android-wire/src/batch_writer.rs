@@ -87,6 +87,10 @@ impl BatchWriter {
 		self.op(OpCode::FinishActivity, node.0);
 	}
 
+	pub fn attach_again(&mut self, node: NodeId) {
+		self.op(OpCode::AttachAgain, node.0);
+	}
+
 	pub fn request_frame(&mut self, node: NodeId) {
 		self.op(OpCode::RequestFrame, node.0);
 	}

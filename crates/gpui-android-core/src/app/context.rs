@@ -10,8 +10,8 @@ use std::panic::Location;
 use super::Effect;
 use crate::focus::FocusEvent;
 use crate::{
-	App, AppContext, AsyncApp, Entity, EntityId, EventEmitter, FocusHandle, Subscription, Task,
-	WeakEntity, Window,
+	AnyView, AnyWindowHandle, App, AppContext, AsyncApp, Entity, EntityId, EventEmitter,
+	FocusHandle, Result, Subscription, Task, WeakEntity, Window,
 };
 
 /// The app context, with specialized behavior for the given entity.
@@ -417,6 +417,13 @@ impl<T> AppContext for Context<'_, T> {
 		R: Send + 'static,
 	{
 		self.app.background_executor.spawn(future)
+	}
+
+	fn update_window<R>(
+		&mut self, window: AnyWindowHandle,
+		update: impl FnOnce(AnyView, &mut Window, &mut App) -> R,
+	) -> Result<R> {
+		self.app.update_window(window, update)
 	}
 }
 

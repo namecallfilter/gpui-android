@@ -655,6 +655,9 @@ impl Engine {
 						self.host.submit(rendered.batch);
 					}
 					attachment.sent(rendered.shown, rendered.moves_focus);
+					if rendered.attaches_again {
+						attachment.attaches_again();
+					}
 				}
 			}
 		}

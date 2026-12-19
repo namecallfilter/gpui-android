@@ -111,6 +111,7 @@ wire_enum! {
 		Blur = 11,
 		SetText = 12,
 		FinishActivity = 13,
+		AttachAgain = 14,
 		Enter = 20,
 		RequestFrame = 21,
 		SetSystemBarIcons = 22,
@@ -165,6 +166,13 @@ pub enum Op<'batch> {
 	/// Finishes the Activity that shows the tree whose root is the node, as Android's back does
 	/// when no back handler takes it. A command, like `Focus`.
 	FinishActivity {
+		node: NodeId,
+	},
+	/// Has the host drop the tree whose root is the node and attach again once it has applied the
+	/// batch, as it does when the density changes, so that it shows nothing until a window is opened
+	/// for it and then a tree that is built from nothing. The app removed the window. A command, like
+	/// `Focus`.
+	AttachAgain {
 		node: NodeId,
 	},
 	/// Has the host tell the engine the time of the frame that it applies the batch in, or of the
@@ -381,6 +389,7 @@ impl<'batch> Op<'batch> {
 			OpCode::Focus => Self::Focus { node },
 			OpCode::Blur => Self::Blur { node },
 			OpCode::FinishActivity => Self::FinishActivity { node },
+			OpCode::AttachAgain => Self::AttachAgain { node },
 			OpCode::RequestFrame => Self::RequestFrame { node },
 			OpCode::SetSystemBarIcons => Self::SetSystemBarIcons {
 				node,

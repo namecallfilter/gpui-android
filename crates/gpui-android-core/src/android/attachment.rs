@@ -16,6 +16,8 @@ pub(crate) struct Attachment {
 	outstanding: Option<Outstanding>,
 	/// The last batch sent that moves input focus, or 0 if none has.
 	moved_focus: BatchSeq,
+	/// Whether the host was sent a batch that has it attach again, after which it is sent no other.
+	attaching_again: bool,
 }
 
 #[derive(Debug)]
@@ -43,6 +45,7 @@ impl Attachment {
 			next_seq: FIRST,
 			outstanding: None,
 			moved_focus: BatchSeq(0),
+			attaching_again: false,
 		}
 	}
 
@@ -55,9 +58,9 @@ impl Attachment {
 	}
 
 	/// The header of the next batch and what it builds on, or `None` while the host has not
-	/// applied the last one.
+	/// applied the last one, and once it was told to attach again.
 	pub(crate) fn next_batch(&self) -> Option<(Header, Base)> {
-		if self.outstanding.is_some() {
+		if self.outstanding.is_some() || self.attaching_again {
 			return None;
 		}
 		let header = Header {
@@ -85,6 +88,11 @@ impl Attachment {
 		}
 		let following = self.next_seq.0.checked_add(1);
 		self.next_seq = BatchSeq(following.expect("a host is sent fewer than 2^32 batches"));
+	}
+
+	/// Records that the batch just sent has the host attach again.
+	pub(crate) fn attaches_again(&mut self) {
+		self.attaching_again = true;
 	}
 
 	/// Whether the host was sent a batch after `seq` that moves input focus. Where the host says

@@ -124,6 +124,21 @@ class LifecycleTest {
 		}
 	}
 
+	@Test
+	fun aWindowThatTheAppRemovesAndOpensAgainStartsOverInItsView() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario) { it.size > NOTE }
+			val scrolled = onActivity(scenario) { activity -> items(activity).also { it.scrollTo(0, ITEMS_SCROLLED) } }
+			scenario.onActivity { activity -> click(activity, START_OVER) }
+			await({ "the items to be shown again from their start" }) {
+				onActivity(scenario) { activity ->
+					val items = search(activity.findViewById(android.R.id.content), NestedScrollView::class.java)
+					items != null && items !== scrolled && items.scrollY == 0
+				}
+			}
+		}
+	}
+
 	private fun awaitSaved(scenario: ActivityScenario<GpuiActivity>, note: String) {
 		await({ "the activity to save \"$note\", where it saves \"${onActivity(scenario, ::saved)}\"" }) {
 			onActivity(scenario, ::saved) == note
@@ -257,5 +272,6 @@ class LifecycleTest {
 
 		const val ITEMS_SCROLLED = 301
 		const val ROWS_SCROLLED = 3001
+		const val START_OVER = "Start over"
 	}
 }

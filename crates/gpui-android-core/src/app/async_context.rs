@@ -7,8 +7,8 @@ use gpui_util::{Deferred, defer};
 
 use super::{Context, WeakEntity};
 use crate::{
-	App, AppContext, BackgroundExecutor, BorrowAppContext, Entity, EventEmitter,
-	ForegroundExecutor, Global, Subscription, Task,
+	AnyView, AnyWindowHandle, App, AppContext, BackgroundExecutor, BorrowAppContext, Entity,
+	EventEmitter, ForegroundExecutor, Global, Result, Subscription, Task, Window,
 };
 
 const APP_IN_USE: &str =
@@ -70,6 +70,14 @@ impl AppContext for AsyncApp {
 		R: Send + 'static,
 	{
 		self.background_executor.spawn(future)
+	}
+
+	#[track_caller]
+	fn update_window<R>(
+		&mut self, window: AnyWindowHandle,
+		update: impl FnOnce(AnyView, &mut Window, &mut App) -> R,
+	) -> Result<R> {
+		self.update(|cx| cx.update_window(window, update))
 	}
 }
 

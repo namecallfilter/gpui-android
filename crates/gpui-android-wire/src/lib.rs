@@ -64,7 +64,7 @@
 //! option      = 0:u8 | 1:u8 value
 //! ```
 //!
-//! `Delete`, `SetRoot`, `Focus`, `Blur`, `FinishActivity`, `RequestFrame`, `ListRefreshed` and `DeleteValue` have no body. Each prop has one value type, so a value carries
+//! `Delete`, `SetRoot`, `Focus`, `Blur`, `FinishActivity`, `AttachAgain`, `RequestFrame`, `ListRefreshed` and `DeleteValue` have no body. Each prop has one value type, so a value carries
 //! no tag, and one default ([`PropId::default_value`]), which a new node has for every prop.
 //!
 //! What the host tells the engine does not cross as bytes and is not defined here, apart from the

@@ -1,18 +1,20 @@
 use std::ops::{Index, IndexMut};
 
+use gpui_android_wire::NodeId;
 use gpui_util::collections::{FxHashMap, FxHashSet};
 
 use crate::android::{ActivityState, Environment, NotifySource};
 use crate::window::Presentation;
-use crate::{EntityId, SharedString};
+use crate::{AnyWindowHandle, EntityId, SharedString};
 
 /// The windows that the app has opened or that a host was attached for, by the order they came in.
 #[derive(Default)]
 pub(crate) struct Windows(Vec<AppWindow>);
 
-/// Which of an app's [`Windows`] is meant.
+/// Which of the app's windows is meant: the one with a name, which stays the same as the app removes
+/// that window and opens it again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) struct WindowId(usize);
+pub struct WindowId(usize);
 
 /// What the app keeps of a window beside the [`Window`](crate::Window) itself: what a host told
 /// before the app opened it, which it then starts with, and what puts it out of date, which a
@@ -20,6 +22,13 @@ pub(crate) struct WindowId(usize);
 pub(crate) struct AppWindow {
 	name: Option<SharedString>,
 	pub(super) slot: WindowSlot,
+	/// The handle of the window as the app last opened it, or `None` while it is closed.
+	pub(super) handle: Option<AnyWindowHandle>,
+	/// Whether an element of the window had focus when the code that had it last returned.
+	has_focus: bool,
+	/// The root of the tree that the host shows of a window that the app removed, until the host is
+	/// sent the batch that has it attach again.
+	pub(super) removed_root: Option<NodeId>,
 	/// Whether the Android window that shows it has input focus.
 	pub(super) active: bool,
 	/// What the host last told of its view and its screen.
@@ -58,7 +67,7 @@ impl RenderState {
 }
 
 pub(super) enum WindowSlot {
-	/// `open_window` has not been called for it.
+	/// `open_window` has not been called for it, or the app removed it since.
 	Closed,
 	Open(Box<Presentation>),
 	/// The window is with the code that is building its root view, rendering it or handling one
@@ -94,13 +103,8 @@ impl Windows {
 	/// The open window that has input focus: the one with a focused element in an Android window that
 	/// has it, or else the first that is in such a window, or else the first.
 	pub(super) fn active(&self) -> Option<WindowId> {
-		let open = self.ids().filter_map(|id| match &self[id].slot {
-			WindowSlot::Open(presentation) => Some((id, presentation)),
-			WindowSlot::Closed | WindowSlot::Leased => None,
-		});
-		let (id, _) =
-			open.min_by_key(|(id, presentation)| (!self[*id].active, !presentation.has_focus()))?;
-		Some(id)
+		let open = self.ids().filter(|id| self[*id].handle.is_some());
+		open.min_by_key(|id| (!self[*id].active, !self[*id].has_focus))
 	}
 }
 
@@ -123,6 +127,9 @@ impl AppWindow {
 		Self {
 			name,
 			slot: WindowSlot::Closed,
+			handle: None,
+			has_focus: false,
+			removed_root: None,
 			active: false,
 			environment: Environment::default(),
 			activity: ActivityState::Stopped,
@@ -131,6 +138,25 @@ impl AppWindow {
 			read_entities: FxHashSet::default(),
 			notified: FxHashMap::default(),
 		}
+	}
+
+	/// Records that the code that had the window returned it.
+	pub(super) fn put_back(&mut self, presentation: Box<Presentation>) {
+		self.has_focus = presentation.has_focus();
+		self.slot = WindowSlot::Open(presentation);
+	}
+
+	/// Records that the app removed the window, whose host shows the tree whose root is `shown`.
+	pub(super) fn removed(&mut self, shown: Option<NodeId>) {
+		self.slot = WindowSlot::Closed;
+		self.handle = None;
+		self.has_focus = false;
+		// A window opened since an earlier removal has not been sent to its host yet if it has no tree.
+		self.removed_root = shown.or(self.removed_root);
+		self.render_state = RenderState::UpToDate;
+		self.tracked_entities.clear();
+		self.read_entities.clear();
+		self.notified.clear();
 	}
 
 	/// Puts the views that read or updated `entity` when they were last rendered out of date, as

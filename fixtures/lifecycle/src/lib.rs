@@ -1,6 +1,6 @@
 //! Android lifecycle fixture tracking Activity start/stop and resume/pause counts, memory trims,
-//! scroll and focus preservation across Activity recreation, and process-death state restoration
-//! for a text note.
+//! scroll and focus preservation across Activity recreation, process-death state restoration
+//! for a text note, and a window that the app removes and opens again, which starts over.
 
 use std::ops::Range;
 
@@ -25,6 +25,9 @@ const ITEMS: usize = 40;
 const ROWS: usize = 1000;
 
 const FIELD: u32 = 0xdd_e4ee;
+
+/// The label of the button that removes the window and opens it again.
+pub const START_OVER: &str = "Start over";
 
 /// The app's one screen.
 pub struct Screen {
@@ -76,6 +79,20 @@ impl Render for Screen {
 					.mt_2()
 					.p_2()
 					.bg(rgb(FIELD)),
+			)
+			.child(
+				div()
+					.id("start-over")
+					.mt_2()
+					.p_2()
+					.bg(rgb(FIELD))
+					.on_click(|_, window, cx| {
+						window.remove_window();
+						cx.defer(|cx| {
+							open(cx).expect("the window that this one replaces is removed");
+						});
+					})
+					.child(START_OVER),
 			)
 			.child(
 				div()
