@@ -189,6 +189,13 @@ impl TestApp {
 		self.attached[index..].rotate_left(1);
 	}
 
+	/// The host that the user acts on: the one that attached last, or that
+	/// [`use_host`](Self::use_host) chose since, if one is attached.
+	#[must_use]
+	pub fn host(&self) -> Option<AttachmentId> {
+		self.attached.last().map(|attached| attached.id)
+	}
+
 	/// Clicks the view of `node` by touch, as the host has it, which is as the last batch
 	/// reported applied left it.
 	///

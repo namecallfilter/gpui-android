@@ -1,7 +1,7 @@
 use std::fmt::{self, Formatter, Write};
 
 use gpui_android_layout::Frame;
-use gpui_android_wire::{Display, Prop, PropId, Rgba};
+use gpui_android_wire::{Display, NodeId, Prop, PropId, Rgba};
 
 /// About the average advance of a character of Roboto, Android's default font, as a share of its
 /// size.
@@ -21,8 +21,12 @@ pub(crate) struct Look {
 	text_color: Rgba,
 	text_size: f32,
 	font_weight: f32,
+	font_family: String,
 	line_height: f32,
 	wraps: bool,
+	/// The text of the SVG document that an SVG node shows, which is empty if it shows none.
+	svg_document: String,
+	svg_path: Option<Path>,
 }
 
 impl Default for Look {
@@ -39,8 +43,11 @@ impl Default for Look {
 			text_color: Rgba(0),
 			text_size: 0.,
 			font_weight: 0.,
+			font_family: String::new(),
 			line_height: 0.,
 			wraps: true,
+			svg_document: String::new(),
+			svg_path: None,
 		};
 		for &id in PropId::ALL {
 			look.set(id.default_value());
@@ -69,8 +76,16 @@ impl Look {
 			Prop::TextColor(color) => self.text_color = color,
 			Prop::TextSize(size) => self.text_size = size,
 			Prop::FontWeight(weight) => self.font_weight = weight,
+			Prop::FontFamily(family) => family.clone_into(&mut self.font_family),
 			Prop::LineHeight(height) => self.line_height = height,
 			Prop::TextWrap(wraps) => self.wraps = wraps,
+			Prop::SvgDocument(document) => document.clone_into(&mut self.svg_document),
+			Prop::SvgPath(path) => {
+				self.svg_path = path.map(|path| Path {
+					view_box: [path.min_x, path.min_y, path.width, path.height],
+					data: path.data.to_owned(),
+				});
+			}
 			_ => {}
 		}
 	}
@@ -139,13 +154,52 @@ impl Look {
 		for line in self.lines(Some(width)) {
 			write!(
 				svg,
-				r#"<text y="{middle}" dominant-baseline="central" font-size="{}" font-weight="{}" fill="{}">{}</text>"#,
+				r#"<text y="{middle}" dominant-baseline="central" font-size="{}" font-weight="{}" fill="{}""#,
 				self.text_size,
 				self.font_weight,
 				Color(self.text_color),
-				Escaped(line)
 			)?;
+			if self.font_family != "sans-serif" {
+				let family = Escaped(&self.font_family);
+				write!(svg, r#" font-family="'{family}', sans-serif""#)?;
+			}
+			write!(svg, ">{}</text>", Escaped(line))?;
 			middle += line_height;
+		}
+		Ok(())
+	}
+
+	/// Draws the SVG path of the SVG node `node` in its view box or, as the host does where it has
+	/// none, its SVG document as a mask, in the node's text color and fit to `frame` as an image is
+	/// contained in it.
+	pub(crate) fn draw_svg(
+		&self, node: NodeId, frame: &Frame, svg: &mut impl Write,
+	) -> fmt::Result {
+		let Frame { width, height, .. } = *frame;
+		if let Some(Path {
+			view_box: [x, y, view_width, view_height],
+			data,
+		}) = &self.svg_path
+		{
+			return write!(
+				svg,
+				r#"<svg width="{width}" height="{height}" viewBox="{x} {y} {view_width} {view_height}"><path d="{}" fill="{}"/></svg>"#,
+				Escaped(data),
+				Color(self.text_color)
+			);
+		}
+		if !self.svg_document.is_empty() {
+			let mask = format!("svg-{}", node.0);
+			write!(
+				svg,
+				r#"<mask id="{mask}" mask-type="alpha"><image width="{width}" height="{height}" href="data:image/svg+xml,{}"/></mask>"#,
+				PercentEncoded(&self.svg_document)
+			)?;
+			write!(
+				svg,
+				r#"<rect width="{width}" height="{height}" fill="{}" mask="url(#{mask})"/>"#,
+				Color(self.text_color)
+			)?;
 		}
 		Ok(())
 	}
@@ -192,6 +246,13 @@ impl Look {
 		}
 		Ok(())
 	}
+}
+
+/// The SVG path of an SVG node.
+struct Path {
+	/// Its view box's left, top, width and height.
+	view_box: [f32; 4],
+	data: String,
 }
 
 /// A rectangle with rounded corners, written as the start of an SVG element that the caller ends.
@@ -275,7 +336,25 @@ impl fmt::Display for Escaped<'_> {
 				'&' => f.write_str("&amp;")?,
 				'<' => f.write_str("&lt;")?,
 				'>' => f.write_str("&gt;")?,
+				'"' => f.write_str("&quot;")?,
 				_ => f.write_char(char)?,
+			}
+		}
+		Ok(())
+	}
+}
+
+/// Text as a data URL has it, every byte but a letter or a digit percent-encoded, which leaves
+/// nothing that an SVG attribute would have to escape.
+struct PercentEncoded<'a>(&'a str);
+
+impl fmt::Display for PercentEncoded<'_> {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		for byte in self.0.bytes() {
+			if byte.is_ascii_alphanumeric() {
+				f.write_char(char::from(byte))?;
+			} else {
+				write!(f, "%{byte:02X}")?;
 			}
 		}
 		Ok(())

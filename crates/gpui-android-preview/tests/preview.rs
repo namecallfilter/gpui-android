@@ -1,8 +1,15 @@
 //! What a preview draws of an app's screen, and the nodes it finds there.
 
+use std::borrow::Cow;
+use std::ops::Range;
+
+use gpui::android::{Environment, SafeAreaElement, SvgElement, overlay};
 use gpui::prelude::*;
-use gpui::{Window, WindowOptions, div, rgb};
-use gpui_android_preview::Preview;
+use gpui::{
+	App, AssetSource, Edges, SharedString, Window, WindowOptions, div, px, rgb, size, svg,
+	uniform_list,
+};
+use gpui_android_preview::{Preview, Query};
 use resvg::tiny_skia::Pixmap;
 use resvg::usvg::{Options, Tree};
 
@@ -158,6 +165,169 @@ fn a_text_wider_than_the_screen_is_drawn_on_several_lines() {
 	let lines = texts(&svg);
 	assert!(lines.len() > 2, "{lines:?}");
 	assert_eq!(lines.join(" "), CAPTION);
+}
+
+/// A hundred rows 10 dp tall, more than the app gives a list before it is asked, the first with a
+/// menu over it.
+struct Feed;
+
+impl Render for Feed {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		let rows = |rows: Range<usize>, _: &mut Window, _: &mut App| {
+			let row = |row| {
+				div()
+					.h(px(10.))
+					.child(format!("Row {row}"))
+					.when(row == 0, |row| row.child(overlay().child("Menu")))
+			};
+			rows.map(row).collect()
+		};
+		uniform_list("rows", 100, rows).size_full()
+	}
+}
+
+#[test]
+fn a_list_shows_as_many_rows_as_fill_it() {
+	let mut preview = open(200., 100., |_| Feed);
+
+	let rows = (0..10).map(|row| format!("Row {row}"));
+	let drawn: Vec<String> = rows.chain(["Menu".to_owned()]).collect();
+	assert_eq!(texts(&preview.svg()), drawn, "the menu is drawn above");
+	let row = preview
+		.find(&Query::Text("Row 1".to_owned()))
+		.expect("the list shows its second row");
+	assert_eq!(row.bounds.y, 10.);
+}
+
+const ICON: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 2"><rect width="2" height="2" fill="#00ff00"/></svg>"##;
+
+struct Icons;
+
+impl AssetSource for Icons {
+	fn load(&self, path: &str) -> gpui::Result<Option<Cow<'static, [u8]>>> {
+		Ok((path == "icon.svg").then_some(Cow::Borrowed(ICON.as_bytes())))
+	}
+
+	fn list(&self, _path: &str) -> gpui::Result<Vec<SharedString>> {
+		Ok(Vec::new())
+	}
+}
+
+/// An icon of the app's in red, and a square path in blue.
+struct Icon;
+
+impl Render for Icon {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		let square = svg().vector_path([0., 0., 1., 1.], "M0 0H1V1H0Z");
+		div()
+			.flex()
+			.size_full()
+			.child(
+				svg()
+					.path("icon.svg")
+					.size(px(20.))
+					.text_color(rgb(0xff_0000)),
+			)
+			.child(square.size(px(20.)).text_color(rgb(0x00_00ff)))
+	}
+}
+
+#[test]
+fn an_svg_draws_the_document_of_an_asset_or_its_path() {
+	let mut preview = Preview::with_assets(40., 20., Icons);
+	preview
+		.app()
+		.update(|cx| cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Icon)))
+		.expect("the app has no window yet");
+
+	let image = Pixmap::decode_png(&preview.png(1.)).expect("the preview writes a PNG");
+
+	let color = |x, y| {
+		let pixel = image.pixel(x, y).expect("the pixel is in the image");
+		(pixel.red(), pixel.green(), pixel.blue())
+	};
+	assert_eq!(color(10, 10), (0xff, 0, 0));
+	assert_eq!(color(30, 10), (0, 0, 0xff));
+}
+
+/// The Ahem font, every glyph of which is a square as large as its size.
+static AHEM: &[u8] = include_bytes!("../../../android/fixtures/src/fonts/assets/fonts/Ahem.ttf");
+
+struct Letter;
+
+impl Render for Letter {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		div()
+			.size_full()
+			.bg(rgb(0xff_ffff))
+			.text_color(rgb(0x00_0000))
+			.text_size(px(20.))
+			.font_family("Ahem")
+			.child("O")
+	}
+}
+
+#[test]
+fn a_png_draws_a_text_in_the_font_of_its_family_once_that_is_added() {
+	let mut preview = open(40., 40., |_| Letter);
+	let black = |preview: &mut Preview| {
+		let pixels = pixels(&preview.png(1.));
+		pixels
+			.chunks(4)
+			.filter(|pixel| pixel[..3] == [0; 3])
+			.count()
+	};
+
+	let in_roboto = black(&mut preview);
+	preview.add_font(AHEM.to_vec());
+	let in_ahem = black(&mut preview);
+
+	assert!(in_roboto < 200, "{in_roboto}");
+	assert!(in_ahem >= 360, "the square of the O is black: {in_ahem}");
+}
+
+/// A text in a node padded by the safe area.
+struct Padded;
+
+impl Render for Padded {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		div()
+			.id("padded")
+			.size_full()
+			.safe_area_padding()
+			.child("Inside")
+	}
+}
+
+#[test]
+fn a_screen_is_as_large_and_padded_as_its_environment_says() {
+	let mut preview = open(200., 100., |_| Padded);
+
+	preview.set_environment(Environment {
+		viewport_size: size(px(300.), px(50.)),
+		safe_area: Edges {
+			top: px(24.),
+			..Edges::default()
+		},
+		..Environment::default()
+	});
+
+	let tree = preview.tree().expect("the app has a window");
+	assert_eq!((tree.bounds.width, tree.bounds.height), (300., 50.));
+	let text = preview
+		.find(&Query::Text("Inside".to_owned()))
+		.expect("the screen shows the text");
+	assert_eq!(text.bounds.y, 24.);
+}
+
+/// Opens a window of the view that `view` makes, on a screen `width` dp wide and `height` dp tall.
+fn open<V: Render>(width: f32, height: f32, view: impl FnOnce(&mut Context<V>) -> V) -> Preview {
+	let mut preview = Preview::new(width, height);
+	preview
+		.app()
+		.update(|cx| cx.open_window(WindowOptions::default(), |_, cx| cx.new(view)))
+		.expect("the app has no window yet");
+	preview
 }
 
 fn counter() -> Preview {

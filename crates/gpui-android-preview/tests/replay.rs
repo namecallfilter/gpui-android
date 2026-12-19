@@ -1,10 +1,11 @@
 //! What a user's taps, typing and backs do to an app in a preview.
 
 use gpui::android::{
-	AccessibleElement, BackHandlingElement, Role, TextInputState, Toggled, overlay, text_input,
+	AccessibleElement, AttachmentId, BackHandlingElement, Environment, HostEvent, Role,
+	TextInputEvent, TextInputState, Toggled, overlay, text_input,
 };
 use gpui::prelude::*;
-use gpui::{App, ClickEvent, Entity, Window, WindowOptions, div, px, rgba};
+use gpui::{ClickEvent, Entity, SharedString, Window, WindowOptions, div, px, rgba};
 use gpui_android_preview::{Error, NodeKind, Preview, Query, ViewNode};
 
 #[test]
@@ -363,6 +364,83 @@ fn text_is_refused_where_no_field_takes_it() {
 	assert_eq!(locked.text.as_deref(), Some(""));
 }
 
+/// A field whose text the app keeps each time the user submits it.
+struct Search {
+	query: Entity<TextInputState>,
+	submitted: Vec<SharedString>,
+}
+
+impl Render for Search {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		text_input(&self.query).test_tag("query")
+	}
+}
+
+#[test]
+fn text_submitted_in_a_field_reaches_the_app() {
+	let (mut preview, search) = open(|cx| {
+		let query = cx.new(TextInputState::new);
+		cx.subscribe(&query, |search: &mut Search, _, event, _| {
+			if let TextInputEvent::Submit { text } = event {
+				search.submitted.push(text.clone());
+			}
+		})
+		.detach();
+		Search {
+			query,
+			submitted: Vec::new(),
+		}
+	});
+
+	preview
+		.enter_text("query", "lovelace")
+		.expect("the field takes text");
+	preview.submit_text("query").expect("the field submits");
+
+	let submitted = preview.app().update(|cx| search.read(cx).submitted.clone());
+	assert_eq!(submitted, ["lovelace"]);
+	assert_eq!(
+		preview.submit_text("missing"),
+		Err(Error::NotFound(Query::Tag("missing".to_owned())))
+	);
+}
+
+struct Label(&'static str);
+
+impl Render for Label {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		div().size_full().child(self.0)
+	}
+}
+
+#[test]
+fn the_screen_is_the_window_of_the_host_that_the_user_acts_on() {
+	let mut preview = counter();
+	let second = AttachmentId(2);
+	preview.app().send(HostEvent::Attached {
+		attachment: second,
+		window: Some("second".into()),
+		environment: Environment::default(),
+	});
+	let options = WindowOptions {
+		name: Some("second".into()),
+	};
+	preview
+		.app()
+		.update(|cx| cx.open_window(options, |_, cx| cx.new(|_| Label("Second"))))
+		.expect("no window has that name yet");
+
+	assert!(preview.find(&Query::Text("Second".to_owned())).is_some());
+	preview.app().use_host(AttachmentId(1));
+	preview.tap_tag("add-one").expect("the counter takes a tap");
+	let batches = preview.sync_batches();
+
+	assert!(!batches.is_empty(), "the tap drew the count again");
+	assert_eq!(text_of(&mut preview, "count"), "Count: 1");
+	preview.app().use_host(second);
+	assert!(preview.find(&Query::Text("Second".to_owned())).is_some());
+}
+
 #[test]
 fn the_tree_tells_what_each_node_is_to_the_user() {
 	let (mut preview, _form) = form();
@@ -450,12 +528,12 @@ fn back_goes_to_the_last_handler_beneath_no_modal_overlay() {
 }
 
 /// Opens a window of the view that `view` makes, on a screen 400 dp wide and 600 dp tall.
-fn open<V: Render>(view: impl FnOnce(&mut App) -> V) -> (Preview, Entity<V>) {
+fn open<V: Render>(view: impl FnOnce(&mut Context<V>) -> V) -> (Preview, Entity<V>) {
 	let mut preview = Preview::new(400., 600.);
 	let opened = preview
 		.app()
 		.update(|cx| {
-			let opened = cx.new(|cx| view(cx));
+			let opened = cx.new(view);
 			let root = opened.clone();
 			cx.open_window(WindowOptions::default(), |_, _| root)
 				.map(|_| opened)
