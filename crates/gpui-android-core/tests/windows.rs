@@ -815,6 +815,10 @@ fn the_keys_of_a_removed_window_are_answered() {
 fn an_action_dispatched_in_a_window_that_the_app_then_removes_reaches_no_window() {
 	let mut windows = Windows::open();
 	let [_, right] = windows.handles();
+	let app_log = Rc::clone(&windows.log);
+	windows.app.update(|cx| {
+		cx.on_action(move |_: &Save, _| app_log.borrow_mut().push("app saved".to_owned()));
+	});
 	let dispatch_and_remove = |cx: &mut App, handle: WindowHandle<Pane>| {
 		handle
 			.update(cx, |_, window, cx| {
