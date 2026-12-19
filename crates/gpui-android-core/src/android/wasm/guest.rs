@@ -24,7 +24,7 @@ use crate::{ClipboardItem, executor};
 #[link(wasm_import_module = "gpui_android")]
 // SAFETY: these are the imports that the module documents. A host reads the guest's memory only
 // where a pointer and its length say, before the import returns, and writes it only where
-// `host_clipboard_read` is given to, which is therefore unsafe.
+// `host_clipboard_read` and `host_clipboard_mime_types` are given to, which are therefore unsafe.
 unsafe extern "C" {
 	safe fn host_submit(batch: *const u8, len: usize);
 	safe fn host_call(
@@ -48,7 +48,11 @@ unsafe extern "C" {
 	///
 	/// `into` is where `cap` bytes of the guest's memory may be written.
 	fn host_clipboard_read(into: *mut u8, cap: usize) -> usize;
-	safe fn host_clipboard_write(item: *const u8, len: usize);
+	safe fn host_clipboard_write(item: *const u8, len: usize, sensitive: bool);
+	/// # Safety
+	///
+	/// `into` is where `cap` bytes of the guest's memory may be written.
+	fn host_clipboard_mime_types(into: *mut u8, cap: usize) -> usize;
 	safe fn host_image_hold(uri: *const u8, uri_len: usize, image: *const u8, len: usize);
 	safe fn host_image_release(uri: *const u8, uri_len: usize);
 }
@@ -243,27 +247,46 @@ impl Fonts for GuestHost {
 
 impl Clipboard for GuestHost {
 	fn read(&self) -> Option<ClipboardItem> {
-		let mut item = Vec::new();
-		loop {
-			// SAFETY: `item` holds as many bytes as it says.
-			let len = unsafe { host_clipboard_read(item.as_mut_ptr(), item.len()) };
-			if len == 0 {
-				return None;
-			}
-			// The clipboard can change between two reads, so it is read until the buffer holds it.
-			if len <= item.len() {
-				item.truncate(len);
-				let item = decode_clipboard_item(&item)
-					.unwrap_or_else(|error| panic!("the host wrote no clipboard item: {error}"));
-				return Some(item);
-			}
-			item.resize(len, 0);
+		// SAFETY: `read_clipboard` passes a buffer of as many bytes as it says.
+		let item = read_clipboard(|into, cap| unsafe { host_clipboard_read(into, cap) });
+		if item.is_empty() {
+			return None;
 		}
+		let item = decode_clipboard_item(&item)
+			.unwrap_or_else(|error| panic!("the host wrote no clipboard item: {error}"));
+		Some(item)
 	}
 
 	fn write(&self, item: ClipboardItem) {
 		let item = encode_clipboard_item(&item);
-		host_clipboard_write(item.as_ptr(), item.len());
+		host_clipboard_write(item.as_ptr(), item.len(), false);
+	}
+
+	fn write_sensitive(&self, item: ClipboardItem) {
+		let item = encode_clipboard_item(&item);
+		host_clipboard_write(item.as_ptr(), item.len(), true);
+	}
+
+	fn mime_types(&self) -> Vec<String> {
+		// SAFETY: `read_clipboard` passes a buffer of as many bytes as it says.
+		let types = read_clipboard(|into, cap| unsafe { host_clipboard_mime_types(into, cap) });
+		let types = String::from_utf8(types).expect("the host writes the MIME types as UTF-8");
+		types.lines().map(str::to_owned).collect()
+	}
+}
+
+/// Reads what `read` writes into a buffer of the guest's, which returns how long it is and writes it
+/// only if the buffer holds it, or returns 0 for nothing.
+fn read_clipboard(read: impl Fn(*mut u8, usize) -> usize) -> Vec<u8> {
+	let mut bytes = Vec::new();
+	loop {
+		let len = read(bytes.as_mut_ptr(), bytes.len());
+		// The clipboard can change between two reads, so it is read until the buffer holds it.
+		if len <= bytes.len() {
+			bytes.truncate(len);
+			return bytes;
+		}
+		bytes.resize(len, 0);
 	}
 }
 
