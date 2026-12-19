@@ -20,10 +20,24 @@ fn main() {
 			""
 		};
 		let constant = name.to_ascii_uppercase();
+		let view_box: Vec<i16> = view_box
+			.split_whitespace()
+			.map(|part| {
+				part.parse::<i16>()
+					.unwrap_or_else(|_| panic!("{name}: view box coordinate {part:?} is not i16"))
+			})
+			.collect();
+		let &[min_x, min_y, width, height] = view_box.as_slice() else {
+			panic!("{name}: view box {view_box:?} is not four numbers");
+		};
+		assert!(
+			width > 0 && height > 0,
+			"{name}: view box {view_box:?} has non-positive size"
+		);
 		let filled = Some(filled).filter(|path| !path.is_empty());
 		writeln!(
 			symbols,
-			"/// The `{name}` symbol.\npub const {prefix}{constant}: Symbol = Symbol {{ name: {name:?}, view_box: {view_box:?}, outlined: {outlined:?}, filled: {filled:?} }};"
+			"/// The `{name}` symbol.\npub const {prefix}{constant}: Symbol = Symbol {{ name: {name:?}, view_box: [{min_x}, {min_y}, {width}, {height}], outlined: {outlined:?}, filled: {filled:?} }};"
 		)
 		.expect("a String takes any text");
 	}

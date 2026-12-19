@@ -179,16 +179,12 @@ slotmap.workspace = true
 smallvec.workspace = true
 thiserror.workspace = true
 
-[dev-dependencies]
-resvg.workspace = true
-
 [target.'cfg(target_os = "android")'.dependencies]
 android_logger.workspace = true
 backtrace.workspace = true
 gpui-android-layout.workspace = true
 jni.workspace = true
 libc.workspace = true
-resvg.workspace = true
 
 [package.metadata.docs.rs]
 all-features = true

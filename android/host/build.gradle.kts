@@ -44,6 +44,8 @@ dependencies {
 	// Coil finds the decoders of animated images and of SVGs in these by itself, also in an image loader that the app sets up.
 	implementation("io.coil-kt.coil3:coil-gif:3.6.3")
 	implementation("io.coil-kt.coil3:coil-svg:3.6.3")
+	// Already brought in by coil-svg; used directly for custom arbitrary SVG documents in SvgNodeView.
+	implementation("com.caverock:androidsvg-aar:1.4")
 	implementation("io.coil-kt.coil3:coil-network-okhttp:3.6.3")
 	testImplementation("junit:junit:4.13.2")
 	testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")

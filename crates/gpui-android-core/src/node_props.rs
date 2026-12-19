@@ -9,7 +9,7 @@ use crate::android::{
 	NodeBinding, NodeDrag, NodePinch, TextInput, TextPaint, Timing, wire_shadows,
 };
 use crate::color::BackgroundTag;
-use crate::elements::TextPresses;
+use crate::elements::{SvgPathData, TextPresses};
 use crate::image_location::ImageLocation;
 use crate::listeners::Listeners;
 use crate::tab_order::TabPlace;
@@ -46,9 +46,8 @@ pub(crate) struct NodeProps {
 	list: ListProps,
 	image: ImageProps,
 	focusable: bool,
-	/// The text of the SVG document that the host renders, which is empty on a node that is not
-	/// an SVG and on one that shows none.
-	svg: SharedString,
+	/// What an SVG node draws: an SVG document, a single vector path, or nothing.
+	svg: SvgContent,
 	input: InputProps,
 	native_view: NativeViewProps,
 	accessibility: Accessibility,
@@ -112,6 +111,14 @@ pub(crate) struct NodeProps {
 	refresh_label: SharedString,
 	/// What a developer knows the node by, which is empty unless the app names its nodes.
 	debug_name: SharedString,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) enum SvgContent {
+	#[default]
+	None,
+	Document(SharedString),
+	Path(SvgPathData),
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -952,10 +959,10 @@ impl NodeProps {
 		self
 	}
 
-	/// These props for an SVG node that renders `document` in `color`, or in the color that a
-	/// binding gives it.
-	pub(crate) fn with_svg(mut self, document: SharedString, color: Hsla) -> Self {
-		self.svg = document;
+	/// These props for an SVG node that renders `svg` in `color`, or in the color that a binding
+	/// gives it.
+	pub(crate) fn with_svg(mut self, svg: SvgContent, color: Hsla) -> Self {
+		self.svg = svg;
 		self.text.color = rgba(color);
 		self
 	}
@@ -1250,7 +1257,20 @@ impl NodeProps {
 			PropId::ObjectFit => Prop::ObjectFit(image.object_fit),
 			PropId::Grayscale => Prop::Grayscale(image.grayscale),
 			PropId::ImageSourceRect => Prop::ImageSourceRect(image.source_rect),
-			PropId::SvgDocument => Prop::SvgDocument(svg),
+			PropId::SvgDocument => Prop::SvgDocument(match svg {
+				SvgContent::Document(document) => document,
+				SvgContent::None | SvgContent::Path(_) => "",
+			}),
+			PropId::SvgPath => Prop::SvgPath(match svg {
+				SvgContent::Path(path) => Some(wire::SvgPath {
+					min_x: path.min_x,
+					min_y: path.min_y,
+					width: path.width,
+					height: path.height,
+					data: &path.data,
+				}),
+				SvgContent::None | SvgContent::Document(_) => None,
+			}),
 			PropId::MarginTop => Prop::MarginTop(style.margin_top),
 			PropId::MarginRight => Prop::MarginRight(style.margin_right),
 			PropId::MarginBottom => Prop::MarginBottom(style.margin_bottom),
@@ -1458,7 +1478,7 @@ impl Default for NodeProps {
 				reports_load: false,
 			},
 			focusable: false,
-			svg: SharedString::default(),
+			svg: SvgContent::None,
 			input: InputProps {
 				hint: SharedString::default(),
 				hint_color: None,

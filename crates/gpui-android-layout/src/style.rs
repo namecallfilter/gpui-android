@@ -142,6 +142,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::Grayscale(_)
 		| Prop::ImageSourceRect(_)
 		| Prop::SvgDocument(_)
+		| Prop::SvgPath(_)
 		| Prop::BorderColor(_)
 		| Prop::Opacity(_)
 		| Prop::BoxShadows(_)

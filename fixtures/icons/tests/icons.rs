@@ -1,8 +1,14 @@
 use gpui::android::TestApp;
-use gpui_android_wire::{Batch, NodeKind, Op, Prop, PropChange};
+use gpui_android_wire::{Batch, NodeKind, Op, Prop, PropChange, SvgPath};
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Sent<'a> {
+	Document(&'a str),
+	Path(SvgPath<'a>),
+}
 
 #[test]
-fn each_icon_with_a_color_and_an_asset_is_sent_its_document() {
+fn each_icon_with_a_color_and_an_asset_is_sent_its_document_or_vector_path() {
 	let mut app = TestApp::with_assets(fixture_icons::Icons);
 	app.update(fixture_icons::open)
 		.expect("the app has no window yet");
@@ -20,26 +26,37 @@ fn each_icon_with_a_color_and_an_asset_is_sent_its_document() {
 				kind: NodeKind::Svg,
 			} => icons.push((node, None)),
 			Op::SetProps { node, props } => {
-				let Some((_, document)) = icons.iter_mut().find(|(icon, _)| *icon == node) else {
+				let Some((_, sent)) = icons.iter_mut().find(|(icon, _)| *icon == node) else {
 					continue;
 				};
 				for change in props {
-					if let PropChange::Set(Prop::SvgDocument(sent)) = change {
-						*document = Some(sent);
+					match change {
+						PropChange::Set(Prop::SvgDocument(document)) => {
+							*sent = Some(Sent::Document(document));
+						}
+						PropChange::Set(Prop::SvgPath(Some(path))) => {
+							*sent = Some(Sent::Path(path));
+						}
+						_ => {}
 					}
 				}
 			}
 			_ => {}
 		}
 	}
-	let documents: Vec<Option<&str>> = icons.into_iter().map(|(_, document)| document).collect();
+	let sent: Vec<Option<Sent<'_>>> = icons.into_iter().map(|(_, sent)| sent).collect();
 
-	let half = include_str!("../assets/icons/half.svg");
-	let tall = include_str!("../assets/icons/tall.svg");
-	let not_an_svg = include_str!("../assets/icons/not-an-svg.txt");
-	// Google's `add_24px.svg`.
-	let add = r#"<svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 -960 960 960" width="24"><path d="M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z"/></svg>"#;
-	assert_eq!(documents, [
+	let half = Sent::Document(include_str!("../assets/icons/half.svg"));
+	let tall = Sent::Document(include_str!("../assets/icons/tall.svg"));
+	let not_an_svg = Sent::Document(include_str!("../assets/icons/not-an-svg.txt"));
+	let add = Sent::Path(SvgPath {
+		min_x: 0.,
+		min_y: -960.,
+		width: 960.,
+		height: 960.,
+		data: "M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z",
+	});
+	assert_eq!(sent, [
 		Some(half),
 		Some(half),
 		Some(tall),

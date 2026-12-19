@@ -11,7 +11,7 @@ use gpui_android_wire::{
 	LineCap, LineJoin, LinearGradient, LiveRegion, Mapping, MappingBuf, NodeId, NodeKind,
 	ObjectFit, Op, OutlineBuf, Paint, Pinch, PointerPhase, Position, Prop, PropChange, PropId,
 	Quad, RadialGradient, Repeat, RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment, Sides,
-	SnapPointsBuf, SourceRect, StopsBuf, Stroke, SystemBarIcons, TextLine, TextPaint,
+	SnapPointsBuf, SourceRect, StopsBuf, Stroke, SvgPath, SystemBarIcons, TextLine, TextPaint,
 	TextPaintKind, TextRange, TextRangesBuf, TextRun, TextRunsBuf, TextShadow, TextShadowsBuf,
 	Timing, TimingKind, Toggled, Transform, Transition, TransitionsBuf, TravelUnit, ValueId,
 	ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
@@ -3448,4 +3448,32 @@ fn a_drawing_grid_is_built_for_one_size() {
 #[should_panic = "each stop's number is finite and above the one before"]
 fn grid_stops_are_built_in_order() {
 	let _ = grid_stops(&[0.0, 1.0, 1.0]);
+}
+
+#[test]
+fn an_svg_path_is_its_view_box_and_path_data() {
+	let path = SvgPath {
+		min_x: 0.0,
+		min_y: -960.0,
+		width: 960.0,
+		height: 960.0,
+		data: "M0 0Z",
+	};
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::SvgPath(Some(path)))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		35, 0, 1,
+		0x00, 0x00, 0x00, 0x00, // min_x = 0.0
+		0x00, 0x00, 0x70, 0xc4, // min_y = -960.0
+		0x00, 0x00, 0x70, 0x44, // width = 960.0
+		0x00, 0x00, 0x70, 0x44, // height = 960.0
+		5, 0, 0, 0, b'M', b'0', b' ', b'0', b'Z',
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(SvgPath(Some(SvgPath { min_x: 0.0, min_y: -960.0, width: 960.0, height: 960.0, data: \"M0 0Z\" })))] }"
+	]);
 }

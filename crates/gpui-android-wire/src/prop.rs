@@ -17,6 +17,7 @@ use crate::reader::Reader;
 use crate::rows::RowIndices;
 use crate::sides::Sides;
 use crate::source_rect::SourceRect;
+use crate::svg_path::SvgPath;
 use crate::text_runs::{TextRanges, TextRuns};
 use crate::transition::Transitions;
 use crate::value::{
@@ -169,6 +170,9 @@ props! {
 	ImageSourceRect = 229 => Option<SourceRect> = None,
 	/// The text of the SVG document that a host renders in an SVG node. An empty one is no SVG.
 	SvgDocument = 34 => &'text str = "",
+	/// A single SVG path in its view box that a host draws directly as a vector in an SVG node.
+	/// None is no path.
+	SvgPath = 35 => Option<SvgPath<'text>> = None,
 	MarginTop = 40 => Length = Length::Dp(0.),
 	MarginRight = 41 => Length = Length::Dp(0.),
 	MarginBottom = 42 => Length = Length::Dp(0.),

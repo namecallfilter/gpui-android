@@ -21,6 +21,16 @@ pub struct Svg {
 	source: Option<SvgSource>,
 }
 
+/// A single SVG path inside its view box.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct SvgPathData {
+	pub(crate) min_x: f32,
+	pub(crate) min_y: f32,
+	pub(crate) width: f32,
+	pub(crate) height: f32,
+	pub(crate) data: SharedString,
+}
+
 /// Where the document of an [`Svg`] is.
 #[derive(Debug)]
 pub(crate) enum SvgSource {
@@ -28,6 +38,8 @@ pub(crate) enum SvgSource {
 	Asset(SharedString),
 	/// The document itself.
 	Document(SharedString),
+	/// A single vector path drawn directly in its view box.
+	Path(SvgPathData),
 }
 
 /// Create a new SVG element.
@@ -65,6 +77,25 @@ impl Svg {
 			}
 		};
 		self
+	}
+
+	pub(crate) fn set_vector_path(&mut self, view_box: [f32; 4], data: SharedString) {
+		let [min_x, min_y, width, height] = view_box;
+		self.source = if view_box.iter().all(|value| value.is_finite())
+			&& width > 0.
+			&& height > 0.
+			&& !data.is_empty()
+		{
+			Some(SvgSource::Path(SvgPathData {
+				min_x,
+				min_y,
+				width,
+				height,
+				data,
+			}))
+		} else {
+			None
+		};
 	}
 }
 

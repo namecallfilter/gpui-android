@@ -6,8 +6,8 @@
 //! [`gpui::android::wasm`] describes, in [Wasmi](https://github.com/wasmi-labs/wasmi), an
 //! interpreter, which needs no memory that is both writable and executable, as Android's security
 //! policy forbids to apps. The rest runs as it does for an app built for Android: Taffy lays the
-//! views out and `resvg` rasterizes SVGs in this crate's library, and the Kotlin host shows the
-//! views, draws their text in its fonts and runs the app's own Android code.
+//! views out in this crate's library, and the Kotlin host shows the views, draws their text in its
+//! fonts, renders their SVGs and runs the app's own Android code.
 //!
 //! # WASM mode
 //!

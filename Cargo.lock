@@ -895,7 +895,6 @@ dependencies = [
  "log",
  "parking_lot",
  "percent-encoding",
- "resvg",
  "schemars",
  "serde",
  "serde_json",

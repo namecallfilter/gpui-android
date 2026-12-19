@@ -113,6 +113,7 @@ internal object Wire {
 		const val GRAYSCALE = 33
 		const val IMAGE_SOURCE_RECT = 229
 		const val SVG_DOCUMENT = 34
+		const val SVG_PATH = 35
 		const val MARGIN_TOP = 40
 		const val MARGIN_RIGHT = 41
 		const val MARGIN_BOTTOM = 42
@@ -1196,6 +1197,27 @@ internal object Wire {
 			buffer.getInt(),
 		)
 
+	/**
+	 * A single SVG path in its view box, which an SVG node draws directly as a vector in its
+	 * `TextColor`.
+	 */
+	data class SvgPath(
+		val minX: Float,
+		val minY: Float,
+		val width: Float,
+		val height: Float,
+		val data: String,
+	)
+
+	internal fun readSvgPath(buffer: ByteBuffer) =
+		SvgPath(
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			readString(buffer),
+		)
+
 	/** Is given the value of each prop that a transition can move, as [PropReader] is. */
 	abstract class AnimatedPropReader {
 		abstract fun width(tag: Int, value: Float)
@@ -1376,6 +1398,7 @@ internal object Wire {
 		abstract fun grayscale(value: Boolean)
 		abstract fun imageSourceRect(value: SourceRect?)
 		abstract fun svgDocument(value: String)
+		abstract fun svgPath(value: SvgPath?)
 		abstract fun marginTop(tag: Int, value: Float)
 		abstract fun marginRight(tag: Int, value: Float)
 		abstract fun marginBottom(tag: Int, value: Float)
@@ -1568,6 +1591,7 @@ internal object Wire {
 				PropId.GRAYSCALE -> grayscale(buffer.get().toInt() != 0)
 				PropId.IMAGE_SOURCE_RECT -> imageSourceRect(if (buffer.get().toInt() != 0) readSourceRect(buffer) else null)
 				PropId.SVG_DOCUMENT -> svgDocument(readString(buffer))
+				PropId.SVG_PATH -> svgPath(if (buffer.get().toInt() != 0) readSvgPath(buffer) else null)
 				PropId.MARGIN_TOP -> readLength(buffer) { tag, value -> marginTop(tag, value) }
 				PropId.MARGIN_RIGHT -> readLength(buffer) { tag, value -> marginRight(tag, value) }
 				PropId.MARGIN_BOTTOM -> readLength(buffer) { tag, value -> marginBottom(tag, value) }
@@ -1763,6 +1787,7 @@ internal object Wire {
 				PropId.GRAYSCALE -> grayscale(false)
 				PropId.IMAGE_SOURCE_RECT -> imageSourceRect(null)
 				PropId.SVG_DOCUMENT -> svgDocument("")
+				PropId.SVG_PATH -> svgPath(null)
 				PropId.MARGIN_TOP -> marginTop(1, 0.0f)
 				PropId.MARGIN_RIGHT -> marginRight(1, 0.0f)
 				PropId.MARGIN_BOTTOM -> marginBottom(1, 0.0f)
@@ -1957,6 +1982,7 @@ internal object Wire {
 			grayscale(false)
 			imageSourceRect(null)
 			svgDocument("")
+			svgPath(null)
 			marginTop(1, 0.0f)
 			marginRight(1, 0.0f)
 			marginBottom(1, 0.0f)

@@ -8,7 +8,10 @@ import android.graphics.Matrix
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.widget.ImageView
+import coil3.size.Dimension
+import coil3.size.Scale
 import coil3.size.Size
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
@@ -23,12 +26,19 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 
 	private var source = ""
 	private var image: LoadedImage? = null
+	private var imageSpec: ImageLoadSpec? = null
+	private var pending: LoadedImage? = null
+	private var pendingSpec: ImageLoadSpec? = null
 	private var fit = Wire.ObjectFit.CONTAIN
 	private var grayscale = false
 	var cachePolicy = Wire.ImageCachePolicy.MEMORY_AND_DISK
 	private var sourceRect: Wire.SourceRect? = null
 	private var part: Rect? = null
 	private val placement = Matrix()
+	private var styledWidthTag = Wire.LengthTag.AUTO
+	private var styledWidth = 0f
+	private var styledHeightTag = Wire.LengthTag.AUTO
+	private var styledHeight = 0f
 
 	var reportsLoad = false
 		set(value) {
@@ -71,34 +81,125 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 		detachImage()
 		source = value
 		load = null
-		image = if (value.isEmpty()) {
-			null
-		} else {
-			LoadedImage(this, host.animatedImages, value, Size.ORIGINAL, failed = { ended(Wire.ImageLoad.FAILED) }) { _, drawable ->
-				drawable.callback = this
-				show(drawable)
-				reportSize(drawable)
-				ended(Wire.ImageLoad.LOADED)
-			}
-		}
+		image = null
+		imageSpec = null
 		invalidate()
-		if (isAttachedToWindow) attachImage()
+		syncLoad()
+	}
+
+	fun styledWidth(tag: Int, value: Float) {
+		if (styledWidthTag == tag && styledWidth == value) return
+		styledWidthTag = tag
+		styledWidth = value
+		syncLoad()
+	}
+
+	fun styledHeight(tag: Int, value: Float) {
+		if (styledHeightTag == tag && styledHeight == value) return
+		styledHeightTag = tag
+		styledHeight = value
+		syncLoad()
 	}
 
 	fun stopLoading() {
 		removeCallbacks(stillLoading)
 		image?.stopLoading()
+		cancelPending()
 	}
 
 	private fun attachImage() {
 		val image = image ?: return
-		if (image.drawable == null) postDelayed(stillLoading, LOADING_DELAY)
+		if (image.drawable == null) {
+			removeCallbacks(stillLoading)
+			postDelayed(stillLoading, LOADING_DELAY)
+		}
 		image.attach(cachePolicy)
 	}
 
 	private fun detachImage() {
 		removeCallbacks(stillLoading)
+		cancelPending()
 		image?.detach()
+	}
+
+	private fun cancelPending() {
+		pending?.detach()
+		pending = null
+		pendingSpec = null
+	}
+
+	private fun syncLoad(reattach: Boolean = false) {
+		if (!isAttachedToWindow || source.isEmpty()) return
+		val desired = targetLoadSpec(
+			styledWidthTag = styledWidthTag,
+			styledWidth = styledWidth,
+			styledHeightTag = styledHeightTag,
+			styledHeight = styledHeight,
+			viewWidth = width,
+			viewHeight = height,
+			density = resources.displayMetrics.density,
+			fit = fit,
+			hasSourceRect = sourceRect != null,
+		) ?: return
+		val currentImage = image
+		val activeSpec = pendingSpec ?: imageSpec
+		val fullRes = currentImage?.drawable != null && pending == null && !currentImage.isSampled
+		if (activeSpec != null && !needsReload(activeSpec, desired, fullRes)) {
+			if (reattach) {
+				if (pending != null) pending?.attach(cachePolicy) else attachImage()
+			}
+			return
+		}
+		if (currentImage?.drawable == null) {
+			detachImage()
+			imageSpec = desired
+			lateinit var next: LoadedImage
+			next = LoadedImage(
+				view = this,
+				animatedImages = host.animatedImages,
+				uri = source,
+				size = desired.size,
+				scale = desired.scale,
+				failed = { if (image === next) ended(Wire.ImageLoad.FAILED) },
+			) { _, drawable ->
+				if (image !== next) return@LoadedImage
+				drawable.callback = this
+				show(drawable)
+				reportSize(drawable)
+				ended(Wire.ImageLoad.LOADED)
+			}
+			image = next
+			attachImage()
+		} else {
+			cancelPending()
+			pendingSpec = desired
+			lateinit var replacement: LoadedImage
+			replacement = LoadedImage(
+				view = this,
+				animatedImages = host.animatedImages,
+				uri = source,
+				size = desired.size,
+				scale = desired.scale,
+				failed = {
+					if (pending === replacement) {
+						pending = null
+						pendingSpec = null
+					}
+				},
+			) { _, drawable ->
+				if (pending !== replacement) return@LoadedImage
+				pending = null
+				pendingSpec = null
+				image?.detach()
+				image = replacement
+				imageSpec = desired
+				drawable.callback = this
+				show(drawable)
+				reportSize(drawable)
+			}
+			pending = replacement
+			replacement.attach(cachePolicy)
+		}
 	}
 
 	private fun ended(load: Int) {
@@ -113,7 +214,7 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 
 	override fun onAttachedToWindow() {
 		super.onAttachedToWindow()
-		attachImage()
+		syncLoad(reattach = true)
 	}
 
 	override fun onDetachedFromWindow() {
@@ -122,8 +223,10 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 	}
 
 	fun fit(value: Int) {
+		if (fit == value) return
 		fit = value
 		image?.drawable?.let(::show)
+		syncLoad()
 	}
 
 	fun grayscale(value: Boolean) {
@@ -134,9 +237,13 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 	fun sourceRect(value: Wire.SourceRect?) {
 		if (value == sourceRect) return
 		sourceRect = value
-		val drawable = image?.drawable ?: return
-		show(drawable)
-		reportSize(drawable)
+		syncLoad()
+		if (pending == null) {
+			image?.drawable?.let {
+				show(it)
+				reportSize(it)
+			}
+		}
 	}
 
 	private fun reportSize(drawable: Drawable) {
@@ -147,6 +254,7 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 	override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
 		super.onSizeChanged(width, height, oldWidth, oldHeight)
 		image?.drawable?.let(::show)
+		syncLoad()
 	}
 
 	private fun show(drawable: Drawable) {
@@ -162,7 +270,60 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 	}
 }
 
-internal val GRAY = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+internal data class ImageLoadSpec(val size: Size, val scale: Scale)
+
+internal const val IMAGE_RELOAD_GROWTH = 1.25f
+
+internal fun targetLoadSpec(
+	styledWidthTag: Int,
+	styledWidth: Float,
+	styledHeightTag: Int,
+	styledHeight: Float,
+	viewWidth: Int,
+	viewHeight: Int,
+	density: Float,
+	fit: Int,
+	hasSourceRect: Boolean,
+): ImageLoadSpec? {
+	if (hasSourceRect || fit == Wire.ObjectFit.NONE || (fit == Wire.ObjectFit.SCALE_DOWN && density < 1f)) {
+		return ImageLoadSpec(Size.ORIGINAL, Scale.FIT)
+	}
+	val widthAuto = styledWidthTag == Wire.LengthTag.AUTO
+	val heightAuto = styledHeightTag == Wire.LengthTag.AUTO
+	if (widthAuto && heightAuto) return ImageLoadSpec(Size.ORIGINAL, Scale.FIT)
+	if (widthAuto) {
+		if (styledHeightTag != Wire.LengthTag.DP) return ImageLoadSpec(Size.ORIGINAL, Scale.FIT)
+		val targetHeight = ceil(styledHeight * density).toInt()
+		if (targetHeight <= 0) return null
+		return ImageLoadSpec(Size(Dimension.Undefined, Dimension.Pixels(targetHeight)), Scale.FIT)
+	}
+	if (heightAuto) {
+		if (styledWidthTag != Wire.LengthTag.DP) return ImageLoadSpec(Size.ORIGINAL, Scale.FIT)
+		val targetWidth = ceil(styledWidth * density).toInt()
+		if (targetWidth <= 0) return null
+		return ImageLoadSpec(Size(Dimension.Pixels(targetWidth), Dimension.Undefined), Scale.FIT)
+	}
+	if (viewWidth <= 0 || viewHeight <= 0) return null
+	val scale = if (fit == Wire.ObjectFit.COVER || fit == Wire.ObjectFit.FILL) Scale.FILL else Scale.FIT
+	return ImageLoadSpec(Size(viewWidth, viewHeight), scale)
+}
+
+internal fun needsReload(current: ImageLoadSpec, desired: ImageLoadSpec, fullResolution: Boolean): Boolean {
+	if (fullResolution || current.size == Size.ORIGINAL) return false
+	if (desired.size == Size.ORIGINAL) return true
+	if (current.scale == Scale.FIT && desired.scale == Scale.FILL) return true
+	return dimensionGrew(current.size.width, desired.size.width) || dimensionGrew(current.size.height, desired.size.height)
+}
+
+private fun dimensionGrew(current: Dimension, desired: Dimension): Boolean = when (current) {
+	Dimension.Undefined -> false
+	is Dimension.Pixels -> when (desired) {
+		Dimension.Undefined -> true
+		is Dimension.Pixels -> desired.px > current.px * IMAGE_RELOAD_GROWTH
+	}
+}
+
+internal val GRAY by lazy { ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) }) }
 
 // The part of the drawable inside the source rect, which is empty if the rect is wholly outside it.
 internal fun cut(sourceRect: Wire.SourceRect, drawable: Drawable): Rect {
