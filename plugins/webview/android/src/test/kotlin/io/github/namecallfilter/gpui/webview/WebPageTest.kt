@@ -4,17 +4,24 @@ import android.app.Activity
 import android.content.Context
 import android.content.MutableContextWrapper
 import android.hardware.display.DisplayManager
+import android.net.Uri
 import android.os.Looper
 import android.view.View
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.widget.FrameLayout
+import java.io.ByteArrayInputStream
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -112,6 +119,34 @@ class WebPageTest {
 		assertTrue(visited.getBoolean("can_go_back"))
 	}
 
+	@Test
+	fun theAppAnswersARequestAfterThePageToldOfIt() {
+		val events = Channel<JSONObject>(Channel.UNLIMITED)
+		val observing = arguments().put("observe_requests", JSONArray("""[{"prefix":"https://example.com/api/"}]"""))
+		val page = WebPage(RuntimeEnvironment.getApplication(), observing, events, Job())
+		val answer = WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(byteArrayOf()))
+		val asked = ArrayList<Pair<Long?, String>>()
+		WebViewPlugin.onInterceptRequest = { _, info, request ->
+			asked += info?.id to request.url.toString()
+			answer.takeIf { request.url.path == "/api/user" }
+		}
+		val api = "https://example.com/api/user"
+		val logo = "https://example.com/logo.png"
+
+		val client = shadowOf(page.web).webViewClient
+		assertSame(answer, client.shouldInterceptRequest(page.web, request(api)))
+		assertEquals("requested", events.tryReceive().getOrThrow().getString("event"))
+		assertNull(client.shouldInterceptRequest(page.web, request(logo)))
+		assertTrue(events.tryReceive().isFailure)
+		assertEquals(listOf(1L to api, 1L to logo), asked)
+		page.close()
+	}
+
+	@After
+	fun forgetTheHook() {
+		WebViewPlugin.onInterceptRequest = null
+	}
+
 	private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
 	private fun arguments() = JSONObject(
@@ -145,4 +180,19 @@ class WebPageTest {
 			var base: Context? = null
 		}
 	}
+}
+
+/** A request of the page's for [url], as Android gives a WebViewClient. */
+internal fun request(url: String) = object : WebResourceRequest {
+	override fun getUrl(): Uri = Uri.parse(url)
+
+	override fun isForMainFrame() = false
+
+	override fun isRedirect() = false
+
+	override fun hasGesture() = false
+
+	override fun getMethod() = "GET"
+
+	override fun getRequestHeaders() = emptyMap<String, String>()
 }
