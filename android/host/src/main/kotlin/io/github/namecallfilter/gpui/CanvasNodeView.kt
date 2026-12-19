@@ -122,28 +122,40 @@ internal class CanvasNodeView(context: Context, override val node: Int, private 
 internal data class CanvasImage(val source: String, val grayscale: Boolean)
 
 internal class Drawing(val list: Wire.DisplayList) {
-	private val places = Places()
+	private val steps: List<Step>
+	private val structure: ByteArray
+	private val values: FloatArray
+	private val shown: FloatArray
+	private var hasShown = false
+	private val cursor: ChannelCursor
 
-	private var steps = steps(list, places)
+	val images: Set<CanvasImage>
 
-	private val structure = places.structure(list.commands)
-
-	val images: Set<CanvasImage> = steps.mapNotNullTo(HashSet()) { (it as? Step.Image)?.image }
-
-	private var shown: FloatArray? = null
+	init {
+		val places = Places()
+		val reader = StepReader(list.commands, places)
+		steps = List(list.count) { reader.step() }
+		structure = places.structure(list.commands)
+		values = FloatArray(places.channelCount).also { places.read(list.commands, it) }
+		shown = FloatArray(values.size)
+		cursor = ChannelCursor(values)
+		images = steps.mapNotNullTo(HashSet()) { (it as? Step.Image)?.image }
+	}
 
 	fun matches(other: Drawing): Boolean =
 		list.width == other.list.width && list.height == other.list.height && structure.contentEquals(other.structure)
 
-	fun channels(): FloatArray = FloatArray(places.channelCount).also(::channels)
+	fun channels(): FloatArray = values.copyOf()
 
-	fun channels(into: FloatArray) = places.read(list.commands, into)
+	fun channels(into: FloatArray) = values.copyInto(into)
 
 	fun show(value: FloatArray): Boolean {
-		if (shown?.contentEquals(value) == true) return false
-		shown = value.copyOf()
-		places.write(value, list.commands)
-		steps = steps(list, null)
+		if (hasShown && shown.contentEquals(value)) return false
+		value.copyInto(shown)
+		hasShown = true
+		cursor.reset(value)
+		for (step in steps) step.update(cursor)
+		check(cursor.position == values.size) { "consumed ${cursor.position} of ${values.size} drawing channels" }
 		return true
 	}
 
@@ -160,25 +172,24 @@ internal class Drawing(val list: Wire.DisplayList) {
 		canvas.scale(width / list.width, height / list.height)
 		for (step in steps) {
 			when (step) {
-				is Step.Draw -> canvas.drawPath(step.path, step.paint)
+				is Step.Fill -> canvas.drawPath(step.path.path, step.paint.paint)
+				is Step.Stroke -> step.draw(canvas)
 				is Step.Clip -> {
 					canvas.save()
 					canvas.clipRect(step.rect)
 				}
 				is Step.Transform -> {
 					canvas.save()
-					val transform = step.transform
-					canvas.translate(transform.translateX, transform.translateY)
-					canvas.rotate(transform.rotation)
-					canvas.scale(transform.scaleX, transform.scaleY)
+					canvas.translate(step.translateX, step.translateY)
+					canvas.rotate(step.rotation)
+					canvas.scale(step.scaleX, step.scaleY)
 				}
 				Step.End -> canvas.restore()
 				is Step.Quad -> {
-					val quad = step.quad
 					canvas.save()
-					canvas.translate(quad.x, quad.y)
-					step.box.drawFill(canvas, quad.width, quad.height)
-					step.box.drawBorder(canvas, quad.width, quad.height)
+					canvas.translate(step.x, step.y)
+					step.box.drawFill(canvas, step.width, step.height)
+					step.box.drawBorder(canvas, step.width, step.height)
 					canvas.restore()
 				}
 				is Step.Text -> step.draw(canvas, display, mirrored)
@@ -189,18 +200,351 @@ internal class Drawing(val list: Wire.DisplayList) {
 	}
 }
 
+private class ChannelCursor(private val values: FloatArray) {
+	private var source = values
+	var position = 0
+		private set
+	private val rgba = FloatArray(4)
+
+	fun reset(next: FloatArray) {
+		source = next
+		position = 0
+	}
+
+	fun number(): Float {
+		val value = source[position]
+		values[position++] = value
+		return value
+	}
+
+	fun atLeastZero(): Float {
+		val value = max(source[position], 0f)
+		values[position++] = value
+		return value
+	}
+
+	fun color(): Int {
+		val start = position
+		rgba[0] = source[start]
+		rgba[1] = source[start + 1]
+		rgba[2] = source[start + 2]
+		rgba[3] = source[start + 3]
+		val argb = color(rgba)
+		channels(argb, rgba)
+		values[start] = rgba[0]
+		values[start + 1] = rgba[1]
+		values[start + 2] = rgba[2]
+		values[start + 3] = rgba[3]
+		position = start + 4
+		return argb
+	}
+}
+
+private sealed class CompiledPaint {
+	val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+	abstract fun update(cursor: ChannelCursor)
+
+	class Solid(color: Int) : CompiledPaint() {
+		init {
+			paint.color = color
+		}
+
+		override fun update(cursor: ChannelCursor) {
+			paint.color = cursor.color()
+		}
+	}
+
+	class Linear(
+		private var startX: Float,
+		private var startY: Float,
+		private var startColor: Int,
+		private var endX: Float,
+		private var endY: Float,
+		private var endColor: Int,
+	) : CompiledPaint() {
+		init {
+			refresh()
+		}
+
+		override fun update(cursor: ChannelCursor) {
+			val nextStartX = cursor.number()
+			val nextStartY = cursor.number()
+			val nextStartColor = cursor.color()
+			val nextEndX = cursor.number()
+			val nextEndY = cursor.number()
+			val nextEndColor = cursor.color()
+			if (nextStartX != startX || nextStartY != startY || nextStartColor != startColor ||
+				nextEndX != endX || nextEndY != endY || nextEndColor != endColor
+			) {
+				startX = nextStartX
+				startY = nextStartY
+				startColor = nextStartColor
+				endX = nextEndX
+				endY = nextEndY
+				endColor = nextEndColor
+				refresh()
+			}
+		}
+
+		private fun refresh() {
+			paint.shader = LinearGradient(startX, startY, endX, endY, startColor, endColor, Shader.TileMode.CLAMP)
+		}
+	}
+
+	class Radial(
+		private var centerX: Float,
+		private var centerY: Float,
+		private var radius: Float,
+		private var start: Float,
+		private var startColor: Int,
+		private var end: Float,
+		private var endColor: Int,
+	) : CompiledPaint() {
+		init {
+			refresh()
+		}
+
+		override fun update(cursor: ChannelCursor) {
+			val nextCenterX = cursor.number()
+			val nextCenterY = cursor.number()
+			val nextRadius = cursor.atLeastZero()
+			val nextStart = cursor.number()
+			val nextStartColor = cursor.color()
+			val nextEnd = cursor.number()
+			val nextEndColor = cursor.color()
+			if (nextCenterX != centerX || nextCenterY != centerY || nextRadius != radius ||
+				nextStart != start || nextStartColor != startColor || nextEnd != end || nextEndColor != endColor
+			) {
+				centerX = nextCenterX
+				centerY = nextCenterY
+				radius = nextRadius
+				start = nextStart
+				startColor = nextStartColor
+				end = nextEnd
+				endColor = nextEndColor
+				refresh()
+			}
+		}
+
+		private fun refresh() {
+			paint.shader = radialGradient(centerX, centerY, radius, startColor, endColor, start, end)
+		}
+	}
+}
+
+private class CompiledPath(private val ops: ByteArray, private val coords: FloatArray) {
+	val path = Path()
+
+	init {
+		rebuild()
+	}
+
+	fun update(cursor: ChannelCursor): Boolean {
+		var changed = false
+		for (index in coords.indices) {
+			val next = cursor.number()
+			if (next != coords[index]) {
+				coords[index] = next
+				changed = true
+			}
+		}
+		if (changed) rebuild()
+		return changed
+	}
+
+	private fun rebuild() {
+		path.rewind()
+		var coord = 0
+		for (op in ops) {
+			when (op.toInt()) {
+				Wire.PathSegment.MOVE_TO -> {
+					path.moveTo(coords[coord], coords[coord + 1])
+					coord += 2
+				}
+				Wire.PathSegment.LINE_TO -> {
+					path.lineTo(coords[coord], coords[coord + 1])
+					coord += 2
+				}
+				Wire.PathSegment.QUAD_TO -> {
+					path.quadTo(coords[coord], coords[coord + 1], coords[coord + 2], coords[coord + 3])
+					coord += 4
+				}
+				Wire.PathSegment.CUBIC_TO -> {
+					path.cubicTo(
+						coords[coord],
+						coords[coord + 1],
+						coords[coord + 2],
+						coords[coord + 3],
+						coords[coord + 4],
+						coords[coord + 5],
+					)
+					coord += 6
+				}
+				Wire.PathSegment.CLOSE -> path.close()
+			}
+		}
+	}
+}
+
 private sealed interface Step {
-	class Draw(val path: Path, val paint: Paint) : Step
+	fun update(cursor: ChannelCursor)
 
-	class Clip(val rect: RectF) : Step
+	class Fill(val path: CompiledPath, val paint: CompiledPaint) : Step {
+		override fun update(cursor: ChannelCursor) {
+			paint.update(cursor)
+			path.update(cursor)
+		}
+	}
 
-	class Transform(val transform: Wire.Transform) : Step
+	class Stroke(
+		stroke: Wire.Stroke,
+		private val dashes: FloatArray,
+		private val paint: CompiledPaint,
+		private val path: CompiledPath,
+	) : Step {
+		private var width = stroke.width
+		private var trimStart = stroke.trimStart
+		private var trimEnd = stroke.trimEnd
+		private var trimDirty = true
+		private var trimmedPath: Path? = null
+		private var measure: PathMeasure? = null
+		private var drawnPath: Path = path.path
 
-	data object End : Step
+		init {
+			paint.paint.style = Paint.Style.STROKE
+			paint.paint.strokeWidth = stroke.width
+			paint.paint.strokeCap = when (stroke.cap) {
+				Wire.LineCap.SQUARE -> Paint.Cap.SQUARE
+				Wire.LineCap.ROUND -> Paint.Cap.ROUND
+				else -> Paint.Cap.BUTT
+			}
+			paint.paint.strokeJoin = when (stroke.join) {
+				Wire.LineJoin.ROUND -> Paint.Join.ROUND
+				Wire.LineJoin.BEVEL -> Paint.Join.BEVEL
+				else -> Paint.Join.MITER
+			}
+			paint.paint.strokeMiter = stroke.miterLimit
+			if (dashes.isNotEmpty()) paint.paint.pathEffect = DashPathEffect(dashes, 0f)
+			refreshTrim()
+		}
 
-	class Quad(val quad: Wire.Quad, val box: Box) : Step
+		override fun update(cursor: ChannelCursor) {
+			width = cursor.atLeastZero()
+			paint.paint.strokeWidth = width
+			paint.paint.strokeMiter = cursor.atLeastZero()
+			val nextTrimStart = cursor.number()
+			val nextTrimEnd = cursor.number()
+			if (nextTrimStart != trimStart || nextTrimEnd != trimEnd) {
+				trimStart = nextTrimStart
+				trimEnd = nextTrimEnd
+				trimDirty = true
+			}
+			var dashesChanged = false
+			for (index in dashes.indices) {
+				val next = cursor.atLeastZero()
+				if (next != dashes[index]) {
+					dashes[index] = next
+					dashesChanged = true
+				}
+			}
+			if (dashesChanged) paint.paint.pathEffect = DashPathEffect(dashes, 0f)
+			paint.update(cursor)
+			if (path.update(cursor)) trimDirty = true
+			refreshTrim()
+		}
 
-	class Text(private val line: Wire.TextLine, private val family: String, private val text: String) : Step {
+		fun draw(canvas: Canvas) {
+			// Android draws 0-width strokes as 1px hairlines; skip drawing instead.
+			if (width <= 0f) return
+			canvas.drawPath(drawnPath, paint.paint)
+		}
+
+		private fun refreshTrim() {
+			if (width <= 0f || !trimDirty) return
+			trimDirty = false
+			if (trimStart <= 0f && trimEnd >= 1f) {
+				drawnPath = path.path
+				return
+			}
+			val out = trimmedPath ?: Path().also { trimmedPath = it }
+			val pathMeasure = measure ?: PathMeasure().also { measure = it }
+			trimInto(path.path, trimStart, trimEnd, pathMeasure, out)
+			drawnPath = out
+		}
+	}
+
+	class Clip(val rect: RectF) : Step {
+		override fun update(cursor: ChannelCursor) {
+			val x = cursor.number()
+			val y = cursor.number()
+			val width = cursor.atLeastZero()
+			val height = cursor.atLeastZero()
+			rect.set(x, y, x + width, y + height)
+		}
+	}
+
+	class Transform(transform: Wire.Transform) : Step {
+		var translateX = transform.translateX
+			private set
+		var translateY = transform.translateY
+			private set
+		var rotation = transform.rotation
+			private set
+		var scaleX = transform.scaleX
+			private set
+		var scaleY = transform.scaleY
+			private set
+
+		override fun update(cursor: ChannelCursor) {
+			translateX = cursor.number()
+			translateY = cursor.number()
+			rotation = cursor.number()
+			scaleX = cursor.number()
+			scaleY = cursor.number()
+		}
+	}
+
+	data object End : Step {
+		override fun update(cursor: ChannelCursor) = Unit
+	}
+
+	class Quad(quad: Wire.Quad, val box: Box) : Step {
+		var x = quad.x
+			private set
+		var y = quad.y
+			private set
+		var width = quad.width
+			private set
+		var height = quad.height
+			private set
+
+		override fun update(cursor: ChannelCursor) {
+			x = cursor.number()
+			y = cursor.number()
+			width = cursor.atLeastZero()
+			height = cursor.atLeastZero()
+			box.setRadius(Box.TOP_LEFT, cursor.atLeastZero())
+			box.setRadius(Box.TOP_RIGHT, cursor.atLeastZero())
+			box.setRadius(Box.BOTTOM_RIGHT, cursor.atLeastZero())
+			box.setRadius(Box.BOTTOM_LEFT, cursor.atLeastZero())
+			box.color = cursor.color()
+			box.setBorderWidth(Box.TOP, cursor.atLeastZero())
+			box.setBorderWidth(Box.RIGHT, cursor.atLeastZero())
+			box.setBorderWidth(Box.BOTTOM, cursor.atLeastZero())
+			box.setBorderWidth(Box.LEFT, cursor.atLeastZero())
+			box.borderColor = cursor.color()
+		}
+	}
+
+	class Text(line: Wire.TextLine, private val family: String, private val text: String) : Step {
+		private var x = line.x
+		private var y = line.y
+		private var anchor = line.anchor
+		private var size = line.size
+		private var weight = line.weight
+		private val italic = line.italic
+
 		// Unhinted linear text stays crisp and proportionally spaced under arbitrary canvas scaling.
 		private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply {
 			color = argb(line.color)
@@ -209,38 +553,128 @@ private sealed interface Step {
 			isStrikeThruText = line.strikethrough
 		}
 		private val metrics = Paint.FontMetrics()
+		private var cachedWeight = Float.NaN
+		private var cachedFontVersion = -1
+		private var cachedTextSize = Float.NaN
+		private var cachedLetterSpacing = Float.NaN
+		private var cachedWidth = 0f
+		private var cachedBaselineOffset = 0f
+
+		override fun update(cursor: ChannelCursor) {
+			x = cursor.number()
+			y = cursor.number()
+			anchor = cursor.number()
+			size = cursor.atLeastZero()
+			weight = cursor.number()
+			paint.letterSpacing = cursor.number()
+			paint.color = cursor.color()
+		}
 
 		fun draw(canvas: Canvas, display: DisplayMetrics, mirrored: Boolean) {
-			paint.typeface = typeface(family, line.weight, line.italic)
-			paint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, line.size, display) / display.density
-			paint.getFontMetrics(metrics)
-			val width = paint.measureText(text)
-			val left = line.x - width * line.anchor
-			val saved = canvas.save()
-			// Un-mirror text locally so glyphs remain readable when the canvas is RTL-mirrored.
-			if (mirrored) canvas.scale(-1f, 1f, left + width / 2, 0f)
-			canvas.drawText(text, left, line.y - (metrics.ascent + metrics.descent) / 2, paint)
-			canvas.restoreToCount(saved)
+			var changed = false
+			if (weight != cachedWeight || Fonts.version != cachedFontVersion) {
+				paint.typeface = typeface(family, weight, italic)
+				cachedWeight = weight
+				cachedFontVersion = Fonts.version
+				changed = true
+			}
+			val textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, display) / display.density
+			if (changed || textSize != cachedTextSize || paint.letterSpacing != cachedLetterSpacing) {
+				paint.textSize = textSize
+				cachedTextSize = textSize
+				cachedLetterSpacing = paint.letterSpacing
+				paint.getFontMetrics(metrics)
+				cachedWidth = paint.measureText(text)
+				cachedBaselineOffset = (metrics.ascent + metrics.descent) / 2
+			}
+			val left = x - cachedWidth * anchor
+			if (mirrored) {
+				val saved = canvas.save()
+				// Un-mirror text locally so glyphs remain readable when the canvas is RTL-mirrored.
+				canvas.scale(-1f, 1f, left + cachedWidth / 2, 0f)
+				canvas.drawText(text, left, y - cachedBaselineOffset, paint)
+				canvas.restoreToCount(saved)
+			} else {
+				canvas.drawText(text, left, y - cachedBaselineOffset, paint)
+			}
 		}
 	}
 
-	class Image(private val rect: Wire.ImageRect, val image: CanvasImage) : Step {
-		private val cut = Path().apply {
-			val half = min(rect.width, rect.height) / 2
-			val radii = floatArrayOf(rect.topLeftRadius, rect.topRightRadius, rect.bottomRightRadius, rect.bottomLeftRadius)
-			addRoundRect(RectF(0f, 0f, rect.width, rect.height), FloatArray(8) { min(radii[it / 2], half) }, Path.Direction.CW)
-		}
+	class Image(rect: Wire.ImageRect, val image: CanvasImage) : Step {
+		private var x = rect.x
+		private var y = rect.y
+		private var width = rect.width
+		private var height = rect.height
+		private var topLeftRadius = rect.topLeftRadius
+		private var topRightRadius = rect.topRightRadius
+		private var bottomRightRadius = rect.bottomRightRadius
+		private var bottomLeftRadius = rect.bottomLeftRadius
+		private val fit = rect.fit
+
+		private var hasRadius = topLeftRadius > 0f || topRightRadius > 0f || bottomRightRadius > 0f || bottomLeftRadius > 0f
+		private var cutDirty = hasRadius
+		private var cut: Path? = null
+		private val cutRect = RectF()
+		private val cutRadii = FloatArray(8)
 		private val placement = Matrix()
+
+		override fun update(cursor: ChannelCursor) {
+			x = cursor.number()
+			y = cursor.number()
+			val nextWidth = cursor.atLeastZero()
+			val nextHeight = cursor.atLeastZero()
+			val nextTopLeft = cursor.atLeastZero()
+			val nextTopRight = cursor.atLeastZero()
+			val nextBottomRight = cursor.atLeastZero()
+			val nextBottomLeft = cursor.atLeastZero()
+			if (nextWidth != width || nextHeight != height ||
+				nextTopLeft != topLeftRadius || nextTopRight != topRightRadius ||
+				nextBottomRight != bottomRightRadius || nextBottomLeft != bottomLeftRadius
+			) {
+				width = nextWidth
+				height = nextHeight
+				topLeftRadius = nextTopLeft
+				topRightRadius = nextTopRight
+				bottomRightRadius = nextBottomRight
+				bottomLeftRadius = nextBottomLeft
+				hasRadius = topLeftRadius > 0f || topRightRadius > 0f || bottomRightRadius > 0f || bottomLeftRadius > 0f
+				cutDirty = hasRadius
+			}
+		}
 
 		fun draw(canvas: Canvas, density: Float, drawable: Drawable) {
 			val saved = canvas.save()
-			canvas.translate(rect.x, rect.y)
-			canvas.clipPath(cut)
+			canvas.translate(x, y)
+			if (hasRadius) {
+				val path = cut ?: Path().also { cut = it }
+				if (cutDirty) {
+					cutDirty = false
+					val half = min(width, height) / 2
+					val tl = min(topLeftRadius, half)
+					val tr = min(topRightRadius, half)
+					val br = min(bottomRightRadius, half)
+					val bl = min(bottomLeftRadius, half)
+					cutRadii[0] = tl
+					cutRadii[1] = tl
+					cutRadii[2] = tr
+					cutRadii[3] = tr
+					cutRadii[4] = br
+					cutRadii[5] = br
+					cutRadii[6] = bl
+					cutRadii[7] = bl
+					cutRect.set(0f, 0f, width, height)
+					path.rewind()
+					path.addRoundRect(cutRect, cutRadii, Path.Direction.CW)
+				}
+				canvas.clipPath(path)
+			} else {
+				canvas.clipRect(0f, 0f, width, height)
+			}
 			// Switch to physical px because place() sets integer bounds on drawables without intrinsic size.
 			canvas.scale(1 / density, 1 / density)
-			val width = (rect.width * density).roundToInt()
-			val height = (rect.height * density).roundToInt()
-			place(drawable, rect.fit, width, height, density, fromRight = false, placement)
+			val pixelWidth = (width * density).roundToInt()
+			val pixelHeight = (height * density).roundToInt()
+			place(drawable, fit, pixelWidth, pixelHeight, density, fromRight = false, placement)
 			canvas.concat(placement)
 			drawable.draw(canvas)
 			canvas.restoreToCount(saved)
@@ -248,43 +682,23 @@ private sealed interface Step {
 	}
 }
 
-private fun steps(list: Wire.DisplayList, places: Places?): List<Step> {
-	val reader = StepReader(list.commands, places)
-	return List(list.count) { reader.step() }
-}
-
-private class StepReader(commands: ByteArray, private val places: Places?) {
+private class StepReader(commands: ByteArray, private val places: Places) {
 	private val buffer = ByteBuffer.wrap(commands).order(ByteOrder.LITTLE_ENDIAN)
 
 	fun step(): Step = when (val command = buffer.get().toInt()) {
 		Wire.DrawCommand.FILL -> {
 			val rule = buffer.get().toInt()
 			val paint = paint()
-			val path = readPath(buffer, places)
-			path.fillType = fillType(rule)
-			Step.Draw(path, paint)
+			val path = readCompiledPath(buffer, places)
+			path.path.fillType = fillType(rule)
+			Step.Fill(path, paint)
 		}
 		Wire.DrawCommand.STROKE -> {
 			val stroke = struct(Wire.Fields.STROKE) { Wire.readStroke(it) }
 			val dashes = FloatArray(buffer.getInt()) { dash() }
 			val paint = paint()
-			paint.style = Paint.Style.STROKE
-			paint.strokeWidth = stroke.width
-			paint.strokeCap = when (stroke.cap) {
-				Wire.LineCap.SQUARE -> Paint.Cap.SQUARE
-				Wire.LineCap.ROUND -> Paint.Cap.ROUND
-				else -> Paint.Cap.BUTT
-			}
-			paint.strokeJoin = when (stroke.join) {
-				Wire.LineJoin.ROUND -> Paint.Join.ROUND
-				Wire.LineJoin.BEVEL -> Paint.Join.BEVEL
-				else -> Paint.Join.MITER
-			}
-			paint.strokeMiter = stroke.miterLimit
-			if (dashes.isNotEmpty()) paint.pathEffect = DashPathEffect(dashes, 0f)
-			val path = readPath(buffer, places)
-			// Android draws 0-width strokes as 1px hairlines; emit an empty path instead.
-			Step.Draw(if (stroke.width > 0f) trimmed(path, stroke.trimStart, stroke.trimEnd) else Path(), paint)
+			val path = readCompiledPath(buffer, places)
+			Step.Stroke(stroke, dashes, paint, path)
 		}
 		Wire.DrawCommand.CLIP -> {
 			val rect = struct(Wire.Fields.CLIP_RECT) { Wire.readClipRect(it) }
@@ -319,66 +733,56 @@ private class StepReader(commands: ByteArray, private val places: Places?) {
 	}
 
 	private fun dash(): Float {
-		places?.atLeastZero(buffer.position())
+		places.atLeastZero(buffer.position())
 		return buffer.getFloat()
 	}
 
 	private inline fun <T> struct(fields: String, read: (ByteBuffer) -> T): T {
-		places?.struct(buffer.position(), fields)
+		places.struct(buffer.position(), fields)
 		return read(buffer)
 	}
 
-	private fun paint(): Paint {
-		val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-		when (val kind = buffer.get().toInt()) {
-			Wire.Paint.SOLID -> {
-				places?.color(buffer.position())
-				paint.color = argb(buffer.getInt())
-			}
-			Wire.Paint.LINEAR_GRADIENT -> {
-				val gradient = struct(Wire.Fields.LINEAR_GRADIENT) { Wire.readLinearGradient(it) }
-				paint.shader = LinearGradient(
-					gradient.startX,
-					gradient.startY,
-					gradient.endX,
-					gradient.endY,
-					argb(gradient.startColor),
-					argb(gradient.endColor),
-					Shader.TileMode.CLAMP,
-				)
-			}
-			Wire.Paint.RADIAL_GRADIENT -> {
-				val gradient = struct(Wire.Fields.RADIAL_GRADIENT) { Wire.readRadialGradient(it) }
-				paint.shader = radialGradient(
-					gradient.centerX,
-					gradient.centerY,
-					gradient.radius,
-					argb(gradient.startColor),
-					argb(gradient.endColor),
-					gradient.start,
-					gradient.end,
-				)
-			}
-			else -> throw IllegalArgumentException("unknown paint $kind")
+	private fun paint(): CompiledPaint = when (val kind = buffer.get().toInt()) {
+		Wire.Paint.SOLID -> {
+			places.color(buffer.position())
+			CompiledPaint.Solid(argb(buffer.getInt()))
 		}
-		return paint
+		Wire.Paint.LINEAR_GRADIENT -> {
+			val gradient = struct(Wire.Fields.LINEAR_GRADIENT) { Wire.readLinearGradient(it) }
+			CompiledPaint.Linear(
+				gradient.startX,
+				gradient.startY,
+				argb(gradient.startColor),
+				gradient.endX,
+				gradient.endY,
+				argb(gradient.endColor),
+			)
+		}
+		Wire.Paint.RADIAL_GRADIENT -> {
+			val gradient = struct(Wire.Fields.RADIAL_GRADIENT) { Wire.readRadialGradient(it) }
+			CompiledPaint.Radial(
+				gradient.centerX,
+				gradient.centerY,
+				gradient.radius,
+				gradient.start,
+				argb(gradient.startColor),
+				gradient.end,
+				argb(gradient.endColor),
+			)
+		}
+		else -> throw IllegalArgumentException("unknown paint $kind")
 	}
 }
 
-internal fun readPath(buffer: ByteBuffer): Path = readPath(buffer, null)
-
-private fun readPath(buffer: ByteBuffer, places: Places?): Path {
-	fun number(): Float {
-		places?.number(buffer.position())
-		return buffer.getFloat()
-	}
+internal fun readPath(buffer: ByteBuffer): Path {
 	val path = Path()
 	repeat(buffer.getInt()) {
 		when (val segment = buffer.get().toInt()) {
-			Wire.PathSegment.MOVE_TO -> path.moveTo(number(), number())
-			Wire.PathSegment.LINE_TO -> path.lineTo(number(), number())
-			Wire.PathSegment.QUAD_TO -> path.quadTo(number(), number(), number(), number())
-			Wire.PathSegment.CUBIC_TO -> path.cubicTo(number(), number(), number(), number(), number(), number())
+			Wire.PathSegment.MOVE_TO -> path.moveTo(buffer.getFloat(), buffer.getFloat())
+			Wire.PathSegment.LINE_TO -> path.lineTo(buffer.getFloat(), buffer.getFloat())
+			Wire.PathSegment.QUAD_TO -> path.quadTo(buffer.getFloat(), buffer.getFloat(), buffer.getFloat(), buffer.getFloat())
+			Wire.PathSegment.CUBIC_TO ->
+				path.cubicTo(buffer.getFloat(), buffer.getFloat(), buffer.getFloat(), buffer.getFloat(), buffer.getFloat(), buffer.getFloat())
 			Wire.PathSegment.CLOSE -> path.close()
 			else -> throw IllegalArgumentException("unknown path segment $segment")
 		}
@@ -386,27 +790,52 @@ private fun readPath(buffer: ByteBuffer, places: Places?): Path {
 	return path
 }
 
+private fun readCompiledPath(buffer: ByteBuffer, places: Places): CompiledPath {
+	val count = buffer.getInt()
+	val ops = ByteArray(count)
+	var coords = FloatArray(max(count * 2, 8))
+	var coordSize = 0
+	fun number() {
+		places.number(buffer.position())
+		if (coordSize == coords.size) coords = coords.copyOf(coords.size * 2)
+		coords[coordSize++] = buffer.getFloat()
+	}
+	for (index in 0 until count) {
+		val segment = buffer.get().toInt()
+		ops[index] = segment.toByte()
+		when (segment) {
+			Wire.PathSegment.MOVE_TO, Wire.PathSegment.LINE_TO -> {
+				number()
+				number()
+			}
+			Wire.PathSegment.QUAD_TO -> repeat(4) { number() }
+			Wire.PathSegment.CUBIC_TO -> repeat(6) { number() }
+			Wire.PathSegment.CLOSE -> Unit
+			else -> throw IllegalArgumentException("unknown path segment $segment")
+		}
+	}
+	return CompiledPath(ops, if (coordSize == coords.size) coords else coords.copyOf(coordSize))
+}
+
 internal fun fillType(rule: Int): Path.FillType =
 	if (rule == Wire.FillRule.EVEN_ODD) Path.FillType.EVEN_ODD else Path.FillType.WINDING
 
-private fun trimmed(path: Path, start: Float, end: Float): Path {
-	if (start <= 0f && end >= 1f) return path
-	val measure = PathMeasure(path, false)
+private fun trimInto(source: Path, start: Float, end: Float, measure: PathMeasure, out: Path) {
+	out.rewind()
+	measure.setPath(source, false)
 	var length = 0f
 	do length += measure.length while (measure.nextContour())
 	val from = start * length
 	val to = end * length
-	val part = Path()
-	measure.setPath(path, false)
+	measure.setPath(source, false)
 	var contourStart = 0f
 	do {
 		val contourEnd = contourStart + measure.length
 		if (from < contourEnd && to > contourStart) {
-			measure.getSegment(from - contourStart, to - contourStart, part, true)
+			measure.getSegment(from - contourStart, to - contourStart, out, true)
 		}
 		contourStart = contourEnd
 	} while (measure.nextContour())
-	return part
 }
 
 private class Places {
@@ -463,23 +892,6 @@ private class Places {
 				channels(argb(buffer.getInt(offset)), colorChannels)
 				colorChannels.copyInto(into, channel)
 				channel += 4
-			}
-		}
-	}
-
-	fun write(value: FloatArray, commands: ByteArray) {
-		val buffer = ByteBuffer.wrap(commands).order(ByteOrder.LITTLE_ENDIAN)
-		var channel = 0
-		for (index in 0 until size) {
-			val offset = places[index] shr 2
-			when (places[index] and KIND) {
-				NUMBER -> buffer.putFloat(offset, value[channel++])
-				AT_LEAST_ZERO -> buffer.putFloat(offset, max(value[channel++], 0f))
-				else -> {
-					value.copyInto(colorChannels, 0, channel, channel + 4)
-					buffer.putInt(offset, rgba(color(colorChannels)))
-					channel += 4
-				}
 			}
 		}
 	}

@@ -29,7 +29,7 @@ internal class Box : Drawable() {
 	var gradient: Wire.Gradient? = null
 		set(value) {
 			field = value
-			changed = true
+			gradientDirty = true
 			invalidateSelf()
 		}
 
@@ -98,15 +98,23 @@ internal class Box : Drawable() {
 
 	private val borderWidths = FloatArray(4)
 
+	private var hasRadius = false
+	private var uniformRadius = true
+	private var hasBorder = false
+
 	val isEmpty: Boolean
 		get() = color == Color.TRANSPARENT && onState == null && borderColor == Color.TRANSPARENT &&
-			shadows.isEmpty() && elevation == 0f && blur == 0f && radii.all { it == 0f } && borderWidths.all { it == 0f } &&
+			shadows.isEmpty() && elevation == 0f && blur == 0f && radii[0] == 0f && uniformRadius && !hasBorder &&
 			!borderOverlay && gapEdge == TOP && gapStart == 0f && gapLength == 0f && gradient == null && clipShape == null
 
-	// Outline clipping only supports uniform corner radii pre-API 33 and clips blur spread, so fall back to drawBox path clipping otherwise.
-	val roundsOutline: Boolean get() = radii[0] > 0 && hasOneRadius && blur == 0f
+	// Outline clipping supports uniform radii on all APIs and asymmetric paths on API 33+,
+	// and clips blur spread, so fall back to drawBox path clipping otherwise.
+	val roundsOutline: Boolean
+		get() = hasRadius && blur == 0f && (uniformRadius || Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
 
-	private val hasOneRadius: Boolean get() = radii.all { it == radii[0] }
+	val needsClip: Boolean get() = (!roundsOutline && hasRadius) || clipShape != null
+
+	val needsBorder: Boolean get() = hasBorder && Color.alpha(borderColor) != 0
 
 	private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 	private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -118,15 +126,23 @@ internal class Box : Drawable() {
 	private val gap = Path()
 	private val gapped = Path()
 	private val clip = Path()
+	private val clipMatrix = Matrix()
 	private val rect = RectF()
 	private var shapedWidth = 0f
 	private var shapedHeight = 0f
 	private var changed = true
+	private var borderShaped = false
+	private var gradientWidth = Float.NaN
+	private var gradientHeight = Float.NaN
+	private var gradientDirty = true
 
 	fun radius(corner: Int): Float = radii[corner]
 
 	fun setRadius(corner: Int, radius: Float) {
+		if (radii[corner] == radius) return
 		radii[corner] = radius
+		hasRadius = radii[0] > 0f || radii[1] > 0f || radii[2] > 0f || radii[3] > 0f
+		uniformRadius = radii[0] == radii[1] && radii[0] == radii[2] && radii[0] == radii[3]
 		changed = true
 		invalidateSelf()
 	}
@@ -134,8 +150,10 @@ internal class Box : Drawable() {
 	fun borderWidth(edge: Int): Float = borderWidths[edge]
 
 	fun setBorderWidth(edge: Int, width: Float) {
+		if (borderWidths[edge] == width) return
 		borderWidths[edge] = width
-		changed = true
+		hasBorder = borderWidths[0] != 0f || borderWidths[1] != 0f || borderWidths[2] != 0f || borderWidths[3] != 0f
+		borderShaped = false
 		invalidateSelf()
 	}
 
@@ -151,22 +169,53 @@ internal class Box : Drawable() {
 
 	fun drawFill(canvas: Canvas, width: Float, height: Float) {
 		if (gradient != null) {
-			shape(width, height)
-			canvas.drawPath(outline, gradientPaint)
+			updateGradient(width, height)
+			if (width > 0f && height > 0f) drawShape(canvas, width, height, gradientPaint)
 		}
 		paint.color = color
 		if (paint.alpha == 0) return
-		shape(width, height)
-		canvas.drawPath(outline, paint)
+		drawShape(canvas, width, height, paint)
+	}
+
+	private fun drawShape(canvas: Canvas, width: Float, height: Float, paint: Paint) {
+		when {
+			!hasRadius -> canvas.drawRect(0f, 0f, width, height, paint)
+			uniformRadius -> {
+				val radius = min(radii[0], min(width, height) / 2f)
+				canvas.drawRoundRect(0f, 0f, width, height, radius, radius, paint)
+			}
+			else -> {
+				shape(width, height)
+				canvas.drawPath(outline, paint)
+			}
+		}
+	}
+
+	private fun updateGradient(width: Float, height: Float) {
+		if (!gradientDirty && width == gradientWidth && height == gradientHeight) return
+		gradientDirty = false
+		gradientWidth = width
+		gradientHeight = height
+		// LinearGradient/RadialGradient throw on zero-area bounds.
+		gradientPaint.shader = gradient?.takeIf { width > 0f && height > 0f }?.let { shader(it, width, height) }
 	}
 
 	override fun getOutline(outline: Outline) {
-		shape(bounds.width().toFloat(), bounds.height().toFloat())
-		if (hasOneRadius) outline.setRoundRect(bounds, corners[0]) else outline.setRect(bounds)
+		val width = bounds.width().toFloat()
+		val height = bounds.height().toFloat()
+		when {
+			bounds.isEmpty || !hasRadius -> outline.setRect(bounds)
+			uniformRadius -> outline.setRoundRect(bounds, min(radii[0], min(width, height) / 2f))
+			Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
+				shape(width, height)
+				outline.setPath(this.outline)
+			}
+			else -> outline.setRect(bounds)
+		}
 	}
 
 	fun clip(canvas: Canvas, width: Float, height: Float) {
-		val cutsCorners = !roundsOutline && radii.any { it > 0f }
+		val cutsCorners = !roundsOutline && hasRadius
 		if (!cutsCorners && clipShape == null) return
 		shape(width, height)
 		if (cutsCorners) canvas.clipPath(outline)
@@ -174,8 +223,9 @@ internal class Box : Drawable() {
 	}
 
 	fun drawBorder(canvas: Canvas, width: Float, height: Float) {
-		if (Color.alpha(borderColor) == 0 || borderWidths.all { it == 0f }) return
+		if (!needsBorder) return
 		shape(width, height)
+		shapeBorder(width, height)
 		borderPaint.color = borderColor
 		canvas.drawPath(if (gapLength > 0f) cutGap(width, height) else border, borderPaint)
 	}
@@ -230,7 +280,7 @@ internal class Box : Drawable() {
 
 	private fun outline(to: Outline) {
 		when {
-			hasOneRadius -> to.setRoundRect(0, 0, shapedWidth.toInt(), shapedHeight.toInt(), corners[0])
+			uniformRadius -> to.setRoundRect(0, 0, shapedWidth.toInt(), shapedHeight.toInt(), corners[0])
 			Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> to.setPath(outline)
 			// API 29 only casts shadows from convex paths; a rounded rect is always convex.
 			else -> @Suppress("DEPRECATION") to.setConvexPath(outline)
@@ -240,6 +290,7 @@ internal class Box : Drawable() {
 	private fun shape(width: Float, height: Float) {
 		if (!changed && width == shapedWidth && height == shapedHeight) return
 		changed = false
+		borderShaped = false
 		shapedWidth = width
 		shapedHeight = height
 		val half = min(width, height) / 2
@@ -252,21 +303,9 @@ internal class Box : Drawable() {
 		outline.rewind()
 		outline.addRoundRect(rect, corners, Path.Direction.CW)
 
-		// Inner edge winds CCW so non-zero fill punches out the interior.
-		val (top, right, bottom, left) = borderWidths
-		border.rewind()
-		border.addPath(outline)
-		rect.set(left, top, width - right, height - bottom)
-		if (!rect.isEmpty) {
-			val inset = floatArrayOf(left, top, right, top, right, bottom, left, bottom)
-			for (index in innerCorners.indices) innerCorners[index] = max(corners[index] - inset[index], 0f)
-			border.addRoundRect(rect, innerCorners, Path.Direction.CCW)
-		}
-
-		// LinearGradient/RadialGradient throw on zero-area bounds.
-		gradientPaint.shader = gradient?.takeIf { width > 0f && height > 0f }?.let { shader(it, width, height) }
 		clipShape?.let { shape ->
-			shape.segments.transform(Matrix().apply { setScale(width / shape.width, height / shape.height) }, clip)
+			clipMatrix.setScale(width / shape.width, height / shape.height)
+			shape.segments.transform(clipMatrix, clip)
 			clip.fillType = fillType(shape.rule)
 		}
 
@@ -275,6 +314,30 @@ internal class Box : Drawable() {
 			rect.offset(shadow.dx, shadow.dy)
 			rect.inset(-shadow.spread, -shadow.spread)
 			shadow.shape(rect, corners)
+		}
+	}
+
+	private fun shapeBorder(width: Float, height: Float) {
+		if (borderShaped) return
+		borderShaped = true
+		// Inner edge winds CCW so non-zero fill punches out the interior.
+		val top = borderWidths[TOP]
+		val right = borderWidths[RIGHT]
+		val bottom = borderWidths[BOTTOM]
+		val left = borderWidths[LEFT]
+		border.rewind()
+		border.addPath(outline)
+		rect.set(left, top, width - right, height - bottom)
+		if (!rect.isEmpty) {
+			innerCorners[0] = max(corners[0] - left, 0f)
+			innerCorners[1] = max(corners[1] - top, 0f)
+			innerCorners[2] = max(corners[2] - right, 0f)
+			innerCorners[3] = max(corners[3] - top, 0f)
+			innerCorners[4] = max(corners[4] - right, 0f)
+			innerCorners[5] = max(corners[5] - bottom, 0f)
+			innerCorners[6] = max(corners[6] - left, 0f)
+			innerCorners[7] = max(corners[7] - bottom, 0f)
+			border.addRoundRect(rect, innerCorners, Path.Direction.CCW)
 		}
 	}
 
@@ -340,7 +403,7 @@ private class ShadowCaster {
 
 internal inline fun View.drawBox(canvas: Canvas, drawView: (Canvas) -> Unit) {
 	val box = background as? Box
-	if (box == null) {
+	if (box == null || (!box.needsClip && !box.needsBorder)) {
 		drawView(canvas)
 		return
 	}
@@ -350,12 +413,16 @@ internal inline fun View.drawBox(canvas: Canvas, drawView: (Canvas) -> Unit) {
 	val y = scrollY.toFloat()
 	val width = this.width.toFloat()
 	val height = this.height.toFloat()
-	canvas.translate(x, y)
-	box.clip(canvas, width, height)
-	canvas.translate(-x, -y)
+	if (box.needsClip) {
+		if (x != 0f || y != 0f) canvas.translate(x, y)
+		box.clip(canvas, width, height)
+		if (x != 0f || y != 0f) canvas.translate(-x, -y)
+	}
 	drawView(canvas)
-	canvas.translate(x, y)
-	box.drawBorder(canvas, width, height)
+	if (box.needsBorder) {
+		if (x != 0f || y != 0f) canvas.translate(x, y)
+		box.drawBorder(canvas, width, height)
+	}
 	canvas.restoreToCount(saved)
 }
 
