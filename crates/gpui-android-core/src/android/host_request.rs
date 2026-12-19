@@ -13,6 +13,7 @@ use std::{future, mem};
 use futures_channel::mpsc::{self, UnboundedReceiver, UnboundedSender};
 use futures_core::Stream;
 use gpui_util::collections::FxHashMap;
+use serde::de::value::SeqDeserializer;
 use serde::de::{self, DeserializeOwned, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use thiserror::Error;
@@ -117,8 +118,9 @@ pub enum HostError {
 }
 
 /// The bytes of a `ByteArray` that the Android code returned or emitted, which cross as they are
-/// rather than as JSON. Only a [`HostMethod::Output`] or a [`HostStream::Item`] of this type takes
-/// them, and it takes nothing else.
+/// rather than as JSON. A [`HostMethod::Output`] or a [`HostStream::Item`] of this type takes them,
+/// as does an `Option` of it or a newtype around it, and so does a `Vec<u8>`. Bytes that reach any
+/// other type, and JSON that reaches this one, fail with [`HostError::Value`].
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
 pub struct HostBytes(pub Vec<u8>);
 
@@ -159,20 +161,35 @@ impl HostValue {
 	}
 }
 
-/// Hands the visitor the bytes themselves, which only a type that takes bytes, such as
-/// [`HostBytes`], accepts.
+/// Hands the visitor the bytes themselves, which a type that takes bytes, such as [`HostBytes`],
+/// accepts, or one by one to a type that asks for a sequence, such as `Vec<u8>`, which read a
+/// `ByteArray` as a JSON array before it crossed as bytes.
 struct OwnedBytes(Vec<u8>);
 
 impl<'de> Deserializer<'de> for OwnedBytes {
 	type Error = serde_json::Error;
 
 	serde::forward_to_deserialize_any! {
-		bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string bytes byte_buf option
-		unit unit_struct newtype_struct seq tuple tuple_struct map struct enum identifier ignored_any
+		bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string bytes byte_buf unit
+		unit_struct tuple tuple_struct map struct enum identifier ignored_any
 	}
 
 	fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
 		visitor.visit_byte_buf(self.0)
+	}
+
+	fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
+		visitor.visit_some(self)
+	}
+
+	fn deserialize_newtype_struct<V: Visitor<'de>>(
+		self, _name: &'static str, visitor: V,
+	) -> Result<V::Value, Self::Error> {
+		visitor.visit_newtype_struct(self)
+	}
+
+	fn deserialize_seq<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
+		SeqDeserializer::new(self.0.into_iter()).deserialize_any(visitor)
 	}
 }
 

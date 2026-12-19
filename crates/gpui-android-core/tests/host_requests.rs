@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Debug;
 use std::io::ErrorKind;
+use std::marker::PhantomData;
 use std::path::Path;
 
 use gpui::Task;
@@ -18,6 +19,7 @@ use gpui::android::{
 	WriteSecret,
 };
 use gpui::prelude::*;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize)]
@@ -184,6 +186,34 @@ impl HostMethod for Thumbnail {
 	const NAME: &'static str = "thumbnail";
 }
 
+/// A method that returns a `T`, which a test gives bytes.
+#[derive(Serialize)]
+struct Takes<T>(#[serde(skip)] PhantomData<fn() -> T>);
+
+impl<T: DeserializeOwned> HostMethod for Takes<T> {
+	type Output = T;
+
+	const NAME: &'static str = "takes";
+}
+
+/// What a [`Takes`] of `T` returns when the host gives it `bytes`.
+fn given_bytes<T: DeserializeOwned + 'static>(bytes: Vec<u8>) -> Result<T, HostError> {
+	let mut app = TestApp::new();
+	let call = app.update(|cx| {
+		let call = cx.call_host(&Takes::<T>(PhantomData));
+		cx.foreground_executor().spawn(call)
+	});
+	app.send(HostEvent::BytesReply {
+		request: FIRST,
+		value: bytes,
+	});
+	app.block_on(call)
+}
+
+/// Bytes that an app gives a type of its own.
+#[derive(Debug, PartialEq, Deserialize)]
+struct Png(HostBytes);
+
 /// A stream that emits the bytes of `ByteArray`s.
 #[derive(Serialize)]
 struct Chunks;
@@ -245,6 +275,20 @@ fn bytes_that_the_host_gives_reach_what_takes_bytes_and_nothing_else() {
 		matches!(&collected[..], [Ok(first), Err(HostError::Value(_)), Ok(last)] if first.0 == [4] && last.0.is_empty()),
 		"{collected:?}"
 	);
+}
+
+#[test]
+fn bytes_also_reach_a_vec_of_bytes_and_what_wraps_host_bytes() {
+	assert_eq!(
+		given_bytes::<Vec<u8>>(vec![1, 2]),
+		Ok(vec![1, 2]),
+		"as a `ByteArray` read when it crossed as JSON"
+	);
+	assert_eq!(
+		given_bytes::<Option<HostBytes>>(vec![3]),
+		Ok(Some(HostBytes(vec![3])))
+	);
+	assert_eq!(given_bytes::<Png>(vec![4]), Ok(Png(HostBytes(vec![4]))));
 }
 
 #[test]
