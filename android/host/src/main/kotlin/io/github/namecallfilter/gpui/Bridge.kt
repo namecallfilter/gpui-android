@@ -50,6 +50,14 @@ internal object Bridge {
 		right: Float,
 		bottom: Float,
 		left: Float,
+		stableTop: Float,
+		stableRight: Float,
+		stableBottom: Float,
+		stableLeft: Float,
+		topLeftRadius: Float,
+		topRightRadius: Float,
+		bottomRightRadius: Float,
+		bottomLeftRadius: Float,
 		keyboard: Float,
 		dialogWidth: Float,
 		dark: Boolean,
@@ -163,7 +171,9 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeDragEnded(attachment: Int, seq: Int, value: Int, cancelled: Boolean, snap: Int, number: Float)
 
-	// Dimensions/insets are in px. In RTL, x is measured from the right edge so `left` is the start inset.
+	// Dimensions/insets/radii are in px. In RTL, x is measured from the right edge so `left` is the start inset and
+	// `topLeftRadius` the start corner's. stable* are the safe-area insets with the system bars shown.
+	// Each radius is the display's rounded corner at that corner of the window, or 0 (always before Android 12).
 	// firstDayOfWeek: 1 (Monday)..7 (Sunday); today: LocalDate.toEpochDay().
 	// Returns whether any node's padding changed and requires relayout.
 	@JvmStatic
@@ -181,6 +191,14 @@ internal object Bridge {
 		right: Float,
 		bottom: Float,
 		left: Float,
+		stableTop: Float,
+		stableRight: Float,
+		stableBottom: Float,
+		stableLeft: Float,
+		topLeftRadius: Float,
+		topRightRadius: Float,
+		bottomRightRadius: Float,
+		bottomLeftRadius: Float,
 		keyboard: Float,
 		dialogWidth: Float,
 		dark: Boolean,

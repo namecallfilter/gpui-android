@@ -20,7 +20,7 @@ use crate::android::{
 	KeyId, LayoutDirection, RangeAction, RequestId, Settled, SystemPalette,
 };
 use crate::{
-	Edges, KeyDownEvent, KeyUpEvent, SharedString, WindowAppearance, image_location, px,
+	Corners, Edges, KeyDownEvent, KeyUpEvent, SharedString, WindowAppearance, image_location, px,
 	svg_renderer,
 };
 
@@ -115,6 +115,12 @@ struct Screen {
 	touch_exploration: bool,
 	/// How far the system bars and the display cutout cover the view at each edge.
 	safe_area: Insets,
+	/// How far the system bars and the display cutout cover the view at each edge while the bars
+	/// are shown, whether or not they are.
+	stable_safe_area: Edges<jfloat>,
+	/// The radius of the display's rounded corner at each corner of the window, or 0 where it
+	/// reaches none.
+	corner_radii: Corners<jfloat>,
 	/// How far up from the bottom of the view the keyboard covers it.
 	keyboard: jfloat,
 	/// The platform's preferred dialog width, `config_prefDialogWidth`, or 0 where it has none by that
@@ -147,6 +153,8 @@ impl Screen {
 				bottom: dp(self.safe_area.bottom),
 				left: dp(self.safe_area.left),
 			},
+			stable_safe_area: self.stable_safe_area.map(|&inset| dp(inset)),
+			display_corner_radii: self.corner_radii.map(|&radius| dp(radius)),
 			keyboard_inset: dp(self.keyboard),
 			preferred_dialog_width: if self.dialog_width > 0. {
 				dp(self.dialog_width)
@@ -313,9 +321,11 @@ pub fn native_attach<'local>(
 	mut env: EnvUnowned<'local>, class: JClass<'local>, window: JString<'local>, width: jfloat,
 	height: jfloat, density: jfloat, font_scale: jfloat, duration_scale: jfloat,
 	interactive_timeout: jint, non_interactive_timeout: jint, touch_exploration: jboolean,
-	top: jfloat, right: jfloat, bottom: jfloat, left: jfloat, keyboard: jfloat,
-	dialog_width: jfloat, dark: jboolean, palette: JIntArray<'local>, rtl: jboolean,
-	locales: JString<'local>, host_strings: JObjectArray<'local, JString<'local>>,
+	top: jfloat, right: jfloat, bottom: jfloat, left: jfloat, stable_top: jfloat,
+	stable_right: jfloat, stable_bottom: jfloat, stable_left: jfloat, top_left_radius: jfloat,
+	top_right_radius: jfloat, bottom_right_radius: jfloat, bottom_left_radius: jfloat,
+	keyboard: jfloat, dialog_width: jfloat, dark: jboolean, palette: JIntArray<'local>,
+	rtl: jboolean, locales: JString<'local>, host_strings: JObjectArray<'local, JString<'local>>,
 	calendar: JObjectArray<'local, JString<'local>>, first_day_of_week: jint, today: jlong,
 ) -> jint {
 	env.with_env_no_catch(|env| -> Result<jint> {
@@ -333,6 +343,18 @@ pub fn native_attach<'local>(
 				right,
 				bottom,
 				left,
+			},
+			stable_safe_area: Edges {
+				top: stable_top,
+				right: stable_right,
+				bottom: stable_bottom,
+				left: stable_left,
+			},
+			corner_radii: Corners {
+				top_left: top_left_radius,
+				top_right: top_right_radius,
+				bottom_right: bottom_right_radius,
+				bottom_left: bottom_left_radius,
 			},
 			keyboard,
 			dialog_width,
@@ -989,17 +1011,20 @@ pub fn native_drag_ended<'local>(
 /// long as their own, that UI that hides itself stays at least `interactive_timeout`
 /// milliseconds with controls and `non_interactive_timeout` without, that a touch exploration
 /// service is on if `touch_exploration`, that the system bars and the display cutout cover the
-/// view `top`, `right`, `bottom` and `left` pixels in from its edges and the keyboard
-/// `keyboard` pixels up from its bottom, that the platform prefers dialogs `dialog_width` pixels
-/// wide, or 0 where it has no such width, and whether the system is in dark mode.
-/// `palette` is the colors of the system's palette, as the host's `systemPalette` reads them, or
-/// null where it has none. The host shows the mirror image of the layout if `rtl`, and each x that
-/// crosses this bridge is then from the right, `right` and `left` swapped with it. `locales` is the
-/// language tags of the user's locales, as `LocaleList.toLanguageTags` writes them, and
-/// `host_strings` the strings of [`HostStrings`] in the user's language, as the host's `hostStrings`
-/// reads them. `calendar` is the names, patterns and zero digit of [`HostCalendar`], as the host's
-/// `calendarNames` reads them, `first_day_of_week` the day its weeks start on and `today` today's
-/// date as a number of days since 1 January 1970.
+/// view `top`, `right`, `bottom` and `left` pixels in from its edges, and `stable_top`,
+/// `stable_right`, `stable_bottom` and `stable_left` while the bars are shown, that the display's
+/// rounded corners at the window's corners are `top_left_radius`, `top_right_radius`,
+/// `bottom_right_radius` and `bottom_left_radius` pixels in radius, or 0 where there is none, that
+/// the keyboard covers it `keyboard` pixels up from its bottom, that the platform prefers dialogs
+/// `dialog_width` pixels wide, or 0 where it has no such width, and whether the system is in dark
+/// mode. `palette` is the colors of the system's palette, as the host's `systemPalette` reads
+/// them, or null where it has none. The host shows the mirror image of the layout if `rtl`, and
+/// each x that crosses this bridge is then from the right, each right and left swapped with it.
+/// `locales` is the language tags of the user's locales, as `LocaleList.toLanguageTags` writes
+/// them, and `host_strings` the strings of [`HostStrings`] in the user's language, as the host's
+/// `hostStrings` reads them. `calendar` is the names, patterns and zero digit of [`HostCalendar`],
+/// as the host's `calendarNames` reads them, `first_day_of_week` the day its weeks start on and
+/// `today` today's date as a number of days since 1 January 1970.
 ///
 /// Returns whether that pads a node differently, which is when the host lays its views out again.
 /// A host whose density, font scale, layout direction or locales change attaches again instead.
@@ -1008,9 +1033,11 @@ pub fn native_environment<'local>(
 	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, width: jfloat,
 	height: jfloat, density: jfloat, font_scale: jfloat, duration_scale: jfloat,
 	interactive_timeout: jint, non_interactive_timeout: jint, touch_exploration: jboolean,
-	top: jfloat, right: jfloat, bottom: jfloat, left: jfloat, keyboard: jfloat,
-	dialog_width: jfloat, dark: jboolean, palette: JIntArray<'local>, rtl: jboolean,
-	locales: JString<'local>, host_strings: JObjectArray<'local, JString<'local>>,
+	top: jfloat, right: jfloat, bottom: jfloat, left: jfloat, stable_top: jfloat,
+	stable_right: jfloat, stable_bottom: jfloat, stable_left: jfloat, top_left_radius: jfloat,
+	top_right_radius: jfloat, bottom_right_radius: jfloat, bottom_left_radius: jfloat,
+	keyboard: jfloat, dialog_width: jfloat, dark: jboolean, palette: JIntArray<'local>,
+	rtl: jboolean, locales: JString<'local>, host_strings: JObjectArray<'local, JString<'local>>,
 	calendar: JObjectArray<'local, JString<'local>>, first_day_of_week: jint, today: jlong,
 ) -> jboolean {
 	env.with_env_no_catch(|env| -> Result<jboolean> {
@@ -1028,6 +1055,18 @@ pub fn native_environment<'local>(
 				right,
 				bottom,
 				left,
+			},
+			stable_safe_area: Edges {
+				top: stable_top,
+				right: stable_right,
+				bottom: stable_bottom,
+				left: stable_left,
+			},
+			corner_radii: Corners {
+				top_left: top_left_radius,
+				top_right: top_right_radius,
+				bottom_right: bottom_right_radius,
+				bottom_left: bottom_left_radius,
 			},
 			keyboard,
 			dialog_width,

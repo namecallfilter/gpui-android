@@ -28,8 +28,8 @@ use crate::android::{
 	KeyId, LayoutDirection, RangeAction, RequestId, Settled, SystemPalette, TonalPalette,
 };
 use crate::{
-	Edges, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, Pixels, Rgba, SharedString, Size,
-	WindowAppearance,
+	Corners, Edges, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, Pixels, Rgba, SharedString,
+	Size, WindowAppearance,
 };
 
 /// Encodes `event` as a host writes it into a guest's inbox.
@@ -390,6 +390,12 @@ impl Value for Duration {
 record!(Range<u32> { start, end });
 record!(Size<Pixels> { width, height });
 record!(Edges<Pixels> { top, right, bottom, left });
+record!(Corners<Pixels> {
+	top_left,
+	top_right,
+	bottom_right,
+	bottom_left,
+});
 record!(Rgba { r, g, b, a });
 record!(TonalPalette { shades });
 record!(SystemPalette {
@@ -493,6 +499,8 @@ record!(Environment {
 	non_interactive_ui_timeout,
 	touch_exploration_enabled,
 	safe_area,
+	stable_safe_area,
+	display_corner_radii,
 	keyboard_inset,
 	preferred_dialog_width,
 	appearance,
@@ -590,6 +598,7 @@ variants!(HostEvent {
 #[cfg(test)]
 mod tests {
 	use super::*;
+	use crate::px;
 
 	fn click() -> HostEvent {
 		HostEvent::Click {
@@ -614,6 +623,18 @@ mod tests {
 		let node = NodeId(9);
 		let mut environment = Environment {
 			interactive_ui_timeout: Duration::new(3, 5),
+			stable_safe_area: Edges {
+				top: px(24.),
+				right: px(0.),
+				bottom: px(48.),
+				left: px(0.),
+			},
+			display_corner_radii: Corners {
+				top_left: px(16.),
+				top_right: px(16.),
+				bottom_right: px(20.5),
+				bottom_left: px(20.5),
+			},
 			system_palette: Some(Box::new(SystemPalette::from_argb(
 				&(0..78).map(|shade| shade * 0x0001_0203).collect::<Vec<_>>(),
 			))),

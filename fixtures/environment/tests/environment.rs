@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use gpui::android::{Environment, TestApp};
-use gpui::{Edges, WindowAppearance, px, size};
+use gpui::{Corners, Edges, WindowAppearance, px, size};
 use gpui_android_wire::Batch;
 
 fn ops(app: &mut TestApp) -> Vec<String> {
@@ -44,6 +44,18 @@ fn the_screen_shows_the_environment_and_turns_dark_with_the_system() {
 			bottom: px(48.),
 			left: px(0.),
 		},
+		stable_safe_area: Edges {
+			top: px(24.),
+			right: px(0.),
+			bottom: px(56.),
+			left: px(0.),
+		},
+		display_corner_radii: Corners {
+			top_left: px(40.),
+			top_right: px(40.),
+			bottom_right: px(52.),
+			bottom_left: px(52.),
+		},
 		keyboard_inset: px(300.),
 		preferred_dialog_width: px(320.),
 		appearance: WindowAppearance::Dark,
@@ -60,7 +72,9 @@ fn the_screen_shows_the_environment_and_turns_dark_with_the_system() {
 		white_text(6, "Keyboard: 300.00"),
 		white_text(7, "Timeouts: 10.00 s to read, 30.00 s to act"),
 		white_text(8, "Touch exploration: on"),
-		"SetProps { node: NodeId(9), props: [Set(TextColor(Rgba(0xffffffff)))] }".to_owned(),
+		white_text(9, "Stable safe area: 24.00 0.00 56.00 0.00"),
+		white_text(10, "Display corners: 40.00 40.00 52.00 52.00"),
+		"SetProps { node: NodeId(11), props: [Set(TextColor(Rgba(0xffffffff)))] }".to_owned(),
 		"SetSystemBarIcons { node: NodeId(0), status: Some(Light), navigation: Some(Light) }"
 			.to_owned(),
 	]);
