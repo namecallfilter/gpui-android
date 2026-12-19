@@ -8,7 +8,7 @@ pub struct Cue {
 	pub text: String,
 	/// Where the subtitle's line is, as a fraction of the height of the video from its top, or
 	/// `None` for the bottom. A subtitle that is placed by its line number, such as a CEA-608
-	/// caption or a WebVTT cue whose `line` is not a percentage, comes as `None` too.
+	/// caption or a `WebVTT` cue whose `line` is not a percentage, comes as `None` too.
 	pub line: Option<f32>,
 	/// Where the subtitle is across the video, as a fraction of its width from its left, or `None`
 	/// for the middle, if the subtitles say.
