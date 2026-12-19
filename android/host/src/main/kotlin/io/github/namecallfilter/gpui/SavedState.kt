@@ -26,8 +26,8 @@ internal class SavedState {
 		val app = SavedState()
 
 		fun registerMethods() {
-			GpuiHost.registerMethod("gpui.save_state") { app.keep(if (it.isNull("state")) null else it.getString("state")) }
-			GpuiHost.registerMethod("gpui.restored_state") { app.restored() }
+			GpuiHost.registerBuiltInMethod("gpui.save_state") { app.keep(if (it.isNull("state")) null else it.getString("state")) }
+			GpuiHost.registerBuiltInMethod("gpui.restored_state") { app.restored() }
 		}
 	}
 }

@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.content.Intent
 import android.os.Build
 import android.view.KeyEvent
+import androidx.activity.OnBackPressedCallback
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -32,6 +33,29 @@ class BackTest {
 			await(scenario, "Pages: ${pages + 1}", "Last back: page ${pages + 2} at once")
 			back()
 			await(scenario, "Pages: $pages", "Last back: page ${pages + 1} at once")
+		}
+	}
+
+	@Test
+	fun aCallbackTheActivityAddsAfterTheAppTakesBackComesFirstUntilItIsRemoved() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val pages = reset(scenario)
+			scenario.onActivity { click(it, "Open page") }
+			await(scenario, "Pages: ${pages + 1}")
+			var taken = 0
+			val callback = object : OnBackPressedCallback(true) {
+				override fun handleOnBackPressed() {
+					taken += 1
+				}
+			}
+			scenario.onActivity { it.onBackPressedDispatcher.addCallback(callback) }
+
+			back()
+			await("the activity's callback to take back") { onActivity(scenario) { taken == 1 } }
+			scenario.onActivity { callback.remove() }
+			back()
+			await(scenario, "Pages: $pages", "Last back: page ${pages + 1} at once")
+			assertEquals("the app took the second back alone", 1, onActivity(scenario) { taken })
 		}
 	}
 

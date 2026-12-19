@@ -35,32 +35,32 @@ internal object SystemServices {
 		if (::context.isInitialized) return
 		val app = context.applicationContext
 		this.context = app
-		GpuiHost.registerMethod("gpui.open_url") { open(view(it.getString("url"))) }
-		GpuiHost.registerMethod("gpui.open_custom_tab") {
+		GpuiHost.registerBuiltInMethod("gpui.open_url") { open(view(it.getString("url"))) }
+		GpuiHost.registerBuiltInMethod("gpui.open_custom_tab") {
 			open(view(it.getString("url")).putExtras(Bundle().apply { putBinder(CUSTOM_TAB_SESSION, null) }))
 		}
-		GpuiHost.registerMethod("gpui.perform_haptic_feedback") { arguments ->
+		GpuiHost.registerBuiltInMethod("gpui.perform_haptic_feedback") { arguments ->
 			GpuiHost.withActivity { ViewCompat.performHapticFeedback(it.window.decorView, arguments.getInt("feedback")) }
 			Unit
 		}
-		GpuiHost.registerMethod("gpui.show_toast") {
+		GpuiHost.registerBuiltInMethod("gpui.show_toast") {
 			Toast.makeText(app, it.getString("text"), it.getInt("duration")).show()
 		}
-		GpuiHost.registerMethod("gpui.prefetch_image") {
+		GpuiHost.registerBuiltInMethod("gpui.prefetch_image") {
 			val request = ImageRequest.Builder(app).data(it.getString("uri")).size(Size.ORIGINAL).build()
 			(SingletonImageLoader.get(app).execute(request) as? ErrorResult)?.let { error -> throw error.throwable }
 		}
-		GpuiHost.registerMethod("gpui.query_content") { queryContent(Uri.parse(it.getString("uri"))) }
-		GpuiHost.registerMethod("gpui.keep_content_access") {
+		GpuiHost.registerBuiltInMethod("gpui.query_content") { queryContent(Uri.parse(it.getString("uri"))) }
+		GpuiHost.registerBuiltInMethod("gpui.keep_content_access") {
 			app.contentResolver.takePersistableUriPermission(Uri.parse(it.getString("uri")), Intent.FLAG_GRANT_READ_URI_PERMISSION)
 		}
-		GpuiHost.registerMethod("gpui.release_content_access") {
+		GpuiHost.registerBuiltInMethod("gpui.release_content_access") {
 			app.contentResolver.releasePersistableUriPermission(Uri.parse(it.getString("uri")), Intent.FLAG_GRANT_READ_URI_PERMISSION)
 		}
-		GpuiHost.registerMethod("gpui.kept_content") {
+		GpuiHost.registerBuiltInMethod("gpui.kept_content") {
 			app.contentResolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri.toString() }
 		}
-		GpuiHost.registerStream("gpui.memory_trims") { memoryTrims() }
+		GpuiHost.registerBuiltInStream("gpui.memory_trims") { memoryTrims() }
 		WindowControls.registerMethods()
 		PictureInPicture.registerMethods()
 		MediaSessions.registerMethods(app)

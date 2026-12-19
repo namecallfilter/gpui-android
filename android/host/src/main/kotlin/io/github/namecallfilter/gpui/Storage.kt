@@ -26,7 +26,7 @@ internal class Storage(private val context: Context) {
 	private val secrets by lazy { File(context.noBackupFilesDir, SECRETS) }
 
 	fun registerMethods() {
-		GpuiHost.registerMethod("gpui.app_dirs") {
+		GpuiHost.registerBuiltInMethod("gpui.app_dirs") {
 			withContext(disk) {
 				mapOf(
 					"files" to context.filesDir.path,
@@ -37,11 +37,11 @@ internal class Storage(private val context: Context) {
 				)
 			}
 		}
-		GpuiHost.registerMethod("gpui.read_preference") {
+		GpuiHost.registerBuiltInMethod("gpui.read_preference") {
 			val key = it.getString("key")
 			withContext(disk) { preferences.getString(key, null) }
 		}
-		GpuiHost.registerMethod("gpui.write_preference") {
+		GpuiHost.registerBuiltInMethod("gpui.write_preference") {
 			val key = it.getString("key")
 			val value = it.text("value")
 			withContext(disk) {
@@ -50,11 +50,11 @@ internal class Storage(private val context: Context) {
 				check(editor.commit()) { "the preferences could not be written" }
 			}
 		}
-		GpuiHost.registerMethod("gpui.read_secret") {
+		GpuiHost.registerBuiltInMethod("gpui.read_secret") {
 			val key = it.getString("key")
 			withContext(disk) { readSecret(key) }
 		}
-		GpuiHost.registerMethod("gpui.write_secret") {
+		GpuiHost.registerBuiltInMethod("gpui.write_secret") {
 			val key = it.getString("key")
 			val value = it.text("value")
 			withContext(disk) { writeSecret(key, value) }

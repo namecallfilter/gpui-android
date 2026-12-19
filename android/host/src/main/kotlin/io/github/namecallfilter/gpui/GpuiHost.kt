@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.session.MediaSession
 import android.os.Bundle
+import androidx.activity.result.contract.ActivityResultContract
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -23,8 +24,8 @@ import org.json.JSONObject
  *
  * Register methods and streams before the app invokes them (for example, in `Application.onCreate`)
  * from any thread. Re-registering an existing name replaces it for subsequent requests. Method and
- * stream namespaces are app-wide, so libraries should prefix their names; the `gpui.` prefix is
- * reserved for the host.
+ * stream namespaces are app-wide, so libraries should prefix their names; the `gpui.` prefix is the
+ * host's, and registering one of its names replaces the host's own method or stream of that name.
  *
  * ```kotlin
  * GpuiHost.registerMethod("com.example.confirm") { arguments ->
@@ -44,8 +45,10 @@ object GpuiHost {
 
 	// Single process-wide callback so detached GpuiViews are not retained until Activity destruction.
 	private val lifecycle = object : Application.ActivityLifecycleCallbacks {
+		// An Activity that shows the app in a Fragment, or in a layout it sets later, makes its GpuiView after this.
 		override fun onActivityPostCreated(activity: Activity, savedInstanceState: Bundle?) {
-			if (activity in activities) SavedState.app.restore(savedInstanceState?.getString(SavedState.KEY))
+			if (activity !in activities && savedInstanceState?.containsKey(SavedState.KEY) != true) return
+			SavedState.app.restore(savedInstanceState?.getString(SavedState.KEY))
 		}
 
 		override fun onActivityStarted(activity: Activity) = started(activity, true)
@@ -101,6 +104,50 @@ object GpuiHost {
 	 */
 	fun registerStream(name: String, stream: (arguments: JSONObject) -> Flow<Any?>) {
 		streams[name] = stream
+	}
+
+	/**
+	 * Registers [control] as the handler for Rust `App::call_host` calls targeting `HostMethod` [name],
+	 * for state that an Activity keeps, such as a window flag or the requested orientation.
+	 *
+	 * Each call applies [control] to the Activity showing the app, and the latest call's arguments are
+	 * applied again to every Activity that shows the app after it, such as one recreated on a
+	 * configuration change. A call while no Activity shows the app succeeds and applies to the next.
+	 * Invoked on the main thread.
+	 */
+	fun registerActivityControl(name: String, control: (activity: Activity, arguments: JSONObject) -> Unit) =
+		registerMethod(name, WindowControls.method(name, control))
+
+	/**
+	 * Registers [plugin] in place of the instance that [GpuiView.load] would make of its class from the
+	 * manifest, so that a plugin can take dependencies, such as those that Hilt or Koin inject.
+	 *
+	 * Call on the main thread before [GpuiView.load] (for example, in `Application.onCreate`), which
+	 * calls [GpuiPlugin.register]; after it, [plugin] registers at once.
+	 */
+	fun registerPlugin(plugin: GpuiPlugin) = Plugins.add(plugin)
+
+	/**
+	 * Starts the Activity that [contract] makes of [input] from the Activity showing the app and returns
+	 * the result that [contract] parses, as an `ActivityResultLauncher` does, from any `Activity` subclass.
+	 *
+	 * Takes the contracts of `ActivityResultContracts`, including those that request permissions or
+	 * start an `IntentSender`. Keeps waiting while the Activity is recreated, such as on a configuration
+	 * change; cancelling the coroutine stops waiting but leaves the started Activity open.
+	 *
+	 * @throws NoActivityException if no Activity shows the app, or it finishes before the result.
+	 * @throws android.content.ActivityNotFoundException if no Activity handles the contract's intent.
+	 */
+	suspend fun <I, O> launchForResult(contract: ActivityResultContract<I, O>, input: I): O =
+		withContext(Dispatchers.Main.immediate) { ResultFragment.await(contract, input) }
+
+	// The host's own methods and streams leave in place what the app registered under their names first.
+	internal fun registerBuiltInMethod(name: String, method: suspend (JSONObject) -> Any?) {
+		methods.putIfAbsent(name, method)
+	}
+
+	internal fun registerBuiltInStream(name: String, stream: (JSONObject) -> Flow<Any?>) {
+		streams.putIfAbsent(name, stream)
 	}
 
 	/**
@@ -194,7 +241,6 @@ object GpuiHost {
 	 */
 	suspend fun callApp(context: Context, name: String, arguments: JSONObject? = null): Any? = withContext(Dispatchers.Main) {
 		GpuiView.load(context)
-		start(context)
 		Bridge.appCalls.call(name, arguments)
 	}
 

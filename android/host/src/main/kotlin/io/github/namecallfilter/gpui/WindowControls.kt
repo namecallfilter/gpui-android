@@ -34,14 +34,15 @@ internal object WindowControls {
 
 	fun giveTo(activity: Activity) = asked.values.forEach { it(activity) }
 
-	fun register(name: String, control: (activity: Activity, arguments: JSONObject) -> Unit) {
-		GpuiHost.registerMethod(name) { arguments ->
-			asked[name] = { control(it, arguments) }
-			try {
-				GpuiHost.withActivity { control(it, arguments) }
-			} catch (_: NoActivityException) {
-				// Replayed when the next Activity attaches.
-			}
+	fun register(name: String, control: (activity: Activity, arguments: JSONObject) -> Unit) =
+		GpuiHost.registerBuiltInMethod(name, method(name, control))
+
+	fun method(name: String, control: (activity: Activity, arguments: JSONObject) -> Unit): suspend (JSONObject) -> Unit = { arguments ->
+		asked[name] = { control(it, arguments) }
+		try {
+			GpuiHost.withActivity { control(it, arguments) }
+		} catch (_: NoActivityException) {
+			// Replayed when the next Activity attaches.
 		}
 	}
 

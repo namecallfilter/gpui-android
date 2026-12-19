@@ -23,26 +23,39 @@ import androidx.activity.ComponentActivity
  * adb shell am start --activity-single-top -n <package>/io.github.namecallfilter.gpui.GpuiActivity \
  *     --ez io.github.namecallfilter.gpui.PERFORMANCE_OVERLAY true
  * ```
+ *
+ * A subclass can change how [onCreate] sets the Activity up: [configureWindow], [createGpuiView], and
+ * [setGpuiContentView] run in that order, after which [gpuiView] is the view that shows the app.
  */
 open class GpuiActivity : ComponentActivity() {
-	private lateinit var view: GpuiView
+	/** The view that shows the app, made by [createGpuiView] in [onCreate]. */
+	protected lateinit var gpuiView: GpuiView
+		private set
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		GpuiView.load(this)
 
-		drawEdgeToEdge()
-		view = GpuiView(this)
-		view.performanceOverlay = performanceOverlay(intent)
-		setContentView(view)
+		configureWindow()
+		gpuiView = createGpuiView()
+		gpuiView.performanceOverlay = performanceOverlay(intent)
+		setGpuiContentView(gpuiView)
 		if (savedInstanceState == null) GpuiHost.deliverIntent(intent)
 	}
 
-	// Extend under system bars and display cutouts (matching Android 15 edge-to-edge) so GpuiView
-	// reports bar and cutout insets; combined with the manifest's adjustResize, IME insets are
-	// reported rather than resizing the window.
+	/** Makes the view that shows the app; override to show another of its windows, as `GpuiView(this, "name")`. */
+	protected open fun createGpuiView(): GpuiView = GpuiView(this)
+
+	/** Shows [view] as the Activity's content; override to place it in a layout with other views. */
+	protected open fun setGpuiContentView(view: GpuiView) = setContentView(view)
+
+	/**
+	 * Sets up the window before [createGpuiView]. By default it draws under the system bars and display
+	 * cutouts (matching Android 15 edge-to-edge) so the view reports their insets; with the manifest's
+	 * `adjustResize`, it reports the keyboard's insets rather than the window resizing.
+	 */
 	@Suppress("DEPRECATION")
-	private fun drawEdgeToEdge() {
+	protected open fun configureWindow() {
 		window.statusBarColor = Color.TRANSPARENT
 		window.navigationBarColor = Color.TRANSPARENT
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -67,7 +80,7 @@ open class GpuiActivity : ComponentActivity() {
 		if (!intent.hasExtra(PERFORMANCE_OVERLAY)) return
 		// Persist the extra across activity recreation.
 		setIntent(intent)
-		view.performanceOverlay = performanceOverlay(intent)
+		gpuiView.performanceOverlay = performanceOverlay(intent)
 	}
 
 	// Gate on debuggable/profileable so external apps cannot force the overlay on in release builds.
@@ -76,19 +89,14 @@ open class GpuiActivity : ComponentActivity() {
 		return inspectable && intent.getBooleanExtra(PERFORMANCE_OVERLAY, false)
 	}
 
-	@Deprecated("Android 13 and later tell callbacks of back, which GpuiView registers itself.")
-	override fun onBackPressed() {
-		if (!view.onBackPressed()) super.onBackPressed()
-	}
-
 	override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
 		super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-		view.onPictureInPictureModeChanged(isInPictureInPictureMode)
+		gpuiView.onPictureInPictureModeChanged(isInPictureInPictureMode)
 	}
 
 	override fun onUserLeaveHint() {
 		super.onUserLeaveHint()
-		view.onUserLeaveHint()
+		gpuiView.onUserLeaveHint()
 	}
 
 	companion object {

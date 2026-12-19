@@ -22,7 +22,7 @@ import org.json.JSONObject
 
 internal object Passkeys {
 	fun registerMethods() {
-		GpuiHost.registerMethod("gpui.create_passkey") { arguments ->
+		GpuiHost.registerBuiltInMethod("gpui.create_passkey") { arguments ->
 			val request = CreatePublicKeyCredentialRequest(arguments.getString("request_json"))
 			try {
 				val response = ask<CreateCredentialResponse, CreateCredentialException> { activity, signal, callback ->
@@ -33,7 +33,7 @@ internal object Passkeys {
 				null
 			}
 		}
-		GpuiHost.registerMethod("gpui.get_passkey") { arguments ->
+		GpuiHost.registerBuiltInMethod("gpui.get_passkey") { arguments ->
 			val request = GetCredentialRequest(listOf(GetPublicKeyCredentialOption(arguments.getString("request_json"))))
 			try {
 				val response = ask<GetCredentialResponse, GetCredentialException> { activity, signal, callback ->

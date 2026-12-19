@@ -8,6 +8,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.core.app.ActivityCompat
 import androidx.core.app.ShareCompat
 import androidx.core.content.ContextCompat
@@ -25,12 +26,12 @@ internal object SystemIntents {
 	private val intents = MutableSharedFlow<Map<String, String?>>(replay = Int.MAX_VALUE)
 
 	fun register() {
-		GpuiHost.registerStream("gpui.intents") { intents.onSubscription { intents.resetReplayCache() } }
-		GpuiHost.registerMethod("gpui.check_permissions") { permissionStatuses(it.strings("permissions")) }
-		GpuiHost.registerMethod("gpui.request_permissions") { requestPermissions(it.strings("permissions")) }
-		GpuiHost.registerMethod("gpui.pick_media") { pickMedia(it.getString("kind"), it.getLong("limit")) }
-		GpuiHost.registerMethod("gpui.pick_files") { pickFiles(it.strings("mime_types"), it.getBoolean("multiple")) }
-		GpuiHost.registerMethod("gpui.share") { share(it) }
+		GpuiHost.registerBuiltInStream("gpui.intents") { intents.onSubscription { intents.resetReplayCache() } }
+		GpuiHost.registerBuiltInMethod("gpui.check_permissions") { permissionStatuses(it.strings("permissions")) }
+		GpuiHost.registerBuiltInMethod("gpui.request_permissions") { requestPermissions(it.strings("permissions")) }
+		GpuiHost.registerBuiltInMethod("gpui.pick_media") { pickMedia(it.getString("kind"), it.getLong("limit")) }
+		GpuiHost.registerBuiltInMethod("gpui.pick_files") { pickFiles(it.strings("mime_types"), it.getBoolean("multiple")) }
+		GpuiHost.registerBuiltInMethod("gpui.share") { share(it) }
 	}
 
 	fun deliver(intent: Intent) {
@@ -53,7 +54,7 @@ internal object SystemIntents {
 		val statuses = permissionStatuses(permissions)
 		// Android pauses the Activity even when requesting already-granted permissions.
 		if (statuses.values.all { it == GRANTED }) return statuses
-		ResultFragment.awaitPermissions(permissions)
+		ResultFragment.await(RequestMultiplePermissions(), permissions.toTypedArray())
 		return permissionStatuses(permissions)
 	}
 
