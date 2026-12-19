@@ -321,8 +321,8 @@ impl RenderOnce for FloatingToolbar {
 	}
 }
 
-/// `toolbar` with the style and the interactivity that the app gives it, moved by its exit value if it
-/// has one.
+/// `toolbar` with the style and the interactivity that the app gives it, moved by its exit value if
+/// it has one.
 fn placed<E: Styled + InteractiveElement>(
 	mut toolbar: E, style: &StyleRefinement, app: Interactivity,
 	exit: Option<(Entity<DrivenValue>, Bound)>,

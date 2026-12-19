@@ -134,6 +134,18 @@ fn what_the_app_gives_a_control_joins_the_node_that_services_read() {
 	);
 	joins_its_box(|_| Box::new(|| RangeSlider::new("price", 0.2..=0.8)));
 	joins(
+		|_| Box::new(|| ToggleButton::filled("bold", "Bold", false)),
+		role(Role::Checkbox),
+	);
+	joins(
+		|_| Box::new(|| NavigationDrawerItem::new("inbox", "Inbox", true).on_click(|_, _, _| {})),
+		role(Role::Tab),
+	);
+	joins(
+		|_| Box::new(|| ToggleFloatingActionButton::new("fab", "Menu", false, svg(), svg())),
+		|props| props.contains(&Prop::AccessibilityLabel("Menu")),
+	);
+	joins(
 		|_| Box::new(|| Card::filled("card").on_click(|_, _, _| {})),
 		ripples,
 	);
@@ -158,15 +170,7 @@ fn what_the_app_gives_a_control_joins_the_node_that_services_read() {
 }
 
 #[test]
-fn what_the_app_gives_any_other_component_joins_its_own_node() {
-	joins(
-		|_| Box::new(|| NavigationDrawerItem::new("inbox", "Inbox", true).on_click(|_, _, _| {})),
-		role(Role::Tab),
-	);
-	joins(
-		|_| Box::new(|| ToggleFloatingActionButton::new("fab", "Menu", false, svg(), svg())),
-		|props| props.contains(&Prop::AccessibilityLabel("Menu")),
-	);
+fn what_the_app_gives_any_other_component_joins_the_box_that_takes_its_style() {
 	joins_its_box(|_| Box::new(Badge::new));
 	joins_its_box(|_| Box::new(|| BadgedBox::new(Badge::new(), svg())));
 	joins_its_box(|cx| {
@@ -177,10 +181,6 @@ fn what_the_app_gives_any_other_component_joins_its_own_node() {
 	joins_its_box(|_| {
 		Box::new(|| ConnectedButtonGroup::new().button(ToggleButton::filled("a", "A", true)))
 	});
-	joins(
-		|_| Box::new(|| ToggleButton::filled("bold", "Bold", false)),
-		role(Role::Checkbox),
-	);
 	joins_its_box(|_| Box::new(|| Carousel::multi_browse("carousel", px(186.)).child(div())));
 	joins_its_box(|_| Box::new(|| CircularProgressIndicator::determinate("p", "Upload", 0.5)));
 	joins_its_box(|_| Box::new(|| CircularWavyProgressIndicator::indeterminate("p", "Upload")));
