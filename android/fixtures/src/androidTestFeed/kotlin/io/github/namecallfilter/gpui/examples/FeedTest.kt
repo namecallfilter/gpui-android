@@ -87,13 +87,13 @@ class FeedTest {
 				val list = list(activity)
 				list.scrollBy(0, -list.height * 3 / 2)
 				val slots = slots(activity)
-				val shown = slots.first { it.childCount > 0 }
-				Triple(slots.count { it.childCount == 0 }, shown.getChildAt(0), shown.top)
+				val shown = slots.first { it.childCount > 0 || !it.willNotDraw() }
+				Triple(slots.count { it.childCount == 0 && it.willNotDraw() }, shown, shown.top)
 			}
 			assertTrue("the feed shows a blank for a post it has no views for", blanks > 0)
 
 			shown(scenario) { true }
-			assertEquals(top, onActivity(scenario) { (post.parent as View).top })
+			assertEquals(top, onActivity(scenario) { post.top })
 		}
 	}
 
@@ -123,7 +123,7 @@ class FeedTest {
 
 	private fun slotOf(activity: GpuiActivity): View {
 		val list = list(activity)
-		var view = textView(activity, POST)
+		var view: View = textNode(activity, POST).host
 		while (view.parent !== list) view = view.parent as View
 		return view
 	}

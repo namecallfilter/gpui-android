@@ -9,6 +9,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 
 // Uses now() rather than onActivity() because the previously selected gallery set may animate continuously.
 internal fun choose(name: String) {
@@ -27,6 +28,11 @@ internal fun onScreen(scenario: ActivityScenario<GpuiActivity>, label: String): 
 internal fun onScreen(view: View): Rect {
 	val at = IntArray(2).also(view::getLocationOnScreen)
 	return Rect(at[0], at[1], at[0] + view.width, at[1] + view.height)
+}
+
+internal fun onScreen(node: GpuiView.FlatInspection): Rect {
+	val at = IntArray(2).also(node::locationOnScreen)
+	return Rect(at[0], at[1], at[0] + node.width, at[1] + node.height)
 }
 
 internal fun entered(view: View): Boolean =

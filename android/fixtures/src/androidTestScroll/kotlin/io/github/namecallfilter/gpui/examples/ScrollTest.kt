@@ -287,11 +287,11 @@ class ScrollTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			started(scenario)
 			val showOnScreen = AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id
-			assertTrue("chip 6 comes into sight", onActivity(scenario) { textView(it, "Chip 6").performAccessibilityAction(showOnScreen, null) })
+			assertTrue("chip 6 comes into sight", onActivity(scenario) { textNode(it, "Chip 6").performAccessibilityAction(showOnScreen) })
 
 			onActivity(scenario) { activity ->
 				val chips = chips(activity)
-				val chip = Rect().also { textView(activity, "Chip 6").getGlobalVisibleRect(it) }
+				val chip = Rect().also { textNode(activity, "Chip 6").globalVisibleRect(it) }
 				val shown = Rect().also { chips.getGlobalVisibleRect(it) }
 				assertTrue("chip 6, at $chip, is in sight in $shown", shown.contains(chip))
 				val at = chips.scrollX / (CHIP * activity.resources.displayMetrics.density)

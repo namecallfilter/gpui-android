@@ -14,8 +14,8 @@ class OverflowTest {
 	@Test
 	fun aRaisedBoxCastsItsShadowPastItsParentAndItsGrandparentUnlessItsParentCutsItOff() {
 		show { scenario ->
-			awaitScreen(scenario, 32, BELOW, "a shadow under Up", { element(it, "Up") }) { shaded(it, WHITE) }
-			awaitShown(scenario, WHITE, 32, BELOW, tolerance = 2) { element(it, "Up cut") }
+			awaitScreenNode(scenario, 32, BELOW, "a shadow under Up", { box(it, "Up") }) { shaded(it, WHITE) }
+			awaitShownNode(scenario, WHITE, 32, BELOW, tolerance = 2) { box(it, "Up cut") }
 		}
 	}
 
@@ -23,21 +23,21 @@ class OverflowTest {
 	fun aMovedBoxIsDrawnPastItsParentAndItsGrandparentUnlessItsParentCutsItOff() {
 		show { scenario ->
 			// 36 dp into the box, which is moved 40 dp right, is 12 dp past its parent and the gray area.
-			awaitShown(scenario, BLUE, 36, 4, tolerance = 2) { element(it, "Moved") }
-			awaitShown(scenario, WHITE, 36, 4, tolerance = 2) { element(it, "Moved cut") }
+			awaitShownNode(scenario, BLUE, 36, 4, tolerance = 2) { box(it, "Moved") }
+			awaitShownNode(scenario, WHITE, 36, 4, tolerance = 2) { box(it, "Moved cut") }
 		}
 	}
 
 	@Test
 	fun aFadedParentDrawsWhatIsInItAndItsShadowPastItselfFaded() {
 		show { scenario ->
-			awaitShown(scenario, FADED_BLUE, 36, 4, tolerance = 2) { element(it, "Moved faded") }
+			awaitShownNode(scenario, FADED_BLUE, 36, 4, tolerance = 2) { box(it, "Moved faded") }
 			var full = WHITE
-			awaitScreen(scenario, 32, BELOW, "a shadow under Up", { element(it, "Up") }) { shown ->
+			awaitScreenNode(scenario, 32, BELOW, "a shadow under Up", { box(it, "Up") }) { shown ->
 				full = shown
 				shaded(shown, WHITE)
 			}
-			awaitScreen(scenario, 32, BELOW, "a fainter shadow under Up faded than under Up", { element(it, "Up faded") }) {
+			awaitScreenNode(scenario, 32, BELOW, "a fainter shadow under Up faded than under Up", { box(it, "Up faded") }) {
 				shaded(it, WHITE, FAINT) && shaded(full, it, FAINT)
 			}
 		}
@@ -47,11 +47,11 @@ class OverflowTest {
 	fun aParentThatStopsHidingWhatOverflowsItDrawsItPastItselfAndCutsItOffAgainOnceItHidesItAgain() {
 		show { scenario ->
 			val toggle = texts(scenario) { texts -> texts.any { it.text == "Toggle cut" } }.first { it.text == "Toggle cut" }
-			awaitShown(scenario, WHITE, 36, 4, tolerance = 2) { element(it, "Moved cut") }
+			awaitShownNode(scenario, WHITE, 36, 4, tolerance = 2) { box(it, "Moved cut") }
 			tap(toggle)
-			awaitShown(scenario, BLUE, 36, 4, tolerance = 2) { element(it, "Moved cut") }
+			awaitShownNode(scenario, BLUE, 36, 4, tolerance = 2) { box(it, "Moved cut") }
 			tap(toggle)
-			awaitShown(scenario, WHITE, 36, 4, tolerance = 2) { element(it, "Moved cut") }
+			awaitShownNode(scenario, WHITE, 36, 4, tolerance = 2) { box(it, "Moved cut") }
 		}
 	}
 
@@ -59,8 +59,8 @@ class OverflowTest {
 	fun accessibilityServicesAreShownABoxThatItsParentCutsOffInPartAndNotOneItCutsOffWhole() {
 		show { scenario ->
 			onActivity(scenario) { activity ->
-				assertTrue("Moved cut is shown", element(activity, "Moved cut").createAccessibilityNodeInfo().isVisibleToUser)
-				assertFalse("Out cut is not shown", element(activity, "Out cut").createAccessibilityNodeInfo().isVisibleToUser)
+				assertTrue("Moved cut is shown", textNode(activity, "Moved cut").accessibilityNodeInfo()!!.isVisibleToUser)
+				assertFalse("Out cut is not shown", textNode(activity, "Out cut").accessibilityNodeInfo()!!.isVisibleToUser)
 			}
 		}
 	}
@@ -69,7 +69,7 @@ class OverflowTest {
 	fun accessibilityServicesAreNotShownABoxOutOfTheWindowThoughNothingCutsItOff() {
 		show { scenario ->
 			onActivity(scenario) { activity ->
-				val info = element(activity, "Off screen").createAccessibilityNodeInfo()
+				val info = textNode(activity, "Off screen").accessibilityNodeInfo()!!
 				assertFalse("Off screen is not shown", info.isVisibleToUser)
 			}
 		}
@@ -87,18 +87,18 @@ class OverflowTest {
 				Triple("Clear", true, true),
 			)) {
 				val outside = if (label == "Visible") ::red else ::white
-				awaitScreen(scenario, 4, 28, "past $label's left", { element(it, label) }, outside)
-				awaitScreen(scenario, 68, 28, "past $label's right", { element(it, label) }, outside)
-				awaitScreen(scenario, 36, 4, "past $label's top", { element(it, label) }, outside)
-				awaitScreen(scenario, 10, 28, "in $label's left border", { element(it, label) }, if (sides) ::red else ::gray)
-				awaitScreen(scenario, 62, 28, "in $label's right border", { element(it, label) }, if (sides) ::red else ::gray)
-				awaitScreen(scenario, 36, 10, "in $label's top border", { element(it, label) }, if (top) ::red else ::gray)
+				awaitScreenNode(scenario, 4, 28, "past $label's left", { box(it, label) }, outside)
+				awaitScreenNode(scenario, 68, 28, "past $label's right", { box(it, label) }, outside)
+				awaitScreenNode(scenario, 36, 4, "past $label's top", { box(it, label) }, outside)
+				awaitScreenNode(scenario, 10, 28, "in $label's left border", { box(it, label) }, if (sides) ::red else ::gray)
+				awaitScreenNode(scenario, 62, 28, "in $label's right border", { box(it, label) }, if (sides) ::red else ::gray)
+				awaitScreenNode(scenario, 36, 10, "in $label's top border", { box(it, label) }, if (top) ::red else ::gray)
 			}
 			// An overlay takes no room from the child, which is 12 dp past its parent's edges, and does not inset the cut.
-			awaitScreen(scenario, 8, 28, "past Overlay's left", { element(it, "Overlay") }, ::white)
-			awaitScreen(scenario, 40, 8, "past Overlay's top", { element(it, "Overlay") }, ::white)
-			awaitScreen(scenario, 14, 28, "in Overlay's left border", { element(it, "Overlay") }, ::red)
-			awaitScreen(scenario, 40, 14, "in Overlay's top border", { element(it, "Overlay") }, ::red)
+			awaitScreenNode(scenario, 8, 28, "past Overlay's left", { box(it, "Overlay") }, ::white)
+			awaitScreenNode(scenario, 40, 8, "past Overlay's top", { box(it, "Overlay") }, ::white)
+			awaitScreenNode(scenario, 14, 28, "in Overlay's left border", { box(it, "Overlay") }, ::red)
+			awaitScreenNode(scenario, 40, 14, "in Overlay's top border", { box(it, "Overlay") }, ::red)
 		}
 	}
 
@@ -117,7 +117,7 @@ class OverflowTest {
 			val boxes = listOf("Scrolled 1", "Row 1")
 			val full = boxes.map { box ->
 				var shown = GRAY
-				awaitScreen(scenario, 40, BELOW, "a shadow under $box", { element(it, box) }) {
+				awaitScreenNode(scenario, 40, BELOW, "a shadow under $box", { box(it, box) }) {
 					shown = it
 					shaded(it, GRAY)
 				}
@@ -126,13 +126,13 @@ class OverflowTest {
 			val toggle = texts(scenario) { texts -> texts.any { it.text == "Toggle fade" } }.first { it.text == "Toggle fade" }
 			tap(toggle)
 			for ((box, dark) in boxes.zip(full)) {
-				awaitScreen(scenario, 40, BELOW, "a shadow under $box fainter than $dark darker", { element(it, box) }) {
+				awaitScreenNode(scenario, 40, BELOW, "a shadow under $box fainter than $dark darker", { box(it, box) }) {
 					darkness(it, FADED_GRAY) in FAINT..dark - FAINT
 				}
 			}
 			tap(toggle)
 			for ((box, dark) in boxes.zip(full)) {
-				awaitScreen(scenario, 40, BELOW, "a shadow under $box $dark darker again", { element(it, box) }) {
+				awaitScreenNode(scenario, 40, BELOW, "a shadow under $box $dark darker again", { box(it, box) }) {
 					darkness(it, GRAY) >= dark - FAINT
 				}
 			}
@@ -142,18 +142,18 @@ class OverflowTest {
 	private fun checkRowsUnder(band: String, second: String) {
 		show { scenario ->
 			awaitScrolled(scenario, band)
-			awaitScreen(scenario, 40, BELOW, "a shadow under $second", { element(it, second) }) { shaded(it, GRAY) }
+			awaitScreenNode(scenario, 40, BELOW, "a shadow under $second", { box(it, second) }) { shaded(it, GRAY) }
 		}
 	}
 
 	private fun awaitScrolled(scenario: ActivityScenario<GpuiActivity>, band: String) {
 		val width = onActivity(scenario) { activity ->
-			val shown = element(activity, band)
-			(shown.width / shown.resources.displayMetrics.density).toInt()
+			val shown = box(activity, band)
+			(shown.width / shown.density).toInt()
 		}
 		// The second row's box, on the right, is 20 dp down only once the rows are scrolled.
-		awaitShown(scenario, WHITE, width - 4, 40 + 30, tolerance = 2) { element(it, band) }
-		awaitShown(scenario, BLUE, 4, 30, tolerance = 2) { element(it, band) }
+		awaitShownNode(scenario, WHITE, width - 4, 40 + 30, tolerance = 2) { box(it, band) }
+		awaitShownNode(scenario, BLUE, 4, 30, tolerance = 2) { box(it, band) }
 	}
 
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {

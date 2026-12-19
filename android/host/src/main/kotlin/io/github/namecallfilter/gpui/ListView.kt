@@ -39,6 +39,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	private var needsRowsLayout = true
 	private var layingOutRows = false
+	val isLayingOutRows: Boolean get() = layingOutRows
 	private var suppressingRequestLayout = false
 
 	init {
@@ -246,6 +247,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private val masonry = object : StaggeredGridLayoutManager(2, VERTICAL) {
 		override fun onLayoutChildren(recycler: Recycler, state: State) {
 			place()
+			prepareDirtyRows()
 			// A splice moves the rows after it without binding them again.
 			for (index in 0 until childCount) {
 				val child = getChildAt(index) ?: continue
@@ -510,9 +512,19 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private inline fun layOut(manager: LayoutManager, recycler: Recycler, layOut: () -> Unit) {
 		unpinned(manager) {
 			place()
+			prepareDirtyRows()
 			layOut()
 		}
 		pin(manager, recycler, laidOut = true)
+	}
+
+	// View.layout() clears PFLAG_FORCE_LAYOUT right after onLayout() returns, wiping any
+	// invalidateLayout() triggered synchronously during placeRow() (e.g. cached image size report).
+	private fun prepareDirtyRows() {
+		for (index in 0 until boundSlots.size()) {
+			val slot = boundSlots.valueAt(index)
+			if (slot.needsLayoutPass) slot.forceLayout()
+		}
 	}
 
 	private inline fun scroll(manager: LayoutManager, recycler: Recycler, scroll: () -> Int): Int {
@@ -639,6 +651,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		if (boundSlots[node] === slot) boundSlots.remove(node)
 		slot.rowNode = NO_NODE
 		slot.touchDelegate = null
+		slot.clearFlat()
 		slot.removeAllViews()
 		return node
 	}
@@ -1217,6 +1230,8 @@ internal class RowView(context: Context, private val list: ListView, private val
 			importantForAccessibility = if (leaving) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
 		}
 
+	val needsLayoutPass: Boolean get() = layoutDirty || needsPlace
+
 	fun invalidateLayout() {
 		layoutDirty = true
 		needsPlace = true
@@ -1242,11 +1257,14 @@ internal class RowView(context: Context, private val list: ListView, private val
 
 	fun stopLeaving() {
 		touchDelegate = null
+		clearFlat()
 		removeAllViews()
 		leaving = false
 		resetMeasurement()
 		host.endRemovedRow(this)
 	}
+
+	override fun gpuiHost(): GpuiView = host
 
 	@Suppress("SENSELESS_COMPARISON")
 	override fun requestLayout() {
@@ -1326,20 +1344,15 @@ internal class RowView(context: Context, private val list: ListView, private val
 		if (row == NO_NODE) return
 		val width = right - left
 		if (!needsPlace && placedNode == row && placedWidth == width) return
+		placedNode = row
+		placedWidth = width
+		needsPlace = false
 		placingRow = true
 		try {
 			host.placeRow(row, width)
 		} finally {
 			placingRow = false
 		}
-		placedNode = row
-		placedWidth = width
-		needsPlace = false
-	}
-
-	override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
-		drawShadows(canvas, child)
-		return super.drawChild(canvas, child, drawingTime)
 	}
 
 	private companion object {

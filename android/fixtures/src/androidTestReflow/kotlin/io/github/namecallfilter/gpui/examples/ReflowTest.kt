@@ -338,16 +338,16 @@ class ReflowTest {
 					val widened = element(activity, "Widened")
 					val after = element(activity, "After")
 					val padded = element(activity, "Padded")
-					val label = (padded as ViewGroup).getChildAt(0)
+					val label = textNode(activity, "Padded")
 					frames.add(
 						Shown(
 							width = widened.width / density,
 							margin = (after.left - widened.right) / density,
 							padding = label.left / density,
 							top = label.top / density,
-							gap = (element(activity, "Gap end").left - padded.right) / density,
+							gap = (box(activity, "Gap end").left - padded.right) / density,
 							rowBox = (elementOrNull(activity, "Row box")?.height ?: 0) / density,
-							folded = (element(activity, "Fold row").parent as View).height / density,
+							folded = parentBox(activity, box(activity, "Fold row")).height / density,
 							overlayBox = (elementOrNull(activity, "Overlay box")?.width ?: 0) / density,
 						),
 					)

@@ -3,7 +3,6 @@ package io.github.namecallfilter.gpui.examples
 import android.graphics.Color
 import android.os.SystemClock
 import android.view.MotionEvent
-import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -18,15 +17,15 @@ class ElevationTest {
 	fun aRaisedBoxCastsAShadowUnderItAndOneThatIsNotRaisedDoesNot() {
 		show { scenario ->
 			for (label in listOf("Raised", "Corner", "Bare")) awaitShadow(scenario, label, GRAY)
-			awaitShown(scenario, GRAY, MIDDLE, BELOW, tolerance = 2) { element(it, "Flat") }
+			awaitShownNode(scenario, GRAY, MIDDLE, BELOW, tolerance = 2) { box(it, "Flat") }
 		}
 	}
 
 	@Test
 	fun aLaterSiblingIsDrawnOverARaisedBoxAndItsShadow() {
 		show { scenario ->
-			awaitShown(scenario, BLUE, 44, 24, tolerance = 2) { element(it, "Covered") }
-			awaitShown(scenario, BLUE, 50, BELOW, tolerance = 2) { element(it, "Covered") }
+			awaitShownNode(scenario, BLUE, 44, 24, tolerance = 2) { box(it, "Covered") }
+			awaitShownNode(scenario, BLUE, 50, BELOW, tolerance = 2) { box(it, "Covered") }
 		}
 	}
 
@@ -42,7 +41,7 @@ class ElevationTest {
 			} finally {
 				touch(pressed, MotionEvent.ACTION_UP, down)
 			}
-			awaitShown(scenario, resting, MIDDLE, BELOW, tolerance = 2) { element(it, "Pressed") }
+			awaitShownNode(scenario, resting, MIDDLE, BELOW, tolerance = 2) { box(it, "Pressed") }
 		}
 	}
 
@@ -50,7 +49,7 @@ class ElevationTest {
 	fun aBoxThatTheAppRaisesCastsAShadowOnceItIsRaised() {
 		show { scenario ->
 			lower(scenario)
-			awaitShown(scenario, GRAY, MIDDLE, BELOW, tolerance = 2) { element(it, "Lifted") }
+			awaitShownNode(scenario, GRAY, MIDDLE, BELOW, tolerance = 2) { box(it, "Lifted") }
 			// The button is outside the gray area: a new label in the area would lay it out, which draws it again
 			// whether or not the box's change does.
 			toggle(scenario, "Lift", "Lower")
@@ -65,7 +64,7 @@ class ElevationTest {
 			awaitShadow(scenario, "Moved", GRAY)
 			toggle(scenario, "Lift", "Lower")
 			awaitShadow(scenario, "Moved", GRAY)
-			awaitShown(scenario, GRAY, MIDDLE - MOVED, BELOW, tolerance = 2) { element(it, "Moved") }
+			awaitShownNode(scenario, GRAY, MIDDLE - MOVED, BELOW, tolerance = 2) { box(it, "Moved") }
 		}
 	}
 
@@ -73,9 +72,9 @@ class ElevationTest {
 	fun aCanvasThatDrawsIntoABitmapShowsNoShadowOfARaisedBox() {
 		show { scenario ->
 			val (drawn, x, y) = onActivity(scenario) { activity ->
-				val raised = element(activity, "Raised")
-				val density = raised.resources.displayMetrics.density
-				Triple(Drawn(raised.parent as View), (raised.left / density).roundToInt(), (raised.top / density).roundToInt())
+				val raised = box(activity, "Raised")
+				val density = raised.density
+				Triple(Drawn(raised.host), (raised.left / density).roundToInt(), (raised.top / density).roundToInt())
 			}
 			assertEquals(GRAY, drawn.at(x + MIDDLE, y + BELOW))
 		}
@@ -86,8 +85,8 @@ class ElevationTest {
 			texts(scenario) { texts -> texts.any { it.text == "Pressed" } }
 			// Until then the screen shows the theme's background, or the window fading in over it, where a shadow reads
 			// lighter or darker than it is. A dark background is far from white, and a light one from blue.
-			awaitShown(scenario, Color.WHITE, MIDDLE, 2) { element(it, "Pressed") }
-			awaitShown(scenario, BLUE, 8, 8, tolerance = 2) { element(it, "Over") }
+			awaitShownNode(scenario, Color.WHITE, MIDDLE, 2) { box(it, "Pressed") }
+			awaitShownNode(scenario, BLUE, 8, 8, tolerance = 2) { box(it, "Over") }
 			check(scenario)
 		}
 	}
@@ -103,7 +102,7 @@ class ElevationTest {
 
 	private fun awaitShadow(scenario: ActivityScenario<GpuiActivity>, label: String, than: Int): Int {
 		var shadow = 0
-		awaitScreen(scenario, MIDDLE, BELOW, "a shadow darker than #${Integer.toHexString(than)} under $label", { element(it, label) }) { shown ->
+		awaitScreenNode(scenario, MIDDLE, BELOW, "a shadow darker than #${Integer.toHexString(than)} under $label", { box(it, label) }) { shown ->
 			shadow = shown
 			(0 until 24 step 8).all { (shown shr it and 0xff) <= (than shr it and 0xff) - SHADED }
 		}

@@ -7,6 +7,7 @@ import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -113,11 +114,11 @@ class SwitchesTest {
 	@Test
 	fun aTapOnTheListItemChecksTheSwitchThatItShows() {
 		inBaseline(::show) { scenario ->
-			awaitShown(scenario, OUTLINE, START, MIDDLE) { item(it) }
+			awaitShownNode(scenario, OUTLINE, START, MIDDLE) { item(it) }
 			tap(texts(scenario) { texts -> texts.any { it.text == ITEM } }.first { it.text == ITEM })
 			changed(scenario, 1, "checked", ITEM)
-			awaitShown(scenario, PRIMARY, BEFORE_END, MIDDLE) { item(it) }
-			awaitShown(scenario, ON_PRIMARY, END, MIDDLE) { item(it) }
+			awaitShownNode(scenario, PRIMARY, BEFORE_END, MIDDLE) { item(it) }
+			awaitShownNode(scenario, ON_PRIMARY, END, MIDDLE) { item(it) }
 		}
 	}
 
@@ -131,7 +132,8 @@ class SwitchesTest {
 
 	private fun track(activity: GpuiActivity, label: String): View = described(activity, label)
 
-	private fun item(activity: GpuiActivity): View = views(activity.findViewById(android.R.id.content)).last { Size(it).isDp(52, 32) }
+	private fun item(activity: GpuiActivity): GpuiView.FlatInspection =
+		gpuiView(activity).inspectNodes(GpuiView.FlatInspection.KIND_CONTAINER).last { Size(it).isDp(52, 32) }
 
 	private fun changed(scenario: ActivityScenario<GpuiActivity>, changes: Int, state: String, label: String) {
 		texts(scenario) { texts -> texts.any { it.text == "Changes: $changes, the last to $state on $label" } }

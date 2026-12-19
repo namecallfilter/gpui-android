@@ -504,8 +504,15 @@ class EnvironmentTest {
 				val shown = insets(view, WindowInsetsCompat.Type.systemBars())
 				covered = if (barsShown) bars(view) else insets(view, WindowInsetsCompat.Type.displayCutout())
 				val kept = stable ?: covered
-				val line = find(view) { it.createAccessibilityNodeInfo().text?.startsWith("Viewport: ") == true }
-				val (x, y) = IntArray(2).also { line?.getLocationInWindow(it) }
+				val line = view.inspectNodes(GpuiView.FlatInspection.KIND_TEXT)
+					.firstOrNull { it.text?.startsWith("Viewport: ") == true }
+				val (x, y) = IntArray(2).also { out ->
+					if (line != null) {
+						line.host.getLocationInWindow(out)
+						out[0] += line.left - line.host.scrollX
+						out[1] += line.top - line.host.scrollY
+					}
+				}
 				(if (barsShown) shown.top > 0 && shown.bottom > 0 else shown == Insets.NONE) &&
 					Status(lines(view)).shows("Safe area", covered.top / density, covered.right / density, covered.bottom / density, covered.left / density) &&
 					Status(lines(view)).shows("Stable safe area", kept.top / density, kept.right / density, kept.bottom / density, kept.left / density) &&
@@ -517,7 +524,7 @@ class EnvironmentTest {
 
 	private fun whileToggled(scenario: ActivityScenario<GpuiActivity>, on: String, off: String, block: () -> Unit) {
 		fun click(label: String) {
-			await("the button $label") { onActivity(scenario) { textViewOrNull(it, label) != null } }
+			await("the button $label") { onActivity(scenario) { textNodeOrNull(it, label) != null } }
 			onActivity(scenario) { click(it, label) }
 		}
 		click(on)
@@ -567,9 +574,13 @@ class EnvironmentTest {
 		}
 	}
 
-	private fun lines(view: View): List<String> = when (view) {
-		is ViewGroup -> (0 until view.childCount).flatMap { lines(view.getChildAt(it)) }
-		else -> listOfNotNull(view.createAccessibilityNodeInfo().text?.toString())
+	private fun lines(view: View): List<String> = if (view is GpuiView) {
+		view.inspectNodes(GpuiView.FlatInspection.KIND_TEXT).mapNotNull { it.text }
+	} else {
+		when (view) {
+			is ViewGroup -> (0 until view.childCount).flatMap { lines(view.getChildAt(it)) }
+			else -> listOfNotNull(view.createAccessibilityNodeInfo().text?.toString())
+		}
 	}
 
 	private fun <A : Activity> unpaddedFrames(scenario: ActivityScenario<A>): List<List<Int>> {
@@ -577,11 +588,16 @@ class EnvironmentTest {
 		scenario.onActivity { activity ->
 			val view = gpuiView(activity)
 			view.viewTreeObserver.addOnPreDrawListener {
-				val line = find(view) { it.createAccessibilityNodeInfo().text?.startsWith("Viewport: ") == true }
+				val line = view.inspectNodes(GpuiView.FlatInspection.KIND_TEXT)
+					.firstOrNull { it.text?.startsWith("Viewport: ") == true }
 				if (line != null) {
 					val bars = bars(view)
 					val padding = 16 * view.density
-					val (x, y) = IntArray(2).also(line::getLocationInWindow)
+					val (x, y) = IntArray(2).also { out ->
+						line.host.getLocationInWindow(out)
+						out[0] += line.left - line.host.scrollX
+						out[1] += line.top - line.host.scrollY
+					}
 					if (abs(x - (bars.left + padding)) > 1 || abs(y - (bars.top + padding)) > 1) frames.add(listOf(x, y, bars.left, bars.top))
 				}
 				true

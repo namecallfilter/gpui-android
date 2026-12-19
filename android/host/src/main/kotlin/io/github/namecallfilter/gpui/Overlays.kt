@@ -290,7 +290,7 @@ internal class OverlayView(context: Context, override val node: Int, private val
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
 	override var occludes = false
-	override val content = OverlayContent(context).also { addView(it) }
+	override val content = OverlayContent(context, gpui).also { addView(it) }
 	override val overflow = Overflow(this)
 
 	init {
@@ -375,10 +375,12 @@ internal class OverlayView(context: Context, override val node: Int, private val
 	override fun dispatchHoverEvent(event: MotionEvent): Boolean = super.dispatchHoverEvent(event) || takes(event.x, event.y)
 }
 
-internal class OverlayContent(context: Context) : NodeContent(context) {
+internal class OverlayContent(context: Context, private val host: GpuiView) : NodeContent(context) {
 	init {
 		clipChildren = false
 	}
+
+	override fun gpuiHost(): GpuiView = host
 
 	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
 		inSight(super.getChildVisibleRect(child, r, offset), r)
@@ -386,11 +388,6 @@ internal class OverlayContent(context: Context) : NodeContent(context) {
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) = Unit
 
 	override fun shouldDelayChildPressedState(): Boolean = false
-
-	override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
-		drawShadows(canvas, child)
-		return super.drawChild(canvas, child, drawingTime)
-	}
 }
 
 internal class AnchorArea(var start: Float = 0f, var end: Float = 0f, var margin: Float = 0f) {

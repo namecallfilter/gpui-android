@@ -209,7 +209,7 @@ class NavigatorTest {
 	private fun text(scenario: ActivityScenario<GpuiActivity>, text: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == text } }.first { it.text == text }
 
-	private fun screen(activity: GpuiActivity, number: Int): View? = elementOrNull(activity, "Screen $number")?.parent as View?
+	private fun screen(activity: GpuiActivity, number: Int): View? = textNodeOrNull(activity, "Screen $number")?.host
 
 	private fun note(activity: GpuiActivity, number: Int): EditText =
 		views(activity.findViewById(android.R.id.content)).filterIsInstance<EditText>().single {

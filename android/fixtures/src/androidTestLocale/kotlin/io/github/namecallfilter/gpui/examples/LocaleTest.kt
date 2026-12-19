@@ -18,6 +18,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -46,7 +47,7 @@ class LocaleTest {
 			assertEquals("the app is told of the new locales once", changes + 1, awaitLocale(scenario, "ar-EG", "right to left"))
 			await("the menus to open again") { onActivity(scenario) { placed(it, "Below") && placed(it, "Beside") } }
 			onActivity(scenario) { activity ->
-				textView(activity, "مرحبًا")
+				textNode(activity, "مرحبًا")
 				val width = app(activity).width
 				for ((label, before) in english) {
 					for ((was, now) in before zip bounds(activity, label)) {
@@ -94,7 +95,7 @@ class LocaleTest {
 			val density = onActivity(scenario) { it.resources.displayMetrics.density }
 
 			// A finger that moves to the right takes the items there, and shows those past the left.
-			val from = onActivity(scenario) { onScreen(textView(it, "Item 2")) }
+			val from = onActivity(scenario) { onScreen(textNode(it, "Item 2")) }
 			Finger(from.exactCenterX(), from.exactCenterY()).run {
 				repeat(6) { moveBy(20 * density) }
 				rest()
@@ -103,7 +104,7 @@ class LocaleTest {
 			val scrolled = onActivity(scenario) { scrolled(it) }
 			assertTrue("the items moved $scrolled dp", scrolled > 80)
 
-			val item = onActivity(scenario) { onScreen(textView(it, "Item 2")) }
+			val item = onActivity(scenario) { onScreen(textNode(it, "Item 2")) }
 			val fromRight = onActivity(scenario) { onScreen(app(it)).right - item.exactCenterX() } / density
 			tap(Text("Item 2", item))
 			val (x, offset) = pressed(scenario, 2)
@@ -137,7 +138,7 @@ class LocaleTest {
 				FEWER * ITEM - GAP - view
 			}
 			awaitScrolled(scenario, end)
-			tap(Text("Item 3", onActivity(scenario) { onScreen(textView(it, "Item 3")) }))
+			tap(Text("Item 3", onActivity(scenario) { onScreen(textNode(it, "Item 3")) }))
 			assertEquals("the app is told that the strip moved", end, pressed(scenario, 3).second, 1f)
 
 			onActivity(scenario) { click(it, "More") }
@@ -148,7 +149,7 @@ class LocaleTest {
 			onActivity(scenario) { strip(it).scrollTo(0, 0) }
 			onActivity(scenario) { click(it, "Fewer") }
 			awaitScrolled(scenario, end)
-			tap(Text("Item 2", onActivity(scenario) { onScreen(textView(it, "Item 2")) }))
+			tap(Text("Item 2", onActivity(scenario) { onScreen(textNode(it, "Item 2")) }))
 			assertEquals("the app is told that the strip's start moved", end, pressed(scenario, 2).second, 1f)
 		}
 	}
@@ -222,7 +223,7 @@ class LocaleTest {
 				give(locale)
 				awaitLocale(scenario, locale, "left to right")
 				await("$HAN to be laid out") { onActivity(scenario) { placed(it, HAN) } }
-				onActivity(scenario) { Drawn(textView(it, HAN)) }
+				onActivity(scenario) { Drawn(textNode(it, HAN)) }
 			}
 			assertFalse("$HAN is drawn the same in Japanese and in Chinese", japanese.sameAs(chinese))
 		}
@@ -255,7 +256,7 @@ class LocaleTest {
 		launch(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) GpuiActivity::class.java else LocaleActivity::class.java).use { scenario ->
 			awaitLocale(scenario, locale, if (locale == "ar-EG") "right to left" else "left to right")
 			onActivity(scenario) { activity ->
-				if (textViewOrNull(activity, "More") != null) click(activity, "More")
+				if (textNodeOrNull(activity, "More") != null) click(activity, "More")
 				click(activity, "Back")
 			}
 			await("the strip to have its items") { onActivity(scenario) { placed(it, "Item 19") } }
@@ -269,34 +270,39 @@ class LocaleTest {
 
 	private fun app(activity: GpuiActivity): View = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
 
-	private fun placed(activity: GpuiActivity, text: String): Boolean = textViewOrNull(activity, text)?.isLaidOut == true
+	private fun placed(activity: GpuiActivity, text: String): Boolean = textNodeOrNull(activity, text)?.isLaidOut == true
 
 	private fun onScreen(view: View): Rect {
 		val at = IntArray(2).also { view.getLocationOnScreen(it) }
 		return Rect(at[0], at[1], at[0] + view.width, at[1] + view.height)
 	}
 
+	private fun onScreen(node: GpuiView.FlatInspection): Rect {
+		val at = IntArray(2).also { node.locationOnScreen(it) }
+		return Rect(at[0], at[1], at[0] + node.width, at[1] + node.height)
+	}
+
 	private fun bounds(activity: GpuiActivity, label: String): List<Rect> {
 		val app = onScreen(app(activity))
-		return listOf(element(activity, label), textView(activity, label)).map { view -> onScreen(view).apply { offset(-app.left, -app.top) } }
+		return listOf(box(activity, label), textNode(activity, label)).map { node -> onScreen(node).apply { offset(-app.left, -app.top) } }
 	}
 
 	private fun corners(activity: GpuiActivity): List<Int> {
-		val box = element(activity, "First").parent as View
-		val right = (box.width / box.resources.displayMetrics.density).toInt() - 2
+		val box = parentBox(activity, box(activity, "First"))
+		val right = (box.width / box.density).toInt() - 2
 		return Drawn(box).at(1 to 1, 1 to 32, right to 1, right to 32)
 	}
 
 	private fun awaitDrawings(scenario: ActivityScenario<GpuiActivity>, vararg drawings: List<Int>) {
 		for ((index, colors) in drawings.withIndex()) {
 			for ((quarter, color) in colors.withIndex()) {
-				awaitShown(scenario, color, quarter * 10 + 5, 5) { neighbor(it, "Drawn", index + 1) }
+				awaitShownNode(scenario, color, quarter * 10 + 5, 5) { neighborNode(it, "Drawn", index + 1) }
 			}
 		}
 	}
 
 	private fun letter(activity: GpuiActivity): Pair<Float, Boolean> {
-		val view = neighbor(activity, "Drawn", 7)
+		val view = neighborNode(activity, "Drawn", 7)
 		val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
 		view.draw(Canvas(bitmap))
 		val columns = List(bitmap.width) { x -> (0 until bitmap.height).count { y -> Color.alpha(bitmap.getPixel(x, y)) > 0x80 } }
@@ -304,7 +310,7 @@ class LocaleTest {
 		val right = columns.indexOfLast { it > 0 }
 		check(left >= 0) { "the L is not drawn" }
 		val stem = columns.indices.maxBy { columns[it] }
-		return left / view.resources.displayMetrics.density to (stem - left < right - stem)
+		return left / view.density to (stem - left < right - stem)
 	}
 
 	private fun digits(activity: GpuiActivity): Pair<Float, Boolean> {

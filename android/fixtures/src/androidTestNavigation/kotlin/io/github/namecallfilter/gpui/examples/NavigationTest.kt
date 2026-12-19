@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewParent
 import android.widget.EditText
 import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.Lifecycle
@@ -17,6 +18,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -183,7 +185,7 @@ class NavigationTest {
 	private fun awaitTop(scenario: ActivityScenario<GpuiActivity>, title: String) {
 		var titles = emptyList<String>()
 		until(scenario, "\"$title\" to be the only screen shown, where $titles are") { activity ->
-			titles = textViews(activity).filter { it.isShown }.mapNotNull(::textOf).filter(TITLE::matches)
+			titles = textNodes(activity).filter { it.isShown }.mapNotNull { it.text }.filter(TITLE::matches)
 			titles == listOf(title) && around(activity, title).all { it.scaleX == 1f && it.alpha == 1f }
 		}
 	}
@@ -209,8 +211,8 @@ class NavigationTest {
 	private fun shownText(scenario: ActivityScenario<GpuiActivity>, text: String): Text {
 		awaitShown(scenario, text)
 		return onActivity(scenario) { activity ->
-			val view = textViews(activity).first { it.isShown && textOf(it) == text }
-			Text(text, Rect().also { view.getGlobalVisibleRect(it) })
+			val node = textNodes(activity).first { it.isShown && it.text == text }
+			Text(text, Rect().also { node.globalVisibleRect(it) })
 		}
 	}
 
@@ -227,21 +229,19 @@ class NavigationTest {
 		return find
 	}
 
-	private fun shown(activity: GpuiActivity, text: String): Boolean = textViews(activity).any { it.isShown && textOf(it) == text }
+	private fun shown(activity: GpuiActivity, text: String): Boolean = textNodes(activity).any { it.isShown && it.text == text }
 
 	// The title and the views around it, each of which can scale or fade it: its screen, and the tab of its screen.
 	private fun around(activity: GpuiActivity, title: String): Sequence<View> =
-		generateSequence(textViews(activity).single { textOf(it) == title }) { it.parent as? View }
+		generateSequence<View>(textNodes(activity).single { it.text == title }.host) { it.parent as? View }
 
 	private fun rows(activity: GpuiActivity): NestedScrollView =
-		generateSequence(textViews(activity).single { textOf(it) == "Open message 1" }.parent) { it.parent }
+		generateSequence<ViewParent>(textNodes(activity).single { it.text == "Open message 1" }.host) { it.parent }
 			.filterIsInstance<NestedScrollView>()
 			.first()
 
-	private fun textViews(activity: GpuiActivity): List<View> =
-		views(activity.findViewById(android.R.id.content)).filter { it !is ViewGroup && it !is EditText && textOf(it) != null }
-
-	private fun textOf(view: View): String? = view.createAccessibilityNodeInfo().text?.toString()
+	private fun textNodes(activity: GpuiActivity): List<GpuiView.FlatInspection> =
+		gpuiView(activity).inspectNodes(GpuiView.FlatInspection.KIND_TEXT)
 
 	private fun views(view: View): List<View> =
 		if (view is ViewGroup) (0 until view.childCount).flatMap { views(view.getChildAt(it)) } + view else listOf(view)

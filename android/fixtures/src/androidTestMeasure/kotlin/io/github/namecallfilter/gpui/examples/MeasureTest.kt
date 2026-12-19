@@ -366,7 +366,10 @@ class MeasureTest {
 		val (sidebar, frame) = onActivity(scenario) {
 			val view = element(it, said.text)
 			val parent = view.parent as ViewGroup
-			parent.getChildAt(parent.indexOfChild(view) - 1)?.let(::Frame) to Frame(view)
+			val preceding = gpuiView(it).inspectNodes(GpuiView.FlatInspection.KIND_CONTAINER)
+				.firstOrNull { node -> node.host === parent && node.top == view.top && node.right <= view.left }
+				?.let(::Frame)
+			preceding to Frame(view)
 		}
 		val density = frame.density
 		assertEquals("x of $frame", (frame.x - (sidebar?.x ?: 0)) / density, said.x, TOLERANCE)

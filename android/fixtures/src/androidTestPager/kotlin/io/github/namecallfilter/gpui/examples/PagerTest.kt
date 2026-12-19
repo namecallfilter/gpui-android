@@ -139,9 +139,11 @@ class PagerTest {
 	}
 
 	private fun frameOf(activity: GpuiActivity, text: String): Rect? {
-		val page = elementOrNull(activity, text) ?: return null
+		val page = boxOrNull(activity, text) ?: return null
 		val list = IntArray(2).also { list(activity).getLocationOnScreen(it) }
-		val at = IntArray(2).also { page.getLocationOnScreen(it) }
-		return Rect(at[0] - list[0], at[1] - list[1], at[0] - list[0] + page.width, at[1] - list[1] + page.height)
+		val hostAt = IntArray(2).also { page.host.getLocationOnScreen(it) }
+		val left = hostAt[0] + page.left - list[0]
+		val top = hostAt[1] + page.top - list[1]
+		return Rect(left, top, left + page.width, top + page.height)
 	}
 }

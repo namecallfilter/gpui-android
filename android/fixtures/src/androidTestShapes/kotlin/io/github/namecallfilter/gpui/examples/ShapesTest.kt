@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import kotlin.math.roundToInt
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -281,7 +282,8 @@ class ShapesTest {
 			val frames = ArrayList<Shown>()
 			onActivity(scenario) { activity ->
 				val (shape, spring, box, tile) = canvases(activity)
-				val woken = find(activity.findViewById(android.R.id.content)) { it.text()?.startsWith("Woken: ") == true }!!
+				val gpui = gpuiView(activity)
+				fun wokenCount() = gpui.inspectNodes(GpuiView.FlatInspection.KIND_TEXT).first { it.text?.startsWith("Woken: ") == true }.text!!.removePrefix("Woken: ").toInt()
 				val density = box.resources.displayMetrics.density
 				shape.viewTreeObserver.addOnPreDrawListener {
 					val boxWidth = (box.width / density).roundToInt()
@@ -309,7 +311,7 @@ class ShapesTest {
 							beforeQuad = springDrawn.at(22, 40),
 							besideBox = springDrawn.at(73, 50),
 							beforeClip = springDrawn.at(47, 67),
-							woken = woken.text()!!.removePrefix("Woken: ").toInt(),
+							woken = wokenCount(),
 						),
 					)
 					true

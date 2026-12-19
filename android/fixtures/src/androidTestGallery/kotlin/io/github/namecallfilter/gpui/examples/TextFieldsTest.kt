@@ -10,6 +10,7 @@ import android.widget.EditText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -194,8 +195,10 @@ class TextFieldsTest {
 	private fun input(activity: GpuiActivity, label: String): EditText =
 		views(container(activity, label)).filterIsInstance<EditText>().single()
 
-	private fun indicator(activity: GpuiActivity, label: String): View =
-		container(activity, label).let { it.getChildAt(it.childCount - 1) }
+	private fun indicator(activity: GpuiActivity, label: String): GpuiView.FlatInspection {
+		val container = container(activity, label)
+		return gpuiView(activity).inspectNodes(GpuiView.FlatInspection.KIND_CONTAINER).last { it.host === container }
+	}
 
 	private fun cursor(input: EditText): Int? {
 		val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
@@ -203,7 +206,7 @@ class TextFieldsTest {
 		return Drawn(bitmap, input.resources.displayMetrics.density).opaque()
 	}
 
-	private fun supporting(activity: GpuiActivity): View = text(element(activity, SUPPORTING.single()))
+	private fun supporting(activity: GpuiActivity): GpuiView.FlatInspection = textNode(activity, SUPPORTING.single())
 
 	private fun text(element: View): View = (element as ViewGroup).getChildAt(0)
 

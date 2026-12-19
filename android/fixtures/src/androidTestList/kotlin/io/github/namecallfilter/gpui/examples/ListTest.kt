@@ -151,7 +151,7 @@ class ListTest {
 			shown(scenario) { rows -> rows.any { it.text == "Row 5000" } }
 			val (twiceItsMiddle, length) = onActivity(scenario) { activity ->
 				val list = list(activity)
-				var slot = textView(activity, "Row 5000")
+				var slot: View = textNode(activity, "Row 5000").host
 				while (slot.parent !== list) slot = slot.parent as View
 				(slot.top + slot.bottom) to list.height
 			}

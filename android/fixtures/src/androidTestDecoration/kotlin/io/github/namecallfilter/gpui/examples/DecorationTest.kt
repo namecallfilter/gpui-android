@@ -10,6 +10,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,40 +34,40 @@ class DecorationTest {
 	@Test
 	fun aBorderIsDrawnInsideTheRoundedCornersOfItsBox() {
 		show { scenario ->
-			awaitShown(scenario, WHITE, 0, 0) { element(it, "Border") }
-			awaitShown(scenario, BLUE, 50, 1) { element(it, "Border") }
-			awaitShown(scenario, BLUE, 98, 30) { element(it, "Border") }
-			awaitShown(scenario, BLUE, 50, 58) { element(it, "Border") }
-			awaitShown(scenario, BLUE, 1, 30) { element(it, "Border") }
-			awaitShown(scenario, GRAY, 50, 50) { element(it, "Border") }
+			awaitShownNode(scenario, WHITE, 0, 0) { box(it, "Border") }
+			awaitShownNode(scenario, BLUE, 50, 1) { box(it, "Border") }
+			awaitShownNode(scenario, BLUE, 98, 30) { box(it, "Border") }
+			awaitShownNode(scenario, BLUE, 50, 58) { box(it, "Border") }
+			awaitShownNode(scenario, BLUE, 1, 30) { box(it, "Border") }
+			awaitShownNode(scenario, GRAY, 50, 50) { box(it, "Border") }
 			// Inside the border, a corner is rounded by its radius less the border's width.
-			awaitShown(scenario, GRAY, 88, 48) { element(it, "Border") }
+			awaitShownNode(scenario, GRAY, 88, 48) { box(it, "Border") }
 		}
 	}
 
 	@Test
 	fun aBorderIsDrawnOverWhatReachesUnderIt() {
 		show { scenario ->
-			awaitShown(scenario, RED, 2, 30) { element(it, "Over") }
-			awaitShown(scenario, RED, 50, 38) { element(it, "Over") }
-			awaitShown(scenario, GREEN, 50, 30) { element(it, "Over") }
+			awaitShownNode(scenario, RED, 2, 30) { box(it, "Over") }
+			awaitShownNode(scenario, RED, 50, 38) { box(it, "Over") }
+			awaitShownNode(scenario, GREEN, 50, 30) { box(it, "Over") }
 		}
 	}
 
 	@Test
 	fun aGapInABorderTakesItsEdgeAndTheArcOfACornerItReachesButNotTheOtherEdge() {
 		show { scenario ->
-			awaitShown(scenario, WHITE, 38, 16) { element(it, "Right gap") }
-			awaitShown(scenario, BLUE, 38, 28) { element(it, "Right gap") }
-			awaitShown(scenario, BLUE, 1, 16) { element(it, "Right gap") }
-			awaitShown(scenario, WHITE, 28, 46) { element(it, "Bottom gap") }
-			awaitShown(scenario, WHITE, 38, 41) { element(it, "Bottom gap") }
-			awaitShown(scenario, BLUE, 38, 39) { element(it, "Bottom gap") }
-			awaitShown(scenario, BLUE, 10, 46) { element(it, "Bottom gap") }
-			awaitShown(scenario, WHITE, 1, 14) { element(it, "Left gap") }
-			awaitShown(scenario, WHITE, 1, 6) { element(it, "Left gap") }
-			awaitShown(scenario, BLUE, 8, 1) { element(it, "Left gap") }
-			awaitShown(scenario, BLUE, 1, 24) { element(it, "Left gap") }
+			awaitShownNode(scenario, WHITE, 38, 16) { box(it, "Right gap") }
+			awaitShownNode(scenario, BLUE, 38, 28) { box(it, "Right gap") }
+			awaitShownNode(scenario, BLUE, 1, 16) { box(it, "Right gap") }
+			awaitShownNode(scenario, WHITE, 28, 46) { box(it, "Bottom gap") }
+			awaitShownNode(scenario, WHITE, 38, 41) { box(it, "Bottom gap") }
+			awaitShownNode(scenario, BLUE, 38, 39) { box(it, "Bottom gap") }
+			awaitShownNode(scenario, BLUE, 10, 46) { box(it, "Bottom gap") }
+			awaitShownNode(scenario, WHITE, 1, 14) { box(it, "Left gap") }
+			awaitShownNode(scenario, WHITE, 1, 6) { box(it, "Left gap") }
+			awaitShownNode(scenario, BLUE, 8, 1) { box(it, "Left gap") }
+			awaitShownNode(scenario, BLUE, 1, 24) { box(it, "Left gap") }
 		}
 	}
 
@@ -75,45 +76,45 @@ class DecorationTest {
 		show { scenario ->
 			// The app keeps the gap where the last activity left it. The box alone draws nothing in a gap.
 			onActivity(scenario) {
-				if (Drawn(element(it, "Right gap")).at(38, 28) == Color.TRANSPARENT) click(it, "Right gap")
+				if (Drawn(box(it, "Right gap")).at(38, 28) == Color.TRANSPARENT) click(it, "Right gap")
 			}
-			awaitShown(scenario, BLUE, 38, 28) { element(it, "Right gap") }
+			awaitShownNode(scenario, BLUE, 38, 28) { box(it, "Right gap") }
 
 			onActivity(scenario) { click(it, "Right gap") }
-			awaitShown(scenario, WHITE, 38, 28) { element(it, "Right gap") }
-			awaitShown(scenario, BLUE, 38, 12) { element(it, "Right gap") }
+			awaitShownNode(scenario, WHITE, 38, 28) { box(it, "Right gap") }
+			awaitShownNode(scenario, BLUE, 38, 12) { box(it, "Right gap") }
 
 			onActivity(scenario) { click(it, "Right gap") }
-			awaitShown(scenario, WHITE, 38, 12) { element(it, "Right gap") }
-			awaitShown(scenario, BLUE, 38, 28) { element(it, "Right gap") }
+			awaitShownNode(scenario, WHITE, 38, 12) { box(it, "Right gap") }
+			awaitShownNode(scenario, BLUE, 38, 28) { box(it, "Right gap") }
 		}
 	}
 
 	@Test
 	fun roundedCornersCutWhatIsInTheirBox() {
 		show { scenario ->
-			awaitShown(scenario, WHITE, 2, 2) { element(it, "Round") }
-			awaitShown(scenario, WHITE, 77, 2) { element(it, "Round") }
-			awaitShown(scenario, WHITE, 77, 77) { element(it, "Round") }
-			awaitShown(scenario, WHITE, 2, 77) { element(it, "Round") }
-			awaitShown(scenario, GREEN, 40, 60) { element(it, "Round") }
-			awaitShown(scenario, WHITE, 3, 3) { element(it, "Corner") }
+			awaitShownNode(scenario, WHITE, 2, 2) { box(it, "Round") }
+			awaitShownNode(scenario, WHITE, 77, 2) { box(it, "Round") }
+			awaitShownNode(scenario, WHITE, 77, 77) { box(it, "Round") }
+			awaitShownNode(scenario, WHITE, 2, 77) { box(it, "Round") }
+			awaitShownNode(scenario, GREEN, 40, 60) { box(it, "Round") }
+			awaitShownNode(scenario, WHITE, 3, 3) { box(it, "Corner") }
 			// A corner is rounded by no more than half of the shorter side of its box.
-			awaitShown(scenario, GREEN, 14, 14) { element(it, "Corner") }
-			awaitShown(scenario, GREEN, 77, 3) { element(it, "Corner") }
-			awaitShown(scenario, GREEN, 3, 77) { element(it, "Corner") }
+			awaitShownNode(scenario, GREEN, 14, 14) { box(it, "Corner") }
+			awaitShownNode(scenario, GREEN, 77, 3) { box(it, "Corner") }
+			awaitShownNode(scenario, GREEN, 3, 77) { box(it, "Corner") }
 		}
 	}
 
 	@Test
 	fun aShadowIsTheBoxMovedAndGrownUnderIt() {
 		show { scenario ->
-			awaitShown(scenario, Color.BLACK, 20, 45) { element(it, "Sharp") }
-			awaitShown(scenario, GRAY, 20, 50) { element(it, "Sharp") }
-			awaitShown(scenario, GRAY, 45, 20) { element(it, "Sharp") }
-			awaitShown(scenario, Color.BLACK, -2, 20) { element(it, "Spread") }
-			awaitShown(scenario, Color.BLACK, 20, 42) { element(it, "Spread") }
-			awaitShown(scenario, GRAY, -6, 20) { element(it, "Spread") }
+			awaitShownNode(scenario, Color.BLACK, 20, 45) { box(it, "Sharp") }
+			awaitShownNode(scenario, GRAY, 20, 50) { box(it, "Sharp") }
+			awaitShownNode(scenario, GRAY, 45, 20) { box(it, "Sharp") }
+			awaitShownNode(scenario, Color.BLACK, -2, 20) { box(it, "Spread") }
+			awaitShownNode(scenario, Color.BLACK, 20, 42) { box(it, "Spread") }
+			awaitShownNode(scenario, GRAY, -6, 20) { box(it, "Spread") }
 		}
 	}
 
@@ -135,16 +136,16 @@ class DecorationTest {
 	@Test
 	fun aBlurredShadowFadesOverThreeOfItsStandardDeviations() {
 		show { scenario ->
-			awaitGray(scenario, 127..146, -2, 20) { element(it, "Blurred") }
-			awaitGray(scenario, 193..206, -6, 20) { element(it, "Blurred") }
-			awaitShown(scenario, GRAY, -14, 20, tolerance = 2) { element(it, "Blurred") }
+			awaitGray(scenario, 127..146, -2, 20) { box(it, "Blurred") }
+			awaitGray(scenario, 193..206, -6, 20) { box(it, "Blurred") }
+			awaitShownNode(scenario, GRAY, -14, 20, tolerance = 2) { box(it, "Blurred") }
 		}
 	}
 
 	@Test
 	fun aShadowIsDrawnUnderABoxWithNothingElse() {
 		show { scenario ->
-			awaitShown(scenario, Color.BLACK, 20, 45) { element(it, "Bare") }
+			awaitShownNode(scenario, Color.BLACK, 20, 45) { box(it, "Bare") }
 		}
 	}
 
@@ -154,13 +155,13 @@ class DecorationTest {
 			// The button is outside the gray area: a new label in the area would lay it out, which
 			// draws it again whether or not the shadow's change does.
 			if (texts(scenario) { true }.any { it.text == "Raise" }) toggle(scenario, "Raise", "Lower")
-			awaitShown(scenario, Color.BLACK, 20, 45) { element(it, "Raised") }
+			awaitShownNode(scenario, Color.BLACK, 20, 45) { box(it, "Raised") }
 
 			toggle(scenario, "Lower", "Raise")
-			awaitShown(scenario, GRAY, 20, 45) { element(it, "Raised") }
+			awaitShownNode(scenario, GRAY, 20, 45) { box(it, "Raised") }
 
 			toggle(scenario, "Raise", "Lower")
-			awaitShown(scenario, Color.BLACK, 20, 45) { element(it, "Raised") }
+			awaitShownNode(scenario, Color.BLACK, 20, 45) { box(it, "Raised") }
 		}
 	}
 
@@ -168,17 +169,17 @@ class DecorationTest {
 	fun aShadowIsDrawnPastWhereItsBoxsParentEnds() {
 		show { scenario ->
 			// The box is 30 dp tall, and its parent ends 40 dp below its top and the shadow 50 dp below it.
-			awaitShown(scenario, Color.BLACK, 20, 35) { element(it, "Past") }
-			awaitShown(scenario, Color.BLACK, 20, 45) { element(it, "Past") }
-			awaitShown(scenario, WHITE, 20, 53) { element(it, "Past") }
+			awaitShownNode(scenario, Color.BLACK, 20, 35) { box(it, "Past") }
+			awaitShownNode(scenario, Color.BLACK, 20, 45) { box(it, "Past") }
+			awaitShownNode(scenario, WHITE, 20, 53) { box(it, "Past") }
 		}
 	}
 
 	@Test
 	fun aShadowPastTheEndOfWhatScrollsItIsCutWhereItsScrollingBoxEnds() {
 		show { scenario ->
-			awaitShown(scenario, Color.BLACK, 20, 45) { element(it, "Scrolled") }
-			awaitShown(scenario, GRAY, 20, 50) { element(it, "Scrolled") }
+			awaitShownNode(scenario, Color.BLACK, 20, 45) { box(it, "Scrolled") }
+			awaitShownNode(scenario, GRAY, 20, 50) { box(it, "Scrolled") }
 		}
 	}
 
@@ -221,10 +222,10 @@ class DecorationTest {
 	@Test
 	fun aListRowTakesUpItsMarginAndCastsItsShadowIntoIt() {
 		show { scenario ->
-			val next = onActivity(scenario) { Frame(element(it, "Next row").parent as View) }
+			val next = onActivity(scenario) { Frame(box(it, "Next row").host) }
 			assertTrue("the next row's frame in the list is $next", next.isDp(0, 52, 300, 52))
-			awaitShown(scenario, Color.BLACK, 20, 45) { element(it, "Top row") }
-			awaitShown(scenario, GRAY, 20, 50) { element(it, "Top row") }
+			awaitShownNode(scenario, Color.BLACK, 20, 45) { box(it, "Top row") }
+			awaitShownNode(scenario, GRAY, 20, 50) { box(it, "Top row") }
 		}
 	}
 
@@ -234,10 +235,10 @@ class DecorationTest {
 			leaveTouchMode(scenario)
 			try {
 				scenario.onActivity { activity ->
-					val list = element(activity, "Top row").parent.parent as View
+					val list = box(activity, "Top row").host.parent as View
 					assertTrue("the list takes focus", list.requestFocus())
 				}
-				awaitShown(scenario, BLUE, 290, 20) { element(it, "Top row") }
+				awaitShownNode(scenario, BLUE, 290, 20) { box(it, "Top row") }
 			} finally {
 				// Out of touch mode, the next test's window would focus its first view that takes focus and draw
 				// Android's highlight over it.
@@ -251,12 +252,12 @@ class DecorationTest {
 		show { scenario ->
 			val faded = texts(scenario) { true }.any { it.text == "Faded" }
 			if (!faded) toggle(scenario, "Solid", "Faded")
-			awaitShown(scenario, HALF, 20, 30, ANTIALIASED) { element(it, "Faded") }
-			awaitShown(scenario, HALF, 20, 64, ANTIALIASED) { element(it, "Faded") }
+			awaitShownNode(scenario, HALF, 20, 30, ANTIALIASED) { box(it, "Faded") }
+			awaitShownNode(scenario, HALF, 20, 64, ANTIALIASED) { box(it, "Faded") }
 
 			toggle(scenario, "Faded", "Solid")
-			awaitShown(scenario, Color.BLACK, 20, 30) { element(it, "Solid") }
-			awaitShown(scenario, Color.BLACK, 20, 64) { element(it, "Solid") }
+			awaitShownNode(scenario, Color.BLACK, 20, 30) { box(it, "Solid") }
+			awaitShownNode(scenario, Color.BLACK, 20, 64) { box(it, "Solid") }
 
 			if (faded) toggle(scenario, "Solid", "Faded")
 		}
@@ -274,12 +275,12 @@ class DecorationTest {
 		texts(scenario) { texts -> texts.any { it.text == other } }
 	}
 
-	private fun screen(activity: GpuiActivity): View = element(activity, "Border").parent as View
+	private fun screen(activity: GpuiActivity): View = box(activity, "Border").host
 
 	private fun bordered(activity: GpuiActivity): View = element(activity, "Bordered").parent as View
 
-	private fun awaitGray(scenario: ActivityScenario<GpuiActivity>, levels: IntRange, x: Int, y: Int, view: (GpuiActivity) -> View) =
-		awaitScreen(scenario, x, y, "a gray of $levels, #${levels.first.toString(16)} to #${levels.last.toString(16)},", view) { shown ->
+	private fun awaitGray(scenario: ActivityScenario<GpuiActivity>, levels: IntRange, x: Int, y: Int, node: (GpuiActivity) -> GpuiView.FlatInspection) =
+		awaitScreenNode(scenario, x, y, "a gray of $levels, #${levels.first.toString(16)} to #${levels.last.toString(16)},", node) { shown ->
 			(0 until 24 step 8).all { (shown shr it and 0xff) in levels }
 		}
 

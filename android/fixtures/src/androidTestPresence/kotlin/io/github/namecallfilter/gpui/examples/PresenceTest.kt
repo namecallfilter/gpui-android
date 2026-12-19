@@ -8,6 +8,7 @@ import android.view.animation.AnimationUtils
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -39,7 +40,7 @@ class PresenceTest {
 			onActivity(scenario) { activity ->
 				val content = activity.findViewById<View>(android.R.id.content)
 				content.viewTreeObserver.addOnPreDrawListener {
-					frames.add(cards(content).map { card(it) })
+					frames.add(cards(activity).map { card(it) })
 					true
 				}
 			}
@@ -375,7 +376,6 @@ class PresenceTest {
 				val next = element(activity, "Card ${if (newest) number - 1 else number + 1}")
 				val badge = element(activity, "Badge $number")
 				val row = view.parent as ViewGroup
-				val woken = find(content) { it.text()?.startsWith("Woken: ") == true }!!
 				content.viewTreeObserver.addOnPreDrawListener {
 					val shown = card(view)
 					frames.add(
@@ -387,7 +387,7 @@ class PresenceTest {
 							badge = badge.isAttachedToWindow,
 							nextLeft = next.left,
 							later = elementOrNull(activity, "Card ${number + SHOWN + 1}")?.let(::card),
-							woken = woken.text()!!.removePrefix("Woken: ").toInt(),
+							woken = wokenCount(activity),
 						),
 					)
 					true
@@ -412,10 +412,9 @@ class PresenceTest {
 			val frames = ArrayList<Shown>()
 			onActivity(scenario) { activity ->
 				val content = activity.findViewById<View>(android.R.id.content)
-				val woken = find(content) { it.text()?.startsWith("Woken: ") == true }!!
 				content.viewTreeObserver.addOnPreDrawListener {
 					val shown = elementOrNull(activity, "Card $card")?.let(::card)
-					frames.add(Shown(shown, woken.text()!!.removePrefix("Woken: ").toInt()))
+					frames.add(Shown(shown, wokenCount(activity)))
 					true
 				}
 			}
@@ -429,11 +428,16 @@ class PresenceTest {
 		return Card(view.alpha, view.translationY / density, drawn.at(20, 20), drawn.at(20, 36))
 	}
 
-	private fun cards(content: View): List<View> {
-		val first = find(content) { it.text()?.startsWith("Card ") == true } ?: return emptyList()
-		val row = first.parent.parent as ViewGroup
+	private fun cards(activity: GpuiActivity): List<View> {
+		val first = gpuiViewOrNull(activity)?.inspectNodes(GpuiView.FlatInspection.KIND_TEXT)
+			?.firstOrNull { it.text?.startsWith("Card ") == true } ?: return emptyList()
+		val row = first.host.parent as? ViewGroup ?: return emptyList()
 		return (0 until row.childCount).map { row.getChildAt(it) }
 	}
+
+	private fun wokenCount(activity: GpuiActivity): Int =
+		gpuiView(activity).inspectNodes(GpuiView.FlatInspection.KIND_TEXT)
+			.first { it.text?.startsWith("Woken: ") == true }.text!!.removePrefix("Woken: ").toInt()
 
 	private fun added(scenario: ActivityScenario<GpuiActivity>): Int =
 		texts(scenario) { texts -> texts.any { it.text.startsWith("Added: ") } }

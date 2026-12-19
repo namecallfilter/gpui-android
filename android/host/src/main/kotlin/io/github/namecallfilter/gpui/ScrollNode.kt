@@ -63,12 +63,9 @@ internal class ScrollContent(context: Context) : NodeContent(context) {
 		setMeasuredDimension(contentWidth, contentHeight)
 
 	// `GpuiView.place` places every node's view, at any depth.
-	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) = Unit
+	override fun gpuiHost(): GpuiView? = (parent as? ScrollNode)?.host
 
-	override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
-		drawShadows(canvas, child)
-		return super.drawChild(canvas, child, drawingTime)
-	}
+	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) = Unit
 }
 
 // Uses Android's ScrollView style for its scrollbar; framework themes give NestedScrollView no style.

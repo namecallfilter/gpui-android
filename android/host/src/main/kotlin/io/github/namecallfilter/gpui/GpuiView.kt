@@ -42,8 +42,10 @@ import android.view.WindowInsets
 import android.view.WindowInsetsAnimation
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.InputMethodManager
 import androidx.annotation.RequiresApi
+import androidx.annotation.RestrictTo
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.accessibility.AccessibilityEventCompat
@@ -56,6 +58,7 @@ import java.util.BitSet
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 import kotlin.math.max
+import kotlin.math.roundToInt
 import org.json.JSONObject
 
 /**
@@ -306,9 +309,13 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 	private var keyboardPadded = 0f
 
-	// Indexed by node id. Containers omit a View until keepView materializes one; their children live
-	// in the nearest ancestor View until then.
+	// Indexed by node id. Containers, texts, SVGs, and images omit a View while purely visual;
+	// flatNodes holds their lightweight draw state until keepView materializes a View.
 	private val nodes = ArrayList<View?>()
+
+	private val flatNodes = ArrayList<FlatNode?>()
+
+	private var nodeKinds = ByteArray(INITIAL_NODE_KINDS)
 
 	private val hidden = BitSet()
 
@@ -1017,6 +1024,12 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		if (root != null) removeViewAt(0)
 		overlays.clear()
 		nodes.clear()
+		for (index in 0 until flatNodes.size) {
+			val flat = flatNodes[index]
+			if (flat is FlatImage) flat.renderer.onDetached()
+			flat?.owner = null
+		}
+		flatNodes.clear()
 		hidden.clear()
 		containerPool.clear()
 		textPool.clear()
@@ -1361,7 +1374,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		val px = x + parent.scrollX
 		val py = y + parent.scrollY
 		for (sib in siblings) {
-			if (sib == childNode || nodes[sib] != null) continue
+			if (sib == childNode || nodes[sib] != null || flatNodes.getOrNull(sib)?.hidden == true) continue
 			val sibLeft = ancLeft + leftOf(sib, ancWidth)
 			val sibTop = ancTop + frames.get(4 * sib + 1).toInt()
 			val sibWidth = frames.get(4 * sib + 2).toInt()
@@ -1955,7 +1968,23 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		reportedFrames.remove(node)
 		reportedPlaces.remove(node)
 		measuringAuto.remove(node)
-		val view = nodes[node] ?: return layoutLengths.remove(node)
+		val flat = flatNodes[node]
+		if (flat != null) {
+			flatNodes[node] = null
+			val owner = flat.owner
+			if (owner != null && isInExit(owner)) {
+				(flat as? FlatImage)?.renderer?.stopLoading()
+			} else {
+				(flat as? FlatImage)?.renderer?.onDetached()
+				flat.owner = null
+				owner?.invalidateFlat()
+			}
+		}
+		val view = nodes[node] ?: run {
+			translations.remove(node)
+			transitions.forget(node)
+			return layoutLengths.remove(node)
+		}
 		val exit = exits[node]
 		if (view is OverlayView) {
 			val declaredIn = view.declaredIn as NodeView?
@@ -1968,6 +1997,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		val runsExit = leaving.remove(view)
 		if (!runsExit && !isInExit(view)) {
 			(view as? ParentView)?.content?.let { content ->
+				content.clearFlat()
 				content.removeAllViews()
 				endExitsIn(content)
 			}
@@ -2012,6 +2042,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		when {
 			view is ContainerView && view::class.java === ContainerView::class.java && view.childCount == 0 &&
 				containerPool.size < VIEW_POOL_CAPACITY -> {
+				view.clearFlat()
 				containerPool.add(view)
 			}
 			view is TextNodeView && textPool.size < VIEW_POOL_CAPACITY -> {
@@ -2053,6 +2084,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		translations.remove(id)
 		layoutLengths.remove(id)
 		transitions.forget(id)
+		(view as? ChildrenView)?.clearFlat()
 		(view.parent as ViewGroup?)?.endViewTransition(view)
 	}
 
@@ -2083,6 +2115,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			is ListView -> view.stopScroll()
 			is NativeSlotView -> if (view.key.isEmpty()) view.removeAllViews()
 		}
+		if (view is ChildrenView) view.flatLayer?.stopImageLoads()
 		if (view is ViewGroup) for (index in 0 until view.childCount) still(view.getChildAt(index))
 	}
 
@@ -2099,38 +2132,117 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 	private fun hasTouchBox(node: Int) = ((nodes[node] as? InteractiveView)?.touchTarget ?: 0f) > 0f
 
+	private fun invalidateFlat(node: Int) {
+		val flat = flatNodes.getOrNull(node) ?: return
+		flat.owner?.invalidateFlat()
+	}
+
+	private fun markFlatDirty(node: Int) {
+		if (applying) dirtyInBatch.put(node, true) else markNodeLayoutDirty(node)
+	}
+
+	private fun flatOrCreate(node: Int): FlatNode {
+		flatNodes[node]?.let { return it }
+		val created = when (nodeKinds[node].toInt()) {
+			Wire.NodeKind.CONTAINER -> FlatContainer(node)
+			Wire.NodeKind.TEXT -> FlatText(node, TextRenderer(this, rtl) { invalidateFlat(node) })
+			Wire.NodeKind.SVG -> FlatSvg(node, SvgRenderer { invalidateFlat(node) })
+			Wire.NodeKind.IMAGE -> FlatImage(
+				node,
+				ImageRenderer(node, this, onInvalidate = { invalidateFlat(node) }, onAnimatedLoaded = { promoteAnimatedImage(node) }),
+			)
+			else -> throw IllegalStateException("node $node kind ${nodeKinds[node]} cannot be flat")
+		}
+		flatNodes[node] = created
+		markFlatDirty(node)
+		return created
+	}
+
+	private fun promoteAnimatedImage(node: Int) {
+		if (node >= flatNodes.size || flatNodes[node] !is FlatImage || nodes[node] != null) return
+		keepView(node)
+		if (placing) {
+			shownWhilePlacing = true
+		} else {
+			markFlatDirty(node)
+		}
+	}
+
+	private fun hasMaterializedDescendant(node: Int): Boolean {
+		val listed = children.getOrNull(node) ?: return false
+		for (child in listed) {
+			val view = nodes.getOrNull(child)
+			if (view != null && view !is OverlayView) return true
+			if (view == null && hasMaterializedDescendant(child)) return true
+		}
+		return false
+	}
+
+	private fun ensureFlatAncestorsMaterialized(node: Int) {
+		var cur = node
+		while (parents.indexOfKey(cur) >= 0) {
+			val anc = parents[cur]
+			if (nodes[anc] != null) return
+			val flat = flatNodes[anc]
+			if (flat != null && (flat is FlatImage || flat.hasVisualClipOrEffect)) {
+				keepView(anc)
+				return
+			}
+			cur = anc
+		}
+	}
+
 	private fun keepView(node: Int) {
 		if (nodes[node] != null) return
-		createView(node, Wire.NodeKind.CONTAINER)
+		val flat = flatNodes[node]
+		flatNodes[node] = null
+		if (flat != null) {
+			flat.owner?.invalidateFlat()
+			flat.owner = null
+		}
+		val kind = nodeKinds[node].toInt()
+		createView(node, kind, flat)
+		ensureFlatAncestorsMaterialized(node)
 		showChildren(parents.get(node, node))
 	}
 
-	// Materialize container views when needed for overlay anchoring or exit transitions.
+	// Materialize container views when needed for overlay anchoring, exit transitions, or clipped/effect flat ancestors.
 	private fun keepViewsIn(node: Int) {
 		val listed = children[node]!!
 		if (listed.any { nodes[it] is OverlayView || exits[it] != null }) {
-			if (nodes[node] == null) createView(node, Wire.NodeKind.CONTAINER)
+			if (nodes[node] == null) keepView(node)
 		}
 		if (nodes[node] is OverlayView) {
-			for (child in listed) if (nodes[child] == null) createView(child, Wire.NodeKind.CONTAINER)
+			for (child in listed) if (nodes[child] == null) keepView(child)
+		}
+		if (nodes[node] == null && hasMaterializedDescendant(node)) {
+			val flat = flatNodes[node]
+			if (flat != null && (flat is FlatImage || flat.hasVisualClipOrEffect)) {
+				keepView(node)
+			} else {
+				ensureFlatAncestorsMaterialized(node)
+			}
+		} else if (nodes[node] == null) {
+			val flat = flatNodes[node]
+			if (flat is FlatContainer && flat.alpha < 1f && listed.isNotEmpty()) keepView(node)
 		}
 		showChildren(node)
 	}
 
 	private fun showChildren(node: Int) {
 		var holder = node
-		while (nodes[holder]?.parent == null && parents.indexOfKey(holder) >= 0) holder = parents[holder]
+		while ((nodes[holder] !is ParentView || nodes[holder]?.parent == null) && parents.indexOfKey(holder) >= 0) holder = parents[holder]
 		val view = nodes[holder]
-		if (view != null && view.parent != null) {
+		if (view is ParentView && view.parent != null) {
 			fill(holder)
 		} else if (rowLists[holder] != null) {
 			val slot = rowLists[holder]?.boundSlotOf(holder)
 			if (slot != null) {
 				fillRow(slot, holder)
-			} else if (view != null) {
+			} else if (view is ParentView) {
 				fill(holder)
 			}
-		} else if (view != null) {
+		} else if (view is ParentView) {
 			fill(holder)
 		}
 	}
@@ -2205,15 +2317,30 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	private fun create(node: Int, kind: Int) {
 		if (node == nodes.size) {
 			nodes.add(null)
+			flatNodes.add(null)
 			children.add(null)
 		}
-		if (kind != Wire.NodeKind.CONTAINER) createView(node, kind)
+		if (node >= nodeKinds.size) {
+			nodeKinds = nodeKinds.copyOf(max(nodeKinds.size * 2, node + 1))
+		}
+		nodeKinds[node] = kind.toByte()
+		when (kind) {
+			Wire.NodeKind.CONTAINER -> Unit
+			Wire.NodeKind.TEXT -> flatNodes[node] = FlatText(node, TextRenderer(this, rtl) { invalidateFlat(node) })
+			Wire.NodeKind.SVG -> flatNodes[node] = FlatSvg(node, SvgRenderer { invalidateFlat(node) })
+			Wire.NodeKind.IMAGE -> flatNodes[node] = FlatImage(
+				node,
+				ImageRenderer(node, this, onInvalidate = { invalidateFlat(node) }, onAnimatedLoaded = { promoteAnimatedImage(node) }),
+			)
+			else -> createView(node, kind)
+		}
 	}
 
-	private fun createView(node: Int, kind: Int) {
-		val recycled = when (kind) {
-			Wire.NodeKind.CONTAINER -> containerPool.removeLastOrNull()?.also { it.node = node }
-			Wire.NodeKind.TEXT -> textPool.removeLastOrNull()?.also { it.node = node }
+	private fun createView(node: Int, kind: Int, fromFlat: FlatNode? = null) {
+		val recycled = when {
+			fromFlat != null -> null
+			kind == Wire.NodeKind.CONTAINER -> containerPool.removeLastOrNull()?.also { it.node = node }
+			kind == Wire.NodeKind.TEXT -> textPool.removeLastOrNull()?.also { it.node = node }
 			else -> null
 		}
 		val view = if (recycled != null) {
@@ -2222,12 +2349,24 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		} else {
 			when (kind) {
 				Wire.NodeKind.CONTAINER -> ContainerView(context, node, this, drags)
-				Wire.NodeKind.TEXT -> TextNodeView(context, node, this)
+				Wire.NodeKind.TEXT -> if (fromFlat is FlatText) {
+					TextNodeView(context, node, this, fromFlat.renderer).also { it.appliedProps = ALL_TEXT_PROPS }
+				} else {
+					TextNodeView(context, node, this)
+				}
 				Wire.NodeKind.SCROLL_X -> ScrollXView(context, node, this)
 				Wire.NodeKind.SCROLL_Y -> ScrollYView(context, node, this)
 				Wire.NodeKind.LIST -> ListView(context, node, this)
-				Wire.NodeKind.IMAGE -> ImageNodeView(context, node, this, drags)
-				Wire.NodeKind.SVG -> SvgNodeView(context, node, this)
+				Wire.NodeKind.IMAGE -> if (fromFlat is FlatImage) {
+					ImageNodeView(context, node, this, drags, fromFlat.renderer)
+				} else {
+					ImageNodeView(context, node, this, drags)
+				}
+				Wire.NodeKind.SVG -> if (fromFlat is FlatSvg) {
+					SvgNodeView(context, node, this, fromFlat.renderer)
+				} else {
+					SvgNodeView(context, node, this)
+				}
 				Wire.NodeKind.TEXT_INPUT -> TextInputView(context, node, this)
 				Wire.NodeKind.NATIVE_VIEW -> NativeSlotView(context, node, this)
 				Wire.NodeKind.CANVAS -> CanvasNodeView(context, node, this)
@@ -2242,9 +2381,60 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 				if (rtl) layoutDirection = LAYOUT_DIRECTION_RTL
 			}
 		}
-		(view as NodeView).placed = false
+		if (fromFlat != null) {
+			applyFlatStateToView(fromFlat, view)
+		} else {
+			(view as NodeView).placed = false
+		}
 		nodes[node] = view
-		dirtyInBatch.put(node, true)
+		if (applying) dirtyInBatch.put(node, true) else markNodeLayoutDirty(node)
+	}
+
+	private fun applyFlatStateToView(flat: FlatNode, view: View) {
+		(view as NodeView).placed = flat.placed
+		flat.box?.let { box ->
+			markApplied(view, AppliedProps.BOX)
+			withoutVisualLayout { view.background = box }
+			if (view.clipToOutline != box.roundsOutline) view.clipToOutline = box.roundsOutline
+			view.invalidateOutline()
+		}
+		if (flat.overflowX != Wire.Overflow.VISIBLE || flat.overflowY != Wire.Overflow.VISIBLE) {
+			markApplied(view, AppliedProps.OVERFLOW)
+			(view as? OverflowView)?.overflow?.let {
+				it.x = flat.overflowX
+				it.y = flat.overflowY
+			}
+		}
+		if (flat.alpha != Wire.Defaults.OPACITY) {
+			markApplied(view, AppliedProps.ALPHA)
+			view.alpha = flat.alpha
+		}
+		if (flat.scaleX != Wire.Defaults.SCALE_X || flat.scaleY != Wire.Defaults.SCALE_Y) {
+			markApplied(view, AppliedProps.SCALE)
+			view.scaleX = flat.scaleX
+			view.scaleY = flat.scaleY
+		}
+		if (flat.rotation != 0f) {
+			markApplied(view, AppliedProps.ROTATION)
+			view.rotation = flat.rotation
+		}
+		if (flat.translationX != 0f || flat.translationY != 0f) {
+			markApplied(view, AppliedProps.TRANSLATION)
+			view.translationX = flat.translationX
+			view.translationY = flat.translationY
+		}
+		if (flat.hidden) {
+			markApplied(view, AppliedProps.VISIBILITY)
+			view.visibility = INVISIBLE
+		}
+		if (flat.accessibilityHidden && view is InteractiveView) {
+			val accessibility = view.accessibility ?: NodeAccessibility(this).also {
+				markApplied(view, AppliedProps.ACCESSIBILITY)
+				view.accessibility = it
+			}
+			accessibility.hidden = true
+			accessibility.applyTo(view, AccessibilityEvent.CONTENT_CHANGE_TYPE_UNDEFINED)
+		}
 	}
 
 	private fun resetRecycled(view: View) {
@@ -2360,7 +2550,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 					if (RELAYOUT_PROPS[prop]) dirtyInBatch.put(node, true)
 				}
 				else -> {
-					if (!LAYOUT_PROPS[entry]) keepView(node)
+					if (!LAYOUT_PROPS[entry] && !isFlatProp(node, entry)) keepView(node)
 					drivenValues.unbind(node, entry)
 					props.read(entry, buffer)
 					if (RELAYOUT_PROPS[entry]) dirtyInBatch.put(node, true)
@@ -2370,6 +2560,9 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		}
 	}
 
+	private fun isFlatProp(node: Int, prop: Int): Boolean =
+		FLAT_VISUAL_PROPS[prop] || (prop == Wire.PropId.ACCESSIBILITY_LABEL && nodeKinds[node].toInt() == Wire.NodeKind.TEXT)
+
 	// JNI callback from nativeLayout/nativeLayoutRow; returns packed (width, height) floats in a Long.
 	@Suppress("unused")
 	private fun measureNode(node: Int, widthMode: Int, width: Float, heightMode: Int, height: Float): Long =
@@ -2377,6 +2570,9 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			is TextNodeView -> view.measure(if (widthMode == MeasureSpec.UNSPECIFIED) Float.POSITIVE_INFINITY else width)
 			is NativeSlotView -> view.measure(widthMode, width, heightMode, height)
 			is TextInputView -> view.measure(if (widthMode == MeasureSpec.UNSPECIFIED) Float.POSITIVE_INFINITY else width)
+			null -> (flatNodes[node] as? FlatText)?.renderer?.measure(
+				if (widthMode == MeasureSpec.UNSPECIFIED) Float.POSITIVE_INFINITY else width,
+			) ?: throw IllegalArgumentException("node $node is not measured")
 			else -> throw IllegalArgumentException("node $node is not measured")
 		}
 
@@ -2395,6 +2591,12 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		for ((node, view) in nodes.withIndex()) {
 			if (view is CanvasNodeView) view.invalidate()
 			if (view is TextNodeView && view.fontsAdded(families) || view is TextInputView && view.fontsAdded(families)) {
+				measureAgain(node)
+				markNodeLayoutDirty(node)
+			}
+		}
+		for ((node, flat) in flatNodes.withIndex()) {
+			if (flat is FlatText && flat.renderer.fontsAdded(families)) {
 				measureAgain(node)
 				markNodeLayoutDirty(node)
 			}
@@ -2511,7 +2713,11 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 				if (list !in dirtyLists) dirtyLists.add(list)
 				// Always request list layout because markRowDirty sets PFLAG_FORCE_LAYOUT on RowView,
 				// which stops a caller's own bubbling requestLayout() from reaching ListView.
-				list.requestLayout()
+				if (list.isInLayout || list.isLayingOutRows) {
+					if (!placing && !list.isLayingOutRows) list.post { list.requestLayout() }
+				} else {
+					list.requestLayout()
+				}
 			}
 		}
 	}
@@ -2571,19 +2777,23 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 	private fun layoutDirtyListsOnly(): Boolean {
 		if (dirtyLists.isEmpty()) return false
-		for (index in 0 until dirtyLists.size) {
-			val list = dirtyLists[index]
-			if (!list.placed || !hasContainerAncestorsOnly(list)) return false
+		for (pass in 0 until 2) {
+			for (index in 0 until dirtyLists.size) {
+				val list = dirtyLists[index]
+				if (!list.placed || !hasContainerAncestorsOnly(list)) return false
+			}
+			layoutListsScratch.clear()
+			layoutListsScratch.addAll(dirtyLists)
+			dirtyLists.clear()
+			for (index in 0 until layoutListsScratch.size) {
+				val list = layoutListsScratch[index]
+				clearContainerForceLayout(list)
+				list.layoutRows(list.left, list.top, list.width, list.height)
+			}
+			layoutListsScratch.clear()
+			if (dirtyLists.isEmpty()) break
 		}
-		layoutListsScratch.clear()
-		layoutListsScratch.addAll(dirtyLists)
-		dirtyLists.clear()
-		for (index in 0 until layoutListsScratch.size) {
-			val list = layoutListsScratch[index]
-			clearContainerForceLayout(list)
-			list.layoutRows(list.left, list.top, list.width, list.height)
-		}
-		layoutListsScratch.clear()
+		if (dirtyLists.isNotEmpty()) postOnAnimation { requestMainLayout() }
 		overlays.follow()
 		return true
 	}
@@ -2615,6 +2825,13 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			traced("gpui:layout again") { layOut() }
 			placeOnce(root)
 			if (shownWhilePlacing) postOnAnimation { requestMainLayout() }
+		}
+		if (dirtyLists.isNotEmpty()) {
+			if (!layoutDirtyListsOnly()) {
+				post { requestMainLayout() }
+			} else if (dirtyLists.isNotEmpty()) {
+				postOnAnimation { requestMainLayout() }
+			}
 		}
 		shownAtOnce.clear()
 	}
@@ -2742,10 +2959,53 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 	internal fun place(view: View, within: Int) = place(view, 0, 0, within)
 
+	private class FlatBuildCursor(val layer: FlatLayer) {
+		var segmentIndex = 0
+		var forceDirty = false
+	}
+
+	private fun hasFlatInSubtree(node: Int): Boolean {
+		val listed = children.getOrNull(node) ?: return false
+		for (child in listed) {
+			val view = nodes.getOrNull(child)
+			if (view != null) continue
+			if (flatNodes.getOrNull(child) != null || hasFlatInSubtree(child)) return true
+		}
+		return false
+	}
+
 	internal fun placeRow(row: Int, width: Int) {
 		val view = nodes[row]
+		val slot = rowLists[row]?.boundSlotOf(row)
 		if (view != null) {
+			slot?.clearFlat()
 			place(view, 0, 0, width)
+		} else if (slot != null) {
+			reportedFrames[row]?.let { reportFrame(row, it) }
+			val rowFlat = flatNodes[row]
+			if (rowFlat != null || hasFlatInSubtree(row)) {
+				val layer = slot.ensureFlatLayer()
+				layer.beginBuild(slot.childCount)
+				val cursor = FlatBuildCursor(layer)
+				if (rowFlat != null) {
+					placeFlatNode(
+						cursor, row, rowFlat, 0, 0, width, null, 0, 0, 0, 0,
+						Int.MIN_VALUE, Int.MIN_VALUE, Int.MAX_VALUE, Int.MAX_VALUE,
+						a11yHidden = false, hidden = false,
+					)
+				} else {
+					placeFlatChildren(
+						cursor, row, leftOf(row, width), frames.get(4 * row + 1).toInt(), frames.get(4 * row + 2).toInt(),
+						null, 0, 0, 0, 0,
+						Int.MIN_VALUE, Int.MIN_VALUE, Int.MAX_VALUE, Int.MAX_VALUE,
+						a11yHidden = false, hidden = false,
+					)
+				}
+				layer.finishBuild(cursor.forceDirty)
+			} else {
+				slot.clearFlat()
+				placeIn(row, leftOf(row, width), frames.get(4 * row + 1).toInt(), frames.get(4 * row + 2).toInt())
+			}
 		} else {
 			reportedFrames[row]?.let { reportFrame(row, it) }
 			placeIn(row, leftOf(row, width), frames.get(4 * row + 1).toInt(), frames.get(4 * row + 2).toInt())
@@ -2770,7 +3030,197 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		nodeView.placed = true
 		translations[node]?.moveBy(view, resources.displayMetrics.density, rtl)
 		reportedFrames[node]?.let { reportFrame(node, it) }
-		if (view is ParentView) placeIn(node, 0, 0, if (view is ScrollNode) view.content.width else width)
+		if (view is ParentView) {
+			val content = view.content
+			val contentWidth = if (view is ScrollNode) content.width else width
+			placeOwnerChildren(content, node, 0, 0, contentWidth)
+		}
+	}
+
+	private fun placeOwnerChildren(owner: ChildrenView, node: Int, left: Int, top: Int, within: Int) {
+		if (!hasFlatInSubtree(node)) {
+			if (owner.flatLayer != null) owner.clearFlat()
+			placeIn(node, left, top, within)
+			return
+		}
+		val layer = owner.ensureFlatLayer()
+		layer.beginBuild(owner.childCount)
+		val cursor = FlatBuildCursor(layer)
+		placeFlatChildren(
+			cursor, node, left, top, within, null, 0, 0, 0, 0,
+			Int.MIN_VALUE, Int.MIN_VALUE, Int.MAX_VALUE, Int.MAX_VALUE,
+			a11yHidden = false, hidden = false,
+		)
+		layer.finishBuild(cursor.forceDirty)
+	}
+
+	private fun placeFlatChildren(
+		cursor: FlatBuildCursor,
+		node: Int,
+		left: Int,
+		top: Int,
+		within: Int,
+		parentFlat: FlatNode?,
+		localBaseX: Int,
+		localBaseY: Int,
+		ancTransX: Int,
+		ancTransY: Int,
+		clipL: Int,
+		clipT: Int,
+		clipR: Int,
+		clipB: Int,
+		a11yHidden: Boolean,
+		hidden: Boolean,
+	) {
+		val listed = children[node] ?: return
+		for (child in listed) {
+			if (inlineAt.indexOfKey(child) >= 0) placeInline(child, listed[0])
+			val view = nodes[child]
+			if (view is OverlayView) continue
+			if (view != null) {
+				place(view, left, top, within)
+				cursor.layer.addAccessibleView(view)
+				cursor.segmentIndex++
+				continue
+			}
+			val flat = flatNodes[child]
+			if (flat == null) {
+				placeFlatChildren(
+					cursor, child,
+					left + leftOf(child, within), top + frames.get(4 * child + 1).toInt(), frames.get(4 * child + 2).toInt(),
+					parentFlat, localBaseX, localBaseY, ancTransX, ancTransY, clipL, clipT, clipR, clipB, a11yHidden, hidden,
+				)
+			} else {
+				placeFlatNode(
+					cursor, child, flat, left, top, within, parentFlat, localBaseX, localBaseY, ancTransX, ancTransY,
+					clipL, clipT, clipR, clipB, a11yHidden, hidden,
+				)
+			}
+		}
+	}
+
+	private fun placeFlatNode(
+		cursor: FlatBuildCursor,
+		node: Int,
+		flat: FlatNode,
+		left: Int,
+		top: Int,
+		within: Int,
+		parentFlat: FlatNode?,
+		localBaseX: Int,
+		localBaseY: Int,
+		ancTransX: Int,
+		ancTransY: Int,
+		clipL: Int,
+		clipT: Int,
+		clipR: Int,
+		clipB: Int,
+		a11yHidden: Boolean,
+		hidden: Boolean,
+	) {
+		val cx = left + leftOf(node, within)
+		val cy = top + frames.get(4 * node + 1).toInt()
+		val cw = frames.get(4 * node + 2).toInt()
+		val ch = frames.get(4 * node + 3).toInt()
+		val lx = cx - localBaseX
+		val ly = cy - localBaseY
+		if (flat.ownerX != cx || flat.ownerY != cy || flat.localX != lx || flat.localY != ly || flat.width != cw || flat.height != ch) {
+			cursor.forceDirty = true
+		}
+		flat.ownerX = cx
+		flat.ownerY = cy
+		flat.localX = lx
+		flat.localY = ly
+		flat.width = cw
+		flat.height = ch
+		flat.placed = true
+		translations[node]?.let { tr ->
+			val prevX = flat.translationX
+			val prevY = flat.translationY
+			tr.moveFlat(flat, resources.displayMetrics.density, rtl)
+			if (flat.translationX != prevX || flat.translationY != prevY) cursor.forceDirty = true
+		}
+		val effTransX = ancTransX + flat.translationX.roundToInt()
+		val effTransY = ancTransY + flat.translationY.roundToInt()
+		val effX = cx + effTransX
+		val effY = cy + effTransY
+		flat.effectiveX = effX
+		flat.effectiveY = effY
+		flat.clipLeft = clipL
+		flat.clipTop = clipT
+		flat.clipRight = clipR
+		flat.clipBottom = clipB
+		when (flat) {
+			is FlatSvg -> flat.renderer.setSize(cw)
+			is FlatImage -> {
+				flat.renderer.setSize(cw, ch, rtl)
+				if (nodes[node] != null) {
+					cursor.forceDirty = true
+					return
+				}
+			}
+			else -> Unit
+		}
+		cursor.layer.own(flat)
+		val nextClipL = if (flat.overflowCuts) max(clipL, effX) else clipL
+		val nextClipT = if (flat.overflowCuts) max(clipT, effY) else clipT
+		val nextClipR = if (flat.overflowCuts) kotlin.math.min(clipR, effX + cw) else clipR
+		val nextClipB = if (flat.overflowCuts) kotlin.math.min(clipB, effY + ch) else clipB
+		val nextHidden = hidden || flat.hidden
+		flat.effectiveHidden = nextHidden
+		val nextA11yHidden = a11yHidden || flat.accessibilityHidden || nextHidden
+
+		if (parentFlat == null && flat is FlatContainer && hasMaterializedDescendant(node)) {
+			cursor.layer.addOp(cursor.segmentIndex, FlatOp.KIND_SPLIT_FILL, flat, cx, cy)
+			placeFlatChildren(
+				cursor, node, cx, cy, cw, null, 0, 0, effTransX, effTransY,
+				nextClipL, nextClipT, nextClipR, nextClipB, nextA11yHidden, nextHidden,
+			)
+			if (flat.box?.needsBorder == true) {
+				cursor.layer.addOp(cursor.segmentIndex, FlatOp.KIND_SPLIT_BORDER, flat, cx, cy)
+			}
+			return
+		}
+
+		if (parentFlat == null) {
+			cursor.layer.addOp(cursor.segmentIndex, FlatOp.KIND_SUBTREE, flat, cx, cy)
+		} else if (parentFlat is FlatContainer) {
+			parentFlat.flatChildren.add(flat)
+		} else if (parentFlat is FlatImage) {
+			parentFlat.flatChildren.add(flat)
+		}
+
+		if (flat is FlatText && !nextA11yHidden) {
+			cursor.layer.addAccessibleText(flat)
+		}
+
+		val flatChildren = when (flat) {
+			is FlatContainer -> flat.flatChildren
+			is FlatImage -> flat.flatChildren
+			else -> null
+		}
+		if (flatChildren != null) {
+			val prevHash = hashFlatChildren(flatChildren)
+			flatChildren.clear()
+			placeFlatChildren(
+				cursor, node, cx, cy, cw, flat, cx, cy, effTransX, effTransY,
+				nextClipL, nextClipT, nextClipR, nextClipB, nextA11yHidden, nextHidden,
+			)
+			if (hashFlatChildren(flatChildren) != prevHash) cursor.forceDirty = true
+		}
+	}
+
+	private fun hashFlatChildren(children: ArrayList<FlatNode>): Int {
+		var hash = children.size
+		for (index in 0 until children.size) {
+			val child = children[index]
+			hash = 31 * hash + child.node
+			hash = 31 * hash + child.localX
+			hash = 31 * hash + child.localY
+			hash = 31 * hash + child.width
+			hash = 31 * hash + child.height
+		}
+		return hash
 	}
 
 	private fun placeIn(node: Int, left: Int, top: Int, within: Int) {
@@ -2792,6 +3242,13 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		if (target != null) {
 			markApplied(target, AppliedProps.VISIBILITY)
 			target.visibility = if (image == null) INVISIBLE else VISIBLE
+		} else {
+			val shouldHide = hidden[node] || image == null
+			val flat = flatNodes[node] ?: if (shouldHide) flatOrCreate(node) else null
+			if (flat != null && flat.hidden != shouldHide) {
+				flat.hidden = shouldHide
+				invalidateFlat(node)
+			}
 		}
 		if (image == null) return
 		val at = 4 * node
@@ -2868,6 +3325,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		var node = 0
 		private val view: View get() = viewOrNull!!
 		private val viewOrNull: View? get() = if (node < 0) exiting[node] else nodes[node]
+		private val flatOrNull: FlatNode? get() = if (node < 0) null else flatNodes[node]
 
 		override fun display(value: Int) {
 			if (value == Wire.Display.NONE) keepView(node)
@@ -2889,11 +3347,13 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 		override fun width(tag: Int, value: Float) {
 			(viewOrNull as? ImageNodeView)?.styledWidth(tag, value)
+				?: (flatOrNull as? FlatImage)?.renderer?.styledWidth(tag, value)
 			setLayout { it.width(tag, value) }
 		}
 
 		override fun height(tag: Int, value: Float) {
 			(viewOrNull as? ImageNodeView)?.styledHeight(tag, value)
+				?: (flatOrNull as? FlatImage)?.renderer?.styledHeight(tag, value)
 			setLayout { it.height(tag, value) }
 		}
 
@@ -3029,6 +3489,13 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		private fun translateRelativeTo(x: Boolean, value: Float?) {
 			val translation = translations[node] ?: if (value == null) return else Translation().also { translations.put(node, it) }
 			if (x) translation.xRelativeTo = value else translation.yRelativeTo = value
+			if (viewOrNull == null) {
+				val flat = flatOrCreate(node)
+				translation.moveFlat(flat, resources.displayMetrics.density, rtl)
+				invalidateFlat(node)
+				if (flat.hasTransform && hasMaterializedDescendant(node)) keepView(node)
+				return
+			}
 			transform {
 				markApplied(it, AppliedProps.TRANSLATION)
 				translation.moveBy(it, resources.displayMetrics.density, rtl)
@@ -3180,7 +3647,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			val lengths = layoutLengths[node] ?: if (LayoutLengths.isDefault(prop, reader.tag, length)) return else lengths()
 			lengths.laidOut(prop, reader.tag, length)
 			setRead()
-			if (laysOut(prop, viewOrNull) && lengths.layOut(node, prop)) markNodeLayoutDirty(node)
+			if (laysOut(prop, viewOrNull, flatOrNull) && lengths.layOut(node, prop)) markNodeLayoutDirty(node)
 		}
 
 		private fun lengths(): LayoutLengths = layoutLengths[node] ?: LayoutLengths(attachmentId).also { layoutLengths.put(node, it) }
@@ -3256,12 +3723,14 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		private fun showLayout(prop: Int, tag: Int, length: Float) {
 			if (prop == Wire.PropId.WIDTH) {
 				(viewOrNull as? ImageNodeView)?.styledWidth(tag, length)
+					?: (flatOrNull as? FlatImage)?.renderer?.styledWidth(tag, length)
 			} else if (prop == Wire.PropId.HEIGHT) {
 				(viewOrNull as? ImageNodeView)?.styledHeight(tag, length)
+					?: (flatOrNull as? FlatImage)?.renderer?.styledHeight(tag, length)
 			}
 			val lengths = lengths()
 			lengths.show(prop, tag, length)
-			if (!laysOut(prop, viewOrNull)) return
+			if (!laysOut(prop, viewOrNull, flatOrNull)) return
 			if (applying) {
 				shownInBatch.put(node, true)
 			} else if (lengths.layOut(node, prop)) {
@@ -3322,27 +3791,84 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			when (prop) {
 				Wire.PropId.OPACITY -> {
 					val alpha = value[0].coerceIn(0f, 1f)
+					val target = viewOrNull
+					if (target == null) {
+						if (alpha < 1f && (children.getOrNull(node)?.isNotEmpty() == true || hasMaterializedDescendant(node))) {
+							keepView(node)
+						} else if (alpha != Wire.Defaults.OPACITY || flatOrNull != null) {
+							val flat = flatOrCreate(node)
+							if (flat.alpha != alpha) {
+								flat.alpha = alpha
+								invalidateFlat(node)
+							}
+							return
+						} else {
+							return
+						}
+					}
 					if (alpha != view.alpha) {
 						markApplied(view, AppliedProps.ALPHA)
 						view.alpha = alpha
 						fadeShadows(view)
 					}
 				}
-				Wire.PropId.SCALE_X -> transform {
-					markApplied(it, AppliedProps.SCALE)
-					it.scaleX = value[0]
+				Wire.PropId.SCALE_X -> {
+					if (viewOrNull == null) {
+						val flat = flatOrCreate(node)
+						if (flat.scaleX != value[0]) {
+							flat.scaleX = value[0]
+							(flat as? FlatImage)?.renderer?.setScale(flat.scaleX, flat.scaleY)
+							invalidateFlat(node)
+						}
+						if (flat.hasTransform && hasMaterializedDescendant(node)) keepView(node)
+						return
+					}
+					transform {
+						markApplied(it, AppliedProps.SCALE)
+						it.scaleX = value[0]
+					}
 				}
-				Wire.PropId.SCALE_Y -> transform {
-					markApplied(it, AppliedProps.SCALE)
-					it.scaleY = value[0]
+				Wire.PropId.SCALE_Y -> {
+					if (viewOrNull == null) {
+						val flat = flatOrCreate(node)
+						if (flat.scaleY != value[0]) {
+							flat.scaleY = value[0]
+							(flat as? FlatImage)?.renderer?.setScale(flat.scaleX, flat.scaleY)
+							invalidateFlat(node)
+						}
+						if (flat.hasTransform && hasMaterializedDescendant(node)) keepView(node)
+						return
+					}
+					transform {
+						markApplied(it, AppliedProps.SCALE)
+						it.scaleY = value[0]
+					}
 				}
-				Wire.PropId.ROTATION -> transform {
-					markApplied(it, AppliedProps.ROTATION)
-					it.rotation = value[0]
+				Wire.PropId.ROTATION -> {
+					if (viewOrNull == null) {
+						val flat = flatOrCreate(node)
+						if (flat.rotation != value[0]) {
+							flat.rotation = value[0]
+							invalidateFlat(node)
+						}
+						if (flat.hasTransform && hasMaterializedDescendant(node)) keepView(node)
+						return
+					}
+					transform {
+						markApplied(it, AppliedProps.ROTATION)
+						it.rotation = value[0]
+					}
 				}
 				Wire.PropId.TRANSLATE_X, Wire.PropId.TRANSLATE_Y -> {
 					val translation = translations[node]!!
 					if (prop == Wire.PropId.TRANSLATE_X) translation.x = value[0] else translation.y = value[0]
+					if (viewOrNull == null) {
+						val flat = flatOrCreate(node)
+						translation.moveFlat(flat, resources.displayMetrics.density, rtl)
+						invalidateFlat(node)
+						if (flat.hasTransform && hasMaterializedDescendant(node)) keepView(node)
+						return
+					}
 					transform {
 						markApplied(it, AppliedProps.TRANSLATION)
 						translation.moveBy(it, resources.displayMetrics.density, rtl)
@@ -3350,10 +3876,17 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 				}
 				Wire.PropId.BACKGROUND -> box { it.color = color(value) }
 				Wire.PropId.BORDER_COLOR -> box { it.borderColor = color(value) }
-				Wire.PropId.TEXT_COLOR -> when (val view = view) {
-					is TextNodeView -> view.color(color(value))
-					is SvgNodeView -> view.color(color(value))
-					is TextInputView -> view.color(color(value))
+				Wire.PropId.TEXT_COLOR -> {
+					when (val target = viewOrNull) {
+						is TextNodeView -> target.color(color(value))
+						is SvgNodeView -> target.color(color(value))
+						is TextInputView -> target.color(color(value))
+						null -> when (val flat = flatOrNull) {
+							is FlatText -> flat.renderer.color(color(value))
+							is FlatSvg -> flat.renderer.color(color(value))
+							else -> Unit
+						}
+					}
 				}
 				Wire.PropId.TOP_LEFT_RADIUS, Wire.PropId.TOP_RIGHT_RADIUS, Wire.PropId.BOTTOM_RIGHT_RADIUS, Wire.PropId.BOTTOM_LEFT_RADIUS ->
 					box { it.setRadius(corner(prop), pixels(max(value[0], 0f))) }
@@ -3415,6 +3948,22 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 		override fun hidden(value: Boolean) {
 			hidden[node] = value
+			val target = viewOrNull
+			if (target == null) {
+				if (value && hasMaterializedDescendant(node)) {
+					keepView(node)
+				} else {
+					if (value || flatOrNull != null) {
+						val flat = flatOrCreate(node)
+						if (flat.hidden != value) {
+							flat.hidden = value
+							invalidateFlat(node)
+							markFlatDirty(node)
+						}
+					}
+					return
+				}
+			}
 			val focused = value && view.hasFocus()
 			if (value) markApplied(view, AppliedProps.VISIBILITY)
 			if (view.visibility != GONE) view.visibility = if (value) INVISIBLE else VISIBLE
@@ -3429,117 +3978,179 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 		// Attach Box only while non-empty so ViewGroups without backgrounds skip onDraw.
 		private inline fun box(change: (Box) -> Unit) {
-			val view = view
-			val box = view.background as Box? ?: spare
+			val target = viewOrNull
+			if (target == null) {
+				val existing = flatOrNull
+				val box = existing?.box ?: spare
+				box.gapFromRight = rtl
+				change(box)
+				if (box.isEmpty) {
+					if (box !== spare && existing != null) {
+						existing.box = null
+						spare = box
+						invalidateFlat(node)
+					}
+				} else {
+					val flat = existing ?: flatOrCreate(node)
+					if (box === spare) {
+						flat.box = box
+						spare = Box()
+					}
+					invalidateFlat(node)
+					if (flat.hasVisualClipOrEffect && hasMaterializedDescendant(node)) keepView(node)
+				}
+				return
+			}
+			val box = target.background as Box? ?: spare
 			box.gapFromRight = rtl
 			val hadShadows = box.castsShadows
 			change(box)
 			if (box.isEmpty) {
 				if (box !== spare) {
-					withoutVisualLayout { view.background = null }
+					withoutVisualLayout { target.background = null }
 					spare = box
 				}
 			} else if (box === spare) {
-				markApplied(view, AppliedProps.BOX)
-				withoutVisualLayout { view.background = box }
+				markApplied(target, AppliedProps.BOX)
+				withoutVisualLayout { target.background = box }
 				spare = Box()
 			}
-			if (view.clipToOutline != box.roundsOutline) {
-				markApplied(view, AppliedProps.BOX)
-				view.clipToOutline = box.roundsOutline
+			if (target.clipToOutline != box.roundsOutline) {
+				markApplied(target, AppliedProps.BOX)
+				target.clipToOutline = box.roundsOutline
 			}
-			view.invalidateOutline()
-			if (hadShadows || box.castsShadows) (view.parent as? View)?.invalidate()
+			target.invalidateOutline()
+			if (hadShadows || box.castsShadows) (target.parent as? View)?.invalidate()
 		}
 
 		private fun pixels(dp: Float): Float = dp * resources.displayMetrics.density
 
 		override fun text(value: String) {
-			(view as? TextNodeView)?.text(value)
+			when (val target = viewOrNull) {
+				is TextNodeView -> target.text(value)
+				null -> (flatOrNull as? FlatText)?.let { flat ->
+					if (flat.renderer.text(value)) {
+						flat.owner?.let {
+							notifyAccessibilityChange(
+								it,
+								AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE or AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT,
+								accessibilityManager,
+							)
+						}
+					}
+				}
+			}
 		}
 
 		override fun textColor(rgba: Int) = set { it.textColor(rgba) }
 
 		override fun textSize(value: Float) {
-			when (val view = view) {
-				is TextNodeView -> view.size(value)
-				is TextInputView -> view.size(value)
+			when (val target = viewOrNull) {
+				is TextNodeView -> target.size(value)
+				is TextInputView -> target.size(value)
+				null -> (flatOrNull as? FlatText)?.renderer?.size(value)
 			}
 		}
 
 		override fun fontWeight(value: Float) {
-			when (val view = view) {
-				is TextNodeView -> view.weight(value)
-				is TextInputView -> view.weight(value)
+			when (val target = viewOrNull) {
+				is TextNodeView -> target.weight(value)
+				is TextInputView -> target.weight(value)
+				null -> (flatOrNull as? FlatText)?.renderer?.weight(value)
 			}
 		}
 
 		override fun fontItalic(value: Boolean) {
-			when (val view = view) {
-				is TextNodeView -> view.italic(value)
-				is TextInputView -> view.italic(value)
+			when (val target = viewOrNull) {
+				is TextNodeView -> target.italic(value)
+				is TextInputView -> target.italic(value)
+				null -> (flatOrNull as? FlatText)?.renderer?.italic(value)
 			}
 		}
 
 		override fun fontFamily(value: String) {
-			when (val view = view) {
-				is TextNodeView -> view.family(value)
-				is TextInputView -> view.family(value)
+			when (val target = viewOrNull) {
+				is TextNodeView -> target.family(value)
+				is TextInputView -> target.family(value)
+				null -> (flatOrNull as? FlatText)?.renderer?.family(value)
 			}
 		}
 
 		override fun lineHeight(value: Float) {
-			when (val view = view) {
-				is TextNodeView -> view.lineHeight(value)
-				is TextInputView -> view.lineHeight(value)
+			when (val target = viewOrNull) {
+				is TextNodeView -> target.lineHeight(value)
+				is TextInputView -> target.lineHeight(value)
+				null -> (flatOrNull as? FlatText)?.renderer?.lineHeight(value)
 			}
 		}
 
 		override fun letterSpacing(value: Float) {
-			when (val view = view) {
-				is TextNodeView -> view.letterSpacing(value)
-				is TextInputView -> view.letterSpacing = value
+			when (val target = viewOrNull) {
+				is TextNodeView -> target.letterSpacing(value)
+				is TextInputView -> target.letterSpacing = value
+				null -> (flatOrNull as? FlatText)?.renderer?.letterSpacing(value)
 			}
 		}
 
 		override fun textAlign(value: Int) {
-			when (val view = view) {
-				is TextNodeView -> view.align(value)
-				is TextInputView -> view.align(value)
+			when (val target = viewOrNull) {
+				is TextNodeView -> target.align(value)
+				is TextInputView -> target.align(value)
+				null -> (flatOrNull as? FlatText)?.renderer?.align(value)
 			}
 		}
 
 		override fun textWrap(value: Boolean) {
-			(view as? TextNodeView)?.wrap(value)
+			when (val target = viewOrNull) {
+				is TextNodeView -> target.wrap(value)
+				null -> (flatOrNull as? FlatText)?.renderer?.wrap(value)
+			}
 		}
 
 		override fun textEllipsis(value: Boolean) {
-			(view as? TextNodeView)?.ellipsis(value)
+			when (val target = viewOrNull) {
+				is TextNodeView -> target.ellipsis(value)
+				null -> (flatOrNull as? FlatText)?.renderer?.ellipsis(value)
+			}
 		}
 
 		override fun lineClamp(value: Int?) {
-			when (val view = view) {
-				is TextNodeView -> view.lineClamp(value)
-				is TextInputView -> view.lineClamp(value)
+			when (val target = viewOrNull) {
+				is TextNodeView -> target.lineClamp(value)
+				is TextInputView -> target.lineClamp(value)
+				null -> (flatOrNull as? FlatText)?.renderer?.lineClamp(value)
 			}
 		}
 
 		override fun underline(value: Boolean) {
-			(view as? TextNodeView)?.underline(value)
+			when (val target = viewOrNull) {
+				is TextNodeView -> target.underline(value)
+				null -> (flatOrNull as? FlatText)?.renderer?.underline(value)
+			}
 		}
 
 		override fun strikethrough(value: Boolean) {
-			(view as? TextNodeView)?.strikethrough(value)
+			when (val target = viewOrNull) {
+				is TextNodeView -> target.strikethrough(value)
+				null -> (flatOrNull as? FlatText)?.renderer?.strikethrough(value)
+			}
 		}
 
 		override fun textBackground(rgba: Int) {
-			(view as? TextNodeView)?.background(argb(rgba))
+			when (val target = viewOrNull) {
+				is TextNodeView -> target.background(argb(rgba))
+				null -> (flatOrNull as? FlatText)?.renderer?.background(argb(rgba))
+			}
 		}
 
 		override fun textRuns(value: List<Wire.TextRun>) {
-			when (val view = view) {
-				is TextNodeView -> view.runs(value)
-				is TextInputView -> view.runs(value)
+			if (viewOrNull == null && value.any { it.image != null || it.paint != null || it.shadows.isNotEmpty() }) {
+				keepView(node)
+			}
+			when (val target = viewOrNull) {
+				is TextNodeView -> target.runs(value)
+				is TextInputView -> target.runs(value)
+				null -> (flatOrNull as? FlatText)?.renderer?.runs(value)
 			}
 		}
 
@@ -3586,8 +4197,19 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 		override fun pinch(value: Wire.Pinch?) = pinches.declare(node, value)
 
-		override fun accessibilityLabel(value: String) = when (val view = view) {
-			is TextNodeView -> view.label(value)
+		override fun accessibilityLabel(value: String) = when (val target = viewOrNull) {
+			is TextNodeView -> target.label(value)
+			null -> (flatOrNull as? FlatText)?.let { flat ->
+				if (flat.renderer.label(value)) {
+					flat.owner?.let {
+						notifyAccessibilityChange(
+							it,
+							AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE or AccessibilityEvent.CONTENT_CHANGE_TYPE_CONTENT_DESCRIPTION,
+							accessibilityManager,
+						)
+					}
+				}
+			} ?: Unit
 			else -> described { it.label = value }
 		}
 
@@ -3660,7 +4282,23 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 		override fun accessibilityError(value: String?) = described(ERROR_CHANGE) { it.error = value }
 
-		override fun accessibilityHidden(value: Boolean) = described { it.hidden = value }
+		override fun accessibilityHidden(value: Boolean) {
+			if (viewOrNull == null) {
+				if (value && hasMaterializedDescendant(node)) {
+					keepView(node)
+				} else {
+					if (value || flatOrNull != null) {
+						val flat = flatOrCreate(node)
+						if (flat.accessibilityHidden != value) {
+							flat.accessibilityHidden = value
+							markFlatDirty(node)
+						}
+					}
+					return
+				}
+			}
+			described { it.hidden = value }
+		}
 
 		override fun testTag(value: String) {
 			if (value.isNotEmpty()) markApplied(view, AppliedProps.TEST_TAG)
@@ -3686,7 +4324,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			changeType: Int = AccessibilityEvent.CONTENT_CHANGE_TYPE_UNDEFINED,
 			change: (NodeAccessibility) -> Unit,
 		) {
-			val view = view as? InteractiveView ?: return
+			val view = viewOrNull as? InteractiveView ?: return
 			val accessibility = view.accessibility ?: spareAccessibility
 			val ownState = accessibility.ownState
 			change(accessibility)
@@ -3724,13 +4362,47 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		}
 
 		override fun overflowX(value: Int) {
-			if (value != Wire.Overflow.VISIBLE) markApplied(view, AppliedProps.OVERFLOW)
-			(view as? OverflowView)?.overflow?.x = value
+			val target = viewOrNull
+			if (target == null) {
+				if (value != Wire.Overflow.VISIBLE || flatOrNull != null) {
+					val flat = flatOrCreate(node)
+					if (flat.overflowX != value) {
+						val wasCuts = flat.overflowCuts
+						flat.overflowX = value
+						invalidateFlat(node)
+						if (flat.overflowCuts && hasMaterializedDescendant(node)) {
+							keepView(node)
+						} else if (flat.overflowCuts != wasCuts) {
+							markFlatDirty(node)
+						}
+					}
+				}
+				return
+			}
+			if (value != Wire.Overflow.VISIBLE) markApplied(target, AppliedProps.OVERFLOW)
+			(target as? OverflowView)?.overflow?.x = value
 		}
 
 		override fun overflowY(value: Int) {
-			if (value != Wire.Overflow.VISIBLE) markApplied(view, AppliedProps.OVERFLOW)
-			(view as? OverflowView)?.overflow?.y = value
+			val target = viewOrNull
+			if (target == null) {
+				if (value != Wire.Overflow.VISIBLE || flatOrNull != null) {
+					val flat = flatOrCreate(node)
+					if (flat.overflowY != value) {
+						val wasCuts = flat.overflowCuts
+						flat.overflowY = value
+						invalidateFlat(node)
+						if (flat.overflowCuts && hasMaterializedDescendant(node)) {
+							keepView(node)
+						} else if (flat.overflowCuts != wasCuts) {
+							markFlatDirty(node)
+						}
+					}
+				}
+				return
+			}
+			if (value != Wire.Overflow.VISIBLE) markApplied(target, AppliedProps.OVERFLOW)
+			(target as? OverflowView)?.overflow?.y = value
 		}
 
 		// Switching off borderOverlay makes borders affect layout again, so push animated widths back to layout.
@@ -3747,7 +4419,14 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		override fun borderGapLength(value: Float) = set { it.borderGapLength(value) }
 
 		override fun autoMirrored(value: Boolean) {
-			(view as? DrawingView)?.mirrored = value && rtl
+			when (val target = viewOrNull) {
+				is DrawingView -> target.mirrored = value && rtl
+				null -> when (val flat = flatOrNull) {
+					is FlatSvg -> flat.renderer.mirrored = value && rtl
+					is FlatImage -> flat.renderer.mirrored = value && rtl
+					else -> Unit
+				}
+			}
 		}
 
 		override fun listAlignment(value: Int) {
@@ -3835,35 +4514,37 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		}
 
 		override fun imageSource(value: String) {
-			(view as? ImageNodeView)?.source(value)
+			(viewOrNull as? ImageNodeView)?.source(value) ?: (flatOrNull as? FlatImage)?.renderer?.source(value)
 		}
 
 		override fun objectFit(value: Int) {
-			(view as? ImageNodeView)?.fit(value)
+			(viewOrNull as? ImageNodeView)?.fit(value) ?: (flatOrNull as? FlatImage)?.renderer?.fit(value)
 		}
 
 		override fun grayscale(value: Boolean) {
-			(view as? ImageNodeView)?.grayscale(value)
+			(viewOrNull as? ImageNodeView)?.grayscale(value) ?: (flatOrNull as? FlatImage)?.renderer?.grayscale(value)
 		}
 
 		override fun reportsImageLoad(value: Boolean) {
-			(view as? ImageNodeView)?.reportsLoad = value
+			(viewOrNull as? ImageNodeView)?.let { it.reportsLoad = value }
+				?: (flatOrNull as? FlatImage)?.let { it.renderer.reportsLoad = value }
 		}
 
 		override fun imageCachePolicy(value: Int) {
-			(view as? ImageNodeView)?.cachePolicy = value
+			(viewOrNull as? ImageNodeView)?.let { it.cachePolicy = value }
+				?: (flatOrNull as? FlatImage)?.let { it.renderer.cachePolicy = value }
 		}
 
 		override fun imageSourceRect(value: Wire.SourceRect?) {
-			(view as? ImageNodeView)?.sourceRect(value)
+			(viewOrNull as? ImageNodeView)?.sourceRect(value) ?: (flatOrNull as? FlatImage)?.renderer?.sourceRect(value)
 		}
 
 		override fun svgDocument(value: String) {
-			(view as? SvgNodeView)?.document(value)
+			(viewOrNull as? SvgNodeView)?.document(value) ?: (flatOrNull as? FlatSvg)?.renderer?.document(value)
 		}
 
 		override fun svgPath(value: Wire.SvgPath?) {
-			(view as? SvgNodeView)?.vectorPath(value)
+			(viewOrNull as? SvgNodeView)?.vectorPath(value) ?: (flatOrNull as? FlatSvg)?.renderer?.vectorPath(value)
 		}
 
 		override fun nativeViewName(value: String) {
@@ -4015,8 +4696,256 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		}
 	}
 
+	@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+	class FlatInspection internal constructor(
+		val nodeId: Int,
+		val view: View?,
+		val host: ViewGroup,
+		val left: Int,
+		val top: Int,
+		val width: Int,
+		val height: Int,
+		val kind: Int,
+		val text: String?,
+		val label: String?,
+		val alpha: Float,
+		val rotation: Float,
+		val isLaidOut: Boolean,
+		private val hidden: Boolean,
+		private val clipLeft: Int,
+		private val clipTop: Int,
+		private val clipRight: Int,
+		private val clipBottom: Int,
+		private val drawSelf: (Canvas) -> Unit,
+		private val a11yInfo: () -> AccessibilityNodeInfo?,
+		private val a11yAction: (Int) -> Boolean,
+	) {
+		val right: Int get() = left + width
+		val bottom: Int get() = top + height
+		val density: Float get() = host.resources.displayMetrics.density
+		val isShown: Boolean get() = if (view != null) view.isShown else host.isShown && !hidden
+
+		fun locationOnScreen(out: IntArray) {
+			if (view != null) {
+				view.getLocationOnScreen(out)
+				return
+			}
+			host.getLocationOnScreen(out)
+			out[0] += left - host.scrollX
+			out[1] += top - host.scrollY
+		}
+
+		fun globalVisibleRect(out: Rect): Boolean {
+			if (view != null) return view.getGlobalVisibleRect(out)
+			if (!host.isAttachedToWindow) return false
+			val visible = Rect()
+			if (!host.inSight(host.getGlobalVisibleRect(visible), visible)) return false
+			val cl = max(left, clipLeft)
+			val ct = max(top, clipTop)
+			val cr = kotlin.math.min(left + width, clipRight)
+			val cb = kotlin.math.min(top + height, clipBottom)
+			if (cl >= cr || ct >= cb) return false
+			val win = IntArray(2)
+			host.getLocationInWindow(win)
+			out.set(win[0] + cl - host.scrollX, win[1] + ct - host.scrollY, win[0] + cr - host.scrollX, win[1] + cb - host.scrollY)
+			return out.intersect(visible)
+		}
+
+		fun draw(canvas: Canvas) = drawSelf(canvas)
+
+		fun accessibilityNodeInfo(): AccessibilityNodeInfo? = a11yInfo()
+
+		fun performAccessibilityAction(action: Int): Boolean = a11yAction(action)
+
+		companion object {
+			const val KIND_ALL = 0
+			const val KIND_CONTAINER = Wire.NodeKind.CONTAINER
+			const val KIND_TEXT = Wire.NodeKind.TEXT
+			const val KIND_IMAGE = Wire.NodeKind.IMAGE
+			const val KIND_SVG = Wire.NodeKind.SVG
+			const val KIND_TEXT_AND_INPUT = -1
+		}
+	}
+
+	@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+	fun inspectNodes(kind: Int = FlatInspection.KIND_ALL): List<FlatInspection> {
+		val found = ArrayList<FlatInspection>()
+		root?.let { collectInspections(it, kind, found) }
+		for (index in 0 until overlays.childCount) {
+			(overlays.getChildAt(index) as? NodeView)?.node?.let { collectInspections(it, kind, found) }
+		}
+		return found
+	}
+
+	@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+	fun inspectText(label: String): FlatInspection? {
+		val node = findTextNode(label) ?: return null
+		return inspectionOfNode(node)
+	}
+
+	@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+	fun inspectBoxForText(label: String): FlatInspection? {
+		val textNode = findTextNode(label) ?: return null
+		return inspectParent(textNode)
+	}
+
+	@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+	fun inspectParent(node: Int): FlatInspection? {
+		var cur = node
+		while (parents.indexOfKey(cur) >= 0) {
+			val parent = parents[cur]
+			inspectionOfNode(parent)?.let { return it }
+			cur = parent
+		}
+		return null
+	}
+
+	@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+	fun inspectNeighborOfText(label: String, places: Int): FlatInspection? {
+		val textNode = findTextNode(label) ?: return null
+		var visualParent = textNode
+		while (parents.indexOfKey(visualParent) >= 0) {
+			val parent = parents[visualParent]
+			if (nodes.getOrNull(parent) != null || flatNodes.getOrNull(parent) != null) {
+				visualParent = parent
+				break
+			}
+			visualParent = parent
+		}
+		if (visualParent == textNode) return null
+		val siblings = ArrayList<Int>()
+		collectVisualChildren(visualParent, siblings)
+		val at = siblings.indexOf(textNode)
+		if (at < 0) return null
+		val target = siblings.getOrNull(at + places) ?: return null
+		return inspectionOfNode(target)
+	}
+
+	private fun collectVisualChildren(parent: Int, out: ArrayList<Int>) {
+		val listed = children.getOrNull(parent) ?: return
+		for (child in listed) {
+			val view = nodes.getOrNull(child)
+			if (view is OverlayView) continue
+			if (view != null || flatNodes.getOrNull(child) != null) {
+				out.add(child)
+			} else {
+				collectVisualChildren(child, out)
+			}
+		}
+	}
+
+	private fun findTextNode(label: String): Int? {
+		val all = inspectNodes(FlatInspection.KIND_TEXT)
+		for (index in 0 until all.size) {
+			if (all[index].text == label) return all[index].nodeId
+		}
+		return null
+	}
+
+	private fun collectInspections(node: Int, filterKind: Int, out: ArrayList<FlatInspection>) {
+		val view = nodes.getOrNull(node)
+		if (view is ListView) {
+			for (index in 0 until view.childCount) {
+				val slot = view.getChildAt(index) as? RowView ?: continue
+				val row = slot.rowNode
+				if (row >= 0) collectInspections(row, filterKind, out)
+			}
+			return
+		}
+		val kind = nodeKinds[node].toInt()
+		val matches = when (filterKind) {
+			FlatInspection.KIND_ALL -> true
+			FlatInspection.KIND_TEXT_AND_INPUT -> kind == Wire.NodeKind.TEXT || kind == Wire.NodeKind.TEXT_INPUT
+			else -> kind == filterKind
+		}
+		if (matches) {
+			inspectionOfNode(node)?.let(out::add)
+		}
+		val listed = children.getOrNull(node) ?: return
+		for (child in listed) {
+			if (nodes.getOrNull(child) is OverlayView) continue
+			collectInspections(child, filterKind, out)
+		}
+	}
+
+	private fun inspectionOfNode(node: Int): FlatInspection? {
+		val view = nodes.getOrNull(node)
+		if (view != null) {
+			val host = view.parent as? ViewGroup ?: return null
+			val kind = nodeKinds[node].toInt()
+			val text = when (view) {
+				is TextNodeView -> view.renderer.text
+				is TextInputView -> view.createAccessibilityNodeInfo().text?.toString()
+				else -> null
+			}
+			val label = view.contentDescription?.toString()
+			return FlatInspection(
+				nodeId = node,
+				view = view,
+				host = host,
+				left = view.left,
+				top = view.top,
+				width = view.width,
+				height = view.height,
+				kind = kind,
+				text = text,
+				label = label,
+				alpha = view.alpha,
+				rotation = view.rotation,
+				isLaidOut = view.isLaidOut,
+				hidden = view.visibility != VISIBLE,
+				clipLeft = Int.MIN_VALUE,
+				clipTop = Int.MIN_VALUE,
+				clipRight = Int.MAX_VALUE,
+				clipBottom = Int.MAX_VALUE,
+				drawSelf = view::draw,
+				a11yInfo = view::createAccessibilityNodeInfo,
+				a11yAction = { action -> view.performAccessibilityAction(action, null) },
+			)
+		}
+		val flat = flatNodes.getOrNull(node)?.takeIf { it.owner != null } ?: return null
+		return inspectionOf(flat)
+	}
+
+	private fun inspectionOf(flat: FlatNode): FlatInspection {
+		val host = flat.owner!!
+		val kind = when (flat) {
+			is FlatText -> FlatInspection.KIND_TEXT
+			is FlatImage -> FlatInspection.KIND_IMAGE
+			is FlatSvg -> FlatInspection.KIND_SVG
+			is FlatContainer -> FlatInspection.KIND_CONTAINER
+		}
+		val text = (flat as? FlatText)?.renderer?.text
+		val label = (flat as? FlatText)?.renderer?.let { it.label.ifEmpty { it.text }.ifEmpty { null } }
+		return FlatInspection(
+			nodeId = flat.node,
+			view = null,
+			host = host,
+			left = flat.effectiveX,
+			top = flat.effectiveY,
+			width = flat.width,
+			height = flat.height,
+			kind = kind,
+			text = text,
+			label = label,
+			alpha = flat.alpha,
+			rotation = flat.rotation,
+			isLaidOut = flat.placed && host.isLaidOut,
+			hidden = flat.effectiveHidden,
+			clipLeft = flat.clipLeft,
+			clipTop = flat.clipTop,
+			clipRight = flat.clipRight,
+			clipBottom = flat.clipBottom,
+			drawSelf = { canvas -> flat.drawSubtree(canvas, 0, 0, 1f, 1f, RectF()) },
+			a11yInfo = { host.flatAccessibilityProvider()?.createAccessibilityNodeInfo(flat.node) },
+			a11yAction = { action -> host.flatAccessibilityProvider()?.performAction(flat.node, action, null) == true },
+		)
+	}
+
 	companion object {
 		private const val NO_NODE = -1
+
+		private const val INITIAL_NODE_KINDS = 64
 
 		private const val FIRST_DRAW_HOLD = 1_000L
 
@@ -4025,6 +4954,11 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		private const val INITIAL_RESULTS_BYTES = 4096
 
 		private const val VIEW_POOL_CAPACITY = 64
+
+		private const val ALL_TEXT_PROPS = AppliedProps.TEXT or AppliedProps.TEXT_COLOR or AppliedProps.TEXT_SIZE or
+			AppliedProps.FONT or AppliedProps.LINE_HEIGHT or AppliedProps.LETTER_SPACING or AppliedProps.TEXT_ALIGN or
+			AppliedProps.TEXT_WRAP or AppliedProps.TEXT_ELLIPSIS or AppliedProps.LINE_CLAMP or AppliedProps.UNDERLINE or
+			AppliedProps.STRIKETHROUGH or AppliedProps.TEXT_BACKGROUND or AppliedProps.TEXT_RUNS or AppliedProps.TEXT_LABEL
 
 		// A batch starts with the wire version.
 		private const val ATTACHMENT_AT = Int.SIZE_BYTES
@@ -4049,6 +4983,37 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			set(Wire.PropId.SAFE_AREA_PADDING)
 			set(Wire.PropId.TRACKED_FRAME)
 			set(Wire.PropId.DEBUG_NAME)
+		}
+
+		// Visual-only props rendered directly by FlatNode without materializing an Android View.
+		private val FLAT_VISUAL_PROPS = BitSet().apply {
+			set(Wire.PropId.BACKGROUND)
+			set(Wire.PropId.BACKGROUND_GRADIENT)
+			set(Wire.PropId.BORDER_TOP_WIDTH, Wire.PropId.BORDER_COLOR + 1)
+			set(Wire.PropId.BORDER_OVERLAY)
+			set(Wire.PropId.BORDER_GAP_EDGE, Wire.PropId.BORDER_GAP_LENGTH + 1)
+			set(Wire.PropId.TOP_LEFT_RADIUS, Wire.PropId.BOTTOM_LEFT_RADIUS + 1)
+			set(Wire.PropId.CLIP_SHAPE)
+			set(Wire.PropId.BOX_SHADOWS)
+			set(Wire.PropId.ELEVATION)
+			set(Wire.PropId.OPACITY)
+			set(Wire.PropId.HIDDEN)
+			set(Wire.PropId.OVERFLOW_X)
+			set(Wire.PropId.OVERFLOW_Y)
+			set(Wire.PropId.ACCESSIBILITY_HIDDEN)
+			set(Wire.PropId.TRANSLATE_X, Wire.PropId.ROTATION + 1)
+			set(Wire.PropId.TRANSLATE_X_RELATIVE_TO)
+			set(Wire.PropId.TRANSLATE_Y_RELATIVE_TO)
+			set(Wire.PropId.TEXT, Wire.PropId.TEXT_SIZE + 1)
+			set(Wire.PropId.FONT_WEIGHT, Wire.PropId.TEXT_RUNS + 1)
+			set(Wire.PropId.LETTER_SPACING)
+			set(Wire.PropId.SVG_DOCUMENT)
+			set(Wire.PropId.SVG_PATH)
+			set(Wire.PropId.AUTO_MIRRORED)
+			set(Wire.PropId.IMAGE_SOURCE, Wire.PropId.GRAYSCALE + 1)
+			set(Wire.PropId.IMAGE_CACHE_POLICY)
+			set(Wire.PropId.IMAGE_SOURCE_RECT)
+			set(Wire.PropId.REPORTS_IMAGE_LOAD)
 		}
 
 		// Props that affect Taffy layout, measured size, or host child placement.
@@ -4083,8 +5048,8 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			id == 0 || getBoolean(id)
 		}
 
-		private fun laysOut(prop: Int, view: View?): Boolean =
-			LayoutLengths.has(prop) || prop in BORDER_WIDTHS && (view?.background as? Box)?.borderOverlay != true
+		private fun laysOut(prop: Int, view: View?, flat: FlatNode? = null): Boolean =
+			LayoutLengths.has(prop) || prop in BORDER_WIDTHS && ((view?.background as? Box) ?: flat?.box)?.borderOverlay != true
 
 		private val mainThread = Handler(Looper.getMainLooper())
 
@@ -4239,6 +5204,12 @@ private class Translation {
 		val along = pixels(xTag, x, xRelativeTo, view.width, density)
 		view.translationX = if (rtl) -along else along
 		view.translationY = pixels(yTag, y, yRelativeTo, view.height, density)
+	}
+
+	fun moveFlat(flat: FlatNode, density: Float, rtl: Boolean) {
+		val along = pixels(xTag, x, xRelativeTo, flat.width, density)
+		flat.translationX = if (rtl) -along else along
+		flat.translationY = pixels(yTag, y, yRelativeTo, flat.height, density)
 	}
 
 	private fun pixels(tag: Int, length: Float, relativeTo: Float?, size: Int, density: Float): Float = when {

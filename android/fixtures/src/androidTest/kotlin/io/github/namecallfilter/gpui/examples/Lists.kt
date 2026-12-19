@@ -24,7 +24,7 @@ internal fun slots(activity: GpuiActivity): List<ViewGroup> {
 // GpuiView always contains the overlay layer; childCount > 1 means the app root is attached.
 internal fun given(activity: GpuiActivity): Boolean = host(activity.findViewById(android.R.id.content)).childCount > 1
 
-internal fun rowsShown(activity: GpuiActivity): Boolean = given(activity) && slots(activity).all { it.childCount > 0 }
+internal fun rowsShown(activity: GpuiActivity): Boolean = given(activity) && slots(activity).all { it.childCount > 0 || !it.willNotDraw() }
 
 internal fun atRest(activity: GpuiActivity): Boolean {
 	val list = list(activity) as RecyclerView

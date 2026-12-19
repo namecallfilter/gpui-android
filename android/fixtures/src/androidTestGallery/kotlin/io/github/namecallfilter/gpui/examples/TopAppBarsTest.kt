@@ -11,6 +11,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import org.junit.Test
@@ -229,17 +230,20 @@ class TopAppBarsTest {
 
 	// Row 0 is a bare layout-only spacer with no child views; its height matches the expanded bar once bound.
 	private fun rowShown(activity: GpuiActivity, row: ViewGroup): Boolean =
-		row.childCount > 0 || (list(activity) as RecyclerView).getChildAdapterPosition(row) == 0 && row.height >= bar(activity).height - 1.5f
+		row.childCount > 0 || !row.willNotDraw() ||
+			(list(activity) as RecyclerView).getChildAdapterPosition(row) == 0 && row.height >= bar(activity).height - 1.5f
 
 	private fun lowerTitleWhole(activity: GpuiActivity): Boolean {
 		val bar = bar(activity)
-		val titles = views(bar).filter { it !is ViewGroup && it.createAccessibilityNodeInfo().text?.toString() == MEDIUM_TITLE }
-		val row = onScreen(bar).top + insets(bar, SAFE).top + 64f * DP
+		val barRect = onScreen(bar)
+		val titles = gpuiView(activity).inspectNodes(GpuiView.FlatInspection.KIND_TEXT)
+			.filter { it.text == MEDIUM_TITLE && barRect.contains(onScreen(it).centerX(), onScreen(it).centerY()) }
+		val row = barRect.top + insets(bar, SAFE).top + 64f * DP
 		return onScreen(titles.maxBy { onScreen(it).top }).top >= row - 1
 	}
 
 	private fun underTheBar(activity: GpuiActivity): Boolean =
-		abs(onScreen(textView(activity, "Line 1")).exactCenterY() - LINE / 2 * DP - onScreen(bar(activity)).bottom) <= 1.5f
+		abs(onScreen(textNode(activity, "Line 1")).exactCenterY() - LINE / 2 * DP - onScreen(bar(activity)).bottom) <= 1.5f
 
 	private companion object {
 		const val STEP = 16f

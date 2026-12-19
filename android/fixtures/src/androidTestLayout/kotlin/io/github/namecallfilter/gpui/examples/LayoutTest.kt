@@ -53,9 +53,11 @@ class LayoutTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario, ::laidOut) { it.size == BOXES }
 			onActivity(scenario) { activity ->
-				val box = element(activity, "G")
-				assertTrue("G's frame is ${Frame(box)}", Frame(box).isDp(15, 15, 20, 20))
-				assertEquals(GRAY, Drawn(box.parent as View).at(0, 0))
+				val g = box(activity, "G")
+				val area = parentBox(activity, g)
+				val frame = Frame(g.left - area.left, g.top - area.top, g.width, g.height, g.density)
+				assertTrue("G's frame is $frame", frame.isDp(15, 15, 20, 20))
+				assertEquals(GRAY, Drawn(area).at(0, 0))
 			}
 		}
 	}
@@ -68,9 +70,12 @@ class LayoutTest {
 				onActivity(scenario) { click(it, "G") }
 				await("G to be in a box of its own") {
 					onActivity(scenario) { activity ->
-						val box = element(activity, "G")
-						val outer = box.parent as View
-						laidOut(activity) && Frame(box).isDp(5, 5, 20, 20) && Frame(outer).isDp(10, 10, 180, 30) && Drawn(outer).at(0, 0) == color
+						val g = box(activity, "G")
+						val outer = parentBox(activity, g)
+						val area = parentBox(activity, outer)
+						val gFrame = Frame(g.left - outer.left, g.top - outer.top, g.width, g.height, g.density)
+						val outerFrame = Frame(outer.left - area.left, outer.top - area.top, outer.width, outer.height, outer.density)
+						laidOut(activity) && gFrame.isDp(5, 5, 20, 20) && outerFrame.isDp(10, 10, 180, 30) && Drawn(outer).at(0, 0) == color
 					}
 				}
 			}
@@ -99,7 +104,16 @@ class LayoutTest {
 			texts(scenario, ::laidOut) { it.size == BOXES }
 			onActivity(scenario) { activity ->
 				val safeArea = if (inRoot) insets(activity.window.decorView, WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()).top else 0
-				labels.map { Frame(element(activity, it)).let { frame -> frame.copy(y = frame.y - safeArea) } }
+				labels.map {
+					val node = box(activity, it)
+					val frame = if (inRoot) {
+						Frame(node)
+					} else {
+						val parent = parentBox(activity, node)
+						Frame(node.left - parent.left, node.top - parent.top, node.width, node.height, node.density)
+					}
+					frame.copy(y = frame.y - safeArea)
+				}
 			}
 		}
 

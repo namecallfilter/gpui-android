@@ -416,13 +416,13 @@ class AccessibilityTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startUnchecked(scenario)
 			val (described, event) = onActivity(scenario) { activity ->
-				val text = textView(activity, "Status: Remember me off")
+				val text = textNode(activity, "Status: Remember me off")
 				@Suppress("DEPRECATION") // Its replacement, a constructor, came in API 30.
 				val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
-				text.onInitializeAccessibilityEvent(event)
-				text.contentDescription to event.contentDescription
+				(text.view ?: text.host).onInitializeAccessibilityEvent(event)
+				text.label to event.contentDescription
 			}
-			assertEquals("Status: Remember me off", described?.toString())
+			assertEquals("Status: Remember me off", described)
 			assertNull(event)
 		}
 	}
@@ -433,8 +433,8 @@ class AccessibilityTest {
 			startSizeSlider(scenario)
 			val (box, text) = onActivity(scenario) { activity ->
 				val box = textSize(activity)
-				val text = checkNotNull(labelled(box.getChildAt(0), "Sample line 1")) { "the box shows no sample" }
-				box.createAccessibilityNodeInfo() to text.createAccessibilityNodeInfo()
+				val text = checkNotNull(textNodeOrNull(activity, "Sample line 1")?.accessibilityNodeInfo()) { "the box shows no sample" }
+				box.createAccessibilityNodeInfo() to text
 			}
 			assertEquals(listOf("Text size", null), listOf(box.contentDescription?.toString(), box.text?.toString()))
 			assertEquals(listOf(null, "Sample line 1"), listOf(text.contentDescription?.toString(), text.text?.toString()))

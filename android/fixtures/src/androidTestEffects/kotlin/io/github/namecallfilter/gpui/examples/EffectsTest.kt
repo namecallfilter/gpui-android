@@ -5,7 +5,6 @@ import android.os.Build
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
@@ -18,11 +17,11 @@ class EffectsTest {
 	@Test
 	fun aLinearGradientGoesBetweenItsStopsInsideTheCornersOfItsBox() {
 		show { scenario ->
-			awaitShown(scenario, Color.WHITE, 1, 1) { element(it, "Across") }
-			awaitShown(scenario, Color.RED, 20, 30) { element(it, "Across") }
+			awaitShownNode(scenario, Color.WHITE, 1, 1) { box(it, "Across") }
+			awaitShownNode(scenario, Color.RED, 20, 30) { box(it, "Across") }
 			awaitMix(scenario, (60.5f / 120 - 0.25f) / 0.5f, 60, 30, "Across")
 			awaitMix(scenario, (75.5f / 120 - 0.25f) / 0.5f, 75, 5, "Across")
-			awaitShown(scenario, Color.BLUE, 100, 30) { element(it, "Across") }
+			awaitShownNode(scenario, Color.BLUE, 100, 30) { box(it, "Across") }
 		}
 	}
 
@@ -44,8 +43,8 @@ class EffectsTest {
 			awaitMix(scenario, 15.5f / 30, 45, 30, "Radial")
 			awaitMix(scenario, 15.5f / 30, 30, 45, "Radial")
 			awaitMix(scenario, 14.5f / 30, 15, 30, "Radial")
-			awaitShown(scenario, Color.BLUE, 62, 30) { element(it, "Radial") }
-			awaitShown(scenario, Color.BLUE, 118, 1) { element(it, "Radial") }
+			awaitShownNode(scenario, Color.BLUE, 62, 30) { box(it, "Radial") }
+			awaitShownNode(scenario, Color.BLUE, 118, 1) { box(it, "Radial") }
 		}
 	}
 
@@ -56,7 +55,7 @@ class EffectsTest {
 			val down = SystemClock.uptimeMillis()
 			touch(text, MotionEvent.ACTION_DOWN, down)
 			try {
-				awaitShown(scenario, GREEN, 60, 30) { element(it, "Pressed") }
+				awaitShownNode(scenario, GREEN, 60, 30) { box(it, "Pressed") }
 			} finally {
 				touch(text, MotionEvent.ACTION_UP, down)
 			}
@@ -67,13 +66,13 @@ class EffectsTest {
 	@Test
 	fun aShapeStretchedToABoxCutsItsBorderAndWhatIsInIt() {
 		show { scenario ->
-			awaitShown(scenario, Color.WHITE, 20, 10) { element(it, "Cut") }
-			awaitShown(scenario, Color.WHITE, 100, 50) { element(it, "Cut") }
-			awaitShown(scenario, BLUE, 60, 3) { element(it, "Cut") }
-			awaitShown(scenario, GREEN, 40, 15) { element(it, "Cut") }
-			awaitShown(scenario, GREEN, 60, 20) { element(it, "Cut") }
-			awaitShown(scenario, Color.WHITE, 60, 30) { element(it, "Cut") }
-			awaitShown(scenario, Color.WHITE, 50, 26) { element(it, "Cut") }
+			awaitShownNode(scenario, Color.WHITE, 20, 10) { box(it, "Cut") }
+			awaitShownNode(scenario, Color.WHITE, 100, 50) { box(it, "Cut") }
+			awaitShownNode(scenario, BLUE, 60, 3) { box(it, "Cut") }
+			awaitShownNode(scenario, GREEN, 40, 15) { box(it, "Cut") }
+			awaitShownNode(scenario, GREEN, 60, 20) { box(it, "Cut") }
+			awaitShownNode(scenario, Color.WHITE, 60, 30) { box(it, "Cut") }
+			awaitShownNode(scenario, Color.WHITE, 50, 26) { box(it, "Cut") }
 		}
 	}
 
@@ -89,17 +88,17 @@ class EffectsTest {
 	@Test
 	fun aBoxThatLosesItsShapeAndItsGradientIsDrawnWholeAndGetsThemBack() {
 		show { scenario ->
-			awaitShown(scenario, Color.RED, 20, 30) { element(it, "Across") }
-			awaitShown(scenario, Color.WHITE, 2, 2) { element(it, "Shaped") }
+			awaitShownNode(scenario, Color.RED, 20, 30) { box(it, "Across") }
+			awaitShownNode(scenario, Color.WHITE, 2, 2) { box(it, "Shaped") }
 			awaitMix(scenario, 40.5f / 120, 40, 20, "Shaped")
 
 			swap(scenario, "Shaped", "Whole")
-			awaitShown(scenario, Color.BLUE, 20, 30) { element(it, "Across") }
-			awaitShown(scenario, GREEN, 2, 2) { element(it, "Whole") }
-			awaitShown(scenario, GREEN, 60, 30) { element(it, "Whole") }
+			awaitShownNode(scenario, Color.BLUE, 20, 30) { box(it, "Across") }
+			awaitShownNode(scenario, GREEN, 2, 2) { box(it, "Whole") }
+			awaitShownNode(scenario, GREEN, 60, 30) { box(it, "Whole") }
 
 			swap(scenario, "Whole", "Shaped")
-			awaitShown(scenario, Color.WHITE, 2, 2) { element(it, "Shaped") }
+			awaitShownNode(scenario, Color.WHITE, 2, 2) { box(it, "Shaped") }
 			awaitMix(scenario, 40.5f / 120, 40, 20, "Shaped")
 		}
 	}
@@ -138,21 +137,21 @@ class EffectsTest {
 		show { scenario ->
 			awaitSharp(scenario, "Blurred")
 			awaitSharp(scenario, "Round")
-			awaitShown(scenario, Color.WHITE, 1, 1) { element(it, "Round") }
+			awaitShownNode(scenario, Color.WHITE, 1, 1) { box(it, "Round") }
 
 			swap(scenario, "Shaped", "Whole")
 			awaitSharp(scenario, "Round")
-			awaitShown(scenario, Color.WHITE, 1, 1) { element(it, "Round") }
+			awaitShownNode(scenario, Color.WHITE, 1, 1) { box(it, "Round") }
 		}
 	}
 
 	private fun awaitSharp(scenario: ActivityScenario<GpuiActivity>, label: String) {
-		awaitShown(scenario, Color.WHITE, 60, -2) { element(it, label) }
-		awaitShown(scenario, Color.BLACK, 60, 1) { element(it, label) }
+		awaitShownNode(scenario, Color.WHITE, 60, -2) { box(it, label) }
+		awaitShownNode(scenario, Color.BLACK, 60, 1) { box(it, label) }
 	}
 
 	private fun awaitGray(scenario: ActivityScenario<GpuiActivity>, level: Int, x: Int, y: Int, label: String) =
-		awaitShown(scenario, Color.rgb(level, level, level), x, y, tolerance = 6) { element(it, label) }
+		awaitShownNode(scenario, Color.rgb(level, level, level), x, y, tolerance = 6) { box(it, label) }
 
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -163,7 +162,7 @@ class EffectsTest {
 	}
 
 	private fun input(activity: GpuiActivity): View =
-		(element(activity, "Across").parent as ViewGroup).let { it.getChildAt(it.childCount - 1) }
+		box(activity, "Across").host.let { it.getChildAt(it.childCount - 1) }
 
 	private fun swap(scenario: ActivityScenario<GpuiActivity>, label: String, other: String) {
 		onActivity(scenario) { click(it, label) }
@@ -173,7 +172,7 @@ class EffectsTest {
 	private fun awaitMix(scenario: ActivityScenario<GpuiActivity>, blue: Float, x: Int, y: Int, label: String) {
 		val color = Color.rgb(1 - blue, 0f, blue)
 		// A pixel's middle can be half a dp off, which is 4 levels where a gradient goes from red to blue in 30 dp.
-		awaitShown(scenario, color, x, y, tolerance = 6) { element(it, label) }
+		awaitShownNode(scenario, color, x, y, tolerance = 6) { box(it, label) }
 	}
 
 	private companion object {

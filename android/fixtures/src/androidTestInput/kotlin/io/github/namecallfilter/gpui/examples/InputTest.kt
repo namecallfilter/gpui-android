@@ -24,6 +24,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -284,7 +285,8 @@ class InputTest {
 			type(scenario, MESSAGE, LONG)
 			status(scenario, "Message: $LONG", settled = ::outlined)
 			touch(Text("", bounds), MotionEvent.ACTION_UP, down)
-			assertEquals(listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_CANCEL), onActivity(scenario) { actions })
+			// Flat-drawing the outline background around the input avoids reparenting it, so the active touch is not cancelled.
+			assertEquals(listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP), onActivity(scenario) { actions })
 		}
 	}
 
@@ -523,7 +525,11 @@ class InputTest {
 		status(scenario, *START.toTypedArray(), settled = ::cleared)
 	}
 
-	private fun outlined(activity: GpuiActivity): Boolean = Drawn(inputs(activity)[MESSAGE].parent as View).at(0, 0) == OUTLINE
+	private fun outlined(activity: GpuiActivity): Boolean {
+		val message = inputs(activity)[MESSAGE]
+		val node = gpuiView(activity).inspectNodes(GpuiView.FlatInspection.KIND_TEXT_AND_INPUT).first { it.view === message }
+		return Drawn(parentBox(activity, node)).at(0, 0) == OUTLINE
+	}
 
 	private fun cleared(activity: GpuiActivity): Boolean {
 		val inputs = inputs(activity)

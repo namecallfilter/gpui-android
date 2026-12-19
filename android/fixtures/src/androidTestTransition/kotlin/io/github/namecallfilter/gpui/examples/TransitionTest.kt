@@ -12,6 +12,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import org.junit.After
@@ -369,7 +370,7 @@ class TransitionTest {
 	fun aGapAtTheEndOfAnEdgeTakesTheArcOfItsCornerButNotTheOtherEdge() {
 		show(animations = true) { scenario, frames ->
 			settle(scenario, frames)
-			val gap = now { outlined(element(it, "Outlined").parent as View, element(it, "Bordered")).gapPoints }
+			val gap = now { outlined(parentBox(it, box(it, "Outlined")), box(it, "Bordered")).gapPoints }
 			assertEquals("the gap leaves no ink in its edge or the corner's arc, and the other ink: $gap", listOf(GRAY, GRAY, BLUE, BLUE), gap)
 		}
 	}
@@ -568,14 +569,11 @@ class TransitionTest {
 				val faded = element(activity, "Faded")
 				val tinted = textView(activity, "Tinted")
 				val icon = described(activity, "Icon")
-				val outlinedStage = element(activity, "Outlined").parent as View
-				val borderedInside = element(activity, "Bordered")
+				val outlinedStage = parentBox(activity, box(activity, "Outlined"))
 				val content = activity.findViewById<View>(android.R.id.content)
+				val gpui = gpuiView(activity)
 				val input = find(content) { it is EditText } as EditText
-				val moved = find(content) { it.text()?.startsWith("Moved: ") == true }!!
-				val woken = find(content) { it.text()?.startsWith("Woken: ") == true }!!
-				val recolored = find(content) { it.text()?.startsWith("Recolored: ") == true }!!
-				val repressed = find(content) { it.text()?.startsWith("Repressed: ") == true }!!
+				fun readText(prefix: String) = gpui.inspectNodes(GpuiView.FlatInspection.KIND_TEXT).first { it.text?.startsWith(prefix) == true }.text!!
 				val density = tweened.resources.displayMetrics.density
 				tweened.viewTreeObserver.addOnPreDrawListener {
 					frames.add(
@@ -588,14 +586,14 @@ class TransitionTest {
 							pressedColor = Drawn(pressed).at(20, 20),
 							pressedScale = pressed.scaleX,
 							fadedColor = Drawn(faded).at(20, 20),
-							moved = moved.text() == "Moved: yes",
-							woken = woken.text()!!.removePrefix("Woken: ").toInt(),
-							recolored = recolored.text() == "Recolored: yes",
-							repressed = repressed.text() == "Repressed: yes",
+							moved = readText("Moved: ") == "Moved: yes",
+							woken = readText("Woken: ").removePrefix("Woken: ").toInt(),
+							recolored = readText("Recolored: ") == "Recolored: yes",
+							repressed = readText("Repressed: ") == "Repressed: yes",
 							tintedColor = Drawn(tinted).opaque(),
 							inputColor = input.currentTextColor,
 							iconColor = Drawn(icon).opaque(),
-							outlined = outlined(outlinedStage, borderedInside),
+							outlined = outlined(outlinedStage, box(activity, "Bordered")),
 						),
 					)
 					true
@@ -605,8 +603,8 @@ class TransitionTest {
 		}
 	}
 
-	private fun outlined(stage: View, inside: View): Outlined {
-		val drawn = Drawn(stage)
+	private fun outlined(stage: GpuiView.FlatInspection, inside: GpuiView.FlatInspection): Outlined {
+		val drawn = drawnAround(stage, 0)
 		fun at(x: Int, y: Int) = drawn.at(INSET + x, INSET + y)
 		return Outlined(
 			borderWidth = (0 until 6).takeWhile { at(OUTLINED_WIDTH / 2, OUTLINED_HEIGHT - 1 - it) != GRAY }.size,
@@ -617,7 +615,7 @@ class TransitionTest {
 			borderedInset = (0 until 8).takeWhile { at(BORDERED_X + it, OUTLINED_HEIGHT / 2) != WHITE }.size,
 			borderedTopWidth = (0 until 8).takeWhile { at(BORDERED_X + BORDERED / 2, it) == BLUE }.size,
 			borderedTopInset = (0 until 8).takeWhile { at(BORDERED_X + BORDERED / 2, it) != WHITE }.size,
-			borderedInside = (inside.width / inside.resources.displayMetrics.density).roundToInt(),
+			borderedInside = (inside.width / inside.density).roundToInt(),
 			framedWidth = (0 until 12).takeWhile { at(FRAMED_X + it, OUTLINED_HEIGHT / 2) == BLUE }.size,
 			framedInset = (0 until 12).takeWhile { at(FRAMED_X + it, OUTLINED_HEIGHT / 2) != WHITE }.size,
 			framedTopWidth = (0 until 12).takeWhile { at(FRAMED_X + BORDERED / 2, it) == BLUE }.size,

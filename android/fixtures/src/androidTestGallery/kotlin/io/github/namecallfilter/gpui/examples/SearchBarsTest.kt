@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -84,7 +85,8 @@ class SearchBarsTest {
 		show { scenario ->
 			val (icon, bar) = onActivity(scenario) { activity ->
 				val bar = field(activity).parent as ViewGroup
-				onScreen(bar.getChildAt(1)) to onScreen(bar)
+				val icon = gpuiView(activity).inspectNodes(GpuiView.FlatInspection.KIND_SVG).first { it.host === bar }
+				onScreen(icon) to onScreen(bar)
 			}
 			assertTrue("the magnifying glass is at the bar's right: $icon in $bar", icon.centerX() > bar.centerX())
 			assertEquals("شريط بحث, Search fruits", onActivity(scenario) { field(it).createAccessibilityNodeInfo().hintText?.toString() })

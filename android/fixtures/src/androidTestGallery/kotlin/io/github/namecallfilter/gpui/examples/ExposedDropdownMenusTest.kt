@@ -94,7 +94,7 @@ class ExposedDropdownMenusTest {
 			SystemClock.sleep(HELD)
 			touch(arrow, MotionEvent.ACTION_UP, down)
 			texts(scenario) { texts -> texts.any { it.text == "Fruit menu: closed" } && texts.none { it.text == "Banana" } }
-			holds(scenario, "the fruit's menu closed") { textViewOrNull(it, "Fruit menu: closed") != null }
+			holds(scenario, "the fruit's menu closed") { textNodeOrNull(it, "Fruit menu: closed") != null }
 		}
 	}
 

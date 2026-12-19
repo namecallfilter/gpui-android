@@ -11,6 +11,7 @@ import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.view.accessibility.AccessibilityNodeInfo.RangeInfo
+import android.view.accessibility.AccessibilityNodeProvider
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.ImageView
@@ -100,6 +101,9 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		view.isScreenReaderFocusable = describes && !hidden
 		if (!relabelled) notifyAccessibilityChange(view, changeType, gpui.accessibilityManager)
 	}
+
+	override fun getAccessibilityNodeProvider(host: View): AccessibilityNodeProvider? =
+		(host as? ChildrenView)?.flatAccessibilityProvider() ?: super.getAccessibilityNodeProvider(host)
 
 	override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
 		val own = own(host)

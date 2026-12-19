@@ -45,7 +45,7 @@ class MenusTest {
 			open(scenario, "Show menu", LINK)
 			val (width, lines) = onActivity(scenario) { activity ->
 				val density = activity.resources.displayMetrics.density
-				val text = textView(activity, LINK)
+				val text = textNode(activity, LINK)
 				item(activity, LINK).width / density to text.height / density
 			}
 			assertEquals(280f, width, 1f)

@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -87,7 +88,7 @@ class IconsTest {
 				} else {
 					assertEquals("the icon shows the tall asset, which covers it", listOf(Color.RED, Color.RED, Color.RED), swapped)
 				}
-				awaitShown(scenario, if (clicks % 2 == 0) Color.RED else Color.BLUE, 5, 20) { icons(it)[RECOLORED] }
+				awaitShownNode(scenario, if (clicks % 2 == 0) Color.RED else Color.BLUE, 5, 20) { icons(it)[RECOLORED] }
 			}
 		}
 	}
@@ -104,31 +105,20 @@ class IconsTest {
 		}
 	}
 
-	private fun <T> read(read: (List<View>) -> T): T =
+	private fun <T> read(read: (List<GpuiView.FlatInspection>) -> T): T =
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario, ::laidOut) { true }
 			onActivity(scenario) { read(icons(it)) }
 		}
 
 	private fun icon(scenario: ActivityScenario<GpuiActivity>, index: Int): Text =
-		onActivity(scenario) { activity -> Text("", Rect().also { icons(activity)[index].getGlobalVisibleRect(it) }) }
+		onActivity(scenario) { activity -> Text("", Rect().also { icons(activity)[index].globalVisibleRect(it) }) }
 
 	private fun laidOut(activity: GpuiActivity): Boolean =
 		icons(activity).size == ICONS && !activity.findViewById<View>(android.R.id.content).isLayoutRequested
 
-	private fun icons(activity: GpuiActivity): List<View> {
-		val icons = ArrayList<View>()
-		collect(activity.findViewById(android.R.id.content), icons)
-		return icons
-	}
-
-	private fun collect(view: View, icons: MutableList<View>) {
-		if (view is ViewGroup) {
-			for (index in 0 until view.childCount) collect(view.getChildAt(index), icons)
-		} else if (view.createAccessibilityNodeInfo().text == null) {
-			icons.add(view)
-		}
-	}
+	private fun icons(activity: GpuiActivity): List<GpuiView.FlatInspection> =
+		gpuiView(activity).inspectNodes(GpuiView.FlatInspection.KIND_SVG)
 
 	private companion object {
 		// The icons of the app, left to right and top to bottom.

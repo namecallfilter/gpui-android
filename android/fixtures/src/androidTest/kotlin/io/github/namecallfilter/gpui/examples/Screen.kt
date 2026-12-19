@@ -31,6 +31,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 
 internal data class Text(val text: String, val bounds: Rect)
 
@@ -77,6 +78,16 @@ internal fun inArabic(test: () -> Unit) {
 }
 
 private fun collect(view: View, texts: MutableList<Text>) {
+	if (view is GpuiView) {
+		for (node in view.inspectNodes(GpuiView.FlatInspection.KIND_TEXT_AND_INPUT)) {
+			val text = node.text ?: continue
+			val bounds = Rect()
+			val inSight = node.globalVisibleRect(bounds)
+			if (inSight || !node.isLaidOut) texts.add(Text(text, bounds))
+		}
+		collectNativeTexts(view, texts)
+		return
+	}
 	if (view is ViewGroup) {
 		for (index in 0 until view.childCount) collect(view.getChildAt(index), texts)
 		return
@@ -85,6 +96,16 @@ private fun collect(view: View, texts: MutableList<Text>) {
 	val bounds = Rect()
 	val inSight = view.getGlobalVisibleRect(bounds)
 	if (inSight || !view.isLaidOut) texts.add(Text(text.toString(), bounds))
+}
+
+private fun collectNativeTexts(view: View, texts: MutableList<Text>) {
+	if (view.javaClass.simpleName == "NativeSlotView" && view is ViewGroup) {
+		for (index in 0 until view.childCount) collect(view.getChildAt(index), texts)
+		return
+	}
+	if (view is ViewGroup) {
+		for (index in 0 until view.childCount) collectNativeTexts(view.getChildAt(index), texts)
+	}
 }
 
 internal fun <A : Activity, T> onActivity(scenario: ActivityScenario<A>, read: (A) -> T): T {
@@ -321,6 +342,12 @@ internal fun click(view: View, label: String) {
 }
 
 internal fun color(activity: GpuiActivity, label: String): Int {
+	val target = boxOrNull(activity, label)
+	if (target != null) {
+		val bitmap = Bitmap.createBitmap(target.width, target.height, Bitmap.Config.ARGB_8888)
+		target.draw(Canvas(bitmap))
+		return bitmap.getPixel(0, 0)
+	}
 	val element = element(activity, label)
 	val bitmap = Bitmap.createBitmap(element.width, element.height, Bitmap.Config.ARGB_8888)
 	element.draw(Canvas(bitmap))
@@ -331,6 +358,35 @@ internal fun textView(activity: GpuiActivity, text: String): View =
 	checkNotNull(textViewOrNull(activity, text)) { "nothing shows $text" }
 
 internal fun textViewOrNull(activity: GpuiActivity, text: String): View? = find(activity.findViewById(android.R.id.content), text)
+
+internal fun gpuiView(activity: GpuiActivity): GpuiView =
+	checkNotNull(findGpui(activity.findViewById(android.R.id.content))) { "no GpuiView in activity" }
+
+internal fun gpuiViewOrNull(activity: GpuiActivity): GpuiView? = findGpui(activity.findViewById(android.R.id.content))
+
+private fun findGpui(view: View): GpuiView? {
+	if (view is GpuiView) return view
+	if (view !is ViewGroup) return null
+	return (0 until view.childCount).firstNotNullOfOrNull { findGpui(view.getChildAt(it)) }
+}
+
+internal fun textNode(activity: GpuiActivity, text: String): GpuiView.FlatInspection =
+	checkNotNull(textNodeOrNull(activity, text)) { "nothing shows $text" }
+
+internal fun textNodeOrNull(activity: GpuiActivity, text: String): GpuiView.FlatInspection? =
+	gpuiViewOrNull(activity)?.inspectText(text)
+
+internal fun box(activity: GpuiActivity, label: String): GpuiView.FlatInspection =
+	checkNotNull(boxOrNull(activity, label)) { "nothing shows $label" }
+
+internal fun boxOrNull(activity: GpuiActivity, label: String): GpuiView.FlatInspection? =
+	gpuiViewOrNull(activity)?.inspectBoxForText(label)
+
+internal fun parentBox(activity: GpuiActivity, node: GpuiView.FlatInspection): GpuiView.FlatInspection =
+	checkNotNull(gpuiView(activity).inspectParent(node.nodeId)) { "no parent box for node ${node.nodeId}" }
+
+internal fun neighborNode(activity: GpuiActivity, text: String, places: Int): GpuiView.FlatInspection =
+	checkNotNull(gpuiViewOrNull(activity)?.inspectNeighborOfText(text, places)) { "no neighbor $places from $text" }
 
 internal fun neighbor(activity: GpuiActivity, text: String, places: Int): View {
 	val view = textView(activity, text)
@@ -351,7 +407,7 @@ internal fun describedOrNull(activity: GpuiActivity, label: String): View? {
 }
 
 internal fun elementOrNull(activity: GpuiActivity, label: String): View? =
-	textViewOrNull(activity, label)?.parent as View?
+	textViewOrNull(activity, label)?.parent as View? ?: textNodeOrNull(activity, label)?.host
 
 internal fun reattach(activity: Activity) {
 	val content = activity.findViewById<ViewGroup>(android.R.id.content)

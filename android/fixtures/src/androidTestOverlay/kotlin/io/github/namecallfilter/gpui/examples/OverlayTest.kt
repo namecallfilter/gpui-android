@@ -19,6 +19,7 @@ import android.widget.EditText
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.NestedScrollView
+import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -688,7 +689,9 @@ class OverlayTest {
 
 	private fun placedAgainstItsButton(activity: GpuiActivity, placement: String): Boolean {
 		val button = drawn(elementOrNull(activity, "List menu") ?: return false)
-		val menu = drawn(elementOrNull(activity, "List menu item") ?: return false).apply { inset(-dp(activity, 4), -dp(activity, 4)) }
+		val menuBox = boxOrNull(activity, "List menu item") ?: return false
+		val at = IntArray(2).also(menuBox::locationOnScreen)
+		val menu = Rect(at[0], at[1], at[0] + menuBox.width, at[1] + menuBox.height).apply { inset(-dp(activity, 4), -dp(activity, 4)) }
 		fun near(a: Int, b: Int) = abs(a - b) <= 1
 		return when (placement) {
 			"bottom start" -> near(menu.top, button.bottom) && near(menu.left, button.left)
@@ -701,11 +704,8 @@ class OverlayTest {
 
 	private fun drawn(view: View): Rect = onScreen(view).let { (x, y) -> Rect(x, y, x + view.width, y + view.height) }
 
-	private fun listView(activity: GpuiActivity): View {
-		val line = checkNotNull(find(activity.findViewById(android.R.id.content)) { it.createAccessibilityNodeInfo().text?.startsWith("List menu: ") == true })
-		val root = line.parent as ViewGroup
-		return root.getChildAt(root.indexOfChild(line) + 1)
-	}
+	private fun listView(activity: GpuiActivity): View =
+		checkNotNull(find(activity.findViewById(android.R.id.content)) { it is RecyclerView })
 
 	private fun dp(activity: GpuiActivity, dp: Int): Int = (dp * activity.resources.displayMetrics.density).roundToInt()
 

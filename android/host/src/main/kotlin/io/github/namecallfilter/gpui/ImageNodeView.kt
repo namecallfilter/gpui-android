@@ -6,7 +6,10 @@ import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
 import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.drawable.Animatable
 import android.graphics.drawable.Drawable
+import android.view.View
 import android.widget.ImageView
 import coil3.size.Dimension
 import coil3.size.Scale
@@ -15,14 +18,19 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
-internal class ImageNodeView(context: Context, node: Int, host: GpuiView, drags: Drags) :
-	ContainerView(context, node, host, drags),
-	DrawingView {
-	override var mirrored = false
+internal class ImageRenderer(
+	val node: Int,
+	private val host: GpuiView,
+	var onInvalidate: () -> Unit,
+	var onAnimatedLoaded: (() -> Unit)? = null,
+) : Drawable.Callback {
+	var mirrored = false
 		set(value) {
+			if (field == value) return
 			field = value
-			invalidate()
+			onInvalidate()
 		}
 
 	private var source = ""
@@ -36,11 +44,20 @@ internal class ImageNodeView(context: Context, node: Int, host: GpuiView, drags:
 	private var sourceRect: Wire.SourceRect? = null
 	private var part: Rect? = null
 	private val placement = Matrix()
+	private val maskRect = RectF()
 	private var styledWidthTag = Wire.LengthTag.AUTO
 	private var styledWidth = 0f
 	private var styledHeightTag = Wire.LengthTag.AUTO
 	private var styledHeight = 0f
+	private var width = 0
+	private var height = 0
+	private var scaleX = 1f
+	private var scaleY = 1f
+	private var rtl = host.rtl
+	private var attached = false
 	private var stopped = false
+	private var drawing = false
+	private var callbackView: View? = null
 
 	var reportsLoad = false
 		set(value) {
@@ -49,35 +66,73 @@ internal class ImageNodeView(context: Context, node: Int, host: GpuiView, drags:
 		}
 
 	private var load: Int? = null
-
 	private val stillLoading = Runnable { report(Wire.ImageLoad.LOADING) }
 
-	init {
-		setWillNotDraw(false)
+	val hasDrawable: Boolean get() = image?.drawable != null
+
+	val hasView: Boolean get() = callbackView != null
+
+	val isAttached: Boolean get() = attached
+
+	fun verifyDrawable(who: Drawable): Boolean = image?.drawable === who
+
+	fun rebindView(view: ImageNodeView) {
+		callbackView = view
+		onInvalidate = { view.invalidate() }
+		onAnimatedLoaded = null
+		rtl = view.layoutDirection == View.LAYOUT_DIRECTION_RTL
+		scaleX = view.scaleX
+		scaleY = view.scaleY
+		image?.rebindView(view)
+		pending?.rebindView(view)
+		image?.drawable?.callback = view
+		if ((view.width > 0 || view.height > 0) && (view.width != width || view.height != height)) {
+			setSize(view.width, view.height, rtl)
+		}
+		if (view.isAttachedToWindow) onAttached()
 	}
 
-	override fun onDraw(canvas: Canvas) {
+	override fun invalidateDrawable(who: Drawable) {
+		if (!drawing) onInvalidate()
+	}
+
+	override fun scheduleDrawable(who: Drawable, what: Runnable, `when`: Long) {
+		(callbackView ?: host).scheduleDrawable(who, what, `when`)
+	}
+
+	override fun unscheduleDrawable(who: Drawable, what: Runnable) {
+		(callbackView ?: host).unscheduleDrawable(who, what)
+	}
+
+	fun draw(canvas: Canvas, width: Int, height: Int, overflowX: Int, overflowY: Int, box: Box?, alpha: Float = 1f) {
+		if (width != this.width || height != this.height) {
+			setSize(width, height, host.rtl)
+		}
 		val drawable = image?.drawable ?: return
 		val part = part
 		if (part?.isEmpty == true) return
-		drawCut(canvas, overflow) {
-			val saved = it.save()
-			it.concat(placement)
-			if (part != null) it.clipRect(part)
-			if (mirrored) it.scale(-1f, 1f, (part ?: drawable.bounds).exactCenterX(), 0f)
-			drawable.draw(it)
-			it.restoreToCount(saved)
+		val saved = canvas.save()
+		if (overflowX != Wire.Overflow.VISIBLE || overflowY != Wire.Overflow.VISIBLE) {
+			clipOverflow(canvas, width.toFloat(), height.toFloat(), overflowX, overflowY, box, maskRect)
 		}
+		canvas.concat(placement)
+		if (part != null) canvas.clipRect(part)
+		if (mirrored) canvas.scale(-1f, 1f, (part ?: drawable.bounds).exactCenterX(), 0f)
+		if (alpha < 1f) {
+			val prevAlpha = drawable.alpha
+			drawing = true
+			try {
+				drawable.alpha = (prevAlpha * alpha).roundToInt()
+				drawable.draw(canvas)
+			} finally {
+				drawable.alpha = prevAlpha
+				drawing = false
+			}
+		} else {
+			drawable.draw(canvas)
+		}
+		canvas.restoreToCount(saved)
 	}
-
-	// Hide placeholder children immediately once the image loads, before Rust removes them on the next batch.
-	override fun dispatchDraw(canvas: Canvas) {
-		if (image?.drawable == null) super.dispatchDraw(canvas)
-	}
-
-	override fun verifyDrawable(who: Drawable): Boolean = super.verifyDrawable(who) || image?.drawable === who
-
-	override fun getAccessibilityClassName(): CharSequence = ImageView::class.java.name
 
 	fun source(value: String) {
 		detachImage()
@@ -85,7 +140,7 @@ internal class ImageNodeView(context: Context, node: Int, host: GpuiView, drags:
 		load = null
 		image = null
 		imageSpec = null
-		invalidate()
+		onInvalidate()
 		syncLoad()
 	}
 
@@ -103,156 +158,37 @@ internal class ImageNodeView(context: Context, node: Int, host: GpuiView, drags:
 		syncLoad()
 	}
 
-	override fun setScaleX(scaleX: Float) {
-		val changed = this.scaleX != scaleX
-		super.setScaleX(scaleX)
-		if (changed) syncLoad()
+	fun setScale(scaleX: Float, scaleY: Float) {
+		if (this.scaleX == scaleX && this.scaleY == scaleY) return
+		this.scaleX = scaleX
+		this.scaleY = scaleY
+		syncLoad()
 	}
 
-	override fun setScaleY(scaleY: Float) {
-		val changed = this.scaleY != scaleY
-		super.setScaleY(scaleY)
-		if (changed) syncLoad()
+	fun setSize(width: Int, height: Int, rtl: Boolean) {
+		if (this.width == width && this.height == height && this.rtl == rtl) return
+		this.width = width
+		this.height = height
+		this.rtl = rtl
+		image?.drawable?.let(::show)
+		syncLoad()
 	}
 
 	fun stopLoading() {
 		stopped = true
-		removeCallbacks(stillLoading)
+		host.removeCallbacks(stillLoading)
 		image?.stopLoading()
 		cancelPending()
 	}
 
-	private fun attachImage() {
-		val image = image ?: return
-		if (image.drawable == null) {
-			removeCallbacks(stillLoading)
-			postDelayed(stillLoading, LOADING_DELAY)
-		}
-		image.attach(cachePolicy)
-	}
-
-	private fun detachImage() {
-		removeCallbacks(stillLoading)
-		cancelPending()
-		image?.detach()
-	}
-
-	private fun cancelPending() {
-		pending?.detach()
-		pending = null
-		pendingSpec = null
-	}
-
-	private fun syncLoad(reattach: Boolean = false) {
-		if (stopped || !isAttachedToWindow || source.isEmpty()) return
-		val desired = targetLoadSpec(
-			styledWidthTag = styledWidthTag,
-			styledWidth = styledWidth,
-			styledHeightTag = styledHeightTag,
-			styledHeight = styledHeight,
-			viewWidth = width,
-			viewHeight = height,
-			density = resources.displayMetrics.density,
-			fit = fit,
-			hasSourceRect = sourceRect != null,
-			scaleX = scaleX,
-			scaleY = scaleY,
-		) ?: return
-		val currentImage = image
-		val activeSpec = pendingSpec ?: imageSpec
-		val fullRes = currentImage?.drawable != null && pending == null && !currentImage.isSampled
-		if (activeSpec != null && !needsReload(activeSpec, desired, fullRes)) {
-			if (reattach) {
-				if (pending != null) {
-					attachImage()
-					pending?.attach(cachePolicy)
-				} else {
-					attachImage()
-				}
-			}
-			return
-		}
-		if (currentImage?.drawable == null) {
-			if (currentImage != null && desired.size != Size.ORIGINAL) {
-				if (reattach) attachImage()
-				return
-			}
-			detachImage()
-			imageSpec = desired
-			lateinit var next: LoadedImage
-			next = LoadedImage(
-				view = this,
-				animatedImages = host.animatedImages,
-				uri = source,
-				size = desired.size,
-				scale = desired.scale,
-				failed = { if (image === next) ended(Wire.ImageLoad.FAILED) },
-			) { _, drawable ->
-				if (image !== next) return@LoadedImage
-				drawable.callback = this
-				show(drawable)
-				reportSize(drawable)
-				ended(Wire.ImageLoad.LOADED)
-				syncLoad()
-			}
-			image = next
-			attachImage()
-		} else {
-			if (reattach) attachImage()
-			if (pending != null && desired.size != Size.ORIGINAL) {
-				if (reattach) pending?.attach(cachePolicy)
-				return
-			}
-			cancelPending()
-			pendingSpec = desired
-			lateinit var replacement: LoadedImage
-			replacement = LoadedImage(
-				view = this,
-				animatedImages = host.animatedImages,
-				uri = source,
-				size = desired.size,
-				scale = desired.scale,
-				failed = {
-					if (pending === replacement) {
-						pending = null
-						pendingSpec = null
-					}
-				},
-			) { _, drawable ->
-				if (pending !== replacement) return@LoadedImage
-				pending = null
-				pendingSpec = null
-				image?.detach()
-				image = replacement
-				imageSpec = desired
-				drawable.callback = this
-				show(drawable)
-				reportSize(drawable)
-				syncLoad()
-			}
-			pending = replacement
-			replacement.attach(cachePolicy)
-		}
-	}
-
-	private fun ended(load: Int) {
-		removeCallbacks(stillLoading)
-		report(load)
-	}
-
-	private fun report(load: Int) {
-		this.load = load
-		if (reportsLoad) Bridge.nativeImageLoad(host.attachmentId, node, source, load)
-	}
-
-	override fun onAttachedToWindow() {
-		super.onAttachedToWindow()
+	fun onAttached() {
+		attached = true
 		syncLoad(reattach = true)
 	}
 
-	override fun onDetachedFromWindow() {
+	fun onDetached() {
+		attached = false
 		detachImage()
-		super.onDetachedFromWindow()
 	}
 
 	fun fit(value: Int) {
@@ -279,28 +215,233 @@ internal class ImageNodeView(context: Context, node: Int, host: GpuiView, drags:
 		}
 	}
 
+	private fun attachImage() {
+		val image = image ?: return
+		if (image.drawable == null) {
+			host.removeCallbacks(stillLoading)
+			host.postDelayed(stillLoading, LOADING_DELAY)
+		}
+		image.attach(cachePolicy)
+	}
+
+	private fun detachImage() {
+		host.removeCallbacks(stillLoading)
+		cancelPending()
+		image?.detach()
+	}
+
+	private fun cancelPending() {
+		pending?.detach()
+		pending = null
+		pendingSpec = null
+	}
+
+	private fun syncLoad(reattach: Boolean = false) {
+		if (stopped || !attached || source.isEmpty()) return
+		val desired = targetLoadSpec(
+			styledWidthTag = styledWidthTag,
+			styledWidth = styledWidth,
+			styledHeightTag = styledHeightTag,
+			styledHeight = styledHeight,
+			viewWidth = width,
+			viewHeight = height,
+			density = host.resources.displayMetrics.density,
+			fit = fit,
+			hasSourceRect = sourceRect != null,
+			scaleX = scaleX,
+			scaleY = scaleY,
+		) ?: return
+		val currentImage = image
+		val activeSpec = pendingSpec ?: imageSpec
+		val fullRes = currentImage?.drawable != null && pending == null && !currentImage.isSampled
+		if (activeSpec != null && !needsReload(activeSpec, desired, fullRes)) {
+			if (reattach) {
+				if (pending != null) {
+					attachImage()
+					pending?.attach(cachePolicy)
+				} else {
+					attachImage()
+				}
+			}
+			return
+		}
+		val targetView = callbackView ?: host
+		if (currentImage?.drawable == null) {
+			if (currentImage != null && desired.size != Size.ORIGINAL) {
+				if (reattach) attachImage()
+				return
+			}
+			detachImage()
+			imageSpec = desired
+			lateinit var next: LoadedImage
+			next = LoadedImage(
+				view = targetView,
+				animatedImages = host.animatedImages,
+				uri = source,
+				size = desired.size,
+				scale = desired.scale,
+				failed = { if (image === next) ended(Wire.ImageLoad.FAILED) },
+			) { _, drawable ->
+				if (image !== next) return@LoadedImage
+				drawable.callback = callbackView ?: this
+				show(drawable)
+				reportSize(drawable)
+				ended(Wire.ImageLoad.LOADED)
+				if (callbackView == null && drawable is Animatable) onAnimatedLoaded?.invoke()
+				syncLoad()
+			}
+			image = next
+			attachImage()
+		} else {
+			if (reattach) attachImage()
+			if (pending != null && desired.size != Size.ORIGINAL) {
+				if (reattach) pending?.attach(cachePolicy)
+				return
+			}
+			cancelPending()
+			pendingSpec = desired
+			lateinit var replacement: LoadedImage
+			replacement = LoadedImage(
+				view = targetView,
+				animatedImages = host.animatedImages,
+				uri = source,
+				size = desired.size,
+				scale = desired.scale,
+				failed = {
+					if (pending === replacement) {
+						pending = null
+						pendingSpec = null
+					}
+				},
+			) { _, drawable ->
+				if (pending !== replacement) return@LoadedImage
+				pending = null
+				pendingSpec = null
+				image?.detach()
+				image = replacement
+				imageSpec = desired
+				drawable.callback = callbackView ?: this
+				show(drawable)
+				reportSize(drawable)
+				if (callbackView == null && drawable is Animatable) onAnimatedLoaded?.invoke()
+				syncLoad()
+			}
+			pending = replacement
+			replacement.attach(cachePolicy)
+		}
+	}
+
+	private fun ended(load: Int) {
+		host.removeCallbacks(stillLoading)
+		report(load)
+	}
+
+	private fun report(load: Int) {
+		this.load = load
+		if (reportsLoad) Bridge.nativeImageLoad(host.attachmentId, node, source, load)
+	}
+
 	private fun reportSize(drawable: Drawable) {
 		val part = part
 		host.imageLoaded(node, part?.width() ?: drawable.intrinsicWidth, part?.height() ?: drawable.intrinsicHeight)
 	}
 
-	override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
-		super.onSizeChanged(width, height, oldWidth, oldHeight)
-		image?.drawable?.let(::show)
-		syncLoad()
-	}
-
 	private fun show(drawable: Drawable) {
 		// Mutate before setting colorFilter so shared resource drawables are not tinted globally.
 		drawable.mutate().colorFilter = if (grayscale) GRAY else null
-		invalidate()
+		onInvalidate()
 		val activeSourceRect = sourceRect?.takeIf { imageSpec?.size == Size.ORIGINAL || image?.isSampled == false }
 		part = activeSourceRect?.let { cut(it, drawable) }
-		place(drawable, fit, width, height, resources.displayMetrics.density, layoutDirection == LAYOUT_DIRECTION_RTL, placement, part)
+		place(drawable, fit, width, height, host.resources.displayMetrics.density, rtl, placement, part)
 	}
 
 	private companion object {
 		const val LOADING_DELAY = 200L
+	}
+}
+
+internal class ImageNodeView(
+	context: Context,
+	node: Int,
+	host: GpuiView,
+	drags: Drags,
+	val renderer: ImageRenderer = ImageRenderer(node, host, {}),
+) : ContainerView(context, node, host, drags),
+	DrawingView {
+	override var mirrored: Boolean
+		get() = renderer.mirrored
+		set(value) {
+			renderer.mirrored = value
+		}
+
+	var cachePolicy: Int
+		get() = renderer.cachePolicy
+		set(value) {
+			renderer.cachePolicy = value
+		}
+
+	var reportsLoad: Boolean
+		get() = renderer.reportsLoad
+		set(value) {
+			renderer.reportsLoad = value
+		}
+
+	init {
+		setWillNotDraw(false)
+		renderer.rebindView(this)
+	}
+
+	override fun onDraw(canvas: Canvas) =
+		renderer.draw(canvas, width, height, overflow.x, overflow.y, background as? Box)
+
+	// Hide placeholder children immediately once the image loads, before Rust removes them on the next batch.
+	override fun dispatchDraw(canvas: Canvas) {
+		if (!renderer.hasDrawable) super.dispatchDraw(canvas)
+	}
+
+	override fun verifyDrawable(who: Drawable): Boolean = super.verifyDrawable(who) || renderer.verifyDrawable(who)
+
+	override fun getAccessibilityClassName(): CharSequence = ImageView::class.java.name
+
+	fun source(value: String) = renderer.source(value)
+
+	fun styledWidth(tag: Int, value: Float) = renderer.styledWidth(tag, value)
+
+	fun styledHeight(tag: Int, value: Float) = renderer.styledHeight(tag, value)
+
+	override fun setScaleX(scaleX: Float) {
+		val changed = this.scaleX != scaleX
+		super.setScaleX(scaleX)
+		if (changed) renderer.setScale(this.scaleX, this.scaleY)
+	}
+
+	override fun setScaleY(scaleY: Float) {
+		val changed = this.scaleY != scaleY
+		super.setScaleY(scaleY)
+		if (changed) renderer.setScale(this.scaleX, this.scaleY)
+	}
+
+	fun stopLoading() = renderer.stopLoading()
+
+	override fun onAttachedToWindow() {
+		super.onAttachedToWindow()
+		renderer.onAttached()
+	}
+
+	override fun onDetachedFromWindow() {
+		renderer.onDetached()
+		super.onDetachedFromWindow()
+	}
+
+	fun fit(value: Int) = renderer.fit(value)
+
+	fun grayscale(value: Boolean) = renderer.grayscale(value)
+
+	fun sourceRect(value: Wire.SourceRect?) = renderer.sourceRect(value)
+
+	override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
+		super.onSizeChanged(width, height, oldWidth, oldHeight)
+		renderer.setSize(width, height, layoutDirection == LAYOUT_DIRECTION_RTL)
 	}
 }
 
