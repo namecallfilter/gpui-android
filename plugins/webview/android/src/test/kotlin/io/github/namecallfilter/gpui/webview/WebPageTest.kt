@@ -57,6 +57,10 @@ class WebPageTest {
 		val asDark = { dark: Boolean -> Darkness(theme = dark, forced = dark) }
 
 		assertEquals(0x44112233, shadowOf(page.web).backgroundColor)
+		page.setBackgroundColor("#aabbccff")
+		assertEquals(0xffaabbcc.toInt(), shadowOf(page.web).backgroundColor)
+		page.setBackgroundColor("#00000000")
+		assertEquals(0x00000000, shadowOf(page.web).backgroundColor)
 		assertEquals(asDark(true), darkness(page))
 		page.setTheme("light")
 		assertEquals(asDark(false), darkness(page))

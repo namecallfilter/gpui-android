@@ -37,7 +37,7 @@ pub struct WebPageOptions<'a> {
 	/// Whether the page is light or dark, until [`WebPage::set_theme`] says otherwise.
 	pub theme: PageTheme,
 	/// What the page shows where it has drawn nothing, as before it draws its first document, or
-	/// `None` for white.
+	/// `None` for white, until [`WebPage::set_background_color`] says otherwise.
 	pub background_color: Option<Hsla>,
 	/// Whether the page runs headless while no element shows it: in a window of its own that is
 	/// never shown, as large as the screen, where its documents are visible to their scripts and get
@@ -178,6 +178,15 @@ impl WebPage {
 		})
 	}
 
+	/// Sets what the page shows where it has drawn nothing, as before it draws a document or during
+	/// overscroll.
+	pub fn set_background_color(self, cx: &App, color: impl Into<Hsla>) -> HostCall<()> {
+		cx.call_host(&SetBackgroundColor {
+			page: self.id,
+			color: color.into(),
+		})
+	}
+
 	/// Runs `script` in the page's document, and returns the value of its last expression.
 	///
 	/// The value is `null` if the script gives `undefined`, does not parse or throws. A promise is not
@@ -296,6 +305,18 @@ impl HostMethod for SetTheme {
 	type Output = ();
 
 	const NAME: &'static str = "io.github.namecallfilter.gpui.webview.set_theme";
+}
+
+#[derive(Serialize)]
+struct SetBackgroundColor {
+	page: u64,
+	color: Hsla,
+}
+
+impl HostMethod for SetBackgroundColor {
+	type Output = ();
+
+	const NAME: &'static str = "io.github.namecallfilter.gpui.webview.set_background_color";
 }
 
 #[derive(Serialize)]

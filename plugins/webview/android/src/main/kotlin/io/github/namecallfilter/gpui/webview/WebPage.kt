@@ -86,6 +86,8 @@ internal class WebPage(
 		showTheme()
 	}
 
+	fun setBackgroundColor(rgba: String) = web.setBackgroundColor(color(rgba))
+
 	// From Android 13, for an app that targets it, Chromium gives the page the theme of its context, which it reads again
 	// as a setting of the page changes, as algorithmic darkening does with the theme. Before, it gives it that of
 	// `forceDark`.

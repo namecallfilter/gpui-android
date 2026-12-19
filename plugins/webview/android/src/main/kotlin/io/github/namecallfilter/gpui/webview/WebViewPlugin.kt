@@ -40,6 +40,9 @@ class WebViewPlugin : GpuiPlugin {
 		GpuiHost.registerMethod("$PREFIX.go_back") { WebPages.open(it).web.goBack() }
 		GpuiHost.registerMethod("$PREFIX.can_go_back") { WebPages.open(it).web.canGoBack() }
 		GpuiHost.registerMethod("$PREFIX.set_theme") { WebPages.open(it).setTheme(it.getString("theme")) }
+		GpuiHost.registerMethod("$PREFIX.set_background_color") {
+			WebPages.open(it).setBackgroundColor(it.getString("color"))
+		}
 		GpuiHost.registerMethod("$PREFIX.evaluate_javascript") { WebPages.open(it).evaluate(it.getString("script")) }
 		GpuiHost.registerMethod("$PREFIX.cookies") { CookieManager.getInstance().getCookie(it.getString("url")) }
 		GpuiHost.registerMethod("$PREFIX.set_cookie") { setCookie(it.getString("url"), it.getString("cookie")) }
