@@ -1412,6 +1412,12 @@ impl App {
 		self.with_presentation(window, Presentation::host_detached);
 	}
 
+	/// Whether the app removed `window` and its host has yet to be sent the batch that has it drop
+	/// what it showed of it.
+	pub(crate) fn removal_unsent(&self, window: WindowId) -> bool {
+		self.windows[window].removed_root.is_some()
+	}
+
 	pub(crate) fn has_app_invalidation(&self, window: WindowId) -> bool {
 		let state = &self.windows[window];
 		let WindowSlot::Open(presentation) = &state.slot else {

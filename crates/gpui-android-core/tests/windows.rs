@@ -3,6 +3,7 @@
 use std::any::TypeId;
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::time::Duration;
 
 use gpui::android::{
 	AccessibleElement as _, AttachmentId, BatchSeq, ClickSource, Environment, HostEvent,
@@ -758,4 +759,34 @@ fn a_window_removed_again_before_its_host_dropped_the_tree_still_has_it_dropped(
 		seq: BatchSeq(2),
 	});
 	assert_eq!(ops(&mut windows.app), [attach_again(RIGHT, 3)]);
+}
+
+#[test]
+fn what_a_host_tells_of_a_window_that_the_app_removed_reaches_no_window() {
+	let mut windows = Windows::open();
+	let [_, right] = windows.handles();
+	windows.app.hold_acknowledgements();
+	windows.raise_right();
+	assert_eq!(windows.sent(), [text(RIGHT, 2, "right 1 0px")]);
+
+	windows.remove_right(right);
+	windows.app.click(PANE);
+	windows.app.frame(Duration::ZERO);
+	windows.open_right_again();
+	windows.app.click(PANE);
+	windows.app.send(HostEvent::Applied {
+		attachment: RIGHT,
+		seq: BatchSeq(2),
+	});
+	assert_eq!(ops(&mut windows.app), [attach_again(RIGHT, 3)]);
+	windows.app.click(PANE);
+	assert_eq!(*windows.log.borrow(), [""; 0]);
+
+	windows.attach_right_again();
+	windows.app.send(HostEvent::Applied {
+		attachment: AGAIN,
+		seq: BatchSeq(1),
+	});
+	windows.app.click(PANE);
+	assert_eq!(*windows.log.borrow(), ["again clicked"]);
 }

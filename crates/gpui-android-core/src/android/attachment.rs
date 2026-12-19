@@ -95,6 +95,12 @@ impl Attachment {
 		self.attaching_again = true;
 	}
 
+	/// Whether the host shows views that are gone: it was told to attach again, or it was sent a
+	/// tree of its window and the app has since `removed` that window.
+	pub(crate) fn shows_removed(&self, removed: bool) -> bool {
+		self.attaching_again || (removed && self.next_seq != FIRST)
+	}
+
 	/// Whether the host was sent a batch after `seq` that moves input focus. Where the host says
 	/// focus is when `seq` was the last batch it applied is then older than where the app moved it.
 	pub(crate) fn moved_focus_after(&self, seq: BatchSeq) -> bool {

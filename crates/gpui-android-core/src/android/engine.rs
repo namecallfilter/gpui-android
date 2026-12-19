@@ -590,8 +590,9 @@ impl Engine {
 	}
 
 	/// Has `handle` handle an event on the views of the window that the host `attachment` showed
-	/// when `seq` was the last batch it applied, unless the host is no longer attached. `handle` is
-	/// given the event targets of those views, or `None` if they are the window's.
+	/// when `seq` was the last batch it applied, unless the host is no longer attached or shows a
+	/// window that the app removed. `handle` is given the event targets of those views, or `None`
+	/// if they are the window's.
 	fn on_views(
 		&self, attachment: AttachmentId, seq: BatchSeq,
 		handle: impl FnOnce(&mut App, WindowId, Option<&EventTargets>),
@@ -603,7 +604,8 @@ impl Engine {
 	}
 
 	/// Records that the host `attachment` has input focus on the view of `node`, or on none, unless
-	/// the host is no longer attached or was sent a batch after `seq` that moves focus.
+	/// the host is no longer attached, shows a window that the app removed, or was sent a batch
+	/// after `seq` that moves focus.
 	fn focus_changed(&self, attachment: AttachmentId, seq: BatchSeq, node: Option<NodeId>) {
 		if let Some(current) = self.attached(attachment)
 			&& !current.moved_focus_after(seq)
@@ -615,17 +617,22 @@ impl Engine {
 	}
 
 	/// Has `record` record in the app what the host `attachment` told of its views of the window it
-	/// is given, unless the host is no longer attached.
+	/// is given, unless the host is no longer attached or shows a window that the app removed.
 	fn told_by(&self, attachment: AttachmentId, record: impl FnOnce(&mut App, WindowId)) {
 		if let Some(current) = self.attached(attachment) {
 			record(&mut self.app.borrow_mut(), current.window());
 		}
 	}
 
+	/// The host `id` if it is attached and shows no window that the app removed, whose views are
+	/// gone.
 	fn attached(&self, id: AttachmentId) -> Option<&Attachment> {
-		self.attachments
+		let attachment = self
+			.attachments
 			.iter()
-			.find(|attachment| attachment.id() == id)
+			.find(|attachment| attachment.id() == id)?;
+		let removed = self.app.borrow().removal_unsent(attachment.window());
+		(!attachment.shows_removed(removed)).then_some(attachment)
 	}
 
 	/// Flushes the effects, renders each window if anything invalidated it, sends its host the
@@ -956,6 +963,56 @@ mod tests {
 		drop(sender);
 		let gone = queue.recv();
 		assert!(!engine.handle_queued(gone, &mut queue));
+	}
+
+	#[test]
+	fn a_host_that_attaches_to_a_removed_window_is_heard_from_its_first_report() {
+		let mut h = Harness::new();
+		h.sender
+			.send(HostEvent::Attached {
+				attachment: AttachmentId(1),
+				window: None,
+				environment: Environment::default(),
+			})
+			.unwrap();
+		assert!(h.step());
+		h.sender
+			.send(HostEvent::Detached {
+				attachment: AttachmentId(1),
+			})
+			.unwrap();
+		assert!(h.step());
+		h.engine.turn(|cx| {
+			let window = cx.windows()[0];
+			window
+				.update(cx, |_, window, _| window.remove_window())
+				.unwrap();
+		});
+
+		for event in [
+			HostEvent::Attached {
+				attachment: AttachmentId(2),
+				window: None,
+				environment: Environment::default(),
+			},
+			HostEvent::WindowActive {
+				attachment: AttachmentId(2),
+				active: true,
+			},
+		] {
+			h.sender.send(event).unwrap();
+		}
+		assert!(h.step());
+		let root = h.counter.clone();
+		let active = h.engine.turn(|cx| {
+			let window = cx
+				.open_window(WindowOptions::default(), |_, _| root)
+				.unwrap();
+			window
+				.update(cx, |_, window, _| window.is_window_active())
+				.unwrap()
+		});
+		assert!(active);
 	}
 
 	fn attach_root<V: Render>(
