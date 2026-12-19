@@ -140,7 +140,7 @@ class FontsTest {
 			val first = onActivity(scenario) { activity ->
 				FloatArray(1) { Float.NaN }.also { first ->
 					activity.window.decorView.viewTreeObserver.addOnPreDrawListener {
-						val early = textViewOrNull(activity, "Early")
+						val early = textNodeOrNull(activity, "Early")
 						if (early != null && first[0].isNaN()) first[0] = early.width.toFloat()
 						true
 					}
@@ -214,14 +214,14 @@ class FontsTest {
 	}
 
 	private fun ink(activity: GpuiActivity, text: String): Float {
-		val line = textView(activity, text)
+		val line = textNode(activity, text)
 		val drawn = Bitmap.createBitmap(line.width, line.height, Bitmap.Config.ARGB_8888).also { line.draw(Canvas(it)) }
 		val row = IntArray(drawn.width).also { drawn.getPixels(it, 0, drawn.width, 0, drawn.height / 2, drawn.width, 1) }
 		return row.sumOf { (it ushr 24) / 255.0 }.toFloat() / text.length
 	}
 
 	private fun slant(activity: GpuiActivity, text: String): Int {
-		val line = textView(activity, text)
+		val line = textNode(activity, text)
 		val drawn = Bitmap.createBitmap(line.width, line.height, Bitmap.Config.ARGB_8888).also { line.draw(Canvas(it)) }
 		fun left(y: Int) = (0 until drawn.width).firstOrNull { drawn.getPixel(it, y) ushr 24 >= 128 }
 		val inked = (0 until drawn.height).filter { left(it) != null }

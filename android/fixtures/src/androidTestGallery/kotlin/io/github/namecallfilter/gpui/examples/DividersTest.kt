@@ -1,10 +1,10 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.os.SystemClock
-import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,8 +18,8 @@ class DividersTest {
 			onActivity(scenario) { activity ->
 				val density = activity.resources.displayMetrics.density
 				// The texts beside each divider are as wide as its column and as tall as its row.
-				val (horizontal, column) = divider(activity, "Above") to textView(activity, "Above")
-				val (vertical, row) = divider(activity, "Left") to textView(activity, "Left")
+				val (horizontal, column) = divider(activity, "Above") to textNode(activity, "Above")
+				val (vertical, row) = divider(activity, "Left") to textNode(activity, "Left")
 				// Each view's bounds are whole pixels, so a length is to within a pixel of its dp.
 				assertEquals("the horizontal divider's width", column.width.toFloat(), horizontal.width.toFloat(), 1f)
 				assertEquals("the vertical divider's height", row.height.toFloat(), vertical.height.toFloat(), 1f)
@@ -28,7 +28,7 @@ class DividersTest {
 				}
 			}
 			for (first in listOf("Above", "Left")) {
-				awaitShown(scenario, OUTLINE_VARIANT, 0, 0) { divider(it, first) }
+				awaitShownNode(scenario, OUTLINE_VARIANT, 0, 0) { divider(it, first) }
 			}
 		}
 	}
@@ -43,13 +43,13 @@ class DividersTest {
 
 	private fun awaitLaidOut(scenario: ActivityScenario<GpuiActivity>) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
-		while (!onActivity(scenario) { activity -> elementOrNull(activity, "Above") != null && listOf("Above", "Left").all { divider(activity, it).isLaidOut } }) {
+		while (!onActivity(scenario) { activity -> textNodeOrNull(activity, "Above") != null && listOf("Above", "Left").all { divider(activity, it).isLaidOut } }) {
 			check(SystemClock.uptimeMillis() < deadline) { "the gallery does not lay out its dividers" }
 			SystemClock.sleep(50)
 		}
 	}
 
-	private fun divider(activity: GpuiActivity, first: String): View = neighbor(activity, first, 1)
+	private fun divider(activity: GpuiActivity, first: String): GpuiView.FlatInspection = neighborNode(activity, first, 1)
 
 	private companion object {
 		const val OUTLINE_VARIANT = 0xffcac4d0.toInt()

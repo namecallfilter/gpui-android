@@ -13,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
@@ -37,8 +38,8 @@ class NavigationRailsTest {
 				near("the indicator's left in its item", 20, left(pill) - left(add), dp)
 				near("the indicator's width", 56, pill.width, dp)
 				near("the indicator's height", 32, pill.height, dp)
-				near("the icon's middle in its item", 48, left(icon(add)) + icon(add).width / 2 - left(add), dp)
-				near("the space between the indicator and the label", 4, top(under(add)) - top(pill) - pill.height, dp)
+				near("the icon's middle in its item", 48, left(icon(activity, add)) + icon(activity, add).width / 2 - left(add), dp)
+				near("the space between the indicator and the label", 4, top(under(activity, add)) - top(pill) - pill.height, dp)
 			}
 			now { toggle(it, "Expand") }
 			await("the rail to be expanded") { now(::expanded) }
@@ -46,7 +47,7 @@ class NavigationRailsTest {
 				val dp = activity.resources.displayMetrics.density
 				val add = item(activity, "Add")
 				near("an expanded item's height", 56, add.height, dp)
-				near("the label's left in its item", 68, left(beside(add)) - left(add), dp)
+				near("the label's left in its item", 68, left(beside(activity, add)) - left(add), dp)
 				near("the indicator's left in its item", 20, left(pill(add)) - left(add), dp)
 				val widest = LABELS.maxOf { item(activity, it).width }
 				assertTrue("the rail is ${rail(activity).width} px wide, 20 dp past its widest item, $widest px", abs(rail(activity).width - widest - dp(activity, 20)) <= 1)
@@ -224,7 +225,7 @@ class NavigationRailsTest {
 
 	private fun expanded(activity: GpuiActivity): Boolean {
 		val add = item(activity, "Add")
-		return abs(left(beside(add)) - left(add) - dp(activity, 68)) <= 1
+		return abs(left(beside(activity, add)) - left(add) - dp(activity, 68)) <= 1
 	}
 
 	private fun expand(scenario: ActivityScenario<GpuiActivity>) {
@@ -283,19 +284,28 @@ class NavigationRailsTest {
 
 	private fun pill(item: View): View = views(item).first { it !== item && it.background != null }
 
-	private fun shown(item: View): List<View> = views(item).filter { it !is ViewGroup }
+	private fun isInside(view: View, ancestor: View): Boolean =
+		generateSequence(view) { it.parent as? View }.any { it === ancestor }
 
-	private fun icon(item: View): View = shown(item)[0]
+	private fun icon(activity: GpuiActivity, item: View): GpuiView.FlatInspection =
+		gpuiView(activity).inspectNodes(GpuiView.FlatInspection.KIND_SVG).first { isInside(it.host, item) }
 
-	private fun under(item: View): View = shown(item)[1]
+	private fun labelsIn(activity: GpuiActivity, item: View): List<GpuiView.FlatInspection> =
+		gpuiView(activity).inspectNodes(GpuiView.FlatInspection.KIND_TEXT).filter { isInside(it.host, item) }
 
-	private fun beside(item: View): View = shown(item)[2]
+	private fun under(activity: GpuiActivity, item: View): GpuiView.FlatInspection = labelsIn(activity, item)[0]
 
-	private fun rail(activity: GpuiActivity, label: String = "Add"): View = item(activity, label).parent.parent as View
+	private fun beside(activity: GpuiActivity, item: View): GpuiView.FlatInspection = labelsIn(activity, item)[1]
+
+	private fun rail(activity: GpuiActivity, label: String = "Add"): View = item(activity, label).parent as View
 
 	private fun left(view: View): Int = IntArray(2).also(view::getLocationOnScreen)[0]
 
+	private fun left(node: GpuiView.FlatInspection): Int = onScreen(node).left
+
 	private fun top(view: View): Int = IntArray(2).also(view::getLocationOnScreen)[1]
+
+	private fun top(node: GpuiView.FlatInspection): Int = onScreen(node).top
 
 	private fun dp(activity: GpuiActivity, dp: Int): Int = (dp * activity.resources.displayMetrics.density).roundToInt()
 

@@ -7,8 +7,11 @@ import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeProvider
 import androidx.core.view.NestedScrollingParent3
 
 internal interface NodeView {
@@ -78,6 +81,114 @@ internal fun ViewGroup.refreshDuplicates() {
 }
 
 internal abstract class ChildrenView(context: Context) : ViewGroup(context) {
+	var flatLayer: FlatLayer? = null
+	var suppressingChildA11y = false
+	private var nextFlatSegment = -1
+	private var flatShadowAlpha = 1f
+
+	protected open fun gpuiHost(): GpuiView? = null
+
+	fun ensureFlatLayer(): FlatLayer = flatLayer ?: FlatLayer(this).also { flatLayer = it }
+
+	fun clearFlat() {
+		flatLayer?.clear()
+		flatLayer = null
+	}
+
+	fun invalidateFlat() {
+		flatLayer?.invalidate() ?: invalidate()
+	}
+
+	internal fun notifyFlatAccessibilityChange() {
+		if (!isAttachedToWindow) return
+		val accessibility = gpuiHost()?.accessibilityManager ?: return
+		notifyAccessibilityChange(this, AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE, accessibility)
+	}
+
+	fun flatAccessibilityProvider(): AccessibilityNodeProvider? = flatLayer?.accessibilityProvider(gpuiHost())
+
+	override fun getAccessibilityNodeProvider(): AccessibilityNodeProvider? =
+		flatAccessibilityProvider() ?: super.getAccessibilityNodeProvider()
+
+	// View.findViewsWithText skips contentDescription when an AccessibilityNodeProvider is present.
+	override fun findViewsWithText(outViews: ArrayList<View>, searched: CharSequence?, flags: Int) {
+		val before = outViews.size
+		super.findViewsWithText(outViews, searched, flags)
+		if (flags and FIND_VIEWS_WITH_CONTENT_DESCRIPTION != 0 &&
+			!searched.isNullOrEmpty() &&
+			!contentDescription.isNullOrEmpty() &&
+			contentDescription.toString().contains(searched.toString(), ignoreCase = true) &&
+			(outViews.size == before || outViews[before] !== this)
+		) {
+			outViews.add(before, this)
+		}
+	}
+
+	override fun addChildrenForAccessibility(outChildren: ArrayList<View>) {
+		if (suppressingChildA11y) return
+		super.addChildrenForAccessibility(outChildren)
+	}
+
+	override fun dispatchPopulateAccessibilityEvent(event: AccessibilityEvent): Boolean {
+		val populated = super.dispatchPopulateAccessibilityEvent(event)
+		if (!populated && event.text.isEmpty() && contentDescription == null) {
+			flatLayer?.populateAccessibilityEvent(event)
+		}
+		return populated
+	}
+
+	override fun dispatchHoverEvent(event: MotionEvent): Boolean {
+		if (super.dispatchHoverEvent(event)) return true
+		return flatLayer?.dispatchHoverEvent(event, gpuiHost()) == true
+	}
+
+	override fun dispatchDraw(canvas: Canvas) {
+		val layer = flatLayer
+		if (layer == null || layer.isEmpty) {
+			super.dispatchDraw(canvas)
+			return
+		}
+		flatShadowAlpha = ownerShadowAlpha(this)
+		layer.drawSegment(canvas, 0, flatShadowAlpha)
+		nextFlatSegment = 1
+		try {
+			super.dispatchDraw(canvas)
+			while (nextFlatSegment < layer.segmentCount) {
+				layer.drawSegment(canvas, nextFlatSegment++, flatShadowAlpha)
+			}
+		} finally {
+			nextFlatSegment = -1
+		}
+	}
+
+	override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
+		val layer = flatLayer
+		if (layer != null && nextFlatSegment >= 0) {
+			val idx = indexOfChild(child)
+			if (idx >= 0) {
+				while (nextFlatSegment <= idx && nextFlatSegment < layer.segmentCount) {
+					layer.drawSegment(canvas, nextFlatSegment++, flatShadowAlpha)
+				}
+			} else {
+				while (nextFlatSegment < layer.segmentCount) {
+					layer.drawSegment(canvas, nextFlatSegment++, flatShadowAlpha)
+				}
+			}
+		}
+		drawShadows(canvas, child)
+		return super.drawChild(canvas, child, drawingTime)
+	}
+
+	override fun onAttachedToWindow() {
+		super.onAttachedToWindow()
+		flatLayer?.onAttached()
+	}
+
+	override fun onDetachedFromWindow() {
+		flatLayer?.onDetached()
+		super.onDetachedFromWindow()
+	}
+
 	override fun drawableStateChanged() {
 		super.drawableStateChanged()
 		refreshDuplicates()
@@ -138,13 +249,10 @@ internal open class ContainerView(context: Context, node: Int, protected val hos
 
 	override fun dispatchDraw(canvas: Canvas) = drawCut(canvas, overflow) { super.dispatchDraw(it) }
 
+	override fun gpuiHost(): GpuiView = host
+
 	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
 		inSight(super.getChildVisibleRect(child, r, offset), r)
-
-	override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
-		drawShadows(canvas, child)
-		return super.drawChild(canvas, child, drawingTime)
-	}
 
 	override fun onStartNestedScroll(child: View, target: View, axes: Int, type: Int) =
 		drags.startNested(node, this, axes, type)

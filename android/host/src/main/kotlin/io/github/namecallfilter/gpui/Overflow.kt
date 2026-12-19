@@ -25,21 +25,23 @@ internal class Overflow(private val view: View) {
 
 	private val mask = RectF()
 
-	fun clip(canvas: Canvas) {
-		mask.set(0f, 0f, view.width.toFloat(), view.height.toFloat())
-		val box = view.background as? Box
-		if (box != null && !box.borderOverlay && Color.alpha(box.borderColor) != 0) {
-			if (x == Wire.Overflow.VISIBLE || y != Wire.Overflow.VISIBLE) {
-				mask.left += box.borderWidth(Box.LEFT)
-				mask.right -= box.borderWidth(Box.RIGHT)
-			}
-			if (y == Wire.Overflow.VISIBLE || x != Wire.Overflow.VISIBLE) {
-				mask.top += box.borderWidth(Box.TOP)
-				mask.bottom -= box.borderWidth(Box.BOTTOM)
-			}
+	fun clip(canvas: Canvas) =
+		clipOverflow(canvas, view.width.toFloat(), view.height.toFloat(), x, y, view.background as? Box, mask)
+}
+
+internal fun clipOverflow(canvas: Canvas, width: Float, height: Float, x: Int, y: Int, box: Box?, mask: RectF) {
+	mask.set(0f, 0f, width, height)
+	if (box != null && !box.borderOverlay && Color.alpha(box.borderColor) != 0) {
+		if (x == Wire.Overflow.VISIBLE || y != Wire.Overflow.VISIBLE) {
+			mask.left += box.borderWidth(Box.LEFT)
+			mask.right -= box.borderWidth(Box.RIGHT)
 		}
-		canvas.clipRect(mask)
+		if (y == Wire.Overflow.VISIBLE || x != Wire.Overflow.VISIBLE) {
+			mask.top += box.borderWidth(Box.TOP)
+			mask.bottom -= box.borderWidth(Box.BOTTOM)
+		}
 	}
+	canvas.clipRect(mask)
 }
 
 internal interface OverflowView {

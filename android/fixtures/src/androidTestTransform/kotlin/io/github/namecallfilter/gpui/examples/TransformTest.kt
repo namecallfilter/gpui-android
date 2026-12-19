@@ -8,6 +8,7 @@ import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -18,13 +19,13 @@ class TransformTest {
 		show { scenario ->
 			val wide = texts(scenario) { true }.any { it.text == "Narrow" }
 			if (wide) toggle(scenario, "Narrow", "Widen")
-			awaitShown(scenario, GRAY, 20, 20) { stage(it, "Moved") }
-			awaitShown(scenario, BLUE, 60, 20) { stage(it, "Moved") }
-			awaitShown(scenario, GRAY, 100, 20) { stage(it, "Moved") }
+			awaitShownNode(scenario, GRAY, 20, 20) { stage(it, "Moved") }
+			awaitShownNode(scenario, BLUE, 60, 20) { stage(it, "Moved") }
+			awaitShownNode(scenario, GRAY, 100, 20) { stage(it, "Moved") }
 
 			toggle(scenario, "Widen", "Narrow")
-			awaitShown(scenario, GRAY, 50, 20) { stage(it, "Moved") }
-			awaitShown(scenario, BLUE, 100, 20) { stage(it, "Moved") }
+			awaitShownNode(scenario, GRAY, 50, 20) { stage(it, "Moved") }
+			awaitShownNode(scenario, BLUE, 100, 20) { stage(it, "Moved") }
 
 			if (!wide) toggle(scenario, "Narrow", "Widen")
 		}
@@ -45,13 +46,13 @@ class TransformTest {
 	fun aBoxIsTurnedAndGrownAboutItsCenter() {
 		show { scenario ->
 			// The turned box's corners are 28 dp straight up, right, down and left of its center, at (40, 40).
-			awaitShown(scenario, RED, 40, 14) { stage(it, "Turned") }
-			awaitShown(scenario, RED, 64, 40) { stage(it, "Turned") }
-			awaitShown(scenario, GRAY, 22, 22) { stage(it, "Turned") }
+			awaitShownNode(scenario, RED, 40, 14) { stage(it, "Turned") }
+			awaitShownNode(scenario, RED, 64, 40) { stage(it, "Turned") }
+			awaitShownNode(scenario, GRAY, 22, 22) { stage(it, "Turned") }
 			// The grown box is 60 dp square about the same center.
-			awaitShown(scenario, GREEN, 12, 40) { stage(it, "Grown") }
-			awaitShown(scenario, GREEN, 68, 68) { stage(it, "Grown") }
-			awaitShown(scenario, GRAY, 8, 40) { stage(it, "Grown") }
+			awaitShownNode(scenario, GREEN, 12, 40) { stage(it, "Grown") }
+			awaitShownNode(scenario, GREEN, 68, 68) { stage(it, "Grown") }
+			awaitShownNode(scenario, GRAY, 8, 40) { stage(it, "Grown") }
 		}
 	}
 
@@ -60,18 +61,18 @@ class TransformTest {
 		show { scenario ->
 			val lowered = texts(scenario) { true }.any { it.text == "Raise" }
 			if (lowered) toggle(scenario, "Raise", "Lower")
-			awaitShown(scenario, GRAY, 20, 10) { stage(it, "Shadowed") }
-			awaitShown(scenario, BLUE, 20, 45) { stage(it, "Shadowed") }
-			awaitShown(scenario, Color.BLACK, 20, 65) { stage(it, "Shadowed") }
-			awaitShown(scenario, GRAY, 20, 75) { stage(it, "Shadowed") }
+			awaitShownNode(scenario, GRAY, 20, 10) { stage(it, "Shadowed") }
+			awaitShownNode(scenario, BLUE, 20, 45) { stage(it, "Shadowed") }
+			awaitShownNode(scenario, Color.BLACK, 20, 65) { stage(it, "Shadowed") }
+			awaitShownNode(scenario, GRAY, 20, 75) { stage(it, "Shadowed") }
 			// Moved only down, the box is drawn where it is laid out along x.
-			awaitShown(scenario, BLUE, 0, 45) { stage(it, "Shadowed") }
-			awaitShown(scenario, GRAY, 40, 45) { stage(it, "Shadowed") }
+			awaitShownNode(scenario, BLUE, 0, 45) { stage(it, "Shadowed") }
+			awaitShownNode(scenario, GRAY, 40, 45) { stage(it, "Shadowed") }
 
 			// Moved further down once it is drawn, the box is drawn with its shadow where it is now.
 			toggle(scenario, "Lower", "Raise")
-			awaitShown(scenario, BLUE, 20, 65) { stage(it, "Shadowed") }
-			awaitShown(scenario, Color.BLACK, 20, 75) { stage(it, "Shadowed") }
+			awaitShownNode(scenario, BLUE, 20, 65) { stage(it, "Shadowed") }
+			awaitShownNode(scenario, Color.BLACK, 20, 75) { stage(it, "Shadowed") }
 
 			if (!lowered) toggle(scenario, "Raise", "Lower")
 		}
@@ -84,7 +85,7 @@ class TransformTest {
 		}
 	}
 
-	private fun stage(activity: GpuiActivity, label: String): View = element(activity, label).parent as View
+	private fun stage(activity: GpuiActivity, label: String): GpuiView.FlatInspection = parentBox(activity, box(activity, label))
 
 	private fun toggle(scenario: ActivityScenario<GpuiActivity>, label: String, other: String) {
 		onActivity(scenario) { click(it, label) }
@@ -108,11 +109,11 @@ class TransformTest {
 		}
 	}
 
-	private fun touch(scenario: ActivityScenario<GpuiActivity>, x: Int, y: Int, view: (GpuiActivity) -> View) {
+	private fun touch(scenario: ActivityScenario<GpuiActivity>, x: Int, y: Int, view: (GpuiActivity) -> GpuiView.FlatInspection) {
 		val (left, top) = onActivity(scenario) { activity ->
 			val shown = view(activity)
-			val origin = IntArray(2).also { shown.getLocationOnScreen(it) }
-			val density = shown.resources.displayMetrics.density
+			val origin = IntArray(2).also { shown.locationOnScreen(it) }
+			val density = shown.density
 			origin[0] + (x + 0.5f) * density to origin[1] + (y + 0.5f) * density
 		}
 		val down = SystemClock.uptimeMillis()

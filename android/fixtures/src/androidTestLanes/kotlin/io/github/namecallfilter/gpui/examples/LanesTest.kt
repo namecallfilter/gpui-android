@@ -9,6 +9,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -225,7 +226,7 @@ class LanesTest {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (true) {
 			val slots = onActivity(scenario) { activity ->
-				if (!given(activity) || which(activity).isLayoutRequested) emptyList() else slotsOf(which(activity))
+				if (!given(activity) || which(activity).isLayoutRequested) emptyList() else slotsOf(activity, which(activity))
 			}
 			if (slots.isNotEmpty() && slots.all { it.label != null } && ready(slots)) return slots
 			check(SystemClock.uptimeMillis() < deadline) { "the list showed $slots" }
@@ -243,20 +244,23 @@ class LanesTest {
 		}
 	}
 
-	private fun slotsOf(list: RecyclerView): List<Slot> {
+	private fun slotsOf(activity: GpuiActivity, list: RecyclerView): List<Slot> {
+		val nodes = gpuiView(activity).inspectNodes()
 		val slots = (0 until list.childCount).map { list.getChildAt(it) as ViewGroup }
 		val inSight = slots.filter { it.right > 0 && it.left < list.width && it.bottom > 0 && it.top < list.height }
 		return inSight.map { slot ->
 			val item = slot.getChildAt(0)
+			val flatItem = if (item == null) nodes.firstOrNull { it.host === slot && it.kind == GpuiView.FlatInspection.KIND_CONTAINER } else null
+			val text = item?.let(::label) ?: nodes.firstOrNull { it.host === slot && it.kind == GpuiView.FlatInspection.KIND_TEXT }?.text
 			Slot(
 				list.getChildAdapterPosition(slot),
-				item?.let(::label),
+				text,
 				slot.left,
 				slot.top,
 				slot.right,
 				slot.bottom,
-				item?.top ?: 0,
-				item?.height ?: 0,
+				item?.top ?: flatItem?.top ?: 0,
+				item?.height ?: flatItem?.height ?: 0,
 			)
 		}.sortedBy { it.index }
 	}

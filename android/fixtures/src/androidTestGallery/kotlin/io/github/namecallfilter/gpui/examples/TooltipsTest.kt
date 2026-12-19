@@ -30,7 +30,7 @@ class TooltipsTest {
 		await("the tooltip has grown to its size") { now { activity -> tooltip(activity, PLAIN)?.let(::entered) == true } }
 		now { activity ->
 			val pane = checkNotNull(tooltip(activity, PLAIN))
-			val tooltip = onScreen((pane as ViewGroup).getChildAt(0))
+			val tooltip = onScreen(box(activity, PLAIN))
 			// The button's 40 dp container is centered in its 48 dp box, which the tooltip is 4 dp above.
 			val above = 8 * activity.resources.displayMetrics.density
 			assertTrue(
@@ -195,8 +195,8 @@ class TooltipsTest {
 	private fun box(button: View): View = generateSequence(button.parent as? View) { it.parent as? View }.first { it.isLongClickable }
 
 	private fun tooltip(activity: GpuiActivity, text: String): View? {
-		val view = textViewOrNull(activity, text) ?: return null
-		return generateSequence(view) { it.parent as? View }.firstOrNull { it.accessibilityPaneTitle != null }?.takeIf { it.isShown }
+		val view = textNodeOrNull(activity, text) ?: return null
+		return generateSequence<View>(view.host) { it.parent as? View }.firstOrNull { it.accessibilityPaneTitle != null }?.takeIf { it.isShown }
 	}
 
 	private fun text(scenario: ActivityScenario<GpuiActivity>, label: String): Text =

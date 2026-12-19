@@ -158,7 +158,7 @@ class CarouselsTest {
 		onActivity(scenario) { it.resources.displayMetrics.density }
 
 	private fun around(activity: GpuiActivity, item: String): List<View> =
-		generateSequence(textView(activity, item)) { it.parent as? View }.toList()
+		generateSequence<View>(textNode(activity, item).host) { it.parent as? View }.toList()
 
 	private fun carousel(activity: GpuiActivity, item: String): HorizontalScrollView =
 		around(activity, item).filterIsInstance<HorizontalScrollView>().first()

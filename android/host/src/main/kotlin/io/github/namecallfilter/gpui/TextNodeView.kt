@@ -54,53 +54,30 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-internal class TextNodeView(
-	context: Context,
-	node: Int,
+internal class TextRenderer(
 	private val host: GpuiView,
-) : View(context),
-	NodeView,
-	TextFont {
-	class InspectionCompanion : NodeInspection<TextNodeView>()
-
-	override var node = node
-	override var placed = false
-	var appliedProps = 0L
-
-	private val rtl get() = layoutDirection == LAYOUT_DIRECTION_RTL
-
-	private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+	var rtl: Boolean,
+	var onInvalidate: () -> Unit,
+) : TextFont {
+	val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
 		color = argb(Wire.Defaults.TEXT_COLOR)
 		textSize = host.defaultTextSizePx
 		typeface = host.defaultTypeface
 	}
 
-	private var text = ""
-	private var label = ""
-	private var runs = emptyList<Wire.TextRun>()
-	private var background = 0
-	private var clickable = emptyList<Wire.TextRange>()
-	private var longPressable = emptyList<Wire.TextRange>()
-
-	// Accessibility services identify ClickableSpans by span ID, so reuse spans until text or ranges change.
-	private var accessibleText: CharSequence? = null
-
-	private var pressed = emptyList<Int>()
-	private var held = emptyList<Int>()
-	private var downX = 0f
-	private var downY = 0f
-	private var selectable = false
-	private var selection: Selection? = null
-
-	private val longPress = Runnable(::pressedLong)
+	var text = ""
+		private set
+	var label = ""
+		private set
+	var runs = emptyList<Wire.TextRun>()
+		private set
+	var background = 0
+		private set
 
 	// Built lazily on measure/draw because a batch sets text before updating runs.
-	private var content: SpannableString? = null
+	var content: SpannableString? = null
+		internal set
 
-	private var images = emptyList<InlineImage>()
-	private var painted = emptyList<PaintedRun>()
-	private var building = false
-	private var imageBackground: Paint? = null
 	override var weight = Wire.Defaults.FONT_WEIGHT
 		private set
 	override var italic = false
@@ -117,45 +94,141 @@ internal class TextNodeView(
 	private var layout: StaticLayout? = null
 	private var previousLayout: StaticLayout? = null
 
-	private val linePixels: Int get() = (lineHeight * paint.textSize).roundToInt()
+	var richContentBuilder: (() -> SpannableString)? = null
+	var lineHeightProvider: ((Spanned, Int, Int) -> Int)? = null
+	var hasRichLineHeights = false
+	var onLayoutBuilt: ((StaticLayout) -> Unit)? = null
 
-	private val maxLines: Int get() = if (ellipsis && (!wrap || lineClamp == null)) 1 else lineClamp ?: Int.MAX_VALUE
+	val linePixels: Int get() = (lineHeight * paint.textSize).roundToInt()
+
+	val maxLines: Int get() = if (ellipsis && (!wrap || lineClamp == null)) 1 else lineClamp ?: Int.MAX_VALUE
 
 	// CSS half-leading. StaticLayout skips LineHeightSpan on a trailing empty line, so measure() sums heights manually.
-	private val lines = LineHeightSpan { text, start, end, _, _, metrics ->
-		val height = heightOfLine(text as Spanned, start, end)
+	val lines = LineHeightSpan { text, start, end, _, _, metrics ->
+		val height = lineHeightProvider?.invoke(text as Spanned, start, end) ?: linePixels
 		metrics.ascent -= (height - (metrics.descent - metrics.ascent)) / 2
 		metrics.descent = metrics.ascent + height
 		metrics.top = metrics.ascent
 		metrics.bottom = metrics.descent
 	}
 
-	init {
-		importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+	val color: Int get() = paint.color
+
+	fun text(value: String): Boolean {
+		if (text == value) return false
+		text = value
+		textChanged()
+		return true
 	}
 
-	@Suppress("SENSELESS_COMPARISON")
-	override fun requestLayout() {
-		if (host != null && host.ignoringVisualRequestLayout) return
-		super.requestLayout()
+	fun label(value: String): Boolean {
+		if (label == value) return false
+		label = value
+		return true
 	}
 
-	fun clearForPool() {
-		removeCallbacks(longPress)
-		selection?.close()
-		pressed = emptyList()
-		held = emptyList()
-		accessibleText = null
-		if (images.isNotEmpty()) {
-			for (image in images) image.loaded?.detach()
-			images = emptyList()
-			content = null
+	fun runs(value: List<Wire.TextRun>): Boolean {
+		if (runs.isEmpty() && value.isEmpty()) return false
+		runs = value
+		textChanged()
+		return true
+	}
+
+	fun color(argb: Int) {
+		if (paint.color == argb) return
+		paint.color = argb
+		onInvalidate()
+	}
+
+	fun background(argb: Int) {
+		if (background == argb) return
+		background = argb
+		textChanged()
+	}
+
+	fun size(sp: Float) {
+		val px = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, host.resources.displayMetrics)
+		if (paint.textSize == px) return
+		paint.textSize = px
+		contentChanged()
+	}
+
+	fun weight(value: Float) {
+		if (weight == value) return
+		weight = value
+		fontChanged()
+	}
+
+	fun italic(value: Boolean) {
+		if (italic == value) return
+		italic = value
+		fontChanged()
+	}
+
+	fun family(value: String) {
+		if (family == value) return
+		family = value
+		fontChanged()
+	}
+
+	fun lineHeight(value: Float) {
+		if (lineHeight == value) return
+		lineHeight = value
+		contentChanged()
+	}
+
+	fun letterSpacing(em: Float) {
+		if (paint.letterSpacing == em) return
+		paint.letterSpacing = em
+		contentChanged()
+	}
+
+	fun align(value: Int) {
+		val next = when (value) {
+			Wire.TextAlign.START -> Layout.Alignment.ALIGN_NORMAL
+			Wire.TextAlign.CENTER -> Layout.Alignment.ALIGN_CENTER
+			Wire.TextAlign.END -> Layout.Alignment.ALIGN_OPPOSITE
+			else -> throw IllegalArgumentException("unknown text alignment $value")
 		}
-		if (painted.isNotEmpty()) {
-			for (run in painted) run.loaded?.detach()
-			painted = emptyList()
-			content = null
-		}
+		if (alignment == next) return
+		alignment = next
+		contentChanged()
+	}
+
+	fun wrap(value: Boolean) {
+		if (wrap == value) return
+		wrap = value
+		contentChanged()
+	}
+
+	fun ellipsis(value: Boolean) {
+		if (ellipsis == value) return
+		ellipsis = value
+		contentChanged()
+	}
+
+	fun lineClamp(value: Int?) {
+		if (lineClamp == value) return
+		lineClamp = value
+		contentChanged()
+	}
+
+	fun underline(value: Boolean) {
+		if (paint.isUnderlineText == value) return
+		paint.isUnderlineText = value
+		onInvalidate()
+	}
+
+	fun strikethrough(value: Boolean) {
+		if (paint.isStrikeThruText == value) return
+		paint.isStrikeThruText = value
+		onInvalidate()
+	}
+
+	fun fontsAdded(families: Set<String>): Boolean {
+		if (family !in families && runs.none { it.fontFamily in families }) return false
+		fontChanged()
+		return true
 	}
 
 	fun resetApplied(mask: Long) {
@@ -164,7 +237,6 @@ internal class TextNodeView(
 		var resetFont = false
 		if (mask and AppliedProps.TEXT != 0L) {
 			text = ""
-			accessibleText = null
 			resetText = true
 		}
 		if (mask and AppliedProps.TEXT_COLOR != 0L) {
@@ -219,16 +291,6 @@ internal class TextNodeView(
 			runs = emptyList()
 			resetText = true
 		}
-		if (mask and AppliedProps.CLICKABLE_RANGES != 0L) {
-			clickable = emptyList()
-			accessibleText = null
-		}
-		if (mask and AppliedProps.LONG_PRESS_RANGES != 0L) {
-			longPressable = emptyList()
-		}
-		if (mask and AppliedProps.SELECTABLE != 0L) {
-			selectable = false
-		}
 		if (mask and AppliedProps.TEXT_LABEL != 0L) {
 			label = ""
 		}
@@ -245,29 +307,231 @@ internal class TextNodeView(
 		}
 	}
 
+	fun measure(maxWidth: Float): Long {
+		val most = floor(maxWidth).toInt()
+		// Skip building unbroken()'s trial layout when most <= desired().
+		val width = if ((wrap || ellipsis) && most <= desired()) most else unbroken()
+		val layout = layoutFor(width)
+		val lines = min(layout.lineCount, maxLines)
+		val height = if (!hasRichLineHeights) {
+			lines * linePixels
+		} else {
+			val content = content()
+			val heightOfLine = lineHeightProvider!!
+			var total = 0
+			for (index in 0 until lines) total += heightOfLine(content, layout.getLineStart(index), layout.getLineEnd(index))
+			total
+		}
+		return (width.toFloat().toRawBits().toLong() shl 32) or (height.toFloat().toRawBits().toLong() and 0xFFFF_FFFF)
+	}
+
+	fun draw(canvas: Canvas, width: Int, alpha: Float = 1f) {
+		val layout = layoutFor(width)
+		val offset = drawnFrom(layout, width)
+		val savedColor = paint.color
+		if (alpha < 1f) paint.alpha = (paint.alpha * alpha).roundToInt()
+		if (offset != 0f) {
+			val saved = canvas.save()
+			canvas.translate(offset, 0f)
+			layout.draw(canvas)
+			canvas.restoreToCount(saved)
+		} else {
+			layout.draw(canvas)
+		}
+		paint.color = savedColor
+	}
+
+	fun drawnFrom(layout: Layout, width: Int): Float = if (rtl) (width - layout.width).toFloat() else 0f
+
+	fun shownEnd(layout: Layout): Int {
+		val last = min(layout.lineCount, maxLines) - 1
+		return if (layout.getEllipsisCount(last) > 0) layout.getLineStart(last) + layout.getEllipsisStart(last) else layout.getLineEnd(last)
+	}
+
+	fun content(): SpannableString = content ?: (richContentBuilder?.invoke() ?: buildSimpleContent()).also { content = it }
+
+	private fun buildSimpleContent(): SpannableString {
+		val spanned = SpannableString(text)
+		spanned.setSpan(lines, 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+		// StaticLayout only paints paint.bgColor behind text styled by a span.
+		if (background != 0) spanned.setSpan(BackgroundColorSpan(background), 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+		for (run in runs) {
+			spanned.setSpan(runSpan(run, this), run.start, run.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+		}
+		return spanned
+	}
+
+	private fun desired(): Int = desired ?: run {
+		if (runs.isEmpty()) {
+			if (text.isEmpty()) 0 else ceil(Layout.getDesiredWidth(text, paint)).toInt()
+		} else {
+			ceil(Layout.getDesiredWidth(content(), paint)).toInt()
+		}
+	}.also { desired = it }
+
+	// Layout.getDesiredWidth can under-measure letter-spaced text by a rounding error vs StaticLayout's line breaker (b/173574230).
+	private fun unbroken(): Int = unbroken ?: run {
+		val width = desired()
+		if (paint.letterSpacing == 0f) return@run width
+		val content = content()
+		val ownLines = content.count { it == '\n' } + 1
+		val broken = StaticLayout.Builder.obtain(content, 0, content.length, paint, width).build().lineCount > ownLines
+		if (broken) width + 1 else width
+	}.also { unbroken = it }
+
+	fun layoutFor(width: Int): StaticLayout {
+		val lineWidth = if (wrap || ellipsis) width else max(width, unbroken())
+		layout?.takeIf { it.width == lineWidth }?.let { return it }
+		previousLayout?.takeIf { it.width == lineWidth }?.let { cached ->
+			previousLayout = layout
+			layout = cached
+			onLayoutBuilt?.invoke(cached)
+			return cached
+		}
+		val content = content()
+		return StaticLayout.Builder.obtain(content, 0, content.length, paint, lineWidth)
+			.setAlignment(alignment)
+			.setTextDirection(if (rtl) TextDirectionHeuristics.FIRSTSTRONG_RTL else TextDirectionHeuristics.FIRSTSTRONG_LTR)
+			.setMaxLines(maxLines)
+			.setEllipsize(if (ellipsis) TextUtils.TruncateAt.END else null)
+			.build()
+			.also { built ->
+				previousLayout = layout
+				layout = built
+				onLayoutBuilt?.invoke(built)
+			}
+	}
+
+	private fun fontChanged() {
+		paint.typeface = typeface(family, weight, italic)
+		contentChanged()
+	}
+
+	internal fun textChanged() {
+		content = null
+		contentChanged()
+	}
+
+	internal fun contentChanged() {
+		desired = null
+		unbroken = null
+		layout = null
+		previousLayout = null
+		onInvalidate()
+	}
+}
+
+internal class TextNodeView(
+	context: Context,
+	node: Int,
+	private val host: GpuiView,
+	val renderer: TextRenderer = TextRenderer(host, host.rtl) {},
+) : View(context),
+	NodeView,
+	TextFont {
+	class InspectionCompanion : NodeInspection<TextNodeView>()
+
+	override var node = node
+	override var placed = false
+	var appliedProps = 0L
+
+	private var clickable = emptyList<Wire.TextRange>()
+	private var longPressable = emptyList<Wire.TextRange>()
+
+	// Accessibility services identify ClickableSpans by span ID, so reuse spans until text or ranges change.
+	private var accessibleText: CharSequence? = null
+
+	private var pressed = emptyList<Int>()
+	private var held = emptyList<Int>()
+	private var downX = 0f
+	private var downY = 0f
+	private var selectable = false
+	private var selection: Selection? = null
+
+	private val longPress = Runnable(::pressedLong)
+
+	private var images = emptyList<InlineImage>()
+	private var painted = emptyList<PaintedRun>()
+	private var building = false
+	private var imageBackground: Paint? = null
+
+	override val weight: Float get() = renderer.weight
+	override val italic: Boolean get() = renderer.italic
+	override val family: String get() = renderer.family
+
+	init {
+		importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+		renderer.onInvalidate = ::invalidate
+		renderer.richContentBuilder = ::buildRichContent
+		renderer.lineHeightProvider = ::heightOfLine
+		renderer.onLayoutBuilt = ::onLayoutBuilt
+	}
+
+	override fun onRtlPropertiesChanged(layoutDirection: Int) {
+		super.onRtlPropertiesChanged(layoutDirection)
+		renderer.rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+	}
+
+	@Suppress("SENSELESS_COMPARISON")
+	override fun requestLayout() {
+		if (host != null && host.ignoringVisualRequestLayout) return
+		super.requestLayout()
+	}
+
+	fun clearForPool() {
+		removeCallbacks(longPress)
+		selection?.close()
+		pressed = emptyList()
+		held = emptyList()
+		accessibleText = null
+		if (images.isNotEmpty()) {
+			for (image in images) image.loaded?.detach()
+			images = emptyList()
+			renderer.hasRichLineHeights = false
+			renderer.content = null
+		}
+		if (painted.isNotEmpty()) {
+			for (run in painted) run.loaded?.detach()
+			painted = emptyList()
+			renderer.content = null
+		}
+	}
+
+	fun resetApplied(mask: Long) {
+		renderer.resetApplied(mask)
+		if (mask and AppliedProps.TEXT != 0L) {
+			accessibleText = null
+		}
+		if (mask and AppliedProps.CLICKABLE_RANGES != 0L) {
+			clickable = emptyList()
+			accessibleText = null
+		}
+		if (mask and AppliedProps.LONG_PRESS_RANGES != 0L) {
+			longPressable = emptyList()
+		}
+		if (mask and AppliedProps.SELECTABLE != 0L) {
+			selectable = false
+		}
+	}
+
 	fun text(value: String) {
 		appliedProps = appliedProps or AppliedProps.TEXT
-		if (text == value) return
-		text = value
+		if (!renderer.text(value)) return
 		accessibleText = null
 		selection?.close()
-		textChanged()
 		notifyAccessibilityChange(this, AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT, host.accessibilityManager)
 	}
 
 	fun label(value: String) {
 		appliedProps = appliedProps or AppliedProps.TEXT_LABEL
-		if (label == value) return
-		label = value
+		if (!renderer.label(value)) return
 		notifyAccessibilityChange(this, AccessibilityEvent.CONTENT_CHANGE_TYPE_CONTENT_DESCRIPTION, host.accessibilityManager)
 	}
 
 	fun runs(value: List<Wire.TextRun>) {
 		appliedProps = appliedProps or AppliedProps.TEXT_RUNS
-		if (runs.isEmpty() && value.isEmpty()) return
-		runs = value
+		if (!renderer.runs(value)) return
 		selection?.close()
-		textChanged()
 	}
 
 	fun selectable(value: Boolean) {
@@ -293,146 +557,103 @@ internal class TextNodeView(
 		held = emptyList()
 	}
 
-	val color: Int get() = paint.color
+	val color: Int get() = renderer.color
 
 	fun color(argb: Int) {
 		appliedProps = appliedProps or AppliedProps.TEXT_COLOR
-		if (paint.color == argb) return
-		paint.color = argb
-		invalidate()
+		renderer.color(argb)
 	}
 
 	fun background(argb: Int) {
 		appliedProps = appliedProps or AppliedProps.TEXT_BACKGROUND
-		if (background == argb) return
-		background = argb
-		textChanged()
+		renderer.background(argb)
 	}
 
 	fun size(sp: Float) {
 		appliedProps = appliedProps or AppliedProps.TEXT_SIZE
-		val px = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics)
-		if (paint.textSize == px) return
-		paint.textSize = px
-		contentChanged()
+		renderer.size(sp)
 	}
 
 	fun weight(value: Float) {
 		appliedProps = appliedProps or AppliedProps.FONT
-		if (weight == value) return
-		weight = value
-		fontChanged()
+		renderer.weight(value)
 	}
 
 	fun italic(value: Boolean) {
 		appliedProps = appliedProps or AppliedProps.FONT
-		if (italic == value) return
-		italic = value
-		fontChanged()
+		renderer.italic(value)
 	}
 
 	fun family(value: String) {
 		appliedProps = appliedProps or AppliedProps.FONT
-		if (family == value) return
-		family = value
-		fontChanged()
+		renderer.family(value)
 	}
 
 	fun lineHeight(value: Float) {
 		appliedProps = appliedProps or AppliedProps.LINE_HEIGHT
-		if (lineHeight == value) return
-		lineHeight = value
-		contentChanged()
+		renderer.lineHeight(value)
 	}
 
 	fun letterSpacing(em: Float) {
 		appliedProps = appliedProps or AppliedProps.LETTER_SPACING
-		if (paint.letterSpacing == em) return
-		paint.letterSpacing = em
-		contentChanged()
+		renderer.letterSpacing(em)
 	}
 
 	fun align(value: Int) {
 		appliedProps = appliedProps or AppliedProps.TEXT_ALIGN
-		val next = when (value) {
-			Wire.TextAlign.START -> Layout.Alignment.ALIGN_NORMAL
-			Wire.TextAlign.CENTER -> Layout.Alignment.ALIGN_CENTER
-			Wire.TextAlign.END -> Layout.Alignment.ALIGN_OPPOSITE
-			else -> throw IllegalArgumentException("unknown text alignment $value")
-		}
-		if (alignment == next) return
-		alignment = next
-		contentChanged()
+		renderer.align(value)
 	}
 
 	fun wrap(value: Boolean) {
 		appliedProps = appliedProps or AppliedProps.TEXT_WRAP
-		if (wrap == value) return
-		wrap = value
-		contentChanged()
+		renderer.wrap(value)
 	}
 
 	fun ellipsis(value: Boolean) {
 		appliedProps = appliedProps or AppliedProps.TEXT_ELLIPSIS
-		if (ellipsis == value) return
-		ellipsis = value
-		contentChanged()
+		renderer.ellipsis(value)
 	}
 
 	fun lineClamp(value: Int?) {
 		appliedProps = appliedProps or AppliedProps.LINE_CLAMP
-		if (lineClamp == value) return
-		lineClamp = value
-		contentChanged()
+		renderer.lineClamp(value)
 	}
 
 	fun underline(value: Boolean) {
 		appliedProps = appliedProps or AppliedProps.UNDERLINE
-		if (paint.isUnderlineText == value) return
-		paint.isUnderlineText = value
-		invalidate()
+		renderer.underline(value)
 	}
 
 	fun strikethrough(value: Boolean) {
 		appliedProps = appliedProps or AppliedProps.STRIKETHROUGH
-		if (paint.isStrikeThruText == value) return
-		paint.isStrikeThruText = value
-		invalidate()
+		renderer.strikethrough(value)
 	}
 
-	fun measure(maxWidth: Float): Long {
-		val most = floor(maxWidth).toInt()
-		// Skip building unbroken()'s trial layout when most <= desired().
-		val width = if ((wrap || ellipsis) && most <= desired()) most else unbroken()
-		val layout = layoutFor(width)
-		val lines = min(layout.lineCount, maxLines)
-		val height = if (images.isEmpty()) {
-			lines * linePixels
-		} else {
-			val content = content()
-			var total = 0
-			for (index in 0 until lines) total += heightOfLine(content, layout.getLineStart(index), layout.getLineEnd(index))
-			total
-		}
-		return (width.toFloat().toRawBits().toLong() shl 32) or (height.toFloat().toRawBits().toLong() and 0xFFFF_FFFF)
-	}
+	fun measure(maxWidth: Float): Long = renderer.measure(maxWidth)
 
 	private fun heightOfLine(content: Spanned, start: Int, end: Int): Int {
-		if (images.isEmpty()) return linePixels
-		var height = linePixels
+		if (images.isEmpty()) return renderer.linePixels
+		var height = renderer.linePixels
 		for (image in content.getSpans(start, end, InlineImage::class.java)) {
 			if (image.height > height) height = image.height
 		}
 		return height
 	}
 
+	private fun onLayoutBuilt(built: StaticLayout) {
+		if (painted.isNotEmpty()) {
+			val shownEnd = renderer.shownEnd(built)
+			for (run in painted) run.laidOut(built, shownEnd)
+		}
+	}
+
 	override fun onDraw(canvas: Canvas) {
-		val layout = layoutFor(width)
-		val offset = drawnFrom(layout)
+		val layout = renderer.layoutFor(width)
+		val offset = renderer.drawnFrom(layout, width)
 		if (offset != 0f) canvas.translate(offset, 0f)
 		if (painted.isNotEmpty()) {
-			val content = content()
-			for (run in painted) run.drawUnder(canvas, content, paint)
+			val content = renderer.content()
+			for (run in painted) run.drawUnder(canvas, content, renderer.paint)
 		}
 		val selection = selection
 		if (selection == null) layout.draw(canvas) else layout.draw(canvas, selection.path(layout), host.textHighlightPaint, 0)
@@ -457,21 +678,21 @@ internal class TextNodeView(
 
 	// DroidSim's dump-views reads this off the view and never asks for its node. Set rather than overridden, it would
 	// send services an event for each change and be in every event of this view.
-	override fun getContentDescription(): CharSequence? = label.ifEmpty { text }.ifEmpty { null }
+	override fun getContentDescription(): CharSequence? = renderer.label.ifEmpty { renderer.text }.ifEmpty { null }
 
 	// Keeps the underlying text of inline-image runs as the accessible label.
 	override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
 		super.onInitializeAccessibilityNodeInfo(info)
 		// View fills these in from contentDescription, but services are told the words as the node's text, and its
 		// label, if it has one, as its content description, which they read in its place.
-		info.contentDescription = label.ifEmpty { null }
+		info.contentDescription = renderer.label.ifEmpty { null }
 		info.movementGranularities = 0
 		info.removeAction(AccessibilityAction.ACTION_SET_SELECTION)
 		info.removeAction(AccessibilityAction.ACTION_NEXT_AT_MOVEMENT_GRANULARITY)
 		info.removeAction(AccessibilityAction.ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY)
 		info.text = accessibleText ?: run {
-			if (clickable.isEmpty()) return@run text
-			val spanned = SpannableString(text)
+			if (clickable.isEmpty()) return@run renderer.text
+			val spanned = SpannableString(renderer.text)
 			clickable.forEachIndexed { index, range ->
 				if (range.start < range.end) spanned.setSpan(RangeSpan(index), range.start, range.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 			}
@@ -527,11 +748,11 @@ internal class TextNodeView(
 	}
 
 	private fun selectWord() {
-		val layout = layoutFor(width)
-		val end = shownEnd(layout)
+		val layout = renderer.layoutFor(width)
+		val end = renderer.shownEnd(layout)
 		if (end == 0) return
 		pressed = emptyList()
-		val shown = content()
+		val shown = renderer.content()
 		// Tapping the second half of a word's last character snaps to the offset after it.
 		var at = min(offsetAt(layout, downX, downY), end)
 		if (at == end || at > 0 && !Character.isLetterOrDigit(shown[at]) && Character.isLetterOrDigit(shown[at - 1])) at--
@@ -542,32 +763,25 @@ internal class TextNodeView(
 		Selection(words.previous(), wordEnd).show()
 	}
 
-	private fun drawnFrom(layout: Layout): Float = if (rtl) (width - layout.width).toFloat() else 0f
-
 	fun imageBounds(offset: Int): RectF? {
-		val layout = layoutFor(width)
-		val shown = shownOffset(runs, offset, atStart = true)
-		if (shown >= shownEnd(layout)) return null
-		val image = content().getSpans(shown, shown + 1, InlineImage::class.java).firstOrNull() ?: return null
+		val layout = renderer.layoutFor(width)
+		val shown = shownOffset(renderer.runs, offset, atStart = true)
+		if (shown >= renderer.shownEnd(layout)) return null
+		val image = renderer.content().getSpans(shown, shown + 1, InlineImage::class.java).firstOrNull() ?: return null
 		val line = layout.getLineForOffset(shown)
-		val edge = drawnFrom(layout) + layout.getPrimaryHorizontal(shown)
+		val edge = renderer.drawnFrom(layout, width) + layout.getPrimaryHorizontal(shown)
 		val left = if (layout.isRtlCharAt(shown)) edge - image.width else edge
 		return RectF(left, layout.getLineTop(line).toFloat(), left + image.width, layout.getLineBottom(line).toFloat())
 	}
 
-	private fun shownEnd(layout: Layout): Int {
-		val last = min(layout.lineCount, maxLines) - 1
-		return if (layout.getEllipsisCount(last) > 0) layout.getLineStart(last) + layout.getEllipsisStart(last) else layout.getLineEnd(last)
-	}
-
 	private fun offsetAt(layout: Layout, x: Float, y: Float): Int =
-		layout.getOffsetForHorizontal(layout.getLineForVertical(y.toInt()), x - drawnFrom(layout))
+		layout.getOffsetForHorizontal(layout.getLineForVertical(y.toInt()), x - renderer.drawnFrom(layout, width))
 
 	private fun rangesAt(ranges: List<Wire.TextRange>, x: Float, y: Float): List<Int> {
 		if (ranges.isEmpty()) return emptyList()
-		val layout = layoutFor(width)
-		val left = x - drawnFrom(layout)
-		val shownEnd = shownEnd(layout)
+		val layout = renderer.layoutFor(width)
+		val left = x - renderer.drawnFrom(layout, width)
+		val shownEnd = renderer.shownEnd(layout)
 		val path = Path()
 		val region = Region()
 		// Multi-line selection paths extend to layout edges, so clip to the tapped line's drawn bounds.
@@ -580,8 +794,8 @@ internal class TextNodeView(
 		)
 		val under = ArrayList<Int>()
 		ranges.forEachIndexed { index, range ->
-			val start = shownOffset(runs, range.start, atStart = true)
-			val end = min(shownOffset(runs, range.end, atStart = false), shownEnd)
+			val start = shownOffset(renderer.runs, range.start, atStart = true)
+			val end = min(shownOffset(renderer.runs, range.end, atStart = false), shownEnd)
 			if (start >= end) return@forEachIndexed
 			path.reset()
 			layout.getSelectionPath(start, end, path)
@@ -637,12 +851,12 @@ internal class TextNodeView(
 		}
 
 		fun moveTo(atStart: Boolean, x: Float, y: Float) {
-			val layout = layoutFor(width)
-			val offset = min(offsetAt(layout, x, y), shownEnd(layout))
+			val layout = renderer.layoutFor(width)
+			val offset = min(offsetAt(layout, x, y), renderer.shownEnd(layout))
 			if (atStart) {
-				start = min(offset, TextUtils.getOffsetBefore(content(), end))
+				start = min(offset, TextUtils.getOffsetBefore(renderer.content(), end))
 			} else {
-				end = max(offset, TextUtils.getOffsetAfter(content(), start))
+				end = max(offset, TextUtils.getOffsetAfter(renderer.content(), start))
 			}
 			mode?.invalidateContentRect()
 			invalidate()
@@ -650,7 +864,7 @@ internal class TextNodeView(
 
 		// Handles and floating ActionMode live in separate windows and must track view movement.
 		override fun onPreDraw(): Boolean {
-			val layout = layoutFor(width)
+			val layout = renderer.layoutFor(width)
 			val x = origin[0]
 			val y = origin[1]
 			getLocationInWindow(origin)
@@ -671,12 +885,12 @@ internal class TextNodeView(
 		}
 
 		override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
-			menu.findItem(android.R.id.selectAll).isVisible = start > 0 || end < shownEnd(layoutFor(width))
+			menu.findItem(android.R.id.selectAll).isVisible = start > 0 || end < renderer.shownEnd(renderer.layoutFor(width))
 			return true
 		}
 
 		override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
-			val selected = text.substring(textOffset(runs, start), textOffset(runs, end))
+			val selected = renderer.text.substring(textOffset(renderer.runs, start), textOffset(renderer.runs, end))
 			when (item.itemId) {
 				android.R.id.copy ->
 					context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, selected))
@@ -686,7 +900,7 @@ internal class TextNodeView(
 				}
 				android.R.id.selectAll -> {
 					start = 0
-					end = shownEnd(layoutFor(width))
+					end = renderer.shownEnd(renderer.layoutFor(width))
 					mode.invalidate()
 					invalidate()
 					return true
@@ -700,9 +914,9 @@ internal class TextNodeView(
 		override fun onDestroyActionMode(mode: ActionMode) = closed()
 
 		override fun onGetContentRect(mode: ActionMode, view: View, outRect: Rect) {
-			val layout = layoutFor(width)
+			val layout = renderer.layoutFor(width)
 			path(layout).computeBounds(bounds, true)
-			bounds.offset(drawnFrom(layout), 0f)
+			bounds.offset(renderer.drawnFrom(layout, width), 0f)
 			bounds.roundOut(outRect)
 		}
 
@@ -728,7 +942,7 @@ internal class TextNodeView(
 				} else {
 					layout.getPrimaryHorizontal(offset)
 				}
-				val x = origin[0] + (drawnFrom(layout) + horizontal).roundToInt()
+				val x = origin[0] + (renderer.drawnFrom(layout, width) + horizontal).roundToInt()
 				val y = origin[1] + layout.getLineBottom(line)
 				if (seen == null || x !in seen.left..seen.right || y - 1 !in seen.top..seen.bottom) {
 					popup.dismiss()
@@ -755,7 +969,7 @@ internal class TextNodeView(
 					MotionEvent.ACTION_MOVE -> {
 						getLocationOnScreen(screen)
 						// Handle hangs below the line; aim hit-testing at the middle of the line above.
-						moveTo(atStart, event.rawX - grab.x - screen[0], event.rawY - grab.y - screen[1] - linePixels / 2f)
+						moveTo(atStart, event.rawX - grab.x - screen[0], event.rawY - grab.y - screen[1] - renderer.linePixels / 2f)
 						mode?.hide(ActionMode.DEFAULT_HIDE_DURATION.toLong())
 					}
 					MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> mode?.hide(0)
@@ -765,48 +979,29 @@ internal class TextNodeView(
 		}
 	}
 
-	fun fontsAdded(families: Set<String>): Boolean {
-		if (family !in families && runs.none { it.fontFamily in families }) return false
-		fontChanged()
-		return true
-	}
+	fun fontsAdded(families: Set<String>): Boolean = renderer.fontsAdded(families)
 
-	private fun fontChanged() {
-		paint.typeface = typeface(family, weight, italic)
-		contentChanged()
-	}
-
-	private fun textChanged() {
-		content = null
-		contentChanged()
-	}
-
-	private fun contentChanged() {
-		desired = null
-		unbroken = null
-		layout = null
-		previousLayout = null
-		invalidate()
-	}
-
-	private fun content(): SpannableString = content ?: run {
+	private fun buildRichContent(): SpannableString {
 		building = true
+		val runs = renderer.runs
+		val text = renderer.text
+		val background = renderer.background
 		if (runs.isEmpty()) {
 			if (images.isNotEmpty()) {
 				for (image in images) image.loaded?.detach()
 				images = emptyList()
+				renderer.hasRichLineHeights = false
 			}
 			if (painted.isNotEmpty()) {
 				for (run in painted) run.loaded?.detach()
 				painted = emptyList()
 			}
 			val spanned = SpannableString(text)
-			spanned.setSpan(lines, 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+			spanned.setSpan(renderer.lines, 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
 			// StaticLayout only paints paint.bgColor behind text styled by a span.
 			if (background != 0) spanned.setSpan(BackgroundColorSpan(background), 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
-			content = spanned
 			building = false
-			return@run spanned
+			return spanned
 		}
 		// Replace each image run with a single U+FFFC so StaticLayout never splits it across lines.
 		val shown: CharSequence = if (runs.any { it.image != null }) {
@@ -817,7 +1012,7 @@ internal class TextNodeView(
 			text
 		}
 		val spanned = SpannableString(shown)
-		spanned.setSpan(lines, 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+		spanned.setSpan(renderer.lines, 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
 		// StaticLayout only paints paint.bgColor behind text styled by a span.
 		if (background != 0) spanned.setSpan(BackgroundColorSpan(background), 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
 		var images: ArrayList<InlineImage>? = null
@@ -859,61 +1054,14 @@ internal class TextNodeView(
 		if (before != null) for (image in before) image.loaded?.detach()
 		if (paintedBefore != null) for (run in paintedBefore) run.loaded?.detach()
 		this.images = images ?: emptyList()
+		renderer.hasRichLineHeights = this.images.isNotEmpty()
 		this.painted = painted ?: emptyList()
-		content = spanned
 		building = false
-		spanned
-	}
-
-	private fun desired(): Int = desired ?: run {
-		if (runs.isEmpty()) {
-			if (text.isEmpty()) 0 else ceil(Layout.getDesiredWidth(text, paint)).toInt()
-		} else {
-			ceil(Layout.getDesiredWidth(content(), paint)).toInt()
-		}
-	}.also { desired = it }
-
-	// Layout.getDesiredWidth can under-measure letter-spaced text by a rounding error vs StaticLayout's line breaker (b/173574230).
-	private fun unbroken(): Int = unbroken ?: run {
-		val width = desired()
-		if (paint.letterSpacing == 0f) return@run width
-		val content = content()
-		val ownLines = content.count { it == '\n' } + 1
-		val broken = StaticLayout.Builder.obtain(content, 0, content.length, paint, width).build().lineCount > ownLines
-		if (broken) width + 1 else width
-	}.also { unbroken = it }
-
-	private fun layoutFor(width: Int): StaticLayout {
-		val lineWidth = if (wrap || ellipsis) width else max(width, unbroken())
-		layout?.takeIf { it.width == lineWidth }?.let { return it }
-		previousLayout?.takeIf { it.width == lineWidth }?.let { cached ->
-			previousLayout = layout
-			layout = cached
-			if (painted.isNotEmpty()) {
-				val shownEnd = shownEnd(cached)
-				for (run in painted) run.laidOut(cached, shownEnd)
-			}
-			return cached
-		}
-		val content = content()
-		return StaticLayout.Builder.obtain(content, 0, content.length, paint, lineWidth)
-			.setAlignment(alignment)
-			.setTextDirection(if (rtl) TextDirectionHeuristics.FIRSTSTRONG_RTL else TextDirectionHeuristics.FIRSTSTRONG_LTR)
-			.setMaxLines(maxLines)
-			.setEllipsize(if (ellipsis) TextUtils.TruncateAt.END else null)
-			.build()
-			.also { built ->
-				previousLayout = layout
-				layout = built
-				if (painted.isNotEmpty()) {
-					val shownEnd = shownEnd(built)
-					for (run in painted) run.laidOut(built, shownEnd)
-				}
-			}
+		return spanned
 	}
 
 	private fun imageSized() {
-		contentChanged()
+		renderer.contentChanged()
 		// A load that ends while content() builds the spans is measured with them.
 		if (building) return
 		host.measureAgain(node)

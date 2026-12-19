@@ -1,10 +1,10 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Rect
-import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
@@ -23,9 +23,9 @@ class BadgesTest {
 					"Mail" to listOf(12, -2, 16, 16),
 					"Chats" to listOf(12, -2, 0, 16),
 				)) {
-					val icon = neighbor(activity, name, -2)
+					val icon = neighborNode(activity, name, -2)
 					val badge = badge(activity, name)
-					val text = textView(activity, name)
+					val text = textNode(activity, name)
 					check(Size(icon).isDp(24, 24) && abs(text.left - icon.right - 32 * density) <= 1) {
 						"$name's text is ${text.left - icon.right} px after its icon, not the row's gap of 32 dp after a box as big as the icon"
 					}
@@ -39,9 +39,9 @@ class BadgesTest {
 			}
 			// The middle of the dot, and the pill of the badge with "8" past its box's right edge and above its top, clear of
 			// its text.
-			awaitShown(scenario, ERROR, 3, 3) { badge(it, "Inbox") }
-			awaitShown(scenario, ERROR, 13, 8) { badge(it, "Mail") }
-			awaitShown(scenario, ERROR, 8, 1) { badge(it, "Mail") }
+			awaitShownNode(scenario, ERROR, 3, 3) { badge(it, "Inbox") }
+			awaitShownNode(scenario, ERROR, 13, 8) { badge(it, "Mail") }
+			awaitShownNode(scenario, ERROR, 8, 1) { badge(it, "Mail") }
 		}
 	}
 
@@ -50,9 +50,9 @@ class BadgesTest {
 		show { scenario ->
 			// 4 dp into the badge and 8 dp down it, which is 6 dp down the button's box and 8 dp in from its right.
 			val touched = onActivity(scenario) { activity ->
-				val badge = element(activity, "3")
+				val badge = box(activity, "3")
 				val density = activity.resources.displayMetrics.density
-				val origin = IntArray(2).also { badge.getLocationOnScreen(it) }
+				val origin = IntArray(2).also { badge.locationOnScreen(it) }
 				val x = origin[0] + (4.5f * density).toInt()
 				val y = origin[1] + (8.5f * density).toInt()
 				Text("", Rect(x, y, x, y))
@@ -70,7 +70,7 @@ class BadgesTest {
 		}
 	}
 
-	private fun badge(activity: GpuiActivity, name: String): View = neighbor(activity, name, -1)
+	private fun badge(activity: GpuiActivity, name: String): GpuiView.FlatInspection = neighborNode(activity, name, -1)
 
 	private companion object {
 		const val ERROR = 0xffb3261e.toInt()

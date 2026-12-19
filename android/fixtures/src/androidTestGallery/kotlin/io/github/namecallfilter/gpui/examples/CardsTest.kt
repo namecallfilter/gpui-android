@@ -1,9 +1,9 @@
 package io.github.namecallfilter.gpui.examples
 
-import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -17,23 +17,23 @@ class CardsTest {
 	@Test
 	fun eachCardIsInItsContainerColorAndAnOutlinedOneHasAnOutline() {
 		inBaseline(::show) { scenario ->
-			awaitShown(scenario, SURFACE_CONTAINER_HIGHEST, INSIDE, INSIDE) { container(it, "Filled") }
-			awaitShown(scenario, SURFACE_CONTAINER_LOW, INSIDE, INSIDE) { container(it, "Elevated") }
-			awaitShown(scenario, SURFACE, INSIDE, INSIDE) { container(it, "Outlined") }
-			awaitShown(scenario, OUTLINE_VARIANT, 0, EDGE) { container(it, "Outlined") }
-			awaitShown(scenario, DISABLED_FILLED, INSIDE, INSIDE) { container(it, "Disabled filled") }
-			awaitShown(scenario, SURFACE, INSIDE, INSIDE) { container(it, "Disabled elevated") }
-			awaitShown(scenario, DISABLED_OUTLINE, 0, EDGE) { container(it, "Disabled outlined") }
+			awaitShownNode(scenario, SURFACE_CONTAINER_HIGHEST, INSIDE, INSIDE) { container(it, "Filled") }
+			awaitShownNode(scenario, SURFACE_CONTAINER_LOW, INSIDE, INSIDE) { container(it, "Elevated") }
+			awaitShownNode(scenario, SURFACE, INSIDE, INSIDE) { container(it, "Outlined") }
+			awaitShownNode(scenario, OUTLINE_VARIANT, 0, EDGE) { container(it, "Outlined") }
+			awaitShownNode(scenario, DISABLED_FILLED, INSIDE, INSIDE) { container(it, "Disabled filled") }
+			awaitShownNode(scenario, SURFACE, INSIDE, INSIDE) { container(it, "Disabled elevated") }
+			awaitShownNode(scenario, DISABLED_OUTLINE, 0, EDGE) { container(it, "Disabled outlined") }
 		}
 	}
 
 	@Test
 	fun anElevatedCardCastsAShadowUnderItsContainerEvenDisabledAndAFilledOneDoesNot() {
 		inBaseline(::show) { scenario ->
-			awaitShown(scenario, SURFACE, ACROSS, under(scenario, "Filled"), tolerance = 2) { container(it, "Filled") }
+			awaitShownNode(scenario, SURFACE, ACROSS, under(scenario, "Filled"), tolerance = 2) { container(it, "Filled") }
 			for (card in listOf("Elevated", "Disabled elevated")) {
 				val wanted = "a shadow on $card's surface"
-				awaitScreen(scenario, ACROSS, under(scenario, card), wanted, { container(it, card) }) { shown ->
+				awaitScreenNode(scenario, ACROSS, under(scenario, card), wanted, { container(it, card) }) { shown ->
 					(0 until 24 step 8).all { (shown shr it and 0xff) <= (SURFACE shr it and 0xff) - SHADED }
 				}
 			}
@@ -47,7 +47,7 @@ class CardsTest {
 				val density = activity.resources.displayMetrics.density
 				for (card in listOf("Filled", "Outlined")) {
 					val container = onScreen(container(activity, card))
-					val title = onScreen(textView(activity, card))
+					val title = onScreen(textNode(activity, card))
 					// The content, which starts with the title, has 16 dp of padding.
 					val offset = listOf(title.left - container.left, title.top - container.top).map { it - 16 * density }
 					assertTrue("$card's content is at its container's top left: its title is $title in $container", offset.all { abs(it) <= 1 })
@@ -59,8 +59,8 @@ class CardsTest {
 	@Test
 	fun aCardCutsWhatIsInItToItsCorners() {
 		inBaseline(::show) { scenario ->
-			awaitShown(scenario, PRIMARY_CONTAINER, INSIDE, INSIDE) { container(it, "Sized") }
-			awaitShown(scenario, SURFACE, 0, 0) { container(it, "Sized") }
+			awaitShownNode(scenario, PRIMARY_CONTAINER, INSIDE, INSIDE) { container(it, "Sized") }
+			awaitShownNode(scenario, SURFACE, 0, 0) { container(it, "Sized") }
 		}
 	}
 
@@ -96,7 +96,7 @@ class CardsTest {
 		show { scenario ->
 			val (filled, clickable, disabled) = onActivity(scenario) { activity ->
 				listOf("Filled", "Clickable filled", "Disabled filled").map {
-					container(activity, it).createAccessibilityNodeInfo()
+					(container(activity, it).view ?: element(activity, it)).createAccessibilityNodeInfo()
 				}
 			}
 			assertFalse("a card with no listener is not clicked", filled.isClickable)
@@ -116,8 +116,7 @@ class CardsTest {
 	private fun text(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == label } }.first { it.text == label }
 
-	private fun container(activity: GpuiActivity, card: String): View =
-		element(activity, card).let { if (card == "Sized") it.parent as View else it }
+	private fun container(activity: GpuiActivity, card: String): GpuiView.FlatInspection = box(activity, card)
 
 	private fun under(scenario: ActivityScenario<GpuiActivity>, card: String): Int = onActivity(scenario) { activity ->
 		ceil(container(activity, card).height / activity.resources.displayMetrics.density - 0.5f).toInt()

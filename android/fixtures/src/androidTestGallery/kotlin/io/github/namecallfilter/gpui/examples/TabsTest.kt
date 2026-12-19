@@ -12,6 +12,7 @@ import android.widget.HorizontalScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -119,8 +120,8 @@ class TabsTest {
 				val iconDistance = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, ICON_DISTANCE_FROM_BASELINE, metrics)
 				for (label in ICON_TABS) {
 					val tab = onScreen(tab(activity, label))
-					val icon = onScreen(neighbor(activity, label, -1))
-					val text = textView(activity, label)
+					val icon = onScreen(neighborNode(activity, label, -1))
+					val text = textNode(activity, label)
 					val baseline = onScreen(text).top + inkBottom(text)
 					val tolerance = BASELINE_TOLERANCE * metrics.density
 					val above = (tab.bottom - baseline).toFloat()
@@ -146,7 +147,9 @@ class TabsTest {
 
 	private fun content(activity: GpuiActivity, label: String): Rect {
 		val tab = tab(activity, label) as ViewGroup
-		return (0 until tab.childCount).map { onScreen(tab.getChildAt(it)) }.reduce { all, next -> all.apply { union(next) } }
+		val flat = gpuiView(activity).inspectNodes().filter { it.host === tab && (it.kind == GpuiView.FlatInspection.KIND_TEXT || it.kind == GpuiView.FlatInspection.KIND_SVG) }
+		val parts = (0 until tab.childCount).map { onScreen(tab.getChildAt(it)) } + flat.map(::onScreen)
+		return parts.reduce { all, next -> all.apply { union(next) } }
 	}
 
 	private fun screenLeft(view: View): Int = IntArray(2).also(view::getLocationOnScreen)[0]
@@ -199,7 +202,7 @@ class TabsTest {
 		texts(scenario) { texts -> texts.any { it.text == "Clicks: $clicks, the last on $label" } }
 	}
 
-	private fun inkBottom(text: View): Int {
+	private fun inkBottom(text: GpuiView.FlatInspection): Int {
 		val bitmap = Bitmap.createBitmap(text.width, text.height, Bitmap.Config.ARGB_8888)
 		text.draw(Canvas(bitmap))
 		val inked = (0 until bitmap.height).last { y -> (0 until bitmap.width).any { x -> Color.alpha(bitmap.getPixel(x, y)) >= 0x80 } }

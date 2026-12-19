@@ -17,6 +17,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -139,13 +140,13 @@ class LifecycleTest {
 	fun aKeyboardCanFocusTheListWhoseRowsTakeNoFocusAndScrollIt() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario, ::rowsShown) { it.size > NOTE }
-			val first = onActivity(scenario) { text(slots(it).first()) }
+			val first = onActivity(scenario) { text(it, slots(it).first()) }
 			scenario.onActivity { activity ->
 				assertTrue("the list takes focus", list(activity).requestFocus())
 				press(activity, KeyEvent.KEYCODE_PAGE_DOWN)
 			}
 			await({ "the list to scroll down from \"$first\"" }) {
-				onActivity(scenario) { rowsShown(it) && text(slots(it).first()) != first }
+				onActivity(scenario) { rowsShown(it) && text(it, slots(it).first()) != first }
 			}
 		}
 	}
@@ -177,8 +178,8 @@ class LifecycleTest {
 	}
 
 	private fun awaitStatus(scenario: ActivityScenario<GpuiActivity>, status: String, settled: (GpuiActivity) -> Boolean = { true }) {
-		await({ "the app to say \"$status\", where it says \"${onActivity(scenario) { text(it.findViewById(android.R.id.content)) }}\"" }) {
-			onActivity(scenario) { settled(it) && text(it.findViewById(android.R.id.content)) == status }
+		await({ "the app to say \"$status\", where it says \"${onActivity(scenario) { text(it, it.findViewById(android.R.id.content)) }}\"" }) {
+			onActivity(scenario) { settled(it) && text(it, it.findViewById(android.R.id.content)) == status }
 		}
 	}
 
@@ -193,7 +194,7 @@ class LifecycleTest {
 	private fun shown(activity: GpuiActivity): Shown {
 		val first = slots(activity).first()
 		val focused = activity.currentFocus as? EditText
-		return Shown(items(activity).scrollY, text(first), first.top, focused?.text?.toString())
+		return Shown(items(activity).scrollY, text(activity, first), first.top, focused?.text?.toString())
 	}
 
 	private fun counts(status: String): Pair<Int, Int> {
@@ -214,9 +215,17 @@ class LifecycleTest {
 		return (0 until view.childCount).firstNotNullOfOrNull { search(view.getChildAt(it), kind) }
 	}
 
-	private fun text(view: View): String? {
-		if (view is ViewGroup) return (0 until view.childCount).firstNotNullOfOrNull { text(view.getChildAt(it)) }
-		return view.createAccessibilityNodeInfo().text?.toString()
+	private fun text(activity: GpuiActivity, view: View): String? =
+		gpuiView(activity).inspectNodes(GpuiView.FlatInspection.KIND_TEXT)
+			.firstOrNull { isWithin(it.host, view) }?.text
+
+	private fun isWithin(view: View, ancestor: View): Boolean {
+		var cur: View? = view
+		while (cur != null) {
+			if (cur === ancestor) return true
+			cur = cur.parent as? View
+		}
+		return false
 	}
 
 	// Uses IActivityManager rather than `settings put always_finish_activities`, which only takes effect after reboot.

@@ -110,8 +110,8 @@ class GalleryTest {
 	}
 
 	private fun wrong(activity: GpuiActivity, roles: Map<String, Source>): List<String>? = roles.mapNotNull { (role, source) ->
-		if (elementOrNull(activity, role)?.isLaidOut != true) return null
-		val swatch = Drawn(neighbor(activity, role, -1)).at(12, 12)
+		if (textNodeOrNull(activity, role)?.isLaidOut != true) return null
+		val swatch = Drawn(neighborNode(activity, role, -1)).at(12, 12)
 		val right = when (source) {
 			is Baseline -> swatch == source.color
 			is Tone -> if (source.tone in NAMED) {

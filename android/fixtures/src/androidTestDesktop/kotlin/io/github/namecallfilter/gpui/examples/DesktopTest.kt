@@ -14,6 +14,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -211,7 +212,9 @@ class DesktopTest {
 		onActivity(scenario) { activity ->
 			val focused = activity.currentFocus
 			if (label == null) return@onActivity focused == null
-			val text = (focused as? ViewGroup)?.getChildAt(0)?.createAccessibilityNodeInfo()?.text?.toString()
+			val text = gpuiView(activity).inspectNodes(GpuiView.FlatInspection.KIND_TEXT)
+				.firstOrNull { it.host === focused }?.text
+				?: (focused as? ViewGroup)?.getChildAt(0)?.createAccessibilityNodeInfo()?.text?.toString()
 			text == label && color(activity, label) == FOCUSED
 		}
 	}

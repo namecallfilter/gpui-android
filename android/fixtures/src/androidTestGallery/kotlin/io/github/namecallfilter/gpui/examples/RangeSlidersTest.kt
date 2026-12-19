@@ -110,7 +110,7 @@ class RangeSlidersTest {
 		}
 
 	private fun track(scenario: ActivityScenario<GpuiActivity>, label: String): RectF = onActivity(scenario) { activity ->
-		val labelTop = onScreen(textView(activity, label)).top
+		val labelTop = onScreen(textNode(activity, label)).top
 		val canvas = canvases(activity).first { onScreen(it).top > labelTop }
 		RectF(onScreen(canvas)).apply { inset(2 * DP, 0f) }
 	}

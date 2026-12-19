@@ -76,8 +76,8 @@ class FabsTest {
 			for ((text, height) in EXTENDED) {
 				val (info, size, read) = onActivity(scenario) { activity ->
 					val container = extended(activity, text)
-					val label = textView(activity, text)
-					Triple(container.createAccessibilityNodeInfo(), Size(container), label.isImportantForAccessibility)
+					val label = textNode(activity, text)
+					Triple(container.createAccessibilityNodeInfo(), Size(container), label.accessibilityNodeInfo() != null)
 				}
 				assertEquals("android.widget.Button", info.className)
 				assertEquals("$text is read as its text", text, info.contentDescription?.toString())
@@ -141,7 +141,7 @@ class FabsTest {
 	private fun onScreen(scenario: ActivityScenario<GpuiActivity>, view: (GpuiActivity) -> View): Text =
 		onActivity(scenario) { activity -> Text("", Rect().also { view(activity).getGlobalVisibleRect(it) }) }
 
-	private fun extended(activity: GpuiActivity, text: String): View = element(activity, text).parent as View
+	private fun extended(activity: GpuiActivity, text: String): View = described(activity, text)
 
 	private fun collapsible(activity: GpuiActivity): View = described(activity, COLLAPSIBLE)
 

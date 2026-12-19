@@ -151,7 +151,7 @@ class SectionsTest {
 
 	private fun span(scenario: ActivityScenario<GpuiActivity>, text: String): Span {
 		await("the list to show $text at rest") {
-			onActivity(scenario) { shown(it) && atRest(it) && textViewOrNull(it, text) != null }
+			onActivity(scenario) { shown(it) && atRest(it) && textNodeOrNull(it, text) != null }
 		}
 		return onActivity(scenario) { span(it, text) }
 	}
@@ -164,7 +164,7 @@ class SectionsTest {
 		return Span(top, top + element.height)
 	}
 
-	private fun shown(activity: GpuiActivity): Boolean = given(activity) && slots(activity).all { it.childCount > 0 || it.top < 0 }
+	private fun shown(activity: GpuiActivity): Boolean = given(activity) && slots(activity).all { it.childCount > 0 || !it.willNotDraw() || it.top < 0 }
 
 	private fun assertEquals(message: String, expected: Int, actual: Int, tolerance: Int) =
 		assertTrue("$message: $actual, not $expected", abs(actual - expected) <= tolerance)

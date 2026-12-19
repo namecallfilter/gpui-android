@@ -70,7 +70,7 @@ class ScaffoldTest {
 		assertEquals("the bar's items are side by side", mail.top, layout.top)
 		assertTrue("the items share the bar's width", layout.left > now { it.window.decorView.width } / 2)
 		// The selected item is as tall as the bar.
-		val bar = now { bounds(generateSequence(textView(it, "Mail")) { view -> view.parent as? View }.first { view -> view.createAccessibilityNodeInfo().isSelected }) }
+		val bar = now { bounds(generateSequence<View>(textNode(it, "Mail").host) { view -> view.parent as? View }.first { view -> view.createAccessibilityNodeInfo().isSelected }) }
 		val button = now { bounds(described(it, "New message")) }
 		assertEquals("the button is 16 dp above the bar", (bar.top - now { dp(it, 16) }).toFloat(), button.bottom.toFloat(), 1f)
 

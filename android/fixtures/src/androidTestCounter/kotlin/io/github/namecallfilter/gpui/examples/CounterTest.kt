@@ -240,11 +240,11 @@ class CounterTest {
 				inspected(root.findViewWithTag("add-one")) to nodes.toList()
 			}
 			assertEquals("fixture_counter::Counter #add-one", addOne["gpuiName"])
-			// The screen, the count, the two buttons and the four texts have views. The buttons' names have their ids.
-			assertEquals(8, inspected.size)
-			assertEquals(8, inspected.map { it["gpuiNode"] }.toSet().size)
+			// The screen, the count container (test_tag), and the two buttons have views; the static texts are flat-drawn.
+			assertEquals(4, inspected.size)
+			assertEquals(4, inspected.map { it["gpuiNode"] }.toSet().size)
 			val names = inspected.map { it["gpuiName"] }.sortedBy(Any?::toString)
-			assertEquals(List(6) { "fixture_counter::Counter" } + listOf("fixture_counter::Counter #add-one", "fixture_counter::Counter #reset"), names)
+			assertEquals(List(2) { "fixture_counter::Counter" } + listOf("fixture_counter::Counter #add-one", "fixture_counter::Counter #reset"), names)
 		}
 	}
 

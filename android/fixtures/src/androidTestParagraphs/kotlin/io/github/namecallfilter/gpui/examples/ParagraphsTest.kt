@@ -216,7 +216,7 @@ class ParagraphsTest {
 	@Test
 	fun aBadgeOnALineThatAClampCutsIsNotShown() {
 		show { scenario, _ ->
-			assertFalse("the badge shows", onActivity(scenario) { textView(it, CUT_BADGE).isShown })
+			assertFalse("the badge shows", onActivity(scenario) { textNode(it, CUT_BADGE).isShown })
 		}
 	}
 

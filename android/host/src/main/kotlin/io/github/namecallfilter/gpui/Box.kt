@@ -98,7 +98,8 @@ internal class Box : Drawable() {
 
 	private val borderWidths = FloatArray(4)
 
-	private var hasRadius = false
+	var hasRadius = false
+		private set
 	private var uniformRadius = true
 	private var hasBorder = false
 
@@ -167,13 +168,17 @@ internal class Box : Drawable() {
 
 	override fun draw(canvas: Canvas) = drawFill(canvas, bounds.width().toFloat(), bounds.height().toFloat())
 
-	fun drawFill(canvas: Canvas, width: Float, height: Float) {
+	fun drawFill(canvas: Canvas, width: Float, height: Float, alpha: Float = 1f) {
 		if (gradient != null) {
 			updateGradient(width, height)
-			if (width > 0f && height > 0f) drawShape(canvas, width, height, gradientPaint)
+			if (width > 0f && height > 0f) {
+				gradientPaint.alpha = (255 * alpha).roundToInt()
+				drawShape(canvas, width, height, gradientPaint)
+			}
 		}
 		paint.color = color
 		if (paint.alpha == 0) return
+		if (alpha < 1f) paint.alpha = (paint.alpha * alpha).roundToInt()
 		drawShape(canvas, width, height, paint)
 	}
 
@@ -222,11 +227,19 @@ internal class Box : Drawable() {
 		if (clipShape != null) canvas.clipPath(clip)
 	}
 
-	fun drawBorder(canvas: Canvas, width: Float, height: Float) {
+	fun clipFlat(canvas: Canvas, width: Float, height: Float) {
+		if (!hasRadius && clipShape == null) return
+		shape(width, height)
+		if (hasRadius) canvas.clipPath(outline)
+		if (clipShape != null) canvas.clipPath(clip)
+	}
+
+	fun drawBorder(canvas: Canvas, width: Float, height: Float, alpha: Float = 1f) {
 		if (!needsBorder) return
 		shape(width, height)
 		shapeBorder(width, height)
 		borderPaint.color = borderColor
+		if (alpha < 1f) borderPaint.alpha = (borderPaint.alpha * alpha).roundToInt()
 		canvas.drawPath(if (gapLength > 0f) cutGap(width, height) else border, borderPaint)
 	}
 
@@ -446,12 +459,24 @@ private fun fadedBy(view: View): Float {
 	return alpha
 }
 
+internal fun ownerShadowAlpha(view: View): Float {
+	var alpha = if (view is NodeView) view.alpha else 1f
+	var parent = view.parent
+	while (parent is View && parent !is GpuiView) {
+		if (parent is NodeView) alpha *= parent.alpha
+		parent = parent.parent
+	}
+	return alpha
+}
+
 internal fun fadeShadows(view: View) {
 	(view.parent as? View)?.invalidate()
+	if (view is ChildrenView) view.flatLayer?.invalidate()
 	if (view is ViewGroup) drawCastShadowsAgain(view)
 }
 
 private fun drawCastShadowsAgain(group: ViewGroup) {
+	if (group is ChildrenView) group.flatLayer?.invalidate()
 	for (index in 0 until group.childCount) {
 		val child = group.getChildAt(index)
 		if ((child.background as? Box)?.raised == true) group.invalidate()

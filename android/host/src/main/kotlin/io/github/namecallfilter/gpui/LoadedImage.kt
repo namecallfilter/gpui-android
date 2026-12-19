@@ -18,7 +18,7 @@ import coil3.size.Scale
 import coil3.size.Size
 
 internal class LoadedImage(
-	private val view: View,
+	private var view: View,
 	private val animatedImages: AnimatedImages,
 	private val uri: String,
 	private val size: Size,
@@ -97,6 +97,12 @@ internal class LoadedImage(
 	internal fun clearPending() {
 		waitingForLoader = false
 		pendingStart = null
+	}
+
+	fun rebindView(next: View) {
+		if (view === next) return
+		view = next
+		drawable?.let { animatedImages.add(it, next) }
 	}
 
 	fun detach() {

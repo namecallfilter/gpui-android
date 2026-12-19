@@ -73,13 +73,13 @@ class NavigationDrawersTest {
 
 	@Test
 	fun theDismissibleDrawerPushesItsContentRightByItsSheetsWidth() = show { scenario ->
-		val before = now { onScreen(textView(it, "Dismissible content")).left }
+		val before = now { onScreen(textNode(it, "Dismissible content")).left }
 		tap(text(scenario, "Open the dismissible drawer"))
 		texts(scenario) { texts -> texts.any { it.text == "Close the dismissible drawer" } }
 		await("the content to have moved right by the sheet's width") {
 			now { activity ->
 				val sheet = sheet(activity, DISMISSIBLE) ?: return@now false
-				abs(onScreen(textView(activity, "Dismissible content")).left - before - sheet.width) <= 1
+				abs(onScreen(textNode(activity, "Dismissible content")).left - before - sheet.width) <= 1
 			}
 		}
 		now { activity ->
@@ -87,7 +87,7 @@ class NavigationDrawersTest {
 		}
 		tap(text(scenario, "Close the dismissible drawer"))
 		await("the dismissible drawer's sheet to be hidden") { now { sheet(it, DISMISSIBLE) == null } }
-		await("the content to be back") { now { onScreen(textView(it, "Dismissible content")).left } == before }
+		await("the content to be back") { now { onScreen(textNode(it, "Dismissible content")).left } == before }
 	}
 
 	@Test
@@ -165,13 +165,16 @@ class NavigationDrawersTest {
 	}
 
 	private fun sheet(activity: GpuiActivity, heading: String): View? {
-		val text = textViewOrNull(activity, heading) ?: return null
-		return generateSequence(text) { it.parent as? View }.firstOrNull { it.accessibilityPaneTitle != null }?.takeIf { it.isShown }
+		val text = textNodeOrNull(activity, heading) ?: return null
+		return generateSequence<View>(text.host) { it.parent as? View }.firstOrNull { it.accessibilityPaneTitle != null }?.takeIf { it.isShown }
 	}
 
 	private fun item(sheet: View, label: String): View {
-		val text = views(sheet).first { it.createAccessibilityNodeInfo().text?.toString() == label }
-		return generateSequence(text) { it.parent as? View }.first { it.createAccessibilityNodeInfo().isSelected || it.isClickable }
+		val host = generateSequence(sheet) { it.parent as? View }.filterIsInstance<io.github.namecallfilter.gpui.GpuiView>().first()
+		val text = host.inspectNodes(io.github.namecallfilter.gpui.GpuiView.FlatInspection.KIND_TEXT).first { node ->
+			node.text == label && generateSequence<View>(node.host) { it.parent as? View }.any { it === sheet }
+		}
+		return generateSequence<View>(text.host) { it.parent as? View }.first { it.createAccessibilityNodeInfo().isSelected || it.isClickable }
 	}
 
 	private fun dragSlowly(from: Text, dx: Int) {

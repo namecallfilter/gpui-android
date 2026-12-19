@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.util.Log
 import android.util.LruCache
 import android.view.View
@@ -14,36 +15,23 @@ import com.caverock.androidsvg.SVG
 import com.caverock.androidsvg.SVGParseException
 import kotlin.math.roundToInt
 
-internal class SvgNodeView(context: Context, override val node: Int, private val host: GpuiView) : View(context), DrawingView, OverflowView {
-	class InspectionCompanion : NodeInspection<SvgNodeView>()
-
-	override var placed = false
-	override var pointerEvents = Wire.PointerEvents.NONE
-	override var accessibility: NodeAccessibility? = null
-	override var touchTarget = 0f
-	override var occludes = false
-	override val overflow = Overflow(this)
-	override var mirrored = false
+internal class SvgRenderer(var onInvalidate: () -> Unit) {
+	var mirrored = false
 		set(value) {
+			if (field == value) return
 			field = value
-			invalidate()
+			onInvalidate()
 		}
 
 	private var document = ""
-
 	private var vector: VectorPath? = null
-
 	private var mask: Bitmap? = null
+	private var width = 0
+	private val maskRect = RectF()
 
 	private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
 		style = Paint.Style.FILL
 		color = argb(Wire.Defaults.TEXT_COLOR)
-	}
-
-	@Suppress("SENSELESS_COMPARISON")
-	override fun requestLayout() {
-		if (host != null && host.ignoringVisualRequestLayout) return
-		super.requestLayout()
 	}
 
 	fun document(value: String) {
@@ -56,63 +44,61 @@ internal class SvgNodeView(context: Context, override val node: Int, private val
 		val next = value?.let(::vectorOf)
 		if (next === vector) return
 		vector = next
-		invalidate()
+		onInvalidate()
 	}
 
 	val color: Int get() = paint.color
 
 	fun color(argb: Int) {
+		if (paint.color == argb) return
 		paint.color = argb
-		invalidate()
+		onInvalidate()
 	}
 
-	override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
-		super.onSizeChanged(width, height, oldWidth, oldHeight)
+	fun setSize(width: Int) {
+		if (this.width == width) return
+		this.width = width
 		if (document.isNotEmpty()) renderMask()
 	}
 
 	private fun renderMask() {
 		mask = if (document.isEmpty() || width == 0) null else maskOf(document, width)
-		invalidate()
+		onInvalidate()
 	}
 
-	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
-
-	override fun post(action: Runnable?): Boolean = AsyncTouch.post(this, action) || super.post(action)
-
-	override fun removeCallbacks(action: Runnable?): Boolean {
-		AsyncTouch.remove(this, action)
-		return super.removeCallbacks(action)
-	}
-
-	override fun onDetachedFromWindow() {
-		AsyncTouch.clear(this)
-		super.onDetachedFromWindow()
-	}
-
-	override fun onDraw(canvas: Canvas) {
+	fun draw(canvas: Canvas, width: Int, height: Int, overflowX: Int, overflowY: Int, box: Box?, alpha: Float = 1f) {
+		if (width != this.width) {
+			this.width = width
+			if (document.isNotEmpty()) mask = if (width == 0) null else maskOf(document, width)
+		}
 		val vector = vector
+		val mask = if (vector == null) mask else null
+		if (vector == null && mask == null) return
+		if (vector != null && width == 0) return
+
+		val saved = canvas.save()
+		if (overflowX != Wire.Overflow.VISIBLE || overflowY != Wire.Overflow.VISIBLE) {
+			clipOverflow(canvas, width.toFloat(), height.toFloat(), overflowX, overflowY, box, maskRect)
+		}
+		if (mirrored) {
+			canvas.translate(width.toFloat(), 0f)
+			canvas.scale(-1f, 1f)
+		}
+		val savedColor = paint.color
+		if (alpha < 1f) paint.alpha = (paint.alpha * alpha).roundToInt()
 		if (vector != null) {
-			if (width == 0) return
 			val scale = width.toFloat() / vector.width
 			val dy = (height - vector.height * scale) / 2f
-			drawCut(canvas, overflow) { cut ->
-				drawMirrored(cut) {
-					val saved = it.save()
-					it.translate(0f, dy)
-					it.scale(scale, scale)
-					it.clipRect(0f, 0f, vector.width, vector.height)
-					it.drawPath(vector.path, paint)
-					it.restoreToCount(saved)
-				}
-			}
-			return
+			canvas.translate(0f, dy)
+			canvas.scale(scale, scale)
+			canvas.clipRect(0f, 0f, vector.width, vector.height)
+			canvas.drawPath(vector.path, paint)
+		} else if (mask != null) {
+			// Paint color tints an ALPHA_8 mask bitmap.
+			canvas.drawBitmap(mask, 0f, ((height - mask.height) / 2).toFloat(), paint)
 		}
-		// Paint color tints an ALPHA_8 mask bitmap.
-		val mask = mask ?: return
-		drawCut(canvas, overflow) { cut ->
-			drawMirrored(cut) { it.drawBitmap(mask, 0f, ((height - mask.height) / 2).toFloat(), paint) }
-		}
+		paint.color = savedColor
+		canvas.restoreToCount(saved)
 	}
 
 	private class VectorPath(val path: Path, val width: Float, val height: Float)
@@ -188,6 +174,69 @@ internal class SvgNodeView(context: Context, override val node: Int, private val
 			}
 		}
 	}
+}
+
+internal class SvgNodeView(
+	context: Context,
+	override val node: Int,
+	private val host: GpuiView,
+	val renderer: SvgRenderer = SvgRenderer {},
+) : View(context),
+	DrawingView,
+	OverflowView {
+	class InspectionCompanion : NodeInspection<SvgNodeView>()
+
+	override var placed = false
+	override var pointerEvents = Wire.PointerEvents.NONE
+	override var accessibility: NodeAccessibility? = null
+	override var touchTarget = 0f
+	override var occludes = false
+	override val overflow = Overflow(this)
+	override var mirrored: Boolean
+		get() = renderer.mirrored
+		set(value) {
+			renderer.mirrored = value
+		}
+
+	init {
+		renderer.onInvalidate = ::invalidate
+	}
+
+	@Suppress("SENSELESS_COMPARISON")
+	override fun requestLayout() {
+		if (host != null && host.ignoringVisualRequestLayout) return
+		super.requestLayout()
+	}
+
+	fun document(value: String) = renderer.document(value)
+
+	fun vectorPath(value: Wire.SvgPath?) = renderer.vectorPath(value)
+
+	val color: Int get() = renderer.color
+
+	fun color(argb: Int) = renderer.color(argb)
+
+	override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
+		super.onSizeChanged(width, height, oldWidth, oldHeight)
+		renderer.setSize(width)
+	}
+
+	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
+
+	override fun post(action: Runnable?): Boolean = AsyncTouch.post(this, action) || super.post(action)
+
+	override fun removeCallbacks(action: Runnable?): Boolean {
+		AsyncTouch.remove(this, action)
+		return super.removeCallbacks(action)
+	}
+
+	override fun onDetachedFromWindow() {
+		AsyncTouch.clear(this)
+		super.onDetachedFromWindow()
+	}
+
+	override fun onDraw(canvas: Canvas) =
+		renderer.draw(canvas, width, height, overflow.x, overflow.y, background as? Box)
 }
 
 internal const val MAX_SVG_MASK_DIMENSION = 0xFFFF

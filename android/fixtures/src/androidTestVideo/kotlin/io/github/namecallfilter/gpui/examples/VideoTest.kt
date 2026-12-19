@@ -396,9 +396,8 @@ class VideoTest {
 
 	// Hidden Media3 player control texts are never laid out, so Screen.texts() would time out.
 	private fun shown(scenario: ActivityScenario<GpuiActivity>, vararg labels: String): String = awaitValue(scenario) { activity ->
-		val content = activity.findViewById<View>(android.R.id.content)
 		labels.firstOrNull { label ->
-			activity.hasWindowFocus() && findIn(content) { it.isLaidOut && it.createAccessibilityNodeInfo().text?.toString() == label } != null
+			activity.hasWindowFocus() && textNodeOrNull(activity, label)?.isLaidOut == true
 		}
 	}
 

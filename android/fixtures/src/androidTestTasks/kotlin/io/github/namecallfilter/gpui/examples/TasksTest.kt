@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -57,7 +58,7 @@ class TasksTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val tasks = started(scenario)
 			val top = tasks.first()
-			val text = onActivity(scenario) { textView(it, top) }
+			val text = onActivity(scenario) { textNode(it, top).nodeId }
 			val place = onActivity(scenario) { slotOf(it, tasks[MOVED_BY]).top }
 			withAnimators(scenario, SLOWER) {
 				onActivity(scenario) { click(it, "Move") }
@@ -66,7 +67,7 @@ class TasksTest {
 				await("$top to come to its place") { now { slotOf(it, top).let { slot -> slot.translationY == 0f && slot.top == place } } }
 			}
 			await("the tasks to settle") { onActivity(scenario) { settled(it) } }
-			assertSame("$top keeps its views", text, onActivity(scenario) { textView(it, top) })
+			assertEquals("$top keeps its views", text, onActivity(scenario) { textNode(it, top).nodeId })
 			val moved = tasks.drop(1).take(MOVED_BY) + top + tasks.drop(MOVED_BY + 1)
 			assertEquals("the tasks it passes move up a place", moved, onActivity(scenario) { order(it) }.take(tasks.size))
 		}
@@ -94,7 +95,7 @@ class TasksTest {
 				(listOf(tasks[1], "Task $added", "Task ${added + 1}") + tasks.drop(2)).take(tasks.size),
 				order.take(tasks.size),
 			)
-			assertNull("${tasks[0]} has gone", onActivity(scenario) { textViewOrNull(it, tasks[0]) })
+			assertNull("${tasks[0]} has gone", onActivity(scenario) { textNodeOrNull(it, tasks[0]) })
 		}
 	}
 
@@ -103,7 +104,7 @@ class TasksTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val tasks = started(scenario)
 			val top = tasks.first()
-			val text = onActivity(scenario) { textView(it, top) }
+			val text = onActivity(scenario) { textNode(it, top).nodeId }
 			val bounds = texts(scenario) { texts -> texts.any { it.text == tasks[4] } }
 			val from = bounds.first { it.text == top }.bounds
 			// A dragged row passes another once its far edge does, so the finger stops past the fourth task's middle.
@@ -113,7 +114,7 @@ class TasksTest {
 
 			assertTrue("$top follows the finger: it is at $held", held.contains(from.centerX(), toY.toInt()))
 			await("the tasks to settle") { onActivity(scenario) { settled(it) && order(it).take(4) == tasks.drop(1).take(3) + top } }
-			assertSame("$top keeps its views", text, onActivity(scenario) { textView(it, top) })
+			assertEquals("$top keeps its views", text, onActivity(scenario) { textNode(it, top).nodeId })
 
 			// The app moved its own tasks as the list moved them, so "Move" moves the task now at the top.
 			onActivity(scenario) { click(it, "Move") }
@@ -243,21 +244,24 @@ class TasksTest {
 
 	private fun slotOf(activity: GpuiActivity, task: String): ViewGroup {
 		val list = list(activity)
-		var view = textView(activity, task)
+		var view: View = textNode(activity, task).host
 		while (view.parent !== list) view = view.parent as View
 		return view as ViewGroup
 	}
 
 	// The handle comes last in a task, after its text.
-	private fun handleOf(activity: GpuiActivity, task: String): View =
-		(slotOf(activity, task).getChildAt(0) as ViewGroup).let { it.getChildAt(it.childCount - 1) }
+	private fun handleOf(activity: GpuiActivity, task: String): View {
+		val slot = slotOf(activity, task)
+		val last = slot.getChildAt(slot.childCount - 1)
+		return if (last is ViewGroup && last.childCount > 0) last.getChildAt(last.childCount - 1) else last
+	}
 
-	private fun order(activity: GpuiActivity): List<String> = slots(activity).sortedBy(View::getTop).mapNotNull(::taskIn)
-
-	private fun taskIn(view: View): String? =
-		if (view is ViewGroup) {
-			(0 until view.childCount).firstNotNullOfOrNull { taskIn(view.getChildAt(it)) }
-		} else {
-			view.createAccessibilityNodeInfo().text?.toString()
+	private fun order(activity: GpuiActivity): List<String> {
+		val texts = gpuiView(activity).inspectNodes(GpuiView.FlatInspection.KIND_TEXT)
+		return slots(activity).sortedBy(View::getTop).mapNotNull { slot ->
+			texts.firstOrNull { node ->
+				generateSequence<View>(node.host) { it.parent as? View }.any { it === slot }
+			}?.text
 		}
+	}
 }

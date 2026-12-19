@@ -23,6 +23,7 @@ import coil3.intercept.Interceptor
 import coil3.request.ImageResult
 import coil3.request.allowHardware
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -147,7 +148,7 @@ class TextTest {
 				val label = views[index]
 				SpacedLabel(
 					lineHeight(label, 11f, 16f / 11f) to label.height,
-					leastOneLineWidth(label, label.createAccessibilityNodeInfo().text.toString()) to label.width,
+					leastOneLineWidth(label, label.text!!) to label.width,
 					Ink(label).sides().second,
 				)
 			}
@@ -259,7 +260,7 @@ class TextTest {
 					centered.sides(),
 					centered.ruled(),
 					Ink(views[MARKED_WHEN_RESTYLED]).pixel(0, 0),
-					views[SPACED_WHEN_RESTYLED].let { text -> advance(text, text.createAccessibilityNodeInfo().text.toString(), 0.125f) to text.width },
+					views[SPACED_WHEN_RESTYLED].let { text -> advance(text, text.text!!, 0.125f) to text.width },
 				)
 			}
 			for (width in restyled.boldWhenRestyled) assertEquals(restyled.bold, width)
@@ -399,7 +400,7 @@ class TextTest {
 
 	@Test
 	fun theTextOfAnImageIsReadInItsPlace() {
-		val spoken = read(::laidOut) { views -> listOf(IMAGE_IN_LINE, RUN_OVER_IMAGE).map { views[it].createAccessibilityNodeInfo().text.toString() } }
+		val spoken = read(::laidOut) { views -> listOf(IMAGE_IN_LINE, RUN_OVER_IMAGE).map { views[it].accessibilityNodeInfo()!!.text.toString() } }
 		assertEquals(listOf("Hi :red: there", "ab:blue:cd"), spoken)
 	}
 
@@ -408,7 +409,7 @@ class TextTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val changed = listOf(BOLD_WITH_OTHER_WORDS_WHEN_RESTYLED, EMPTY_WHEN_RESTYLED, SWAPPED)
 			val restyle = texts(scenario, ::laidOut) { true }[RESTYLE]
-			fun described() = onActivity(scenario) { activity -> changed.map { views(activity)[it].contentDescription?.toString() } }
+			fun described() = onActivity(scenario) { activity -> changed.map { views(activity)[it].label } }
 			val before = listOf("SPHINX OF BLACK QUARTZ", "Emptied", "Swap :red:")
 			assertEquals(before, described())
 
@@ -424,9 +425,9 @@ class TextTest {
 			)
 			scenario.onActivity { activity ->
 				for (view in views(activity)) {
-					val info = view.createAccessibilityNodeInfo()
+					val info = view.accessibilityNodeInfo()!!
 					val text = info.text.toString()
-					assertEquals(text, view.contentDescription?.toString())
+					assertEquals(text, view.label)
 					assertNull("the node of $text has a description too", info.contentDescription)
 					assertEquals("the node of $text is moved through", 0, info.movementGranularities)
 					assertEquals("the actions of $text", emptySet<Int>(), info.actionList.map { it.id }.toSet() intersect offered)
@@ -471,12 +472,12 @@ class TextTest {
 					Gate.open()
 					val (x, y) = onActivity(scenario) { activity ->
 						val view = views(activity)[IMAGE_IN_LINE]
-						val density = view.resources.displayMetrics.density
+						val density = view.density
 						(advance(view, "Hi ") / density).roundToInt() + 8 to (view.height / density / 2).roundToInt()
 					}
-					awaitShown(scenario, Color.RED, x, y) { views(it)[IMAGE_IN_LINE] }
+					awaitShownNode(scenario, Color.RED, x, y) { views(it)[IMAGE_IN_LINE] }
 				} finally {
-					scenario.onActivity { activity -> scrollView(views(activity)[IMAGE_IN_LINE]).scrollTo(0, 0) }
+					scenario.onActivity { activity -> scrollView(views(activity)[IMAGE_IN_LINE].view!!).scrollTo(0, 0) }
 				}
 			}
 		} finally {
@@ -490,7 +491,7 @@ class TextTest {
 		try {
 			ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 				val restyle = texts(scenario, ::laidOut) { true }[RESTYLE]
-				val (text, parent) = onActivity(scenario) { activity -> views(activity)[SWAPPED].let { it to it.parent as ViewGroup } }
+				val (text, parent) = onActivity(scenario) { activity -> views(activity)[SWAPPED].view!!.let { it to it.parent as ViewGroup } }
 				val index = onActivity(scenario) { parent.indexOfChild(text).also(parent::removeViewAt) }
 				Gate.started.clear()
 
@@ -505,7 +506,7 @@ class TextTest {
 
 				tap(restyle)
 
-				texts(scenario, { views(it)[SWAPPED].createAccessibilityNodeInfo().text.toString() == "Swap :red:" && laidOut(it) }) { true }
+				texts(scenario, { views(it)[SWAPPED].text == "Swap :red:" && laidOut(it) }) { true }
 			}
 		} finally {
 			Gate.open()
@@ -540,7 +541,7 @@ class TextTest {
 	fun anSvgImageWithNoWidthOfItsOwnIsAsWideAsItsRatioMakesItOnceLoadedAndItsTextIsLaidOutAgain() {
 		val settled = { activity: GpuiActivity ->
 			val view = views(activity).getOrNull(NATURAL_WIDTH)
-			laidOut(activity) && view != null && !view.isLayoutRequested && Ink(view).box(Color.MAGENTA) != null
+			laidOut(activity) && view != null && view.view?.isLayoutRequested != true && Ink(view).box(Color.MAGENTA) != null
 		}
 		val (image, pens) = read(settled) { views ->
 			val view = views[NATURAL_WIDTH]
@@ -717,8 +718,8 @@ class TextTest {
 	fun aTextThatDoesNotWrapInTheMiddleOfAColumnTooNarrowForItIsAsWideAsItsWordsAndOverhangsBothSides() {
 		val (sides, widths) = read { views ->
 			val view = views[OVERHANGING]
-			val column = view.parent as View
-			val words = advance(view, "${view.createAccessibilityNodeInfo().text}")
+			val column = view.host
+			val words = advance(view, "${view.text}")
 			(view.left to column.width - view.right) to (words to view.width)
 		}
 		assertTrue("the text overhangs its column: $sides", sides.first < 0)
@@ -736,7 +737,7 @@ class TextTest {
 
 				tap(restyle)
 
-				texts(scenario, { Gate.cancelled.isNotEmpty() && views(it)[SWAPPED].createAccessibilityNodeInfo().text.toString() == "Swapped :green:" }) { true }
+				texts(scenario, { Gate.cancelled.isNotEmpty() && views(it)[SWAPPED].text == "Swapped :green:" }) { true }
 				assertEquals("the load of the image the text had is cancelled", listOf<Any>(RED), Gate.cancelled)
 				Gate.open()
 				texts(scenario, { imagesDrawn(it) && Ink(views(it)[SWAPPED]).box(Color.GREEN) != null }) { true }
@@ -761,7 +762,7 @@ class TextTest {
 				Gate.cancelled.clear()
 
 				scenario.onActivity { activity ->
-					val text = views(activity)[IMAGE_IN_LINE]
+					val text = views(activity)[IMAGE_IN_LINE].view!!
 					val parent = text.parent as ViewGroup
 					val index = parent.indexOfChild(text)
 					parent.removeViewAt(index)
@@ -825,9 +826,9 @@ class TextTest {
 		val right: Int,
 	)
 
-	private fun leastOneLineWidth(view: View, text: String): Int {
+	private fun leastOneLineWidth(view: GpuiView.FlatInspection, text: String): Int {
 		val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
-		paint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 11f, view.resources.displayMetrics)
+		paint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 11f, view.host.resources.displayMetrics)
 		paint.typeface = Typeface.create(Typeface.DEFAULT, 500, false)
 		paint.letterSpacing = 0.5f / 11f
 		return generateSequence(1) { it + 1 }.first { StaticLayout.Builder.obtain(text, 0, text.length, paint, it).build().lineCount == 1 }
@@ -856,7 +857,7 @@ class TextTest {
 		assertTrue("$message: $actual pixels, not $expected", abs(expected - actual.toFloat()) <= 2)
 	}
 
-	private fun <T> read(settled: (GpuiActivity) -> Boolean = ::laidOut, read: (List<View>) -> T): T =
+	private fun <T> read(settled: (GpuiActivity) -> Boolean = ::laidOut, read: (List<GpuiView.FlatInspection>) -> T): T =
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario, settled) { true }
 			onActivity(scenario) { read(views(it)) }
@@ -870,17 +871,17 @@ class TextTest {
 	private fun imagesDrawn(activity: GpuiActivity): Boolean =
 		laidOut(activity) && IMAGES.all { (index, color) -> Ink(views(activity)[index]).box(color) != null }
 
-	private fun advance(view: View, text: String, letterSpacing: Float = 0f): Float {
+	private fun advance(view: GpuiView.FlatInspection, text: String, letterSpacing: Float = 0f): Float {
 		val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
-		paint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f, view.resources.displayMetrics)
+		paint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f, view.host.resources.displayMetrics)
 		paint.letterSpacing = letterSpacing
 		return paint.measureText(text)
 	}
 
-	private fun inkAround(view: View, room: Int): Ink {
+	private fun inkAround(view: GpuiView.FlatInspection, room: Int): Ink {
 		val edge = dp(room)
 		val bitmap = Bitmap.createBitmap(view.width + 2 * edge, view.height + 2 * edge, Bitmap.Config.ARGB_8888)
-		(view.parent as View).draw(Canvas(bitmap).apply { translate(edge - view.left.toFloat(), edge - view.top.toFloat()) })
+		view.host.draw(Canvas(bitmap).apply { translate(edge - view.left.toFloat(), edge - view.top.toFloat()) })
 		return Ink(bitmap)
 	}
 
@@ -892,7 +893,7 @@ class TextTest {
 		val listener = ViewTreeObserver.OnDrawListener { drawn.countDown() }
 		scenario.onActivity { activity ->
 			activity.window.decorView.viewTreeObserver.addOnDrawListener(listener)
-			val text = views(activity)[index]
+			val text = views(activity)[index].view!!
 			@Suppress("DEPRECATION") // Its replacement, getInsets, came in API 30.
 			val bar = text.rootWindowInsets.systemWindowInsetBottom
 			text.requestRectangleOnScreen(Rect(0, 0, text.width, text.height + bar), true)
@@ -905,25 +906,14 @@ class TextTest {
 
 	private fun scrollView(view: View): NestedScrollView = generateSequence(view.parent) { it.parent }.filterIsInstance<NestedScrollView>().first()
 
-	private fun views(activity: GpuiActivity): List<View> {
-		val texts = ArrayList<View>()
-		collect(activity.findViewById(android.R.id.content), texts)
-		return texts
-	}
+	private fun views(activity: GpuiActivity): List<GpuiView.FlatInspection> =
+		gpuiView(activity).inspectNodes(GpuiView.FlatInspection.KIND_TEXT)
 
-	private fun collect(view: View, texts: MutableList<View>) {
-		if (view is ViewGroup) {
-			for (index in 0 until view.childCount) collect(view.getChildAt(index), texts)
-		} else {
-			texts.add(view)
-		}
-	}
-
-	private fun lineHeight(text: View, size: Float, multiple: Float): Int =
-		(multiple * TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, text.resources.displayMetrics)).roundToInt()
+	private fun lineHeight(text: GpuiView.FlatInspection, size: Float, multiple: Float): Int =
+		(multiple * TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, text.host.resources.displayMetrics)).roundToInt()
 
 	private class Ink(bitmap: Bitmap) {
-		constructor(view: View) : this(Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) })
+		constructor(view: GpuiView.FlatInspection) : this(Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) })
 
 		val width = bitmap.width
 		val height = bitmap.height

@@ -79,8 +79,8 @@ class PaletteTest {
 	}
 
 	private fun shown(activity: GpuiActivity): List<Int>? = palettes().flatMap { palette ->
-		if (textViewOrNull(activity, palette)?.isLaidOut != true) return null
-		SHADES.indices.map { Drawn(neighbor(activity, palette, it - SHADES.size)).at(8, 8) }
+		if (textNodeOrNull(activity, palette)?.isLaidOut != true) return null
+		SHADES.indices.map { Drawn(neighborNode(activity, palette, it - SHADES.size)).at(8, 8) }
 	}
 
 	private fun palettes(): List<String> =

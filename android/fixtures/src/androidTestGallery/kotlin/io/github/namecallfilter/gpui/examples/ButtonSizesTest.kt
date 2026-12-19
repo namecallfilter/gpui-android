@@ -2,10 +2,10 @@ package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Rect
 import android.view.View
-import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,9 +19,9 @@ class ButtonSizesTest {
 			onActivity(scenario) { activity ->
 				val density = activity.resources.displayMetrics.density
 				for (size in SIZES) {
-					val label = textView(activity, size.name)
-					val container = element(activity, size.name) as ViewGroup
-					val icon = container.getChildAt(0)
+					val label = textNode(activity, size.name)
+					val container = element(activity, size.name)
+					val icon = neighborNode(activity, size.name, -1)
 					assertDp("${size.name}'s container's height", size.height, container.height, density)
 					assertDp("${size.name}'s space before its icon", size.side, icon.left, density)
 					assertDp("${size.name}'s icon's width", size.icon, icon.width, density)
@@ -38,11 +38,12 @@ class ButtonSizesTest {
 		show { scenario ->
 			onActivity(scenario) { activity ->
 				val density = activity.resources.displayMetrics.density
+				val svgs = gpuiView(activity).inspectNodes(GpuiView.FlatInspection.KIND_SVG)
 				for (size in SIZES) {
 					for ((option, width) in OPTIONS.zip(size.iconButtonWidths)) {
 						val name = "${size.name} $option"
-						val container = described(activity, name) as ViewGroup
-						val icon = container.getChildAt(0)
+						val container = described(activity, name)
+						val icon = svgs.single { it.host === container }
 						assertDp("$name's width", width, container.width, density)
 						assertDp("$name's height", size.height, container.height, density)
 						assertDp("$name's icon", size.icon, icon.width, density)

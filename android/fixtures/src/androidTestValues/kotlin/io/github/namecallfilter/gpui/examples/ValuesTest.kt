@@ -21,6 +21,7 @@ import androidx.test.runner.lifecycle.ActivityLifecycleCallback
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -126,7 +127,7 @@ class ValuesTest {
 			val slides = slides(scenario)
 			now { click(it, "Slide in") }
 			until("the app hears that the slide completed") {
-				line(it.findViewById(android.R.id.content), "Slides: ") == "Slides: ${slides + 1}, completed at 1.00"
+				line(it, "Slides: ") == "Slides: ${slides + 1}, completed at 1.00"
 			}
 			await("the panel is in") { panel, scrim -> panel.translationX == 0f && scrim.alpha == 0.5f }
 		}
@@ -682,12 +683,11 @@ class ValuesTest {
 	private fun slides(scenario: ActivityScenario<GpuiActivity>): Int =
 		slidesLine(scenario).removePrefix("Slides: ").substringBefore(',').toInt()
 
-	private fun turned(activity: GpuiActivity): String = checkNotNull(line(activity.findViewById(android.R.id.content), "Turned: "))
+	private fun turned(activity: GpuiActivity): String = checkNotNull(line(activity, "Turned: "))
 
-	private fun line(view: View, start: String): String? = when (view) {
-		is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { line(view.getChildAt(it), start) }
-		else -> view.createAccessibilityNodeInfo().text?.toString()?.takeIf { it.startsWith(start) }
-	}
+	private fun line(activity: GpuiActivity, start: String): String? =
+		gpuiView(activity).inspectNodes(GpuiView.FlatInspection.KIND_TEXT)
+			.firstOrNull { it.text?.startsWith(start) == true }?.text
 
 	private fun messages(scenario: ActivityScenario<GpuiActivity>): Int {
 		SystemClock.sleep(500)
@@ -719,8 +719,8 @@ class ValuesTest {
 	}
 
 	private fun barAcross(activity: GpuiActivity): Float {
-		val bar = element(activity, "Bar")
-		return bar.width.toFloat() / (bar.parent as View).width
+		val bar = box(activity, "Bar")
+		return bar.width.toFloat() / parentBox(activity, bar).width
 	}
 
 	private fun apart(activity: GpuiActivity): Float {
@@ -731,8 +731,8 @@ class ValuesTest {
 	}
 
 	private fun tints(activity: GpuiActivity): List<Int?> =
-		listOf(Drawn(textView(activity, "Tinted")).opaque()) +
-			listOf("Bluing", "Reddening").map { Drawn(neighbor(activity, it, 1)).at(TINT / 2, TINT / 2) }
+		listOf(Drawn(textNode(activity, "Tinted")).opaque()) +
+			listOf("Bluing", "Reddening").map { Drawn(neighborNode(activity, it, 1)).at(TINT / 2, TINT / 2) }
 
 	private class Turn {
 		var went = Float.NaN

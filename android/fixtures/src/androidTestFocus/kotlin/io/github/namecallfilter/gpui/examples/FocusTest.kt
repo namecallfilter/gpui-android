@@ -11,6 +11,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -244,7 +245,7 @@ class FocusTest {
 
 	private fun focusedLabel(activity: GpuiActivity): String? {
 		val focused = activity.currentFocus as? ViewGroup ?: return null
-		return focused.getChildAt(0)?.createAccessibilityNodeInfo()?.text?.toString()
+		return gpuiView(activity).inspectNodes(GpuiView.FlatInspection.KIND_TEXT).firstOrNull { it.host === focused }?.text
 	}
 
 	private fun shows(scenario: ActivityScenario<GpuiActivity>, label: String, drawn: Int, lit: Boolean, highlighted: Boolean = false) {
@@ -270,9 +271,11 @@ class FocusTest {
 	}
 
 	private fun lit(activity: GpuiActivity, label: String): Boolean {
-		val ring = (element(activity, label) as ViewGroup).getChildAt(1) as ViewGroup
-		val dot: View = ring.getChildAt(0)
-		return Drawn(dot).at(4, 4) == LIT
+		val button = element(activity, label)
+		val ring = neighborNode(activity, label, 1)
+		val bitmap = Bitmap.createBitmap(button.width, button.height, Bitmap.Config.ARGB_8888)
+		button.draw(Canvas(bitmap))
+		return bitmap.getPixel(ring.left + ring.width / 2, ring.top + ring.height / 2) == LIT
 	}
 
 	private fun timesLost(texts: List<Text>): Int =

@@ -5,6 +5,7 @@ import android.graphics.Rect
 import android.graphics.drawable.Animatable
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewParent
 import android.widget.ImageView
 import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
@@ -19,6 +20,7 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -233,7 +235,7 @@ class ImagesTest {
 
 			texts(scenario, { laidOut(it) && Size(images(it)[CLICKED]).isDp(0, 0) }) { true }
 			val shown = onActivity(scenario) { activity ->
-				val square = images(activity)[CLICKED_IN_A_SQUARE]
+				val square = images(activity)[CLICKED_IN_A_SQUARE].view!!
 				val parent = square.parent as ViewGroup
 				val index = parent.indexOfChild(square)
 				parent.removeView(square)
@@ -277,7 +279,7 @@ class ImagesTest {
 	@Test
 	fun theRowsOfAListAreAsHighAsTheImagesInThem() {
 		val (first, second, between) = read { images ->
-			val tops = listOf(FIRST_ROW, SECOND_ROW).map { index -> Rect().also { images[index].getGlobalVisibleRect(it) }.top }
+			val tops = listOf(FIRST_ROW, SECOND_ROW).map { index -> Rect().also { images[index].globalVisibleRect(it) }.top }
 			Triple(Size(images[FIRST_ROW]), Size(images[SECOND_ROW]), tops[1] - tops[0])
 		}
 		assertDp(40, 20, first)
@@ -287,7 +289,7 @@ class ImagesTest {
 
 	@Test
 	fun animatedImagesPlayOverAndOverInAnImageAndInAText() = whileAnimated { scenario ->
-		val views = listOf<(GpuiActivity) -> View>({ images(it)[GIF] }, { images(it)[WEBP] }, { images(it)[FRAMES] }, ::pressed)
+		val views = listOf<(GpuiActivity) -> View>({ images(it)[GIF].view!! }, { images(it)[WEBP].view!! }, { images(it)[FRAMES].view!! }, ::pressed)
 		for (view in views) {
 			for (color in listOf(Color.RED, Color.BLUE, Color.RED, Color.BLUE)) awaitShown(scenario, color, 20, 10, view = view)
 		}
@@ -310,7 +312,7 @@ class ImagesTest {
 		whileStopped { awaitPlaying(0, "in an activity that is stopped") }
 		awaitPlaying(ANIMATED, "in an activity that is started again")
 
-		val gif = onActivity(scenario) { images(it)[GIF] }
+		val gif = onActivity(scenario) { images(it)[GIF].view!! }
 		val parent = onActivity(scenario) { (gif.parent as ViewGroup).also { parent -> parent.removeView(gif) } }
 		awaitPlaying(ANIMATED - 1, "once one is out of the window")
 		scenario.onActivity { parent.addView(gif) }
@@ -358,7 +360,7 @@ class ImagesTest {
 	private fun presses(texts: List<Text>): Int = texts.single().text.removePrefix(":blink: Pressed ").toInt()
 
 	private fun pressed(activity: GpuiActivity): View {
-		val parent = images(activity)[GIF].parent as ViewGroup
+		val parent = images(activity)[GIF].host
 		return (0 until parent.childCount).map(parent::getChildAt).single { !isImage(it) }
 	}
 
@@ -401,39 +403,28 @@ class ImagesTest {
 
 	private fun awaitReplaced(scenario: ActivityScenario<GpuiActivity>, width: Int, color: Int) {
 		texts(scenario, { laidOut(it) && Size(images(it)[REPLACED]).isDp(width, 20) }) { true }
-		awaitShown(scenario, color, 5, 10) { images(it)[REPLACED] }
+		awaitShownNode(scenario, color, 5, 10) { images(it)[REPLACED] }
 	}
 
 	private fun scroll(activity: GpuiActivity): NestedScrollView =
-		generateSequence(images(activity)[GIF].parent) { it.parent }.filterIsInstance<NestedScrollView>().first()
+		generateSequence<ViewParent>(images(activity)[GIF].host) { it.parent }.filterIsInstance<NestedScrollView>().first()
 
-	private fun <T> read(read: (List<View>) -> T): T =
+	private fun <T> read(read: (List<GpuiView.FlatInspection>) -> T): T =
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario, ::loaded) { true }
 			onActivity(scenario) { read(images(it)) }
 		}
 
 	private fun image(scenario: ActivityScenario<GpuiActivity>, index: Int): Text =
-		onActivity(scenario) { activity -> Text("", Rect().also { images(activity)[index].getGlobalVisibleRect(it) }) }
+		onActivity(scenario) { activity -> Text("", Rect().also { images(activity)[index].globalVisibleRect(it) }) }
 
 	private fun loaded(activity: GpuiActivity): Boolean = laidOut(activity) && Loads.underWay.get() == 0
 
 	private fun laidOut(activity: GpuiActivity): Boolean =
 		images(activity).size == IMAGES && !activity.findViewById<View>(android.R.id.content).isLayoutRequested
 
-	private fun images(activity: GpuiActivity): List<View> {
-		val images = ArrayList<View>()
-		collect(activity.findViewById(android.R.id.content), images)
-		return images
-	}
-
-	private fun collect(view: View, images: MutableList<View>) {
-		if (isImage(view)) {
-			images.add(view)
-		} else if (view is ViewGroup) {
-			for (index in 0 until view.childCount) collect(view.getChildAt(index), images)
-		}
-	}
+	private fun images(activity: GpuiActivity): List<GpuiView.FlatInspection> =
+		gpuiView(activity).inspectNodes(GpuiView.FlatInspection.KIND_IMAGE)
 
 	private fun isImage(view: View) = view.accessibilityClassName == ImageView::class.java.name
 

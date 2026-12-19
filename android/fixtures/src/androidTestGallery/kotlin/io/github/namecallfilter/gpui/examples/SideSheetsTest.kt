@@ -76,13 +76,13 @@ class SideSheetsTest {
 
 	@Test
 	fun theStandardSheetNarrowsTheContentBesideItByItsWidth() = show { scenario ->
-		val before = now { onScreen(textView(it, "Main content")).centerX() }
+		val before = now { onScreen(textNode(it, "Main content")).centerX() }
 		tap(text(scenario, "Open the standard side sheet"))
 		texts(scenario) { texts -> texts.any { it.text == "The modal side sheet closed, the standard side sheet open" } }
 		await("the content to have moved left by half the sheet's width") {
 			now { activity ->
 				val sheet = sheet(activity, STANDARD) ?: return@now false
-				abs(before - onScreen(textView(activity, "Main content")).centerX() - sheet.width / 2) <= 1
+				abs(before - onScreen(textNode(activity, "Main content")).centerX() - sheet.width / 2) <= 1
 			}
 		}
 		now { activity ->
@@ -92,7 +92,7 @@ class SideSheetsTest {
 		}
 		tap(text(scenario, "Close the standard side sheet"))
 		await("the standard side sheet to be hidden") { now { sheet(it, STANDARD) == null } }
-		await("the content to be back") { now { onScreen(textView(it, "Main content")).centerX() } == before }
+		await("the content to be back") { now { onScreen(textNode(it, "Main content")).centerX() } == before }
 	}
 
 	// Android shows a gesture's progress to a callback from Android 14 on.
@@ -154,8 +154,8 @@ class SideSheetsTest {
 	}
 
 	private fun sheet(activity: GpuiActivity, heading: String): View? {
-		val text = textViewOrNull(activity, heading) ?: return null
-		return generateSequence(text) { it.parent as? View }.firstOrNull { it.accessibilityPaneTitle != null }?.takeIf { it.isShown }
+		val text = textNodeOrNull(activity, heading) ?: return null
+		return generateSequence<View>(text.host) { it.parent as? View }.firstOrNull { it.accessibilityPaneTitle != null }?.takeIf { it.isShown }
 	}
 
 	private fun dragSlowly(from: Text, dx: Int) {

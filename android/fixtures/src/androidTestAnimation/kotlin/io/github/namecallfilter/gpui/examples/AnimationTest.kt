@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -18,7 +19,7 @@ class AnimationTest {
 	@Test
 	fun theSpinnerTurnsAsFarAsTheTimeBetweenTheFramesItIsDrawnIn() {
 		spinning {
-			val frames = record(3_000) { element(it, "Spinner").rotation }
+			val frames = record(3_000) { box(it, "Spinner").rotation }
 			assertTrue("the spinner turns on frame after frame: $frames", changes(frames).size >= 20)
 			assertTrue("the spinner turns as far as the time between the frames says: $frames", offBy(frames) <= LAG)
 		}
@@ -27,7 +28,7 @@ class AnimationTest {
 	@Test
 	fun theSpinnerStandsStillWhileTheAppThreadIsBlockedAndThenIsDrawnWhereTheTimeSays() {
 		spinning {
-			val frames = record(2_500, during = { click(it, "Block") }) { element(it, "Spinner").rotation }
+			val frames = record(2_500, during = { click(it, "Block") }) { box(it, "Spinner").rotation }
 			val runs = runs(frames)
 			val stall = runs.maxBy { it.last().time - it.first().time }
 			assertTrue(
@@ -46,11 +47,11 @@ class AnimationTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
 			onActivity(scenario) { click(it, "Stop") }
-			await("the spinner to go") { now { elementOrNull(it, "Spinner") == null } }
+			await("the spinner to go") { now { boxOrNull(it, "Spinner") == null } }
 			withAnimators(scenario) {
 				// The app hears the scale a few ms after the process's animators turn on, and times the fade with the scale it has.
 				texts(scenario) { texts -> texts.any { it.text == "Duration scale: 1" } }
-				val frames = record(1_800, during = { click(it, "Fade") }) { elementOrNull(it, "Fade box")?.alpha ?: -1f }
+				val frames = record(1_800, during = { click(it, "Fade") }) { boxOrNull(it, "Fade box")?.alpha ?: -1f }
 				val fading = frames.map { it.value }.dropWhile { it < 0f || it > 0.05f }
 				assertTrue("the box fades in on frame after frame: $frames", fading.count { it > 0.05f && it < 0.95f } >= 5)
 				assertTrue("the box only fades in: $frames", fading.zipWithNext().all { (earlier, later) -> later >= earlier })
@@ -79,12 +80,12 @@ class AnimationTest {
 			// A frame that was asked for before the app heard of the scale can still come.
 			SystemClock.sleep(300)
 			val rendered = onActivity(scenario, ::renders)
-			val still = record(700) { element(it, "Spinner").rotation }
+			val still = record(700) { box(it, "Spinner").rotation }
 			assertEquals("the spinner stands still: $still", 1, changes(still).size)
 			assertEquals("the screen is not rendered while animators are off", rendered, onActivity(scenario, ::renders))
 
 			animations(scenario, on = true)
-			val turning = record(1_000) { element(it, "Spinner").rotation }
+			val turning = record(1_000) { box(it, "Spinner").rotation }
 			assertTrue("the spinner turns again once animators are on: $turning", changes(turning).size >= 10)
 		}
 	}
@@ -97,7 +98,7 @@ class AnimationTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
 			onActivity(scenario) { click(it, "Stop") }
-			await("the spinner to go") { now { elementOrNull(it, "Spinner") == null } }
+			await("the spinner to go") { now { boxOrNull(it, "Spinner") == null } }
 			withAnimators(scenario) {
 				// Battery saver goes back first, as putting the scale back waits for animators, which it keeps off.
 				val batterySaver = BatterySaver()
@@ -136,7 +137,7 @@ class AnimationTest {
 			withAnimators(scenario) {
 				await("the Spin button") { now { elementOrNull(it, "Spin") != null } }
 				now { click(it, "Spin") }
-				await("the spinner") { now { elementOrNull(it, "Spinner") != null } }
+				await("the spinner") { now { boxOrNull(it, "Spinner") != null } }
 				// While the Activity starts, the app's thread can take longer to render a frame.
 				SystemClock.sleep(1_000)
 				check(scenario)
@@ -183,8 +184,9 @@ class AnimationTest {
 	}
 
 	private fun renders(activity: GpuiActivity): Int {
-		val line = find(activity.findViewById(android.R.id.content)) { it.text()?.startsWith("Renders: ") == true }
-		return checkNotNull(line) { "nothing says how many times the screen was rendered" }.text()!!.removePrefix("Renders: ").toInt()
+		val line = gpuiView(activity).inspectNodes(GpuiView.FlatInspection.KIND_TEXT)
+			.firstOrNull { it.text?.startsWith("Renders: ") == true }?.text
+		return checkNotNull(line) { "nothing says how many times the screen was rendered" }.removePrefix("Renders: ").toInt()
 	}
 
 	private fun find(view: View, wanted: (View) -> Boolean): View? = when {

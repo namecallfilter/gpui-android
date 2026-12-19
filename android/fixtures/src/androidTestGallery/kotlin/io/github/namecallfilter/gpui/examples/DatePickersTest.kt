@@ -83,12 +83,12 @@ class DatePickersTest {
 			tap(Text("", onActivity(scenario) { onScreen(field(it)) }))
 			await("the field to take focus") { now { field(it).isFocused } }
 			onActivity(scenario) { commit(field(it), "12152026") }
-			await("the line to say the typed date") { now { textViewOrNull(it, "Field: 2026-12-15") != null } }
+			await("the line to say the typed date") { now { textNodeOrNull(it, "Field: 2026-12-15") != null } }
 
 			onActivity(scenario) { field(it).setText("") }
 			onActivity(scenario) { commit(field(it), "13152026") }
 			await("the field to say why the date is wrong") {
-				now { activity -> textViewOrNull(activity, PATTERN_ERROR) != null && textViewOrNull(activity, "Field: none") != null }
+				now { activity -> textNodeOrNull(activity, PATTERN_ERROR) != null && textNodeOrNull(activity, "Field: none") != null }
 			}
 			val info = onActivity(scenario) { field(it).createAccessibilityNodeInfo() }
 			assertTrue("the field's text is invalid", info.isContentInvalid)

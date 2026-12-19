@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -198,7 +199,6 @@ class MorphTest {
 			val frames = ArrayList<Shown>()
 			now { activity ->
 				val (ring, shape, mixed) = canvases(activity)
-				val woken = wokenLine(activity)
 				var ringBefore: Drawn? = null
 				shape.viewTreeObserver.addOnPreDrawListener {
 					// Drawing the ring into a bitmap clears its dirty flag, so the flag is read first.
@@ -220,7 +220,7 @@ class MorphTest {
 							corner = shapeDrawn.at(8, 8),
 							mixed = mixedDrawn.at(2, 2),
 							mixedDot = whiteMiddle(mixedDrawn),
-							woken = woken.text()!!.removePrefix("Woken: ").toInt(),
+							woken = woken(activity),
 						),
 					)
 					true
@@ -237,10 +237,9 @@ class MorphTest {
 		}
 	}
 
-	private fun woken(activity: GpuiActivity): Int = wokenLine(activity).text()!!.removePrefix("Woken: ").toInt()
-
-	private fun wokenLine(activity: GpuiActivity): View =
-		find(activity.findViewById(android.R.id.content)) { it.text()?.startsWith("Woken: ") == true }!!
+	private fun woken(activity: GpuiActivity): Int =
+		gpuiView(activity).inspectNodes(GpuiView.FlatInspection.KIND_TEXT)
+			.first { it.text?.startsWith("Woken: ") == true }.text!!.removePrefix("Woken: ").toInt()
 
 	private fun find(view: View, wanted: (View) -> Boolean): View? = when {
 		wanted(view) -> view

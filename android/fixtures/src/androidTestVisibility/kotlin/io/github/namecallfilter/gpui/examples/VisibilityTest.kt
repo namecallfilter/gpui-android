@@ -23,7 +23,7 @@ class VisibilityTest {
 			hide(scenario, true)
 			val (middle, last) = onActivity(scenario) { activity ->
 				val first = Frame(element(activity, "First"))
-				listOf(middle(activity), element(activity, "Last")).map(::Frame).map { it.copy(x = it.x - first.x, y = it.y - first.y) }
+				listOf(Frame(middle(activity)), Frame(box(activity, "Last"))).map { it.copy(x = it.x - first.x, y = it.y - first.y) }
 			}
 			assertTrue("the middle box's frame, from the first box, is $middle", middle.isDp(96, 0, 80, 80))
 			assertTrue("the last box's frame, from the first box, is $last", last.isDp(192, 0, 80, 80))
