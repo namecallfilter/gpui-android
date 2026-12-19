@@ -912,10 +912,28 @@ fn prop_reader() -> String {
 		 {reset_all}\
 		 \t\t}}\n\
 		 \t}}\n\n\
+		 \tprivate const val MAX_STRING_SCRATCH = 64 * 1024\n\
+		 \tprivate val stringScratch = ThreadLocal<ByteArray>()\n\n\
 		 \tinternal fun readString(buffer: ByteBuffer): String {{\n\
-		 \t\tval bytes = ByteArray(buffer.getInt())\n\
-		 \t\tbuffer.get(bytes)\n\
-		 \t\treturn String(bytes, Charsets.UTF_8)\n\
+		 \t\tval len = buffer.getInt()\n\
+		 \t\tif (len == 0) return \"\"\n\
+		 \t\tif (buffer.hasArray()) {{\n\
+		 \t\t\tval start = buffer.position()\n\
+		 \t\t\tbuffer.position(start + len)\n\
+		 \t\t\treturn String(buffer.array(), buffer.arrayOffset() + start, len, Charsets.UTF_8)\n\
+		 \t\t}}\n\
+		 \t\tval bytes = if (len <= MAX_STRING_SCRATCH) {{\n\
+		 \t\t\tvar scratch = stringScratch.get()\n\
+		 \t\t\tif (scratch == null || scratch.size < len) {{\n\
+		 \t\t\t\tscratch = ByteArray(maxOf(len, 256))\n\
+		 \t\t\t\tstringScratch.set(scratch)\n\
+		 \t\t\t}}\n\
+		 \t\t\tscratch\n\
+		 \t\t}} else {{\n\
+		 \t\t\tByteArray(len)\n\
+		 \t\t}}\n\
+		 \t\tbuffer.get(bytes, 0, len)\n\
+		 \t\treturn String(bytes, 0, len, Charsets.UTF_8)\n\
 		 \t}}\n\n\
 		 \tprivate inline fun readLength(buffer: ByteBuffer, take: (Int, Float) -> Unit) {{\n\
 		 \t\tval tag = buffer.get().toInt()\n\

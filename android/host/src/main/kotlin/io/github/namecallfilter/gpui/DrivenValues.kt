@@ -261,10 +261,9 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		wake()
 	}
 
-	// Entries of a little-endian value id, the node whose scrolls move it and the length its range goes to, as
-	// Bridge.nativeValueRanges gives them.
-	fun ranges(buffer: ByteBuffer) {
-		while (buffer.hasRemaining()) {
+	// Reads `count` little-endian (value id, scrolled node id, range length) entries from the layout results buffer.
+	fun ranges(buffer: ByteBuffer, count: Int) {
+		repeat(count) {
 			val value = values[buffer.getInt()]!!
 			val node = buffer.getInt()
 			val scroll = value.scroll!!

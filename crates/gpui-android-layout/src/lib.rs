@@ -58,9 +58,11 @@ mod apply_error;
 mod followed;
 mod geometry;
 mod layout_tree;
+mod measure_cache;
 mod style;
 mod values;
 
 pub use apply_error::ApplyError;
 pub use geometry::{Constraint, Frame, Insets, Size};
 pub use layout_tree::LayoutTree;
+pub use measure_cache::{MeasureCache, MeasuredNode};

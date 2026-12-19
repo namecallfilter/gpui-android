@@ -44,6 +44,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.accessibility.AccessibilityEventCompat
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.FloatBuffer
 import java.time.LocalDate
 import java.time.temporal.WeekFields
 import java.util.BitSet
@@ -89,7 +90,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 	private var settlingClicks = 0
 
-	private var held: ByteArray? = null
+	private var held: PendingBatch? = null
 
 	private val waiting = ArrayDeque<MotionEvent>()
 
@@ -158,7 +159,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		val padded = padKeyboard(keyboardMoving ?: environment!!.keyboard)
 		val root = root
 		if ((reported || padded) && root != null) {
-			traced("gpui:layout") { Bridge.nativeLayout(attachmentId, spaceWidth, spaceHeight, this, frames) }
+			traced("gpui:layout") { layOut() }
 			placeAll(root)
 		}
 	}
@@ -306,8 +307,13 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 	private var root: Int? = null
 
-	// [x, y, width, height] in px at index 4 * nodeId.
-	private var frames = FloatArray(0)
+	// [x, y, width, height] in px at index 4 * nodeId, backed by a direct buffer shared with Rust.
+	private var framesBytes: ByteBuffer = ByteBuffer.allocateDirect(INITIAL_FRAMES_FLOATS * Float.SIZE_BYTES).order(ByteOrder.nativeOrder())
+	private var frames: FloatBuffer = framesBytes.asFloatBuffer()
+
+	// Reusable direct buffer carrying packed scrollContent/insets/valueRanges/frameLengths from Rust.
+	private var resultsBytes: ByteBuffer = ByteBuffer.allocateDirect(INITIAL_RESULTS_BYTES).order(ByteOrder.LITTLE_ENDIAN)
+	private var hasPendingFollowed = false
 
 	// Last layout constraint in px; NaN means unbounded.
 	private var spaceWidth = Float.NaN
@@ -531,6 +537,8 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			)
 		}
 		attachment = attachmentId
+		Bridge.nativeSetFramesBuffer(attachmentId, framesBytes)
+		Bridge.nativeSetResultsBuffer(attachmentId, resultsBytes)
 		if (hasWindowFocus()) Bridge.nativeWindowActive(attachmentId, true)
 		if (started) Bridge.nativeActivityStarted(attachmentId, true)
 		if (resumed) Bridge.nativeActivityResumed(attachmentId, true)
@@ -747,6 +755,9 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	internal fun detach() {
 		if (attachment == null) return
 		attachment = null
+		held?.let { Bridge.nativeReleaseBatch(it.slot) }
+		held = null
+		hasPendingFollowed = false
 		// Flush end notifications for gestures and animations before nativeDetach tears down the host.
 		backStart = null
 		taps.settle()
@@ -792,11 +803,20 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		takeBack?.invoke(false)
 	}
 
-	private fun submit(batch: ByteArray) {
+	private fun submit(slot: Int, batch: ByteBuffer, len: Int) {
 		Choreographer.getInstance().postFrameCallback { time ->
-			if (holdsBatches()) held = batch else applyBatch(batch, time)
+			when {
+				attachment == null -> Bridge.nativeReleaseBatch(slot)
+				holdsBatches() -> {
+					held?.let { Bridge.nativeReleaseBatch(it.slot) }
+					held = PendingBatch(slot, batch, len)
+				}
+				else -> applyBatch(slot, batch, len, time)
+			}
 		}
 	}
+
+	private class PendingBatch(val slot: Int, val buffer: ByteBuffer, val len: Int)
 
 	private fun holdsBatches() = settlingClicks > 0 || waiting.isNotEmpty()
 
@@ -839,7 +859,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 				val batch = held
 				if (batch != null && !holdsBatches()) {
 					held = null
-					applyBatch(batch, null)
+					applyBatch(batch.slot, batch.buffer, batch.len, null)
 				}
 			}
 		}
@@ -1117,155 +1137,177 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		}
 	}
 
-	private fun applyBatch(batch: ByteArray, frameTime: Long?) {
+	private fun applyBatch(slot: Int, batch: ByteBuffer, len: Int, frameTime: Long?) {
 		val performance = performance
 		val started = if (performance != null) System.nanoTime() else 0L
-		traced("gpui:apply") { apply(batch, frameTime) }
+		traced("gpui:apply") { apply(slot, batch, len, frameTime) }
 		performance?.applied(System.nanoTime() - started)
 	}
 
-	private fun apply(batch: ByteArray, frameTime: Long?) {
-		val buffer = ByteBuffer.wrap(batch).order(ByteOrder.LITTLE_ENDIAN)
-		buffer.position(ATTACHMENT_AT) // Skip wire version (verified in load()).
-		if (buffer.getInt() != attachment) return
-		val seq = buffer.getInt()
+	private fun apply(slot: Int, buffer: ByteBuffer, len: Int, frameTime: Long?) {
+		var released = false
+		try {
+			buffer.order(ByteOrder.LITTLE_ENDIAN)
+			buffer.limit(len)
+			buffer.position(ATTACHMENT_AT) // Skip wire version (verified in load()).
+			if (buffer.getInt() != attachment) return
+			val seq = buffer.getInt()
 
-		traced("gpui:decode") { Bridge.nativeApply(attachmentId, batch) }
-		// Block descendant focus during mutations so removing/blurring the focused view does not
-		// cause Android to auto-focus an arbitrary sibling before an explicit Focus op runs.
-		applying = true
-		val focusability = descendantFocusability
-		descendantFocusability = FOCUS_BLOCK_DESCENDANTS
-		var focus = NO_NODE
-		var commandsFocus = false
-		var asksFrame = false
-		while (buffer.hasRemaining()) {
-			val op = buffer.get().toInt()
-			val node = buffer.getInt()
-			when (op) {
-				Wire.OpCode.CREATE -> create(node, buffer.get().toInt())
-				Wire.OpCode.DELETE -> delete(node)
-				Wire.OpCode.SET_PROPS -> setProps(node, buffer)
-				Wire.OpCode.ENTER -> {
-					keepView(node)
-					props.node = node
-					props.enter(Wire.readAnimatedValues(buffer))
-				}
-				Wire.OpCode.SET_CHILDREN -> setChildren(node, buffer)
-				Wire.OpCode.SET_ROOT -> {
-					keepView(node)
-					// Root sits at index 0 beneath the overlays container.
-					if (root != null) removeViewAt(0)
-					addView(nodes[node], 0)
-					root = node
-				}
-				Wire.OpCode.FOCUS -> {
-					focus = node
-					commandsFocus = true
-				}
-				Wire.OpCode.BLUR -> {
-					nodes[node]!!.findFocus()?.clearFocus()
-					commandsFocus = true
-				}
-				Wire.OpCode.FINISH_ACTIVITY -> activity()?.finish()
-				Wire.OpCode.REQUEST_FRAME -> asksFrame = true
-				Wire.OpCode.SET_SYSTEM_BAR_ICONS -> setSystemBarIcons(activity()?.window, buffer)
-				Wire.OpCode.SCROLL_TO, Wire.OpCode.ANIMATE_SCROLL_TO -> {
-					val density = resources.displayMetrics.density
-					val x = buffer.getFloat() * density
-					val y = buffer.getFloat() * density
-					val timing = if (op == Wire.OpCode.ANIMATE_SCROLL_TO) Wire.readTiming(buffer) else null
-					(nodes[node] as ScrollNode).target = ScrollTarget(x, y, timing)
-				}
-				Wire.OpCode.LIST_SPLICE -> {
-					val version = buffer.getInt()
-					val start = buffer.getInt()
-					val removed = buffer.getInt()
-					(nodes[node] as ListView).splice(version, start, removed, buffer.getInt())
-				}
-				Wire.OpCode.LIST_ROWS -> {
-					val list = nodes[node] as ListView
-					val start = buffer.getInt()
-					for (offset in 0 until buffer.getInt()) {
-						val row = buffer.getInt()
-						rowLists.put(row, list)
-						keepView(row)
-						list.giveRow(start + offset, nodes[row]!!)
-					}
-				}
-				Wire.OpCode.LIST_SCROLL_TO, Wire.OpCode.LIST_ANIMATE_SCROLL_TO -> {
-					val version = buffer.getInt()
-					val row = buffer.getInt()
-					val animated = op == Wire.OpCode.LIST_ANIMATE_SCROLL_TO
-					(nodes[node] as ListView).scrollTo(version, row, buffer.getFloat(), animated)
-				}
-				Wire.OpCode.LIST_SCROLL_TO_START -> (nodes[node] as ListView).scrollToStart(buffer.getInt())
-				Wire.OpCode.LIST_WANTED -> (nodes[node] as ListView).want(buffer.getInt(), buffer.getInt())
-				Wire.OpCode.LIST_REVEAL, Wire.OpCode.LIST_ANIMATE_REVEAL -> {
-					val version = buffer.getInt()
-					val row = buffer.getInt()
-					val animated = op == Wire.OpCode.LIST_ANIMATE_REVEAL
-					(nodes[node] as ListView).reveal(version, row, buffer.get().toInt(), animated)
-				}
-				Wire.OpCode.LIST_REFRESHED -> (nodes[node] as ListView).refresh.refreshed()
-				Wire.OpCode.LIST_MOVE -> {
-					val version = buffer.getInt()
-					val from = buffer.getInt()
-					(nodes[node] as ListView).move(version, from, buffer.getInt())
-				}
-				Wire.OpCode.SET_TEXT -> {
-					val base = buffer.getInt()
-					val forced = buffer.get().toInt() != 0
-					val text = Wire.readString(buffer)
-					val selection = Wire.readTextRange(buffer)
-					(nodes[node] as TextInputView).set(base, forced, text, selection)
-				}
-				// The id of a value op is the value's.
-				Wire.OpCode.CREATE_VALUE -> drivenValues.create(node, buffer)
-				Wire.OpCode.DELETE_VALUE -> drivenValues.delete(node)
-				Wire.OpCode.SET_VALUE -> drivenValues.set(node, buffer.getFloat())
-				Wire.OpCode.OBSERVE_VALUE -> drivenValues.observe(node, buffer.get().toInt() != 0)
-				Wire.OpCode.ANIMATE_VALUE -> {
-					val token = buffer.getInt()
-					val target = buffer.getFloat()
-					drivenValues.animate(node, token, target, Wire.readTiming(buffer))
-				}
-				else -> throw IllegalArgumentException("unknown op $op")
-			}
-		}
-		if (keyedNativeViews.isNotEmpty()) dropUntakenNativeViews()
-		showFrameLengths()
-		for (index in 0 until shownInBatch.size()) {
-			val node = shownInBatch.keyAt(index)
-			if (layoutLengths[node]?.layOutAll(node) == true) nodes[node]?.requestLayout()
-		}
-		shownInBatch.clear()
-		overlays.update()
-		if (focus != NO_NODE && !isShownHere(nodes[focus]!!)) {
-			findFocus()?.clearFocus()
-			focus = NO_NODE
-		}
-		if (focus != NO_NODE) {
-			descendantFocusability = focusability
-			nodes[focus]!!.requestFocus()
+			hasPendingFollowed = traced("gpui:decode") { Bridge.nativeApply(attachmentId, slot, len) }
+			// Block descendant focus during mutations so removing/blurring the focused view does not
+			// cause Android to auto-focus an arbitrary sibling before an explicit Focus op runs.
+			applying = true
+			val focusability = descendantFocusability
 			descendantFocusability = FOCUS_BLOCK_DESCENDANTS
+			var focus = NO_NODE
+			var commandsFocus = false
+			var asksFrame = false
+			while (buffer.hasRemaining()) {
+				val op = buffer.get().toInt()
+				val node = buffer.getInt()
+				when (op) {
+					Wire.OpCode.CREATE -> create(node, buffer.get().toInt())
+					Wire.OpCode.DELETE -> delete(node)
+					Wire.OpCode.SET_PROPS -> setProps(node, buffer)
+					Wire.OpCode.ENTER -> {
+						keepView(node)
+						props.node = node
+						props.enter(Wire.readAnimatedValues(buffer))
+					}
+					Wire.OpCode.SET_CHILDREN -> setChildren(node, buffer)
+					Wire.OpCode.SET_ROOT -> {
+						keepView(node)
+						// Root sits at index 0 beneath the overlays container.
+						if (root != null) removeViewAt(0)
+						addView(nodes[node], 0)
+						root = node
+					}
+					Wire.OpCode.FOCUS -> {
+						focus = node
+						commandsFocus = true
+					}
+					Wire.OpCode.BLUR -> {
+						nodes[node]!!.findFocus()?.clearFocus()
+						commandsFocus = true
+					}
+					Wire.OpCode.FINISH_ACTIVITY -> activity()?.finish()
+					Wire.OpCode.REQUEST_FRAME -> asksFrame = true
+					Wire.OpCode.SET_SYSTEM_BAR_ICONS -> setSystemBarIcons(activity()?.window, buffer)
+					Wire.OpCode.SCROLL_TO, Wire.OpCode.ANIMATE_SCROLL_TO -> {
+						val density = resources.displayMetrics.density
+						val x = buffer.getFloat() * density
+						val y = buffer.getFloat() * density
+						val timing = if (op == Wire.OpCode.ANIMATE_SCROLL_TO) Wire.readTiming(buffer) else null
+						(nodes[node] as ScrollNode).target = ScrollTarget(x, y, timing)
+					}
+					Wire.OpCode.LIST_SPLICE -> {
+						val version = buffer.getInt()
+						val start = buffer.getInt()
+						val removed = buffer.getInt()
+						(nodes[node] as ListView).splice(version, start, removed, buffer.getInt())
+					}
+					Wire.OpCode.LIST_ROWS -> {
+						val list = nodes[node] as ListView
+						val start = buffer.getInt()
+						for (offset in 0 until buffer.getInt()) {
+							val row = buffer.getInt()
+							rowLists.put(row, list)
+							keepView(row)
+							list.giveRow(start + offset, nodes[row]!!)
+						}
+					}
+					Wire.OpCode.LIST_SCROLL_TO, Wire.OpCode.LIST_ANIMATE_SCROLL_TO -> {
+						val version = buffer.getInt()
+						val row = buffer.getInt()
+						val animated = op == Wire.OpCode.LIST_ANIMATE_SCROLL_TO
+						(nodes[node] as ListView).scrollTo(version, row, buffer.getFloat(), animated)
+					}
+					Wire.OpCode.LIST_SCROLL_TO_START -> (nodes[node] as ListView).scrollToStart(buffer.getInt())
+					Wire.OpCode.LIST_WANTED -> (nodes[node] as ListView).want(buffer.getInt(), buffer.getInt())
+					Wire.OpCode.LIST_REVEAL, Wire.OpCode.LIST_ANIMATE_REVEAL -> {
+						val version = buffer.getInt()
+						val row = buffer.getInt()
+						val animated = op == Wire.OpCode.LIST_ANIMATE_REVEAL
+						(nodes[node] as ListView).reveal(version, row, buffer.get().toInt(), animated)
+					}
+					Wire.OpCode.LIST_REFRESHED -> (nodes[node] as ListView).refresh.refreshed()
+					Wire.OpCode.LIST_MOVE -> {
+						val version = buffer.getInt()
+						val from = buffer.getInt()
+						(nodes[node] as ListView).move(version, from, buffer.getInt())
+					}
+					Wire.OpCode.SET_TEXT -> {
+						val base = buffer.getInt()
+						val forced = buffer.get().toInt() != 0
+						val text = Wire.readString(buffer)
+						val selection = Wire.readTextRange(buffer)
+						(nodes[node] as TextInputView).set(base, forced, text, selection)
+					}
+					// The id of a value op is the value's.
+					Wire.OpCode.CREATE_VALUE -> drivenValues.create(node, buffer)
+					Wire.OpCode.DELETE_VALUE -> drivenValues.delete(node)
+					Wire.OpCode.SET_VALUE -> drivenValues.set(node, buffer.getFloat())
+					Wire.OpCode.OBSERVE_VALUE -> drivenValues.observe(node, buffer.get().toInt() != 0)
+					Wire.OpCode.ANIMATE_VALUE -> {
+						val token = buffer.getInt()
+						val target = buffer.getFloat()
+						drivenValues.animate(node, token, target, Wire.readTiming(buffer))
+					}
+					else -> throw IllegalArgumentException("unknown op $op")
+				}
+			}
+			if (keyedNativeViews.isNotEmpty()) dropUntakenNativeViews()
+			showFrameLengths()
+			for (index in 0 until shownInBatch.size()) {
+				val node = shownInBatch.keyAt(index)
+				if (layoutLengths[node]?.layOutAll(node) == true) nodes[node]?.requestLayout()
+			}
+			shownInBatch.clear()
+			overlays.update()
+			if (focus != NO_NODE && !isShownHere(nodes[focus]!!)) {
+				findFocus()?.clearFocus()
+				focus = NO_NODE
+			}
+			if (focus != NO_NODE) {
+				descendantFocusability = focusability
+				nodes[focus]!!.requestFocus()
+				descendantFocusability = FOCUS_BLOCK_DESCENDANTS
+			}
+			for (input in disabledOnceFocusMoves) input.disabled(true)
+			disabledOnceFocusMoves.clear()
+			descendantFocusability = focusability
+			if (commandsFocus || keyboardStale) keyboardFollowsFocus()
+			keyboardStale = false
+			applying = false
+			ensureFramesCapacity(4 * nodes.size)
+			requestLayout()
+			applied = seq
+			Bridge.nativeApplied(attachmentId, seq, slot)
+			released = true
+			if (asksFrame) frameAsked(frameTime)
+			for (report in editedInBatch) report()
+			editedInBatch.clear()
+			reportFocus(always = commandsFocus)
+			backHandlersChanged()
+			drivenValues.wake()
+		} finally {
+			if (!released) Bridge.nativeReleaseBatch(slot)
 		}
-		for (input in disabledOnceFocusMoves) input.disabled(true)
-		disabledOnceFocusMoves.clear()
-		descendantFocusability = focusability
-		if (commandsFocus || keyboardStale) keyboardFollowsFocus()
-		keyboardStale = false
-		applying = false
-		if (frames.size < 4 * nodes.size) frames = FloatArray(8 * nodes.size)
-		requestLayout()
-		applied = seq
-		Bridge.nativeApplied(attachmentId, seq)
-		if (asksFrame) frameAsked(frameTime)
-		for (report in editedInBatch) report()
-		editedInBatch.clear()
-		reportFocus(always = commandsFocus)
-		backHandlersChanged()
-		drivenValues.wake()
+	}
+
+	private fun ensureFramesCapacity(needed: Int) {
+		if (frames.capacity() >= needed) return
+		val grownBytes = ByteBuffer.allocateDirect(maxOf(needed * 2, INITIAL_FRAMES_FLOATS) * Float.SIZE_BYTES)
+			.order(ByteOrder.nativeOrder())
+		val grown = grownBytes.asFloatBuffer()
+		val oldCount = frames.capacity()
+		frames.limit(oldCount)
+		frames.position(0)
+		grown.put(frames)
+		grown.clear()
+		framesBytes = grownBytes
+		frames = grown
+		Bridge.nativeSetFramesBuffer(attachmentId, framesBytes)
 	}
 
 	private fun frameAsked(frameTime: Long?) {
@@ -1787,16 +1829,12 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		if (attachment != null) Bridge.nativeMeasureAgain(attachmentId, node)
 	}
 
-	// JNI callback from nativeLayout/nativeLayoutRow.
-	@Suppress("unused")
 	private fun scrollContent(node: Int, width: Float, height: Float) {
 		val content = (nodes[node] as ScrollNode).content
 		content.contentWidth = width.toInt()
 		content.contentHeight = height.toInt()
 	}
 
-	// JNI callback from nativeLayout/nativeLayoutRow.
-	@Suppress("unused")
 	private fun insets(node: Int, start: Float, top: Float, end: Float, bottom: Float) {
 		val left = if (rtl) end else start
 		val right = if (rtl) start else end
@@ -1832,14 +1870,19 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		if (root != null) {
 			spaceWidth = available(widthMeasureSpec)
 			spaceHeight = available(heightMeasureSpec)
-			traced("gpui:layout") { Bridge.nativeLayout(attachmentId, spaceWidth, spaceHeight, this, frames) }
-			width = frames[4 * root + 2]
-			height = frames[4 * root + 3]
+			traced("gpui:layout") { layOut() }
+			width = frames.get(4 * root + 2)
+			height = frames.get(4 * root + 3)
 		}
 		setMeasuredDimension(
 			resolveSize(width.toInt(), widthMeasureSpec),
 			resolveSize(height.toInt(), heightMeasureSpec),
 		)
+	}
+
+	private fun layOut() {
+		hasPendingFollowed = Bridge.nativeLayout(attachmentId, spaceWidth, spaceHeight, this)
+		readResults()?.let(::applyScrollAndInsets)
 	}
 
 	// Non-scrolling root: show pressed state immediately unless inside a scrollable descendant.
@@ -1856,7 +1899,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	private fun placeAll(root: Int) {
 		placeOnce(root)
 		if (shownWhilePlacing) {
-			traced("gpui:layout again") { Bridge.nativeLayout(attachmentId, spaceWidth, spaceHeight, this, frames) }
+			traced("gpui:layout again") { layOut() }
 			placeOnce(root)
 			if (shownWhilePlacing) postOnAnimation { requestLayout() }
 		}
@@ -1882,21 +1925,66 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	// Re-lays out once if frame-driven lengths or auto-size measurements resolved during the first pass,
 	// since RecyclerView lays out rows inside measure where requestLayout() cannot propagate back.
 	internal fun layoutRow(row: Int, across: Int): Int {
-		val layOut = { Bridge.nativeLayoutRow(attachmentId, row, across.toFloat(), this, frames) }
-		var along = traced("gpui:layout row", layOut)
-		if (showFrameLengths() or moveToAutoSizes(row)) {
-			along = traced("gpui:layout row again", layOut)
-			showFrameLengths()
+		var along = traced("gpui:layout row") { Bridge.nativeLayoutRow(attachmentId, row, across.toFloat(), this) }
+		hasPendingFollowed = false
+		val laidOutAtOnce = readResults()?.let { buffer ->
+			applyScrollAndInsets(buffer)
+			applyFollowed(buffer)
+		} ?: false
+		if (laidOutAtOnce or moveToAutoSizes(row)) {
+			along = traced("gpui:layout row again") { Bridge.nativeLayoutRow(attachmentId, row, across.toFloat(), this) }
+			hasPendingFollowed = false
+			readResults()?.let { buffer ->
+				applyScrollAndInsets(buffer)
+				applyFollowed(buffer)
+			}
 		}
 		return along.toInt()
 	}
 
 	private fun showFrameLengths(): Boolean {
-		Bridge.nativeValueRanges(attachmentId)?.let { drivenValues.ranges(ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN)) }
-		val shown = Bridge.nativeFrameLengths(attachmentId) ?: return false
-		val buffer = ByteBuffer.wrap(shown).order(ByteOrder.LITTLE_ENDIAN)
+		if (!hasPendingFollowed) return false
+		hasPendingFollowed = false
+		Bridge.nativeDrainFollowed(attachmentId)
+		return readResults()?.let(::applyFollowed) ?: false
+	}
+
+	private fun readResults(): ByteBuffer? {
+		val status = resultsBytes.getInt(0)
+		if (status == 0) return null
+		val len = if (status < 0) {
+			val needed = -status
+			val capacity = maxOf(resultsBytes.capacity() * 2, Int.SIZE_BYTES + needed)
+			resultsBytes = ByteBuffer.allocateDirect(capacity).order(ByteOrder.LITTLE_ENDIAN)
+			Bridge.nativeSetResultsBuffer(attachmentId, resultsBytes)
+			needed
+		} else {
+			status
+		}
+		resultsBytes.limit(Int.SIZE_BYTES + len)
+		resultsBytes.position(Int.SIZE_BYTES)
+		return resultsBytes
+	}
+
+	private fun applyScrollAndInsets(buffer: ByteBuffer) {
+		repeat(buffer.getInt()) {
+			scrollContent(buffer.getInt(), buffer.getFloat(), buffer.getFloat())
+		}
+		repeat(buffer.getInt()) {
+			insets(buffer.getInt(), buffer.getFloat(), buffer.getFloat(), buffer.getFloat(), buffer.getFloat())
+		}
+	}
+
+	private fun applyFollowed(buffer: ByteBuffer): Boolean {
+		val rangeCount = buffer.getInt()
+		if (rangeCount > 0) drivenValues.ranges(buffer, rangeCount)
+		val followedBytes = buffer.getInt()
+		if (followedBytes == 0) return false
+		val end = buffer.position() + followedBytes
 		var laidOutAtOnce = false
-		while (buffer.hasRemaining()) propsOf(buffer.getInt()) { if (follow(buffer)) laidOutAtOnce = true }
+		while (buffer.position() < end) {
+			propsOf(buffer.getInt()) { if (follow(buffer)) laidOutAtOnce = true }
+		}
 		return laidOutAtOnce
 	}
 
@@ -1910,7 +1998,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			val lengths = layoutLengths[node] ?: continue
 			for (prop in Wire.PropId.WIDTH..Wire.PropId.HEIGHT) {
 				if (!lengths.isMeasuring(prop)) continue
-				val size = frames[4 * node + 2 + prop - Wire.PropId.WIDTH] / resources.displayMetrics.density
+				val size = frames.get(4 * node + 2 + prop - Wire.PropId.WIDTH) / resources.displayMetrics.density
 				propsOf(node) { moveToAuto(prop, size) }
 				moved = true
 			}
@@ -1929,9 +2017,9 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	private fun place(view: View, left: Int, top: Int, within: Int) {
 		val node = (view as NodeView).node
 		val x = left + leftOf(node, within)
-		val y = top + frames[4 * node + 1].toInt()
-		val width = frames[4 * node + 2].toInt()
-		val height = frames[4 * node + 3].toInt()
+		val y = top + frames.get(4 * node + 1).toInt()
+		val width = frames.get(4 * node + 2).toInt()
+		val height = frames.get(4 * node + 3).toInt()
 		when (view) {
 			is ScrollNode -> layoutScroll(view, x, y, width, height)
 			is ListView -> view.layoutRows(x, y, width, height)
@@ -1950,7 +2038,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		for (child in listed) {
 			if (inlineAt.indexOfKey(child) >= 0) placeInline(child, listed[0])
 			when (val view = nodes[child]) {
-				null -> placeIn(child, left + leftOf(child, within), top + frames[4 * child + 1].toInt(), frames[4 * child + 2].toInt())
+				null -> placeIn(child, left + leftOf(child, within), top + frames.get(4 * child + 1).toInt(), frames.get(4 * child + 2).toInt())
 				is OverlayView -> Unit
 				else -> place(view, left, top, within)
 			}
@@ -1963,21 +2051,27 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		nodes[node]?.visibility = if (image == null) INVISIBLE else VISIBLE
 		if (image == null) return
 		val at = 4 * node
-		frames[at] = frames[4 * text] + if (rtl) textView.width - image.right else image.left
-		frames[at + 1] = frames[4 * text + 1] + image.centerY() - frames[at + 3] / 2
+		frames.put(at, frames.get(4 * text) + if (rtl) textView.width - image.right else image.left)
+		frames.put(at + 1, frames.get(4 * text + 1) + image.centerY() - frames.get(at + 3) / 2)
 	}
 
 	private fun leftOf(node: Int, within: Int): Int {
-		val start = frames[4 * node].toInt()
-		return if (rtl) within - start - frames[4 * node + 2].toInt() else start
+		val start = frames.get(4 * node).toInt()
+		return if (rtl) within - start - frames.get(4 * node + 2).toInt() else start
 	}
 
 	private fun reportFrame(node: Int, reported: FloatArray) {
 		val at = 4 * node
-		if (frames[at] == reported[0] && frames[at + 1] == reported[1] && frames[at + 2] == reported[2] && frames[at + 3] == reported[3]) return
-		frames.copyInto(reported, 0, at, at + 4)
+		val x = frames.get(at)
+		val y = frames.get(at + 1)
+		val width = frames.get(at + 2)
+		val height = frames.get(at + 3)
+		if (x == reported[0] && y == reported[1] && width == reported[2] && height == reported[3]) return
+		reported[0] = x
+		reported[1] = y
+		reported[2] = width
+		reported[3] = height
 		val density = resources.displayMetrics.density
-		val (x, y, width, height) = reported
 		Bridge.nativeLaidOut(attachmentId, applied, node, x / density, y / density, width / density, height / density)
 	}
 
@@ -2380,7 +2474,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			val shown = lengths.tag(prop)
 			when {
 				shown == Wire.LengthTag.AUTO && (tag == Wire.LengthTag.DP || length[0] == 0f) -> {
-					val size = frames[4 * node + 2 + prop - Wire.PropId.WIDTH] / resources.displayMetrics.density
+					val size = frames.get(4 * node + 2 + prop - Wire.PropId.WIDTH) / resources.displayMetrics.density
 					lengths.leaveAuto(prop, size, tag)
 					transitions.move(node, prop, length)
 				}
@@ -3104,6 +3198,10 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 		private const val FIRST_DRAW_HOLD = 1_000L
 
+		private const val INITIAL_FRAMES_FLOATS = 256
+
+		private const val INITIAL_RESULTS_BYTES = 4096
+
 		// A batch starts with the wire version.
 		private const val ATTACHMENT_AT = Int.SIZE_BYTES
 
@@ -3160,9 +3258,13 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		// Attaching moves a view to the end before it gives the Activity the app's window controls.
 		internal fun lastAttachedIn(activity: Activity) = inWindows.lastOrNull { it.activity() === activity }
 
-		internal fun submit(batch: ByteArray) {
-			val attachment = ByteBuffer.wrap(batch).order(ByteOrder.LITTLE_ENDIAN).getInt(ATTACHMENT_AT)
-			inWindows.find { it.attachment == attachment }?.submit(batch)
+		internal fun submit(slot: Int, batch: ByteBuffer, len: Int) {
+			batch.clear()
+			batch.limit(len)
+			batch.order(ByteOrder.LITTLE_ENDIAN)
+			val attachment = batch.getInt(ATTACHMENT_AT)
+			val view = inWindows.find { it.attachment == attachment }
+			if (view == null) Bridge.nativeReleaseBatch(slot) else view.submit(slot, batch, len)
 		}
 
 		internal fun fontsAdded(families: Set<String>) {

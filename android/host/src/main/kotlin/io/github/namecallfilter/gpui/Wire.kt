@@ -2139,10 +2139,29 @@ internal object Wire {
 		}
 	}
 
+	private const val MAX_STRING_SCRATCH = 64 * 1024
+	private val stringScratch = ThreadLocal<ByteArray>()
+
 	internal fun readString(buffer: ByteBuffer): String {
-		val bytes = ByteArray(buffer.getInt())
-		buffer.get(bytes)
-		return String(bytes, Charsets.UTF_8)
+		val len = buffer.getInt()
+		if (len == 0) return ""
+		if (buffer.hasArray()) {
+			val start = buffer.position()
+			buffer.position(start + len)
+			return String(buffer.array(), buffer.arrayOffset() + start, len, Charsets.UTF_8)
+		}
+		val bytes = if (len <= MAX_STRING_SCRATCH) {
+			var scratch = stringScratch.get()
+			if (scratch == null || scratch.size < len) {
+				scratch = ByteArray(maxOf(len, 256))
+				stringScratch.set(scratch)
+			}
+			scratch
+		} else {
+			ByteArray(len)
+		}
+		buffer.get(bytes, 0, len)
+		return String(bytes, 0, len, Charsets.UTF_8)
 	}
 
 	private inline fun readLength(buffer: ByteBuffer, take: (Int, Float) -> Unit) {

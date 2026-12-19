@@ -14,6 +14,7 @@ use taffy::{
 use crate::apply_error::ApplyError;
 use crate::followed::{Followed, FrameProps, FromFrame};
 use crate::geometry::{Constraint, Frame, Insets, Size};
+use crate::measure_cache::MeasuredNode;
 use crate::style::{self, Effect};
 use crate::values::Values;
 
@@ -64,6 +65,8 @@ pub struct LayoutTree {
 	/// Reused by each resolution: each node's props that follow a frame, by their index in its
 	/// `follows`, and the length each takes.
 	resolved: Vec<(NodeId, usize, f32)>,
+	/// Monotonic revision assigned to measured nodes whenever their content changes.
+	next_measure_version: u64,
 }
 
 /// Indexed by [`NodeId`], as the host's views are.
@@ -90,6 +93,8 @@ struct Node {
 	tracks: Option<FrameId>,
 	/// The node's props that can follow a frame.
 	frame_props: FrameProps,
+	/// Advances whenever content-affecting props, text, or `measure_again` invalidate measurement.
+	content_version: u64,
 }
 
 /// What pads a node beyond the padding that its props give it.
@@ -166,6 +171,7 @@ impl LayoutTree {
 			sources: Vec::new(),
 			outer_follows: Vec::new(),
 			resolved: Vec::new(),
+			next_measure_version: 0,
 		}
 	}
 
@@ -235,10 +241,13 @@ impl LayoutTree {
 					}
 				}
 				Op::SetText { node, .. } => {
-					let &Node { kind, taffy, .. } = self.nodes.get(node)?;
+					let entry = self.nodes.get_mut(node)?;
+					let kind = entry.kind;
 					if kind != NodeKind::TextInput {
 						return Err(ApplyError::NotATextInput { node, kind });
 					}
+					entry.content_version = next_version(&mut self.next_measure_version);
+					let taffy = entry.taffy;
 					self.taffy
 						.mark_dirty(taffy)
 						.expect("a live node has a taffy node");
@@ -443,8 +452,15 @@ impl LayoutTree {
 	///
 	/// May panic if an earlier [`apply`](Self::apply) failed.
 	pub fn measure_again(&mut self, node: NodeId) {
-		if let Some(node) = self.nodes.slot(node) {
-			self.taffy
+		let Self {
+			taffy,
+			nodes,
+			next_measure_version,
+			..
+		} = self;
+		if let Some(node) = nodes.slot_mut(node) {
+			node.content_version = next_version(next_measure_version);
+			taffy
 				.mark_dirty(node.taffy)
 				.expect("a live node has a taffy node");
 		}
@@ -468,6 +484,19 @@ impl LayoutTree {
 	pub fn compute(
 		&mut self, available: Size<Option<f32>>,
 		mut measure: impl FnMut(NodeId, Size<Constraint>) -> Size<f32>,
+	) {
+		self.compute_measured(available, |node, constraints| measure(node.id, constraints));
+	}
+
+	/// Lays the tree out as [`compute`](Self::compute) does, passing each measured node's kind and
+	/// content revision so callers can cache measurements with [`MeasureCache`](crate::MeasureCache).
+	///
+	/// # Panics
+	///
+	/// May panic if an earlier [`apply`](Self::apply) failed.
+	pub fn compute_measured(
+		&mut self, available: Size<Option<f32>>,
+		mut measure: impl FnMut(MeasuredNode, Size<Constraint>) -> Size<f32>,
 	) {
 		let Self {
 			taffy,
@@ -513,7 +542,23 @@ impl LayoutTree {
 	/// Panics if `row` shows no row, and may panic if an earlier [`apply`](Self::apply) failed.
 	pub fn compute_row(
 		&mut self, row: NodeId, across: f32,
-		measure: impl FnMut(NodeId, Size<Constraint>) -> Size<f32>,
+		mut measure: impl FnMut(NodeId, Size<Constraint>) -> Size<f32>,
+	) -> f32 {
+		self.compute_row_measured(row, across, |node, constraints| {
+			measure(node.id, constraints)
+		})
+	}
+
+	/// Lays out a list row as [`compute_row`](Self::compute_row) does, passing each measured node's
+	/// kind and content revision so callers can cache measurements with
+	/// [`MeasureCache`](crate::MeasureCache).
+	///
+	/// # Panics
+	///
+	/// Panics if `row` shows no row, and may panic if an earlier [`apply`](Self::apply) failed.
+	pub fn compute_row_measured(
+		&mut self, row: NodeId, across: f32,
+		measure: impl FnMut(MeasuredNode, Size<Constraint>) -> Size<f32>,
 	) -> f32 {
 		let Place::RowOf(list) = self.nodes.live(row).place else {
 			panic!("a host lays out on its own only a node that shows a row");
@@ -876,6 +921,7 @@ impl LayoutTree {
 			overlaid_border: None,
 			tracks: None,
 			frame_props: FrameProps::default(),
+			content_version: next_version(&mut self.next_measure_version),
 		});
 		self.displaced.push(id);
 		Ok(())
@@ -1022,6 +1068,9 @@ impl LayoutTree {
 		}
 		if node.kind == NodeKind::Overlay {
 			style.size = OVERLAY_SIZE;
+		}
+		if content_changed {
+			node.content_version = next_version(&mut self.next_measure_version);
 		}
 		if style_changed {
 			self.taffy.set_style(taffy, style)
@@ -1179,6 +1228,10 @@ fn fitted(
 impl Nodes {
 	fn slot(&self, id: NodeId) -> Option<&Node> {
 		self.0.get(slot_index(id))?.as_ref()
+	}
+
+	fn slot_mut(&mut self, id: NodeId) -> Option<&mut Node> {
+		self.0.get_mut(slot_index(id))?.as_mut()
 	}
 
 	fn get(&self, id: NodeId) -> Result<&Node, ApplyError> {
@@ -1431,7 +1484,7 @@ impl Nodes {
 fn lay_out(
 	taffy: &mut TaffyTree<NodeId>, nodes: &Nodes, laid_out: &mut Vec<NodeId>, from: NodeId,
 	available: taffy::Size<AvailableSpace>,
-	mut measure: impl FnMut(NodeId, Size<Constraint>) -> Size<f32>,
+	mut measure: impl FnMut(MeasuredNode, Size<Constraint>) -> Size<f32>,
 ) {
 	let taffy_node = nodes.live(from).taffy;
 	taffy
@@ -1457,13 +1510,23 @@ fn lay_out(
 						width: constraint(space.width, decided.width.is_some()),
 						height: constraint(space.height, decided.height.is_some()),
 					};
-					let Size { width, height } = match constraints {
-						// taffy keeps the decided lengths whatever the node measures.
-						Size {
-							width: Constraint::Exactly(width),
-							height: Constraint::Exactly(height),
-						} => Size { width, height },
-						_ => measure(node, constraints),
+					// taffy keeps the decided lengths whatever the node measures.
+					let Size { width, height } = if let Size {
+						width: Constraint::Exactly(width),
+						height: Constraint::Exactly(height),
+					} = constraints
+					{
+						Size { width, height }
+					} else {
+						let entry = nodes.live(node);
+						measure(
+							MeasuredNode {
+								id: node,
+								kind: entry.kind,
+								version: entry.content_version,
+							},
+							constraints,
+						)
 					};
 					taffy::Size { width, height }
 				},
@@ -1477,6 +1540,13 @@ fn lay_out(
 		next += 1;
 		laid_out.extend(nodes.held_by(id));
 	}
+}
+
+fn next_version(next_measure_version: &mut u64) -> u64 {
+	*next_measure_version = next_measure_version
+		.checked_add(1)
+		.expect("fewer than 2^64 content updates happen in the life of a tree");
+	*next_measure_version
 }
 
 const OVERLAY_SIZE: taffy::Size<Dimension> = taffy::Size {

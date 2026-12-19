@@ -7,6 +7,7 @@ mod grid;
 mod images;
 mod keyboard;
 mod lists;
+mod measure_cache;
 mod native_views;
 mod overlays;
 mod safe_area;
