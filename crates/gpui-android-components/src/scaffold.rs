@@ -200,16 +200,19 @@ impl RenderOnce for Scaffold {
 			}
 			.child(button)
 		});
-		let over_content = div()
-			.absolute()
-			.inset_0()
-			.flex()
-			.flex_col()
-			.justify_end()
-			.safe_area_padding_at(sides)
-			.when(at_bottom, KeyboardAvoidingElement::avoid_keyboard)
-			.children(self.snackbar_host.map(SnackbarHost::inline))
-			.children(floating_action_button);
+		let over_content =
+			(self.snackbar_host.is_some() || floating_action_button.is_some()).then(|| {
+				div()
+					.absolute()
+					.inset_0()
+					.flex()
+					.flex_col()
+					.justify_end()
+					.safe_area_padding_at(sides)
+					.when(at_bottom, KeyboardAvoidingElement::avoid_keyboard)
+					.children(self.snackbar_host.map(SnackbarHost::inline))
+					.children(floating_action_button)
+			});
 		let mut scaffold = div()
 			.flex()
 			.flex_col()
@@ -226,7 +229,7 @@ impl RenderOnce for Scaffold {
 						.min_w(px(0.))
 						.child(content)
 						.children(self.top_bar)
-						.child(over_content),
+						.children(over_content),
 				),
 			)
 			.children(bottom_bar)

@@ -1325,7 +1325,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 				return null
 			}
 			val distance = reachOf(child, point)
-			if (distance < nearestDistance) {
+			if (distance < nearestDistance && !isCoveredByDirectSibling(parent, child, x, y)) {
 				nearest = child
 				nearestDistance = distance
 			}
@@ -1338,6 +1338,39 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			point[1] = clamp(point[1], nearest.height)
 		}
 		return nearest
+	}
+
+	private fun isCoveredByDirectSibling(parent: ViewGroup, child: View, x: Float, y: Float): Boolean {
+		val childNode = (child as? NodeView)?.node ?: return false
+		if (parents.indexOfKey(childNode) < 0) return false
+		val anc = parents[childNode]
+		val siblings = children[anc] ?: return false
+		val parentNode = when (parent) {
+			is NodeView -> parent.node
+			is RowView -> parent.rowNode
+			is ScrollContent -> (parent.parent as? ScrollNode)?.node ?: NO_NODE
+			else -> NO_NODE
+		}
+		val ancWidth = if (anc == parentNode && parent is ScrollContent) {
+			parent.width
+		} else {
+			frames.get(4 * anc + 2).toInt()
+		}
+		val ancLeft = child.left - leftOf(childNode, ancWidth)
+		val ancTop = child.top - frames.get(4 * childNode + 1).toInt()
+		val px = x + parent.scrollX
+		val py = y + parent.scrollY
+		for (sib in siblings) {
+			if (sib == childNode || nodes[sib] != null) continue
+			val sibLeft = ancLeft + leftOf(sib, ancWidth)
+			val sibTop = ancTop + frames.get(4 * sib + 1).toInt()
+			val sibWidth = frames.get(4 * sib + 2).toInt()
+			val sibHeight = frames.get(4 * sib + 3).toInt()
+			if (px >= sibLeft && px < sibLeft + sibWidth && py >= sibTop && py < sibTop + sibHeight) {
+				return true
+			}
+		}
+		return false
 	}
 
 	// How far `point` is from the view whose box holds it, of `view` and the views in it that boxes reach out of.
@@ -1553,8 +1586,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 						for (offset in 0 until count) {
 							val row = buffer.getInt()
 							rowLists.put(row, list)
-							keepView(row)
-							list.giveRow(start + offset, nodes[row]!!)
+							list.giveRow(start + offset, row)
 						}
 						if (count > 0) markListNeedsLayout(list)
 					}
@@ -1649,7 +1681,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 					val list = rowLists[row]
 					if (list == null) {
 						requestMain = true
-					} else if (list.markRowDirty(nodes[row])) {
+					} else if (list.markRowDirty(row)) {
 						if (list !in dirtyLists) dirtyLists.add(list)
 						listsDirty = true
 					}
@@ -1903,11 +1935,20 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		if (!applying) backHandlersChanged()
 	}
 
-	private fun containerOf(view: View): View? = view.parent as? View ?: rowLists[(view as NodeView).node]
+	private fun containerOf(view: View): View? {
+		(view.parent as? View)?.let { return it }
+		var node = (view as NodeView).node
+		while (parents.indexOfKey(node) >= 0) {
+			node = parents[node]
+			nodes[node]?.let { return it }
+		}
+		return rowLists[node]
+	}
 
 	private fun delete(node: Int) {
 		children[node] = null
 		parents.delete(node)
+		rowLists.delete(node)
 		debugNames.remove(node)
 		hidden.clear(node)
 		dirtyInBatch.delete(node)
@@ -1946,7 +1987,6 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		backHandlers.delete(node)
 		inlineAt.delete(node)
 		backValues.delete(node)
-		rowLists.delete(node)
 		tabOrder.forget(node)
 		focusShownOtherwise.delete(node)
 		exits.remove(node)
@@ -2065,14 +2105,13 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		showChildren(parents.get(node, node))
 	}
 
-	// Materialize container views when needed for overlay anchoring, exit transitions, or touch targets.
+	// Materialize container views when needed for overlay anchoring or exit transitions.
 	private fun keepViewsIn(node: Int) {
 		val listed = children[node]!!
-		val touchBoxes = listed.any(::hasTouchBox)
-		if (touchBoxes || listed.any { nodes[it] is OverlayView || exits[it] != null }) {
+		if (listed.any { nodes[it] is OverlayView || exits[it] != null }) {
 			if (nodes[node] == null) createView(node, Wire.NodeKind.CONTAINER)
 		}
-		if (touchBoxes || nodes[node] is OverlayView) {
+		if (nodes[node] is OverlayView) {
 			for (child in listed) if (nodes[child] == null) createView(child, Wire.NodeKind.CONTAINER)
 		}
 		showChildren(node)
@@ -2081,7 +2120,31 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	private fun showChildren(node: Int) {
 		var holder = node
 		while (nodes[holder]?.parent == null && parents.indexOfKey(holder) >= 0) holder = parents[holder]
-		if (nodes[holder] != null) fill(holder)
+		val view = nodes[holder]
+		if (view != null && view.parent != null) {
+			fill(holder)
+		} else if (rowLists[holder] != null) {
+			val slot = rowLists[holder]?.boundSlotOf(holder)
+			if (slot != null) {
+				fillRow(slot, holder)
+			} else if (view != null) {
+				fill(holder)
+			}
+		} else if (view != null) {
+			fill(holder)
+		}
+	}
+
+	internal fun fillRow(slot: RowView, row: Int) {
+		val view = nodes[row]
+		val end = if (view != null && view !is OverlayView) {
+			if (hasTouchBox(row) || view.touchDelegate is TouchTargets) delegateTouches(slot)
+			attachIn(slot, 0, row, view)
+			1
+		} else {
+			fill(slot, 0, row)
+		}
+		while (slot.childCount > end) slot.removeViewAt(end)
 	}
 
 	private fun fill(node: Int) {
@@ -2102,22 +2165,26 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 				continue
 			}
 			if (hasTouchBox(child) || view.touchDelegate is TouchTargets) delegateTouches(container)
-			when (view.parent) {
-				container -> while (container.getChildAt(index) !== view) container.removeViewAt(index)
-				null -> {
-					container.addView(view, index)
-					if (view is ParentView) fill(child)
-				}
-				else -> {
-					// Temporarily unblock so reparenting a focused view updates ancestor mFocused links.
-					descendantFocusability = FOCUS_BEFORE_DESCENDANTS
-					container.take(view, index)
-					descendantFocusability = FOCUS_BLOCK_DESCENDANTS
-				}
-			}
+			attachIn(container, index, child, view)
 			index++
 		}
 		return index
+	}
+
+	private fun attachIn(container: ChildrenView, index: Int, node: Int, view: View) {
+		when (view.parent) {
+			container -> while (container.getChildAt(index) !== view) container.removeViewAt(index)
+			null -> {
+				container.addView(view, index)
+				if (view is ParentView) fill(node)
+			}
+			else -> {
+				// Temporarily unblock so reparenting a focused view updates ancestor mFocused links.
+				descendantFocusability = FOCUS_BEFORE_DESCENDANTS
+				container.take(view, index)
+				descendantFocusability = FOCUS_BLOCK_DESCENDANTS
+			}
+		}
 	}
 
 	private fun keepLeaving(container: ViewGroup, buffer: ByteBuffer, count: Int) {
@@ -2297,7 +2364,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 					drivenValues.unbind(node, entry)
 					props.read(entry, buffer)
 					if (RELAYOUT_PROPS[entry]) dirtyInBatch.put(node, true)
-					if (entry == Wire.PropId.EXIT || entry == Wire.PropId.TOUCH_TARGET) inParent = true
+					if (entry == Wire.PropId.EXIT) inParent = true
 				}
 			}
 		}
@@ -2440,7 +2507,7 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 				mainLayoutDirty = true
 				mainPlaceDirty = true
 				if (request) requestMainLayout()
-			} else if (list.markRowDirty(nodes[row])) {
+			} else if (list.markRowDirty(row)) {
 				if (list !in dirtyLists) dirtyLists.add(list)
 				// Always request list layout because markRowDirty sets PFLAG_FORCE_LAYOUT on RowView,
 				// which stops a caller's own bubbling requestLayout() from reaching ListView.
@@ -2674,6 +2741,16 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	}
 
 	internal fun place(view: View, within: Int) = place(view, 0, 0, within)
+
+	internal fun placeRow(row: Int, width: Int) {
+		val view = nodes[row]
+		if (view != null) {
+			place(view, 0, 0, width)
+		} else {
+			reportedFrames[row]?.let { reportFrame(row, it) }
+			placeIn(row, leftOf(row, width), frames.get(4 * row + 1).toInt(), frames.get(4 * row + 2).toInt())
+		}
+	}
 
 	private fun place(view: View, left: Int, top: Int, within: Int) {
 		val nodeView = view as NodeView
@@ -3633,7 +3710,10 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 		override fun touchTarget(value: Float) {
 			val target = pixels(value)
-			if (target > 0f) markApplied(view, AppliedProps.TOUCH_TARGET)
+			if (target > 0f) {
+				markApplied(view, AppliedProps.TOUCH_TARGET)
+				(view.parent as? ViewGroup)?.let(::delegateTouches)
+			}
 			(view as? InteractiveView)?.touchTarget = target
 			touchReach = max(touchReach, target / 2)
 		}

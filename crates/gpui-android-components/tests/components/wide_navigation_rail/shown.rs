@@ -268,8 +268,10 @@ impl Shown {
 		let items = tabs
 			.into_iter()
 			.map(|tab| {
-				let [indicator, icon, under, beside, _ripple] = children[&first(tab)][..] else {
-					panic!("an item's content is its indicator, icon, labels and ripple");
+				let ([indicator, icon, under, beside] | [indicator, icon, under, beside, _]) =
+					children[&first(tab)][..]
+				else {
+					panic!("an item's content is its indicator, icon, labels and optional ripple");
 				};
 				Item {
 					tab,

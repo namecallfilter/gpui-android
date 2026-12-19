@@ -6,6 +6,7 @@
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::time::Duration;
 
 use gpui::android::{Environment, NodeId, Role, TestApp};
 use gpui::prelude::*;
@@ -538,7 +539,7 @@ fn a_selected_chip_s_corners_are_half_its_height_where_the_font_scale_makes_its_
 	);
 }
 
-fn slots(selected: bool) -> [Vec<String>; 2] {
+fn slots(selected: bool) -> [Vec<String>; 3] {
 	let shows_icon = Rc::new(Cell::new(!selected));
 	let mut app = TestApp::with_assets(Icons);
 	let read = Rc::clone(&shows_icon);
@@ -553,16 +554,16 @@ fn slots(selected: bool) -> [Vec<String>; 2] {
 	shows_icon.set(selected);
 	app.update(App::refresh_windows);
 	let again = support::ops(&mut app);
-	[first, again]
+	app.frame(Duration::from_millis(16));
+	let next = support::ops(&mut app);
+	[first, again, next]
 }
 
 #[test]
 fn the_room_for_a_filter_or_input_chip_s_icon_opens_as_it_comes_and_closes_as_it_goes() {
 	let effects = spring("1600.0", "1.0");
 	let spatial = spring("800.0", "0.6");
-	let [first, again] = slots(true);
-	// The leading slot is node 3 and the trailing one node 6, each there whether it holds an icon
-	// or not.
+	let [first, again, opened] = slots(true);
 	let slot =
 		|node: u32, props: &str| format!("SetProps {{ node: NodeId({node}), props: [{props}] }}");
 	let transitions = format!(
@@ -571,18 +572,12 @@ fn the_room_for_a_filter_or_input_chip_s_icon_opens_as_it_comes_and_closes_as_it
 	);
 	let cut = "Set(OverflowX(Hidden)), Set(OverflowY(Hidden))";
 	assert!(
-		first.contains(&slot(
-			3,
-			&format!(
-				"Set(Display(Flex)), Set(Width(Dp(0.0))), Set(FlexShrink(0.0)), \
-				 Set(AlignItems(Some(Center))), Set(Opacity(0.0)), {transitions}, {cut}"
-			)
-		)),
-		"an empty slot is closed and clear: {first:#?}"
+		!first.iter().any(|op| op.contains("Set(Width(Dp(0.0)))")),
+		"an initially empty slot is omitted until content appears: {first:#?}"
 	);
 	assert!(
 		first.contains(&slot(
-			6,
+			5,
 			&format!(
 				"Set(Display(Flex)), Set(Width(Dp(18.0))), Set(FlexShrink(0.0)), \
 				 Set(AlignItems(Some(Center))), Set(JustifyContent(Some(End))), {transitions}, {cut}"
@@ -591,10 +586,20 @@ fn the_room_for_a_filter_or_input_chip_s_icon_opens_as_it_comes_and_closes_as_it
 		"the trailing slot is open and holds its icon at its end: {first:#?}"
 	);
 	assert!(
-		again.contains(&slot(3, "Set(Width(Dp(18.0))), Reset(Opacity)")),
-		"the slot opens and fades in as the icon comes: {again:#?}"
+		again.contains(&slot(
+			7,
+			&format!(
+				"Set(Display(Flex)), Set(Width(Dp(0.0))), Set(FlexShrink(0.0)), \
+				 Set(AlignItems(Some(Center))), Set(Opacity(0.0)), {transitions}, {cut}"
+			)
+		)),
+		"a newly appearing slot mounts closed and clear for its opening frame: {again:#?}"
 	);
-	let [with_icon, again] = slots(false);
+	assert!(
+		opened.contains(&slot(7, "Set(Width(Dp(18.0))), Reset(Opacity)")),
+		"the slot opens and fades in on the next frame: {opened:#?}"
+	);
+	let [with_icon, again, _] = slots(false);
 	assert!(
 		again.contains(&slot(3, "Set(Width(Dp(0.0))), Set(Opacity(0.0))")),
 		"the slot closes as the icon goes: {again:#?}"
@@ -622,6 +627,13 @@ fn the_room_for_a_filter_or_input_chip_s_icon_opens_as_it_comes_and_closes_as_it
 		nodes.len(),
 		7,
 		"an assist chip has a slot only for the icon it shows: {nodes:#?}"
+	);
+	let filter = shown(|| FilterChip::new("c", "C", false));
+	let filter_nodes = support::props(&filter);
+	assert_eq!(
+		filter_nodes.len(),
+		5,
+		"a filter chip without icons mounts no empty slot containers: {filter_nodes:#?}"
 	);
 }
 
@@ -671,7 +683,7 @@ fn the_app_s_style_places_and_sizes_the_box_and_the_container_fills_its_width() 
 	});
 	let laid_out = frames(&trailing, 40.);
 	assert_eq!(
-		laid_out[5],
+		laid_out[4],
 		[174., 7., 18., 18.],
 		"the trailing icon is at the end of a wide container"
 	);

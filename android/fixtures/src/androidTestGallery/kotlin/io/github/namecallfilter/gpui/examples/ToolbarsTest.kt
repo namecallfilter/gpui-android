@@ -168,9 +168,11 @@ class ToolbarsTest {
 		check(described(activity, "Expanded").performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null)) { "the switch cannot be clicked" }
 	}
 
-	private fun toolbar(activity: GpuiActivity): View = described(activity, "Find").parent.parent as View
+	private fun toolbar(activity: GpuiActivity): View =
+		generateSequence(described(activity, "Find").parent as? View) { it.parent as? View }.first { it.background != null }
 
-	private fun column(activity: GpuiActivity): View = anyLabelled(activity, "Down").parent.parent.parent as View
+	private fun column(activity: GpuiActivity): View =
+		generateSequence(anyLabelled(activity, "Down").parent as? View) { it.parent as? View }.first { it.background != null }
 
 	// findViewsWithText skips hidden views, so walk the view tree directly.
 	private fun anyLabelled(activity: GpuiActivity, label: String): View =
