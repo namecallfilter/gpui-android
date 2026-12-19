@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.BadParcelableException
 import android.os.Bundle
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments
@@ -72,10 +71,11 @@ internal object SystemIntents {
 	private fun jsonExtras(extras: Bundle): Map<String, Any> =
 		extras.keySet().mapNotNull { key -> unparceled(null) { json(extras.get(key)) }?.let { key to it } }.toMap()
 
-	// Any app can send an intent whose extras hold a Parcelable that this one has no class for, which throws once read.
+	// Any app can send an intent whose extras hold a Parcelable or Serializable that this one has no class for, which throws
+	// once read: a BadParcelableException, or before Android 13 a bare RuntimeException for a Serializable.
 	private inline fun <T> unparceled(otherwise: T, read: () -> T): T = try {
 		read()
-	} catch (_: BadParcelableException) {
+	} catch (_: RuntimeException) {
 		otherwise
 	}
 
