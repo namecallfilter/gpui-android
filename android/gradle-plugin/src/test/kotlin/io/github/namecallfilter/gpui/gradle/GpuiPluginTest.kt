@@ -64,6 +64,7 @@ class GpuiPluginTest {
 	@After
 	fun forgetCargoRuns() {
 		fakeCargo.resolveSibling("args.txt").delete()
+		fakeCargo.resolveSibling("env.txt").delete()
 	}
 
 	@Test
@@ -71,6 +72,7 @@ class GpuiPluginTest {
 		build("assembleDebug", "-Pabis=x86_64")
 
 		assertEquals(listOf("ndk --platform 29 -t x86_64 -o <out> build -p fixture-app"), cargoRuns())
+		assertEquals(listOf(""), cargoReleaseProfileEnvs())
 		assertEquals(listOf("lib/x86_64/libfixture_app.so"), libraries("build/outputs/apk/debug/app-debug.apk"))
 	}
 
@@ -79,9 +81,60 @@ class GpuiPluginTest {
 		build("bundleRelease")
 
 		assertEquals(listOf("ndk --platform 29 -t arm64-v8a -t x86_64 -o <out> build -p fixture-app --release"), cargoRuns())
+		assertEquals(listOf(DEFAULT_RELEASE_ENV), cargoReleaseProfileEnvs())
 		assertEquals(
 			listOf("base/lib/arm64-v8a/libfixture_app.so", "base/lib/x86_64/libfixture_app.so"),
 			libraries("build/outputs/bundle/release/app-release.aab"),
+		)
+	}
+
+	@Test
+	fun releaseBuildDefersToCargoTomlReleaseProfile() {
+		project.newFile("Cargo.toml").writeText(
+			"""
+			[package]
+			name = "fixture-app"
+			version = "0.1.0"
+			edition = "2024"
+
+			[profile.release]
+			opt-level = 3
+			""".trimIndent(),
+		)
+
+		build("cargoRelease", "-Pabis=x86_64")
+
+		assertEquals(listOf(""), cargoReleaseProfileEnvs())
+	}
+
+	@Test
+	fun releaseBuildDefersToCargoConfigReleaseProfile() {
+		project.newFolder(".cargo")
+		project.newFile(".cargo/config.toml").writeText(
+			"""
+			[profile.release]
+			lto = "fat"
+			""".trimIndent(),
+		)
+
+		build("cargoRelease", "-Pabis=x86_64")
+
+		assertEquals(listOf(""), cargoReleaseProfileEnvs())
+	}
+
+	@Test
+	fun releaseBuildPreservesCallerReleaseProfileEnvVars() {
+		build("cargoRelease", "-Pabis=x86_64", extraEnv = mapOf("CARGO_PROFILE_RELEASE_LTO" to "fat"))
+
+		assertEquals(
+			listOf(
+				"CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 " +
+					"CARGO_PROFILE_RELEASE_LTO=fat " +
+					"CARGO_PROFILE_RELEASE_OPT_LEVEL=2 " +
+					"CARGO_PROFILE_RELEASE_PANIC=abort " +
+					"CARGO_PROFILE_RELEASE_STRIP=true",
+			),
+			cargoReleaseProfileEnvs(),
 		)
 	}
 
@@ -243,8 +296,9 @@ class GpuiPluginTest {
 
 	private fun cargoNdk() = File(fakeCargo.resolveSibling("ndk.txt").readText())
 
-	private fun build(vararg arguments: String): BuildResult {
-		val environment = System.getenv() + ("CARGO" to fakeCargo.path)
+	private fun build(vararg arguments: String, extraEnv: Map<String, String> = emptyMap()): BuildResult {
+		val baseEnv = System.getenv().filterKeys { !it.uppercase().startsWith("CARGO_PROFILE_RELEASE_") }
+		val environment = baseEnv + ("CARGO" to fakeCargo.path) + extraEnv
 		return GradleRunner.create()
 			.withProjectDir(project.root)
 			.withPluginClasspath()
@@ -252,6 +306,8 @@ class GpuiPluginTest {
 			.withArguments(*arguments, "--stacktrace")
 			.build()
 	}
+
+	private fun cargoReleaseProfileEnvs(): List<String> = fakeCargo.resolveSibling("env.txt").readLines()
 
 	private fun cargoRuns(): List<String> {
 		val out = Regex(" -o (\\S+) ")
@@ -283,6 +339,13 @@ class GpuiPluginTest {
 	}
 
 	companion object {
+		private const val DEFAULT_RELEASE_ENV =
+			"CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 " +
+				"CARGO_PROFILE_RELEASE_LTO=thin " +
+				"CARGO_PROFILE_RELEASE_OPT_LEVEL=2 " +
+				"CARGO_PROFILE_RELEASE_PANIC=abort " +
+				"CARGO_PROFILE_RELEASE_STRIP=true"
+
 		@get:ClassRule
 		@JvmStatic
 		val tools = TemporaryFolder()

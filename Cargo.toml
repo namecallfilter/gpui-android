@@ -48,6 +48,13 @@ thiserror = "2"
 # to apps. A guest is a wasm32 module, so it has no use for memory64, and its modules are not text.
 wasmi = { version = "2.0.6", default-features = false, features = ["std", "stable", "validate", "auto-dispatch"] }
 
+[profile.release]
+opt-level = 2
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true
+
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }
 absolute_paths = "warn" # import the item or its module; no `std::a::b` or `crate::a::b` inline
