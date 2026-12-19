@@ -748,14 +748,16 @@ fn an_app_that_is_behind_is_told_of_the_last_of_the_scrolls_of_an_element_that_i
 	scroll(3, 7.);
 	scroll(2, 3.);
 	gate_sender.send(()).expect("the app waits at the gate");
-	assert_eq!(logged(), "-2 and 0");
 	assert_eq!(
 		logged(),
-		"-2 and -7",
-		"a scroll of one element does not stand for a scroll of another"
+		"-3 and -7",
+		"the app catches up to both elements' latest scrolls in one render"
 	);
-	assert_eq!(logged(), "-3 and -7");
 
 	drop(event_sender);
 	app_thread.join().expect("the app does not panic");
+	assert!(
+		log.try_recv().is_err(),
+		"the app renders once for the scrolls it missed"
+	);
 }

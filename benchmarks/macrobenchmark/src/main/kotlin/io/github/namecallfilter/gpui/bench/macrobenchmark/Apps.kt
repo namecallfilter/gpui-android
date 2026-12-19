@@ -5,17 +5,15 @@ import android.net.Uri
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 
-// sections: per-frame work slices; applies: ordered slices from input to view update.
-enum class App(val packageName: String, val sections: List<String>, val applies: List<String>) {
+// sections: per-frame work slices summed across each journey.
+enum class App(val packageName: String, val sections: List<String>) {
 	Gpui(
 		"io.github.namecallfilter.gpui.bench.gpui",
 		sections = listOf("gpui:render", "gpui:apply"),
-		applies = listOf("gpui:render", "gpui:apply"),
 	),
 	Compose(
 		"io.github.namecallfilter.gpui.bench.compose",
 		sections = listOf("Recomposer:recompose"),
-		applies = listOf("Recomposer:recompose"),
 	),
 }
 

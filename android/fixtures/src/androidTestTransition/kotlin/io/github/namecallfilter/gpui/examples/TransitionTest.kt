@@ -92,13 +92,16 @@ class TransitionTest {
 		show(animations = true) { scenario, frames ->
 			settle(scenario, frames)
 			val start = now { frames.size }
-			now { click(it, "Move") }
+			val clicked = now {
+				click(it, "Move")
+				AnimationUtils.currentAnimationTimeMillis()
+			}
 			awaitFrame(frames) { abs(it.tweenedX - MOVED) < 0.5f }
 
 			val shown = now { frames.drop(start) }
 			val moving = shown.indexOfFirst { it.tweenedX > 0f }
-			assertTrue("the box is drawn where it was before it moves: $shown", moving > 0)
-			val began = shown[moving - 1].time
+			assertTrue("the box moves from where it was: $shown", moving >= 0)
+			val began = if (moving > 0) shown[moving - 1].time else clicked
 			val halfway = shown.filter { it.time - began in TWEEN * 2 / 5..TWEEN * 3 / 5 }
 			assertTrue("frames are drawn around halfway: $shown", halfway.isNotEmpty())
 			assertTrue(

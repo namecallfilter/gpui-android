@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Point
 import android.graphics.Rect
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import org.json.JSONObject
@@ -104,6 +105,26 @@ internal class NativeSlotView(context: Context, override val node: Int, private 
 
 	override fun dispatchDraw(canvas: Canvas) = drawCut(canvas, overflow) { super.dispatchDraw(it) }
 
+	override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+		val handled = super.dispatchTouchEvent(ev)
+		if (AsyncTouch.dispatchingUp && !AsyncTouch.postedSync && getChildAt(0)?.let(::hasPressedDescendant) == true) {
+			AsyncTouch.postedSync = true
+		}
+		return handled
+	}
+
+	override fun post(action: Runnable?): Boolean = AsyncTouch.post(this, action) || super.post(action)
+
+	override fun removeCallbacks(action: Runnable?): Boolean {
+		AsyncTouch.remove(this, action)
+		return super.removeCallbacks(action)
+	}
+
+	override fun onDetachedFromWindow() {
+		AsyncTouch.clear(this)
+		super.onDetachedFromWindow()
+	}
+
 	// ViewGroup's constructor calls requestLayout() before `host` is initialized.
 	@Suppress("SENSELESS_COMPARISON")
 	override fun requestLayout() {
@@ -111,4 +132,11 @@ internal class NativeSlotView(context: Context, override val node: Int, private 
 		super.requestLayout()
 		if (host != null) host.measureAgain(node)
 	}
+}
+
+private fun hasPressedDescendant(view: View): Boolean {
+	if (view.isPressed) return true
+	if (view !is ViewGroup) return false
+	for (index in 0 until view.childCount) if (hasPressedDescendant(view.getChildAt(index))) return true
+	return false
 }

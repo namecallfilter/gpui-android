@@ -85,8 +85,6 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 	private var applied = 0
 
-	private var firstBatchDeferred = false
-
 	internal val accessibilityManager: AccessibilityManager = context.getSystemService(AccessibilityManager::class.java)
 
 	internal val touchSlop: Int = ViewConfiguration.get(context).scaledTouchSlop
@@ -181,7 +179,18 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 
 	private var settlingClicks = 0
 
-	private var held: PendingBatch? = null
+	private val settlingToken = Any()
+
+	private val pendingBatches = ArrayDeque<PendingBatch>()
+
+	private var batchFramePosted = false
+
+	private var drawing = false
+
+	private val applyPendingOnFrame = Choreographer.FrameCallback { time ->
+		batchFramePosted = false
+		drainPendingBatches(time)
+	}
 
 	private val waiting = ArrayDeque<MotionEvent>()
 
@@ -698,7 +707,6 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		SavedState.app.restore(null)
 		attachesAtLayout = false
 		applied = 0
-		firstBatchDeferred = false
 		reportedFocus = NO_NODE
 		defaultTextSizePx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, Wire.Defaults.TEXT_SIZE, resources.displayMetrics)
 		defaultTypeface = Fonts.resolve(Wire.Defaults.FONT_FAMILY, Wire.Defaults.FONT_WEIGHT, false)
@@ -981,8 +989,14 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 	internal fun detach() {
 		if (attachment == null) return
 		attachment = null
-		held?.let { Bridge.nativeReleaseBatch(it.slot) }
-		held = null
+		if (batchFramePosted) {
+			Choreographer.getInstance().removeFrameCallback(applyPendingOnFrame)
+			batchFramePosted = false
+		}
+		releasePendingBatches()
+		AsyncTouch.clear(settlingToken)
+		settlingTouches = 0
+		settlingClicks = 0
 		hasPendingFollowed = false
 		// Flush end notifications for gestures and animations before nativeDetach tears down the host.
 		backStart = null
@@ -1061,21 +1075,45 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			Bridge.nativeReleaseBatch(slot)
 			return
 		}
-		if (applied == 0 && !holdsBatches() && !firstBatchDeferred) {
+		if (pendingBatches.isEmpty() && canApplyNow()) {
 			applyBatch(slot, batch, len, null)
 			return
 		}
-		if (applied == 0) firstBatchDeferred = true
-		Choreographer.getInstance().postFrameCallback { time ->
-			when {
-				attachment == null -> Bridge.nativeReleaseBatch(slot)
-				holdsBatches() -> {
-					held?.let { Bridge.nativeReleaseBatch(it.slot) }
-					held = PendingBatch(slot, batch, len)
-				}
-				else -> applyBatch(slot, batch, len, time)
-			}
+		pendingBatches.addLast(PendingBatch(slot, batch, len))
+		schedulePendingBatches()
+	}
+
+	private fun canApplyNow() = !holdsBatches() && !isInLayout && !applying && !placing && !drawing
+
+	private fun schedulePendingBatches() {
+		if (batchFramePosted || pendingBatches.isEmpty() || holdsBatches()) return
+		batchFramePosted = true
+		Choreographer.getInstance().postFrameCallback(applyPendingOnFrame)
+	}
+
+	private fun drainPendingBatches(frameTime: Long?) {
+		if (attachment == null) {
+			releasePendingBatches()
+			return
 		}
+		if (!canApplyNow()) {
+			schedulePendingBatches()
+			return
+		}
+		while (attachment != null && pendingBatches.isNotEmpty() && canApplyNow()) {
+			val batch = pendingBatches.removeFirst()
+			applyBatch(batch.slot, batch.buffer, batch.len, frameTime)
+		}
+		if (pendingBatches.isNotEmpty()) {
+			schedulePendingBatches()
+		} else if (batchFramePosted) {
+			Choreographer.getInstance().removeFrameCallback(applyPendingOnFrame)
+			batchFramePosted = false
+		}
+	}
+
+	private fun releasePendingBatches() {
+		while (pendingBatches.isNotEmpty()) Bridge.nativeReleaseBatch(pendingBatches.removeFirst().slot)
 	}
 
 	private class PendingBatch(val slot: Int, val buffer: ByteBuffer, val len: Int)
@@ -1100,29 +1138,59 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		if (event.actionMasked == MotionEvent.ACTION_DOWN) overlays.wentDown(event.x, event.y)
 		taps.follow(event)
 		pinches.follow(event)
-		val handled = drags.watch(event) { super.dispatchTouchEvent(event) } || root != null
 		val action = event.actionMasked
-		if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) {
-			// View.performClick is posted on UP, so hold incoming batches until posted clicks run on
-			// the current tree. Only hold when a clickable view is pressed; otherwise a posted runnable
-			// can stall behind a focus-triggered traversal frame.
-			val clicks = clickPosted(this)
-			settlingTouches++
-			if (clicks) settlingClicks++
-			post {
-				settlingTouches--
-				if (clicks) settlingClicks--
-				taps.clicked()
-				while (settlingTouches == 0) {
-					val next = waiting.removeFirstOrNull() ?: break
-					dispatch(next)
-					next.recycle()
+		val lifting = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP
+		val handled: Boolean
+		var postedAsync = false
+		var postedClick = false
+		var postedSync = false
+		if (lifting) {
+			val prevUp = AsyncTouch.dispatchingUp
+			val prevAsync = AsyncTouch.postedAsync
+			val prevClick = AsyncTouch.postedClick
+			val prevSync = AsyncTouch.postedSync
+			AsyncTouch.dispatchingUp = true
+			AsyncTouch.postedAsync = false
+			AsyncTouch.postedClick = false
+			AsyncTouch.postedSync = false
+			try {
+				handled = drags.watch(event) { super.dispatchTouchEvent(event) } || root != null
+				postedAsync = AsyncTouch.postedAsync
+				postedClick = AsyncTouch.postedClick
+				postedSync = AsyncTouch.postedSync
+			} finally {
+				AsyncTouch.dispatchingUp = prevUp
+				AsyncTouch.postedAsync = prevAsync
+				AsyncTouch.postedClick = prevClick
+				AsyncTouch.postedSync = prevSync
+			}
+		} else {
+			handled = drags.watch(event) { super.dispatchTouchEvent(event) } || root != null
+		}
+		if (lifting) {
+			val pointerId = event.getPointerId(event.actionIndex)
+			if (!postedAsync && !postedSync) {
+				taps.clicked(pointerId)
+			} else {
+				// View.performClick / UnsetPressedState are posted on UP; wait for them to run on
+				// the current tree before applying incoming batches or starting the next finger-down.
+				val clicks = postedClick || (postedSync && clickPosted(this))
+				val attached = attachment
+				settlingTouches++
+				if (clicks) settlingClicks++
+				val settle = Runnable {
+					if (attachment != attached) return@Runnable
+					settlingTouches--
+					if (clicks) settlingClicks--
+					taps.clicked(pointerId)
+					while (settlingTouches == 0) {
+						val next = waiting.removeFirstOrNull() ?: break
+						dispatch(next)
+						next.recycle()
+					}
+					if (!holdsBatches()) drainPendingBatches(null)
 				}
-				val batch = held
-				if (batch != null && !holdsBatches()) {
-					held = null
-					applyBatch(batch.slot, batch.buffer, batch.len, null)
-				}
+				if (postedSync) post(settle) else AsyncTouch.postSettling(settlingToken, settle)
 			}
 		}
 		return handled
@@ -1830,6 +1898,11 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 		}
 	}
 
+	internal fun rowReleased(row: Int) {
+		rowLists.delete(row)
+		if (!applying) backHandlersChanged()
+	}
+
 	private fun containerOf(view: View): View? = view.parent as? View ?: rowLists[(view as NodeView).node]
 
 	private fun delete(node: Int) {
@@ -2488,6 +2561,15 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			overlays.place()
 		}
 		placing = false
+	}
+
+	override fun dispatchDraw(canvas: Canvas) {
+		drawing = true
+		try {
+			super.dispatchDraw(canvas)
+		} finally {
+			drawing = false
+		}
 	}
 
 	override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {

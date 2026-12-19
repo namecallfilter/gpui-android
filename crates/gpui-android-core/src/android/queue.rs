@@ -53,9 +53,9 @@ pub struct EventSender {
 
 impl EventSender {
 	/// Puts `event` on the queue. The app thread handles the queue's events in the order they
-	/// were sent, each in a turn of its own. It skips a report of something whose latest state is
-	/// all the app needs, such as where the pointer is or how far a node is scrolled, that is
-	/// followed at once by another report of the same thing.
+	/// were sent, draining waiting host events into one turn before rendering. It skips a report
+	/// of something whose latest state is all the app needs, such as where the pointer is or how
+	/// far a node is scrolled, that is followed at once by another report of the same thing.
 	///
 	/// # Errors
 	///
@@ -174,6 +174,11 @@ impl EventQueue {
 			.pop_front()
 			.or_else(|| self.messages.try_recv().ok())?;
 		Some(self.latest(message))
+	}
+
+	/// Returns an unconsumed message to the front of the queue so FIFO ordering is preserved.
+	pub(crate) fn put_back(&mut self, message: Message) {
+		self.pending.push_front(message);
 	}
 
 	fn try_pop(&mut self) -> Option<Message> {
@@ -540,5 +545,25 @@ mod tests {
 			panic!("expected second coalesced event");
 		};
 		assert_eq!(second, released);
+	}
+
+	#[test]
+	fn a_scroll_of_one_node_does_not_replace_a_scroll_of_another() {
+		let (sender, mut queue) = event_queue();
+		let scroll = |node, y| HostEvent::Scroll {
+			attachment: AttachmentId(1),
+			node: NodeId(node),
+			x: 0.,
+			y,
+		};
+		for event in [scroll(2, 1.), scroll(2, 2.), scroll(3, 7.), scroll(2, 3.)] {
+			sender.send(event).unwrap();
+		}
+		for expected in [scroll(2, 2.), scroll(3, 7.), scroll(2, 3.)] {
+			let Message::Host(event) = queue.recv() else {
+				panic!("the host sent only scroll events");
+			};
+			assert_eq!(event, expected);
+		}
 	}
 }

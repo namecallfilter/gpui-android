@@ -78,6 +78,18 @@ internal class SvgNodeView(context: Context, override val node: Int, private val
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
+	override fun post(action: Runnable?): Boolean = AsyncTouch.post(this, action) || super.post(action)
+
+	override fun removeCallbacks(action: Runnable?): Boolean {
+		AsyncTouch.remove(this, action)
+		return super.removeCallbacks(action)
+	}
+
+	override fun onDetachedFromWindow() {
+		AsyncTouch.clear(this)
+		super.onDetachedFromWindow()
+	}
+
 	override fun onDraw(canvas: Canvas) {
 		val vector = vector
 		if (vector != null) {

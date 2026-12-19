@@ -8,9 +8,7 @@ use std::{mem, panic};
 use log::{LevelFilter, Log, Metadata, Record};
 
 use crate::android::wasm::{ABI_VERSION, decode_event, encode_key_claims};
-use crate::android::{
-	self, Engine, EventQueue, EventSender, Host, HostRequest, KeyClaims, KeyId, Message,
-};
+use crate::android::{self, Engine, EventQueue, EventSender, Host, HostRequest, KeyClaims, KeyId};
 use crate::application::DEFER_DELETE_DELAY;
 use crate::executor;
 
@@ -76,11 +74,9 @@ impl Running {
 		loop {
 			let next_timer = executor::run_background();
 			match self.queue.try_recv() {
-				Some(Message::Host(event)) => self.engine.handle(event),
-				Some(Message::HostBatch(events)) => self.engine.handle_batch(events),
-				Some(Message::Task(task)) => self.engine.run_task(task),
-				Some(Message::HostGone) => {
-					unreachable!("the guest keeps the host's end of the queue")
+				Some(message) => {
+					let alive = self.engine.handle_queued(message, &mut self.queue);
+					assert!(alive, "the guest keeps the host's end of the queue");
 				}
 				None if self.engine.has_pending_effects() => self.engine.turn(|_| {}),
 				None => {

@@ -875,7 +875,15 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		return max(-startOf(first), 0) / resources.displayMetrics.density
 	}
 
+	override fun post(action: Runnable?): Boolean = AsyncTouch.post(this, action) || super.post(action)
+
+	override fun removeCallbacks(action: Runnable?): Boolean {
+		AsyncTouch.remove(this, action)
+		return super.removeCallbacks(action)
+	}
+
 	override fun onDetachedFromWindow() {
+		AsyncTouch.clear(this)
 		super.onDetachedFromWindow()
 		// Clean up rows removed after the last layout that never started an exit fade animation.
 		for (index in 0 until childCount) (getChildAt(index) as RowView).takeIf { it.leaving }?.stopLeaving()
@@ -989,7 +997,11 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private fun wants(index: Int): Boolean =
 		index >= wantedStart && index < wantedEnd || index < wantedStart && wantedStart < wantedEnd && index == headerOf(wantedStart)
 
-	private fun release(row: View) = Bridge.nativeRowReleased(host.attachmentId, node, (row as NodeView).node)
+	private fun release(row: View) {
+		val rowNode = (row as NodeView).node
+		host.rowReleased(rowNode)
+		Bridge.nativeRowReleased(host.attachmentId, node, rowNode)
+	}
 
 	// Remove immediately so touches cannot hit a row whose node Rust may delete before the next layout pass.
 	private fun detach(row: View) {

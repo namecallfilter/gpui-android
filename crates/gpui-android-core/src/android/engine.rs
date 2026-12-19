@@ -5,12 +5,14 @@ use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::time::Duration;
 
+#[cfg(feature = "test-support")]
 use async_task::Runnable;
 
 use crate::android::attachment::Attachment;
 use crate::android::{
-	ActivityState, AttachmentId, BackEvent, BatchSeq, ClickSource, DoubleTapEvent, Host, HostEvent,
-	Instant, LongPressEvent, NodeId, TextChange, TextReport, TraceSection, app_method,
+	ActivityState, AttachmentId, BackEvent, BatchSeq, ClickSource, DoubleTapEvent, EventQueue,
+	Host, HostEvent, Instant, LongPressEvent, Message, NodeId, TextChange, TextReport,
+	TraceSection, app_method,
 };
 use crate::app::WindowId;
 use crate::element::index;
@@ -23,6 +25,10 @@ use crate::{App, AssetSource, Bounds, ForegroundExecutor, TextSystem, point, px,
 
 /// How long a host that draws 60 frames a second waits for its next frame.
 const FRAME: Duration = Duration::from_nanos(1_000_000_000 / 60);
+
+/// Cap on extra queued host messages drained into a single turn so a continuous input flood cannot
+/// starve rendering.
+const MAX_DRAINED_PER_TURN: usize = 64;
 
 /// An [`App`] and its [`Host`], driven one turn at a time.
 ///
@@ -76,6 +82,7 @@ impl Engine {
 	///
 	/// The app is not borrowed while the task runs, which is what lets the task's future borrow
 	/// it through an [`AsyncApp`](crate::AsyncApp).
+	#[cfg(feature = "test-support")]
 	pub(crate) fn run_task(&mut self, task: Runnable) {
 		let timer = TurnTimer::start(c"gpui:task");
 		task.run();
@@ -103,19 +110,69 @@ impl Engine {
 
 	/// Runs the turn that `event` starts. An event from a host that is no longer attached is
 	/// dropped.
+	#[cfg(feature = "test-support")]
 	pub(crate) fn handle(&mut self, event: HostEvent) {
 		let timer = TurnTimer::start(c"gpui:event");
 		self.dispatch_event(event);
 		self.finish_turn(timer);
 	}
 
-	/// Runs a coalesced burst of host events in one turn.
-	pub(crate) fn handle_batch(&mut self, events: Vec<HostEvent>) {
-		let timer = TurnTimer::start(c"gpui:event");
-		for event in events {
-			self.dispatch_event(event);
+	/// Runs `first` and drains any host events already waiting in `queue` in one turn, flushing
+	/// effects between messages so observers and subscribers see each message's changes in order
+	/// before the turn renders and submits once. Returns `false` once the host is gone.
+	pub(crate) fn handle_queued(&mut self, first: Message, queue: &mut EventQueue) -> bool {
+		let timer = match first {
+			Message::HostGone => return false,
+			Message::Task(task) => {
+				let timer = TurnTimer::start(c"gpui:task");
+				task.run();
+				timer
+			}
+			Message::Host(event) => {
+				let timer = TurnTimer::start(c"gpui:event");
+				self.dispatch_event(event);
+				timer
+			}
+			Message::HostBatch(events) => {
+				let timer = TurnTimer::start(c"gpui:event");
+				for event in events {
+					self.dispatch_event(event);
+				}
+				timer
+			}
+		};
+		self.app.borrow_mut().flush_effects();
+		let mut drained = 0;
+		let mut host_gone = false;
+		while !self.has_pending_effects() && drained < MAX_DRAINED_PER_TURN {
+			let Some(next) = queue.try_recv() else {
+				break;
+			};
+			match next {
+				Message::Host(event) => {
+					self.dispatch_event(event);
+					self.app.borrow_mut().flush_effects();
+					drained += 1;
+				}
+				Message::HostBatch(events) => {
+					for event in events {
+						self.dispatch_event(event);
+					}
+					self.app.borrow_mut().flush_effects();
+					drained += 1;
+				}
+				Message::Task(task) => {
+					queue.put_back(Message::Task(task));
+					break;
+				}
+				Message::HostGone => {
+					host_gone = true;
+					break;
+				}
+			}
 		}
 		self.finish_turn(timer);
+		!host_gone
 	}
 
 	#[expect(clippy::too_many_lines, reason = "one short arm for each host event")]
@@ -576,7 +633,10 @@ impl Engine {
 					&& let Some(rendered) =
 						app.render(attachment.window(), header, base, flush_deletes)
 				{
-					self.host.submit(rendered.batch);
+					{
+						let _section = TraceSection::begin(c"gpui:submit");
+						self.host.submit(rendered.batch);
+					}
 					attachment.sent(rendered.shown, rendered.moves_focus);
 				}
 			}
@@ -627,5 +687,251 @@ impl TurnTimer {
 			log::warn!("a turn took {took:?}, which is longer than a frame");
 		}
 		took
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use std::sync::Arc;
+	use std::sync::atomic::{AtomicUsize, Ordering};
+	use std::sync::mpsc::{self, Receiver, Sender};
+
+	use gpui_android_wire::{Batch, Header, PointerPhase};
+
+	use super::*;
+	use crate::android::{Environment, EventSender, event_queue};
+	use crate::prelude::*;
+	use crate::{ClickEvent, Entity, Window, WindowOptions, div};
+
+	struct RecordingHost {
+		batches: Sender<Vec<u8>>,
+		turns: Arc<AtomicUsize>,
+	}
+
+	impl Host for RecordingHost {
+		fn submit(&mut self, batch: Vec<u8>) {
+			self.batches.send(batch).unwrap();
+		}
+
+		fn turn_took(&mut self, _took: Duration) {
+			self.turns.fetch_add(1, Ordering::Relaxed);
+		}
+	}
+
+	struct Counter {
+		count: u32,
+		renders: usize,
+		log: Rc<RefCell<Vec<&'static str>>>,
+	}
+
+	impl Render for Counter {
+		fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+			self.renders += 1;
+			let clicked = cx.listener(|counter: &mut Self, _: &ClickEvent, _, cx| {
+				counter.count += 1;
+				counter.log.borrow_mut().push("click");
+				let log = Rc::clone(&counter.log);
+				cx.defer(move |_| log.borrow_mut().push("effect"));
+				cx.notify();
+			});
+			div().child(
+				div()
+					.id("add")
+					.child(self.count.to_string())
+					.on_click(clicked),
+			)
+		}
+	}
+
+	struct Harness {
+		engine: Engine,
+		sender: EventSender,
+		queue: EventQueue,
+		batches: Receiver<Vec<u8>>,
+		turns: Arc<AtomicUsize>,
+		log: Rc<RefCell<Vec<&'static str>>>,
+		counter: Entity<Counter>,
+	}
+
+	impl Harness {
+		fn new() -> Self {
+			let (batch_tx, batches) = mpsc::channel();
+			let turns = Arc::new(AtomicUsize::new(0));
+			let log = Rc::new(RefCell::new(Vec::new()));
+			let (sender, queue) = event_queue();
+			let mut engine = Engine::new(
+				Box::new(RecordingHost {
+					batches: batch_tx,
+					turns: Arc::clone(&turns),
+				}),
+				queue.executor(),
+				Arc::new(()),
+			);
+			let counter = engine.turn(|cx| {
+				let counter = cx.new(|_| Counter {
+					count: 0,
+					renders: 0,
+					log: Rc::clone(&log),
+				});
+				let root = counter.clone();
+				cx.open_window(WindowOptions::default(), |_, _| root)
+					.unwrap();
+				counter
+			});
+			Self {
+				engine,
+				sender,
+				queue,
+				batches,
+				turns,
+				log,
+				counter,
+			}
+		}
+
+		fn step(&mut self) -> bool {
+			let first = self.queue.recv();
+			self.engine.handle_queued(first, &mut self.queue)
+		}
+	}
+
+	fn batch_header(bytes: &[u8]) -> Header {
+		Batch::parse(bytes).unwrap().header()
+	}
+
+	#[test]
+	fn handle_queued_drains_queued_events_and_flushes_effects_in_one_turn() {
+		let mut h = Harness::new();
+		for event in [
+			HostEvent::Attached {
+				attachment: AttachmentId(1),
+				window: None,
+				environment: Environment::default(),
+			},
+			HostEvent::WindowActive {
+				attachment: AttachmentId(1),
+				active: true,
+			},
+			HostEvent::Started {
+				attachment: AttachmentId(1),
+			},
+			HostEvent::Resumed {
+				attachment: AttachmentId(1),
+			},
+		] {
+			h.sender.send(event).unwrap();
+		}
+
+		assert!(h.step());
+		assert_eq!(h.engine.turn(|cx| h.counter.read(cx).renders), 1);
+		assert_eq!(batch_header(&h.batches.try_recv().unwrap()), Header {
+			attachment: AttachmentId(1),
+			seq: BatchSeq(1),
+		});
+		assert!(h.batches.try_recv().is_err());
+
+		let turns_before = h.turns.load(Ordering::Relaxed);
+		for event in [
+			HostEvent::Applied {
+				attachment: AttachmentId(1),
+				seq: BatchSeq(1),
+			},
+			HostEvent::Pointer {
+				attachment: AttachmentId(1),
+				seq: BatchSeq(1),
+				node: None,
+				phase: PointerPhase::Up,
+				x: 0.,
+				y: 0.,
+			},
+			HostEvent::Click {
+				attachment: AttachmentId(1),
+				seq: BatchSeq(1),
+				node: NodeId(1),
+				source: ClickSource::Touch,
+			},
+			HostEvent::Click {
+				attachment: AttachmentId(1),
+				seq: BatchSeq(1),
+				node: NodeId(1),
+				source: ClickSource::Touch,
+			},
+		] {
+			h.sender.send(event).unwrap();
+		}
+
+		assert!(h.step());
+		assert_eq!(h.turns.load(Ordering::Relaxed), turns_before + 1);
+		assert_eq!(h.engine.turn(|cx| h.counter.read(cx).renders), 2);
+		assert_eq!(h.engine.turn(|cx| h.counter.read(cx).count), 2);
+		assert_eq!(*h.log.borrow(), ["click", "effect", "click", "effect"]);
+		assert_eq!(batch_header(&h.batches.try_recv().unwrap()), Header {
+			attachment: AttachmentId(1),
+			seq: BatchSeq(2),
+		});
+		assert!(h.batches.try_recv().is_err());
+	}
+
+	#[test]
+	fn handle_queued_stops_before_tasks_to_preserve_fifo_order() {
+		let mut h = Harness::new();
+		h.sender
+			.send(HostEvent::Attached {
+				attachment: AttachmentId(1),
+				window: None,
+				environment: Environment::default(),
+			})
+			.unwrap();
+		assert!(h.step());
+		let _ = h.batches.try_recv().unwrap();
+		h.sender
+			.send(HostEvent::Applied {
+				attachment: AttachmentId(1),
+				seq: BatchSeq(1),
+			})
+			.unwrap();
+		assert!(h.step());
+
+		let executor = h.queue.executor();
+		let task_log = Rc::clone(&h.log);
+		h.sender
+			.send(HostEvent::Click {
+				attachment: AttachmentId(1),
+				seq: BatchSeq(1),
+				node: NodeId(1),
+				source: ClickSource::Touch,
+			})
+			.unwrap();
+		executor
+			.spawn(async move {
+				task_log.borrow_mut().push("task");
+			})
+			.detach();
+		h.sender
+			.send(HostEvent::Click {
+				attachment: AttachmentId(1),
+				seq: BatchSeq(1),
+				node: NodeId(1),
+				source: ClickSource::Touch,
+			})
+			.unwrap();
+
+		assert!(h.step());
+		assert_eq!(*h.log.borrow(), ["click", "effect"]);
+
+		assert!(h.step());
+		assert_eq!(*h.log.borrow(), [
+			"click", "effect", "task", "click", "effect"
+		]);
+
+		let Harness {
+			mut engine,
+			sender,
+			mut queue,
+			..
+		} = h;
+		drop(sender);
+		let gone = queue.recv();
+		assert!(!engine.handle_queued(gone, &mut queue));
 	}
 }

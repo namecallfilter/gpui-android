@@ -45,6 +45,8 @@ internal class Taps(private val view: View, private val host: Host) {
 
 	fun clear() {
 		declared.clear()
+		down.clear()
+		lifted.clear()
 		forgetFirst()
 	}
 
@@ -88,8 +90,9 @@ internal class Taps(private val view: View, private val host: Host) {
 			hypot(finger.x - tap.x, finger.y - tap.y) < slop && host.isAt(click.node, finger.x, finger.y)
 	}
 
-	fun clicked() {
-		val finger = lifted.removeFirst()
+	fun clicked(pointerId: Int) {
+		val index = lifted.indexOfFirst { it?.id == pointerId }.takeIf { it >= 0 } ?: lifted.indexOfFirst { it == null }
+		val finger = if (index >= 0) lifted.removeAt(index) else return
 		if (finger != null && first?.second === finger) settle()
 	}
 

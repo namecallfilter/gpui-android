@@ -3,7 +3,6 @@ package io.github.namecallfilter.gpui.examples
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.view.Choreographer
 import android.view.MotionEvent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -21,20 +20,18 @@ class QueueTest {
 			val serve = texts(scenario) { it.size == 4 }[1]
 			scenario.onActivity { activity ->
 				click(activity, serve.text)
-				// The app answers with the batch that names the next guest while this thread
-				// sleeps. The batch is applied in the frame after it is taken, and this callback
-				// runs in that frame before it, because it was posted first.
+				// The app answers with the batch that names the next guest while this thread sleeps;
+				// dispatching the tap before returning lets that queued batch arrive while the tap's
+				// PerformClick is still settling, so the batch waits until the click runs.
 				SystemClock.sleep(100)
-				Choreographer.getInstance().postFrameCallback {
-					val down = SystemClock.uptimeMillis()
-					for (action in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
-						val event = motion(serve, action, down)
-						activity.dispatchTouchEvent(event)
-						event.recycle()
-					}
-					// A view posts the click its touch ends in, so this click is made after it.
-					Handler(Looper.getMainLooper()).post { click(activity, "Add a guest") }
+				val down = SystemClock.uptimeMillis()
+				for (action in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+					val event = motion(serve, action, down)
+					activity.dispatchTouchEvent(event)
+					event.recycle()
 				}
+				// A view posts the click its touch ends in, so this click is made after it.
+				Handler(Looper.getMainLooper()).post { click(activity, "Add a guest") }
 			}
 
 			val shown = texts(scenario) { it.last().text == "Guest ${first + 2}" }
