@@ -19,9 +19,10 @@
 use std::fmt;
 
 use gpui::prelude::*;
-use gpui::{AnyElement, App, StyleRefinement, Window, div, px};
+use gpui::{AnyElement, App, Interactivity, StyleRefinement, Window, div, px};
 
 use super::sheet::DrawerSheet;
+use crate::interactive::MergedElement;
 
 /// [Material Design navigation permanent drawer](https://m3.material.io/components/navigation-drawer/overview).
 ///
@@ -42,6 +43,7 @@ pub struct PermanentNavigationDrawer {
 	sheet: DrawerSheet,
 	children: Vec<AnyElement>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for PermanentNavigationDrawer {
@@ -58,6 +60,7 @@ impl PermanentNavigationDrawer {
 			sheet,
 			children: Vec::new(),
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 }
@@ -74,6 +77,14 @@ impl Styled for PermanentNavigationDrawer {
 	}
 }
 
+impl InteractiveElement for PermanentNavigationDrawer {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for PermanentNavigationDrawer {}
+
 impl RenderOnce for PermanentNavigationDrawer {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let mut drawer = div()
@@ -89,6 +100,6 @@ impl RenderOnce for PermanentNavigationDrawer {
 					.children(self.children),
 			);
 		drawer.style().refine(&self.style);
-		drawer
+		drawer.merged(self.interactivity)
 	}
 }

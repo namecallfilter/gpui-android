@@ -20,8 +20,9 @@ use std::fmt;
 
 use gpui::android::{BackEvent, BackHandlingElement};
 use gpui::prelude::*;
-use gpui::{AnyElement, App, StyleRefinement, Window, div, px};
+use gpui::{AnyElement, App, Interactivity, StyleRefinement, Window, div, px};
 
+use crate::interactive::MergedElement;
 use crate::window_size_class::{SizeClass, WindowSizeClass};
 
 const LIST_WIDTH: f32 = 360.;
@@ -49,6 +50,7 @@ pub struct ListDetailPaneScaffold {
 	detail: Option<AnyElement>,
 	on_back: Option<BackHandler>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 type BackHandler = Box<dyn Fn(&BackEvent, &mut Window, &mut App)>;
@@ -69,6 +71,7 @@ impl ListDetailPaneScaffold {
 			detail: None,
 			on_back: None,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -93,6 +96,14 @@ impl Styled for ListDetailPaneScaffold {
 		&mut self.style
 	}
 }
+
+impl InteractiveElement for ListDetailPaneScaffold {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for ListDetailPaneScaffold {}
 
 impl RenderOnce for ListDetailPaneScaffold {
 	fn render(self, window: &mut Window, _cx: &mut App) -> impl IntoElement {
@@ -122,6 +133,7 @@ impl RenderOnce for ListDetailPaneScaffold {
 			.when(side_by_side, |scaffold| scaffold.gap(px(PANE_SPACING)));
 		scaffold.style().refine(&self.style);
 		scaffold
+			.merged(self.interactivity)
 			.when_some(
 				self.on_back.filter(|_| detail_alone),
 				BackHandlingElement::on_back,

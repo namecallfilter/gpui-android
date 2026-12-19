@@ -27,7 +27,8 @@ use std::fmt;
 use gpui::android::{AccessibleElement, LiveRegion, WindowExt};
 use gpui::prelude::*;
 use gpui::{
-	App, Div, ElementId, Entity, ReadGlobal, Refineable, StyleRefinement, Svg, Window, div, px,
+	App, Div, ElementId, Entity, Interactivity, ReadGlobal, Refineable, StyleRefinement, Svg,
+	Window, div, px,
 };
 
 pub use self::calendar_date::CalendarDate;
@@ -95,6 +96,7 @@ pub struct DatePicker {
 	icons: DatePickerIcons,
 	show_mode_toggle: bool,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for DatePicker {
@@ -118,6 +120,7 @@ impl DatePicker {
 			icons,
 			show_mode_toggle: true,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -135,6 +138,14 @@ impl Styled for DatePicker {
 	}
 }
 
+impl InteractiveElement for DatePicker {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for DatePicker {}
+
 impl RenderOnce for DatePicker {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let Self {
@@ -143,6 +154,7 @@ impl RenderOnce for DatePicker {
 			icons,
 			show_mode_toggle,
 			style,
+			interactivity,
 		} = self;
 		let mode = state.read(cx).display_mode();
 		let toggle_icon = match mode {
@@ -169,6 +181,7 @@ impl RenderOnce for DatePicker {
 			.min_w(px(CONTAINER_WIDTH))
 			.bg(colors.surface_container_high);
 		picker.style().refine(&style);
+		picker.interactivity().merge(interactivity);
 		picker.child(header).child(content)
 	}
 }

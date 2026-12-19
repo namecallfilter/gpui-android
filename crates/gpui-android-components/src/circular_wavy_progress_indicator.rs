@@ -25,11 +25,12 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Bounds, Canvas, ElementId, Entity, LineCap, PathBuilder, PathStyle, Pixels, Point,
-	ReadGlobal, Refineable, Rgba, SharedString, Size, StrokeOptions, StyleRefinement, Window, div,
-	point, px, size,
+	App, Bounds, Canvas, ElementId, Entity, Interactivity, LineCap, PathBuilder, PathStyle, Pixels,
+	Point, ReadGlobal, Refineable, Rgba, SharedString, Size, StrokeOptions, StyleRefinement,
+	Window, div, point, px, size,
 };
 
+use crate::interactive::MergedElement;
 use crate::wave::{self, Colors, Wave};
 use crate::{CornerRounding, Morph, RoundedPolygon, Theme, circular_progress_indicator, progress};
 
@@ -77,6 +78,7 @@ pub struct CircularWavyProgressIndicator {
 	label: SharedString,
 	progress: Option<f32>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl CircularWavyProgressIndicator {
@@ -107,6 +109,7 @@ impl CircularWavyProgressIndicator {
 			label,
 			progress,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 }
@@ -117,6 +120,14 @@ impl Styled for CircularWavyProgressIndicator {
 	}
 }
 
+impl InteractiveElement for CircularWavyProgressIndicator {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for CircularWavyProgressIndicator {}
+
 impl RenderOnce for CircularWavyProgressIndicator {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let scheme = Theme::global(cx).colors.scheme(window);
@@ -126,9 +137,9 @@ impl RenderOnce for CircularWavyProgressIndicator {
 		};
 		let mut root = div().id(self.id.clone()).size(px(SIZE));
 		root.style().refine(&self.style);
-		let root = root.accessibility(|accessibility| {
-			progress::told(accessibility, self.label, self.progress)
-		});
+		let root = root
+			.accessibility(|accessibility| progress::told(accessibility, self.label, self.progress))
+			.merged(self.interactivity);
 		let Some(progress) = self.progress else {
 			let motion = window.use_keyed_state(self.id, cx, |_, cx| Motion {
 				turning: cx.new(circular_progress_indicator::turning),

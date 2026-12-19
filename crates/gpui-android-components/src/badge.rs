@@ -19,8 +19,12 @@
 use std::fmt;
 
 use gpui::prelude::*;
-use gpui::{AnyElement, App, ReadGlobal, Refineable, StyleRefinement, Window, div, px, relative};
+use gpui::{
+	AnyElement, App, Interactivity, ReadGlobal, Refineable, StyleRefinement, Window, div, px,
+	relative,
+};
 
+use crate::interactive::MergedElement;
 use crate::{Theme, TypeStyleExt};
 
 const SIZE: f32 = 6.;
@@ -54,6 +58,7 @@ const CONTENT_VERTICAL_OFFSET: f32 = 14.;
 pub struct Badge {
 	children: Vec<AnyElement>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for Badge {
@@ -87,6 +92,14 @@ impl Styled for Badge {
 	}
 }
 
+impl InteractiveElement for Badge {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for Badge {}
+
 impl RenderOnce for Badge {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let theme = Theme::global(cx);
@@ -112,7 +125,7 @@ impl RenderOnce for Badge {
 			badge.size(px(SIZE))
 		};
 		badge.style().refine(&self.style);
-		badge
+		badge.merged(self.interactivity)
 	}
 }
 
@@ -140,6 +153,7 @@ pub struct BadgedBox {
 	badge: Badge,
 	anchor: AnyElement,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for BadgedBox {
@@ -157,6 +171,7 @@ impl BadgedBox {
 			badge,
 			anchor: anchor.into_any_element(),
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 }
@@ -166,6 +181,14 @@ impl Styled for BadgedBox {
 		&mut self.style
 	}
 }
+
+impl InteractiveElement for BadgedBox {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for BadgedBox {}
 
 impl RenderOnce for BadgedBox {
 	fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
@@ -190,6 +213,6 @@ impl RenderOnce for BadgedBox {
 			.child(self.anchor)
 			.child(badge);
 		badged.style().refine(&self.style);
-		badged
+		badged.merged(self.interactivity)
 	}
 }

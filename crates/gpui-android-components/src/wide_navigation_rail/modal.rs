@@ -25,14 +25,15 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Axis, Bounds, Div, ElementId, Entity, Hsla, Pixels, ReadGlobal, SharedString, Size,
-	Stateful, StyleRefinement, Subscription, Window, div, relative,
+	App, Axis, Bounds, Div, ElementId, Entity, Hsla, Interactivity, Pixels, ReadGlobal,
+	SharedString, Size, Stateful, StyleRefinement, Subscription, Window, div, relative,
 };
 
 use super::{VerticalArrangement, WideNavigationRail, WideNavigationRailItem};
 use crate::bottom_sheet::{BACK_SETTLE_DAMPING_RATIO, BACK_SETTLE_STIFFNESS};
 use crate::dialog::{DismissHandler, SCRIM_OPACITY};
 use crate::expansion::Expansion;
+use crate::interactive::MergedElement;
 use crate::side_back::{BackDistances, BackScale, Edge};
 use crate::{DismissRequest, Theme};
 
@@ -182,6 +183,14 @@ impl Styled for ModalWideNavigationRail {
 	}
 }
 
+impl InteractiveElement for ModalWideNavigationRail {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.rail.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for ModalWideNavigationRail {}
+
 impl RenderOnce for ModalWideNavigationRail {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let Self {
@@ -198,6 +207,7 @@ impl RenderOnce for ModalWideNavigationRail {
 			arrangement,
 			items,
 			style,
+			interactivity,
 		} = rail;
 		let theme = Theme::global(cx);
 		let scheme = theme.colors.scheme(window);
@@ -223,6 +233,7 @@ impl RenderOnce for ModalWideNavigationRail {
 			arrangement,
 			items,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		};
 		// The rail's content is in the layer while the rail is there, and in the layout otherwise,
 		// whose collapsed rail never changes width.
@@ -278,7 +289,7 @@ impl RenderOnce for ModalWideNavigationRail {
 		});
 		let mut root = in_layout.unwrap_or_else(div).children(layer);
 		root.style().refine(&style);
-		root
+		root.merged(interactivity)
 	}
 }
 

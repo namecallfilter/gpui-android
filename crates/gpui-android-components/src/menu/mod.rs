@@ -28,11 +28,12 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, ClickEvent, ElementId, Hsla, ReadGlobal, Rgba, SharedString, StyleRefinement,
-	Svg, Window, div, px,
+	AnyElement, App, ClickEvent, ElementId, Hsla, Interactivity, ReadGlobal, Rgba, SharedString,
+	StyleRefinement, Svg, Window, div, px,
 };
 
 use crate::dialog::DismissHandler;
+use crate::interactive::MergedElement;
 use crate::{DismissRequest, Theme, TypeStyleExt, state};
 
 const VERTICAL_PADDING: f32 = 8.;
@@ -85,6 +86,7 @@ pub struct DropdownMenu {
 	align: AnchorAlign,
 	children: Vec<AnyElement>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for DropdownMenu {
@@ -110,6 +112,7 @@ impl DropdownMenu {
 			align: AnchorAlign::Start,
 			children: Vec::new(),
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -133,16 +136,32 @@ impl Styled for DropdownMenu {
 	}
 }
 
+impl InteractiveElement for DropdownMenu {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for DropdownMenu {}
+
 impl RenderOnce for DropdownMenu {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let on_click_outside = Rc::clone(&self.on_dismiss_request);
 		let on_back = self.on_dismiss_request;
-		surface(self.id, self.align, &self.style, self.children, window, cx)
-			.modal()
-			.on_click_outside(move |_, window, cx| {
-				on_click_outside(&DismissRequest::ClickOutside, window, cx);
-			})
-			.on_back(move |_, window, cx| on_back(&DismissRequest::Back, window, cx))
+		surface(
+			self.id,
+			self.align,
+			&self.style,
+			self.interactivity,
+			self.children,
+			window,
+			cx,
+		)
+		.modal()
+		.on_click_outside(move |_, window, cx| {
+			on_click_outside(&DismissRequest::ClickOutside, window, cx);
+		})
+		.on_back(move |_, window, cx| on_back(&DismissRequest::Back, window, cx))
 	}
 }
 
@@ -150,8 +169,8 @@ impl RenderOnce for DropdownMenu {
 /// up with it by `align`, and its surface, as wide as the widest child, with `style`, with the
 /// children in a column that scrolls, whose `id` keeps where it is scrolled to while it is shown.
 fn surface(
-	id: ElementId, align: AnchorAlign, style: &StyleRefinement, children: Vec<AnyElement>,
-	window: &Window, cx: &App,
+	id: ElementId, align: AnchorAlign, style: &StyleRefinement, app: Interactivity,
+	children: Vec<AnyElement>, window: &Window, cx: &App,
 ) -> Overlay {
 	let theme = Theme::global(cx);
 	let scheme = theme.colors.scheme(window);
@@ -178,6 +197,7 @@ fn surface(
 				.children(children),
 		);
 	surface.style().refine(style);
+	surface.interactivity().merge(app);
 	overlay()
 		.anchor(AnchorSide::Bottom, align)
 		.edge_margin(px(0.), px(VERTICAL_MARGIN))
@@ -214,6 +234,7 @@ pub struct DropdownMenuItem {
 	selected: Option<bool>,
 	stretches: bool,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -245,6 +266,7 @@ impl DropdownMenuItem {
 			selected: None,
 			stretches: false,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -297,6 +319,14 @@ impl Styled for DropdownMenuItem {
 		&mut self.style
 	}
 }
+
+impl InteractiveElement for DropdownMenuItem {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for DropdownMenuItem {}
 
 impl RenderOnce for DropdownMenuItem {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
@@ -359,6 +389,6 @@ impl RenderOnce for DropdownMenuItem {
 				item.child(icon(trailing))
 			});
 		item.style().refine(&self.style);
-		item
+		item.merged(self.interactivity)
 	}
 }

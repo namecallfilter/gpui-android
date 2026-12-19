@@ -24,11 +24,11 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, ClickEvent, Div, ElementId, Entity, Hsla, ReadGlobal, SharedString, Stateful,
-	StyleRefinement, Svg, Task, Window, div, px, relative,
+	AnyElement, App, ClickEvent, Div, ElementId, Entity, Hsla, Interactivity, ReadGlobal,
+	SharedString, Stateful, StyleRefinement, Svg, Task, Window, div, px, relative,
 };
 
-use crate::interactive::ChangeHandler;
+use crate::interactive::{ChangeHandler, MergedElement};
 use crate::motion::lerped;
 use crate::{Theme, TypeStyle, TypeStyleExt, state};
 
@@ -99,6 +99,7 @@ pub struct FloatingActionButtonMenu {
 	horizontal_alignment: HorizontalAlignment,
 	items: Vec<FloatingActionButtonMenuItem>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for FloatingActionButtonMenu {
@@ -124,6 +125,7 @@ impl FloatingActionButtonMenu {
 			horizontal_alignment: HorizontalAlignment::default(),
 			items: Vec::new(),
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -151,6 +153,14 @@ impl Styled for FloatingActionButtonMenu {
 		&mut self.style
 	}
 }
+
+impl InteractiveElement for FloatingActionButtonMenu {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for FloatingActionButtonMenu {}
 
 impl RenderOnce for FloatingActionButtonMenu {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
@@ -185,7 +195,7 @@ impl RenderOnce for FloatingActionButtonMenu {
 			.child(self.button);
 		let mut root = div().flex().flex_col();
 		root.style().refine(&self.style);
-		root.child(menu)
+		root.child(menu).merged(self.interactivity)
 	}
 }
 
@@ -398,6 +408,7 @@ pub struct ToggleFloatingActionButton {
 	checked_icon: Svg,
 	on_change: Option<ChangeHandler>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for ToggleFloatingActionButton {
@@ -450,6 +461,7 @@ impl ToggleFloatingActionButton {
 			checked_icon,
 			on_change: None,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -466,6 +478,14 @@ impl Styled for ToggleFloatingActionButton {
 		&mut self.style
 	}
 }
+
+impl InteractiveElement for ToggleFloatingActionButton {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for ToggleFloatingActionButton {}
 
 impl RenderOnce for ToggleFloatingActionButton {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
@@ -522,7 +542,8 @@ impl RenderOnce for ToggleFloatingActionButton {
 			.bind(progress, corner(Corner::BottomLeft))
 			.bind(progress, Bound::width(container_size))
 			.bind(progress, Bound::height(container_size))
-			.child(icons);
+			.child(icons)
+			.merged(self.interactivity);
 		let mut root = div()
 			.flex()
 			.flex_none()

@@ -20,7 +20,7 @@ use std::fmt;
 
 use gpui::android::{Bound, DrivenElement, DrivenValue, SafeAreaElement, Sides, WindowExt};
 use gpui::prelude::*;
-use gpui::{App, Entity, ReadGlobal, StyleRefinement, Window, div, px};
+use gpui::{App, Entity, Interactivity, ReadGlobal, StyleRefinement, Window, div, px};
 
 use super::Colors;
 use crate::{IconButton, Theme};
@@ -55,6 +55,7 @@ pub struct FlexibleBottomAppBar {
 	fixed_spacing: bool,
 	exit: Option<Entity<DrivenValue>>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for FlexibleBottomAppBar {
@@ -120,6 +121,14 @@ impl Styled for FlexibleBottomAppBar {
 	}
 }
 
+impl InteractiveElement for FlexibleBottomAppBar {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for FlexibleBottomAppBar {}
+
 impl RenderOnce for FlexibleBottomAppBar {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let scheme = Theme::global(cx).colors.scheme(window);
@@ -145,6 +154,7 @@ impl RenderOnce for FlexibleBottomAppBar {
 			.overflow_hidden()
 			.bg(colors.container);
 		bar.style().refine(&self.style);
+		bar.interactivity().merge(self.interactivity);
 		let exit = self.exit.filter(|_| !window.is_touch_exploration_enabled());
 		bar.when_some(exit, |bar, value| {
 			bar.bind(&value, Bound::height([(0., px(height)), (height, px(0.))]))

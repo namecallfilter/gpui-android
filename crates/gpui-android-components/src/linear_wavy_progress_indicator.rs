@@ -24,11 +24,12 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Bounds, Canvas, ElementId, Entity, LineCap, PathBuilder, PathStyle, Pixels, Point,
-	ReadGlobal, Refineable, Rgba, SharedString, StrokeOptions, StyleRefinement, Window, div, point,
-	px,
+	App, Bounds, Canvas, ElementId, Entity, Interactivity, LineCap, PathBuilder, PathStyle, Pixels,
+	Point, ReadGlobal, Refineable, Rgba, SharedString, StrokeOptions, StyleRefinement, Window, div,
+	point, px,
 };
 
+use crate::interactive::MergedElement;
 use crate::wave::{self, Colors, Wave};
 use crate::{Theme, linear_progress_indicator, progress};
 
@@ -65,6 +66,7 @@ pub struct LinearWavyProgressIndicator {
 	label: SharedString,
 	progress: Option<f32>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl LinearWavyProgressIndicator {
@@ -95,6 +97,7 @@ impl LinearWavyProgressIndicator {
 			label,
 			progress,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 }
@@ -105,6 +108,14 @@ impl Styled for LinearWavyProgressIndicator {
 	}
 }
 
+impl InteractiveElement for LinearWavyProgressIndicator {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for LinearWavyProgressIndicator {}
+
 impl RenderOnce for LinearWavyProgressIndicator {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let scheme = Theme::global(cx).colors.scheme(window);
@@ -114,9 +125,9 @@ impl RenderOnce for LinearWavyProgressIndicator {
 		};
 		let mut root = div().id(self.id.clone()).w(px(WIDTH)).h(px(HEIGHT));
 		root.style().refine(&self.style);
-		let root = root.accessibility(|accessibility| {
-			progress::told(accessibility, self.label, self.progress)
-		});
+		let root = root
+			.accessibility(|accessibility| progress::told(accessibility, self.label, self.progress))
+			.merged(self.interactivity);
 		// As Compose does, an indicator laid out from right to left is turned half a turn.
 		let turned = window.layout_direction() == LayoutDirection::RightToLeft;
 		let Some(progress) = self.progress else {

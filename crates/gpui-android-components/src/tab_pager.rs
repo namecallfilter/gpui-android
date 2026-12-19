@@ -5,8 +5,8 @@ use std::fmt;
 use gpui::android::{Bound, Drag, DragEnded, DrivenElement, DrivenValue, Timing};
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, Axis, ElementId, Entity, StyleRefinement, Subscription, Task, Window, div, px,
-	relative,
+	AnyElement, App, Axis, ElementId, Entity, Interactivity, StyleRefinement, Subscription, Task,
+	Window, div, px, relative,
 };
 
 use crate::{Tab, TabRow};
@@ -125,6 +125,7 @@ pub struct TabPager {
 	tabs: Vec<Tab>,
 	pages: Vec<AnyElement>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for TabPager {
@@ -174,6 +175,7 @@ impl TabPager {
 			tabs: Vec::new(),
 			pages: Vec::new(),
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -202,6 +204,14 @@ impl Styled for TabPager {
 		&mut self.style
 	}
 }
+
+impl InteractiveElement for TabPager {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for TabPager {}
 
 impl RenderOnce for TabPager {
 	fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
@@ -246,6 +256,7 @@ impl RenderOnce for TabPager {
 		});
 		let mut root = div().id(self.id).flex().flex_col();
 		root.style().refine(&self.style);
+		root.interactivity().merge(self.interactivity);
 		root.child(row).child(
 			div()
 				.id("pages")

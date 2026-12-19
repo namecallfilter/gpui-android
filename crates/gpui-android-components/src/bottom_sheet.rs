@@ -27,8 +27,9 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, Axis, Bounds, Div, Entity, EventEmitter, Hsla, Pixels, ReadGlobal,
-	SharedString, Size, Stateful, StyleRefinement, Subscription, Task, Window, div, px, relative,
+	AnyElement, App, Axis, Bounds, Div, Entity, EventEmitter, Hsla, Interactivity, Pixels,
+	ReadGlobal, SharedString, Size, Stateful, StyleRefinement, Subscription, Task, Window, div, px,
+	relative,
 };
 
 use crate::dialog::{DismissHandler, SCRIM_OPACITY};
@@ -439,6 +440,7 @@ pub struct ModalBottomSheet {
 	container_color: Option<Hsla>,
 	children: Vec<AnyElement>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for ModalBottomSheet {
@@ -468,6 +470,7 @@ impl ModalBottomSheet {
 			container_color: None,
 			children: Vec::new(),
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -511,6 +514,14 @@ impl Styled for ModalBottomSheet {
 	}
 }
 
+impl InteractiveElement for ModalBottomSheet {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for ModalBottomSheet {}
+
 impl RenderOnce for ModalBottomSheet {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let Self {
@@ -521,6 +532,7 @@ impl RenderOnce for ModalBottomSheet {
 			container_color,
 			children,
 			style,
+			interactivity,
 		} = self;
 		let key = ("modal-bottom-sheet", state.entity_id().as_u64());
 		let presence = window.use_keyed_state(key, cx, |window, cx| {
@@ -595,6 +607,7 @@ impl RenderOnce for ModalBottomSheet {
 			.when_some(drag, DrivenElement::drag)
 			.child(container);
 		sheet.style().refine(&style);
+		sheet.interactivity().merge(interactivity);
 		overlay()
 			.modal()
 			.safe_area_padding_at(Sides::TOP)

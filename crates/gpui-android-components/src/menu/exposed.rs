@@ -25,11 +25,12 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, ClickEvent, Div, ElementId, Entity, Hsla, MouseButton, ReadGlobal, Refineable, Stateful,
-	StyleRefinement, Svg, Window, div, px,
+	App, ClickEvent, Div, ElementId, Entity, Hsla, Interactivity, MouseButton, ReadGlobal,
+	Refineable, Stateful, StyleRefinement, Svg, Window, div, px,
 };
 
 use super::{DISABLED_CONTENT_OPACITY, DropdownMenuItem, ICON_SIZE, surface};
+use crate::interactive::MergedElement;
 use crate::laid_out_width::{LaidOutWidth, keep_width};
 use crate::{TextField, Theme};
 
@@ -77,6 +78,7 @@ pub struct ExposedDropdownMenu {
 	trailing_icon: Option<Svg>,
 	items: Vec<DropdownMenuItem>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for ExposedDropdownMenu {
@@ -111,6 +113,7 @@ impl ExposedDropdownMenu {
 			trailing_icon: None,
 			items: Vec::new(),
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -145,6 +148,14 @@ impl Styled for ExposedDropdownMenu {
 		&mut self.style
 	}
 }
+
+impl InteractiveElement for ExposedDropdownMenu {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for ExposedDropdownMenu {}
 
 /// Whether the finger on the trailing icon of an editable field went down while the menu was
 /// shown, which is also a touch outside the menu.
@@ -205,7 +216,15 @@ impl RenderOnce for ExposedDropdownMenu {
 				.collect();
 			let mut sized = StyleRefinement::default();
 			sized.size.width = width.read(cx).0.map(|laid_out| px(laid_out).into());
-			let menu = surface("menu".into(), AnchorAlign::Start, &sized, items, window, cx);
+			let menu = surface(
+				"menu".into(),
+				AnchorAlign::Start,
+				&sized,
+				Interactivity::default(),
+				items,
+				window,
+				cx,
+			);
 			let close = Rc::clone(&change);
 			if editable {
 				menu.on_click_outside(move |_, window, cx| {
@@ -224,6 +243,7 @@ impl RenderOnce for ExposedDropdownMenu {
 		let mut anchor = div().id(self.id).relative().flex().flex_col();
 		anchor.style().refine(&self.style);
 		anchor
+			.merged(self.interactivity)
 			.on_layout(keep_width(width))
 			.child(field)
 			.when(!editable, |anchor| {

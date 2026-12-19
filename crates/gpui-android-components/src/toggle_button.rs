@@ -17,7 +17,7 @@
 //! Material's toggle buttons.
 
 use gpui::prelude::*;
-use gpui::{App, ElementId, SharedString, StyleRefinement, Svg, Window};
+use gpui::{App, ElementId, Interactivity, SharedString, StyleRefinement, Svg, Window};
 
 use crate::ButtonSize;
 use crate::button::{Button, ToggleVariant};
@@ -142,6 +142,14 @@ impl Styled for ToggleButton {
 		self.button.style()
 	}
 }
+
+impl InteractiveElement for ToggleButton {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		self.button.interactivity()
+	}
+}
+
+impl StatefulInteractiveElement for ToggleButton {}
 
 impl RenderOnce for ToggleButton {
 	fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
