@@ -17,6 +17,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
 import android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -30,6 +31,7 @@ import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import io.github.namecallfilter.gpui.NativeViewFactory
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
@@ -55,7 +57,7 @@ internal class WebPage(
 	private val application = opener.applicationContext
 	private val context = PageContext(opener)
 	private val evaluations = SupervisorJob()
-	private val headless = arguments.getBoolean("headless")
+	private val headless = if (arguments.isNull("headless")) null else arguments.getJSONObject("headless")
 	private val info = WebPageInfo(
 		id = arguments.getLong("page"),
 		tag = if (arguments.isNull("tag")) null else arguments.getString("tag"),
@@ -88,10 +90,11 @@ internal class WebPage(
 		isFocusableInTouchMode = true
 		webViewClient = Client(arguments, events, info)
 		settings.javaScriptEnabled = true
-		settings.domStorageEnabled = arguments.getBoolean("dom_storage")
-		if (!arguments.isNull("user_agent")) settings.userAgentString = arguments.getString("user_agent")
-		if (!arguments.isNull("background_color")) setBackgroundColor(color(arguments.getString("background_color")))
-		webChromeClient = WebViewPlugin.webChromeClientFactory?.invoke(this, info)
+		webChromeClient = PageChromeClient.of(
+			events,
+			arguments.getBoolean("console_messages"),
+			WebViewPlugin.webChromeClientFactory?.invoke(this, info),
+		)
 		if (scriptOrigins.isNotEmpty()) {
 			for (script in strings(arguments.getJSONArray("init_scripts"))) {
 				WebViewCompat.addDocumentStartJavaScript(this, script, scriptOrigins)
@@ -112,13 +115,33 @@ internal class WebPage(
 
 	init {
 		context.baseContext = application
-		setTheme(arguments.getString("theme"))
+		configure(arguments)
 		application.registerComponentCallbacks(systemTheme)
 		WebViewPlugin.onCreateWebView?.invoke(web, info)
 		web.loadUrl(arguments.getString("url"))
 	}
 
-	fun setTheme(theme: String) {
+	/** Changes the settings that [config], a `WebPageConfig` of the Rust crate or the options that opened the page, gives. */
+	fun configure(config: JSONObject) {
+		val settings = web.settings
+		if (!config.isNull("theme")) setTheme(config.getString("theme"))
+		if (!config.isNull("background_color")) web.setBackgroundColor(color(config.getString("background_color")))
+		if (!config.isNull("user_agent")) settings.userAgentString = config.getString("user_agent")
+		if (!config.isNull("dom_storage")) settings.domStorageEnabled = config.getBoolean("dom_storage")
+		if (!config.isNull("text_zoom")) settings.textZoom = config.getInt("text_zoom")
+		if (!config.isNull("audio_muted")) {
+			check(WebViewFeature.isFeatureSupported(WebViewFeature.MUTE_AUDIO)) { "the WebView cannot mute a page" }
+			WebViewCompat.setAudioMuted(web, config.getBoolean("audio_muted"))
+		}
+		if (!config.isNull("media_playback_requires_gesture")) {
+			settings.mediaPlaybackRequiresUserGesture = config.getBoolean("media_playback_requires_gesture")
+		}
+		if (!config.isNull("third_party_cookies")) {
+			CookieManager.getInstance().setAcceptThirdPartyCookies(web, config.getBoolean("third_party_cookies"))
+		}
+	}
+
+	private fun setTheme(theme: String) {
 		context.dark = when (theme) {
 			"light" -> false
 			"dark" -> true
@@ -126,8 +149,6 @@ internal class WebPage(
 		}
 		showTheme()
 	}
-
-	fun setBackgroundColor(rgba: String) = web.setBackgroundColor(color(rgba))
 
 	/** Loads the `LoadRequest` of the Rust crate that [request] is. */
 	fun load(request: JSONObject) {
@@ -169,8 +190,8 @@ internal class WebPage(
 	fun showIn(view: ViewGroup?) = put(view ?: offscreen(), view?.context ?: application)
 
 	private fun offscreen(): ViewGroup? {
-		if (!headless) return null
-		return (offscreen ?: Offscreen(application).also { offscreen = it }).view
+		val headless = headless ?: return null
+		return (offscreen ?: Offscreen(application, headless.optJSONObject("size")).also { offscreen = it }).view
 	}
 
 	private fun put(parent: ViewGroup?, base: Context) {
@@ -269,14 +290,17 @@ private class PageContext(base: Context) : MutableContextWrapper(base) {
 }
 
 /**
- * The window of a headless page that no view shows: on a display of the app's own, as large as the screen, whose frames
- * nobody sees. A WebView in no window has no size, and Chromium hides its documents and gives them no animation frames.
+ * The window of a headless page that no view shows: on a display of the app's own, of the Rust crate's `Size<Pixels>`
+ * [size] or else as large as the screen, whose frames nobody sees. A WebView in no window has no size, and Chromium hides
+ * its documents and gives them no animation frames.
  */
-private class Offscreen(context: Context) {
+private class Offscreen(context: Context, size: JSONObject?) {
 	private val screen = context.resources.displayMetrics
-	private val frames = ImageReader.newInstance(screen.widthPixels, screen.heightPixels, PixelFormat.RGBA_8888, 2)
+	private val width = size?.let { (it.getDouble("width") * screen.density).roundToInt() } ?: screen.widthPixels
+	private val height = size?.let { (it.getDouble("height") * screen.density).roundToInt() } ?: screen.heightPixels
+	private val frames = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
 	private val display = context.getSystemService(DisplayManager::class.java).createVirtualDisplay(
-		"gpui-webview-headless", screen.widthPixels, screen.heightPixels, screen.densityDpi, frames.surface, 0,
+		"gpui-webview-headless", width, height, screen.densityDpi, frames.surface, 0,
 	)
 	private val presentation = Presentation(context, display.display)
 	val view = FrameLayout(presentation.context)

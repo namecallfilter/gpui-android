@@ -11,7 +11,8 @@ use gpui::{
 	WindowOptions, black, div, px, rgb, white,
 };
 use gpui_android_webview::{
-	PageEvent, UrlRule, WebPage, WebPageOptions, clear_browsing_data, cookies, set_cookie, web_view,
+	BrowsingData, PageEvent, UrlRule, WebPage, WebPageOptions, clear_browsing_data, cookies,
+	set_cookie, web_view,
 };
 
 #[gpui::android::main]
@@ -134,7 +135,7 @@ impl Pages {
 				});
 			}),
 			button(cx, "Clear", |_, cx| {
-				let cleared = clear_browsing_data(cx);
+				let cleared = clear_browsing_data(cx, BrowsingData::ALL);
 				answer(cx, async move {
 					cleared.await?;
 					Ok("cleared".to_owned())
