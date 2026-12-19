@@ -21,7 +21,7 @@ use std::{fmt, mem};
 
 use gpui::android::{
 	AccessibleElement, Animated, BackHandlingElement, Bound, Drag, DragEnded, DrivenElement,
-	DrivenValue, MeasuredElement, Timing, TransitionElement, WindowExt, overlay,
+	DrivenValue, MeasuredElement, Overlay, Timing, TransitionElement, WindowExt, overlay,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -79,6 +79,9 @@ const BACK_DISTANCES: BackDistances = BackDistances {
 /// Accessibility services see only the expanded rail while the rail is expanded, and are told the
 /// rail is a pane titled as the app gives it with [`pane_title`](Self::pane_title), which they
 /// can dismiss. They do not see the scrim.
+///
+/// The style that the app gives the rail is that of what it has in the layout: the collapsed rail,
+/// or an empty box for a rail that hides on collapse.
 #[derive(IntoElement)]
 #[must_use]
 pub struct ModalWideNavigationRail {
@@ -173,6 +176,12 @@ impl ModalWideNavigationRail {
 	}
 }
 
+impl Styled for ModalWideNavigationRail {
+	fn style(&mut self) -> &mut StyleRefinement {
+		&mut self.rail.style
+	}
+}
+
 impl RenderOnce for ModalWideNavigationRail {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let Self {
@@ -188,7 +197,7 @@ impl RenderOnce for ModalWideNavigationRail {
 			header,
 			arrangement,
 			items,
-			..
+			style,
 		} = rail;
 		let theme = Theme::global(cx);
 		let scheme = theme.colors.scheme(window);
@@ -261,22 +270,15 @@ impl RenderOnce for ModalWideNavigationRail {
 			let slid = div().flex().h_full().when(hide_on_collapse, |slid| {
 				slides(slid, value, motion.default_spatial)
 			});
-			let scrim = Hsla::from(scheme.scrim);
-			overlay()
-				.modal()
-				.flex()
-				.bg(scrim.alpha(if expanded { SCRIM_OPACITY } else { 0. }))
-				.transition(Animated::Background, motion.default_effects)
-				.entrance(move |style| style.bg(scrim.alpha(0.)))
-				.on_click_outside(move |_, window, cx| {
-					ask(&DismissRequest::ClickOutside, window, cx);
-				})
+			scrim_layer(expanded, scheme.scrim.into(), motion.default_effects, ask)
 				.child(slid.child(container))
 		});
 		modal.update(cx, |modal, _| {
 			modal.on_collapse_request = on_collapse_request;
 		});
-		in_layout.unwrap_or_else(div).children(layer)
+		let mut root = in_layout.unwrap_or_else(div).children(layer);
+		root.style().refine(&style);
+		root
 	}
 }
 
@@ -289,6 +291,21 @@ fn asks(expanded: bool, on_collapse_request: &DismissHandler) -> DismissHandler 
 			on_collapse_request(request, window, cx);
 		}
 	})
+}
+
+/// The layer of the expanded rail, which takes all input: over `scrim`, which dims the window
+/// while the app has the rail `expanded` and fades with `fade`, where a touch outside the rail asks
+/// for it to be collapsed with `ask`.
+fn scrim_layer(expanded: bool, scrim: Hsla, fade: Timing, ask: DismissHandler) -> Overlay {
+	overlay()
+		.modal()
+		.flex()
+		.bg(scrim.alpha(if expanded { SCRIM_OPACITY } else { 0. }))
+		.transition(Animated::Background, fade)
+		.entrance(move |style| style.bg(scrim.alpha(0.)))
+		.on_click_outside(move |_, window, cx| {
+			ask(&DismissRequest::ClickOutside, window, cx);
+		})
 }
 
 /// Has `value`, from 0 to 1, slide `rail` in from off its left edge, and a finger drag it

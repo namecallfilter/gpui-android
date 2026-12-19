@@ -1,12 +1,11 @@
 use gpui::android::{
 	Accessibility, AccessibleElement, Animated, AppExt, HapticFeedback, ImeAction, InputType,
 	LiveRegion, RippleElement, Role, StyledExt, TextInputState, TransitionElement, WindowExt,
-	text_input,
 };
 use gpui::components::{
 	Button, DatePicker, DatePickerIcons, DatePickerState, DismissRequest, FilterChip, IconButton,
-	LinearProgressIndicator, ModalBottomSheet, SheetState, Slider, SuggestionChip, Theme,
-	TimePicker, TimePickerState, TypeStyleExt,
+	LinearProgressIndicator, ModalBottomSheet, SheetState, Slider, SuggestionChip, TextField,
+	Theme, TimePicker, TimePickerState, TypeStyleExt,
 };
 use gpui::material_symbols::{
 	ARROW_BACK, ARROW_DROP_DOWN, ARROW_FORWARD, CALENDAR_TODAY, CHECK, CHECK_CIRCLE, EDIT,
@@ -22,7 +21,6 @@ use crate::badge::badge;
 use crate::charts::small;
 use crate::day::Day;
 use crate::draft::{Draft, Problems, Step};
-use crate::field::Field;
 use crate::journal::{Entry, Journal, clock};
 use crate::metric::{Metric, snapped, whole};
 
@@ -349,21 +347,19 @@ impl EntryForm {
 
 	fn when_step(&self, problems: Problems, cx: &Context<Self>) -> AnyElement {
 		let today = self.today(cx);
-		let date = Field::new(
-			"Date",
-			text_input(&self.date)
-				.test_tag("date")
-				.hint("MM/DD/YYYY")
-				.input_type(InputType::Number)
-				.mask("##/##/####")
-				.ime_action(ImeAction::Next),
-		)
-		.action(
-			IconButton::standard("pick-date", "Pick a date", CALENDAR_TODAY.svg())
-				.on_click(cx.listener(|form, _, window, cx| form.open_date_picker(window, cx))),
-		)
-		.problem(self.checked(problems.date))
-		.help("Month, day and year");
+		let date = TextField::filled("date", &self.date)
+			.label("Date")
+			.placeholder("MM/DD/YYYY")
+			.single_line()
+			.input_type(InputType::Number)
+			.ime_action(ImeAction::Next)
+			.configure_input(|input| input.test_tag("date").mask("##/##/####"))
+			.trailing_icon(
+				IconButton::standard("pick-date", "Pick a date", CALENDAR_TODAY.svg())
+					.on_click(cx.listener(|form, _, window, cx| form.open_date_picker(window, cx))),
+			)
+			.supporting_text("Month, day and year");
+		let date = self.flagged(date, problems.date);
 		let shortcuts = [("Today", 0), ("Yesterday", 1)].map(|(label, ago)| {
 			let typed = today.minus(ago).typed();
 			SuggestionChip::new(label, label).on_click(cx.listener(move |form, _, _, cx| {
@@ -371,21 +367,19 @@ impl EntryForm {
 					.update(cx, |date, cx| date.replace_text(typed.clone(), cx));
 			}))
 		});
-		let time = Field::new(
-			"Time",
-			text_input(&self.time)
-				.test_tag("time")
-				.hint("HH:MM")
-				.input_type(InputType::Number)
-				.mask("##:##")
-				.ime_action(ImeAction::Done),
-		)
-		.action(
-			IconButton::standard("pick-time", "Pick a time", SCHEDULE.svg())
-				.on_click(cx.listener(|form, _, _, cx| form.open_time_picker(cx))),
-		)
-		.problem(self.checked(problems.time))
-		.help("24-hour clock");
+		let time = TextField::filled("time", &self.time)
+			.label("Time")
+			.placeholder("HH:MM")
+			.single_line()
+			.input_type(InputType::Number)
+			.ime_action(ImeAction::Done)
+			.configure_input(|input| input.test_tag("time").mask("##:##"))
+			.trailing_icon(
+				IconButton::standard("pick-time", "Pick a time", SCHEDULE.svg())
+					.on_click(cx.listener(|form, _, _, cx| form.open_time_picker(cx))),
+			)
+			.supporting_text("24-hour clock");
+		let time = self.flagged(time, problems.time);
 		div()
 			.flex()
 			.flex_col()
@@ -446,15 +440,14 @@ impl EntryForm {
 					("+$20", 20.),
 				]),
 			};
-			let field = Field::new(
-				label,
-				text_input(&self.amount)
-					.test_tag("amount")
-					.hint(hint)
-					.input_type(InputType::Number)
-					.ime_action(ImeAction::Next),
-			)
-			.problem(self.checked(problems.amount));
+			let field = TextField::filled("amount", &self.amount)
+				.label(label)
+				.placeholder(hint)
+				.single_line()
+				.input_type(InputType::Number)
+				.ime_action(ImeAction::Next)
+				.configure_input(|input| input.test_tag("amount"));
+			let field = self.flagged(field, problems.amount);
 			let chips = adds.map(|(label, more)| {
 				SuggestionChip::new(label, label)
 					.on_click(cx.listener(move |form, _, _, cx| form.add_amount(more, cx)))
@@ -467,13 +460,12 @@ impl EntryForm {
 				.child(div().flex().gap(px(8.)).children(chips))
 				.into_any_element()
 		};
-		let note = Field::new(
-			"Note",
-			text_input(&self.note)
-				.test_tag("note")
-				.hint("Optional")
-				.ime_action(ImeAction::Done),
-		);
+		let note = TextField::filled("note", &self.note)
+			.label("Note")
+			.placeholder("Optional")
+			.single_line()
+			.ime_action(ImeAction::Done)
+			.configure_input(|input| input.test_tag("note"));
 		div()
 			.flex()
 			.flex_col()
@@ -565,6 +557,14 @@ impl EntryForm {
 
 	fn checked(&self, problem: Option<&'static str>) -> Option<&'static str> {
 		problem.filter(|_| self.checking)
+	}
+
+	/// `field` in error with `problem` in place of its supporting text, once the form checks it.
+	fn flagged(&self, field: TextField, problem: Option<&'static str>) -> TextField {
+		match self.checked(problem) {
+			Some(problem) => field.supporting_text(problem).error(true),
+			None => field,
+		}
 	}
 
 	fn problem(&self, problem: Option<&'static str>, window: &Window, cx: &App) -> Option<Div> {

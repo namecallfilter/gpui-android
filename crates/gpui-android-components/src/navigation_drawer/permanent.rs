@@ -19,7 +19,7 @@
 use std::fmt;
 
 use gpui::prelude::*;
-use gpui::{AnyElement, App, Window, div, px};
+use gpui::{AnyElement, App, StyleRefinement, Window, div, px};
 
 use super::sheet::DrawerSheet;
 
@@ -35,12 +35,13 @@ use super::sheet::DrawerSheet;
 /// Its [sheet](DrawerSheet) is at its left, on the theme's surface color, and its children, the
 /// rest of the UI, are laid out in a column in the rest of the drawer, which is as large as its
 /// parent. Accessibility services are told the sheet is a pane titled "Navigation menu", in the
-/// user's language.
+/// user's language. The style that the app gives the drawer is its own.
 #[derive(IntoElement)]
 #[must_use]
 pub struct PermanentNavigationDrawer {
 	sheet: DrawerSheet,
 	children: Vec<AnyElement>,
+	style: StyleRefinement,
 }
 
 impl fmt::Debug for PermanentNavigationDrawer {
@@ -56,6 +57,7 @@ impl PermanentNavigationDrawer {
 		Self {
 			sheet,
 			children: Vec::new(),
+			style: StyleRefinement::default(),
 		}
 	}
 }
@@ -66,9 +68,15 @@ impl ParentElement for PermanentNavigationDrawer {
 	}
 }
 
+impl Styled for PermanentNavigationDrawer {
+	fn style(&mut self) -> &mut StyleRefinement {
+		&mut self.style
+	}
+}
+
 impl RenderOnce for PermanentNavigationDrawer {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-		div()
+		let mut drawer = div()
 			.flex()
 			.size_full()
 			.child(self.sheet.permanent(window, cx))
@@ -79,6 +87,8 @@ impl RenderOnce for PermanentNavigationDrawer {
 					.flex_1()
 					.min_w(px(0.))
 					.children(self.children),
-			)
+			);
+		drawer.style().refine(&self.style);
+		drawer
 	}
 }

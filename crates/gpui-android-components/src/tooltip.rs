@@ -297,11 +297,12 @@ fn layer(
 /// Usually used with [`TooltipBox`]. Its children, typically a short text, are in the theme's
 /// `body_small` and inverse on surface color, padded 8 dp at the sides and 4 dp above and below, in
 /// a box on the theme's inverse surface color with its extra small corners, at least 40 dp wide and
-/// 24 dp tall and at most 200 dp wide.
+/// 24 dp tall and at most 200 dp wide. The style that the app gives the tooltip is the box's.
 #[derive(IntoElement, Default)]
 #[must_use]
 pub struct PlainTooltip {
 	children: Vec<AnyElement>,
+	style: StyleRefinement,
 }
 
 impl fmt::Debug for PlainTooltip {
@@ -323,11 +324,17 @@ impl ParentElement for PlainTooltip {
 	}
 }
 
+impl Styled for PlainTooltip {
+	fn style(&mut self) -> &mut StyleRefinement {
+		&mut self.style
+	}
+}
+
 impl RenderOnce for PlainTooltip {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let theme = Theme::global(cx);
 		let scheme = theme.colors.scheme(window);
-		div()
+		let mut tooltip = div()
 			.min_w(px(MIN_WIDTH))
 			.max_w(px(PLAIN_MAX_WIDTH))
 			.min_h(px(MIN_HEIGHT))
@@ -337,7 +344,9 @@ impl RenderOnce for PlainTooltip {
 			.bg(scheme.inverse_surface)
 			.text_color(scheme.inverse_on_surface)
 			.type_style(theme.typography.body_small)
-			.children(self.children)
+			.children(self.children);
+		tooltip.style().refine(&self.style);
+		tooltip
 	}
 }
 
@@ -353,13 +362,15 @@ impl RenderOnce for PlainTooltip {
 /// raised 3 dp, at least 40 dp wide and 24 dp tall and at most 320 dp wide. The title's first
 /// baseline is 28 dp below the top. The text's is 24 dp below the title, with 16 dp under the text,
 /// if the tooltip has a title or an action, and the text is padded 4 dp above and below
-/// otherwise. The action is at least 36 dp tall, with 8 dp under it.
+/// otherwise. The action is at least 36 dp tall, with 8 dp under it. The style that the app gives
+/// the tooltip is the box's.
 #[derive(IntoElement, Default)]
 #[must_use]
 pub struct RichTooltip {
 	title: Option<AnyElement>,
 	action: Option<AnyElement>,
 	children: Vec<AnyElement>,
+	style: StyleRefinement,
 }
 
 impl fmt::Debug for RichTooltip {
@@ -393,6 +404,12 @@ impl ParentElement for RichTooltip {
 	}
 }
 
+impl Styled for RichTooltip {
+	fn style(&mut self) -> &mut StyleRefinement {
+		&mut self.style
+	}
+}
+
 impl RenderOnce for RichTooltip {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let theme = Theme::global(cx);
@@ -408,7 +425,7 @@ impl RenderOnce for RichTooltip {
 			text.pt(from_baseline(TEXT_BASELINE, typography.body_medium))
 				.pb(px(TEXT_BOTTOM_PADDING))
 		};
-		div()
+		let mut tooltip = div()
 			.flex()
 			.flex_col()
 			.min_w(px(MIN_WIDTH))
@@ -437,7 +454,9 @@ impl RenderOnce for RichTooltip {
 						.text_color(scheme.primary)
 						.child(action),
 				)
-			})
+			});
+		tooltip.style().refine(&self.style);
+		tooltip
 	}
 }
 

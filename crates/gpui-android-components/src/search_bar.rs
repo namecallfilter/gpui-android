@@ -21,17 +21,17 @@ use std::time::Duration;
 use std::{fmt, mem};
 
 use gpui::android::{
-	AccessibleElement, Animated, BackHandlingElement, CubicBezier, ImeAction, TextInputState,
-	Timing, TransitionElement, WindowExt, text_input,
+	AccessibleElement, Animated, BackHandlingElement, CubicBezier, ImeAction, TextInput,
+	TextInputState, Timing, TransitionElement, WindowExt, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, ElementId, Entity, FocusHandle, Hsla, ReadGlobal, Refineable, SharedString,
-	StyleRefinement, Subscription, Window, div, px,
+	AnyElement, App, ElementId, Entity, FocusHandle, Hsla, ReadGlobal, Refineable, Rgba,
+	SharedString, StyleRefinement, Subscription, Window, div, px,
 };
 
 use crate::interactive::MINIMUM_INTERACTIVE_SIZE;
-use crate::text_field::icon_box;
+use crate::text_field::{ConfigureInput, icon_box};
 use crate::{Theme, TypeStyleExt};
 
 const HEIGHT: f32 = 56.;
@@ -43,6 +43,7 @@ const RESULTS_MIN_HEIGHT: f32 = 240.;
 const RESULTS_MAX_SHARE: f32 = 2. / 3.;
 const DIVIDER: f32 = 1.;
 const SELECTION_OPACITY: f32 = 0.4;
+const DISABLED_OPACITY: f32 = 0.38;
 /// `MotionTokens.DurationLong4` with `MotionTokens.EasingEmphasizedDecelerateCubicBezier`.
 const FADE: Duration = Duration::from_millis(600);
 const FADING: CubicBezier = CubicBezier::new(0.05, 0.7, 0.1, 1.);
@@ -82,6 +83,8 @@ pub struct SearchBar {
 	placeholder: Option<SharedString>,
 	leading_icon: Option<AnyElement>,
 	trailing_icon: Option<AnyElement>,
+	disabled: bool,
+	configure_input: Option<ConfigureInput>,
 	results: Vec<AnyElement>,
 	style: StyleRefinement,
 }
@@ -93,6 +96,7 @@ impl fmt::Debug for SearchBar {
 			.field("state", &self.state)
 			.field("expanded", &self.expanded)
 			.field("placeholder", &self.placeholder)
+			.field("disabled", &self.disabled)
 			.finish_non_exhaustive()
 	}
 }
@@ -123,6 +127,8 @@ impl SearchBar {
 			placeholder: None,
 			leading_icon: None,
 			trailing_icon: None,
+			disabled: false,
+			configure_input: None,
 			results: Vec::new(),
 			style: StyleRefinement::default(),
 		}
@@ -144,6 +150,26 @@ impl SearchBar {
 	/// The icon at the end of the field, such as a button that clears it.
 	pub fn trailing_icon(mut self, icon: impl IntoElement) -> Self {
 		self.trailing_icon = Some(icon.into_any_element());
+		self
+	}
+
+	/// Whether the field is disabled: it does not respond to user input, so a docked search bar
+	/// never asks to expand, and its text, placeholder and a text in an icon's place are in the
+	/// theme's on surface color at 38% of its opacity, and it appears disabled to accessibility
+	/// services.
+	pub fn disabled(mut self, disabled: bool) -> Self {
+		self.disabled = disabled;
+		self
+	}
+
+	/// Has `configure` change the field's input once the search bar has set it up, for what the
+	/// search bar does not set itself, such as [autofill hints](TextInput::autofill_hints) or a
+	/// [test tag](AccessibleElement::test_tag). What it sets takes the place of what the search
+	/// bar set.
+	pub fn configure_input(
+		mut self, configure: impl FnOnce(TextInput) -> TextInput + 'static,
+	) -> Self {
+		self.configure_input = Some(Box::new(configure));
 		self
 	}
 }
@@ -213,10 +239,13 @@ impl RenderOnce for SearchBar {
 			Some(_) => ICON_OFFSET + MINIMUM_INTERACTIVE_SIZE,
 			None => PADDING,
 		};
+		let dimmed = Hsla::from(scheme.on_surface).alpha(DISABLED_OPACITY);
+		let content = |color: Rgba| if self.disabled { dimmed } else { color.into() };
 		let input = text_input(&self.state)
 			.hint(self.placeholder.unwrap_or_default())
-			.hint_color(scheme.on_surface_variant)
+			.hint_color(content(scheme.on_surface_variant))
 			.ime_action(ImeAction::Search)
+			.disabled(self.disabled)
 			.cursor_color(scheme.primary)
 			.selection_color(Hsla::from(scheme.primary).alpha(SELECTION_OPACITY))
 			.flex_1()
@@ -224,7 +253,7 @@ impl RenderOnce for SearchBar {
 			.py(px(PADDING))
 			.pl(px(beside(self.leading_icon.as_ref())))
 			.pr(px(beside(self.trailing_icon.as_ref())))
-			.text_color(scheme.on_surface)
+			.text_color(content(scheme.on_surface))
 			.type_style(theme.typography.body_large)
 			.accessibility(|a| {
 				let a = a.label(label);
@@ -232,7 +261,8 @@ impl RenderOnce for SearchBar {
 					Some(suggestions) => a.state_description(suggestions),
 					None => a,
 				}
-			});
+			})
+			.when_some(self.configure_input, |input, configure| configure(input));
 		let round = px(HEIGHT / 2.);
 		let docked = theme.shapes.extra_large;
 		let container = scheme.surface_container_high;
@@ -250,12 +280,12 @@ impl RenderOnce for SearchBar {
 			})
 			.child(input)
 			.children(self.leading_icon.map(|icon| {
-				icon_box(icon, scheme.on_surface.into())
+				icon_box(icon, content(scheme.on_surface))
 					.left(px(ICON_OFFSET))
 					.id("leading")
 			}))
 			.children(self.trailing_icon.map(|icon| {
-				icon_box(icon, scheme.on_surface_variant.into())
+				icon_box(icon, content(scheme.on_surface_variant))
 					.right(px(ICON_OFFSET))
 					.id("trailing")
 			}));

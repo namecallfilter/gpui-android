@@ -28,8 +28,8 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, ClickEvent, ElementId, Hsla, Pixels, ReadGlobal, Rgba, SharedString, Svg,
-	Window, div, px,
+	AnyElement, App, ClickEvent, ElementId, Hsla, ReadGlobal, Rgba, SharedString, StyleRefinement,
+	Svg, Window, div, px,
 };
 
 use crate::dialog::DismissHandler;
@@ -75,6 +75,8 @@ const DISABLED_CONTENT_OPACITY: f32 = 0.38;
 /// 80% of its size and fades in as it appears, and shrinks and fades out as it goes, about the
 /// point of it that faces its anchor. A touch while it shrinks goes to what is beneath it. Each time
 /// it is shown, its column is scrolled to the top. Accessibility services see only the menu while it is shown.
+///
+/// The style that the app gives the menu is that of its surface, around the column.
 #[derive(IntoElement)]
 #[must_use]
 pub struct DropdownMenu {
@@ -82,6 +84,7 @@ pub struct DropdownMenu {
 	on_dismiss_request: DismissHandler,
 	align: AnchorAlign,
 	children: Vec<AnyElement>,
+	style: StyleRefinement,
 }
 
 impl fmt::Debug for DropdownMenu {
@@ -106,6 +109,7 @@ impl DropdownMenu {
 			on_dismiss_request: Rc::new(on_dismiss_request),
 			align: AnchorAlign::Start,
 			children: Vec::new(),
+			style: StyleRefinement::default(),
 		}
 	}
 
@@ -123,11 +127,17 @@ impl ParentElement for DropdownMenu {
 	}
 }
 
+impl Styled for DropdownMenu {
+	fn style(&mut self) -> &mut StyleRefinement {
+		&mut self.style
+	}
+}
+
 impl RenderOnce for DropdownMenu {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let on_click_outside = Rc::clone(&self.on_dismiss_request);
 		let on_back = self.on_dismiss_request;
-		surface(self.id, self.align, None, self.children, window, cx)
+		surface(self.id, self.align, &self.style, self.children, window, cx)
 			.modal()
 			.on_click_outside(move |_, window, cx| {
 				on_click_outside(&DismissRequest::ClickOutside, window, cx);
@@ -137,11 +147,10 @@ impl RenderOnce for DropdownMenu {
 }
 
 /// The overlay of a menu of `children`, placed against the element it is declared in and lined
-/// up with it by `align`, and its surface, as wide as the widest child, or `width` wide if that is
-/// given, with the children in a column that scrolls, whose `id` keeps where it is scrolled to
-/// while it is shown.
+/// up with it by `align`, and its surface, as wide as the widest child, with `style`, with the
+/// children in a column that scrolls, whose `id` keeps where it is scrolled to while it is shown.
 fn surface(
-	id: ElementId, align: AnchorAlign, width: Option<Pixels>, children: Vec<AnyElement>,
+	id: ElementId, align: AnchorAlign, style: &StyleRefinement, children: Vec<AnyElement>,
 	window: &Window, cx: &App,
 ) -> Overlay {
 	let theme = Theme::global(cx);
@@ -152,6 +161,23 @@ fn surface(
 	let room = window.viewport_size().height
 		- safe_area.top
 		- safe_area.bottom.max(window.keyboard_inset());
+	let mut surface = div()
+		.flex()
+		.flex_col()
+		.max_h(room)
+		.py(px(VERTICAL_PADDING))
+		.rounded(theme.shapes.extra_small)
+		.bg(scheme.surface_container)
+		.elevation(px(ELEVATION))
+		.child(
+			div()
+				.id(id)
+				.flex()
+				.flex_col()
+				.overflow_y_scroll()
+				.children(children),
+		);
+	surface.style().refine(style);
 	overlay()
 		.anchor(AnchorSide::Bottom, align)
 		.edge_margin(px(0.), px(VERTICAL_MARGIN))
@@ -162,25 +188,7 @@ fn surface(
 		.transition(Animated::Opacity, theme.motion.fast_effects)
 		.entrance(|style| style.scale(CLOSED_SCALE).opacity(0.))
 		.exit(|style| style.scale(CLOSED_SCALE).opacity(0.))
-		.child(
-			div()
-				.flex()
-				.flex_col()
-				.when_some(width, Styled::w)
-				.max_h(room)
-				.py(px(VERTICAL_PADDING))
-				.rounded(theme.shapes.extra_small)
-				.bg(scheme.surface_container)
-				.elevation(px(ELEVATION))
-				.child(
-					div()
-						.id(id)
-						.flex()
-						.flex_col()
-						.overflow_y_scroll()
-						.children(children),
-				),
-		)
+		.child(surface)
 }
 
 /// [Material Design dropdown menu](https://m3.material.io/components/menus/overview) item.
@@ -193,7 +201,7 @@ fn surface(
 /// least 48 dp tall, and stretches across the menu. Its text wraps where it is too long for that.
 /// It is pressed with a ripple, and accessibility services read its text and offer to click it,
 /// once it is given [`on_click`](Self::on_click). An item given [`selected`](Self::selected) is
-/// one of a choice, as a sort order is.
+/// one of a choice, as a sort order is. The style that the app gives the item is its own.
 #[derive(IntoElement)]
 #[must_use]
 pub struct DropdownMenuItem {
@@ -205,6 +213,7 @@ pub struct DropdownMenuItem {
 	disabled: bool,
 	selected: Option<bool>,
 	stretches: bool,
+	style: StyleRefinement,
 }
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -235,6 +244,7 @@ impl DropdownMenuItem {
 			disabled: false,
 			selected: None,
 			stretches: false,
+			style: StyleRefinement::default(),
 		}
 	}
 
@@ -282,6 +292,12 @@ impl DropdownMenuItem {
 	}
 }
 
+impl Styled for DropdownMenuItem {
+	fn style(&mut self) -> &mut StyleRefinement {
+		&mut self.style
+	}
+}
+
 impl RenderOnce for DropdownMenuItem {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let theme = Theme::global(cx);
@@ -305,7 +321,7 @@ impl RenderOnce for DropdownMenuItem {
 		let icon = |icon: Svg| icon.flex_none().size(px(ICON_SIZE)).text_color(icon_color);
 		let leading = self.leading_icon.is_some();
 		let trailing = self.trailing_icon.is_some();
-		div()
+		let mut item = div()
 			.id(self.id)
 			.flex()
 			.items_center()
@@ -341,6 +357,8 @@ impl RenderOnce for DropdownMenuItem {
 			)
 			.when_some(self.trailing_icon, |item, trailing| {
 				item.child(icon(trailing))
-			})
+			});
+		item.style().refine(&self.style);
+		item
 	}
 }

@@ -6,7 +6,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use gpui::android::{NodeId, TestApp, TextInputState};
+use gpui::android::{AccessibleElement, NodeId, TestApp, TextInputState};
 use gpui::prelude::*;
 use gpui::{Entity, div, rgb, svg};
 use gpui_android_components::SearchBar;
@@ -189,5 +189,33 @@ fn an_svg_icon_takes_the_color_of_its_slot_unless_it_has_its_own() {
 			icons.contains(&Prop::TextColor(color)),
 			"{color:?} in {icons:#?}"
 		);
+	}
+}
+
+#[test]
+fn a_disabled_field_takes_no_input_in_on_surface_at_38_percent_and_the_app_configures_it() {
+	let mut app = TestApp::new();
+	let state: Entity<TextInputState> = app.update(|cx| cx.new(TextInputState::new));
+	support::open(&mut app, move || {
+		SearchBar::inline("search", &state)
+			.placeholder("Filter")
+			.disabled(true)
+			.configure_input(|input| input.test_tag("filter"))
+			.into_any_element()
+	});
+	let bytes = support::batch(&mut app);
+	let field = support::props(&bytes)
+		.into_values()
+		.find(|props| props.contains(&Prop::Hint("Filter")))
+		.expect("the field is shown");
+	let dimmed = Rgba(0x1d1b_2061);
+	for prop in [
+		Prop::InputDisabled(true),
+		Prop::TextColor(dimmed),
+		Prop::HintColor(Some(dimmed)),
+		Prop::TestTag("filter"),
+		Prop::AccessibilityLabel("Search"),
+	] {
+		assert!(field.contains(&prop), "{prop:?} is not in {field:?}");
 	}
 }

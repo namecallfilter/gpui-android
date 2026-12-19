@@ -8,7 +8,6 @@ mod dashboard;
 mod day;
 mod draft;
 mod entry_form;
-mod field;
 mod journal;
 mod metric;
 mod profile;

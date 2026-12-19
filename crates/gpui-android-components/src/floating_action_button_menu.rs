@@ -383,7 +383,8 @@ impl ToggleSize {
 /// is the other icon, in the color on primary container. It moves from one to the other with the
 /// theme's fast spatial motion, its icon's size and color all the way and the icon itself halfway,
 /// at the top right of a box of its unchecked size, so that it shrinks toward that corner as it is
-/// checked. It keeps how far it is checked with [`Window::use_keyed_state`] by its `id`.
+/// checked. It keeps how far it is checked with [`Window::use_keyed_state`] by its `id`. The style
+/// that the app gives it is that box's.
 ///
 /// An accessibility service reads its label, and is told whether it is checked.
 #[derive(IntoElement)]
@@ -396,6 +397,7 @@ pub struct ToggleFloatingActionButton {
 	icon: Svg,
 	checked_icon: Svg,
 	on_change: Option<ChangeHandler>,
+	style: StyleRefinement,
 }
 
 impl fmt::Debug for ToggleFloatingActionButton {
@@ -447,6 +449,7 @@ impl ToggleFloatingActionButton {
 			icon,
 			checked_icon,
 			on_change: None,
+			style: StyleRefinement::default(),
 		}
 	}
 
@@ -455,6 +458,12 @@ impl ToggleFloatingActionButton {
 	pub fn on_change(mut self, handler: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
 		self.on_change = Some(Box::new(handler));
 		self
+	}
+}
+
+impl Styled for ToggleFloatingActionButton {
+	fn style(&mut self) -> &mut StyleRefinement {
+		&mut self.style
 	}
 }
 
@@ -514,13 +523,15 @@ impl RenderOnce for ToggleFloatingActionButton {
 			.bind(progress, Bound::width(container_size))
 			.bind(progress, Bound::height(container_size))
 			.child(icons);
-		div()
+		let mut root = div()
 			.flex()
 			.flex_none()
 			.justify_end()
 			.items_start()
 			.size(px(size))
-			.child(container)
+			.child(container);
+		root.style().refine(&self.style);
+		root
 	}
 }
 

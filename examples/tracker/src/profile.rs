@@ -1,8 +1,8 @@
 use gpui::android::{
 	AccessibleElement, AppExt, AutofillHint, CreatePasskey, GetPasskey, HostError, ImeAction,
-	InputType, LiveRegion, PasskeySignIn, Role, TextInputState, text_input,
+	InputType, LiveRegion, PasskeySignIn, Role, TextInputState,
 };
-use gpui::components::{Button, MaterialShape, Slider, Theme, TypeStyleExt};
+use gpui::components::{Button, MaterialShape, Slider, TextField, Theme, TypeStyleExt};
 use gpui::material_symbols::{
 	CANCEL, CHECK_CIRCLE, ERROR, HISTORY, INFO, LOCK, LOCK_OPEN, LOGIN, PERSON, SYNC,
 };
@@ -14,7 +14,6 @@ use gpui::{
 use serde_json::json;
 
 use crate::badge::shaped;
-use crate::field::Field;
 use crate::journal::Journal;
 use crate::metric::{Metric, snapped};
 
@@ -221,25 +220,31 @@ impl Profile {
 
 	fn account_card(&self, window: &Window, cx: &App) -> Div {
 		card("Account", window, cx)
-			.child(Field::new(
-				"Name",
-				text_input(&self.name)
-					.test_tag("name")
-					.hint("Your name")
-					.autofill_hints([AutofillHint::PersonName])
-					.ime_action(ImeAction::Next),
-			))
 			.child(
-				Field::new(
-					"Email",
-					text_input(&self.email)
-						.test_tag("email")
-						.hint("you@example.com")
-						.input_type(InputType::Email)
-						.autofill_hints([AutofillHint::EmailAddress, AutofillHint::Username])
-						.ime_action(ImeAction::Done),
-				)
-				.help("Autofill can fill this in from your accounts"),
+				TextField::filled("name", &self.name)
+					.label("Name")
+					.placeholder("Your name")
+					.single_line()
+					.ime_action(ImeAction::Next)
+					.configure_input(|input| {
+						input
+							.test_tag("name")
+							.autofill_hints([AutofillHint::PersonName])
+					}),
+			)
+			.child(
+				TextField::filled("email", &self.email)
+					.label("Email")
+					.placeholder("you@example.com")
+					.single_line()
+					.input_type(InputType::Email)
+					.ime_action(ImeAction::Done)
+					.supporting_text("Autofill can fill this in from your accounts")
+					.configure_input(|input| {
+						input
+							.test_tag("email")
+							.autofill_hints([AutofillHint::EmailAddress, AutofillHint::Username])
+					}),
 			)
 	}
 

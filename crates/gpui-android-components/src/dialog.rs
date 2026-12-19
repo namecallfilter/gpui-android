@@ -25,7 +25,10 @@ use gpui::android::{
 	SafeAreaElement, StyledExt, Timing, TransitionElement, WindowExt, overlay,
 };
 use gpui::prelude::*;
-use gpui::{AlignSelf, AnyElement, App, Div, Hsla, ReadGlobal, SharedString, Svg, Window, div, px};
+use gpui::{
+	AlignSelf, AnyElement, App, Div, Hsla, ReadGlobal, SharedString, StyleRefinement, Svg, Window,
+	div, px,
+};
 
 use crate::{Theme, TypeStyleExt};
 
@@ -85,7 +88,9 @@ pub(crate) type DismissHandler = Rc<dyn Fn(&DismissRequest, &mut Window, &mut Ap
 /// 280 and 560 dp, and no wider than the window's safe area or the platform's
 /// [preferred dialog width](gpui::android::WindowExt::preferred_dialog_width), 320 dp on a phone,
 /// in the middle of the window and inside its safe area, above the keyboard. Text that does not
-/// fit in the height left is cut off. It fades in as it rises 20 dp into place, and fades out.
+/// fit in the height left is cut off. It fades in as it rises 20 dp into place, and fades out. The
+/// style that the app gives the dialog is that of the box that its container fills, as a
+/// [`BasicAlertDialog`]'s is.
 ///
 /// Accessibility services see only the dialog while it is shown. They are told it is a pane,
 /// titled with its title or the pane title that the app gives it, or "Dialog" in the user's
@@ -100,6 +105,7 @@ pub struct AlertDialog {
 	title: Option<SharedString>,
 	text: Option<AnyElement>,
 	pane_title: Option<SharedString>,
+	style: StyleRefinement,
 }
 
 impl fmt::Debug for AlertDialog {
@@ -131,6 +137,7 @@ impl AlertDialog {
 			title: None,
 			text: None,
 			pane_title: None,
+			style: StyleRefinement::default(),
 		}
 	}
 
@@ -170,6 +177,12 @@ impl AlertDialog {
 	pub fn pane_title(mut self, pane_title: impl Into<SharedString>) -> Self {
 		self.pane_title = Some(pane_title.into());
 		self
+	}
+}
+
+impl Styled for AlertDialog {
+	fn style(&mut self) -> &mut StyleRefinement {
+		&mut self.style
 	}
 }
 
@@ -240,6 +253,7 @@ impl RenderOnce for AlertDialog {
 			pane_title,
 			on_dismiss_request: self.on_dismiss_request,
 			children: vec![content.into_any_element()],
+			style: self.style,
 		}
 	}
 }
@@ -254,7 +268,7 @@ impl RenderOnce for AlertDialog {
 ///
 /// Its children are laid out in a column that is as wide as the widest of them, between 280 and
 /// 560 dp and no wider than the window's safe area or the platform's preferred dialog width,
-/// which stretches them across it.
+/// which stretches them across it. The style that the app gives the dialog is the column's.
 ///
 /// It is shown, takes input and focus, and tells accessibility services of itself as an
 /// [`AlertDialog`] does, with the pane title that the app gives it.
@@ -264,6 +278,7 @@ pub struct BasicAlertDialog {
 	pane_title: SharedString,
 	on_dismiss_request: DismissHandler,
 	children: Vec<AnyElement>,
+	style: StyleRefinement,
 }
 
 impl fmt::Debug for BasicAlertDialog {
@@ -286,6 +301,7 @@ impl BasicAlertDialog {
 			pane_title: pane_title.into(),
 			on_dismiss_request: Rc::new(on_dismiss_request),
 			children: Vec::new(),
+			style: StyleRefinement::default(),
 		}
 	}
 }
@@ -293,6 +309,12 @@ impl BasicAlertDialog {
 impl ParentElement for BasicAlertDialog {
 	fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
 		self.children.extend(elements);
+	}
+}
+
+impl Styled for BasicAlertDialog {
+	fn style(&mut self) -> &mut StyleRefinement {
+		&mut self.style
 	}
 }
 
@@ -306,6 +328,17 @@ impl RenderOnce for BasicAlertDialog {
 		let enter = Timing::tween(ENTER_DURATION, ENTER_EASING);
 		let on_click_outside = Rc::clone(&self.on_dismiss_request);
 		let on_back = self.on_dismiss_request;
+		let mut dialog = div()
+			.flex()
+			.flex_col()
+			.min_w(px(MIN_WIDTH).min(room).min(widest))
+			.max_w(widest)
+			.max_h_full()
+			.accessibility(|a| a.pane_title(pane_title))
+			.transition(Animated::Translate, enter)
+			.entrance(|style| style.translate_y(px(ENTER_RISE)))
+			.children(self.children);
+		dialog.style().refine(&self.style);
 		overlay()
 			.modal()
 			.safe_area_padding()
@@ -321,18 +354,7 @@ impl RenderOnce for BasicAlertDialog {
 				on_click_outside(&DismissRequest::ClickOutside, window, cx);
 			})
 			.on_back(move |_, window, cx| on_back(&DismissRequest::Back, window, cx))
-			.child(
-				div()
-					.flex()
-					.flex_col()
-					.min_w(px(MIN_WIDTH).min(room).min(widest))
-					.max_w(widest)
-					.max_h_full()
-					.accessibility(|a| a.pane_title(pane_title))
-					.transition(Animated::Translate, enter)
-					.entrance(|style| style.translate_y(px(ENTER_RISE)))
-					.children(self.children),
-			)
+			.child(dialog)
 	}
 }
 
