@@ -39,9 +39,11 @@ internal class NativeSlotView(context: Context, override val node: Int, private 
 	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
 		inSight(super.getChildVisibleRect(child, r, offset), r)
 
+	val keepsTouches get() = factory?.keepsTouches == true
+
 	fun show() {
 		if (name != made) {
-			removeAllViews()
+			drop()
 			made = name
 			given = null
 			@Suppress("UNCHECKED_CAST")
@@ -49,14 +51,23 @@ internal class NativeSlotView(context: Context, override val node: Int, private 
 			factory?.let { factory ->
 				val keeper = host.keptNativeView(key)?.takeIf { it !== this && it.made == name }
 				given = keeper?.given
-				addView(keeper?.giveUp() ?: factory.create(context))
+				addView(keeper?.giveUp() ?: factory.create(context, givenArguments()))
 			}
 		}
 		if (key.isNotEmpty() && made.isNotEmpty()) host.keepNativeView(this)
 		val factory = factory ?: return
 		if (arguments == given) return
 		given = arguments
-		factory.update(getChildAt(0), JSONObject(arguments.ifEmpty { "{}" }))
+		factory.update(getChildAt(0), givenArguments())
+	}
+
+	private fun givenArguments() = JSONObject(arguments.ifEmpty { "{}" })
+
+	// Lets go of the native view for good, where giveUp hands it to another slot.
+	fun drop() {
+		val view = getChildAt(0) ?: return
+		removeViewAt(0)
+		factory?.dispose(view)
 	}
 
 	private fun giveUp(): View {

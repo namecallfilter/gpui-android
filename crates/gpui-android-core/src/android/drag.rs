@@ -186,11 +186,13 @@ impl Drag {
 		self
 	}
 
-	/// Has the content in the element that scrolls up and down, a list or a scroll container
-	/// whose content is taller than it, scroll while the value is at `bound`, as a sheet that
-	/// holds a list scrolls it once the sheet is open, or a pull-to-refresh around a scroll
-	/// container pulls only once the content is at its top. A finger that comes down on such
-	/// content scrolls it and does not start the drag, and the value moves with its scroll:
+	/// Has the content in the element that scrolls up and down, a list, a scroll container
+	/// whose content is taller than it, or a native view whose view scrolls up and down and takes
+	/// part in nested scrolling, as a `NestedScrollView` does, scroll while the value is at
+	/// `bound`, as a sheet that holds a list scrolls it once the sheet is open, or a
+	/// pull-to-refresh around a scroll container pulls only once the content is at its top. A
+	/// finger that comes down on such content scrolls it and does not start the drag, and the
+	/// value moves with its scroll:
 	///
 	/// - Movement toward `bound` moves the value until it is there, and scrolls the content with
 	///   the rest.

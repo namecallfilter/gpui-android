@@ -1,19 +1,29 @@
 //! Hybrid layout fixture embedding a Jetpack Compose view (registered on Android under `"compose"`)
-//! between two native text views, with two more windows for host views of their own.
+//! between two native text views, with two more windows for host views of their own, and one whose
+//! panel a drag slides around two more native views.
 //!
 //! Verifies that the Compose view takes the padded width and shifts trailing content as its
 //! measured height changes, that it keeps its view as a button moves it into a box under the texts
-//! and back, and that the host shows each window in its own view.
+//! and back, that the host shows each window in its own view, that the drag leaves a touch to a
+//! native view that scrolls or keeps its touches, and that the host disposes of a native view once
+//! its element leaves or its host view does.
 
-use gpui::android::{SafeAreaElement, native_view};
+use gpui::android::{
+	Bound, Drag, DragBound, DrivenElement, DrivenValue, SafeAreaElement, native_view,
+};
 use gpui::prelude::*;
-use gpui::{App, Application, Result, Window, WindowHandle, WindowOptions, div, px, rgb, white};
+use gpui::{
+	App, Application, Axis, Entity, Result, Window, WindowHandle, WindowOptions, div, px, rgb,
+	white,
+};
+use serde::Serialize;
 
 #[gpui::android::main]
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
 		open_panes(cx).expect("the app has no window of a pane's name yet");
+		open_sheet(cx).expect("the app has no window called sheet yet");
 	});
 }
 
@@ -118,4 +128,95 @@ pub fn open_panes(cx: &mut App) -> Result<()> {
 		cx.open_window(options, |_, cx| cx.new(|_| Pane { name, taps: 0 }))?;
 	}
 	Ok(())
+}
+
+/// The name of the window whose panel a vertical drag slides down, around a native view that
+/// scrolls and one that keeps the touches that start on it.
+pub const SHEET: &str = "sheet";
+/// The text at the top of the panel, from which a drag slides the panel.
+pub const HANDLE: &str = "Drag the panel";
+/// The label of the button that takes both native views off the panel, or puts them back.
+pub const TOGGLE: &str = "Toggle the native views";
+/// How far the drag slides the panel, in dp.
+pub const SLIDE: f32 = 160.;
+/// How many lines the native view that scrolls is made with, as its element's arguments say.
+pub const LINES: u32 = 60;
+
+/// The arguments of the native view that scrolls.
+#[derive(Debug, Serialize)]
+struct Lines {
+	lines: u32,
+}
+
+/// What the window called [`SHEET`] shows.
+#[derive(Debug)]
+pub struct Sheet {
+	slid: Entity<DrivenValue>,
+	/// Whether the panel shows its native views.
+	shown: bool,
+}
+
+impl Render for Sheet {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let native = |name: &'static str| native_view(name).w_full().h(px(200.));
+		div()
+			.flex()
+			.flex_col()
+			.size_full()
+			.safe_area_padding()
+			.bg(rgb(0xe8_def8))
+			.text_color(rgb(0x1e_1f22))
+			.child(
+				div()
+					.h(px(64.))
+					.flex()
+					.items_center()
+					.justify_center()
+					.child(HANDLE),
+			)
+			.child(
+				div()
+					.id("toggle")
+					.p(px(12.))
+					.on_click(cx.listener(|sheet: &mut Self, _, _, cx| {
+						sheet.shown = !sheet.shown;
+						cx.notify();
+					}))
+					.child(TOGGLE),
+			)
+			.when(self.shown, |panel| {
+				panel
+					.child(
+						native("lines")
+							.key("lines")
+							.arguments(&Lines { lines: LINES }),
+					)
+					.child(native("strokes"))
+			})
+			.bind(
+				&self.slid,
+				Bound::translate_y([(0., px(0.)), (1., px(SLIDE))]),
+			)
+			.drag(
+				Drag::new(Axis::Vertical, &self.slid)
+					.travel(px(SLIDE))
+					.snap_points([0., 1.])
+					.scrolls_content_at(DragBound::Start),
+			)
+	}
+}
+
+/// Opens the window called [`SHEET`].
+///
+/// # Errors
+///
+/// Returns an error if that window is already open.
+pub fn open_sheet(cx: &mut App) -> Result<WindowHandle<Sheet>> {
+	let options = WindowOptions {
+		name: Some(SHEET.into()),
+	};
+	cx.open_window(options, |_, cx| {
+		let slid = cx.new(|cx| DrivenValue::free(0., cx));
+		cx.new(|_| Sheet { slid, shown: true })
+	})
 }

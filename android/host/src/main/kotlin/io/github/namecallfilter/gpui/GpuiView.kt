@@ -1046,6 +1046,7 @@ class GpuiView private constructor(
 		while (exiting.size() > 0) endExit(exiting.keyAt(0))
 		if (root != null) removeViewAt(0)
 		overlays.clear()
+		for (view in nodes) (view as? NativeSlotView)?.drop()
 		nodes.clear()
 		for (index in 0 until flatNodes.size) {
 			val flat = flatNodes[index]
@@ -1952,6 +1953,12 @@ class GpuiView private constructor(
 		return true
 	}
 
+	/**
+	 * Returns the view of the native view element that the app gave [key] with Rust `NativeView::key`,
+	 * or `null` while this view shows no such element. Call on the main thread.
+	 */
+	fun findNativeView(key: String): View? = keptNativeView(key)?.getChildAt(0)
+
 	internal fun keptNativeView(key: String): NativeSlotView? =
 		if (key.isEmpty()) null else keyedNativeViews[key]?.takeIf { it.key == key }
 
@@ -1963,7 +1970,7 @@ class GpuiView private constructor(
 	private fun dropUntakenNativeViews() {
 		keyedNativeViews.entries.removeAll { (key, slot) ->
 			val deleted = nodes.getOrNull(slot.node) !== slot
-			if (deleted) slot.removeAllViews()
+			if (deleted) slot.drop()
 			deleted || slot.key != key
 		}
 	}
@@ -2021,6 +2028,7 @@ class GpuiView private constructor(
 		}
 		val runsExit = leaving.remove(view)
 		if (!runsExit && !isInExit(view)) {
+			if (view is NativeSlotView && view.key.isEmpty()) view.drop()
 			(view as? ParentView)?.content?.let { content ->
 				content.clearFlat()
 				content.removeAllViews()
@@ -2138,7 +2146,7 @@ class GpuiView private constructor(
 				view.glide.stop()
 			}
 			is ListView -> view.stopScroll()
-			is NativeSlotView -> if (view.key.isEmpty()) view.removeAllViews()
+			is NativeSlotView -> if (view.key.isEmpty()) view.drop()
 		}
 		if (view is ChildrenView) view.flatLayer?.stopImageLoads()
 		if (view is ViewGroup) for (index in 0 until view.childCount) still(view.getChildAt(index))
@@ -5125,8 +5133,9 @@ class GpuiView private constructor(
 		 * example, in `Application.onCreate` or a [GpuiPlugin]).
 		 *
 		 * [NativeViewFactory.create] is called with the host Activity's `Context` whenever an instance is
-		 * mounted (first render, new Activity, or recycled list row). The host owns the returned view, so
-		 * keep long-lived state such as media players outside the view itself.
+		 * mounted (first render, new Activity, or recycled list row), and [NativeViewFactory.dispose] once
+		 * the host removes the view for good. The host owns the returned view, so keep long-lived state
+		 * such as media players outside the view itself.
 		 */
 		fun registerNativeView(name: String, factory: NativeViewFactory<*>) {
 			nativeViews[name] = factory
