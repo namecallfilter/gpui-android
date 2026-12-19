@@ -72,6 +72,8 @@ fn a_page_is_opened_as_its_options_say_and_closed_as_the_app_drops_its_events() 
 			theme: PageTheme::Dark,
 			background_color: Some(rgb(0x11_22_33).into()),
 			headless: true,
+			tag: Some("login"),
+			extras: Some(&json!({"account": 7})),
 		})
 	});
 	assert_eq!(asked(&mut app), [(
@@ -87,6 +89,8 @@ fn a_page_is_opened_as_its_options_say_and_closed_as_the_app_drops_its_events() 
 			"theme": "dark",
 			"background_color": "#112233ff",
 			"headless": true,
+			"tag": "login",
+			"extras": {"account": 7},
 		})
 	)]);
 
@@ -119,6 +123,8 @@ fn the_options_that_the_app_leaves_out_are_the_defaults() {
 			"theme": "system",
 			"background_color": null,
 			"headless": false,
+			"tag": null,
+			"extras": null,
 		})
 	);
 }
@@ -206,11 +212,12 @@ fn the_events_are_those_that_the_host_tells_of() {
 #[test]
 fn each_page_names_itself_in_its_methods() {
 	let mut app = TestApp::new();
-	let (_first, (page, _second)) = app.update(|cx| {
+	let ((first, _first), (page, _second)) = app.update(|cx| {
 		let options = WebPageOptions::default();
 		(WebPage::open(cx, &options), WebPage::open(cx, &options))
 	});
 	asked(&mut app);
+	assert_eq!((first.id(), page.id()), (1, 2));
 
 	let none = Ok(());
 	assert_eq!(
@@ -374,11 +381,14 @@ fn nothing_secret_is_in_the_debug_of_a_value() {
 			theme: PageTheme::Dark,
 			background_color: None,
 			headless: true,
+			tag: Some("login"),
+			extras: Some(&json!({ "token": SECRET })),
 		},
 		"WebPageOptions { url: [redacted], user_agent: Some([redacted]), dom_storage: true, \
 		 block_urls: [Endpoint([redacted]), Prefix([redacted]), Contains([redacted])], \
 		 observe_requests: [Endpoint([redacted]), Prefix([redacted]), Contains([redacted])], \
-		 theme: Dark, background_color: None, headless: true }",
+		 theme: Dark, background_color: None, headless: true, tag: Some(\"login\"), \
+		 extras: Some([redacted]) }",
 	);
 
 	for (event, shown) in [

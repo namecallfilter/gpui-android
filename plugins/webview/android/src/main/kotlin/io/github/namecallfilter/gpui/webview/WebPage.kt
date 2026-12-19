@@ -51,6 +51,11 @@ internal class WebPage(
 	private val context = PageContext(opener)
 	private val evaluations = SupervisorJob()
 	private val headless = arguments.getBoolean("headless")
+	private val info = WebPageInfo(
+		id = arguments.getLong("page"),
+		tag = if (arguments.isNull("tag")) null else arguments.getString("tag"),
+		extras = if (arguments.isNull("extras")) null else arguments.get("extras"),
+	)
 	private var offscreen: Offscreen? = null
 	private val systemTheme = object : ComponentCallbacks {
 		override fun onConfigurationChanged(newConfig: Configuration) = showTheme()
@@ -63,17 +68,19 @@ internal class WebPage(
 		importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES
 		isFocusable = true
 		isFocusableInTouchMode = true
-		webViewClient = Client(arguments, events)
+		webViewClient = Client(arguments, events, info)
 		settings.javaScriptEnabled = true
 		settings.domStorageEnabled = arguments.getBoolean("dom_storage")
 		if (!arguments.isNull("user_agent")) settings.userAgentString = arguments.getString("user_agent")
 		if (!arguments.isNull("background_color")) setBackgroundColor(color(arguments.getString("background_color")))
+		webChromeClient = WebViewPlugin.webChromeClientFactory?.invoke(this, info)
 	}
 
 	init {
 		context.baseContext = application
 		setTheme(arguments.getString("theme"))
 		application.registerComponentCallbacks(systemTheme)
+		WebViewPlugin.onCreateWebView?.invoke(web, info)
 		web.loadUrl(arguments.getString("url"))
 	}
 
@@ -130,7 +137,11 @@ internal class WebPage(
 		web.destroy()
 	}
 
-	private class Client(arguments: JSONObject, private val events: SendChannel<JSONObject>) : WebViewClient() {
+	private class Client(
+		arguments: JSONObject,
+		private val events: SendChannel<JSONObject>,
+		private val info: WebPageInfo,
+	) : WebViewClient() {
 		private val blocked = UrlRule.list(arguments.getJSONArray("block_urls"))
 		private val observed = UrlRule.list(arguments.getJSONArray("observe_requests"))
 
@@ -172,7 +183,7 @@ internal class WebPage(
 					put("headers", JSONObject(request.requestHeaders as Map<*, *>))
 				}
 			}
-			return null
+			return WebViewPlugin.onInterceptRequest?.invoke(view, info, request)
 		}
 
 		// Android ends the app unless this returns true. The end of the events closes the page, whose WebView can show
@@ -238,6 +249,8 @@ private fun color(rgba: String) = rgba.removePrefix("#").toLong(16).toInt().rota
 internal object WebPages {
 	private val open = HashMap<Long, WebPage>()
 	private val inWindows = ArrayList<WebPageView>()
+
+	operator fun get(id: Long): WebPage? = open[id]
 
 	fun open(arguments: JSONObject): WebPage {
 		val id = arguments.getLong("page")

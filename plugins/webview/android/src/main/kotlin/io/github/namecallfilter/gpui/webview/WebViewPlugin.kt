@@ -4,6 +4,9 @@ import android.content.Context
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -99,17 +102,55 @@ class WebViewPlugin : GpuiPlugin {
 		override fun update(view: WebElementView, arguments: JSONObject) = view.show(arguments.getString("url"))
 	}
 
-	private companion object {
+	/**
+	 * The hooks by which the app's own Kotlin code reaches the WebViews that the plugin makes, those of pages and of
+	 * `web_view` elements. The app sets them before the plugin makes a WebView, such as in `Application.onCreate`. Each is
+	 * given the [WebPageInfo] of a page's WebView, and `null` with an element's.
+	 *
+	 * The plugin's WebViewClient stays the WebView's: one that the app sets in its place takes away the page's events and
+	 * its URL rules.
+	 */
+	companion object {
 		/** The Rust crate's `NATIVE_VIEW`, which the names of all else that the plugin registers start with. */
-		const val PREFIX = "io.github.namecallfilter.gpui.webview"
+		private const val PREFIX = "io.github.namecallfilter.gpui.webview"
+
+		/** The WebView of the open page whose id is [pageId], as `WebPage::id` gives it, or `null` if none is. Main thread only. */
+		@JvmStatic
+		fun webView(pageId: Long): WebView? = WebPages[pageId]?.web
+
+		/**
+		 * Is given each WebView that the plugin makes, once the plugin has set it up and before it loads anything, such as to
+		 * add a JavaScript interface or change its settings. Called on the main thread.
+		 */
+		@JvmStatic
+		var onCreateWebView: ((WebView, WebPageInfo?) -> Unit)? = null
+
+		/**
+		 * Answers a WebView's request in the place of the network, as `WebViewClient.shouldInterceptRequest` does, or lets the
+		 * WebView make it if it returns `null`. A page tells of a request that its `observe_requests` match before this is
+		 * asked. Called on threads of Android's own.
+		 */
+		@JvmStatic
+		var onInterceptRequest: ((WebView, WebPageInfo?, WebResourceRequest) -> WebResourceResponse?)? = null
+
+		/** Makes the WebChromeClient of each WebView that the plugin makes, before [onCreateWebView] is given the WebView. */
+		@JvmStatic
+		var webChromeClientFactory: ((WebView, WebPageInfo?) -> WebChromeClient?)? = null
 	}
 }
+
+/**
+ * Which page of the Rust crate's `WebPage::open` a WebView shows: its [id], as `WebPage::id` gives it, and the [tag] and
+ * [extras] of its `WebPageOptions`. [extras] is the JSON value as `org.json` reads it, a `JSONObject`, `JSONArray`, `String`,
+ * `Boolean` or `Number`, or `null` if the app gave none.
+ */
+class WebPageInfo internal constructor(val id: Long, val tag: String?, val extras: Any?)
 
 /**
  * The view of a `web_view` element. Its WebView can lose its renderer while the view is out of the window, as when the app
  * has dropped the element or a list keeps it in a row out of sight. The view then makes another once it is in a window again.
  */
-private class WebElementView(context: Context) : ViewGroup(context) {
+internal class WebElementView(context: Context) : ViewGroup(context) {
 	private var url: String? = null
 
 	fun show(url: String) {
@@ -120,6 +161,8 @@ private class WebElementView(context: Context) : ViewGroup(context) {
 					// Without a client of its own, a WebView opens the page's links in the browser.
 					webViewClient = Client()
 					settings.javaScriptEnabled = true
+					webChromeClient = WebViewPlugin.webChromeClientFactory?.invoke(this, null)
+					WebViewPlugin.onCreateWebView?.invoke(this, null)
 				},
 			)
 		}
@@ -142,6 +185,9 @@ private class WebElementView(context: Context) : ViewGroup(context) {
 	}
 
 	private inner class Client : WebViewClient() {
+		override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+			WebViewPlugin.onInterceptRequest?.invoke(view, null, request)
+
 		// Android ends the app unless this returns true, after which the WebView can only be destroyed.
 		override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
 			if (isAttachedToWindow) return false

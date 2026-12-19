@@ -46,6 +46,12 @@ pub struct WebPageOptions<'a> {
 	/// no window: it has no size, its documents are hidden (`document.hidden`) and get no animation
 	/// frames.
 	pub headless: bool,
+	/// The app's own name for the page, which the plugin's Android library gives the hooks on
+	/// `WebViewPlugin` that the app's Kotlin code sets, with the page's `WebView`, so that they know
+	/// which page it is.
+	pub tag: Option<&'a str>,
+	/// What else those hooks are given with the page's `WebView`, as JSON.
+	pub extras: Option<&'a Value>,
 }
 
 impl Debug for WebPageOptions<'_> {
@@ -59,6 +65,8 @@ impl Debug for WebPageOptions<'_> {
 			.field("theme", &self.theme)
 			.field("background_color", &self.background_color)
 			.field("headless", &self.headless)
+			.field("tag", &self.tag)
+			.field("extras", &self.extras.map(|_| Redacted))
 			.finish()
 	}
 }
@@ -132,6 +140,14 @@ impl WebPage {
 			options,
 		});
 		(page, events)
+	}
+
+	/// The page's id, which no other page of the app has. The plugin's Android library names the page
+	/// by it, as `WebViewPlugin.webView(pageId)` does, which returns the page's `WebView` to the app's
+	/// Kotlin code.
+	#[must_use]
+	pub fn id(self) -> u64 {
+		self.id
 	}
 
 	/// An element that shows the page. If several elements show one page, the last to be attached to
