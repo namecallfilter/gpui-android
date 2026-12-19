@@ -11,7 +11,7 @@ use gpui_android_wire::{self as wire, Sides, ValueId};
 
 use crate::android::{
 	Accessibility, Animated, Drag, DrivenValue, ElementBinding, FrameHandle, NamedValues, Pinch,
-	ScrollHandleExt, Timing,
+	ScrollHandleExt, Timing, follow_length,
 };
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
@@ -108,6 +108,106 @@ impl Interactivity {
 
 	pub(crate) fn listeners_mut(&mut self) -> &mut Listeners {
 		&mut self.extras_mut().listeners
+	}
+
+	/// Adds what `other` was given to what this was, as if the methods that gave it were called on
+	/// this element after those that set it up: `other`'s listeners, transitions and pressed values
+	/// join this one's, its style refines this one's, and each of the rest that `other` sets, its
+	/// flags that it raises and the props it binds or takes from frames among them, replaces this
+	/// one's. Of what it tells accessibility services, what it tells replaces what this tells of
+	/// the same and the rest stays.
+	///
+	/// A component that the app gives listeners, focus, a test tag, accessibility or bindings
+	/// merges them onto the element it is clicked and read by accessibility services through, so
+	/// that both are one node.
+	pub fn merge(&mut self, other: Self) {
+		use refineable::Refineable;
+
+		let Self {
+			element_id,
+			base_style,
+			extras,
+		} = other;
+		self.element_id = element_id.or(self.element_id.take());
+		if let Some(style) = base_style {
+			self.style_mut().refine(&style);
+		}
+		if let Some(extras) = extras {
+			self.extras_mut().merge(*extras);
+		}
+	}
+}
+
+impl InteractivityExtras {
+	fn merge(&mut self, other: Self) {
+		let Self {
+			group,
+			press,
+			hover_style,
+			focus,
+			listeners,
+			tracked_scroll_handle,
+			snap_offsets,
+			tracked_focus_handle,
+			focusable,
+			tab_place,
+			key_context,
+			accessibility,
+			safe_area_padding,
+			transitions,
+			entrance_style,
+			exit_style,
+			avoids_keyboard,
+			occludes,
+			drag_handle,
+			touch_target,
+			clip_shape,
+			bindings,
+			drag,
+			pinch,
+			back_value,
+			tracked_frame,
+			frame_lengths,
+		} = other;
+		self.group = group.or(self.group.take());
+		self.press.merge(press);
+		self.hover_style = hover_style.or(self.hover_style.take());
+		self.focus.merge(focus);
+		self.listeners.merge(listeners);
+		self.tracked_scroll_handle = tracked_scroll_handle.or(self.tracked_scroll_handle.take());
+		if !snap_offsets.is_empty() {
+			self.snap_offsets = snap_offsets;
+		}
+		self.tracked_focus_handle = tracked_focus_handle.or(self.tracked_focus_handle.take());
+		self.focusable |= focusable;
+		self.tab_place = tab_place.or(self.tab_place);
+		self.key_context = key_context.or(self.key_context.take());
+		if let Some(accessibility) = accessibility {
+			self.accessibility
+				.get_or_insert_default()
+				.merge(*accessibility);
+		}
+		if safe_area_padding != Sides::NONE {
+			self.safe_area_padding = safe_area_padding;
+		}
+		self.transitions.extend(transitions);
+		self.entrance_style = entrance_style.or(self.entrance_style.take());
+		self.exit_style = exit_style.or(self.exit_style.take());
+		self.avoids_keyboard |= avoids_keyboard;
+		self.occludes |= occludes;
+		self.drag_handle |= drag_handle;
+		self.touch_target = touch_target.or(self.touch_target);
+		self.clip_shape = clip_shape.or(self.clip_shape.take());
+		for binding in bindings {
+			binding.add_to(&mut self.bindings);
+		}
+		self.drag = drag.or(self.drag.take());
+		self.pinch = pinch.or(self.pinch.take());
+		self.back_value = back_value.or(self.back_value.take());
+		self.tracked_frame = tracked_frame.or(self.tracked_frame);
+		for length in frame_lengths {
+			follow_length(&mut self.frame_lengths, length);
+		}
 	}
 }
 

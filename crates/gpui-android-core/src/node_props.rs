@@ -562,6 +562,16 @@ pub(crate) struct Focus {
 }
 
 impl Focus {
+	/// Has the styles of `other` that it gives in place of these.
+	pub(crate) fn merge(&mut self, other: Self) {
+		let Self {
+			visible_style,
+			group,
+		} = other;
+		self.visible_style = visible_style.or(self.visible_style.take());
+		self.group = group.or(self.group.take());
+	}
+
 	/// The style the element has while its focus, or its group's, is visible.
 	pub(crate) fn focused_style(&self) -> Option<&StyleRefinement> {
 		let group_style = self.group.as_ref().map(|group| &*group.shown);
@@ -613,6 +623,32 @@ pub(crate) enum Feedback {
 }
 
 impl Press {
+	/// Has the element press `value` too, once however often it is given.
+	pub(crate) fn add(&mut self, value: Entity<DrivenValue>) {
+		if !self.presses.contains(&value) {
+			self.presses.push(value);
+		}
+	}
+
+	/// Has the element press the values of `other` too, and show what else `other` gives of a
+	/// press in place of what this gives.
+	pub(crate) fn merge(&mut self, other: Self) {
+		let Self {
+			active_style,
+			ripple,
+			presses,
+			group_active,
+			group_ripple,
+		} = other;
+		self.active_style = active_style.or(self.active_style.take());
+		self.ripple = ripple.or(self.ripple);
+		for value in presses {
+			self.add(value);
+		}
+		self.group_active = group_active.or(self.group_active.take());
+		self.group_ripple = group_ripple.or(self.group_ripple.take());
+	}
+
 	/// The style the element has while it is pressed, or while its group is.
 	pub(crate) fn pressed_style(&self) -> Option<&StyleRefinement> {
 		let group_style = self.group_active.as_ref().map(|active| &*active.shown);

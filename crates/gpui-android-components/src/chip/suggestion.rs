@@ -17,7 +17,10 @@
 //! Material's suggestion chips.
 
 use gpui::prelude::*;
-use gpui::{App, ClickEvent, ElementId, ReadGlobal, SharedString, StyleRefinement, Svg, Window};
+use gpui::{
+	App, ClickEvent, ElementId, Interactivity, ReadGlobal, SharedString, StyleRefinement, Svg,
+	Window,
+};
 
 use super::parts::{Content, Kind, Look, Parts, Slot, Spacing};
 use crate::Theme;
@@ -91,6 +94,14 @@ impl Styled for SuggestionChip {
 		&mut self.parts.style
 	}
 }
+
+impl InteractiveElement for SuggestionChip {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.parts.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for SuggestionChip {}
 
 impl RenderOnce for SuggestionChip {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {

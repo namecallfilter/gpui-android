@@ -14,14 +14,15 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The box that a component takes up, the listener of a component that the app toggles, and the
+//! The box that a component takes up, the interactivity that the app gives it, the listener of a
+//! component that the app toggles, and the
 //! value that a component's presses drive.
 
 use gpui::android::{DrivenValue, Timing};
 use gpui::prelude::*;
 use gpui::{
-	App, DefiniteLength, Div, ElementId, Entity, Length, Pixels, Refineable, StyleRefinement,
-	Window, div, px,
+	App, DefiniteLength, Div, ElementId, Entity, Interactivity, Length, Pixels, Refineable,
+	StyleRefinement, Window, div, px,
 };
 
 /// A listener of a change of a component that the app keeps the state of, which takes the state
@@ -60,6 +61,19 @@ pub(crate) fn drawn_box(style: &StyleRefinement, padding: f32) -> Div {
 	drawn.style().refine(style);
 	drawn
 }
+
+/// What this crate adds to the elements that it builds components of: the interactivity that the
+/// app gives a component, merged onto the element that it goes to.
+pub(crate) trait MergedElement: InteractiveElement {
+	/// This element with `app`, the interactivity that the app gives the component, merged onto it
+	/// as [`Interactivity::merge`] says.
+	fn merged(mut self, app: Interactivity) -> Self {
+		self.interactivity().merge(app);
+		self
+	}
+}
+
+impl<E: InteractiveElement> MergedElement for E {}
 
 /// The [pressed](DrivenValue::pressed) value of the component whose id is `id`, which is pressed
 /// with `press` and let go with `release`. It is made again when either changes, so that a new

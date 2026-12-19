@@ -26,8 +26,8 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Axis, Div, ElementId, Entity, ReadGlobal, Refineable, SharedString, StyleRefinement,
-	Window, div, px, relative,
+	App, Axis, Div, ElementId, Entity, Interactivity, ReadGlobal, Refineable, SharedString,
+	StyleRefinement, Window, div, px, relative,
 };
 
 use super::{
@@ -35,7 +35,7 @@ use super::{
 	colors, dot, drawing_stops, fractions, over_track, state_description, thumb,
 };
 use crate::Theme;
-use crate::interactive::{ChangeHandler, MINIMUM_INTERACTIVE_SIZE, interactive_box};
+use crate::interactive::{ChangeHandler, MINIMUM_INTERACTIVE_SIZE, MergedElement, interactive_box};
 
 /// How far from an end's value the drawings of a range slider have stops besides the one at it, as
 /// a part of its range: near enough that the drawing between them is the drawing at the value.
@@ -76,6 +76,7 @@ pub struct RangeSlider {
 	on_change: Option<ChangeHandler<RangeInclusive<f32>>>,
 	disabled: bool,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for RangeSlider {
@@ -115,6 +116,7 @@ impl RangeSlider {
 			on_change: None,
 			disabled: false,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -171,6 +173,14 @@ impl Styled for RangeSlider {
 		&mut self.style
 	}
 }
+
+impl InteractiveElement for RangeSlider {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for RangeSlider {}
 
 #[derive(Clone, Copy)]
 enum Thumb {
@@ -281,6 +291,7 @@ impl RenderOnce for RangeSlider {
 		};
 		interactive_box(&style, THUMB_WIDTH, window)
 			.id(self.id)
+			.merged(self.interactivity)
 			.child(slider)
 	}
 }

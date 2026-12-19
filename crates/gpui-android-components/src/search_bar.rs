@@ -26,11 +26,11 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, ElementId, Entity, FocusHandle, Hsla, ReadGlobal, Refineable, Rgba,
-	SharedString, StyleRefinement, Subscription, Window, div, px,
+	AnyElement, App, ElementId, Entity, FocusHandle, Hsla, Interactivity, ReadGlobal, Refineable,
+	Rgba, SharedString, StyleRefinement, Subscription, Window, div, px,
 };
 
-use crate::interactive::MINIMUM_INTERACTIVE_SIZE;
+use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, MergedElement};
 use crate::text_field::{ConfigureInput, icon_box};
 use crate::{Theme, TypeStyleExt};
 
@@ -87,6 +87,7 @@ pub struct SearchBar {
 	configure_input: Option<ConfigureInput>,
 	results: Vec<AnyElement>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for SearchBar {
@@ -131,6 +132,7 @@ impl SearchBar {
 			configure_input: None,
 			results: Vec::new(),
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -179,6 +181,14 @@ impl Styled for SearchBar {
 		&mut self.style
 	}
 }
+
+impl InteractiveElement for SearchBar {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for SearchBar {}
 
 impl ParentElement for SearchBar {
 	fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
@@ -262,6 +272,7 @@ impl RenderOnce for SearchBar {
 					None => a,
 				}
 			})
+			.merged(self.interactivity)
 			.when_some(self.configure_input, |input, configure| configure(input));
 		let round = px(HEIGHT / 2.);
 		let docked = theme.shapes.extra_large;

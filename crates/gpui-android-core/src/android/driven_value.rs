@@ -990,13 +990,12 @@ pub trait DrivenElement: InteractiveElement {
 	/// active style, its entrance or its exit, a transition, or a length from a frame.
 	#[must_use]
 	fn bind(mut self, value: &Entity<DrivenValue>, bound: Bound) -> Self {
-		let bindings = &mut self.interactivity().extras_mut().bindings;
-		bindings.retain(|binding| binding.bound.prop != bound.prop);
-		bindings.push(ElementBinding {
+		ElementBinding {
 			value: value.clone(),
 			across: None,
 			bound,
-		});
+		}
+		.add_to(&mut self.interactivity().extras_mut().bindings);
 		self
 	}
 
@@ -1011,10 +1010,7 @@ pub trait DrivenElement: InteractiveElement {
 	/// Panics when the element renders if `value` is not [`pressed`](DrivenValue::pressed).
 	#[must_use]
 	fn presses(mut self, value: &Entity<DrivenValue>) -> Self {
-		let presses = &mut self.interactivity().extras_mut().press.presses;
-		if !presses.contains(value) {
-			presses.push(value.clone());
-		}
+		self.interactivity().extras_mut().press.add(value.clone());
 		self
 	}
 
@@ -1075,6 +1071,12 @@ pub(crate) struct NodeBinding {
 }
 
 impl ElementBinding {
+	/// Adds this binding to `bindings`, in place of any binding they had of its prop.
+	pub(crate) fn add_to(self, bindings: &mut Vec<Self>) {
+		bindings.retain(|binding| binding.bound.prop != self.bound.prop);
+		bindings.push(self);
+	}
+
 	/// The binding of a canvas's drawing to `value`, and to `across` if it follows two values,
 	/// which move it through `drawings`.
 	pub(crate) fn drawings(

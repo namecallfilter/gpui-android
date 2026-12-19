@@ -24,12 +24,12 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, ClickEvent, Div, ElementId, Entity, Hsla, Pixels, ReadGlobal, SharedString, Stateful,
-	StyleRefinement, Svg, Window, div, px,
+	App, ClickEvent, Div, ElementId, Entity, Hsla, Interactivity, Pixels, ReadGlobal, SharedString,
+	Stateful, StyleRefinement, Svg, Window, div, px,
 };
 
 use crate::expansion::Expansion;
-use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
+use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, MergedElement, interactive_box};
 use crate::laid_out_width::{LaidOutWidth, keep_width};
 use crate::motion::lerped;
 use crate::{ColorScheme, MotionScheme, Shapes, Theme, TypeStyle, TypeStyleExt, Typography, state};
@@ -59,6 +59,7 @@ pub struct FloatingActionButton {
 	icon: Svg,
 	on_click: Option<ClickHandler>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -112,6 +113,7 @@ impl FloatingActionButton {
 			icon,
 			on_click: None,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -132,6 +134,7 @@ impl FloatingActionButton {
 			.flex_none()
 			.rounded(size.shape(shapes))
 			.accessibility(|a| a.role(Role::Button).label(self.label))
+			.merged(self.interactivity)
 			.child(
 				self.icon
 					.flex_none()
@@ -147,6 +150,14 @@ impl Styled for FloatingActionButton {
 	}
 }
 
+impl InteractiveElement for FloatingActionButton {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for FloatingActionButton {}
+
 impl RenderOnce for FloatingActionButton {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let theme = Theme::global(cx);
@@ -156,6 +167,7 @@ impl RenderOnce for FloatingActionButton {
 			.size(px(self.size.container()))
 			.rounded(self.size.shape(&theme.shapes))
 			.accessibility(|a| a.role(Role::Button).label(self.label))
+			.merged(self.interactivity)
 			.child(
 				self.icon
 					.flex_none()
@@ -197,6 +209,7 @@ pub struct ExtendedFloatingActionButton {
 	expanded: bool,
 	on_click: Option<ClickHandler>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for ExtendedFloatingActionButton {
@@ -242,6 +255,7 @@ impl ExtendedFloatingActionButton {
 			expanded: true,
 			on_click: None,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -266,6 +280,14 @@ impl Styled for ExtendedFloatingActionButton {
 		&mut self.style
 	}
 }
+
+impl InteractiveElement for ExtendedFloatingActionButton {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for ExtendedFloatingActionButton {}
 
 impl RenderOnce for ExtendedFloatingActionButton {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
@@ -346,6 +368,7 @@ impl RenderOnce for ExtendedFloatingActionButton {
 			.text_color(scheme.on_primary_container)
 			.type_style(self.size.label(&theme.typography))
 			.accessibility(|a| a.role(Role::Button).label(self.text))
+			.merged(self.interactivity)
 			.child(row);
 		interactive_box(&self.style, least_width, window).child(container)
 	}

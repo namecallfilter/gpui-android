@@ -24,11 +24,11 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, ClickEvent, Div, ElementId, Hsla, Pixels, ReadGlobal, Rgba, SharedString,
-	Stateful, StyleRefinement, Svg, Window, div, px, transparent_black,
+	AnyElement, App, ClickEvent, Div, ElementId, Hsla, Interactivity, Pixels, ReadGlobal, Rgba,
+	SharedString, Stateful, StyleRefinement, Svg, Window, div, px, transparent_black,
 };
 
-use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
+use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, MergedElement, interactive_box};
 use crate::{ColorScheme, MotionScheme, Theme, TypeStyle, TypeStyleExt, state};
 
 const CONTAINER_HEIGHT: f32 = 32.;
@@ -52,6 +52,7 @@ pub(super) struct Parts {
 	pub(super) on_click: Option<ClickHandler>,
 	pub(super) disabled: bool,
 	pub(super) style: StyleRefinement,
+	pub(super) interactivity: Interactivity,
 }
 
 impl fmt::Debug for Parts {
@@ -113,6 +114,7 @@ impl Parts {
 			on_click: None,
 			disabled: false,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -199,6 +201,7 @@ impl Parts {
 					.ripple(state::ripple(colors.label))
 					.when_some(self.on_click, StatefulInteractiveElement::on_click)
 			})
+			.merged(self.interactivity)
 			.children(slot("leading", self.leading, colors.leading, leading_mode))
 			.child(
 				div()
