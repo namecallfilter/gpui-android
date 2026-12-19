@@ -25,8 +25,8 @@ use std::ops::RangeInclusive;
 use gpui::android::{Bound, DrivenElement, DrivenValue, MeasuredElement, ScrollSnapElement};
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, Axis, Div, ElementId, Entity, Pixels, ReadGlobal, Refineable, ScrollHandle,
-	StyleRefinement, Window, div, px,
+	AnyElement, App, Axis, Div, ElementId, Entity, Interactivity, Pixels, ReadGlobal, Refineable,
+	ScrollHandle, StyleRefinement, Window, div, px,
 };
 
 use self::keylines::{KeylineList, float};
@@ -58,6 +58,7 @@ pub struct Carousel {
 	item_spacing: Pixels,
 	items: Vec<AnyElement>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for Carousel {
@@ -130,6 +131,7 @@ impl Carousel {
 			item_spacing: px(0.),
 			items: Vec::new(),
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -145,6 +147,14 @@ impl Styled for Carousel {
 		&mut self.style
 	}
 }
+
+impl InteractiveElement for Carousel {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for Carousel {}
 
 impl ParentElement for Carousel {
 	fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
@@ -180,6 +190,7 @@ impl RenderOnce for Carousel {
 			.track_scroll(handle)
 			.on_layout(keep_width(width));
 		root.style().refine(&self.style);
+		root.interactivity().merge(self.interactivity);
 		let Some((strategy, width)) = laid_out.and_then(|width| {
 			let keylines = self.arrangement.keylines(width, spacing, count)?;
 			Some((Strategy::new(keylines, width, spacing), width))

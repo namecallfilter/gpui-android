@@ -23,9 +23,11 @@ use futures_channel::oneshot;
 use gpui::android::{Bound, Drag, DragEnded, DrivenElement, DrivenValue, Settled, Timing};
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, Axis, ElementId, Entity, EventEmitter, StyleRefinement, Subscription, Task,
-	Window, div, px, relative,
+	AnyElement, App, Axis, ElementId, Entity, EventEmitter, Interactivity, StyleRefinement,
+	Subscription, Task, Window, div, px, relative,
 };
+
+use crate::interactive::MergedElement;
 
 const POSITIONAL_THRESHOLD: f32 = 56.;
 const VELOCITY_THRESHOLD: f32 = 125.;
@@ -233,6 +235,7 @@ pub struct SwipeToDismissBox {
 	on_dismiss: Option<DismissHandler>,
 	children: Vec<AnyElement>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for SwipeToDismissBox {
@@ -260,6 +263,7 @@ impl SwipeToDismissBox {
 			on_dismiss: None,
 			children: Vec::new(),
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -301,7 +305,7 @@ impl SwipeToDismissBox {
 
 	/// The drag that moves the content by `offset`, along the axis it is swiped, as far as the
 	/// box's width either way that it can be dismissed in.
-	fn drag(&self, offset: &Entity<DrivenValue>) -> Option<Drag> {
+	fn swipe(&self, offset: &Entity<DrivenValue>) -> Option<Drag> {
 		let ends = [
 			self.end_to_start
 				.then_some(SwipeToDismissBoxValue::EndToStart),
@@ -339,12 +343,20 @@ impl Styled for SwipeToDismissBox {
 	}
 }
 
+impl InteractiveElement for SwipeToDismissBox {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for SwipeToDismissBox {}
+
 impl RenderOnce for SwipeToDismissBox {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let state = self.state.read(cx);
 		let offset = state.offset.clone();
 		let drag = (self.gestures_enabled && state.settled == SwipeToDismissBoxValue::Settled)
-			.then(|| self.drag(&offset))
+			.then(|| self.swipe(&offset))
 			.flatten();
 		if let Some(on_dismiss) = self.on_dismiss {
 			let state = &self.state;
@@ -357,6 +369,7 @@ impl RenderOnce for SwipeToDismissBox {
 		let mut container = div().id(self.id).relative();
 		container.style().refine(&self.style);
 		container
+			.merged(self.interactivity)
 			.when_some(drag, DrivenElement::drag)
 			.child(div().absolute().inset_0().flex().children(self.background))
 			.child(

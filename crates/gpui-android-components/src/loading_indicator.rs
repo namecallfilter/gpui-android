@@ -26,10 +26,12 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Bounds, Div, ElementId, Entity, PathBuilder, Pixels, ReadGlobal, Refineable, Rgba,
-	SharedString, Stateful, StyleRefinement, Window, canvas, div, point, px, size,
+	App, Bounds, Div, ElementId, Entity, Interactivity, PathBuilder, Pixels, ReadGlobal,
+	Refineable, Rgba, SharedString, Stateful, StyleRefinement, Window, canvas, div, point, px,
+	size,
 };
 
+use crate::interactive::MergedElement;
 use crate::{MaterialShape, Morph, RoundedPolygon, Theme, progress};
 
 const CONTAINER_SIZE: f32 = 48.;
@@ -86,6 +88,7 @@ pub struct LoadingIndicator {
 	progress: Progress,
 	contained: bool,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl LoadingIndicator {
@@ -144,6 +147,7 @@ impl LoadingIndicator {
 			progress,
 			contained: false,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 }
@@ -164,6 +168,14 @@ impl Styled for LoadingIndicator {
 	}
 }
 
+impl InteractiveElement for LoadingIndicator {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for LoadingIndicator {}
+
 impl RenderOnce for LoadingIndicator {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let scheme = Theme::global(cx).colors.scheme(window);
@@ -179,8 +191,9 @@ impl RenderOnce for LoadingIndicator {
 			Progress::Rendered(progress) => Some(progress),
 			Progress::Driven(_) | Progress::Indeterminate => None,
 		};
-		let root =
-			root.accessibility(|accessibility| progress::told(accessibility, self.label, told));
+		let root = root
+			.accessibility(|accessibility| progress::told(accessibility, self.label, told))
+			.merged(self.interactivity);
 		match self.progress {
 			Progress::Rendered(progress) => determinate(root, progress, color),
 			Progress::Driven(progress) => driven(root, &progress, color),

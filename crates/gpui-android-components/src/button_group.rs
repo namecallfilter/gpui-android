@@ -20,7 +20,7 @@ use std::fmt;
 
 use gpui::android::{Bound, DrivenElement, DrivenValue, Edge, MeasuredElement};
 use gpui::prelude::*;
-use gpui::{App, ElementId, Entity, ReadGlobal, StyleRefinement, Window, div, px};
+use gpui::{App, ElementId, Entity, Interactivity, ReadGlobal, StyleRefinement, Window, div, px};
 
 use crate::Theme;
 use crate::button::{Button, Drawn, MIN_WIDTH};
@@ -61,6 +61,7 @@ pub struct ButtonGroup {
 	id: ElementId,
 	buttons: Vec<Button>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for ButtonGroup {
@@ -79,6 +80,7 @@ impl ButtonGroup {
 			id: id.into(),
 			buttons: Vec::new(),
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -100,6 +102,14 @@ impl Styled for ButtonGroup {
 		&mut self.style
 	}
 }
+
+impl InteractiveElement for ButtonGroup {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for ButtonGroup {}
 
 impl RenderOnce for ButtonGroup {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
@@ -143,6 +153,7 @@ impl RenderOnce for ButtonGroup {
 			.collect();
 		let mut row = div().flex().items_start().gap_x(px(BETWEEN_SPACE));
 		row.style().refine(&self.style);
+		row.interactivity().merge(self.interactivity);
 		let grouped = members.into_iter().enumerate().map(|(index, member)| {
 			let Member {
 				drawn,

@@ -26,10 +26,11 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, Entity, Global, Pixels, ReadGlobal, Refineable, StyleRefinement, Task,
-	WeakEntity, Window, div, px,
+	AnyElement, App, Entity, Global, Interactivity, Pixels, ReadGlobal, Refineable,
+	StyleRefinement, Task, WeakEntity, Window, div, px,
 };
 
+use crate::interactive::MergedElement;
 use crate::{Theme, TypeStyle, TypeStyleExt};
 
 const SPACING: f32 = 4.;
@@ -165,6 +166,7 @@ pub struct TooltipBox {
 	tooltip: AnyElement,
 	children: Vec<AnyElement>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for TooltipBox {
@@ -184,6 +186,7 @@ impl TooltipBox {
 			tooltip: tooltip.into_any_element(),
 			children: Vec::new(),
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 }
@@ -193,6 +196,14 @@ impl Styled for TooltipBox {
 		&mut self.style
 	}
 }
+
+impl InteractiveElement for TooltipBox {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for TooltipBox {}
 
 impl ParentElement for TooltipBox {
 	fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
@@ -207,6 +218,7 @@ impl RenderOnce for TooltipBox {
 			tooltip,
 			children,
 			style,
+			interactivity,
 		} = self;
 		let tooltip_state = state.read(cx);
 		let (visible, persistent) = (tooltip_state.visible, tooltip_state.persistent);
@@ -254,7 +266,7 @@ impl RenderOnce for TooltipBox {
 					.child(layer(&state, persistent, tooltip, window, cx))
 			});
 		anchor.style().refine(&style);
-		anchor
+		anchor.merged(interactivity)
 	}
 }
 
@@ -303,6 +315,7 @@ fn layer(
 pub struct PlainTooltip {
 	children: Vec<AnyElement>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for PlainTooltip {
@@ -330,6 +343,14 @@ impl Styled for PlainTooltip {
 	}
 }
 
+impl InteractiveElement for PlainTooltip {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for PlainTooltip {}
+
 impl RenderOnce for PlainTooltip {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let theme = Theme::global(cx);
@@ -346,7 +367,7 @@ impl RenderOnce for PlainTooltip {
 			.type_style(theme.typography.body_small)
 			.children(self.children);
 		tooltip.style().refine(&self.style);
-		tooltip
+		tooltip.merged(self.interactivity)
 	}
 }
 
@@ -371,6 +392,7 @@ pub struct RichTooltip {
 	action: Option<AnyElement>,
 	children: Vec<AnyElement>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for RichTooltip {
@@ -409,6 +431,14 @@ impl Styled for RichTooltip {
 		&mut self.style
 	}
 }
+
+impl InteractiveElement for RichTooltip {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for RichTooltip {}
 
 impl RenderOnce for RichTooltip {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
@@ -456,7 +486,7 @@ impl RenderOnce for RichTooltip {
 				)
 			});
 		tooltip.style().refine(&self.style);
-		tooltip
+		tooltip.merged(self.interactivity)
 	}
 }
 

@@ -20,10 +20,10 @@ use std::fmt;
 
 use gpui::android::{AccessibleElement, Animated, TransitionElement, WindowExt};
 use gpui::prelude::*;
-use gpui::{App, ReadGlobal, SharedString, StyleRefinement, Svg, Window, div, px};
+use gpui::{App, Interactivity, ReadGlobal, SharedString, StyleRefinement, Svg, Window, div, px};
 
 use crate::button::Button;
-use crate::interactive::{ChangeHandler, interactive_box};
+use crate::interactive::{ChangeHandler, MergedElement, interactive_box};
 use crate::{ButtonSize, Theme, state};
 
 const BETWEEN_SPACE: f32 = 2.;
@@ -131,6 +131,7 @@ pub struct SplitButton {
 	checked: bool,
 	on_change: Option<ChangeHandler>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for SplitButton {
@@ -154,6 +155,7 @@ impl SplitButton {
 			checked,
 			on_change: None,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -170,6 +172,14 @@ impl Styled for SplitButton {
 		&mut self.style
 	}
 }
+
+impl InteractiveElement for SplitButton {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for SplitButton {}
 
 impl RenderOnce for SplitButton {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
@@ -253,5 +263,6 @@ impl RenderOnce for SplitButton {
 		interactive_box(&self.style, 0., window)
 			.id(leading.id)
 			.child(buttons)
+			.merged(self.interactivity)
 	}
 }

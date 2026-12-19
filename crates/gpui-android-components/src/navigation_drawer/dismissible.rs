@@ -20,10 +20,11 @@ use std::fmt;
 
 use gpui::android::{Bound, DrivenElement};
 use gpui::prelude::*;
-use gpui::{AnyElement, App, Entity, StyleRefinement, Window, div, px};
+use gpui::{AnyElement, App, Entity, Interactivity, StyleRefinement, Window, div, px};
 
 use super::sheet::{DrawerSheet, Sliding};
 use super::state::{DRAWER, DrawerState};
+use crate::interactive::MergedElement;
 
 /// [Material Design navigation drawer](https://m3.material.io/components/navigation-drawer/overview).
 ///
@@ -55,6 +56,7 @@ pub struct DismissibleNavigationDrawer {
 	gestures_enabled: bool,
 	children: Vec<AnyElement>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for DismissibleNavigationDrawer {
@@ -75,6 +77,7 @@ impl DismissibleNavigationDrawer {
 			gestures_enabled: true,
 			children: Vec::new(),
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -97,6 +100,14 @@ impl Styled for DismissibleNavigationDrawer {
 	}
 }
 
+impl InteractiveElement for DismissibleNavigationDrawer {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for DismissibleNavigationDrawer {}
+
 impl RenderOnce for DismissibleNavigationDrawer {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let Self {
@@ -105,6 +116,7 @@ impl RenderOnce for DismissibleNavigationDrawer {
 			gestures_enabled,
 			children,
 			style,
+			interactivity,
 		} = self;
 		let drawer = state.read(cx);
 		let id = state.entity_id().as_u64();
@@ -125,6 +137,6 @@ impl RenderOnce for DismissibleNavigationDrawer {
 			.child(content)
 			.child(sheet.sliding(&state, Sliding::Dismissible, window, cx));
 		root.style().refine(&style);
-		root
+		root.merged(interactivity)
 	}
 }

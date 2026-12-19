@@ -25,11 +25,12 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Bounds, Context, Div, ElementId, Entity, LineCap, Path, PathBuilder, PathStyle, Pixels,
-	ReadGlobal, Refineable, Rgba, SharedString, Stateful, StrokeOptions, StyleRefinement, Window,
-	canvas, div, point, px,
+	App, Bounds, Context, Div, ElementId, Entity, Interactivity, LineCap, Path, PathBuilder,
+	PathStyle, Pixels, ReadGlobal, Refineable, Rgba, SharedString, Stateful, StrokeOptions,
+	StyleRefinement, Window, canvas, div, point, px,
 };
 
+use crate::interactive::MergedElement;
 use crate::{Theme, progress};
 
 const DIAMETER: f32 = 40.;
@@ -76,6 +77,7 @@ pub struct CircularProgressIndicator {
 	label: SharedString,
 	progress: Option<f32>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl CircularProgressIndicator {
@@ -104,6 +106,7 @@ impl CircularProgressIndicator {
 			label,
 			progress,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 }
@@ -114,15 +117,23 @@ impl Styled for CircularProgressIndicator {
 	}
 }
 
+impl InteractiveElement for CircularProgressIndicator {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for CircularProgressIndicator {}
+
 impl RenderOnce for CircularProgressIndicator {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let scheme = Theme::global(cx).colors.scheme(window);
 		let (indicator, track) = (scheme.primary, scheme.secondary_container);
 		let mut root = div().id(self.id.clone()).size(px(DIAMETER));
 		root.style().refine(&self.style);
-		let root = root.accessibility(|accessibility| {
-			progress::told(accessibility, self.label, self.progress)
-		});
+		let root = root
+			.accessibility(|accessibility| progress::told(accessibility, self.label, self.progress))
+			.merged(self.interactivity);
 		let Some(progress) = self.progress else {
 			let turning = window.use_keyed_state(self.id, cx, |_, cx| Turning(cx.new(turning)));
 			return indeterminate(root, &turning.read(cx).0, indicator);

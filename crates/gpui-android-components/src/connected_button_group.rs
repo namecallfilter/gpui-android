@@ -18,7 +18,7 @@
 
 use gpui::android::{Accessibility, AccessibleElement};
 use gpui::prelude::*;
-use gpui::{App, StyleRefinement, Window, div, px};
+use gpui::{App, Interactivity, StyleRefinement, Window, div, px};
 
 use crate::button::Drawn;
 use crate::{ToggleButton, ToggleRole};
@@ -53,6 +53,7 @@ pub struct ConnectedButtonGroup {
 	buttons: Vec<ToggleButton>,
 	role: ToggleRole,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl ConnectedButtonGroup {
@@ -88,6 +89,14 @@ impl Styled for ConnectedButtonGroup {
 	}
 }
 
+impl InteractiveElement for ConnectedButtonGroup {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for ConnectedButtonGroup {}
+
 impl RenderOnce for ConnectedButtonGroup {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let role = self.role;
@@ -99,6 +108,7 @@ impl RenderOnce for ConnectedButtonGroup {
 				row.accessibility(Accessibility::selectable_group)
 			});
 		row.style().refine(&self.style);
+		row.interactivity().merge(self.interactivity);
 		let last = self.buttons.len().saturating_sub(1);
 		let buttons = self.buttons.into_iter().enumerate().map(|(index, button)| {
 			let button = button.into_button(role);

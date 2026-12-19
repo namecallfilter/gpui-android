@@ -27,13 +27,15 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, ClickEvent, Context, Div, ElementId, Entity, Hsla, JustifyContent, Pixels,
-	ReadGlobal, SharedString, Stateful, StyleRefinement, Svg, Window, div, px,
+	AnyElement, App, ClickEvent, Context, Div, ElementId, Entity, Hsla, Interactivity,
+	JustifyContent, Pixels, ReadGlobal, SharedString, Stateful, StyleRefinement, Svg, Window, div,
+	px,
 };
 
 pub use self::modal::ModalWideNavigationRail;
 use self::moves::{ItemMoves, Labels, Moves, RailMoves};
 use crate::expansion::Expansion;
+use crate::interactive::MergedElement;
 use crate::navigation_item::{self, Grows, ICON_SIZE, NavigationItem, Parts};
 use crate::{ColorScheme, Theme, TypeStyle, TypeStyleExt, state};
 
@@ -84,6 +86,7 @@ pub struct WideNavigationRail {
 	arrangement: VerticalArrangement,
 	items: Vec<WideNavigationRailItem>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 /// Where a [`WideNavigationRail`]'s items are in the height they have, as Compose's
@@ -126,6 +129,7 @@ impl WideNavigationRail {
 			arrangement: VerticalArrangement::Top,
 			items: Vec::new(),
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -263,9 +267,18 @@ impl Styled for WideNavigationRail {
 	}
 }
 
+impl InteractiveElement for WideNavigationRail {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for WideNavigationRail {}
+
 impl RenderOnce for WideNavigationRail {
 	fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let style = mem::take(&mut self.style);
+		let interactivity = mem::take(&mut self.interactivity);
 		let expansion = window.use_keyed_state(self.id.clone(), cx, |_, cx| {
 			Expansion::new(self.expanded, cx)
 		});
@@ -274,7 +287,7 @@ impl RenderOnce for WideNavigationRail {
 			.laid_out(Some(&expansion), None, window, cx)
 			.bg(surface);
 		rail.style().refine(&style);
-		rail
+		rail.merged(interactivity)
 	}
 }
 

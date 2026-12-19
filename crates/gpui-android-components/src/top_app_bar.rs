@@ -24,10 +24,11 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Axis, Context, Div, Entity, Hsla, ListState, Pixels, ReadGlobal, Rgba, ScrollHandle,
-	SharedString, StyleRefinement, Window, div, px,
+	App, Axis, Context, Div, Entity, Hsla, Interactivity, ListState, Pixels, ReadGlobal, Rgba,
+	ScrollHandle, SharedString, StyleRefinement, Window, div, px,
 };
 
+use crate::interactive::MergedElement;
 use crate::{ColorScheme, IconButton, Theme, TypeStyle, TypeStyleExt, Typography, motion};
 
 const SMALL_HEIGHT: f32 = 64.;
@@ -91,6 +92,7 @@ pub struct TopAppBar {
 	actions: Vec<IconButton>,
 	scroll: Option<Entity<TopAppBarScroll>>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -144,6 +146,7 @@ impl TopAppBar {
 			actions: Vec::new(),
 			scroll: None,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -239,6 +242,14 @@ impl Styled for TopAppBar {
 	}
 }
 
+impl InteractiveElement for TopAppBar {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for TopAppBar {}
+
 impl RenderOnce for TopAppBar {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let subtitled = self.subtitle.is_some();
@@ -269,7 +280,7 @@ impl RenderOnce for TopAppBar {
 			None => drawn.one_row(bar, &following),
 		};
 		bar.style().refine(&self.style);
-		bar
+		bar.merged(self.interactivity)
 	}
 }
 

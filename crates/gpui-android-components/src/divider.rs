@@ -17,9 +17,12 @@
 //! Material's dividers.
 
 use gpui::prelude::*;
-use gpui::{AlignSelf, App, ReadGlobal, Refineable, StyleRefinement, Window, div, px};
+use gpui::{
+	AlignSelf, App, Interactivity, ReadGlobal, Refineable, StyleRefinement, Window, div, px,
+};
 
 use crate::Theme;
+use crate::interactive::MergedElement;
 
 const THICKNESS: f32 = 1.;
 
@@ -38,6 +41,7 @@ const THICKNESS: f32 = 1.;
 pub struct Divider {
 	direction: Direction,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -61,6 +65,7 @@ impl Divider {
 		Self {
 			direction,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 }
@@ -70,6 +75,14 @@ impl Styled for Divider {
 		&mut self.style
 	}
 }
+
+impl InteractiveElement for Divider {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for Divider {}
 
 impl RenderOnce for Divider {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
@@ -90,6 +103,6 @@ impl RenderOnce for Divider {
 		.flex_shrink_0()
 		.bg(color);
 		divider.style().refine(&self.style);
-		divider
+		divider.merged(self.interactivity)
 	}
 }

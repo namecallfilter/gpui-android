@@ -24,8 +24,8 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Axis, ClickEvent, Context, Div, ElementId, Entity, Point, ReadGlobal, Refineable, Rgba,
-	Stateful, StyleRefinement, Subscription, Task, Window, div, point, px,
+	App, Axis, ClickEvent, Context, Div, ElementId, Entity, Interactivity, Point, ReadGlobal,
+	Refineable, Rgba, Stateful, StyleRefinement, Subscription, Task, Window, div, point, px,
 };
 
 use super::parts;
@@ -75,6 +75,7 @@ pub struct TimePicker {
 	id: ElementId,
 	state: Entity<TimePickerState>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl TimePicker {
@@ -84,6 +85,7 @@ impl TimePicker {
 			id: id.into(),
 			state: state.clone(),
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 }
@@ -93,6 +95,14 @@ impl Styled for TimePicker {
 		&mut self.style
 	}
 }
+
+impl InteractiveElement for TimePicker {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for TimePicker {}
 
 impl RenderOnce for TimePicker {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
@@ -135,6 +145,7 @@ impl RenderOnce for TimePicker {
 			.mb(px(DIAL_MARGIN));
 		let mut root = div();
 		root.style().refine(&self.style);
+		root.interactivity().merge(self.interactivity);
 		root.id(self.id)
 			.flex()
 			.flex_col()

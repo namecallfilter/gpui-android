@@ -28,10 +28,11 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, AsyncApp, ElementId, Entity, Pixels, ReadGlobal, SharedString,
+	AnyElement, App, AsyncApp, ElementId, Entity, Interactivity, Pixels, ReadGlobal, SharedString,
 	StyleRefinement, Svg, Task, WeakEntity, Window, div, px,
 };
 
+use crate::interactive::MergedElement;
 use crate::{Button, IconButton, Theme, TypeStyleExt};
 
 const SHORT: Duration = Duration::from_secs(4);
@@ -347,6 +348,7 @@ pub struct SnackbarHost {
 	dismiss_icon: Svg,
 	placement: Placement,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 /// Where a [`SnackbarHost`] shows its snackbars.
@@ -382,6 +384,7 @@ impl SnackbarHost {
 			dismiss_icon,
 			placement: Placement::Window,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -487,6 +490,14 @@ impl Styled for SnackbarHost {
 	}
 }
 
+impl InteractiveElement for SnackbarHost {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for SnackbarHost {}
+
 /// Where in the window the host laid out the top of the bar that holds a snackbar host, once it
 /// has.
 struct BarTop(Option<Pixels>);
@@ -510,6 +521,7 @@ impl RenderOnce for SnackbarHost {
 			dismiss_icon,
 			placement,
 			style,
+			interactivity,
 		} = self;
 		let shown = state
 			.read(cx)
@@ -595,34 +607,36 @@ impl RenderOnce for SnackbarHost {
 				})
 				.children(dismiss_button)
 		});
-		placement.holding(id, snackbar, &style, window)
+		placement.holding(id, snackbar, &style, interactivity, window)
 	}
 }
 
 impl Placement {
 	fn holding(
 		self, id: ElementId, snackbar: Option<impl IntoElement>, style: &StyleRefinement,
-		window: &Window,
+		app: Interactivity, window: &Window,
 	) -> AnyElement {
 		match self {
 			Self::Window => {
 				let host = overlay().id(id).safe_area_padding().avoid_keyboard();
-				holding(host, snackbar, style).into_any_element()
+				holding(host, snackbar, style, app).into_any_element()
 			}
-			Self::Inline => holding(div().id(id), snackbar, style).into_any_element(),
+			Self::Inline => holding(div().id(id), snackbar, style, app).into_any_element(),
 			Self::Above { bar } => {
 				let host = overlay()
 					.id(id)
 					.safe_area_padding_at(Sides::TOP | Sides::LEFT | Sides::RIGHT);
 				let bottom = bar.max(window.keyboard_inset()) + px(MARGIN);
-				holding(host, snackbar, style).pb(bottom).into_any_element()
+				holding(host, snackbar, style, app)
+					.pb(bottom)
+					.into_any_element()
 			}
 		}
 	}
 }
 
-fn holding<E: Styled + ParentElement>(
-	host: E, snackbar: Option<impl IntoElement>, style: &StyleRefinement,
+fn holding<E: Styled + ParentElement + InteractiveElement>(
+	host: E, snackbar: Option<impl IntoElement>, style: &StyleRefinement, app: Interactivity,
 ) -> E {
 	let mut host = host
 		.p(px(MARGIN))
@@ -632,7 +646,7 @@ fn holding<E: Styled + ParentElement>(
 		.items_center()
 		.children(snackbar);
 	host.style().refine(style);
-	host
+	host.merged(app)
 }
 
 fn answer<E: 'static>(

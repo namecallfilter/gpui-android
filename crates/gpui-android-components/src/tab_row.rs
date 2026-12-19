@@ -16,7 +16,7 @@
 
 //! Material's fixed and scrollable tab rows.
 
-use std::fmt;
+use std::{fmt, mem};
 
 use gpui::android::{
 	Accessibility, AccessibleElement, Animated, FrameElement, FrameHandle, MeasuredElement,
@@ -24,8 +24,8 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Div, ElementId, Entity, Hsla, ReadGlobal, ScrollHandle, StyleRefinement, Window, div,
-	point, px, relative,
+	App, Div, ElementId, Entity, Hsla, Interactivity, ReadGlobal, ScrollHandle, StyleRefinement,
+	Window, div, point, px, relative,
 };
 
 use crate::laid_out_width::{LaidOutWidth, keep_width};
@@ -62,6 +62,7 @@ pub struct TabRow {
 	selected: usize,
 	tabs: Vec<Tab>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -161,6 +162,7 @@ impl TabRow {
 			selected,
 			tabs: Vec::new(),
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -299,6 +301,14 @@ impl Styled for TabRow {
 	}
 }
 
+impl InteractiveElement for TabRow {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for TabRow {}
+
 #[derive(Clone, Copy)]
 struct Colors {
 	content: Hsla,
@@ -368,7 +378,7 @@ fn center(scroll: &Entity<Centered>, place: Place, viewport: f32, motion: Timing
 }
 
 impl RenderOnce for TabRow {
-	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+	fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let theme = Theme::global(cx);
 		let scheme = theme.colors.scheme(window);
 		let colors = Colors {
@@ -390,6 +400,8 @@ impl RenderOnce for TabRow {
 		// host lays out and tells of.
 		let mut row = div().id(self.id.clone()).w_full().bg(scheme.surface);
 		row.style().refine(&self.style);
+		row.interactivity()
+			.merge(mem::take(&mut self.interactivity));
 		row.child(match self.arrangement {
 			Arrangement::Fixed => self.fixed(colors, frames, window, cx),
 			Arrangement::Scrollable => self.scrollable(colors, frames, window, cx),

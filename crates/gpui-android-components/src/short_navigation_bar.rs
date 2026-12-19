@@ -21,8 +21,8 @@ use std::fmt;
 use gpui::android::{Accessibility, AccessibleElement, SafeAreaElement, Sides, Timing};
 use gpui::prelude::*;
 use gpui::{
-	App, ClickEvent, Div, ElementId, Hsla, ReadGlobal, SharedString, Stateful, StyleRefinement,
-	Svg, Window, div, px,
+	App, ClickEvent, Div, ElementId, Hsla, Interactivity, ReadGlobal, SharedString, Stateful,
+	StyleRefinement, Svg, Window, div, px,
 };
 
 use crate::navigation_item::{self, Grows, ICON_SIZE, NavigationItem, Parts};
@@ -63,6 +63,7 @@ pub struct ShortNavigationBar {
 	items: Vec<ShortNavigationBarItem>,
 	snackbar_host: Option<SnackbarHost>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for ShortNavigationBar {
@@ -108,6 +109,14 @@ impl Styled for ShortNavigationBar {
 	}
 }
 
+impl InteractiveElement for ShortNavigationBar {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for ShortNavigationBar {}
+
 impl RenderOnce for ShortNavigationBar {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let theme = Theme::global(cx);
@@ -120,6 +129,7 @@ impl RenderOnce for ShortNavigationBar {
 			.map(|item| item.drawn(&scheme, &theme.typography, ripple, motion));
 		let mut bar = div().w_full().bg(scheme.surface_container);
 		bar.style().refine(&self.style);
+		bar.interactivity().merge(self.interactivity);
 		let bar = bar.child(
 			div()
 				.safe_area_padding_at(Sides::RIGHT | Sides::BOTTOM | Sides::LEFT)

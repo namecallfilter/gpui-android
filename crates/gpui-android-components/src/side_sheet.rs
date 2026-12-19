@@ -20,7 +20,7 @@ use std::fmt;
 
 use gpui::android::{AccessibleElement, Bound, DrivenElement, StyledExt, WindowExt};
 use gpui::prelude::*;
-use gpui::{AnyElement, App, Entity, ReadGlobal, StyleRefinement, Window, div, px};
+use gpui::{AnyElement, App, Entity, Interactivity, ReadGlobal, StyleRefinement, Window, div, px};
 
 use crate::navigation_drawer::{Anchor, container, modal_layer, slide_in};
 use crate::side_back::Edge;
@@ -63,6 +63,7 @@ pub struct ModalSideSheet {
 	state: Entity<DrawerState>,
 	children: Vec<AnyElement>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for ModalSideSheet {
@@ -80,6 +81,7 @@ impl ModalSideSheet {
 			state: state.clone(),
 			children: Vec::new(),
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 }
@@ -96,12 +98,21 @@ impl Styled for ModalSideSheet {
 	}
 }
 
+impl InteractiveElement for ModalSideSheet {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for ModalSideSheet {}
+
 impl RenderOnce for ModalSideSheet {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let Self {
 			state,
 			children,
 			style,
+			interactivity,
 		} = self;
 		let scheme = Theme::global(cx).colors.scheme(window);
 		let corner = Theme::global(cx).shapes.large;
@@ -113,6 +124,7 @@ impl RenderOnce for ModalSideSheet {
 			.elevation(px(MODAL_ELEVATION))
 			.accessibility(|a| a.pane_title(window.host_strings().side_sheet.clone()));
 		sheet.style().refine(&style);
+		sheet.interactivity().merge(interactivity);
 		let sheet = slide_in(&state, SHEET, sheet, cx);
 		modal_layer(
 			&state, SHEET, // gestures_enabled=
@@ -149,6 +161,7 @@ pub struct StandardSideSheet {
 	state: Entity<DrawerState>,
 	children: Vec<AnyElement>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for StandardSideSheet {
@@ -166,6 +179,7 @@ impl StandardSideSheet {
 			state: state.clone(),
 			children: Vec::new(),
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 }
@@ -182,12 +196,21 @@ impl Styled for StandardSideSheet {
 	}
 }
 
+impl InteractiveElement for StandardSideSheet {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for StandardSideSheet {}
+
 impl RenderOnce for StandardSideSheet {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let Self {
 			state,
 			children,
 			style,
+			interactivity,
 		} = self;
 		let scheme = Theme::global(cx).colors.scheme(window);
 		let mut sheet = container(&state, SHEET.edge, children, cx)
@@ -195,6 +218,7 @@ impl RenderOnce for StandardSideSheet {
 			.text_color(scheme.on_surface)
 			.accessibility(|a| a.pane_title(window.host_strings().side_sheet.clone()));
 		sheet.style().refine(&style);
+		sheet.interactivity().merge(interactivity);
 		let drawer = state.read(cx);
 		let value = drawer.value();
 		div()

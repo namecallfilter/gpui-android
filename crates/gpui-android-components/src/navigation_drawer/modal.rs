@@ -20,12 +20,15 @@ use std::fmt;
 
 use gpui::android::{Accessibility, AccessibleElement, Bound, DrivenElement, Overlay, overlay};
 use gpui::prelude::*;
-use gpui::{AnyElement, App, Entity, Hsla, ReadGlobal, StyleRefinement, Window, div};
+use gpui::{
+	AnyElement, App, Entity, Hsla, Interactivity, ReadGlobal, StyleRefinement, Window, div,
+};
 
 use super::sheet::{DrawerSheet, Sliding};
 use super::state::{Anchor, DRAWER, DrawerState, DrawerValue};
 use crate::Theme;
 use crate::dialog::SCRIM_OPACITY;
+use crate::interactive::MergedElement;
 
 /// [Material Design navigation drawer](https://m3.material.io/components/navigation-drawer/overview).
 ///
@@ -59,6 +62,7 @@ pub struct ModalNavigationDrawer {
 	gestures_enabled: bool,
 	children: Vec<AnyElement>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for ModalNavigationDrawer {
@@ -79,6 +83,7 @@ impl ModalNavigationDrawer {
 			gestures_enabled: true,
 			children: Vec::new(),
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -102,6 +107,14 @@ impl Styled for ModalNavigationDrawer {
 	}
 }
 
+impl InteractiveElement for ModalNavigationDrawer {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for ModalNavigationDrawer {}
+
 impl RenderOnce for ModalNavigationDrawer {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let Self {
@@ -110,6 +123,7 @@ impl RenderOnce for ModalNavigationDrawer {
 			gestures_enabled,
 			children,
 			style,
+			interactivity,
 		} = self;
 		let drawer = state.read(cx);
 		let opens = gestures_enabled.then(|| drawer.drag(DRAWER));
@@ -124,7 +138,7 @@ impl RenderOnce for ModalNavigationDrawer {
 			.children(children)
 			.child(layer);
 		root.style().refine(&style);
-		root
+		root.merged(interactivity)
 	}
 }
 

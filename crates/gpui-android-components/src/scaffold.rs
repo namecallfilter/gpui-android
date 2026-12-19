@@ -20,8 +20,9 @@ use std::fmt;
 
 use gpui::android::{KeyboardAvoidingElement, SafeAreaElement, Sides, WindowExt};
 use gpui::prelude::*;
-use gpui::{AnyElement, App, ReadGlobal, StyleRefinement, Window, div, px};
+use gpui::{AnyElement, App, Interactivity, ReadGlobal, StyleRefinement, Window, div, px};
 
+use crate::interactive::MergedElement;
 use crate::navigation_suite::{NavigationSuite, Shown};
 use crate::{SnackbarHost, Theme, TopAppBar};
 
@@ -74,6 +75,7 @@ pub struct Scaffold {
 	floating_action_button_position: FabPosition,
 	children: Vec<AnyElement>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 enum Bottom {
@@ -157,6 +159,14 @@ impl Styled for Scaffold {
 	}
 }
 
+impl InteractiveElement for Scaffold {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for Scaffold {}
+
 impl RenderOnce for Scaffold {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let scheme = Theme::global(cx).colors.scheme(window);
@@ -221,6 +231,7 @@ impl RenderOnce for Scaffold {
 			.text_color(scheme.on_background);
 		scaffold.style().refine(&self.style);
 		scaffold
+			.merged(self.interactivity)
 			.child(
 				div().flex().flex_1().min_h(px(0.)).children(rail).child(
 					div()

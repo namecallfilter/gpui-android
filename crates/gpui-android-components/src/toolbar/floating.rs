@@ -24,7 +24,7 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	Along, App, Axis, Bounds, Div, ElementId, Entity, Pixels, ReadGlobal, Stateful,
+	Along, App, Axis, Bounds, Div, ElementId, Entity, Interactivity, Pixels, ReadGlobal, Stateful,
 	StyleRefinement, Window, div, px,
 };
 
@@ -83,6 +83,7 @@ pub struct FloatingToolbar {
 	vibrant: bool,
 	exit: Option<(Entity<DrivenValue>, FloatingToolbarExitDirection)>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 /// Which way a [`FloatingToolbar`] leaves the window as it [exits](FloatingToolbar::exit_always).
@@ -138,6 +139,7 @@ impl FloatingToolbar {
 			vibrant: false,
 			exit: None,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -220,6 +222,14 @@ impl Styled for FloatingToolbar {
 	}
 }
 
+impl InteractiveElement for FloatingToolbar {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for FloatingToolbar {}
+
 impl RenderOnce for FloatingToolbar {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let theme = Theme::global(cx);
@@ -279,7 +289,7 @@ impl RenderOnce for FloatingToolbar {
 				timing,
 			}
 			.drawn(colors, colors.items(items), fab, &lengths);
-			placed(toolbar, &self.style, exit).into_any_element()
+			placed(toolbar, &self.style, self.interactivity, exit).into_any_element()
 		} else {
 			let leading = (!self.leading.is_empty()).then(|| {
 				let items = colors.items(self.leading);
@@ -306,16 +316,19 @@ impl RenderOnce for FloatingToolbar {
 				.children(leading)
 				.child(along(div().flex().items_center(), axis).children(colors.items(self.items)))
 				.children(trailing);
-			placed(toolbar, &self.style, exit).into_any_element()
+			placed(toolbar, &self.style, self.interactivity, exit).into_any_element()
 		}
 	}
 }
 
-/// `toolbar` with the style that the app gives it, moved by its exit value if it has one.
-fn placed<E: Styled + DrivenElement>(
-	mut toolbar: E, style: &StyleRefinement, exit: Option<(Entity<DrivenValue>, Bound)>,
+/// `toolbar` with the style and the interactivity that the app gives it, moved by its exit value if
+/// it has one.
+fn placed<E: Styled + InteractiveElement>(
+	mut toolbar: E, style: &StyleRefinement, app: Interactivity,
+	exit: Option<(Entity<DrivenValue>, Bound)>,
 ) -> E {
 	toolbar.style().refine(style);
+	toolbar.interactivity().merge(app);
 	match exit {
 		Some((value, bound)) => toolbar.bind(&value, bound),
 		None => toolbar,

@@ -21,11 +21,11 @@ use std::fmt;
 use gpui::android::{AccessibleElement, RippleElement, Role};
 use gpui::prelude::*;
 use gpui::{
-	AlignSelf, AnyElement, App, ClickEvent, ElementId, Hsla, ReadGlobal, SharedString,
-	StyleRefinement, Svg, Window, div, px,
+	AlignSelf, AnyElement, App, ClickEvent, ElementId, Hsla, Interactivity, ReadGlobal,
+	SharedString, StyleRefinement, Svg, Window, div, px,
 };
 
-use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
+use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, MergedElement, interactive_box};
 use crate::{Theme, TypeStyleExt, state};
 
 const HEIGHT: f32 = 56.;
@@ -57,6 +57,7 @@ pub struct NavigationDrawerItem {
 	badge: Option<AnyElement>,
 	on_click: Option<ClickHandler>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for NavigationDrawerItem {
@@ -81,6 +82,7 @@ impl NavigationDrawerItem {
 			badge: None,
 			on_click: None,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -110,6 +112,14 @@ impl Styled for NavigationDrawerItem {
 		&mut self.style
 	}
 }
+
+impl InteractiveElement for NavigationDrawerItem {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for NavigationDrawerItem {}
 
 impl RenderOnce for NavigationDrawerItem {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
@@ -154,7 +164,8 @@ impl RenderOnce for NavigationDrawerItem {
 			.child(div().flex_1().min_w(px(0.)).child(self.label))
 			.when_some(self.badge, |row, badge| {
 				row.child(div().flex_none().pl(px(SPACE)).child(badge))
-			});
+			})
+			.merged(self.interactivity);
 		interactive_box(&self.style, MINIMUM_INTERACTIVE_SIZE, window)
 			// Stretched, where a width of 100% would be the parent's width beside the item's margins.
 			.when(self.style.size.width.is_none(), |mut item| {

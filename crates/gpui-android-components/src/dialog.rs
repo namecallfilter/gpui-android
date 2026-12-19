@@ -26,8 +26,8 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AlignSelf, AnyElement, App, Div, Hsla, ReadGlobal, SharedString, StyleRefinement, Svg, Window,
-	div, px,
+	AlignSelf, AnyElement, App, Div, Hsla, Interactivity, ReadGlobal, SharedString,
+	StyleRefinement, Svg, Window, div, px,
 };
 
 use crate::{Theme, TypeStyleExt};
@@ -106,6 +106,7 @@ pub struct AlertDialog {
 	text: Option<AnyElement>,
 	pane_title: Option<SharedString>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for AlertDialog {
@@ -138,6 +139,7 @@ impl AlertDialog {
 			text: None,
 			pane_title: None,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 
@@ -185,6 +187,14 @@ impl Styled for AlertDialog {
 		&mut self.style
 	}
 }
+
+impl InteractiveElement for AlertDialog {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for AlertDialog {}
 
 impl RenderOnce for AlertDialog {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
@@ -254,6 +264,7 @@ impl RenderOnce for AlertDialog {
 			on_dismiss_request: self.on_dismiss_request,
 			children: vec![content.into_any_element()],
 			style: self.style,
+			interactivity: self.interactivity,
 		}
 	}
 }
@@ -279,6 +290,7 @@ pub struct BasicAlertDialog {
 	on_dismiss_request: DismissHandler,
 	children: Vec<AnyElement>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl fmt::Debug for BasicAlertDialog {
@@ -302,6 +314,7 @@ impl BasicAlertDialog {
 			on_dismiss_request: Rc::new(on_dismiss_request),
 			children: Vec::new(),
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 }
@@ -317,6 +330,14 @@ impl Styled for BasicAlertDialog {
 		&mut self.style
 	}
 }
+
+impl InteractiveElement for BasicAlertDialog {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for BasicAlertDialog {}
 
 impl RenderOnce for BasicAlertDialog {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
@@ -339,6 +360,7 @@ impl RenderOnce for BasicAlertDialog {
 			.entrance(|style| style.translate_y(px(ENTER_RISE)))
 			.children(self.children);
 		dialog.style().refine(&self.style);
+		dialog.interactivity().merge(self.interactivity);
 		overlay()
 			.modal()
 			.safe_area_padding()

@@ -24,11 +24,12 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Bounds, Context, Div, ElementId, Entity, LineCap, PathBuilder, PathStyle, Pixels,
-	ReadGlobal, Refineable, Rgba, SharedString, Stateful, StrokeOptions, StyleRefinement, Window,
-	canvas, div, point, px,
+	App, Bounds, Context, Div, ElementId, Entity, Interactivity, LineCap, PathBuilder, PathStyle,
+	Pixels, ReadGlobal, Refineable, Rgba, SharedString, Stateful, StrokeOptions, StyleRefinement,
+	Window, canvas, div, point, px,
 };
 
+use crate::interactive::MergedElement;
 use crate::{Theme, progress};
 
 const WIDTH: f32 = 240.;
@@ -72,6 +73,7 @@ pub struct LinearProgressIndicator {
 	label: SharedString,
 	progress: Option<f32>,
 	style: StyleRefinement,
+	interactivity: Interactivity,
 }
 
 impl LinearProgressIndicator {
@@ -100,6 +102,7 @@ impl LinearProgressIndicator {
 			label,
 			progress,
 			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
 		}
 	}
 }
@@ -110,15 +113,23 @@ impl Styled for LinearProgressIndicator {
 	}
 }
 
+impl InteractiveElement for LinearProgressIndicator {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl StatefulInteractiveElement for LinearProgressIndicator {}
+
 impl RenderOnce for LinearProgressIndicator {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let scheme = Theme::global(cx).colors.scheme(window);
 		let (indicator, track) = (scheme.primary, scheme.secondary_container);
 		let mut root = div().id(self.id.clone()).w(px(WIDTH)).h(px(HEIGHT));
 		root.style().refine(&self.style);
-		let root = root.accessibility(|accessibility| {
-			progress::told(accessibility, self.label, self.progress)
-		});
+		let root = root
+			.accessibility(|accessibility| progress::told(accessibility, self.label, self.progress))
+			.merged(self.interactivity);
 		let Some(progress) = self.progress else {
 			let crossing = window.use_keyed_state(self.id, cx, |_, cx| Crossing(cx.new(crossing)));
 			return indeterminate(root, &crossing.read(cx).0, indicator, track);
