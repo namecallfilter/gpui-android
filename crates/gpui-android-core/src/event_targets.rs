@@ -2,8 +2,9 @@ use std::iter;
 use std::rc::Rc;
 
 use gpui_android_wire::{NodeId, PointerEvents};
-use gpui_util::collections::{FxBuildHasher, FxHashMap};
+use gpui_util::collections::{FxBuildHasher, FxHashMap, FxHashSet};
 use indexmap::IndexMap;
+use smallvec::SmallVec;
 
 use crate::android::{RefreshEvent, ReorderEvent};
 use crate::focus::Focusable;
@@ -24,7 +25,11 @@ use crate::{KeyContext, WeakFocusHandle};
 #[derive(Debug, Default, Clone)]
 pub(crate) struct EventTargets {
 	entries: IndexMap<NodeId, Entry, FxBuildHasher>,
-	mouse_up_out_count: u32,
+	/// Targets with non-empty `mouse_up_out` listeners in paint order, avoiding full-table scans
+	/// on pointer up/cancel.
+	mouse_up_out: Vec<(NodeId, Rc<EventTarget>)>,
+	focus_count: u32,
+	key_listener_count: u32,
 }
 
 #[derive(Debug)]
@@ -95,17 +100,71 @@ impl Entry {
 }
 
 impl EventTargets {
+	pub(crate) fn with_capacity(capacity: usize) -> Self {
+		Self {
+			entries: IndexMap::with_capacity_and_hasher(capacity, FxBuildHasher),
+			mouse_up_out: Vec::new(),
+			focus_count: 0,
+			key_listener_count: 0,
+		}
+	}
+
 	/// Makes `node` a target inside `parent`, the nearest target around it.
 	pub(crate) fn insert(&mut self, node: NodeId, target: EventTarget, parent: Option<NodeId>) {
+		self.insert_rc(node, Rc::new(target), parent);
+	}
+
+	/// Makes `node` a target backed by an existing shared `EventTarget` inside `parent`.
+	pub(crate) fn insert_rc(
+		&mut self, node: NodeId, target: Rc<EventTarget>, parent: Option<NodeId>,
+	) {
 		let adds_mouse_up_out = !target.listeners.mouse_up_out.is_empty();
-		let target = Rc::new(target);
-		if let Some(previous) = self.entries.insert(node, Entry { target, parent })
-			&& !previous.target.listeners.mouse_up_out.is_empty()
-		{
-			self.mouse_up_out_count -= 1;
+		let adds_focus = target.focus.is_some();
+		let adds_keys = target_listens_to_keys(&target);
+		let mouse_up_out_target = adds_mouse_up_out.then(|| Rc::clone(&target));
+		let previous = self.entries.insert(node, Entry { target, parent });
+		let had_previous = previous.is_some();
+		let (had_mouse_up_out, had_focus, had_keys) = match previous {
+			Some(prev) => (
+				!prev.target.listeners.mouse_up_out.is_empty(),
+				prev.target.focus.is_some(),
+				target_listens_to_keys(&prev.target),
+			),
+			None => (false, false, false),
+		};
+		if adds_focus != had_focus {
+			if adds_focus {
+				self.focus_count += 1;
+			} else {
+				self.focus_count -= 1;
+			}
 		}
-		if adds_mouse_up_out {
-			self.mouse_up_out_count += 1;
+		if adds_keys != had_keys {
+			if adds_keys {
+				self.key_listener_count += 1;
+			} else {
+				self.key_listener_count -= 1;
+			}
+		}
+		match (had_mouse_up_out, mouse_up_out_target) {
+			(false, Some(target)) if !had_previous => self.mouse_up_out.push((node, target)),
+			(false, Some(_)) => self.rebuild_mouse_up_out(),
+			(true, None) => self.mouse_up_out.retain(|(id, _)| *id != node),
+			(true, Some(target)) => {
+				if let Some((_, slot)) = self.mouse_up_out.iter_mut().find(|(id, _)| *id == node) {
+					*slot = target;
+				}
+			}
+			(false, None) => {}
+		}
+	}
+
+	fn rebuild_mouse_up_out(&mut self) {
+		self.mouse_up_out.clear();
+		for (&node, entry) in &self.entries {
+			if !entry.target.listeners.mouse_up_out.is_empty() {
+				self.mouse_up_out.push((node, Rc::clone(&entry.target)));
+			}
 		}
 	}
 
@@ -117,17 +176,22 @@ impl EventTargets {
 		let Some(entry) = table.entries.get(&source) else {
 			return false;
 		};
-		let adds_mouse_up_out = !entry.target.listeners.mouse_up_out.is_empty();
-		let target = Rc::clone(&entry.target);
-		if let Some(previous) = self.entries.insert(node, Entry { target, parent })
-			&& !previous.target.listeners.mouse_up_out.is_empty()
-		{
-			self.mouse_up_out_count -= 1;
-		}
-		if adds_mouse_up_out {
-			self.mouse_up_out_count += 1;
-		}
+		self.insert_rc(node, Rc::clone(&entry.target), parent);
 		true
+	}
+
+	pub(crate) fn reserve(&mut self, additional: usize) {
+		self.entries.reserve(additional);
+	}
+
+	pub(crate) fn entries_from(
+		&self, from: usize,
+	) -> impl Iterator<Item = (NodeId, &Rc<EventTarget>, Option<NodeId>)> {
+		self.entries
+			.get_range(from..)
+			.into_iter()
+			.flat_map(|slice| slice.iter())
+			.map(|(&node, entry)| (node, &entry.target, entry.parent))
 	}
 
 	pub(crate) fn len(&self) -> usize {
@@ -135,22 +199,23 @@ impl EventTargets {
 	}
 
 	pub(crate) fn has_mouse_up_out(&self) -> bool {
-		self.mouse_up_out_count > 0
+		!self.mouse_up_out.is_empty()
 	}
 
 	/// Removes `node` while preserving paint order of remaining targets.
 	pub(crate) fn remove(&mut self, node: NodeId) -> Option<RemovedTarget> {
 		let entry = self.entries.shift_remove(&node)?;
 		if !entry.target.listeners.mouse_up_out.is_empty() {
-			self.mouse_up_out_count -= 1;
+			self.mouse_up_out.retain(|(id, _)| *id != node);
 		}
 		let had_focus = entry.target.focus.is_some();
-		let had_keys = entry
-			.target
-			.listeners
-			.keys
-			.as_deref()
-			.is_some_and(KeyListeners::listen_to_keys);
+		let had_keys = target_listens_to_keys(&entry.target);
+		if had_focus {
+			self.focus_count -= 1;
+		}
+		if had_keys {
+			self.key_listener_count -= 1;
+		}
 		Some(RemovedTarget {
 			had_focus,
 			had_keys,
@@ -197,24 +262,38 @@ impl EventTargets {
 	/// Clones only the first `len` entries, representing the table before entries were appended.
 	pub(crate) fn clone_prefix(&self, len: usize) -> Self {
 		let mut entries = IndexMap::with_capacity_and_hasher(len, FxBuildHasher);
-		let mut mouse_up_out_count = 0;
+		let mut mouse_up_out = Vec::new();
+		let mut focus_count = 0;
+		let mut key_listener_count = 0;
 		for (&node, entry) in self.entries.iter().take(len) {
 			if !entry.target.listeners.mouse_up_out.is_empty() {
-				mouse_up_out_count += 1;
+				mouse_up_out.push((node, Rc::clone(&entry.target)));
+			}
+			if entry.target.focus.is_some() {
+				focus_count += 1;
+			}
+			if target_listens_to_keys(&entry.target) {
+				key_listener_count += 1;
 			}
 			entries.insert(node, entry.clone());
 		}
 		Self {
 			entries,
-			mouse_up_out_count,
+			mouse_up_out,
+			focus_count,
+			key_listener_count,
 		}
 	}
 
 	/// Reorders existing entries to match `order`.
 	pub(crate) fn reorder(&mut self, order: impl Iterator<Item = NodeId>) {
 		let mut reordered = IndexMap::with_capacity_and_hasher(self.entries.len(), FxBuildHasher);
+		self.mouse_up_out.clear();
 		for id in order {
 			if let Some(entry) = self.entries.swap_remove(&id) {
+				if !entry.target.listeners.mouse_up_out.is_empty() {
+					self.mouse_up_out.push((id, Rc::clone(&entry.target)));
+				}
 				reordered.insert(id, entry);
 			}
 		}
@@ -424,19 +503,46 @@ impl EventTargets {
 		self.path(node)
 	}
 
-	/// The listeners of every target that a pointer over `node` is not over: all but those of
-	/// the node and of the targets around it, in the order the targets were inserted.
+	/// The listeners of every target with `mouse_up_out` listeners that a pointer over `node` is
+	/// not over: all but those of the node and of the targets around it, in the order the targets
+	/// were inserted.
 	pub(crate) fn outside(&self, node: Option<NodeId>) -> impl Iterator<Item = &Listeners> {
-		let mut over = Vec::new();
-		let mut next = node;
-		while let Some(id) = next {
-			over.push(id);
-			next = self.entry(id).next_out();
+		enum Over {
+			Empty,
+			Small(SmallVec<[NodeId; 16]>),
+			Large(FxHashSet<NodeId>),
 		}
-		self.entries
+		impl Over {
+			fn contains(&self, id: NodeId) -> bool {
+				match self {
+					Self::Empty => false,
+					Self::Small(nodes) => nodes.contains(&id),
+					Self::Large(nodes) => nodes.contains(&id),
+				}
+			}
+		}
+
+		let over = if self.mouse_up_out.is_empty() {
+			Over::Empty
+		} else {
+			let mut path: SmallVec<[NodeId; 16]> = SmallVec::new();
+			let mut next = node;
+			while let Some(id) = next {
+				path.push(id);
+				next = self.entry(id).next_out();
+			}
+			if path.is_empty() {
+				Over::Empty
+			} else if path.len() <= 16 {
+				Over::Small(path)
+			} else {
+				Over::Large(path.into_iter().collect())
+			}
+		};
+		self.mouse_up_out
 			.iter()
-			.filter(move |(id, _)| !over.contains(id))
-			.map(|(_, entry)| &entry.target.listeners)
+			.filter(move |(id, _)| !over.contains(*id))
+			.map(|(_, target)| &target.listeners)
 	}
 
 	/// The targets that a key reaches while `node` has focus, from the outermost in: those around it,
@@ -471,11 +577,7 @@ impl EventTargets {
 
 	/// Whether a target has a listener for keys.
 	pub(crate) fn listen_to_keys(&self) -> bool {
-		let mut targets = self.entries.values();
-		targets.any(|entry| {
-			let keys = entry.target.listeners.keys.as_deref();
-			keys.is_some_and(KeyListeners::listen_to_keys)
-		})
+		self.key_listener_count > 0
 	}
 
 	/// The node whose element tracks `handle`, or the last inserted of them if more than one
@@ -493,12 +595,19 @@ impl EventTargets {
 
 	/// The targets that track a focus handle, in the order they were inserted.
 	pub(crate) fn focusables(&self) -> Vec<Focusable> {
-		let mut focusables = Vec::new();
-		// For each target, the index in `focusables` of the target or of the nearest one around
-		// it that tracks a handle. A target is inserted after those around it.
-		let mut nearest: FxHashMap<NodeId, Option<usize>> = FxHashMap::default();
+		if self.focus_count == 0 {
+			return Vec::new();
+		}
+		let mut focusables = Vec::with_capacity(
+			usize::try_from(self.focus_count).expect("a tree has fewer than usize::MAX focusables"),
+		);
+		// For each target inside a focusable, the index in `focusables` of the target or of the
+		// nearest one around it that tracks a handle. A target is inserted after those around it.
+		let mut nearest: FxHashMap<NodeId, usize> = FxHashMap::default();
 		for (&id, entry) in &self.entries {
-			let around = entry.parent.and_then(|parent| nearest[&parent]);
+			let around = entry
+				.parent
+				.and_then(|parent| nearest.get(&parent).copied());
 			let at = match &entry.target.focus {
 				Some(handle) => {
 					focusables.push(Focusable {
@@ -509,7 +618,9 @@ impl EventTargets {
 				}
 				None => around,
 			};
-			nearest.insert(id, at);
+			if let Some(index) = at {
+				nearest.insert(id, index);
+			}
 		}
 		focusables
 	}
@@ -534,5 +645,126 @@ impl EventTargets {
 		self.entries
 			.get(&node)
 			.expect("a pointer is over a target, and a target is inside targets of its table")
+	}
+}
+
+fn target_listens_to_keys(target: &EventTarget) -> bool {
+	target
+		.listeners
+		.keys
+		.as_deref()
+		.is_some_and(KeyListeners::listen_to_keys)
+}
+
+#[cfg(test)]
+mod tests {
+	use std::cell::RefCell;
+
+	use super::*;
+
+	fn mouse_up_out_target(id: u32, log: &Rc<RefCell<Vec<u32>>>) -> EventTarget {
+		let log = Rc::clone(log);
+		let mut listeners = Listeners::default();
+		listeners
+			.mouse_up_out
+			.push(ElementListener::new(move |_, _, _| {
+				log.borrow_mut().push(id);
+			}));
+		EventTarget {
+			listeners,
+			clickable: false,
+			focus: None,
+			key_context: None,
+			holds_events: false,
+		}
+	}
+
+	fn plain_target() -> EventTarget {
+		EventTarget {
+			listeners: Listeners::default(),
+			clickable: true,
+			focus: None,
+			key_context: None,
+			holds_events: false,
+		}
+	}
+
+	fn key_target() -> EventTarget {
+		let mut listeners = Listeners::default();
+		listeners
+			.keys_mut()
+			.down
+			.push(ElementListener::new(|_, _, _| {}));
+		EventTarget {
+			listeners,
+			clickable: false,
+			focus: None,
+			key_context: None,
+			holds_events: false,
+		}
+	}
+
+	#[test]
+	fn outside_handles_empty_shallow_and_deep_paths_in_paint_order() {
+		let mut targets = EventTargets::default();
+		targets.insert(NodeId(0), plain_target(), None);
+		assert_eq!(targets.outside(Some(NodeId(0))).count(), 0);
+
+		// Build a chain 20 deep (> 16 SmallVec cutoff) plus two siblings off the chain.
+		let log = Rc::new(RefCell::new(Vec::new()));
+		let mut targets = EventTargets::default();
+		for i in 0..20_u32 {
+			let parent = i.checked_sub(1).map(NodeId);
+			let target = if i % 4 == 0 {
+				mouse_up_out_target(i, &log)
+			} else {
+				plain_target()
+			};
+			targets.insert(NodeId(i), target, parent);
+		}
+		targets.insert(NodeId(100), mouse_up_out_target(100, &log), Some(NodeId(0)));
+		targets.insert(NodeId(101), mouse_up_out_target(101, &log), None);
+
+		// Shallow path: NodeId(3) -> 2 -> 1 -> 0 (only 0 is on path; 4, 8, 12, 16, 100, 101 outside)
+		assert_eq!(targets.outside(Some(NodeId(3))).count(), 6);
+		// Deep path: NodeId(19) -> ... -> 0 (0, 4, 8, 12, 16 on path; only 100, 101 outside)
+		assert_eq!(targets.outside(Some(NodeId(19))).count(), 2);
+		// None: all 7 mouse_up_out targets outside.
+		assert_eq!(targets.outside(None).count(), 7);
+
+		// Removing a mouse_up_out target updates outside and preserves paint order.
+		targets.remove(NodeId(100));
+		assert_eq!(targets.outside(Some(NodeId(19))).count(), 1);
+
+		// Overwriting a plain target at index 1 with a mouse_up_out target preserves paint order.
+		targets.insert(NodeId(1), mouse_up_out_target(1, &log), Some(NodeId(0)));
+		assert_eq!(targets.outside(Some(NodeId(19))).count(), 1);
+		assert_eq!(targets.outside(None).count(), 7);
+		assert_eq!(targets.mouse_up_out[1].0, NodeId(1));
+
+		// clone_prefix keeps only targets in the prefix and updates counters.
+		let prefix = targets.clone_prefix(5);
+		assert_eq!(prefix.mouse_up_out.len(), 3); // 0, 1, 4
+	}
+
+	#[test]
+	fn key_listener_counter_tracks_insert_overwrite_remove_and_prefix() {
+		let mut targets = EventTargets::default();
+		assert!(!targets.listen_to_keys());
+		assert!(targets.focusables().is_empty());
+
+		targets.insert(NodeId(0), key_target(), None);
+		assert!(targets.listen_to_keys());
+
+		targets.insert(NodeId(0), plain_target(), None);
+		assert!(!targets.listen_to_keys());
+
+		targets.insert(NodeId(1), key_target(), Some(NodeId(0)));
+		assert!(targets.listen_to_keys());
+		assert!(!targets.clone_prefix(1).listen_to_keys());
+		assert!(targets.clone_prefix(2).listen_to_keys());
+
+		targets.remove(NodeId(1));
+		assert!(!targets.listen_to_keys());
 	}
 }

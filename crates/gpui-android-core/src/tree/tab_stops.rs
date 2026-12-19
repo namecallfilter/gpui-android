@@ -20,8 +20,7 @@ struct Walk<'tree> {
 /// The tab order of the tree under `root`, which is walked only while it has a tab stop. What is
 /// hidden is not in it, nor what is beneath a modal overlay, which takes no focus.
 pub(super) fn tab_order(nodes: &Nodes, root: NodeId, targets: &EventTargets) -> TabOrder {
-	let mut all = nodes.slots.iter().flatten();
-	if !all.any(is_stop) {
+	if nodes.tab_stops == 0 {
 		return TabOrder::default();
 	}
 	let mut walk = Walk {
