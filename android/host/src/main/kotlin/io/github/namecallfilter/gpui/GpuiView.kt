@@ -2944,6 +2944,10 @@ class GpuiView @JvmOverloads constructor(context: Context, val windowName: Strin
 			(view as? ImageNodeView)?.cachePolicy = value
 		}
 
+		override fun imageSourceRect(value: Wire.SourceRect?) {
+			(view as? ImageNodeView)?.sourceRect(value)
+		}
+
 		override fun svgDocument(value: String) {
 			(view as? SvgNodeView)?.document(value)
 		}

@@ -15,8 +15,9 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, Image, ImageFormat, ImageSource, ObjectFit, RenderImage, Resource, SharedString,
-	SharedUri, StyledText, Window, WindowOptions, div, img, px, size,
+	AnyElement, Bounds, DevicePixels, Image, ImageFormat, ImageSource, ObjectFit, RenderImage,
+	Resource, SharedString, SharedUri, StyledText, Window, WindowOptions, div, img, point, px,
+	size,
 };
 use gpui_android_wire::NodeId;
 use image::{Frame, RgbaImage};
@@ -284,6 +285,44 @@ fn a_path_is_a_path_however_it_is_given() {
 		ImageSource::from(Arc::<Path>::from(Path::new("cat.png"))),
 		path
 	);
+}
+
+#[test]
+fn an_image_that_shows_a_part_of_its_image_is_sent_the_part_before_its_source() {
+	let ops = shown(|| {
+		img("https://example.com/sprites.png")
+			.source_rect(Bounds::new(
+				point(DevicePixels(-4), DevicePixels(16)),
+				size(DevicePixels(32), DevicePixels(8)),
+			))
+			.into_any_element()
+	});
+	assert_eq!(
+		ops[1],
+		"SetProps { node: NodeId(0), props: [Set(ImageSourceRect(Some(SourceRect { x: -4, y: 16, \
+		 width: 32, height: 8 }))), Set(ImageSource(\"https://example.com/sprites.png\"))] }"
+	);
+}
+
+#[test]
+fn an_image_that_shows_all_of_its_image_again_resets_its_part() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || {
+		img("https://example.com/sprites.png")
+			.source_rect(Bounds::new(
+				point(DevicePixels(0), DevicePixels(0)),
+				size(DevicePixels(16), DevicePixels(16)),
+			))
+			.into_any_element()
+	});
+	app.take_batches();
+
+	support::show(&mut app, &screen, || {
+		img("https://example.com/sprites.png").into_any_element()
+	});
+	assert_eq!(batches::batches(&mut app), [[
+		"SetProps { node: NodeId(0), props: [Reset(ImageSourceRect)] }"
+	]]);
 }
 
 #[test]

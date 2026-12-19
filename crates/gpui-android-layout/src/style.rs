@@ -140,6 +140,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::TextBackground(_)
 		| Prop::ObjectFit(_)
 		| Prop::Grayscale(_)
+		| Prop::ImageSourceRect(_)
 		| Prop::SvgDocument(_)
 		| Prop::BorderColor(_)
 		| Prop::Opacity(_)

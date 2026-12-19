@@ -16,6 +16,7 @@ use crate::pinch::Pinch;
 use crate::reader::Reader;
 use crate::rows::RowIndices;
 use crate::sides::Sides;
+use crate::source_rect::SourceRect;
 use crate::text_runs::{TextRanges, TextRuns};
 use crate::transition::Transitions;
 use crate::value::{
@@ -155,6 +156,11 @@ props! {
 	/// Where the image of an image node is kept. A batch has it before the `ImageSource` that it
 	/// changes with, as a host loads the image once it has that.
 	ImageCachePolicy = 225 => ImageCachePolicy = ImageCachePolicy::MemoryAndDisk,
+	/// The part of an image node's image that it shows, as if that part were the whole image: the
+	/// host reports its size as the image's, and `ObjectFit` fits it to the node. None is all of
+	/// it. A batch has it before the `ImageSource` that it changes with, so that the host has it
+	/// when it shows the image.
+	ImageSourceRect = 229 => Option<SourceRect> = None,
 	/// The URI that a host loads the image of an image node from. One that is only a path names
 	/// a file. An empty one is no image.
 	ImageSource = 31 => &'text str = "",

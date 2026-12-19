@@ -108,6 +108,7 @@ internal object Wire {
 		const val TEXT_BACKGROUND = 29
 		const val TEXT_RUNS = 30
 		const val IMAGE_CACHE_POLICY = 225
+		const val IMAGE_SOURCE_RECT = 229
 		const val IMAGE_SOURCE = 31
 		const val OBJECT_FIT = 32
 		const val GRAYSCALE = 33
@@ -1176,6 +1177,25 @@ internal object Wire {
 			if (buffer.get().toInt() != 0) buffer.getInt() else null,
 		)
 
+	/**
+	 * The part of an image that an image node shows, in the image's pixels from its top left
+	 * corner.
+	 */
+	data class SourceRect(
+		val x: Int,
+		val y: Int,
+		val width: Int,
+		val height: Int,
+	)
+
+	internal fun readSourceRect(buffer: ByteBuffer) =
+		SourceRect(
+			buffer.getInt(),
+			buffer.getInt(),
+			buffer.getInt(),
+			buffer.getInt(),
+		)
+
 	/** Is given the value of each prop that a transition can move, as [PropReader] is. */
 	abstract class AnimatedPropReader {
 		abstract fun width(tag: Int, value: Float)
@@ -1351,6 +1371,7 @@ internal object Wire {
 		abstract fun textBackground(rgba: Int)
 		abstract fun textRuns(value: List<TextRun>)
 		abstract fun imageCachePolicy(value: Int)
+		abstract fun imageSourceRect(value: SourceRect?)
 		abstract fun imageSource(value: String)
 		abstract fun objectFit(value: Int)
 		abstract fun grayscale(value: Boolean)
@@ -1542,6 +1563,7 @@ internal object Wire {
 				PropId.TEXT_BACKGROUND -> textBackground(buffer.getInt())
 				PropId.TEXT_RUNS -> textRuns(readTextRuns(buffer))
 				PropId.IMAGE_CACHE_POLICY -> imageCachePolicy(buffer.get().toInt())
+				PropId.IMAGE_SOURCE_RECT -> imageSourceRect(if (buffer.get().toInt() != 0) readSourceRect(buffer) else null)
 				PropId.IMAGE_SOURCE -> imageSource(readString(buffer))
 				PropId.OBJECT_FIT -> objectFit(buffer.get().toInt())
 				PropId.GRAYSCALE -> grayscale(buffer.get().toInt() != 0)
@@ -1736,6 +1758,7 @@ internal object Wire {
 				PropId.TEXT_BACKGROUND -> textBackground(0)
 				PropId.TEXT_RUNS -> textRuns(emptyList())
 				PropId.IMAGE_CACHE_POLICY -> imageCachePolicy(0)
+				PropId.IMAGE_SOURCE_RECT -> imageSourceRect(null)
 				PropId.IMAGE_SOURCE -> imageSource("")
 				PropId.OBJECT_FIT -> objectFit(1)
 				PropId.GRAYSCALE -> grayscale(false)
@@ -1929,6 +1952,7 @@ internal object Wire {
 			textBackground(0)
 			textRuns(emptyList())
 			imageCachePolicy(0)
+			imageSourceRect(null)
 			imageSource("")
 			objectFit(1)
 			grayscale(false)

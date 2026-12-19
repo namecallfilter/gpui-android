@@ -26,6 +26,7 @@ use crate::outline::Outline;
 use crate::pinch::Pinch;
 use crate::pointer_phase::PointerPhase;
 use crate::prop::{self, PropChange, PropId};
+use crate::source_rect::SourceRect;
 use crate::system_bar_icons::SystemBarIcons;
 use crate::text_paint::{ColorStop, TextPaint, TextPaintKind, TextShadow};
 use crate::text_runs::{InlineImage, TextRange, TextRun};
@@ -163,6 +164,8 @@ enum Kind {
 	Drag,
 	/// The `Pinch` class that [`generate`] writes.
 	Pinch,
+	/// The `SourceRect` class that [`generate`] writes.
+	SourceRect,
 }
 
 impl Shape {
@@ -255,6 +258,7 @@ impl One {
 			"SnapPoints<'text>" => Kind::Floats,
 			"Drag<'text>" => Kind::Drag,
 			"Pinch" => Kind::Pinch,
+			"SourceRect" => Kind::SourceRect,
 			other => panic!("teach `Kind` how Kotlin takes a `{other}`"),
 		};
 		Self {
@@ -289,6 +293,7 @@ impl One {
 			Kind::Floats => "FloatArray",
 			Kind::Drag => "Drag",
 			Kind::Pinch => "Pinch",
+			Kind::SourceRect => "SourceRect",
 		};
 		let optional = if self.optional { "?" } else { "" };
 		format!("{kind}{optional}")
@@ -323,6 +328,7 @@ impl One {
 			Kind::Floats => "FloatArray(buffer.getInt()) { buffer.getFloat() }",
 			Kind::Drag => "readDrag(buffer)",
 			Kind::Pinch => "readPinch(buffer)",
+			Kind::SourceRect => "readSourceRect(buffer)",
 		};
 		if self.optional {
 			format!("if (buffer.get().toInt() != 0) {value} else null")
@@ -398,6 +404,7 @@ impl One {
 				panic!("write the Kotlin for an outline that is a default")
 			}
 			Kind::Pinch => panic!("write the Kotlin for a pinch that is a default"),
+			Kind::SourceRect => panic!("write the Kotlin for a part of an image that is a default"),
 			Kind::DisplayList => {
 				assert_eq!(
 					bytes, [0; 16],
@@ -494,6 +501,14 @@ fn generate() -> String {
 			"names one.",
 		],
 		Pinch::FIELDS,
+	));
+	kotlin.push_str(&class(
+		"SourceRect",
+		&[
+			"The part of an image that an image node shows, in the image's pixels from its top left",
+			"corner.",
+		],
+		SourceRect::FIELDS,
 	));
 	kotlin.push_str(&animated_values());
 	kotlin.push_str(&prop_reader());

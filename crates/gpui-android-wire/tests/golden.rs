@@ -11,10 +11,10 @@ use gpui_android_wire::{
 	LineCap, LineJoin, LinearGradient, LiveRegion, Mapping, MappingBuf, NodeId, NodeKind,
 	ObjectFit, Op, OutlineBuf, Paint, Pinch, PointerPhase, Position, Prop, PropChange, PropId,
 	Quad, RadialGradient, Repeat, RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment, Sides,
-	SnapPointsBuf, StopsBuf, Stroke, SystemBarIcons, TextLine, TextPaint, TextPaintKind, TextRange,
-	TextRangesBuf, TextRun, TextRunsBuf, TextShadow, TextShadowsBuf, Timing, TimingKind, Toggled,
-	Transform, Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange,
-	ValueSource, WIRE_VERSION,
+	SnapPointsBuf, SourceRect, StopsBuf, Stroke, SystemBarIcons, TextLine, TextPaint,
+	TextPaintKind, TextRange, TextRangesBuf, TextRun, TextRunsBuf, TextShadow, TextShadowsBuf,
+	Timing, TimingKind, Toggled, Transform, Transition, TransitionsBuf, TravelUnit, ValueId,
+	ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -1352,6 +1352,30 @@ fn the_layout_report_prop_has_the_pinned_bytes() {
 	assert_eq!(bytes[HEADER_BYTES.len()..], [
 		3, 3, 0, 0, 0,
 		0x61, 0x02, 1, // ReportsLayout = true
+		0, 0,
+	]);
+}
+
+#[test]
+fn the_image_source_rect_prop_has_the_pinned_bytes() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::ImageSourceRect(Some(
+		SourceRect {
+			x: -1,
+			y: 2,
+			width: 3,
+			height: 0x0102,
+		},
+	)))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		229, 0, 1,              // ImageSourceRect = Some
+		0xff, 0xff, 0xff, 0xff, // x -1
+		2, 0, 0, 0,             // y 2
+		3, 0, 0, 0,             // width 3
+		2, 1, 0, 0,             // height 258
 		0, 0,
 	]);
 }

@@ -187,6 +187,26 @@ class ImagesTest {
 	}
 
 	@Test
+	fun anImageThatShowsAPartOfItsImageTakesThePartsSizeAndFitsThePartToItsElement() {
+		val (sizes, drawn) = read { images ->
+			listOf(PART, PART_CUT, PART_OUTSIDE).map { Size(images[it]) } to listOf(PART, PART_FILLS, PART_CONTAINED, PART_CUT).map { Drawn(images[it]) }
+		}
+		val (part, cut, outside) = sizes
+		val (shown, fills, contained, cutShown) = drawn
+		assertDp(10, 20, part)
+		assertEquals("the part is the red end of the flag's red and the blue next to it", listOf(Color.RED, Color.BLUE), shown.at(2 to 10, 7 to 10))
+		assertEquals("the part is stretched to the square", listOf(Color.RED, Color.BLUE, Color.RED), fills.at(10 to 20, 30 to 20, 10 to 38))
+		assertEquals(
+			"the part is at its own size in the middle of the square",
+			listOf(CLEAR, Color.RED, Color.BLUE, CLEAR),
+			contained.at(2 to 10, 7 to 10, 12 to 10, 17 to 10),
+		)
+		assertDp(10, 10, cut)
+		assertEquals("the part that reaches past the flag is cut to its blue corner", listOf(Color.BLUE, Color.BLUE), cutShown.at(2 to 2, 8 to 8))
+		assertDp(0, 0, outside)
+	}
+
+	@Test
 	fun anImageThatCoversItsElementIsDrawnPastItUnlessItsElementHidesWhatOverflowsIt() {
 		val (past, cut) = read { images -> listOf(COVERS, COVERS_CUT).map { drawnAround(images[it], 4) } }
 		// The element is in 4 dp of room, and the flag, twice its size, reaches 20 dp past each side of it.
@@ -453,7 +473,12 @@ class ImagesTest {
 		const val GIF = 22
 		const val WEBP = 23
 		const val FRAMES = 24
-		const val IMAGES = 25
+		const val PART = 25
+		const val PART_FILLS = 26
+		const val PART_CONTAINED = 27
+		const val PART_CUT = 28
+		const val PART_OUTSIDE = 29
+		const val IMAGES = 30
 
 		const val ANIMATED = 5
 
