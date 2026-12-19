@@ -7,8 +7,8 @@ use crate::element::seal::Sealed;
 use crate::{App, Hsla, ListOffset, Pixels, ScrollStrategy, SharedString, Window};
 
 /// What this engine adds to [`list`](crate::list) and [`uniform_list`](crate::uniform_list): which
-/// way the list lays its items out, in how many lanes, how long a blank is that the list shows for
-/// an item whose views have yet to come, whether the user can pull it to refresh it and where and
+/// way the list lays its items out, in how many lanes and with what gap and padding across them,
+/// how long a blank is that the list shows for an item whose views have yet to come, whether the user can pull it to refresh it and where and
 /// in which colors it shows that it refreshes, which items head its sections, whether it is a
 /// pager, whether it animates its items, and whether and which of them the user can drag to reorder
 /// it.
@@ -45,6 +45,31 @@ pub trait ListElement: Sealed {
 	/// lanes out only from the start.
 	#[must_use]
 	fn lanes(self, lanes: u16) -> Self;
+
+	/// Have the list put `gap` of space between neighboring [lanes](Self::lanes) across it: between
+	/// columns in a vertical list, or between rows in a horizontal one. All lanes share the
+	/// remaining room across the list evenly, while [full-span items](Self::full_span_items) and
+	/// [sticky headers](Self::sticky_headers) span across all lanes without interior gaps. A list
+	/// in one lane is the same either way. The default is zero.
+	///
+	/// # Panics
+	///
+	/// Panics if `gap` is negative or not finite.
+	#[must_use]
+	fn lane_gap(self, gap: Pixels) -> Self;
+
+	/// Pad the content across the list by `start` before the first lane and `end` after the last:
+	/// at the left and right of a vertical list (mirrored in a right-to-left locale), or at the
+	/// top and bottom of a [horizontal](Self::horizontal) list. All [lanes](Self::lanes) share the
+	/// remaining room evenly, and [full-span items](Self::full_span_items) and
+	/// [sticky headers](Self::sticky_headers) align to the same outer edges. The default is zero on
+	/// both sides.
+	///
+	/// # Panics
+	///
+	/// Panics if `start` or `end` is negative or not finite.
+	#[must_use]
+	fn content_padding_across(self, start: Pixels, end: Pixels) -> Self;
 
 	/// Have the list put each item in the lane that ends nearest its start, right after the last
 	/// item in that lane, rather than fill a line of its [lanes](Self::lanes) at a time: the lanes
@@ -294,6 +319,9 @@ pub(crate) struct ListLayout {
 	pub(crate) row_height_estimate: Option<Pixels>,
 	pub(crate) axis: wire::Axis,
 	pub(crate) lanes: u16,
+	pub(crate) lane_gap: Pixels,
+	pub(crate) content_padding_start: Pixels,
+	pub(crate) content_padding_end: Pixels,
 	pub(crate) staggered: bool,
 	pub(crate) refreshing: bool,
 	pub(crate) refresh_offset: Pixels,
@@ -325,6 +353,28 @@ impl ListLayout {
 		self.lanes = lanes;
 	}
 
+	/// See [`ListElement::lane_gap`].
+	pub(crate) fn lane_gap(&mut self, gap: Pixels) {
+		assert!(
+			f32::from(gap).is_finite() && gap >= Pixels::ZERO,
+			"a lane gap is finite and not negative"
+		);
+		self.lane_gap = gap;
+	}
+
+	/// See [`ListElement::content_padding_across`].
+	pub(crate) fn content_padding_across(&mut self, start: Pixels, end: Pixels) {
+		assert!(
+			f32::from(start).is_finite()
+				&& start >= Pixels::ZERO
+				&& f32::from(end).is_finite()
+				&& end >= Pixels::ZERO,
+			"cross-axis content padding is finite and not negative"
+		);
+		self.content_padding_start = start;
+		self.content_padding_end = end;
+	}
+
 	/// See [`ListElement::sticky_headers`].
 	pub(crate) fn stick(&mut self, items: impl IntoIterator<Item = usize>) {
 		self.sticky_headers = ascending_rows(items, "sticky headers");
@@ -351,6 +401,9 @@ impl Default for ListLayout {
 			row_height_estimate: None,
 			axis: wire::Axis::Vertical,
 			lanes: 1,
+			lane_gap: Pixels::ZERO,
+			content_padding_start: Pixels::ZERO,
+			content_padding_end: Pixels::ZERO,
 			staggered: false,
 			refreshing: false,
 			refresh_offset: Pixels::ZERO,

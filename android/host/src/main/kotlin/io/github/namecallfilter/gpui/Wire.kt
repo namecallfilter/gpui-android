@@ -267,6 +267,9 @@ internal object Wire {
 		const val LIST_REFRESH_LABEL = 633
 		const val LIST_FULL_SPAN_ROWS = 634
 		const val NATIVE_VIEW_KEY = 635
+		const val LIST_LANE_GAP = 636
+		const val LIST_CONTENT_PADDING_START = 637
+		const val LIST_CONTENT_PADDING_END = 638
 	}
 
 	object LengthTag {
@@ -1585,6 +1588,9 @@ internal object Wire {
 		abstract fun listRefreshLabel(value: String)
 		abstract fun listFullSpanRows(value: IntArray)
 		abstract fun nativeViewKey(value: String)
+		abstract fun listLaneGap(value: Float)
+		abstract fun listContentPaddingStart(value: Float)
+		abstract fun listContentPaddingEnd(value: Float)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -1778,6 +1784,9 @@ internal object Wire {
 				PropId.LIST_REFRESH_LABEL -> listRefreshLabel(readString(buffer))
 				PropId.LIST_FULL_SPAN_ROWS -> listFullSpanRows(IntArray(buffer.getInt()) { buffer.getInt() })
 				PropId.NATIVE_VIEW_KEY -> nativeViewKey(readString(buffer))
+				PropId.LIST_LANE_GAP -> listLaneGap(buffer.getFloat())
+				PropId.LIST_CONTENT_PADDING_START -> listContentPaddingStart(buffer.getFloat())
+				PropId.LIST_CONTENT_PADDING_END -> listContentPaddingEnd(buffer.getFloat())
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1974,6 +1983,9 @@ internal object Wire {
 				PropId.LIST_REFRESH_LABEL -> listRefreshLabel("")
 				PropId.LIST_FULL_SPAN_ROWS -> listFullSpanRows(IntArray(0))
 				PropId.NATIVE_VIEW_KEY -> nativeViewKey("")
+				PropId.LIST_LANE_GAP -> listLaneGap(0.0f)
+				PropId.LIST_CONTENT_PADDING_START -> listContentPaddingStart(0.0f)
+				PropId.LIST_CONTENT_PADDING_END -> listContentPaddingEnd(0.0f)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}

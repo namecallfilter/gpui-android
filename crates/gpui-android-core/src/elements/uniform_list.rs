@@ -233,6 +233,16 @@ impl ListElement for UniformList {
 		self
 	}
 
+	fn lane_gap(mut self, gap: Pixels) -> Self {
+		self.layout.lane_gap(gap);
+		self
+	}
+
+	fn content_padding_across(mut self, start: Pixels, end: Pixels) -> Self {
+		self.layout.content_padding_across(start, end);
+		self
+	}
+
 	fn staggered(mut self) -> Self {
 		self.layout.staggered = true;
 		self

@@ -39,6 +39,8 @@ struct Feed {
 	row_height: Option<Pixels>,
 	horizontal: bool,
 	lanes: u16,
+	lane_gap: Pixels,
+	content_padding: (Pixels, Pixels),
 	staggered: bool,
 	paged: bool,
 	sticky: Vec<usize>,
@@ -61,6 +63,8 @@ impl Render for Feed {
 			.when_some(self.row_height, ListElement::row_height_estimate)
 			.when(self.horizontal, ListElement::horizontal)
 			.lanes(self.lanes)
+			.lane_gap(self.lane_gap)
+			.content_padding_across(self.content_padding.0, self.content_padding.1)
 			.when(self.staggered, ListElement::staggered)
 			.when(self.paged, ListElement::paged)
 			.sticky_headers(self.sticky.iter().copied())
@@ -104,6 +108,8 @@ fn open(
 			row_height: None,
 			horizontal: false,
 			lanes: 1,
+			lane_gap: Pixels::ZERO,
+			content_padding: (Pixels::ZERO, Pixels::ZERO),
 			staggered: false,
 			paged: false,
 			sticky: Vec::new(),
@@ -219,6 +225,53 @@ fn a_staggered_list_tells_the_host_to_stagger_its_lanes() {
 	assert_eq!(batches(&mut app), [[
 		"SetProps { node: NodeId(1), props: [Set(ListLanes(2)), Set(ListStaggered(true))] }",
 	]]);
+}
+
+#[test]
+fn lane_gap_and_content_padding_across_are_sent_and_reset_when_cleared() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 0, texts);
+	app.take_batches();
+
+	change(&mut app, &feed, |feed| {
+		feed.lanes = 3;
+		feed.lane_gap = px(10.);
+		feed.content_padding = (px(16.), px(12.));
+	});
+
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(ListLanes(3)), Set(ListLaneGap(10.0)), \
+		 Set(ListContentPaddingStart(16.0)), Set(ListContentPaddingEnd(12.0))] }",
+	]]);
+
+	change(&mut app, &feed, |feed| {
+		feed.lane_gap = Pixels::ZERO;
+		feed.content_padding = (Pixels::ZERO, Pixels::ZERO);
+	});
+
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Reset(ListLaneGap), \
+		 Reset(ListContentPaddingStart), Reset(ListContentPaddingEnd)] }",
+	]]);
+}
+
+#[test]
+#[should_panic = "a lane gap is finite and not negative"]
+fn a_negative_lane_gap_panics() {
+	let _ = uniform_list("feed", 0, |_, _, _| Vec::<AnyElement>::new()).lane_gap(px(-1.));
+}
+
+#[test]
+#[should_panic = "cross-axis content padding is finite and not negative"]
+fn a_negative_content_padding_panics() {
+	let _ = uniform_list("feed", 0, |_, _, _| Vec::<AnyElement>::new())
+		.content_padding_across(px(16.), px(-4.));
+}
+
+#[test]
+#[should_panic = "a lane gap is finite and not negative"]
+fn a_non_finite_lane_gap_panics() {
+	let _ = uniform_list("feed", 0, |_, _, _| Vec::<AnyElement>::new()).lane_gap(px(f32::NAN));
 }
 
 #[test]

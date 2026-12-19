@@ -471,6 +471,9 @@ pub(crate) struct ListProps {
 	pub(crate) row_height_estimate: f32,
 	pub(crate) axis: wire::Axis,
 	pub(crate) lanes: u16,
+	pub(crate) lane_gap: f32,
+	pub(crate) content_padding_start: f32,
+	pub(crate) content_padding_end: f32,
 	pub(crate) staggered: bool,
 	pub(crate) refreshable: bool,
 	pub(crate) refreshing: bool,
@@ -488,6 +491,9 @@ impl ListProps {
 		row_height_estimate: 48.,
 		axis: wire::Axis::Vertical,
 		lanes: 1,
+		lane_gap: 0.,
+		content_padding_start: 0.,
+		content_padding_end: 0.,
 		staggered: false,
 		refreshable: false,
 		refreshing: false,
@@ -932,81 +938,78 @@ impl NodeProps {
 	/// and that the user can pull to refresh if `refreshable`.
 	pub(crate) fn with_list_layout(mut self, layout: ListLayout, refreshable: bool) -> Self {
 		let row_height_estimate = layout.row_height_estimate.map_or(48., f32::from);
+		let lane_gap: f32 = layout.lane_gap.into();
+		let content_padding_start: f32 = layout.content_padding_start.into();
+		let content_padding_end: f32 = layout.content_padding_end.into();
 		let refresh_offset: f32 = layout.refresh_offset.into();
 		let refresh_color = layout.refresh_color.map(rgba);
 		let refresh_container_color = layout.refresh_container_color.map(rgba);
-		let has_sticky = layout.sticky_headers.as_records() != wire::RowIndices::NONE;
-		let has_full_span = layout.full_span_items.as_records() != wire::RowIndices::NONE;
-		let has_reorderable_rows = layout.reorderable_items.as_records() != wire::RowIndices::NONE;
-		let has_refresh_label = !layout.refresh_label.is_empty();
-		let non_default_list = !is_default_f32(row_height_estimate, 48.)
-			|| layout.axis != wire::Axis::Vertical
-			|| layout.lanes != 1
-			|| layout.staggered
-			|| refreshable
-			|| layout.refreshing
-			|| refresh_offset != 0.
-			|| refresh_color.is_some()
-			|| refresh_container_color.is_some()
-			|| layout.paged
-			|| layout.animated
-			|| has_sticky
-			|| has_full_span
-			|| has_reorderable_rows
-			|| has_refresh_label;
-		if !non_default_list {
-			return self;
-		}
-		let non_default = &mut self.non_default;
+		let mut mask = PropMask::EMPTY;
 		if !is_default_f32(row_height_estimate, 48.) {
-			non_default.set(PropId::RowHeightEstimate);
+			mask.set(PropId::RowHeightEstimate);
 		}
 		if layout.axis != wire::Axis::Vertical {
-			non_default.set(PropId::ListAxis);
+			mask.set(PropId::ListAxis);
 		}
 		if layout.lanes != 1 {
-			non_default.set(PropId::ListLanes);
+			mask.set(PropId::ListLanes);
+		}
+		if lane_gap != 0. {
+			mask.set(PropId::ListLaneGap);
+		}
+		if content_padding_start != 0. {
+			mask.set(PropId::ListContentPaddingStart);
+		}
+		if content_padding_end != 0. {
+			mask.set(PropId::ListContentPaddingEnd);
 		}
 		if layout.staggered {
-			non_default.set(PropId::ListStaggered);
+			mask.set(PropId::ListStaggered);
 		}
 		if refreshable {
-			non_default.set(PropId::ListRefreshable);
+			mask.set(PropId::ListRefreshable);
 		}
 		if layout.refreshing {
-			non_default.set(PropId::ListRefreshing);
+			mask.set(PropId::ListRefreshing);
 		}
 		if refresh_offset != 0. {
-			non_default.set(PropId::ListRefreshOffset);
+			mask.set(PropId::ListRefreshOffset);
 		}
 		if refresh_color.is_some() {
-			non_default.set(PropId::ListRefreshColor);
+			mask.set(PropId::ListRefreshColor);
 		}
 		if refresh_container_color.is_some() {
-			non_default.set(PropId::ListRefreshContainerColor);
+			mask.set(PropId::ListRefreshContainerColor);
 		}
 		if layout.paged {
-			non_default.set(PropId::ListPaged);
+			mask.set(PropId::ListPaged);
 		}
 		if layout.animated {
-			non_default.set(PropId::ListAnimated);
+			mask.set(PropId::ListAnimated);
 		}
-		if has_sticky {
-			non_default.set(PropId::ListStickyHeaders);
+		if layout.sticky_headers.as_records() != wire::RowIndices::NONE {
+			mask.set(PropId::ListStickyHeaders);
 		}
-		if has_full_span {
-			non_default.set(PropId::ListFullSpanRows);
+		if layout.full_span_items.as_records() != wire::RowIndices::NONE {
+			mask.set(PropId::ListFullSpanRows);
 		}
-		if has_reorderable_rows {
-			non_default.set(PropId::ListReorderableRows);
+		if layout.reorderable_items.as_records() != wire::RowIndices::NONE {
+			mask.set(PropId::ListReorderableRows);
 		}
-		if has_refresh_label {
-			non_default.set(PropId::ListRefreshLabel);
+		if !layout.refresh_label.is_empty() {
+			mask.set(PropId::ListRefreshLabel);
 		}
+		if mask.is_empty() {
+			return self;
+		}
+		self.non_default = self.non_default.union(mask);
 		let cold = self.cold.get_or_insert_default();
 		cold.list.row_height_estimate = row_height_estimate;
 		cold.list.axis = layout.axis;
 		cold.list.lanes = layout.lanes;
+		cold.list.lane_gap = lane_gap;
+		cold.list.content_padding_start = content_padding_start;
+		cold.list.content_padding_end = content_padding_end;
 		cold.list.staggered = layout.staggered;
 		cold.list.refreshable = refreshable;
 		cold.list.refreshing = layout.refreshing;
@@ -2110,6 +2113,13 @@ impl NodeProps {
 			}
 			PropId::ListAxis => Prop::ListAxis(cold.map_or(wire::Axis::Vertical, |c| c.list.axis)),
 			PropId::ListLanes => Prop::ListLanes(cold.map_or(1, |c| c.list.lanes)),
+			PropId::ListLaneGap => Prop::ListLaneGap(cold.map_or(0., |c| c.list.lane_gap)),
+			PropId::ListContentPaddingStart => {
+				Prop::ListContentPaddingStart(cold.map_or(0., |c| c.list.content_padding_start))
+			}
+			PropId::ListContentPaddingEnd => {
+				Prop::ListContentPaddingEnd(cold.map_or(0., |c| c.list.content_padding_end))
+			}
 			PropId::ListStaggered => Prop::ListStaggered(cold.is_some_and(|c| c.list.staggered)),
 			PropId::ListRefreshable => {
 				Prop::ListRefreshable(cold.is_some_and(|c| c.list.refreshable))

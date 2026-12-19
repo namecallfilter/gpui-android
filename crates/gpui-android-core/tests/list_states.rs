@@ -31,6 +31,8 @@ struct Log {
 	above: Option<ListState>,
 	hidden: bool,
 	lanes: u16,
+	lane_gap: Pixels,
+	content_padding: (Pixels, Pixels),
 	animated: bool,
 	state: ListState,
 	asked_for: Vec<usize>,
@@ -44,6 +46,8 @@ impl Render for Log {
 		});
 		let log = list(self.state.clone(), render_item)
 			.lanes(self.lanes)
+			.lane_gap(self.lane_gap)
+			.content_padding_across(self.content_padding.0, self.content_padding.1)
 			.when(self.animated, ListElement::animated);
 		let above = self.above.clone();
 		let above = above.map(|state| list(state, |_, _, _| "above".into_any_element()));
@@ -60,6 +64,8 @@ fn open(app: &mut TestApp, state: &ListState) -> Entity<Log> {
 			above: None,
 			hidden: false,
 			lanes: 1,
+			lane_gap: Pixels::ZERO,
+			content_padding: (Pixels::ZERO, Pixels::ZERO),
 			animated: false,
 			state: state.clone(),
 			asked_for: Vec::new(),
@@ -737,4 +743,26 @@ fn a_horizontal_list_with_a_refresh_listener_panics() {
 			.expect("the app has no window yet");
 	});
 	app.take_batches();
+}
+
+#[test]
+fn a_list_sends_its_lane_gap_and_cross_axis_content_padding() {
+	let mut app = TestApp::new();
+	let state = ListState::new(0, ListAlignment::Top, px(0.));
+	let log = open(&mut app, &state);
+	app.take_batches();
+
+	app.update(|cx| {
+		log.update(cx, |log, cx| {
+			log.lanes = 2;
+			log.lane_gap = px(8.);
+			log.content_padding = (px(12.), px(20.));
+			cx.notify();
+		});
+	});
+
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(ListLanes(2)), Set(ListLaneGap(8.0)), \
+		 Set(ListContentPaddingStart(12.0)), Set(ListContentPaddingEnd(20.0))] }",
+	]]);
 }
