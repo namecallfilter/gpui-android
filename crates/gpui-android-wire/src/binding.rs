@@ -213,6 +213,40 @@ impl<'text> Binding<'text> {
 		};
 		Ok(Some(Self { value, mapping }))
 	}
+
+	/// Advances `reader` past the mapping payload of a binding for `prop` (after `value` has been
+	/// read), returning `Ok(false)` if no value can drive `prop`.
+	pub(crate) fn skip_mapping(prop: PropId, reader: &mut Reader<'_>) -> Result<bool, DecodeError> {
+		if prop == PropId::Hidden {
+			reader.skip(4)?;
+			return Ok(true);
+		}
+		if prop == PropId::DisplayList {
+			let offset = reader.position();
+			match reader.u8()? {
+				0 => Drawings::skip(reader)?,
+				1 => {
+					reader.skip(4)?;
+					DrawingGrid::skip(reader)?;
+				}
+				code => {
+					return Err(DecodeError {
+						offset,
+						kind: DecodeErrorKind::UnknownCode {
+							type_name: "bool",
+							code: u16::from(code),
+						},
+					});
+				}
+			}
+			return Ok(true);
+		}
+		if !takes_stops(prop) {
+			return Ok(false);
+		}
+		Stops::skip(prop, reader)?;
+		Ok(true)
+	}
 }
 
 impl MappingBuf {
@@ -275,6 +309,18 @@ impl<'text> Stops<'text> {
 			count,
 			encoded: reader.since(start),
 		})
+	}
+
+	fn skip(prop: PropId, reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		let count = reader.u32()?;
+		if let Some(value_len) = Prop::fixed_value_size(prop) {
+			return reader.skip_items(count, 4 + value_len);
+		}
+		for _ in 0..count {
+			reader.skip(4)?;
+			Prop::skip_value(prop, reader)?;
+		}
+		Ok(())
 	}
 }
 
@@ -399,6 +445,15 @@ impl<'text> Drawings<'text> {
 			count,
 			encoded: reader.since(start),
 		})
+	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		let count = reader.u32()?;
+		reader.skip(4)?;
+		for _ in 1..count {
+			Interval::skip(reader)?;
+		}
+		Ok(())
 	}
 }
 
@@ -535,6 +590,16 @@ impl<'text> DrawingGrid<'text> {
 			encoded: reader.since(offset),
 		})
 	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		let along = GridStops::skip(reader)?;
+		let across = GridStops::skip(reader)?;
+		let lists = cell_count(along, across).saturating_mul(4);
+		for _ in 0..lists {
+			DisplayList::skip(reader)?;
+		}
+		Ok(())
+	}
 }
 
 impl Debug for DrawingGrid<'_> {
@@ -656,6 +721,13 @@ impl<'text> GridStops<'text> {
 			encoded: reader.since(start),
 		})
 	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<u32, DecodeError> {
+		let count = reader.u32()?;
+		reader.skip_items(count, 4)?;
+		reader.skip_items(count.saturating_sub(1), 16)?;
+		Ok(count)
+	}
 }
 
 impl Debug for GridStops<'_> {
@@ -747,6 +819,13 @@ impl<'text> Value<'text> for Interval<'text> {
 			to: DisplayList::read(reader)?,
 			end: reader.f32()?,
 		})
+	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		Easing::skip(reader)?;
+		DisplayList::skip(reader)?;
+		DisplayList::skip(reader)?;
+		reader.skip(4)
 	}
 }
 

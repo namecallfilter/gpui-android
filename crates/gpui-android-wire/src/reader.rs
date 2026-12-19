@@ -36,6 +36,10 @@ impl<'batch> Reader<'batch> {
 		Ok(taken)
 	}
 
+	pub(crate) fn skip(&mut self, len: usize) -> Result<(), DecodeError> {
+		self.take(len).map(|_| ())
+	}
+
 	pub(crate) fn u8(&mut self) -> Result<u8, DecodeError> {
 		self.array().map(u8::from_le_bytes)
 	}
@@ -63,6 +67,15 @@ impl<'batch> Reader<'batch> {
 			});
 		};
 		self.take(len)
+	}
+
+	pub(crate) fn skip_items(&mut self, count: u32, item_len: u32) -> Result<(), DecodeError> {
+		self.take_items(count, item_len).map(|_| ())
+	}
+
+	pub(crate) fn skip_str(&mut self) -> Result<(), DecodeError> {
+		let len = self.u32()?;
+		self.skip_items(len, 1)
 	}
 
 	pub(crate) fn str(&mut self) -> Result<&'batch str, DecodeError> {

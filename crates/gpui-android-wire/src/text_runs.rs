@@ -154,6 +154,14 @@ impl<'text> Value<'text> for TextRuns<'text> {
 			encoded: reader.since(start),
 		})
 	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		let count = reader.u32()?;
+		for _ in 0..count {
+			TextRun::skip(reader)?;
+		}
+		Ok(())
+	}
 }
 
 /// The runs of a text as an engine keeps them, which is as it sends them.

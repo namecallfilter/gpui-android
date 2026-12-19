@@ -60,6 +60,8 @@ impl BitOr for Sides {
 }
 
 impl Value<'_> for Sides {
+	const FIXED_SIZE: Option<u32> = Some(1);
+
 	fn write(&self, out: &mut Vec<u8>) {
 		out.push(self.0);
 	}
@@ -77,5 +79,9 @@ impl Value<'_> for Sides {
 			});
 		}
 		Ok(Self(bits))
+	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		reader.skip(1)
 	}
 }

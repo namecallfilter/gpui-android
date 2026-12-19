@@ -180,6 +180,21 @@ impl Value<'_> for ValueSource {
 			}),
 		}
 	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		match ValueSourceKind::read(reader)? {
+			ValueSourceKind::Free => Ok(()),
+			ValueSourceKind::Looping => reader.skip(5),
+			ValueSourceKind::ScrollOffset => reader.skip(1),
+			ValueSourceKind::ScrollMovement => reader.skip(9),
+			ValueSourceKind::ScrollMovementToFrame => reader.skip(14),
+			ValueSourceKind::Pressed => {
+				Timing::skip(reader)?;
+				Timing::skip(reader)
+			}
+			ValueSourceKind::Back => Timing::skip(reader),
+		}
+	}
 }
 
 fn malformed(offset: usize) -> DecodeError {

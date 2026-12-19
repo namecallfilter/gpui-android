@@ -494,7 +494,7 @@ pub struct NodeIds<'batch> {
 }
 
 impl<'batch> NodeIds<'batch> {
-	fn read(reader: &mut Reader<'batch>) -> Result<Self, DecodeError> {
+	pub(crate) fn read(reader: &mut Reader<'batch>) -> Result<Self, DecodeError> {
 		let count = reader.u32()?;
 		reader
 			.take_items(count, u32::BITS / 8)

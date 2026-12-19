@@ -42,7 +42,7 @@ serde = { version = "1.0.230", features = ["derive", "rc"] }
 serde_json = "1.0.154"
 slotmap = "1.1.1"
 smallvec = "1.16.6"
-taffy = { version = "0.16.1", default-features = false, features = ["std", "taffy_tree", "flexbox", "grid", "block_layout"] }
+taffy = { version = "0.16.1", default-features = false, features = ["std", "flexbox", "grid", "block_layout"] }
 thiserror = "2"
 # An interpreter, which needs no memory that is both writable and executable: Android's SELinux policy forbids that
 # to apps. A guest is a wasm32 module, so it has no use for memory64, and its modules are not text.

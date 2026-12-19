@@ -1,5 +1,15 @@
-use gpui_android_wire::{NodeId, NodeKind, PropId, ValueId};
+use gpui_android_wire::{DecodeError, NodeId, NodeKind, PropId, ValueId};
 use thiserror::Error;
+
+/// Why streaming a wire batch directly into a [`LayoutTree`](crate::LayoutTree) failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+#[non_exhaustive]
+pub enum ApplyStreamError {
+	#[error(transparent)]
+	Decode(#[from] DecodeError),
+	#[error(transparent)]
+	Apply(#[from] ApplyError),
+}
 
 /// Why a batch does not describe a well-formed tree.
 ///

@@ -398,6 +398,12 @@ impl<'list> Value<'list> for DisplayList<'list> {
 			encoded,
 		})
 	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		reader.skip(12)?;
+		let len = reader.u32()?;
+		reader.skip_items(len, 1)
+	}
 }
 
 /// A display list as an engine records it, which is as it sends it.
@@ -561,6 +567,11 @@ impl<'list> Value<'list> for Floats<'list> {
 		let encoded = reader.take_items(count, 4)?;
 		Ok(Self { count, encoded })
 	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		let count = reader.u32()?;
+		reader.skip_items(count, 4)
+	}
 }
 
 /// The segments of an outline, as they are on the wire.
@@ -607,6 +618,14 @@ impl<'list> Value<'list> for Segments<'list> {
 			count,
 			encoded: reader.since(start),
 		})
+	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		let count = reader.u32()?;
+		for _ in 0..count {
+			Segment::skip(reader)?;
+		}
+		Ok(())
 	}
 }
 
@@ -701,6 +720,35 @@ impl<'list> Value<'list> for Command<'list> {
 			},
 		})
 	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		match CommandTag::read(reader)? {
+			CommandTag::Fill => {
+				FillRule::skip(reader)?;
+				Paint::skip(reader)?;
+				Segments::skip(reader)
+			}
+			CommandTag::Stroke => {
+				Stroke::skip(reader)?;
+				Floats::skip(reader)?;
+				Paint::skip(reader)?;
+				Segments::skip(reader)
+			}
+			CommandTag::Clip => ClipRect::skip(reader),
+			CommandTag::Transform => Transform::skip(reader),
+			CommandTag::End => Ok(()),
+			CommandTag::Quad => Quad::skip(reader),
+			CommandTag::Text => {
+				TextLine::skip(reader)?;
+				reader.skip_str()?;
+				reader.skip_str()
+			}
+			CommandTag::Image => {
+				ImageRect::skip(reader)?;
+				reader.skip_str()
+			}
+		}
+	}
 }
 
 impl Value<'_> for Paint {
@@ -727,6 +775,14 @@ impl Value<'_> for Paint {
 			PaintTag::LinearGradient => Self::LinearGradient(Value::read(reader)?),
 			PaintTag::RadialGradient => Self::RadialGradient(Value::read(reader)?),
 		})
+	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		match PaintTag::read(reader)? {
+			PaintTag::Solid => Rgba::skip(reader),
+			PaintTag::LinearGradient => LinearGradient::skip(reader),
+			PaintTag::RadialGradient => RadialGradient::skip(reader),
+		}
 	}
 }
 
@@ -790,5 +846,14 @@ impl Value<'_> for Segment {
 			},
 			SegmentTag::Close => Self::Close,
 		})
+	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		match SegmentTag::read(reader)? {
+			SegmentTag::MoveTo | SegmentTag::LineTo => reader.skip(8),
+			SegmentTag::QuadTo => reader.skip(16),
+			SegmentTag::CubicTo => reader.skip(24),
+			SegmentTag::Close => Ok(()),
+		}
 	}
 }

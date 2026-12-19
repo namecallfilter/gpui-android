@@ -41,6 +41,17 @@ impl<'text, T: Value<'text>> Value<'text> for Records<'text, T> {
 			record: PhantomData,
 		})
 	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		let count = reader.u32()?;
+		if let Some(item_len) = T::FIXED_SIZE {
+			return reader.skip_items(count, item_len);
+		}
+		for _ in 0..count {
+			T::skip(reader)?;
+		}
+		Ok(())
+	}
 }
 
 /// A list of records as an engine keeps it, which is as it sends it.

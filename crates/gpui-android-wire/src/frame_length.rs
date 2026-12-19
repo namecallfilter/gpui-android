@@ -10,12 +10,18 @@ use crate::value::{Value, wire_enum, wire_struct};
 pub struct FrameId(pub u32);
 
 impl Value<'_> for FrameId {
+	const FIXED_SIZE: Option<u32> = Some(4);
+
 	fn write(&self, out: &mut Vec<u8>) {
 		self.0.write(out);
 	}
 
 	fn read(reader: &mut Reader<'_>) -> Result<Self, DecodeError> {
 		Ok(Self(reader.u32()?))
+	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		reader.skip(4)
 	}
 }
 

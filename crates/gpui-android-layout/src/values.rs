@@ -161,6 +161,30 @@ impl Values {
 		if named.peek().is_none() && (self.uses.is_empty() || !self.uses.contains_key(&node)) {
 			return Ok(());
 		}
+		self.replace_prop_uses(node, prop, named);
+		Ok(())
+	}
+
+	/// Records that `prop` on `node` is bound to `value`.
+	pub(crate) fn bind(
+		&mut self, node: NodeId, prop: PropId, value: ValueId,
+	) -> Result<(), ApplyError> {
+		self.get(value)?;
+		self.replace_prop_uses(node, prop, [value]);
+		Ok(())
+	}
+
+	/// Records that `prop` on `node` no longer names any driven value.
+	pub(crate) fn clear_prop(&mut self, node: NodeId, prop: PropId) {
+		if self.uses.is_empty() || !self.uses.contains_key(&node) {
+			return;
+		}
+		self.replace_prop_uses(node, prop, []);
+	}
+
+	fn replace_prop_uses(
+		&mut self, node: NodeId, prop: PropId, named: impl IntoIterator<Item = ValueId>,
+	) {
 		let Self { by_id, uses, .. } = self;
 		let node_uses = uses.entry(node).or_default();
 		node_uses.retain(|&(naming, value)| {
@@ -182,7 +206,6 @@ impl Values {
 		if node_uses.is_empty() {
 			uses.remove(&node);
 		}
-		Ok(())
 	}
 
 	pub(crate) fn forget(&mut self, node: NodeId) {

@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use gpui_android_layout::{Constraint, Insets, LayoutTree, MeasureCache, Size};
 use gpui_android_wire::{
-	AccessibilityAction, AttachmentId, Batch, BatchSeq, ClickSource, DefiniteLength, ImageLoad,
-	Length, NodeId, PointerPhase, Prop, PropId, ValueId, WIRE_VERSION,
+	AccessibilityAction, AttachmentId, BatchReader, BatchSeq, ClickSource, DefiniteLength,
+	ImageLoad, Length, NodeId, PointerPhase, Prop, PropId, ValueId, WIRE_VERSION,
 };
 use jni::errors::{Result, ThrowRuntimeExAndDefault};
 use jni::objects::{
@@ -421,13 +421,13 @@ pub fn native_apply<'local>(
 			.find(|entry| entry.id == id)
 			.expect("the host calls this only while it is attached");
 		batches.with_checked_out(slot, len, |bytes| {
-			let batch = Batch::parse(bytes).expect("the engine writes batches that decode");
+			let reader = BatchReader::new(bytes).expect("the engine writes batches that decode");
 			assert_eq!(
-				batch.header().attachment,
+				reader.header().attachment,
 				*id,
 				"the host applies only a batch written for its own attachment"
 			);
-			tree.apply(&batch)
+			tree.apply_stream(reader)
 				.expect("the engine writes batches that leave one well-formed tree");
 			tree.unfollow_frame_lengths(|node, prop| write_followed(followed, node, prop));
 		});

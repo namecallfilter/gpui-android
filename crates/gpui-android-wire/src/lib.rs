@@ -122,6 +122,7 @@ mod records;
 mod rows;
 mod sides;
 mod source_rect;
+mod stream;
 mod svg_path;
 mod system_bar_icons;
 mod text_paint;
@@ -163,6 +164,7 @@ pub use records::{Records, RecordsBuf};
 pub use rows::{RowIndices, RowIndicesBuf, Rows};
 pub use sides::Sides;
 pub use source_rect::SourceRect;
+pub use stream::{BatchReader, PropHeader, PropReader, StreamOp};
 pub use svg_path::SvgPath;
 pub use system_bar_icons::SystemBarIcons;
 pub use text_paint::{
