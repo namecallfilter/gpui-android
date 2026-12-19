@@ -31,6 +31,7 @@ internal sealed class FlatNode(val node: Int) {
 	var placed = false
 	var hidden = false
 	var effectiveHidden = false
+	var effectiveA11yHidden = false
 	var alpha = 1f
 	var scaleX = 1f
 	var scaleY = 1f
@@ -286,6 +287,7 @@ internal class FlatLayer(private val owner: ChildrenView) {
 	private val previousImages = ArrayList<FlatImage>()
 	internal val accessibleTexts = ArrayList<FlatText>()
 	internal val accessibleOrder = ArrayList<Any>()
+	private var importantAccessibleTextCount = 0
 	private var previousAccessibleTextCount = 0
 	private var previousA11ySignature = 0L
 	private var provider: FlatAccessibilityProvider? = null
@@ -301,6 +303,8 @@ internal class FlatLayer(private val owner: ChildrenView) {
 	val segmentCount: Int get() = activeSegments
 
 	val hasAccessibleTexts: Boolean get() = accessibleTexts.isNotEmpty()
+
+	val hasImportantAccessibleTexts: Boolean get() = importantAccessibleTextCount > 0
 
 	fun beginBuild(realChildCount: Int) {
 		val needed = realChildCount + 1
@@ -329,6 +333,7 @@ internal class FlatLayer(private val owner: ChildrenView) {
 		images.clear()
 		accessibleTexts.clear()
 		accessibleOrder.clear()
+		importantAccessibleTextCount = 0
 	}
 
 	fun own(node: FlatNode) {
@@ -345,6 +350,7 @@ internal class FlatLayer(private val owner: ChildrenView) {
 	fun addAccessibleText(text: FlatText) {
 		accessibleTexts.add(text)
 		accessibleOrder.add(text)
+		if (!text.effectiveA11yHidden) importantAccessibleTextCount++
 	}
 
 	fun addAccessibleView(view: View) {
@@ -427,6 +433,7 @@ internal class FlatLayer(private val owner: ChildrenView) {
 		ownedNodes.clear()
 		accessibleTexts.clear()
 		accessibleOrder.clear()
+		importantAccessibleTextCount = 0
 		for (index in 0 until segments.size) {
 			segments[index].reset()
 			segments[index].discardDisplayList()
@@ -441,24 +448,31 @@ internal class FlatLayer(private val owner: ChildrenView) {
 	}
 
 	fun accessibilityProvider(gpui: GpuiView?): AccessibilityNodeProvider? {
-		if (accessibleTexts.isEmpty() || gpui == null ||
-			owner.importantForAccessibility == View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-		) {
+		if (accessibleTexts.isEmpty() || gpui == null || gpui.probingIncludeNotImportant) return null
+		if ((isHiddenFromAccessibility(owner) || !hasImportantAccessibleTexts) && !gpui.includesNotImportantViews()) {
 			return null
 		}
 		return provider ?: FlatAccessibilityProvider(owner, this, gpui).also { provider = it }
 	}
 
 	fun dispatchHoverEvent(event: MotionEvent, gpui: GpuiView?): Boolean {
-		if (accessibleTexts.isEmpty() || gpui == null || !gpui.accessibilityManager.isTouchExplorationEnabled) return false
+		if (!hasImportantAccessibleTexts || gpui == null ||
+			isHiddenFromAccessibility(owner) ||
+			!gpui.accessibilityManager.isTouchExplorationEnabled
+		) {
+			return false
+		}
 		val p = provider ?: FlatAccessibilityProvider(owner, this, gpui).also { provider = it }
 		return p.dispatchHoverEvent(event)
 	}
 
 	fun populateAccessibilityEvent(event: AccessibilityEvent) {
-		if (accessibleTexts.isEmpty()) return
+		if (!hasImportantAccessibleTexts || isHiddenFromAccessibility(owner)) {
+			return
+		}
 		for (index in 0 until accessibleTexts.size) {
 			val text = accessibleTexts[index]
+			if (text.effectiveA11yHidden) continue
 			val spoken = text.renderer.label.ifEmpty { text.renderer.text }
 			if (spoken.isNotEmpty()) event.text.add(spoken)
 		}
@@ -484,8 +498,12 @@ internal class FlatAccessibilityProvider(
 	}
 
 	fun pruneFocus() {
-		if (focusedVirtualId != View.NO_ID && findText(focusedVirtualId) == null) focusedVirtualId = View.NO_ID
-		if (hoveredVirtualId != View.NO_ID && findText(hoveredVirtualId) == null) hoveredVirtualId = View.NO_ID
+		if (focusedVirtualId != View.NO_ID && findText(focusedVirtualId)?.effectiveA11yHidden != false) {
+			focusedVirtualId = View.NO_ID
+		}
+		if (hoveredVirtualId != View.NO_ID && findText(hoveredVirtualId)?.effectiveA11yHidden != false) {
+			hoveredVirtualId = View.NO_ID
+		}
 	}
 
 	override fun createAccessibilityNodeInfo(virtualViewId: Int): AccessibilityNodeInfo? {
@@ -497,23 +515,29 @@ internal class FlatAccessibilityProvider(
 			} finally {
 				owner.suppressingChildA11y = false
 			}
+			val includeNotImportant = gpui.includesNotImportantViews()
+			val ownerHidden = isHiddenFromAccessibility(owner)
 			val order = layer.accessibleOrder
 			for (index in 0 until order.size) {
 				when (val item = order[index]) {
-					is View -> addChildView(info, item)
-					is FlatText -> info.addChild(owner, item.node)
+					is View -> addChildView(info, item, includeNotImportant)
+					is FlatText -> if (includeNotImportant || (!ownerHidden && !item.effectiveA11yHidden)) {
+						info.addChild(owner, item.node)
+					}
 				}
 			}
 			return info
 		}
 		val flat = findText(virtualViewId) ?: return null
+		val important = !flat.effectiveA11yHidden && !isHiddenFromAccessibility(owner)
+		if (!important && !gpui.includesNotImportantViews()) return null
 		val info = obtainInfo(owner, virtualViewId)
 		info.packageName = owner.context.packageName
 		info.className = View::class.java.name
 		info.setParent(owner)
 		info.text = flat.renderer.text
 		info.contentDescription = flat.renderer.label.ifEmpty { null }
-		info.isImportantForAccessibility = true
+		info.isImportantForAccessibility = important
 		info.isEnabled = owner.isEnabled
 		info.isFocusable = false
 		info.movementGranularities = 0
@@ -576,13 +600,18 @@ internal class FlatAccessibilityProvider(
 	override fun findAccessibilityNodeInfosByText(text: String, virtualViewId: Int): List<AccessibilityNodeInfo> {
 		if (text.isEmpty()) return emptyList()
 		val results = ArrayList<AccessibilityNodeInfo>()
+		val includeNotImportant = gpui.includesNotImportantViews()
+		val ownerHidden = isHiddenFromAccessibility(owner)
 		if (virtualViewId == HOST_VIEW_ID) {
-			if (owner.contentDescription?.toString()?.contains(text, ignoreCase = true) == true) {
+			if ((includeNotImportant || !ownerHidden) &&
+				owner.contentDescription?.toString()?.contains(text, ignoreCase = true) == true
+			) {
 				createAccessibilityNodeInfo(HOST_VIEW_ID)?.let(results::add)
 			}
 			val texts = layer.accessibleTexts
 			for (index in 0 until texts.size) {
 				val flat = texts[index]
+				if (!includeNotImportant && (ownerHidden || flat.effectiveA11yHidden)) continue
 				if (flat.renderer.text.contains(text, ignoreCase = true) ||
 					flat.renderer.label.contains(text, ignoreCase = true)
 				) {
@@ -591,7 +620,9 @@ internal class FlatAccessibilityProvider(
 			}
 		} else {
 			val flat = findText(virtualViewId)
-			if (flat != null && (flat.renderer.text.contains(text, ignoreCase = true) ||
+			if (flat != null &&
+				(includeNotImportant || (!ownerHidden && !flat.effectiveA11yHidden)) &&
+				(flat.renderer.text.contains(text, ignoreCase = true) ||
 					flat.renderer.label.contains(text, ignoreCase = true))
 			) {
 				createAccessibilityNodeInfo(virtualViewId)?.let(results::add)
@@ -605,7 +636,7 @@ internal class FlatAccessibilityProvider(
 		val flat = findText(virtualViewId) ?: return false
 		return when (action) {
 			AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS -> {
-				if (focusedVirtualId == virtualViewId) return false
+				if (flat.effectiveA11yHidden || isHiddenFromAccessibility(owner) || focusedVirtualId == virtualViewId) return false
 				val previous = focusedVirtualId
 				if (previous != View.NO_ID) {
 					focusedVirtualId = View.NO_ID
@@ -655,7 +686,7 @@ internal class FlatAccessibilityProvider(
 		val texts = layer.accessibleTexts
 		for (index in texts.size - 1 downTo 0) {
 			val flat = texts[index]
-			if (flat.effectiveHidden) continue
+			if (flat.effectiveHidden || flat.effectiveA11yHidden) continue
 			val left = max(flat.effectiveX, flat.clipLeft)
 			val top = max(flat.effectiveY, flat.clipTop)
 			val right = min(flat.effectiveX + flat.width, flat.clipRight)
@@ -697,13 +728,13 @@ internal class FlatAccessibilityProvider(
 		return null
 	}
 
-	private fun addChildView(info: AccessibilityNodeInfo, item: View) {
-		if (item.parent !== owner ||
-			item.visibility != View.VISIBLE ||
-			item.importantForAccessibility == View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-		) {
+	private fun addChildView(info: AccessibilityNodeInfo, item: View, includeNotImportant: Boolean) {
+		if (item.parent !== owner || item.visibility != View.VISIBLE) return
+		if (includeNotImportant) {
+			info.addChild(item)
 			return
 		}
+		if (item.importantForAccessibility == View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS) return
 		if (item.isImportantForAccessibility) {
 			info.addChild(item)
 		} else if (item is ViewGroup) {
@@ -749,11 +780,21 @@ internal fun accessibleSignature(order: List<Any>): Long {
 				hash = mixAccessibleHash(hash, item.clipTop)
 				hash = mixAccessibleHash(hash, item.clipRight)
 				hash = mixAccessibleHash(hash, item.clipBottom)
+				hash = mixAccessibleHash(hash, if (item.effectiveA11yHidden) 1 else 0)
 			}
 			else -> hash = mixAccessibleHash(hash, System.identityHashCode(item))
 		}
 	}
 	return hash
+}
+
+private fun isHiddenFromAccessibility(view: View): Boolean {
+	var current: View? = view
+	while (current != null) {
+		if (current.importantForAccessibility == View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS) return true
+		current = current.parent as? View
+	}
+	return false
 }
 
 private fun mixAccessibleHash(hash: Long, value: Int): Long = (hash xor value.toLong()) * 1099511628211L

@@ -6,13 +6,21 @@ import android.os.SystemClock
 import android.text.method.PasswordTransformationMethod
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeProvider
 import android.widget.EditText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import io.github.namecallfilter.gpui.GpuiActivity
 import io.github.namecallfilter.gpui.GpuiView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,6 +29,62 @@ import kotlin.math.abs
 
 @RunWith(AndroidJUnit4::class)
 class TextFieldsTest {
+	@Test
+	fun uiAutomatorSetsTextAndFindsHiddenSupportingTextAndLabelsWhileScreenReadersHideThem() {
+		show { scenario ->
+			val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+			val username = device.wait(Until.findObject(By.hint("Username, Letters and digits only")), 5_000)
+			assertNotNull("Username field is shown", username)
+			username!!.text = "a b"
+			await("Username to tell its error after UiObject2.setText") {
+				val info = node(scenario, "Username")
+				info.text?.toString() == "a b" && info.isContentInvalid && info.error?.toString() == "Letters and digits only"
+			}
+
+			assertNotNull(
+				"UiAutomator finds flat accessibility-hidden supporting text",
+				device.wait(Until.findObject(By.text("Letters and digits only")), 5_000),
+			)
+			assertNotNull(
+				"UiAutomator finds materialized NO_HIDE_DESCENDANTS label text",
+				device.wait(Until.findObject(By.text("Username")), 5_000),
+			)
+
+			val root = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow)
+			val supportingNodes = findByText(root, "Letters and digits only")
+			assertTrue(
+				"UiAutomator marks flat supporting text as unimportant: $supportingNodes",
+				supportingNodes.any { !it.isImportantForAccessibility },
+			)
+			val labelNodes = findByText(root, "Username")
+			assertTrue(
+				"UiAutomator marks NO_HIDE_DESCENDANTS label text as unimportant: $labelNodes",
+				labelNodes.any { !it.isImportantForAccessibility },
+			)
+
+			onActivity(scenario) { activity ->
+				val supporting = textNode(activity, "Letters and digits only")
+				assertNull("supporting text stays flat-drawn", supporting.view)
+				assertNull("supporting text is hidden from screen readers", supporting.accessibilityNodeInfo())
+				val provider = supporting.host.accessibilityNodeProvider
+				val foundByService = provider?.findAccessibilityNodeInfosByText(
+					"Letters and digits only",
+					AccessibilityNodeProvider.HOST_VIEW_ID,
+				).orEmpty()
+				assertTrue("supporting text is omitted from screen-reader search: $foundByService", foundByService.isEmpty())
+
+				val label = textNode(activity, "Username")
+				val labelInfo = label.accessibilityNodeInfo()
+				assertTrue("label text is hidden from screen readers", labelInfo == null || !labelInfo.isImportantForAccessibility)
+				assertNull("NO_HIDE_DESCENDANTS label host hides its provider from screen readers", label.host.accessibilityNodeProvider)
+
+				@Suppress("DEPRECATION")
+				val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_FOCUSED)
+				supporting.host.dispatchPopulateAccessibilityEvent(event)
+				assertFalse("supporting text is not spoken in host events", event.text.any { it.toString() == "Letters and digits only" })
+			}
+		}
+	}
 	@EmulatorOnly(Needs.ACCESSIBILITY_SERVICES)
 	@Test
 	fun eachFieldIsOneNodeThatTellsItsLabelPlaceholderSupportingTextAndError() {
@@ -46,11 +110,8 @@ class TextFieldsTest {
 
 			onActivity(scenario) { activity ->
 				for (text in LABELS + SUPPORTING) {
-					assertEquals(
-						"$text's drawn text is hidden from services",
-						View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS,
-						element(activity, text).importantForAccessibility,
-					)
+					val info = textNode(activity, text).accessibilityNodeInfo()
+					assertTrue("$text's drawn text is hidden from services", info == null || !info.isImportantForAccessibility)
 				}
 			}
 			asAScreenReader {
@@ -218,6 +279,12 @@ class TextFieldsTest {
 
 	private fun node(scenario: ActivityScenario<GpuiActivity>, label: String) =
 		onActivity(scenario) { input(it, label).createAccessibilityNodeInfo() }
+
+	private fun findByText(node: AccessibilityNodeInfo, text: String, found: MutableList<AccessibilityNodeInfo> = ArrayList()): List<AccessibilityNodeInfo> {
+		if (node.text?.toString() == text) found.add(node)
+		for (index in 0 until node.childCount) node.getChild(index)?.let { findByText(it, text, found) }
+		return found
+	}
 
 	private fun focus(scenario: ActivityScenario<GpuiActivity>, label: String) {
 		tap(Text("", onActivity(scenario) { onScreen(input(it, label)) }))
