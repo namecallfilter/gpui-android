@@ -4,10 +4,10 @@
 
 use std::collections::BTreeSet;
 use std::ffi::{OsStr, OsString};
-use std::path::{self, Path, PathBuf};
+use std::path::{self, Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Instant, SystemTime};
-use std::{env, fs};
+use std::{env, fs, io};
 
 use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
@@ -99,7 +99,7 @@ pub fn run(options: Options) -> Result<()> {
 		paths
 			.iter()
 			.map(|path| {
-				path::absolute(path).with_context(|| format!("{} cannot be found", path.display()))
+				absolute(path).with_context(|| format!("{} cannot be found", path.display()))
 			})
 			.collect()
 	};
@@ -203,6 +203,20 @@ fn setting<'a>(line: &'a str, name: &str) -> Option<&'a str> {
 	let quote = value.chars().next().filter(|c| matches!(c, '"' | '\''))?;
 	let (setting, _) = value.strip_prefix(quote)?.split_once(quote)?;
 	Some(setting)
+}
+
+/// `path` made absolute with each `..` taken off lexically, as [`path::absolute`] does on Windows
+/// alone, so that it is the path of the files that the watch walks to from the workspace's root.
+fn absolute(path: &Path) -> io::Result<PathBuf> {
+	let mut absolute = PathBuf::new();
+	for component in path::absolute(path)?.components() {
+		if component == Component::ParentDir {
+			absolute.pop();
+		} else {
+			absolute.push(component);
+		}
+	}
+	Ok(absolute)
 }
 
 /// The Cargo and rustc that `CARGO` and `RUSTC` name, as Cargo's own subcommands and Cargo run
@@ -451,6 +465,16 @@ mod tests {
 		]] {
 			assert!(parse(args).is_err(), "{args:?}");
 		}
+	}
+
+	#[test]
+	fn makes_a_path_that_climbs_out_of_the_current_directory_the_one_it_names() {
+		let current = env::current_dir().unwrap();
+		let parent = current.parent().unwrap();
+		assert_eq!(
+			absolute(Path::new("../app/./assets/../assets")).unwrap(),
+			parent.join("app").join("assets")
+		);
 	}
 
 	#[test]

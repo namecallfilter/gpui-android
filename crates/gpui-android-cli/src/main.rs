@@ -39,8 +39,9 @@ Options of `dev`:
     --ignore <path>         leaves the files in path out of those watched
     --once                  builds and pushes the app once, without watching its files
 
-`dev` runs the cargo that CARGO names, the rustc that RUSTC names and the adb that ADB names, or
-else the one in ANDROID_HOME, and else those on PATH.";
+`dev` builds on no change to a Kotlin, XML or Markdown file, which Gradle reads, not Cargo. It runs
+the cargo that CARGO names, the rustc that RUSTC names and the adb that ADB names, or else the one
+in ANDROID_HOME, and else those on PATH.";
 
 /// The text files of a new app, each at its path in the app, with `{{name}}`, `{{library}}`,
 /// `{{app-id}}`, `{{version}}` and `{{gpui}}` for the app's name, its library's, its application
