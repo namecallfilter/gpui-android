@@ -9,8 +9,8 @@ use gpui::android::{HostError, HostEvent, HostRequest, RequestId, TestApp};
 use gpui::prelude::*;
 use gpui::{App, Window, WindowOptions, rgb, rgba};
 use gpui_android_webview::{
-	Cookies, PageEvent, PageTheme, UrlRule, WebPage, WebPageOptions, clear_browsing_data, cookies,
-	set_cookie,
+	Cookies, LoadRequest, PageEvent, PageTheme, UrlRule, WebPage, WebPageOptions,
+	clear_browsing_data, cookies, set_cookie,
 };
 use gpui_android_wire::{Batch, Op, Prop, PropChange};
 use serde_json::{Value, json};
@@ -74,6 +74,8 @@ fn a_page_is_opened_as_its_options_say_and_closed_as_the_app_drops_its_events() 
 			headless: true,
 			tag: Some("login"),
 			extras: Some(&json!({"account": 7})),
+			init_scripts: &["window.app = true"],
+			script_origins: &["https://example.com"],
 		})
 	});
 	assert_eq!(asked(&mut app), [(
@@ -91,6 +93,8 @@ fn a_page_is_opened_as_its_options_say_and_closed_as_the_app_drops_its_events() 
 			"headless": true,
 			"tag": "login",
 			"extras": {"account": 7},
+			"init_scripts": ["window.app = true"],
+			"script_origins": ["https://example.com"],
 		})
 	)]);
 
@@ -125,6 +129,8 @@ fn the_options_that_the_app_leaves_out_are_the_defaults() {
 			"headless": false,
 			"tag": null,
 			"extras": null,
+			"init_scripts": [],
+			"script_origins": [],
 		})
 	);
 }
@@ -183,6 +189,14 @@ fn the_events_are_those_that_the_host_tells_of() {
 			},
 		),
 		(
+			json!({"event": "message", "data": "{\"ready\":1}", "origin": "https://example.com", "main_frame": false}),
+			PageEvent::Message {
+				data: r#"{"ready":1}"#.to_owned(),
+				origin: "https://example.com".to_owned(),
+				main_frame: false,
+			},
+		),
+		(
 			json!({"event": "renderer_gone", "crashed": true}),
 			PageEvent::RendererGone { crashed: true },
 		),
@@ -224,7 +238,15 @@ fn each_page_names_itself_in_its_methods() {
 		answer(&mut app, "null", |cx| page.load(cx, "https://example.com/")),
 		(
 			"load",
-			json!({"page": 2, "url": "https://example.com/"}),
+			json!({"page": 2, "kind": "url", "url": "https://example.com/", "headers": []}),
+			none.clone()
+		)
+	);
+	assert_eq!(
+		answer(&mut app, "null", |cx| page.post_message(cx, "hi")),
+		(
+			"post_message",
+			json!({"page": 2, "message": "hi"}),
 			none.clone()
 		)
 	);
@@ -243,7 +265,15 @@ fn each_page_names_itself_in_its_methods() {
 	);
 	assert_eq!(
 		answer(&mut app, "true", |cx| page.can_go_back(cx)),
-		("can_go_back", on_page, Ok(true))
+		("can_go_back", on_page.clone(), Ok(true))
+	);
+	assert_eq!(
+		answer(&mut app, "null", |cx| page.go_forward(cx)),
+		("go_forward", on_page.clone(), none.clone())
+	);
+	assert_eq!(
+		answer(&mut app, "false", |cx| page.can_go_forward(cx)),
+		("can_go_forward", on_page, Ok(false))
 	);
 	assert_eq!(
 		answer(&mut app, "null", |cx| page.set_theme(cx, PageTheme::Light)),
@@ -262,6 +292,66 @@ fn each_page_names_itself_in_its_methods() {
 			json!({"page": 2, "color": "#11223344"}),
 			none
 		)
+	);
+}
+
+#[test]
+fn a_page_loads_a_url_with_headers_or_html_as_the_document_of_a_base_url() {
+	let mut app = TestApp::new();
+	let (page, _events) = app.update(|cx| WebPage::open(cx, &WebPageOptions::default()));
+	asked(&mut app);
+
+	let mut load = |request| answer(&mut app, "null", |cx| page.load(cx, request));
+	assert_eq!(
+		load(LoadRequest::Url {
+			url: "https://example.com/",
+			headers: &[("Authorization", "Bearer 1")],
+		}),
+		(
+			"load",
+			json!({
+				"page": 1,
+				"kind": "url",
+				"url": "https://example.com/",
+				"headers": [["Authorization", "Bearer 1"]],
+			}),
+			Ok(())
+		)
+	);
+	assert_eq!(
+		load(LoadRequest::Html {
+			html: "<p>1</p>",
+			base_url: Some("https://example.com/"),
+			mime_type: None,
+		}),
+		(
+			"load",
+			json!({
+				"page": 1,
+				"kind": "html",
+				"html": "<p>1</p>",
+				"base_url": "https://example.com/",
+				"mime_type": null,
+			}),
+			Ok(())
+		)
+	);
+
+	let url = format!("https://example.com/{SECRET}");
+	assert_hidden(
+		&LoadRequest::Url {
+			url: &url,
+			headers: &[(SECRET, SECRET)],
+		},
+		"Url { url: [redacted], headers: [redacted] }",
+	);
+	assert_hidden(
+		&LoadRequest::Html {
+			html: SECRET,
+			base_url: Some(&url),
+			mime_type: Some("text/html"),
+		},
+		"Html { html: [redacted], base_url: Some([redacted]), mime_type: Some(\"text/html\") }",
 	);
 }
 
@@ -383,12 +473,15 @@ fn nothing_secret_is_in_the_debug_of_a_value() {
 			headless: true,
 			tag: Some("login"),
 			extras: Some(&json!({ "token": SECRET })),
+			init_scripts: &[SECRET],
+			script_origins: &["https://example.com"],
 		},
 		"WebPageOptions { url: [redacted], user_agent: Some([redacted]), dom_storage: true, \
 		 block_urls: [Endpoint([redacted]), Prefix([redacted]), Contains([redacted])], \
 		 observe_requests: [Endpoint([redacted]), Prefix([redacted]), Contains([redacted])], \
 		 theme: Dark, background_color: None, headless: true, tag: Some(\"login\"), \
-		 extras: Some([redacted]) }",
+		 extras: Some([redacted]), init_scripts: [redacted], \
+		 script_origins: [\"https://example.com\"] }",
 	);
 
 	for (event, shown) in [
@@ -440,6 +533,14 @@ fn nothing_secret_is_in_the_debug_of_a_value() {
 				headers: BTreeMap::from([(SECRET.to_owned(), SECRET.to_owned())]),
 			},
 			"Requested { url: [redacted], method: \"GET\", headers: [redacted] }",
+		),
+		(
+			PageEvent::Message {
+				data: SECRET.to_owned(),
+				origin: "https://example.com".to_owned(),
+				main_frame: true,
+			},
+			"Message { data: [redacted], origin: \"https://example.com\", main_frame: true }",
 		),
 	] {
 		assert_hidden(&event, shown);

@@ -37,11 +37,14 @@ class WebViewPlugin : GpuiPlugin {
 		GpuiView.registerNativeView(PREFIX, WebViews)
 		GpuiView.registerNativeView("$PREFIX.page", WebPageViews)
 		GpuiHost.registerStream("$PREFIX.events") { events(context, it) }
-		GpuiHost.registerMethod("$PREFIX.load") { WebPages.open(it).web.loadUrl(it.getString("url")) }
+		GpuiHost.registerMethod("$PREFIX.load") { WebPages.open(it).load(it) }
 		GpuiHost.registerMethod("$PREFIX.reload") { WebPages.open(it).web.reload() }
 		GpuiHost.registerMethod("$PREFIX.stop") { WebPages.open(it).web.stopLoading() }
 		GpuiHost.registerMethod("$PREFIX.go_back") { WebPages.open(it).web.goBack() }
 		GpuiHost.registerMethod("$PREFIX.can_go_back") { WebPages.open(it).web.canGoBack() }
+		GpuiHost.registerMethod("$PREFIX.go_forward") { WebPages.open(it).web.goForward() }
+		GpuiHost.registerMethod("$PREFIX.can_go_forward") { WebPages.open(it).web.canGoForward() }
+		GpuiHost.registerMethod("$PREFIX.post_message") { WebPages.open(it).postMessage(it.getString("message")) }
 		GpuiHost.registerMethod("$PREFIX.set_theme") { WebPages.open(it).setTheme(it.getString("theme")) }
 		GpuiHost.registerMethod("$PREFIX.set_background_color") {
 			WebPages.open(it).setBackgroundColor(it.getString("color"))

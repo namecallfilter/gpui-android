@@ -52,6 +52,15 @@ pub enum PageEvent {
 		method: String,
 		headers: BTreeMap<String, String>,
 	},
+	/// A script of a document of `origin`, which one of
+	/// [`script_origins`](crate::WebPageOptions::script_origins) matches, posted the app `data` with
+	/// `gpui.postMessage`. If not `main_frame`, the document is in a frame within the page. What a
+	/// script posts that is not a string, such as an `ArrayBuffer`, is not told of.
+	Message {
+		data: String,
+		origin: String,
+		main_frame: bool,
+	},
 	/// The process that renders the page is gone: it crashed, or else Android took back its memory.
 	/// This is the last event, and the page is closed. The app opens another to show it again.
 	///
@@ -108,6 +117,16 @@ impl Debug for PageEvent {
 				.field("url", &Redacted)
 				.field("method", method)
 				.field("headers", &Redacted)
+				.finish(),
+			Self::Message {
+				data: _,
+				origin,
+				main_frame,
+			} => f
+				.debug_struct("Message")
+				.field("data", &Redacted)
+				.field("origin", origin)
+				.field("main_frame", main_frame)
 				.finish(),
 			Self::RendererGone { crashed } => f
 				.debug_struct("RendererGone")
