@@ -58,7 +58,7 @@ pub trait FrameElement: InteractiveElement {
 	/// Has the frame that the host lays the element out in be the one that `handle` names.
 	#[must_use]
 	fn track_frame(mut self, handle: &FrameHandle) -> Self {
-		self.interactivity().tracked_frame = Some(*handle);
+		self.interactivity().extras_mut().tracked_frame = Some(*handle);
 		self
 	}
 
@@ -274,7 +274,7 @@ fn follow<E: InteractiveElement>(mut element: E, prop: PropId, length: FrameLeng
 /// Has `prop` of the element whose interactivity is `interactivity` take `length`, in place of
 /// any length it took before.
 pub(crate) fn follow_in(interactivity: &mut Interactivity, prop: PropId, length: FrameLength) {
-	let lengths = &mut interactivity.frame_lengths;
+	let lengths = &mut interactivity.extras_mut().frame_lengths;
 	lengths.retain(|length| length.prop != prop);
 	lengths.push(length.of(prop));
 }

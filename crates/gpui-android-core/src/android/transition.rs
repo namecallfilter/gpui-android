@@ -270,7 +270,10 @@ pub trait TransitionElement: seal::Transitioned + Sized {
 	/// change of the element's transitions is moved by the transitions it had before.
 	#[must_use]
 	fn transition(mut self, animated: Animated, timing: Timing) -> Self {
-		self.transition_state().transitions.push((animated, timing));
+		self.transition_state()
+			.extras_mut()
+			.transitions
+			.push((animated, timing));
 		self
 	}
 
@@ -285,7 +288,8 @@ pub trait TransitionElement: seal::Transitioned + Sized {
 	/// Activity, or in a list's row that the list had no node for, as one that comes into sight.
 	#[must_use]
 	fn entrance(mut self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
-		self.transition_state().entrance_style = Some(Box::new(f(StyleRefinement::default())));
+		self.transition_state().extras_mut().entrance_style =
+			Some(Box::new(f(StyleRefinement::default())));
 		self
 	}
 
@@ -304,7 +308,8 @@ pub trait TransitionElement: seal::Transitioned + Sized {
 	/// or leaves a list's sight.
 	#[must_use]
 	fn exit(mut self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
-		self.transition_state().exit_style = Some(Box::new(f(StyleRefinement::default())));
+		self.transition_state().extras_mut().exit_style =
+			Some(Box::new(f(StyleRefinement::default())));
 		self
 	}
 }

@@ -54,13 +54,19 @@ pub struct Div {
 /// drag, its pinch, the driven value that the system's back gesture moves, the handle that names
 /// its frame, and the props that take their lengths from other frames.
 #[derive(Debug, Default)]
+pub struct Interactivity {
+	pub(crate) element_id: Option<ElementId>,
+	pub(crate) base_style: Option<Box<StyleRefinement>>,
+	pub(crate) extras: Option<Box<InteractivityExtras>>,
+}
+
+/// Cold interactivity state boxed out of [`Interactivity`] so non-interactive elements stay small.
+#[derive(Debug, Default)]
 #[expect(
 	clippy::struct_excessive_bools,
 	reason = "each is set by an element method of its own, and none excludes another"
 )]
-pub struct Interactivity {
-	pub(crate) element_id: Option<ElementId>,
-	pub(crate) base_style: Box<StyleRefinement>,
+pub(crate) struct InteractivityExtras {
 	pub(crate) group: Option<SharedString>,
 	pub(crate) press: Press,
 	pub(crate) hover_style: Option<Box<StyleRefinement>>,
@@ -89,6 +95,20 @@ pub struct Interactivity {
 	pub(crate) back_value: Option<Entity<DrivenValue>>,
 	pub(crate) tracked_frame: Option<FrameHandle>,
 	pub(crate) frame_lengths: Vec<wire::FrameLength>,
+}
+
+impl Interactivity {
+	pub(crate) fn style_mut(&mut self) -> &mut StyleRefinement {
+		self.base_style.get_or_insert_default()
+	}
+
+	pub(crate) fn extras_mut(&mut self) -> &mut InteractivityExtras {
+		self.extras.get_or_insert_default()
+	}
+
+	pub(crate) fn listeners_mut(&mut self) -> &mut Listeners {
+		&mut self.extras_mut().listeners
+	}
 }
 
 /// A trait for elements that want to use the standard GPUI event handlers that don't
@@ -124,7 +144,7 @@ pub trait InteractiveElement: Sized {
 	/// [`active`](StatefulInteractiveElement::active) says, and only if it is clickable.
 	#[must_use]
 	fn group(mut self, group: impl Into<SharedString>) -> Self {
-		self.interactivity().group = Some(group.into());
+		self.interactivity().extras_mut().group = Some(group.into());
 		self
 	}
 
@@ -135,7 +155,7 @@ pub trait InteractiveElement: Sized {
 	/// focus.
 	#[must_use]
 	fn track_focus(mut self, focus_handle: &FocusHandle) -> Self {
-		self.interactivity().tracked_focus_handle = Some(focus_handle.clone());
+		self.interactivity().extras_mut().tracked_focus_handle = Some(focus_handle.clone());
 		self
 	}
 
@@ -151,7 +171,7 @@ pub trait InteractiveElement: Sized {
 	/// What the element's handle says with [`FocusHandle::tab_stop`] goes before this.
 	#[must_use]
 	fn tab_stop(mut self, tab_stop: bool) -> Self {
-		self.interactivity().tab_place.stop = Some(tab_stop);
+		self.interactivity().extras_mut().tab_place.stop = Some(tab_stop);
 		self
 	}
 
@@ -167,10 +187,10 @@ pub trait InteractiveElement: Sized {
 	/// What the element's handle says with [`FocusHandle::tab_index`] goes before this.
 	#[must_use]
 	fn tab_index(mut self, index: isize) -> Self {
-		let interactivity = self.interactivity();
-		interactivity.focusable = true;
-		interactivity.tab_place.set_index(index);
-		interactivity.tab_place.stop = Some(true);
+		let extras = self.interactivity().extras_mut();
+		extras.focusable = true;
+		extras.tab_place.set_index(index);
+		extras.tab_place.stop = Some(true);
 		self
 	}
 
@@ -182,7 +202,7 @@ pub trait InteractiveElement: Sized {
 	/// group, without having to renumber all the tab stops in the whole application.
 	#[must_use]
 	fn tab_group(mut self) -> Self {
-		self.interactivity().tab_place.group = true;
+		self.interactivity().extras_mut().tab_place.group = true;
 		self
 	}
 
@@ -198,7 +218,7 @@ pub trait InteractiveElement: Sized {
 		E: Debug,
 	{
 		match key_context.try_into() {
-			Ok(key_context) => self.interactivity().key_context = Some(key_context),
+			Ok(key_context) => self.interactivity().extras_mut().key_context = Some(key_context),
 			Err(error) => log::error!("{error:?}"),
 		}
 		self
@@ -216,7 +236,8 @@ pub trait InteractiveElement: Sized {
 	/// shown.
 	#[must_use]
 	fn focus_visible(mut self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
-		self.interactivity().focus.visible_style = Some(Box::new(f(StyleRefinement::default())));
+		self.interactivity().extras_mut().focus.visible_style =
+			Some(Box::new(f(StyleRefinement::default())));
 		self
 	}
 
@@ -233,7 +254,8 @@ pub trait InteractiveElement: Sized {
 	/// shown.
 	#[must_use]
 	fn hover(mut self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
-		self.interactivity().hover_style = Some(Box::new(f(StyleRefinement::default())));
+		self.interactivity().extras_mut().hover_style =
+			Some(Box::new(f(StyleRefinement::default())));
 		self
 	}
 
@@ -251,7 +273,10 @@ pub trait InteractiveElement: Sized {
 				listener(event, window, cx);
 			}
 		});
-		self.interactivity().listeners.mouse_down.push(listener);
+		self.interactivity()
+			.listeners_mut()
+			.mouse_down
+			.push(listener);
 		self
 	}
 
@@ -273,7 +298,7 @@ pub trait InteractiveElement: Sized {
 				listener(event, window, cx);
 			}
 		});
-		self.interactivity().listeners.mouse_up.push(listener);
+		self.interactivity().listeners_mut().mouse_up.push(listener);
 		self
 	}
 
@@ -300,7 +325,10 @@ pub trait InteractiveElement: Sized {
 				listener(event, window, cx);
 			}
 		});
-		self.interactivity().listeners.mouse_up_out.push(listener);
+		self.interactivity()
+			.listeners_mut()
+			.mouse_up_out
+			.push(listener);
 		self
 	}
 
@@ -315,7 +343,10 @@ pub trait InteractiveElement: Sized {
 		mut self, listener: impl Fn(&MouseMoveEvent, &mut Window, &mut App) + 'static,
 	) -> Self {
 		let listener = ElementListener::new(listener);
-		self.interactivity().listeners.mouse_move.push(listener);
+		self.interactivity()
+			.listeners_mut()
+			.mouse_move
+			.push(listener);
 		self
 	}
 
@@ -332,7 +363,7 @@ pub trait InteractiveElement: Sized {
 	) -> Self {
 		let listener = (TypeId::of::<A>(), ElementListener::of_action(listener));
 		self.interactivity()
-			.listeners
+			.listeners_mut()
 			.keys_mut()
 			.capture_action
 			.push(listener);
@@ -354,7 +385,7 @@ pub trait InteractiveElement: Sized {
 	) -> Self {
 		let listener = (TypeId::of::<A>(), ElementListener::of_action(listener));
 		self.interactivity()
-			.listeners
+			.listeners_mut()
 			.keys_mut()
 			.action
 			.push(listener);
@@ -380,7 +411,7 @@ pub trait InteractiveElement: Sized {
 			listener(&*action, window, cx);
 		});
 		self.interactivity()
-			.listeners
+			.listeners_mut()
 			.keys_mut()
 			.action
 			.push((of, listener));
@@ -403,7 +434,7 @@ pub trait InteractiveElement: Sized {
 	) -> Self {
 		let listener = ElementListener::new(listener);
 		self.interactivity()
-			.listeners
+			.listeners_mut()
 			.keys_mut()
 			.down
 			.push(listener);
@@ -422,7 +453,7 @@ pub trait InteractiveElement: Sized {
 	) -> Self {
 		let listener = ElementListener::new(listener);
 		self.interactivity()
-			.listeners
+			.listeners_mut()
 			.keys_mut()
 			.capture_down
 			.push(listener);
@@ -441,7 +472,11 @@ pub trait InteractiveElement: Sized {
 		mut self, listener: impl Fn(&KeyUpEvent, &mut Window, &mut App) + 'static,
 	) -> Self {
 		let listener = ElementListener::new(listener);
-		self.interactivity().listeners.keys_mut().up.push(listener);
+		self.interactivity()
+			.listeners_mut()
+			.keys_mut()
+			.up
+			.push(listener);
 		self
 	}
 
@@ -456,7 +491,7 @@ pub trait InteractiveElement: Sized {
 	) -> Self {
 		let listener = ElementListener::new(listener);
 		self.interactivity()
-			.listeners
+			.listeners_mut()
 			.keys_mut()
 			.capture_up
 			.push(listener);
@@ -475,7 +510,7 @@ pub trait InteractiveElement: Sized {
 	/// reach neither the elements under it nor those around it.
 	#[must_use]
 	fn occlude(mut self) -> Self {
-		self.interactivity().occludes = true;
+		self.interactivity().extras_mut().occludes = true;
 		self
 	}
 }
@@ -489,7 +524,7 @@ pub trait StatefulInteractiveElement: InteractiveElement {
 	/// [`track_focus`](InteractiveElement::track_focus) says.
 	#[must_use]
 	fn focusable(mut self) -> Self {
-		self.interactivity().focusable = true;
+		self.interactivity().extras_mut().focusable = true;
 		self
 	}
 
@@ -505,7 +540,8 @@ pub trait StatefulInteractiveElement: InteractiveElement {
 	/// padding, the margin and the gaps.
 	#[must_use]
 	fn active(mut self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
-		self.interactivity().press.active_style = Some(Box::new(f(StyleRefinement::default())));
+		self.interactivity().extras_mut().press.active_style =
+			Some(Box::new(f(StyleRefinement::default())));
 		self
 	}
 
@@ -527,7 +563,7 @@ pub trait StatefulInteractiveElement: InteractiveElement {
 		mut self, group_name: impl Into<SharedString>,
 		f: impl FnOnce(StyleRefinement) -> StyleRefinement,
 	) -> Self {
-		self.interactivity().press.group_active = Some(GroupFeedback {
+		self.interactivity().extras_mut().press.group_active = Some(GroupFeedback {
 			group: group_name.into(),
 			shown: Box::new(f(StyleRefinement::default())),
 		});
@@ -544,7 +580,7 @@ pub trait StatefulInteractiveElement: InteractiveElement {
 	#[must_use]
 	fn on_click(mut self, listener: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
 		self.interactivity()
-			.listeners
+			.listeners_mut()
 			.click
 			.push(ElementListener::new(listener));
 		self
@@ -561,7 +597,7 @@ pub trait StatefulInteractiveElement: InteractiveElement {
 	#[must_use]
 	fn on_hover(mut self, listener: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
 		self.interactivity()
-			.listeners
+			.listeners_mut()
 			.hover
 			.push(ElementListener::new(listener));
 		self
@@ -573,8 +609,9 @@ pub trait StatefulInteractiveElement: InteractiveElement {
 	/// [`overflow_y_scroll`](Self::overflow_y_scroll).
 	#[must_use]
 	fn overflow_scroll(mut self) -> Self {
-		self.interactivity().base_style.overflow.x = Some(Overflow::Scroll);
-		self.interactivity().base_style.overflow.y = Some(Overflow::Scroll);
+		let style = self.interactivity().style_mut();
+		style.overflow.x = Some(Overflow::Scroll);
+		style.overflow.y = Some(Overflow::Scroll);
 		self
 	}
 
@@ -584,7 +621,7 @@ pub trait StatefulInteractiveElement: InteractiveElement {
 	/// wider, and are scrolled by what they and its padding are wider than it.
 	#[must_use]
 	fn overflow_x_scroll(mut self) -> Self {
-		self.interactivity().base_style.overflow.x = Some(Overflow::Scroll);
+		self.interactivity().style_mut().overflow.x = Some(Overflow::Scroll);
 		self
 	}
 
@@ -596,7 +633,7 @@ pub trait StatefulInteractiveElement: InteractiveElement {
 	/// that turns scrolling on or off gets a new view, and its children new views with it.
 	#[must_use]
 	fn overflow_y_scroll(mut self) -> Self {
-		self.interactivity().base_style.overflow.y = Some(Overflow::Scroll);
+		self.interactivity().style_mut().overflow.y = Some(Overflow::Scroll);
 		self
 	}
 
@@ -605,14 +642,14 @@ pub trait StatefulInteractiveElement: InteractiveElement {
 	/// The window is rendered again when the host scrolls an element that a handle tracks.
 	#[must_use]
 	fn track_scroll(mut self, scroll_handle: &ScrollHandle) -> Self {
-		self.interactivity().tracked_scroll_handle = Some(scroll_handle.clone());
+		self.interactivity().extras_mut().tracked_scroll_handle = Some(scroll_handle.clone());
 		self
 	}
 }
 
 impl Styled for Div {
 	fn style(&mut self) -> &mut StyleRefinement {
-		&mut self.interactivity.base_style
+		self.interactivity.style_mut()
 	}
 }
 
@@ -817,8 +854,11 @@ impl ScrollHandle {
 
 	/// Whether the handle has a value to move that `named`, the link of a node that tracks the
 	/// handle, does not name.
-	pub(crate) fn has_unnamed_values(&self, named: &NamedValues) -> bool {
-		self.0.borrow().link != *named
+	pub(crate) fn has_unnamed_values(&self, named: Option<&NamedValues>) -> bool {
+		let state = self.0.borrow();
+		named.map_or(!state.link.values().is_empty(), |named| {
+			state.link != *named
+		})
 	}
 }
 

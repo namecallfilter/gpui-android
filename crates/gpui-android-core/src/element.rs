@@ -111,10 +111,6 @@ pub trait ParentElement {
 pub struct AnyElement(pub(crate) ElementKind);
 
 #[derive(Debug)]
-#[expect(
-	clippy::large_enum_variant,
-	reason = "nearly every element is a node, so a box would allocate for each and save no space"
-)]
 pub(crate) enum ElementKind {
 	Node(NodeElement),
 	/// Stands for the element its function returns, which takes the component's place in the
@@ -137,39 +133,54 @@ pub(crate) enum NodeElement {
 		inline_at: Option<u32>,
 	},
 	Text(StyledText),
-	InteractiveText(InteractiveText),
+	InteractiveText(Box<InteractiveText>),
 	/// A text whose node shows the live text's text as it changes.
 	LiveText(LiveText),
 	/// A list of rows. `render` renders those of them that the host asks for.
-	List {
-		interactivity: Interactivity,
-		rows: RowCount,
-		render: RenderRows,
-		layout: ListLayout,
-	},
-	Img {
-		interactivity: Interactivity,
-		source: ImageSource,
-		style: ImageStyle,
-	},
-	Svg {
-		interactivity: Interactivity,
-		source: Option<SvgSource>,
-	},
+	List(Box<ListNodeElement>),
+	Img(Box<ImgNodeElement>),
+	Svg(Box<SvgNodeElement>),
 	TextInput(Box<TextInput>),
 	/// A view that the factory the app registered as `view.name` makes on the host, which the host
 	/// gives the JSON object `view.arguments`.
-	NativeView {
-		interactivity: Interactivity,
-		view: NativeViewProps,
-	},
+	NativeView(Box<NativeViewNodeElement>),
 	/// An overlay, whose children the host shows in a layer above the window's content.
-	Overlay(Overlay),
+	Overlay(Box<Overlay>),
 	/// A canvas, which `paint` draws once its size is known.
-	Canvas {
-		interactivity: Interactivity,
-		paint: PaintCanvas,
-	},
+	Canvas(Box<CanvasNodeElement>),
+}
+
+#[derive(Debug)]
+pub(crate) struct CanvasNodeElement {
+	pub(crate) interactivity: Interactivity,
+	pub(crate) paint: PaintCanvas,
+}
+
+#[derive(Debug)]
+pub(crate) struct ListNodeElement {
+	pub(crate) interactivity: Interactivity,
+	pub(crate) rows: RowCount,
+	pub(crate) render: RenderRows,
+	pub(crate) layout: ListLayout,
+}
+
+#[derive(Debug)]
+pub(crate) struct ImgNodeElement {
+	pub(crate) interactivity: Interactivity,
+	pub(crate) source: ImageSource,
+	pub(crate) style: ImageStyle,
+}
+
+#[derive(Debug)]
+pub(crate) struct SvgNodeElement {
+	pub(crate) interactivity: Interactivity,
+	pub(crate) source: Option<SvgSource>,
+}
+
+#[derive(Debug)]
+pub(crate) struct NativeViewNodeElement {
+	pub(crate) interactivity: Interactivity,
+	pub(crate) view: NativeViewProps,
 }
 
 /// How many rows a list has.
@@ -250,34 +261,35 @@ impl NodeElement {
 	pub(crate) fn kind(&self) -> NodeKind {
 		match self {
 			Self::Div { interactivity, .. } => {
-				let overflow = &interactivity.base_style.overflow;
-				if overflow.y == Some(Overflow::Scroll) {
-					NodeKind::ScrollY
-				} else if overflow.x == Some(Overflow::Scroll) {
-					NodeKind::ScrollX
-				} else {
-					NodeKind::Container
+				if let Some(style) = interactivity.base_style.as_deref() {
+					if style.overflow.y == Some(Overflow::Scroll) {
+						return NodeKind::ScrollY;
+					}
+					if style.overflow.x == Some(Overflow::Scroll) {
+						return NodeKind::ScrollX;
+					}
 				}
+				NodeKind::Container
 			}
 			Self::Text(_) | Self::InteractiveText(_) | Self::LiveText(_) => NodeKind::Text,
-			Self::List { .. } => NodeKind::List,
-			Self::Img { .. } => NodeKind::Image,
-			Self::Svg { .. } => NodeKind::Svg,
+			Self::List(_) => NodeKind::List,
+			Self::Img(_) => NodeKind::Image,
+			Self::Svg(_) => NodeKind::Svg,
 			Self::TextInput(_) => NodeKind::TextInput,
-			Self::NativeView { .. } => NodeKind::NativeView,
+			Self::NativeView(_) => NodeKind::NativeView,
 			Self::Overlay(_) => NodeKind::Overlay,
-			Self::Canvas { .. } => NodeKind::Canvas,
+			Self::Canvas(_) => NodeKind::Canvas,
 		}
 	}
 
 	pub(crate) fn id(&self) -> Option<&ElementId> {
 		match self {
-			Self::Div { interactivity, .. }
-			| Self::List { interactivity, .. }
-			| Self::Img { interactivity, .. }
-			| Self::Svg { interactivity, .. }
-			| Self::NativeView { interactivity, .. }
-			| Self::Canvas { interactivity, .. } => interactivity.element_id.as_ref(),
+			Self::Div { interactivity, .. } => interactivity.element_id.as_ref(),
+			Self::Canvas(canvas) => canvas.interactivity.element_id.as_ref(),
+			Self::List(list) => list.interactivity.element_id.as_ref(),
+			Self::Img(img) => img.interactivity.element_id.as_ref(),
+			Self::Svg(svg) => svg.interactivity.element_id.as_ref(),
+			Self::NativeView(native) => native.interactivity.element_id.as_ref(),
 			Self::TextInput(input) => input.interactivity.element_id.as_ref(),
 			Self::Overlay(overlay) => overlay.interactivity.element_id.as_ref(),
 			Self::InteractiveText(text) => Some(text.id()),
@@ -288,7 +300,7 @@ impl NodeElement {
 	/// The key of a native view, which is empty for none and for an element of another kind.
 	pub(crate) fn native_view_key(&self) -> &str {
 		match self {
-			Self::NativeView { view, .. } => &view.key,
+			Self::NativeView(native) => &native.view.key,
 			_ => "",
 		}
 	}
@@ -411,5 +423,32 @@ impl Element for Empty {
 impl Render for Empty {
 	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
 		Empty
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use std::mem::size_of;
+
+	use super::*;
+	use crate::Div;
+
+	#[test]
+	fn any_element_and_div_stay_compact() {
+		assert!(
+			size_of::<Interactivity>() <= 64,
+			"Interactivity grew to {} bytes; keep cold fields boxed",
+			size_of::<Interactivity>()
+		);
+		assert!(
+			size_of::<Div>() <= 80,
+			"Div grew to {} bytes",
+			size_of::<Div>()
+		);
+		assert!(
+			size_of::<AnyElement>() <= 96,
+			"AnyElement grew to {} bytes; box cold NodeElement variants",
+			size_of::<AnyElement>()
+		);
 	}
 }

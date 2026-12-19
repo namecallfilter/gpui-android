@@ -990,7 +990,7 @@ pub trait DrivenElement: InteractiveElement {
 	/// active style, its entrance or its exit, a transition, or a length from a frame.
 	#[must_use]
 	fn bind(mut self, value: &Entity<DrivenValue>, bound: Bound) -> Self {
-		let bindings = &mut self.interactivity().bindings;
+		let bindings = &mut self.interactivity().extras_mut().bindings;
 		bindings.retain(|binding| binding.bound.prop != bound.prop);
 		bindings.push(ElementBinding {
 			value: value.clone(),
@@ -1011,7 +1011,7 @@ pub trait DrivenElement: InteractiveElement {
 	/// Panics when the element renders if `value` is not [`pressed`](DrivenValue::pressed).
 	#[must_use]
 	fn presses(mut self, value: &Entity<DrivenValue>) -> Self {
-		let presses = &mut self.interactivity().press.presses;
+		let presses = &mut self.interactivity().extras_mut().press.presses;
 		if !presses.contains(value) {
 			presses.push(value.clone());
 		}
@@ -1033,7 +1033,7 @@ pub trait DrivenElement: InteractiveElement {
 	/// element is itself a list or scrolls.
 	#[must_use]
 	fn drag(mut self, drag: Drag) -> Self {
-		self.interactivity().drag = Some(drag);
+		self.interactivity().extras_mut().drag = Some(drag);
 		self
 	}
 
@@ -1048,7 +1048,7 @@ pub trait DrivenElement: InteractiveElement {
 	/// is not [free](DrivenValue::free).
 	#[must_use]
 	fn pinch(mut self, pinch: Pinch) -> Self {
-		self.interactivity().pinch = Some(Box::new(pinch));
+		self.interactivity().extras_mut().pinch = Some(Box::new(pinch));
 		self
 	}
 }

@@ -24,7 +24,7 @@ impl InheritedText {
 	/// text style refined in, and where it gives the color, a transition or a binding of it, its
 	/// own transition and binding of the color.
 	pub(super) fn refined(
-		&self, style: &StyleRefinement, transitions: &[(Animated, Timing)],
+		&self, style: Option<&StyleRefinement>, transitions: &[(Animated, Timing)],
 		bindings: &[NodeBinding],
 	) -> Option<Self> {
 		let color_transition = transitions
@@ -35,17 +35,20 @@ impl InheritedText {
 		let color_binding = bindings
 			.iter()
 			.find(|binding| binding.prop() == PropId::TextColor);
-		let gives_color =
-			style.text.color.is_some() || color_transition.is_some() || color_binding.is_some();
-		if !style.text.is_some() && !gives_color {
+		let has_text_color = style.is_some_and(|s| s.text.color.is_some());
+		let has_text_style = style.is_some_and(|s| s.text.is_some());
+		let gives_color = has_text_color || color_transition.is_some() || color_binding.is_some();
+		if !has_text_style && !gives_color {
 			return None;
 		}
 		let mut text = self.clone();
-		text.style.refine(&style.text);
+		if let Some(style) = style {
+			text.style.refine(&style.text);
+		}
 		if gives_color {
 			text.color_transition = color_transition;
 			text.color_binding = color_binding.cloned();
-			text.colored |= style.text.color.is_some() || color_binding.is_some();
+			text.colored |= has_text_color || color_binding.is_some();
 		}
 		Some(text)
 	}

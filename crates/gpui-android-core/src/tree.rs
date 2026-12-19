@@ -15,7 +15,7 @@ use std::{iter, mem, vec};
 use canvas::Canvas;
 use gpui_android_wire::{
 	AnimatedValues, Axis, BatchWriter, DisplayListBuf, ImageLoad, ListAlignment, NodeId, NodeKind,
-	Rows,
+	PointerEvents, Rows,
 };
 use gpui_util::collections::FxHashSet;
 use inherited_text::InheritedText;
@@ -27,12 +27,15 @@ use refineable::Refineable;
 use values::HostValues;
 
 use crate::android::{
-	Accessibility, Base, DrivenValue, FrameHandle, InputNode, ListLayout, LiveText, NamedValues,
-	NodeBinding, Notification, Overlay as OverlayElement, RenderCause, TextBinding, TextInputState,
-	Timing, ViewRender,
+	Base, DrivenValue, FrameHandle, InputNode, ListLayout, LiveText, NamedValues, NodeBinding,
+	Notification, Overlay as OverlayElement, RenderCause, TextBinding, TextInputState, Timing,
+	ViewRender,
 };
-use crate::element::{ElementKind, NodeElement, PaintCanvas, RenderRows, RowCount, index};
-use crate::elements::{PressedRanges, SvgSource, TextPresses};
+use crate::element::{
+	CanvasNodeElement, ElementKind, ImgNodeElement, ListNodeElement, NativeViewNodeElement,
+	NodeElement, PaintCanvas, RenderRows, RowCount, SvgNodeElement, index,
+};
+use crate::elements::{InteractivityExtras, PressedRanges, SvgSource, TextPresses};
 use crate::event_targets::{AddedFocus, EventTarget, EventTargets};
 use crate::listeners::Listeners;
 use crate::node_props::{NodeProps, SvgContent};
@@ -41,7 +44,7 @@ use crate::window::ElementStates;
 use crate::{
 	AnyElement, AnyView, App, ElementId, Entity, EntityId, FocusHandle, ImageSource, ImageStyle,
 	Interactivity, ListScrollEvent, ListState, Pixels, Point, ScrollHandle, SharedString, Size,
-	Style, StyledText, Window,
+	Style, StyleRefinement, StyledText, Window,
 };
 
 /// Pending row-release deletes accumulate until the next batch, or flush once this many nodes
@@ -386,10 +389,6 @@ impl Nearest<'_> {
 }
 
 /// An element that no component stands for.
-#[expect(
-	clippy::large_enum_variant,
-	reason = "a `Lowered` is on the stack for one call, and nearly every one is a node"
-)]
 enum Lowered {
 	Node(NodeElement),
 	View(AnyView),
@@ -468,10 +467,6 @@ enum PlacedView {
 }
 
 /// What a place in the tree is to show.
-#[expect(
-	clippy::large_enum_variant,
-	reason = "a `Content` is on the stack for one call, and a box would allocate for each element"
-)]
 enum Content<'update> {
 	/// An element, and the text style it inherits.
 	Element(Lowered, &'update InheritedText),
@@ -1620,7 +1615,7 @@ impl Commit<'_> {
 	fn keep_descendants(&mut self, id: NodeId, around: Around<'_>) {
 		let (group, long_pressed) = {
 			let node = self.nodes.get(id);
-			(node.group.clone(), node.props.long_pressed_with().cloned())
+			(node.group.clone(), node.props.long_pressed_with())
 		};
 		let around = around.inside(
 			&self.nodes.get(id).props,
@@ -1689,12 +1684,13 @@ impl Commit<'_> {
 				self.reconcile_text(existing, Some(element_id), styled, presses, text, around)
 			}
 			NodeElement::LiveText(live) => self.reconcile_live_text(existing, live, text, around),
-			NodeElement::List {
-				interactivity,
-				rows,
-				render,
-				layout,
-			} => {
+			NodeElement::List(list) => {
+				let ListNodeElement {
+					interactivity,
+					rows,
+					render,
+					layout,
+				} = *list;
 				let made =
 					self.reconcile_list(existing, interactivity, &rows, layout, text, around);
 				Made {
@@ -1702,15 +1698,19 @@ impl Commit<'_> {
 					..made
 				}
 			}
-			NodeElement::Img {
-				interactivity,
-				source,
-				style,
-			} => self.reconcile_image(existing, interactivity, &source, &style, text, around),
-			NodeElement::Svg {
-				interactivity,
-				source,
-			} => {
+			NodeElement::Img(img) => {
+				let ImgNodeElement {
+					interactivity,
+					source,
+					style,
+				} = *img;
+				self.reconcile_image(existing, interactivity, &source, &style, text, around)
+			}
+			NodeElement::Svg(svg) => {
+				let SvgNodeElement {
+					interactivity,
+					source,
+				} = *svg;
 				let content = source.and_then(|source| match source {
 					SvgSource::Asset(path) => self.cx.svg_document(path).map(SvgContent::Document),
 					SvgSource::Document(document) => Some(SvgContent::Document(document)),
@@ -1727,6 +1727,7 @@ impl Commit<'_> {
 				let mut interactivity = mem::take(&mut input.interactivity);
 				let state = input.state.read(self.cx);
 				interactivity
+					.extras_mut()
 					.tracked_focus_handle
 					.get_or_insert_with(|| state.focus_handle().clone());
 				let highlighted = StyledText::new(state.text().clone())
@@ -1740,20 +1741,24 @@ impl Commit<'_> {
 					..made
 				}
 			}
-			NodeElement::NativeView {
-				interactivity,
-				view,
-			} => {
+			NodeElement::NativeView(native) => {
+				let NativeViewNodeElement {
+					interactivity,
+					view,
+				} = *native;
 				let shown = |props: NodeProps, _: &InheritedText| props.with_native_view(view);
 				self.interactive(existing, kind, interactivity, shown, text, around)
 			}
 			NodeElement::Overlay(element) => {
-				self.reconcile_overlay(existing, element, text, around)
+				self.reconcile_overlay(existing, *element, text, around)
 			}
-			NodeElement::Canvas {
-				interactivity,
-				paint,
-			} => self.reconcile_canvas(existing, interactivity, paint, text, around),
+			NodeElement::Canvas(canvas) => {
+				let CanvasNodeElement {
+					interactivity,
+					paint,
+				} = *canvas;
+				self.reconcile_canvas(existing, interactivity, paint, text, around)
+			}
 		}
 	}
 
@@ -1763,7 +1768,7 @@ impl Commit<'_> {
 		&mut self, existing: Option<NodeId>, element_id: Option<ElementId>, styled: StyledText,
 		presses: TextPresses, text: Cow<'update, InheritedText>, mut around: Around<'update>,
 	) -> Made<'update> {
-		let props = self.text_props(styled, &presses, &text);
+		let props = Self::text_props(styled, &presses, &text);
 		let id = self.node(existing, NodeKind::Text, element_id, props);
 		let TextPresses {
 			clicks,
@@ -1800,8 +1805,7 @@ impl Commit<'_> {
 		around: Around<'update>,
 	) -> Made<'update> {
 		let (binding, shown) = TextBinding::new(live, self.cx);
-		let props = self
-			.text_props(StyledText::new(shown.text), &TextPresses::default(), &text)
+		let props = Self::text_props(StyledText::new(shown.text), &TextPresses::default(), &text)
 			.with_accessibility_label(shown.accessibility_label);
 		let id = self.node(existing, NodeKind::Text, None, props);
 		Made {
@@ -1815,16 +1819,18 @@ impl Commit<'_> {
 
 	/// The props of a text node that shows `styled`, whose ranges `presses` presses, in what
 	/// `text` has it inherit.
-	fn text_props(
-		&self, styled: StyledText, presses: &TextPresses, text: &InheritedText,
-	) -> NodeProps {
+	fn text_props(styled: StyledText, presses: &TextPresses, text: &InheritedText) -> NodeProps {
 		let mut transitions = Vec::new();
 		let mut bindings = Vec::new();
 		text.move_node(NodeKind::Text, &mut transitions, &mut bindings);
-		self.default_props
-			.with_text(styled, presses, &text.style)
-			.with_transitions(&transitions)
-			.with_bindings(bindings)
+		let mut props = NodeProps::for_text(styled, presses, &text.style);
+		if !transitions.is_empty() {
+			props = props.with_transitions(&transitions);
+		}
+		if !bindings.is_empty() {
+			props = props.with_bindings(bindings);
+		}
+		props
 	}
 
 	/// Does what [`reconcile`](Self::reconcile) does for an image, which holds what is shown in its
@@ -1839,7 +1845,7 @@ impl Commit<'_> {
 		} else {
 			existing
 				.map(|id| self.nodes.get(id))
-				.filter(|node| node.props.image_source() == source.uri())
+				.filter(|node| node.props.image_source() == source.uri().as_str())
 				.and_then(|node| node.image_load)
 		};
 		let shown = |props: NodeProps, _: &InheritedText| props.with_image(source, style);
@@ -1872,7 +1878,10 @@ impl Commit<'_> {
 			layout.lanes == 1 || alignment == ListAlignment::Top,
 			"a list aligned to its bottom has one lane"
 		);
-		let listeners = interactivity.listeners.list.as_deref();
+		let listeners = interactivity
+			.extras
+			.as_deref()
+			.and_then(|extras| extras.listeners.list.as_deref());
 		let refreshable = listeners.is_some_and(|listeners| listeners.refresh.is_some());
 		assert!(
 			layout.axis == Axis::Vertical || !(refreshable || layout.refreshing),
@@ -1912,7 +1921,10 @@ impl Commit<'_> {
 		&mut self, existing: Option<NodeId>, mut interactivity: Interactivity, paint: PaintCanvas,
 		text: Cow<'update, InheritedText>, around: Around<'update>,
 	) -> Made<'update> {
-		let styled = canvas::styled_size(&interactivity.base_style);
+		let styled = interactivity
+			.base_style
+			.as_deref()
+			.and_then(canvas::styled_size);
 		let shown = existing.map(|id| self.nodes.get(id).canvas());
 		let size = shown.map_or(styled, |canvas| canvas.size(styled));
 		let list = match (size, paint) {
@@ -1920,7 +1932,7 @@ impl Commit<'_> {
 			(None, PaintCanvas::Once(_)) => DisplayListBuf::default(),
 			(size, PaintCanvas::Driven(paint)) => {
 				let binding = paint.bind(size, self.window, self.cx);
-				interactivity.bindings.push(binding);
+				interactivity.extras_mut().bindings.push(binding);
 				DisplayListBuf::default()
 			}
 		};
@@ -1953,7 +1965,7 @@ impl Commit<'_> {
 		let kept_handle = kept.and_then(Overlay::modal_handle).cloned();
 		let order = kept_order.unwrap_or_else(|| overlay::next_order(self.overlays));
 		let handle = modal.then(|| {
-			let tracked = &mut interactivity.tracked_focus_handle;
+			let tracked = &mut interactivity.extras_mut().tracked_focus_handle;
 			tracked
 				.get_or_insert_with(|| kept_handle.unwrap_or_else(FocusHandle::new))
 				.clone()
@@ -1990,6 +2002,20 @@ impl Commit<'_> {
 		let Interactivity {
 			element_id,
 			base_style,
+			extras,
+		} = interactivity;
+		let Some(extras) = extras else {
+			return self.interactive_plain(
+				existing,
+				kind,
+				element_id,
+				base_style.as_deref(),
+				of_kind,
+				text,
+				around,
+			);
+		};
+		let InteractivityExtras {
 			group,
 			press,
 			hover_style,
@@ -2002,7 +2028,7 @@ impl Commit<'_> {
 			key_context,
 			accessibility,
 			safe_area_padding,
-			transitions,
+			mut transitions,
 			entrance_style,
 			exit_style,
 			avoids_keyboard,
@@ -2017,40 +2043,74 @@ impl Commit<'_> {
 			focus,
 			tracked_frame,
 			frame_lengths,
-		} = interactivity;
-		let states = [
-			press.pressed_style(),
-			hover_style.as_deref(),
-			focus.focused_style(),
-		];
-		let bindings = bindings.into_iter().map(|binding| {
-			binding.lower(
-				&base_style,
-				states.into_iter().flatten(),
-				entrance_style.as_deref(),
-				exit_style.as_deref(),
-				&transitions,
-				&frame_lengths,
-				self.cx,
-			)
-		});
-		let mut bindings: Vec<NodeBinding> = bindings.collect();
-		let mut transitions = transitions;
-		let refined = text.refined(&base_style, &transitions, &bindings);
+		} = *extras;
+		let mut bindings: Vec<NodeBinding> = if bindings.is_empty() {
+			Vec::new()
+		} else {
+			let empty_style = base_style.is_none().then(StyleRefinement::default);
+			let base_ref = base_style
+				.as_deref()
+				.or(empty_style.as_ref())
+				.expect("either base_style or empty_style is present");
+			let states = [
+				press.pressed_style(),
+				hover_style.as_deref(),
+				focus.focused_style(),
+			];
+			bindings
+				.into_iter()
+				.map(|binding| {
+					binding.lower(
+						base_ref,
+						states.into_iter().flatten(),
+						entrance_style.as_deref(),
+						exit_style.as_deref(),
+						&transitions,
+						&frame_lengths,
+						self.cx,
+					)
+				})
+				.collect()
+		};
+		let refined = text.refined(base_style.as_deref(), &transitions, &bindings);
 		let text = refined.map_or(text, Cow::Owned);
 		text.move_node(kind, &mut transitions, &mut bindings);
-		let style = Style::default().refined(*base_style);
-		let entrance_style = entrance_style
-			.filter(|_| existing.is_none() && self.entering)
-			.map(|entrance| style.clone().refined(*entrance));
-		let exit_style = exit_style.map(|exit| style.clone().refined(*exit));
+		let entrance_style = entrance_style.filter(|_| existing.is_none() && self.entering);
+		let needs_style = press.pressed_style().is_some()
+			|| hover_style.is_some()
+			|| focus.focused_style().is_some()
+			|| entrance_style.is_some()
+			|| exit_style.is_some();
+		let pointer_events = listeners.pointer_events();
+		let (style, props) = if needs_style {
+			let style = match base_style {
+				Some(base) => Style::default().refined(*base),
+				None => Style::default(),
+			};
+			let props = NodeProps::for_container(&style, pointer_events);
+			(Some(style), props)
+		} else {
+			let props = NodeProps::for_container_refinement(base_style.as_deref(), pointer_events);
+			(None, props)
+		};
+		let entrance_style = entrance_style.map(|entrance| {
+			style
+				.as_ref()
+				.expect("entrance style materializes base style")
+				.clone()
+				.refined(*entrance)
+		});
+		let exit_style = exit_style.map(|exit| {
+			style
+				.as_ref()
+				.expect("exit style materializes base style")
+				.clone()
+				.refined(*exit)
+		});
 		let mut around = around.at(kind);
 		let (feedback, dropped) =
 			press.settle(listeners.make_click_target(), around.pressed_with.group());
-		let props = self
-			.default_props
-			.with_container(&style, listeners.pointer_events())
-			.with_press(feedback, &style, self.cx);
+		let props = props.with_press(feedback, style.as_ref(), self.cx);
 		let props = match &tracked_scroll_handle {
 			Some(handle) if kind.scrolls() => props.with_scroll_link(handle.scroll_link()),
 			_ => props,
@@ -2071,10 +2131,7 @@ impl Commit<'_> {
 		let props = of_kind(props, &text)
 			.with_focusable(focus_handle.is_some())
 			.with_tab_place(tab_place)
-			.with_accessibility(
-				accessibility.map_or_else(Accessibility::default, |given| *given),
-				adjustable,
-			)
+			.with_accessibility(accessibility, adjustable)
 			.with_dismissable(!listeners.dismiss_action.is_empty())
 			.with_taps(
 				&listeners,
@@ -2100,8 +2157,8 @@ impl Commit<'_> {
 		let focused_group = around.focused_with.group();
 		let kept = existing.map(|id| &self.nodes.get(id).props);
 		let (props, dropped_focus) = props
-			.with_hover(hover_style, &style, !listeners.hover.is_empty())
-			.with_focus(focus, kind, focused_group, &style, kept);
+			.with_hover(hover_style, style.as_ref(), !listeners.hover.is_empty())
+			.with_focus(focus, kind, focused_group, style.as_ref(), kept);
 		let entrance = entrance_style.map(|entrance| props.drawn_values(&entrance));
 		let id = self.node(existing, kind, element_id, props);
 		if let Some(entrance) = entrance
@@ -2131,6 +2188,66 @@ impl Commit<'_> {
 		}
 	}
 
+	/// Fast path for [`interactive`](Self::interactive) when the element has no cold interactivity
+	/// extras (no listeners, animations, press/hover/focus styles, accessibility, or gestures).
+	#[expect(
+		clippy::too_many_arguments,
+		reason = "takes the reconciliation context plus unpacked element_id and base_style when \
+		          InteractivityExtras is absent"
+	)]
+	fn interactive_plain<'update>(
+		&mut self, existing: Option<NodeId>, kind: NodeKind, element_id: Option<ElementId>,
+		base_style: Option<&StyleRefinement>,
+		of_kind: impl FnOnce(NodeProps, &InheritedText) -> NodeProps,
+		text: Cow<'update, InheritedText>, around: Around<'update>,
+	) -> Made<'update> {
+		let refined = base_style.and_then(|style| text.refined(Some(style), &[], &[]));
+		let text = refined.map_or(text, Cow::Owned);
+		let mut around = around.at(kind);
+		let props = NodeProps::for_container_refinement(base_style, PointerEvents::None);
+		let mut props = of_kind(props, &text);
+		if matches!(kind, NodeKind::Text | NodeKind::TextInput | NodeKind::Svg) {
+			let mut transitions = Vec::new();
+			let mut bindings = Vec::new();
+			text.move_node(kind, &mut transitions, &mut bindings);
+			if !transitions.is_empty() {
+				props = props.with_transitions(&transitions);
+			}
+			if !bindings.is_empty() {
+				props = props.with_bindings(bindings);
+			}
+		}
+		let kept = existing.map(|id| &self.nodes.get(id).props);
+		let props = props.with_default_focus(kind, kept);
+		let id = self.node(existing, kind, element_id, props);
+		if let Some(scroll) = &mut self.nodes.get_mut(id).scroll {
+			scroll.track(None);
+		}
+		if kind == NodeKind::Overlay {
+			let target = EventTarget {
+				listeners: Listeners::default(),
+				clickable: false,
+				focus: None,
+				key_context: None,
+				holds_events: true,
+			};
+			self.target(id, target, &mut around);
+		}
+		let node = self.nodes.get_mut(id);
+		node.focus_handle = None;
+		node.group = None;
+		if around.focused_with != Nearest::Nothing {
+			node.warned_focus_group = None;
+		}
+		Made {
+			id,
+			held: Held::Nothing,
+			group: None,
+			text,
+			around,
+		}
+	}
+
 	/// Places what `made` holds in its node, in the element's scope. Returns the node.
 	fn place_held(&mut self, made: Made<'_>) -> NodeId {
 		let Made {
@@ -2142,7 +2259,7 @@ impl Commit<'_> {
 		} = made;
 		self.nodes.get_mut(id).subtree_cache = None;
 		let node = self.nodes.get(id);
-		let long_pressed = node.props.long_pressed_with().cloned();
+		let long_pressed = node.props.long_pressed_with();
 		let inherited = Inherited {
 			text: &text,
 			around: around.inside(&node.props, group.as_ref(), long_pressed.as_ref()),

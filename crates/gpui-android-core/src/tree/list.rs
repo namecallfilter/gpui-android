@@ -245,7 +245,7 @@ impl List {
 
 	/// Whether the state that the list shows was spliced since the list was, or has a value to
 	/// move that `named`, the list's link, does not name.
-	pub(super) fn has_changes(&self, named: &NamedValues) -> bool {
+	pub(super) fn has_changes(&self, named: Option<&NamedValues>) -> bool {
 		let changed =
 			|shown: &Shown| shown.has_row_changes() || shown.state().has_unnamed_values(named);
 		self.shown.as_ref().is_some_and(changed)

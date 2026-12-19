@@ -50,7 +50,7 @@ pub trait GestureElement: InteractiveElement {
 		mut self, listener: impl Fn(&LongPressEvent, &mut Window, &mut App) + 'static,
 	) -> Self {
 		self.interactivity()
-			.listeners
+			.listeners_mut()
 			.long_press
 			.push(ElementListener::new(listener));
 		self
@@ -104,7 +104,7 @@ pub trait GestureElement: InteractiveElement {
 		mut self, listener: impl Fn(&DoubleTapEvent, &mut Window, &mut App) + 'static,
 	) -> Self {
 		self.interactivity()
-			.listeners
+			.listeners_mut()
 			.double_tap
 			.push(ElementListener::new(listener));
 		self

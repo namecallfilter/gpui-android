@@ -269,8 +269,11 @@ pub trait AccessibleElement: InteractiveElement {
 	/// by what it returns.
 	#[must_use]
 	fn accessibility(mut self, f: impl FnOnce(Accessibility) -> Accessibility) -> Self {
-		let accessibility: &mut Accessibility =
-			self.interactivity().accessibility.get_or_insert_default();
+		let accessibility: &mut Accessibility = self
+			.interactivity()
+			.extras_mut()
+			.accessibility
+			.get_or_insert_default();
 		*accessibility = f(mem::take(accessibility));
 		self
 	}
@@ -302,7 +305,7 @@ pub trait AccessibleElement: InteractiveElement {
 		mut self, listener: impl Fn(&RangeAction, &mut Window, &mut App) + 'static,
 	) -> Self {
 		self.interactivity()
-			.listeners
+			.listeners_mut()
 			.range_action
 			.push(ElementListener::new(listener));
 		self
@@ -324,7 +327,7 @@ pub trait AccessibleElement: InteractiveElement {
 		mut self, listener: impl Fn(&DismissAction, &mut Window, &mut App) + 'static,
 	) -> Self {
 		self.interactivity()
-			.listeners
+			.listeners_mut()
 			.dismiss_action
 			.push(ElementListener::new(listener));
 		self

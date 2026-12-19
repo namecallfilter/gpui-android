@@ -13,7 +13,9 @@ use crate::android::{
 	follow_in,
 };
 use crate::element::seal::Sealed;
-use crate::element::{ElementKind, NodeElement, RenderRows, RowCount, index, row_count};
+use crate::element::{
+	ElementKind, ListNodeElement, NodeElement, RenderRows, RowCount, index, row_count,
+};
 use crate::elements::ScrollRequest;
 use crate::listeners::ElementListener;
 use crate::{
@@ -203,7 +205,7 @@ impl UniformList {
 
 impl Styled for UniformList {
 	fn style(&mut self) -> &mut StyleRefinement {
-		&mut self.interactivity.base_style
+		self.interactivity.style_mut()
 	}
 }
 
@@ -239,7 +241,8 @@ impl ListElement for UniformList {
 	fn on_refresh(
 		mut self, listener: impl Fn(&RefreshEvent, &mut Window, &mut App) + 'static,
 	) -> Self {
-		self.interactivity.listeners.list_mut().refresh = Some(ElementListener::new(listener));
+		self.interactivity.listeners_mut().list_mut().refresh =
+			Some(ElementListener::new(listener));
 		self
 	}
 
@@ -300,7 +303,8 @@ impl ListElement for UniformList {
 	fn on_reorder(
 		mut self, listener: impl Fn(&ReorderEvent, &mut Window, &mut App) + 'static,
 	) -> Self {
-		self.interactivity.listeners.list_mut().reorder = Some(ElementListener::new(listener));
+		self.interactivity.listeners_mut().list_mut().reorder =
+			Some(ElementListener::new(listener));
 		self
 	}
 
@@ -312,14 +316,16 @@ impl ListElement for UniformList {
 
 impl Element for UniformList {
 	fn into_any(self) -> AnyElement {
-		AnyElement(ElementKind::Node(NodeElement::List {
-			interactivity: self.interactivity,
-			rows: RowCount::Fixed {
-				count: self.item_count,
-				handle: self.scroll_handle,
+		AnyElement(ElementKind::Node(NodeElement::List(Box::new(
+			ListNodeElement {
+				interactivity: self.interactivity,
+				rows: RowCount::Fixed {
+					count: self.item_count,
+					handle: self.scroll_handle,
+				},
+				render: self.render_items,
+				layout: self.layout,
 			},
-			render: self.render_items,
-			layout: self.layout,
-		}))
+		))))
 	}
 }

@@ -1,4 +1,4 @@
-use std::iter;
+use std::f32::consts::GOLDEN_RATIO;
 use std::ops::Range;
 
 use gpui_android_wire::{self as wire, Prop, PropChange, PropId};
@@ -25,6 +25,83 @@ use crate::{
 /// sp.
 pub(crate) const REM_SIZE: Pixels = px(16.);
 
+const PROP_MASK_WORDS: usize = 3;
+const _: () = assert!(
+	PropId::ALL.len() <= PROP_MASK_WORDS * 64,
+	"PropMask must have enough bits for every PropId"
+);
+
+#[inline]
+fn is_default_f32(value: f32, default: f32) -> bool {
+	value.to_bits() == default.to_bits()
+}
+
+/// Compact bitmask indexed by [`PropId::index`], tracking wire props that may differ from default
+/// or that follow a driven-value binding.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct PropMask([u64; PROP_MASK_WORDS]);
+
+impl PropMask {
+	const EMPTY: Self = Self([0; PROP_MASK_WORDS]);
+
+	#[inline]
+	fn set(&mut self, id: PropId) {
+		let idx = id.index();
+		self.0[idx / 64] |= 1_u64 << (idx % 64);
+	}
+
+	#[inline]
+	fn contains_index(self, idx: usize) -> bool {
+		(self.0[idx / 64] & (1_u64 << (idx % 64))) != 0
+	}
+
+	#[inline]
+	fn is_empty(self) -> bool {
+		self.0 == [0; PROP_MASK_WORDS]
+	}
+
+	#[inline]
+	fn union(self, other: Self) -> Self {
+		Self([
+			self.0[0] | other.0[0],
+			self.0[1] | other.0[1],
+			self.0[2] | other.0[2],
+		])
+	}
+
+	#[inline]
+	fn iter_indices(self) -> PropMaskIter {
+		PropMaskIter {
+			words: self.0,
+			word_idx: 0,
+		}
+	}
+}
+
+struct PropMaskIter {
+	words: [u64; PROP_MASK_WORDS],
+	word_idx: usize,
+}
+
+impl Iterator for PropMaskIter {
+	type Item = usize;
+
+	#[inline]
+	fn next(&mut self) -> Option<usize> {
+		while self.word_idx < PROP_MASK_WORDS {
+			let word = self.words[self.word_idx];
+			if word != 0 {
+				let tz = usize::try_from(word.trailing_zeros())
+					.expect("trailing_zeros of a u64 fits in usize");
+				self.words[self.word_idx] = word & (word - 1);
+				return Some(self.word_idx * 64 + tz);
+			}
+			self.word_idx += 1;
+		}
+		None
+	}
+}
+
 /// The value of every wire prop of one node, and what decides how it shows focus.
 ///
 /// A node of any kind has every prop, as it does on the host: the ones its element does not set
@@ -32,20 +109,43 @@ pub(crate) const REM_SIZE: Pixels = px(16.);
 #[derive(Debug, Clone, PartialEq)]
 #[expect(
 	clippy::struct_excessive_bools,
-	reason = "each is the value of a wire prop that is a bool"
+	reason = "each is the value of a wire prop or focus state bool"
 )]
 pub(crate) struct NodeProps {
+	/// Superset of every prop index in `PropId::ALL` whose value may differ from its wire default.
+	non_default: PropMask,
+	/// Exact set of every prop index in `PropId::ALL` present in `cold.bindings`.
+	bound: PropMask,
 	style: StyleProps,
-	text: TextProps,
 	clickable: bool,
 	long_pressable: bool,
 	double_tappable: bool,
-	ripple: Option<wire::Rgba>,
 	pointer_events: wire::PointerEvents,
+	focusable: bool,
+	/// Whether Android focuses the node's view itself.
+	focus_target: bool,
+	/// Whether a node inside this one shows focus through this one's view.
+	focus_shown_inside: bool,
+	tab_place: TabPlace,
+	/// Whether the node's view takes every touch that starts on it, and the hover and the wheel of a
+	/// pointer over it.
+	occludes: bool,
+	/// Present on text, text-input, and SVG nodes (boxed so plain containers stay compact).
+	text: Option<Box<TextProps>>,
+	/// Infrequent props boxed out of `NodeProps` so containers and texts avoid storing/cloning them.
+	cold: Option<Box<ColdNodeProps>>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+#[expect(
+	clippy::struct_excessive_bools,
+	reason = "each is the value of a wire prop that is a bool"
+)]
+struct ColdNodeProps {
+	ripple: Option<wire::Rgba>,
 	list_alignment: wire::ListAlignment,
 	list: ListProps,
 	image: ImageProps,
-	focusable: bool,
 	/// What an SVG node draws: an SVG document, a single vector path, or nothing.
 	svg: SvgContent,
 	input: InputProps,
@@ -75,16 +175,13 @@ pub(crate) struct NodeProps {
 	/// What the node's props that a transition can move show while it is pressed, where that is
 	/// not their own value.
 	pressed: wire::AnimatedValuesBuf,
-	focus: FocusProps,
+	/// What the node's props that a transition can move show while focus is visible.
+	focus_shown: wire::AnimatedValuesBuf,
 	hover: HoverProps,
-	tab_place: TabPlace,
 	/// Where the node's props that are drawn and not laid out go when it is removed, where that is
 	/// not their own value.
 	exit: wire::AnimatedValuesBuf,
 	avoids_keyboard: bool,
-	/// Whether the node's view takes every touch that starts on it, and the hover and the wheel of a
-	/// pointer over it.
-	occludes: bool,
 	/// Whether a finger that goes down on the node lifts the row of a reorderable list that it is in.
 	drag_handle: bool,
 	/// The props that follow a driven value, each once. A bound prop has the value the binding
@@ -113,6 +210,53 @@ pub(crate) struct NodeProps {
 	debug_name: SharedString,
 }
 
+impl Default for ColdNodeProps {
+	fn default() -> Self {
+		Self {
+			ripple: None,
+			list_alignment: wire::ListAlignment::Top,
+			list: ListProps::DEFAULT,
+			image: ImageProps::default(),
+			svg: SvgContent::None,
+			input: InputProps::default(),
+			native_view: NativeViewProps::default(),
+			accessibility: Accessibility::default(),
+			adjustable: false,
+			dismissable: false,
+			reports_layout: false,
+			reports_layout_in_window: false,
+			inline_at: None,
+			display_list: wire::DisplayListBuf::default(),
+			back_handler: None,
+			safe_area_padding: wire::Sides::NONE,
+			touch_target: 0.,
+			clip_shape: None,
+			transitions: wire::TransitionsBuf::default(),
+			pressed: wire::AnimatedValuesBuf::default(),
+			focus_shown: wire::AnimatedValuesBuf::default(),
+			hover: HoverProps::default(),
+			exit: wire::AnimatedValuesBuf::default(),
+			avoids_keyboard: false,
+			drag_handle: false,
+			bindings: Vec::new(),
+			scroll_link: NamedValues::default(),
+			scroll_snap: wire::SnapPointsBuf::default(),
+			presses: NamedValues::default(),
+			drag: None,
+			pinch: None,
+			back_value: NamedValues::default(),
+			overlay: OverlayProps::DEFAULT,
+			tracked_frame: None,
+			frame_lengths: wire::FrameLengthsBuf::default(),
+			sticky_headers: wire::RowIndicesBuf::default(),
+			full_span_rows: wire::RowIndicesBuf::default(),
+			reorderable_rows: wire::RowIndicesBuf::default(),
+			refresh_label: SharedString::default(),
+			debug_name: SharedString::default(),
+		}
+	}
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) enum SvgContent {
 	#[default]
@@ -130,37 +274,6 @@ struct HoverProps {
 	reported: bool,
 }
 
-#[derive(Debug, Clone, Default, PartialEq)]
-struct FocusProps {
-	/// What the node's props that a transition can move show while focus is visible, where that
-	/// is not their own value: its own focus if it is a `target`, and the focus of the target it
-	/// is in if not.
-	shown: wire::AnimatedValuesBuf,
-	/// Whether Android focuses the node's view itself.
-	target: bool,
-	/// Whether a node inside this one shows focus through this one's view: that of this node if
-	/// it is a target, and that of the target it is in if not.
-	shown_inside: bool,
-}
-
-impl FocusProps {
-	fn shows(&self) -> bool {
-		self.shown.as_records() != wire::AnimatedValues::NONE || self.shown_inside
-	}
-
-	/// Whether the node's view takes its parent's state, as a view between the one that shows
-	/// focus and the target whose focus it shows does.
-	fn duplicates_parent_state(&self) -> bool {
-		!self.target && self.shows()
-	}
-
-	/// Whether Android draws its default highlight over the node's view while it has focus,
-	/// which it does unless the view's focus is shown otherwise.
-	fn default_highlight(&self) -> bool {
-		!self.target || !self.shows()
-	}
-}
-
 /// What the host shows of an overlay node, which is the defaults on a node of another kind.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct OverlayProps {
@@ -173,10 +286,15 @@ struct OverlayProps {
 	order: u32,
 }
 
-#[derive(PartialEq)]
-enum Entry<'props> {
-	Fixed(Prop<'props>),
-	Bound(&'props NodeBinding),
+impl OverlayProps {
+	const DEFAULT: Self = Self {
+		modal: false,
+		anchor_side: None,
+		anchor_align: wire::AnchorAlign::Start,
+		edge_margin_x: 0.,
+		edge_margin_y: 0.,
+		order: 0,
+	};
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -281,6 +399,34 @@ struct TextProps {
 	paint_images: Vec<ImageLocation>,
 }
 
+impl Default for TextProps {
+	fn default() -> Self {
+		Self {
+			text: SharedString::default(),
+			color: wire::Rgba(0x0000_00ff),
+			size: 16.,
+			weight: 400.,
+			italic: false,
+			family: SharedString::new_static("sans-serif"),
+			line_height: GOLDEN_RATIO,
+			letter_spacing: 0.,
+			align: wire::TextAlign::Start,
+			wrap: true,
+			ellipsis: false,
+			line_clamp: None,
+			underline: false,
+			strikethrough: false,
+			background: wire::Rgba(0),
+			runs: wire::TextRunsBuf::default(),
+			clickable: wire::TextRangesBuf::default(),
+			long_pressable: wire::TextRangesBuf::default(),
+			selectable: false,
+			images: Vec::new(),
+			paint_images: Vec::new(),
+		}
+	}
+}
+
 #[derive(Debug, Clone, PartialEq)]
 struct InputProps {
 	hint: SharedString,
@@ -294,6 +440,24 @@ struct InputProps {
 	disabled: bool,
 	autofill_hints: SharedString,
 	mask: SharedString,
+}
+
+impl Default for InputProps {
+	fn default() -> Self {
+		Self {
+			hint: SharedString::default(),
+			hint_color: None,
+			multi_line: false,
+			input_type: wire::InputType::Text,
+			ime_action: wire::ImeAction::Done,
+			cursor_color: None,
+			selection_color: None,
+			read_only: false,
+			disabled: false,
+			autofill_hints: SharedString::default(),
+			mask: SharedString::default(),
+		}
+	}
 }
 
 /// The props that only a list reads, but for its alignment.
@@ -319,6 +483,23 @@ pub(crate) struct ListProps {
 	pub(crate) reorderable: bool,
 }
 
+impl ListProps {
+	const DEFAULT: Self = Self {
+		row_height_estimate: 48.,
+		axis: wire::Axis::Vertical,
+		lanes: 1,
+		staggered: false,
+		refreshable: false,
+		refreshing: false,
+		refresh_offset: 0.,
+		refresh_color: None,
+		refresh_container_color: None,
+		paged: false,
+		animated: false,
+		reorderable: false,
+	};
+}
+
 #[derive(Debug, Clone, PartialEq)]
 struct ImageProps {
 	/// Where the host loads the image from, which is nowhere on a node that is not an image and on
@@ -329,6 +510,19 @@ struct ImageProps {
 	grayscale: bool,
 	source_rect: Option<wire::SourceRect>,
 	reports_load: bool,
+}
+
+impl Default for ImageProps {
+	fn default() -> Self {
+		Self {
+			source: ImageLocation::default(),
+			cache_policy: wire::ImageCachePolicy::MemoryAndDisk,
+			object_fit: wire::ObjectFit::Contain,
+			grayscale: false,
+			source_rect: None,
+			reports_load: false,
+		}
+	}
 }
 
 /// The props of a native view node, which are empty on a node of another kind.
@@ -471,62 +665,63 @@ impl<T> GroupFeedback<T> {
 }
 
 impl NodeProps {
-	/// These props with the ones a container decides replaced: those of its `style`, and which of
-	/// a pointer's events it reports.
-	pub(crate) fn with_container(
-		&self, style: &Style, pointer_events: wire::PointerEvents,
-	) -> Self {
-		Self {
-			style: StyleProps::lower(style),
-			clickable: self.clickable,
-			long_pressable: self.long_pressable,
-			double_tappable: self.double_tappable,
-			ripple: self.ripple,
-			pressed: self.pressed.clone(),
-			focus: self.focus.clone(),
-			hover: self.hover.clone(),
-			tab_place: self.tab_place,
-			exit: wire::AnimatedValuesBuf::default(),
-			text: self.text.clone(),
-			pointer_events,
-			list_alignment: self.list_alignment,
-			list: self.list,
-			image: self.image.clone(),
-			focusable: self.focusable,
-			svg: self.svg.clone(),
-			input: self.input.clone(),
-			native_view: self.native_view.clone(),
-			accessibility: self.accessibility.clone(),
-			adjustable: self.adjustable,
-			dismissable: self.dismissable,
-			reports_layout: self.reports_layout,
-			reports_layout_in_window: self.reports_layout_in_window,
-			inline_at: self.inline_at,
-			display_list: self.display_list.clone(),
-			back_handler: self.back_handler,
-			safe_area_padding: self.safe_area_padding,
-			touch_target: self.touch_target,
-			clip_shape: self.clip_shape.clone(),
-			transitions: self.transitions.clone(),
-			avoids_keyboard: self.avoids_keyboard,
-			occludes: self.occludes,
-			drag_handle: self.drag_handle,
-			bindings: self.bindings.clone(),
-			scroll_link: self.scroll_link.clone(),
-			scroll_snap: self.scroll_snap.clone(),
-			presses: self.presses.clone(),
-			drag: self.drag.clone(),
-			pinch: self.pinch.clone(),
-			back_value: self.back_value.clone(),
-			overlay: self.overlay,
-			tracked_frame: self.tracked_frame,
-			frame_lengths: self.frame_lengths.clone(),
-			sticky_headers: self.sticky_headers.clone(),
-			full_span_rows: self.full_span_rows.clone(),
-			reorderable_rows: self.reorderable_rows.clone(),
-			refresh_label: self.refresh_label.clone(),
-			debug_name: self.debug_name.clone(),
+	fn text_mut(&mut self) -> &mut TextProps {
+		self.text.get_or_insert_default()
+	}
+
+	fn cold_mut(&mut self) -> &mut ColdNodeProps {
+		self.cold.get_or_insert_default()
+	}
+
+	fn focus_shows(&self) -> bool {
+		self.focus_shown_inside
+			|| self
+				.cold
+				.as_deref()
+				.is_some_and(|cold| cold.focus_shown.as_records() != wire::AnimatedValues::NONE)
+	}
+
+	/// Whether Android draws its default highlight over the node's view while it has focus,
+	/// which it does unless the view's focus is shown otherwise.
+	fn default_focus_highlight(&self) -> bool {
+		!self.focus_target || !self.focus_shows()
+	}
+
+	fn sync_focus_bits(&mut self) {
+		if self.duplicates_parent_state() {
+			self.non_default.set(PropId::DuplicatesParentState);
 		}
+		if !self.default_focus_highlight() {
+			self.non_default.set(PropId::DefaultFocusHighlight);
+		}
+	}
+
+	/// Container props lowered directly from an optional `StyleRefinement` without materializing a
+	/// full `Style`.
+	pub(crate) fn for_container_refinement(
+		base_style: Option<&StyleRefinement>, pointer_events: wire::PointerEvents,
+	) -> Self {
+		let mut props = Self::default();
+		if let Some(refinement) = base_style {
+			props.style = StyleProps::lower_refinement(refinement, &mut props.non_default);
+		}
+		if pointer_events != wire::PointerEvents::None {
+			props.pointer_events = pointer_events;
+			props.non_default.set(PropId::PointerEvents);
+		}
+		props
+	}
+
+	/// Container props lowered from a materialized `Style`, used when state styles (pressed, hover,
+	/// focus, entrance, exit) refine on top of it.
+	pub(crate) fn for_container(style: &Style, pointer_events: wire::PointerEvents) -> Self {
+		let mut props = Self::default();
+		props.style = StyleProps::lower_with_mask(style, &mut props.non_default);
+		if pointer_events != wire::PointerEvents::None {
+			props.pointer_events = pointer_events;
+			props.non_default.set(PropId::PointerEvents);
+		}
+		props
 	}
 
 	/// These props for a node with the `style` that shows `feedback` of a press: what its props
@@ -537,7 +732,9 @@ impl NodeProps {
 	/// shows its own press or presses a value, because Android presses only a view that is
 	/// clickable. One that shows its group's press is not, so that Android presses it with the
 	/// click target it is in.
-	pub(crate) fn with_press(mut self, feedback: Feedback, style: &Style, cx: &App) -> Self {
+	pub(crate) fn with_press(
+		mut self, feedback: Feedback, style: Option<&Style>, cx: &App,
+	) -> Self {
 		let own = matches!(feedback, Feedback::Own { .. });
 		let (pressed_style, ripple, presses, has_click_listeners) = match feedback {
 			Feedback::Own {
@@ -548,15 +745,31 @@ impl NodeProps {
 			} => (style, ripple, presses, has_click_listeners),
 			Feedback::Group { style, ripple } => (style, ripple, Vec::new(), false),
 		};
-		self.pressed = pressed_style
-			.map_or_default(|pressed| self.shown_values(&style.clone().refined(*pressed)));
-		self.ripple = ripple.map(rgba);
-		self.presses = NamedValues::pressed(presses, cx);
-		self.clickable = has_click_listeners
-			|| own
-				&& (self.ripple.is_some()
-					|| self.pressed.as_records() != wire::AnimatedValues::NONE
-					|| !self.presses.values().is_empty());
+		let mut has_pressed = false;
+		if let Some(pressed) = pressed_style {
+			let base = style.expect("pressed styles always materialize the base style");
+			let values = self.shown_values(&base.clone().refined(*pressed));
+			if values.as_records() != wire::AnimatedValues::NONE {
+				has_pressed = true;
+				self.cold_mut().pressed = values;
+				self.non_default.set(PropId::Pressed);
+			}
+		}
+		let has_ripple = ripple.is_some();
+		if let Some(ripple) = ripple {
+			self.cold_mut().ripple = Some(rgba(ripple));
+			self.non_default.set(PropId::Ripple);
+		}
+		let has_press_values = !presses.is_empty();
+		if has_press_values {
+			self.cold_mut().presses = NamedValues::pressed(presses, cx);
+			self.non_default.set(PropId::PressValues);
+		}
+		self.clickable =
+			has_click_listeners || own && (has_ripple || has_pressed || has_press_values);
+		if self.clickable {
+			self.non_default.set(PropId::Clickable);
+		}
 		self
 	}
 
@@ -564,8 +777,12 @@ impl NodeProps {
 	/// where that is not their own value.
 	fn shown_values(&self, shown: &Style) -> wire::AnimatedValuesBuf {
 		let mut values = wire::AnimatedValuesBuf::default();
-		let shown = self.lower_shown(shown);
-		for (own, there) in iter::zip(self.props(), self.props_with_style(&shown)) {
+		let (shown, shown_mask) = self.lower_shown(shown);
+		let mask = self.non_default.union(shown_mask);
+		for idx in mask.iter_indices() {
+			let id = PropId::ALL[idx];
+			let own = self.prop(id, &self.style);
+			let there = self.prop(id, &shown);
 			if let Some(value) = wire::AnimatedProp::new(there).filter(|_| own != there) {
 				values.push(&value);
 			}
@@ -575,12 +792,13 @@ impl NodeProps {
 
 	/// The props of `style`, which the node shows for a while in place of its own. No transition
 	/// moves a gradient, so where `style` has one, the node keeps the background it has.
-	fn lower_shown(&self, style: &Style) -> StyleProps {
-		let mut shown = StyleProps::lower(style);
+	fn lower_shown(&self, style: &Style) -> (StyleProps, PropMask) {
+		let mut mask = PropMask::EMPTY;
+		let mut shown = StyleProps::lower_with_mask(style, &mut mask);
 		if shown.background_gradient.is_some() {
 			shown.background = self.style.background;
 		}
-		shown
+		(shown, mask)
 	}
 
 	/// These props for a node of `kind` whose element has the style `style` and shows `focus`,
@@ -591,66 +809,96 @@ impl NodeProps {
 	/// name of the group whose focus style it leaves out.
 	pub(crate) fn with_focus(
 		mut self, focus: Focus, kind: wire::NodeKind, focused_group: Option<&SharedString>,
-		style: &Style, kept: Option<&Self>,
+		style: Option<&Style>, kept: Option<&Self>,
 	) -> (Self, Option<SharedString>) {
 		let target = self.clickable
 			|| self.focusable
 			|| kind.scrolls()
 			|| matches!(kind, wire::NodeKind::List | wire::NodeKind::TextInput);
 		let (focused, dropped) = focus.settle(target, focused_group);
-		self.focus = FocusProps {
-			shown: focused
-				.map_or_default(|focused| self.shown_values(&style.clone().refined(*focused))),
-			target,
-			shown_inside: kept
-				.is_some_and(|kept| kept.focus.target == target && kept.focus.shown_inside),
-		};
+		if let Some(focused) = focused {
+			let base = style.expect("focus styles always materialize the base style");
+			let values = self.shown_values(&base.clone().refined(*focused));
+			if values.as_records() != wire::AnimatedValues::NONE {
+				self.cold_mut().focus_shown = values;
+				self.non_default.set(PropId::Focused);
+			}
+		}
+		self.focus_target = target;
+		self.focus_shown_inside =
+			kept.is_some_and(|kept| kept.focus_target == target && kept.focus_shown_inside);
+		self.sync_focus_bits();
 		(self, dropped)
+	}
+
+	/// Fast path for [`with_focus`](Self::with_focus) when the element declares no focus styles.
+	pub(crate) fn with_default_focus(mut self, kind: wire::NodeKind, kept: Option<&Self>) -> Self {
+		let target = self.clickable
+			|| self.focusable
+			|| kind.scrolls()
+			|| matches!(kind, wire::NodeKind::List | wire::NodeKind::TextInput);
+		self.focus_target = target;
+		self.focus_shown_inside =
+			kept.is_some_and(|kept| kept.focus_target == target && kept.focus_shown_inside);
+		self.sync_focus_bits();
+		self
 	}
 
 	/// These props for a node with the `style` that has `hovered` over it while a mouse or a stylus
 	/// hovers over it, and whose hover the host reports if `reported`.
 	pub(crate) fn with_hover(
-		mut self, hovered: Option<Box<StyleRefinement>>, style: &Style, reported: bool,
+		mut self, hovered: Option<Box<StyleRefinement>>, style: Option<&Style>, reported: bool,
 	) -> Self {
-		self.hover = HoverProps {
-			shown: hovered
-				.map_or_default(|hovered| self.shown_values(&style.clone().refined(*hovered))),
-			reported,
-		};
+		if let Some(hovered) = hovered {
+			let base = style.expect("hover styles always materialize the base style");
+			let shown = self.shown_values(&base.clone().refined(*hovered));
+			if shown.as_records() != wire::AnimatedValues::NONE {
+				self.cold_mut().hover.shown = shown;
+				self.non_default.set(PropId::Hovered);
+			}
+		}
+		if reported {
+			self.cold_mut().hover.reported = true;
+			self.non_default.set(PropId::ReportsHover);
+		}
 		self
 	}
 
 	/// These props for a node in which a node shows focus through its view if `shown_inside`.
 	pub(crate) fn with_focus_shown_inside(mut self, shown_inside: bool) -> Self {
-		self.focus.shown_inside = shown_inside;
+		self.focus_shown_inside = shown_inside;
+		self.sync_focus_bits();
 		self
 	}
 
 	/// Whether Android focuses the node's view itself, rather than a view around it whose focus
 	/// it can show.
 	pub(crate) fn focus_target(&self) -> bool {
-		self.focus.target
+		self.focus_target
 	}
 
 	/// Whether a node inside this one shows focus through this one's view.
 	pub(crate) fn focus_shown_inside(&self) -> bool {
-		self.focus.shown_inside
+		self.focus_shown_inside
 	}
 
 	/// Whether the node's view takes its parent's state, through which it or a node inside it
 	/// shows the focus of the target it is in.
 	pub(crate) fn duplicates_parent_state(&self) -> bool {
-		self.focus.duplicates_parent_state()
+		!self.focus_target && self.focus_shows()
 	}
 
 	/// The values in `style` of these props that are drawn and not laid out, where those are not
 	/// their own: where an entrance starts them from, or where an exit takes them.
 	pub(crate) fn drawn_values(&self, style: &Style) -> wire::AnimatedValuesBuf {
 		let mut values = wire::AnimatedValuesBuf::default();
-		let style = self.lower_shown(style);
-		for (own, there) in iter::zip(self.props(), self.props_with_style(&style)) {
-			if own != there && wire::AnimatedProp::DRAWN.contains(&there.id()) {
+		let (shown, shown_mask) = self.lower_shown(style);
+		let mask = self.non_default.union(shown_mask);
+		for idx in mask.iter_indices() {
+			let id = PropId::ALL[idx];
+			let own = self.prop(id, &self.style);
+			let there = self.prop(id, &shown);
+			if own != there && wire::AnimatedProp::DRAWN.contains(&id) {
 				values.push(
 					&wire::AnimatedProp::new(there).expect("a transition moves each drawn prop"),
 				);
@@ -661,54 +909,149 @@ impl NodeProps {
 
 	/// These props for a node that has the style `exit` where its exit goes, if it has an exit.
 	pub(crate) fn with_exit(mut self, exit: Option<&Style>) -> Self {
-		self.exit = exit.map_or_default(|exit| self.drawn_values(exit));
+		if let Some(exit) = exit {
+			let values = self.drawn_values(exit);
+			if values.as_records() != wire::AnimatedValues::NONE {
+				self.cold_mut().exit = values;
+				self.non_default.set(PropId::Exit);
+			}
+		}
 		self
 	}
 
 	/// These props for a list that lays its rows out from the end `alignment`.
 	pub(crate) fn with_list_alignment(mut self, alignment: wire::ListAlignment) -> Self {
-		self.list_alignment = alignment;
+		if alignment != wire::ListAlignment::Top {
+			self.cold_mut().list_alignment = alignment;
+			self.non_default.set(PropId::ListAlignment);
+		}
 		self
 	}
 
 	/// These props for a list that lays its rows out and shows that it refreshes as `layout` says,
 	/// and that the user can pull to refresh if `refreshable`.
 	pub(crate) fn with_list_layout(mut self, layout: ListLayout, refreshable: bool) -> Self {
-		if let Some(estimate) = layout.row_height_estimate {
-			self.list.row_height_estimate = estimate.into();
+		let row_height_estimate = layout.row_height_estimate.map_or(48., f32::from);
+		let refresh_offset: f32 = layout.refresh_offset.into();
+		let refresh_color = layout.refresh_color.map(rgba);
+		let refresh_container_color = layout.refresh_container_color.map(rgba);
+		let has_sticky = layout.sticky_headers.as_records() != wire::RowIndices::NONE;
+		let has_full_span = layout.full_span_items.as_records() != wire::RowIndices::NONE;
+		let has_reorderable_rows = layout.reorderable_items.as_records() != wire::RowIndices::NONE;
+		let has_refresh_label = !layout.refresh_label.is_empty();
+		let non_default_list = !is_default_f32(row_height_estimate, 48.)
+			|| layout.axis != wire::Axis::Vertical
+			|| layout.lanes != 1
+			|| layout.staggered
+			|| refreshable
+			|| layout.refreshing
+			|| refresh_offset != 0.
+			|| refresh_color.is_some()
+			|| refresh_container_color.is_some()
+			|| layout.paged
+			|| layout.animated
+			|| has_sticky
+			|| has_full_span
+			|| has_reorderable_rows
+			|| has_refresh_label;
+		if !non_default_list {
+			return self;
 		}
-		self.list.axis = layout.axis;
-		self.list.lanes = layout.lanes;
-		self.list.staggered = layout.staggered;
-		self.list.refreshable = refreshable;
-		self.list.refreshing = layout.refreshing;
-		self.list.refresh_offset = layout.refresh_offset.into();
-		self.list.refresh_color = layout.refresh_color.map(rgba);
-		self.list.refresh_container_color = layout.refresh_container_color.map(rgba);
-		self.list.paged = layout.paged;
-		self.list.animated = layout.animated;
-		self.sticky_headers = layout.sticky_headers;
-		self.full_span_rows = layout.full_span_items;
-		self.reorderable_rows = layout.reorderable_items;
-		self.refresh_label = layout.refresh_label;
+		let non_default = &mut self.non_default;
+		if !is_default_f32(row_height_estimate, 48.) {
+			non_default.set(PropId::RowHeightEstimate);
+		}
+		if layout.axis != wire::Axis::Vertical {
+			non_default.set(PropId::ListAxis);
+		}
+		if layout.lanes != 1 {
+			non_default.set(PropId::ListLanes);
+		}
+		if layout.staggered {
+			non_default.set(PropId::ListStaggered);
+		}
+		if refreshable {
+			non_default.set(PropId::ListRefreshable);
+		}
+		if layout.refreshing {
+			non_default.set(PropId::ListRefreshing);
+		}
+		if refresh_offset != 0. {
+			non_default.set(PropId::ListRefreshOffset);
+		}
+		if refresh_color.is_some() {
+			non_default.set(PropId::ListRefreshColor);
+		}
+		if refresh_container_color.is_some() {
+			non_default.set(PropId::ListRefreshContainerColor);
+		}
+		if layout.paged {
+			non_default.set(PropId::ListPaged);
+		}
+		if layout.animated {
+			non_default.set(PropId::ListAnimated);
+		}
+		if has_sticky {
+			non_default.set(PropId::ListStickyHeaders);
+		}
+		if has_full_span {
+			non_default.set(PropId::ListFullSpanRows);
+		}
+		if has_reorderable_rows {
+			non_default.set(PropId::ListReorderableRows);
+		}
+		if has_refresh_label {
+			non_default.set(PropId::ListRefreshLabel);
+		}
+		let cold = self.cold.get_or_insert_default();
+		cold.list.row_height_estimate = row_height_estimate;
+		cold.list.axis = layout.axis;
+		cold.list.lanes = layout.lanes;
+		cold.list.staggered = layout.staggered;
+		cold.list.refreshable = refreshable;
+		cold.list.refreshing = layout.refreshing;
+		cold.list.refresh_offset = refresh_offset;
+		cold.list.refresh_color = refresh_color;
+		cold.list.refresh_container_color = refresh_container_color;
+		cold.list.paged = layout.paged;
+		cold.list.animated = layout.animated;
+		cold.sticky_headers = layout.sticky_headers;
+		cold.full_span_rows = layout.full_span_items;
+		cold.reorderable_rows = layout.reorderable_items;
+		cold.refresh_label = layout.refresh_label;
 		self
 	}
 
 	/// These props for a list whose items the user can drag to reorder it if `reorderable`.
 	pub(crate) fn with_list_reorderable(mut self, reorderable: bool) -> Self {
-		self.list.reorderable = reorderable;
+		if reorderable {
+			self.cold_mut().list.reorderable = true;
+			self.non_default.set(PropId::ListReorderable);
+		}
 		self
 	}
 
 	/// These props for a node that can take input focus if `focusable`.
 	pub(crate) fn with_focusable(mut self, focusable: bool) -> Self {
-		self.focusable = focusable;
+		if focusable {
+			self.focusable = true;
+			self.non_default.set(PropId::Focusable);
+		}
 		self
 	}
 
 	/// These props for a node that comes in the tab order at `place`.
 	pub(crate) fn with_tab_place(mut self, place: TabPlace) -> Self {
 		self.tab_place = place;
+		if place.index() != 0 {
+			self.non_default.set(PropId::TabIndex);
+		}
+		if place.group {
+			self.non_default.set(PropId::TabGroup);
+		}
+		if place.stop == Some(false) {
+			self.non_default.set(PropId::TabStop);
+		}
 		self
 	}
 
@@ -719,78 +1062,163 @@ impl NodeProps {
 	/// These props for a node that tells accessibility services what `accessibility` says, and
 	/// whose range they can set and move a step if `adjustable`.
 	pub(crate) fn with_accessibility(
-		mut self, accessibility: Accessibility, adjustable: bool,
+		mut self, accessibility: Option<Box<Accessibility>>, adjustable: bool,
 	) -> Self {
-		self.accessibility = accessibility;
-		self.adjustable = adjustable;
+		if let Some(a) = accessibility {
+			let non_default = &mut self.non_default;
+			if !a.label.is_empty() {
+				non_default.set(PropId::AccessibilityLabel);
+			}
+			if a.role.is_some() {
+				non_default.set(PropId::AccessibilityRole);
+			}
+			if a.checked.is_some() {
+				non_default.set(PropId::Checked);
+			}
+			if a.selected.is_some() {
+				non_default.set(PropId::Selected);
+			}
+			if a.expanded.is_some() {
+				non_default.set(PropId::Expanded);
+			}
+			if a.disabled {
+				non_default.set(PropId::Disabled);
+			}
+			if a.range.is_some() {
+				non_default.set(PropId::ValueRange);
+			}
+			if a.live_region != wire::LiveRegion::Off {
+				non_default.set(PropId::LiveRegion);
+			}
+			if !a.state_description.is_empty() {
+				non_default.set(PropId::StateDescription);
+			}
+			if a.selectable_group {
+				non_default.set(PropId::SelectableGroup);
+			}
+			if a.error.is_some() {
+				non_default.set(PropId::AccessibilityError);
+			}
+			if a.hidden {
+				non_default.set(PropId::AccessibilityHidden);
+			}
+			if !a.test_tag.is_empty() {
+				non_default.set(PropId::TestTag);
+			}
+			if !a.click_label.is_empty() {
+				non_default.set(PropId::ClickLabel);
+			}
+			if !a.long_press_label.is_empty() {
+				non_default.set(PropId::LongPressLabel);
+			}
+			if !a.pane_title.is_empty() {
+				non_default.set(PropId::PaneTitle);
+			}
+			self.cold.get_or_insert_default().accessibility = *a;
+		}
+		if adjustable {
+			self.cold_mut().adjustable = true;
+			self.non_default.set(PropId::Adjustable);
+		}
 		self
 	}
 
 	/// These props for a node that accessibility services can dismiss if `dismissable`.
 	pub(crate) fn with_dismissable(mut self, dismissable: bool) -> Self {
-		self.dismissable = dismissable;
+		if dismissable {
+			self.cold_mut().dismissable = true;
+			self.non_default.set(PropId::Dismissable);
+		}
 		self
 	}
 
 	/// These props for a node whose frame the host reports if `reports_layout`.
 	pub(crate) fn with_reports_layout(mut self, reports_layout: bool) -> Self {
-		self.reports_layout = reports_layout;
+		if reports_layout {
+			self.cold_mut().reports_layout = true;
+			self.non_default.set(PropId::ReportsLayout);
+		}
 		self
 	}
 
 	/// These props for a node whose place in the window the host reports if `reports`.
 	pub(crate) fn with_reports_layout_in_window(mut self, reports: bool) -> Self {
-		self.reports_layout_in_window = reports;
+		if reports {
+			self.cold_mut().reports_layout_in_window = true;
+			self.non_default.set(PropId::ReportsLayoutInWindow);
+		}
 		self
 	}
 
 	/// These props for a node that the host draws in the place of the inline image whose run
 	/// starts at `at`, if any, in UTF-16 code units of the text of its parent's first child.
 	pub(crate) fn with_inline_at(mut self, at: Option<u32>) -> Self {
-		self.inline_at = at;
+		if at.is_some() {
+			self.cold_mut().inline_at = at;
+			self.non_default.set(PropId::InlineAt);
+		}
 		self
 	}
 
 	/// These props for a canvas node that draws `list`.
 	pub(crate) fn with_display_list(mut self, list: wire::DisplayListBuf) -> Self {
-		self.display_list = list;
+		if list.as_list() != wire::DisplayList::NONE {
+			self.cold_mut().display_list = list;
+			self.non_default.set(PropId::DisplayList);
+		}
 		self
 	}
 
 	/// These props for a node whose back listeners come at `back_handler` in the order that the
 	/// window's were given in, if it has any.
 	pub(crate) fn with_back_handler(mut self, back_handler: Option<u32>) -> Self {
-		self.back_handler = back_handler;
+		if back_handler.is_some() {
+			self.cold_mut().back_handler = back_handler;
+			self.non_default.set(PropId::BackHandler);
+		}
 		self
 	}
 
 	pub(crate) fn back_handler(&self) -> Option<u32> {
-		self.back_handler
+		self.cold.as_deref().and_then(|cold| cold.back_handler)
 	}
 
 	/// These props for a node whose view takes touches in a box at least `touch_target` wide and
 	/// tall.
 	pub(crate) fn with_touch_target(mut self, touch_target: Option<Pixels>) -> Self {
-		self.touch_target = touch_target.map_or(0., f32::from);
+		let target = touch_target.map_or(0., f32::from);
+		if target != 0. {
+			self.cold_mut().touch_target = target;
+			self.non_default.set(PropId::TouchTarget);
+		}
 		self
 	}
 
 	/// These props for a node whose view is cut to `clip_shape`, if it is cut.
 	pub(crate) fn with_clip_shape(mut self, clip_shape: Option<wire::OutlineBuf>) -> Self {
-		self.clip_shape = clip_shape;
+		if clip_shape.is_some() {
+			self.cold_mut().clip_shape = clip_shape;
+			self.non_default.set(PropId::ClipShape);
+		}
 		self
 	}
 
 	/// These props for a node that the host pads by the safe area at the sides
 	/// `safe_area_padding`.
 	pub(crate) fn with_safe_area_padding(mut self, safe_area_padding: wire::Sides) -> Self {
-		self.safe_area_padding = safe_area_padding;
+		if safe_area_padding != wire::Sides::NONE {
+			self.cold_mut().safe_area_padding = safe_area_padding;
+			self.non_default.set(PropId::SafeAreaPadding);
+		}
 		self
 	}
 
 	/// These props for a node whose props move to each new value as `transitions` say, a later
 	/// one for a prop replacing an earlier one.
 	pub(crate) fn with_transitions(mut self, transitions: &[(Animated, Timing)]) -> Self {
+		if transitions.is_empty() {
+			return self;
+		}
 		let mut given: Vec<(Animated, Timing)> = Vec::new();
 		for &(animated, timing) in transitions {
 			match given.iter_mut().find(|(earlier, _)| *earlier == animated) {
@@ -799,50 +1227,71 @@ impl NodeProps {
 			}
 		}
 		given.sort_by_key(|&(animated, _)| animated);
-		self.transitions = wire::TransitionsBuf::default();
+		let mut lowered = wire::TransitionsBuf::default();
 		for (animated, timing) in given {
 			let timing = timing.to_wire();
 			for &prop in animated.props() {
-				self.transitions.push(&wire::Transition { prop, timing });
+				lowered.push(&wire::Transition { prop, timing });
 			}
+		}
+		if lowered.as_records() != wire::Transitions::NONE {
+			self.cold_mut().transitions = lowered;
+			self.non_default.set(PropId::Transitions);
 		}
 		self
 	}
 
 	/// These props for a node that the host pads by the keyboard if `avoids_keyboard`.
 	pub(crate) fn with_avoids_keyboard(mut self, avoids_keyboard: bool) -> Self {
-		self.avoids_keyboard = avoids_keyboard;
+		if avoids_keyboard {
+			self.cold_mut().avoids_keyboard = true;
+			self.non_default.set(PropId::AvoidKeyboard);
+		}
 		self
 	}
 
 	/// These props for a node whose view takes what reaches it if `occludes`.
 	pub(crate) fn with_occludes(mut self, occludes: bool) -> Self {
-		self.occludes = occludes;
+		if occludes {
+			self.occludes = true;
+			self.non_default.set(PropId::Occlude);
+		}
 		self
 	}
 
 	/// These props for a node that lifts the row of a reorderable list that it is in at a touch if
 	/// `drag_handle`.
 	pub(crate) fn with_drag_handle(mut self, drag_handle: bool) -> Self {
-		self.drag_handle = drag_handle;
+		if drag_handle {
+			self.cold_mut().drag_handle = true;
+			self.non_default.set(PropId::DragHandle);
+		}
 		self
 	}
 
 	/// The driven values that the props follow, the node's scrolls move, it presses, it drags, it
 	/// pinches or its back gesture moves.
 	pub(crate) fn values(&self) -> impl Iterator<Item = &Entity<DrivenValue>> {
-		let bound = self.bindings.iter().flat_map(NodeBinding::values);
-		bound
-			.chain(self.scroll_link.values())
-			.chain(self.presses.values())
-			.chain(self.drag.iter().flat_map(NodeDrag::values))
-			.chain(self.pinch.iter().flat_map(NodePinch::values))
-			.chain(self.back_value.values())
+		self.cold.iter().flat_map(|cold| {
+			let bound = cold.bindings.iter().flat_map(NodeBinding::values);
+			bound
+				.chain(cold.scroll_link.values())
+				.chain(cold.presses.values())
+				.chain(cold.drag.iter().flat_map(NodeDrag::values))
+				.chain(cold.pinch.iter().flat_map(NodePinch::values))
+				.chain(cold.back_value.values())
+		})
 	}
 
 	/// These props with the props of `bindings` following driven values.
 	pub(crate) fn with_bindings(mut self, bindings: Vec<NodeBinding>) -> Self {
-		self.bindings = bindings;
+		if bindings.is_empty() {
+			return self;
+		}
+		for binding in &bindings {
+			self.bound.set(binding.prop());
+		}
+		self.cold_mut().bindings = bindings;
 		self
 	}
 
@@ -851,42 +1300,61 @@ impl NodeProps {
 	pub(crate) fn with_frames(
 		mut self, tracked: Option<wire::FrameId>, lengths: &[wire::FrameLength],
 	) -> Self {
-		self.tracked_frame = tracked;
-		self.frame_lengths = wire::FrameLengthsBuf::default();
-		for length in lengths {
-			self.frame_lengths.push(length);
+		if tracked.is_some() {
+			self.cold_mut().tracked_frame = tracked;
+			self.non_default.set(PropId::TrackedFrame);
+		}
+		if !lengths.is_empty() {
+			let mut buf = wire::FrameLengthsBuf::default();
+			for length in lengths {
+				buf.push(length);
+			}
+			self.cold_mut().frame_lengths = buf;
+			self.non_default.set(PropId::FrameLengths);
 		}
 		self
 	}
 
-	/// The values that the node's scrolls move.
-	pub(crate) fn scroll_link(&self) -> &NamedValues {
-		&self.scroll_link
+	/// The values that the node's scrolls move, or `None` when none are linked.
+	pub(crate) fn scroll_link(&self) -> Option<&NamedValues> {
+		self.cold
+			.as_deref()
+			.map(|cold| &cold.scroll_link)
+			.filter(|link| !link.values().is_empty())
 	}
 
 	/// The props that only a list reads, but for its alignment.
 	pub(crate) fn list(&self) -> ListProps {
-		self.list
+		self.cold.as_deref().map_or(ListProps::DEFAULT, |c| c.list)
 	}
 
 	/// The rows that head the sections of a list.
 	pub(crate) fn sticky_headers(&self) -> wire::RowIndices<'_> {
-		self.sticky_headers.as_records()
+		self.cold
+			.as_deref()
+			.map_or(wire::RowIndices::NONE, |c| c.sticky_headers.as_records())
 	}
 
 	/// These props for a node whose scrolls move the values of `link`.
 	pub(crate) fn with_scroll_link(mut self, link: NamedValues) -> Self {
-		self.scroll_link = link;
+		if !link.values().is_empty() {
+			self.cold_mut().scroll_link = link;
+			self.non_default.set(PropId::ScrollValues);
+		}
 		self
 	}
 
 	/// These props for a node that settles at `offsets` as it scrolls sideways.
 	pub(crate) fn with_scroll_snap(mut self, offsets: &[f32]) -> Self {
+		if offsets.is_empty() {
+			return self;
+		}
 		let mut snap = wire::SnapPointsBuf::default();
 		for offset in offsets {
 			snap.push(offset);
 		}
-		self.scroll_snap = snap;
+		self.cold_mut().scroll_snap = snap;
+		self.non_default.set(PropId::ScrollSnapOffsets);
 		self
 	}
 
@@ -907,43 +1375,67 @@ impl NodeProps {
 		let own = !listeners.long_press.is_empty();
 		let around = long_pressed_around.filter(|_| self.clickable && !own);
 		self.long_pressable = own || around.is_some();
-		if let Some(label) = around {
-			self.accessibility.long_press_label = label.clone();
+		if self.long_pressable {
+			self.non_default.set(PropId::LongPressable);
+		}
+		if let Some(label) = around
+			&& (!label.is_empty() || self.cold.is_some())
+		{
+			self.cold_mut().accessibility.long_press_label = label.clone();
+			self.non_default.set(PropId::LongPressLabel);
 		}
 		self.double_tappable = !listeners.double_tap.is_empty();
+		if self.double_tappable {
+			self.non_default.set(PropId::DoubleTappable);
+		}
 		if own && listeners.click.is_empty() && !self.double_tappable && !clicked_around {
 			self.clickable = false;
 			self.focusable = true;
+			self.non_default.set(PropId::Focusable);
 		}
 		self
 	}
 
 	/// These props for a node that declares `drag`, if it does.
 	pub(crate) fn with_drag(mut self, drag: Option<NodeDrag>) -> Self {
-		self.drag = drag;
+		if let Some(drag) = drag {
+			if drag.across().is_some() {
+				self.non_default.set(PropId::DragAcross);
+			}
+			self.cold_mut().drag = Some(drag);
+			self.non_default.set(PropId::Drag);
+		}
 		self
 	}
 
 	/// These props for a node that declares `pinch`, if it does.
 	pub(crate) fn with_pinch(mut self, pinch: Option<NodePinch>) -> Self {
-		self.pinch = pinch;
+		if pinch.is_some() {
+			self.cold_mut().pinch = pinch;
+			self.non_default.set(PropId::Pinch);
+		}
 		self
 	}
 
 	/// These props for a node whose back gesture moves the value of `value`, if it names one.
 	pub(crate) fn with_back_value(mut self, value: NamedValues) -> Self {
-		self.back_value = value;
+		if !value.values().is_empty() {
+			self.cold_mut().back_value = value;
+			self.non_default.set(PropId::BackValue);
+		}
 		self
 	}
 
 	/// The URI that the host loads the image of an image node from, which is empty if there is none.
-	pub(crate) fn image_source(&self) -> &SharedString {
-		self.image.source.uri()
+	pub(crate) fn image_source(&self) -> &str {
+		self.cold
+			.as_deref()
+			.map_or("", |cold| cold.image.source.uri())
 	}
 
 	/// These props for an image node that shows the image at `source` as `style` has it.
 	pub(crate) fn with_image(mut self, source: ImageLocation, style: &ImageStyle) -> Self {
-		self.image = ImageProps {
+		let image = ImageProps {
 			source,
 			cache_policy: style.cache_policy,
 			object_fit: object_fit(style.object_fit),
@@ -956,14 +1448,49 @@ impl NodeProps {
 			}),
 			reports_load: style.has_replacement(),
 		};
+		let non_default = &mut self.non_default;
+		if !image.source.uri().is_empty() {
+			non_default.set(PropId::ImageSource);
+		}
+		if image.cache_policy != wire::ImageCachePolicy::MemoryAndDisk {
+			non_default.set(PropId::ImageCachePolicy);
+		}
+		if image.object_fit != wire::ObjectFit::Contain {
+			non_default.set(PropId::ObjectFit);
+		}
+		if image.grayscale {
+			non_default.set(PropId::Grayscale);
+		}
+		if image.source_rect.is_some() {
+			non_default.set(PropId::ImageSourceRect);
+		}
+		if image.reports_load {
+			non_default.set(PropId::ReportsImageLoad);
+		}
+		self.cold.get_or_insert_default().image = image;
 		self
 	}
 
 	/// These props for an SVG node that renders `svg` in `color`, or in the color that a binding
 	/// gives it.
 	pub(crate) fn with_svg(mut self, svg: SvgContent, color: Hsla) -> Self {
-		self.svg = svg;
-		self.text.color = rgba(color);
+		match &svg {
+			SvgContent::None => {}
+			SvgContent::Document(doc) => {
+				if !doc.is_empty() {
+					self.non_default.set(PropId::SvgDocument);
+				}
+			}
+			SvgContent::Path(_) => self.non_default.set(PropId::SvgPath),
+		}
+		if !matches!(svg, SvgContent::None) {
+			self.cold_mut().svg = svg;
+		}
+		let color = rgba(color);
+		if color != wire::Rgba(0x0000_00ff) {
+			self.text_mut().color = color;
+			self.non_default.set(PropId::TextColor);
+		}
 		self
 	}
 
@@ -974,34 +1501,47 @@ impl NodeProps {
 		writer: &mut wire::BatchWriter,
 	) {
 		debug_assert!(
-			self.bindings
-				.iter()
-				.all(|b| b.prop() != PropId::Text && b.prop() != PropId::AccessibilityLabel),
+			!self.bound.contains_index(PropId::Text.index())
+				&& !self
+					.bound
+					.contains_index(PropId::AccessibilityLabel.index()),
 			"live text props are never bound to driven values"
 		);
-		let text_changed = self.text.text != text;
-		let label_changed = self.accessibility.label != accessibility_label;
+		let current_text = self.text.as_deref().map_or("", |t| t.text.as_str());
+		let current_label = self
+			.cold
+			.as_deref()
+			.map_or("", |c| c.accessibility.label.as_str());
+		let text_changed = current_text != text.as_str();
+		let label_changed = current_label != accessibility_label.as_str();
 		if !text_changed && !label_changed {
 			return;
 		}
 		if text_changed {
-			self.text.text = text;
+			self.text_mut().text = text;
+			self.non_default.set(PropId::Text);
 		}
 		if label_changed {
-			self.accessibility.label = accessibility_label;
+			self.cold_mut().accessibility.label = accessibility_label;
+			self.non_default.set(PropId::AccessibilityLabel);
 		}
 		let text_change = text_changed.then(|| {
-			if self.text.text.is_empty() {
+			let shown = self.text.as_deref().map_or("", |t| t.text.as_str());
+			if shown.is_empty() {
 				PropChange::Reset(PropId::Text)
 			} else {
-				PropChange::Set(Prop::Text(&self.text.text))
+				PropChange::Set(Prop::Text(shown))
 			}
 		});
 		let label_change = label_changed.then(|| {
-			if self.accessibility.label.is_empty() {
+			let shown = self
+				.cold
+				.as_deref()
+				.map_or("", |c| c.accessibility.label.as_str());
+			if shown.is_empty() {
 				PropChange::Reset(PropId::AccessibilityLabel)
 			} else {
-				PropChange::Set(Prop::AccessibilityLabel(&self.accessibility.label))
+				PropChange::Set(Prop::AccessibilityLabel(shown))
 			}
 		});
 		// `PropId::Text` precedes `PropId::AccessibilityLabel` in `PropId::ALL`.
@@ -1011,7 +1551,10 @@ impl NodeProps {
 	/// These props for a node that accessibility services read as `label` in place of its text,
 	/// or as its text if `label` is empty.
 	pub(crate) fn with_accessibility_label(mut self, label: SharedString) -> Self {
-		self.accessibility.label = label;
+		if !label.is_empty() {
+			self.cold_mut().accessibility.label = label;
+			self.non_default.set(PropId::AccessibilityLabel);
+		}
 		self
 	}
 
@@ -1021,10 +1564,16 @@ impl NodeProps {
 	pub(crate) fn with_text_input(
 		mut self, input: &TextInput, text: StyledText, style: &TextStyle,
 	) -> Self {
-		self.text = TextProps::lower(text, &TextPresses::default(), style);
-		self.text.text = SharedString::default();
-		self.text.line_clamp = input.max_lines.map(host_lines);
-		self.input = InputProps {
+		let mut lowered =
+			TextProps::lower_with_mask(text, &TextPresses::default(), style, &mut self.non_default);
+		lowered.text = SharedString::default();
+		lowered.line_clamp = input.max_lines.map(host_lines);
+		if lowered.line_clamp.is_some() {
+			self.non_default.set(PropId::LineClamp);
+		}
+		self.text = Some(Box::new(lowered));
+
+		let input_props = InputProps {
 			hint: input.hint.clone(),
 			hint_color: input.hint_color.map(rgba),
 			multi_line: input.multi_line,
@@ -1037,6 +1586,41 @@ impl NodeProps {
 			autofill_hints: input.autofill_hints.clone(),
 			mask: input.mask.clone(),
 		};
+		let non_default = &mut self.non_default;
+		if !input_props.hint.is_empty() {
+			non_default.set(PropId::Hint);
+		}
+		if input_props.hint_color.is_some() {
+			non_default.set(PropId::HintColor);
+		}
+		if input_props.multi_line {
+			non_default.set(PropId::MultiLine);
+		}
+		if input_props.input_type != wire::InputType::Text {
+			non_default.set(PropId::InputType);
+		}
+		if input_props.ime_action != wire::ImeAction::Done {
+			non_default.set(PropId::ImeAction);
+		}
+		if input_props.cursor_color.is_some() {
+			non_default.set(PropId::CursorColor);
+		}
+		if input_props.selection_color.is_some() {
+			non_default.set(PropId::SelectionColor);
+		}
+		if input_props.read_only {
+			non_default.set(PropId::ReadOnly);
+		}
+		if input_props.disabled {
+			non_default.set(PropId::InputDisabled);
+		}
+		if !input_props.autofill_hints.is_empty() {
+			non_default.set(PropId::AutofillHints);
+		}
+		if !input_props.mask.is_empty() {
+			non_default.set(PropId::InputMask);
+		}
+		self.cold.get_or_insert_default().input = input_props;
 		self
 	}
 
@@ -1046,7 +1630,7 @@ impl NodeProps {
 	pub(crate) fn with_overlay(
 		mut self, modal: bool, anchor: Option<Anchor>, edge_margin: Size<Pixels>, order: u32,
 	) -> Self {
-		self.overlay = OverlayProps {
+		let overlay = OverlayProps {
 			modal,
 			anchor_side: anchor.map(|anchor| anchor.side),
 			anchor_align: anchor.map_or(wire::AnchorAlign::Start, |anchor| anchor.align),
@@ -1054,23 +1638,58 @@ impl NodeProps {
 			edge_margin_y: edge_margin.height.into(),
 			order,
 		};
+		let non_default = &mut self.non_default;
+		if overlay.modal {
+			non_default.set(PropId::OverlayModal);
+		}
+		if overlay.anchor_side.is_some() {
+			non_default.set(PropId::AnchorSide);
+		}
+		if overlay.anchor_align != wire::AnchorAlign::Start {
+			non_default.set(PropId::AnchorAlign);
+		}
+		if overlay.edge_margin_x != 0. {
+			non_default.set(PropId::OverlayEdgeMarginX);
+		}
+		if overlay.edge_margin_y != 0. {
+			non_default.set(PropId::OverlayEdgeMarginY);
+		}
+		if overlay.order != 0 {
+			non_default.set(PropId::OverlayOrder);
+		}
+		self.cold.get_or_insert_default().overlay = overlay;
 		self
 	}
 
 	/// These props for a native view node of `native_view`.
 	pub(crate) fn with_native_view(mut self, native_view: NativeViewProps) -> Self {
-		self.native_view = native_view;
+		let non_default = &mut self.non_default;
+		if !native_view.name.is_empty() {
+			non_default.set(PropId::NativeViewName);
+		}
+		if !native_view.arguments.is_empty() {
+			non_default.set(PropId::NativeViewArguments);
+		}
+		if !native_view.key.is_empty() {
+			non_default.set(PropId::NativeViewKey);
+		}
+		self.cold.get_or_insert_default().native_view = native_view;
 		self
 	}
 
 	/// The key of the node's native view, which is empty for none.
 	pub(crate) fn native_view_key(&self) -> &str {
-		&self.native_view.key
+		self.cold
+			.as_deref()
+			.map_or("", |cold| cold.native_view.key.as_str())
 	}
 
 	/// These props for a node that a developer knows as `name`.
 	pub(crate) fn with_debug_name(mut self, name: SharedString) -> Self {
-		self.debug_name = name;
+		if !name.is_empty() {
+			self.cold_mut().debug_name = name;
+			self.non_default.set(PropId::DebugName);
+		}
 		self
 	}
 
@@ -1085,9 +1704,14 @@ impl NodeProps {
 	}
 
 	/// The label of the node's long presses, if the host reports them.
-	pub(crate) fn long_pressed_with(&self) -> Option<&SharedString> {
-		self.long_pressable
-			.then_some(&self.accessibility.long_press_label)
+	pub(crate) fn long_pressed_with(&self) -> Option<SharedString> {
+		self.long_pressable.then(|| {
+			self.cold
+				.as_deref()
+				.map_or_else(SharedString::default, |cold| {
+					cold.accessibility.long_press_label.clone()
+				})
+		})
 	}
 
 	pub(crate) fn occludes(&self) -> bool {
@@ -1099,103 +1723,96 @@ impl NodeProps {
 		self.style.hidden || self.style.display == wire::Display::None
 	}
 
-	/// These props with the ones a text node's content and resolved `style` decide replaced.
-	pub(crate) fn with_text(
-		&self, text: StyledText, presses: &TextPresses, style: &TextStyle,
-	) -> Self {
-		Self {
-			style: self.style.clone(),
-			text: TextProps::lower(text, presses, style),
-			clickable: self.clickable,
-			long_pressable: self.long_pressable,
-			double_tappable: self.double_tappable,
-			ripple: self.ripple,
-			pointer_events: self.pointer_events,
-			list_alignment: self.list_alignment,
-			list: self.list,
-			image: self.image.clone(),
-			focusable: self.focusable,
-			svg: self.svg.clone(),
-			input: self.input.clone(),
-			native_view: self.native_view.clone(),
-			accessibility: self.accessibility.clone(),
-			adjustable: self.adjustable,
-			dismissable: self.dismissable,
-			reports_layout: self.reports_layout,
-			reports_layout_in_window: self.reports_layout_in_window,
-			inline_at: self.inline_at,
-			display_list: self.display_list.clone(),
-			back_handler: self.back_handler,
-			safe_area_padding: self.safe_area_padding,
-			touch_target: self.touch_target,
-			clip_shape: self.clip_shape.clone(),
-			transitions: self.transitions.clone(),
-			pressed: self.pressed.clone(),
-			focus: self.focus.clone(),
-			hover: self.hover.clone(),
-			tab_place: self.tab_place,
-			exit: self.exit.clone(),
-			avoids_keyboard: self.avoids_keyboard,
-			occludes: self.occludes,
-			drag_handle: self.drag_handle,
-			bindings: self.bindings.clone(),
-			scroll_link: self.scroll_link.clone(),
-			scroll_snap: self.scroll_snap.clone(),
-			presses: self.presses.clone(),
-			drag: self.drag.clone(),
-			pinch: self.pinch.clone(),
-			back_value: self.back_value.clone(),
-			overlay: self.overlay,
-			tracked_frame: self.tracked_frame,
-			frame_lengths: self.frame_lengths.clone(),
-			sticky_headers: self.sticky_headers.clone(),
-			full_span_rows: self.full_span_rows.clone(),
-			reorderable_rows: self.reorderable_rows.clone(),
-			refresh_label: self.refresh_label.clone(),
-			debug_name: self.debug_name.clone(),
-		}
+	/// Props for a text node's content and resolved `style`.
+	pub(crate) fn for_text(text: StyledText, presses: &TextPresses, style: &TextStyle) -> Self {
+		let mut props = Self::default();
+		let lowered = TextProps::lower_with_mask(text, presses, style, &mut props.non_default);
+		props.text = Some(Box::new(lowered));
+		props
 	}
 
 	/// The entries of the `SetProps` that takes a node from `old` to these props, in prop id
 	/// order, or `None` if no wire prop changes, as where only what decides how the node shows
 	/// focus does. A prop that is back at its value in `default` is reset.
-	pub(crate) fn changes_from<'new>(
-		&'new self, old: &Self, default: &Self,
-	) -> Option<impl Iterator<Item = PropChange<'new>>> {
-		let others = iter::zip(old.entries(), default.props());
-		let mut changes = iter::zip(self.entries(), others)
-			.filter(|(new, (old, _))| new != old)
-			.map(|(new, (_, default))| match new {
-				Entry::Bound(binding) => binding.change(),
-				Entry::Fixed(new) if new == default => PropChange::Reset(new.id()),
-				Entry::Fixed(new) => PropChange::Set(new),
+	pub(crate) fn changes_from<'a>(
+		&'a self, old: &'a Self, default: &'a Self,
+	) -> Option<impl Iterator<Item = PropChange<'a>>> {
+		let _ = default;
+		#[cfg(debug_assertions)]
+		{
+			self.assert_mask_covers_non_default();
+			old.assert_mask_covers_non_default();
+		}
+		let mask = self
+			.non_default
+			.union(old.non_default)
+			.union(self.bound)
+			.union(old.bound);
+		if mask.is_empty() {
+			return None;
+		}
+		let mut changes = mask
+			.iter_indices()
+			.filter_map(move |idx| {
+				let id = PropId::ALL[idx];
+				let new_bound = self.bound.contains_index(idx);
+				let old_bound = old.bound.contains_index(idx);
+				match (new_bound, old_bound) {
+					(true, true) => {
+						let new_binding = self.binding(id);
+						let old_binding = old.binding(id);
+						(new_binding != old_binding).then(|| new_binding.change())
+					}
+					(true, false) => Some(self.binding(id).change()),
+					(false, true) => {
+						let new_prop = self.prop(id, &self.style);
+						Some(if new_prop == id.default_value() {
+							PropChange::Reset(id)
+						} else {
+							PropChange::Set(new_prop)
+						})
+					}
+					(false, false) => {
+						let new_prop = self.prop(id, &self.style);
+						let old_prop = old.prop(id, &old.style);
+						if new_prop == old_prop {
+							return None;
+						}
+						Some(if new_prop == id.default_value() {
+							PropChange::Reset(id)
+						} else {
+							PropChange::Set(new_prop)
+						})
+					}
+				}
 			})
 			.peekable();
 		changes.peek().is_some().then_some(changes)
 	}
 
-	/// What gives each wire prop its value, in prop id order.
-	fn entries(&self) -> impl Iterator<Item = Entry<'_>> {
-		self.props().map(|prop| {
-			let id = prop.id();
-			match self.bindings.iter().find(|binding| binding.prop() == id) {
-				Some(binding) => Entry::Bound(binding),
-				None => Entry::Fixed(prop),
+	#[cfg(debug_assertions)]
+	fn assert_mask_covers_non_default(&self) {
+		for (idx, &id) in PropId::ALL.iter().enumerate() {
+			if !self.non_default.contains_index(idx) {
+				debug_assert_eq!(
+					self.prop(id, &self.style),
+					id.default_value(),
+					"prop {id:?} differs from default without its non_default bit set"
+				);
 			}
-		})
+		}
 	}
 
+	fn binding(&self, id: PropId) -> &NodeBinding {
+		self.cold
+			.as_deref()
+			.and_then(|cold| cold.bindings.iter().find(|binding| binding.prop() == id))
+			.expect("every bit in `bound` has a matching binding in `cold.bindings`")
+	}
+
+	#[cfg(test)]
 	fn props(&self) -> impl Iterator<Item = Prop<'_>> {
-		self.props_with_style(&self.style)
-	}
-
-	/// These props with the ones of `style` in place of their own, in prop id order. They are
-	/// made one at a time: an array of them all takes tens of kilobytes, which a debug build
-	/// copies into each frame that the array or an iterator holding it is moved through.
-	fn props_with_style<'props>(
-		&'props self, style: &'props StyleProps,
-	) -> impl Iterator<Item = Prop<'props>> {
-		PropId::ALL.iter().map(move |&id| self.prop(id, style))
+		PropId::ALL.iter().map(|&id| self.prop(id, &self.style))
 	}
 
 	/// The prop `id` of these props, with the ones of `style` in place of their own.
@@ -1204,57 +1821,8 @@ impl NodeProps {
 		reason = "the match names each prop of the wire on a line of its own"
 	)]
 	fn prop<'props>(&'props self, id: PropId, style: &'props StyleProps) -> Prop<'props> {
-		let Self {
-			style: _,
-			text,
-			clickable,
-			long_pressable,
-			double_tappable,
-			ripple,
-			pointer_events,
-			list_alignment,
-			list,
-			image,
-			focusable,
-			svg,
-			input,
-			native_view,
-			accessibility,
-			adjustable,
-			dismissable,
-			reports_layout,
-			reports_layout_in_window,
-			inline_at,
-			display_list,
-			back_handler,
-			safe_area_padding,
-			touch_target,
-			clip_shape,
-			transitions,
-			pressed,
-			focus,
-			hover,
-			tab_place,
-			exit,
-			avoids_keyboard,
-			occludes,
-			drag_handle,
-			bindings: _,
-			scroll_link,
-			scroll_snap,
-			presses,
-			drag,
-			pinch,
-			back_value,
-			overlay,
-			tracked_frame,
-			frame_lengths,
-			sticky_headers,
-			full_span_rows,
-			reorderable_rows,
-			refresh_label,
-			debug_name,
-		} = self;
+		let text = self.text.as_deref();
+		let cold = self.cold.as_deref();
 		match id {
 			PropId::Display => Prop::Display(style.display),
 			PropId::FlexDirection => Prop::FlexDirection(style.flex_direction),
@@ -1266,43 +1834,59 @@ impl NodeProps {
 			PropId::PaddingBottom => Prop::PaddingBottom(style.padding_bottom),
 			PropId::PaddingLeft => Prop::PaddingLeft(style.padding_left),
 			PropId::Background => Prop::Background(style.background),
-			PropId::Text => Prop::Text(&text.text),
-			PropId::TextColor => Prop::TextColor(text.color),
-			PropId::TextSize => Prop::TextSize(text.size),
-			PropId::Clickable => Prop::Clickable(*clickable),
-			PropId::PointerEvents => Prop::PointerEvents(*pointer_events),
+			PropId::Text => Prop::Text(text.map_or("", |t| t.text.as_str())),
+			PropId::TextColor => Prop::TextColor(text.map_or(wire::Rgba(0x0000_00ff), |t| t.color)),
+			PropId::TextSize => Prop::TextSize(text.map_or(16., |t| t.size)),
+			PropId::Clickable => Prop::Clickable(self.clickable),
+			PropId::PointerEvents => Prop::PointerEvents(self.pointer_events),
 			PropId::FlexShrink => Prop::FlexShrink(style.flex_shrink),
-			PropId::ListAlignment => Prop::ListAlignment(*list_alignment),
-			PropId::FontWeight => Prop::FontWeight(text.weight),
-			PropId::FontItalic => Prop::FontItalic(text.italic),
-			PropId::FontFamily => Prop::FontFamily(&text.family),
-			PropId::LineHeight => Prop::LineHeight(text.line_height),
-			PropId::TextAlign => Prop::TextAlign(text.align),
-			PropId::TextWrap => Prop::TextWrap(text.wrap),
-			PropId::TextEllipsis => Prop::TextEllipsis(text.ellipsis),
-			PropId::LineClamp => Prop::LineClamp(text.line_clamp),
-			PropId::Underline => Prop::Underline(text.underline),
-			PropId::Strikethrough => Prop::Strikethrough(text.strikethrough),
-			PropId::TextBackground => Prop::TextBackground(text.background),
-			PropId::TextRuns => Prop::TextRuns(text.runs.as_runs()),
-			PropId::ImageCachePolicy => Prop::ImageCachePolicy(image.cache_policy),
-			PropId::ImageSource => Prop::ImageSource(image.source.uri()),
-			PropId::ObjectFit => Prop::ObjectFit(image.object_fit),
-			PropId::Grayscale => Prop::Grayscale(image.grayscale),
-			PropId::ImageSourceRect => Prop::ImageSourceRect(image.source_rect),
-			PropId::SvgDocument => Prop::SvgDocument(match svg {
-				SvgContent::Document(document) => document,
-				SvgContent::None | SvgContent::Path(_) => "",
+			PropId::ListAlignment => {
+				Prop::ListAlignment(cold.map_or(wire::ListAlignment::Top, |c| c.list_alignment))
+			}
+			PropId::FontWeight => Prop::FontWeight(text.map_or(400., |t| t.weight)),
+			PropId::FontItalic => Prop::FontItalic(text.is_some_and(|t| t.italic)),
+			PropId::FontFamily => {
+				Prop::FontFamily(text.map_or("sans-serif", |t| t.family.as_str()))
+			}
+			PropId::LineHeight => Prop::LineHeight(text.map_or(GOLDEN_RATIO, |t| t.line_height)),
+			PropId::TextAlign => Prop::TextAlign(text.map_or(wire::TextAlign::Start, |t| t.align)),
+			PropId::TextWrap => Prop::TextWrap(text.is_none_or(|t| t.wrap)),
+			PropId::TextEllipsis => Prop::TextEllipsis(text.is_some_and(|t| t.ellipsis)),
+			PropId::LineClamp => Prop::LineClamp(text.and_then(|t| t.line_clamp)),
+			PropId::Underline => Prop::Underline(text.is_some_and(|t| t.underline)),
+			PropId::Strikethrough => Prop::Strikethrough(text.is_some_and(|t| t.strikethrough)),
+			PropId::TextBackground => {
+				Prop::TextBackground(text.map_or(wire::Rgba(0), |t| t.background))
+			}
+			PropId::TextRuns => {
+				Prop::TextRuns(text.map_or(wire::TextRuns::NONE, |t| t.runs.as_runs()))
+			}
+			PropId::ImageCachePolicy => {
+				Prop::ImageCachePolicy(cold.map_or(wire::ImageCachePolicy::MemoryAndDisk, |c| {
+					c.image.cache_policy
+				}))
+			}
+			PropId::ImageSource => Prop::ImageSource(cold.map_or("", |c| c.image.source.uri())),
+			PropId::ObjectFit => {
+				Prop::ObjectFit(cold.map_or(wire::ObjectFit::Contain, |c| c.image.object_fit))
+			}
+			PropId::Grayscale => Prop::Grayscale(cold.is_some_and(|c| c.image.grayscale)),
+			PropId::ImageSourceRect => {
+				Prop::ImageSourceRect(cold.and_then(|c| c.image.source_rect))
+			}
+			PropId::SvgDocument => Prop::SvgDocument(match cold.map(|c| &c.svg) {
+				Some(SvgContent::Document(document)) => document,
+				None | Some(SvgContent::None | SvgContent::Path(_)) => "",
 			}),
-			PropId::SvgPath => Prop::SvgPath(match svg {
-				SvgContent::Path(path) => Some(wire::SvgPath {
+			PropId::SvgPath => Prop::SvgPath(match cold.map(|c| &c.svg) {
+				Some(SvgContent::Path(path)) => Some(wire::SvgPath {
 					min_x: path.min_x,
 					min_y: path.min_y,
 					width: path.width,
 					height: path.height,
 					data: &path.data,
 				}),
-				SvgContent::None | SvgContent::Document(_) => None,
+				None | Some(SvgContent::None | SvgContent::Document(_)) => None,
 			}),
 			PropId::MarginTop => Prop::MarginTop(style.margin_top),
 			PropId::MarginRight => Prop::MarginRight(style.margin_right),
@@ -1334,41 +1918,66 @@ impl NodeProps {
 			PropId::Opacity => Prop::Opacity(style.opacity),
 			PropId::BoxShadows => Prop::BoxShadows(style.box_shadows.as_records()),
 			PropId::Hidden => Prop::Hidden(style.hidden),
-			PropId::Focusable => Prop::Focusable(*focusable),
-			PropId::Hint => Prop::Hint(&input.hint),
-			PropId::MultiLine => Prop::MultiLine(input.multi_line),
-			PropId::InputType => Prop::InputType(input.input_type),
-			PropId::ImeAction => Prop::ImeAction(input.ime_action),
-			PropId::BackHandler => Prop::BackHandler(*back_handler),
-			PropId::CursorColor => Prop::CursorColor(input.cursor_color),
-			PropId::SelectionColor => Prop::SelectionColor(input.selection_color),
-			PropId::ReadOnly => Prop::ReadOnly(input.read_only),
-			PropId::InputDisabled => Prop::InputDisabled(input.disabled),
-			PropId::AvoidKeyboard => Prop::AvoidKeyboard(*avoids_keyboard),
-			PropId::ScrollValues => Prop::ScrollValues(scroll_link.ids()),
-			PropId::PressValues => Prop::PressValues(presses.ids()),
-			PropId::Drag => Prop::Drag(drag.as_ref().map(NodeDrag::wire)),
-			PropId::BackValue => Prop::BackValue(back_value.ids().iter().next()),
-			PropId::StateDescription => Prop::StateDescription(&accessibility.state_description),
-			PropId::SelectableGroup => Prop::SelectableGroup(accessibility.selectable_group),
-			PropId::Focused => Prop::Focused(focus.shown.as_records()),
+			PropId::Focusable => Prop::Focusable(self.focusable),
+			PropId::Hint => Prop::Hint(cold.map_or("", |c| c.input.hint.as_str())),
+			PropId::MultiLine => Prop::MultiLine(cold.is_some_and(|c| c.input.multi_line)),
+			PropId::InputType => {
+				Prop::InputType(cold.map_or(wire::InputType::Text, |c| c.input.input_type))
+			}
+			PropId::ImeAction => {
+				Prop::ImeAction(cold.map_or(wire::ImeAction::Done, |c| c.input.ime_action))
+			}
+			PropId::BackHandler => Prop::BackHandler(cold.and_then(|c| c.back_handler)),
+			PropId::CursorColor => Prop::CursorColor(cold.and_then(|c| c.input.cursor_color)),
+			PropId::SelectionColor => {
+				Prop::SelectionColor(cold.and_then(|c| c.input.selection_color))
+			}
+			PropId::ReadOnly => Prop::ReadOnly(cold.is_some_and(|c| c.input.read_only)),
+			PropId::InputDisabled => Prop::InputDisabled(cold.is_some_and(|c| c.input.disabled)),
+			PropId::AvoidKeyboard => Prop::AvoidKeyboard(cold.is_some_and(|c| c.avoids_keyboard)),
+			PropId::ScrollValues => {
+				Prop::ScrollValues(cold.map_or(wire::ValueIds::NONE, |c| c.scroll_link.ids()))
+			}
+			PropId::PressValues => {
+				Prop::PressValues(cold.map_or(wire::ValueIds::NONE, |c| c.presses.ids()))
+			}
+			PropId::Drag => Prop::Drag(cold.and_then(|c| c.drag.as_ref().map(NodeDrag::wire))),
+			PropId::BackValue => {
+				Prop::BackValue(cold.and_then(|c| c.back_value.ids().iter().next()))
+			}
+			PropId::StateDescription => Prop::StateDescription(
+				cold.map_or("", |c| c.accessibility.state_description.as_str()),
+			),
+			PropId::SelectableGroup => {
+				Prop::SelectableGroup(cold.is_some_and(|c| c.accessibility.selectable_group))
+			}
+			PropId::Focused => Prop::Focused(
+				cold.map_or(wire::AnimatedValues::NONE, |c| c.focus_shown.as_records()),
+			),
 			PropId::DuplicatesParentState => {
-				Prop::DuplicatesParentState(focus.duplicates_parent_state())
+				Prop::DuplicatesParentState(self.duplicates_parent_state())
 			}
-			PropId::DefaultFocusHighlight => Prop::DefaultFocusHighlight(focus.default_highlight()),
-			PropId::Occlude => Prop::Occlude(*occludes),
-			PropId::DragHandle => Prop::DragHandle(*drag_handle),
-			PropId::LongPressable => Prop::LongPressable(*long_pressable),
-			PropId::DoubleTappable => Prop::DoubleTappable(*double_tappable),
-			PropId::DragAcross => {
-				Prop::DragAcross(drag.as_ref().and_then(NodeDrag::across).map(NodeDrag::wire))
+			PropId::DefaultFocusHighlight => {
+				Prop::DefaultFocusHighlight(self.default_focus_highlight())
 			}
-			PropId::TabIndex => Prop::TabIndex(tab_place.index()),
-			PropId::TabGroup => Prop::TabGroup(tab_place.group),
-			PropId::TabStop => Prop::TabStop(tab_place.stop.unwrap_or(true)),
-			PropId::Pinch => Prop::Pinch(pinch.as_ref().map(NodePinch::wire)),
-			PropId::Hovered => Prop::Hovered(hover.shown.as_records()),
-			PropId::ReportsHover => Prop::ReportsHover(hover.reported),
+			PropId::Occlude => Prop::Occlude(self.occludes),
+			PropId::DragHandle => Prop::DragHandle(cold.is_some_and(|c| c.drag_handle)),
+			PropId::LongPressable => Prop::LongPressable(self.long_pressable),
+			PropId::DoubleTappable => Prop::DoubleTappable(self.double_tappable),
+			PropId::DragAcross => Prop::DragAcross(cold.and_then(|c| {
+				c.drag
+					.as_ref()
+					.and_then(NodeDrag::across)
+					.map(NodeDrag::wire)
+			})),
+			PropId::TabIndex => Prop::TabIndex(self.tab_place.index()),
+			PropId::TabGroup => Prop::TabGroup(self.tab_place.group),
+			PropId::TabStop => Prop::TabStop(self.tab_place.stop.unwrap_or(true)),
+			PropId::Pinch => Prop::Pinch(cold.and_then(|c| c.pinch.as_ref().map(NodePinch::wire))),
+			PropId::Hovered => Prop::Hovered(
+				cold.map_or(wire::AnimatedValues::NONE, |c| c.hover.shown.as_records()),
+			),
+			PropId::ReportsHover => Prop::ReportsHover(cold.is_some_and(|c| c.hover.reported)),
 			PropId::GridColumns => Prop::GridColumns(style.grid_columns),
 			PropId::GridRows => Prop::GridRows(style.grid_rows),
 			PropId::GridColumnStart => Prop::GridColumnStart(style.grid_column.start),
@@ -1379,7 +1988,9 @@ impl NodeProps {
 			PropId::TopRightRadius => Prop::TopRightRadius(style.top_right_radius),
 			PropId::BottomRightRadius => Prop::BottomRightRadius(style.bottom_right_radius),
 			PropId::BottomLeftRadius => Prop::BottomLeftRadius(style.bottom_left_radius),
-			PropId::SafeAreaPadding => Prop::SafeAreaPadding(*safe_area_padding),
+			PropId::SafeAreaPadding => {
+				Prop::SafeAreaPadding(cold.map_or(wire::Sides::NONE, |c| c.safe_area_padding))
+			}
 			PropId::TranslateX => Prop::TranslateX(style.translate_x),
 			PropId::TranslateY => Prop::TranslateY(style.translate_y),
 			// An element gives these only through frame lengths.
@@ -1388,86 +1999,154 @@ impl NodeProps {
 			PropId::ScaleX => Prop::ScaleX(style.scale_x),
 			PropId::ScaleY => Prop::ScaleY(style.scale_y),
 			PropId::Rotation => Prop::Rotation(style.rotation),
-			PropId::Transitions => Prop::Transitions(transitions.as_records()),
-			PropId::Pressed => Prop::Pressed(pressed.as_records()),
-			PropId::Exit => Prop::Exit(exit.as_records()),
-			PropId::TouchTarget => Prop::TouchTarget(*touch_target),
+			PropId::Transitions => Prop::Transitions(
+				cold.map_or(wire::Transitions::NONE, |c| c.transitions.as_records()),
+			),
+			PropId::Pressed => {
+				Prop::Pressed(cold.map_or(wire::AnimatedValues::NONE, |c| c.pressed.as_records()))
+			}
+			PropId::Exit => {
+				Prop::Exit(cold.map_or(wire::AnimatedValues::NONE, |c| c.exit.as_records()))
+			}
+			PropId::TouchTarget => Prop::TouchTarget(cold.map_or(0., |c| c.touch_target)),
 			PropId::Elevation => Prop::Elevation(style.elevation),
 			PropId::OverflowX => Prop::OverflowX(style.overflow_x),
 			PropId::OverflowY => Prop::OverflowY(style.overflow_y),
 			PropId::BorderOverlay => Prop::BorderOverlay(style.border_overlay),
-			PropId::AccessibilityError => {
-				Prop::AccessibilityError(accessibility.error.as_ref().map(SharedString::as_ref))
+			PropId::AccessibilityError => Prop::AccessibilityError(
+				cold.and_then(|c| c.accessibility.error.as_ref().map(SharedString::as_ref)),
+			),
+			PropId::AccessibilityHidden => {
+				Prop::AccessibilityHidden(cold.is_some_and(|c| c.accessibility.hidden))
 			}
-			PropId::AccessibilityHidden => Prop::AccessibilityHidden(accessibility.hidden),
-			PropId::HintColor => Prop::HintColor(input.hint_color),
+			PropId::HintColor => Prop::HintColor(cold.and_then(|c| c.input.hint_color)),
 			PropId::BorderGapEdge => Prop::BorderGapEdge(style.border_gap_edge),
 			PropId::BorderGapStart => Prop::BorderGapStart(style.border_gap_start),
 			PropId::BorderGapLength => Prop::BorderGapLength(style.border_gap_length),
-			PropId::ReportsImageLoad => Prop::ReportsImageLoad(image.reports_load),
+			PropId::ReportsImageLoad => {
+				Prop::ReportsImageLoad(cold.is_some_and(|c| c.image.reports_load))
+			}
 			PropId::AutoMirrored => Prop::AutoMirrored(style.auto_mirrored),
 			PropId::BackgroundGradient => Prop::BackgroundGradient(style.background_gradient),
-			PropId::ClipShape => {
-				Prop::ClipShape(clip_shape.as_ref().map(wire::OutlineBuf::as_outline))
-			}
+			PropId::ClipShape => Prop::ClipShape(
+				cold.and_then(|c| c.clip_shape.as_ref().map(wire::OutlineBuf::as_outline)),
+			),
 			PropId::Blur => Prop::Blur(style.blur),
-			PropId::AutofillHints => Prop::AutofillHints(&input.autofill_hints),
-			PropId::ClickableRanges => Prop::ClickableRanges(text.clickable.as_records()),
-			PropId::LongPressRanges => Prop::LongPressRanges(text.long_pressable.as_records()),
-			PropId::Selectable => Prop::Selectable(text.selectable),
-			PropId::TestTag => Prop::TestTag(&accessibility.test_tag),
-			PropId::InputMask => Prop::InputMask(&input.mask),
-			PropId::InlineAt => Prop::InlineAt(*inline_at),
-			PropId::DebugName => Prop::DebugName(debug_name),
-			PropId::ScrollbarColor => Prop::ScrollbarColor(style.scrollbar_color),
-			PropId::ClickLabel => Prop::ClickLabel(&accessibility.click_label),
-			PropId::LongPressLabel => Prop::LongPressLabel(&accessibility.long_press_label),
-			PropId::NativeViewName => Prop::NativeViewName(&native_view.name),
-			PropId::Ripple => Prop::Ripple(*ripple),
-			PropId::OverlayModal => Prop::OverlayModal(overlay.modal),
-			PropId::AnchorSide => Prop::AnchorSide(overlay.anchor_side),
-			PropId::AnchorAlign => Prop::AnchorAlign(overlay.anchor_align),
-			PropId::OverlayOrder => Prop::OverlayOrder(overlay.order),
-			PropId::OverlayEdgeMarginX => Prop::OverlayEdgeMarginX(overlay.edge_margin_x),
-			PropId::OverlayEdgeMarginY => Prop::OverlayEdgeMarginY(overlay.edge_margin_y),
-			PropId::NativeViewArguments => Prop::NativeViewArguments(&native_view.arguments),
-			PropId::AccessibilityLabel => Prop::AccessibilityLabel(&accessibility.label),
-			PropId::AccessibilityRole => Prop::AccessibilityRole(accessibility.role),
-			PropId::Checked => Prop::Checked(accessibility.checked),
-			PropId::Selected => Prop::Selected(accessibility.selected),
-			PropId::Expanded => Prop::Expanded(accessibility.expanded),
-			PropId::Disabled => Prop::Disabled(accessibility.disabled),
-			PropId::ValueRange => Prop::ValueRange(accessibility.range),
-			PropId::Adjustable => Prop::Adjustable(*adjustable),
-			PropId::LiveRegion => Prop::LiveRegion(accessibility.live_region),
-			PropId::ReportsLayout => Prop::ReportsLayout(*reports_layout),
-			PropId::ReportsLayoutInWindow => Prop::ReportsLayoutInWindow(*reports_layout_in_window),
-			PropId::DisplayList => Prop::DisplayList(display_list.as_list()),
-			PropId::LetterSpacing => Prop::LetterSpacing(text.letter_spacing),
-			PropId::PaneTitle => Prop::PaneTitle(&accessibility.pane_title),
-			PropId::Dismissable => Prop::Dismissable(*dismissable),
-			PropId::TrackedFrame => Prop::TrackedFrame(*tracked_frame),
-			PropId::FrameLengths => Prop::FrameLengths(frame_lengths.as_records()),
-			PropId::RowHeightEstimate => Prop::RowHeightEstimate(list.row_height_estimate),
-			PropId::ListAxis => Prop::ListAxis(list.axis),
-			PropId::ListLanes => Prop::ListLanes(list.lanes),
-			PropId::ListStaggered => Prop::ListStaggered(list.staggered),
-			PropId::ListRefreshable => Prop::ListRefreshable(list.refreshable),
-			PropId::ListRefreshing => Prop::ListRefreshing(list.refreshing),
-			PropId::ListRefreshOffset => Prop::ListRefreshOffset(list.refresh_offset),
-			PropId::ListRefreshColor => Prop::ListRefreshColor(list.refresh_color),
-			PropId::ListRefreshContainerColor => {
-				Prop::ListRefreshContainerColor(list.refresh_container_color)
+			PropId::AutofillHints => {
+				Prop::AutofillHints(cold.map_or("", |c| c.input.autofill_hints.as_str()))
 			}
-			PropId::ListStickyHeaders => Prop::ListStickyHeaders(sticky_headers.as_records()),
-			PropId::ListFullSpanRows => Prop::ListFullSpanRows(full_span_rows.as_records()),
-			PropId::NativeViewKey => Prop::NativeViewKey(&native_view.key),
-			PropId::ListPaged => Prop::ListPaged(list.paged),
-			PropId::ListAnimated => Prop::ListAnimated(list.animated),
-			PropId::ListReorderable => Prop::ListReorderable(list.reorderable),
-			PropId::ListReorderableRows => Prop::ListReorderableRows(reorderable_rows.as_records()),
-			PropId::ListRefreshLabel => Prop::ListRefreshLabel(refresh_label),
-			PropId::ScrollSnapOffsets => Prop::ScrollSnapOffsets(scroll_snap.as_records()),
+			PropId::ClickableRanges => Prop::ClickableRanges(
+				text.map_or(wire::TextRanges::NONE, |t| t.clickable.as_records()),
+			),
+			PropId::LongPressRanges => Prop::LongPressRanges(
+				text.map_or(wire::TextRanges::NONE, |t| t.long_pressable.as_records()),
+			),
+			PropId::Selectable => Prop::Selectable(text.is_some_and(|t| t.selectable)),
+			PropId::TestTag => {
+				Prop::TestTag(cold.map_or("", |c| c.accessibility.test_tag.as_str()))
+			}
+			PropId::InputMask => Prop::InputMask(cold.map_or("", |c| c.input.mask.as_str())),
+			PropId::InlineAt => Prop::InlineAt(cold.and_then(|c| c.inline_at)),
+			PropId::DebugName => Prop::DebugName(cold.map_or("", |c| c.debug_name.as_str())),
+			PropId::ScrollbarColor => Prop::ScrollbarColor(style.scrollbar_color),
+			PropId::ClickLabel => {
+				Prop::ClickLabel(cold.map_or("", |c| c.accessibility.click_label.as_str()))
+			}
+			PropId::LongPressLabel => {
+				Prop::LongPressLabel(cold.map_or("", |c| c.accessibility.long_press_label.as_str()))
+			}
+			PropId::NativeViewName => {
+				Prop::NativeViewName(cold.map_or("", |c| c.native_view.name.as_str()))
+			}
+			PropId::Ripple => Prop::Ripple(cold.and_then(|c| c.ripple)),
+			PropId::OverlayModal => Prop::OverlayModal(cold.is_some_and(|c| c.overlay.modal)),
+			PropId::AnchorSide => Prop::AnchorSide(cold.and_then(|c| c.overlay.anchor_side)),
+			PropId::AnchorAlign => {
+				Prop::AnchorAlign(cold.map_or(wire::AnchorAlign::Start, |c| c.overlay.anchor_align))
+			}
+			PropId::OverlayOrder => Prop::OverlayOrder(cold.map_or(0, |c| c.overlay.order)),
+			PropId::OverlayEdgeMarginX => {
+				Prop::OverlayEdgeMarginX(cold.map_or(0., |c| c.overlay.edge_margin_x))
+			}
+			PropId::OverlayEdgeMarginY => {
+				Prop::OverlayEdgeMarginY(cold.map_or(0., |c| c.overlay.edge_margin_y))
+			}
+			PropId::NativeViewArguments => {
+				Prop::NativeViewArguments(cold.map_or("", |c| c.native_view.arguments.as_str()))
+			}
+			PropId::AccessibilityLabel => {
+				Prop::AccessibilityLabel(cold.map_or("", |c| c.accessibility.label.as_str()))
+			}
+			PropId::AccessibilityRole => {
+				Prop::AccessibilityRole(cold.and_then(|c| c.accessibility.role))
+			}
+			PropId::Checked => Prop::Checked(cold.and_then(|c| c.accessibility.checked)),
+			PropId::Selected => Prop::Selected(cold.and_then(|c| c.accessibility.selected)),
+			PropId::Expanded => Prop::Expanded(cold.and_then(|c| c.accessibility.expanded)),
+			PropId::Disabled => Prop::Disabled(cold.is_some_and(|c| c.accessibility.disabled)),
+			PropId::ValueRange => Prop::ValueRange(cold.and_then(|c| c.accessibility.range)),
+			PropId::Adjustable => Prop::Adjustable(cold.is_some_and(|c| c.adjustable)),
+			PropId::LiveRegion => Prop::LiveRegion(
+				cold.map_or(wire::LiveRegion::Off, |c| c.accessibility.live_region),
+			),
+			PropId::ReportsLayout => Prop::ReportsLayout(cold.is_some_and(|c| c.reports_layout)),
+			PropId::ReportsLayoutInWindow => {
+				Prop::ReportsLayoutInWindow(cold.is_some_and(|c| c.reports_layout_in_window))
+			}
+			PropId::DisplayList => Prop::DisplayList(
+				cold.map_or(wire::DisplayList::NONE, |c| c.display_list.as_list()),
+			),
+			PropId::LetterSpacing => Prop::LetterSpacing(text.map_or(0., |t| t.letter_spacing)),
+			PropId::PaneTitle => {
+				Prop::PaneTitle(cold.map_or("", |c| c.accessibility.pane_title.as_str()))
+			}
+			PropId::Dismissable => Prop::Dismissable(cold.is_some_and(|c| c.dismissable)),
+			PropId::TrackedFrame => Prop::TrackedFrame(cold.and_then(|c| c.tracked_frame)),
+			PropId::FrameLengths => Prop::FrameLengths(
+				cold.map_or(wire::FrameLengths::NONE, |c| c.frame_lengths.as_records()),
+			),
+			PropId::RowHeightEstimate => {
+				Prop::RowHeightEstimate(cold.map_or(48., |c| c.list.row_height_estimate))
+			}
+			PropId::ListAxis => Prop::ListAxis(cold.map_or(wire::Axis::Vertical, |c| c.list.axis)),
+			PropId::ListLanes => Prop::ListLanes(cold.map_or(1, |c| c.list.lanes)),
+			PropId::ListStaggered => Prop::ListStaggered(cold.is_some_and(|c| c.list.staggered)),
+			PropId::ListRefreshable => {
+				Prop::ListRefreshable(cold.is_some_and(|c| c.list.refreshable))
+			}
+			PropId::ListRefreshing => Prop::ListRefreshing(cold.is_some_and(|c| c.list.refreshing)),
+			PropId::ListRefreshOffset => {
+				Prop::ListRefreshOffset(cold.map_or(0., |c| c.list.refresh_offset))
+			}
+			PropId::ListRefreshColor => {
+				Prop::ListRefreshColor(cold.and_then(|c| c.list.refresh_color))
+			}
+			PropId::ListRefreshContainerColor => {
+				Prop::ListRefreshContainerColor(cold.and_then(|c| c.list.refresh_container_color))
+			}
+			PropId::ListStickyHeaders => Prop::ListStickyHeaders(
+				cold.map_or(wire::RowIndices::NONE, |c| c.sticky_headers.as_records()),
+			),
+			PropId::ListFullSpanRows => Prop::ListFullSpanRows(
+				cold.map_or(wire::RowIndices::NONE, |c| c.full_span_rows.as_records()),
+			),
+			PropId::NativeViewKey => {
+				Prop::NativeViewKey(cold.map_or("", |c| c.native_view.key.as_str()))
+			}
+			PropId::ListPaged => Prop::ListPaged(cold.is_some_and(|c| c.list.paged)),
+			PropId::ListAnimated => Prop::ListAnimated(cold.is_some_and(|c| c.list.animated)),
+			PropId::ListReorderable => {
+				Prop::ListReorderable(cold.is_some_and(|c| c.list.reorderable))
+			}
+			PropId::ListReorderableRows => Prop::ListReorderableRows(
+				cold.map_or(wire::RowIndices::NONE, |c| c.reorderable_rows.as_records()),
+			),
+			PropId::ListRefreshLabel => {
+				Prop::ListRefreshLabel(cold.map_or("", |c| c.refresh_label.as_str()))
+			}
+			PropId::ScrollSnapOffsets => Prop::ScrollSnapOffsets(
+				cold.map_or(wire::SnapPoints::NONE, |c| c.scroll_snap.as_records()),
+			),
 		}
 	}
 }
@@ -1476,103 +2155,597 @@ impl Default for NodeProps {
 	/// The value each prop has on the host until it is set, and again after it is reset.
 	fn default() -> Self {
 		Self {
-			style: StyleProps::lower(&Style::default()),
-			text: TextProps::lower(
-				StyledText::new(""),
-				&TextPresses::default(),
-				&TextStyle::default(),
-			),
+			non_default: PropMask::EMPTY,
+			bound: PropMask::EMPTY,
+			style: StyleProps::default(),
 			clickable: false,
 			long_pressable: false,
 			double_tappable: false,
-			ripple: None,
 			pointer_events: wire::PointerEvents::None,
-			list_alignment: wire::ListAlignment::Top,
-			list: ListProps {
-				row_height_estimate: 48.,
-				axis: wire::Axis::Vertical,
-				lanes: 1,
-				staggered: false,
-				refreshable: false,
-				refreshing: false,
-				refresh_offset: 0.,
-				refresh_color: None,
-				refresh_container_color: None,
-				paged: false,
-				animated: false,
-				reorderable: false,
-			},
-			image: ImageProps {
-				source: ImageLocation::default(),
-				cache_policy: wire::ImageCachePolicy::MemoryAndDisk,
-				object_fit: wire::ObjectFit::Contain,
-				grayscale: false,
-				source_rect: None,
-				reports_load: false,
-			},
 			focusable: false,
-			svg: SvgContent::None,
-			input: InputProps {
-				hint: SharedString::default(),
-				hint_color: None,
-				multi_line: false,
-				input_type: wire::InputType::Text,
-				ime_action: wire::ImeAction::Done,
-				cursor_color: None,
-				selection_color: None,
-				read_only: false,
-				disabled: false,
-				autofill_hints: SharedString::default(),
-				mask: SharedString::default(),
-			},
-			native_view: NativeViewProps::default(),
-			accessibility: Accessibility::default(),
-			adjustable: false,
-			dismissable: false,
-			reports_layout: false,
-			reports_layout_in_window: false,
-			inline_at: None,
-			display_list: wire::DisplayListBuf::default(),
-			back_handler: None,
-			safe_area_padding: wire::Sides::NONE,
-			touch_target: 0.,
-			clip_shape: None,
-			transitions: wire::TransitionsBuf::default(),
-			pressed: wire::AnimatedValuesBuf::default(),
-			focus: FocusProps::default(),
-			hover: HoverProps::default(),
+			focus_target: false,
+			focus_shown_inside: false,
 			tab_place: TabPlace::default(),
-			exit: wire::AnimatedValuesBuf::default(),
-			avoids_keyboard: false,
 			occludes: false,
-			drag_handle: false,
-			bindings: Vec::new(),
-			scroll_link: NamedValues::default(),
-			scroll_snap: wire::SnapPointsBuf::default(),
-			presses: NamedValues::default(),
-			drag: None,
-			pinch: None,
-			back_value: NamedValues::default(),
-			overlay: OverlayProps {
-				modal: false,
-				anchor_side: None,
-				anchor_align: wire::AnchorAlign::Start,
-				edge_margin_x: 0.,
-				edge_margin_y: 0.,
-				order: 0,
-			},
-			tracked_frame: None,
-			frame_lengths: wire::FrameLengthsBuf::default(),
-			sticky_headers: wire::RowIndicesBuf::default(),
-			full_span_rows: wire::RowIndicesBuf::default(),
-			reorderable_rows: wire::RowIndicesBuf::default(),
-			refresh_label: SharedString::default(),
-			debug_name: SharedString::default(),
+			text: None,
+			cold: None,
+		}
+	}
+}
+
+impl Default for StyleProps {
+	fn default() -> Self {
+		Self {
+			display: wire::Display::Block,
+			flex_direction: wire::FlexDirection::Row,
+			flex_grow: 0.,
+			flex_shrink: 1.,
+			width: wire::Length::Auto,
+			height: wire::Length::Auto,
+			padding_top: wire::DefiniteLength::Dp(0.),
+			padding_right: wire::DefiniteLength::Dp(0.),
+			padding_bottom: wire::DefiniteLength::Dp(0.),
+			padding_left: wire::DefiniteLength::Dp(0.),
+			background: wire::Rgba(0),
+			background_gradient: None,
+			margin_top: wire::Length::Dp(0.),
+			margin_right: wire::Length::Dp(0.),
+			margin_bottom: wire::Length::Dp(0.),
+			margin_left: wire::Length::Dp(0.),
+			column_gap: wire::DefiniteLength::Dp(0.),
+			row_gap: wire::DefiniteLength::Dp(0.),
+			align_items: None,
+			align_self: None,
+			align_content: None,
+			justify_content: None,
+			flex_wrap: wire::FlexWrap::NoWrap,
+			flex_basis: wire::Length::Auto,
+			min_width: wire::Length::Auto,
+			min_height: wire::Length::Auto,
+			max_width: wire::Length::Auto,
+			max_height: wire::Length::Auto,
+			aspect_ratio: None,
+			grid_columns: None,
+			grid_rows: None,
+			grid_column: wire::GridPlacement::Auto..wire::GridPlacement::Auto,
+			grid_row: wire::GridPlacement::Auto..wire::GridPlacement::Auto,
+			position: wire::Position::Relative,
+			inset_top: wire::Length::Auto,
+			inset_right: wire::Length::Auto,
+			inset_bottom: wire::Length::Auto,
+			inset_left: wire::Length::Auto,
+			border_top_width: 0.,
+			border_right_width: 0.,
+			border_bottom_width: 0.,
+			border_left_width: 0.,
+			border_color: wire::Rgba(0),
+			opacity: 1.,
+			box_shadows: wire::BoxShadowsBuf::default(),
+			hidden: false,
+			top_left_radius: 0.,
+			top_right_radius: 0.,
+			bottom_right_radius: 0.,
+			bottom_left_radius: 0.,
+			translate_x: wire::DefiniteLength::Dp(0.),
+			translate_y: wire::DefiniteLength::Dp(0.),
+			scale_x: 1.,
+			scale_y: 1.,
+			rotation: 0.,
+			elevation: 0.,
+			blur: 0.,
+			scrollbar_color: None,
+			overflow_x: wire::Overflow::Visible,
+			overflow_y: wire::Overflow::Visible,
+			border_overlay: false,
+			border_gap_edge: wire::Edge::Top,
+			border_gap_start: 0.,
+			border_gap_length: 0.,
+			auto_mirrored: false,
 		}
 	}
 }
 
 impl StyleProps {
+	/// Lowers only the populated fields of `r` directly into `StyleProps` and records their bits
+	/// in `mask`, skipping `Style::default()` materialization.
+	#[expect(
+		clippy::too_many_lines,
+		reason = "lowers each optional field of StyleRefinement directly into its wire prop"
+	)]
+	fn lower_refinement(r: &StyleRefinement, mask: &mut PropMask) -> Self {
+		let mut s = Self::default();
+		if let Some(display) = r.display {
+			s.display = match display {
+				Display::Block => wire::Display::Block,
+				Display::Flex => wire::Display::Flex,
+				Display::Grid => wire::Display::Grid,
+				Display::None => wire::Display::None,
+			};
+			mask.set(PropId::Display);
+		}
+		if let Some(dir) = r.flex_direction {
+			s.flex_direction = match dir {
+				FlexDirection::Row => wire::FlexDirection::Row,
+				FlexDirection::Column => wire::FlexDirection::Column,
+				FlexDirection::RowReverse => wire::FlexDirection::RowReverse,
+				FlexDirection::ColumnReverse => wire::FlexDirection::ColumnReverse,
+			};
+			mask.set(PropId::FlexDirection);
+		}
+		if let Some(grow) = r.flex_grow {
+			s.flex_grow = grow;
+			mask.set(PropId::FlexGrow);
+		}
+		if let Some(shrink) = r.flex_shrink {
+			s.flex_shrink = shrink;
+			mask.set(PropId::FlexShrink);
+		}
+		if let Some(w) = r.size.width {
+			s.width = length(w);
+			mask.set(PropId::Width);
+		}
+		if let Some(h) = r.size.height {
+			s.height = length(h);
+			mask.set(PropId::Height);
+		}
+		if let Some(top) = r.padding.top {
+			s.padding_top = definite_length(top);
+			mask.set(PropId::PaddingTop);
+		}
+		if let Some(right) = r.padding.right {
+			s.padding_right = definite_length(right);
+			mask.set(PropId::PaddingRight);
+		}
+		if let Some(bottom) = r.padding.bottom {
+			s.padding_bottom = definite_length(bottom);
+			mask.set(PropId::PaddingBottom);
+		}
+		if let Some(left) = r.padding.left {
+			s.padding_left = definite_length(left);
+			mask.set(PropId::PaddingLeft);
+		}
+		if let Some(Fill::Color(bg)) = &r.background {
+			s.background = solid(bg);
+			mask.set(PropId::Background);
+			if let Some(grad) = gradient(bg) {
+				s.background_gradient = Some(grad);
+				mask.set(PropId::BackgroundGradient);
+			}
+		}
+		if let Some(top) = r.margin.top {
+			s.margin_top = length(top);
+			mask.set(PropId::MarginTop);
+		}
+		if let Some(right) = r.margin.right {
+			s.margin_right = length(right);
+			mask.set(PropId::MarginRight);
+		}
+		if let Some(bottom) = r.margin.bottom {
+			s.margin_bottom = length(bottom);
+			mask.set(PropId::MarginBottom);
+		}
+		if let Some(left) = r.margin.left {
+			s.margin_left = length(left);
+			mask.set(PropId::MarginLeft);
+		}
+		if let Some(w) = r.gap.width {
+			s.column_gap = definite_length(w);
+			mask.set(PropId::ColumnGap);
+		}
+		if let Some(h) = r.gap.height {
+			s.row_gap = definite_length(h);
+			mask.set(PropId::RowGap);
+		}
+		if let Some(align) = r.align_items {
+			s.align_items = Some(align_items(align));
+			mask.set(PropId::AlignItems);
+		}
+		if let Some(align) = r.align_self {
+			s.align_self = Some(align_items(align));
+			mask.set(PropId::AlignSelf);
+		}
+		if let Some(align) = r.align_content {
+			s.align_content = Some(align_content(align));
+			mask.set(PropId::AlignContent);
+		}
+		if let Some(align) = r.justify_content {
+			s.justify_content = Some(align_content(align));
+			mask.set(PropId::JustifyContent);
+		}
+		if let Some(wrap) = r.flex_wrap {
+			s.flex_wrap = match wrap {
+				FlexWrap::NoWrap => wire::FlexWrap::NoWrap,
+				FlexWrap::Wrap => wire::FlexWrap::Wrap,
+				FlexWrap::WrapReverse => wire::FlexWrap::WrapReverse,
+			};
+			mask.set(PropId::FlexWrap);
+		}
+		if let Some(basis) = r.flex_basis {
+			s.flex_basis = length(basis);
+			mask.set(PropId::FlexBasis);
+		}
+		if let Some(w) = r.min_size.width {
+			s.min_width = length(w);
+			mask.set(PropId::MinWidth);
+		}
+		if let Some(h) = r.min_size.height {
+			s.min_height = length(h);
+			mask.set(PropId::MinHeight);
+		}
+		if let Some(w) = r.max_size.width {
+			s.max_width = length(w);
+			mask.set(PropId::MaxWidth);
+		}
+		if let Some(h) = r.max_size.height {
+			s.max_height = length(h);
+			mask.set(PropId::MaxHeight);
+		}
+		if let Some(ratio) = r.aspect_ratio {
+			s.aspect_ratio = Some(ratio);
+			mask.set(PropId::AspectRatio);
+		}
+		if let Some(template) = r.grid_cols {
+			s.grid_columns = Some(template.repeat);
+			mask.set(PropId::GridColumns);
+		}
+		if let Some(template) = r.grid_rows {
+			s.grid_rows = Some(template.repeat);
+			mask.set(PropId::GridRows);
+		}
+		if let Some(loc) = &r.grid_location {
+			s.grid_column = grid_line(Some(&loc.column));
+			s.grid_row = grid_line(Some(&loc.row));
+			mask.set(PropId::GridColumnStart);
+			mask.set(PropId::GridColumnEnd);
+			mask.set(PropId::GridRowStart);
+			mask.set(PropId::GridRowEnd);
+		}
+		if let Some(pos) = r.position {
+			s.position = match pos {
+				Position::Relative => wire::Position::Relative,
+				Position::Absolute => wire::Position::Absolute,
+			};
+			mask.set(PropId::Position);
+		}
+		if let Some(top) = r.inset.top {
+			s.inset_top = length(top);
+			mask.set(PropId::InsetTop);
+		}
+		if let Some(right) = r.inset.right {
+			s.inset_right = length(right);
+			mask.set(PropId::InsetRight);
+		}
+		if let Some(bottom) = r.inset.bottom {
+			s.inset_bottom = length(bottom);
+			mask.set(PropId::InsetBottom);
+		}
+		if let Some(left) = r.inset.left {
+			s.inset_left = length(left);
+			mask.set(PropId::InsetLeft);
+		}
+		if let Some(top) = r.border_widths.top {
+			s.border_top_width = dp(top);
+			mask.set(PropId::BorderTopWidth);
+		}
+		if let Some(right) = r.border_widths.right {
+			s.border_right_width = dp(right);
+			mask.set(PropId::BorderRightWidth);
+		}
+		if let Some(bottom) = r.border_widths.bottom {
+			s.border_bottom_width = dp(bottom);
+			mask.set(PropId::BorderBottomWidth);
+		}
+		if let Some(left) = r.border_widths.left {
+			s.border_left_width = dp(left);
+			mask.set(PropId::BorderLeftWidth);
+		}
+		if let Some(color) = r.border_color {
+			s.border_color = rgba(color);
+			mask.set(PropId::BorderColor);
+		}
+		if let Some(value) = r.opacity {
+			s.opacity = opacity(value);
+			mask.set(PropId::Opacity);
+		}
+		if let Some(shadows) = &r.box_shadow
+			&& !shadows.is_empty()
+		{
+			s.box_shadows = box_shadows(shadows);
+			mask.set(PropId::BoxShadows);
+		}
+		if let Some(vis) = r.visibility {
+			s.hidden = vis == Visibility::Hidden;
+			mask.set(PropId::Hidden);
+		}
+		if let Some(tl) = r.corner_radii.top_left {
+			s.top_left_radius = dp(tl);
+			mask.set(PropId::TopLeftRadius);
+		}
+		if let Some(tr) = r.corner_radii.top_right {
+			s.top_right_radius = dp(tr);
+			mask.set(PropId::TopRightRadius);
+		}
+		if let Some(br) = r.corner_radii.bottom_right {
+			s.bottom_right_radius = dp(br);
+			mask.set(PropId::BottomRightRadius);
+		}
+		if let Some(bl) = r.corner_radii.bottom_left {
+			s.bottom_left_radius = dp(bl);
+			mask.set(PropId::BottomLeftRadius);
+		}
+		if let Some(x) = r.translate.x {
+			s.translate_x = definite_length(x);
+			mask.set(PropId::TranslateX);
+		}
+		if let Some(y) = r.translate.y {
+			s.translate_y = definite_length(y);
+			mask.set(PropId::TranslateY);
+		}
+		if let Some(w) = r.scale.width {
+			s.scale_x = finite_scale(w);
+			mask.set(PropId::ScaleX);
+		}
+		if let Some(h) = r.scale.height {
+			s.scale_y = finite_scale(h);
+			mask.set(PropId::ScaleY);
+		}
+		if let Some(rot) = r.rotate {
+			s.rotation = rot;
+			mask.set(PropId::Rotation);
+		}
+		if let Some(elev) = r.elevation {
+			s.elevation = elev.into();
+			mask.set(PropId::Elevation);
+		}
+		if let Some(b) = r.blur {
+			s.blur = b.into();
+			mask.set(PropId::Blur);
+		}
+		if let Some(color) = r.scrollbar_color {
+			s.scrollbar_color = Some(rgba(color));
+			mask.set(PropId::ScrollbarColor);
+		}
+		if let Some(x) = r.overflow.x {
+			s.overflow_x = overflow(x);
+			mask.set(PropId::OverflowX);
+		}
+		if let Some(y) = r.overflow.y {
+			s.overflow_y = overflow(y);
+			mask.set(PropId::OverflowY);
+		}
+		if let Some(overlay) = r.border_overlay {
+			s.border_overlay = overlay;
+			mask.set(PropId::BorderOverlay);
+		}
+		if let Some(e) = r.border_gap_edge {
+			s.border_gap_edge = edge(e);
+			mask.set(PropId::BorderGapEdge);
+		}
+		if let Some(start) = r.border_gap_start {
+			s.border_gap_start = dp(start);
+			mask.set(PropId::BorderGapStart);
+		}
+		if let Some(len) = r.border_gap_length {
+			s.border_gap_length = dp(len);
+			mask.set(PropId::BorderGapLength);
+		}
+		if let Some(mirrored) = r.auto_mirrored {
+			s.auto_mirrored = mirrored;
+			mask.set(PropId::AutoMirrored);
+		}
+		s
+	}
+
+	#[expect(
+		clippy::too_many_lines,
+		reason = "lowers each field of Style and sets its PropMask bit when non-default"
+	)]
+	fn lower_with_mask(style: &Style, mask: &mut PropMask) -> Self {
+		let s = Self::lower(style);
+		if s.display != wire::Display::Block {
+			mask.set(PropId::Display);
+		}
+		if s.flex_direction != wire::FlexDirection::Row {
+			mask.set(PropId::FlexDirection);
+		}
+		if s.flex_grow != 0. {
+			mask.set(PropId::FlexGrow);
+		}
+		if !is_default_f32(s.flex_shrink, 1.) {
+			mask.set(PropId::FlexShrink);
+		}
+		if s.width != wire::Length::Auto {
+			mask.set(PropId::Width);
+		}
+		if s.height != wire::Length::Auto {
+			mask.set(PropId::Height);
+		}
+		if s.padding_top != wire::DefiniteLength::Dp(0.) {
+			mask.set(PropId::PaddingTop);
+		}
+		if s.padding_right != wire::DefiniteLength::Dp(0.) {
+			mask.set(PropId::PaddingRight);
+		}
+		if s.padding_bottom != wire::DefiniteLength::Dp(0.) {
+			mask.set(PropId::PaddingBottom);
+		}
+		if s.padding_left != wire::DefiniteLength::Dp(0.) {
+			mask.set(PropId::PaddingLeft);
+		}
+		if s.background != wire::Rgba(0) {
+			mask.set(PropId::Background);
+		}
+		if s.background_gradient.is_some() {
+			mask.set(PropId::BackgroundGradient);
+		}
+		if s.margin_top != wire::Length::Dp(0.) {
+			mask.set(PropId::MarginTop);
+		}
+		if s.margin_right != wire::Length::Dp(0.) {
+			mask.set(PropId::MarginRight);
+		}
+		if s.margin_bottom != wire::Length::Dp(0.) {
+			mask.set(PropId::MarginBottom);
+		}
+		if s.margin_left != wire::Length::Dp(0.) {
+			mask.set(PropId::MarginLeft);
+		}
+		if s.column_gap != wire::DefiniteLength::Dp(0.) {
+			mask.set(PropId::ColumnGap);
+		}
+		if s.row_gap != wire::DefiniteLength::Dp(0.) {
+			mask.set(PropId::RowGap);
+		}
+		if s.align_items.is_some() {
+			mask.set(PropId::AlignItems);
+		}
+		if s.align_self.is_some() {
+			mask.set(PropId::AlignSelf);
+		}
+		if s.align_content.is_some() {
+			mask.set(PropId::AlignContent);
+		}
+		if s.justify_content.is_some() {
+			mask.set(PropId::JustifyContent);
+		}
+		if s.flex_wrap != wire::FlexWrap::NoWrap {
+			mask.set(PropId::FlexWrap);
+		}
+		if s.flex_basis != wire::Length::Auto {
+			mask.set(PropId::FlexBasis);
+		}
+		if s.min_width != wire::Length::Auto {
+			mask.set(PropId::MinWidth);
+		}
+		if s.min_height != wire::Length::Auto {
+			mask.set(PropId::MinHeight);
+		}
+		if s.max_width != wire::Length::Auto {
+			mask.set(PropId::MaxWidth);
+		}
+		if s.max_height != wire::Length::Auto {
+			mask.set(PropId::MaxHeight);
+		}
+		if s.aspect_ratio.is_some() {
+			mask.set(PropId::AspectRatio);
+		}
+		if s.grid_columns.is_some() {
+			mask.set(PropId::GridColumns);
+		}
+		if s.grid_rows.is_some() {
+			mask.set(PropId::GridRows);
+		}
+		if s.grid_column.start != wire::GridPlacement::Auto {
+			mask.set(PropId::GridColumnStart);
+		}
+		if s.grid_column.end != wire::GridPlacement::Auto {
+			mask.set(PropId::GridColumnEnd);
+		}
+		if s.grid_row.start != wire::GridPlacement::Auto {
+			mask.set(PropId::GridRowStart);
+		}
+		if s.grid_row.end != wire::GridPlacement::Auto {
+			mask.set(PropId::GridRowEnd);
+		}
+		if s.position != wire::Position::Relative {
+			mask.set(PropId::Position);
+		}
+		if s.inset_top != wire::Length::Auto {
+			mask.set(PropId::InsetTop);
+		}
+		if s.inset_right != wire::Length::Auto {
+			mask.set(PropId::InsetRight);
+		}
+		if s.inset_bottom != wire::Length::Auto {
+			mask.set(PropId::InsetBottom);
+		}
+		if s.inset_left != wire::Length::Auto {
+			mask.set(PropId::InsetLeft);
+		}
+		if s.border_top_width != 0. {
+			mask.set(PropId::BorderTopWidth);
+		}
+		if s.border_right_width != 0. {
+			mask.set(PropId::BorderRightWidth);
+		}
+		if s.border_bottom_width != 0. {
+			mask.set(PropId::BorderBottomWidth);
+		}
+		if s.border_left_width != 0. {
+			mask.set(PropId::BorderLeftWidth);
+		}
+		if s.border_color != wire::Rgba(0) {
+			mask.set(PropId::BorderColor);
+		}
+		if !is_default_f32(s.opacity, 1.) {
+			mask.set(PropId::Opacity);
+		}
+		if s.box_shadows.as_records() != wire::BoxShadows::NONE {
+			mask.set(PropId::BoxShadows);
+		}
+		if s.hidden {
+			mask.set(PropId::Hidden);
+		}
+		if s.top_left_radius != 0. {
+			mask.set(PropId::TopLeftRadius);
+		}
+		if s.top_right_radius != 0. {
+			mask.set(PropId::TopRightRadius);
+		}
+		if s.bottom_right_radius != 0. {
+			mask.set(PropId::BottomRightRadius);
+		}
+		if s.bottom_left_radius != 0. {
+			mask.set(PropId::BottomLeftRadius);
+		}
+		if s.translate_x != wire::DefiniteLength::Dp(0.) {
+			mask.set(PropId::TranslateX);
+		}
+		if s.translate_y != wire::DefiniteLength::Dp(0.) {
+			mask.set(PropId::TranslateY);
+		}
+		if !is_default_f32(s.scale_x, 1.) {
+			mask.set(PropId::ScaleX);
+		}
+		if !is_default_f32(s.scale_y, 1.) {
+			mask.set(PropId::ScaleY);
+		}
+		if s.rotation != 0. {
+			mask.set(PropId::Rotation);
+		}
+		if s.elevation != 0. {
+			mask.set(PropId::Elevation);
+		}
+		if s.blur != 0. {
+			mask.set(PropId::Blur);
+		}
+		if s.scrollbar_color.is_some() {
+			mask.set(PropId::ScrollbarColor);
+		}
+		if s.overflow_x != wire::Overflow::Visible {
+			mask.set(PropId::OverflowX);
+		}
+		if s.overflow_y != wire::Overflow::Visible {
+			mask.set(PropId::OverflowY);
+		}
+		if s.border_overlay {
+			mask.set(PropId::BorderOverlay);
+		}
+		if s.border_gap_edge != wire::Edge::Top {
+			mask.set(PropId::BorderGapEdge);
+		}
+		if s.border_gap_start != 0. {
+			mask.set(PropId::BorderGapStart);
+		}
+		if s.border_gap_length != 0. {
+			mask.set(PropId::BorderGapLength);
+		}
+		if s.auto_mirrored {
+			mask.set(PropId::AutoMirrored);
+		}
+		s
+	}
+
 	fn lower(style: &Style) -> Self {
 		Self {
 			display: match style.display {
@@ -1665,7 +2838,9 @@ impl StyleProps {
 }
 
 impl TextProps {
-	fn lower(text: StyledText, presses: &TextPresses, style: &TextStyle) -> Self {
+	fn lower_with_mask(
+		text: StyledText, presses: &TextPresses, style: &TextStyle, mask: &mut PropMask,
+	) -> Self {
 		let selectable = text.selectable;
 		let (text, runs, images) = text.into_runs(style);
 		let clickable = ranges_to_utf16(&text, presses.clickable());
@@ -1706,9 +2881,72 @@ impl TextProps {
 				.map(ImageSource::location)
 				.collect(),
 		};
-		let own = [style.to_run(props.text.len())];
-		props.runs = props.lower_runs(runs.as_deref().unwrap_or(&own), &images);
+		if runs.is_some() || !images.is_empty() {
+			let own = [style.to_run(props.text.len())];
+			props.runs = props.lower_runs(runs.as_deref().unwrap_or(&own), &images);
+		}
+		props.mark_non_default(mask);
 		props
+	}
+
+	fn mark_non_default(&self, mask: &mut PropMask) {
+		if !self.text.is_empty() {
+			mask.set(PropId::Text);
+		}
+		if self.color != wire::Rgba(0x0000_00ff) {
+			mask.set(PropId::TextColor);
+		}
+		if !is_default_f32(self.size, 16.) {
+			mask.set(PropId::TextSize);
+		}
+		if !is_default_f32(self.weight, 400.) {
+			mask.set(PropId::FontWeight);
+		}
+		if self.italic {
+			mask.set(PropId::FontItalic);
+		}
+		if self.family.as_str() != "sans-serif" {
+			mask.set(PropId::FontFamily);
+		}
+		if !is_default_f32(self.line_height, GOLDEN_RATIO) {
+			mask.set(PropId::LineHeight);
+		}
+		if self.letter_spacing != 0. {
+			mask.set(PropId::LetterSpacing);
+		}
+		if self.align != wire::TextAlign::Start {
+			mask.set(PropId::TextAlign);
+		}
+		if !self.wrap {
+			mask.set(PropId::TextWrap);
+		}
+		if self.ellipsis {
+			mask.set(PropId::TextEllipsis);
+		}
+		if self.line_clamp.is_some() {
+			mask.set(PropId::LineClamp);
+		}
+		if self.underline {
+			mask.set(PropId::Underline);
+		}
+		if self.strikethrough {
+			mask.set(PropId::Strikethrough);
+		}
+		if self.background != wire::Rgba(0) {
+			mask.set(PropId::TextBackground);
+		}
+		if self.runs.as_runs() != wire::TextRuns::NONE {
+			mask.set(PropId::TextRuns);
+		}
+		if self.clickable.as_records() != wire::TextRanges::NONE {
+			mask.set(PropId::ClickableRanges);
+		}
+		if self.long_pressable.as_records() != wire::TextRanges::NONE {
+			mask.set(PropId::LongPressRanges);
+		}
+		if self.selectable {
+			mask.set(PropId::Selectable);
+		}
 	}
 
 	/// The parts of `runs`, which are as long as the text together, that are not in the text's
@@ -2096,6 +3334,8 @@ pub(crate) fn gradient(background: &Background) -> Option<wire::Gradient> {
 
 #[cfg(test)]
 mod tests {
+	use std::iter;
+
 	use super::*;
 
 	#[test]
@@ -2196,5 +3436,395 @@ mod tests {
 			reference(unicode, &overlapping_unsorted),
 			"overlapping/unsorted unicode ranges"
 		);
+	}
+
+	/// Pre-bitmask reference implementation scanning all `PropId::ALL` and linearly scanning
+	/// bindings.
+	fn linear_changes_from<'a>(new: &'a NodeProps, old: &'a NodeProps) -> Vec<PropChange<'a>> {
+		let entry_of = |props: &'a NodeProps, id: PropId| {
+			if let Some(binding) = props
+				.cold
+				.as_deref()
+				.and_then(|c| c.bindings.iter().find(|b| b.prop() == id))
+			{
+				(Some(binding), None)
+			} else {
+				(None, Some(props.prop(id, &props.style)))
+			}
+		};
+		let mut out = Vec::new();
+		for &id in PropId::ALL {
+			let new_entry = entry_of(new, id);
+			let old_entry = entry_of(old, id);
+			if new_entry == old_entry {
+				continue;
+			}
+			match new_entry {
+				(Some(binding), None) => out.push(binding.change()),
+				(None, Some(prop)) if prop == id.default_value() => out.push(PropChange::Reset(id)),
+				(None, Some(prop)) => out.push(PropChange::Set(prop)),
+				_ => unreachable!(),
+			}
+		}
+		out
+	}
+
+	fn assert_diff_matches_linear(new: &NodeProps, old: &NodeProps, default: &NodeProps) {
+		let actual: Vec<PropChange<'_>> = new
+			.changes_from(old, default)
+			.into_iter()
+			.flatten()
+			.collect();
+		let expected = linear_changes_from(new, old);
+		assert_eq!(actual, expected);
+	}
+
+	fn full_style_refinement() -> StyleRefinement {
+		use crate::{
+			FontWeight, GridLocation, GridTemplate, GridTemplateMinSize, Styled, linear_color_stop,
+			linear_gradient, point, red, rgb,
+		};
+
+		let mut r = StyleRefinement::default()
+			.flex()
+			.flex_col()
+			.flex_grow(1.)
+			.flex_shrink_0()
+			.flex_wrap()
+			.flex_basis(px(24.))
+			.w(px(120.))
+			.h(px(80.))
+			.min_w(px(10.))
+			.min_h(px(12.))
+			.max_w(px(300.))
+			.max_h(px(200.))
+			.pt(px(1.))
+			.pr(px(2.))
+			.pb(px(3.))
+			.pl(px(4.))
+			.mt(px(5.))
+			.mr(px(6.))
+			.mb(px(7.))
+			.ml(px(8.))
+			.gap_x(px(9.))
+			.gap_y(px(10.))
+			.items_center()
+			.self_end()
+			.content_between()
+			.justify_around()
+			.aspect_ratio(1.5)
+			.absolute()
+			.top(px(11.))
+			.right(px(12.))
+			.bottom(px(13.))
+			.left(px(14.))
+			.border_t(px(1.))
+			.border_r(px(2.))
+			.border_b(px(3.))
+			.border_l(px(4.))
+			.border_color(red())
+			.opacity(0.6)
+			.invisible()
+			.rounded_tl(px(2.))
+			.rounded_tr(px(4.))
+			.rounded_br(px(6.))
+			.rounded_bl(px(8.))
+			.overflow_x_hidden()
+			.overflow_y_hidden()
+			.bg(linear_gradient(
+				45.,
+				linear_color_stop(rgb(0x11_2233), 0.),
+				linear_color_stop(rgb(0x44_5566), 1.),
+			))
+			.shadow(vec![BoxShadow {
+				color: red(),
+				offset: point(px(1.), px(2.)),
+				blur_radius: px(3.),
+				spread_radius: px(4.),
+				inset: false,
+			}]);
+		r.grid_cols = Some(GridTemplate {
+			repeat: 3,
+			min_size: GridTemplateMinSize::Zero,
+		});
+		r.grid_rows = Some(GridTemplate {
+			repeat: 2,
+			min_size: GridTemplateMinSize::Zero,
+		});
+		r.grid_location = Some(GridLocation {
+			column: GridPlacement::Line(1)..GridPlacement::Span(2),
+			row: GridPlacement::Line(2)..GridPlacement::Line(4),
+		});
+		r.translate.x = Some(DefiniteLength::Absolute(px(10.).into()));
+		r.translate.y = Some(DefiniteLength::Fraction(0.5));
+		r.scale.width = Some(1.25);
+		r.scale.height = Some(0.75);
+		r.rotate = Some(30.);
+		r.elevation = Some(px(6.));
+		r.blur = Some(px(8.));
+		r.scrollbar_color = Some(red());
+		r.border_overlay = Some(true);
+		r.border_gap_edge = Some(Edge::Bottom);
+		r.border_gap_start = Some(px(4.).into());
+		r.border_gap_length = Some(px(12.).into());
+		r.auto_mirrored = Some(true);
+		let _ = FontWeight::BOLD;
+		r
+	}
+
+	#[test]
+	fn lower_refinement_matches_materialized_style_for_every_style_field() {
+		let refinement = full_style_refinement();
+		let mut direct_mask = PropMask::EMPTY;
+		let direct = StyleProps::lower_refinement(&refinement, &mut direct_mask);
+		let materialized_style = Style::default().refined(refinement);
+		let mut materialized_mask = PropMask::EMPTY;
+		let materialized = StyleProps::lower_with_mask(&materialized_style, &mut materialized_mask);
+		assert_eq!(direct, materialized);
+		// Every bit set by lower_with_mask must also be set by lower_refinement.
+		assert_eq!(direct_mask.union(materialized_mask), direct_mask);
+	}
+
+	#[test]
+	fn bitmask_changes_from_matches_linear_scan_for_style_and_text() {
+		use crate::{FontWeight, StrikethroughStyle, TextOverflow, UnderlineStyle, red};
+
+		let default = NodeProps::default();
+
+		// 1. Style refinement: default -> full -> solid bg -> default.
+		let full_ref = full_style_refinement();
+		let full_container =
+			NodeProps::for_container_refinement(Some(&full_ref), wire::PointerEvents::All);
+		let partial_ref = StyleRefinement {
+			display: Some(Display::Grid),
+			background: Some(Fill::Color(red().into())),
+			opacity: Some(1.0), // explicitly equal to default
+			..StyleRefinement::default()
+		};
+		let partial_container =
+			NodeProps::for_container_refinement(Some(&partial_ref), wire::PointerEvents::Edges);
+
+		assert_diff_matches_linear(&default, &default, &default);
+		assert_diff_matches_linear(&full_container, &default, &default);
+		assert_diff_matches_linear(&partial_container, &full_container, &default);
+		assert_diff_matches_linear(&default, &full_container, &default);
+		assert_diff_matches_linear(&partial_container, &partial_container, &default);
+
+		// 2. Text + write_live_text in-place updates & resets.
+		let text_style = TextStyle {
+			color: red(),
+			font_size: px(20.).into(),
+			font_weight: FontWeight::BOLD,
+			font_style: FontStyle::Italic,
+			font_family: "serif".into(),
+			line_height: DefiniteLength::Fraction(1.4),
+			letter_spacing: DefiniteLength::Fraction(0.1),
+			text_align: TextAlign::Center,
+			white_space: WhiteSpace::Nowrap,
+			text_overflow: Some(TextOverflow::Truncate("...".into())),
+			line_clamp: Some(2),
+			underline: Some(UnderlineStyle::default()),
+			strikethrough: Some(StrikethroughStyle::default()),
+			background_color: Some(red()),
+			..TextStyle::default()
+		};
+		let styled = StyledText::new("hello world");
+		let mut text_props = NodeProps::for_text(styled, &TextPresses::default(), &text_style)
+			.with_accessibility_label("greeting".into());
+		assert_diff_matches_linear(&text_props, &default, &default);
+
+		let before_live = text_props.clone();
+		let mut writer = wire::BatchWriter::new(Vec::new(), wire::Header {
+			attachment: wire::AttachmentId(1),
+			seq: wire::BatchSeq(1),
+		});
+		text_props.write_live_text(
+			wire::NodeId(0),
+			"updated".into(),
+			"new label".into(),
+			&mut writer,
+		);
+		assert_diff_matches_linear(&text_props, &before_live, &default);
+		assert_diff_matches_linear(&default, &text_props, &default);
+
+		let before_clear = text_props.clone();
+		text_props.write_live_text(wire::NodeId(0), "".into(), "".into(), &mut writer);
+		assert_diff_matches_linear(&text_props, &before_clear, &default);
+		assert_diff_matches_linear(&default, &text_props, &default);
+	}
+
+	fn full_accessibility() -> Accessibility {
+		Accessibility {
+			label: "label".into(),
+			role: Some(wire::Role::Button),
+			checked: Some(wire::Toggled::True),
+			selected: Some(true),
+			expanded: Some(false),
+			disabled: true,
+			range: Some(wire::ValueRange {
+				min: 0.,
+				max: 10.,
+				value: 5.,
+			}),
+			live_region: wire::LiveRegion::Polite,
+			state_description: "half".into(),
+			selectable_group: true,
+			error: Some("bad".into()),
+			hidden: true,
+			test_tag: "tag".into(),
+			click_label: "tap".into(),
+			long_press_label: "hold".into(),
+			pane_title: "pane".into(),
+		}
+	}
+
+	#[test]
+	fn bitmask_changes_from_matches_linear_scan_for_cold_props() {
+		use std::time::Duration;
+
+		use crate::android::{CubicBezier, ListLayout};
+		use crate::elements::SvgPathData;
+		use crate::{red, size};
+
+		let default = NodeProps::default();
+		let full_ref = full_style_refinement();
+		let full_container =
+			NodeProps::for_container_refinement(Some(&full_ref), wire::PointerEvents::All);
+
+		let list_layout = ListLayout {
+			row_height_estimate: Some(px(64.)),
+			axis: wire::Axis::Horizontal,
+			lanes: 2,
+			staggered: true,
+			refreshing: true,
+			refresh_offset: px(12.),
+			refresh_color: Some(red()),
+			refresh_container_color: Some(red()),
+			paged: true,
+			animated: true,
+			refresh_label: "loading".into(),
+			..ListLayout::default()
+		};
+
+		let mut tab = TabPlace::default();
+		tab.set_index(3);
+		tab.group = true;
+		tab.stop = Some(false);
+
+		let cold_props = NodeProps::default()
+			.with_accessibility(Some(Box::new(full_accessibility())), true)
+			.with_dismissable(true)
+			.with_reports_layout(true)
+			.with_reports_layout_in_window(true)
+			.with_inline_at(Some(2))
+			.with_back_handler(Some(1))
+			.with_safe_area_padding(wire::Sides::TOP)
+			.with_touch_target(Some(px(48.)))
+			.with_transitions(&[(
+				Animated::Opacity,
+				Timing::tween(Duration::from_millis(100), CubicBezier::LINEAR),
+			)])
+			.with_avoids_keyboard(true)
+			.with_occludes(true)
+			.with_drag_handle(true)
+			.with_focusable(true)
+			.with_tab_place(tab)
+			.with_list_alignment(wire::ListAlignment::Bottom)
+			.with_list_layout(list_layout, true)
+			.with_list_reorderable(true)
+			.with_scroll_snap(&[0., 100., 200.])
+			.with_frames(Some(wire::FrameId(1)), &[wire::FrameLength {
+				prop: PropId::Width,
+				frame: wire::FrameId(1),
+				quantity: wire::FrameQuantity::Width,
+				scale: 0.5,
+				offset: 4.,
+			}])
+			.with_overlay(
+				true,
+				Some(Anchor {
+					side: wire::AnchorSide::Bottom,
+					align: wire::AnchorAlign::End,
+				}),
+				size(px(8.), px(12.)),
+				2,
+			)
+			.with_native_view(NativeViewProps {
+				name: "video".into(),
+				arguments: "{}".into(),
+				key: "k1".into(),
+			})
+			.with_svg(
+				SvgContent::Path(SvgPathData {
+					min_x: 0.,
+					min_y: 0.,
+					width: 24.,
+					height: 24.,
+					data: "M0 0 L24 24".into(),
+				}),
+				red(),
+			)
+			.with_debug_name("Screen #1".into())
+			.with_focus_shown_inside(true);
+
+		assert_diff_matches_linear(&cold_props, &default, &default);
+		assert_diff_matches_linear(&default, &cold_props, &default);
+		assert_diff_matches_linear(&cold_props, &full_container, &default);
+
+		let cleared_focus = cold_props.clone().with_focus_shown_inside(false);
+		assert_diff_matches_linear(&cleared_focus, &cold_props, &default);
+	}
+
+	#[cfg(feature = "test-support")]
+	#[test]
+	fn bitmask_changes_from_matches_linear_scan_with_bindings() {
+		use std::iter;
+
+		use crate::android::{Bound, DrivenElement, DrivenValue, TestApp};
+		use crate::{AppContext, InteractiveElement, div};
+
+		let mut app = TestApp::new();
+		let (binding_a, binding_b) = app.update(|cx| {
+			let v1 = cx.new(|cx| DrivenValue::free(0., cx));
+			let v2 = cx.new(|cx| DrivenValue::free(1., cx));
+			let mut d1 = div().bind(&v1, Bound::opacity([(0., 0.), (1., 1.)]));
+			let mut d2 = div().bind(&v2, Bound::opacity([(0., 0.2), (1., 0.8)]));
+			let b1 = d1
+				.interactivity()
+				.extras_mut()
+				.bindings
+				.pop()
+				.expect("binding added above");
+			let b2 = d2
+				.interactivity()
+				.extras_mut()
+				.bindings
+				.pop()
+				.expect("binding added above");
+			let empty = StyleRefinement::default();
+			(
+				b1.lower(&empty, iter::empty(), None, None, &[], &[], cx),
+				b2.lower(&empty, iter::empty(), None, None, &[], &[], cx),
+			)
+		});
+
+		let default = NodeProps::default();
+		let fixed_opacity = NodeProps::for_container_refinement(
+			Some(&StyleRefinement {
+				opacity: Some(0.5),
+				..StyleRefinement::default()
+			}),
+			wire::PointerEvents::None,
+		);
+		let bound_a = NodeProps::default().with_bindings(vec![binding_a]);
+		let bound_b = NodeProps::default().with_bindings(vec![binding_b]);
+
+		// Cover all 6 binding transition cases against the linear reference.
+		assert_diff_matches_linear(&bound_a, &default, &default);
+		assert_diff_matches_linear(&bound_a, &fixed_opacity, &default);
+		assert_diff_matches_linear(&bound_a, &bound_a, &default);
+		assert_diff_matches_linear(&bound_b, &bound_a, &default);
+		assert_diff_matches_linear(&default, &bound_a, &default);
+		assert_diff_matches_linear(&fixed_opacity, &bound_a, &default);
 	}
 }

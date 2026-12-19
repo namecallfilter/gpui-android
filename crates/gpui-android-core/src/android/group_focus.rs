@@ -27,7 +27,7 @@ pub trait GroupFocusElement: InteractiveElement {
 		mut self, group_name: impl Into<SharedString>,
 		f: impl FnOnce(StyleRefinement) -> StyleRefinement,
 	) -> Self {
-		self.interactivity().focus.group = Some(GroupFeedback {
+		self.interactivity().extras_mut().focus.group = Some(GroupFeedback {
 			group: group_name.into(),
 			shown: Box::new(f(StyleRefinement::default())),
 		});

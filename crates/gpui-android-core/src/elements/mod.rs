@@ -10,6 +10,7 @@ mod uniform_list;
 pub use animation::*;
 pub(crate) use animation::{AnimationState, RenderAnimation};
 pub use canvas::*;
+pub(crate) use div::InteractivityExtras;
 pub use div::*;
 pub use img::*;
 pub use list::*;

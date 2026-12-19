@@ -1,7 +1,7 @@
 use serde::Serialize;
 
 use crate::element::seal::Sealed;
-use crate::element::{ElementKind, NodeElement};
+use crate::element::{ElementKind, NativeViewNodeElement, NodeElement};
 use crate::node_props::NativeViewProps;
 use crate::{
 	AnyElement, Element, InteractiveElement, Interactivity, SharedString, StyleRefinement, Styled,
@@ -120,7 +120,7 @@ pub fn native_view(name: impl Into<SharedString>) -> NativeView {
 
 impl Styled for NativeView {
 	fn style(&mut self) -> &mut StyleRefinement {
-		&mut self.interactivity.base_style
+		self.interactivity.style_mut()
 	}
 }
 
@@ -134,9 +134,11 @@ impl Sealed for NativeView {}
 
 impl Element for NativeView {
 	fn into_any(self) -> AnyElement {
-		AnyElement(ElementKind::Node(NodeElement::NativeView {
-			interactivity: self.interactivity,
-			view: self.view,
-		}))
+		AnyElement(ElementKind::Node(NodeElement::NativeView(Box::new(
+			NativeViewNodeElement {
+				interactivity: self.interactivity,
+				view: self.view,
+			},
+		))))
 	}
 }

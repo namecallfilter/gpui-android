@@ -17,7 +17,7 @@ pub trait KeyboardAvoidingElement: InteractiveElement {
 	/// See [`WindowExt::keyboard_inset`](super::WindowExt::keyboard_inset) for how far it reaches.
 	#[must_use]
 	fn avoid_keyboard(mut self) -> Self {
-		self.interactivity().avoids_keyboard = true;
+		self.interactivity().extras_mut().avoids_keyboard = true;
 		self
 	}
 }
