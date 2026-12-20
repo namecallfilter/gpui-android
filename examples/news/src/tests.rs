@@ -32,9 +32,10 @@ struct Host {
 impl Host {
 	fn open((width, height): (f32, f32), stored: Option<&str>) -> Self {
 		let mut app = TestApp::new();
-		app.environment_changed(Environment {
-			viewport_size: size(px(width), px(height)),
-			..Environment::default()
+		app.environment_changed({
+			let mut environment = Environment::default();
+			environment.viewport_size = size(px(width), px(height));
+			environment
 		});
 		app.window_active(true);
 		app.update(crate::open).unwrap();

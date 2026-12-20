@@ -8,8 +8,7 @@ use std::mem;
 
 use batches::batches;
 use gpui::android::{
-	AttachmentId, BackEvent, BackHandlingElement, BatchSeq, Environment, HostEvent, NodeId,
-	TestApp, WindowExt,
+	AttachmentId, BackEvent, BackHandlingElement, BatchSeq, HostEvent, NodeId, TestApp, WindowExt,
 };
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Entity, Window, WindowOptions, div};
@@ -166,7 +165,7 @@ fn a_new_host_is_given_the_back_handlers_in_the_order_they_were_given_listeners(
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	let handlers: Vec<String> = batches(&mut app)
 		.concat()
@@ -216,7 +215,7 @@ fn a_finish_that_the_host_has_yet_to_be_sent_does_not_reach_the_next_host() {
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	app.send(HostEvent::Applied {
 		attachment: AttachmentId(2),

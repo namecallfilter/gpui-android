@@ -1,6 +1,7 @@
 //! Exercises host environment readouts (viewport size, density, font scale, appearance and change
 //! count, safe-area and keyboard insets, accessibility recommended timeouts, touch exploration,
-//! the safe area with the system bars shown, and the display's rounded corners) and window
+//! the safe area with the system bars shown, the display's rounded corners, the insets of the
+//! system bars and gestures, contrast, font weight adjustment, and the clock's format) and window
 //! controls (fullscreen bars, keep-screen-on, and orientation lock).
 
 use std::time::Duration;
@@ -11,8 +12,8 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, ClickEvent, Entity, Result, Subscription, Window, WindowAppearance,
-	WindowHandle, WindowOptions, black, div, px, rgb, white,
+	App, Application, ClickEvent, Edges, Entity, Pixels, Result, Subscription, Window,
+	WindowAppearance, WindowHandle, WindowOptions, black, div, px, rgb, white,
 };
 
 #[gpui::android::main]
@@ -94,9 +95,8 @@ impl Status {
 impl Render for Status {
 	fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let viewport = window.viewport_size();
-		let safe_area = window.safe_area_insets();
-		let stable = window.stable_safe_area_insets();
 		let corners = window.display_corner_radii();
+		let insets = window.window_insets();
 		let appearance = window.appearance();
 		let (background, color) = match appearance {
 			WindowAppearance::Dark | WindowAppearance::VibrantDark => (rgb(0x1e_1f22), white()),
@@ -123,13 +123,7 @@ impl Render for Status {
 				"Appearance: {appearance:?}, changed {} times",
 				self.appearance_changes
 			))
-			.child(format!(
-				"Safe area: {:.2} {:.2} {:.2} {:.2}",
-				f32::from(safe_area.top),
-				f32::from(safe_area.right),
-				f32::from(safe_area.bottom),
-				f32::from(safe_area.left)
-			))
+			.child(format!("Safe area: {}", edges(window.safe_area_insets())))
 			.child(format!(
 				"Keyboard: {:.2}",
 				f32::from(window.keyboard_inset())
@@ -150,11 +144,8 @@ impl Render for Status {
 				}
 			))
 			.child(format!(
-				"Stable safe area: {:.2} {:.2} {:.2} {:.2}",
-				f32::from(stable.top),
-				f32::from(stable.right),
-				f32::from(stable.bottom),
-				f32::from(stable.left)
+				"Stable safe area: {}",
+				edges(window.stable_safe_area_insets())
 			))
 			.child(format!(
 				"Display corners: {:.2} {:.2} {:.2} {:.2}",
@@ -162,6 +153,24 @@ impl Render for Status {
 				f32::from(corners.top_right),
 				f32::from(corners.bottom_right),
 				f32::from(corners.bottom_left)
+			))
+			.child(format!("Status bars: {}", edges(insets.status_bars)))
+			.child(format!(
+				"Navigation bars: {}",
+				edges(insets.navigation_bars)
+			))
+			.child(format!(
+				"System gestures: {}",
+				edges(insets.system_gestures)
+			))
+			.child(format!("Contrast: {:.2}", window.contrast()))
+			.child(format!(
+				"Font weight adjustment: {}",
+				window.font_weight_adjustment()
+			))
+			.child(format!(
+				"Clock: {} hours",
+				if window.is_24_hour_format() { 24 } else { 12 }
 			))
 			.child(
 				text_input(&self.input)
@@ -171,6 +180,16 @@ impl Render for Status {
 			)
 			.child(self.controls(window, cx))
 	}
+}
+
+fn edges(edges: Edges<Pixels>) -> String {
+	format!(
+		"{:.2} {:.2} {:.2} {:.2}",
+		f32::from(edges.top),
+		f32::from(edges.right),
+		f32::from(edges.bottom),
+		f32::from(edges.left)
+	)
 }
 
 fn button(

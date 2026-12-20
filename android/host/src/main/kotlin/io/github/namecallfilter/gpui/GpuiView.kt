@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui
 
 import android.app.Activity
+import android.app.UiModeManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.PackageManager
@@ -9,6 +10,7 @@ import android.content.res.Configuration
 import android.content.res.Resources
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Insets
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Point
@@ -25,6 +27,7 @@ import android.os.LocaleList
 import android.os.Looper
 import android.os.SystemClock
 import android.os.Trace
+import android.text.format.DateFormat
 import android.util.AttributeSet
 import android.util.SparseArray
 import android.util.SparseBooleanArray
@@ -110,6 +113,8 @@ class GpuiView private constructor(
 	private var applied = 0
 
 	internal val accessibilityManager: AccessibilityManager = context.getSystemService(AccessibilityManager::class.java)
+
+	private val uiModeManager: UiModeManager = context.getSystemService(UiModeManager::class.java)
 
 	internal val touchSlop: Int = ViewConfiguration.get(context).scaledTouchSlop
 
@@ -711,6 +716,8 @@ class GpuiView private constructor(
 
 	private lateinit var touchExplorationWatch: AutoCloseable
 
+	private lateinit var contrastWatch: AutoCloseable
+
 	private lateinit var dateWatch: AutoCloseable
 
 	override fun onAttachedToWindow() {
@@ -723,6 +730,7 @@ class GpuiView private constructor(
 		}
 		timeoutsWatch = watchTimeouts()
 		touchExplorationWatch = watchTouchExploration()
+		contrastWatch = watchContrast()
 		dateWatch = watchDate(context) { reportAndLayOut(force = true) }
 		inWindows.add(0, this)
 		drivenValues.started = started
@@ -776,14 +784,7 @@ class GpuiView private constructor(
 		val environment = environment()
 		this.environment = environment
 		keyboardPadded = environment.keyboard
-		attachmentId = with(environment) {
-			Bridge.nativeAttach(
-				windowName, width, height, density, fontScale, durationScale, interactiveTimeout, nonInteractiveTimeout,
-				touchExploration, top, right, bottom, left, stableTop, stableRight, stableBottom, stableLeft, topLeftRadius,
-				topRightRadius, bottomRightRadius, bottomLeftRadius, keyboard, dialogWidth, dark, palette, rtl,
-				packedStrings, firstDayOfWeek, today, framePeriodNanos(),
-			)
-		}
+		attachmentId = Bridge.nativeAttach(windowName, environment.pack(withStrings = true), framePeriodNanos())
 		attachment = attachmentId
 		Bridge.nativeSetFramesBuffer(attachmentId, framesBytes)
 		Bridge.nativeSetResultsBuffer(attachmentId, resultsBytes)
@@ -803,6 +804,7 @@ class GpuiView private constructor(
 		scaleWatch.close()
 		timeoutsWatch.close()
 		touchExplorationWatch.close()
+		contrastWatch.close()
 		dateWatch.close()
 		// Detached views do not receive WindowInsetsAnimation.onEnd.
 		keyboardMoving = null
@@ -852,6 +854,13 @@ class GpuiView private constructor(
 		return AutoCloseable { accessibilityManager.removeTouchExplorationStateChangeListener(listener) }
 	}
 
+	private fun watchContrast(): AutoCloseable {
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return AutoCloseable {}
+		val listener = UiModeManager.ContrastChangeListener { reportAndLayOut(force = true) }
+		uiModeManager.addContrastChangeListener(context.mainExecutor, listener)
+		return AutoCloseable { uiModeManager.removeContrastChangeListener(listener) }
+	}
+
 	override fun onConfigurationChanged(newConfig: Configuration) {
 		super.onConfigurationChanged(newConfig)
 		prewarmedPalette = null
@@ -892,81 +901,14 @@ class GpuiView private constructor(
 		val environment = environment()
 		if (environment == previous) return false
 		this.environment = environment
-		val packedStrings = if (previous?.locales == environment.locales) null else environment.packedStrings
-		return with(environment) {
-			Bridge.nativeEnvironment(
-				attachmentId, width, height, density, fontScale, durationScale, interactiveTimeout, nonInteractiveTimeout,
-				touchExploration, top, right, bottom, left, stableTop, stableRight, stableBottom, stableLeft, topLeftRadius,
-				topRightRadius, bottomRightRadius, bottomLeftRadius, keyboard, dialogWidth, dark, palette, rtl,
-				packedStrings, firstDayOfWeek, today, framePeriodNanos(),
-			)
-		}
+		val packed = environment.pack(withStrings = previous?.locales != environment.locales)
+		return Bridge.nativeEnvironment(attachmentId, packed, framePeriodNanos())
 	}
 
 	private fun environment(): Environment {
 		val configuration = resources.configuration
 		val dark = configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 		val insets = rootWindowInsets
-		val barsLeft: Int
-		val barsTop: Int
-		val barsRight: Int
-		val barsBottom: Int
-		val stableLeftPx: Int
-		val stableTopPx: Int
-		val stableRightPx: Int
-		val stableBottomPx: Int
-		val keyboard: Int
-		when {
-			insets == null -> {
-				barsLeft = 0
-				barsTop = 0
-				barsRight = 0
-				barsBottom = 0
-				stableLeftPx = 0
-				stableTopPx = 0
-				stableRightPx = 0
-				stableBottomPx = 0
-				keyboard = 0
-			}
-			Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
-				val covering = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
-				val covered = insets.getInsets(covering)
-				barsLeft = covered.left
-				barsTop = covered.top
-				barsRight = covered.right
-				barsBottom = covered.bottom
-				val shown = insets.getInsetsIgnoringVisibility(covering)
-				stableLeftPx = shown.left
-				stableTopPx = shown.top
-				stableRightPx = shown.right
-				stableBottomPx = shown.bottom
-				keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
-			}
-			else -> {
-				// Before Android 11, IME height is only exposed as the excess of systemWindowInsetBottom over stableInsetBottom.
-				@Suppress("DEPRECATION")
-				val bottom = minOf(insets.systemWindowInsetBottom, insets.stableInsetBottom)
-				val cutout = insets.displayCutout
-				@Suppress("DEPRECATION")
-				barsLeft = maxOf(insets.systemWindowInsetLeft, cutout?.safeInsetLeft ?: 0)
-				@Suppress("DEPRECATION")
-				barsTop = maxOf(insets.systemWindowInsetTop, cutout?.safeInsetTop ?: 0)
-				@Suppress("DEPRECATION")
-				barsRight = maxOf(insets.systemWindowInsetRight, cutout?.safeInsetRight ?: 0)
-				@Suppress("DEPRECATION")
-				barsBottom = maxOf(bottom, cutout?.safeInsetBottom ?: 0)
-				@Suppress("DEPRECATION")
-				stableLeftPx = maxOf(insets.stableInsetLeft, cutout?.safeInsetLeft ?: 0)
-				@Suppress("DEPRECATION")
-				stableTopPx = maxOf(insets.stableInsetTop, cutout?.safeInsetTop ?: 0)
-				@Suppress("DEPRECATION")
-				stableRightPx = maxOf(insets.stableInsetRight, cutout?.safeInsetRight ?: 0)
-				@Suppress("DEPRECATION")
-				stableBottomPx = maxOf(insets.stableInsetBottom, cutout?.safeInsetBottom ?: 0)
-				@Suppress("DEPRECATION")
-				keyboard = if (insets.systemWindowInsetBottom > bottom) insets.systemWindowInsetBottom else 0
-			}
-		}
 		getLocationInWindow(windowLocation)
 		val window = rootView
 		val x = windowLocation[0]
@@ -992,20 +934,66 @@ class GpuiView private constructor(
 		fun fromRight(inset: Int) = (x + width - (windowWidth - inset)).coerceIn(0, width).toFloat()
 		fun fromBottom(inset: Int) = (y + height - (windowHeight - inset)).coerceIn(0, height).toFloat()
 		val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
-		val cornerTopLeft: Float
-		val cornerTopRight: Float
-		val cornerBottomRight: Float
-		val cornerBottomLeft: Float
+		val edges = FloatArray(Environment.EDGES)
+		var edge = 0
+		fun put(left: Int, top: Int, right: Int, bottom: Int) {
+			edges[edge++] = fromTop(top)
+			edges[edge++] = if (rtl) fromLeft(left) else fromRight(right)
+			edges[edge++] = fromBottom(bottom)
+			edges[edge++] = if (rtl) fromRight(right) else fromLeft(left)
+		}
+		fun put(inset: Insets) = put(inset.left, inset.top, inset.right, inset.bottom)
+		@Suppress("DEPRECATION")
+		when {
+			insets == null -> repeat(Environment.EDGES / 4) { put(0, 0, 0, 0) }
+			Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
+				val covering = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+				put(insets.getInsets(covering))
+				put(insets.getInsets(WindowInsets.Type.statusBars()))
+				put(insets.getInsets(WindowInsets.Type.navigationBars()))
+				put(insets.getInsets(WindowInsets.Type.displayCutout()))
+				put(insets.getInsets(WindowInsets.Type.systemGestures()))
+				put(insets.getInsets(WindowInsets.Type.ime()))
+				put(insets.getInsetsIgnoringVisibility(covering))
+			}
+			else -> {
+				// Before Android 11, IME height is only exposed as the excess of systemWindowInsetBottom over stableInsetBottom.
+				val bars = minOf(insets.systemWindowInsetBottom, insets.stableInsetBottom)
+				val cutout = insets.displayCutout
+				val cutoutLeft = cutout?.safeInsetLeft ?: 0
+				val cutoutTop = cutout?.safeInsetTop ?: 0
+				val cutoutRight = cutout?.safeInsetRight ?: 0
+				val cutoutBottom = cutout?.safeInsetBottom ?: 0
+				put(
+					maxOf(insets.systemWindowInsetLeft, cutoutLeft),
+					maxOf(insets.systemWindowInsetTop, cutoutTop),
+					maxOf(insets.systemWindowInsetRight, cutoutRight),
+					maxOf(bars, cutoutBottom),
+				)
+				put(0, insets.systemWindowInsetTop, 0, 0)
+				put(insets.systemWindowInsetLeft, 0, insets.systemWindowInsetRight, bars)
+				put(cutoutLeft, cutoutTop, cutoutRight, cutoutBottom)
+				put(insets.systemGestureInsets)
+				put(0, 0, 0, if (insets.systemWindowInsetBottom > bars) insets.systemWindowInsetBottom else 0)
+				put(
+					maxOf(insets.stableInsetLeft, cutoutLeft),
+					maxOf(insets.stableInsetTop, cutoutTop),
+					maxOf(insets.stableInsetRight, cutoutRight),
+					maxOf(insets.stableInsetBottom, cutoutBottom),
+				)
+			}
+		}
+		val corners = FloatArray(4)
 		if (insets != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-			cornerTopLeft = insets.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)?.radius?.toFloat() ?: 0f
-			cornerTopRight = insets.getRoundedCorner(RoundedCorner.POSITION_TOP_RIGHT)?.radius?.toFloat() ?: 0f
-			cornerBottomRight = insets.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_RIGHT)?.radius?.toFloat() ?: 0f
-			cornerBottomLeft = insets.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_LEFT)?.radius?.toFloat() ?: 0f
-		} else {
-			cornerTopLeft = 0f
-			cornerTopRight = 0f
-			cornerBottomRight = 0f
-			cornerBottomLeft = 0f
+			fun radius(position: Int) = insets.getRoundedCorner(position)?.radius?.toFloat() ?: 0f
+			val topLeft = radius(RoundedCorner.POSITION_TOP_LEFT)
+			val topRight = radius(RoundedCorner.POSITION_TOP_RIGHT)
+			val bottomRight = radius(RoundedCorner.POSITION_BOTTOM_RIGHT)
+			val bottomLeft = radius(RoundedCorner.POSITION_BOTTOM_LEFT)
+			corners[0] = if (rtl) topRight else topLeft
+			corners[1] = if (rtl) topLeft else topRight
+			corners[2] = if (rtl) bottomLeft else bottomRight
+			corners[3] = if (rtl) bottomRight else bottomLeft
 		}
 		val locales = configuration.locales.toLanguageTags()
 		val locale = configuration.locales[0]
@@ -1018,23 +1006,19 @@ class GpuiView private constructor(
 			interactiveTimeout = accessibilityManager.getRecommendedTimeoutMillis(0, AccessibilityManager.FLAG_CONTENT_CONTROLS),
 			nonInteractiveTimeout = accessibilityManager.getRecommendedTimeoutMillis(0, AccessibilityManager.FLAG_CONTENT_TEXT),
 			touchExploration = accessibilityManager.isTouchExplorationEnabled,
-			top = fromTop(barsTop),
-			right = if (rtl) fromLeft(barsLeft) else fromRight(barsRight),
-			bottom = fromBottom(barsBottom),
-			left = if (rtl) fromRight(barsRight) else fromLeft(barsLeft),
-			stableTop = fromTop(stableTopPx),
-			stableRight = if (rtl) fromLeft(stableLeftPx) else fromRight(stableRightPx),
-			stableBottom = fromBottom(stableBottomPx),
-			stableLeft = if (rtl) fromRight(stableRightPx) else fromLeft(stableLeftPx),
-			topLeftRadius = if (rtl) cornerTopRight else cornerTopLeft,
-			topRightRadius = if (rtl) cornerTopLeft else cornerTopRight,
-			bottomRightRadius = if (rtl) cornerBottomLeft else cornerBottomRight,
-			bottomLeftRadius = if (rtl) cornerBottomRight else cornerBottomLeft,
-			keyboard = fromBottom(keyboard),
+			edges = edges,
+			cornerRadii = corners,
 			dialogWidth = if (PREF_DIALOG_WIDTH == 0) 0f else resources.getDimension(PREF_DIALOG_WIDTH),
 			dark = dark,
-			palette = palette,
 			rtl = rtl,
+			is24HourFormat = DateFormat.is24HourFormat(context),
+			contrast = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) uiModeManager.contrast else 0f,
+			fontWeightAdjustment = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+				configuration.fontWeightAdjustment.takeIf { it != Configuration.FONT_WEIGHT_ADJUSTMENT_UNDEFINED } ?: 0
+			} else {
+				0
+			},
+			palette = palette,
 			locales = locales,
 			packedStrings = LocaleStrings.get(resources, locales, locale),
 			firstDayOfWeek = WeekFields.of(locale).firstDayOfWeek.value,
@@ -5478,7 +5462,10 @@ private class Translation {
 	}
 }
 
-private data class Environment(
+// The edges hold the top, right, bottom and left of the safe area, then of the status bars, the navigation bars, the
+// display cutout, the system gestures, the keyboard and the stable safe area, and the corner radii are from the top left
+// round to the bottom left, all in px and with x from the start edge.
+private class Environment(
 	val width: Float,
 	val height: Float,
 	val density: Float,
@@ -5487,28 +5474,44 @@ private data class Environment(
 	val interactiveTimeout: Int,
 	val nonInteractiveTimeout: Int,
 	val touchExploration: Boolean,
-	val top: Float,
-	val right: Float,
-	val bottom: Float,
-	val left: Float,
-	val stableTop: Float,
-	val stableRight: Float,
-	val stableBottom: Float,
-	val stableLeft: Float,
-	val topLeftRadius: Float,
-	val topRightRadius: Float,
-	val bottomRightRadius: Float,
-	val bottomLeftRadius: Float,
-	val keyboard: Float,
+	val edges: FloatArray,
+	val cornerRadii: FloatArray,
 	val dialogWidth: Float,
 	val dark: Boolean,
-	val palette: IntArray?,
 	val rtl: Boolean,
+	val is24HourFormat: Boolean,
+	val contrast: Float,
+	val fontWeightAdjustment: Int,
+	val palette: IntArray?,
 	val locales: String,
 	val packedStrings: ByteArray,
 	val firstDayOfWeek: Int,
 	val today: Long,
 ) {
+	val top get() = edges[0]
+	val right get() = edges[1]
+	val bottom get() = edges[2]
+	val left get() = edges[3]
+	val keyboard get() = edges[IME_BOTTOM]
+
+	// Little-endian, as Rust Screen::decode reads it.
+	fun pack(withStrings: Boolean): ByteArray {
+		val strings = if (withStrings) packedStrings else null
+		val size = 4 * (WORDS + edges.size + cornerRadii.size) + BYTES + 8 + 4 + 4 * (palette?.size ?: 0) + 4 + (strings?.size ?: 0)
+		val packed = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN)
+		packed.putFloat(width).putFloat(height).putFloat(density).putFloat(fontScale).putFloat(durationScale)
+		packed.putInt(interactiveTimeout).putInt(nonInteractiveTimeout).put(touchExploration.toByte())
+		for (inset in edges) packed.putFloat(inset)
+		for (radius in cornerRadii) packed.putFloat(radius)
+		packed.putFloat(dialogWidth).put(dark.toByte()).put(rtl.toByte()).put(is24HourFormat.toByte())
+		packed.putFloat(contrast).putInt(fontWeightAdjustment).put(firstDayOfWeek.toByte()).putLong(today)
+		packed.putInt(palette?.size ?: -1)
+		palette?.forEach(packed::putInt)
+		packed.putInt(strings?.size ?: -1)
+		strings?.let(packed::put)
+		return packed.array()
+	}
+
 	override fun equals(other: Any?): Boolean {
 		if (this === other) return true
 		if (other !is Environment) return false
@@ -5520,23 +5523,15 @@ private data class Environment(
 			interactiveTimeout == other.interactiveTimeout &&
 			nonInteractiveTimeout == other.nonInteractiveTimeout &&
 			touchExploration == other.touchExploration &&
-			top == other.top &&
-			right == other.right &&
-			bottom == other.bottom &&
-			left == other.left &&
-			stableTop == other.stableTop &&
-			stableRight == other.stableRight &&
-			stableBottom == other.stableBottom &&
-			stableLeft == other.stableLeft &&
-			topLeftRadius == other.topLeftRadius &&
-			topRightRadius == other.topRightRadius &&
-			bottomRightRadius == other.bottomRightRadius &&
-			bottomLeftRadius == other.bottomLeftRadius &&
-			keyboard == other.keyboard &&
+			edges.contentEquals(other.edges) &&
+			cornerRadii.contentEquals(other.cornerRadii) &&
 			dialogWidth == other.dialogWidth &&
 			dark == other.dark &&
-			palette.contentEquals(other.palette) &&
 			rtl == other.rtl &&
+			is24HourFormat == other.is24HourFormat &&
+			contrast == other.contrast &&
+			fontWeightAdjustment == other.fontWeightAdjustment &&
+			palette.contentEquals(other.palette) &&
 			locales == other.locales &&
 			firstDayOfWeek == other.firstDayOfWeek &&
 			today == other.today
@@ -5551,29 +5546,34 @@ private data class Environment(
 		result = 31 * result + interactiveTimeout
 		result = 31 * result + nonInteractiveTimeout
 		result = 31 * result + touchExploration.hashCode()
-		result = 31 * result + top.hashCode()
-		result = 31 * result + right.hashCode()
-		result = 31 * result + bottom.hashCode()
-		result = 31 * result + left.hashCode()
-		result = 31 * result + stableTop.hashCode()
-		result = 31 * result + stableRight.hashCode()
-		result = 31 * result + stableBottom.hashCode()
-		result = 31 * result + stableLeft.hashCode()
-		result = 31 * result + topLeftRadius.hashCode()
-		result = 31 * result + topRightRadius.hashCode()
-		result = 31 * result + bottomRightRadius.hashCode()
-		result = 31 * result + bottomLeftRadius.hashCode()
-		result = 31 * result + keyboard.hashCode()
+		result = 31 * result + edges.contentHashCode()
+		result = 31 * result + cornerRadii.contentHashCode()
 		result = 31 * result + dialogWidth.hashCode()
 		result = 31 * result + dark.hashCode()
-		result = 31 * result + palette.contentHashCode()
 		result = 31 * result + rtl.hashCode()
+		result = 31 * result + is24HourFormat.hashCode()
+		result = 31 * result + contrast.hashCode()
+		result = 31 * result + fontWeightAdjustment
+		result = 31 * result + palette.contentHashCode()
 		result = 31 * result + locales.hashCode()
 		result = 31 * result + firstDayOfWeek
 		result = 31 * result + today.hashCode()
 		return result
 	}
+
+	companion object {
+		// The safe area and six kinds of insets, four edges each.
+		const val EDGES = 7 * 4
+		private const val IME_BOTTOM = 5 * 4 + 2
+		// The 4-byte width, height, density, fontScale, durationScale, interactiveTimeout, nonInteractiveTimeout,
+		// dialogWidth, contrast and fontWeightAdjustment.
+		private const val WORDS = 10
+		// touchExploration, dark, rtl, is24HourFormat and firstDayOfWeek.
+		private const val BYTES = 5
+	}
 }
+
+private fun Boolean.toByte(): Byte = if (this) 1 else 0
 
 // Convert between wire 0xRRGGBBAA and Android 0xAARRGGBB.
 internal fun argb(rgba: Int): Int = (rgba ushr 8) or (rgba shl 24)

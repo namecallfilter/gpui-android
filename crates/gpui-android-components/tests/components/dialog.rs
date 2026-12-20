@@ -14,10 +14,9 @@ use gpui_android_wire::{DefiniteLength, Length, Overflow, Prop, Rgba, Sides};
 use crate::support::{self, Icons, frames_in};
 
 fn window(width: f32) -> Environment {
-	Environment {
-		viewport_size: size(px(width), px(800.)),
-		..Environment::default()
-	}
+	let mut environment = Environment::default();
+	environment.viewport_size = size(px(width), px(800.));
+	environment
 }
 
 fn shown_in(environment: &Environment, build: impl Fn() -> AnyElement + 'static) -> Vec<u8> {
@@ -188,9 +187,10 @@ fn a_dialog_is_at_most_560_dp_wide_and_no_wider_than_the_preferred_dialog_width_
 			.into_any_element()
 	};
 	let narrow = || AlertDialog::new(|_, _, _| {}, button(60.)).into_any_element();
-	let preferring = |width: f32| Environment {
-		preferred_dialog_width: px(width),
-		..window(800.)
+	let preferring = |width: f32| {
+		let mut environment = window(800.);
+		environment.preferred_dialog_width = px(width);
+		environment
 	};
 	assert_eq!(frames(&preferring(600.), wide)[1], [120., 334., 560., 132.]);
 	assert_eq!(frames(&preferring(320.), wide)[1], [240., 334., 320., 132.]);
@@ -200,13 +200,14 @@ fn a_dialog_is_at_most_560_dp_wide_and_no_wider_than_the_preferred_dialog_width_
 		"a preferred width under 280 dp is the dialog's width"
 	);
 	// The bars cover 180 dp of the window's 400, which leaves the dialog 220.
-	let barred = Environment {
-		safe_area: Edges {
+	let barred = {
+		let mut environment = window(400.);
+		environment.safe_area = Edges {
 			left: px(80.),
 			right: px(100.),
 			..Edges::default()
-		},
-		..window(400.)
+		};
+		environment
 	};
 	assert_eq!(frames(&barred, narrow)[1], [80., 356., 220., 88.]);
 }

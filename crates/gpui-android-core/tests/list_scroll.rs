@@ -12,8 +12,7 @@ use std::time::Duration;
 
 use batches::batches;
 use gpui::android::{
-	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, ListStateExt, NodeId, PointerPhase,
-	TestApp,
+	self, AttachmentId, BatchSeq, Host, HostEvent, ListStateExt, NodeId, PointerPhase, TestApp,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -71,7 +70,7 @@ fn attach_another(app: &mut TestApp, attached: u32) {
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(attached + 1),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 }
 
@@ -370,7 +369,7 @@ fn a_host_that_attaches_later_is_told_to_scroll_the_list_to_where_it_was() {
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(0), kind: Container }",
@@ -871,7 +870,7 @@ fn an_app_that_is_behind_is_told_only_of_where_the_host_last_had_the_list() {
 	send(HostEvent::Attached {
 		attachment: ATTACHMENT,
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	batches
 		.recv_timeout(WAIT)

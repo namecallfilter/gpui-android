@@ -50,11 +50,10 @@ fn shown(app: &mut TestApp, surface: &Entity<Surface>) -> Rc<ColorScheme> {
 }
 
 fn environment(appearance: WindowAppearance, palette: Option<&SystemPalette>) -> Environment {
-	Environment {
-		appearance,
-		system_palette: palette.map(|palette| Box::new(*palette)),
-		..Environment::default()
-	}
+	let mut environment = Environment::default();
+	environment.appearance = appearance;
+	environment.system_palette = palette.map(|palette| Box::new(*palette));
+	environment
 }
 
 fn palette(rgb: u32) -> SystemPalette {
@@ -130,9 +129,10 @@ fn the_schemes_of_a_palette_are_derived_once_and_shared_by_every_read() {
 
 	app.environment_changed(environment(WindowAppearance::Light, Some(&palette)));
 	let light = shown(&mut app, &surface);
-	app.environment_changed(Environment {
-		viewport_size: size(px(400.), px(800.)),
-		..environment(WindowAppearance::Light, Some(&palette))
+	app.environment_changed({
+		let mut environment = environment(WindowAppearance::Light, Some(&palette));
+		environment.viewport_size = size(px(400.), px(800.));
+		environment
 	});
 	assert!(
 		Rc::ptr_eq(&light, &shown(&mut app, &surface)),

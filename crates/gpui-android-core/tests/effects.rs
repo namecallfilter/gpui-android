@@ -7,9 +7,7 @@ use std::sync::mpsc::{self, Sender};
 use std::thread;
 use std::time::Duration;
 
-use gpui::android::{
-	self, AttachmentId, ClickSource, Environment, Host, HostEvent, NodeId, TestApp,
-};
+use gpui::android::{self, AttachmentId, ClickSource, Host, HostEvent, NodeId, TestApp};
 use gpui::prelude::*;
 use gpui::{App, Application, Entity, EventEmitter, Subscription, Window, WindowOptions, div};
 use gpui_android_wire::Batch;
@@ -504,7 +502,7 @@ fn an_effect_made_while_rendering_runs_without_another_event_from_the_host() {
 		.send(HostEvent::Attached {
 			attachment: AttachmentId(1),
 			window: None,
-			environment: Environment::default(),
+			environment: Box::default(),
 		})
 		.expect("the app runs until the events end");
 
@@ -622,7 +620,7 @@ fn effects_that_cause_effects_without_end_leave_room_for_the_hosts_events() {
 	send(HostEvent::Attached {
 		attachment: ATTACHMENT,
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	let (seq, _) = next_batch();
 	send(HostEvent::Applied {

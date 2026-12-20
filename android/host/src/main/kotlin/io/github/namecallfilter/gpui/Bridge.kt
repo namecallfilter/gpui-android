@@ -46,40 +46,9 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeStart(framePeriodNanos: Long)
 
-	// Returns the attachment id, which every function about that view takes first; parameters match nativeEnvironment.
+	// Returns the attachment id, which every function about that view takes first; environment is as nativeEnvironment's.
 	@JvmStatic
-	external fun nativeAttach(
-		window: String?,
-		width: Float,
-		height: Float,
-		density: Float,
-		fontScale: Float,
-		durationScale: Float,
-		interactiveTimeout: Int,
-		nonInteractiveTimeout: Int,
-		touchExploration: Boolean,
-		top: Float,
-		right: Float,
-		bottom: Float,
-		left: Float,
-		stableTop: Float,
-		stableRight: Float,
-		stableBottom: Float,
-		stableLeft: Float,
-		topLeftRadius: Float,
-		topRightRadius: Float,
-		bottomRightRadius: Float,
-		bottomLeftRadius: Float,
-		keyboard: Float,
-		dialogWidth: Float,
-		dark: Boolean,
-		palette: IntArray?,
-		rtl: Boolean,
-		packedStrings: ByteArray,
-		firstDayOfWeek: Int,
-		today: Long,
-		framePeriodNanos: Long,
-	): Int
+	external fun nativeAttach(window: String?, environment: ByteArray, framePeriodNanos: Long): Int
 
 	@JvmStatic
 	external fun nativeDetach(attachment: Int)
@@ -217,45 +186,10 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeDragEnded(attachment: Int, seq: Int, value: Int, cancelled: Boolean, snap: Int, number: Float)
 
-	// Dimensions/insets/radii are in px. In RTL, x is measured from the right edge so `left` is the start inset and
-	// `topLeftRadius` the start corner's. stable* are the safe-area insets with the system bars shown.
-	// Each radius is the display's rounded corner at that corner of the window, or 0 (always before Android 12).
-	// firstDayOfWeek: 1 (Monday)..7 (Sunday); today: LocalDate.toEpochDay().
+	// environment is Environment.pack's, with the locale strings left out when the locales did not change since attach.
 	// Returns whether any node's padding changed and requires relayout.
-	// packedStrings is null when locales did not change since attach.
 	@JvmStatic
-	external fun nativeEnvironment(
-		attachment: Int,
-		width: Float,
-		height: Float,
-		density: Float,
-		fontScale: Float,
-		durationScale: Float,
-		interactiveTimeout: Int,
-		nonInteractiveTimeout: Int,
-		touchExploration: Boolean,
-		top: Float,
-		right: Float,
-		bottom: Float,
-		left: Float,
-		stableTop: Float,
-		stableRight: Float,
-		stableBottom: Float,
-		stableLeft: Float,
-		topLeftRadius: Float,
-		topRightRadius: Float,
-		bottomRightRadius: Float,
-		bottomLeftRadius: Float,
-		keyboard: Float,
-		dialogWidth: Float,
-		dark: Boolean,
-		palette: IntArray?,
-		rtl: Boolean,
-		packedStrings: ByteArray?,
-		firstDayOfWeek: Int,
-		today: Long,
-		framePeriodNanos: Long,
-	): Boolean
+	external fun nativeEnvironment(attachment: Int, environment: ByteArray, framePeriodNanos: Long): Boolean
 
 	// Per-frame IME overlap in px (distinct from nativeEnvironment's target keyboard height during IME animations).
 	// Returns whether any node's padding changed and requires relayout.

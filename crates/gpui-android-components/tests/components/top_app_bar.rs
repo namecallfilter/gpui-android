@@ -209,13 +209,14 @@ fn bottom_padding(bytes: &[u8]) -> f32 {
 }
 
 fn frame(bytes: &[u8], node: NodeId, text_width: f32) -> [f32; 4] {
-	let screen = Environment {
-		viewport_size: size(px(400.), px(800.)),
-		safe_area: Edges {
+	let screen = {
+		let mut environment = Environment::default();
+		environment.viewport_size = size(px(400.), px(800.));
+		environment.safe_area = Edges {
 			top: px(STATUS_BAR),
 			..Edges::default()
-		},
-		..Environment::default()
+		};
+		environment
 	};
 	let frames = support::frames_in(bytes, text_width, &screen);
 	frames[usize::try_from(node.0).expect("a node id fits a usize") - 1]

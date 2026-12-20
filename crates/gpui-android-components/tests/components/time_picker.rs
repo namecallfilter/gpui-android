@@ -288,17 +288,15 @@ fn at(angle: f32, distance: f32) -> [f32; 2] {
 const SWITCH: Duration = Duration::from_millis(300);
 
 fn touch_exploration() -> Environment {
-	Environment {
-		touch_exploration_enabled: true,
-		..Environment::default()
-	}
+	let mut environment = Environment::default();
+	environment.touch_exploration_enabled = true;
+	environment
 }
 
 fn right_to_left() -> Environment {
-	Environment {
-		layout_direction: LayoutDirection::RightToLeft,
-		..Environment::default()
-	}
+	let mut environment = Environment::default();
+	environment.layout_direction = LayoutDirection::RightToLeft;
+	environment
 }
 
 #[test]

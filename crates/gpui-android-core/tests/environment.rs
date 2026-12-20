@@ -25,7 +25,8 @@ const ON_THE_PHONE: &str = concat!(
 	"400px by 800px at 2.5 with text at 1.3 and animations at 0.5, Dark, ",
 	"24px/0px/0px/0px or 24px/0px/48px/0px with the bars shown, corners of 40px/40px/52px/52px, ",
 	"the keyboard at 300px, timeouts 10s/30s/30s, dialogs at 360px, ",
-	"touch exploration on, RightToLeft in ar-EG/en-US"
+	"touch exploration on, RightToLeft in ar-EG/en-US, status bars at 24px, navigation bars at 0px, ",
+	"a cutout at 20px, gestures at 0px/30px/48px/30px, contrast 0.5, text 300 heavier, 24-hour clock"
 );
 /// How long the UI that [`Screen`] shows the timeouts of stays unless the user asked for longer.
 const TIMEOUT: Duration = Duration::from_secs(4);
@@ -50,44 +51,53 @@ const TIMED: [TimedContent; 3] = [
 
 /// A phone in portrait, in dark mode, with animations taking half as long as their own, UI that
 /// hides itself kept 10 s or, with controls, 30 s, and touch exploration on, drawn under its
-/// status bar with its navigation bar hidden and the keyboard up, with rounded corners larger at
-/// the bottom, which prefers dialogs 360 dp wide, of a user who reads Arabic and then English.
+/// status bar and a cutout in it with its navigation bar hidden and the keyboard up, with rounded
+/// corners larger at the bottom, which prefers dialogs 360 dp wide, of a user who reads Arabic and
+/// then English, set the contrast to medium, made text bold and tells the time on the 24-hour clock.
 fn phone() -> Environment {
-	Environment {
-		viewport_size: size(px(400.), px(800.)),
-		scale_factor: 2.5,
-		font_scale: 1.3,
-		animator_duration_scale: 0.5,
-		interactive_ui_timeout: Duration::from_secs(30),
-		non_interactive_ui_timeout: Duration::from_secs(10),
-		touch_exploration_enabled: true,
-		safe_area: Edges {
-			top: px(24.),
-			right: px(0.),
-			bottom: px(0.),
-			left: px(0.),
-		},
-		stable_safe_area: Edges {
-			top: px(24.),
-			right: px(0.),
-			bottom: px(48.),
-			left: px(0.),
-		},
-		display_corner_radii: Corners {
-			top_left: px(40.),
-			top_right: px(40.),
-			bottom_right: px(52.),
-			bottom_left: px(52.),
-		},
-		keyboard_inset: px(300.),
-		preferred_dialog_width: px(360.),
-		appearance: WindowAppearance::Dark,
-		system_palette: None,
-		layout_direction: LayoutDirection::RightToLeft,
-		locales: vec!["ar-EG".into(), "en-US".into()],
-		host_strings: Box::default(),
-		host_calendar: Box::default(),
-	}
+	let mut phone = Environment::default();
+	phone.viewport_size = size(px(400.), px(800.));
+	phone.scale_factor = 2.5;
+	phone.font_scale = 1.3;
+	phone.animator_duration_scale = 0.5;
+	phone.interactive_ui_timeout = Duration::from_secs(30);
+	phone.non_interactive_ui_timeout = Duration::from_secs(10);
+	phone.touch_exploration_enabled = true;
+	phone.safe_area = Edges {
+		top: px(24.),
+		right: px(0.),
+		bottom: px(0.),
+		left: px(0.),
+	};
+	phone.window_insets.status_bars.top = px(24.);
+	phone.window_insets.display_cutout.top = px(20.);
+	phone.window_insets.system_gestures = Edges {
+		top: px(0.),
+		right: px(30.),
+		bottom: px(48.),
+		left: px(30.),
+	};
+	phone.window_insets.ime.bottom = px(300.);
+	phone.window_insets.stable = Edges {
+		top: px(24.),
+		right: px(0.),
+		bottom: px(48.),
+		left: px(0.),
+	};
+	phone.display_corner_radii = Corners {
+		top_left: px(40.),
+		top_right: px(40.),
+		bottom_right: px(52.),
+		bottom_left: px(52.),
+	};
+	phone.preferred_dialog_width = px(360.);
+	phone.appearance = WindowAppearance::Dark;
+	phone.contrast = 0.5;
+	phone.font_weight_adjustment = 300;
+	phone.is_24_hour_format = true;
+	phone.layout_direction = LayoutDirection::RightToLeft;
+	phone.locales = vec!["ar-EG".into(), "en-US".into()];
+	phone
 }
 
 /// Shows what the window says of its environment, and holds a view that shows nothing of it.
@@ -141,6 +151,22 @@ impl Render for Screen {
 			},
 			window.layout_direction(),
 			window.locales().join("/"),
+		);
+		let insets = window.window_insets();
+		let gestures = insets.system_gestures;
+		let text = format!(
+			"{text}, status bars at {}, navigation bars at {}, a cutout at {}, gestures at \
+			 {}/{}/{}/{}, contrast {}, text {} heavier, {}-hour clock",
+			insets.status_bars.top,
+			insets.navigation_bars.bottom,
+			insets.display_cutout.top,
+			gestures.top,
+			gestures.right,
+			gestures.bottom,
+			gestures.left,
+			window.contrast(),
+			window.font_weight_adjustment(),
+			if window.is_24_hour_format() { 24 } else { 12 },
 		);
 		div().child(text).child(self.inner.clone())
 	}
@@ -229,10 +255,11 @@ fn ui_that_hides_itself_stays_for_the_longest_of_its_own_timeout_and_each_the_us
 		([10, 5], "10s/5s/10s"),
 		([0, 30], "4s/30s/30s"),
 	] {
-		app.environment_changed(Environment {
-			non_interactive_ui_timeout: Duration::from_secs(timeouts[0]),
-			interactive_ui_timeout: Duration::from_secs(timeouts[1]),
-			..Environment::default()
+		app.environment_changed({
+			let mut environment = Environment::default();
+			environment.non_interactive_ui_timeout = Duration::from_secs(timeouts[0]);
+			environment.interactive_ui_timeout = Duration::from_secs(timeouts[1]);
+			environment
 		});
 		let shown = batches(&mut app).concat();
 		assert!(
@@ -256,7 +283,7 @@ fn a_host_tells_of_its_environment_as_it_attaches_and_a_host_that_is_gone_tells_
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: phone(),
+		environment: Box::new(phone()),
 	});
 	let shown = batches(&mut app).concat();
 	let text = format!("Set(Text({ON_THE_PHONE:?}))");
@@ -268,7 +295,7 @@ fn a_host_tells_of_its_environment_as_it_attaches_and_a_host_that_is_gone_tells_
 
 	app.send(HostEvent::Environment {
 		attachment: AttachmentId(1),
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	assert_eq!(batches(&mut app), Vec::<Vec<String>>::new());
 	assert_eq!(appearances(&mut app, &screen), []);
@@ -299,15 +326,17 @@ fn appearance_observers_hear_only_of_a_change_of_appearance() {
 	let mut app = TestApp::new();
 	let (screen, _) = open(&mut app);
 
-	app.environment_changed(Environment {
-		font_scale: 2.,
-		..Environment::default()
+	app.environment_changed({
+		let mut environment = Environment::default();
+		environment.font_scale = 2.;
+		environment
 	});
 	assert_eq!(appearances(&mut app, &screen), []);
 
-	app.environment_changed(Environment {
-		appearance: WindowAppearance::Dark,
-		..Environment::default()
+	app.environment_changed({
+		let mut environment = Environment::default();
+		environment.appearance = WindowAppearance::Dark;
+		environment
 	});
 	assert_eq!(appearances(&mut app, &screen), [WindowAppearance::Dark]);
 
@@ -326,15 +355,17 @@ fn locale_observers_hear_only_of_a_change_of_locales() {
 	app.environment_changed(phone());
 	assert_eq!(heard(&mut app), ["ar-EG/en-US"]);
 
-	app.environment_changed(Environment {
-		layout_direction: LayoutDirection::LeftToRight,
-		..phone()
+	app.environment_changed({
+		let mut environment = phone();
+		environment.layout_direction = LayoutDirection::LeftToRight;
+		environment
 	});
 	assert_eq!(heard(&mut app), [""; 0]);
 
-	app.environment_changed(Environment {
-		locales: vec!["en-US".into()],
-		..phone()
+	app.environment_changed({
+		let mut environment = phone();
+		environment.locales = vec!["en-US".into()];
+		environment
 	});
 	assert_eq!(heard(&mut app), ["en-US"]);
 }
@@ -429,17 +460,18 @@ fn an_app_that_is_behind_is_told_of_the_last_environment_that_it_missed() {
 	};
 	let width = |width| HostEvent::Environment {
 		attachment: ATTACHMENT,
-		environment: Environment {
-			viewport_size: size(px(width), px(10.)),
-			..Environment::default()
-		},
+		environment: Box::new({
+			let mut environment = Environment::default();
+			environment.viewport_size = size(px(width), px(10.));
+			environment
+		}),
 	};
 	let logged = || log.recv_timeout(WAIT).expect("the app handles every event");
 
 	send(HostEvent::Attached {
 		attachment: ATTACHMENT,
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	assert_eq!(logged(), "rendered at 0px");
 	batches
@@ -501,16 +533,17 @@ fn the_system_palette_reaches_the_window_and_renders_it_again() {
 	});
 	batches(&mut app);
 
-	app.environment_changed(Environment {
-		system_palette: Some(Box::new(SystemPalette {
+	app.environment_changed({
+		let mut environment = Environment::default();
+		environment.system_palette = Some(Box::new(SystemPalette {
 			accent1: tonal(0x3b_6ea0),
 			accent2: tonal(0),
 			accent3: tonal(0),
 			neutral1: tonal(0),
 			neutral2: tonal(0),
 			error: None,
-		})),
-		..Environment::default()
+		}));
+		environment
 	});
 	assert_eq!(batches(&mut app), [[
 		"SetProps { node: NodeId(0), props: [Set(Background(Rgba(0x3b6ea7ff)))] }"

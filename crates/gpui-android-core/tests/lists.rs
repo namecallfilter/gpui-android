@@ -161,9 +161,10 @@ fn a_list_tells_the_host_how_many_rows_it_has_and_renders_none_until_it_is_asked
 #[test]
 fn a_list_is_given_as_many_rows_of_the_height_the_app_estimates_as_fill_the_window_twice() {
 	let mut app = TestApp::new();
-	app.environment_changed(Environment {
-		viewport_size: size(px(400.), px(480.)),
-		..Environment::default()
+	app.environment_changed({
+		let mut environment = Environment::default();
+		environment.viewport_size = size(px(400.), px(480.));
+		environment
 	});
 	let feed = open(&mut app, 0, texts);
 	app.take_batches();
@@ -186,9 +187,10 @@ fn a_list_is_given_as_many_rows_of_the_height_the_app_estimates_as_fill_the_wind
 fn a_horizontal_list_in_lanes_is_given_as_many_rows_as_fill_the_width_of_the_window_twice_in_each()
 {
 	let mut app = TestApp::new();
-	app.environment_changed(Environment {
-		viewport_size: size(px(400.), px(480.)),
-		..Environment::default()
+	app.environment_changed({
+		let mut environment = Environment::default();
+		environment.viewport_size = size(px(400.), px(480.));
+		environment
 	});
 	let feed = open(&mut app, 0, texts);
 	app.take_batches();
@@ -763,7 +765,7 @@ fn a_host_that_attaches_later_is_given_the_rows_that_the_last_one_wanted() {
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(0), kind: Container }",
@@ -805,7 +807,7 @@ fn a_host_that_attaches_later_is_told_to_scroll_the_list_to_where_it_was() {
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	assert_eq!(
 		batches(&mut app),
@@ -916,7 +918,7 @@ fn an_app_that_is_behind_is_told_of_the_last_rows_that_the_host_asked_for() {
 	send(HostEvent::Attached {
 		attachment: ATTACHMENT,
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	batches
 		.recv_timeout(WAIT)
@@ -1008,9 +1010,10 @@ fn a_list_glides_to_the_row_that_its_handle_is_asked_to_animate_a_scroll_to() {
 #[test]
 fn a_list_rendered_with_a_handle_that_was_asked_to_scroll_is_given_the_rows_it_will_show() {
 	let mut app = TestApp::new();
-	app.environment_changed(Environment {
-		viewport_size: size(px(400.), px(480.)),
-		..Environment::default()
+	app.environment_changed({
+		let mut environment = Environment::default();
+		environment.viewport_size = size(px(400.), px(480.));
+		environment
 	});
 	let feed = open(&mut app, 0, texts);
 	app.take_batches();
@@ -1059,9 +1062,10 @@ impl Render for Twins {
 #[test]
 fn of_two_lists_that_track_one_handle_only_the_one_that_reveals_the_row_is_given_rows_for_it() {
 	let mut app = TestApp::new();
-	app.environment_changed(Environment {
-		viewport_size: size(px(400.), px(480.)),
-		..Environment::default()
+	app.environment_changed({
+		let mut environment = Environment::default();
+		environment.viewport_size = size(px(400.), px(480.));
+		environment
 	});
 	let twins = app.update(|cx| {
 		let twins = cx.new(|_| Twins {
@@ -1157,7 +1161,7 @@ fn a_host_that_attaches_later_is_given_the_header_of_the_rows_that_the_last_one_
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(0), kind: Container }",

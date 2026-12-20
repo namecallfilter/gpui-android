@@ -31,10 +31,9 @@ const INVERSE_PRIMARY: Rgba = Rgba(0xd0bc_ffff);
 const END_SPACE: f32 = 8.;
 
 fn window(width: f32) -> Environment {
-	Environment {
-		viewport_size: size(px(width), px(800.)),
-		..Environment::default()
-	}
+	let mut environment = Environment::default();
+	environment.viewport_size = size(px(width), px(800.));
+	environment
 }
 
 fn open(environment: &Environment) -> (TestApp, Entity<SnackbarHostState>) {
@@ -294,14 +293,15 @@ fn a_snackbar_is_centered_12_dp_inside_the_bottom_of_the_window_and_at_most_600_
 
 #[test]
 fn an_inline_host_over_the_content_shows_its_snackbars_12_dp_above_a_bottom_bar_of_the_app_s_own() {
-	let environment = Environment {
-		safe_area: Edges {
+	let environment = {
+		let mut environment = window(400.);
+		environment.safe_area = Edges {
 			top: px(24.),
 			right: px(0.),
 			bottom: px(16.),
 			left: px(0.),
-		},
-		..window(400.)
+		};
+		environment
 	};
 	let mut app = TestApp::with_assets(Icons);
 	app.environment_changed(environment.clone());
@@ -416,14 +416,15 @@ fn shown_above_a_bar(
 #[test]
 fn a_host_that_a_short_navigation_bar_holds_shows_its_snackbars_12_dp_above_the_bar_inline_or_not()
 {
-	let environment = Environment {
-		safe_area: Edges {
+	let environment = {
+		let mut environment = window(400.);
+		environment.safe_area = Edges {
 			top: px(24.),
 			right: px(0.),
 			bottom: px(16.),
 			left: px(0.),
-		},
-		..window(400.)
+		};
+		environment
 	};
 	let hosts: [fn(SnackbarHost) -> SnackbarHost; 2] = [|host| host, SnackbarHost::inline];
 	for host in hosts {
@@ -438,9 +439,10 @@ fn a_host_that_a_short_navigation_bar_holds_shows_its_snackbars_12_dp_above_the_
 
 #[test]
 fn a_snackbar_above_a_short_navigation_bar_is_above_the_keyboard_while_it_reaches_higher() {
-	let environment = Environment {
-		keyboard_inset: px(300.),
-		..window(400.)
+	let environment = {
+		let mut environment = window(400.);
+		environment.window_insets.ime.bottom = px(300.);
+		environment
 	};
 	let AboveABar { snackbar, bar } = shown_above_a_bar(&environment, |host| host);
 	assert!(800. - bar[1] < 300., "the keyboard reaches higher: {bar:?}");
@@ -627,10 +629,11 @@ fn a_snackbar_of_a_state_that_is_dropped_ends_dismissed() {
 
 #[test]
 fn a_snackbar_is_dismissed_once_its_time_is_up_or_the_longer_timeout_of_ui_with_text() {
-	let environment = Environment {
-		non_interactive_ui_timeout: Duration::from_millis(4500),
-		interactive_ui_timeout: Duration::from_secs(9),
-		..window(400.)
+	let environment = {
+		let mut environment = window(400.);
+		environment.non_interactive_ui_timeout = Duration::from_millis(4500);
+		environment.interactive_ui_timeout = Duration::from_secs(9);
+		environment
 	};
 	let (mut app, state) = open(&environment);
 	let mut shown = Shown::default();
@@ -648,9 +651,10 @@ fn a_snackbar_is_dismissed_once_its_time_is_up_or_the_longer_timeout_of_ui_with_
 
 #[test]
 fn a_snackbar_with_an_action_stays_for_the_longer_timeout_of_ui_with_controls() {
-	let environment = Environment {
-		interactive_ui_timeout: Duration::from_millis(4500),
-		..window(400.)
+	let environment = {
+		let mut environment = window(400.);
+		environment.interactive_ui_timeout = Duration::from_millis(4500);
+		environment
 	};
 	let (mut app, state) = open(&environment);
 	let start = Instant::now();

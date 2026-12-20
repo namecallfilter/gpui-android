@@ -11,9 +11,9 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use gpui::android::{
-	self, AppCallId, AppMethod, AttachmentId, BatchSeq, ClickSource, Clipboard, Environment,
-	EventSender, Fonts, Host, HostEvent, HostMethod, HostRequest, KeyClaims, KeyId, NodeId,
-	RequestId, RestoredState, SaveState,
+	self, AppCallId, AppMethod, AttachmentId, BatchSeq, ClickSource, Clipboard, EventSender, Fonts,
+	Host, HostEvent, HostMethod, HostRequest, KeyClaims, KeyId, NodeId, RequestId, RestoredState,
+	SaveState,
 };
 use gpui::{ClipboardItem, KeyDownEvent, Keystroke};
 use gpui_android_wasm::LoadModule;
@@ -223,7 +223,7 @@ impl App {
 		self.send(HostEvent::Attached {
 			attachment: self.attachment,
 			window: None,
-			environment: Environment::default(),
+			environment: Box::default(),
 		});
 	}
 

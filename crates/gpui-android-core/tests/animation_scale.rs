@@ -83,10 +83,9 @@ fn faded_in_at_once() -> AnyElement {
 
 /// A host's view with animations taking `scale` times as long as their own.
 fn scaled(scale: f32) -> Environment {
-	Environment {
-		animator_duration_scale: scale,
-		..Environment::default()
-	}
+	let mut environment = Environment::default();
+	environment.animator_duration_scale = scale;
+	environment
 }
 
 /// Opens a window that shows `build`'s tree while animations take `scale` times as long as their

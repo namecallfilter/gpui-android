@@ -1,6 +1,8 @@
 package io.github.namecallfilter.gpui
 
 import android.content.res.Resources
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.Locale
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
@@ -24,7 +26,7 @@ internal fun packStrings(strings: List<String>): ByteArray {
 	return packed
 }
 
-// Main-thread cache of packed locale strings (locales + hostStrings + calendarNames) with background prewarming.
+// Main-thread cache of packed locale strings (locales, keyed hostStrings, calendarNames) with background prewarming.
 internal object LocaleStrings {
 	private var cachedLocales: String? = null
 	private var cached: ByteArray? = null
@@ -63,66 +65,69 @@ internal object LocaleStrings {
 	}
 
 	private fun pack(resources: Resources, locales: String, locale: Locale): ByteArray {
-		val all = ArrayList<String>(1 + HOST_STRINGS.size + 62)
-		all.add(locales)
-		for (id in HOST_STRINGS) all.add(resources.getString(id))
-		all.addAll(calendarNames(locale))
-		return packStrings(all)
+		val hostStrings = ArrayList<String>(2 * HOST_STRINGS.size)
+		for ((key, id) in HOST_STRINGS) {
+			hostStrings.add(key)
+			hostStrings.add(resources.getString(id))
+		}
+		val count = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(HOST_STRINGS.size).array()
+		return packStrings(listOf(locales)) + count + packStrings(hostStrings) + packStrings(calendarNames(locale))
 	}
 }
 
-private val HOST_STRINGS = intArrayOf(
-	R.string.gpui_bottom_sheet,
-	R.string.gpui_drag_handle,
-	R.string.gpui_dialog,
-	R.string.gpui_alert,
-	R.string.gpui_dismiss,
-	R.string.gpui_navigation_rail,
-	R.string.gpui_navigation_menu,
-	R.string.gpui_tooltip,
-	R.string.gpui_show_tooltip,
-	R.string.gpui_range_start,
-	R.string.gpui_range_end,
-	R.string.gpui_side_sheet,
-	R.string.gpui_menu_expanded,
-	R.string.gpui_menu_collapsed,
-	R.string.gpui_toggle_dropdown_menu,
-	R.string.gpui_search,
-	R.string.gpui_suggestions_available,
-	R.string.gpui_date_picker_title,
-	R.string.gpui_date_picker_headline,
-	R.string.gpui_date_picker_switch_to_year_selection,
-	R.string.gpui_date_picker_switch_to_day_selection,
-	R.string.gpui_date_picker_switch_to_next_month,
-	R.string.gpui_date_picker_switch_to_previous_month,
-	R.string.gpui_date_picker_navigate_to_year_description,
-	R.string.gpui_date_picker_headline_description,
-	R.string.gpui_date_picker_no_selection_description,
-	R.string.gpui_date_picker_today_description,
-	R.string.gpui_date_picker_year_picker_pane_title,
-	R.string.gpui_date_input_title,
-	R.string.gpui_date_input_headline,
-	R.string.gpui_date_input_label,
-	R.string.gpui_date_input_headline_description,
-	R.string.gpui_date_input_no_input_description,
-	R.string.gpui_date_input_invalid_not_allowed,
-	R.string.gpui_date_input_invalid_for_pattern,
-	R.string.gpui_date_input_invalid_year_range,
-	R.string.gpui_date_picker_switch_to_calendar_mode,
-	R.string.gpui_date_picker_switch_to_input_mode,
-	R.string.gpui_am,
-	R.string.gpui_pm,
-	R.string.gpui_select_am_or_pm,
-	R.string.gpui_select_hour,
-	R.string.gpui_select_minutes,
-	R.string.gpui_hour_suffix,
-	R.string.gpui_hour_24h_suffix,
-	R.string.gpui_minute_suffix,
-	R.string.gpui_hour,
-	R.string.gpui_minute,
-	R.string.gpui_hour_text_field,
-	R.string.gpui_minute_text_field,
-	R.string.gpui_hour_error,
-	R.string.gpui_hour_error_24h,
-	R.string.gpui_minute_error,
+// Keyed by the names of Rust HostStrings' fields, which are the resources' names without `gpui_`.
+private val HOST_STRINGS = arrayOf(
+	"bottom_sheet" to R.string.gpui_bottom_sheet,
+	"drag_handle" to R.string.gpui_drag_handle,
+	"dialog" to R.string.gpui_dialog,
+	"alert" to R.string.gpui_alert,
+	"dismiss" to R.string.gpui_dismiss,
+	"navigation_rail" to R.string.gpui_navigation_rail,
+	"navigation_menu" to R.string.gpui_navigation_menu,
+	"tooltip" to R.string.gpui_tooltip,
+	"show_tooltip" to R.string.gpui_show_tooltip,
+	"range_start" to R.string.gpui_range_start,
+	"range_end" to R.string.gpui_range_end,
+	"side_sheet" to R.string.gpui_side_sheet,
+	"menu_expanded" to R.string.gpui_menu_expanded,
+	"menu_collapsed" to R.string.gpui_menu_collapsed,
+	"toggle_dropdown_menu" to R.string.gpui_toggle_dropdown_menu,
+	"search" to R.string.gpui_search,
+	"suggestions_available" to R.string.gpui_suggestions_available,
+	"date_picker_title" to R.string.gpui_date_picker_title,
+	"date_picker_headline" to R.string.gpui_date_picker_headline,
+	"date_picker_switch_to_year_selection" to R.string.gpui_date_picker_switch_to_year_selection,
+	"date_picker_switch_to_day_selection" to R.string.gpui_date_picker_switch_to_day_selection,
+	"date_picker_switch_to_next_month" to R.string.gpui_date_picker_switch_to_next_month,
+	"date_picker_switch_to_previous_month" to R.string.gpui_date_picker_switch_to_previous_month,
+	"date_picker_navigate_to_year_description" to R.string.gpui_date_picker_navigate_to_year_description,
+	"date_picker_headline_description" to R.string.gpui_date_picker_headline_description,
+	"date_picker_no_selection_description" to R.string.gpui_date_picker_no_selection_description,
+	"date_picker_today_description" to R.string.gpui_date_picker_today_description,
+	"date_picker_year_picker_pane_title" to R.string.gpui_date_picker_year_picker_pane_title,
+	"date_input_title" to R.string.gpui_date_input_title,
+	"date_input_headline" to R.string.gpui_date_input_headline,
+	"date_input_label" to R.string.gpui_date_input_label,
+	"date_input_headline_description" to R.string.gpui_date_input_headline_description,
+	"date_input_no_input_description" to R.string.gpui_date_input_no_input_description,
+	"date_input_invalid_not_allowed" to R.string.gpui_date_input_invalid_not_allowed,
+	"date_input_invalid_for_pattern" to R.string.gpui_date_input_invalid_for_pattern,
+	"date_input_invalid_year_range" to R.string.gpui_date_input_invalid_year_range,
+	"date_picker_switch_to_calendar_mode" to R.string.gpui_date_picker_switch_to_calendar_mode,
+	"date_picker_switch_to_input_mode" to R.string.gpui_date_picker_switch_to_input_mode,
+	"am" to R.string.gpui_am,
+	"pm" to R.string.gpui_pm,
+	"select_am_or_pm" to R.string.gpui_select_am_or_pm,
+	"select_hour" to R.string.gpui_select_hour,
+	"select_minutes" to R.string.gpui_select_minutes,
+	"hour_suffix" to R.string.gpui_hour_suffix,
+	"hour_24h_suffix" to R.string.gpui_hour_24h_suffix,
+	"minute_suffix" to R.string.gpui_minute_suffix,
+	"hour" to R.string.gpui_hour,
+	"minute" to R.string.gpui_minute,
+	"hour_text_field" to R.string.gpui_hour_text_field,
+	"minute_text_field" to R.string.gpui_minute_text_field,
+	"hour_error" to R.string.gpui_hour_error,
+	"hour_error_24h" to R.string.gpui_hour_error_24h,
+	"minute_error" to R.string.gpui_minute_error,
 )

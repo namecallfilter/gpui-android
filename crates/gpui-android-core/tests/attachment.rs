@@ -5,7 +5,7 @@ mod support;
 
 use std::thread;
 
-use gpui::android::{AttachmentId, BatchSeq, Environment, HostEvent, TestApp};
+use gpui::android::{AttachmentId, BatchSeq, HostEvent, TestApp};
 use gpui::prelude::*;
 use gpui::{AnyElement, Entity, div};
 use gpui_android_wire::{Batch, Header};
@@ -40,7 +40,7 @@ fn attached(attachment: u32) -> HostEvent {
 	HostEvent::Attached {
 		attachment: AttachmentId(attachment),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	}
 }
 

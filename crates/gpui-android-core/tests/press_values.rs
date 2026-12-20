@@ -6,8 +6,7 @@ mod batches;
 
 use batches::batches;
 use gpui::android::{
-	AttachmentId, DrivenElement, DrivenValue, Environment, HostEvent, RippleElement, TestApp,
-	Timing, ValueId,
+	AttachmentId, DrivenElement, DrivenValue, HostEvent, RippleElement, TestApp, Timing, ValueId,
 };
 use gpui::prelude::*;
 use gpui::{Entity, Window, WindowOptions, div, px, rgba};
@@ -138,7 +137,7 @@ fn another_host_is_given_the_value_before_the_node_that_presses_it() {
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	let ops = batches(&mut app).concat();
 	assert!(

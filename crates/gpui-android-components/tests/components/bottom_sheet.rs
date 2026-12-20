@@ -66,9 +66,10 @@ struct Showing {
 impl Showing {
 	fn open(content: f32) -> Self {
 		let mut app = TestApp::new();
-		app.environment_changed(Environment {
-			viewport_size: size(px(WIDTH), px(HEIGHT)),
-			..Environment::default()
+		app.environment_changed({
+			let mut environment = Environment::default();
+			environment.viewport_size = size(px(WIDTH), px(HEIGHT));
+			environment
 		});
 		let requests = Rc::new(RefCell::new(Vec::new()));
 		let (state, sheets) = app.update(|cx| {
@@ -598,9 +599,10 @@ fn a_sheet_rendered_again_after_it_is_dismissed_shows_itself_again() {
 #[test]
 fn a_sheet_in_a_window_with_no_height_has_no_partially_expanded_value() {
 	let mut shown = Showing::open(600.);
-	shown.app.environment_changed(Environment {
-		viewport_size: size(px(WIDTH), px(0.)),
-		..Environment::default()
+	shown.app.environment_changed({
+		let mut environment = Environment::default();
+		environment.viewport_size = size(px(WIDTH), px(0.));
+		environment
 	});
 	support::ops(&mut shown.app);
 	let ops = shown.lay_out(600.);

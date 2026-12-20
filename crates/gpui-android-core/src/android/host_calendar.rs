@@ -12,6 +12,7 @@ use crate::SharedString;
 ///
 /// See [`WindowExt::host_calendar`](super::WindowExt::host_calendar).
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct HostCalendar {
 	/// Today in the user's time zone, as the number of days since 1 January 1970, as Java's
 	/// `LocalDate.toEpochDay` counts them. The host tells the app again when the date, the time or

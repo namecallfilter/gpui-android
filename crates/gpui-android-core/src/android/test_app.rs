@@ -147,7 +147,7 @@ impl TestApp {
 		app.send(HostEvent::Attached {
 			attachment: AttachmentId(1),
 			window: None,
-			environment: Environment::default(),
+			environment: Box::default(),
 		});
 		app
 	}
@@ -1046,7 +1046,7 @@ impl TestApp {
 			.expect("the view of the host that is attached changed");
 		self.send(HostEvent::Environment {
 			attachment: attached.id,
-			environment,
+			environment: Box::new(environment),
 		});
 	}
 

@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use batches::batches;
 use gpui::android::{
-	self, AttachmentId, BatchSeq, ClippedDrawing, ColorFilter, DashPhase, Environment, Gradient,
+	self, AttachmentId, BatchSeq, ClippedDrawing, ColorFilter, DashPhase, Gradient,
 	GradientDrawing, Host, HostEvent, ImageDrawing, Layer, LayeredDrawing, NodeId, PointerPhase,
 	StrokeTrim, TestApp, TextDrawing, Transform, TransformedDrawing, radial_gradient,
 };
@@ -940,7 +940,7 @@ fn an_app_that_is_behind_draws_a_canvas_only_at_the_last_of_the_sizes_it_missed(
 	send(HostEvent::Attached {
 		attachment: ATTACHMENT,
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	batches
 		.recv_timeout(WAIT)

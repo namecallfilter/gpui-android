@@ -52,13 +52,15 @@ impl Shown {
 		state: impl FnOnce(DatePickerState, &Window) -> DatePickerState + 'static,
 	) -> Self {
 		let mut app = TestApp::with_assets(Icons);
-		app.environment_changed(Environment {
-			viewport_size: size(px(400.), px(800.)),
-			host_calendar: Box::new(HostCalendar {
-				today: TODAY,
-				..calendar
-			}),
-			..Environment::default()
+		app.environment_changed({
+			let mut environment = Environment::default();
+			environment.viewport_size = size(px(400.), px(800.));
+			environment.host_calendar = Box::new({
+				let mut calendar = calendar;
+				calendar.today = TODAY;
+				calendar
+			});
+			environment
 		});
 		let state = app.update(|cx| {
 			let colors = Colors::custom(ColorScheme::light(), ColorScheme::dark());
@@ -268,9 +270,10 @@ fn starts_its_weeks_on_the_locales_first_day() {
 	]);
 	assert_eq!(shown.weekday_of("Tuesday, December 1, 2026"), 2);
 
-	let monday_first = HostCalendar {
-		first_day_of_week: 1,
-		..HostCalendar::default()
+	let monday_first = {
+		let mut calendar = HostCalendar::default();
+		calendar.first_day_of_week = 1;
+		calendar
 	};
 	let shown = Shown::open(monday_first, |state, _| state);
 	assert_eq!(shown.siblings("Sunday")[0], "Monday");
@@ -424,9 +427,10 @@ fn says_a_date_that_cannot_be_selected_is_not_allowed() {
 
 #[test]
 fn takes_a_date_in_the_locales_pattern() {
-	let german = HostCalendar {
-		short_date_pattern: "dd.MM.yy".into(),
-		..HostCalendar::default()
+	let german = {
+		let mut calendar = HostCalendar::default();
+		calendar.short_date_pattern = "dd.MM.yy".into();
+		calendar
 	};
 	let mut shown = Shown::open(german, |state, _| state);
 	shown.click("Switch to text input mode");

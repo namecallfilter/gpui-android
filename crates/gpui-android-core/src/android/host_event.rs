@@ -29,13 +29,13 @@ pub enum HostEvent {
 		/// The [`name`](crate::WindowOptions::name) of the window. The host is sent nothing until
 		/// the app opens the window.
 		window: Option<SharedString>,
-		environment: Environment,
+		environment: Box<Environment>,
 	},
 	/// What the host's view is and the screen it is on changed to `environment`. The app is not
 	/// told of a change that another follows before it has handled the first.
 	Environment {
 		attachment: AttachmentId,
-		environment: Environment,
+		environment: Box<Environment>,
 	},
 	/// The host is gone. Its window is not rendered until another attaches for it.
 	Detached { attachment: AttachmentId },

@@ -251,9 +251,10 @@ fn a_tab_with_an_icon_is_72_dp_tall_with_the_icon_above_its_text_where_upstream_
 fn a_tab_with_an_icon_grows_with_the_font_scale_as_upstream_s_does() {
 	let shown = Shown::in_environment(
 		|| TabRow::primary("row", 0).tab(Tab::new("one", "One").icon(svg().path("add.svg"))),
-		Environment {
-			font_scale: 2.,
-			..Environment::default()
+		{
+			let mut environment = Environment::default();
+			environment.font_scale = 2.;
+			environment
 		},
 	);
 	// Its line is 40 dp tall: the tab is as tall as the icon, the text and 40 dp, with its text

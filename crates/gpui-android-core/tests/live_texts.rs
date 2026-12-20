@@ -5,7 +5,7 @@ mod batches;
 
 use batches::batches;
 use gpui::android::{
-	AccessibleElement, AttachmentId, BatchSeq, Environment, HostEvent, LiveText, NodeId, TestApp,
+	AccessibleElement, AttachmentId, BatchSeq, HostEvent, LiveText, NodeId, TestApp,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -131,7 +131,7 @@ fn attached(attachment: u32, window: Option<&'static str>) -> HostEvent {
 	HostEvent::Attached {
 		attachment: AttachmentId(attachment),
 		window: window.map(SharedString::from),
-		environment: Environment::default(),
+		environment: Box::default(),
 	}
 }
 

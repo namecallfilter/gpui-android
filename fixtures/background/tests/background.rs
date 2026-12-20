@@ -1,6 +1,4 @@
-use gpui::android::{
-	AppCallId, AttachmentId, Environment, HostEvent, HostRequest, RequestId, TestApp,
-};
+use gpui::android::{AppCallId, AttachmentId, HostEvent, HostRequest, RequestId, TestApp};
 use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
 const CALL: AppCallId = AppCallId(1);
@@ -40,7 +38,7 @@ fn assert_shows(app: &mut TestApp, lines: [&str; 2]) {
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	let mut texts = Vec::new();
 	for bytes in app.take_batches() {

@@ -220,18 +220,16 @@ fn an_item_with_its_icon_at_its_start_has_its_icon_and_label_in_a_40_dp_indicato
 
 #[test]
 fn a_bar_is_padded_by_the_safe_area_at_its_sides_and_bottom() {
-	let shown = Shown::in_environment(
-		|| ShortNavigationBar::new().items(items(&["One"], 0)),
-		Environment {
-			safe_area: gpui::Edges {
-				top: px(24.),
-				right: px(20.),
-				bottom: px(48.),
-				left: px(10.),
-			},
-			..Environment::default()
-		},
-	);
+	let shown = Shown::in_environment(|| ShortNavigationBar::new().items(items(&["One"], 0)), {
+		let mut environment = Environment::default();
+		environment.safe_area = gpui::Edges {
+			top: px(24.),
+			right: px(20.),
+			bottom: px(48.),
+			left: px(10.),
+		};
+		environment
+	});
 	let frames = shown.frames((30., 16.));
 	assert_eq!(frames[1], [0., 0., 360., 112.]);
 	assert_eq!(frames[3], [10., 0., 330., 64.]);

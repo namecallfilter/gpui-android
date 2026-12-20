@@ -11,8 +11,8 @@ use std::{mem, thread};
 
 use batches::batches;
 use gpui::android::{
-	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, ImeAction, InputType, NodeId,
-	PointerPhase, StyledExt, TestApp, TextInput, TextInputEvent, TextInputState, text_input,
+	self, AttachmentId, BatchSeq, Host, HostEvent, ImeAction, InputType, NodeId, PointerPhase,
+	StyledExt, TestApp, TextInput, TextInputEvent, TextInputState, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -759,7 +759,7 @@ fn a_new_host_is_given_the_text_and_the_selection_and_has_the_input_focused() {
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	let sent = batches(&mut app);
 	let [snapshot] = sent.as_slice() else {
@@ -881,7 +881,7 @@ fn an_app_that_is_behind_is_told_of_the_last_of_the_edits_of_an_input_that_it_mi
 	send(HostEvent::Attached {
 		attachment: ATTACHMENT,
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	batches
 		.recv_timeout(WAIT)

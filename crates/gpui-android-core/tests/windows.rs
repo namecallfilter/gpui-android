@@ -174,15 +174,14 @@ fn attached(attachment: AttachmentId, window: Option<&'static str>) -> HostEvent
 	HostEvent::Attached {
 		attachment,
 		window: window.map(SharedString::from),
-		environment: Environment::default(),
+		environment: Box::default(),
 	}
 }
 
 fn wide(width: f32) -> Environment {
-	Environment {
-		viewport_size: size(px(width), px(100.)),
-		..Environment::default()
-	}
+	let mut environment = Environment::default();
+	environment.viewport_size = size(px(width), px(100.));
+	environment
 }
 
 /// Which host each batch submitted since the last call is for, its number, and the texts it sets.
@@ -478,7 +477,7 @@ fn observers_in_a_window_are_given_that_window() {
 	app.send(HostEvent::Attached {
 		attachment: RIGHT,
 		window: Some("right".into()),
-		environment: wide(200.),
+		environment: Box::new(wide(200.)),
 	});
 	let log = Log::default();
 	let count = app.update(|cx| {

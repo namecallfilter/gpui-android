@@ -30,7 +30,7 @@ pub struct Connection {
 /// use std::sync::mpsc::{self, Sender};
 /// use std::thread;
 ///
-/// use gpui::android::{self, AttachmentId, BatchSeq, Environment, Host, HostEvent};
+/// use gpui::android::{self, AttachmentId, BatchSeq, Host, HostEvent};
 /// use gpui::prelude::*;
 /// use gpui::{Application, Window, WindowOptions, div};
 ///
@@ -64,7 +64,7 @@ pub struct Connection {
 /// event_sender.send(HostEvent::Attached {
 /// 	attachment,
 /// 	window: None,
-/// 	environment: Environment::default(),
+/// 	environment: Box::default(),
 /// })?;
 /// let _whole_screen = batches.recv()?;
 /// event_sender.send(HostEvent::Applied {

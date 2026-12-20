@@ -205,14 +205,14 @@ impl Engine {
 				self.attachments.retain(|other| other.window() != window);
 				self.attachments.push(Attachment::new(attachment, window));
 				app.window_activated(window, false);
-				app.environment_changed(window, environment);
+				app.environment_changed(window, *environment);
 				app.activity_changed(window, ActivityState::Stopped);
 			}
 			HostEvent::Environment {
 				attachment,
 				environment,
 			} => self.told_by(attachment, |app, window| {
-				app.environment_changed(window, environment);
+				app.environment_changed(window, *environment);
 			}),
 			HostEvent::Detached { attachment } => {
 				let detached = self
@@ -799,7 +799,7 @@ mod tests {
 	use gpui_android_wire::{Batch, Header, Op, PointerPhase};
 
 	use super::*;
-	use crate::android::{Environment, EventSender, KeyId, event_queue};
+	use crate::android::{EventSender, KeyId, event_queue};
 	use crate::prelude::*;
 	use crate::{
 		ClickEvent, Entity, FocusHandle, KeyDownEvent, Keystroke, OperatingSystem, ScrollHandle,
@@ -909,7 +909,7 @@ mod tests {
 			HostEvent::Attached {
 				attachment: AttachmentId(1),
 				window: None,
-				environment: Environment::default(),
+				environment: Box::default(),
 			},
 			HostEvent::WindowActive {
 				attachment: AttachmentId(1),
@@ -982,7 +982,7 @@ mod tests {
 			.send(HostEvent::Attached {
 				attachment: AttachmentId(1),
 				window: None,
-				environment: Environment::default(),
+				environment: Box::default(),
 			})
 			.unwrap();
 		assert!(h.step());
@@ -1045,7 +1045,7 @@ mod tests {
 			.send(HostEvent::Attached {
 				attachment: AttachmentId(1),
 				window: None,
-				environment: Environment::default(),
+				environment: Box::default(),
 			})
 			.unwrap();
 		assert!(h.step());
@@ -1066,7 +1066,7 @@ mod tests {
 			HostEvent::Attached {
 				attachment: AttachmentId(2),
 				window: None,
-				environment: Environment::default(),
+				environment: Box::default(),
 			},
 			HostEvent::WindowActive {
 				attachment: AttachmentId(2),
@@ -1118,7 +1118,7 @@ mod tests {
 			.send(HostEvent::Attached {
 				attachment: AttachmentId(1),
 				window: None,
-				environment: Environment::default(),
+				environment: Box::default(),
 			})
 			.unwrap();
 		let first = queue.try_recv().expect("attach event is queued");

@@ -24,7 +24,7 @@ use crate::android::runtime::buffers::DirectBuffer;
 use crate::android::{
 	AppCallId, CustomAction, DragEnded, Environment, HostError, HostEvent, KeyClaims, KeyId,
 	LayoutDirection, Pointer, PointerButtons, PointerEvent, RangeAction, RequestId, Settled,
-	SystemPalette,
+	SystemPalette, WindowInsets,
 };
 use crate::{
 	Corners, Edges, KeyDownEvent, KeyUpEvent, WindowAppearance, image_location, point, px,
@@ -155,45 +155,130 @@ pub fn native_start<'local>(
 	.resolve::<ThrowRuntimeExAndDefault>();
 }
 
-/// What a host tells of its view and the screen the view is on, in pixels.
+/// What a host tells of its view and the screen the view is on, in pixels, as Kotlin's
+/// `Environment.pack` writes it.
 struct Screen {
-	width: jfloat,
-	height: jfloat,
-	density: jfloat,
-	font_scale: jfloat,
+	width: f32,
+	height: f32,
+	density: f32,
+	font_scale: f32,
 	/// How many times as long as its own an animation takes, or 0 while animations are off.
-	duration_scale: jfloat,
+	duration_scale: f32,
 	/// How many milliseconds UI with controls that hides itself stays at least, as the user or an
 	/// accessibility service asked, or 0 where none asked.
-	interactive_timeout: jint,
+	interactive_timeout: i32,
 	/// How many milliseconds UI with only text or icons that hides itself stays at least, or 0.
-	non_interactive_timeout: jint,
+	non_interactive_timeout: i32,
 	/// Whether a touch exploration service, such as a screen reader, is on.
 	touch_exploration: bool,
 	/// How far the system bars and the display cutout cover the view at each edge.
 	safe_area: Insets,
+	status_bars: Edges<f32>,
+	navigation_bars: Edges<f32>,
+	display_cutout: Edges<f32>,
+	system_gestures: Edges<f32>,
+	/// How far the keyboard covers the view, up from its bottom.
+	ime: Edges<f32>,
 	/// How far the system bars and the display cutout cover the view at each edge while the bars
 	/// are shown, whether or not they are.
-	stable_safe_area: Edges<jfloat>,
+	stable: Edges<f32>,
 	/// The radius of the display's rounded corner at each corner of the window, or 0 where it
 	/// reaches none.
-	corner_radii: Corners<jfloat>,
-	/// How far up from the bottom of the view the keyboard covers it.
-	keyboard: jfloat,
+	corner_radii: Corners<f32>,
 	/// The platform's preferred dialog width, `config_prefDialogWidth`, or 0 where it has none by that
 	/// name.
-	dialog_width: jfloat,
-	dark: bool,
-	palette: Option<Box<SystemPalette>>,
-	/// Whether the host lays its view out from right to left.
-	rtl: bool,
+	dialog_width: f32,
+	appearance: WindowAppearance,
+	/// The direction the host lays its view out in.
+	layout_direction: LayoutDirection,
+	is_24_hour_format: bool,
+	contrast: f32,
+	font_weight_adjustment: i32,
 	first_day_of_week: u8,
-	today: jlong,
+	today: i64,
+	palette: Option<Box<SystemPalette>>,
+	/// The locale strings, or `None` when the host's locales are those it last gave them for.
+	strings: Option<PackedLocaleStrings>,
 }
 
 impl Screen {
+	/// The screen that `bytes` holds: little-endian numbers in the order of [`Screen`]'s fields,
+	/// with a byte for each `bool` and a byte that is 1 for a dark appearance and for right to left,
+	/// each edge's insets from the top round to the left, and each corner's radius from the top
+	/// left round to the bottom left. The palette is an `i32` count of `i32` colors, as the host's
+	/// `systemPalette` reads them, and the locale strings an `i32` length of the bytes that
+	/// [`PackedLocaleStrings::decode`] reads, each count -1 for `None`.
+	///
+	/// # Panics
+	///
+	/// Panics if `bytes` holds less or more than that.
+	fn decode(bytes: &[u8]) -> Self {
+		let mut packed = Packed(bytes);
+		let screen = Self {
+			width: packed.f32(),
+			height: packed.f32(),
+			density: packed.f32(),
+			font_scale: packed.f32(),
+			duration_scale: packed.f32(),
+			interactive_timeout: packed.i32(),
+			non_interactive_timeout: packed.i32(),
+			touch_exploration: packed.bool(),
+			safe_area: {
+				let edges = packed.edges();
+				Insets {
+					top: edges.top,
+					right: edges.right,
+					bottom: edges.bottom,
+					left: edges.left,
+				}
+			},
+			status_bars: packed.edges(),
+			navigation_bars: packed.edges(),
+			display_cutout: packed.edges(),
+			system_gestures: packed.edges(),
+			ime: packed.edges(),
+			stable: packed.edges(),
+			corner_radii: Corners {
+				top_left: packed.f32(),
+				top_right: packed.f32(),
+				bottom_right: packed.f32(),
+				bottom_left: packed.f32(),
+			},
+			dialog_width: packed.f32(),
+			appearance: if packed.bool() {
+				WindowAppearance::Dark
+			} else {
+				WindowAppearance::Light
+			},
+			layout_direction: if packed.bool() {
+				LayoutDirection::RightToLeft
+			} else {
+				LayoutDirection::LeftToRight
+			},
+			is_24_hour_format: packed.bool(),
+			contrast: packed.f32(),
+			font_weight_adjustment: packed.i32(),
+			first_day_of_week: packed.take::<1>()[0],
+			today: packed.i64(),
+			palette: packed.count().map(|count| {
+				let argb: Vec<i32> = (0..count).map(|_| packed.i32()).collect();
+				Box::new(SystemPalette::from_argb(&argb))
+			}),
+			strings: packed
+				.count()
+				.map(|len| PackedLocaleStrings::decode(packed.bytes(len))),
+		};
+		assert!(
+			packed.0.is_empty(),
+			"the host packs {} bytes past the environment",
+			packed.0.len()
+		);
+		screen
+	}
+
 	fn environment(self, strings: &PackedLocaleStrings) -> Environment {
 		let dp = |pixels: f32| px(pixels / self.density);
+		let edges = |edges: Edges<f32>| edges.map(|&inset| dp(inset));
 		Environment {
 			viewport_size: crate::size(dp(self.width), dp(self.height)),
 			scale_factor: self.density,
@@ -208,25 +293,26 @@ impl Screen {
 				bottom: dp(self.safe_area.bottom),
 				left: dp(self.safe_area.left),
 			},
-			stable_safe_area: self.stable_safe_area.map(|&inset| dp(inset)),
+			window_insets: WindowInsets {
+				status_bars: edges(self.status_bars),
+				navigation_bars: edges(self.navigation_bars),
+				display_cutout: edges(self.display_cutout),
+				system_gestures: edges(self.system_gestures),
+				ime: edges(self.ime),
+				stable: edges(self.stable),
+			},
 			display_corner_radii: self.corner_radii.map(|&radius| dp(radius)),
-			keyboard_inset: dp(self.keyboard),
 			preferred_dialog_width: if self.dialog_width > 0. {
 				dp(self.dialog_width)
 			} else {
 				Environment::default().preferred_dialog_width
 			},
-			appearance: if self.dark {
-				WindowAppearance::Dark
-			} else {
-				WindowAppearance::Light
-			},
+			appearance: self.appearance,
+			contrast: self.contrast,
+			font_weight_adjustment: self.font_weight_adjustment,
+			is_24_hour_format: self.is_24_hour_format,
 			system_palette: self.palette,
-			layout_direction: if self.rtl {
-				LayoutDirection::RightToLeft
-			} else {
-				LayoutDirection::LeftToRight
-			},
+			layout_direction: self.layout_direction,
 			locales: strings.locales.clone(),
 			host_strings: strings.host_strings.clone(),
 			host_calendar: strings
@@ -236,87 +322,81 @@ impl Screen {
 	}
 }
 
+/// The bytes of a [`Screen`] that are not read yet.
+struct Packed<'a>(&'a [u8]);
+
+impl<'a> Packed<'a> {
+	fn take<const N: usize>(&mut self) -> [u8; N] {
+		let (taken, rest) = self
+			.0
+			.split_first_chunk::<N>()
+			.expect("the host packs each field of the environment");
+		self.0 = rest;
+		*taken
+	}
+
+	fn bytes(&mut self, len: usize) -> &'a [u8] {
+		let (taken, rest) = self
+			.0
+			.split_at_checked(len)
+			.expect("the host packs all the bytes that it counts");
+		self.0 = rest;
+		taken
+	}
+
+	fn bool(&mut self) -> bool {
+		self.take::<1>()[0] != 0
+	}
+
+	fn f32(&mut self) -> f32 {
+		f32::from_le_bytes(self.take())
+	}
+
+	fn i32(&mut self) -> i32 {
+		i32::from_le_bytes(self.take())
+	}
+
+	fn i64(&mut self) -> i64 {
+		i64::from_le_bytes(self.take())
+	}
+
+	/// A count, or `None` where the host packs -1 for none.
+	fn count(&mut self) -> Option<usize> {
+		match self.i32() {
+			-1 => None,
+			count => Some(usize::try_from(count).expect("the host packs no count below -1")),
+		}
+	}
+
+	fn edges(&mut self) -> Edges<f32> {
+		Edges {
+			top: self.f32(),
+			right: self.f32(),
+			bottom: self.f32(),
+			left: self.f32(),
+		}
+	}
+}
+
 /// The duration of `millis` milliseconds, which the host reads as the longer of a timeout and 0.
-fn millis(millis: jint) -> Duration {
+fn millis(millis: i32) -> Duration {
 	Duration::from_millis(u64::try_from(millis).expect("the host reads no timeout below 0"))
 }
 
-/// The system palette whose colors `colors` holds, as the host's `systemPalette` reads them, if
-/// the host has one.
-fn system_palette(env: &Env<'_>, colors: &JIntArray<'_>) -> Result<Option<Box<SystemPalette>>> {
-	if colors.is_null() {
-		return Ok(None);
-	}
-	let mut argb = vec![0; colors.len(env)?];
-	colors.get_region(env, 0, &mut argb)?;
-	Ok(Some(Box::new(SystemPalette::from_argb(&argb))))
-}
-
-/// Decodes `packed_strings` in a single JNI byte-array transfer, or returns `None` when null.
-fn read_packed_strings(
-	env: &Env<'_>, packed_strings: &JByteArray<'_>,
-) -> Result<Option<PackedLocaleStrings>> {
-	if packed_strings.is_null() {
-		return Ok(None);
-	}
-	let bytes = env.convert_byte_array(packed_strings)?;
-	Ok(Some(PackedLocaleStrings::decode(&bytes)))
-}
-
 /// Attaches a host that shows the window called `window`, or the one with no name if that is null,
-/// and whose view and screen are as [`native_environment`] takes them. Returns the id of the new
-/// attachment, which each native that is of one host takes first.
+/// and whose view and screen `environment` holds as [`native_environment`] takes it. Returns the id
+/// of the new attachment, which each native that is of one host takes first.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_attach<'local>(
-	mut env: EnvUnowned<'local>, class: JClass<'local>, window: JString<'local>, width: jfloat,
-	height: jfloat, density: jfloat, font_scale: jfloat, duration_scale: jfloat,
-	interactive_timeout: jint, non_interactive_timeout: jint, touch_exploration: jboolean,
-	top: jfloat, right: jfloat, bottom: jfloat, left: jfloat, stable_top: jfloat,
-	stable_right: jfloat, stable_bottom: jfloat, stable_left: jfloat, top_left_radius: jfloat,
-	top_right_radius: jfloat, bottom_right_radius: jfloat, bottom_left_radius: jfloat,
-	keyboard: jfloat, dialog_width: jfloat, dark: jboolean, palette: JIntArray<'local>,
-	rtl: jboolean, packed_strings: JByteArray<'local>, first_day_of_week: jint, today: jlong,
-	frame_period_nanos: jlong,
+	mut env: EnvUnowned<'local>, class: JClass<'local>, window: JString<'local>,
+	environment: JByteArray<'local>, frame_period_nanos: jlong,
 ) -> jint {
 	env.with_env_no_catch(|env| -> Result<jint> {
-		let locale_strings = read_packed_strings(env, &packed_strings)?
-			.expect("`Bridge.nativeAttach` always passes packed locale strings");
-		let screen = Screen {
-			width,
-			height,
-			density,
-			font_scale,
-			duration_scale,
-			interactive_timeout,
-			non_interactive_timeout,
-			touch_exploration,
-			safe_area: Insets {
-				top,
-				right,
-				bottom,
-				left,
-			},
-			stable_safe_area: Edges {
-				top: stable_top,
-				right: stable_right,
-				bottom: stable_bottom,
-				left: stable_left,
-			},
-			corner_radii: Corners {
-				top_left: top_left_radius,
-				top_right: top_right_radius,
-				bottom_right: bottom_right_radius,
-				bottom_left: bottom_left_radius,
-			},
-			keyboard,
-			dialog_width,
-			dark,
-			palette: system_palette(env, &palette)?,
-			rtl,
-			first_day_of_week: u8::try_from(first_day_of_week)
-				.expect("the host numbers the days of the week from 1 to 7"),
-			today,
-		};
+		let mut screen = Screen::decode(&env.convert_byte_array(&environment)?);
+		let locale_strings = screen
+			.strings
+			.take()
+			.expect("`Bridge.nativeAttach` always packs the locale strings");
 		let window = if window.is_null() {
 			None
 		} else {
@@ -329,9 +409,9 @@ pub fn native_attach<'local>(
 				.checked_add(1)
 				.expect("fewer than 2^32 activities attach in the life of a process");
 			let id = AttachmentId(main.attachments);
-			let mut tree = LayoutTree::new(density);
+			let mut tree = LayoutTree::new(screen.density);
 			tree.set_safe_area(screen.safe_area);
-			tree.set_keyboard(screen.keyboard);
+			tree.set_keyboard(screen.ime.bottom);
 			let environment = screen.environment(&locale_strings);
 			main.attached.push(Attached {
 				id,
@@ -347,7 +427,7 @@ pub fn native_attach<'local>(
 			main.send(HostEvent::Attached {
 				attachment: id,
 				window,
-				environment,
+				environment: Box::new(environment),
 			});
 			Ok(id.0.cast_signed())
 		})
@@ -1157,77 +1237,22 @@ pub fn native_drag_ended<'local>(
 	});
 }
 
-/// Tells the app that the host's view is `width` by `height` pixels at `density` pixels to the dp,
-/// that the host draws text `font_scale` times its size and animations `duration_scale` times as
-/// long as their own, that UI that hides itself stays at least `interactive_timeout`
-/// milliseconds with controls and `non_interactive_timeout` without, that a touch exploration
-/// service is on if `touch_exploration`, that the system bars and the display cutout cover the
-/// view `top`, `right`, `bottom` and `left` pixels in from its edges, and `stable_top`,
-/// `stable_right`, `stable_bottom` and `stable_left` while the bars are shown, that the display's
-/// rounded corners at the window's corners are `top_left_radius`, `top_right_radius`,
-/// `bottom_right_radius` and `bottom_left_radius` pixels in radius, or 0 where there is none, that
-/// the keyboard covers it `keyboard` pixels up from its bottom, that the platform prefers dialogs
-/// `dialog_width` pixels wide, or 0 where it has no such width, and whether the system is in dark
-/// mode. `palette` is the colors of the system's palette, as the host's `systemPalette` reads
-/// them, or null where it has none. The host shows the mirror image of the layout if `rtl`, and
-/// each x that crosses this bridge is then from the right, each right and left swapped with it.
-/// `packed_strings` is null when the locales are unchanged since attach, or holds the packed
-/// language tags, host strings and calendar names encoded by `LocaleStrings`. `first_day_of_week`
-/// is the day its weeks start on, `today` is today's date as a number of days since 1 January
-/// 1970, and `frame_period_nanos` is the display's refresh period in nanoseconds.
+/// Tells the app that the host's view and the screen it is on are as `environment` holds them,
+/// as [`Screen::decode`] reads it: in pixels, with each x that crosses this bridge from the right,
+/// each right and left swapped with it, where the host shows the mirror image of the layout. The
+/// locale strings are left out when the locales are unchanged since attach. `frame_period_nanos` is
+/// the display's refresh period in nanoseconds.
 ///
 /// Returns whether that pads a node differently, which is when the host lays its views out again.
 /// A host whose density, font scale, layout direction or locales change attaches again instead.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_environment<'local>(
-	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, width: jfloat,
-	height: jfloat, density: jfloat, font_scale: jfloat, duration_scale: jfloat,
-	interactive_timeout: jint, non_interactive_timeout: jint, touch_exploration: jboolean,
-	top: jfloat, right: jfloat, bottom: jfloat, left: jfloat, stable_top: jfloat,
-	stable_right: jfloat, stable_bottom: jfloat, stable_left: jfloat, top_left_radius: jfloat,
-	top_right_radius: jfloat, bottom_right_radius: jfloat, bottom_left_radius: jfloat,
-	keyboard: jfloat, dialog_width: jfloat, dark: jboolean, palette: JIntArray<'local>,
-	rtl: jboolean, packed_strings: JByteArray<'local>, first_day_of_week: jint, today: jlong,
-	frame_period_nanos: jlong,
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint,
+	environment: JByteArray<'local>, frame_period_nanos: jlong,
 ) -> jboolean {
 	env.with_env_no_catch(|env| -> Result<jboolean> {
-		let updated_strings = read_packed_strings(env, &packed_strings)?;
-		let screen = Screen {
-			width,
-			height,
-			density,
-			font_scale,
-			duration_scale,
-			interactive_timeout,
-			non_interactive_timeout,
-			touch_exploration,
-			safe_area: Insets {
-				top,
-				right,
-				bottom,
-				left,
-			},
-			stable_safe_area: Edges {
-				top: stable_top,
-				right: stable_right,
-				bottom: stable_bottom,
-				left: stable_left,
-			},
-			corner_radii: Corners {
-				top_left: top_left_radius,
-				top_right: top_right_radius,
-				bottom_right: bottom_right_radius,
-				bottom_left: bottom_left_radius,
-			},
-			keyboard,
-			dialog_width,
-			dark,
-			palette: system_palette(env, &palette)?,
-			rtl,
-			first_day_of_week: u8::try_from(first_day_of_week)
-				.expect("the host numbers the days of the week from 1 to 7"),
-			today,
-		};
+		let mut screen = Screen::decode(&env.convert_byte_array(&environment)?);
+		let updated_strings = screen.strings.take();
 		Ok(MAIN_THREAD.with_borrow_mut(|main| {
 			if frame_period_nanos > 0 {
 				main.app()
@@ -1243,7 +1268,7 @@ pub fn native_environment<'local>(
 			let attachment = attached.id;
 			main.send(HostEvent::Environment {
 				attachment,
-				environment,
+				environment: Box::new(environment),
 			});
 			padded_anew
 		}))

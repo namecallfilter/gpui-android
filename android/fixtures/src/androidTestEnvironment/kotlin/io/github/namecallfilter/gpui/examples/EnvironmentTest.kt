@@ -30,6 +30,7 @@ import org.junit.After
 import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -47,11 +48,14 @@ class EnvironmentTest {
 
 	private lateinit var timeouts: Map<String, String>
 
+	private lateinit var settings: Map<String, String>
+
 	@Before
 	fun noteTheDevice() {
 		nightMode = NightMode()
 		fontScale = shell("settings get system font_scale").trim()
 		timeouts = TIMEOUTS.associateWith { shell("settings get secure $it").trim() }
+		settings = SETTINGS.associateWith { shell("settings get $it").trim() }
 		density = shell("wm density").lineSequence().firstOrNull { it.startsWith("Override density: ") }?.substringAfter(": ")?.trim()
 		navigation = navigation()
 		navigationMode = navigationMode()
@@ -64,6 +68,9 @@ class EnvironmentTest {
 		nightMode.restore()
 		shell(if (fontScale == "null") "settings delete system font_scale" else "settings put system font_scale $fontScale")
 		putTimeoutsBack()
+		for ((setting, value) in settings) {
+			shell(if (value == "null") "settings delete $setting" else "settings put $setting $value")
+		}
 		shell(density?.let { "wm density $it" } ?: "wm density reset")
 		if (navigation() != navigation) {
 			shell(navigation?.let { "cmd overlay enable-exclusive --category $it" } ?: "cmd overlay disable $THREE_BUTTONS")
@@ -254,6 +261,44 @@ class EnvironmentTest {
 		}
 	}
 
+	@Test
+	fun theUsersClockAsTheAppStartsReachesIt() {
+		for (hours in listOf(24f, 12f)) {
+			shell("settings put $CLOCK ${hours.toInt()}")
+			ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+				awaitStatus(scenario) { _, status -> status.shows("Clock", hours) }
+			}
+		}
+	}
+
+	@EmulatorOnly(Needs.DEVICE_SETTINGS)
+	@Test
+	fun aNewContrastReachesTheAppInTheSameActivity() {
+		assumeTrue("Android has a contrast setting from Android 14 on", Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+		shell("settings put $CONTRAST 0")
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			awaitStatus(scenario) { _, status -> status.shows("Contrast", 0f) }
+			val activity = onActivity(scenario) { it }
+
+			shell("settings put $CONTRAST 0.5")
+			awaitStatus(scenario) { _, status -> status.shows("Contrast", 0.5f) }
+			scenario.onActivity { assertSame("the activity is not made again", activity, it) }
+		}
+	}
+
+	@EmulatorOnly(Needs.DEVICE_SETTINGS)
+	@Test
+	fun boldTextReachesTheApp() {
+		assumeTrue("Android has bold text from Android 12 on", Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+		shell("settings put $FONT_WEIGHT 0")
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			awaitStatus(scenario) { _, status -> status.shows("Font weight adjustment", 0f) }
+
+			shell("settings put $FONT_WEIGHT 300")
+			awaitStatus(scenario) { _, status -> status.shows("Font weight adjustment", 300f) }
+		}
+	}
+
 	@EmulatorOnly(Needs.ACCESSIBILITY_SERVICES)
 	@Test
 	fun touchExplorationTurningOnAndOffReachesTheApp() {
@@ -339,6 +384,29 @@ class EnvironmentTest {
 
 	@EmulatorOnly(Needs.SYSTEM_BARS)
 	@Test
+	fun edgeToEdgeTheAppIsToldWhatEachKindOfSystemUiCovers() {
+		ActivityScenario.launch(EdgeToEdgeActivity::class.java).use { scenario ->
+			awaitStatus(scenario) { activity, status ->
+				val view = gpuiView(activity)
+				fun shows(label: String, type: Int): Boolean {
+					val covered = insets(view, type)
+					val density = view.density
+					return status.shows(label, covered.top / density, covered.right / density, covered.bottom / density, covered.left / density)
+				}
+				shows("Status bars", WindowInsetsCompat.Type.statusBars()) &&
+					shows("Navigation bars", WindowInsetsCompat.Type.navigationBars()) &&
+					shows("System gestures", WindowInsetsCompat.Type.systemGestures())
+			}
+			val (status, gestures) = onActivity(scenario) {
+				val view = gpuiView(it)
+				insets(view, WindowInsetsCompat.Type.statusBars()) to insets(view, WindowInsetsCompat.Type.systemGestures())
+			}
+			assertTrue("the device has a status bar and gestures at its edges: $status, $gestures", status.top > 0 && gestures.bottom > 0)
+		}
+	}
+
+	@EmulatorOnly(Needs.SYSTEM_BARS)
+	@Test
 	fun edgeToEdgeTheRightOfTheSafeAreaIsWhatTheBarsCoverOfTheView() {
 		if (navigationMode != THREE_BUTTON_MODE) {
 			shell("cmd overlay enable-exclusive --category $THREE_BUTTONS")
@@ -399,13 +467,13 @@ class EnvironmentTest {
 			val frames = ArrayList<Triple<Int, List<Int>, List<Int>>>()
 			val (top, density) = onActivity(scenario) { activity ->
 				val view = gpuiView(activity)
-				val line = find(view) { it.createAccessibilityNodeInfo().text?.startsWith("Viewport: ") == true }!!
 				val padding = (16 * view.density).toInt()
 				view.viewTreeObserver.addOnPreDrawListener {
+					val line = viewportLine(view) ?: return@addOnPreDrawListener true
 					val bars = bars(view)
 					val (x, y) = IntArray(2).also(view::getLocationInWindow)
 					val padded = listOf(maxOf(bars.left, x) + padding, maxOf(bars.top, y) + padding)
-					frames.add(Triple(y, IntArray(2).also(line::getLocationInWindow).toList(), padded))
+					frames.add(Triple(y, line.toList(), padded))
 					true
 				}
 				bars(view).top to view.density
@@ -504,15 +572,7 @@ class EnvironmentTest {
 				val shown = insets(view, WindowInsetsCompat.Type.systemBars())
 				covered = if (barsShown) bars(view) else insets(view, WindowInsetsCompat.Type.displayCutout())
 				val kept = stable ?: covered
-				val line = view.inspectNodes(GpuiView.FlatInspection.KIND_TEXT)
-					.firstOrNull { it.text?.startsWith("Viewport: ") == true }
-				val (x, y) = IntArray(2).also { out ->
-					if (line != null) {
-						line.host.getLocationInWindow(out)
-						out[0] += line.left - line.host.scrollX
-						out[1] += line.top - line.host.scrollY
-					}
-				}
+				val (x, y) = viewportLine(view) ?: IntArray(2)
 				(if (barsShown) shown.top > 0 && shown.bottom > 0 else shown == Insets.NONE) &&
 					Status(lines(view)).shows("Safe area", covered.top / density, covered.right / density, covered.bottom / density, covered.left / density) &&
 					Status(lines(view)).shows("Stable safe area", kept.top / density, kept.right / density, kept.bottom / density, kept.left / density) &&
@@ -588,16 +648,11 @@ class EnvironmentTest {
 		scenario.onActivity { activity ->
 			val view = gpuiView(activity)
 			view.viewTreeObserver.addOnPreDrawListener {
-				val line = view.inspectNodes(GpuiView.FlatInspection.KIND_TEXT)
-					.firstOrNull { it.text?.startsWith("Viewport: ") == true }
+				val line = viewportLine(view)
 				if (line != null) {
 					val bars = bars(view)
 					val padding = 16 * view.density
-					val (x, y) = IntArray(2).also { out ->
-						line.host.getLocationInWindow(out)
-						out[0] += line.left - line.host.scrollX
-						out[1] += line.top - line.host.scrollY
-					}
+					val (x, y) = line
 					if (abs(x - (bars.left + padding)) > 1 || abs(y - (bars.top + padding)) > 1) frames.add(listOf(x, y, bars.left, bars.top))
 				}
 				true
@@ -672,6 +727,18 @@ class EnvironmentTest {
 
 	private fun gpuiView(activity: Activity): GpuiView = find(activity.findViewById(android.R.id.content)) { it is GpuiView } as GpuiView
 
+	// Where the line that shows the viewport is in the window, if the view shows it.
+	private fun viewportLine(view: GpuiView): IntArray? {
+		val line = view.inspectNodes(GpuiView.FlatInspection.KIND_TEXT).firstOrNull { it.text?.startsWith("Viewport: ") == true }
+		return line?.let {
+			IntArray(2).also { out ->
+				it.host.getLocationInWindow(out)
+				out[0] += it.left - it.host.scrollX
+				out[1] += it.top - it.host.scrollY
+			}
+		}
+	}
+
 	private fun find(view: View, wanted: (View) -> Boolean): View? = when {
 		wanted(view) -> view
 		view is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it), wanted) }
@@ -729,6 +796,10 @@ class EnvironmentTest {
 		const val CORNER = "${CUTOUT}corner"
 
 		const val NON_INTERACTIVE_TIMEOUT = "accessibility_non_interactive_ui_timeout_ms"
+		const val CLOCK = "system time_12_24"
+		const val CONTRAST = "secure contrast_level"
+		const val FONT_WEIGHT = "secure font_weight_adjustment"
+		val SETTINGS = listOf(CLOCK, CONTRAST, FONT_WEIGHT)
 		const val INTERACTIVE_TIMEOUT = "accessibility_interactive_ui_timeout_ms"
 		val TIMEOUTS = listOf(NON_INTERACTIVE_TIMEOUT, INTERACTIVE_TIMEOUT)
 	}
