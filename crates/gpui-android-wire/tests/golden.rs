@@ -25,7 +25,7 @@ const HEADER: Header = Header {
 
 #[rustfmt::skip]
 const HEADER_BYTES: [u8; 12] = [
-	24, 0, 0, 0,
+	25, 0, 0, 0,
 	7, 0, 0, 0,
 	2, 1, 0, 0,
 ];
@@ -83,7 +83,7 @@ fn debug_ops(bytes: &[u8]) -> Vec<String> {
 
 #[test]
 fn first_render_has_the_pinned_bytes() {
-	assert_eq!(WIRE_VERSION, 24, "these bytes are version 24");
+	assert_eq!(WIRE_VERSION, 25, "these bytes are version 25");
 	let bytes = hello();
 	let (header, ops) = bytes.split_at(HEADER_BYTES.len());
 	assert_eq!(header, HEADER_BYTES);
@@ -2321,15 +2321,15 @@ fn parse_error(header: [u8; 12], ops: &[u8]) -> DecodeError {
 #[test]
 fn another_wire_version_is_rejected_with_both_versions() {
 	let mut header = HEADER_BYTES;
-	header[0] = 23;
+	header[0] = 24;
 	let error = parse_error(header, &[]);
 	assert_eq!(error, DecodeError {
 		offset: 0,
-		kind: DecodeErrorKind::UnsupportedVersion { found: 23 },
+		kind: DecodeErrorKind::UnsupportedVersion { found: 24 },
 	});
 	assert_eq!(
 		error.to_string(),
-		"batch has wire version 23 and this library reads version 24"
+		"batch has wire version 24 and this library reads version 25"
 	);
 }
 
