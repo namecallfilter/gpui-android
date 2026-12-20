@@ -2,18 +2,7 @@ use std::time::Duration;
 
 use gpui_android_wire::{self as wire, PropId, TimingKind};
 
-use crate::{InteractiveElement, Interactivity, StyleRefinement};
-
-pub(crate) mod seal {
-	use crate::Interactivity;
-
-	/// The elements that [`TransitionElement`](super::TransitionElement) is for: every interactive
-	/// element, and a canvas.
-	pub trait Transitioned {
-		/// Where the element keeps its transitions, entrance and exit.
-		fn transition_state(&mut self) -> &mut Interactivity;
-	}
-}
+use crate::{InteractiveElement, StyleRefinement};
 
 /// What a transition moves: one of an element's props, or a few that change together.
 ///
@@ -254,15 +243,15 @@ impl Timing {
 	}
 }
 
-/// What this engine adds to [`InteractiveElement`] and to [`Canvas`](crate::Canvas): transitions,
-/// which the host runs on its own frames, so they keep moving while the app is busy.
+/// What this engine adds to [`InteractiveElement`], a [`Canvas`](crate::Canvas) among them:
+/// transitions, which the host runs on its own frames, so they keep moving while the app is busy.
 ///
 /// A transition moves a prop to each new value that a later render gives it, from where the prop
 /// is then. One that arrives while the prop is still moving starts from where it has got to, and a
 /// spring keeps its speed. A transition takes as long as its timing says times Android's animator
 /// duration scale, and while the scale is 0, as when Android's settings turn animations off, every
 /// change applies at once. The app only ever sees the values it gave.
-pub trait TransitionElement: seal::Transitioned + Sized {
+pub trait TransitionElement: InteractiveElement + Sized {
 	/// Have the host move `animated` to each new value with `timing`. A later transition of the
 	/// same prop replaces this one.
 	///
@@ -270,7 +259,7 @@ pub trait TransitionElement: seal::Transitioned + Sized {
 	/// change of the element's transitions is moved by the transitions it had before.
 	#[must_use]
 	fn transition(mut self, animated: Animated, timing: Timing) -> Self {
-		self.transition_state()
+		self.interactivity()
 			.extras_mut()
 			.transitions
 			.push((animated, timing));
@@ -288,7 +277,7 @@ pub trait TransitionElement: seal::Transitioned + Sized {
 	/// Activity, or in a list's row that the list had no node for, as one that comes into sight.
 	#[must_use]
 	fn entrance(mut self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
-		self.transition_state().extras_mut().entrance_style =
+		self.interactivity().extras_mut().entrance_style =
 			Some(Box::new(f(StyleRefinement::default())));
 		self
 	}
@@ -308,16 +297,10 @@ pub trait TransitionElement: seal::Transitioned + Sized {
 	/// or leaves a list's sight.
 	#[must_use]
 	fn exit(mut self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
-		self.transition_state().extras_mut().exit_style =
+		self.interactivity().extras_mut().exit_style =
 			Some(Box::new(f(StyleRefinement::default())));
 		self
 	}
 }
 
-impl<E: seal::Transitioned> TransitionElement for E {}
-
-impl<E: InteractiveElement> seal::Transitioned for E {
-	fn transition_state(&mut self) -> &mut Interactivity {
-		self.interactivity()
-	}
-}
+impl<E: InteractiveElement> TransitionElement for E {}

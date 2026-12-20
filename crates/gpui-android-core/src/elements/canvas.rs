@@ -3,11 +3,11 @@
 use std::fmt::{self, Debug, Formatter};
 use std::marker::PhantomData;
 
-use crate::android::Transitioned;
 use crate::element::seal::Sealed;
 use crate::element::{CanvasNodeElement, ElementKind, NodeElement, PaintCanvas};
 use crate::{
-	AnyElement, App, Bounds, Element, Interactivity, Pixels, StyleRefinement, Styled, Window,
+	AnyElement, App, Bounds, Element, InteractiveElement, Interactivity, Pixels, StyleRefinement,
+	Styled, Window,
 };
 
 /// Construct a canvas element with the given paint callback.
@@ -69,8 +69,8 @@ impl<T> Styled for Canvas<T> {
 
 impl<T> Sealed for Canvas<T> {}
 
-impl<T> Transitioned for Canvas<T> {
-	fn transition_state(&mut self) -> &mut Interactivity {
+impl<T> InteractiveElement for Canvas<T> {
+	fn interactivity(&mut self) -> &mut Interactivity {
 		&mut self.interactivity
 	}
 }

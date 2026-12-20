@@ -554,6 +554,8 @@ internal object Wire {
 		const val QUAD = 5
 		const val TEXT = 6
 		const val IMAGE = 7
+		const val CLIP_PATH = 8
+		const val LAYER = 9
 	}
 
 	object FillRule {
@@ -905,7 +907,7 @@ internal object Wire {
 	}
 
 	/**
-	 * How an outline is stroked, apart from its dashes, with its lengths in dp.
+	 * How an outline is stroked, apart from its dash lengths, with its lengths in dp.
 	 */
 	data class Stroke(
 		val width: Float,
@@ -914,6 +916,7 @@ internal object Wire {
 		val miterLimit: Float,
 		val trimStart: Float,
 		val trimEnd: Float,
+		val dashPhase: Float,
 	)
 
 	internal fun readStroke(buffer: ByteBuffer) =
@@ -924,41 +927,36 @@ internal object Wire {
 			buffer.getFloat(),
 			buffer.getFloat(),
 			buffer.getFloat(),
+			buffer.getFloat(),
 		)
 
 	/**
-	 * A gradient from the start to the end, in dp, with the color of the nearer end past them.
+	 * The line, in dp, that a gradient goes along, with its stops as fractions of the way from the
+	 * start to the end.
 	 */
 	data class LinearGradient(
 		val startX: Float,
 		val startY: Float,
-		val startColor: Int,
 		val endX: Float,
 		val endY: Float,
-		val endColor: Int,
 	)
 
 	internal fun readLinearGradient(buffer: ByteBuffer) =
 		LinearGradient(
 			buffer.getFloat(),
 			buffer.getFloat(),
-			buffer.getInt(),
 			buffer.getFloat(),
 			buffer.getFloat(),
-			buffer.getInt(),
 		)
 
 	/**
-	 * A gradient out from the center to [radius], in dp, with its stops as fractions of the radius.
+	 * The circle, in dp, that a gradient goes out from the center of, with its stops as fractions
+	 * of [radius].
 	 */
 	data class RadialGradient(
 		val centerX: Float,
 		val centerY: Float,
 		val radius: Float,
-		val start: Float,
-		val startColor: Int,
-		val end: Float,
-		val endColor: Int,
 	)
 
 	internal fun readRadialGradient(buffer: ByteBuffer) =
@@ -966,10 +964,6 @@ internal object Wire {
 			buffer.getFloat(),
 			buffer.getFloat(),
 			buffer.getFloat(),
-			buffer.getFloat(),
-			buffer.getInt(),
-			buffer.getFloat(),
-			buffer.getInt(),
 		)
 
 	/**
@@ -991,8 +985,8 @@ internal object Wire {
 		)
 
 	/**
-	 * A change of coordinates: a point is scaled, then rotated [rotation] degrees clockwise, then
-	 * translated by dp.
+	 * A change of coordinates: a point is scaled, then rotated [rotation] degrees clockwise, about
+	 * ([originX], [originY]), then translated, all in dp.
 	 */
 	data class Transform(
 		val translateX: Float,
@@ -1000,10 +994,14 @@ internal object Wire {
 		val rotation: Float,
 		val scaleX: Float,
 		val scaleY: Float,
+		val originX: Float,
+		val originY: Float,
 	)
 
 	internal fun readTransform(buffer: ByteBuffer) =
 		Transform(
+			buffer.getFloat(),
+			buffer.getFloat(),
 			buffer.getFloat(),
 			buffer.getFloat(),
 			buffer.getFloat(),
@@ -1118,11 +1116,11 @@ internal object Wire {
 	 * that is a code or a flag.
 	 */
 	object Fields {
-		const val STROKE = "zbbznn"
-		const val LINEAR_GRADIENT = "nncnnc"
-		const val RADIAL_GRADIENT = "nnzncnc"
+		const val STROKE = "zbbznnn"
+		const val LINEAR_GRADIENT = "nnnn"
+		const val RADIAL_GRADIENT = "nnz"
 		const val CLIP_RECT = "nnzz"
-		const val TRANSFORM = "nnnnn"
+		const val TRANSFORM = "nnnnnnn"
 		const val QUAD = "nnzzzzzzczzzzc"
 		const val TEXT_LINE = "nnnznncbbb"
 		const val IMAGE_RECT = "nnzzzzzzbb"

@@ -1,11 +1,14 @@
 //! Exercises `canvas` painting: fixed and resizable path canvases, gradients, content masks,
 //! transforms, dashed and trimmed strokes, even-odd and non-zero fill rules, quads with per-corner
-//! radii and per-edge borders, images (`ObjectFit`, grayscale, rounded clip), and aligned text.
+//! radii and per-edge borders, images (`ObjectFit`, grayscale, rounded clip), aligned text, clip
+//! paths, layers with a color filter, gradients of three stops, a transform about an origin and
+//! dashes that start part of the way into their lengths.
 
 use std::sync::Arc;
 
 use gpui::android::{
-	ImageDrawing, SafeAreaElement, StrokeTrim, TextDrawing, Transform, TransformedDrawing,
+	ClippedDrawing, ColorFilter, DashPhase, Gradient, GradientDrawing, ImageDrawing, Layer,
+	LayeredDrawing, SafeAreaElement, StrokeTrim, TextDrawing, Transform, TransformedDrawing,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -80,6 +83,7 @@ impl Render for Drawing {
 				.w(px(160.))
 				.h(px(60.)),
 			)
+			.child(canvas(|_, _, _| (), effects).w(px(200.)).h(px(60.)))
 	}
 }
 
@@ -138,6 +142,7 @@ fn showcase(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 		translation: center,
 		rotation: 30.,
 		scale: size(1.25, 1.25),
+		..Transform::default()
 	};
 	window.with_transform(turned, |window| {
 		let mut square = PathBuilder::stroke(px(2.)).dash_array(&[px(6.), px(4.)]);
@@ -217,6 +222,50 @@ fn labelled(bounds: Bounds<Pixels>, swatch: &Arc<RenderImage>, window: &mut Wind
 	};
 	window.paint_text(line, "Label", &label(TextAlign::Center));
 	window.paint_text(line, "End", &label(TextAlign::Right));
+}
+
+fn effects(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
+	let mut disc = PathBuilder::fill();
+	let radii = point(px(30.), px(30.));
+	disc.move_to(point(px(0.), px(30.)));
+	disc.arc_to(radii, px(0.), false, true, point(px(60.), px(30.)));
+	disc.arc_to(radii, px(0.), false, true, point(px(0.), px(30.)));
+	disc.close();
+	window.with_clip_path(&built(disc), |window| {
+		let stops = [
+			linear_color_stop(rgb(0xff_0000), 0.),
+			linear_color_stop(rgb(0x00_ff00), 0.5),
+			linear_color_stop(rgb(0x00_00ff), 1.),
+		];
+		let left = Bounds::new(bounds.origin, size(px(60.), px(60.)));
+		window.paint_path_gradient(rectangle(left), &Gradient::linear(90., stops));
+	});
+
+	let layer = Layer {
+		opacity: 0.5,
+		color_filter: Some(ColorFilter::tint(rgb(0x00_00ff))),
+	};
+	window.with_layer(layer, |window| {
+		let middle = Bounds::new(point(px(70.), px(0.)), size(px(60.), px(60.)));
+		window.paint_path(rectangle(middle), rgb(0xff_0000));
+	});
+
+	let turned = Transform {
+		rotation: 45.,
+		origin: point(px(160.), px(30.)),
+		..Transform::default()
+	};
+	window.with_transform(turned, |window| {
+		let square = Bounds::new(point(px(150.), px(20.)), size(px(20.), px(20.)));
+		window.paint_path(rectangle(square), black());
+	});
+
+	let mut dashes = PathBuilder::stroke(px(4.))
+		.dash_array(&[px(10.)])
+		.dash_phase(px(10.));
+	dashes.move_to(point(px(140.), px(55.)));
+	dashes.line_to(point(px(200.), px(55.)));
+	window.paint_path(built(dashes), black());
 }
 
 fn swatch() -> RenderImage {

@@ -740,20 +740,22 @@ fn display_list() -> String {
 	};
 	add(
 		"Stroke",
-		&["How an outline is stroked, apart from its dashes, with its lengths in dp."],
+		&["How an outline is stroked, apart from its dash lengths, with its lengths in dp."],
 		Stroke::FIELDS,
 	);
 	add(
 		"LinearGradient",
 		&[
-			"A gradient from the start to the end, in dp, with the color of the nearer end past them.",
+			"The line, in dp, that a gradient goes along, with its stops as fractions of the way from the",
+			"start to the end.",
 		],
 		LinearGradient::FIELDS,
 	);
 	add(
 		"RadialGradient",
 		&[
-			"A gradient out from the center to [radius], in dp, with its stops as fractions of the radius.",
+			"The circle, in dp, that a gradient goes out from the center of, with its stops as fractions",
+			"of [radius].",
 		],
 		RadialGradient::FIELDS,
 	);
@@ -765,8 +767,8 @@ fn display_list() -> String {
 	add(
 		"Transform",
 		&[
-			"A change of coordinates: a point is scaled, then rotated [rotation] degrees clockwise, then",
-			"translated by dp.",
+			"A change of coordinates: a point is scaled, then rotated [rotation] degrees clockwise, about",
+			"([originX], [originY]), then translated, all in dp.",
 		],
 		Transform::FIELDS,
 	);

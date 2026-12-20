@@ -159,6 +159,30 @@ class CanvasTest {
 		}
 	}
 
+	@Test
+	fun theEffectsClipToAPathDrawALayerFilteredAndTurnAboutAnOrigin() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val drawn = waitFor("the effects laid out") {
+				onActivity(scenario) { activity -> canvases(activity).getOrNull(5)?.takeIf { it.width > 0 }?.let(::Drawn) }
+			}
+			// Each point is worked out from what the example draws in its 200 by 60 dp.
+			assertEquals("outside the disc that the gradient is cut to", Color.TRANSPARENT, drawn.at(3f, 3f))
+			assertTrue("at the gradient's red start", drawn.at(4f, 30f).let { Color.red(it) > Color.green(it) && Color.red(it) > Color.blue(it) })
+			assertTrue("at its green middle", drawn.at(30f, 30f).let { Color.green(it) > Color.red(it) && Color.green(it) > Color.blue(it) })
+			assertTrue("at its blue end", drawn.at(56f, 30f).let { Color.blue(it) > Color.red(it) && Color.blue(it) > Color.green(it) })
+			// How much blue a half-transparent pixel reads as is left out: DroidSim reads this one as 0x80000080.
+			val layer = drawn.at(100f, 30f)
+			assertTrue(
+				"the red square, tinted blue on a layer at half opacity, is ${Integer.toHexString(layer)}",
+				Color.alpha(layer) in 0x70..0x90 && Color.red(layer) == 0 && Color.green(layer) == 0 && Color.blue(layer) > 0x60,
+			)
+			assertTrue("at the top tip of the square turned about its middle", isDark(drawn.at(160f, 18f)))
+			assertEquals("where the square's corner was before it turned", Color.TRANSPARENT, drawn.at(151f, 21f))
+			assertEquals("in the gap that the dashes start with", Color.TRANSPARENT, drawn.at(145f, 55f))
+			assertTrue("on the first dash", isDark(drawn.at(155f, 55f)))
+		}
+	}
+
 	private fun labelled(scenario: ActivityScenario<GpuiActivity>): Drawn = waitFor("the images loaded") {
 		onActivity(scenario) { activity -> canvases(activity).getOrNull(4)?.takeIf { it.width > 0 }?.let(::Drawn) }
 			?.takeIf { it.at(5f, 20f) == RED && it.at(93f, 20f) == RED && Color.alpha(it.at(49f, 20f)) == 0xff }

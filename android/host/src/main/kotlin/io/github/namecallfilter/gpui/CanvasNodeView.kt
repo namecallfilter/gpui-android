@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Matrix
@@ -200,10 +201,16 @@ internal class Drawing(val list: Wire.DisplayList) {
 				}
 				is Step.Transform -> {
 					canvas.save()
-					canvas.translate(step.translateX, step.translateY)
+					canvas.translate(step.translateX + step.originX, step.translateY + step.originY)
 					canvas.rotate(step.rotation)
 					canvas.scale(step.scaleX, step.scaleY)
+					canvas.translate(-step.originX, -step.originY)
 				}
+				is Step.ClipPath -> {
+					canvas.save()
+					canvas.clipPath(step.path.path)
+				}
+				is Step.Layer -> canvas.saveLayer(null, step.paint)
 				Step.End -> canvas.restore()
 				is Step.Quad -> {
 					canvas.save()
@@ -258,6 +265,36 @@ private class ChannelCursor(private val values: FloatArray) {
 		position = start + 4
 		return argb
 	}
+
+	// Reads `numbers.size` numbers into `numbers`, and returns whether any changed.
+	fun numbers(numbers: FloatArray): Boolean {
+		var changed = false
+		for (index in numbers.indices) {
+			val next = number()
+			if (next != numbers[index]) {
+				numbers[index] = next
+				changed = true
+			}
+		}
+		return changed
+	}
+}
+
+private class GradientStops(val positions: FloatArray, val colors: IntArray) {
+	// Reads each stop's place and color, and returns whether any changed.
+	fun update(cursor: ChannelCursor): Boolean {
+		var changed = false
+		for (index in positions.indices) {
+			val position = cursor.number()
+			val color = cursor.color()
+			if (position != positions[index] || color != colors[index]) {
+				positions[index] = position
+				colors[index] = color
+				changed = true
+			}
+		}
+		return changed
+	}
 }
 
 private sealed class CompiledPaint {
@@ -275,40 +312,19 @@ private sealed class CompiledPaint {
 		}
 	}
 
-	class Linear(
-		private var startX: Float,
-		private var startY: Float,
-		private var startColor: Int,
-		private var endX: Float,
-		private var endY: Float,
-		private var endColor: Int,
-	) : CompiledPaint() {
+	// [line] is its start's x and y, then its end's.
+	class Linear(private val line: FloatArray, private val stops: GradientStops) : CompiledPaint() {
 		init {
 			refresh()
 		}
 
 		override fun update(cursor: ChannelCursor) {
-			val nextStartX = cursor.number()
-			val nextStartY = cursor.number()
-			val nextStartColor = cursor.color()
-			val nextEndX = cursor.number()
-			val nextEndY = cursor.number()
-			val nextEndColor = cursor.color()
-			if (nextStartX != startX || nextStartY != startY || nextStartColor != startColor ||
-				nextEndX != endX || nextEndY != endY || nextEndColor != endColor
-			) {
-				startX = nextStartX
-				startY = nextStartY
-				startColor = nextStartColor
-				endX = nextEndX
-				endY = nextEndY
-				endColor = nextEndColor
-				refresh()
-			}
+			val lineChanged = cursor.numbers(line)
+			if (stops.update(cursor) || lineChanged) refresh()
 		}
 
 		private fun refresh() {
-			paint.shader = LinearGradient(startX, startY, endX, endY, startColor, endColor, Shader.TileMode.CLAMP)
+			paint.shader = LinearGradient(line[0], line[1], line[2], line[3], stops.colors, stops.positions, Shader.TileMode.CLAMP)
 		}
 	}
 
@@ -316,10 +332,7 @@ private sealed class CompiledPaint {
 		private var centerX: Float,
 		private var centerY: Float,
 		private var radius: Float,
-		private var start: Float,
-		private var startColor: Int,
-		private var end: Float,
-		private var endColor: Int,
+		private val stops: GradientStops,
 	) : CompiledPaint() {
 		init {
 			refresh()
@@ -329,26 +342,15 @@ private sealed class CompiledPaint {
 			val nextCenterX = cursor.number()
 			val nextCenterY = cursor.number()
 			val nextRadius = cursor.atLeastZero()
-			val nextStart = cursor.number()
-			val nextStartColor = cursor.color()
-			val nextEnd = cursor.number()
-			val nextEndColor = cursor.color()
-			if (nextCenterX != centerX || nextCenterY != centerY || nextRadius != radius ||
-				nextStart != start || nextStartColor != startColor || nextEnd != end || nextEndColor != endColor
-			) {
-				centerX = nextCenterX
-				centerY = nextCenterY
-				radius = nextRadius
-				start = nextStart
-				startColor = nextStartColor
-				end = nextEnd
-				endColor = nextEndColor
-				refresh()
-			}
+			val circleChanged = nextCenterX != centerX || nextCenterY != centerY || nextRadius != radius
+			centerX = nextCenterX
+			centerY = nextCenterY
+			radius = nextRadius
+			if (stops.update(cursor) || circleChanged) refresh()
 		}
 
 		private fun refresh() {
-			paint.shader = radialGradient(centerX, centerY, radius, startColor, endColor, start, end)
+			paint.shader = radialGradient(centerX, centerY, radius, stops.colors, stops.positions)
 		}
 	}
 }
@@ -431,6 +433,7 @@ private sealed interface Step {
 		private var width = stroke.width
 		private var trimStart = stroke.trimStart
 		private var trimEnd = stroke.trimEnd
+		private var dashPhase = stroke.dashPhase
 		private var trimDirty = true
 		private var trimmedPath: Path? = null
 		private var measure: PathMeasure? = null
@@ -450,7 +453,7 @@ private sealed interface Step {
 				else -> Paint.Join.MITER
 			}
 			paint.paint.strokeMiter = stroke.miterLimit
-			if (dashes.isNotEmpty()) paint.paint.pathEffect = DashPathEffect(dashes, 0f)
+			if (dashes.isNotEmpty()) paint.paint.pathEffect = DashPathEffect(dashes, dashPhase)
 			refreshTrim()
 		}
 
@@ -465,7 +468,9 @@ private sealed interface Step {
 				trimEnd = nextTrimEnd
 				trimDirty = true
 			}
-			var dashesChanged = false
+			val nextDashPhase = cursor.number()
+			var dashesChanged = nextDashPhase != dashPhase
+			dashPhase = nextDashPhase
 			for (index in dashes.indices) {
 				val next = cursor.atLeastZero()
 				if (next != dashes[index]) {
@@ -473,7 +478,7 @@ private sealed interface Step {
 					dashesChanged = true
 				}
 			}
-			if (dashesChanged) paint.paint.pathEffect = DashPathEffect(dashes, 0f)
+			if (dashesChanged && dashes.isNotEmpty()) paint.paint.pathEffect = DashPathEffect(dashes, dashPhase)
 			paint.update(cursor)
 			if (path.update(cursor)) trimDirty = true
 			refreshTrim()
@@ -520,6 +525,10 @@ private sealed interface Step {
 			private set
 		var scaleY = transform.scaleY
 			private set
+		var originX = transform.originX
+			private set
+		var originY = transform.originY
+			private set
 
 		override fun update(cursor: ChannelCursor) {
 			translateX = cursor.number()
@@ -527,6 +536,32 @@ private sealed interface Step {
 			rotation = cursor.number()
 			scaleX = cursor.number()
 			scaleY = cursor.number()
+			originX = cursor.number()
+			originY = cursor.number()
+		}
+	}
+
+	class ClipPath(val path: CompiledPath) : Step {
+		override fun update(cursor: ChannelCursor) {
+			path.update(cursor)
+		}
+	}
+
+	class Layer(opacity: Float, private val matrix: FloatArray?) : Step {
+		val paint = Paint()
+
+		init {
+			show(opacity)
+			if (matrix != null) paint.colorFilter = ColorMatrixColorFilter(matrix)
+		}
+
+		override fun update(cursor: ChannelCursor) {
+			show(cursor.number())
+			if (matrix != null && cursor.numbers(matrix)) paint.colorFilter = ColorMatrixColorFilter(matrix)
+		}
+
+		private fun show(opacity: Float) {
+			paint.alpha = (opacity.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
 		}
 	}
 
@@ -729,6 +764,15 @@ private class StepReader(commands: ByteArray, private val places: Places) {
 			Step.Clip(RectF(rect.x, rect.y, rect.x + rect.width, rect.y + rect.height))
 		}
 		Wire.DrawCommand.TRANSFORM -> Step.Transform(struct(Wire.Fields.TRANSFORM) { Wire.readTransform(it) })
+		Wire.DrawCommand.CLIP_PATH -> {
+			val rule = buffer.get().toInt()
+			Step.ClipPath(readCompiledPath(buffer, places, fillType(rule)))
+		}
+		Wire.DrawCommand.LAYER -> {
+			val opacity = number()
+			val count = buffer.getInt()
+			Step.Layer(opacity, if (count == 0) null else FloatArray(count) { number() })
+		}
 		Wire.DrawCommand.END -> Step.End
 		Wire.DrawCommand.QUAD -> {
 			val quad = struct(Wire.Fields.QUAD) { Wire.readQuad(it) }
@@ -761,6 +805,23 @@ private class StepReader(commands: ByteArray, private val places: Places) {
 		return buffer.getFloat()
 	}
 
+	private fun number(): Float {
+		places.number(buffer.position())
+		return buffer.getFloat()
+	}
+
+	private fun stops(): GradientStops {
+		val count = buffer.getInt()
+		val positions = FloatArray(count)
+		val colors = IntArray(count)
+		for (index in 0 until count) {
+			positions[index] = number()
+			places.color(buffer.position())
+			colors[index] = argb(buffer.getInt())
+		}
+		return GradientStops(positions, colors)
+	}
+
 	private inline fun <T> struct(fields: String, read: (ByteBuffer) -> T): T {
 		places.struct(buffer.position(), fields)
 		return read(buffer)
@@ -772,27 +833,12 @@ private class StepReader(commands: ByteArray, private val places: Places) {
 			CompiledPaint.Solid(argb(buffer.getInt()))
 		}
 		Wire.Paint.LINEAR_GRADIENT -> {
-			val gradient = struct(Wire.Fields.LINEAR_GRADIENT) { Wire.readLinearGradient(it) }
-			CompiledPaint.Linear(
-				gradient.startX,
-				gradient.startY,
-				argb(gradient.startColor),
-				gradient.endX,
-				gradient.endY,
-				argb(gradient.endColor),
-			)
+			val line = struct(Wire.Fields.LINEAR_GRADIENT) { Wire.readLinearGradient(it) }
+			CompiledPaint.Linear(floatArrayOf(line.startX, line.startY, line.endX, line.endY), stops())
 		}
 		Wire.Paint.RADIAL_GRADIENT -> {
-			val gradient = struct(Wire.Fields.RADIAL_GRADIENT) { Wire.readRadialGradient(it) }
-			CompiledPaint.Radial(
-				gradient.centerX,
-				gradient.centerY,
-				gradient.radius,
-				gradient.start,
-				argb(gradient.startColor),
-				gradient.end,
-				argb(gradient.endColor),
-			)
+			val circle = struct(Wire.Fields.RADIAL_GRADIENT) { Wire.readRadialGradient(it) }
+			CompiledPaint.Radial(circle.centerX, circle.centerY, circle.radius, stops())
 		}
 		else -> throw IllegalArgumentException("unknown paint $kind")
 	}

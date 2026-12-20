@@ -6,13 +6,15 @@ mod support;
 
 use std::ops::Range;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::Duration;
 
 use batches::batches;
 use gpui::android::{
-	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, ImageDrawing, NodeId, PointerPhase,
+	self, AttachmentId, BatchSeq, ClippedDrawing, ColorFilter, DashPhase, Environment, Gradient,
+	GradientDrawing, Host, HostEvent, ImageDrawing, Layer, LayeredDrawing, NodeId, PointerPhase,
 	StrokeTrim, TestApp, TextDrawing, Transform, TransformedDrawing, radial_gradient,
 };
 use gpui::prelude::*;
@@ -24,8 +26,9 @@ use gpui::{
 	linear_gradient, outline, pattern_slash, point, px, quad, rems, rgb, size, uniform_list,
 };
 use gpui_android_wire::{
-	self as wire, Batch, ClipRect, DisplayListBuf, FillRule, ImageRect, LinearGradient, Op, Paint,
-	Prop, PropChange, Quad, RadialGradient, Rgba, Segment, Stroke, TextLine,
+	self as wire, Batch, ClipRect, ColorStop, ColorStopsBuf, DisplayListBuf, FillRule, ImageRect,
+	LinearGradient, Op, Paint, Prop, PropChange, Quad, RadialGradient, Rgba, Segment, Stroke,
+	TextLine,
 };
 use image::{Frame, RgbaImage};
 
@@ -233,6 +236,7 @@ fn clips_transforms_and_the_strokes_in_them_are_drawn_in_order() {
 						translation: point(px(5.), px(6.)),
 						rotation: 90.,
 						scale: size(2., 3.),
+						origin: point(px(7.), px(8.)),
 					};
 					window.with_transform(transform, |window| {
 						let options = StrokeOptions {
@@ -244,6 +248,7 @@ fn clips_transforms_and_the_strokes_in_them_are_drawn_in_order() {
 						let mut builder = PathBuilder::stroke(px(2.))
 							.with_style(PathStyle::Stroke(options))
 							.dash_array(&[px(4.)])
+							.dash_phase(px(1.5))
 							.trim(0.25, 1.5);
 						builder.move_to(point(px(0.), px(0.)));
 						builder.line_to(point(px(10.), px(0.)));
@@ -268,6 +273,8 @@ fn clips_transforms_and_the_strokes_in_them_are_drawn_in_order() {
 		rotation: 90.,
 		scale_x: 2.,
 		scale_y: 3.,
+		origin_x: 7.,
+		origin_y: 8.,
 	});
 	let stroke = Stroke {
 		width: 2.,
@@ -276,6 +283,7 @@ fn clips_transforms_and_the_strokes_in_them_are_drawn_in_order() {
 		miter_limit: 4.,
 		trim_start: 0.25,
 		trim_end: 1.,
+		dash_phase: 1.5,
 	};
 	list.stroke(&stroke, &[4., 4.], RED, &[
 		Segment::MoveTo { x: 0., y: 0. },
@@ -312,23 +320,25 @@ fn a_gradient_spans_the_bounds_of_the_path_it_paints_between_its_stops() {
 		painted.w(px(60.)).h(px(20.)).into_any_element()
 	});
 
-	let gradient = Paint::LinearGradient(LinearGradient {
-		start_x: 20.,
-		start_y: 10.,
-		start_color: Rgba(0xff00_00ff),
-		end_x: 40.,
-		end_y: 10.,
-		end_color: Rgba(0x0000_ffff),
-	});
-	let radial = Paint::RadialGradient(RadialGradient {
-		center_x: 20.,
-		center_y: 10.,
-		radius: 15.,
-		start: 0.25,
-		start_color: Rgba(0xff00_00ff),
-		end: 1.,
-		end_color: Rgba(0x0000_ffff),
-	});
+	let linear_stops = stops(&[(0.25, 0xff00_00ff), (0.75, 0x0000_ffff)]);
+	let gradient = Paint::LinearGradient {
+		line: LinearGradient {
+			start_x: 10.,
+			start_y: 10.,
+			end_x: 50.,
+			end_y: 10.,
+		},
+		stops: linear_stops.as_records(),
+	};
+	let radial_stops = stops(&[(0.25, 0xff00_00ff), (1., 0x0000_ffff)]);
+	let radial = Paint::RadialGradient {
+		circle: RadialGradient {
+			center_x: 20.,
+			center_y: 10.,
+			radius: 15.,
+		},
+		stops: radial_stops.as_records(),
+	};
 	let path = [
 		Segment::MoveTo { x: 10., y: 0. },
 		Segment::LineTo { x: 50., y: 0. },
@@ -339,6 +349,200 @@ fn a_gradient_spans_the_bounds_of_the_path_it_paints_between_its_stops() {
 	let mut list = DisplayListBuf::new(60., 20.);
 	list.fill(FillRule::EvenOdd, gradient, &path);
 	list.fill(FillRule::EvenOdd, radial, &path);
+	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
+}
+
+/// The stops of a gradient, each a fraction along it and a color.
+fn stops(stops: &[(f32, u32)]) -> ColorStopsBuf {
+	let mut sent = ColorStopsBuf::default();
+	for &(at, color) in stops {
+		sent.push(&ColorStop {
+			at,
+			color: Rgba(color),
+		});
+	}
+	sent
+}
+
+#[test]
+fn a_gradient_of_any_number_of_stops_spans_the_path_it_paints_unless_a_number_is_not_finite() {
+	let mut app = TestApp::new();
+	let lists = opened(&mut app, || {
+		let painted = canvas(
+			|_, _, _| (),
+			|bounds, (), window, _| {
+				let stops = [
+					linear_color_stop(rgb(0xff_0000), 0.),
+					linear_color_stop(rgb(0x00_ff00), 0.5),
+					linear_color_stop(rgb(0x00_00ff), 1.),
+				];
+				let path = rectangle(bounds);
+				window.paint_path_gradient(path.clone(), &Gradient::linear(90., stops));
+				window.paint_path_gradient(
+					path.clone(),
+					&Gradient::radial(point(0.5, 0.5), 0.5, stops),
+				);
+				window.paint_path_gradient(path, &Gradient::linear(f32::NAN, stops));
+			},
+		);
+		painted.w(px(40.)).h(px(20.)).into_any_element()
+	});
+
+	let three = stops(&[(0., 0xff00_00ff), (0.5, 0x00ff_00ff), (1., 0x0000_ffff)]);
+	let path = [
+		Segment::MoveTo { x: 0., y: 0. },
+		Segment::LineTo { x: 40., y: 0. },
+		Segment::LineTo { x: 40., y: 20. },
+		Segment::LineTo { x: 0., y: 20. },
+		Segment::Close,
+	];
+	let mut list = DisplayListBuf::new(40., 20.);
+	let line = LinearGradient {
+		start_x: 0.,
+		start_y: 10.,
+		end_x: 40.,
+		end_y: 10.,
+	};
+	list.fill(
+		FillRule::EvenOdd,
+		Paint::LinearGradient {
+			line,
+			stops: three.as_records(),
+		},
+		&path,
+	);
+	let circle = RadialGradient {
+		center_x: 20.,
+		center_y: 10.,
+		radius: 10.,
+	};
+	list.fill(
+		FillRule::EvenOdd,
+		Paint::RadialGradient {
+			circle,
+			stops: three.as_records(),
+		},
+		&path,
+	);
+	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
+}
+
+#[test]
+fn a_linear_gradient_whose_stops_are_off_its_span_is_stretched_to_them() {
+	let mut app = TestApp::new();
+	let lists = opened(&mut app, || {
+		let painted = canvas(
+			|_, _, _| (),
+			|bounds, (), window, _| {
+				let stops = [
+					linear_color_stop(rgb(0xff_0000), -0.5),
+					linear_color_stop(rgb(0x00_00ff), 1.5),
+				];
+				window.paint_path_gradient(rectangle(bounds), &Gradient::linear(90., stops));
+			},
+		);
+		painted.w(px(40.)).h(px(20.)).into_any_element()
+	});
+
+	let two = stops(&[(0., 0xff00_00ff), (1., 0x0000_ffff)]);
+	let path = [
+		Segment::MoveTo { x: 0., y: 0. },
+		Segment::LineTo { x: 40., y: 0. },
+		Segment::LineTo { x: 40., y: 20. },
+		Segment::LineTo { x: 0., y: 20. },
+		Segment::Close,
+	];
+	let mut list = DisplayListBuf::new(40., 20.);
+	let line = LinearGradient {
+		start_x: -20.,
+		start_y: 10.,
+		end_x: 60.,
+		end_y: 10.,
+	};
+	list.fill(
+		FillRule::EvenOdd,
+		Paint::LinearGradient {
+			line,
+			stops: two.as_records(),
+		},
+		&path,
+	);
+	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
+}
+
+#[test]
+fn a_canvas_hears_the_clicks_on_it_as_an_interactive_element_does() {
+	static CLICKS: AtomicUsize = AtomicUsize::new(0);
+	let mut app = TestApp::new();
+	support::open(&mut app, || {
+		canvas(|_, _, _| (), |_, (), _, _| ())
+			.id("pad")
+			.on_click(|_, _, _| {
+				CLICKS.fetch_add(1, Ordering::Relaxed);
+			})
+			.w(px(10.))
+			.h(px(10.))
+			.into_any_element()
+	});
+	app.click(NodeId(0));
+	assert_eq!(CLICKS.load(Ordering::Relaxed), 1);
+}
+
+#[test]
+#[should_panic(expected = "a gradient has at least two stops, not 1")]
+fn a_gradient_of_one_stop_panics() {
+	let _ = Gradient::linear(0., [linear_color_stop(rgb(0xff_0000), 0.)]);
+}
+
+#[test]
+fn what_is_drawn_in_a_clip_path_and_a_layer_is_held_in_them_until_they_end() {
+	let mut app = TestApp::new();
+	let lists = opened(&mut app, || {
+		let painted = canvas(
+			|_, _, _| (),
+			|bounds, (), window, _| {
+				let layer = Layer {
+					opacity: 0.5,
+					color_filter: Some(ColorFilter::tint(rgb(0xff_0000))),
+				};
+				window.with_layer(layer, |window| {
+					let mut corner = PathBuilder::stroke(px(4.));
+					corner.move_to(point(px(0.), px(0.)));
+					corner.line_to(point(px(10.), px(0.)));
+					corner.line_to(point(px(10.), px(10.)));
+					let corner = corner.build().unwrap();
+					window.with_clip_path(&corner, |window| {
+						window.paint_path(rectangle(bounds), rgb(0xff_0000));
+					});
+				});
+			},
+		);
+		painted.w(px(10.)).h(px(10.)).into_any_element()
+	});
+
+	#[rustfmt::skip]
+	let tint = [
+		0., 0., 0., 0., 255.,
+		0., 0., 0., 0., 0.,
+		0., 0., 0., 0., 0.,
+		0., 0., 0., 1., 0.,
+	];
+	let mut list = DisplayListBuf::new(10., 10.);
+	list.layer(0.5, Some(&tint));
+	list.clip_path(FillRule::EvenOdd, &[
+		Segment::MoveTo { x: 0., y: 0. },
+		Segment::LineTo { x: 10., y: 0. },
+		Segment::LineTo { x: 10., y: 10. },
+	]);
+	list.fill(FillRule::EvenOdd, RED, &[
+		Segment::MoveTo { x: 0., y: 0. },
+		Segment::LineTo { x: 10., y: 0. },
+		Segment::LineTo { x: 10., y: 10. },
+		Segment::LineTo { x: 0., y: 10. },
+		Segment::Close,
+	]);
+	list.end();
+	list.end();
 	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
 }
 

@@ -651,6 +651,18 @@ fn a_display_list_is_its_size_its_number_of_commands_their_length_and_each_comma
 	assert_eq!(read, list.as_list());
 }
 
+/// The stops of a gradient, each a fraction along it and a color.
+fn color_stops(stops: &[(f32, u32)]) -> ColorStopsBuf {
+	let mut buf = ColorStopsBuf::default();
+	for &(at, color) in stops {
+		buf.push(&ColorStop {
+			at,
+			color: Rgba(color),
+		});
+	}
+	buf
+}
+
 #[test]
 fn each_number_and_color_of_a_command_is_read_back() {
 	let stroke = Stroke {
@@ -660,21 +672,26 @@ fn each_number_and_color_of_a_command_is_read_back() {
 		miter_limit: 4.,
 		trim_start: 0.25,
 		trim_end: 0.75,
+		dash_phase: 1.5,
 	};
-	let gradient = Paint::LinearGradient(LinearGradient {
-		start_x: 1.,
-		start_y: 2.,
-		start_color: Rgba(0x1122_33ff),
-		end_x: 3.,
-		end_y: 4.,
-		end_color: Rgba(0x4455_66ff),
-	});
+	let stops = color_stops(&[(0., 0x1122_33ff), (0.5, 0x4455_66ff), (1., 0x7788_99ff)]);
+	let gradient = Paint::LinearGradient {
+		line: LinearGradient {
+			start_x: 1.,
+			start_y: 2.,
+			end_x: 3.,
+			end_y: 4.,
+		},
+		stops: stops.as_records(),
+	};
 	let transform = Transform {
 		translate_x: 5.,
 		translate_y: 6.,
 		rotation: 45.,
 		scale_x: 2.,
 		scale_y: 0.5,
+		origin_x: 7.,
+		origin_y: 8.,
 	};
 	let segments = [
 		Segment::MoveTo { x: 1., y: 1. },
@@ -833,24 +850,97 @@ fn a_line_of_text_and_an_image_are_each_its_struct_and_then_its_strings() {
 }
 
 #[test]
-fn a_radial_gradient_is_read_back() {
-	let gradient = Paint::RadialGradient(RadialGradient {
-		center_x: 1.,
-		center_y: 2.,
-		radius: 3.,
-		start: 0.25,
-		start_color: Rgba(0x1122_33ff),
-		end: 0.75,
-		end_color: Rgba(0x4455_66ff),
-	});
-	let mut list = DisplayListBuf::new(20., 30.);
-	list.fill(FillRule::EvenOdd, gradient, &[]);
-	let list = list.as_list();
-	let mut commands = list.commands();
-	let Some(Command::Fill { paint, .. }) = commands.next() else {
-		panic!("the list is a fill");
+fn a_radial_gradient_in_a_clip_path_and_layers_with_a_color_matrix_and_without_is_read_back() {
+	let stops = color_stops(&[(0.25, 0x1122_33ff), (0.75, 0x4455_66ff)]);
+	let gradient = Paint::RadialGradient {
+		circle: RadialGradient {
+			center_x: 1.,
+			center_y: 2.,
+			radius: 3.,
+		},
+		stops: stops.as_records(),
 	};
-	assert_eq!(paint, gradient);
+	#[rustfmt::skip]
+	let matrix = [
+		1., 2., 3., 4., 5.,
+		6., 7., 8., 9., 10.,
+		11., 12., 13., 14., 15.,
+		16., 17., 18., 19., 20.,
+	];
+	let outline = [Segment::MoveTo { x: 1., y: 1. }, Segment::LineTo {
+		x: 4.,
+		y: 5.,
+	}];
+	let mut list = DisplayListBuf::new(20., 30.);
+	list.layer(0.5, Some(&matrix));
+	list.layer(1., None);
+	list.clip_path(FillRule::NonZero, &outline);
+	list.fill(FillRule::EvenOdd, gradient, &[]);
+	list.end();
+	list.end();
+	list.end();
+	let list = list.as_list();
+	let commands: Vec<Command<'_>> = list.commands().collect();
+	let [
+		Command::Layer {
+			opacity: 0.5,
+			color_matrix: filtered,
+		},
+		Command::Layer {
+			opacity: 1.,
+			color_matrix: unfiltered,
+		},
+		Command::ClipPath {
+			rule: FillRule::NonZero,
+			segments,
+		},
+		Command::Fill { paint, .. },
+		Command::End,
+		Command::End,
+		Command::End,
+	] = commands.as_slice()
+	else {
+		panic!("the list is a fill in a clip path in two layers, and not {commands:?}");
+	};
+	assert_eq!(filtered.iter().collect::<Vec<_>>(), matrix);
+	assert_eq!(unfiltered.iter().len(), 0);
+	assert_eq!(segments.iter().collect::<Vec<_>>(), outline);
+	assert_eq!(*paint, gradient);
+}
+
+#[test]
+fn a_gradient_of_one_stop_or_a_color_matrix_of_other_than_20_numbers_is_rejected() {
+	#[rustfmt::skip]
+	let one_stop = [
+		3, 0, 0, 0, 0, 0x62, 0x02,
+		0, 0, 0, 0, 0, 0, 0, 0,
+		1, 0, 0, 0,
+		35, 0, 0, 0,
+		0, 0, 1,                            // a fill with a linear gradient
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		1, 0, 0, 0,                         // of one stop
+		0, 0, 0, 0, 0xff, 0, 0, 0xff,
+		0, 0, 0, 0,
+	];
+	assert_eq!(parse_error(HEADER_BYTES, &one_stop), DecodeError {
+		offset: 12 + 23 + 19,
+		kind: DecodeErrorKind::Malformed { type_name: "Paint" },
+	});
+
+	#[rustfmt::skip]
+	let one_number = [
+		3, 0, 0, 0, 0, 0x62, 0x02,
+		0, 0, 0, 0, 0, 0, 0, 0,
+		2, 0, 0, 0,
+		14, 0, 0, 0,
+		9, 0x00, 0x00, 0x80, 0x3f,          // a layer at opacity 1.0
+		1, 0, 0, 0, 0, 0, 0, 0,             // with a matrix of one number
+		4,
+	];
+	assert_eq!(parse_error(HEADER_BYTES, &one_number), DecodeError {
+		offset: 12 + 23 + 5,
+		kind: DecodeErrorKind::Malformed { type_name: "Layer" },
+	});
 }
 
 #[test]

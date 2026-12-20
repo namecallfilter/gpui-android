@@ -7,14 +7,14 @@ mod bounds;
 use std::error::Error;
 use std::fmt::{self, Debug, Display, Formatter};
 
-use gpui_android_wire::{self as wire, DisplayListBuf, GradientKind, Segment};
+use gpui_android_wire::{self as wire, DisplayListBuf, Segment};
 pub use gpui_android_wire::{FillRule, LineCap, LineJoin};
 
 use self::affine::Affine;
 use self::arc::ArcFlags;
-use crate::android::StrokeTrim;
+use crate::android::{DashPhase, Gradient, StrokeTrim};
 use crate::color::BackgroundTag;
-use crate::node_props::{gradient, rgba};
+use crate::node_props::rgba;
 use crate::{Background, Bounds, Pixels, Point, Size, px};
 
 /// Style of the [`PathBuilder`].
@@ -109,6 +109,7 @@ pub struct PathBuilder {
 	/// [`PathStyle`] of the [`PathBuilder`].
 	pub style: PathStyle,
 	dash_array: Option<Vec<Pixels>>,
+	dash_phase: Pixels,
 	/// The fractions of the path's length that a stroke starts and ends at.
 	trim: (f32, f32),
 }
@@ -123,6 +124,7 @@ impl Default for PathBuilder {
 			transform: Affine::IDENTITY,
 			style: PathStyle::Fill(FillOptions::default()),
 			dash_array: None,
+			dash_phase: px(0.),
 			trim: (0., 1.),
 		}
 	}
@@ -299,6 +301,7 @@ impl PathBuilder {
 			transform,
 			style,
 			dash_array,
+			dash_phase,
 			trim,
 			..
 		} = self;
@@ -318,6 +321,7 @@ impl PathBuilder {
 					options.miter_limit,
 					trim_start,
 					trim_end,
+					dash_phase.into(),
 				];
 				let dash_array = dash_array.unwrap_or_default();
 				let dashes = dash_array.iter().map(|&dash| f32::from(dash));
@@ -342,6 +346,7 @@ impl PathBuilder {
 					miter_limit: options.miter_limit,
 					trim_start: trim_start.clamp(0., 1.),
 					trim_end: trim_end.clamp(0., 1.),
+					dash_phase: dash_phase.into(),
 				};
 				let half_width = px(options.line_width / 2.);
 				let bounds = bounds.dilate(half_width);
@@ -373,6 +378,13 @@ impl StrokeTrim for PathBuilder {
 	}
 }
 
+impl DashPhase for PathBuilder {
+	fn dash_phase(mut self, phase: Pixels) -> Self {
+		self.dash_phase = phase;
+		self
+	}
+}
+
 /// A path of lines and curves, filled or stroked, that [`Window::paint_path`](crate::Window)
 /// paints. A [`PathBuilder`] builds it.
 #[derive(Debug, Clone, PartialEq)]
@@ -397,15 +409,24 @@ impl Path {
 	/// The inside of the path, by its fill rule, in a box `view_box` big, as an element is cut to
 	/// it: nothing if that has no area.
 	pub(crate) fn clip_shape(&self, view_box: Size<Pixels>) -> wire::OutlineBuf {
-		let rule = match self.outline {
-			Outline::Fill(rule) => rule,
-			Outline::Stroke { .. } => FillOptions::default().fill_rule,
-		};
 		let (width, height) = (f32::from(view_box.width), f32::from(view_box.height));
 		if width > 0. && height > 0. {
-			wire::OutlineBuf::new(width, height, rule, &self.segments)
+			wire::OutlineBuf::new(width, height, self.clip_rule(), &self.segments)
 		} else {
-			wire::OutlineBuf::new(1., 1., rule, &[])
+			wire::OutlineBuf::new(1., 1., self.clip_rule(), &[])
+		}
+	}
+
+	/// Adds the command that clips what is drawn to the inside of the path, as
+	/// [`clip_shape`](Self::clip_shape) has it, until the command that ends it.
+	pub(crate) fn clip(&self, list: &mut DisplayListBuf) {
+		list.clip_path(self.clip_rule(), &self.segments);
+	}
+
+	fn clip_rule(&self) -> FillRule {
+		match self.outline {
+			Outline::Fill(rule) => rule,
+			Outline::Stroke { .. } => FillOptions::default().fill_rule,
 		}
 	}
 
@@ -413,15 +434,31 @@ impl Path {
 	/// nothing, and so does a path that covers nothing: one whose bounds have no area, or a stroke
 	/// with no width, which Android would draw a pixel wide.
 	pub(crate) fn paint(self, background: &Background, list: &mut DisplayListBuf) {
+		if background.tag == BackgroundTag::Solid {
+			self.draw(wire::Paint::Solid(rgba(background.solid)), list);
+		} else if let Some(gradient) = Gradient::of(background) {
+			self.paint_gradient(&gradient, list);
+		}
+	}
+
+	/// Adds the command that paints the path with `gradient`, which spans its bounds, to `list`,
+	/// unless a number of the gradient is not finite or the path covers nothing.
+	pub(crate) fn paint_gradient(self, gradient: &Gradient, list: &mut DisplayListBuf) {
+		if let Some(paint) = gradient.paint(&self.bounds) {
+			self.draw(paint, list);
+		}
+	}
+
+	/// Adds the command that paints the path with `paint` to `list`, unless the path covers
+	/// nothing: its bounds have no area, or it is a stroke with no width, which Android would draw
+	/// a pixel wide.
+	fn draw(self, paint: wire::Paint<'_>, list: &mut DisplayListBuf) {
 		let Size { width, height } = self.bounds.size;
 		let no_width =
 			matches!(&self.outline, Outline::Stroke { stroke, .. } if stroke.width <= 0.);
 		if width <= px(0.) || height <= px(0.) || no_width {
 			return;
 		}
-		let Some(paint) = paint(background, &self.bounds) else {
-			return;
-		};
 		match self.outline {
 			Outline::Fill(rule) => list.fill(rule, paint, &self.segments),
 			Outline::Stroke { stroke, dashes } => {
@@ -429,56 +466,6 @@ impl Path {
 			}
 		}
 	}
-}
-
-/// What paints a path in `bounds` with `background`, or `None` for a pattern and a gradient that
-/// fills nothing.
-///
-/// A linear gradient is placed in `bounds` as GPUI's shaders place it: its angle is turned as the
-/// bounds are stretched from a square, it spans the bounds along whichever of their sides that
-/// direction is closer to, and its stops are where along that span its colors are.
-fn paint(background: &Background, bounds: &Bounds<Pixels>) -> Option<wire::Paint> {
-	if background.tag == BackgroundTag::Solid {
-		return Some(wire::Paint::Solid(rgba(background.solid)));
-	}
-	let gradient = gradient(background)?;
-	let Bounds { origin, size } = *bounds;
-	let (left, top) = (f32::from(origin.x), f32::from(origin.y));
-	let (width, height) = (f32::from(size.width), f32::from(size.height));
-	Some(match gradient.kind {
-		GradientKind::Linear => {
-			// GPUI's angles are CSS's: 0 points up and they turn clockwise.
-			let angle = (gradient.angle % 360. - 90.).to_radians();
-			let (mut x, mut y) = (angle.cos(), angle.sin());
-			if width > height {
-				y *= height / width;
-			} else if height > 0. {
-				x *= width / height;
-			}
-			let span = if x.abs() > y.abs() { width } else { height };
-			let length = x.hypot(y);
-			let (x, y) = (x / length * span, y / length * span);
-			let start_x = left + (width - x) / 2.;
-			let start_y = top + (height - y) / 2.;
-			wire::Paint::LinearGradient(wire::LinearGradient {
-				start_x: start_x + x * gradient.start,
-				start_y: start_y + y * gradient.start,
-				start_color: gradient.start_color,
-				end_x: start_x + x * gradient.end,
-				end_y: start_y + y * gradient.end,
-				end_color: gradient.end_color,
-			})
-		}
-		GradientKind::Radial => wire::Paint::RadialGradient(wire::RadialGradient {
-			center_x: left + width * gradient.center_x,
-			center_y: top + height * gradient.center_y,
-			radius: width.min(height) * gradient.radius,
-			start: gradient.start,
-			start_color: gradient.start_color,
-			end: gradient.end,
-			end_color: gradient.end_color,
-		}),
-	})
 }
 
 fn is_finite(segment: &Segment) -> bool {
@@ -516,7 +503,7 @@ fn points(segment: Segment) -> [Option<(f32, f32)>; 3] {
 #[cfg(test)]
 mod tests {
 	use super::*;
-	use crate::{linear_color_stop, linear_gradient, point, rgb, size};
+	use crate::{point, size};
 
 	fn ends(builder: PathBuilder) -> Vec<(f32, f32)> {
 		let path = builder.build().unwrap();
@@ -752,25 +739,5 @@ mod tests {
 			path.bounds,
 			Bounds::new(point(px(0.), px(0.)), size(px(20.), px(15.)))
 		);
-	}
-
-	#[test]
-	fn a_gradient_across_wide_bounds_is_turned_as_they_are_stretched() {
-		let gradient = linear_gradient(
-			45.,
-			linear_color_stop(rgb(0xff_0000), 0.),
-			linear_color_stop(rgb(0x00_00ff), 1.),
-		);
-		let bounds = Bounds::new(point(px(0.), px(0.)), size(px(40.), px(20.)));
-		let Some(wire::Paint::LinearGradient(painted)) = paint(&gradient, &bounds) else {
-			panic!("a linear gradient paints one");
-		};
-		let ends = [
-			painted.start_x,
-			painted.start_y,
-			painted.end_x,
-			painted.end_y,
-		];
-		assert_eq!(ends.map(round), [2.111, 18.944, 37.889, 1.056]);
 	}
 }

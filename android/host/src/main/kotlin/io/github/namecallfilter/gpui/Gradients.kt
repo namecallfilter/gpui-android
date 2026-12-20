@@ -21,17 +21,18 @@ internal fun shader(gradient: Wire.Gradient, width: Float, height: Float): Shade
 	val endColor = argb(gradient.endColor)
 	if (gradient.kind == Wire.GradientKind.RADIAL) {
 		val radius = min(width, height) * gradient.radius
-		return radialGradient(width * gradient.centerX, height * gradient.centerY, radius, startColor, endColor, gradient.start, gradient.end)
+		val colors = intArrayOf(startColor, endColor)
+		return radialGradient(width * gradient.centerX, height * gradient.centerY, radius, colors, floatArrayOf(gradient.start, gradient.end))
 	}
 	val (startX, startY, endX, endY) = gradientLine(gradient.angle, width, height)
 	val colors = intArrayOf(startColor, endColor)
 	return LinearGradient(startX, startY, endX, endY, colors, floatArrayOf(gradient.start, gradient.end), Shader.TileMode.CLAMP)
 }
 
-// RadialGradient throws on radius <= 0; substitute a constant endColor shader.
-internal fun radialGradient(x: Float, y: Float, radius: Float, startColor: Int, endColor: Int, start: Float, end: Float): Shader {
-	val colors = intArrayOf(if (radius > 0f) startColor else endColor, endColor)
-	return RadialGradient(x, y, if (radius > 0f) radius else 1f, colors, floatArrayOf(start, end), Shader.TileMode.CLAMP)
+// RadialGradient throws on radius <= 0; substitute a constant shader of the last color.
+internal fun radialGradient(x: Float, y: Float, radius: Float, colors: IntArray, positions: FloatArray): Shader {
+	val shown = if (radius > 0f) colors else IntArray(colors.size) { colors.last() }
+	return RadialGradient(x, y, if (radius > 0f) radius else 1f, shown, positions, Shader.TileMode.CLAMP)
 }
 
 internal fun gradientLine(angle: Float, width: Float, height: Float): FloatArray {

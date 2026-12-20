@@ -89,7 +89,8 @@
 //!   their minimum size.
 //! - **Different:** an element becomes an Android view, not painted quads, so there is no
 //!   `paint` or `Scene`, and [`canvas`] (or [`android::driven_canvas`]) is the only custom drawing.
-//!   [`Element`] is sealed: an app composes with [`RenderOnce`] and views rather than writing an
+//!   A canvas is an [`InteractiveElement`], which GPUI's is not, so it takes listeners as a div
+//!   does. [`Element`] is sealed: an app composes with [`RenderOnce`] and views rather than writing an
 //!   element. [`Application::new`] takes no platform, as it builds the app for the host that the
 //!   calling thread is connected to. A window is what a `GpuiView` of the host shows, so
 //!   [`App::open_window`] returns it at once rather than as a [`Task`], and the window's size,

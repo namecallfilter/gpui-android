@@ -537,7 +537,7 @@ fn chosen(set: &str) -> Vec<u8> {
 	batch(&mut app)
 }
 
-fn fills(bytes: &[u8], side: f32) -> Vec<(Paint, Vec<Segment>)> {
+fn fills(bytes: &[u8], side: f32) -> Vec<(Paint<'_>, Vec<Segment>)> {
 	let mut nodes: Vec<(NodeId, Vec<Prop<'_>>)> = props(bytes).into_iter().collect();
 	nodes.sort_by_key(|(node, _)| *node);
 	nodes
@@ -565,7 +565,8 @@ fn fills(bytes: &[u8], side: f32) -> Vec<(Paint, Vec<Segment>)> {
 
 #[test]
 fn each_material_shape_fills_its_canvas_along_its_longer_side_and_is_centered_along_the_other() {
-	let fills = fills(&chosen("Shapes"), 56.);
+	let shapes = chosen("Shapes");
+	let fills = fills(&shapes, 56.);
 	assert_eq!(fills.len(), 35, "a canvas for each shape");
 	for (paint, segments) in &fills {
 		assert_eq!(
@@ -610,7 +611,8 @@ fn each_material_shape_fills_its_canvas_along_its_longer_side_and_is_centered_al
 
 #[test]
 fn the_circle_s_curves_bend_along_its_circle() {
-	let fills = fills(&chosen("Shapes"), 56.);
+	let shapes = chosen("Shapes");
+	let fills = fills(&shapes, 56.);
 	let (_, segments) = &fills[0];
 	let [Segment::MoveTo { x, y }, curves @ .., Segment::Close] = segments.as_slice() else {
 		panic!("the circle is one closed path: {segments:?}");
@@ -666,7 +668,8 @@ fn the_circle_s_curves_bend_along_its_circle() {
 
 #[test]
 fn each_morph_starts_as_its_first_shape_and_ends_as_its_second() {
-	let fills = fills(&chosen("Morphs"), 40.);
+	let morphs = chosen("Morphs");
+	let fills = fills(&morphs, 40.);
 	assert_eq!(fills.len(), 21, "seven canvases for each of three morphs");
 	for row in fills.chunks(7) {
 		let areas: Vec<f32> = row.iter().map(|(_, segments)| area(segments)).collect();

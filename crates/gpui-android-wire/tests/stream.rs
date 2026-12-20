@@ -65,19 +65,36 @@ fn sample_display_list() -> DisplayListBuf {
 		rotation: 15.,
 		scale_x: 1.,
 		scale_y: 1.,
+		origin_x: 60.,
+		origin_y: 30.,
 	});
+	dl.clip_path(FillRule::NonZero, &segs);
+	dl.layer(0.5, None);
+	let stops = |colors: [u32; 2]| {
+		let mut stops = ColorStopsBuf::default();
+		for (at, color) in [0., 1.].into_iter().zip(colors) {
+			stops.push(&ColorStop {
+				at,
+				color: Rgba(color),
+			});
+		}
+		stops
+	};
+	let linear = stops([0xff00_00ff, 0x00ff_00ff]);
 	dl.fill(
 		FillRule::EvenOdd,
-		Paint::LinearGradient(LinearGradient {
-			start_x: 0.,
-			start_y: 0.,
-			start_color: Rgba(0xff00_00ff),
-			end_x: 100.,
-			end_y: 60.,
-			end_color: Rgba(0x00ff_00ff),
-		}),
+		Paint::LinearGradient {
+			line: LinearGradient {
+				start_x: 0.,
+				start_y: 0.,
+				end_x: 100.,
+				end_y: 60.,
+			},
+			stops: linear.as_records(),
+		},
 		&segs,
 	);
+	let radial = stops([0x0000_ffff, 0xffff_ffff]);
 	dl.stroke(
 		&Stroke {
 			width: 2.,
@@ -86,20 +103,22 @@ fn sample_display_list() -> DisplayListBuf {
 			miter_limit: 4.,
 			trim_start: 0.,
 			trim_end: 1.,
+			dash_phase: 0.,
 		},
 		&[4., 2.],
-		Paint::RadialGradient(RadialGradient {
-			center_x: 50.,
-			center_y: 30.,
-			radius: 40.,
-			start: 0.,
-			start_color: Rgba(0x0000_ffff),
-			end: 1.,
-			end_color: Rgba(0xffff_ffff),
-		}),
+		Paint::RadialGradient {
+			circle: RadialGradient {
+				center_x: 50.,
+				center_y: 30.,
+				radius: 40.,
+			},
+			stops: radial.as_records(),
+		},
 		&segs,
 	);
 	add_quad_text_image(&mut dl);
+	dl.end();
+	dl.end();
 	dl.end();
 	dl.end();
 	dl
