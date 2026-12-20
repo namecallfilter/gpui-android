@@ -2,23 +2,64 @@ use gpui::android::{
 	AccessibleElement, LayoutDirection, RippleElement, Role, SystemBarIcons, WindowExt,
 };
 use gpui::components::{
-	Button, ColorScheme, Colors, ConnectedButtonGroup, DismissRequest, ListItem, ModalBottomSheet,
-	SheetState, Switch, Theme, ToggleButton, TypeStyle, TypeStyleExt, Typography,
+	Button, ColorMode, ColorScheme, Colors, ConnectedButtonGroup, DismissRequest, ListItem,
+	ModalBottomSheet, SheetState, Switch, Theme, ToggleButton, TypeStyle, TypeStyleExt, Typography,
 };
 use gpui::prelude::*;
 use gpui::{
 	App, Div, Entity, Stateful, Subscription, Window, WindowAppearance, div,
-	material_symbols as symbols, px,
+	material_symbols as symbols, px, rgb,
 };
 
-use crate::palette::Seed;
 use crate::ui::Ui;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Mode {
-	Light,
-	Dark,
-	System,
+pub(crate) enum Seed {
+	Baseline,
+	Blue,
+	Teal,
+	Green,
+	Amber,
+	Rose,
+}
+
+impl Seed {
+	const ALL: [Self; 6] = [
+		Self::Baseline,
+		Self::Blue,
+		Self::Teal,
+		Self::Green,
+		Self::Amber,
+		Self::Rose,
+	];
+
+	fn name(self) -> &'static str {
+		match self {
+			Self::Baseline => "Baseline",
+			Self::Blue => "Blue",
+			Self::Teal => "Teal",
+			Self::Green => "Green",
+			Self::Amber => "Amber",
+			Self::Rose => "Rose",
+		}
+	}
+
+	fn colors(self) -> Colors {
+		let color = match self {
+			Self::Baseline => {
+				return Colors::custom(ColorScheme::expressive_light(), ColorScheme::dark());
+			}
+			Self::Blue => rgb(0x29_62ff),
+			Self::Teal => rgb(0x00_897b),
+			Self::Green => rgb(0x43_a047),
+			Self::Amber => rgb(0xff_b300),
+			Self::Rose => rgb(0xe9_1e63),
+		};
+		Colors::custom(
+			ColorScheme::from_seed(color, WindowAppearance::Light),
+			ColorScheme::from_seed(color, WindowAppearance::Dark),
+		)
+	}
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,7 +100,7 @@ impl TextSize {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Settings {
-	pub(crate) mode: Mode,
+	pub(crate) mode: ColorMode,
 	pub(crate) source: Source,
 	pub(crate) text_size: TextSize,
 }
@@ -67,7 +108,7 @@ pub(crate) struct Settings {
 impl Default for Settings {
 	fn default() -> Self {
 		Self {
-			mode: Mode::System,
+			mode: ColorMode::System,
 			source: Source::Dynamic,
 			text_size: TextSize::Default,
 		}
@@ -75,47 +116,20 @@ impl Default for Settings {
 }
 
 impl Settings {
-	pub(crate) fn theme(self, window: &Window) -> Theme {
+	pub(crate) fn theme(self) -> Theme {
 		let mut typography = Typography::default();
 		for (_, style) in type_scale(&mut typography) {
 			style.size *= self.text_size.scale();
 			style.line_height *= self.text_size.scale();
 		}
+		let colors = match self.source {
+			Source::Dynamic => Colors::system(),
+			Source::Seed(seed) => seed.colors(),
+		};
 		Theme {
-			colors: self.colors(window),
+			colors: colors.mode(self.mode),
 			typography,
 			..Theme::default()
-		}
-	}
-
-	fn colors(self, window: &Window) -> Colors {
-		let (light, dark) = match self.source {
-			// The system's own colors follow its palette as the wallpaper changes.
-			Source::Dynamic if self.mode == Mode::System => return Colors::system(),
-			Source::Dynamic => match window.system_palette() {
-				Some(palette) => (
-					ColorScheme::dynamic_light(palette),
-					ColorScheme::dynamic_dark(palette),
-				),
-				None => (ColorScheme::expressive_light(), ColorScheme::dark()),
-			},
-			Source::Seed(seed) => (seed.light(), seed.dark()),
-		};
-		match self.mode {
-			Mode::System => Colors::custom(light, dark),
-			Mode::Light => Colors::custom(light.clone(), light),
-			Mode::Dark => Colors::custom(dark.clone(), dark),
-		}
-	}
-
-	fn is_dark(self, window: &Window) -> bool {
-		match self.mode {
-			Mode::Light => false,
-			Mode::Dark => true,
-			Mode::System => matches!(
-				window.appearance(),
-				WindowAppearance::Dark | WindowAppearance::VibrantDark
-			),
 		}
 	}
 }
@@ -223,9 +237,9 @@ impl ThemeSheet {
 
 	fn appearance(&self, ui: &Ui, cx: &Context<Self>) -> Div {
 		let modes = [
-			(Mode::Light, "Light", symbols::LIGHT_MODE),
-			(Mode::Dark, "Dark", symbols::DARK_MODE),
-			(Mode::System, "System", symbols::SETTINGS),
+			(ColorMode::Light, "Light", symbols::LIGHT_MODE),
+			(ColorMode::Dark, "Dark", symbols::DARK_MODE),
+			(ColorMode::System, "System", symbols::SETTINGS),
 		];
 		let buttons = modes.map(|(mode, label, icon)| {
 			ToggleButton::tonal(label, label, self.settings.mode == mode)
@@ -257,9 +271,8 @@ impl ThemeSheet {
 				};
 				inspector.change(|settings| settings.source = source, window, cx);
 			}));
-		let dark = self.settings.is_dark(window);
 		let swatches = Seed::ALL.map(|seed| {
-			let scheme = if dark { seed.dark() } else { seed.light() };
+			let scheme = seed.colors().mode(self.settings.mode).scheme(window);
 			let chosen = self.settings.source == Source::Seed(seed);
 			swatch(ui, seed, &scheme, chosen).on_click(cx.listener(
 				move |inspector, _, window, cx| {
@@ -367,12 +380,13 @@ impl Render for ThemeSheet {
 }
 
 fn apply(settings: Settings, window: &mut Window, cx: &mut App) {
-	Theme::set(settings.theme(window), cx);
-	let icons = if settings.is_dark(window) {
+	let theme = settings.theme();
+	let icons = if theme.colors.is_dark(window) {
 		SystemBarIcons::Light
 	} else {
 		SystemBarIcons::Dark
 	};
+	Theme::set(theme, cx);
 	window.set_status_bar_icons(icons);
 	window.set_navigation_bar_icons(icons);
 }

@@ -159,6 +159,55 @@ impl Default for Typography {
 	}
 }
 
+impl Typography {
+	/// This type scale with its display, headline and large title styles in the `brand` font
+	/// family, and the rest in the `plain` one, as Material's brand and plain typefaces divide
+	/// them.
+	#[must_use]
+	pub fn with_fonts(self, brand: &'static str, plain: &'static str) -> Self {
+		let in_brand = |style: TypeStyle| TypeStyle {
+			font_family: Some(brand),
+			..style
+		};
+		let in_plain = |style: TypeStyle| TypeStyle {
+			font_family: Some(plain),
+			..style
+		};
+		Self {
+			display_large: in_brand(self.display_large),
+			display_medium: in_brand(self.display_medium),
+			display_small: in_brand(self.display_small),
+			headline_large: in_brand(self.headline_large),
+			headline_medium: in_brand(self.headline_medium),
+			headline_small: in_brand(self.headline_small),
+			title_large: in_brand(self.title_large),
+			title_medium: in_plain(self.title_medium),
+			title_small: in_plain(self.title_small),
+			body_large: in_plain(self.body_large),
+			body_medium: in_plain(self.body_medium),
+			body_small: in_plain(self.body_small),
+			label_large: in_plain(self.label_large),
+			label_medium: in_plain(self.label_medium),
+			label_small: in_plain(self.label_small),
+			display_large_emphasized: in_brand(self.display_large_emphasized),
+			display_medium_emphasized: in_brand(self.display_medium_emphasized),
+			display_small_emphasized: in_brand(self.display_small_emphasized),
+			headline_large_emphasized: in_brand(self.headline_large_emphasized),
+			headline_medium_emphasized: in_brand(self.headline_medium_emphasized),
+			headline_small_emphasized: in_brand(self.headline_small_emphasized),
+			title_large_emphasized: in_brand(self.title_large_emphasized),
+			title_medium_emphasized: in_plain(self.title_medium_emphasized),
+			title_small_emphasized: in_plain(self.title_small_emphasized),
+			body_large_emphasized: in_plain(self.body_large_emphasized),
+			body_medium_emphasized: in_plain(self.body_medium_emphasized),
+			body_small_emphasized: in_plain(self.body_small_emphasized),
+			label_large_emphasized: in_plain(self.label_large_emphasized),
+			label_medium_emphasized: in_plain(self.label_medium_emphasized),
+			label_small_emphasized: in_plain(self.label_small_emphasized),
+		}
+	}
+}
+
 /// A style of the type scale.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TypeStyle {
@@ -170,6 +219,10 @@ pub struct TypeStyle {
 	pub weight: FontWeight,
 	/// The space added between the letters, which grows with the text.
 	pub tracking: Pixels,
+	/// The font family, such as one the app has added to the text system, or `None` for the
+	/// family that the text inherits, which is the system's sans-serif unless an ancestor sets
+	/// another.
+	pub font_family: Option<&'static str>,
 }
 
 fn style(size: f32, line_height: f32, weight: FontWeight, tracking: f32) -> TypeStyle {
@@ -178,23 +231,29 @@ fn style(size: f32, line_height: f32, weight: FontWeight, tracking: f32) -> Type
 		line_height: px(line_height),
 		weight,
 		tracking: px(tracking),
+		font_family: None,
 	}
 }
 
 /// Gives an element's text a style of the type scale.
 pub trait TypeStyleExt: Styled {
 	/// Sets the size, the line height, the font weight and the letter spacing of this element's
-	/// text to `style`'s.
+	/// text to `style`'s, and its font family too where `style` has one.
 	///
 	/// These values cascade to its child elements.
 	#[must_use]
 	fn type_style(self, style: TypeStyle) -> Self {
 		use gpui::android::StyledExt;
 
-		self.text_size(style.size)
+		let styled = self
+			.text_size(style.size)
 			.line_height(style.line_height)
 			.font_weight(style.weight)
-			.letter_spacing(style.tracking)
+			.letter_spacing(style.tracking);
+		match style.font_family {
+			Some(family) => styled.font_family(family),
+			None => styled,
+		}
 	}
 }
 

@@ -54,4 +54,5 @@ mod toggle_button;
 mod toolbar;
 mod tooltip;
 mod top_app_bar;
+mod typography;
 mod wide_navigation_rail;

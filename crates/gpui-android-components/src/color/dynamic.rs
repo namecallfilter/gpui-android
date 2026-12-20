@@ -14,7 +14,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The color roles of the system's palette, as Compose Material 3 derives them on Android 12 and 13.
+//! The color roles of the system's palette, as Compose Material 3 derives them on Android 12 and 13,
+//! and of a seed color's palettes.
 //!
 //! Compose derives them one of two ways. On Android 12 and 13 (`dynamicLightColorScheme31` and
 //! `dynamicDarkColorScheme31`), it gives each role a tone of one of the system's tonal palettes, and
@@ -28,6 +29,9 @@
 //! As in Compose's first way, the surfaces take their tones from the second neutral palette, the
 //! neutral variant, whose chroma Compose finds less gray than the first neutral palette's on
 //! Android 12 and 13, and the error roles are those of Material's baseline scheme.
+//!
+//! A seed color's roles are the same tones of the palettes that Material Color Utilities'
+//! `CorePalette` derives from it, as Android 12 derives the system's palettes from the wallpaper's.
 
 use gpui::Rgba;
 use gpui::android::{SystemPalette, TonalPalette};
@@ -35,9 +39,10 @@ use gpui::android::{SystemPalette, TonalPalette};
 use super::ColorScheme;
 use super::color_util::{Cam, argb_from_lstar, solve_to_int};
 
-/// The light scheme of `palette`, as Compose's `dynamicLightColorScheme31`.
-pub(super) fn light(palette: &SystemPalette) -> ColorScheme {
-	let [primary, secondary, tertiary, neutral_variant] = palettes(palette);
+/// The light scheme whose roles are tones of the primary, secondary, tertiary and neutral variant
+/// `palettes`, as Compose's `dynamicLightColorScheme31`.
+pub(super) fn light(palettes: [impl Fn(u16) -> Rgba; 4]) -> ColorScheme {
+	let [primary, secondary, tertiary, neutral_variant] = palettes;
 	ColorScheme {
 		primary: primary(40),
 		on_primary: primary(100),
@@ -87,9 +92,10 @@ pub(super) fn light(palette: &SystemPalette) -> ColorScheme {
 	}
 }
 
-/// The dark scheme of `palette`, as Compose's `dynamicDarkColorScheme31`.
-pub(super) fn dark(palette: &SystemPalette) -> ColorScheme {
-	let [primary, secondary, tertiary, neutral_variant] = palettes(palette);
+/// The dark scheme whose roles are tones of the primary, secondary, tertiary and neutral variant
+/// `palettes`, as Compose's `dynamicDarkColorScheme31`.
+pub(super) fn dark(palettes: [impl Fn(u16) -> Rgba; 4]) -> ColorScheme {
+	let [primary, secondary, tertiary, neutral_variant] = palettes;
 	ColorScheme {
 		primary: primary(80),
 		on_primary: primary(20),
@@ -141,7 +147,7 @@ pub(super) fn dark(palette: &SystemPalette) -> ColorScheme {
 
 /// The tones of the primary, secondary, tertiary and neutral variant palettes of `palette`, which
 /// are Android's first, second and third accent palettes and its second neutral palette.
-fn palettes(palette: &SystemPalette) -> [impl Fn(u16) -> Rgba; 4] {
+pub(super) fn system_palettes(palette: &SystemPalette) -> [impl Fn(u16) -> Rgba; 4] {
 	[
 		palette.accent1,
 		palette.accent2,
@@ -160,6 +166,21 @@ fn tone_of(palette: &TonalPalette, tone: u16) -> Rgba {
 		let tone_40 = palette.shade(600).expect("Android names shade 600");
 		rgba(set_luminance(argb(tone_40), f32::from(tone)))
 	})
+}
+
+/// The tones of the primary, secondary, tertiary and neutral variant palettes that Material Color
+/// Utilities' `CorePalette.of` derives from `seed`: the seed's hue at a chroma of at least 48, at
+/// 16, 60 degrees on at 24, and at 8.
+pub(super) fn seed_palettes(seed: Rgba) -> [impl Fn(u16) -> Rgba; 4] {
+	let cam = Cam::from_int(argb(seed));
+	let (hue, chroma) = (f64::from(cam.hue), f64::from(cam.chroma));
+	[
+		(hue, chroma.max(48.)),
+		(hue, 16.),
+		(hue + 60., 24.),
+		(hue, 8.),
+	]
+	.map(|(hue, chroma)| move |tone| rgba(solve_to_int(hue, chroma, f64::from(tone))))
 }
 
 /// Sets the luminance (tone) of `argb` to `new_luminance`, from 0 to 100. Its chroma may decrease,
@@ -204,7 +225,7 @@ mod tests {
 	use std::array;
 
 	use gpui::android::{SystemPalette, TonalPalette};
-	use gpui::{Rgba, rgb};
+	use gpui::{Rgba, WindowAppearance, rgb};
 
 	use super::{argb, rgba, set_luminance};
 	use crate::ColorScheme;
@@ -407,6 +428,26 @@ mod tests {
 			ColorScheme::dynamic_dark(&other),
 			ColorScheme::dynamic_dark(&palette)
 		);
+	}
+
+	#[test]
+	fn a_seed_gives_the_accents_that_material_color_utilities_gives_it() {
+		let accents = |scheme: ColorScheme| [scheme.primary, scheme.secondary, scheme.tertiary];
+		let light = |seed| ColorScheme::from_seed(rgb(seed), WindowAppearance::Light);
+		let dark = |seed| ColorScheme::from_seed(rgb(seed), WindowAppearance::Dark);
+
+		assert_eq!(accents(light(0x67_50a4)), [
+			rgb(0x67_50a4),
+			rgb(0x62_5b71),
+			rgb(0x7e_5260)
+		]);
+		assert_eq!(accents(dark(0x67_50a4)), [
+			rgb(0xcf_bcff),
+			rgb(0xcb_c2db),
+			rgb(0xef_b8c8)
+		]);
+		assert_eq!(light(0x00_00ff).primary, rgb(0x34_3dff));
+		assert_eq!(dark(0x00_00ff).primary, rgb(0xbe_c2ff));
 	}
 
 	#[test]

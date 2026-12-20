@@ -282,7 +282,7 @@ pub use tab_navigator::TabNavigator;
 pub use tab_pager::{PagerState, TabPager};
 pub use tab_row::TabRow;
 pub use text_field::TextField;
-pub use theme::{Colors, Theme};
+pub use theme::{ColorMode, Colors, Theme};
 pub use time_picker::{TimeInput, TimePicker, TimePickerSelectionMode, TimePickerState};
 pub use toggle_button::{ToggleButton, ToggleRole};
 pub use toolbar::{FlexibleBottomAppBar, FloatingToolbar, FloatingToolbarExitDirection};
