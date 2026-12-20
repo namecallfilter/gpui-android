@@ -1082,7 +1082,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		for (index in 0 until rowLayout.childCount) {
 			val slot = rowLayout.getChildAt(index) as RowView
 			val row = slot.rowNode
-			if (endOf(slot) <= 0 || startOf(slot) >= length || row in moved) continue
+			if (endOf(slot) <= 0 || startOf(slot) >= length || row in moved || rowLayout.getPosition(slot) == NO_POSITION) continue
 			if (row != NO_NODE && !slot.leaving) {
 				held = slot
 				break
@@ -1294,6 +1294,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 			val slot = rowLayout.getChildAt(index) as RowView
 			if (slot === pinned || endOf(slot) <= 0 || startOf(slot) >= length) continue
 			val row = rowLayout.getPosition(slot)
+			// RecyclerView gives the slots of the rows that a splice from the first row removes NO_POSITION until the layout
+			// that follows recycles them.
+			if (row == NO_POSITION) continue
 			first = min(first, row)
 			end = max(end, row + 1)
 		}

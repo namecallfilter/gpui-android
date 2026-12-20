@@ -1,15 +1,15 @@
 //! Multi-lane list fixture exercising a horizontal card strip, a 3-lane variable-height grid, and
 //! a 3-lane staggered grid using `uniform_list`. In each grid, item [`BANNER`] takes a line of the
 //! lanes to itself. Its "Spaced" screen shows a grid padded and spaced along it that snaps its lines
-//! to its start.
+//! to its start, and its "Paged" screen a grid that loads pages as it is scrolled to its end.
 
 use std::ops::Range;
 
 use gpui::android::{ListElement, SafeAreaElement, ScrollSnap};
 use gpui::prelude::*;
 use gpui::{
-	App, Application, ClickEvent, Div, ListAlignment, ListState, Result, Stateful, Window,
-	WindowHandle, WindowOptions, div, list, px, rgb, uniform_list, white,
+	App, Application, ClickEvent, Div, ListAlignment, ListScrollEvent, ListState, Result, Stateful,
+	Window, WindowHandle, WindowOptions, div, list, px, rgb, uniform_list, white,
 };
 
 const CARDS: usize = 1_000;
@@ -36,6 +36,10 @@ const SPACED_HEIGHT: f32 = 482.;
 
 /// The item of each grid that takes a line of its lanes to itself.
 pub const BANNER: usize = 100;
+/// How many tiles a page of the paged grid has after its heading.
+pub const PAGE: usize = 30;
+/// How many pages the paged grid loads before it ends.
+pub const PAGES: usize = 12;
 
 #[gpui::android::main]
 fn main() {
@@ -55,11 +59,21 @@ struct HeaderGrid {
 	tall_tile: bool,
 }
 
+/// A grid that loads another page, a heading and [`PAGE`] tiles, before its footer whenever it is
+/// scrolled to within a page of its end, until it has [`PAGES`]. Each heading and the footer take
+/// a line of its lanes to themselves. Its "Refresh" button replaces every page with the first.
+#[derive(Debug)]
+struct Paged {
+	state: ListState,
+	pages: usize,
+}
+
 /// The app's one screen.
 #[derive(Debug)]
 pub struct Lanes {
 	header_grid: Option<HeaderGrid>,
 	spaced: bool,
+	paged: Option<Paged>,
 }
 
 impl Render for Lanes {
@@ -69,6 +83,9 @@ impl Render for Lanes {
 		}
 		if self.spaced {
 			return Self::render_spaced(cx);
+		}
+		if let Some(paged) = &self.paged {
+			return Self::render_paged(paged, cx);
 		}
 		let cards = |items: Range<usize>, _: &mut Window, _: &mut App| items.map(card).collect();
 		let tiles = |items: Range<usize>, _: &mut Window, _: &mut App| {
@@ -88,6 +105,24 @@ impl Render for Lanes {
 			lanes.spaced = true;
 			cx.notify();
 		});
+		let open_paged = cx.listener(|lanes: &mut Self, _, _, cx| {
+			let state = ListState::new(PAGE + 2, ListAlignment::Top, px(0.));
+			state.set_scroll_handler(cx.listener(
+				|lanes: &mut Self, event: &ListScrollEvent, _, cx| {
+					let Some(paged) = &mut lanes.paged else {
+						return;
+					};
+					let count = paged.state.item_count();
+					if paged.pages < PAGES && event.visible_range.end + PAGE >= count {
+						paged.state.splice(count - 1..count - 1, PAGE + 1);
+						paged.pages += 1;
+						cx.notify();
+					}
+				},
+			));
+			lanes.paged = Some(Paged { state, pages: 1 });
+			cx.notify();
+		});
 		div()
 			.flex()
 			.flex_col()
@@ -97,6 +132,7 @@ impl Render for Lanes {
 			.text_color(white())
 			.child(button("header-grid", "Header grid", open_header_grid))
 			.child(button("spaced", "Spaced", open_spaced))
+			.child(button("paged", "Paged", open_paged))
 			.child(
 				uniform_list("cards", CARDS, cards)
 					.horizontal()
@@ -159,6 +195,62 @@ impl Lanes {
 					.flex_none()
 					.h(px(SPACED_HEIGHT)),
 			)
+	}
+
+	fn render_paged(paged: &Paged, cx: &mut Context<Self>) -> Div {
+		let count = paged.state.item_count();
+		let footer = count - 1;
+		let ended = paged.pages == PAGES;
+		let back = cx.listener(|lanes: &mut Self, _, _, cx| {
+			lanes.paged = None;
+			cx.notify();
+		});
+		let refresh = cx.listener(|lanes: &mut Self, _, _, cx| {
+			if let Some(paged) = &mut lanes.paged {
+				let count = paged.state.item_count();
+				paged.state.splice(0..count, PAGE + 2);
+				paged.pages = 1;
+				cx.notify();
+			}
+		});
+		let items = list(paged.state.clone(), move |index, _, _| {
+			if index == footer {
+				let label = if ended { "End" } else { "Loading" };
+				div()
+					.h(px(FOOTER_HEIGHT))
+					.p(px(8.))
+					.bg(rgb(0x58_65f2))
+					.child(label)
+					.into_any_element()
+			} else if index % (PAGE + 1) == 0 {
+				div()
+					.h(px(SPACED_TILE))
+					.p(px(8.))
+					.bg(rgb(0x58_65f2))
+					.child(format!("Page {}", index / (PAGE + 1)))
+					.into_any_element()
+			} else {
+				tile("Tile", index).into_any_element()
+			}
+		})
+		.lanes(LANES)
+		.full_span_items((0..footer).step_by(PAGE + 1).chain([footer]))
+		.flex_grow_1();
+		div()
+			.flex()
+			.flex_col()
+			.size_full()
+			.safe_area_padding()
+			.bg(rgb(0x1e_1f22))
+			.text_color(white())
+			.child(
+				div()
+					.flex()
+					.gap_2()
+					.child(button("back", "Back", back))
+					.child(button("refresh", "Refresh", refresh)),
+			)
+			.child(items)
 	}
 
 	fn render_header_grid(grid: &HeaderGrid, cx: &mut Context<Self>) -> Div {
@@ -275,6 +367,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Lanes>> {
 		cx.new(|_| Lanes {
 			header_grid: None,
 			spaced: false,
+			paged: None,
 		})
 	})
 }

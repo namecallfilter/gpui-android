@@ -48,6 +48,11 @@ private const val ITEM_GAP = 6f
 
 private const val TILES = 1_000
 
+// The lanes fixture's PAGE and PAGES.
+private const val PAGE = 30
+
+private const val PAGES = 12
+
 @RunWith(AndroidJUnit4::class)
 class LanesTest {
 	@Test
@@ -329,6 +334,76 @@ class LanesTest {
 		}
 	}
 
+	@Test
+	fun thePagedGridLoadsPagesWhileItIsFlungOrRefreshedAndKeepsEachHeadingOnALineOfItsOwn() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			tap(texts(scenario) { it.any { text -> text.text == "Paged" } }.first { it.text == "Paged" })
+			try {
+				paged(scenario) { slots, _ -> slots.any { it.label == "Page 0" } }
+				val refresh = texts(scenario) { it.any { text -> text.text == "Refresh" } }.first { it.text == "Refresh" }
+				flingToEnd(scenario)
+				paged(scenario) { slots, _ -> slots.any { it.label == "End" } }
+
+				// The refresh takes away every row that the fling moves through.
+				scenario.onActivity { masonry(it).fling(0, -masonry(it).maxFlingVelocity) }
+				tap(refresh)
+				paged(scenario) { _, count -> count < PAGES * (PAGE + 1) + 1 }
+
+				flingToEnd(scenario)
+				paged(scenario) { slots, _ -> slots.any { it.label == "End" } }
+				repeat(3) {
+					scenario.onActivity { masonry(it).fling(0, -masonry(it).maxFlingVelocity) }
+					SystemClock.sleep(50)
+				}
+				scenario.onActivity { masonry(it).scrollBy(0, -3_000_000) }
+				paged(scenario) { slots, _ -> slots.first().index == 0 }
+			} finally {
+				tap(texts(scenario) { it.any { text -> text.text == "Back" } }.first { it.text == "Back" })
+				texts(scenario) { it.any { text -> text.text == "Paged" } }
+			}
+		}
+	}
+
+	// Each fling starts before the host has the pages that the last one loaded.
+	private fun flingToEnd(scenario: ActivityScenario<GpuiActivity>) {
+		val deadline = SystemClock.uptimeMillis() + 60_000
+		while (onActivity(scenario) { slotsOf(it, masonry(it)) }.none { it.label == "End" }) {
+			check(SystemClock.uptimeMillis() < deadline) { "the paged grid never reached its end" }
+			scenario.onActivity { masonry(it).fling(0, masonry(it).maxFlingVelocity) }
+			SystemClock.sleep(50)
+		}
+	}
+
+	// Waits for the paged grid to rest as `ready` says, then checks that each slot in sight shows its own item and that
+	// the headings and footer span the grid.
+	private fun paged(scenario: ActivityScenario<GpuiActivity>, ready: (List<Slot>, Int) -> Boolean) {
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (true) {
+			val (slots, count, width) = onActivity(scenario) {
+				val grid = masonry(it)
+				Triple(if (atRest(it)) slotsOf(it, grid) else emptyList(), grid.adapter!!.itemCount, grid.width)
+			}
+			if (slots.isNotEmpty() && slots.all { it.label != null } && ready(slots, count)) {
+				for (slot in slots) {
+					val label = when {
+						slot.index == count - 1 -> if (count == PAGES * (PAGE + 1) + 1) "End" else "Loading"
+						slot.index % (PAGE + 1) == 0 -> "Page ${slot.index / (PAGE + 1)}"
+						else -> "Tile ${slot.index}"
+					}
+					assertEquals("the item at ${slot.index} of $count", label, slot.label)
+					if (label != "Tile ${slot.index}") assertEquals("$label spans the grid", 0 to width, slot.left to slot.right)
+				}
+				for (heading in slots.filter { it.label!!.startsWith("Page ") }) {
+					val first = slots.singleOrNull { it.index == heading.index + 1 } ?: continue
+					assertEquals("the first tile after ${heading.label} starts its first lane", 0 to heading.bottom, first.left to first.top)
+				}
+				return
+			}
+			check(SystemClock.uptimeMillis() < deadline) { "the paged grid showed $slots of $count" }
+			SystemClock.sleep(16)
+		}
+	}
+
 	// The main screen's last list stays in sight until the spaced screen replaces it.
 	private fun spaced(slots: List<Slot>) = slots.any { it.index == 2 * LANES && it.label == "Tile ${2 * LANES}" }
 
@@ -343,9 +418,9 @@ class LanesTest {
 		val itemHeight: Int,
 	)
 
-	private fun strip(activity: GpuiActivity): RecyclerView = (masonry(activity).parent as ViewGroup).getChildAt(2) as RecyclerView
+	private fun strip(activity: GpuiActivity): RecyclerView = (masonry(activity).parent as ViewGroup).getChildAt(3) as RecyclerView
 
-	private fun grid(activity: GpuiActivity): RecyclerView = (masonry(activity).parent as ViewGroup).getChildAt(3) as RecyclerView
+	private fun grid(activity: GpuiActivity): RecyclerView = (masonry(activity).parent as ViewGroup).getChildAt(4) as RecyclerView
 
 	private fun masonry(activity: GpuiActivity): RecyclerView = list(activity) as RecyclerView
 

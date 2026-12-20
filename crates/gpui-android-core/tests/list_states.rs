@@ -285,6 +285,33 @@ fn the_rows_asked_for_before_the_host_ran_a_batch_are_those_that_its_splices_lea
 }
 
 #[test]
+fn a_host_is_sent_the_splices_of_a_turn_only_once_it_ran_those_of_the_turn_before() {
+	let mut app = TestApp::new();
+	let state = ListState::new(100, ListAlignment::Top, px(0.));
+	open(&mut app, &state);
+	app.take_batches();
+	app.hold_acknowledgements();
+	app.update(|_| state.splice(0..60, 0));
+	app.update(|_| state.splice(0..30, 0));
+	assert_eq!(list_ops(&mut app), [
+		"ListSplice { node: NodeId(1), version: 2, start: 0, removed: 60, inserted: 0 }",
+	]);
+
+	app.list_range(LIST, 1, 80..100);
+	app.list_scroll(LIST, 1, 80..90, 0.);
+	app.send(HostEvent::Applied {
+		attachment: AttachmentId(1),
+		seq: BatchSeq(2),
+	});
+	assert_eq!(list_ops(&mut app), [
+		"ListSplice { node: NodeId(1), version: 3, start: 0, removed: 30, inserted: 0 }",
+	]);
+
+	app.list_range(LIST, 2, 30..40);
+	app.list_scroll(LIST, 2, 30..40, 0.);
+}
+
+#[test]
 fn a_splice_leaves_the_rows_before_it_wanted_and_as_many_new_ones_as_were_wanted() {
 	let mut app = TestApp::new();
 	let state = ListState::new(100, ListAlignment::Top, px(0.));
