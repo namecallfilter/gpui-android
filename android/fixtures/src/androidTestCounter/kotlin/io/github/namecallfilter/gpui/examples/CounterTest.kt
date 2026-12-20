@@ -1,18 +1,22 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.app.UiAutomation
 import android.graphics.Bitmap
 import android.graphics.Rect
+import android.os.Build
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityManager
 import android.view.inspector.PropertyMapper
 import android.view.inspector.PropertyReader
 import android.view.inspector.StaticInspectionCompanionProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
@@ -245,6 +249,29 @@ class CounterTest {
 			assertEquals(4, inspected.map { it["gpuiNode"] }.toSet().size)
 			val names = inspected.map { it["gpuiName"] }.sortedBy(Any?::toString)
 			assertEquals(List(2) { "fixture_counter::Counter" } + listOf("fixture_counter::Counter #add-one", "fixture_counter::Counter #reset"), names)
+		}
+	}
+
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
+	@Test
+	fun theScreensNodeListsTheButtonsBesideItsTextOnlyWhileAServiceIsOn() {
+		val instrumentation = InstrumentationRegistry.getInstrumentation()
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startingFromZero(scenario)
+			val children = {
+				onActivity(scenario) { textNode(it, "Last click: touch").host.createAccessibilityNodeInfo().childCount }
+			}
+			// A walk in the app that resolves each child of the screen's node through its provider, as DroidSim's
+			// dump-views does, would find the screen itself at each button.
+			instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_USE_ACCESSIBILITY)
+			await("the app to hear that no service is on") {
+				!onActivity(scenario) { it.getSystemService(AccessibilityManager::class.java).isEnabled }
+			}
+			assertEquals("the text alone", 1, children())
+
+			instrumentation.uiAutomation
+			servicesOn(scenario)
+			assertEquals("the count, the two buttons and the text", 4, children())
 		}
 	}
 
