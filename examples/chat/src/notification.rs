@@ -17,12 +17,10 @@ const DELAY: Duration = Duration::from_secs(2);
 
 /// Creates the channel of messages, or names it again if the app has it.
 pub fn create_channel(cx: &App) {
-	let create = cx.call_host(&CreateNotificationChannel {
-		id: CHANNEL,
-		name: "Messages",
-		description: Some("New messages in your conversations"),
-		importance: NotificationImportance::High,
-	});
+	let create = cx.call_host(
+		&CreateNotificationChannel::new(CHANNEL, "Messages", NotificationImportance::High)
+			.with_description("New messages in your conversations"),
+	);
 	cx.foreground_executor()
 		.spawn(create)
 		.detach_and_log_err(cx);
@@ -77,13 +75,12 @@ pub fn simulate(
 		let posted = conversation.update(cx, |conversation, cx| {
 			conversation.receive(0, Body::Text(text.into()), cx);
 			let id = conversation.id();
-			cx.call_host(&PostNotification {
-				id: i32::try_from(id.0).expect("the app has a handful of conversations"),
-				channel: CHANNEL,
-				title: conversation.title(),
-				text,
-				link: Some(&link(id)),
-			})
+			let notification = i32::try_from(id.0).expect("the app has a handful of conversations");
+			let link = link(id);
+			cx.call_host(
+				&PostNotification::new(notification, CHANNEL, conversation.title(), text)
+					.with_link(link.as_str()),
+			)
 		});
 		Ok(posted.await?)
 	})

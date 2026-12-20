@@ -485,12 +485,7 @@ fn notifications_and_their_channels_are_asked_for_as_the_host_has_them() {
 		(NotificationImportance::Default, "default"),
 		(NotificationImportance::High, "high"),
 	] {
-		let create = CreateNotificationChannel {
-			id: "a",
-			name: "A",
-			description: None,
-			importance,
-		};
+		let create = CreateNotificationChannel::new("a", "A", importance);
 		let arguments =
 			format!(r#"{{"id":"a","name":"A","description":null,"importance":"{name}"}}"#);
 		answered(
@@ -500,6 +495,14 @@ fn notifications_and_their_channels_are_asked_for_as_the_host_has_them() {
 			"null",
 		);
 	}
+	let described =
+		CreateNotificationChannel::new("a", "A", NotificationImportance::Low).with_description("B");
+	answered(
+		&described,
+		"gpui.create_notification_channel",
+		r#"{"id":"a","name":"A","description":"B","importance":"low"}"#,
+		"null",
+	);
 	let delete = DeleteNotificationChannel { id: "a" };
 	answered(
 		&delete,
@@ -512,13 +515,7 @@ fn notifications_and_their_channels_are_asked_for_as_the_host_has_them() {
 		(r#""posted""#, NotificationStatus::Posted),
 		(r#""blocked""#, NotificationStatus::Blocked),
 	] {
-		let post = PostNotification {
-			id: 1,
-			channel: "a",
-			title: "b",
-			text: "c",
-			link: Some("app:d"),
-		};
+		let post = PostNotification::new(1, "a", "b", "c").with_link("app:d");
 		let arguments = r#"{"id":1,"channel":"a","title":"b","text":"c","link":"app:d"}"#;
 		assert_eq!(
 			answered(&post, "gpui.post_notification", arguments, value),
@@ -638,7 +635,7 @@ fn memory_trims_are_told_from_the_least_to_the_most_by_the_names_the_host_has_th
 
 #[test]
 fn passkeys_are_made_and_signed_in_with_as_the_host_has_them() {
-	let create = CreatePasskey { request_json: "{}" };
+	let create = CreatePasskey::new("{}");
 	assert_eq!(
 		answered(
 			&create,
@@ -658,7 +655,7 @@ fn passkeys_are_made_and_signed_in_with_as_the_host_has_them() {
 		None
 	);
 
-	let get = GetPasskey { request_json: "{}" };
+	let get = GetPasskey::new("{}");
 	let outcomes = [
 		(
 			r#"{"outcome":"signed","response_json":"{}"}"#,

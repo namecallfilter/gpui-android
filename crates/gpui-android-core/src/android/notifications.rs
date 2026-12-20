@@ -12,6 +12,7 @@ use crate::android::HostMethod;
 /// are shown. So the importance of a channel that was created before is the user's, also after the app
 /// deletes the channel and creates it again. An app can create its channels each time it starts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
 pub struct CreateNotificationChannel<'a> {
 	/// What [`PostNotification::channel`] names the channel by.
 	pub id: &'a str,
@@ -23,6 +24,28 @@ pub struct CreateNotificationChannel<'a> {
 	pub importance: NotificationImportance,
 }
 
+impl<'a> CreateNotificationChannel<'a> {
+	/// A channel with no description.
+	#[must_use]
+	pub const fn new(id: &'a str, name: &'a str, importance: NotificationImportance) -> Self {
+		Self {
+			id,
+			name,
+			description: None,
+			importance,
+		}
+	}
+
+	/// Tells the user what the channel's notifications are about, or nothing with `None`.
+	#[must_use]
+	pub fn with_description(self, description: impl Into<Option<&'a str>>) -> Self {
+		Self {
+			description: description.into(),
+			..self
+		}
+	}
+}
+
 impl HostMethod for CreateNotificationChannel<'_> {
 	type Output = ();
 
@@ -32,6 +55,7 @@ impl HostMethod for CreateNotificationChannel<'_> {
 /// How much the notifications of a channel interrupt the user.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum NotificationImportance {
 	/// They are only in the notification shade, below the others.
 	Min,
@@ -78,19 +102,15 @@ impl HostMethod for DeleteNotificationChannel<'_> {
 /// use gpui::{App, TaskExt as _};
 ///
 /// fn message_received(cx: &App) {
-/// 	let channel = cx.call_host(&CreateNotificationChannel {
-/// 		id: "messages",
-/// 		name: "Messages",
-/// 		description: None,
-/// 		importance: NotificationImportance::High,
-/// 	});
-/// 	let post = cx.call_host(&PostNotification {
-/// 		id: 7,
-/// 		channel: "messages",
-/// 		title: "Ada",
-/// 		text: "Are you there?",
-/// 		link: Some("com.example.chat://messages/7"),
-/// 	});
+/// 	let channel = cx.call_host(&CreateNotificationChannel::new(
+/// 		"messages",
+/// 		"Messages",
+/// 		NotificationImportance::High,
+/// 	));
+/// 	let post = cx.call_host(
+/// 		&PostNotification::new(7, "messages", "Ada", "Are you there?")
+/// 			.with_link("com.example.chat://messages/7"),
+/// 	);
 /// 	cx.spawn(async move |_cx| {
 /// 		channel.await?;
 /// 		match post.await? {
@@ -102,7 +122,11 @@ impl HostMethod for DeleteNotificationChannel<'_> {
 /// 	.detach_and_log_err(cx);
 /// }
 /// ```
+///
+/// The host's `GpuiHost.customizeNotification` sets up each notification further, such as with
+/// actions or a large icon, before it is posted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
 pub struct PostNotification<'a> {
 	/// What tells the notification from the app's others.
 	pub id: i32,
@@ -121,6 +145,30 @@ pub struct PostNotification<'a> {
 	/// it, once a link has started the Activity, the launcher's icon or a notification with no link opens
 	/// another over it.
 	pub link: Option<&'a str>,
+}
+
+impl<'a> PostNotification<'a> {
+	/// A notification with no link, whose tap opens the app as the launcher does.
+	#[must_use]
+	pub const fn new(id: i32, channel: &'a str, title: &'a str, text: &'a str) -> Self {
+		Self {
+			id,
+			channel,
+			title,
+			text,
+			link: None,
+		}
+	}
+
+	/// Has a tap on the notification open the app with `link`, as [`link`](Self::link) says, or
+	/// as the launcher does with `None`.
+	#[must_use]
+	pub fn with_link(self, link: impl Into<Option<&'a str>>) -> Self {
+		Self {
+			link: link.into(),
+			..self
+		}
+	}
 }
 
 impl HostMethod for PostNotification<'_> {

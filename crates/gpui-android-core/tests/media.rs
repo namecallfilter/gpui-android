@@ -37,13 +37,12 @@ fn asked(ask: impl FnOnce(&App)) -> Vec<(&'static str, String)> {
 fn the_host_is_asked_to_enter_picture_in_picture_on_leaving_or_not() {
 	assert_eq!(
 		asked(|cx| {
-			cx.set_picture_in_picture_on_leave(Some(PictureInPicture {
-				aspect_ratio: 1.5,
-				source_rect_hint: Some(Bounds::new(
+			cx.set_picture_in_picture_on_leave(Some(
+				PictureInPicture::new(1.5).with_source_rect_hint(Bounds::new(
 					point(px(16.), px(24.)),
 					size(px(320.), px(180.)),
 				)),
-			}));
+			));
 			cx.set_picture_in_picture_on_leave(None);
 		}),
 		[
@@ -93,25 +92,19 @@ fn entering_picture_in_picture_returns_whether_android_took_the_app_there() {
 
 #[test]
 fn the_host_is_told_of_the_media_that_plays_and_of_its_end() {
-	let film = MediaSession {
-		title: "Film".into(),
-		artist: "Studio".into(),
-		artwork: Some("https://example.com/film.png".into()),
-		duration: Some(Duration::from_secs(90)),
-		state: PlaybackState::Playing,
-		position: Duration::from_millis(1_500),
-		speed: 2.,
-		has_next: true,
-		has_previous: false,
-	};
+	let film = MediaSession::new("Film", "Studio")
+		.with_artwork("https://example.com/film.png")
+		.with_duration(Duration::from_secs(90))
+		.with_state(PlaybackState::Playing)
+		.with_position(Duration::from_millis(1_500))
+		.with_speed(2.)
+		.with_next(true)
+		.with_previous(false);
 	assert_eq!(
 		asked(|cx| {
 			cx.set_media_session(Some(&film));
 			cx.set_media_session(Some(&MediaSession::default()));
-			cx.set_media_session(Some(&MediaSession {
-				artwork: Some("embedded.png".into()),
-				..MediaSession::default()
-			}));
+			cx.set_media_session(Some(&MediaSession::default().with_artwork("embedded.png")));
 			cx.set_media_session(None);
 		}),
 		[
@@ -142,10 +135,7 @@ fn artwork_in_memory_is_held_for_the_host_until_it_has_been_told_of_it() {
 	let held = Arc::downgrade(&cover);
 	let mut app = TestApp::new();
 	app.update(|cx| {
-		cx.set_media_session(Some(&MediaSession {
-			artwork: Some(cover.into()),
-			..MediaSession::default()
-		}));
+		cx.set_media_session(Some(&MediaSession::default().with_artwork(cover)));
 	});
 	let requests = app.take_host_requests();
 	let [

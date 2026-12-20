@@ -149,13 +149,10 @@ async fn receive(
 		inbox.count
 	});
 	let post = cx.update(|cx| {
-		cx.call_host(&PostNotification {
-			id: count,
-			channel: MESSAGES,
-			title: &format!("Message {count}"),
-			text: &text,
-			link: link.as_deref(),
-		})
+		let title = format!("Message {count}");
+		cx.call_host(
+			&PostNotification::new(count, MESSAGES, &title, &text).with_link(link.as_deref()),
+		)
 	});
 	let posted = match post.await? {
 		NotificationStatus::Posted => "posted",
@@ -209,12 +206,10 @@ fn button(
 /// Returns an error if the app already has a window.
 pub fn open(cx: &mut App) -> Result<WindowHandle<Inbox>> {
 	cx.spawn({
-		let channel = cx.call_host(&CreateNotificationChannel {
-			id: MESSAGES,
-			name: "Messages",
-			description: Some("What was sent to you"),
-			importance: NotificationImportance::High,
-		});
+		let channel = cx.call_host(
+			&CreateNotificationChannel::new(MESSAGES, "Messages", NotificationImportance::High)
+				.with_description("What was sent to you"),
+		);
 		async move |_| channel.await
 	})
 	.detach_and_log_err(cx);

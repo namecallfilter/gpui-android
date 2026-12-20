@@ -2,6 +2,8 @@ package io.github.namecallfilter.gpui
 
 import android.app.Activity
 import android.app.Application
+import android.app.Notification
+import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.Intent
 import android.media.session.MediaSession
@@ -227,6 +229,34 @@ object GpuiHost {
 	 * inactive. Intended for media notifications and `MediaController`. Must be read on the main thread.
 	 */
 	val mediaSessionToken: MediaSession.Token? get() = MediaSessions.session?.sessionToken
+
+	/**
+	 * Called with the builder of each notification that Rust `PostNotification` posts, its [id] and
+	 * its [channel], after the host sets the icon, title, text, style and tap action and before it
+	 * builds the notification. Add what the request does not carry, such as actions, a large icon, a
+	 * color or a group. Invoked on the main thread; set it there too, for example in
+	 * `Application.onCreate`.
+	 */
+	var customizeNotification: (builder: Notification.Builder, id: Int, channel: String) -> Unit = { _, _, _ -> }
+
+	/**
+	 * Called with the parameters of each picture-in-picture window that Rust
+	 * `EnterPictureInPicture` or `SetPictureInPictureOnLeave` asks for and the Activity it is for,
+	 * after the host sets the aspect ratio and source rect hint. Add what the request does not carry,
+	 * such as remote actions or a title. For `SetPictureInPictureOnLeave`, the host then sets whether
+	 * the Activity enters picture-in-picture as the user leaves it. Invoked on the main thread; set it
+	 * there too.
+	 */
+	var customizePictureInPicture: (params: PictureInPictureParams.Builder, activity: Activity) -> Unit = { _, _ -> }
+
+	/**
+	 * Called with each media session that Rust `App::set_media_session` starts, after the host sets
+	 * its callback and before it sets the metadata and playback state, which the host keeps setting
+	 * on each update. Set what the app's session does not carry, such as the Activity that opens as
+	 * the user taps it (`setSessionActivity`) or its extras. Invoked on the main thread; set it there
+	 * too.
+	 */
+	var customizeMediaSession: (session: MediaSession) -> Unit = {}
 
 	/**
 	 * Handler invoked on the panicking thread when Rust code panics, just before the process aborts.

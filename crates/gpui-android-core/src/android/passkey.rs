@@ -19,8 +19,17 @@ use crate::android::HostMethod;
 /// the new passkey's registration, which the server checks and keeps, or `None` if the user closed
 /// the sheet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
 pub struct CreatePasskey<'a> {
 	pub request_json: &'a str,
+}
+
+impl<'a> CreatePasskey<'a> {
+	/// Asks with the `request_json` that the website's server gave.
+	#[must_use]
+	pub const fn new(request_json: &'a str) -> Self {
+		Self { request_json }
+	}
 }
 
 impl HostMethod for CreatePasskey<'_> {
@@ -32,8 +41,17 @@ impl HostMethod for CreatePasskey<'_> {
 /// Asks the user to sign in with one of their passkeys for the website whose server gave
 /// `request_json`, the JSON of WebAuthn's `PublicKeyCredentialRequestOptions`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
 pub struct GetPasskey<'a> {
 	pub request_json: &'a str,
+}
+
+impl<'a> GetPasskey<'a> {
+	/// Asks with the `request_json` that the website's server gave.
+	#[must_use]
+	pub const fn new(request_json: &'a str) -> Self {
+		Self { request_json }
+	}
 }
 
 impl HostMethod for GetPasskey<'_> {

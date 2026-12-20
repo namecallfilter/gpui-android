@@ -15,10 +15,10 @@
 //!   text's ranges), [`ScrollSnapElement`], [`ScrollHandleExt`], [`ListStateExt`] and
 //!   [`UniformListScrollHandleExt`] (animated scrolls), and [`BackHandlingElement`].
 //! - **Android platform & services:** [`ContextExt`] (Activity lifecycle), [`Environment`],
-//!   [`SystemPalette`], [`SystemBarIcons`], [`ScreenOrientation`], [`HapticFeedback`],
-//!   [`ToastDuration`], [`Intents`] (permissions, pickers, share), [`ContentFiles`],
-//!   notifications, [`MediaSession`], [`PictureInPicture`], [`HostCalendar`], passkeys,
-//!   storage/preferences/secrets, [`SaveState`]/[`RestoredState`], and [`MemoryTrims`].
+//!   [`SystemPalette`], [`SystemBarIcons`] and [`SystemBarsStyle`], [`ScreenOrientation`],
+//!   [`HapticFeedback`], [`ToastDuration`], [`Intents`] (permissions, pickers, share),
+//!   [`ContentFiles`], notifications, [`MediaSession`], [`PictureInPicture`], [`HostCalendar`],
+//!   passkeys, storage/preferences/secrets, [`SaveState`]/[`RestoredState`], and [`MemoryTrims`].
 
 mod accessibility;
 mod activity;
@@ -161,7 +161,7 @@ pub use gpui_android_macros::main;
 pub use gpui_android_wire as wire;
 pub use gpui_android_wire::{
 	AnchorAlign, AnchorSide, AttachmentId, BatchSeq, ClickSource, ImageCachePolicy, ImageLoad,
-	LiveRegion, NodeId, PointerPhase, Repeat, Role, Sides, SystemBarIcons, Toggled, ValueId,
+	LiveRegion, NodeId, PointerPhase, Repeat, Role, Sides, Toggled, ValueId,
 };
 pub use group_focus::GroupFocusElement;
 pub use host::{Clipboard, Fonts, Host};
@@ -216,6 +216,7 @@ pub use storage::{AppDirs, Dirs, ReadPreference, ReadSecret, WritePreference, Wr
 pub use styled_ext::StyledExt;
 pub use svg_element::SvgElement;
 pub(crate) use system_bars::SystemBars;
+pub use system_bars::{SystemBarIcons, SystemBarsStyle};
 pub(crate) use system_method::OpenUrl;
 pub use system_method::{HapticFeedback, ToastDuration};
 pub use system_palette::{SystemPalette, TonalPalette};

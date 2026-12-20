@@ -103,6 +103,7 @@ internal object MediaSessions {
 
 			override fun onSeekTo(pos: Long) = ask(JSONObject().put("seek_to", duration(pos)))
 		})
+		GpuiHost.customizeMediaSession(this)
 		isActive = true
 	}
 

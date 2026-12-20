@@ -1,6 +1,8 @@
 use std::time::Duration;
 
-use crate::android::{HostCalendar, HostStrings, LayoutDirection, SystemBarIcons, SystemPalette};
+use crate::android::{
+	HostCalendar, HostStrings, LayoutDirection, SystemBarIcons, SystemBarsStyle, SystemPalette,
+};
 use crate::element::seal::Sealed;
 use crate::{Corners, Edges, Pixels, SharedString, Window};
 
@@ -26,9 +28,9 @@ pub trait WindowExt: Sealed {
 	fn hide_keyboard(&mut self);
 
 	/// Gives the status bar `icons` at the end of the turn, and for the rest of the window's
-	/// life. Until the app gives it some, the status bar has the icons that show on a surface of
-	/// the window's [`appearance`](Window::appearance): dark icons while it is light and light
-	/// icons while it is dark, which change as it does.
+	/// life. Until the app gives it some, and once it gives it [`SystemBarIcons::Auto`], the status
+	/// bar has the icons that show on a surface of the window's [`appearance`](Window::appearance):
+	/// dark icons while it is light and light icons while it is dark, which change as it does.
 	///
 	/// The app draws under the bar, so only the app knows what the icons are shown on. An app
 	/// whose surface there does not follow the appearance, such as one that keeps a dark theme in
@@ -41,6 +43,11 @@ pub trait WindowExt: Sealed {
 	/// the app gives it some, the navigation bar has the icons that show on a surface of the
 	/// window's appearance, as the status bar has.
 	fn set_navigation_bar_icons(&mut self, icons: SystemBarIcons);
+
+	/// Gives both system bars the icons of `style`, as
+	/// [`set_status_bar_icons`](Self::set_status_bar_icons) and
+	/// [`set_navigation_bar_icons`](Self::set_navigation_bar_icons) do.
+	fn set_system_bars_style(&mut self, style: SystemBarsStyle);
 
 	/// Whether an Activity shows the window and is resumed, from Android's `onResume` to its
 	/// `onPause`, as the host last said. A window that no Activity shows is not.
@@ -214,6 +221,10 @@ impl WindowExt for Window {
 
 	fn set_navigation_bar_icons(&mut self, icons: SystemBarIcons) {
 		self.system_bars.set_navigation(icons);
+	}
+
+	fn set_system_bars_style(&mut self, style: SystemBarsStyle) {
+		self.system_bars.set_style(style);
 	}
 
 	fn is_activity_resumed(&self) -> bool {

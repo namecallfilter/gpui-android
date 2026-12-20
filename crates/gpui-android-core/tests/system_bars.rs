@@ -3,15 +3,15 @@
 //! surface of the window's appearance.
 
 use gpui::android::{
-	AccessibleElement, AttachmentId, Environment, HostEvent, NodeId, SystemBarIcons, TestApp,
-	WindowExt,
+	AccessibleElement, AttachmentId, Environment, HostEvent, NodeId, SystemBarIcons,
+	SystemBarsStyle, TestApp, WindowExt,
 };
 use gpui::prelude::*;
 use gpui::{Window, WindowAppearance, WindowOptions, div};
 use gpui_android_wire::{Batch, Op};
 
-/// Gives the status bar light icons once "status" is clicked, and the navigation bar dark icons
-/// once "navigation" is.
+/// Gives the status bar light icons once "status" is clicked, the navigation bar dark icons once
+/// "navigation" is, and both bars automatic icons once "auto" is.
 struct Screen;
 
 impl Render for Screen {
@@ -29,6 +29,9 @@ impl Render for Screen {
 					.test_tag("navigation")
 					.on_click(|_, window, _| window.set_navigation_bar_icons(SystemBarIcons::Dark)),
 			)
+			.child(div().id("auto").test_tag("auto").on_click(|_, window, _| {
+				window.set_system_bars_style(SystemBarsStyle::default());
+			}))
 	}
 }
 
@@ -125,6 +128,28 @@ fn icons_that_the_app_gives_a_bar_stay_as_the_appearance_changes() {
 		icons(&mut app).concat().is_empty(),
 		"both bars keep the icons that the app gave them"
 	);
+}
+
+#[test]
+fn bars_that_the_app_sets_back_to_auto_follow_the_appearance_again() {
+	let mut app = TestApp::new();
+	open(&mut app);
+	click(&mut app, "status");
+	click(&mut app, "navigation");
+	app.environment_changed(environment(WindowAppearance::Dark));
+	app.take_batches();
+
+	click(&mut app, "auto");
+	assert_eq!(icons(&mut app), [[op(
+		SystemBarIcons::Light,
+		SystemBarIcons::Light
+	)]]);
+
+	app.environment_changed(environment(WindowAppearance::Light));
+	assert_eq!(icons(&mut app), [[op(
+		SystemBarIcons::Dark,
+		SystemBarIcons::Dark
+	)]]);
 }
 
 #[test]

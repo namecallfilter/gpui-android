@@ -49,17 +49,23 @@ internal object PictureInPicture {
 	private fun params(activity: Activity, picture: JSONObject): PictureInPictureParams.Builder {
 		val ratio = picture.getDouble("aspect_ratio").coerceIn(0.4185, 2.39)
 		val params = PictureInPictureParams.Builder().setAspectRatio(Rational((ratio * 10_000).roundToInt(), 10_000))
+		hintRect(activity, picture)?.let(params::setSourceRectHint)
+		GpuiHost.customizePictureInPicture(params, activity)
+		return params
+	}
+
+	private fun hintRect(activity: Activity, picture: JSONObject): Rect? {
 		// In picture-in-picture the view is the small window, which the app's hint is not measured in.
-		if (activity.isInPictureInPictureMode) return params
-		val hint = picture.optJSONObject("source_rect_hint") ?: return params
-		val view = GpuiView.lastAttachedIn(activity) ?: return params
+		if (activity.isInPictureInPictureMode) return null
+		val hint = picture.optJSONObject("source_rect_hint") ?: return null
+		val view = GpuiView.lastAttachedIn(activity) ?: return null
 		val at = IntArray(2)
 		view.getLocationInWindow(at)
 		val (x, y) = at
 		val frame = WindowRect(x, y, x + view.width, y + view.height)
 		val rtl = view.layoutDirection == View.LAYOUT_DIRECTION_RTL
-		val rect = sourceRectHint(hint, view.resources.displayMetrics.density, rtl, frame) ?: return params
-		return params.setSourceRectHint(Rect(rect.left, rect.top, rect.right, rect.bottom))
+		val rect = sourceRectHint(hint, view.resources.displayMetrics.density, rtl, frame) ?: return null
+		return Rect(rect.left, rect.top, rect.right, rect.bottom)
 	}
 }
 

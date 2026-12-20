@@ -1,7 +1,9 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.app.Application
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.widget.ImageView
@@ -9,6 +11,8 @@ import android.widget.TextView
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiHost
 import io.github.namecallfilter.gpui.GpuiView
 import io.github.namecallfilter.gpui.video.VideoPlugin
 
@@ -24,6 +28,7 @@ class VideoApp : Application() {
 		}
 		GpuiView.registerNativeView("poster", ::poster)
 		GpuiView.registerNativeView("caption", ::caption)
+		GpuiHost.customizeMediaSession = { it.setSessionActivity(opensApp(this)) }
 	}
 
 	private fun poster(context: Context): ImageView {
@@ -47,6 +52,9 @@ class VideoApp : Application() {
 	companion object {
 		const val CAPTION = "Made by the app's Android code"
 		const val POSTER = "The video's poster"
+
+		fun opensApp(context: Context): PendingIntent =
+			PendingIntent.getActivity(context, 0, Intent(context, GpuiActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
 
 		fun caption(context: Context): TextView {
 			val view = TextView(context)

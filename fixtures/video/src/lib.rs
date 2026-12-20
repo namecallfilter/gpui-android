@@ -158,19 +158,17 @@ impl Video {
 			(None, PlayerState::Ready) => "Ready".into(),
 			(None, PlayerState::Ended) => "Ended".into(),
 		};
-		cx.set_media_session(Some(&MediaSession {
-			title: "Quadrants".into(),
-			artist: "gpui-android".into(),
-			artwork: Some(Arc::clone(&self.artwork).into()),
-			duration: playback.duration,
-			state: if playback.playing {
-				PlaybackState::Playing
-			} else {
-				PlaybackState::Paused
-			},
-			position: playback.position,
-			..MediaSession::default()
-		}));
+		let state = if playback.playing {
+			PlaybackState::Playing
+		} else {
+			PlaybackState::Paused
+		};
+		let session = MediaSession::new("Quadrants", "gpui-android")
+			.with_artwork(Arc::clone(&self.artwork))
+			.with_duration(playback.duration)
+			.with_state(state)
+			.with_position(playback.position);
+		cx.set_media_session(Some(&session));
 		cx.set_keep_screen_on(playback.playing);
 		self.pop_out_on_leaving(cx);
 	}
@@ -237,10 +235,7 @@ impl Video {
 	}
 
 	fn picture_in_picture(&self) -> PictureInPicture {
-		PictureInPicture {
-			aspect_ratio: RATIO,
-			source_rect_hint: self.controls.video_bounds,
-		}
+		PictureInPicture::new(RATIO).with_source_rect_hint(self.controls.video_bounds)
 	}
 
 	fn pop_out_on_leaving(&self, cx: &App) {

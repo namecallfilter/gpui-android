@@ -91,10 +91,9 @@ pub trait MeasuredElement: InteractiveElement {
 	/// 			.size_full()
 	/// 			.child(div().mt_16().w_full().h_56().on_layout_in_window(
 	/// 				|video: &Bounds<Pixels>, _, cx| {
-	/// 					cx.set_picture_in_picture_on_leave(Some(PictureInPicture {
-	/// 						aspect_ratio: 16. / 9.,
-	/// 						source_rect_hint: Some(*video),
-	/// 					}));
+	/// 					cx.set_picture_in_picture_on_leave(Some(
+	/// 						PictureInPicture::new(16. / 9.).with_source_rect_hint(*video),
+	/// 					));
 	/// 				},
 	/// 			))
 	/// 	}

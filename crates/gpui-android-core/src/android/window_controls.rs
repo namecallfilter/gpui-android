@@ -9,6 +9,7 @@ use crate::android::HostMethod;
 /// [`AppExt::set_screen_orientation`](super::AppExt::set_screen_orientation).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum ScreenOrientation {
 	/// Upright, and never upside down.
 	Portrait,
