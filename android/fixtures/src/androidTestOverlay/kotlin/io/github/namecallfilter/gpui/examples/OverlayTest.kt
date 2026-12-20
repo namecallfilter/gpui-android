@@ -30,6 +30,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -606,6 +607,56 @@ class OverlayTest {
 	}
 
 	@Test
+	fun theSnackbarIsStackedAboveTheDialogMountedAfterItByItsZIndex() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			scenario.onActivity { click(it, "Snackbar") }
+			texts(scenario) { texts -> texts.any { it.text == SNACKBAR } }
+			scenario.onActivity { click(it, "Open dialog") }
+			await(scenario, "Dialog: open")
+			awaitAccessible("services to see the dialog and the snackbar above it") { "Close" in it && SNACKBAR in it }
+			assertTrue("the snackbar is drawn above the dialog", onActivity(scenario) { stackedAbove(it, SNACKBAR, "Dialog") })
+
+			// The snackbar is above the dialog, so a touch on it is the snackbar's and not outside the dialog.
+			tap(texts(scenario) { true }.first { it.text == SNACKBAR })
+			holds(scenario, "the dialog stayed open") { activity -> elementOrNull(activity, "Dialog: open") != null }
+			scenario.onActivity { click(it, "Close") }
+			await(scenario, "Dialog: closed", "Closed by: close")
+		}
+	}
+
+	@Test
+	fun raisingTheBoxsOverlayMovesItAboveTheSnackbarWithoutTakingItOutOfTheWindow() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			scenario.onActivity { click(it, "Box") }
+			scenario.onActivity { click(it, "Snackbar") }
+			texts(scenario) { texts -> texts.any { it.text == BOX_OVERLAY } && texts.any { it.text == SNACKBAR } }
+			assertTrue("the snackbar is drawn above the box's overlay", onActivity(scenario) { stackedAbove(it, SNACKBAR, BOX_OVERLAY) })
+			val detached = AtomicInteger()
+			scenario.onActivity { activity ->
+				overlayOf(activity, element(activity, BOX_OVERLAY)).addOnAttachStateChangeListener(
+					object : View.OnAttachStateChangeListener {
+						override fun onViewAttachedToWindow(view: View) = Unit
+
+						override fun onViewDetachedFromWindow(view: View) {
+							detached.incrementAndGet()
+						}
+					},
+				)
+			}
+
+			scenario.onActivity { click(it, "Raise box") }
+			until(scenario, "the box's overlay is drawn above the snackbar") { activity -> stackedAbove(activity, BOX_OVERLAY, SNACKBAR) }
+			assertEquals("times the box's overlay left the window", 0, detached.get())
+
+			scenario.onActivity { click(it, "Lower box") }
+			until(scenario, "the snackbar is drawn above the box's overlay again") { activity -> stackedAbove(activity, SNACKBAR, BOX_OVERLAY) }
+			assertEquals("times the box's overlay left the window", 0, detached.get())
+		}
+	}
+
+	@Test
 	fun theBoxsOverlayIsShownOnlyWhileTheBoxIs() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			reset(scenario)
@@ -694,6 +745,7 @@ class OverlayTest {
 		if ("Menu: open" in shown) scenario.onActivity { click(it, "Menu") }
 		if (SNACKBAR in shown) scenario.onActivity { click(it, "Snackbar") }
 		if (BOX_OVERLAY in shown) scenario.onActivity { click(it, "Box") }
+		if ("Lower box" in shown) scenario.onActivity { click(it, "Lower box") }
 		if (LOW_MENU_ITEM in shown) scenario.onActivity { click(it, "Low menu") }
 		scenario.onActivity { listView(it).scrollBy(0, -listView(it).height * 10) }
 		if (onActivity(scenario) { elementOrNull(it, LIST_MENU_CLOSED) } == null) {
@@ -702,7 +754,7 @@ class OverlayTest {
 		}
 		await(scenario, "Dialog: closed", "Menu: closed", LIST_MENU_CLOSED, "Picker: closed", "Shield: closed") { activity ->
 			elementOrNull(activity, SNACKBAR) == null && elementOrNull(activity, BOX_OVERLAY) == null &&
-				elementOrNull(activity, LOW_MENU_ITEM) == null
+				elementOrNull(activity, LOW_MENU_ITEM) == null && elementOrNull(activity, "Raise box") != null
 		}
 		scenario.onActivity { rows(it).scrollTo(0, 0) }
 		unfocus(scenario)
@@ -724,6 +776,18 @@ class OverlayTest {
 	private fun dialogHasFocus(activity: GpuiActivity): Boolean {
 		val focused = gpuiView(activity).findFocus()
 		return focused != null && focused !is EditText && !field(activity, NAME).isFocused
+	}
+
+	private fun stackedAbove(activity: GpuiActivity, upper: String, lower: String): Boolean {
+		val upperOverlay = overlayOf(activity, element(activity, upper))
+		val lowerOverlay = overlayOf(activity, element(activity, lower))
+		val overlays = upperOverlay.parent as ViewGroup
+		return overlays.indexOfChild(upperOverlay) > overlays.indexOfChild(lowerOverlay)
+	}
+
+	private fun overlayOf(activity: GpuiActivity, view: View): View {
+		val gpui = gpuiView(activity)
+		return generateSequence(view) { it.parent as? View }.first { (it.parent as? View)?.parent === gpui }
 	}
 
 	private fun pickerHasFocus(activity: GpuiActivity): Boolean {

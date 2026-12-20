@@ -313,6 +313,7 @@ internal object Wire {
 		const val OVERLAY_TRAPS_FOCUS = 655
 		const val ANCHOR_OFFSET_ALONG = 656
 		const val ANCHOR_OFFSET_AWAY = 657
+		const val OVERLAY_Z_INDEX = 658
 	}
 
 	object LengthTag {
@@ -1832,6 +1833,7 @@ internal object Wire {
 		abstract fun overlayTrapsFocus(value: Boolean)
 		abstract fun anchorOffsetAlong(value: Float)
 		abstract fun anchorOffsetAway(value: Float)
+		abstract fun overlayZIndex(value: Int)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -2067,6 +2069,7 @@ internal object Wire {
 				PropId.OVERLAY_TRAPS_FOCUS -> overlayTrapsFocus(buffer.get().toInt() != 0)
 				PropId.ANCHOR_OFFSET_ALONG -> anchorOffsetAlong(buffer.getFloat())
 				PropId.ANCHOR_OFFSET_AWAY -> anchorOffsetAway(buffer.getFloat())
+				PropId.OVERLAY_Z_INDEX -> overlayZIndex(buffer.getInt())
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -2305,6 +2308,7 @@ internal object Wire {
 				PropId.OVERLAY_TRAPS_FOCUS -> overlayTrapsFocus(false)
 				PropId.ANCHOR_OFFSET_ALONG -> anchorOffsetAlong(0.0f)
 				PropId.ANCHOR_OFFSET_AWAY -> anchorOffsetAway(0.0f)
+				PropId.OVERLAY_Z_INDEX -> overlayZIndex(0)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}

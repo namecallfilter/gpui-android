@@ -639,6 +639,7 @@ pub(crate) fn classify(id: PropId) -> StreamProp {
 		| PropId::OverlayTrapsFocus
 		| PropId::AnchorOffsetAlong
 		| PropId::AnchorOffsetAway
+		| PropId::OverlayZIndex
 		| PropId::Dismissable
 		| PropId::AccessibilityError
 		| PropId::AccessibilityHidden
@@ -912,6 +913,7 @@ macro_rules! non_layout_props {
 			| Prop::OverlayTrapsFocus(_)
 			| Prop::AnchorOffsetAlong(_)
 			| Prop::AnchorOffsetAway(_)
+			| Prop::OverlayZIndex(_)
 			| Prop::Dismissable(_)
 			| Prop::AccessibilityError(_)
 			| Prop::AccessibilityHidden(_)

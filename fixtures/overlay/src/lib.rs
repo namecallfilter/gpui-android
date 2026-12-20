@@ -1,9 +1,10 @@
 //! Exercises `overlay` windows: a modal dialog with scrim, focus/back/outside-click handling,
 //! keyboard avoidance, and scale transitions; anchored menus in scroll/list containers and near
 //! screen edges with margin clamping and group focus; a non-modal snackbar with outside-touch
-//! pass-through; a picker that traps focus and blocks nothing, as wide as its button and moved off
-//! it, and a shield that blocks what is beneath it and traps no focus; and visibility-coupled
-//! nested overlays.
+//! pass-through, stacked above the dialog by its z-index; a box's overlay that a button raises
+//! above the snackbar; a picker that traps focus and blocks nothing, as wide as its button and
+//! moved off it, and a shield that blocks what is beneath it and traps no focus; and
+//! visibility-coupled nested overlays.
 
 use std::ops::Range;
 use std::time::Duration;
@@ -66,6 +67,7 @@ pub struct Screen {
 	beneath: u32,
 	pressed_beneath: u32,
 	box_overlay_pressed: u32,
+	box_raised: bool,
 	outside_snackbar: u32,
 	placement: usize,
 	picker_button: FrameHandle,
@@ -126,6 +128,7 @@ impl Render for Screen {
 					.child(format!("Box overlay pressed: {}", self.box_overlay_pressed))
 					.child(
 						overlay()
+							.z_index(if self.box_raised { 2 } else { 0 })
 							.safe_area_padding()
 							.p(px(16.))
 							.flex()
@@ -247,10 +250,20 @@ impl Screen {
 		let toggle = |part: Part| {
 			cx.listener(move |screen: &mut Self, _: &ClickEvent, _, cx| screen.toggle(part, cx))
 		};
+		let raise_box = cx.listener(|screen: &mut Self, _: &ClickEvent, _, cx| {
+			screen.box_raised = !screen.box_raised;
+			cx.notify();
+		});
+		let raise_label = if self.box_raised {
+			"Lower box"
+		} else {
+			"Raise box"
+		};
 		div()
 			.flex()
 			.gap_x(px(8.))
 			.justify_end()
+			.child(button("raise", raise_label).on_click(raise_box))
 			.child(
 				button("picker", "Picker")
 					.track_frame(&self.picker_button)
@@ -426,6 +439,7 @@ fn snackbar(cx: &Context<Screen>) -> AnyElement {
 		cx.notify();
 	});
 	overlay()
+		.z_index(1)
 		.on_click_outside(count_outside)
 		.safe_area_padding()
 		.p(px(16.))
@@ -463,6 +477,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Screen>> {
 			beneath: 0,
 			pressed_beneath: 0,
 			box_overlay_pressed: 0,
+			box_raised: false,
 			outside_snackbar: 0,
 			placement: 0,
 			picker_button,

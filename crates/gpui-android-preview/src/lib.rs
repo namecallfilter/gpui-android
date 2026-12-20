@@ -8,9 +8,10 @@
 //! [`TestApp::host`] gives it, laid out by the layout that the host runs, at one device pixel to
 //! the dp. Each node's background, border, corners, opacity and text are drawn, as is a text
 //! input's text and an SVG node's path and document, and a node that is hidden or not displayed
-//! is not. Overlays are drawn above the window's content, the one mounted last on top, with their
-//! children where their layout puts them: an anchored one's are not moved against the node it is
-//! anchored to. A list shows its rows one after another from its start, as many as fill it, which
+//! is not. Overlays are drawn above the window's content, stacked by their z-index and then with
+//! the one mounted last on top, with their children where their layout puts them: an anchored
+//! one's are not moved against the node it is anchored to.
+//! A list shows its rows one after another from its start, as many as fill it, which
 //! the preview asks the app for as a host does. Text is measured with an average width for each
 //! character, so its lines can break elsewhere than on a device, and it is drawn at the start of
 //! each line, upright, plain and whole, in its font family or else a sans-serif font. A PNG draws

@@ -1,16 +1,17 @@
 use std::cmp::Reverse;
+use std::mem;
 
 use gpui_android_wire::NodeId;
 
 use super::{Node, Nodes};
 use crate::event_targets::EventTargets;
+use crate::tab_order::Stacking;
 use crate::{App, FocusHandle, WeakFocusHandle, Window};
 
 /// What the tree keeps of an overlay.
 #[derive(Debug)]
 pub(super) struct Overlay {
-	/// Where the overlay comes in the order the window's overlays were mounted in.
-	order: u32,
+	stacking: Stacking,
 	/// Present while the overlay traps focus.
 	trap: Option<FocusTrap>,
 }
@@ -22,6 +23,9 @@ pub(super) struct FocusTrap {
 	handle: FocusHandle,
 	/// Whether the overlay is shown: neither it nor a node it is in is hidden.
 	shown: bool,
+	/// Where the overlay is in the stack of the shown overlays that trap focus: where it was
+	/// stacked when it joined the stack or when the last update that restacked it ended.
+	stacked: Stacking,
 	/// The handle that had focus when the overlay was shown, which focus returns to.
 	return_to: Option<WeakFocusHandle>,
 }
@@ -30,16 +34,19 @@ pub(super) struct FocusTrap {
 /// it has placed every element: an overlay takes focus as the window has it then.
 #[derive(Debug, Default)]
 pub(super) struct FocusMoves {
-	/// The overlays that were shown trapping focus and are gone or no longer trap it, with their
-	/// order.
+	/// The overlays that were shown trapping focus and are gone or no longer trap it.
 	/// Each keeps its handle until the update ends, which the focus of one above it can go back
 	/// to on its way down.
-	giving_back: Vec<(u32, NodeId, FocusTrap)>,
+	giving_back: Vec<(NodeId, FocusTrap)>,
 }
 
 impl Overlay {
 	pub(super) fn order(&self) -> u32 {
-		self.order
+		self.stacking.order
+	}
+
+	pub(super) fn stacking(&self) -> Stacking {
+		self.stacking
 	}
 
 	/// The handle that the overlay's node tracks while it traps focus.
@@ -47,23 +54,28 @@ impl Overlay {
 		self.trap.as_ref().map(|trap| &trap.handle)
 	}
 
-	/// Moves `overlay`'s state to what an update gave it: the `order`th mounted if it is new, and
-	/// trapping focus with `handle` if it has one. Records in `moves` the focus that it gives back.
+	/// Moves `overlay`'s state to what an update gave it: stacked as `stacking` says, and trapping
+	/// focus with `handle` if it has one. Records in `moves` the focus that it gives back.
 	pub(super) fn update(
-		overlay: &mut Option<Self>, id: NodeId, order: u32, handle: Option<FocusHandle>,
+		overlay: &mut Option<Self>, id: NodeId, stacking: Stacking, handle: Option<FocusHandle>,
 		moves: &mut FocusMoves,
 	) {
-		let overlay = overlay.get_or_insert(Self { order, trap: None });
+		let overlay = overlay.get_or_insert(Self {
+			stacking,
+			trap: None,
+		});
+		overlay.stacking = stacking;
 		match (overlay.trap.take(), handle) {
 			(Some(mut trap), Some(handle)) => {
 				trap.handle = handle;
 				overlay.trap = Some(trap);
 			}
-			(Some(trap), None) => moves.gone(overlay.order, id, trap),
+			(Some(trap), None) => moves.gone(id, trap),
 			(None, Some(handle)) => {
 				overlay.trap = Some(FocusTrap {
 					handle,
 					shown: false,
+					stacked: stacking,
 					return_to: None,
 				});
 			}
@@ -74,7 +86,7 @@ impl Overlay {
 	/// Records in `moves` that the overlay `id` is deleted.
 	pub(super) fn deleted(self, id: NodeId, moves: &mut FocusMoves) {
 		if let Some(trap) = self.trap {
-			moves.gone(self.order, id, trap);
+			moves.gone(id, trap);
 		}
 	}
 }
@@ -84,9 +96,9 @@ impl FocusMoves {
 		self.giving_back.is_empty()
 	}
 
-	fn gone(&mut self, order: u32, id: NodeId, trap: FocusTrap) {
+	fn gone(&mut self, id: NodeId, trap: FocusTrap) {
 		if trap.shown {
-			self.giving_back.push((order, id, trap));
+			self.giving_back.push((id, trap));
 		}
 	}
 
@@ -94,35 +106,38 @@ impl FocusMoves {
 	/// the overlays that trap focus in the tree under `root`: `before` is the event targets of the tree as
 	/// it was and `after` those of the tree as it is.
 	///
-	/// The overlays that trap focus and are shown stack in the order they were mounted: the topmost has
-	/// focus, and each returns it to what had it before it, which for all but the lowest is in
-	/// the one beneath it. One that goes or is hidden leaves the stack, from the one mounted last
-	/// to the one mounted first, and gives focus back if it is the topmost. Then each one that is
-	/// shown and was not joins it, again from the one mounted last, and takes focus if it is the
-	/// topmost.
+	/// The overlays that trap focus and are shown stack by their z-index, and then in the order
+	/// they were mounted: the topmost has focus, and each returns it to what had it before it,
+	/// which for all but the lowest is in the one beneath it. One that goes or is hidden leaves
+	/// the stack, from the topmost down, and gives focus back if it is the topmost. Then those
+	/// that stay move to where they are stacked now, and if that makes another one the topmost,
+	/// focus goes back to what had it in that one. Then each one that is shown and was not joins
+	/// the stack, again from the topmost down, and takes focus if it is the topmost.
 	pub(super) fn apply(
 		mut self, nodes: &mut Nodes, root: NodeId, before: &EventTargets, after: &EventTargets,
 		window: &mut Window, cx: &mut App,
 	) {
-		// The overlays that stay shown, and those that are shown and were not, with their order.
+		// The overlays that stay shown, and those that are shown and were not, with where they are
+		// stacked.
 		let mut stack = Vec::new();
 		let mut showing = Vec::new();
 		for (id, shown) in focus_traps(nodes, root) {
 			let overlay = nodes.get_mut(id).overlay.as_mut();
 			let overlay = overlay.expect("the node of an overlay keeps its state");
-			let order = overlay.order;
+			let stacking = overlay.stacking;
 			let trap = overlay.trap.as_mut();
 			let trap = trap.expect("the overlays found trap focus");
 			match (trap.shown, shown) {
-				(true, true) => stack.push((order, id)),
-				(false, true) => showing.push((order, id)),
+				(true, true) => stack.push((trap.stacked, id)),
+				(false, true) => showing.push((stacking, id)),
 				(true, false) => {
 					let hidden = FocusTrap {
 						handle: trap.handle.clone(),
 						shown: false,
+						stacked: trap.stacked,
 						return_to: trap.return_to.take(),
 					};
-					self.giving_back.push((order, id, hidden));
+					self.giving_back.push((id, hidden));
 				}
 				(false, false) => {}
 			}
@@ -134,9 +149,9 @@ impl FocusMoves {
 		// the overlays that go have given focus back.
 		let mut shown = window.focus_state().shown().cloned();
 		self.giving_back
-			.sort_unstable_by_key(|&(order, ..)| Reverse(order));
-		for (order, id, trap) in self.giving_back {
-			if let Some(index) = above(&stack, order) {
+			.sort_unstable_by_key(|(_, trap)| Reverse(trap.stacked));
+		for (id, trap) in self.giving_back {
+			if let Some(index) = above(&stack, trap.stacked) {
 				trap_mut(nodes, stack[index].1).return_to = trap.return_to;
 				continue;
 			}
@@ -151,9 +166,11 @@ impl FocusMoves {
 			}
 		}
 
-		showing.sort_unstable_by_key(|&(order, _)| Reverse(order));
-		for (order, id) in showing {
-			let index = above(&stack, order);
+		restack(&mut stack, nodes, &mut shown, window, cx);
+
+		showing.sort_unstable_by_key(|&(stacking, _)| Reverse(stacking));
+		for (stacking, id) in showing {
+			let index = above(&stack, stacking);
 			if let Some(index) = index {
 				let upper = stack[index].1;
 				let return_to = trap_mut(nodes, upper).return_to.take();
@@ -172,15 +189,66 @@ impl FocusMoves {
 					window.focus(&trap.handle, cx);
 				}
 			}
-			stack.insert(index.unwrap_or(stack.len()), (order, id));
+			trap_mut(nodes, id).stacked = stacking;
+			stack.insert(index.unwrap_or(stack.len()), (stacking, id));
 		}
 	}
 }
 
-/// The index in `stack`, which is in mount order, of the overlay just above the one mounted
-/// `order`th, if one is.
-fn above(stack: &[(u32, NodeId)], order: u32) -> Option<usize> {
-	let index = stack.partition_point(|&(other, _)| other < order);
+/// Moves the overlays in `stack`, which is in the order they were stacked in when they joined it,
+/// to where they are stacked now, each with the focus it had: what had focus in it when the one
+/// above it took focus, or what has focus now in the topmost. If another overlay becomes the
+/// topmost, focus goes back to what had it in that one, or to the overlay if that is gone.
+fn restack(
+	stack: &mut [(Stacking, NodeId)], nodes: &mut Nodes, shown: &mut Option<WeakFocusHandle>,
+	window: &mut Window, cx: &mut App,
+) {
+	let stacking = |nodes: &Nodes, id| {
+		let overlay = nodes.get(id).overlay.as_ref();
+		overlay
+			.expect("the node of an overlay keeps its state")
+			.stacking
+	};
+	let (Some(&(_, bottom)), Some(&(_, top))) = (stack.first(), stack.last()) else {
+		return;
+	};
+	if stack
+		.iter()
+		.all(|&(stacked, id)| stacked == stacking(nodes, id))
+	{
+		return;
+	}
+	let mut return_to = trap_mut(nodes, bottom).return_to.take();
+	let mut had = Vec::with_capacity(stack.len());
+	for pair in stack.windows(2) {
+		had.push((pair[0].1, trap_mut(nodes, pair[1].1).return_to.take()));
+	}
+	had.push((top, window.focus_state().target().cloned()));
+	for (stacked, id) in stack.iter_mut() {
+		*stacked = stacking(nodes, *id);
+	}
+	stack.sort_unstable();
+	for &(stacked, id) in &*stack {
+		let index = had.iter().position(|&(other, _)| other == id);
+		let (_, focus) = had.swap_remove(index.expect("the stack keeps its overlays"));
+		let trap = trap_mut(nodes, id);
+		trap.stacked = stacked;
+		trap.return_to = mem::replace(&mut return_to, focus);
+	}
+	let &(_, raised) = stack.last().expect("the stack keeps its overlays");
+	if raised != top {
+		match return_to.as_ref().and_then(WeakFocusHandle::upgrade) {
+			Some(handle) => window.focus(&handle, cx),
+			None => window.focus(&trap_mut(nodes, raised).handle, cx),
+		}
+		*shown = window.focus_state().target().cloned();
+	}
+}
+
+/// The index in `stack`, which is in the order the overlays are stacked in, of the overlay just
+/// above one stacked as `stacking` says, if one is.
+fn above(stack: &[(Stacking, NodeId)], stacking: Stacking) -> Option<usize> {
+	let index = stack.partition_point(|&(other, _)| other < stacking);
 	(index < stack.len()).then_some(index)
 }
 

@@ -69,6 +69,8 @@ enum Above {
 	/// The menu, with a submenu declared in its item, which is not modal either and shows an item
 	/// of its own.
 	MenuWithSubmenu,
+	/// The menu, stacked above the overlays mounted after it by its z-index.
+	RaisedMenu,
 	/// A modal dialog, which shows an OK button.
 	Dialog,
 }
@@ -90,7 +92,7 @@ impl Render for Page {
 		let mut page = div().size_full().child(beneath);
 		for &above in &self.above {
 			let overlay = match above {
-				Above::Menu | Above::MenuWithSubmenu => {
+				Above::Menu | Above::MenuWithSubmenu | Above::RaisedMenu => {
 					let close = cx.listener(|page: &mut Self, _: &ClickEvent, _, cx| {
 						page.clicked.push("outside the menu");
 						page.above.retain(|&above| above == Above::Dialog);
@@ -109,7 +111,11 @@ impl Render for Page {
 						.when(above == Above::MenuWithSubmenu, |item| {
 							item.child(overlay().child(subitem))
 						});
-					overlay().on_click_outside(close).id("menu").child(item)
+					overlay()
+						.when(above == Above::RaisedMenu, |menu| menu.z_index(1))
+						.on_click_outside(close)
+						.id("menu")
+						.child(item)
 				}
 				Above::Dialog => overlay()
 					.modal()
@@ -202,6 +208,17 @@ fn a_tap_on_an_overlay_beneath_a_modal_one_is_outside_both() {
 		"outside the menu",
 		"outside the dialog"
 	]);
+}
+
+#[test]
+fn an_overlay_with_a_higher_z_index_is_above_a_modal_one_mounted_after_it() {
+	let (mut preview, page) = page(vec![Above::RaisedMenu, Above::Dialog]);
+
+	preview
+		.tap_text("Item")
+		.expect("the menu above the dialog takes a tap");
+
+	assert_eq!(clicked(&mut preview, &page), ["item"]);
 }
 
 #[test]

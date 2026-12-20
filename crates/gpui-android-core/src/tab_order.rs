@@ -28,10 +28,19 @@ pub(crate) struct TabNode {
 /// Where an element comes in the tab order.
 #[derive(Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct TabPath {
-	/// The order that the overlay it is in was mounted in, or 0 if it is in none.
-	pub(crate) overlay: u32,
+	/// Where the overlay it is in is stacked, if it is in one.
+	pub(crate) overlay: Option<Stacking>,
 	/// The place of each group and list it is in, from the outermost in, and then its own.
 	pub(crate) steps: Vec<TabStep>,
+}
+
+/// Where an overlay is stacked among the window's overlays: above those with a lower z-index, and
+/// of those with the same, above those mounted before it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Stacking {
+	pub(crate) z_index: i32,
+	/// Where the overlay comes in the order the window's overlays were mounted in.
+	pub(crate) order: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

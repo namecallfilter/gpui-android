@@ -15,7 +15,7 @@ use crate::color::BackgroundTag;
 use crate::elements::{SvgFit, SvgPathData, TextPresses};
 use crate::image_location::ImageLocation;
 use crate::listeners::Listeners;
-use crate::tab_order::TabPlace;
+use crate::tab_order::{Stacking, TabPlace};
 use crate::{
 	AbsoluteLength, AlignContent, AlignItems, App, Background, BoxShadow, DefiniteLength, Display,
 	Entity, Fill, FlexDirection, FlexWrap, FontStyle, GridPlacement, Hsla, ImageSource, ImageStyle,
@@ -304,6 +304,7 @@ struct OverlayProps {
 	edge_margin_y: f32,
 	/// Where the overlay comes in the order the window's overlays were mounted in.
 	order: u32,
+	z_index: i32,
 }
 
 impl OverlayProps {
@@ -317,6 +318,7 @@ impl OverlayProps {
 		edge_margin_x: 0.,
 		edge_margin_y: 0.,
 		order: 0,
+		z_index: 0,
 	};
 }
 
@@ -1919,10 +1921,10 @@ impl NodeProps {
 
 	/// These props for an overlay that behaves as `behavior` says, placed by `anchor` if it has
 	/// one and moved by `offset` from there, `edge_margin` inside the area it is placed in, and
-	/// mounted as the `order`th of the window's overlays.
+	/// stacked among the window's overlays as `stacking` says.
 	pub(crate) fn with_overlay(
 		mut self, behavior: OverlayBehavior, anchor: Option<Anchor>, offset: AnchorOffset,
-		edge_margin: Size<Pixels>, order: u32,
+		edge_margin: Size<Pixels>, stacking: Stacking,
 	) -> Self {
 		let overlay = OverlayProps {
 			blocks_underneath: behavior.blocks_underneath,
@@ -1933,7 +1935,8 @@ impl NodeProps {
 			anchor_away: offset.away.into(),
 			edge_margin_x: edge_margin.width.into(),
 			edge_margin_y: edge_margin.height.into(),
-			order,
+			order: stacking.order,
+			z_index: stacking.z_index,
 		};
 		let non_default = &mut self.non_default;
 		if overlay.blocks_underneath {
@@ -1962,6 +1965,9 @@ impl NodeProps {
 		}
 		if overlay.order != 0 {
 			non_default.set(PropId::OverlayOrder);
+		}
+		if overlay.z_index != 0 {
+			non_default.set(PropId::OverlayZIndex);
 		}
 		self.cold.get_or_insert_default().overlay = overlay;
 		self
@@ -2430,6 +2436,7 @@ impl NodeProps {
 				Prop::AnchorAlign(cold.map_or(wire::AnchorAlign::Start, |c| c.overlay.anchor_align))
 			}
 			PropId::OverlayOrder => Prop::OverlayOrder(cold.map_or(0, |c| c.overlay.order)),
+			PropId::OverlayZIndex => Prop::OverlayZIndex(cold.map_or(0, |c| c.overlay.z_index)),
 			PropId::AnchorOffsetAlong => {
 				Prop::AnchorOffsetAlong(cold.map_or(0., |c| c.overlay.anchor_along))
 			}
@@ -4257,7 +4264,10 @@ mod tests {
 					away: px(-2.),
 				},
 				size(px(8.), px(12.)),
-				2,
+				Stacking {
+					z_index: -1,
+					order: 2,
+				},
 			)
 			.with_native_view(NativeViewProps {
 				name: "video".into(),

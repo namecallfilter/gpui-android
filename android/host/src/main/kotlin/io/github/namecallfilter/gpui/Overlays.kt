@@ -130,13 +130,33 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 	}
 
 	fun order(overlay: OverlayView, order: Int) {
-		all.remove(overlay)
 		overlay.order = order
-		var index = all.size
-		while (index > 0 && Integer.compareUnsigned(all[index - 1].order, order) > 0) index--
-		all.add(index, overlay)
-		if (overlay.parent === this) removeViewInLayout(overlay)
+		restack(overlay)
 	}
+
+	fun zIndex(overlay: OverlayView, zIndex: Int) {
+		overlay.zIndex = zIndex
+		restack(overlay)
+	}
+
+	// A shown overlay moves by a temporary detach, so it keeps its focus, IME and touches.
+	private fun restack(overlay: OverlayView) {
+		all.remove(overlay)
+		var index = all.size
+		while (index > 0 && isAbove(all[index - 1], overlay)) index--
+		all.add(index, overlay)
+		if (overlay.parent !== this) return
+		val child = (0 until index).count { all[it].parent === this }
+		if (indexOfChild(overlay) == child) return
+		overlay.dispatchStartTemporaryDetach()
+		detachViewFromParent(overlay)
+		attachViewToParent(overlay, child, overlay.layoutParams)
+		overlay.dispatchFinishTemporaryDetach()
+		invalidate()
+	}
+
+	private fun isAbove(a: OverlayView, b: OverlayView): Boolean =
+		if (a.zIndex != b.zIndex) a.zIndex > b.zIndex else Integer.compareUnsigned(a.order, b.order) > 0
 
 	fun remove(overlay: OverlayView) {
 		all.remove(overlay)
@@ -327,6 +347,7 @@ internal class OverlayView(context: Context, override val node: Int, private val
 	var edgeMarginX = 0f
 	var edgeMarginY = 0f
 	var order = 0
+	var zIndex = 0
 	var declaredIn: View? = null
 	private var outside = false
 	private val point = FloatArray(2)

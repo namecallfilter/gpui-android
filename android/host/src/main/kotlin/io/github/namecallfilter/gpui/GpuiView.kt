@@ -5005,6 +5005,11 @@ class GpuiView private constructor(
 			markOverlayFollowDirty()
 		}
 
+		override fun overlayZIndex(value: Int) {
+			(view as? OverlayView)?.let { overlays.zIndex(it, value) }
+			markOverlayFollowDirty()
+		}
+
 		override fun anchorOffsetAlong(value: Float) {
 			(view as? OverlayView)?.anchorAlong = value
 			markOverlayFollowDirty()
