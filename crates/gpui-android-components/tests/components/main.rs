@@ -5,6 +5,7 @@ mod bottom_sheet;
 mod button;
 mod button_group;
 mod card;
+mod carousel;
 mod checkbox;
 mod chip;
 mod circular_progress_indicator;

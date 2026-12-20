@@ -231,7 +231,7 @@ pub use button::{Button, ButtonColors};
 pub use button_group::ButtonGroup;
 pub use button_size::ButtonSize;
 pub use card::{Card, CardColors};
-pub use carousel::Carousel;
+pub use carousel::{Carousel, CarouselState};
 pub use checkbox::{Checkbox, TriStateCheckbox};
 pub use chip::{AssistChip, FilterChip, InputChip, SuggestionChip};
 pub use circular_progress_indicator::CircularProgressIndicator;
