@@ -517,10 +517,15 @@ internal class FlatAccessibilityProvider(
 			}
 			val includeNotImportant = gpui.includesNotImportantViews()
 			val ownerHidden = isHiddenFromAccessibility(owner)
+			// A real child's id has HOST_VIEW_ID as its virtual part, which this provider resolves to this host, so a walk
+			// that resolves every child through the provider, as DroidSim's dump-views does, meets the host again at each
+			// real child. Services look real children up by their views' ids, and Android lets one ask only while
+			// accessibility is on.
+			val listsViews = gpui.accessibilityManager.isEnabled
 			val order = layer.accessibleOrder
 			for (index in 0 until order.size) {
 				when (val item = order[index]) {
-					is View -> addChildView(info, item, includeNotImportant)
+					is View -> if (listsViews) addChildView(info, item, includeNotImportant)
 					is FlatText -> if (includeNotImportant || (!ownerHidden && !item.effectiveA11yHidden)) {
 						info.addChild(owner, item.node)
 					}
