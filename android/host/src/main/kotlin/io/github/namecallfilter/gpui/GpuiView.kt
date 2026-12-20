@@ -2120,6 +2120,7 @@ class GpuiView private constructor(
 		nodes[node] = null
 		layoutLengths.remove(node)
 		drivenValues.forget(node)
+		(view as? ListView)?.refresh?.values = IntArray(0)
 		drags.forget(node)
 		pinches.declare(node, null)
 		taps.forget(node)
@@ -2702,7 +2703,8 @@ class GpuiView private constructor(
 	internal fun refreshPulled(values: IntArray, number: Float) = drivenValues.pull(values, number)
 
 	internal fun scrollStateChanged(list: ListView, state: Int) {
-		if (!list.reportsScrollState || nodes.getOrNull(list.node) !== list) return
+		// Detaching removes the views after the host is detached, which stops a list that scrolls.
+		if (attachment == null || !list.reportsScrollState || nodes.getOrNull(list.node) !== list) return
 		// Deferred as text edits are, and asked again then, as the batch may remove the list or stop its reports.
 		if (applying) {
 			reportedInBatch.add { scrollStateChanged(list, state) }

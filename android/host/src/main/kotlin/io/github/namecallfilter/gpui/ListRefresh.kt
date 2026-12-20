@@ -70,6 +70,7 @@ internal class ListRefresh(
 
 	var values = IntArray(0)
 		set(values) {
+			move(field.filter { it !in values }.toIntArray(), 0f)
 			field = values
 			move(values, travel / rest)
 		}
