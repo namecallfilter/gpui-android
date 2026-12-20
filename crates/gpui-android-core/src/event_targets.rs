@@ -371,6 +371,15 @@ impl EventTargets {
 	///
 	/// Panics if `node` has no listener for one. A host reports a long press on a range only of the
 	/// texts it was given ranges of, so that is a bug in the host.
+	pub(crate) fn text_long_pressed(&self, node: NodeId) -> &ElementListener<usize> {
+		self.entries
+			.get(&node)
+			.and_then(|entry| entry.target.listeners.text_long_press.as_ref())
+			.expect(
+				"the host reported a long press on a range of a text that had no listener for it then",
+			)
+	}
+
 	/// The listener of the text input `node` for content that the user gives it, if it still has
 	/// one.
 	pub(crate) fn content_received(
@@ -379,15 +388,6 @@ impl EventTargets {
 		self.entries
 			.get(&node)
 			.and_then(|entry| entry.target.listeners.receive_content.as_ref())
-	}
-
-	pub(crate) fn text_long_pressed(&self, node: NodeId) -> &ElementListener<usize> {
-		self.entries
-			.get(&node)
-			.and_then(|entry| entry.target.listeners.text_long_press.as_ref())
-			.expect(
-				"the host reported a long press on a range of a text that had no listener for it then",
-			)
 	}
 
 	/// The listener of the image `node` for the end of a load of its image, if it has one.

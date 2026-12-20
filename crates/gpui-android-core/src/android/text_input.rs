@@ -394,8 +394,13 @@ impl TextInput {
 	/// pasted or dropped on the input. The input does not insert such an item itself, and inserts
 	/// the rest of what it is given, such as text, as it would.
 	///
-	/// The app reads an item from its URI at once, as the permission that it is given to read it
-	/// may end with the input.
+	/// The permission that the app is given to read an item from its URI lasts while the input
+	/// takes content and its view is shown, so the app reads it at once.
+	///
+	/// # Panics
+	///
+	/// Panics if a MIME type is empty, has whitespace or starts with `*`, as `*/*` does, which
+	/// Android does not take.
 	#[must_use]
 	pub fn on_receive_content(
 		mut self, mime_types: impl IntoIterator<Item = impl AsRef<str>>,
@@ -403,10 +408,18 @@ impl TextInput {
 	) -> Self {
 		let mut types = String::new();
 		for mime_type in mime_types {
+			let mime_type = mime_type.as_ref();
+			assert!(
+				!mime_type.is_empty()
+					&& !mime_type.starts_with('*')
+					&& !mime_type.contains(char::is_whitespace),
+				"a MIME type {mime_type:?} that a text input takes is one word that starts with its \
+				 type, such as image/*"
+			);
 			if !types.is_empty() {
 				types.push(' ');
 			}
-			types.push_str(mime_type.as_ref());
+			types.push_str(mime_type);
 		}
 		self.received_content_types = types.into();
 		self.interactivity.listeners_mut().receive_content = Some(ElementListener::new(listener));

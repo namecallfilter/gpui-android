@@ -75,6 +75,9 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	private var lengthFilter: InputFilter? = null
 	private var allowedFilter: InputFilter? = null
 	private var customizers: JSONObject? = null
+
+	// The read permission of an item that a keyboard commits lasts as long as its payload, which the app reads later.
+	private val received = ArrayList<ContentInfoCompat>()
 	private var readOnly = false
 	private var horizontalGravity = Gravity.START
 	private var givenType = inputType
@@ -88,7 +91,7 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	private val cursor = Cursor(this)
 	private val insets = Rect()
 	private var spacing = 0
-	private var keyboardWanted = false
+	var keyboardWanted = false
 
 	init {
 		background = null
@@ -390,6 +393,7 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	fun receivedContentTypes(value: String) {
 		val types = value.split(' ').filter(String::isNotEmpty).toTypedArray().takeIf { it.isNotEmpty() }
 		ViewCompat.setOnReceiveContentListener(this, types, types?.let(::ContentReceiver))
+		if (types == null) received.clear()
 	}
 
 	fun customizers(value: String) {
@@ -521,6 +525,7 @@ internal class TextInputView(context: Context, override val node: Int, private v
 				host.contentReceived(node, uri.toString(), type)
 				true
 			}
+			split.first?.let(received::add)
 			return split.second
 		}
 	}

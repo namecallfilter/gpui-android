@@ -1732,6 +1732,7 @@ class GpuiView private constructor(
 			disabledOnceFocusMoves.clear()
 			descendantFocusability = focusability
 			if (hidesKeyboard) {
+				(findFocus() as? TextInputView)?.keyboardWanted = false
 				hideKeyboard()
 			} else if (commandsFocus || keyboardStale) {
 				keyboardFollowsFocus()
