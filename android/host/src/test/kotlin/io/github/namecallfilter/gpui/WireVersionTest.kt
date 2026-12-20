@@ -12,9 +12,9 @@ class WireVersionTest {
 
 	@Test
 	fun aLibraryOfAnotherVersionFailsNamingBothVersions() {
-		val failure = assertThrows(IllegalStateException::class.java) { checkWireVersion("libapp.so", 23) }
+		val failure = assertThrows(IllegalStateException::class.java) { checkWireVersion("libapp.so", 24) }
 		assertEquals(
-			"libapp.so speaks version 23 of the wire format and this host speaks version 24: " +
+			"libapp.so speaks version 24 of the wire format and this host speaks version 25: " +
 				"build both from the same release of gpui-android",
 			failure.message,
 		)
