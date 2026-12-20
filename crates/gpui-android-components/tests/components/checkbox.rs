@@ -67,8 +67,8 @@ fn a_checkbox_draws_a_box_20_dp_square_with_2_dp_corners_and_outline_and_compose
 		 Rgba(0x6750a4ff), border_top_width: 2.0, border_right_width: 2.0, border_bottom_width: \
 		 2.0, border_left_width: 2.0, border_color: Rgba(0x00000000) })",
 		"Stroke { stroke: Stroke { width: 2.0, cap: Square, join: Miter, miter_limit: 4.0, \
-		 trim_start: 0.0, trim_end: 1.0 }, dashes: [], paint: Solid(Rgba(0xffffffff)), segments: \
-		 [MoveTo { x: 4.0, y: 10.0 }, LineTo { x: 8.0, y: 14.0 }, LineTo { x: 16.0, y: 6.0 }] }",
+		 trim_start: 0.0, trim_end: 1.0, dash_phase: 0.0 }, dashes: [], paint: \
+		 Solid(Rgba(0xffffffff)), segments: [MoveTo { x: 4.0, y: 10.0 }, LineTo { x: 8.0, y: 14.0 }, LineTo { x: 16.0, y: 6.0 }] }",
 	]);
 }
 

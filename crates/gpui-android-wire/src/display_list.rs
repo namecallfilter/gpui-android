@@ -2,6 +2,7 @@ use std::fmt::{self, Debug, Formatter};
 
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::reader::Reader;
+use crate::text_paint::ColorStops;
 use crate::value::{ObjectFit, Rgba, Value, wire_enum, wire_struct};
 
 wire_enum! {
@@ -15,6 +16,8 @@ wire_enum! {
 		Quad = 5,
 		Text = 6,
 		Image = 7,
+		ClipPath = 8,
+		Layer = 9,
 	}
 }
 
@@ -76,7 +79,7 @@ wire_enum! {
 pub type NonNegative = f32;
 
 wire_struct! {
-	/// How an outline is stroked, apart from its dashes. Lengths are in dp.
+	/// How an outline is stroked, apart from the lengths of its dashes. Lengths are in dp.
 	Stroke {
 		width: NonNegative,
 		cap: LineCap,
@@ -88,34 +91,29 @@ wire_struct! {
 		trim_start: f32,
 		/// The fraction of the outline's length that the stroke ends at.
 		trim_end: f32,
+		/// How far into its dashes the stroke starts: the length of them that it skips.
+		dash_phase: f32,
 	}
 }
 
 wire_struct! {
-	/// A gradient along the line from the start to the end, in dp. A point has the color of where
-	/// it is along that line, mixed in sRGB, and the color of the nearer end past either end.
+	/// The line, in dp, that a gradient goes along: its stops are fractions of the way from the
+	/// start to the end.
 	LinearGradient {
 		start_x: f32,
 		start_y: f32,
-		start_color: Rgba,
 		end_x: f32,
 		end_y: f32,
-		end_color: Rgba,
 	}
 }
 
 wire_struct! {
-	/// A gradient out from the center, in dp, to the radius. A point has the color of how far out
-	/// it is, as a fraction of the radius: the start color up to the start, the end color from the
-	/// end, which is not before the start, and between them the two mixed in sRGB.
+	/// The circle, in dp, that a gradient goes out from the center of: its stops are fractions of
+	/// the radius.
 	RadialGradient {
 		center_x: f32,
 		center_y: f32,
 		radius: NonNegative,
-		start: f32,
-		start_color: Rgba,
-		end: f32,
-		end_color: Rgba,
 	}
 }
 
@@ -141,6 +139,10 @@ wire_struct! {
 		rotation: f32,
 		scale_x: f32,
 		scale_y: f32,
+		/// In dp.
+		origin_x: f32,
+		/// In dp.
+		origin_y: f32,
 	}
 }
 
@@ -209,11 +211,21 @@ wire_struct! {
 }
 
 /// What an outline is painted with.
+///
+/// A gradient goes through at least two stops, in the order they are along it: a point has the
+/// color of where it is between the stops around it, mixed in sRGB, and the color of the nearer
+/// end stop past either end. A stop before the one before it is where that one is.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Paint {
+pub enum Paint<'list> {
 	Solid(Rgba),
-	LinearGradient(LinearGradient),
-	RadialGradient(RadialGradient),
+	LinearGradient {
+		line: LinearGradient,
+		stops: ColorStops<'list>,
+	},
+	RadialGradient {
+		circle: RadialGradient,
+		stops: ColorStops<'list>,
+	},
 }
 
 /// A part of an outline, from the point the part before it ends at. Points are in dp.
@@ -254,7 +266,7 @@ pub enum Command<'list> {
 	/// Fills the outline.
 	Fill {
 		rule: FillRule,
-		paint: Paint,
+		paint: Paint<'list>,
 		segments: Segments<'list>,
 	},
 	/// Strokes the outline, solid or in dashes: lengths in dp that are drawn and left out in
@@ -263,7 +275,7 @@ pub enum Command<'list> {
 	Stroke {
 		stroke: Stroke,
 		dashes: Floats<'list>,
-		paint: Paint,
+		paint: Paint<'list>,
 		segments: Segments<'list>,
 	},
 	/// Clips what is drawn up to the matching [`End`](Self::End) to the rectangle, in the
@@ -271,7 +283,21 @@ pub enum Command<'list> {
 	Clip(ClipRect),
 	/// Draws what is up to the matching [`End`](Self::End) in other coordinates.
 	Transform(Transform),
-	/// Ends the innermost clip or transform.
+	/// Clips what is drawn up to the matching [`End`](Self::End) to the inside of the outline, by
+	/// the rule, in the coordinates it is in.
+	ClipPath {
+		rule: FillRule,
+		segments: Segments<'list>,
+	},
+	/// Draws what is up to the matching [`End`](Self::End) on a layer of its own, which is then
+	/// drawn at `opacity`, held from 0 to 1, with each of its colors multiplied by
+	/// `color_matrix`: either none, or 20 numbers that are a 4 by 5 matrix row by row, as
+	/// Android's `ColorMatrix` has them, with its offsets from 0 to 255.
+	Layer {
+		opacity: f32,
+		color_matrix: Floats<'list>,
+	},
+	/// Ends the innermost clip, transform or layer.
 	End,
 	/// Draws the quad.
 	Quad(Quad),
@@ -291,8 +317,9 @@ pub enum Command<'list> {
 /// canvas out at another size scales the list to it.
 ///
 /// Two lists match when their commands are of the same variants, with the same rules, caps,
-/// joins, fits, flags, kinds of paint, numbers of dashes, variants of segments and strings: each
-/// number and each color of one is then where a number or a color of the other is.
+/// joins, fits, flags, kinds of paint, numbers of dashes, stops and numbers of a color matrix,
+/// variants of segments and strings: each number and each color of one is then where a number or
+/// a color of the other is.
 #[derive(Clone, Copy, PartialEq)]
 pub struct DisplayList<'list> {
 	width: f32,
@@ -364,12 +391,6 @@ impl<'list> Value<'list> for DisplayList<'list> {
 		let len = reader.u32()?;
 		let start = reader.position();
 		let encoded = reader.take_items(len, 1)?;
-		let malformed = |offset| DecodeError {
-			offset,
-			kind: DecodeErrorKind::Malformed {
-				type_name: "DisplayList",
-			},
-		};
 		let mut commands = Reader::new(encoded);
 		let mut open = 0_u32;
 		for _ in 0..count {
@@ -379,8 +400,15 @@ impl<'list> Value<'list> for DisplayList<'list> {
 				..error
 			})?;
 			match command {
-				Command::Clip(_) | Command::Transform(_) => open += 1,
-				Command::End => open = open.checked_sub(1).ok_or(malformed(offset))?,
+				Command::Clip(_)
+				| Command::Transform(_)
+				| Command::ClipPath { .. }
+				| Command::Layer { .. } => open += 1,
+				Command::End => {
+					open = open
+						.checked_sub(1)
+						.ok_or(malformed(offset, "DisplayList"))?;
+				}
 				Command::Fill { .. }
 				| Command::Stroke { .. }
 				| Command::Quad(_)
@@ -389,7 +417,7 @@ impl<'list> Value<'list> for DisplayList<'list> {
 			}
 		}
 		if open != 0 || !commands.is_at_end() {
-			return Err(malformed(start));
+			return Err(malformed(start, "DisplayList"));
 		}
 		Ok(Self {
 			width,
@@ -413,7 +441,7 @@ pub struct DisplayListBuf {
 	height: f32,
 	count: u32,
 	encoded: Vec<u8>,
-	/// How many clips and transforms are not ended yet.
+	/// How many clips, transforms and layers are not ended yet.
 	open: u32,
 }
 
@@ -429,7 +457,7 @@ impl DisplayListBuf {
 	}
 
 	/// Adds a command that fills the outline `segments`.
-	pub fn fill(&mut self, rule: FillRule, paint: Paint, segments: &[Segment]) {
+	pub fn fill(&mut self, rule: FillRule, paint: Paint<'_>, segments: &[Segment]) {
 		CommandTag::Fill.write(&mut self.encoded);
 		rule.write(&mut self.encoded);
 		paint.write(&mut self.encoded);
@@ -439,7 +467,9 @@ impl DisplayListBuf {
 
 	/// Adds a command that strokes the outline `segments`, with `dashes` as
 	/// [`Command::Stroke`] has them.
-	pub fn stroke(&mut self, stroke: &Stroke, dashes: &[f32], paint: Paint, segments: &[Segment]) {
+	pub fn stroke(
+		&mut self, stroke: &Stroke, dashes: &[f32], paint: Paint<'_>, segments: &[Segment],
+	) {
 		CommandTag::Stroke.write(&mut self.encoded);
 		stroke.write(&mut self.encoded);
 		count(dashes).write(&mut self.encoded);
@@ -491,16 +521,40 @@ impl DisplayListBuf {
 		self.open += 1;
 	}
 
-	/// Adds the command that ends the innermost clip or transform.
+	/// Adds a command that clips what is drawn to the inside of the outline `segments` until
+	/// [`end`](Self::end).
+	pub fn clip_path(&mut self, rule: FillRule, segments: &[Segment]) {
+		CommandTag::ClipPath.write(&mut self.encoded);
+		rule.write(&mut self.encoded);
+		write_segments(segments, &mut self.encoded);
+		self.count += 1;
+		self.open += 1;
+	}
+
+	/// Adds a command that draws what is added until [`end`](Self::end) on a layer, as
+	/// [`Command::Layer`] has it.
+	pub fn layer(&mut self, opacity: f32, color_matrix: Option<&[f32; 20]>) {
+		CommandTag::Layer.write(&mut self.encoded);
+		opacity.write(&mut self.encoded);
+		let numbers = color_matrix.map_or(&[][..], |matrix| matrix);
+		count(numbers).write(&mut self.encoded);
+		for number in numbers {
+			number.write(&mut self.encoded);
+		}
+		self.count += 1;
+		self.open += 1;
+	}
+
+	/// Adds the command that ends the innermost clip, transform or layer.
 	///
 	/// # Panics
 	///
-	/// Panics if every clip and transform is ended.
+	/// Panics if every clip, transform and layer is ended.
 	pub fn end(&mut self) {
 		self.open = self
 			.open
 			.checked_sub(1)
-			.expect("a list ends only a clip or a transform that it has");
+			.expect("a list ends only a clip, a transform or a layer that it has");
 		CommandTag::End.write(&mut self.encoded);
 		self.count += 1;
 	}
@@ -509,12 +563,12 @@ impl DisplayListBuf {
 	///
 	/// # Panics
 	///
-	/// Panics if a clip or a transform is not ended.
+	/// Panics if a clip, a transform or a layer is not ended.
 	#[must_use]
 	pub fn as_list(&self) -> DisplayList<'_> {
 		assert_eq!(
 			self.open, 0,
-			"a list is sent with each clip and transform ended"
+			"a list is sent with each clip, transform and layer ended"
 		);
 		self.list()
 	}
@@ -673,6 +727,19 @@ impl<'list> Value<'list> for Command<'list> {
 				CommandTag::Transform.write(out);
 				transform.write(out);
 			}
+			Self::ClipPath { rule, segments } => {
+				CommandTag::ClipPath.write(out);
+				rule.write(out);
+				segments.write(out);
+			}
+			Self::Layer {
+				opacity,
+				color_matrix,
+			} => {
+				CommandTag::Layer.write(out);
+				opacity.write(out);
+				color_matrix.write(out);
+			}
 			Self::End => CommandTag::End.write(out),
 			Self::Quad(quad) => {
 				CommandTag::Quad.write(out);
@@ -707,6 +774,22 @@ impl<'list> Value<'list> for Command<'list> {
 			},
 			CommandTag::Clip => Self::Clip(Value::read(reader)?),
 			CommandTag::Transform => Self::Transform(Value::read(reader)?),
+			CommandTag::ClipPath => Self::ClipPath {
+				rule: Value::read(reader)?,
+				segments: Value::read(reader)?,
+			},
+			CommandTag::Layer => {
+				let opacity = Value::read(reader)?;
+				let offset = reader.position();
+				let color_matrix: Floats<'list> = Value::read(reader)?;
+				if !matches!(color_matrix.count, 0 | 20) {
+					return Err(malformed(offset, "Layer"));
+				}
+				Self::Layer {
+					opacity,
+					color_matrix,
+				}
+			}
 			CommandTag::End => Self::End,
 			CommandTag::Quad => Self::Quad(Value::read(reader)?),
 			CommandTag::Text => Self::Text {
@@ -736,6 +819,14 @@ impl<'list> Value<'list> for Command<'list> {
 			}
 			CommandTag::Clip => ClipRect::skip(reader),
 			CommandTag::Transform => Transform::skip(reader),
+			CommandTag::ClipPath => {
+				FillRule::skip(reader)?;
+				Segments::skip(reader)
+			}
+			CommandTag::Layer => {
+				f32::skip(reader)?;
+				Floats::skip(reader)
+			}
 			CommandTag::End => Ok(()),
 			CommandTag::Quad => Quad::skip(reader),
 			CommandTag::Text => {
@@ -751,38 +842,67 @@ impl<'list> Value<'list> for Command<'list> {
 	}
 }
 
-impl Value<'_> for Paint {
+impl<'list> Value<'list> for Paint<'list> {
 	fn write(&self, out: &mut Vec<u8>) {
 		match self {
 			Self::Solid(color) => {
 				PaintTag::Solid.write(out);
 				color.write(out);
 			}
-			Self::LinearGradient(gradient) => {
+			Self::LinearGradient { line, stops } => {
 				PaintTag::LinearGradient.write(out);
-				gradient.write(out);
+				line.write(out);
+				stops.write(out);
 			}
-			Self::RadialGradient(gradient) => {
+			Self::RadialGradient { circle, stops } => {
 				PaintTag::RadialGradient.write(out);
-				gradient.write(out);
+				circle.write(out);
+				stops.write(out);
 			}
 		}
 	}
 
-	fn read(reader: &mut Reader<'_>) -> Result<Self, DecodeError> {
+	fn read(reader: &mut Reader<'list>) -> Result<Self, DecodeError> {
+		let stops = |reader: &mut Reader<'list>| {
+			let offset = reader.position();
+			let stops: ColorStops<'list> = Value::read(reader)?;
+			if stops.count < 2 {
+				return Err(malformed(offset, "Paint"));
+			}
+			Ok(stops)
+		};
 		Ok(match PaintTag::read(reader)? {
 			PaintTag::Solid => Self::Solid(Value::read(reader)?),
-			PaintTag::LinearGradient => Self::LinearGradient(Value::read(reader)?),
-			PaintTag::RadialGradient => Self::RadialGradient(Value::read(reader)?),
+			PaintTag::LinearGradient => Self::LinearGradient {
+				line: Value::read(reader)?,
+				stops: stops(reader)?,
+			},
+			PaintTag::RadialGradient => Self::RadialGradient {
+				circle: Value::read(reader)?,
+				stops: stops(reader)?,
+			},
 		})
 	}
 
 	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
 		match PaintTag::read(reader)? {
 			PaintTag::Solid => Rgba::skip(reader),
-			PaintTag::LinearGradient => LinearGradient::skip(reader),
-			PaintTag::RadialGradient => RadialGradient::skip(reader),
+			PaintTag::LinearGradient => {
+				LinearGradient::skip(reader)?;
+				ColorStops::skip(reader)
+			}
+			PaintTag::RadialGradient => {
+				RadialGradient::skip(reader)?;
+				ColorStops::skip(reader)
+			}
 		}
+	}
+}
+
+fn malformed(offset: usize, type_name: &'static str) -> DecodeError {
+	DecodeError {
+		offset,
+		kind: DecodeErrorKind::Malformed { type_name },
 	}
 }
 

@@ -746,6 +746,7 @@ impl TransformedDrawing for Window {
 			translation,
 			rotation,
 			scale,
+			origin,
 		} = transform;
 		self.drawing().transform(&wire::Transform {
 			translate_x: translation.x.into(),
@@ -753,6 +754,8 @@ impl TransformedDrawing for Window {
 			rotation,
 			scale_x: scale.width,
 			scale_y: scale.height,
+			origin_x: origin.x.into(),
+			origin_y: origin.y.into(),
 		});
 		let result = f(self);
 		self.drawing().end();

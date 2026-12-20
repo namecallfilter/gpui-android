@@ -124,7 +124,8 @@ pub(crate) use drag::NodeDrag;
 pub use drag::{Drag, DragBound, DragEnded, DragStarted};
 pub use drag_handle::DragHandleElement;
 pub use drawing::{
-	ImageDrawing, StrokeTrim, TextDrawing, Transform, TransformedDrawing, radial_gradient,
+	ClippedDrawing, ColorFilter, DashPhase, Gradient, GradientDrawing, ImageDrawing, Layer,
+	LayeredDrawing, StrokeTrim, TextDrawing, Transform, TransformedDrawing, radial_gradient,
 };
 pub(crate) use driven_canvas::DrivenPaint;
 pub use driven_canvas::{DrawingStops, IntervalEnd, driven_canvas, driven_canvas2};
@@ -244,7 +245,6 @@ pub(crate) use text_paint::wire_shadows;
 pub use text_paint::{RadialShape, RadialSize, TextPaint, TextShadow};
 pub use touch_target::TouchTargetElement;
 pub(crate) use trace_section::TraceSection;
-pub(crate) use transition::seal::Transitioned;
 pub use transition::{Animated, CubicBezier, Timing, TransitionElement};
 #[cfg(target_arch = "wasm32")]
 pub(crate) use wasm::Instant;

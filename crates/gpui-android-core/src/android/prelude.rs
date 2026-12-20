@@ -21,10 +21,11 @@
 //! ```
 
 pub use super::{
-	AccessibleElement as _, AppExt as _, BackHandlingElement as _, ClippedElement as _,
-	ContextExt as _, DragHandleElement as _, DrivenElement as _, FocusWithinElement as _,
-	FrameElement as _, GestureElement as _, GroupFocusElement as _, ImageDrawing as _,
-	ImageElement as _, InteractiveTextExt as _, KeyboardAvoidingElement as _, ListElement as _,
+	AccessibleElement as _, AppExt as _, BackHandlingElement as _, ClippedDrawing as _,
+	ClippedElement as _, ContextExt as _, DashPhase as _, DragHandleElement as _,
+	DrivenElement as _, FocusWithinElement as _, FrameElement as _, GestureElement as _,
+	GradientDrawing as _, GroupFocusElement as _, ImageDrawing as _, ImageElement as _,
+	InteractiveTextExt as _, KeyboardAvoidingElement as _, LayeredDrawing as _, ListElement as _,
 	ListStateExt as _, MeasuredElement as _, PointerEventElement as _, RippleElement as _,
 	SafeAreaElement as _, ScrollHandleExt as _, ScrollSnapElement as _, StrokeTrim as _,
 	StyledExt as _, StyledTextExt as _, SvgElement as _, TextDrawing as _, TouchTargetElement as _,
