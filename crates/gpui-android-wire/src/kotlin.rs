@@ -40,8 +40,8 @@ use crate::transition::Transition;
 use crate::value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, Display, Edge, EllipsisPlace, FlexDirection,
 	FlexWrap, GridPlacementTag, ImageCachePolicy, ImeAction, InlineAlignment, InputType,
-	KeyboardFlag, LengthTag, ListAlignment, ObjectFit, Overflow, PointerEvents, Position, RevealAt,
-	TextAlign, TileMode,
+	KeyboardFlag, LengthTag, ListAlignment, ListSnap, ObjectFit, Overflow, PointerEvents, Position,
+	RevealAt, TextAlign, TileMode,
 };
 use crate::value_source::{Axis, Repeat, ValueSourceKind};
 
@@ -72,6 +72,7 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("AnchorAlign", AnchorAlign::VARIANTS),
 	("FrameQuantity", FrameQuantity::VARIANTS),
 	("ListAlignment", ListAlignment::VARIANTS),
+	("ListSnap", ListSnap::VARIANTS),
 	("RevealAt", RevealAt::VARIANTS),
 	("TextAlign", TextAlign::VARIANTS),
 	("ObjectFit", ObjectFit::VARIANTS),
@@ -256,7 +257,7 @@ impl One {
 			| "AnchorAlign" | "FrameQuantity" | "Axis" | "TravelUnit" | "DragKind"
 			| "ContentScroll" | "Sides" | "ImageCachePolicy" | "GradientKind" | "FillRule"
 			| "TextPaintKind" | "RadialShape" | "RadialSize" | "RawPointer" | "EllipsisPlace"
-			| "InlineAlignment" | "TileMode" => Kind::Code,
+			| "InlineAlignment" | "TileMode" | "ListSnap" => Kind::Code,
 			"u32" | "i32" | "ValueId" | "FrameId" => Kind::Count,
 			"f32" | "NonNegative" => Kind::Float,
 			"Rgba" => Kind::Rgba,

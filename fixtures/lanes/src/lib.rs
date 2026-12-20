@@ -1,10 +1,11 @@
 //! Multi-lane list fixture exercising a horizontal card strip, a 3-lane variable-height grid, and
 //! a 3-lane staggered grid using `uniform_list`. In each grid, item [`BANNER`] takes a line of the
-//! lanes to itself.
+//! lanes to itself. Its "Spaced" screen shows a grid padded and spaced along it that snaps its lines
+//! to its start.
 
 use std::ops::Range;
 
-use gpui::android::{ListElement, SafeAreaElement};
+use gpui::android::{ListElement, SafeAreaElement, ScrollSnap};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Div, ListAlignment, ListState, Result, Stateful, Window,
@@ -25,6 +26,13 @@ const HEADER_HEIGHT: f32 = 306.;
 const HEADER_TILE_HEIGHT: f32 = 215.;
 const FOOTER_HEIGHT: f32 = 80.;
 const HEADER_GRID_TILES: usize = 18;
+const ALONG_START: f32 = 24.;
+const ALONG_END: f32 = 40.;
+const ITEM_GAP: f32 = 6.;
+const SPACED_TILE: f32 = 60.;
+/// At its end, the spaced grid's line nearest its start is then 20 dp above the start padding, which
+/// a start snap that ignored the end would scroll back to.
+const SPACED_HEIGHT: f32 = 482.;
 
 /// The item of each grid that takes a line of its lanes to itself.
 pub const BANNER: usize = 100;
@@ -51,12 +59,16 @@ struct HeaderGrid {
 #[derive(Debug)]
 pub struct Lanes {
 	header_grid: Option<HeaderGrid>,
+	spaced: bool,
 }
 
 impl Render for Lanes {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		if let Some(header_grid) = &self.header_grid {
 			return Self::render_header_grid(header_grid, cx);
+		}
+		if self.spaced {
+			return Self::render_spaced(cx);
 		}
 		let cards = |items: Range<usize>, _: &mut Window, _: &mut App| items.map(card).collect();
 		let tiles = |items: Range<usize>, _: &mut Window, _: &mut App| {
@@ -72,6 +84,10 @@ impl Render for Lanes {
 			});
 			cx.notify();
 		});
+		let open_spaced = cx.listener(|lanes: &mut Self, _, _, cx| {
+			lanes.spaced = true;
+			cx.notify();
+		});
 		div()
 			.flex()
 			.flex_col()
@@ -80,6 +96,7 @@ impl Render for Lanes {
 			.bg(rgb(0x1e_1f22))
 			.text_color(white())
 			.child(button("header-grid", "Header grid", open_header_grid))
+			.child(button("spaced", "Spaced", open_spaced))
 			.child(
 				uniform_list("cards", CARDS, cards)
 					.horizontal()
@@ -107,6 +124,43 @@ impl Render for Lanes {
 }
 
 impl Lanes {
+	fn render_spaced(cx: &mut Context<Self>) -> Div {
+		let back = cx.listener(|lanes: &mut Self, _, _, cx| {
+			lanes.spaced = false;
+			cx.notify();
+		});
+		let tiles = |items: Range<usize>, _: &mut Window, _: &mut App| {
+			items
+				.map(|index| {
+					div()
+						.h(px(SPACED_TILE))
+						.my(px(TILE_MARGIN))
+						.p(px(8.))
+						.bg(rgb(0x3b_3d44))
+						.child(format!("Tile {index}"))
+				})
+				.collect()
+		};
+		div()
+			.flex()
+			.flex_col()
+			.size_full()
+			.safe_area_padding()
+			.bg(rgb(0x1e_1f22))
+			.text_color(white())
+			.child(button("back", "Back", back))
+			.child(
+				uniform_list("spaced", TILES, tiles)
+					.lanes(LANES)
+					.content_padding_along(px(ALONG_START), px(ALONG_END))
+					.item_gap(px(ITEM_GAP))
+					.full_span_items([BANNER])
+					.scroll_snap(ScrollSnap::Start)
+					.flex_none()
+					.h(px(SPACED_HEIGHT)),
+			)
+	}
+
 	fn render_header_grid(grid: &HeaderGrid, cx: &mut Context<Self>) -> Div {
 		let count = grid.state.item_count();
 		let tall_tile = grid.tall_tile;
@@ -218,6 +272,9 @@ fn tile(name: &str, index: usize) -> Div {
 /// Returns an error if the app already has a window.
 pub fn open(cx: &mut App) -> Result<WindowHandle<Lanes>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
-		cx.new(|_| Lanes { header_grid: None })
+		cx.new(|_| Lanes {
+			header_grid: None,
+			spaced: false,
+		})
 	})
 }

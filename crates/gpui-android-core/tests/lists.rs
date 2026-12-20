@@ -11,13 +11,14 @@ use std::{mem, thread};
 use batches::batches;
 use gpui::android::{
 	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, ListElement, NodeId, PointerPhase,
-	TestApp, UniformListScrollHandleExt,
+	ScrollConfig, ScrollSnap, TestApp, UniformListScrollHandleExt,
 };
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, Application, Entity, MouseButton, Pixels, ScrollStrategy, UniformListScrollHandle,
 	Window, WindowOptions, div, px, size, uniform_list,
 };
+use serde_json::json;
 
 /// The list of every [`Feed`].
 const LIST: NodeId = NodeId(1);
@@ -41,6 +42,11 @@ struct Feed {
 	lanes: u16,
 	lane_gap: Pixels,
 	content_padding: (Pixels, Pixels),
+	content_padding_along: (Pixels, Pixels),
+	item_gap: Pixels,
+	scroll_config: ScrollConfig,
+	snap: ScrollSnap,
+	customized: bool,
 	staggered: bool,
 	paged: bool,
 	sticky: Vec<usize>,
@@ -65,6 +71,13 @@ impl Render for Feed {
 			.lanes(self.lanes)
 			.lane_gap(self.lane_gap)
 			.content_padding_across(self.content_padding.0, self.content_padding.1)
+			.content_padding_along(self.content_padding_along.0, self.content_padding_along.1)
+			.item_gap(self.item_gap)
+			.scroll_config(self.scroll_config)
+			.scroll_snap(self.snap)
+			.when(self.customized, |list| {
+				list.customize("fling", &json!({ "scale": 2 }))
+			})
 			.when(self.staggered, ListElement::staggered)
 			.when(self.paged, ListElement::paged)
 			.sticky_headers(self.sticky.iter().copied())
@@ -110,6 +123,11 @@ fn open(
 			lanes: 1,
 			lane_gap: Pixels::ZERO,
 			content_padding: (Pixels::ZERO, Pixels::ZERO),
+			content_padding_along: (Pixels::ZERO, Pixels::ZERO),
+			item_gap: Pixels::ZERO,
+			scroll_config: ScrollConfig::default(),
+			snap: ScrollSnap::None,
+			customized: false,
 			staggered: false,
 			paged: false,
 			sticky: Vec::new(),
@@ -277,6 +295,73 @@ fn a_non_finite_lane_gap_panics() {
 }
 
 #[test]
+fn padding_along_an_item_gap_a_scroll_config_and_a_snap_are_sent_and_reset_when_cleared() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 0, texts);
+	app.take_batches();
+
+	change(&mut app, &feed, |feed| {
+		feed.content_padding_along = (px(8.), px(24.));
+		feed.item_gap = px(6.);
+		feed.scroll_config = ScrollConfig::default()
+			.overscroll(false)
+			.nested_scrolling(false);
+		feed.snap = ScrollSnap::Center;
+	});
+
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(ListContentPaddingAlongStart(8.0)), \
+		 Set(ListContentPaddingAlongEnd(24.0)), Set(ListItemGap(6.0)), Set(ListOverscroll(false)), \
+		 Set(ListNestedScrolling(false)), Set(ListSnap(Center))] }",
+	]]);
+
+	change(&mut app, &feed, |feed| {
+		feed.content_padding_along = (Pixels::ZERO, Pixels::ZERO);
+		feed.item_gap = Pixels::ZERO;
+		feed.scroll_config = ScrollConfig::default();
+		feed.snap = ScrollSnap::None;
+	});
+
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Reset(ListContentPaddingAlongStart), \
+		 Reset(ListContentPaddingAlongEnd), Reset(ListItemGap), Reset(ListOverscroll), \
+		 Reset(ListNestedScrolling), Reset(ListSnap)] }",
+	]]);
+}
+
+#[test]
+#[should_panic = "main-axis content padding is finite and not negative"]
+fn a_negative_content_padding_along_panics() {
+	let _ = uniform_list("feed", 0, |_, _, _| Vec::<AnyElement>::new())
+		.content_padding_along(px(-4.), px(16.));
+}
+
+#[test]
+#[should_panic = "an item gap is finite and not negative"]
+fn a_non_finite_item_gap_panics() {
+	let _ = uniform_list("feed", 0, |_, _, _| Vec::<AnyElement>::new()).item_gap(px(f32::INFINITY));
+}
+
+#[test]
+fn a_list_gives_its_view_to_the_customizers_it_names() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 0, texts);
+	app.take_batches();
+
+	change(&mut app, &feed, |feed| feed.customized = true);
+
+	assert_eq!(batches(&mut app), [[
+		r#"SetProps { node: NodeId(1), props: [Set(ViewDecorators("{\"fling\":{\"scale\":2}}"))] }"#,
+	]]);
+}
+
+#[test]
+#[should_panic = "the arguments of a list customizer are a JSON object"]
+fn a_list_customizer_with_arguments_that_are_not_an_object_panics() {
+	let _ = uniform_list("feed", 0, |_, _, _| Vec::<AnyElement>::new()).customize("fling", &2);
+}
+
+#[test]
 fn a_pager_tells_the_host_to_lay_each_row_out_at_the_size_of_the_list() {
 	let mut app = TestApp::new();
 	let feed = open(&mut app, 0, texts);
@@ -309,6 +394,39 @@ fn a_pager_in_lanes_panics() {
 	change(&mut app, &feed, |feed| {
 		feed.paged = true;
 		feed.lanes = 2;
+	});
+}
+
+#[test]
+#[should_panic = "a pager settles on its pages and not as a scroll snap says"]
+fn a_pager_that_snaps_panics() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, texts);
+	change(&mut app, &feed, |feed| {
+		feed.paged = true;
+		feed.snap = ScrollSnap::Start;
+	});
+}
+
+#[test]
+#[should_panic = "a pager has no gap between its items"]
+fn a_pager_with_an_item_gap_panics() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, texts);
+	change(&mut app, &feed, |feed| {
+		feed.paged = true;
+		feed.item_gap = px(8.);
+	});
+}
+
+#[test]
+#[should_panic = "a pager has no padding along it"]
+fn a_pager_with_padding_along_it_panics() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, texts);
+	change(&mut app, &feed, |feed| {
+		feed.paged = true;
+		feed.content_padding_along = (Pixels::ZERO, px(16.));
 	});
 }
 

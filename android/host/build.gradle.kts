@@ -36,7 +36,8 @@ dependencies {
 	implementation("androidx.core:core:1.16.0")
 	// Passkeys. Before Android 14 it needs `credentials-play-services-auth`, which an app that wants passkeys there adds.
 	implementation("androidx.credentials:credentials:1.6.0")
-	implementation("androidx.recyclerview:recyclerview:1.4.0")
+	// The class of a list that an app's list customizer is given.
+	api("androidx.recyclerview:recyclerview:1.4.0")
 	// The shapes that Material's loading indicator morphs through as a list is pulled to refresh and while it refreshes.
 	implementation("androidx.graphics:graphics-shapes:1.0.1")
 	// An app sets up the image loader that the host uses through Coil's own API.
