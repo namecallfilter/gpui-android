@@ -22,8 +22,9 @@
 //!   through [`ParentElement`](gpui::ParentElement), as a div does. A navigation drawer takes the
 //!   rest of the UI as its children, and the content of its sheet in a [`DrawerSheet`], which takes
 //!   it as its own children. A swipe-to-dismiss box takes the content that a swipe moves as its
-//!   children, and what is behind it in [`SwipeToDismissBox::background_content`]. A tab pager
-//!   takes its pages as its children, and its tabs with [`TabPager::tab`] and [`TabPager::tabs`].
+//!   children, and what is behind it in [`SwipeToDismissBox::background_content`]. A
+//!   [`HorizontalPager`] or a tab pager takes its pages as its children, and a tab pager its tabs
+//!   with [`TabPager::tab`] and [`TabPager::tabs`].
 //!   A scaffold takes a screen's content as its children, and its bars, its floating action button
 //!   and its snackbar host with builder methods. A list-detail pane scaffold takes its list in
 //!   [`ListDetailPaneScaffold::new`] and the detail in [`ListDetailPaneScaffold::detail`].
@@ -174,6 +175,7 @@ mod divider;
 mod expansion;
 mod floating_action_button;
 mod floating_action_button_menu;
+mod horizontal_pager;
 mod icon_button;
 mod icon_slot;
 mod interactive;
@@ -246,6 +248,7 @@ pub use floating_action_button_menu::{
 };
 #[cfg(feature = "material-symbols")]
 pub use gpui_android_material_symbols as material_symbols;
+pub use horizontal_pager::{HorizontalPager, PagerState};
 pub use icon_button::{IconButton, IconButtonColors, IconButtonWidthOption};
 pub use icon_slot::IconSlot;
 pub use linear_progress_indicator::LinearProgressIndicator;
@@ -260,7 +263,7 @@ pub use navigation_drawer::{
 	NavigationDrawerItem, PermanentNavigationDrawer,
 };
 pub use navigation_suite::{NavigationSuite, NavigationSuiteItem, NavigationSuiteType};
-pub use navigator::Navigator;
+pub use navigator::{Navigator, RouteTransition};
 pub use polygon::{CornerRounding, MaterialShape, Morph, RoundedPolygon, Rounding};
 pub use radio_button::RadioButton;
 pub use route::{LinkParams, Links, Route};
@@ -279,7 +282,7 @@ pub use swipe_to_dismiss_box::{SwipeToDismissBox, SwipeToDismissBoxState, SwipeT
 pub use switch::Switch;
 pub use tab::Tab;
 pub use tab_navigator::TabNavigator;
-pub use tab_pager::{PagerState, TabPager};
+pub use tab_pager::TabPager;
 pub use tab_row::TabRow;
 pub use text_field::TextField;
 pub use theme::{ColorMode, Colors, Theme};

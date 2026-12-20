@@ -18,7 +18,9 @@
 
 use std::fmt;
 
-use gpui::android::{Accessibility, AccessibleElement, SafeAreaElement, Sides, Timing};
+use gpui::android::{
+	Accessibility, AccessibleElement, KeyboardAvoidingElement, SafeAreaElement, Sides, Timing,
+};
 use gpui::prelude::*;
 use gpui::{
 	App, ClickEvent, Div, ElementId, Hsla, Interactivity, ReadGlobal, SharedString, Stateful,
@@ -64,6 +66,7 @@ pub struct ShortNavigationBar {
 	items: Vec<ShortNavigationBarItem>,
 	snackbar_host: Option<SnackbarHost>,
 	safe_area: Option<Sides>,
+	avoids_keyboard: bool,
 	style: StyleRefinement,
 	interactivity: Interactivity,
 }
@@ -111,6 +114,11 @@ impl ShortNavigationBar {
 		self.safe_area = Some(sides);
 		self
 	}
+
+	pub(crate) fn avoiding_keyboard(mut self, avoids: bool) -> Self {
+		self.avoids_keyboard = avoids;
+		self
+	}
 }
 
 impl Styled for ShortNavigationBar {
@@ -145,6 +153,10 @@ impl RenderOnce for ShortNavigationBar {
 				.safe_area_padding_at(
 					self.safe_area
 						.unwrap_or(Sides::RIGHT | Sides::BOTTOM | Sides::LEFT),
+				)
+				.when(
+					self.avoids_keyboard,
+					KeyboardAvoidingElement::avoid_keyboard,
 				)
 				.child(
 					div()
