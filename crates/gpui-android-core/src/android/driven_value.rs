@@ -275,6 +275,16 @@ impl DrivenValue {
 		Self::new(cx.value_ids.next(), source, 0.)
 	}
 
+	/// A value that the host has at how far a list that it is the
+	/// [refresh pull](super::ListElement::refresh_pull) of is pulled to refresh, whether or not the
+	/// app thread is free: 0 at rest, 1 at the pull that refreshes the list once it is let go, and
+	/// up to 1.5 past it. It moves to 1 while the list shows that it refreshes, and back to 0 as the
+	/// list stops showing it, as the list's own indicator does. It starts at 0, and again at 0 each
+	/// time the app attaches a host.
+	pub fn refresh_pull(cx: &mut Context<Self>) -> Self {
+		Self::new(cx.value_ids.next(), ValueSource::RefreshPull, 0.)
+	}
+
 	/// A value at 0 that the system's predictive back gesture moves, from Android 14 on, while back
 	/// goes to an element that [names it](super::BackHandlingElement::back_value), whether or not
 	/// the app thread is free. A gesture moves it only if it starts with the value at 0: toward 1
@@ -542,7 +552,8 @@ pub(super) fn wire_axis(axis: Axis) -> wire::Axis {
 }
 
 /// Driven values that a node names in a prop: those that the scrolls of an element move, as its
-/// scroll handle or list state holds them, or those that the element presses.
+/// scroll handle or list state holds them, those that the element presses, or those that a list
+/// moves as it is pulled to refresh.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct NamedValues {
 	values: Vec<Entity<DrivenValue>>,
@@ -564,6 +575,26 @@ impl NamedValues {
 				"an element or a drag presses only a value that `DrivenValue::pressed` made"
 			);
 			let id = pressed.id;
+			named.push(value, id);
+		}
+		named
+	}
+
+	/// The values that a list moves as it is pulled to refresh.
+	///
+	/// # Panics
+	///
+	/// Panics if one of them is not one that [`DrivenValue::refresh_pull`] made.
+	pub(crate) fn refresh_pulled(values: Vec<Entity<DrivenValue>>, cx: &App) -> Self {
+		let mut named = Self::default();
+		for value in values {
+			let pulled = cx.read_untracked(&value);
+			assert!(
+				matches!(pulled.source, ValueSource::RefreshPull),
+				"a list moves as it is pulled to refresh only a value that \
+				 `DrivenValue::refresh_pull` made"
+			);
+			let id = pulled.id;
 			named.push(value, id);
 		}
 		named

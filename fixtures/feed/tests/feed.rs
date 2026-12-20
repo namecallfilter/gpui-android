@@ -1,13 +1,13 @@
 use fixture_feed::{REVEALED, START};
-use gpui::android::{NodeId, TestApp};
+use gpui::android::{ListScrollState, NodeId, TestApp};
 use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
-// The root is node 0. Before the list come a text in an element, and three buttons with a text
-// each in an element.
+// The root is node 0. Before the list come a text in an element, four buttons with a text each in
+// an element, and an element of a text and the pull mark, a text in an element.
 const NEW_BUTTON: NodeId = NodeId(4);
 const HIDE_BUTTON: NodeId = NodeId(6);
 const REVEAL_BUTTON: NodeId = NodeId(8);
-const LIST: NodeId = NodeId(10);
+const LIST: NodeId = NodeId(16);
 
 fn changes(app: &mut TestApp) -> Vec<String> {
 	let mut changes = Vec::new();
@@ -52,6 +52,9 @@ fn a_new_post_comes_before_the_ones_the_feed_has() {
 		"New".to_owned(),
 		"Hide".to_owned(),
 		"Reveal".to_owned(),
+		"Material".to_owned(),
+		"Scroll states: 0, the last []".to_owned(),
+		"Pull mark".to_owned(),
 		format!("0 rows out and {START} in at 0"),
 	]);
 	app.list_range(LIST, 1, 0..2);
@@ -144,5 +147,28 @@ fn a_pull_of_the_feed_brings_a_new_post_and_is_answered() {
 		format!("Post {START}"),
 		"1 rows from 0".to_owned(),
 		"pull answered".to_owned(),
+	]);
+}
+
+#[test]
+fn the_scroll_states_of_the_feed_are_shown_above_it() {
+	let mut app = TestApp::new();
+	app.update(fixture_feed::open)
+		.expect("the app has no window yet");
+	app.take_batches();
+
+	for state in [
+		ListScrollState::Dragging,
+		ListScrollState::Settling,
+		ListScrollState::Idle,
+		ListScrollState::Dragging,
+	] {
+		app.change_list_scroll_state(LIST, state);
+	}
+	assert_eq!(changes(&mut app), [
+		"Scroll states: 1, the last [Dragging]".to_owned(),
+		"Scroll states: 2, the last [Dragging, Settling]".to_owned(),
+		"Scroll states: 3, the last [Dragging, Settling, Idle]".to_owned(),
+		"Scroll states: 4, the last [Settling, Idle, Dragging]".to_owned(),
 	]);
 }

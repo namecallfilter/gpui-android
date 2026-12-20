@@ -6,8 +6,8 @@ use gpui_android_wire::{
 };
 
 use crate::android::{
-	AppCallId, CustomAction, DragEnded, Environment, HostError, KeyId, PointerEvent, RangeAction,
-	RequestId, Settled,
+	AppCallId, CustomAction, DragEnded, Environment, HostError, KeyId, ListScrollState,
+	PointerEvent, RangeAction, RequestId, Settled,
 };
 use crate::{KeyDownEvent, KeyUpEvent, SharedString};
 
@@ -127,6 +127,15 @@ pub enum HostEvent {
 		attachment: AttachmentId,
 		seq: BatchSeq,
 		node: NodeId,
+	},
+	/// The list `node` started to scroll as `state` says, or stopped, when `seq` was the last batch
+	/// the host had applied, or 0 if it had applied none. Only a list whose
+	/// `ListScrollStateReported` prop is set reports it.
+	ListScrollState {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		node: NodeId,
+		state: ListScrollState,
 	},
 	/// The user let go of the row `from` of the list `node` at `to`, having dragged it there, when
 	/// `seq` was the last batch the host had applied, or 0 if it had applied none, and the list

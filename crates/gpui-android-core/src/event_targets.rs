@@ -6,7 +6,9 @@ use gpui_util::collections::{FxBuildHasher, FxHashMap, FxHashSet};
 use indexmap::IndexMap;
 use smallvec::SmallVec;
 
-use crate::android::{ChosenAction, ImageLoadEvent, ReceivedContent, RefreshEvent, ReorderEvent};
+use crate::android::{
+	ChosenAction, ImageLoadEvent, ListScrollState, ReceivedContent, RefreshEvent, ReorderEvent,
+};
 use crate::focus::Focusable;
 use crate::listeners::{ElementListener, KeyListeners, LayoutSpace, Listeners};
 use crate::{KeyContext, WeakFocusHandle};
@@ -427,6 +429,28 @@ impl EventTargets {
 			.get(&node)
 			.and_then(|entry| entry.target.listeners.list.as_deref()?.refresh.as_ref())
 			.expect("the host reported a pull of a list that had no refresh listener then")
+	}
+
+	/// The scroll state listener of the list `node`, which the host reported started or stopped
+	/// scrolling.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has none. A host reports the scroll states only of the lists it was told
+	/// to, so that is a bug in the host.
+	pub(crate) fn scroll_state_changed(&self, node: NodeId) -> &ElementListener<ListScrollState> {
+		self.entries
+			.get(&node)
+			.and_then(|entry| {
+				entry
+					.target
+					.listeners
+					.list
+					.as_deref()?
+					.scroll_state
+					.as_ref()
+			})
+			.expect("the host reported a scroll state of a list that had no listener for it then")
 	}
 
 	/// The reorder listener of the list `node`, which the host reported a drag of an item of.

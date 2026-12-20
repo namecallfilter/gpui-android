@@ -5,8 +5,8 @@ use gpui_android_wire::{PointerEvents, RawPointer};
 
 use crate::android::{
 	BackEvent, ChosenAction, CustomAction, DismissAction, DoubleTapEvent, ImageLoadEvent,
-	LongPressEvent, PointerEvent, PointerOptions, RangeAction, ReceivedContent, RefreshEvent,
-	ReorderEvent,
+	ListScrollState, LongPressEvent, PointerEvent, PointerOptions, RangeAction, ReceivedContent,
+	RefreshEvent, ReorderEvent,
 };
 use crate::{
 	Action, App, Bounds, ClickEvent, KeyDownEvent, KeyUpEvent, MouseDownEvent, MouseMoveEvent,
@@ -96,6 +96,8 @@ pub(crate) struct ListListeners {
 	pub(crate) refresh: Option<ElementListener<RefreshEvent>>,
 	/// The one for an item that the user dragged to reorder the list.
 	pub(crate) reorder: Option<ElementListener<ReorderEvent>>,
+	/// The one for each time the list starts or stops scrolling.
+	pub(crate) scroll_state: Option<ElementListener<ListScrollState>>,
 }
 
 /// What a frame that the host reports of a node is measured from.
@@ -243,10 +245,15 @@ impl Listeners {
 		self.image_load = image_load.or(self.image_load.take());
 		self.receive_content = receive_content.or(self.receive_content.take());
 		if let Some(list) = list {
-			let ListListeners { refresh, reorder } = *list;
+			let ListListeners {
+				refresh,
+				reorder,
+				scroll_state,
+			} = *list;
 			let own = self.list_mut();
 			own.refresh = refresh.or(own.refresh.take());
 			own.reorder = reorder.or(own.reorder.take());
+			own.scroll_state = scroll_state.or(own.scroll_state.take());
 		}
 		self.mouse_down.extend(mouse_down);
 		self.mouse_move.extend(mouse_move);

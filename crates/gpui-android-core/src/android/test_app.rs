@@ -16,8 +16,8 @@ use gpui_android_wire::{
 
 use crate::android::{
 	AppExt as _, BackEvent, CustomAction, DragEnded, Engine, Environment, Host, HostEvent,
-	HostRequest, ImageLoadEvent, KeyClaims, KeyId, Pointer, PointerButtons, PointerEvent,
-	RangeAction, Settled,
+	HostRequest, ImageLoadEvent, KeyClaims, KeyId, ListScrollState, Pointer, PointerButtons,
+	PointerEvent, RangeAction, Settled,
 };
 use crate::executor::send_task;
 use crate::{
@@ -361,6 +361,26 @@ impl TestApp {
 			attachment: attached.id,
 			seq: attached.applied,
 			node,
+		});
+	}
+
+	/// Has the list `node` start to scroll as `state` says, or stop, on a host as the last batch
+	/// reported applied left it.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, or the list has no scroll state listener in the last batch
+	/// reported applied.
+	pub fn change_list_scroll_state(&mut self, node: NodeId, state: ListScrollState) {
+		let attached = self
+			.attached
+			.last()
+			.expect("a list that scrolls is of the host that is attached");
+		self.send(HostEvent::ListScrollState {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+			state,
 		});
 	}
 
@@ -1235,6 +1255,7 @@ impl TestApp {
 			| HostEvent::ReceiveContent { .. }
 			| HostEvent::SelectionAction { .. }
 			| HostEvent::ListRefresh { .. }
+			| HostEvent::ListScrollState { .. }
 			| HostEvent::ListReorder { .. }
 			| HostEvent::OutsideClick { .. }
 			| HostEvent::RangeAction { .. }

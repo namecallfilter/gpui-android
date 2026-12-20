@@ -15,8 +15,8 @@ use gpui_android_wire::{self as wire, ValueId};
 use serde::Serialize;
 
 use crate::android::{
-	DrivenValue, FrameLength, ListElement, ListLayout, ListStateExt, NamedValues, RefreshEvent,
-	ReorderEvent, ScrollConfig, ScrollSnap, follow_in,
+	DrivenValue, FrameLength, ListElement, ListLayout, ListScrollState, ListStateExt, NamedValues,
+	RefreshEvent, RefreshIndicator, ReorderEvent, ScrollConfig, ScrollSnap, follow_in,
 };
 use crate::element::seal::Sealed;
 use crate::element::{
@@ -148,6 +148,24 @@ impl ListElement for List {
 		mut self, listener: impl Fn(&RefreshEvent, &mut Window, &mut App) + 'static,
 	) -> Self {
 		self.interactivity.listeners_mut().list_mut().refresh =
+			Some(ElementListener::new(listener));
+		self
+	}
+
+	fn refresh_indicator(mut self, indicator: RefreshIndicator) -> Self {
+		self.layout.refresh_indicator = indicator;
+		self
+	}
+
+	fn refresh_pull(mut self, value: &Entity<DrivenValue>) -> Self {
+		self.layout.refresh_pulls.push(value.clone());
+		self
+	}
+
+	fn on_scroll_state(
+		mut self, listener: impl Fn(&ListScrollState, &mut Window, &mut App) + 'static,
+	) -> Self {
+		self.interactivity.listeners_mut().list_mut().scroll_state =
 			Some(ElementListener::new(listener));
 		self
 	}

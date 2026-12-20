@@ -200,6 +200,46 @@ class FeedTest {
 		}
 	}
 
+	@Test
+	fun aFeedThatDrawsItsOwnIndicatorDrawsNoneOfTheHostsAndIsToldHowFarItIsPulled() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+			val density = onActivity(scenario) { it.resources.displayMetrics.density }
+			val by = (240 * density).toInt()
+			tap(start[INDICATOR])
+			val own = shown(scenario) { it[INDICATOR].text == "Own" }
+			try {
+				val down = hold(own.rows[0], by)
+				val (drawn, middle, mark) = onActivity(scenario) { activity ->
+					Triple(Drawn(list(activity)), (list(activity).width / density / 2).toInt(), element(activity, PULL_MARK).alpha)
+				}
+				lift(own.rows[0], by, down)
+
+				// Pulled this far, the host's indicator would be at its lowest, its 48 dp circle spanning the 96 dp under the offset.
+				val hosts = (REFRESH_OFFSET..REFRESH_OFFSET + 96).filter { drawn.at(middle, it) in listOf(REFRESH_COLOR, REFRESH_CONTAINER_COLOR) }
+				assertEquals("the host draws no indicator", emptyList<Int>(), hosts)
+				assertEquals("pulled half again as far as letting go refreshes from, the mark is opaque", 1f, mark, 0.01f)
+				shown(scenario) { it.count == own.count + 1 }
+				await("the mark to fade once the pull is answered") { onActivity(scenario) { element(it, PULL_MARK).alpha == 0f } }
+			} finally {
+				tap(texts(scenario) { it.size > INDICATOR }[INDICATOR])
+				texts(scenario) { it[INDICATOR].text == "Material" }
+			}
+		}
+	}
+
+	@Test
+	fun aFlingTellsTheAppThatTheFeedIsDraggedThenSettlesThenStops() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+			val told = start[SCROLL_STATES].text.removePrefix("Scroll states: ").substringBefore(",").toInt()
+
+			fling(start.rows[4], start.rows[0])
+
+			texts(scenario) { it[SCROLL_STATES].text == "Scroll states: ${told + 3}, the last [Dragging, Settling, Idle]" }
+		}
+	}
+
 	@EmulatorOnly(Needs.ACCESSIBILITY_SERVICES)
 	@Test
 	fun servicesAreToldOnceThatTheFeedRefreshesEachTimeItIsPulled() {
@@ -232,20 +272,20 @@ class FeedTest {
 
 	private val List<Text>.count: Int get() = this[0].text.removeSuffix(" posts").toInt()
 
-	private val List<Text>.rows: List<Text> get() = drop(4)
+	private val List<Text>.rows: List<Text> get() = drop(ROWS)
 
 	private val Text.number: Int get() = text.removePrefix("Post ").toInt()
 
 	private fun started(scenario: ActivityScenario<GpuiActivity>): List<Text> {
-		texts(scenario) { it.size >= 4 }
+		texts(scenario) { it.size >= ROWS }
 		scenario.onActivity { list(it).scrollBy(0, -3_000_000) }
 		return texts(scenario, { rowsShown(it) && !list(it).isLayoutRequested && !list(it).canScrollVertically(-1) }) {
-			it.size > 4
+			it.size > ROWS
 		}
 	}
 
 	private fun shown(scenario: ActivityScenario<GpuiActivity>, ready: (List<Text>) -> Boolean): List<Text> =
-		texts(scenario, { rowsShown(it) && atRest(it) }) { it.size > 4 && ready(it) }
+		texts(scenario, { rowsShown(it) && atRest(it) }) { it.size > ROWS && ready(it) }
 
 	private fun pull(from: Text, by: Int) = lift(from, by, hold(from, by))
 
@@ -279,13 +319,19 @@ class FeedTest {
 		const val NEW = 1
 		const val HIDE = 2
 		const val REVEAL = 3
+		const val INDICATOR = 4
+		const val SCROLL_STATES = 5
+
+		// The texts above the feed's rows: its count, its four buttons', its scroll states and its pull mark.
+		const val ROWS = 7
 
 		const val POST = "Post 150"
 
-		// The feed fixture's REFRESH_OFFSET in dp, REFRESH_COLOR, REFRESH_CONTAINER_COLOR and REFRESH_LABEL.
+		// The feed fixture's REFRESH_OFFSET in dp, REFRESH_COLOR, REFRESH_CONTAINER_COLOR, REFRESH_LABEL and PULL_MARK.
 		const val REFRESH_OFFSET = 48
 		const val REFRESH_COLOR = 0xFF5865F2.toInt()
 		const val REFRESH_CONTAINER_COLOR = 0xFF2B2D31.toInt()
 		const val REFRESH_LABEL = "Bringing new posts"
+		const val PULL_MARK = "Pull mark"
 	}
 }

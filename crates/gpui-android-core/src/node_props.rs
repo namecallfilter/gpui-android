@@ -8,8 +8,8 @@ use refineable::Refineable;
 
 use crate::android::{
 	Accessibility, Anchor, Animated, DrivenValue, Edge, HostView, InlineImage, ListLayout,
-	NamedValues, NodeBinding, NodeDrag, NodePinch, SelectionConfig, TextInput, TextPaint, TileMode,
-	Timing, wire_shadows,
+	NamedValues, NodeBinding, NodeDrag, NodePinch, RefreshIndicator, SelectionConfig, TextInput,
+	TextPaint, TileMode, Timing, wire_shadows,
 };
 use crate::color::BackgroundTag;
 use crate::elements::{SvgFit, SvgPathData, TextPresses};
@@ -203,6 +203,8 @@ struct ColdNodeProps {
 	pinch: Option<NodePinch>,
 	/// The value that the system's back gesture moves while back goes to the node.
 	back_value: NamedValues,
+	/// The values that the list moves as it is pulled to refresh.
+	refresh_values: NamedValues,
 	overlay: OverlayProps,
 	tracked_frame: Option<wire::FrameId>,
 	/// The props that take their lengths from frames, each once.
@@ -259,6 +261,7 @@ impl Default for ColdNodeProps {
 			drag: None,
 			pinch: None,
 			back_value: NamedValues::default(),
+			refresh_values: NamedValues::default(),
 			overlay: OverlayProps::DEFAULT,
 			tracked_frame: None,
 			frame_lengths: wire::FrameLengthsBuf::default(),
@@ -530,6 +533,8 @@ pub(crate) struct ListProps {
 	pub(crate) paged: bool,
 	pub(crate) animated: bool,
 	pub(crate) reorderable: bool,
+	pub(crate) scroll_state_reported: bool,
+	pub(crate) refresh_indicator: bool,
 }
 
 impl ListProps {
@@ -555,6 +560,8 @@ impl ListProps {
 		paged: false,
 		animated: false,
 		reorderable: false,
+		scroll_state_reported: false,
+		refresh_indicator: true,
 	};
 }
 
@@ -1182,6 +1189,32 @@ impl NodeProps {
 		self
 	}
 
+	/// These props for a list whose host reports each time it starts or stops scrolling if
+	/// `reported`.
+	pub(crate) fn with_list_scroll_state(mut self, reported: bool) -> Self {
+		if reported {
+			self.cold_mut().list.scroll_state_reported = true;
+			self.non_default.set(PropId::ListScrollStateReported);
+		}
+		self
+	}
+
+	/// These props for a list that moves `values` as it is pulled to refresh and draws its own
+	/// indicator as `indicator` says.
+	pub(crate) fn with_list_refresh_display(
+		mut self, values: NamedValues, indicator: RefreshIndicator,
+	) -> Self {
+		if !values.values().is_empty() {
+			self.cold_mut().refresh_values = values;
+			self.non_default.set(PropId::ListRefreshValues);
+		}
+		if indicator == RefreshIndicator::Hidden {
+			self.cold_mut().list.refresh_indicator = false;
+			self.non_default.set(PropId::ListRefreshIndicator);
+		}
+		self
+	}
+
 	/// These props for a node that can take input focus if `focusable`.
 	pub(crate) fn with_focusable(mut self, focusable: bool) -> Self {
 		if focusable {
@@ -1488,6 +1521,7 @@ impl NodeProps {
 				.chain(cold.drag.iter().flat_map(NodeDrag::values))
 				.chain(cold.pinch.iter().flat_map(NodePinch::values))
 				.chain(cold.back_value.values())
+				.chain(cold.refresh_values.values())
 		})
 	}
 
@@ -2478,6 +2512,15 @@ impl NodeProps {
 			),
 			PropId::ListRefreshLabel => {
 				Prop::ListRefreshLabel(cold.map_or("", |c| c.refresh_label.as_str()))
+			}
+			PropId::ListScrollStateReported => {
+				Prop::ListScrollStateReported(cold.is_some_and(|c| c.list.scroll_state_reported))
+			}
+			PropId::ListRefreshValues => Prop::ListRefreshValues(
+				cold.map_or(wire::ValueIds::NONE, |c| c.refresh_values.ids()),
+			),
+			PropId::ListRefreshIndicator => {
+				Prop::ListRefreshIndicator(cold.is_none_or(|c| c.list.refresh_indicator))
 			}
 			PropId::ListContentPaddingAlongStart => Prop::ListContentPaddingAlongStart(
 				cold.map_or(0., |c| c.list.content_padding_along_start),

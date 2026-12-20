@@ -2593,11 +2593,11 @@ fn a_source_that_no_engine_writes_is_rejected() {
 		parse_error(HEADER_BYTES, &ops)
 	};
 	let at_source = 12 + 9;
-	assert_eq!(create(&[7]), DecodeError {
+	assert_eq!(create(&[8]), DecodeError {
 		offset: at_source,
 		kind: DecodeErrorKind::UnknownCode {
 			type_name: "ValueSourceKind",
-			code: 7,
+			code: 8,
 		},
 	});
 	let period_malformed = DecodeError {
@@ -2823,6 +2823,21 @@ fn a_back_source_is_its_kind_and_its_timing() {
 		"CreateValue { value: ValueId(6), number: 0.0, source: Back { settle: Timing { kind: \
 		 Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 400.0, \
 		 damping_ratio: 0.5, delay: 0.0 } } }"
+	]);
+}
+
+#[test]
+fn a_refresh_pull_source_is_its_kind() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.create_value(ValueId(8), 0.0, ValueSource::RefreshPull);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		70, 8, 0, 0, 0, 0x00, 0x00, 0x00, 0x00, // CreateValue 8 at 0.0
+		7,                                      // pulled to refresh
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"CreateValue { value: ValueId(8), number: 0.0, source: RefreshPull }"
 	]);
 }
 

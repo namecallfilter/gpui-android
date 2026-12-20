@@ -14,6 +14,7 @@ wire_enum! {
 		Pressed = 4,
 		Back = 5,
 		ScrollMovementToFrame = 6,
+		RefreshPull = 7,
 	}
 }
 
@@ -76,6 +77,11 @@ pub enum ValueSource {
 	/// at 1 or -1 once the gesture completes, and then reports back, or at 0 once the gesture is
 	/// cancelled. The engine's commands move it too, as they do a free one.
 	Back { settle: Timing },
+	/// The host has it at how far the list whose `ListRefreshValues` names it is pulled to refresh:
+	/// 0 at rest, 1 at the pull that refreshes the list once it is let go, and up to 1.5 past it. It
+	/// moves to 1 while the list shows that it refreshes, and back to 0 as the list stops showing
+	/// it, as the list's own indicator does. It starts at 0, whatever number it is created at.
+	RefreshPull,
 }
 
 impl ValueSource {
@@ -88,6 +94,7 @@ impl ValueSource {
 			Self::ScrollMovementToFrame { .. } => ValueSourceKind::ScrollMovementToFrame,
 			Self::Pressed { .. } => ValueSourceKind::Pressed,
 			Self::Back { .. } => ValueSourceKind::Back,
+			Self::RefreshPull => ValueSourceKind::RefreshPull,
 		}
 	}
 }
@@ -96,7 +103,7 @@ impl Value<'_> for ValueSource {
 	fn write(&self, out: &mut Vec<u8>) {
 		self.kind().write(out);
 		match *self {
-			Self::Free => {}
+			Self::Free | Self::RefreshPull => {}
 			Self::Looping { period, repeat } => {
 				period.write(out);
 				repeat.write(out);
@@ -178,12 +185,13 @@ impl Value<'_> for ValueSource {
 			ValueSourceKind::Back => Ok(Self::Back {
 				settle: Timing::read(reader)?,
 			}),
+			ValueSourceKind::RefreshPull => Ok(Self::RefreshPull),
 		}
 	}
 
 	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
 		match ValueSourceKind::read(reader)? {
-			ValueSourceKind::Free => Ok(()),
+			ValueSourceKind::Free | ValueSourceKind::RefreshPull => Ok(()),
 			ValueSourceKind::Looping => reader.skip(5),
 			ValueSourceKind::ScrollOffset => reader.skip(1),
 			ValueSourceKind::ScrollMovement => reader.skip(9),
