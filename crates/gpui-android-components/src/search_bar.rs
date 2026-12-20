@@ -467,7 +467,7 @@ fn results(
 		.flex()
 		.flex_col()
 		.overflow_y_scroll()
-		.children(items);
+		.child(div().flex().flex_col().flex_none().children(items));
 	div()
 		.id("results")
 		.flex()
