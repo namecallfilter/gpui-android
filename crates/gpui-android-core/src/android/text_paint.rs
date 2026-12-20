@@ -10,8 +10,9 @@ use crate::{Hsla, ImageSource, LinearColorStop, Pixels, Point};
 /// [`HighlightStyle::paint`](crate::HighlightStyle::paint) gives a highlight.
 ///
 /// A paint fills the box that its part of the text takes on its lines, which is as high as the
-/// lines and as wide as the letters on them, and is drawn at the opacity of the part's color. A
-/// text input draws its highlights in their colors, with no paint.
+/// lines and as wide as the letters on them, and is drawn at the opacity of the part's color. The
+/// [`highlights`](super::TextInput::highlights) of a text input are painted too, each in the box
+/// that it takes as the user types.
 ///
 /// # Examples
 ///
@@ -300,8 +301,8 @@ impl Hash for TextPaint {
 }
 
 /// A shadow that the letters of a part of a text cast, as one of CSS's `text-shadow`s is, which
-/// [`HighlightStyle::shadows`](crate::HighlightStyle::shadows) gives a highlight. A text input
-/// draws its highlights with no shadow.
+/// [`HighlightStyle::shadows`](crate::HighlightStyle::shadows) gives a highlight, and which the
+/// [`highlights`](super::TextInput::highlights) of a text input cast too.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct TextShadow {
 	/// What color the shadow is.

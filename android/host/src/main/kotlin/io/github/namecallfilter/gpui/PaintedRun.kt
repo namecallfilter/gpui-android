@@ -16,6 +16,7 @@ import android.text.TextPaint
 import android.text.style.CharacterStyle
 import android.view.View
 import coil3.size.Size
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -41,6 +42,7 @@ internal class PaintedRun(
 	private val part = Path()
 	private val line = Path()
 	private val partBounds = RectF()
+	private val laidBounds = RectF()
 	private val bounds = RectF()
 	private val parts = ArrayList<Part>()
 	private val fill = Paint()
@@ -48,7 +50,11 @@ internal class PaintedRun(
 	private val blurs = shadows.map { shadow ->
 		blurRadius(shadow.blur * density).takeIf { it > 0f }?.let { BlurMaskFilter(it, BlurMaskFilter.Blur.NORMAL) }
 	}
-	private var shader: Shader? = null
+
+	// How far past the letters their shadows reach, where a blur reaches three deviations past what it blurs.
+	val reach = (shadows.maxOfOrNull { max(abs(it.offsetX), abs(it.offsetY)) + 3 * it.blur } ?: 0f) * density
+	var shader: Shader? = null
+		private set
 	private var frame: Bitmap? = null
 	private val framing = Canvas()
 	private var framed = false
@@ -85,7 +91,10 @@ internal class PaintedRun(
 				parts.add(Part(from, to, layout.getLineStart(index), layout.getLineEnd(index), partBounds.left, baseline, layout.isRtlCharAt(from)))
 			}
 		}
-		area.computeBounds(bounds, true)
+		area.computeBounds(laidBounds, true)
+		// A run that is where it was keeps its shader, which an EditText keeps in the text it drew of the run's lines.
+		if (laidBounds == bounds) return
+		bounds.set(laidBounds)
 		frame = null
 		shader = if (paint == null || paint.kind == Wire.TextPaintKind.IMAGE) null else shader(paint, bounds)
 	}
@@ -150,3 +159,8 @@ internal class PaintedRun(
 		drawable.setBounds(left, top, left + coverWidth, top + coverHeight)
 	}
 }
+
+// Takes the paint of `before` that paints as `run` does, so that an animated image goes on playing without loading again.
+internal fun paintedRun(view: View, animatedImages: AnimatedImages, run: Wire.TextRun, before: MutableList<PaintedRun>?): PaintedRun =
+	before?.find { it.paint == run.paint && it.shadows == run.shadows }?.also(before::remove)
+		?: PaintedRun(view, animatedImages, run.paint, run.shadows).also { if (view.isAttachedToWindow) it.loaded?.attach() }

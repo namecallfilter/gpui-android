@@ -334,9 +334,9 @@ impl TextInput {
 	}
 
 	/// Draws each of `highlights` over the range of bytes of the state's text that it comes with,
-	/// in the input's text style with what the highlight changes of it, as
-	/// [`StyledText::with_highlights`](crate::StyledText::with_highlights) does. The ranges are in
-	/// the order they are in the text, and no two of them overlap.
+	/// in the input's text style with what the highlight changes of it, its paint and shadows too,
+	/// as [`StyledText::with_highlights`](crate::StyledText::with_highlights) does. The ranges are
+	/// in the order they are in the text, and no two of them overlap.
 	///
 	/// The highlights are of the text the app renders the input with. The host moves them with
 	/// what the user types until the app renders the input again, and a character typed at the

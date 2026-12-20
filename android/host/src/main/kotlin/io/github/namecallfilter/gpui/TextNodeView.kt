@@ -1118,8 +1118,7 @@ internal class TextNodeView(
 			val style = image ?: runSpan(run, this, resources.displayMetrics)
 			spanned.setSpan(style, start, run.end - taken, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 			if (image == null && (run.paint != null || run.shadows.isNotEmpty())) {
-				val paint = paintedBefore?.find { it.paint == run.paint && it.shadows == run.shadows }?.also(paintedBefore::remove)
-					?: PaintedRun(this, host.animatedImages, run.paint, run.shadows).also { if (isAttachedToWindow) it.loaded?.attach() }
+				val paint = paintedRun(this, host.animatedImages, run, paintedBefore)
 				paint.style = style
 				paint.start = start
 				paint.end = run.end - taken
