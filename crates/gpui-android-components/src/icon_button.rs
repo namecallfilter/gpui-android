@@ -68,6 +68,7 @@ pub struct IconButton {
 	label: SharedString,
 	icon: Icon,
 	on_click: Option<ClickHandler>,
+	checked: Option<bool>,
 	disabled: bool,
 	colors: Option<IconButtonColors>,
 	shape: Option<Pixels>,
@@ -162,6 +163,7 @@ impl IconButton {
 			label: label.into(),
 			icon: Icon::new(icon),
 			on_click: None,
+			checked: None,
 			disabled: false,
 			colors: None,
 			shape: None,
@@ -239,9 +241,19 @@ impl StatefulInteractiveElement for IconButton {}
 impl RenderOnce for IconButton {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let theme = Theme::global(cx);
-		let mut colors = self
-			.variant
-			.colors(&theme.colors.scheme(window), self.disabled);
+		let scheme = theme.colors.scheme(window);
+		let mut colors = self.variant.colors(&scheme, self.disabled);
+		if let Some(checked) = self.checked {
+			// A checked toggle has no outline, and a disabled one its kind's disabled colors.
+			colors.outline = colors.outline.filter(|_| !checked);
+			if let Some(toggled) = self
+				.variant
+				.toggled(&scheme, checked)
+				.filter(|_| !self.disabled)
+			{
+				(colors.container, colors.content) = toggled;
+			}
+		}
 		if let Some(custom) = self.colors {
 			(colors.container, colors.content) = custom.picked(self.disabled);
 		} else if let Some(color) = self.content_color
@@ -255,6 +267,11 @@ impl RenderOnce for IconButton {
 		}
 		let metrics = Metrics::new(self.size, theme);
 		let height = self.size.container_height();
+		let corner = if self.checked == Some(true) {
+			metrics.checked_corner
+		} else {
+			px(height / 2.)
+		};
 		let container = div()
 			.id(self.id)
 			.flex()
@@ -263,7 +280,7 @@ impl RenderOnce for IconButton {
 			.justify_center()
 			.w(px(metrics.width(self.width)))
 			.h(px(height))
-			.rounded(self.shape.unwrap_or(px(height / 2.)))
+			.rounded(self.shape.unwrap_or(corner))
 			.bg(colors.container)
 			.when_some(colors.outline, |container, outline| {
 				container
@@ -272,9 +289,11 @@ impl RenderOnce for IconButton {
 			})
 			.touch_target(px(MINIMUM_INTERACTIVE_SIZE))
 			.accessibility(|a| {
-				a.role(Role::Button)
-					.label(self.label)
-					.disabled(self.disabled)
+				let a = a.label(self.label).disabled(self.disabled);
+				match self.checked {
+					Some(checked) => a.role(Role::Checkbox).checked(checked),
+					None => a.role(Role::Button),
+				}
 			})
 			.when(!self.disabled, |container| {
 				container
@@ -305,6 +324,7 @@ struct Metrics {
 	uniform_space: f32,
 	wide_space: f32,
 	pressed_corner: Pixels,
+	checked_corner: Pixels,
 }
 
 impl Metrics {
@@ -317,6 +337,7 @@ impl Metrics {
 				uniform_space: 6.,
 				wide_space: 10.,
 				pressed_corner: shapes.small,
+				checked_corner: shapes.medium,
 			},
 			ButtonSize::Small => Self {
 				icon_size: 24.,
@@ -324,6 +345,7 @@ impl Metrics {
 				uniform_space: 8.,
 				wide_space: 14.,
 				pressed_corner: shapes.small,
+				checked_corner: shapes.medium,
 			},
 			ButtonSize::Medium => Self {
 				icon_size: 24.,
@@ -331,6 +353,7 @@ impl Metrics {
 				uniform_space: 16.,
 				wide_space: 24.,
 				pressed_corner: shapes.medium,
+				checked_corner: shapes.large,
 			},
 			ButtonSize::Large => Self {
 				icon_size: 32.,
@@ -338,6 +361,7 @@ impl Metrics {
 				uniform_space: 32.,
 				wide_space: 48.,
 				pressed_corner: shapes.large,
+				checked_corner: shapes.extra_large,
 			},
 			ButtonSize::ExtraLarge => Self {
 				icon_size: 40.,
@@ -345,6 +369,7 @@ impl Metrics {
 				uniform_space: 48.,
 				wide_space: 72.,
 				pressed_corner: shapes.large,
+				checked_corner: shapes.extra_large,
 			},
 		}
 	}
@@ -387,6 +412,136 @@ impl Variant {
 			content,
 			outline,
 		}
+	}
+
+	/// The container's and the icon's colors of an enabled toggle of this kind that is `checked`
+	/// or not, where they are not its kind's, as Compose's `IconButtonDefaults` toggle colors are.
+	fn toggled(self, scheme: &ColorScheme, checked: bool) -> Option<(Hsla, Hsla)> {
+		let color = Hsla::from;
+		match (self, checked) {
+			(Self::Standard | Self::Tonal | Self::Outlined, false) | (Self::Filled, true) => None,
+			(Self::Standard, true) => Some((transparent_black(), color(scheme.primary))),
+			(Self::Filled, false) => Some((
+				color(scheme.surface_container),
+				color(scheme.on_surface_variant),
+			)),
+			(Self::Tonal, true) => Some((color(scheme.secondary), color(scheme.on_secondary))),
+			(Self::Outlined, true) => Some((
+				color(scheme.inverse_surface),
+				color(scheme.inverse_on_surface),
+			)),
+		}
+	}
+}
+
+/// [Material Design icon toggle button](https://m3.material.io/components/icon-buttons/overview):
+/// an [`IconButton`] that is checked or not, as the app renders it, and that switches between its
+/// kind's colors for each.
+///
+/// - A standard one's icon is in the primary color while it is checked.
+/// - A filled one is in a surface container while it is not, and in the primary color while it is.
+/// - A tonal one is in the secondary container color while it is not, and in the secondary color
+///   while it is.
+/// - An outlined one has its outline while it is not, and is in the inverse surface color while it
+///   is.
+///
+/// Its corners are full while it is not checked, and square while it is, and further while it is
+/// pressed: at its small size, to the theme's medium shape checked and its small shape pressed. An
+/// icon toggle button is laid out as an icon button is, and an accessibility service is told it is
+/// a checkbox, whether it is checked, and its label.
+#[derive(Debug, IntoElement)]
+#[must_use]
+pub struct IconToggleButton {
+	button: IconButton,
+}
+
+impl IconToggleButton {
+	/// A standard icon toggle button, which shows `icon`, is `checked` or not, and whose `label`
+	/// accessibility services read.
+	pub fn standard(
+		id: impl Into<ElementId>, label: impl Into<SharedString>, icon: impl Into<IconSlot>,
+		checked: bool,
+	) -> Self {
+		Self::new(IconButton::standard(id, label, icon), checked)
+	}
+
+	/// A filled icon toggle button, as [`standard`](Self::standard) makes one.
+	pub fn filled(
+		id: impl Into<ElementId>, label: impl Into<SharedString>, icon: impl Into<IconSlot>,
+		checked: bool,
+	) -> Self {
+		Self::new(IconButton::filled(id, label, icon), checked)
+	}
+
+	/// A filled tonal icon toggle button, as [`standard`](Self::standard) makes one.
+	pub fn tonal(
+		id: impl Into<ElementId>, label: impl Into<SharedString>, icon: impl Into<IconSlot>,
+		checked: bool,
+	) -> Self {
+		Self::new(IconButton::tonal(id, label, icon), checked)
+	}
+
+	/// An outlined icon toggle button, as [`standard`](Self::standard) makes one.
+	pub fn outlined(
+		id: impl Into<ElementId>, label: impl Into<SharedString>, icon: impl Into<IconSlot>,
+		checked: bool,
+	) -> Self {
+		Self::new(IconButton::outlined(id, label, icon), checked)
+	}
+
+	fn new(mut button: IconButton, checked: bool) -> Self {
+		button.checked = Some(checked);
+		Self { button }
+	}
+
+	/// Makes this icon toggle button `size`, as [`IconButton::button_size`] does, which sets its
+	/// corners while it is checked too.
+	pub fn button_size(mut self, size: ButtonSize) -> Self {
+		self.button = self.button.button_size(size);
+		self
+	}
+
+	/// Makes this icon toggle button's container `width` wide for its size.
+	pub fn width_option(mut self, width: IconButtonWidthOption) -> Self {
+		self.button = self.button.width_option(width);
+		self
+	}
+
+	/// Whether this icon toggle button does nothing for now, as a disabled icon button does. It
+	/// then has its kind's disabled colors, checked or not.
+	pub fn disabled(mut self, disabled: bool) -> Self {
+		self.button = self.button.disabled(disabled);
+		self
+	}
+
+	/// Called when the icon toggle button is clicked, with whether it is to be checked: the
+	/// opposite of whether it is. The button stays as the app renders it.
+	pub fn on_change(mut self, handler: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
+		let toggled = self.button.checked != Some(true);
+		self.button = self
+			.button
+			.on_click(move |_, window, cx| handler(&toggled, window, cx));
+		self
+	}
+}
+
+impl Styled for IconToggleButton {
+	fn style(&mut self) -> &mut StyleRefinement {
+		self.button.style()
+	}
+}
+
+impl InteractiveElement for IconToggleButton {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		self.button.interactivity()
+	}
+}
+
+impl StatefulInteractiveElement for IconToggleButton {}
+
+impl RenderOnce for IconToggleButton {
+	fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+		self.button
 	}
 }
 

@@ -249,7 +249,7 @@ pub use floating_action_button_menu::{
 #[cfg(feature = "material-symbols")]
 pub use gpui_android_material_symbols as material_symbols;
 pub use horizontal_pager::{HorizontalPager, PagerState};
-pub use icon_button::{IconButton, IconButtonColors, IconButtonWidthOption};
+pub use icon_button::{IconButton, IconButtonColors, IconButtonWidthOption, IconToggleButton};
 pub use icon_slot::IconSlot;
 pub use linear_progress_indicator::LinearProgressIndicator;
 pub use linear_wavy_progress_indicator::LinearWavyProgressIndicator;

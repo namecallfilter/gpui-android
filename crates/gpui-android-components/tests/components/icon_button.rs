@@ -1,6 +1,8 @@
 //! An icon button is drawn with Compose's tokens and the theme's colors, in a box 48 dp square that
 //! the app's style places, squares while it is pressed, tells accessibility services its label, and
-//! runs its handler when it is clicked unless it is disabled.
+//! runs its handler when it is clicked unless it is disabled. An icon toggle button switches
+//! between its kind's colors and squares its corners while it is checked, is told a checkbox, and
+//! tells the app the state it is to have.
 
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -11,23 +13,25 @@ use gpui::prelude::*;
 use gpui::{Svg, div, px, svg};
 use gpui_android_components::{
 	ButtonSize, ColorScheme, IconButton, IconButtonColors, IconButtonWidthOption, IconSlot,
+	IconToggleButton,
 };
-use gpui_android_wire::{Batch, Prop, Rgba};
+use gpui_android_wire::{Batch, Prop, Rgba, Toggled};
 
 use crate::support::{self, ADD, Icons, frames};
 
 fn container<'nodes, 'bytes>(
 	nodes: &'nodes HashMap<NodeId, Vec<Prop<'bytes>>>,
 ) -> (NodeId, &'nodes [Prop<'bytes>]) {
-	let mut buttons = nodes
-		.iter()
-		.filter(|(_, props)| props.contains(&Prop::AccessibilityRole(Some(Role::Button))));
+	let mut buttons = nodes.iter().filter(|(_, props)| {
+		props.contains(&Prop::AccessibilityRole(Some(Role::Button)))
+			|| props.contains(&Prop::AccessibilityRole(Some(Role::Checkbox)))
+	});
 	let (node, props) = buttons.next().expect("a node is a button");
 	assert!(buttons.next().is_none(), "one node is a button");
 	(*node, props)
 }
 
-fn shown(build: impl Fn() -> IconButton + 'static) -> Vec<u8> {
+fn shown<E: IntoElement>(build: impl Fn() -> E + 'static) -> Vec<u8> {
 	let mut app = TestApp::with_assets(Icons);
 	support::open(&mut app, move || build().into_any_element());
 	support::batch(&mut app)
@@ -58,7 +62,7 @@ fn a_filled_icon_button_is_drawn_with_compose_s_tokens_and_squares_while_pressed
 	}
 }
 
-fn colors(button: fn() -> IconButton) -> [Option<Rgba>; 4] {
+fn colors<E: IntoElement + 'static>(button: fn() -> E) -> [Option<Rgba>; 4] {
 	let bytes = shown(button);
 	let nodes = support::props(&bytes);
 	let (_, props) = container(&nodes);
@@ -138,6 +142,98 @@ fn a_disabled_icon_button_takes_the_disabled_colors_of_its_kind() {
 		colors(|| IconButton::outlined("b", "B", add()).disabled(true)),
 		[None, some(0x1d1b_2061), some(0xcac4_d061), None]
 	);
+}
+
+#[test]
+fn each_kind_of_icon_toggle_button_switches_colors_when_it_is_checked() {
+	let some = |color| Some(Rgba(color));
+	assert_eq!(
+		colors(|| IconToggleButton::standard("b", "B", add(), true)),
+		[None, some(0x6750_a4ff), None, some(0x6750_a41a)]
+	);
+	assert_eq!(
+		colors(|| IconToggleButton::filled("b", "B", add(), false)),
+		[
+			some(0xf3ed_f7ff),
+			some(0x4945_4fff),
+			None,
+			some(0x4945_4f1a)
+		]
+	);
+	assert_eq!(
+		colors(|| IconToggleButton::filled("b", "B", add(), true)),
+		[
+			some(0x6750_a4ff),
+			some(0xffff_ffff),
+			None,
+			some(0xffff_ff1a)
+		]
+	);
+	assert_eq!(colors(|| IconToggleButton::tonal("b", "B", add(), true)), [
+		some(0x625b_71ff),
+		some(0xffff_ffff),
+		None,
+		some(0xffff_ff1a)
+	]);
+	assert_eq!(
+		colors(|| IconToggleButton::outlined("b", "B", add(), false)),
+		colors(|| IconButton::outlined("b", "B", add()))
+	);
+	assert_eq!(
+		colors(|| IconToggleButton::outlined("b", "B", add(), true)),
+		[
+			some(0x322f_35ff),
+			some(0xf5ef_f7ff),
+			None,
+			some(0xf5ef_f71a)
+		]
+	);
+}
+
+#[test]
+fn a_checked_icon_toggle_button_squares_its_corners_and_is_told_a_checked_checkbox() {
+	let props = |checked: bool| {
+		let bytes = shown(move || {
+			IconToggleButton::filled("star", "Star", add(), checked).on_change(|_, _, _| {})
+		});
+		let nodes = support::props(&bytes);
+		let (_, props) = container(&nodes);
+		format!("{props:?}")
+	};
+	let unchecked = props(false);
+	assert!(
+		unchecked.contains("TopLeftRadius(20.0)"),
+		"an unchecked icon toggle button is full: {unchecked}"
+	);
+	let checked = props(true);
+	for prop in [
+		"TopLeftRadius(12.0)",
+		"Pressed([TopLeftRadius(8.0)",
+		"AccessibilityRole(Some(Checkbox))",
+		&format!("Checked(Some({:?}))", Toggled::True),
+		"AccessibilityLabel(\"Star\")",
+	] {
+		assert!(checked.contains(prop), "{prop} in {checked}");
+	}
+}
+
+#[test]
+fn a_click_on_an_icon_toggle_button_tells_the_app_the_state_it_is_to_have() {
+	for checked in [false, true] {
+		let told = Rc::new(Cell::new(None));
+		let mut app = TestApp::with_assets(Icons);
+		let telling = Rc::clone(&told);
+		support::open(&mut app, move || {
+			let telling = Rc::clone(&telling);
+			IconToggleButton::standard("star", "Star", add(), checked)
+				.on_change(move |to, _, _| telling.set(Some(*to)))
+				.into_any_element()
+		});
+		let bytes = support::batch(&mut app);
+		let (button, _) = container(&support::props(&bytes));
+		app.click(button);
+		assert_eq!(told.get(), Some(!checked));
+	}
 }
 
 #[test]
