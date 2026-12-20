@@ -61,12 +61,14 @@ impl CalendarDate {
 		self.day
 	}
 
-	/// The day `days` days after 1 January 1970, as Java's `LocalDate.ofEpochDay` has it.
+	/// The day `days` days after 1 January 1970, or before it if `days` is negative, as Java's
+	/// `LocalDate.ofEpochDay` has it.
 	///
 	/// # Panics
 	///
 	/// Panics if the day's year is not an `i32`.
-	pub(super) fn from_epoch_day(days: i64) -> Self {
+	#[must_use]
+	pub fn from_epoch_day(days: i64) -> Self {
 		let days = days + EPOCH_FROM_MARCH_OF_0;
 		let era = days.div_euclid(DAYS_IN_400_YEARS);
 		let day_of_era = days.rem_euclid(DAYS_IN_400_YEARS);
@@ -89,7 +91,8 @@ impl CalendarDate {
 	}
 
 	/// The days from 1 January 1970 to this day, as Java's `LocalDate.toEpochDay` counts them.
-	pub(super) fn epoch_day(self) -> i64 {
+	#[must_use]
+	pub fn epoch_day(self) -> i64 {
 		let month = i64::from(self.month);
 		let year = i64::from(self.year) - i64::from(month <= 2);
 		let year_of_era = year.rem_euclid(400);
@@ -100,7 +103,12 @@ impl CalendarDate {
 	}
 
 	/// The day of the week, from 1 for Monday to 7 for Sunday, as ISO 8601 numbers them.
-	pub(super) fn day_of_week(self) -> u8 {
+	#[must_use]
+	#[expect(
+		clippy::missing_panics_doc,
+		reason = "the remainder of a division by 7 always fits a `u8`"
+	)]
+	pub fn day_of_week(self) -> u8 {
 		// 1 January 1970 was a Thursday.
 		let monday_based = (self.epoch_day() + 3).rem_euclid(7);
 		u8::try_from(monday_based).expect("a remainder of 7 fits a `u8`") + 1
@@ -126,8 +134,20 @@ impl CalendarDate {
 		}
 	}
 
-	pub(super) fn days_in_month(self) -> u8 {
+	/// How many days this day's month has.
+	#[must_use]
+	pub fn days_in_month(self) -> u8 {
 		days_in_month(self.year, self.month)
+	}
+
+	/// The day `days` days after this one, or before it if `days` is negative.
+	///
+	/// # Panics
+	///
+	/// Panics if the day's year is not an `i32`.
+	#[must_use]
+	pub fn plus_days(self, days: i64) -> Self {
+		Self::from_epoch_day(self.epoch_day().saturating_add(days))
 	}
 }
 
@@ -200,5 +220,17 @@ mod tests {
 			CalendarDate::new(2025, 12, 1).unwrap()
 		);
 		assert_eq!(december.to_string(), "2026-12-11");
+	}
+
+	#[test]
+	fn moves_by_days_across_months_and_leap_days() {
+		let leap = CalendarDate::new(2024, 2, 28).unwrap();
+		assert_eq!(leap.plus_days(1), CalendarDate::new(2024, 2, 29).unwrap());
+		assert_eq!(leap.plus_days(2), CalendarDate::new(2024, 3, 1).unwrap());
+		assert_eq!(
+			CalendarDate::new(2027, 1, 1).unwrap().plus_days(-1),
+			CalendarDate::new(2026, 12, 31).unwrap()
+		);
+		assert_eq!(leap.days_in_month(), 29);
 	}
 }
