@@ -11,7 +11,8 @@
 //!   [`FrameHandle`], [`MeasuredElement`], and [`SafeAreaElement`] / [`KeyboardAvoidingElement`].
 //! - **Motion & gestures:** [`DrivenValue`], [`DrivenElement`], [`driven_canvas`] /
 //!   [`driven_canvas2`], [`TransitionElement`], [`Drag`], [`DragHandleElement`], [`Pinch`],
-//!   [`GestureElement`] (long press and double tap), [`InteractiveTextExt`] (long presses on a
+//!   [`GestureElement`] (long press and double tap), [`PointerEventElement`] (every pointer as
+//!   Android has it), [`InteractiveTextExt`] (long presses on a
 //!   text's ranges), [`ScrollSnapElement`], [`ScrollHandleExt`], [`ListStateExt`] and
 //!   [`UniformListScrollHandleExt`] (animated scrolls), and [`BackHandlingElement`].
 //! - **Android platform & services:** [`ContextExt`] (Activity lifecycle), [`Environment`],
@@ -67,6 +68,7 @@ mod overlay;
 mod passkey;
 mod picture_in_picture;
 mod pinch;
+mod pointer_event;
 pub mod prelude;
 mod queue;
 mod render_cause;
@@ -161,7 +163,8 @@ pub use gpui_android_macros::main;
 pub use gpui_android_wire as wire;
 pub use gpui_android_wire::{
 	AnchorAlign, AnchorSide, AttachmentId, BatchSeq, ClickSource, ImageCachePolicy, ImageLoad,
-	LiveRegion, NodeId, PointerPhase, Repeat, Role, Sides, Toggled, ValueId,
+	LiveRegion, NodeId, PointerAction, PointerPhase, PointerTool, Repeat, Role, Sides, Toggled,
+	ValueId,
 };
 pub use group_focus::GroupFocusElement;
 pub use host::{Clipboard, Fonts, Host};
@@ -204,6 +207,9 @@ pub use passkey::{CreatePasskey, GetPasskey, PasskeySignIn};
 pub use picture_in_picture::PictureInPicture;
 pub(crate) use pinch::NodePinch;
 pub use pinch::Pinch;
+pub use pointer_event::{
+	Pointer, PointerButtons, PointerEvent, PointerEventElement, PointerOptions,
+};
 pub(crate) use queue::Message;
 pub use queue::{AppGone, EventQueue, EventSender, Received, event_queue};
 pub(crate) use render_cause::Notifier;

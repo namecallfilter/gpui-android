@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui
 
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.Region
 import android.util.ArrayMap
 import android.view.MotionEvent
@@ -93,20 +94,33 @@ internal fun clamp(at: Float, size: Int): Float = at.coerceIn(0f, size - 1f)
 // A view that does not cut what is in it lets the boxes in it reach past it.
 internal val View.letsBoxesOut: Boolean get() = this is ContainerView && !overflow.cuts
 
-internal fun touchBox(view: View): Rect? {
-	val target = (view as? InteractiveView)?.touchTarget ?: return null
-	if (view.width == 0 || view.height == 0) return null
+// Hit tests run on the UI thread alone, so they share this.
+private val reached = RectF()
+
+// How far past each of its edges the view takes touches: as far as its touch target grows it, or its hit slop reaches.
+private fun reach(view: View): RectF {
+	val target = (view as? InteractiveView)?.touchTarget ?: 0f
 	val x = growth(target, view.width)
 	val y = growth(target, view.height)
-	if (x == 0f && y == 0f) return null
-	return Rect(floor(-x).toInt(), floor(-y).toInt(), ceil(view.width + x).toInt(), ceil(view.height + y).toInt())
+	reached.set(x, y, x, y)
+	val slop = (view as? InteractiveView)?.hitSlop ?: return reached
+	reached.set(max(x, slop.left), max(y, slop.top), max(x, slop.right), max(y, slop.bottom))
+	return reached
+}
+
+internal fun touchBox(view: View): Rect? {
+	if (view !is InteractiveView || view.width == 0 || view.height == 0) return null
+	val reach = reach(view)
+	if (reach.left == 0f && reach.top == 0f && reach.right == 0f && reach.bottom == 0f) return null
+	return Rect(floor(-reach.left).toInt(), floor(-reach.top).toInt(), ceil(view.width + reach.right).toInt(), ceil(view.height + reach.bottom).toInt())
 }
 
 private fun inBox(view: View, point: FloatArray, slop: Float): Boolean {
-	val target = (view as? InteractiveView)?.touchTarget ?: 0f
-	val x = growth(target, view.width) + slop
-	val y = growth(target, view.height) + slop
-	return point[0] >= -x && point[0] < view.width + x && point[1] >= -y && point[1] < view.height + y
+	val reach = reach(view)
+	return point[0] >= -reach.left - slop &&
+		point[0] < view.width + reach.right + slop &&
+		point[1] >= -reach.top - slop &&
+		point[1] < view.height + reach.bottom + slop
 }
 
 internal fun touchDistance(view: View, point: FloatArray): Float {

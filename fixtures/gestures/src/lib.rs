@@ -1,10 +1,11 @@
 //! Touch gesture fixture exercising click, double-tap, long-press, 2D drag with snapping and
-//! coasting, pinch-to-scale/rotate/pan, and programmatic `DrivenValue` resets inside a scrollable
-//! page.
+//! coasting, pinch-to-scale/rotate/pan, programmatic `DrivenValue` resets, and a pad that claims
+//! every finger of its touches as raw pointers inside a scrollable page.
 
 use gpui::android::{
 	AccessibleElement, Bound, DoubleTapEvent, Drag, DragEnded, DrivenElement, DrivenValue,
-	GestureElement, LongPressEvent, Pinch, SafeAreaElement,
+	GestureElement, LongPressEvent, Pinch, PointerAction, PointerEvent, PointerEventElement,
+	PointerOptions, SafeAreaElement,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -48,6 +49,15 @@ pub struct Gestures {
 	map_y: Entity<DrivenValue>,
 	locked: bool,
 	strip: Entity<DrivenValue>,
+	pad: Pad,
+}
+
+/// The fingers of the pad's touch: how many were down at once, and how far up the first moved.
+#[derive(Debug, Default)]
+struct Pad {
+	fingers: usize,
+	from: f32,
+	moved: f32,
 }
 
 #[derive(Debug)]
@@ -100,7 +110,43 @@ impl Gestures {
 			map_y: Self::value(0., "Map down", cx),
 			locked: false,
 			strip: Self::value(0., "Strip", cx),
+			pad: Pad::default(),
 		}
+	}
+
+	fn pad(cx: &Context<Self>) -> Div {
+		let touched = cx.listener(|gestures: &mut Self, event: &PointerEvent, _, cx| {
+			let Pad {
+				fingers,
+				from,
+				moved,
+			} = &mut gestures.pad;
+			let y = f32::from(event.pointer().position.y);
+			match event.action {
+				PointerAction::Down if event.pointers.len() == 1 => (*fingers, *from) = (1, y),
+				PointerAction::Down => *fingers = (*fingers).max(event.pointers.len()),
+				PointerAction::Move => *moved = *from - y,
+				PointerAction::Up if event.pointers.len() == 1 => {
+					let held = format!("Pad held {fingers} fingers and moved {moved:.0} up");
+					gestures.made.push(held.into());
+					cx.notify();
+				}
+				PointerAction::Cancel => {
+					gestures.made.push("Pad lost the touch".into());
+					cx.notify();
+				}
+				_ => {}
+			}
+		});
+		let claim = PointerOptions {
+			disallow_parent_scroll: true,
+		};
+		div()
+			.flex_none()
+			.h(px(160.))
+			.bg(rgb(0xbf_d8f2))
+			.accessibility(|a| a.label("Pad"))
+			.on_pointer_event(claim, touched)
 	}
 
 	fn value(number: f32, what: &'static str, cx: &mut Context<Self>) -> Entity<DrivenValue> {
@@ -331,6 +377,7 @@ impl Render for Gestures {
 							.child(self.map()),
 					)
 					.child(self.track())
+					.child(Self::pad(cx))
 					.child(div().flex_none().h(px(800.))),
 			)
 	}

@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Point
 import android.graphics.Rect
+import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -19,6 +20,7 @@ internal class NativeSlotView(context: Context, override val node: Int, private 
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
+	override var hitSlop: RectF? = null
 	override var occludes = false
 	override val overflow = Overflow(this)
 

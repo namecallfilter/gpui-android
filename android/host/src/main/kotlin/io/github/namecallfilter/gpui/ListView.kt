@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Point
 import android.graphics.Rect
+import android.graphics.RectF
 import android.os.Bundle
 import android.util.SparseArray
 import android.util.SparseIntArray
@@ -35,6 +36,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
+	override var hitSlop: RectF? = null
 	override var occludes = false
 
 	private var needsRowsLayout = true

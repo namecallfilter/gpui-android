@@ -327,6 +327,11 @@ fn a_node_pinches_free_values_until_it_no_longer_does() {
 			rotation,
 			pan_x: None,
 			pan_y: None,
+			min_pan_x: f32::NEG_INFINITY,
+			max_pan_x: f32::INFINITY,
+			min_pan_y: f32::NEG_INFINITY,
+			max_pan_y: f32::INFINITY,
+			coast: None,
 		};
 		set(writer, 2, [Prop::Pinch(Some(pinch))]);
 	};
@@ -454,20 +459,12 @@ fn only_a_node_that_does_not_scroll_itself_lets_content_in_it_scroll_at_a_bound_
 }
 
 #[test]
-fn only_a_vertical_drag_lets_content_in_its_node_scroll_at_a_bound() {
-	for at in [ContentScroll::Start, ContentScroll::End] {
-		assert_eq!(
-			try_apply(&mut bound(), |writer| {
-				drag(writer, 2, 1, Axis::Horizontal, at);
-			}),
-			Err(ApplyError::ContentBoundOnHorizontalDrag { node: NodeId(2) }),
-			"a horizontal drag has no content scroll at {at:?}"
-		);
+fn a_drag_along_either_axis_lets_content_in_its_node_scroll_at_a_bound() {
+	for axis in [Axis::Horizontal, Axis::Vertical] {
+		for at in [ContentScroll::Start, ContentScroll::End] {
+			apply(&mut bound(), |writer| {
+				drag(writer, 2, 1, axis, at);
+			});
+		}
 	}
-	apply(&mut bound(), |writer| {
-		drag(writer, 2, 1, Axis::Horizontal, ContentScroll::Never);
-	});
-	apply(&mut bound(), |writer| {
-		drag(writer, 2, 1, Axis::Vertical, ContentScroll::End);
-	});
 }

@@ -252,6 +252,7 @@ internal class SvgNodeView(
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
+	override var hitSlop: RectF? = null
 	override var occludes = false
 	override val overflow = Overflow(this)
 	override var mirrored: Boolean

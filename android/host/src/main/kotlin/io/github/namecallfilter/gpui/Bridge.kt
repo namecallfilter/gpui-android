@@ -149,6 +149,22 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativePointer(attachment: Int, seq: Int, node: Int, phase: Int, x: Float, y: Float)
 
+	// For each pointer, ids holds its id and MotionEvent tool type, and values its (x, y) in host dp, pressure, tilt and
+	// orientation.
+	@JvmStatic
+	external fun nativeRawPointer(
+		attachment: Int,
+		seq: Int,
+		node: Int,
+		action: Int,
+		pointer: Int,
+		buttons: Int,
+		scrollX: Float,
+		scrollY: Float,
+		ids: IntArray,
+		values: FloatArray,
+	)
+
 	@JvmStatic
 	external fun nativeHover(attachment: Int, seq: Int, node: Int, hovered: Boolean)
 

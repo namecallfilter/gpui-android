@@ -426,6 +426,17 @@ impl EventTargets {
 			.expect("the host reported a drag in a list that had no reorder listener then")
 	}
 
+	/// The listeners of `node`, which the host reported a raw pointer over.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for one. A host reports raw pointers only over the nodes it
+	/// was told to, so that is a bug in the host.
+	pub(crate) fn pointed(&self, node: NodeId) -> &Listeners {
+		self.listeners_with(node, |listeners| !listeners.pointer.is_empty())
+			.expect("the host reported a raw pointer over a node that had no listener for it then")
+	}
+
 	/// The listeners of `node`, which the host reported that a mouse hovers over, or no longer does.
 	///
 	/// # Panics

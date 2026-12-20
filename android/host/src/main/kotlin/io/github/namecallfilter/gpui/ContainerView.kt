@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Point
 import android.graphics.Rect
+import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
@@ -64,6 +65,9 @@ internal interface InteractiveView : NodeView {
 	var pointerEvents: Int
 	var accessibility: NodeAccessibility?
 	var touchTarget: Float
+
+	// How far past its left, top, right and bottom edges the view takes touches, in pixels.
+	var hitSlop: RectF?
 	var occludes: Boolean
 }
 
@@ -226,6 +230,7 @@ internal open class ContainerView(context: Context, node: Int, protected val hos
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
+	override var hitSlop: RectF? = null
 	override var occludes = false
 	override val content: ChildrenView get() = this
 	final override val overflow = Overflow(this)
@@ -260,7 +265,7 @@ internal open class ContainerView(context: Context, node: Int, protected val hos
 	override fun onNestedScrollAccepted(child: View, target: View, axes: Int, type: Int) = Unit
 
 	override fun onNestedPreScroll(target: View, dx: Int, dy: Int, consumed: IntArray, type: Int) =
-		drags.preScrollNested(this, dy, consumed)
+		drags.preScrollNested(this, dx, dy, consumed)
 
 	override fun onNestedScroll(
 		target: View,
@@ -270,10 +275,10 @@ internal open class ContainerView(context: Context, node: Int, protected val hos
 		dyUnconsumed: Int,
 		type: Int,
 		consumed: IntArray,
-	) = drags.scrollNested(this, dyUnconsumed, consumed)
+	) = drags.scrollNested(this, dxUnconsumed, dyUnconsumed, consumed)
 
 	override fun onNestedScroll(target: View, dxConsumed: Int, dyConsumed: Int, dxUnconsumed: Int, dyUnconsumed: Int, type: Int) =
-		drags.scrollNested(this, dyUnconsumed, null)
+		drags.scrollNested(this, dxUnconsumed, dyUnconsumed, null)
 
 	override fun onNestedPreFling(target: View, velocityX: Float, velocityY: Float) = drags.preFlingNested(this)
 

@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Point
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.Choreographer
@@ -78,6 +79,7 @@ internal class ScrollYView(context: Context, override val node: Int, override va
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
+	override var hitSlop: RectF? = null
 	override var occludes = false
 	override val content = ScrollContent(context).also { addView(it) }
 	override var target: ScrollTarget? = null
@@ -195,6 +197,7 @@ internal class ScrollXView(context: Context, override val node: Int, override va
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
+	override var hitSlop: RectF? = null
 	override var occludes = false
 	override val content = ScrollContent(context).also { addView(it) }
 	override var target: ScrollTarget? = null

@@ -168,6 +168,10 @@ struct ColdNodeProps {
 	safe_area_padding: wire::Sides,
 	/// The least width and height of the box in which the node's view takes touches, in dp.
 	touch_target: f32,
+	/// How far past each edge the node's view takes touches, in dp.
+	hit_slop: wire::HitSlop,
+	/// Whether the host reports every pointer over the node's view to it.
+	raw_pointer: wire::RawPointer,
 	/// The shape that everything the node's view shows is cut to.
 	clip_shape: Option<wire::OutlineBuf>,
 	transitions: wire::TransitionsBuf,
@@ -230,6 +234,8 @@ impl Default for ColdNodeProps {
 			back_handler: None,
 			safe_area_padding: wire::Sides::NONE,
 			touch_target: 0.,
+			hit_slop: wire::HitSlop::NONE,
+			raw_pointer: wire::RawPointer::Off,
 			clip_shape: None,
 			transitions: wire::TransitionsBuf::default(),
 			pressed: wire::AnimatedValuesBuf::default(),
@@ -1250,6 +1256,24 @@ impl NodeProps {
 		self
 	}
 
+	/// These props for a node whose view takes touches `hit_slop` past its edges, if it does.
+	pub(crate) fn with_hit_slop(mut self, hit_slop: Option<wire::HitSlop>) -> Self {
+		if let Some(hit_slop) = hit_slop {
+			self.cold_mut().hit_slop = hit_slop;
+			self.non_default.set(PropId::HitSlop);
+		}
+		self
+	}
+
+	/// These props for a node whose host reports every pointer over its view as `raw_pointer` says.
+	pub(crate) fn with_raw_pointer(mut self, raw_pointer: wire::RawPointer) -> Self {
+		if raw_pointer != wire::RawPointer::Off {
+			self.cold_mut().raw_pointer = raw_pointer;
+			self.non_default.set(PropId::RawPointer);
+		}
+		self
+	}
+
 	/// These props for a node whose view is cut to `clip_shape`, if it is cut.
 	pub(crate) fn with_clip_shape(mut self, clip_shape: Option<wire::OutlineBuf>) -> Self {
 		if clip_shape.is_some() {
@@ -2119,6 +2143,10 @@ impl NodeProps {
 				Prop::Exit(cold.map_or(wire::AnimatedValues::NONE, |c| c.exit.as_records()))
 			}
 			PropId::TouchTarget => Prop::TouchTarget(cold.map_or(0., |c| c.touch_target)),
+			PropId::HitSlop => Prop::HitSlop(cold.map_or(wire::HitSlop::NONE, |c| c.hit_slop)),
+			PropId::RawPointer => {
+				Prop::RawPointer(cold.map_or(wire::RawPointer::Off, |c| c.raw_pointer))
+			}
 			PropId::Elevation => Prop::Elevation(style.elevation),
 			PropId::OverflowX => Prop::OverflowX(style.overflow_x),
 			PropId::OverflowY => Prop::OverflowY(style.overflow_y),

@@ -1,4 +1,6 @@
-use crate::{InteractiveElement, Pixels};
+use gpui_android_wire::HitSlop;
+
+use crate::{Edges, InteractiveElement, Pixels};
 
 /// What this engine adds to [`InteractiveElement`]: a box larger than the element in which it
 /// takes touches, as Compose's `minimumInteractiveComponentSize` gives one to a small control.
@@ -23,6 +25,34 @@ pub trait TouchTargetElement: InteractiveElement {
 	#[must_use]
 	fn touch_target(mut self, size: Pixels) -> Self {
 		self.interactivity().extras_mut().touch_target = Some(size);
+		self
+	}
+
+	/// Have the element take touches as far as `slop` past each of its edges, as Android's
+	/// `TouchDelegate` and React Native's `hitSlop` do, whatever its size: a box that is not
+	/// square, unlike the one that [`touch_target`](Self::touch_target) centers on the element.
+	///
+	/// The box takes touches as that one does, and with both, it reaches as far as the farther of
+	/// the two on each side. An edge of 0 is the element's own. In a window from right to left,
+	/// `left` and `right` swap, as the element's borders do.
+	///
+	/// # Panics
+	///
+	/// Panics if an edge of `slop` is negative.
+	#[must_use]
+	fn hit_slop(mut self, slop: Edges<Pixels>) -> Self {
+		assert!(
+			[slop.top, slop.right, slop.bottom, slop.left]
+				.iter()
+				.all(|edge| *edge >= Pixels::ZERO),
+			"a hit slop reaches out of the element, not into it"
+		);
+		self.interactivity().extras_mut().hit_slop = Some(HitSlop {
+			top: slop.top.into(),
+			right: slop.right.into(),
+			bottom: slop.bottom.into(),
+			left: slop.left.into(),
+		});
 		self
 	}
 }

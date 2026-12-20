@@ -5,11 +5,13 @@ use std::time::Duration;
 use gpui_android_layout::{Constraint, Insets, LayoutTree, MeasureCache, Size};
 use gpui_android_wire::{
 	AccessibilityAction, AttachmentId, BatchReader, BatchSeq, ClickSource, DefiniteLength,
-	ImageLoad, Length, NodeId, PointerPhase, Prop, PropId, ValueId, WIRE_VERSION,
+	ImageLoad, Length, NodeId, PointerAction, PointerPhase, PointerTool, Prop, PropId, ValueId,
+	WIRE_VERSION,
 };
 use jni::errors::{Result, ThrowRuntimeExAndDefault};
 use jni::objects::{
-	Global, JByteArray, JByteBuffer, JClass, JIntArray, JLongArray, JMethodID, JObject, JString,
+	Global, JByteArray, JByteBuffer, JClass, JFloatArray, JIntArray, JLongArray, JMethodID,
+	JObject, JString,
 };
 use jni::signature::{Primitive, ReturnType};
 use jni::sys::{jboolean, jfloat, jint, jlong};
@@ -21,9 +23,11 @@ use crate::android::runtime::app_thread::{self, AppThread};
 use crate::android::runtime::buffers::DirectBuffer;
 use crate::android::{
 	AppCallId, DragEnded, Environment, HostError, HostEvent, KeyClaims, KeyId, LayoutDirection,
-	RangeAction, RequestId, Settled, SystemPalette,
+	Pointer, PointerButtons, PointerEvent, RangeAction, RequestId, Settled, SystemPalette,
 };
-use crate::{Corners, Edges, KeyDownEvent, KeyUpEvent, WindowAppearance, image_location, px};
+use crate::{
+	Corners, Edges, KeyDownEvent, KeyUpEvent, WindowAppearance, image_location, point, px,
+};
 
 thread_local! {
 	// Android calls every native here that uses this on the main thread.
@@ -758,6 +762,65 @@ pub fn native_pointer<'local>(
 			y,
 		});
 	});
+}
+
+/// Tells the app that a pointer over the view of `node` did `action`, the code of a
+/// [`PointerAction`], when `seq` was the last batch applied. `pointer` is the id of the pointer that
+/// it is of, `buttons` Android's button state, and `scroll_x` and `scroll_y` how far a scroll
+/// scrolled. For each pointer, `ids` holds its id and the code of its [`PointerTool`], and `values`
+/// where it is in dp, its pressure, its tilt and its orientation.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_raw_pointer<'local>(
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
+	action: jint, pointer: jint, buttons: jint, scroll_x: jfloat, scroll_y: jfloat,
+	ids: JIntArray<'local>, values: JFloatArray<'local>,
+) {
+	let action = u8::try_from(action)
+		.ok()
+		.and_then(PointerAction::from_code)
+		.expect("the host has the pointer actions of the wire version it checked when it loaded");
+	env.with_env_no_catch(|env| -> Result<()> {
+		let mut codes = vec![0; ids.len(env)?];
+		ids.get_region(env, 0, &mut codes)?;
+		let mut numbers = vec![0.; values.len(env)?];
+		values.get_region(env, 0, &mut numbers)?;
+		let pointers = codes
+			.as_chunks::<2>()
+			.0
+			.iter()
+			.zip(numbers.as_chunks::<5>().0)
+			.map(
+				|(&[id, tool], &[x, y, pressure, tilt, orientation])| Pointer {
+					id: id.cast_unsigned(),
+					tool: u8::try_from(tool)
+						.ok()
+						.and_then(PointerTool::from_code)
+						.expect("the host passes a tool it does not know as `Unknown`"),
+					position: point(px(x), px(y)),
+					pressure,
+					tilt,
+					orientation,
+				},
+			);
+		let event = PointerEvent {
+			action,
+			pointer_id: pointer.cast_unsigned(),
+			pointers: pointers.collect(),
+			buttons: PointerButtons(buttons.cast_unsigned()),
+			scroll_delta: point(scroll_x, scroll_y),
+		};
+		MAIN_THREAD.with_borrow_mut(|main| {
+			let attachment = main.attached(attachment).id;
+			main.send(HostEvent::RawPointer {
+				attachment,
+				seq: BatchSeq(seq.cast_unsigned()),
+				node: NodeId(node.cast_unsigned()),
+				event,
+			});
+		});
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
 }
 
 /// Tells the app that a mouse or a stylus started to hover over the view of `node` if `hovered`, and

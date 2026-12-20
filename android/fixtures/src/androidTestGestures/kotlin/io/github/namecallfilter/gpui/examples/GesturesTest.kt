@@ -436,6 +436,24 @@ class GesturesTest {
 		}
 	}
 
+	@Test
+	fun twoFingersOnThePadThatClaimsThemAreEachToldOfAndDoNotScrollThePage() {
+		show { scenario, _, _ ->
+			onActivity(scenario) { page(it).scrollTo(0, described(it, "Pad").top) }
+			val scrolled = onActivity(scenario) { page(it).scrollY }
+			val pad = drawn(scenario, "Pad")
+			val fingers = Fingers(pad.centerX() - 30 * DP, pad.bottom - 20 * DP, pad.centerX() + 30 * DP, pad.bottom - 20 * DP)
+			repeat(5) { fingers.moveBy(firstY = -20, secondY = -20) }
+			assertEquals("the page keeps still", scrolled, onActivity(scenario) { page(it).scrollY })
+			fingers.lift()
+			val (line) = texts(scenario) { it.isNotEmpty() && it[0].text.startsWith("Pad ") }
+			val (held, moved) = checkNotNull(PAD.matchEntire(line.text)) { "the pad kept the touch: ${line.text}" }.destructured
+			assertEquals(2, held.toInt())
+			// The fingers moved by whole pixels.
+			assertEquals(100f, moved.toFloat(), 2f)
+		}
+	}
+
 	private fun pinchTheMap(scenario: ActivityScenario<GpuiActivity>) {
 		val fingers = pinchedMap(scenario)
 		val held = Held(scenario, "Map", fingers::at)
@@ -660,6 +678,8 @@ private class Fingers(firstX: Float, firstY: Float, secondX: Float, secondY: Flo
 
 	private fun send(action: Int) = fingers(action, down, *fingers.map { it to finger(it) }.toTypedArray())
 }
+
+private val PAD = Regex("Pad held (\\d+) fingers and moved (-?\\d+) up")
 
 private val MAP_ENDED = Regex("Map scaled to \\d, Map turned to -?\\d+, Map across to -?\\d+, Map down to -?\\d+")
 

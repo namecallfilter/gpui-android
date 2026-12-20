@@ -60,7 +60,8 @@ fn a_pinch_is_given_to_the_host_after_its_values_and_is_reset_when_the_element_s
 		.position(|op| {
 			op.contains(
 				"Set(Pinch(Some(Pinch { scale: Some(ValueId(0)), min_scale: 0.5, max_scale: 4.0, \
-				 rotation: Some(ValueId(1)), pan_x: Some(ValueId(2)), pan_y: Some(ValueId(3)) })))",
+				 rotation: Some(ValueId(1)), pan_x: Some(ValueId(2)), pan_y: Some(ValueId(3)), \
+				 min_pan_x: -inf, max_pan_x: inf, min_pan_y: -inf, max_pan_y: inf, coast: None })))",
 			)
 		})
 		.unwrap_or_else(|| panic!("the box declares the pinch: {ops:?}"));
@@ -88,10 +89,46 @@ fn a_pinch_that_only_rotates_names_one_value_and_keeps_the_scale() {
 	assert!(
 		ops.contains(
 			"Pinch { scale: None, min_scale: 1.0, max_scale: 1.0, rotation: Some(ValueId(1)), \
-			 pan_x: None, pan_y: None }"
+			 pan_x: None, pan_y: None, min_pan_x: -inf, max_pan_x: inf, min_pan_y: -inf, \
+			 max_pan_y: inf, coast: None }"
 		),
 		"{ops}"
 	);
+}
+
+#[test]
+fn a_pinch_that_pans_gives_the_host_the_bounds_of_its_pan_and_how_it_coasts() {
+	let mut app = TestApp::new();
+	open(&mut app, |[_, _, x, y]| {
+		Pinch::new()
+			.pan(x, y)
+			.pan_bounds(-100.0..=100.0, 0.0..=50.0)
+			.coast(1.5)
+	});
+	let ops = batches(&mut app).concat().join(" ");
+	assert!(
+		ops.contains(
+			"pan_x: Some(ValueId(2)), pan_y: Some(ValueId(3)), min_pan_x: -100.0, max_pan_x: \
+			 100.0, min_pan_y: 0.0, max_pan_y: 50.0, coast: Some(1.5) }"
+		),
+		"{ops}"
+	);
+}
+
+#[test]
+#[should_panic(expected = "only a pinch that pans has pan bounds or coasts")]
+fn a_pinch_that_coasts_without_panning_panics() {
+	open(&mut TestApp::new(), |[scale, ..]| {
+		Pinch::new().scale(scale, 0.5..=2.).coast(1.)
+	});
+}
+
+#[test]
+#[should_panic(
+	expected = "a pinch's pan is kept between two numbers, from the lower to the higher"
+)]
+fn a_pinch_whose_pan_bounds_are_reversed_panics() {
+	let _ = Pinch::new().pan_bounds(10.0..=0.0, 0.0..=1.0);
 }
 
 #[test]

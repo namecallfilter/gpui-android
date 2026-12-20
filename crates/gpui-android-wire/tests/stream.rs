@@ -377,6 +377,11 @@ fn write_bindings(writer: &mut BatchWriter, dl: &DisplayListBuf) {
 			rotation: None,
 			pan_x: None,
 			pan_y: Some(ValueId(1)),
+			min_pan_x: f32::NEG_INFINITY,
+			max_pan_x: f32::INFINITY,
+			min_pan_y: -40.,
+			max_pan_y: 40.,
+			coast: Some(1.5),
 		}))),
 		PropChange::Bind(Binding {
 			value: ValueId(1),

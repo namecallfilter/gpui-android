@@ -185,6 +185,8 @@ internal object Wire {
 		const val GRID_COLUMN_END = 103
 		const val GRID_ROW_START = 104
 		const val GRID_ROW_END = 105
+		const val RAW_POINTER = 106
+		const val HIT_SLOP = 107
 		const val TOP_LEFT_RADIUS = 200
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
@@ -456,6 +458,29 @@ internal object Wire {
 		const val UP = 2
 		const val CANCEL = 3
 		const val HOVER = 4
+	}
+
+	object RawPointer {
+		const val OFF = 0
+		const val OBSERVE = 1
+		const val CLAIM = 2
+	}
+
+	object PointerAction {
+		const val DOWN = 0
+		const val MOVE = 1
+		const val UP = 2
+		const val CANCEL = 3
+		const val HOVER = 4
+		const val SCROLL = 5
+	}
+
+	object PointerTool {
+		const val UNKNOWN = 0
+		const val FINGER = 1
+		const val STYLUS = 2
+		const val MOUSE = 3
+		const val ERASER = 4
 	}
 
 	object ImageLoad {
@@ -1207,6 +1232,11 @@ internal object Wire {
 		val rotation: Int?,
 		val panX: Int?,
 		val panY: Int?,
+		val minPanX: Float,
+		val maxPanX: Float,
+		val minPanY: Float,
+		val maxPanY: Float,
+		val coast: Float?,
 	)
 
 	internal fun readPinch(buffer: ByteBuffer) =
@@ -1217,6 +1247,11 @@ internal object Wire {
 			if (buffer.get().toInt() != 0) buffer.getInt() else null,
 			if (buffer.get().toInt() != 0) buffer.getInt() else null,
 			if (buffer.get().toInt() != 0) buffer.getInt() else null,
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
 		)
 
 	/**
@@ -1257,6 +1292,24 @@ internal object Wire {
 			buffer.getFloat(),
 			buffer.getFloat(),
 			readString(buffer),
+		)
+
+	/**
+	 * How far past each edge of a node's view, in dp, the view takes touches.
+	 */
+	data class HitSlop(
+		val top: Float,
+		val right: Float,
+		val bottom: Float,
+		val left: Float,
+	)
+
+	internal fun readHitSlop(buffer: ByteBuffer) =
+		HitSlop(
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
 		)
 
 	/** Is given the value of each prop that a transition can move, as [PropReader] is. */
@@ -1528,6 +1581,8 @@ internal object Wire {
 		abstract fun gridColumnEnd(tag: Int, value: Int)
 		abstract fun gridRowStart(tag: Int, value: Int)
 		abstract fun gridRowEnd(tag: Int, value: Int)
+		abstract fun rawPointer(value: Int)
+		abstract fun hitSlop(value: HitSlop)
 		abstract fun topLeftRadius(value: Float)
 		abstract fun topRightRadius(value: Float)
 		abstract fun bottomRightRadius(value: Float)
@@ -1734,6 +1789,8 @@ internal object Wire {
 				PropId.GRID_COLUMN_END -> readGridPlacement(buffer) { tag, value -> gridColumnEnd(tag, value) }
 				PropId.GRID_ROW_START -> readGridPlacement(buffer) { tag, value -> gridRowStart(tag, value) }
 				PropId.GRID_ROW_END -> readGridPlacement(buffer) { tag, value -> gridRowEnd(tag, value) }
+				PropId.RAW_POINTER -> rawPointer(buffer.get().toInt())
+				PropId.HIT_SLOP -> hitSlop(readHitSlop(buffer))
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
@@ -1943,6 +2000,8 @@ internal object Wire {
 				PropId.GRID_COLUMN_END -> gridColumnEnd(0, 0)
 				PropId.GRID_ROW_START -> gridRowStart(0, 0)
 				PropId.GRID_ROW_END -> gridRowEnd(0, 0)
+				PropId.RAW_POINTER -> rawPointer(0)
+				PropId.HIT_SLOP -> hitSlop(HitSlop(0f, 0f, 0f, 0f))
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(0.0f)
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)

@@ -186,9 +186,9 @@ impl Drag {
 		self
 	}
 
-	/// Has the content in the element that scrolls up and down, a list, a scroll container
-	/// whose content is taller than it, or a native view whose view scrolls up and down and takes
-	/// part in nested scrolling, as a `NestedScrollView` does, scroll while the value is at
+	/// Has the content in the element that scrolls along the drag's axis, a list, a scroll
+	/// container whose content is longer than it, or a native view whose view scrolls along it and
+	/// takes part in nested scrolling, as a `NestedScrollView` does, scroll while the value is at
 	/// `bound`, as a sheet that holds a list scrolls it once the sheet is open, or a
 	/// pull-to-refresh around a scroll container pulls only once the content is at its top. A
 	/// finger that comes down on such content scrolls it and does not start the drag, and the
@@ -212,12 +212,13 @@ impl Drag {
 	///
 	/// The content stretches at an end only with the movement that the value does not take.
 	///
-	/// Content that scrolls sideways moves no value, so only a vertical drag has this.
+	/// A scroll container that scrolls sideways takes no part in nested scrolling, so a horizontal
+	/// drag lets a list or such a native view scroll, and not a scroll container.
 	///
 	/// # Panics
 	///
-	/// Panics, once an element shows the drag, if the drag is horizontal, or if the element is
-	/// itself a list or scrolls: the drag is declared on an element around the content.
+	/// Panics, once an element shows the drag, if the element is itself a list or scrolls: the drag
+	/// is declared on an element around the content.
 	pub fn scrolls_content_at(mut self, bound: DragBound) -> Self {
 		self.scrolls_content_at = Some(bound);
 		self
@@ -412,10 +413,6 @@ impl Drag {
 		assert!(
 			scrolls_content_at.allowed_on(kind),
 			"a drag has content scroll at a bound only on an element around the content, not a {kind:?}"
-		);
-		assert!(
-			scrolls_content_at.allowed_along(wire_axis(self.axis)),
-			"only a vertical drag has content scroll at a bound"
 		);
 		let id = value.id();
 		let (travel_unit, travel) = wire_travel(self.travel);

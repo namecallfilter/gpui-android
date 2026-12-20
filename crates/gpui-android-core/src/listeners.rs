@@ -1,11 +1,11 @@
 use std::any::{Any, TypeId};
 use std::fmt::{self, Debug, Formatter};
 
-use gpui_android_wire::PointerEvents;
+use gpui_android_wire::{PointerEvents, RawPointer};
 
 use crate::android::{
-	BackEvent, DismissAction, DoubleTapEvent, ImageLoadEvent, LongPressEvent, RangeAction,
-	ReceivedContent, RefreshEvent, ReorderEvent,
+	BackEvent, DismissAction, DoubleTapEvent, ImageLoadEvent, LongPressEvent, PointerEvent,
+	PointerOptions, RangeAction, ReceivedContent, RefreshEvent, ReorderEvent,
 };
 use crate::{
 	Action, App, Bounds, ClickEvent, KeyDownEvent, KeyUpEvent, MouseDownEvent, MouseMoveEvent,
@@ -128,6 +128,8 @@ pub(crate) struct Listeners {
 	pub(crate) mouse_up: Vec<ElementListener<MouseUpEvent>>,
 	/// Those for a mouse that comes up when it is not over the element.
 	pub(crate) mouse_up_out: Vec<ElementListener<MouseUpEvent>>,
+	/// Those for every pointer over the element, each with how it takes them.
+	pub(crate) pointer: Vec<(PointerOptions, ElementListener<PointerEvent>)>,
 	/// Those for a mouse that starts or stops hovering over the element, told which.
 	pub(crate) hover: Vec<ElementListener<bool>>,
 	/// Those for input focus that moves into the element or out of it, told which.
@@ -160,6 +162,7 @@ impl Listeners {
 			mouse_move,
 			mouse_up,
 			mouse_up_out,
+			pointer,
 			hover,
 			focus_within,
 			range_action,
@@ -182,6 +185,7 @@ impl Listeners {
 			&& mouse_move.is_empty()
 			&& mouse_up.is_empty()
 			&& mouse_up_out.is_empty()
+			&& pointer.is_empty()
 			&& hover.is_empty()
 			&& focus_within.is_empty()
 			&& range_action.is_empty()
@@ -209,6 +213,7 @@ impl Listeners {
 			mouse_move,
 			mouse_up,
 			mouse_up_out,
+			pointer,
 			hover,
 			focus_within,
 			range_action,
@@ -236,6 +241,7 @@ impl Listeners {
 		self.mouse_move.extend(mouse_move);
 		self.mouse_up.extend(mouse_up);
 		self.mouse_up_out.extend(mouse_up_out);
+		self.pointer.extend(pointer);
 		self.hover.extend(hover);
 		self.focus_within.extend(focus_within);
 		self.range_action.extend(range_action);
@@ -271,6 +277,21 @@ impl Listeners {
 	/// double tap only on a view that it presses, as it does a click.
 	pub(crate) fn make_click_target(&self) -> bool {
 		!(self.click.is_empty() && self.long_press.is_empty() && self.double_tap.is_empty())
+	}
+
+	/// How the host reports every pointer over the element's view to these listeners.
+	pub(crate) fn raw_pointer(&self) -> RawPointer {
+		if self
+			.pointer
+			.iter()
+			.any(|(options, _)| options.disallow_parent_scroll)
+		{
+			RawPointer::Claim
+		} else if self.pointer.is_empty() {
+			RawPointer::Off
+		} else {
+			RawPointer::Observe
+		}
 	}
 
 	/// The events of a pointer over the element's view that these listeners are for.

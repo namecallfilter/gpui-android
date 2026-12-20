@@ -137,8 +137,8 @@ internal class Drags(context: Context, private val host: Host, private val value
 				vertical = null
 				return@forEachNodeAt
 			}
-			val around = vertical?.let { declared[it.node] }
-			if (around != null && around.scrollsContentAt != Wire.ContentScroll.NEVER && scrollsUpAndDown(view)) vertical = null
+			if (leavesTouchTo(horizontal, view)) horizontal = null
+			if (leavesTouchTo(vertical, view)) vertical = null
 			val drag = candidate(declared, node, view, x, y) ?: return@forEachNodeAt
 			val across = candidate(declaredAcross, node, view, x, y)
 			drag.across = across
@@ -152,6 +152,11 @@ internal class Drags(context: Context, private val host: Host, private val value
 		pointer = event.getPointerId(0)
 		downX = event.x
 		downY = event.y
+	}
+
+	private fun leavesTouchTo(around: Candidate?, view: View): Boolean {
+		val drag = around?.let { declared[it.node] } ?: return false
+		return around.drags === declared && drag.scrollsContentAt != Wire.ContentScroll.NEVER && scrollsAlong(view, around.horizontal)
 	}
 
 	private fun candidate(drags: SparseArray<Wire.Drag>, node: Int, view: View, x: Float, y: Float): Candidate? {
@@ -212,40 +217,46 @@ internal class Drags(context: Context, private val host: Host, private val value
 	fun startNested(node: Int, view: View, axes: Int, type: Int): Boolean {
 		val drag = dragOf(declared, node, view) ?: return false
 		if (drag.scrollsContentAt == Wire.ContentScroll.NEVER) return false
-		if ((axes and View.SCROLL_AXIS_VERTICAL) == 0 || vertical != null) return false
-		val travel = drag.travel * if (drag.travelUnit == Wire.TravelUnit.DP) density else view.height.toFloat()
+		val horizontal = drag.axis == Wire.Axis.HORIZONTAL
+		val axis = if (horizontal) View.SCROLL_AXIS_HORIZONTAL else View.SCROLL_AXIS_VERTICAL
+		if ((axes and axis) == 0 || (if (horizontal) this.horizontal else vertical) != null) return false
+		val size = if (horizontal) view.width else view.height
+		val travel = drag.travel * if (drag.travelUnit == Wire.TravelUnit.DP) density else size.toFloat()
 		if (travel == 0f) return false
-		val scroll = scrolls[view] ?: NestedScroll(node, travel, fromHost(view)).also { scrolls[view] = it }
+		val scroll = scrolls[view] ?: NestedScroll(node, horizontal, travel, fromHost(view)).also { scrolls[view] = it }
 		scroll.types = scroll.types or (1 shl type)
 		return true
 	}
 
-	fun preScrollNested(view: View, dy: Int, consumed: IntArray) = moveNested(view, dy, consumed, true)
+	fun preScrollNested(view: View, dx: Int, dy: Int, consumed: IntArray) = moveNested(view, dx, dy, consumed, true)
 
-	fun scrollNested(view: View, dy: Int, consumed: IntArray?) = moveNested(view, dy, consumed, false)
+	fun scrollNested(view: View, dx: Int, dy: Int, consumed: IntArray?) = moveNested(view, dx, dy, consumed, false)
 
-	private fun moveNested(view: View, dy: Int, consumed: IntArray?, first: Boolean) {
+	private fun moveNested(view: View, dx: Int, dy: Int, consumed: IntArray?, first: Boolean) {
 		val scroll = scrolls[view] ?: return
 		val node = scroll.node
 		val drag = dragOf(declared, node, view) ?: return
 		val held = scroll.held
-		if (dy == 0 || held?.holding == false || this.held.any { it.drag.value == drag.value }) return
-		val change = -dy / scroll.travel * (drag.max - drag.min)
+		val scrolled = if (scroll.horizontal) dx else dy
+		if (scrolled == 0 || held?.holding == false || this.held.any { it.drag.value == drag.value }) return
+		// A scroll moves the content the other way from the finger, which moves along a horizontal axis from the start edge.
+		val along = if (scroll.horizontal && host.rtl) scrolled else -scrolled
+		val change = along / scroll.travel * (drag.max - drag.min)
 		val number = held?.number ?: values.number(drag.value)
 		val to = nestedNumber(number, change, drag.min, drag.max, contentBound(drag), first)
 		if (to == number) return
-		val moving = held ?: Held(declared, node, drag, false, scroll.travel, scroll.fromHost, 0f, 0f).also {
+		val moving = held ?: Held(declared, node, drag, scroll.horizontal, scroll.travel, scroll.fromHost, 0f, 0f).also {
 			scroll.held = it
 			it.start = values.hold(drag.value, it)
 		}
 		moving.moveTo(to)
-		if (consumed != null) consumed[1] += (dy * (to - number) / change).roundToInt()
+		if (consumed != null) consumed[if (scroll.horizontal) 0 else 1] += (scrolled * (to - number) / change).roundToInt()
 	}
 
 	fun preFlingNested(view: View): Boolean {
 		val held = scrolls[view]?.held?.takeIf { it.holding } ?: return false
 		if (held.number == contentBound(held.drag)) return false
-		release(held, speed(lifted, held.fromHost, horizontal = false))
+		release(held, speed(lifted, held.fromHost, held.horizontal))
 		return true
 	}
 
@@ -257,7 +268,7 @@ internal class Drags(context: Context, private val host: Host, private val value
 		val held = scroll.held?.takeIf { it.holding } ?: return
 		val lifting = type == ViewCompat.TYPE_TOUCH && lifted != MotionEvent.INVALID_POINTER_ID &&
 			held.number != contentBound(held.drag)
-		release(held, if (lifting) speed(lifted, held.fromHost, horizontal = false) else 0f)
+		release(held, if (lifting) speed(lifted, held.fromHost, held.horizontal) else 0f)
 	}
 
 	private fun dragOf(drags: SparseArray<Wire.Drag>, node: Int, view: View): Wire.Drag? =
@@ -341,7 +352,7 @@ internal class Drags(context: Context, private val host: Host, private val value
 		var across: Candidate? = null
 	}
 
-	private class NestedScroll(val node: Int, val travel: Float, val fromHost: Matrix?) {
+	private class NestedScroll(val node: Int, val horizontal: Boolean, val travel: Float, val fromHost: Matrix?) {
 		// Bitmask of active ViewCompat.NestedScrollType values (touch + non-touch fling).
 		var types = 0
 		var held: Held? = null
@@ -432,13 +443,15 @@ internal fun locationFromFinger(view: View, touch: MotionEvent, location: IntArr
 }
 
 // RecyclerView dispatches nested scroll even when its items don't fill the viewport; ScrollYView only when scrollable,
-// and a native view only when scrollable and nested scrolling, which reaches the drag through ContainerView.
-private fun scrollsUpAndDown(view: View) =
-	view is ListView && !view.horizontal ||
-		view is ScrollYView && scrollsVertically(view) ||
-		view is NativeSlotView && view.getChildAt(0)?.let { it.isNestedScrollingEnabled && scrollsVertically(it) } == true
+// a native view only when scrollable and nested scrolling, which reaches the drag through ContainerView, and
+// ScrollXView, a HorizontalScrollView, never.
+private fun scrollsAlong(view: View, horizontal: Boolean) =
+	view is ListView && view.horizontal == horizontal ||
+		!horizontal && view is ScrollYView && scrolls(view, horizontal) ||
+		view is NativeSlotView && view.getChildAt(0)?.let { it.isNestedScrollingEnabled && scrolls(it, horizontal) } == true
 
-private fun scrollsVertically(view: View) = view.canScrollVertically(1) || view.canScrollVertically(-1)
+private fun scrolls(view: View, horizontal: Boolean) =
+	if (horizontal) view.canScrollHorizontally(1) || view.canScrollHorizontally(-1) else view.canScrollVertically(1) || view.canScrollVertically(-1)
 
 internal fun position(along: Float, size: Float, travel: Float, min: Float, max: Float): Float =
 	min + (along - if (travel > 0) 0f else size) / travel * (max - min)

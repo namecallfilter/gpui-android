@@ -2,7 +2,9 @@
 //! beside `gpui::prelude`, without naming a trait, and none of them is ambiguous with GPUI's.
 
 use gpui::android::prelude::*;
-use gpui::android::{DrivenValue, FrameHandle, ImageCachePolicy, TestApp, Timing, Transform};
+use gpui::android::{
+	DrivenValue, FrameHandle, ImageCachePolicy, PointerOptions, TestApp, Timing, Transform,
+};
 use gpui::prelude::*;
 use gpui::{
 	Corners, Entity, ListAlignment, ListState, ObjectFit, PathBuilder, ScrollHandle, StyledText,
@@ -59,6 +61,7 @@ impl Render for Screen {
 			.snap_offsets([0.])
 			.blur(px(1.))
 			.touch_target(px(48.))
+			.on_pointer_event(PointerOptions::default(), |_, _, _| {})
 			.entrance(|style| style)
 			.child(img("image.png").cache_policy(ImageCachePolicy::Memory))
 			.child(StyledText::new("text").selectable())

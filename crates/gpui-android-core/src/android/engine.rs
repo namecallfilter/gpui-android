@@ -397,6 +397,14 @@ impl Engine {
 					app.pointer(window, node, phase, position, shown);
 				});
 			}
+			HostEvent::RawPointer {
+				attachment,
+				seq,
+				node,
+				event,
+			} => self.on_views(attachment, seq, |app, window, shown| {
+				app.pointer_event(window, node, &event, shown);
+			}),
 			HostEvent::Scroll {
 				attachment,
 				node,

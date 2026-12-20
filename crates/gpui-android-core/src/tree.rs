@@ -2066,6 +2066,7 @@ impl Commit<'_> {
 			occludes,
 			drag_handle,
 			touch_target,
+			hit_slop,
 			clip_shape,
 			bindings,
 			drag,
@@ -2173,6 +2174,8 @@ impl Commit<'_> {
 			.with_reports_layout_in_window(!listeners.layout_in_window.is_empty())
 			.with_safe_area_padding(safe_area_padding)
 			.with_touch_target(touch_target)
+			.with_hit_slop(hit_slop)
+			.with_raw_pointer(listeners.raw_pointer())
 			.with_clip_shape(clip_shape)
 			.with_transitions(&transitions)
 			.with_avoids_keyboard(avoids_keyboard)

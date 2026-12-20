@@ -2708,7 +2708,7 @@ fn a_drag_across_another_has_a_prop_of_its_own() {
 }
 
 #[test]
-fn a_pinch_names_the_values_it_moves_and_the_bounds_of_its_scale() {
+fn a_pinch_names_the_values_it_moves_the_bounds_of_its_scale_and_pan_and_how_its_pan_coasts() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	let pinch = Pinch {
 		scale: Some(ValueId(5)),
@@ -2717,6 +2717,11 @@ fn a_pinch_names_the_values_it_moves_and_the_bounds_of_its_scale() {
 		rotation: None,
 		pan_x: Some(ValueId(6)),
 		pan_y: Some(ValueId(7)),
+		min_pan_x: -100.,
+		max_pan_x: 100.,
+		min_pan_y: f32::NEG_INFINITY,
+		max_pan_y: f32::INFINITY,
+		coast: Some(2.),
 	};
 	writer.set_props(NodeId(3), [PropChange::Set(Prop::Pinch(Some(pinch)))]);
 	let bytes = writer.finish();
@@ -2730,12 +2735,18 @@ fn a_pinch_names_the_values_it_moves_and_the_bounds_of_its_scale() {
 		0,                      // rotates none
 		1, 6, 0, 0, 0,          // pans value 6 across
 		1, 7, 0, 0, 0,          // and value 7 down
+		0x00, 0x00, 0xc8, 0xc2, // across from -100.0
+		0x00, 0x00, 0xc8, 0x42, // to 100.0
+		0x00, 0x00, 0x80, 0xff, // down from -inf
+		0x00, 0x00, 0x80, 0x7f, // to inf
+		1, 0x00, 0x00, 0x00, 0x40, // coasting with twice the friction
 		0, 0,
 	]);
 	assert_eq!(debug_ops(&bytes), [
 		"SetProps { node: NodeId(3), props: [Set(Pinch(Some(Pinch { scale: Some(ValueId(5)), \
 		 min_scale: 1.0, max_scale: 8.0, rotation: None, pan_x: Some(ValueId(6)), pan_y: \
-		 Some(ValueId(7)) })))] }"
+		 Some(ValueId(7)), min_pan_x: -100.0, max_pan_x: 100.0, min_pan_y: -inf, max_pan_y: inf, \
+		 coast: Some(2.0) })))] }"
 	]);
 }
 
