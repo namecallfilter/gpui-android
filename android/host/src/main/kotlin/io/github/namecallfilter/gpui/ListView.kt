@@ -1374,7 +1374,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	}
 }
 
-internal class RowView(context: Context, private val list: ListView, private val host: GpuiView) :
+internal class RowView(context: Context, val list: ListView, private val host: GpuiView) :
 	NodeContent(context),
 	PassesTouches {
 	var rowNode = NO_NODE

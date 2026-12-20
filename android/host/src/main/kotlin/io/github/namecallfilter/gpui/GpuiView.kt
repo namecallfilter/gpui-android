@@ -2060,6 +2060,8 @@ class GpuiView private constructor(
 
 	private fun containerOf(view: View): View? {
 		(view.parent as? View)?.let { return it }
+		// RecyclerView keeps the slots it caches or prefetches out of the list, with their rows still in them.
+		if (view is RowView) return view.list
 		var node = (view as NodeView).node
 		while (parents.indexOfKey(node) >= 0) {
 			node = parents[node]
