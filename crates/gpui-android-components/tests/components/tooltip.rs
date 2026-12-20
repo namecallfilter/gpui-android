@@ -19,6 +19,8 @@ use crate::support;
 
 const WITHIN_DURATION: Duration = Duration::from_millis(1000);
 const PAST_DURATION: Duration = Duration::from_millis(1800);
+const LONGER_DURATION: Duration = Duration::from_millis(2500);
+const PAST_LONGER_DURATION: Duration = Duration::from_millis(2800);
 
 struct Tooltips {
 	app: TestApp,
@@ -196,6 +198,27 @@ fn a_long_press_shows_a_plain_tooltip_above_its_box_as_a_pane_read_at_once_that_
 		support::ops(&mut tooltips.app).contains(&format!("Delete {{ node: {layer:?} }}")),
 		"the tooltip is still shown"
 	);
+}
+
+#[test]
+fn a_tooltip_that_is_not_persistent_hides_itself_after_the_duration_it_is_given() {
+	let mut app = TestApp::new();
+	let state = app.update(|cx| cx.new(|_| TooltipState::new(false).duration(LONGER_DURATION)));
+	app.update(|cx| state.update(cx, TooltipState::show));
+	let visible_after = |app: &mut TestApp, duration: Duration| {
+		let timer = app.update(|cx| cx.background_executor().timer(duration));
+		app.block_on(timer);
+		app.update(|cx| state.read(cx).is_visible())
+	};
+
+	assert!(
+		visible_after(&mut app, PAST_DURATION),
+		"the tooltip hid itself after the default duration"
+	);
+	assert!(!visible_after(
+		&mut app,
+		PAST_LONGER_DURATION.saturating_sub(PAST_DURATION)
+	));
 }
 
 #[test]
