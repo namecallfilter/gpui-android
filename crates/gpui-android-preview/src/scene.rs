@@ -237,7 +237,10 @@ impl Scene {
 				pending.extend(self.lists.get(&id).into_iter().flat_map(List::shown));
 			}
 		}
-		overlays.sort_by_key(|overlay| self.nodes[overlay].semantics.overlay_order);
+		overlays.sort_by_key(|overlay| {
+			let semantics = &self.nodes[overlay].semantics;
+			(semantics.overlay_z_index, semantics.overlay_order)
+		});
 		overlays
 	}
 

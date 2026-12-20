@@ -139,13 +139,20 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 		restack(overlay)
 	}
 
-	// Moves the overlay to where it is stacked in `all`; update() adds its view back there.
+	// A shown overlay moves by a temporary detach, so it keeps its focus, IME and touches.
 	private fun restack(overlay: OverlayView) {
 		all.remove(overlay)
 		var index = all.size
 		while (index > 0 && isAbove(all[index - 1], overlay)) index--
 		all.add(index, overlay)
-		if (overlay.parent === this) removeViewInLayout(overlay)
+		if (overlay.parent !== this) return
+		val child = (0 until index).count { all[it].parent === this }
+		if (indexOfChild(overlay) == child) return
+		overlay.dispatchStartTemporaryDetach()
+		detachViewFromParent(overlay)
+		attachViewToParent(overlay, child, overlay.layoutParams)
+		overlay.dispatchFinishTemporaryDetach()
+		invalidate()
 	}
 
 	private fun isAbove(a: OverlayView, b: OverlayView): Boolean =

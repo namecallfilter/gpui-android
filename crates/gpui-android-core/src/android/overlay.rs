@@ -387,8 +387,8 @@ impl Overlay {
 	/// [blocks what is beneath it](OverlayBehavior::block_underneath) is not blocked by it, and
 	/// the topmost overlay that [traps focus](OverlayBehavior::trap_focus) is the one with the
 	/// highest z-index. An overlay that traps focus and is shown beneath another that does takes
-	/// no focus: it has focus once those above it go. A change of the z-index alone restacks the
-	/// overlay but moves no focus.
+	/// no focus: it has focus once those above it go. When a change of z-index makes another
+	/// overlay that traps focus the topmost, focus goes back to what had it in that one.
 	#[must_use]
 	pub fn z_index(mut self, z_index: i32) -> Self {
 		self.z_index = z_index;
