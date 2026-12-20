@@ -83,10 +83,10 @@
 //!   GPUI's names and signatures.
 //! - **Accepted, with no effect yet:** every [`Styled`] method compiles and is stored in the
 //!   style, but the host is sent only the parts of a style that it lays out or draws. It is sent
-//!   no inset shadow, no [`pattern_slash`] or [`checkerboard`], no `font_features` and no
-//!   `scrollbar_width`, cuts a text that has `text_ellipsis_start` or `text_ellipsis_middle` at
-//!   its end, and lays out a grid's tracks as `grid_cols` and `grid_rows` do whatever their
-//!   minimum size.
+//!   no inset shadow, no [`pattern_slash`] or [`checkerboard`] and no `scrollbar_width`, cuts a
+//!   text of more than one line that has `text_ellipsis_start` or `text_ellipsis_middle` at its
+//!   end, as Android does, and lays out a grid's tracks as `grid_cols` and `grid_rows` do whatever
+//!   their minimum size.
 //! - **Different:** an element becomes an Android view, not painted quads, so there is no
 //!   `paint` or `Scene`, and [`canvas`] (or [`android::driven_canvas`]) is the only custom drawing.
 //!   [`Element`] is sealed: an app composes with [`RenderOnce`] and views rather than writing an
@@ -112,9 +112,11 @@
 //!   `wasm32-unknown-unknown`, as a guest that a native host runs ([`android::wasm`]),
 //!   [`Application::run`] returns once the app has launched, and the tasks of the
 //!   [`BackgroundExecutor`] run on the app's one thread, between its turns. [`HighlightStyle`]
-//!   and [`TextRun`] also have a `paint` that fills the letters with a gradient or an image and
-//!   the `shadows` that they cast ([`android::TextPaint`] and [`android::TextShadow`]), which the
-//!   highlights of a [`StyledText`] draw, so a [`HighlightStyle`] is `Clone` but not `Copy`.
+//!   and [`TextRun`] also have a `paint` that fills the letters with a gradient or an image, the
+//!   `shadows` that they cast ([`android::TextPaint`] and [`android::TextShadow`]), and a
+//!   `font_size`, `baseline_shift` and `letter_spacing` of their own, which the highlights of a
+//!   [`StyledText`] draw, so a [`HighlightStyle`] is `Clone` but not `Copy`. [`TextStyle`] also
+//!   has the `font_variations` of a variable font ([`android::FontVariations`]).
 //! - **Absent:** among others, `anchored` and `deferred`, which [overlays](android::overlay) take
 //!   the place of, the `aria_` methods, which [`android::AccessibleElement`] takes the place of,
 //!   `with_spring`, which [`android::Timing::spring`] takes the place of, cached views, task

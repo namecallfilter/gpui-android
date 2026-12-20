@@ -16,7 +16,10 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiHost
+import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -200,6 +203,40 @@ class FontsTest {
 			val texts = texts(scenario) { texts -> texts.any { it.text.startsWith("Added: none, font 0: ") } }
 			assertEquals("Ahem Never, still in the device's default", default("Never"), width(texts, "Never"), SLACK)
 		}
+	}
+
+	@Test
+	fun aVariableFontIsDrawnAtTheValuesOfItsAxesThatTheTextGives() {
+		val widths = widths()
+		assertEquals("each glyph of W1, at the axis's default", EM, widths.getValue("W1") / 2, 1f)
+		assertEquals("each glyph of W2, halfway along the axis", 2 * EM, widths.getValue("W2") / 2, 1f)
+	}
+
+	@Test
+	fun aTypefaceRegisteredForAFamilyDrawsTheTextShownInIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val before = texts(scenario) { texts -> texts.any { it.text == "Reg" } }
+			assertEquals("Reg before its family is registered", default("Reg"), width(before, "Reg"), SLACK)
+			GpuiHost.registerFontFamily("Ahem Registered", Typeface.Builder(app.assets, "fonts/Ahem-Bold.ttf").build())
+			texts(scenario) { texts -> abs(width(texts, "Reg") - 3 * 2 * EM) <= SLACK }
+		}
+	}
+
+	@Test
+	fun theFontsOfARegisteredFileDrawTheTextShownInTheirFamily() {
+		val file = File(app.cacheDir, "AhemFile.ttf")
+		app.assets.open("AhemFile.ttf").use { font -> file.outputStream().use { font.copyTo(it) } }
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario) { texts -> texts.any { it.text == "Fil" } }
+			GpuiHost.registerFontFile(file)
+			texts(scenario) { texts -> abs(width(texts, "Fil") - 3 * 3 * EM) <= SLACK }
+		}
+	}
+
+	@Test
+	fun aFileThatIsNotAFontIsRefused() {
+		val file = File(app.cacheDir, "words.ttf").apply { writeText("These are words, and not a font that the host reads.") }
+		assertThrows(IllegalArgumentException::class.java) { GpuiHost.registerFontFile(file) }
 	}
 
 	private fun widths(): Map<String, Float> = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->

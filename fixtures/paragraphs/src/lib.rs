@@ -1,13 +1,13 @@
 //! Exercises `StyledText` and `InteractiveText` inside a scrollable page: clickable links and
-//! mentions in clickable cards, wrapped/RTL text, inline images, text selection, inline elements,
-//! a mention that a long press presses, a link that holds an element, and `line_clamp`
-//! truncation.
+//! mentions in clickable cards, wrapped/RTL text, inline images, text selection with an action of
+//! the app's, inline elements, a mention that a long press presses, a link that holds an element,
+//! and `line_clamp` truncation.
 
 use std::ops::Range;
 
 use gpui::android::{
-	InlineElement, InlineImage, InteractiveTextExt, SafeAreaElement, StyledTextExt,
-	TextWithElements,
+	InlineElement, InlineImage, InteractiveTextExt, SafeAreaElement, SelectionConfig,
+	StyledTextExt, TextWithElements,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -53,6 +53,18 @@ impl Paragraphs {
 				cx.notify();
 			});
 		}
+	}
+
+	/// A selection action that names what it was chosen for.
+	fn shout(cx: &Context<Self>) -> SelectionConfig {
+		let paragraphs = cx.entity();
+		SelectionConfig::new().action("Shout", move |selected, _, cx| {
+			paragraphs.update(cx, |paragraphs, cx| {
+				let shouted = selected.text.to_uppercase();
+				paragraphs.clicked.push(shouted.into());
+				cx.notify();
+			});
+		})
 	}
 
 	fn card(cx: &Context<Self>) -> Stateful<Div> {
@@ -202,7 +214,7 @@ impl Render for Paragraphs {
 						div()
 							.flex()
 							.flex_none()
-							.child(StyledText::new(QUOTE).selectable()),
+							.child(StyledText::new(QUOTE).selection(Self::shout(cx))),
 					)
 					.child(div().flex().flex_none().child(Self::like(cx)))
 					.child(div().flex().flex_none().child(Self::shared(cx)))

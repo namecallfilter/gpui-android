@@ -38,11 +38,11 @@ pub use windows::WindowId;
 use windows::{AppWindow, WindowSlot, Windows};
 
 use crate::android::{
-	ActivityState, AppExt, AppMethods, BackEvent, Base, Clipboard, ContentFiles, CustomAction,
-	DismissAction, DoubleTapEvent, DragEnded, Environment, FrameIds, HostMethod, HostRequests,
-	ImageLoadEvent, LongPressEvent, Notifier, NotifySource, OpenUrl, PointerEvent, RangeAction,
-	ReceivedContent, RefreshEvent, ReorderEvent, SetFullscreen, Settled, TextReport, ValueIds,
-	ViewRender,
+	ActivityState, AppExt, AppMethods, BackEvent, Base, ChosenAction, Clipboard, ContentFiles,
+	CustomAction, DismissAction, DoubleTapEvent, DragEnded, Environment, FrameIds, HostMethod,
+	HostRequests, ImageLoadEvent, LongPressEvent, Notifier, NotifySource, OpenUrl, PointerEvent,
+	RangeAction, ReceivedContent, RefreshEvent, ReorderEvent, SetFullscreen, Settled, TextReport,
+	ValueIds, ViewRender,
 };
 use crate::element::index;
 use crate::event_targets::EventTargets;
@@ -1021,6 +1021,27 @@ impl App {
 			}
 		})
 		.expect("a host has views to give content only once the app has opened its window");
+	}
+
+	/// Runs the listener of the selectable text `node` for the action `chosen` of its selection menu.
+	///
+	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
+	/// was last rendered.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for it there, which is a bug in the host: it shows the
+	/// actions only of the texts it was given the labels of.
+	pub(crate) fn selection_action(
+		&mut self, window: WindowId, node: NodeId, chosen: &ChosenAction,
+		shown: Option<&EventTargets>,
+	) {
+		self.with_presentation(window, |presentation, cx| {
+			let (window, rendered) = presentation.window_and_event_targets();
+			let listener = shown.unwrap_or(rendered).selection_acted(node);
+			listener.call(chosen, window, cx);
+		})
+		.expect("a host has views to select in only once the app has opened its window");
 	}
 
 	/// Runs the refresh listener of the list `node`, which the user pulled to refresh it, and records

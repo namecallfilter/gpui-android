@@ -4,8 +4,9 @@ use std::fmt::{self, Debug, Formatter};
 use gpui_android_wire::{PointerEvents, RawPointer};
 
 use crate::android::{
-	BackEvent, CustomAction, DismissAction, DoubleTapEvent, ImageLoadEvent, LongPressEvent,
-	PointerEvent, PointerOptions, RangeAction, ReceivedContent, RefreshEvent, ReorderEvent,
+	BackEvent, ChosenAction, CustomAction, DismissAction, DoubleTapEvent, ImageLoadEvent,
+	LongPressEvent, PointerEvent, PointerOptions, RangeAction, ReceivedContent, RefreshEvent,
+	ReorderEvent,
 };
 use crate::{
 	Action, App, Bounds, ClickEvent, KeyDownEvent, KeyUpEvent, MouseDownEvent, MouseMoveEvent,
@@ -15,7 +16,7 @@ use crate::{
 /// A callback that an element was given for its events of type `E`.
 pub(crate) struct ElementListener<E: ?Sized>(Box<ListenerFn<E>>);
 
-type ListenerFn<E> = dyn Fn(&E, &mut Window, &mut App);
+pub(crate) type ListenerFn<E> = dyn Fn(&E, &mut Window, &mut App);
 
 impl<E: ?Sized> ElementListener<E> {
 	pub(crate) fn new(listener: impl Fn(&E, &mut Window, &mut App) + 'static) -> Self {
@@ -117,6 +118,8 @@ pub(crate) struct Listeners {
 	/// The one of an `InteractiveText` for a long press on one of its ranges, told the index of the
 	/// range.
 	pub(crate) text_long_press: Option<ElementListener<usize>>,
+	/// The one of a selectable text for the actions of its selection menu.
+	pub(crate) selection_action: Option<ElementListener<ChosenAction>>,
 	/// The one of an image for the end of each load of its image.
 	pub(crate) image_load: Option<ElementListener<ImageLoadEvent>>,
 	/// The one of a text input for an item of content that the user gives it.
@@ -156,6 +159,7 @@ impl Listeners {
 			double_tap,
 			text_click,
 			text_long_press,
+			selection_action,
 			image_load,
 			receive_content,
 			list,
@@ -180,6 +184,7 @@ impl Listeners {
 			&& double_tap.is_empty()
 			&& text_click.is_none()
 			&& text_long_press.is_none()
+			&& selection_action.is_none()
 			&& image_load.is_none()
 			&& receive_content.is_none()
 			&& list.is_none()
@@ -209,6 +214,7 @@ impl Listeners {
 			double_tap,
 			text_click,
 			text_long_press,
+			selection_action,
 			image_load,
 			receive_content,
 			list,
@@ -233,6 +239,7 @@ impl Listeners {
 		self.double_tap.extend(double_tap);
 		self.text_click = text_click.or(self.text_click.take());
 		self.text_long_press = text_long_press.or(self.text_long_press.take());
+		self.selection_action = selection_action.or(self.selection_action.take());
 		self.image_load = image_load.or(self.image_load.take());
 		self.receive_content = receive_content.or(self.receive_content.take());
 		if let Some(list) = list {

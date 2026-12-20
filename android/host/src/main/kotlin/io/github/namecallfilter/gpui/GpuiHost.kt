@@ -6,8 +6,11 @@ import android.app.Notification
 import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.Intent
+import android.graphics.Typeface
 import android.media.session.MediaSession
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.widget.EditText
 import androidx.activity.result.contract.ActivityResultContract
 import coil3.network.NetworkHeaders
@@ -177,6 +180,42 @@ object GpuiHost {
 	 * calls [GpuiPlugin.register]; after it, [plugin] registers at once.
 	 */
 	fun registerPlugin(plugin: GpuiPlugin) = Plugins.add(plugin)
+
+	/**
+	 * Registers [typeface] as the font family [name], in the place of the system family, the app's
+	 * bundled fonts and the fonts that Rust `App::add_fonts` added of that name, until fonts of that
+	 * name are added again. A text of another weight or slant is drawn in [typeface] at that weight and
+	 * slant, as [Typeface.create] makes it, such as one from a downloadable font or a font resource.
+	 *
+	 * Call from any thread; a call on another thread takes effect on the main thread. Text already
+	 * shown in the family is drawn again in [typeface].
+	 */
+	fun registerFontFamily(name: String, typeface: Typeface) = onMainThread {
+		Fonts.register(name, typeface)
+		GpuiView.fontsAdded(setOf(name))
+	}
+
+	/**
+	 * Registers the fonts in [file], a TrueType or OpenType font or a collection of them, such as one
+	 * that the app downloaded, as the fonts in its `assets/fonts` are: each for the family that its name
+	 * table names, in the place of the fonts of that family before it.
+	 *
+	 * Call from any thread. The names are read on the calling thread, and the fonts take effect on the
+	 * main thread. Text already shown in a family of the file is drawn again in its fonts.
+	 *
+	 * @throws IllegalArgumentException if [file] is not a font that the host can read.
+	 */
+	fun registerFontFile(file: File) {
+		val fonts = Fonts.read(file)
+		onMainThread {
+			Fonts.add(fonts)
+			GpuiView.fontsAdded(fonts.mapTo(HashSet()) { it.first.family })
+		}
+	}
+
+	private fun onMainThread(action: () -> Unit) {
+		if (Looper.myLooper() == Looper.getMainLooper()) action() else Handler(Looper.getMainLooper()).post(action)
+	}
 
 	/**
 	 * Starts the Activity that [contract] makes of [input] from the Activity showing the app and returns

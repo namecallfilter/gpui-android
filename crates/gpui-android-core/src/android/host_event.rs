@@ -107,6 +107,18 @@ pub enum HostEvent {
 		uri: String,
 		mime_type: String,
 	},
+	/// The user chose the action `action`, its index among the text's `SelectionActions`, of the
+	/// selection menu of the text `node` for the selection from `start` to `end`, in UTF-16 code
+	/// units of the text, when `seq` was the last batch the host had applied, or 0 if it had
+	/// applied none.
+	SelectionAction {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		node: NodeId,
+		action: u32,
+		start: u32,
+		end: u32,
+	},
 	/// The user let go of a pull of the list `node` far enough down to refresh it when `seq` was the
 	/// last batch the host had applied, or 0 if it had applied none. Only a list whose
 	/// `ListRefreshable` prop is set is pulled, and the host shows that it refreshes until a

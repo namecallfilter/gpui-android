@@ -3,8 +3,8 @@ use gpui_android_wire::{
 	Binding, BoxShadow, BoxShadowsBuf, ClipRect, ColorStop, ColorStopsBuf, ContentScroll, Display,
 	DisplayListBuf, Drag, DragKind, DrawingGridBuf, DrawingsBuf, Easing, FillRule, FlexDirection,
 	FrameId, FrameLength, FrameLengthsBuf, FrameQuantity, Gradient, GradientKind, GridPlacement,
-	GridStopsBuf, Header, ImageRect, InlineImage, Interval, Length, LineCap, LineJoin,
-	LinearGradient, Mapping, NodeId, NodeKind, ObjectFit, OutlineBuf, Paint, Pinch, Prop,
+	GridStopsBuf, Header, ImageRect, InlineAlignment, InlineImage, Interval, Length, LineCap,
+	LineJoin, LinearGradient, Mapping, NodeId, NodeKind, ObjectFit, OutlineBuf, Paint, Pinch, Prop,
 	PropChange, PropHeader, PropId, Quad, RadialGradient, RadialShape, RadialSize, Repeat,
 	RevealAt, Rgba, RowIndicesBuf, Segment, SnapPointsBuf, SourceRect, StopsBuf, StreamOp, Stroke,
 	SystemBarIcons, TextLine, TextPaint, TextPaintKind, TextRange, TextRangesBuf, TextRun,
@@ -183,6 +183,7 @@ fn sample_text_runs() -> TextRunsBuf {
 		font_scaled: true,
 		background: Some(Rgba(0xffff_ffff)),
 		overlay: false,
+		alignment: InlineAlignment::Center,
 	});
 	run.paint = Some(TextPaint {
 		kind: TextPaintKind::Linear,

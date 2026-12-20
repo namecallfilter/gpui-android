@@ -1,19 +1,22 @@
 //! The text style a text resolves to reaches the host as the props of its node, the runs of a
 //! styled text as what each has of another style, its inline images as runs that have them, and
-//! whether it is selectable.
+//! whether it is selectable and the actions of its selection menu.
 
 mod batches;
 mod support;
 
 use std::path::Path;
+use std::sync::Arc;
 
 use gpui::android::{
-	InlineImage, RadialShape, RadialSize, StyledExt, StyledTextExt, TestApp, TextPaint, TextShadow,
+	FontVariations, InlineAlignment, InlineImage, RadialShape, RadialSize, SelectionConfig,
+	StyledExt, StyledTextExt, TestApp, TextPaint, TextShadow,
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, FontStyle, FontWeight, HighlightStyle, StrikethroughStyle, StyledText, TextStyle,
-	UnderlineStyle, div, font, green, linear_color_stop, point, px, red, relative, rems, size,
+	AnyElement, FontFeatures, FontStyle, FontWeight, HighlightStyle, StrikethroughStyle,
+	StyledText, TextStyle, UnderlineStyle, div, font, green, linear_color_stop, point, px, red,
+	relative, rems, size,
 };
 use gpui_android_wire::{self as wire, Batch, Op, Prop, PropChange, Rgba, TextRun};
 
@@ -90,6 +93,52 @@ fn a_text_is_sent_each_part_of_its_style_that_is_not_the_default() {
 		"SetProps { node: NodeId(1), props: [Set(Text(\"cut\")), Set(TextEllipsis(true)), \
 		 Set(Strikethrough(true))] }"
 	);
+}
+
+#[test]
+fn a_text_cut_at_its_start_or_its_middle_is_sent_where_it_is_cut() {
+	let start = text_props(|| div().text_ellipsis_start().child("path").into_any_element());
+	assert_eq!(
+		start,
+		"SetProps { node: NodeId(1), props: [Set(Text(\"path\")), Set(TextEllipsis(true)), \
+		 Set(EllipsisPlace(Start))] }"
+	);
+
+	let middle = text_props(|| {
+		div()
+			.text_ellipsis_middle()
+			.child("file")
+			.into_any_element()
+	});
+	assert_eq!(
+		middle,
+		"SetProps { node: NodeId(1), props: [Set(Text(\"file\")), Set(TextEllipsis(true)), \
+		 Set(EllipsisPlace(Middle))] }"
+	);
+}
+
+#[test]
+fn font_features_and_variations_are_sent_as_css_writes_them() {
+	let props = text_props(|| {
+		let features = FontFeatures(Arc::new(vec![("tnum".into(), 1), ("liga".into(), 0)]));
+		div()
+			.font_features(features)
+			.font_variations(FontVariations::new([("wdth", 75.), ("opsz", 12.5)]))
+			.child("12:30")
+			.into_any_element()
+	});
+	assert_eq!(
+		props,
+		"SetProps { node: NodeId(1), props: [Set(Text(\"12:30\")), \
+		 Set(FontFeatureSettings(\"'tnum' 1, 'liga' 0\")), \
+		 Set(FontVariationSettings(\"'wdth' 75, 'opsz' 12.5\"))] }"
+	);
+}
+
+#[test]
+#[should_panic(expected = "the font weight gives the `wght` axis")]
+fn a_font_variation_of_the_weight_is_refused() {
+	let _ = FontVariations::new([("wght", 700.)]);
 }
 
 #[test]
@@ -250,6 +299,102 @@ fn a_run_is_sent_with_what_it_has_of_another_style_than_its_text() {
 					..TextRun::new(9, 12)
 				},
 			]);
+		},
+	);
+}
+
+#[test]
+fn a_run_is_sent_its_font_features_size_baseline_shift_and_letter_spacing() {
+	check_runs(
+		|| {
+			let own = TextStyle::default();
+			let mut figures = own.to_run(3);
+			figures.font.features = FontFeatures(Arc::new(vec![("tnum".into(), 1)]));
+			let runs = vec![
+				own.to_run(1),
+				gpui::TextRun {
+					font_size: Some(px(10.).into()),
+					baseline_shift: Some(px(6.).into()),
+					..own.to_run(1)
+				},
+				own.to_run(1),
+				figures,
+				gpui::TextRun {
+					font_size: Some(px(20.).into()),
+					letter_spacing: Some(px(2.).into()),
+					..own.to_run(4)
+				},
+			];
+			StyledText::new("x2 123 big")
+				.with_runs(runs)
+				.into_any_element()
+		},
+		|runs| {
+			assert_eq!(runs, [
+				TextRun {
+					text_size: Some(10.),
+					baseline_shift: Some(6.),
+					..TextRun::new(1, 2)
+				},
+				TextRun {
+					font_features: Some("'tnum' 1"),
+					..TextRun::new(3, 6)
+				},
+				TextRun {
+					text_size: Some(20.),
+					letter_spacing: Some(0.1),
+					..TextRun::new(6, 10)
+				},
+			]);
+		},
+	);
+}
+
+#[test]
+fn a_highlight_gives_its_run_its_size_baseline_shift_and_letter_spacing() {
+	check_runs(
+		|| {
+			let subscript = HighlightStyle {
+				font_size: Some(px(12.).into()),
+				baseline_shift: Some(px(-3.).into()),
+				letter_spacing: Some(relative(0.05)),
+				..HighlightStyle::default()
+			};
+			StyledText::new("H2O")
+				.with_highlights([(1..2, subscript)])
+				.into_any_element()
+		},
+		|runs| {
+			assert_eq!(runs, [TextRun {
+				text_size: Some(12.),
+				baseline_shift: Some(-3.),
+				letter_spacing: Some(0.05),
+				..TextRun::new(1, 2)
+			}]);
+		},
+	);
+}
+
+#[test]
+fn a_run_of_another_size_keeps_the_spacing_between_letters_of_its_text() {
+	check_runs(
+		|| {
+			let larger = HighlightStyle {
+				font_size: Some(px(32.).into()),
+				..HighlightStyle::default()
+			};
+			div()
+				.text_size(px(16.))
+				.letter_spacing(px(2.))
+				.child(StyledText::new("Hi").with_highlights([(1..2, larger)]))
+				.into_any_element()
+		},
+		|runs| {
+			assert_eq!(runs, [TextRun {
+				text_size: Some(32.),
+				letter_spacing: Some(0.0625),
+				..TextRun::new(1, 2)
+			}]);
 		},
 	);
 }
@@ -525,6 +670,7 @@ fn sent(source: &str, width: f32, height: f32) -> wire::InlineImage<'_> {
 		font_scaled: false,
 		background: None,
 		overlay: false,
+		alignment: wire::InlineAlignment::Center,
 	}
 }
 
@@ -684,12 +830,13 @@ fn an_inline_image_as_wide_as_its_ratio_makes_it_is_sent_with_no_width() {
 }
 
 #[test]
-fn an_inline_image_is_sent_with_its_scaling_with_the_font_its_background_and_its_overlay() {
+fn an_inline_image_is_sent_with_its_scaling_with_the_font_its_background_overlay_and_alignment() {
 	check_runs(
 		|| {
 			let badge = wave().scale_with_font().background(red());
+			let overlay = wave().overlay().align(InlineAlignment::Baseline);
 			StyledText::new(":wave::zw:")
-				.with_inline_images([(0..6, badge), (6..10, wave().overlay())])
+				.with_inline_images([(0..6, badge), (6..10, overlay)])
 				.into_any_element()
 		},
 		|runs| {
@@ -705,6 +852,7 @@ fn an_inline_image_is_sent_with_its_scaling_with_the_font_its_background_and_its
 				TextRun {
 					image: Some(wire::InlineImage {
 						overlay: true,
+						alignment: InlineAlignment::Baseline,
 						..sent(WAVE, 20., 16.)
 					}),
 					..TextRun::new(6, 10)
@@ -1025,4 +1173,29 @@ fn a_selectable_text_is_sent_as_one_until_a_render_makes_it_not() {
 	assert_eq!(batches::batches(&mut app), [[
 		"SetProps { node: NodeId(0), props: [Reset(Selectable)] }"
 	]]);
+}
+
+#[test]
+fn a_text_with_selection_actions_is_sent_as_selectable_with_their_labels() {
+	let mut app = TestApp::new();
+	support::open(&mut app, || {
+		let actions = SelectionConfig::new()
+			.action("Look up", |_, _, _| {})
+			.action("Quote", |_, _, _| {});
+		StyledText::new("Copy me")
+			.selection(actions)
+			.into_any_element()
+	});
+	assert_eq!(batches::batches(&mut app), [[
+		"Create { node: NodeId(0), kind: Text }",
+		"SetProps { node: NodeId(0), props: [Set(Text(\"Copy me\")), \
+		 Set(SelectionActions(\"Look up\\nQuote\")), Set(Selectable(true))] }",
+		"SetRoot { node: NodeId(0) }",
+	]]);
+}
+
+#[test]
+#[should_panic(expected = "invalid selection action label")]
+fn a_selection_action_label_of_two_lines_is_refused() {
+	let _ = SelectionConfig::new().action("Look\nup", |_, _, _| {});
 }

@@ -5,13 +5,13 @@ use std::borrow::Cow;
 use std::mem;
 use std::ops::Range;
 
-use crate::android::InlineImage;
+use crate::android::{ChosenAction, InlineImage, SelectionConfig};
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
 use crate::listeners::ElementListener;
 use crate::{
-	AnyElement, App, Element, ElementId, HighlightStyle, IntoElement, Pixels, SharedString, Size,
-	TextRun, TextStyle, Window,
+	AnyElement, App, Element, ElementId, HighlightStyle, IntoElement, SharedString, TextRun,
+	TextStyle, Window,
 };
 
 type InlineImages = Vec<(Range<usize>, InlineImage)>;
@@ -68,6 +68,9 @@ struct StyledTextExtras {
 	delayed_highlights: Option<Vec<(Range<usize>, HighlightStyle)>>,
 	delayed_font_family_overrides: Option<Vec<(Range<usize>, SharedString)>>,
 	inline_images: InlineImages,
+	/// The actions of the selection menu of a selectable text, as
+	/// [`StyledTextExt::selection`](crate::android::StyledTextExt::selection) says.
+	selection: Option<SelectionConfig>,
 }
 
 impl StyledText {
@@ -163,30 +166,43 @@ impl StyledText {
 		self
 	}
 
-	/// This text with an image that draws nothing in the place of each range of `sizes`, as large
-	/// as the size it comes with, among its inline images.
+	/// This text with each of `placeholders`, images that draw nothing, in the place of its range
+	/// among its inline images.
 	///
 	/// # Panics
 	///
 	/// Panics as [`with_images`](Self::with_images) does for the ranges and the images'.
 	pub(crate) fn with_placeholders(
-		mut self, sizes: impl IntoIterator<Item = (Range<usize>, Size<Pixels>)>,
+		mut self, placeholders: impl IntoIterator<Item = (Range<usize>, InlineImage)>,
 	) -> Self {
 		let mut images = self
 			.extras
 			.as_deref_mut()
 			.map_or_else(Vec::new, |extras| mem::take(&mut extras.inline_images));
-		images.extend(
-			sizes
-				.into_iter()
-				.map(|(range, size)| (range, InlineImage::placeholder(size))),
-		);
+		images.extend(placeholders);
 		images.sort_by_key(|(range, _)| range.start);
 		self.with_images(images)
 	}
 
 	pub(crate) fn text(&self) -> &str {
 		&self.text
+	}
+
+	/// This text, which is selectable, with `config`'s actions in its selection menu.
+	pub(crate) fn with_selection(mut self, config: SelectionConfig) -> Self {
+		self.selectable = true;
+		self.extras_mut().selection = Some(config);
+		self
+	}
+
+	pub(crate) fn selection(&self) -> Option<&SelectionConfig> {
+		self.extras.as_deref()?.selection.as_ref()
+	}
+
+	/// The listener of the actions of the text's selection menu, if it has any.
+	pub(crate) fn selection_listener(&self) -> Option<ElementListener<ChosenAction>> {
+		self.selection()
+			.map(|config| config.listener(self.text.clone()))
 	}
 
 	fn compute_runs(
@@ -203,12 +219,18 @@ impl StyledText {
 			debug_assert!(text.is_char_boundary(range.end));
 			let paint = highlight.paint.take();
 			let shadows = mem::take(&mut highlight.shadows);
+			let font_size = highlight.font_size.take();
+			let baseline_shift = highlight.baseline_shift.take();
+			let letter_spacing = highlight.letter_spacing.take();
 			let mut run = default_style
 				.clone()
 				.highlight(highlight)
 				.to_run(range.len());
 			run.paint = paint;
 			run.shadows = shadows;
+			run.font_size = font_size;
+			run.baseline_shift = baseline_shift;
+			run.letter_spacing = letter_spacing;
 			runs.push(run);
 			ix = range.end;
 		}
@@ -302,6 +324,7 @@ impl StyledText {
 			delayed_highlights,
 			delayed_font_family_overrides,
 			inline_images,
+			selection: _,
 		} = *extras;
 		let mut runs = runs.or_else(|| {
 			let highlights = delayed_highlights?;

@@ -1,5 +1,6 @@
 use std::array;
 use std::f32::consts::GOLDEN_RATIO;
+use std::fmt::{self, Write as _};
 use std::ops::Range;
 
 use gpui_android_wire::{self as wire, Prop, PropChange, PropId};
@@ -7,7 +8,7 @@ use refineable::Refineable;
 
 use crate::android::{
 	Accessibility, Anchor, Animated, DrivenValue, Edge, InlineImage, ListLayout, NamedValues,
-	NodeBinding, NodeDrag, NodePinch, TextInput, TextPaint, Timing, wire_shadows,
+	NodeBinding, NodeDrag, NodePinch, SelectionConfig, TextInput, TextPaint, Timing, wire_shadows,
 };
 use crate::color::BackgroundTag;
 use crate::elements::{SvgFit, SvgPathData, TextPresses};
@@ -18,8 +19,8 @@ use crate::{
 	AbsoluteLength, AlignContent, AlignItems, App, Background, BoxShadow, DefiniteLength, Display,
 	Entity, Fill, FlexDirection, FlexWrap, FontStyle, GridPlacement, Hsla, ImageSource, ImageStyle,
 	Length, ObjectFit, Overflow, Pixels, Position, Rgba, SharedString, Size, Style,
-	StyleRefinement, StyledText, TextAlign, TextRun, TextStyle, Visibility, WhiteSpace, px,
-	transparent_black,
+	StyleRefinement, StyledText, TextAlign, TextOverflow, TextRun, TextStyle, Visibility,
+	WhiteSpace, px, transparent_black,
 };
 
 /// Geometry in rems does not follow the system font scale. Text sizes do, because they are sent in
@@ -389,16 +390,23 @@ struct TextProps {
 	align: wire::TextAlign,
 	wrap: bool,
 	ellipsis: bool,
+	ellipsis_place: wire::EllipsisPlace,
 	line_clamp: Option<u32>,
 	underline: bool,
 	strikethrough: bool,
 	background: wire::Rgba,
+	/// As CSS's `font-feature-settings` writes them.
+	font_features: String,
+	/// As CSS's `font-variation-settings` writes them.
+	font_variations: String,
 	runs: wire::TextRunsBuf,
 	/// The parts of the text that a host reports taps on.
 	clickable: wire::TextRangesBuf,
 	/// The parts of the text that a host reports long presses on.
 	long_pressable: wire::TextRangesBuf,
 	selectable: bool,
+	/// The labels of the actions of the selection menu, one on each line.
+	selection_actions: String,
 	/// Where the host loads the images in `runs` from.
 	images: Vec<ImageLocation>,
 	/// Where the host loads the images that the paints in `runs` fill letters with from.
@@ -419,14 +427,18 @@ impl Default for TextProps {
 			align: wire::TextAlign::Start,
 			wrap: true,
 			ellipsis: false,
+			ellipsis_place: wire::EllipsisPlace::End,
 			line_clamp: None,
 			underline: false,
 			strikethrough: false,
 			background: wire::Rgba(0),
+			font_features: String::new(),
+			font_variations: String::new(),
 			runs: wire::TextRunsBuf::default(),
 			clickable: wire::TextRangesBuf::default(),
 			long_pressable: wire::TextRangesBuf::default(),
 			selectable: false,
+			selection_actions: String::new(),
 			images: Vec::new(),
 			paint_images: Vec::new(),
 		}
@@ -2001,6 +2013,15 @@ impl NodeProps {
 			PropId::TextAlign => Prop::TextAlign(text.map_or(wire::TextAlign::Start, |t| t.align)),
 			PropId::TextWrap => Prop::TextWrap(text.is_none_or(|t| t.wrap)),
 			PropId::TextEllipsis => Prop::TextEllipsis(text.is_some_and(|t| t.ellipsis)),
+			PropId::EllipsisPlace => {
+				Prop::EllipsisPlace(text.map_or(wire::EllipsisPlace::End, |t| t.ellipsis_place))
+			}
+			PropId::FontFeatureSettings => {
+				Prop::FontFeatureSettings(text.map_or("", |t| t.font_features.as_str()))
+			}
+			PropId::FontVariationSettings => {
+				Prop::FontVariationSettings(text.map_or("", |t| t.font_variations.as_str()))
+			}
 			PropId::LineClamp => Prop::LineClamp(text.and_then(|t| t.line_clamp)),
 			PropId::Underline => Prop::Underline(text.is_some_and(|t| t.underline)),
 			PropId::Strikethrough => Prop::Strikethrough(text.is_some_and(|t| t.strikethrough)),
@@ -2204,6 +2225,9 @@ impl NodeProps {
 				text.map_or(wire::TextRanges::NONE, |t| t.long_pressable.as_records()),
 			),
 			PropId::Selectable => Prop::Selectable(text.is_some_and(|t| t.selectable)),
+			PropId::SelectionActions => {
+				Prop::SelectionActions(text.map_or("", |t| t.selection_actions.as_str()))
+			}
 			PropId::TestTag => {
 				Prop::TestTag(cold.map_or("", |c| c.accessibility.test_tag.as_str()))
 			}
@@ -3051,6 +3075,9 @@ impl TextProps {
 		text: StyledText, presses: &TextPresses, style: &TextStyle, mask: &mut PropMask,
 	) -> Self {
 		let selectable = text.selectable;
+		let selection_actions = text
+			.selection()
+			.map_or_else(String::new, SelectionConfig::labels);
 		let (text, runs, images) = text.into_runs(style);
 		let clickable = ranges_to_utf16(&text, presses.clickable());
 		let long_pressable = ranges_to_utf16(&text, presses.long_pressable());
@@ -3071,14 +3098,22 @@ impl TextProps {
 			},
 			wrap: style.white_space == WhiteSpace::Normal,
 			ellipsis: style.text_overflow.is_some(),
+			ellipsis_place: match style.text_overflow {
+				Some(TextOverflow::TruncateStart(_)) => wire::EllipsisPlace::Start,
+				Some(TextOverflow::TruncateMiddle(_)) => wire::EllipsisPlace::Middle,
+				Some(TextOverflow::Truncate(_)) | None => wire::EllipsisPlace::End,
+			},
 			line_clamp: style.line_clamp.map(host_lines),
 			underline: style.underline.is_some(),
 			strikethrough: style.strikethrough.is_some(),
 			background: text_background(style.background_color),
+			font_features: css_settings(style.font_features.tag_value_list()),
+			font_variations: css_settings(style.font_variations.axes()),
 			runs: wire::TextRunsBuf::default(),
 			clickable,
 			long_pressable,
 			selectable,
+			selection_actions,
 			images: images
 				.iter()
 				.map(|(_, image)| image.source.location())
@@ -3132,6 +3167,15 @@ impl TextProps {
 		if self.ellipsis {
 			mask.set(PropId::TextEllipsis);
 		}
+		if self.ellipsis_place != wire::EllipsisPlace::End {
+			mask.set(PropId::EllipsisPlace);
+		}
+		if !self.font_features.is_empty() {
+			mask.set(PropId::FontFeatureSettings);
+		}
+		if !self.font_variations.is_empty() {
+			mask.set(PropId::FontVariationSettings);
+		}
 		if self.line_clamp.is_some() {
 			mask.set(PropId::LineClamp);
 		}
@@ -3155,6 +3199,9 @@ impl TextProps {
 		}
 		if self.selectable {
 			mask.set(PropId::Selectable);
+		}
+		if !self.selection_actions.is_empty() {
+			mask.set(PropId::SelectionActions);
 		}
 	}
 
@@ -3199,6 +3246,15 @@ impl TextProps {
 					paint.to_wire(stops, source)
 				});
 			let shadows = wire_shadows(&run.shadows);
+			let features = css_settings(run.font.features.tag_value_list());
+			let size = run.font_size.map_or(self.size, dp);
+			// A run of another size keeps the spacing of its text in pixels, as CSS inherits it.
+			let text_size = other_than(&self.size, size);
+			let letter_spacing = match (run.letter_spacing, text_size) {
+				(Some(spacing), _) => times_size(spacing, size),
+				(None, Some(size)) => times_size(px(self.letter_spacing * self.size).into(), size),
+				(None, None) => self.letter_spacing,
+			};
 			let unstyled = wire::TextRun::new(0, 0);
 			let style = wire::TextRun {
 				text_color: other_than(&self.color, rgba(run.color)),
@@ -3213,6 +3269,12 @@ impl TextProps {
 				strikethrough: other_than(&self.strikethrough, run.strikethrough.is_some()),
 				paint,
 				shadows: shadows.as_records(),
+				font_features: other_than(&self.font_features.as_str(), features.as_str()),
+				text_size,
+				baseline_shift: run
+					.baseline_shift
+					.and_then(|shift| other_than(&0., dp(shift))),
+				letter_spacing: other_than(&self.letter_spacing, letter_spacing),
 				..unstyled
 			};
 			let mut from = start;
@@ -3335,6 +3397,17 @@ fn utf16_len(text: &str, from: usize, to: usize) -> u32 {
 /// text's own.
 fn other_than<T: PartialEq>(own: &T, of_run: T) -> Option<T> {
 	(of_run != *own).then_some(of_run)
+}
+
+/// `values` by their tags as CSS's `font-feature-settings` and `font-variation-settings` write
+/// them, such as `'tnum' 1, 'wdth' 75`.
+fn css_settings(values: &[(String, impl fmt::Display)]) -> String {
+	let mut settings = String::new();
+	for (tag, value) in values {
+		let separator = if settings.is_empty() { "" } else { ", " };
+		write!(settings, "{separator}'{tag}' {value}").expect("a `String` takes any text");
+	}
+	settings
 }
 
 fn text_background(color: Option<Hsla>) -> wire::Rgba {

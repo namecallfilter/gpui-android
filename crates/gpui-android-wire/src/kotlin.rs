@@ -38,9 +38,10 @@ use crate::text_runs::{InlineImage, TextRange, TextRun};
 use crate::timing::{Timing, TimingKind};
 use crate::transition::Transition;
 use crate::value::{
-	AlignContent, AlignItems, AnchorAlign, AnchorSide, Display, Edge, FlexDirection, FlexWrap,
-	GridPlacementTag, ImageCachePolicy, ImeAction, InputType, KeyboardFlag, LengthTag,
-	ListAlignment, ObjectFit, Overflow, PointerEvents, Position, RevealAt, TextAlign,
+	AlignContent, AlignItems, AnchorAlign, AnchorSide, Display, Edge, EllipsisPlace, FlexDirection,
+	FlexWrap, GridPlacementTag, ImageCachePolicy, ImeAction, InlineAlignment, InputType,
+	KeyboardFlag, LengthTag, ListAlignment, ObjectFit, Overflow, PointerEvents, Position, RevealAt,
+	TextAlign,
 };
 use crate::value_source::{Axis, Repeat, ValueSourceKind};
 
@@ -74,6 +75,8 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("RevealAt", RevealAt::VARIANTS),
 	("TextAlign", TextAlign::VARIANTS),
 	("ObjectFit", ObjectFit::VARIANTS),
+	("EllipsisPlace", EllipsisPlace::VARIANTS),
+	("InlineAlignment", InlineAlignment::VARIANTS),
 	("ImageCachePolicy", ImageCachePolicy::VARIANTS),
 	("InputType", InputType::VARIANTS),
 	("ImeAction", ImeAction::VARIANTS),
@@ -251,7 +254,8 @@ impl One {
 			| "LiveRegion" | "LineCap" | "LineJoin" | "TimingKind" | "AnchorSide"
 			| "AnchorAlign" | "FrameQuantity" | "Axis" | "TravelUnit" | "DragKind"
 			| "ContentScroll" | "Sides" | "ImageCachePolicy" | "GradientKind" | "FillRule"
-			| "TextPaintKind" | "RadialShape" | "RadialSize" | "RawPointer" => Kind::Code,
+			| "TextPaintKind" | "RadialShape" | "RadialSize" | "RawPointer" | "EllipsisPlace"
+			| "InlineAlignment" => Kind::Code,
 			"u32" | "i32" | "ValueId" | "FrameId" => Kind::Count,
 			"f32" | "NonNegative" => Kind::Float,
 			"Rgba" => Kind::Rgba,

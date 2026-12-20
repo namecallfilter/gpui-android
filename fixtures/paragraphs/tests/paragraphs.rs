@@ -51,6 +51,19 @@ fn a_long_press_on_the_mention_is_named_and_a_tap_on_the_posts_after_the_badge_i
 	assert!(shows(&mut app, "Bo held, Posts"));
 }
 
+#[test]
+fn the_selection_action_of_the_quote_names_what_it_was_chosen_for() {
+	let mut app = TestApp::new();
+	app.update(fixture_paragraphs::open)
+		.expect("the app has no window yet");
+	let opened = app.take_batches();
+	let quote = node(&opened[0], |prop| *prop == Prop::SelectionActions("Shout"))
+		.expect("the quote has the action");
+
+	app.choose_selection_action(quote, 0, 12..19);
+	assert!(shows(&mut app, "TO COPY"));
+}
+
 fn parent(bytes: &[u8], child: NodeId) -> Option<NodeId> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	batch.ops().find_map(|op| match op {

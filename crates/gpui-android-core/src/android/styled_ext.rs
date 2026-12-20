@@ -1,4 +1,4 @@
-use super::Edge;
+use super::{Edge, FontVariations};
 use crate::{AbsoluteLength, DefiniteLength, Hsla, Pixels, Styled};
 
 /// What this engine adds to [`Styled`]: transforms, which move, scale and turn where an element is
@@ -147,6 +147,17 @@ pub trait StyledExt: Styled {
 	#[must_use]
 	fn letter_spacing(mut self, spacing: impl Into<DefiniteLength>) -> Self {
 		self.text_style().letter_spacing = Some(spacing.into());
+		self
+	}
+
+	/// Sets the values of the axes of this element's variable font but its weight, which
+	/// [`font_weight`](Styled::font_weight) gives. A run of the text in another font or weight
+	/// is drawn with them too.
+	///
+	/// This value cascades to its child elements.
+	#[must_use]
+	fn font_variations(mut self, variations: FontVariations) -> Self {
+		self.text_style().font_variations = Some(variations);
 		self
 	}
 }

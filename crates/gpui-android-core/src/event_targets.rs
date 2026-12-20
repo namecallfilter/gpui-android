@@ -6,7 +6,7 @@ use gpui_util::collections::{FxBuildHasher, FxHashMap, FxHashSet};
 use indexmap::IndexMap;
 use smallvec::SmallVec;
 
-use crate::android::{ImageLoadEvent, ReceivedContent, RefreshEvent, ReorderEvent};
+use crate::android::{ChosenAction, ImageLoadEvent, ReceivedContent, RefreshEvent, ReorderEvent};
 use crate::focus::Focusable;
 use crate::listeners::{ElementListener, KeyListeners, LayoutSpace, Listeners};
 use crate::{KeyContext, WeakFocusHandle};
@@ -388,6 +388,22 @@ impl EventTargets {
 		self.entries
 			.get(&node)
 			.and_then(|entry| entry.target.listeners.receive_content.as_ref())
+	}
+
+	/// The listener of the selectable text `node` for the actions of its selection menu, which the
+	/// host reported the user chose one of.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for them. A host shows the actions only of the texts it
+	/// was given the labels of, so that is a bug in the host.
+	pub(crate) fn selection_acted(&self, node: NodeId) -> &ElementListener<ChosenAction> {
+		self.entries
+			.get(&node)
+			.and_then(|entry| entry.target.listeners.selection_action.as_ref())
+			.expect(
+				"the host reported a selection action of a text that had no listener for it then",
+			)
 	}
 
 	/// The listener of the image `node` for the end of a load of its image, if it has one.

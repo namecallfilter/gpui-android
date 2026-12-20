@@ -131,6 +131,19 @@ class ParagraphsTest {
 
 	@EmulatorOnly(Needs.OTHER_APPS)
 	@Test
+	fun anActionOfTheAppInTheMenuOfASelectionIsGivenTheSelectedText() {
+		show { scenario, texts ->
+			menusOn(scenario)
+			val quote = texts.of(QUOTE)
+			longPress(quote.bounds.right - 4 * DP, quote.bounds.bottom - 4 * DP)
+			clickMenu("Shout")
+			clicked(scenario, "IT")
+			await("the menu to go once the action is chosen") { menuItem(android.R.string.copy) == null }
+		}
+	}
+
+	@EmulatorOnly(Needs.OTHER_APPS)
+	@Test
 	fun theStartHandleOfASelectionMovesItsStartToTheLineAbove() {
 		show { scenario, texts ->
 			menusOn(scenario)
@@ -235,22 +248,26 @@ class ParagraphsTest {
 		onActivity(scenario) { clipboard(it).clearPrimaryClip() }
 	}
 
-	private fun menuItem(label: Int): AccessibilityNodeInfo? {
-		val text = InstrumentationRegistry.getInstrumentation().targetContext.getString(label)
-		return InstrumentationRegistry.getInstrumentation().uiAutomation.windows.firstNotNullOfOrNull { find(it.root, text) }
-	}
+	private fun menuItem(label: Int): AccessibilityNodeInfo? = menuItem(InstrumentationRegistry.getInstrumentation().targetContext.getString(label))
 
-	private fun awaitMenu(label: Int): AccessibilityNodeInfo {
+	private fun menuItem(text: String): AccessibilityNodeInfo? =
+		InstrumentationRegistry.getInstrumentation().uiAutomation.windows.firstNotNullOfOrNull { find(it.root, text) }
+
+	private fun awaitMenu(label: Int): AccessibilityNodeInfo = awaitMenu(InstrumentationRegistry.getInstrumentation().targetContext.getString(label))
+
+	private fun awaitMenu(text: String): AccessibilityNodeInfo {
 		var item: AccessibilityNodeInfo? = null
-		await("a floating menu to show ${InstrumentationRegistry.getInstrumentation().targetContext.getString(label)}") {
-			item = menuItem(label)
+		await("a floating menu to show $text") {
+			item = menuItem(text)
 			item != null
 		}
 		return checkNotNull(item)
 	}
 
-	private fun clickMenu(label: Int) {
-		generateSequence(awaitMenu(label)) { it.parent }.first { it.isClickable }.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+	private fun clickMenu(label: Int) = clickMenu(InstrumentationRegistry.getInstrumentation().targetContext.getString(label))
+
+	private fun clickMenu(text: String) {
+		generateSequence(awaitMenu(text)) { it.parent }.first { it.isClickable }.performAction(AccessibilityNodeInfo.ACTION_CLICK)
 	}
 
 	private fun clipboard(activity: Activity) = activity.getSystemService(ClipboardManager::class.java)

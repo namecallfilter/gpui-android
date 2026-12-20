@@ -22,7 +22,9 @@ pub use font_features::*;
 use serde::{Deserialize, Serialize};
 
 use crate::android::{Fonts, TextPaint, TextShadow};
-use crate::{Hsla, SharedString, StrikethroughStyle, UnderlineStyle};
+use crate::{
+	AbsoluteLength, DefiniteLength, Hsla, SharedString, StrikethroughStyle, UnderlineStyle,
+};
 
 /// The degree of blackness or stroke thickness of a font. This value ranges from 100.0 to 900.0,
 /// with 400.0 as normal.
@@ -109,7 +111,7 @@ impl Display for FontStyle {
 }
 
 /// A styled run of text.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct TextRun {
 	/// A number of utf8 bytes
 	pub len: usize,
@@ -128,7 +130,17 @@ pub struct TextRun {
 	pub paint: Option<TextPaint>,
 	/// The shadows that the letters cast, the first over the others.
 	pub shadows: Vec<TextShadow>,
+	/// The size of the letters, if not the text's (if any).
+	pub font_size: Option<AbsoluteLength>,
+	/// How far the letters are raised from the line's baseline, or lowered if it is negative (if
+	/// any).
+	pub baseline_shift: Option<AbsoluteLength>,
+	/// The space added between the letters, if not the text's (if any): a length, or a fraction of
+	/// their size.
+	pub letter_spacing: Option<DefiniteLength>,
 }
+
+impl Eq for TextRun {}
 
 /// The configuration details for identifying a specific font.
 #[derive(Clone, Debug, Eq, PartialEq, Hash)]

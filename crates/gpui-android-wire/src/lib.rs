@@ -43,8 +43,8 @@
 //! AnimateValue = token:u32 target:f32 timing
 //! string      = len:u32 utf8:u8*
 //! runs        = count:u32 run*
-//! run         = start:u32 end:u32 option* count:u32 text_shadow*   one option for each other field of a `TextRun` but its `shadows`
-//! image       = source:string width:option height:f32 font_scaled:bool background:option overlay:bool   the value of a run's `image`
+//! run         = start:u32 end:u32 option* count:u32 text_shadow* option*   one option for each other field of a `TextRun`, in its order
+//! image       = source:string width:option height:f32 font_scaled:bool background:option overlay:bool alignment:u8   the value of a run's `image`
 //! paint       = kind:u8 angle:f32 center_x:f32 center_y:f32 radius:f32 radial_shape:u8 radial_size:u8 repeat:bool count:u32 (at:f32 color:u32)* source:string   the value of a run's `paint`
 //! text_shadow = color:u32 x:f32 y:f32 blur:f32   one of a run's `shadows`
 //! shadows     = count:u32 shadow*
@@ -186,8 +186,9 @@ pub use timing::{Timing, TimingKind};
 pub use transition::{Transition, Transitions, TransitionsBuf};
 pub use value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, DefiniteLength, Display, Edge,
-	FlexDirection, FlexWrap, GridPlacement, ImageCachePolicy, ImeAction, InputType, KeyboardFlag,
-	Length, ListAlignment, ObjectFit, Overflow, PointerEvents, Position, RevealAt, Rgba, TextAlign,
+	EllipsisPlace, FlexDirection, FlexWrap, GridPlacement, ImageCachePolicy, ImeAction,
+	InlineAlignment, InputType, KeyboardFlag, Length, ListAlignment, ObjectFit, Overflow,
+	PointerEvents, Position, RevealAt, Rgba, TextAlign,
 };
 pub use value_ids::{ValueIds, ValueIdsBuf};
 pub use value_source::{Axis, Repeat, ValueSource};
