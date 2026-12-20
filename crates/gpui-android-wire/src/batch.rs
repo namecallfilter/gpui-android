@@ -112,6 +112,7 @@ wire_enum! {
 		SetText = 12,
 		FinishActivity = 13,
 		AttachAgain = 14,
+		HideKeyboard = 15,
 		Enter = 20,
 		RequestFrame = 21,
 		SetSystemBarIcons = 22,
@@ -166,6 +167,11 @@ pub enum Op<'batch> {
 	/// Finishes the Activity that shows the tree whose root is the node, as Android's back does
 	/// when no back handler takes it. A command, like `Focus`.
 	FinishActivity {
+		node: NodeId,
+	},
+	/// Hides the on-screen keyboard of the window that shows the tree whose root is the node, and
+	/// leaves input focus where it is. A command, like `Focus`.
+	HideKeyboard {
 		node: NodeId,
 	},
 	/// Has the host drop the tree whose root is the node and attach again once it has applied the
@@ -390,6 +396,7 @@ impl<'batch> Op<'batch> {
 			OpCode::Blur => Self::Blur { node },
 			OpCode::FinishActivity => Self::FinishActivity { node },
 			OpCode::AttachAgain => Self::AttachAgain { node },
+			OpCode::HideKeyboard => Self::HideKeyboard { node },
 			OpCode::RequestFrame => Self::RequestFrame { node },
 			OpCode::SetSystemBarIcons => Self::SetSystemBarIcons {
 				node,

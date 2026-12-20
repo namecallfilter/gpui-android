@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.session.MediaSession
 import android.os.Bundle
+import android.widget.EditText
 import androidx.activity.result.contract.ActivityResultContract
 import coil3.network.NetworkHeaders
 import coil3.request.ImageRequest
@@ -42,6 +43,7 @@ object GpuiHost {
 	private val methods = ConcurrentHashMap<String, suspend (JSONObject) -> Any?>()
 	private val streams = ConcurrentHashMap<String, (JSONObject) -> Flow<Any?>>()
 	private val imageRequestInterceptors = CopyOnWriteArrayList<(ImageRequest.Builder, ImageRequestContext) -> Unit>()
+	private val textInputCustomizers = ConcurrentHashMap<String, (EditText, JSONObject) -> Unit>()
 
 	// Ordered by most recently shown; accessed on the main thread only.
 	private val activities = LinkedHashMap<Activity, ShownActivity>()
@@ -147,6 +149,23 @@ object GpuiHost {
 	 */
 	fun registerActivityControl(name: String, control: (activity: Activity, arguments: JSONObject) -> Unit) =
 		registerMethod(name, WindowControls.method(name, control))
+
+	/**
+	 * Registers [customizer] for the Rust text inputs whose `TextInput::customize` names [name], to set on
+	 * an input's view what the input's own options do not say, such as its `TextClassifier` or private IME
+	 * options, with the arguments that the input gives.
+	 *
+	 * Invoked on the main thread after the host applies the input's props, each time it applies any, so set
+	 * each value every time it is invoked. Register it before the app shows an input that names it.
+	 */
+	fun registerTextInputCustomizer(name: String, customizer: (input: EditText, arguments: JSONObject) -> Unit) {
+		textInputCustomizers[name] = customizer
+	}
+
+	internal fun textInputCustomizer(name: String) = checkNotNull(textInputCustomizers[name]) {
+		"the app customizes a text input with \"$name\" and no customizer is registered as \"$name\": register one " +
+			"with GpuiHost.registerTextInputCustomizer before the app shows the input"
+	}
 
 	/**
 	 * Registers [plugin] in place of the instance that [GpuiView.load] would make of its class from the

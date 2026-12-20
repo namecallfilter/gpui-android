@@ -440,6 +440,13 @@ struct InputProps {
 	disabled: bool,
 	autofill_hints: SharedString,
 	mask: SharedString,
+	keyboard_flags: u32,
+	android_input_type_flags: u32,
+	android_ime_flags: u32,
+	max_length: Option<u32>,
+	allowed_characters: SharedString,
+	received_content_types: SharedString,
+	customizers: SharedString,
 }
 
 impl Default for InputProps {
@@ -456,6 +463,13 @@ impl Default for InputProps {
 			disabled: false,
 			autofill_hints: SharedString::default(),
 			mask: SharedString::default(),
+			keyboard_flags: 0,
+			android_input_type_flags: 0,
+			android_ime_flags: 0,
+			max_length: None,
+			allowed_characters: SharedString::default(),
+			received_content_types: SharedString::default(),
+			customizers: SharedString::default(),
 		}
 	}
 }
@@ -1644,6 +1658,13 @@ impl NodeProps {
 			disabled: input.disabled,
 			autofill_hints: input.autofill_hints.clone(),
 			mask: input.mask.clone(),
+			keyboard_flags: input.keyboard.flags,
+			android_input_type_flags: input.keyboard.android_input_type_flags,
+			android_ime_flags: input.keyboard.android_ime_flags,
+			max_length: input.max_length,
+			allowed_characters: input.allowed_characters.clone(),
+			received_content_types: input.received_content_types.clone(),
+			customizers: input.customizers_json(),
 		};
 		let non_default = &mut self.non_default;
 		if !input_props.hint.is_empty() {
@@ -1678,6 +1699,27 @@ impl NodeProps {
 		}
 		if !input_props.mask.is_empty() {
 			non_default.set(PropId::InputMask);
+		}
+		if input_props.keyboard_flags != 0 {
+			non_default.set(PropId::KeyboardFlags);
+		}
+		if input_props.android_input_type_flags != 0 {
+			non_default.set(PropId::AndroidInputTypeFlags);
+		}
+		if input_props.android_ime_flags != 0 {
+			non_default.set(PropId::AndroidImeFlags);
+		}
+		if input_props.max_length.is_some() {
+			non_default.set(PropId::MaxLength);
+		}
+		if !input_props.allowed_characters.is_empty() {
+			non_default.set(PropId::AllowedCharacters);
+		}
+		if !input_props.received_content_types.is_empty() {
+			non_default.set(PropId::ReceivedContentTypes);
+		}
+		if !input_props.customizers.is_empty() {
+			non_default.set(PropId::TextInputCustomizers);
 		}
 		self.cold.get_or_insert_default().input = input_props;
 		self
@@ -2114,6 +2156,25 @@ impl NodeProps {
 				Prop::TestTag(cold.map_or("", |c| c.accessibility.test_tag.as_str()))
 			}
 			PropId::InputMask => Prop::InputMask(cold.map_or("", |c| c.input.mask.as_str())),
+			PropId::KeyboardFlags => {
+				Prop::KeyboardFlags(cold.map_or(0, |c| c.input.keyboard_flags))
+			}
+			PropId::AndroidInputTypeFlags => {
+				Prop::AndroidInputTypeFlags(cold.map_or(0, |c| c.input.android_input_type_flags))
+			}
+			PropId::AndroidImeFlags => {
+				Prop::AndroidImeFlags(cold.map_or(0, |c| c.input.android_ime_flags))
+			}
+			PropId::MaxLength => Prop::MaxLength(cold.and_then(|c| c.input.max_length)),
+			PropId::AllowedCharacters => {
+				Prop::AllowedCharacters(cold.map_or("", |c| c.input.allowed_characters.as_str()))
+			}
+			PropId::ReceivedContentTypes => Prop::ReceivedContentTypes(
+				cold.map_or("", |c| c.input.received_content_types.as_str()),
+			),
+			PropId::TextInputCustomizers => {
+				Prop::TextInputCustomizers(cold.map_or("", |c| c.input.customizers.as_str()))
+			}
 			PropId::InlineAt => Prop::InlineAt(cold.and_then(|c| c.inline_at)),
 			PropId::DebugName => Prop::DebugName(cold.map_or("", |c| c.debug_name.as_str())),
 			PropId::ScrollbarColor => Prop::ScrollbarColor(style.scrollbar_color),

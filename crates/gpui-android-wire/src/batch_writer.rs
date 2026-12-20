@@ -91,6 +91,10 @@ impl BatchWriter {
 		self.op(OpCode::AttachAgain, node.0);
 	}
 
+	pub fn hide_keyboard(&mut self, node: NodeId) {
+		self.op(OpCode::HideKeyboard, node.0);
+	}
+
 	pub fn request_frame(&mut self, node: NodeId) {
 		self.op(OpCode::RequestFrame, node.0);
 	}

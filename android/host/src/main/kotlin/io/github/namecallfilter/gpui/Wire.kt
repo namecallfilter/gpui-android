@@ -26,6 +26,7 @@ internal object Wire {
 		const val SET_TEXT = 12
 		const val FINISH_ACTIVITY = 13
 		const val ATTACH_AGAIN = 14
+		const val HIDE_KEYBOARD = 15
 		const val ENTER = 20
 		const val REQUEST_FRAME = 21
 		const val SET_SYSTEM_BAR_ICONS = 22
@@ -226,6 +227,13 @@ internal object Wire {
 		const val SCROLLBAR_COLOR = 255
 		const val CLICK_LABEL = 260
 		const val LONG_PRESS_LABEL = 261
+		const val KEYBOARD_FLAGS = 262
+		const val ANDROID_INPUT_TYPE_FLAGS = 263
+		const val ANDROID_IME_FLAGS = 264
+		const val MAX_LENGTH = 265
+		const val ALLOWED_CHARACTERS = 266
+		const val RECEIVED_CONTENT_TYPES = 267
+		const val TEXT_INPUT_CUSTOMIZERS = 268
 		const val NATIVE_VIEW_NAME = 500
 		const val RIPPLE = 501
 		const val OVERLAY_MODAL = 502
@@ -422,6 +430,18 @@ internal object Wire {
 		const val PREVIOUS = 3
 		const val SEARCH = 4
 		const val SEND = 5
+	}
+
+	object KeyboardFlag {
+		const val DECIMAL_NUMBERS = 0
+		const val SIGNED_NUMBERS = 1
+		const val CAPITALIZE_CHARACTERS = 2
+		const val CAPITALIZE_WORDS = 3
+		const val CAPITALIZE_SENTENCES = 4
+		const val AUTOCORRECT = 5
+		const val NO_SUGGESTIONS = 6
+		const val VISIBLE_PASSWORD = 7
+		const val NO_PERSONALIZED_LEARNING = 8
 	}
 
 	object ClickSource {
@@ -1550,6 +1570,13 @@ internal object Wire {
 		abstract fun scrollbarColor(rgba: Int?)
 		abstract fun clickLabel(value: String)
 		abstract fun longPressLabel(value: String)
+		abstract fun keyboardFlags(value: Int)
+		abstract fun androidInputTypeFlags(value: Int)
+		abstract fun androidImeFlags(value: Int)
+		abstract fun maxLength(value: Int?)
+		abstract fun allowedCharacters(value: String)
+		abstract fun receivedContentTypes(value: String)
+		abstract fun textInputCustomizers(value: String)
 		abstract fun nativeViewName(value: String)
 		abstract fun ripple(rgba: Int?)
 		abstract fun overlayModal(value: Boolean)
@@ -1749,6 +1776,13 @@ internal object Wire {
 				PropId.SCROLLBAR_COLOR -> scrollbarColor(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.CLICK_LABEL -> clickLabel(readString(buffer))
 				PropId.LONG_PRESS_LABEL -> longPressLabel(readString(buffer))
+				PropId.KEYBOARD_FLAGS -> keyboardFlags(buffer.getInt())
+				PropId.ANDROID_INPUT_TYPE_FLAGS -> androidInputTypeFlags(buffer.getInt())
+				PropId.ANDROID_IME_FLAGS -> androidImeFlags(buffer.getInt())
+				PropId.MAX_LENGTH -> maxLength(if (buffer.get().toInt() != 0) buffer.getInt() else null)
+				PropId.ALLOWED_CHARACTERS -> allowedCharacters(readString(buffer))
+				PropId.RECEIVED_CONTENT_TYPES -> receivedContentTypes(readString(buffer))
+				PropId.TEXT_INPUT_CUSTOMIZERS -> textInputCustomizers(readString(buffer))
 				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
 				PropId.RIPPLE -> ripple(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.OVERLAY_MODAL -> overlayModal(buffer.get().toInt() != 0)
@@ -1951,6 +1985,13 @@ internal object Wire {
 				PropId.SCROLLBAR_COLOR -> scrollbarColor(null)
 				PropId.CLICK_LABEL -> clickLabel("")
 				PropId.LONG_PRESS_LABEL -> longPressLabel("")
+				PropId.KEYBOARD_FLAGS -> keyboardFlags(0)
+				PropId.ANDROID_INPUT_TYPE_FLAGS -> androidInputTypeFlags(0)
+				PropId.ANDROID_IME_FLAGS -> androidImeFlags(0)
+				PropId.MAX_LENGTH -> maxLength(null)
+				PropId.ALLOWED_CHARACTERS -> allowedCharacters("")
+				PropId.RECEIVED_CONTENT_TYPES -> receivedContentTypes("")
+				PropId.TEXT_INPUT_CUSTOMIZERS -> textInputCustomizers("")
 				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
 				PropId.RIPPLE -> ripple(null)
 				PropId.OVERLAY_MODAL -> overlayModal(false)

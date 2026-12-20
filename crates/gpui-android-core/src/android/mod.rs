@@ -22,6 +22,7 @@
 
 mod accessibility;
 mod activity;
+mod activity_commands;
 #[cfg(any(target_os = "android", test))]
 mod android_key;
 mod app_ext;
@@ -53,6 +54,7 @@ mod inline_image;
 mod intents;
 mod interactive_text;
 mod keyboard;
+mod keyboard_options;
 mod keys;
 mod list_element;
 mod live_text;
@@ -100,6 +102,7 @@ pub(crate) use std::time::Instant;
 pub use accessibility::{Accessibility, AccessibleElement, DismissAction, RangeAction};
 pub(crate) use activity::ActivityState;
 pub use activity::ContextExt;
+pub(crate) use activity_commands::ActivityCommands;
 pub use app_ext::AppExt;
 pub(crate) use app_method::AppMethods;
 pub use app_method::{AppCallId, AppMethod};
@@ -179,6 +182,7 @@ pub use intents::{
 };
 pub use interactive_text::InteractiveTextExt;
 pub use keyboard::KeyboardAvoidingElement;
+pub use keyboard_options::{Capitalization, KeyboardOptions};
 pub use keys::{KeyClaims, KeyId};
 pub(crate) use list_element::ListLayout;
 pub use list_element::{
@@ -218,7 +222,8 @@ pub use system_palette::{SystemPalette, TonalPalette};
 #[cfg(feature = "test-support")]
 pub use test_app::TestApp;
 pub use text_input::{
-	AutofillHint, ImeAction, InputType, TextInput, TextInputEvent, TextInputState, text_input,
+	AutofillHint, ImeAction, InputFilter, InputType, ReceivedContent, TextInput, TextInputEvent,
+	TextInputState, text_input,
 };
 pub(crate) use text_input::{InputNode, TextChange, TextReport};
 pub(crate) use text_paint::wire_shadows;

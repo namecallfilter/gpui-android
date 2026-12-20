@@ -96,6 +96,16 @@ pub enum HostEvent {
 		node: NodeId,
 		range: u32,
 	},
+	/// The user gave the text input `node` an item of content of one of its `ReceivedContentTypes`,
+	/// which `uri` reads and whose MIME type is `mime_type`, when `seq` was the last batch the host
+	/// had applied, or 0 if it had applied none.
+	ReceiveContent {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		node: NodeId,
+		uri: String,
+		mime_type: String,
+	},
 	/// The user let go of a pull of the list `node` far enough down to refresh it when `seq` was the
 	/// last batch the host had applied, or 0 if it had applied none. Only a list whose
 	/// `ListRefreshable` prop is set is pulled, and the host shows that it refreshes until a

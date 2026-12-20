@@ -35,8 +35,8 @@ use crate::timing::{Timing, TimingKind};
 use crate::transition::Transition;
 use crate::value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, Display, Edge, FlexDirection, FlexWrap,
-	GridPlacementTag, ImageCachePolicy, ImeAction, InputType, LengthTag, ListAlignment, ObjectFit,
-	Overflow, PointerEvents, Position, RevealAt, TextAlign,
+	GridPlacementTag, ImageCachePolicy, ImeAction, InputType, KeyboardFlag, LengthTag,
+	ListAlignment, ObjectFit, Overflow, PointerEvents, Position, RevealAt, TextAlign,
 };
 use crate::value_source::{Axis, Repeat, ValueSourceKind};
 
@@ -73,6 +73,7 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("ImageCachePolicy", ImageCachePolicy::VARIANTS),
 	("InputType", InputType::VARIANTS),
 	("ImeAction", ImeAction::VARIANTS),
+	("KeyboardFlag", KeyboardFlag::VARIANTS),
 	("ClickSource", ClickSource::VARIANTS),
 	("PointerPhase", PointerPhase::VARIANTS),
 	("ImageLoad", ImageLoad::VARIANTS),

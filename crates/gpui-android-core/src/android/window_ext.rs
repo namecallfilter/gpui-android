@@ -20,6 +20,11 @@ pub trait WindowExt: Sealed {
 	/// it is then.
 	fn finish_activity(&mut self);
 
+	/// Hides the on-screen keyboard at the end of the turn, and leaves input focus where it is, as
+	/// the keyboard's own button does. A text input that the user taps or that the app focuses
+	/// afterwards shows it again.
+	fn hide_keyboard(&mut self);
+
 	/// Gives the status bar `icons` at the end of the turn, and for the rest of the window's
 	/// life. Until the app gives it some, the status bar has the icons that show on a surface of
 	/// the window's [`appearance`](Window::appearance): dark icons while it is light and light
@@ -196,7 +201,11 @@ impl Sealed for Window {}
 
 impl WindowExt for Window {
 	fn finish_activity(&mut self) {
-		self.finishing_activity = true;
+		self.activity_commands.finish = true;
+	}
+
+	fn hide_keyboard(&mut self) {
+		self.activity_commands.hide_keyboard = true;
 	}
 
 	fn set_status_bar_icons(&mut self, icons: SystemBarIcons) {

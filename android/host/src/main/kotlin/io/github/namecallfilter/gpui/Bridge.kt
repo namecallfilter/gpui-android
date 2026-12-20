@@ -119,6 +119,9 @@ internal object Bridge {
 	external fun nativeTextLongPress(attachment: Int, seq: Int, node: Int, range: Int)
 
 	@JvmStatic
+	external fun nativeReceiveContent(attachment: Int, seq: Int, node: Int, uri: String, mimeType: String)
+
+	@JvmStatic
 	external fun nativeListRefresh(attachment: Int, seq: Int, node: Int)
 
 	@JvmStatic

@@ -6,7 +6,7 @@ use gpui_util::collections::{FxBuildHasher, FxHashMap, FxHashSet};
 use indexmap::IndexMap;
 use smallvec::SmallVec;
 
-use crate::android::{ImageLoadEvent, RefreshEvent, ReorderEvent};
+use crate::android::{ImageLoadEvent, ReceivedContent, RefreshEvent, ReorderEvent};
 use crate::focus::Focusable;
 use crate::listeners::{ElementListener, KeyListeners, LayoutSpace, Listeners};
 use crate::{KeyContext, WeakFocusHandle};
@@ -378,6 +378,16 @@ impl EventTargets {
 			.expect(
 				"the host reported a long press on a range of a text that had no listener for it then",
 			)
+	}
+
+	/// The listener of the text input `node` for content that the user gives it, if it still has
+	/// one.
+	pub(crate) fn content_received(
+		&self, node: NodeId,
+	) -> Option<&ElementListener<ReceivedContent>> {
+		self.entries
+			.get(&node)
+			.and_then(|entry| entry.target.listeners.receive_content.as_ref())
 	}
 
 	/// The listener of the image `node` for the end of a load of its image, if it has one.

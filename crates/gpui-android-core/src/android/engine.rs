@@ -12,7 +12,7 @@ use crate::android::attachment::Attachment;
 use crate::android::{
 	ActivityState, AttachmentId, BackEvent, BatchSeq, ClickSource, DoubleTapEvent, EventQueue,
 	Host, HostEvent, HostValue, ImageLoad, ImageLoadEvent, Instant, LongPressEvent, Message,
-	NodeId, TextChange, TextReport, TraceSection, app_method,
+	NodeId, ReceivedContent, TextChange, TextReport, TraceSection, app_method,
 };
 use crate::app::WindowId;
 use crate::element::index;
@@ -286,6 +286,19 @@ impl Engine {
 				range,
 			} => self.on_views(attachment, seq, |app, window, shown| {
 				app.text_long_press(window, node, index(range), shown);
+			}),
+			HostEvent::ReceiveContent {
+				attachment,
+				seq,
+				node,
+				uri,
+				mime_type,
+			} => self.on_views(attachment, seq, |app, window, shown| {
+				let content = ReceivedContent {
+					uri: uri.into(),
+					mime_type: mime_type.into(),
+				};
+				app.content_received(window, node, &content, shown);
 			}),
 			HostEvent::ListRefresh {
 				attachment,
