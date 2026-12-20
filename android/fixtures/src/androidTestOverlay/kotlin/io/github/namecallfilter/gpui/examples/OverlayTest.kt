@@ -578,7 +578,10 @@ class OverlayTest {
 			val beneath = line(scenario, "Beneath: ")
 			scenario.onActivity { click(it, "Shield") }
 			await(scenario, SHIELD_OPEN, SHIELD)
-			holds(scenario, "the name kept focus") { field(it, NAME).isFocused }
+			holds(scenario, "the name kept focus and its place in the order that Tab moves focus in") { activity ->
+				val name = field(activity, NAME)
+				name.isFocused && name in ArrayList<View>().also { gpuiView(activity).addFocusables(it, View.FOCUS_FORWARD) }
+			}
 			awaitAccessible("services to see the shield and nothing beneath it") { SHIELD in it && beneath !in it }
 
 			tap(texts(scenario) { true }.first { it.text == beneath })

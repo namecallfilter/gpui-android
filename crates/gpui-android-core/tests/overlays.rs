@@ -302,6 +302,9 @@ fn behaving(page: &mut Page, behavior: OverlayBehavior, cx: &mut Context<Page>) 
 		page.log.push(match event {
 			DismissEvent::ClickOutside => "dismissed outside",
 			DismissEvent::Back => "dismissed back",
+			other => {
+				panic!("the overlay's behavior turns on no other way to dismiss it: {other:?}")
+			}
 		});
 	});
 	overlay()

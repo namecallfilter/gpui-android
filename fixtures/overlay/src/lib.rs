@@ -286,6 +286,7 @@ impl Screen {
 			let how = match dismissal {
 				DismissEvent::ClickOutside => "outside",
 				DismissEvent::Back => "back",
+				_ => "another way",
 			};
 			screen.close(how, cx);
 		});

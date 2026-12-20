@@ -90,7 +90,8 @@ impl OverlayBehavior {
 		self
 	}
 
-	/// Have the overlay take input focus while it is shown, and keep it inside it, if `traps`.
+	/// Have the overlay take input focus while it is shown, and keep the keys that move focus
+	/// inside it, if `traps`.
 	///
 	/// When it is shown, the overlay takes input focus from the element that has it, and the
 	/// on-screen keyboard goes. App code focuses an element inside it with that element's
@@ -103,7 +104,9 @@ impl OverlayBehavior {
 	/// keeps the app's focus until the host says that nothing has it.
 	///
 	/// Tab and the arrow keys move focus only among the elements in the topmost overlay that traps
-	/// focus and in the overlays above it, so what is beneath takes no focus and no key.
+	/// focus and in the overlays above it. A touch still focuses what it is on: an overlay that
+	/// does not also [block what is beneath it](Self::block_underneath) lets a tap on a text input
+	/// beneath it take focus, which the overlay then does not give back as it goes.
 	#[must_use]
 	pub const fn trap_focus(mut self, traps: bool) -> Self {
 		self.traps_focus = traps;
@@ -112,7 +115,9 @@ impl OverlayBehavior {
 
 	/// Have a touch outside the overlay, as its [`on_click_outside`](Overlay::on_click_outside)
 	/// listeners are called for, call its [`on_dismiss`](Overlay::on_dismiss) listener with
-	/// [`DismissEvent::ClickOutside`], if `dismisses`.
+	/// [`DismissEvent::ClickOutside`], if `dismisses`. Its other
+	/// [`on_click_outside`](Overlay::on_click_outside) listeners run before it, and one that
+	/// stops propagation keeps it from being called.
 	#[must_use]
 	pub const fn dismiss_on_outside(mut self, dismisses: bool) -> Self {
 		self.dismisses_on_outside = dismisses;
@@ -120,9 +125,10 @@ impl OverlayBehavior {
 	}
 
 	/// Have the system's back call the overlay's [`on_dismiss`](Overlay::on_dismiss) listener
-	/// with [`DismissEvent::Back`], if `dismisses`. The overlay then takes back, as an element
-	/// with an [`on_back`](super::BackHandlingElement::on_back) listener does, and its other
-	/// back listeners run before it.
+	/// with [`DismissEvent::Back`], if `dismisses`. While it has that listener, the overlay takes
+	/// back, as an element with an [`on_back`](super::BackHandlingElement::on_back) listener
+	/// does. Its other back listeners run before it, and one that stops propagation keeps it from
+	/// being called.
 	#[must_use]
 	pub const fn dismiss_on_back(mut self, dismisses: bool) -> Self {
 		self.dismisses_on_back = dismisses;
@@ -156,6 +162,7 @@ impl OverlayBehavior {
 /// What an overlay's [`on_dismiss`](Overlay::on_dismiss) listener is told: how the user asked
 /// to dismiss it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum DismissEvent {
 	/// A touch outside the overlay, while its behavior has it
 	/// [dismiss on one](OverlayBehavior::dismiss_on_outside).
