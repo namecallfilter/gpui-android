@@ -8,7 +8,8 @@ use gpui::prelude::*;
 use gpui::{Edges, Entity, div, px, size, svg};
 use gpui_android_components::{
 	FabPosition, NavigationSuite, NavigationSuiteItem, NavigationSuiteType, Scaffold,
-	SnackbarDuration, SnackbarHost, SnackbarHostState, SnackbarVisuals, TopAppBar, WindowSizeClass,
+	SnackbarDuration, SnackbarHost, SnackbarHostState, SnackbarVisuals, TopAppBar, TopBar,
+	WindowSizeClass,
 };
 use gpui_android_wire::{Batch, LiveRegion, NodeKind, Op, Prop};
 
@@ -287,4 +288,28 @@ fn a_snackbar_is_12_dp_above_the_button_in_the_scaffold_and_not_in_an_overlay() 
 		})
 	});
 	assert!(!overlays, "the scaffold places the host itself");
+}
+
+#[test]
+fn a_custom_top_bar_lies_over_the_top_and_takes_its_touches_and_the_content_starts_its_height_down()
+{
+	let shown = Shown::new(400., 800., 0., |_| {
+		Scaffold::new()
+			.top_bar(TopBar::custom(
+				div().test_tag("bar").h(px(SAFE_TOP + 40.)),
+				px(40.),
+			))
+			.child(div().test_tag("content").size_full())
+	});
+	assert_eq!(shown.tagged("bar"), [0., 0., 400., SAFE_TOP + 40.]);
+	let [occluding] = support::live_with(&shown.batches, &Prop::Occlude(true))[..] else {
+		panic!("one node takes the touches on the bar");
+	};
+	assert_eq!(shown.frame(occluding), shown.tagged("bar"));
+	assert_eq!(shown.tagged("content"), [
+		0.,
+		SAFE_TOP + 40.,
+		400.,
+		800. - SAFE_TOP - 40. - SAFE_BOTTOM
+	]);
 }

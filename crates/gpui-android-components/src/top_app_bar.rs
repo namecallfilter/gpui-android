@@ -24,12 +24,12 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Axis, Context, Div, Entity, Hsla, Interactivity, ListState, Pixels, ReadGlobal, Rgba,
-	ScrollHandle, SharedString, StyleRefinement, Window, div, px,
+	AnyElement, App, Axis, Context, Div, Entity, Hsla, Interactivity, ListState, Pixels,
+	ReadGlobal, Rgba, ScrollHandle, SharedString, StyleRefinement, Window, div, px,
 };
 
 use crate::interactive::MergedElement;
-use crate::{ColorScheme, IconButton, Theme, TypeStyle, TypeStyleExt, Typography, motion};
+use crate::{BarAction, ColorScheme, Theme, TypeStyle, TypeStyleExt, Typography, motion};
 
 const SMALL_HEIGHT: f32 = 64.;
 const MEDIUM_HEIGHT: f32 = 112.;
@@ -78,22 +78,25 @@ const FONT_DESCENT: f32 = 500. / 2048.;
 /// window's safe area at its top, left and right, so it belongs at the top of the window.
 ///
 /// The bar is on the theme's surface color, and its scrolled color is the surface container color.
-/// A standard or outlined navigation icon is in the on surface color, and such an action in the on
-/// surface variant color. The title is in the on surface color and the subtitle in the on surface
+/// A standard or outlined navigation icon, or a [custom](BarAction::custom) one, is in the on
+/// surface color, and such an action in the on surface variant color. The title is in the on surface color and the subtitle in the on surface
 /// variant color. The style that the app gives the bar is its own.
 #[derive(IntoElement)]
 #[must_use]
 pub struct TopAppBar {
 	kind: Kind,
 	title: SharedString,
+	title_content: Option<TitleContent>,
 	subtitle: Option<SharedString>,
 	centered: bool,
-	navigation_icon: Option<IconButton>,
-	actions: Vec<IconButton>,
+	navigation_icon: Option<BarAction>,
+	actions: Vec<BarAction>,
 	scroll: Option<Entity<TopAppBarScroll>>,
 	style: StyleRefinement,
 	interactivity: Interactivity,
 }
+
+type TitleContent = Box<dyn Fn() -> AnyElement>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -140,6 +143,7 @@ impl TopAppBar {
 		Self {
 			kind,
 			title,
+			title_content: None,
 			subtitle: None,
 			centered: false,
 			navigation_icon: None,
@@ -148,6 +152,15 @@ impl TopAppBar {
 			style: StyleRefinement::default(),
 			interactivity: Interactivity::default(),
 		}
+	}
+
+	/// Draws what `content` returns in place of the title's text, in the title's color and type
+	/// style, in each row that shows the title: the one row of a small bar, and both rows of a
+	/// medium or large bar. A medium or large bar is still labelled with its title for
+	/// accessibility services.
+	pub fn title_content<E: IntoElement>(mut self, content: impl Fn() -> E + 'static) -> Self {
+		self.title_content = Some(Box::new(move || content().into_any_element()));
+		self
 	}
 
 	/// Puts `subtitle` under the title, which makes a medium or large bar taller.
@@ -165,22 +178,22 @@ impl TopAppBar {
 	}
 
 	/// Puts `icon` at the start of the bar, in the on surface color if it is a standard or an
-	/// outlined icon button.
-	pub fn navigation_icon(mut self, icon: IconButton) -> Self {
-		self.navigation_icon = Some(icon);
+	/// outlined icon button or a [custom](BarAction::custom) element.
+	pub fn navigation_icon(mut self, icon: impl Into<BarAction>) -> Self {
+		self.navigation_icon = Some(icon.into());
 		self
 	}
 
 	/// Puts `action` at the end of the bar's actions, in the on surface variant color if it is a
-	/// standard or an outlined icon button.
-	pub fn action(mut self, action: IconButton) -> Self {
-		self.actions.push(action);
+	/// standard or an outlined icon button or a [custom](BarAction::custom) element.
+	pub fn action(mut self, action: impl Into<BarAction>) -> Self {
+		self.actions.push(action.into());
 		self
 	}
 
 	/// Puts `actions` at the end of the bar's actions, in order.
-	pub fn actions(mut self, actions: impl IntoIterator<Item = IconButton>) -> Self {
-		self.actions.extend(actions);
+	pub fn actions(mut self, actions: impl IntoIterator<Item = impl Into<BarAction>>) -> Self {
+		self.actions.extend(actions.into_iter().map(Into::into));
 		self
 	}
 
@@ -261,15 +274,16 @@ impl RenderOnce for TopAppBar {
 		let scheme = theme.colors.scheme(window);
 		let drawn = Drawn {
 			title: self.title,
+			title_content: self.title_content,
 			subtitle: self.subtitle,
 			centered: self.centered,
 			navigation_icon: self
 				.navigation_icon
-				.map(|icon| icon.content_color(scheme.on_surface.into())),
+				.map(|icon| icon.colored(scheme.on_surface.into())),
 			actions: self
 				.actions
 				.into_iter()
-				.map(|action| action.content_color(scheme.on_surface_variant.into()))
+				.map(|action| action.colored(scheme.on_surface_variant.into()))
 				.collect(),
 			scheme: &scheme,
 			typography: &theme.typography,
@@ -286,10 +300,11 @@ impl RenderOnce for TopAppBar {
 
 struct Drawn<'a> {
 	title: SharedString,
+	title_content: Option<TitleContent>,
 	subtitle: Option<SharedString>,
 	centered: bool,
-	navigation_icon: Option<IconButton>,
-	actions: Vec<IconButton>,
+	navigation_icon: Option<AnyElement>,
+	actions: Vec<AnyElement>,
 	scheme: &'a ColorScheme,
 	typography: &'a Typography,
 }
@@ -413,27 +428,27 @@ impl Drawn<'_> {
 	/// The title in `title_style` over the subtitle in `subtitle_style`, each on one line that
 	/// ends in an ellipsis where it does not fit.
 	fn title(&self, title_style: TypeStyle, subtitle_style: TypeStyle) -> Div {
-		let line = |style: TypeStyle, color: Hsla, text: SharedString| {
+		let line = |style: TypeStyle, color: Hsla, text: AnyElement| {
 			div()
 				.truncate()
 				.type_style(style)
 				.text_color(color)
 				.child(text)
 		};
+		let title = match &self.title_content {
+			Some(content) => content(),
+			None => self.title.clone().into_any_element(),
+		};
 		div()
 			.flex()
 			.flex_col()
 			.when(self.centered, Styled::items_center)
-			.child(line(
-				title_style,
-				self.scheme.on_surface.into(),
-				self.title.clone(),
-			))
+			.child(line(title_style, self.scheme.on_surface.into(), title))
 			.when_some(self.subtitle.clone(), |title, subtitle| {
 				title.child(line(
 					subtitle_style,
 					self.scheme.on_surface_variant.into(),
-					subtitle,
+					subtitle.into_any_element(),
 				))
 			})
 	}
@@ -453,7 +468,7 @@ fn rows(rows: impl IntoIterator<Item = Div>) -> Div {
 /// from the middle as far as it takes to clear the icon and the actions, as upstream's
 /// `TopAppBarLayout` places it.
 fn row(
-	navigation_icon: Option<IconButton>, title: Div, actions: Vec<IconButton>, centered: bool,
+	navigation_icon: Option<AnyElement>, title: Div, actions: Vec<AnyElement>, centered: bool,
 ) -> Div {
 	let start = div().flex().items_center();
 	let start = match navigation_icon {

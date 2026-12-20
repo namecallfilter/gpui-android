@@ -11,9 +11,13 @@
 //!   services read. A component with no state, no input and no role or label of its own for
 //!   accessibility services takes no id, as a divider or a badge does.
 //! - `icon` takes an [`IconSlot`]: a [`gpui::Svg`], which the component gives its size and color,
-//!   or any element in a box of that size and color, from [`IconSlot::custom`]. A slot that
-//!   Material fills with any content takes an `impl IntoElement`, as [`TextField::leading_icon`]
-//!   and [`TextField::trailing_icon`] do, whose element the app sizes and colors. A component that
+//!   or any element in a box of that size and color, from [`IconSlot::custom`]. A bar's actions
+//!   take a [`BarAction`]: an [`IconButton`], which the bar colors, or any element from
+//!   [`BarAction::custom`]. A slot that Material fills with any content takes an
+//!   `impl IntoElement`, as [`TextField::leading_icon`] and [`TextField::trailing_icon`] do, whose
+//!   element the app sizes and colors. A component that draws a string can draw any element in
+//!   its place, as [`Button::content`] and [`TopAppBar::title_content`] do, and still gives
+//!   accessibility services the string. A component that
 //!   lays out any number of elements, as a card does in a column, takes them as its children
 //!   through [`ParentElement`](gpui::ParentElement), as a div does. A navigation drawer takes the
 //!   rest of the UI as its children, and the content of its sheet in a [`DrawerSheet`], which takes
@@ -145,6 +149,7 @@
 //!   component icons.
 
 mod badge;
+mod bar_action;
 mod bottom_sheet;
 mod button;
 mod button_group;
@@ -212,6 +217,7 @@ mod wide_navigation_rail;
 mod window_size_class;
 
 pub use badge::{Badge, BadgedBox};
+pub use bar_action::BarAction;
 pub use bottom_sheet::{ModalBottomSheet, SheetState, SheetValue};
 pub use button::Button;
 pub use button_group::ButtonGroup;
@@ -252,14 +258,15 @@ pub use navigator::Navigator;
 pub use polygon::{CornerRounding, MaterialShape, Morph, RoundedPolygon, Rounding};
 pub use radio_button::RadioButton;
 pub use route::{LinkParams, Links, Route};
-pub use scaffold::{FabPosition, Scaffold};
+pub use scaffold::{FabPosition, Scaffold, TopBar};
 pub use search_bar::SearchBar;
 pub use shape::Shapes;
 pub use short_navigation_bar::{ShortNavigationBar, ShortNavigationBarItem};
 pub use side_sheet::{ModalSideSheet, StandardSideSheet};
 pub use slider::{RangeSlider, Slider};
 pub use snackbar::{
-	SnackbarDuration, SnackbarHost, SnackbarHostState, SnackbarResult, SnackbarVisuals,
+	SnackbarData, SnackbarDuration, SnackbarHost, SnackbarHostState, SnackbarResult,
+	SnackbarVisuals,
 };
 pub use split_button::SplitButton;
 pub use swipe_to_dismiss_box::{SwipeToDismissBox, SwipeToDismissBoxState, SwipeToDismissBoxValue};

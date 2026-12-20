@@ -407,3 +407,67 @@ fn the_app_configures_the_input_beside_the_field_s_own_label_and_clamps_its_line
 		assert!(input.contains(&prop), "{prop:?} is not in {input:?}");
 	}
 }
+
+#[test]
+fn a_prefix_and_a_suffix_are_beside_the_input_show_while_the_label_is_minimized_and_focus_it() {
+	fn affix<'shown>(shown: &'shown Shown, text: &str) -> Vec<Prop<'shown>> {
+		shown.props(shown.parent(shown.with(|props| props.contains(&Prop::Text(text)))))
+	}
+	let affixed = |field: TextField| field.prefix("$").suffix("kg");
+	let resting = Shown::new(TextField::outlined, "", affixed);
+	let prefix = affix(&resting, "$");
+	let suffix = affix(&resting, "kg");
+	for (props, left, right) in [(&prefix, 16., 2.), (&suffix, 2., 16.)] {
+		for prop in [
+			Prop::PaddingLeft(DefiniteLength::Dp(left)),
+			Prop::PaddingRight(DefiniteLength::Dp(right)),
+			Prop::PaddingTop(DefiniteLength::Dp(16.)),
+			Prop::Opacity(0.),
+		] {
+			assert!(props.contains(&prop), "{prop:?} is not in {props:?}");
+		}
+	}
+	let input =
+		resting.props(resting.with(|props| props.contains(&Prop::AccessibilityLabel("Name"))));
+	for prop in [
+		Prop::PaddingLeft(DefiniteLength::Dp(2.)),
+		Prop::PaddingRight(DefiniteLength::Dp(2.)),
+	] {
+		assert!(input.contains(&prop), "{prop:?} is not in {input:?}");
+	}
+	let text = resting.with(|props| props.contains(&Prop::Text("$")));
+	assert!(
+		resting
+			.props(text)
+			.contains(&Prop::TextColor(Rgba(0x4945_4fff)))
+	);
+
+	let mut typed = Shown::new(TextField::outlined, "5", affixed);
+	assert!(
+		!affix(&typed, "$").contains(&Prop::Opacity(0.)),
+		"shown with the minimized label"
+	);
+	let input = typed.with(|props| props.contains(&Prop::AccessibilityLabel("Name")));
+	let prefix = typed.parent(typed.with(|props| props.contains(&Prop::Text("$"))));
+	typed.app.click(prefix);
+	let ops = support::ops(&mut typed.app);
+	assert!(
+		ops.contains(&format!("Focus {{ node: {input:?} }}")),
+		"a tap on the prefix focuses the input: {ops:?}"
+	);
+	let disabled = Shown::new(TextField::outlined, "5", move |field| {
+		affixed(field).disabled(true)
+	});
+	let text = disabled.with(|props| props.contains(&Prop::Text("$")));
+	assert!(
+		disabled
+			.props(text)
+			.contains(&Prop::TextColor(Rgba(0x4945_4f61))),
+		"`OnSurfaceVariant` at 38%"
+	);
+	let unlabelled = Shown::unlabelled(TextField::outlined, "", affixed);
+	assert!(
+		!affix(&unlabelled, "kg").contains(&Prop::Opacity(0.)),
+		"shown without a label"
+	);
+}

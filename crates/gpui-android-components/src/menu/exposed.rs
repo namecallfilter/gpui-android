@@ -25,8 +25,8 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, ClickEvent, Div, ElementId, Entity, Hsla, Interactivity, MouseButton, ReadGlobal,
-	Refineable, Stateful, StyleRefinement, Window, div, px,
+	AnyElement, App, ClickEvent, Div, ElementId, Entity, Hsla, Interactivity, MouseButton,
+	ReadGlobal, Refineable, Stateful, StyleRefinement, Window, div, px,
 };
 
 use super::{DISABLED_CONTENT_OPACITY, DropdownMenuItem, ICON_SIZE, surface};
@@ -47,8 +47,9 @@ type ExpandedChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 /// a menu choice), in which case it may be used to implement autocomplete.
 ///
 /// The menu is shown under the field while the app has it [expanded](Self::new) and it has
-/// [items](Self::items), placed as [`DropdownMenu`](super::DropdownMenu) places itself, and as wide
-/// as the field. The app closes it by calling for it to be collapsed, as it does when one of its
+/// [items](Self::items) or children, placed as [`DropdownMenu`](super::DropdownMenu) places
+/// itself, and as wide as the field. Its children follow its items, in its column, as a dropdown
+/// menu's do. The app closes it by calling for it to be collapsed, as it does when one of its
 /// items is clicked.
 ///
 /// A field that is not [editable](Self::editable) is read-only, and a tap anywhere on it asks the
@@ -77,7 +78,7 @@ pub struct ExposedDropdownMenu {
 	editable: bool,
 	disabled: bool,
 	trailing_icon: Option<Icon>,
-	items: Vec<DropdownMenuItem>,
+	items: Vec<AnyElement>,
 	style: StyleRefinement,
 	interactivity: Interactivity,
 }
@@ -91,7 +92,6 @@ impl fmt::Debug for ExposedDropdownMenu {
 			.field("editable", &self.editable)
 			.field("disabled", &self.disabled)
 			.field("trailing_icon", &self.trailing_icon)
-			.field("items", &self.items)
 			.finish_non_exhaustive()
 	}
 }
@@ -139,8 +139,18 @@ impl ExposedDropdownMenu {
 
 	/// The items of the menu, which stretch across it.
 	pub fn items(mut self, items: impl IntoIterator<Item = DropdownMenuItem>) -> Self {
-		self.items.extend(items);
+		self.items.extend(
+			items
+				.into_iter()
+				.map(|item| item.stretched().into_any_element()),
+		);
 		self
+	}
+}
+
+impl ParentElement for ExposedDropdownMenu {
+	fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+		self.items.extend(elements);
 	}
 }
 
@@ -210,11 +220,6 @@ impl RenderOnce for ExposedDropdownMenu {
 			});
 		}
 		let menu = shown.then(|| {
-			let items = self
-				.items
-				.into_iter()
-				.map(|item| item.stretched().into_any_element())
-				.collect();
 			let mut sized = StyleRefinement::default();
 			sized.size.width = width.read(cx).0.map(|laid_out| px(laid_out).into());
 			let menu = surface(
@@ -222,7 +227,7 @@ impl RenderOnce for ExposedDropdownMenu {
 				AnchorAlign::Start,
 				&sized,
 				Interactivity::default(),
-				items,
+				self.items,
 				window,
 				cx,
 			);

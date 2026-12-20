@@ -23,7 +23,7 @@ use gpui::prelude::*;
 use gpui::{App, Entity, Interactivity, ReadGlobal, StyleRefinement, Window, div, px};
 
 use super::Colors;
-use crate::{IconButton, Theme};
+use crate::{BarAction, Theme};
 
 const CONTAINER_HEIGHT: f32 = 64.;
 const SIDE_SPACE: f32 = 16.;
@@ -43,14 +43,15 @@ const FIXED_SPACE: f32 = 32.;
 /// across the row, the first at its start and the last at its end, unless the bar has [fixed
 /// spacing](Self::fixed_spacing).
 ///
-/// The bar's items are icon buttons, which it takes with [`item`](Self::item) and
-/// [`items`](Self::items). The icons of the standard and outlined ones are in the bar's content
-/// color: the theme's on surface color, or its on primary container color when the bar is vibrant.
+/// The bar's items are icon buttons, or [custom](BarAction::custom) elements, which it takes with
+/// [`item`](Self::item) and [`items`](Self::items). The icons of the standard and outlined ones,
+/// and the custom ones, are in the bar's content color: the theme's on surface color, or its on
+/// primary container color when the bar is vibrant.
 /// The style that the app gives the bar is its own.
 #[derive(IntoElement, Default)]
 #[must_use]
 pub struct FlexibleBottomAppBar {
-	items: Vec<IconButton>,
+	items: Vec<BarAction>,
 	vibrant: bool,
 	fixed_spacing: bool,
 	exit: Option<Entity<DrivenValue>>,
@@ -75,14 +76,14 @@ impl FlexibleBottomAppBar {
 	}
 
 	/// Puts `item` at the end of the bar.
-	pub fn item(mut self, item: IconButton) -> Self {
-		self.items.push(item);
+	pub fn item(mut self, item: impl Into<BarAction>) -> Self {
+		self.items.push(item.into());
 		self
 	}
 
 	/// Puts `items` at the end of the bar, in order.
-	pub fn items(mut self, items: impl IntoIterator<Item = IconButton>) -> Self {
-		self.items.extend(items);
+	pub fn items(mut self, items: impl IntoIterator<Item = impl Into<BarAction>>) -> Self {
+		self.items.extend(items.into_iter().map(Into::into));
 		self
 	}
 

@@ -12,8 +12,8 @@ use gpui::android::{
 use gpui::prelude::*;
 use gpui::{Bounds, Edges, Entity, Task, div, point, px, size, svg};
 use gpui_android_components::{
-	ShortNavigationBar, ShortNavigationBarItem, SnackbarDuration, SnackbarHost, SnackbarHostState,
-	SnackbarResult, SnackbarVisuals,
+	ShortNavigationBar, ShortNavigationBarItem, SnackbarData, SnackbarDuration, SnackbarHost,
+	SnackbarHostState, SnackbarResult, SnackbarVisuals,
 };
 use gpui_android_layout::{LayoutTree, Size};
 use gpui_android_wire::{
@@ -667,4 +667,60 @@ fn a_snackbar_with_an_action_stays_for_the_longer_timeout_of_ui_with_controls() 
 		shown_for >= Duration::from_millis(4500),
 		"the snackbar is shown for {shown_for:?}"
 	);
+}
+
+#[test]
+fn a_custom_snackbar_is_in_the_host_s_live_region_and_ends_as_the_app_asks_its_data() {
+	let mut app = TestApp::with_assets(Icons);
+	let state = app.update(|cx| cx.new(|_| SnackbarHostState::default()));
+	let host = state.clone();
+	support::open(&mut app, move || {
+		SnackbarHost::new("snackbars", host.clone())
+			.snackbar(|data: SnackbarData, _, _| {
+				let act = data.clone();
+				let label = data.action_label().cloned().unwrap_or_default();
+				div()
+					.child(data.message().clone())
+					.child(
+						div()
+							.id("act")
+							.test_tag("act")
+							.on_click(move |_, _, cx| act.perform_action(cx))
+							.child(label),
+					)
+					.child(
+						div()
+							.id("close")
+							.test_tag("close")
+							.on_click(move |_, _, cx| data.dismiss(cx))
+							.child("Close"),
+					)
+			})
+			.into_any_element()
+	});
+	app.take_batches();
+	let undone = show(
+		&mut app,
+		&state,
+		SnackbarVisuals::new("Draft deleted").action_label("Undo"),
+	);
+	let bytes = support::batch(&mut app);
+	let (_, snackbar) = node_with(&bytes, &Prop::LiveRegion(LiveRegion::Polite));
+	assert_has(&snackbar, &[Prop::Dismissable(true)]);
+	assert!(
+		!snackbar.contains(&Prop::Background(INVERSE_SURFACE)),
+		"the host draws none of its own: {snackbar:?}"
+	);
+	node_with(&bytes, &Prop::Text("Draft deleted"));
+	node_with(&bytes, &Prop::Text("Undo"));
+	let (act, _) = node_with(&bytes, &Prop::TestTag("act"));
+	app.click(act);
+	assert_eq!(app.block_on(undone), SnackbarResult::ActionPerformed);
+	app.take_batches();
+
+	let saved = show(&mut app, &state, indefinite("Draft saved"));
+	let bytes = support::batch(&mut app);
+	let (close, _) = node_with(&bytes, &Prop::TestTag("close"));
+	app.click(close);
+	assert_eq!(app.block_on(saved), SnackbarResult::Dismissed);
 }

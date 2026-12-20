@@ -25,7 +25,7 @@ use gpui::android::{
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Div, Edges, ElementId, Entity, Hsla, Interactivity, Pixels, Point, ReadGlobal,
-	SharedString, StyleRefinement, Window, div, point, px, relative,
+	SharedString, Stateful, StyleRefinement, Window, div, point, px, relative,
 };
 
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, MergedElement, interactive_box};
@@ -38,6 +38,7 @@ const WITH_LABEL_VERTICAL_PADDING: f32 = 8.;
 /// Material icon width in dp; the extra room in its 48 dp box counts toward adjacent padding.
 const ICON_SIZE: f32 = 24.;
 const SUPPORTING_TOP_PADDING: f32 = 4.;
+const PREFIX_SUFFIX_TEXT_PADDING: f32 = 2.;
 const UNFOCUSED_INDICATOR_THICKNESS: f32 = 1.;
 const FOCUSED_INDICATOR_THICKNESS: f32 = 2.;
 const OUTLINED_LABEL_PADDING: f32 = 4.;
@@ -67,11 +68,13 @@ const TEXT_SELECTION_BACKGROUND_OPACITY: f32 = 0.4;
 /// field is the box's, as [the crate's docs](crate) say.
 ///
 /// An icon is any element, centered over the input in a box 48 dp wide. A text in an icon's place
-/// is in Material's icon color, and an `svg` is in its own text color, as GPUI's are.
+/// is in Material's icon color, and an `svg` is in its own text color, as GPUI's are. A
+/// [prefix](Self::prefix) and a [suffix](Self::suffix) are any elements too, beside the input's
+/// text.
 ///
 /// An accessibility service reads the field as one edit box: its text, and its label and its
 /// supporting text as the input's label. The supporting text of a field in error is the input's
-/// error instead.
+/// error instead. It reads the icons, the prefix and the suffix on their own.
 ///
 /// What the field does not set of its input, such as a [mask](TextInput::mask) or
 /// [autofill hints](TextInput::autofill_hints), the app sets with
@@ -90,6 +93,8 @@ pub struct TextField {
 	placeholder: Option<SharedString>,
 	leading_icon: Option<AnyElement>,
 	trailing_icon: Option<AnyElement>,
+	prefix: Option<AnyElement>,
+	suffix: Option<AnyElement>,
 	supporting_text: Option<SharedString>,
 	error: bool,
 	disabled: bool,
@@ -154,6 +159,8 @@ impl TextField {
 			placeholder: None,
 			leading_icon: None,
 			trailing_icon: None,
+			prefix: None,
+			suffix: None,
 			supporting_text: None,
 			error: false,
 			disabled: false,
@@ -190,6 +197,22 @@ impl TextField {
 	/// The trailing icon to be displayed at the end of the text field container.
 	pub fn trailing_icon(mut self, icon: impl IntoElement) -> Self {
 		self.trailing_icon = Some(icon.into_any_element());
+		self
+	}
+
+	/// Shows `prefix`, such as a currency sign, 2 dp before the input's text, in the input's type
+	/// style and Material's prefix color. It shows while the label is minimized, or always in a
+	/// field without a label, and fades in and out with the theme's `fast_effects`. A tap on it
+	/// focuses the input, as one on the input's padding does, unless the field is disabled.
+	pub fn prefix(mut self, prefix: impl IntoElement) -> Self {
+		self.prefix = Some(prefix.into_any_element());
+		self
+	}
+
+	/// Shows `suffix`, such as a unit, 2 dp after the input's text, as a [prefix](Self::prefix)
+	/// shows before it.
+	pub fn suffix(mut self, suffix: impl IntoElement) -> Self {
+		self.suffix = Some(suffix.into_any_element());
 		self
 	}
 
@@ -354,32 +377,27 @@ impl RenderOnce for TextField {
 		let colors = Colors::of(&scheme, look);
 		let placement = Placement::of(&self, typography, window);
 		let input = self
-			.input(placement.padding, &colors, focused, typography)
+			.input(placement.input, &colors, focused, typography)
 			.merged(self.interactivity)
 			.when_some(self.configure_input, |input, configure| configure(input));
-		let moved = if minimized {
-			placement.minimized
-		} else {
-			Point::default()
+		let shown = minimized || self.label.is_none();
+		let focus = (!self.disabled).then(|| state.focus_handle().clone());
+		let affix = |content, padding, id: &'static str| {
+			affix(content, padding, colors.affix, shown, theme)
+				.id(id)
+				.when_some(focus.clone(), |affix, focus| {
+					affix.on_click(move |_, window, cx| window.focus(&focus, cx))
+				})
 		};
+		let prefix = self
+			.prefix
+			.map(|prefix| affix(prefix, placement.prefix, "prefix"));
+		let suffix = self
+			.suffix
+			.map(|suffix| affix(suffix, placement.suffix, "suffix"));
 		let label = self.label.map(|label| {
-			div()
-				.id("label")
-				.absolute()
-				.top(placement.rest)
-				.left(placement.padding.left)
-				.right(placement.padding.right)
-				.flex()
-				.translate_x(moved.x)
-				.translate_y(moved.y)
-				.transition(Animated::Translate, motion.fast_spatial)
-				.child(label_text(
-					label,
-					minimized,
-					colors.accent,
-					label_frame,
-					theme,
-				))
+			let text = label_text(label, minimized, colors.accent, label_frame, theme);
+			placement.label(text, minimized, motion)
 		});
 		let container = div()
 			.id(self.id)
@@ -397,7 +415,9 @@ impl RenderOnce for TextField {
 						}),
 				),
 			})
+			.children(prefix)
 			.child(input)
+			.children(suffix)
 			// The children that come and go have ids, so that none is given the node of a sibling
 			// that had its place, and is moved by that sibling's transitions.
 			.children(
@@ -442,6 +462,13 @@ impl RenderOnce for TextField {
 struct Placement {
 	/// The space between the container's edges and the input's text.
 	padding: Edges<Pixels>,
+	/// The input's padding: `padding`, but 2 dp at a side with a prefix or a suffix, whose box
+	/// has the rest of it.
+	input: Edges<Pixels>,
+	/// The padding of a prefix's box.
+	prefix: Edges<Pixels>,
+	/// The padding of a suffix's box.
+	suffix: Edges<Pixels>,
 	/// How far below the container's top the label rests.
 	rest: Pixels,
 	/// How far a minimized label is moved from where it rests: so that its middle is in the
@@ -488,18 +515,76 @@ impl Placement {
 				},
 			),
 		};
+		let padding = Edges {
+			top: px(top),
+			right: px(beside(&field.trailing_icon)),
+			bottom: px(bottom),
+			left: px(left),
+		};
+		let gap = px(PREFIX_SUFFIX_TEXT_PADDING);
+		let side = |affix: &Option<AnyElement>, side: Pixels| match affix {
+			Some(_) => gap,
+			None => side,
+		};
 		Self {
-			padding: Edges {
-				top: px(top),
-				right: px(beside(&field.trailing_icon)),
-				bottom: px(bottom),
-				left: px(left),
+			padding,
+			input: Edges {
+				left: side(&field.prefix, padding.left),
+				right: side(&field.suffix, padding.right),
+				..padding
+			},
+			prefix: Edges {
+				right: gap,
+				..padding
+			},
+			suffix: Edges {
+				left: gap,
+				..padding
 			},
 			rest: px(rest),
 			minimized,
 			above: px(above),
 		}
 	}
+
+	/// `text`, the field's label, where it rests in the container, or moved to where a minimized
+	/// label is while `minimized`, with the theme's `fast_spatial`.
+	fn label(&self, text: Div, minimized: bool, motion: &MotionScheme) -> Stateful<Div> {
+		let moved = if minimized {
+			self.minimized
+		} else {
+			Point::default()
+		};
+		div()
+			.id("label")
+			.absolute()
+			.top(self.rest)
+			.left(self.padding.left)
+			.right(self.padding.right)
+			.flex()
+			.translate_x(moved.x)
+			.translate_y(moved.y)
+			.transition(Animated::Translate, motion.fast_spatial)
+			.child(text)
+	}
+}
+
+/// `content`, a prefix or a suffix, in a box padded by `padding`, in the input's type style and
+/// `color`, which fades in and out with the theme's `fast_effects` as `shown` says.
+fn affix(
+	content: AnyElement, padding: Edges<Pixels>, color: Hsla, shown: bool, theme: &Theme,
+) -> Div {
+	div()
+		.flex_none()
+		.pt(padding.top)
+		.pr(padding.right)
+		.pb(padding.bottom)
+		.pl(padding.left)
+		.text_color(color)
+		.type_style(theme.typography.body_large)
+		.opacity(if shown { 1. } else { 0. })
+		.transition(Animated::Opacity, theme.motion.fast_effects)
+		.child(content)
 }
 
 /// The text of a label, `label`, in `color`, in `body_small` if it is `minimized`, as `shrink`
@@ -643,6 +728,7 @@ struct Colors {
 	outline: Hsla,
 	leading: Hsla,
 	trailing: Hsla,
+	affix: Hsla,
 	supporting: Hsla,
 }
 
@@ -665,6 +751,7 @@ impl Colors {
 					outline: on_surface.alpha(DISABLED_OUTLINE_OPACITY),
 					leading: content,
 					trailing: content,
+					affix: variant.alpha(DISABLED_OPACITY),
 					supporting: content,
 				}
 			}
@@ -677,6 +764,7 @@ impl Colors {
 				outline: error,
 				leading: variant,
 				trailing: error,
+				affix: variant,
 				supporting: error,
 			},
 			Look::Focused | Look::Unfocused => Self {
@@ -696,6 +784,7 @@ impl Colors {
 				},
 				leading: variant,
 				trailing: variant,
+				affix: variant,
 				supporting: variant,
 			},
 		}

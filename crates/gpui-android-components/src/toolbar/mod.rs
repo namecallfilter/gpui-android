@@ -21,9 +21,9 @@ mod floating;
 
 pub use docked::FlexibleBottomAppBar;
 pub use floating::{FloatingToolbar, FloatingToolbarExitDirection};
-use gpui::Hsla;
+use gpui::{AnyElement, Hsla};
 
-use crate::{ColorScheme, IconButton};
+use crate::{BarAction, ColorScheme};
 
 #[derive(Clone, Copy)]
 struct Colors {
@@ -52,12 +52,11 @@ impl Colors {
 		}
 	}
 
-	/// `items`, with this toolbar's content color for the standard and outlined ones.
-	fn items(
-		self, items: impl IntoIterator<Item = IconButton>,
-	) -> impl Iterator<Item = IconButton> {
+	/// `items`, with this toolbar's content color for the standard and outlined icon buttons and
+	/// the custom ones.
+	fn items(self, items: impl IntoIterator<Item = BarAction>) -> impl Iterator<Item = AnyElement> {
 		items
 			.into_iter()
-			.map(move |item| item.content_color(self.content))
+			.map(move |item| item.colored(self.content))
 	}
 }

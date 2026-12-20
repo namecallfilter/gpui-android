@@ -20,7 +20,7 @@ use std::fmt;
 
 use gpui::android::{KeyboardAvoidingElement, SafeAreaElement, Sides, WindowExt};
 use gpui::prelude::*;
-use gpui::{AnyElement, App, Interactivity, ReadGlobal, StyleRefinement, Window, div, px};
+use gpui::{AnyElement, App, Interactivity, Pixels, ReadGlobal, StyleRefinement, Window, div, px};
 
 use crate::interactive::MergedElement;
 use crate::navigation_suite::{NavigationSuite, Shown};
@@ -47,7 +47,7 @@ pub enum FabPosition {
 /// bars, the display cutout and the on-screen keyboard. It belongs at the root of the window,
 /// filling it.
 ///
-/// - The [top app bar](Self::top_bar) lies over the top of the content, which starts under it.
+/// - The [top bar](Self::top_bar) lies over the top of the content, which starts under it.
 /// - A [navigation suite](Self::navigation) is a bar at the bottom of a narrow window and a rail at
 ///   the left of a wider one, and switches as the window is resized, folded or turned. A
 ///   [bottom bar](Self::bottom_bar), such as a [`FlexibleBottomAppBar`](crate::FlexibleBottomAppBar),
@@ -68,7 +68,7 @@ pub enum FabPosition {
 #[derive(IntoElement, Default)]
 #[must_use]
 pub struct Scaffold {
-	top_bar: Option<TopAppBar>,
+	top_bar: Option<TopBar>,
 	bottom: Option<Bottom>,
 	snackbar_host: Option<SnackbarHost>,
 	floating_action_button: Option<AnyElement>,
@@ -76,6 +76,61 @@ pub struct Scaffold {
 	children: Vec<AnyElement>,
 	style: StyleRefinement,
 	interactivity: Interactivity,
+}
+
+/// What a [`Scaffold`] shows at its [top](Scaffold::top_bar): a [`TopAppBar`], or any element from
+/// [`custom`](Self::custom).
+#[must_use]
+pub struct TopBar(Bar);
+
+enum Bar {
+	TopAppBar(Box<TopAppBar>),
+	Custom { element: AnyElement, height: Pixels },
+}
+
+impl fmt::Debug for TopBar {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		match &self.0 {
+			Bar::TopAppBar(bar) => f.debug_tuple("TopBar").field(bar).finish(),
+			Bar::Custom { height, .. } => f
+				.debug_struct("TopBar")
+				.field("height", height)
+				.finish_non_exhaustive(),
+		}
+	}
+}
+
+impl TopBar {
+	/// `element` across the top of the scaffold's content, which starts `height` and the safe
+	/// area's top under the top of the window. The element takes every touch that starts on it, as
+	/// a top app bar does, and pads what is in it by the safe area at its top, left and right
+	/// itself, since it is at the top of the window.
+	pub fn custom(element: impl IntoElement, height: Pixels) -> Self {
+		Self(Bar::Custom {
+			element: element.into_any_element(),
+			height,
+		})
+	}
+
+	/// The bar, and how far it pads the top of the content beyond the safe area.
+	fn drawn(self) -> (AnyElement, Pixels) {
+		match self.0 {
+			Bar::TopAppBar(bar) => {
+				let height = bar.expanded_height();
+				((*bar).into_any_element(), height)
+			}
+			Bar::Custom { element, height } => {
+				let bar = div().occlude().absolute().top_0().left_0().w_full();
+				(bar.child(element).into_any_element(), height)
+			}
+		}
+	}
+}
+
+impl From<TopAppBar> for TopBar {
+	fn from(bar: TopAppBar) -> Self {
+		Self(Bar::TopAppBar(Box::new(bar)))
+	}
 }
 
 enum Bottom {
@@ -102,9 +157,10 @@ impl Scaffold {
 		Self::default()
 	}
 
-	/// Shows `bar` at the top of the window, over the top of the content.
-	pub fn top_bar(mut self, bar: TopAppBar) -> Self {
-		self.top_bar = Some(bar);
+	/// Shows `bar`, a [`TopAppBar`] or a [custom](TopBar::custom) one, at the top of the window,
+	/// over the top of the content.
+	pub fn top_bar(mut self, bar: impl Into<TopBar>) -> Self {
+		self.top_bar = Some(bar.into());
 		self
 	}
 
@@ -189,15 +245,12 @@ impl RenderOnce for Scaffold {
 		if at_bottom {
 			sides = sides | Sides::BOTTOM;
 		}
-		let top_space = self
-			.top_bar
-			.as_ref()
-			.map_or(px(0.), TopAppBar::expanded_height);
+		let (top_bar, top_space) = self.top_bar.map(TopBar::drawn).unzip();
 		let content = div()
 			.flex()
 			.flex_col()
 			.size_full()
-			.pt(top_space)
+			.pt(top_space.unwrap_or(px(0.)))
 			.safe_area_padding_at(sides | Sides::TOP)
 			.when(at_bottom, KeyboardAvoidingElement::avoid_keyboard)
 			.children(self.children);
@@ -239,7 +292,7 @@ impl RenderOnce for Scaffold {
 						.flex_1()
 						.min_w(px(0.))
 						.child(content)
-						.children(self.top_bar)
+						.children(top_bar)
 						.children(over_content),
 				),
 			)

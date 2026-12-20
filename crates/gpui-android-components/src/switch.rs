@@ -25,7 +25,7 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Div, ElementId, Entity, Hsla, Interactivity, ReadGlobal, Rgba, SharedString,
+	AnyElement, App, Div, ElementId, Entity, Hsla, Interactivity, ReadGlobal, Rgba, SharedString,
 	StyleRefinement, Window, div, px, transparent_black,
 };
 
@@ -48,6 +48,7 @@ const PRESSED_THUMB_SHOWN: f32 = 0.02;
 
 const DISABLED_TRACK_OPACITY: f32 = 0.12;
 const DISABLED_UNSELECTED_HANDLE_OPACITY: f32 = 0.38;
+const DISABLED_ICON_OPACITY: f32 = 0.38;
 
 /// [Material Design switch](https://m3.material.io/components/switch).
 ///
@@ -68,6 +69,7 @@ pub struct Switch {
 	id: ElementId,
 	label: SharedString,
 	checked: bool,
+	thumb_content: Option<AnyElement>,
 	on_change: Option<ChangeHandler>,
 	disabled: bool,
 	style: StyleRefinement,
@@ -94,11 +96,22 @@ impl Switch {
 			id: id.into(),
 			label: label.into(),
 			checked,
+			thumb_content: None,
 			on_change: None,
 			disabled: false,
 			style: StyleRefinement::default(),
 			interactivity: Interactivity::default(),
 		}
+	}
+
+	/// Draws `content`, such as a 16 dp icon, in the middle of the thumb, which is then 24 dp across
+	/// whether the switch is checked or not. The content's text color, which an icon in it takes,
+	/// is the theme's on primary container color while the switch is checked and its surface
+	/// container highest color while it is not, or for a disabled switch, the on surface color or
+	/// the surface container highest color at 38% over the surface color.
+	pub fn thumb_content(mut self, content: impl IntoElement) -> Self {
+		self.thumb_content = Some(content.into_any_element());
+		self
 	}
 
 	/// Called with the state that the switch is to have when it is clicked. Without it, the switch
@@ -129,21 +142,25 @@ impl Switch {
 				track: scheme.primary.into(),
 				outline: transparent_black(),
 				thumb: scheme.on_primary.into(),
+				icon: scheme.on_primary_container.into(),
 			},
 			(false, false) => Colors {
 				track: scheme.surface_container_highest.into(),
 				outline: scheme.outline.into(),
 				thumb: scheme.outline.into(),
+				icon: scheme.surface_container_highest.into(),
 			},
 			(true, true) => Colors {
 				track: over_surface(scheme.on_surface, DISABLED_TRACK_OPACITY),
 				outline: transparent_black(),
 				thumb: scheme.surface.into(),
+				icon: over_surface(scheme.on_surface, DISABLED_ICON_OPACITY),
 			},
 			(false, true) => Colors {
 				track: over_surface(scheme.surface_container_highest, DISABLED_TRACK_OPACITY),
 				outline: over_surface(scheme.on_surface, DISABLED_TRACK_OPACITY),
 				thumb: over_surface(scheme.on_surface, DISABLED_UNSELECTED_HANDLE_OPACITY),
+				icon: over_surface(scheme.surface_container_highest, DISABLED_ICON_OPACITY),
 			},
 		}
 	}
@@ -169,7 +186,7 @@ impl RenderOnce for Switch {
 		let scheme = theme.colors.scheme(window);
 		let colors = self.colors(&scheme);
 		let motion = theme.motion.fast_spatial;
-		let handle = if self.checked {
+		let handle = if self.checked || self.thumb_content.is_some() {
 			SELECTED_HANDLE_WIDTH
 		} else {
 			UNSELECTED_HANDLE_WIDTH
@@ -198,6 +215,16 @@ impl RenderOnce for Switch {
 					.bg(colors.thumb)
 					.transition(Animated::Size, motion),
 			);
+		let content = self.thumb_content.map(|content| {
+			div()
+				.absolute()
+				.inset_0()
+				.flex()
+				.items_center()
+				.justify_center()
+				.text_color(colors.icon)
+				.child(content)
+		});
 		// The host cuts what a rounded node shows to its corners, so the circle around the thumb,
 		// which reaches past the track, is beside the track rather than in it.
 		let track = div()
@@ -214,7 +241,7 @@ impl RenderOnce for Switch {
 		let Some(on_change) = self.on_change else {
 			return drawn_box(&self.style, 0.)
 				.merged(self.interactivity)
-				.child(container.child(thumb))
+				.child(container.child(thumb.children(content)))
 				.into_any_element();
 		};
 		let container = container
@@ -228,7 +255,7 @@ impl RenderOnce for Switch {
 			})
 			.merged(self.interactivity);
 		let container = if self.disabled {
-			container.child(thumb)
+			container.child(thumb.children(content))
 		} else {
 			// Pressed at once, as upstream's thumb takes its pressed size.
 			let at_once = Timing::tween(Duration::ZERO, CubicBezier::LINEAR);
@@ -237,13 +264,16 @@ impl RenderOnce for Switch {
 			container
 				.presses(&press)
 				.on_click(move |_, window, cx| on_change(&toggled, window, cx))
-				.child(pressed(
-					thumb,
-					&press,
-					handle,
-					colors.thumb,
-					state::ripple(scheme.on_surface.into()),
-				))
+				.child(
+					pressed(
+						thumb,
+						&press,
+						handle,
+						colors.thumb,
+						state::ripple(scheme.on_surface.into()),
+					)
+					.children(content),
+				)
 		};
 		interactive_box(&self.style, TRACK_WIDTH, window)
 			.justify_center()
@@ -256,6 +286,7 @@ struct Colors {
 	track: Hsla,
 	outline: Hsla,
 	thumb: Hsla,
+	icon: Hsla,
 }
 
 /// `thumb`, the circle around a switch's thumb, `handle` dp across, with a thumb of the pressed

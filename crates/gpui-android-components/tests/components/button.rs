@@ -499,3 +499,37 @@ fn a_button_of_each_size_has_its_type_style_and_is_full_but_while_pressed_to_its
 		);
 	}
 }
+
+#[test]
+fn content_takes_the_label_s_place_in_its_style_and_services_read_the_label() {
+	let bytes = support::shown(|| Button::filled("send", "Send").content("Custom"));
+	let props = support::props(&bytes);
+	let custom = props
+		.values()
+		.find(|props| props.contains(&Prop::Text("Custom")))
+		.expect("the content is drawn");
+	assert!(
+		custom.contains(&Prop::TextColor(Rgba(0xffff_ffff))),
+		"{custom:?}"
+	);
+	assert!(custom.contains(&Prop::TextSize(14.)), "{custom:?}");
+	assert!(
+		!props
+			.values()
+			.any(|props| props.contains(&Prop::Text("Send")))
+	);
+	let (_, button) = support::with_role(&bytes, Role::Button);
+	assert!(
+		button.contains(&Prop::AccessibilityLabel("Send")),
+		"{button:?}"
+	);
+
+	let bytes = support::shown(|| Button::filled("send", "Send"));
+	let (_, button) = support::with_role(&bytes, Role::Button);
+	assert!(
+		!button
+			.iter()
+			.any(|prop| matches!(prop, Prop::AccessibilityLabel(_))),
+		"services read a label's text: {button:?}"
+	);
+}

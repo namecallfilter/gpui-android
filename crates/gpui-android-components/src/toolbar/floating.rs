@@ -24,15 +24,15 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	Along, App, Axis, Bounds, Div, ElementId, Entity, Interactivity, Pixels, ReadGlobal, Stateful,
-	StyleRefinement, Window, div, px,
+	Along, AnyElement, App, Axis, Bounds, Div, ElementId, Entity, Interactivity, Pixels,
+	ReadGlobal, Stateful, StyleRefinement, Window, div, px,
 };
 
 use super::Colors;
 use crate::expansion::Expansion;
 use crate::floating_action_button::{Raised, Size as FabSize};
 use crate::motion::lerped;
-use crate::{FloatingActionButton, IconButton, Theme};
+use crate::{BarAction, FloatingActionButton, Theme};
 
 const CONTAINER_SIZE: f32 = 64.;
 const CONTENT_PADDING: f32 = 8.;
@@ -53,11 +53,12 @@ const FARTHEST_EXIT: f32 = 100_000.;
 /// - See [`FloatingToolbar::vertical`] for one that lays them out in a column.
 ///
 /// The toolbar is in the theme's surface container color, or its primary container color when it
-/// is [vibrant](Self::vibrant), with fully rounded ends. Its items are icon buttons, which it takes
-/// with [`item`](Self::item) and [`items`](Self::items), and shows 8 dp in from its edges, in a
-/// row at least 64 dp tall or a column at least 64 dp wide. The icons of the standard and outlined
-/// ones are in the toolbar's content color: the theme's on surface color, or its on primary
-/// container color when the toolbar is vibrant. Its [leading](Self::leading_items) and
+/// is [vibrant](Self::vibrant), with fully rounded ends. Its items are icon buttons, or
+/// [custom](BarAction::custom) elements, which it takes with [`item`](Self::item) and
+/// [`items`](Self::items), and shows 8 dp in from its edges, in a row at least 64 dp tall or a
+/// column at least 64 dp wide. The icons of the standard and outlined ones, and the custom ones,
+/// are in the toolbar's content color: the theme's on surface color, or its on primary container
+/// color when the toolbar is vibrant. Its [leading](Self::leading_items) and
 /// [trailing](Self::trailing_items) items, before and after the others, show only while it is
 /// [expanded](Self::expanded), and grow in and shrink out along its axis with the theme's
 /// `fast_spatial` as it expands and collapses. A touch on the toolbar reaches nothing under it.
@@ -75,9 +76,9 @@ pub struct FloatingToolbar {
 	id: ElementId,
 	axis: Axis,
 	expanded: bool,
-	leading: Vec<IconButton>,
-	items: Vec<IconButton>,
-	trailing: Vec<IconButton>,
+	leading: Vec<BarAction>,
+	items: Vec<BarAction>,
+	trailing: Vec<BarAction>,
 	fab: Option<FloatingActionButton>,
 	fab_at_start: bool,
 	vibrant: bool,
@@ -153,26 +154,26 @@ impl FloatingToolbar {
 
 	/// Puts `item` at the end of the toolbar's items, which show whether it is expanded or not,
 	/// unless it has a FAB.
-	pub fn item(mut self, item: IconButton) -> Self {
-		self.items.push(item);
+	pub fn item(mut self, item: impl Into<BarAction>) -> Self {
+		self.items.push(item.into());
 		self
 	}
 
 	/// Puts `items` at the end of the toolbar's items, in order.
-	pub fn items(mut self, items: impl IntoIterator<Item = IconButton>) -> Self {
-		self.items.extend(items);
+	pub fn items(mut self, items: impl IntoIterator<Item = impl Into<BarAction>>) -> Self {
+		self.items.extend(items.into_iter().map(Into::into));
 		self
 	}
 
 	/// Puts `items` before the toolbar's other items, to show only while it is expanded.
-	pub fn leading_items(mut self, items: impl IntoIterator<Item = IconButton>) -> Self {
-		self.leading.extend(items);
+	pub fn leading_items(mut self, items: impl IntoIterator<Item = impl Into<BarAction>>) -> Self {
+		self.leading.extend(items.into_iter().map(Into::into));
 		self
 	}
 
 	/// Puts `items` after the toolbar's other items, to show only while it is expanded.
-	pub fn trailing_items(mut self, items: impl IntoIterator<Item = IconButton>) -> Self {
-		self.trailing.extend(items);
+	pub fn trailing_items(mut self, items: impl IntoIterator<Item = impl Into<BarAction>>) -> Self {
+		self.trailing.extend(items.into_iter().map(Into::into));
 		self
 	}
 
@@ -410,7 +411,7 @@ impl Part {
 	/// a trailing one its top.
 	fn drawn(
 		self, axis: Axis, shown: Shown, length: Option<f32>, lengths: &Entity<Lengths>,
-		items: impl IntoIterator<Item = IconButton>,
+		items: impl IntoIterator<Item = AnyElement>,
 	) -> Div {
 		let items = along(div().flex().flex_none().items_center(), axis)
 			.on_layout(keep(lengths.clone(), axis, self.into()))
@@ -463,7 +464,7 @@ impl WithFab {
 	/// its axis, with its end toward the FAB fixed and its other end where it grows to, and the
 	/// FAB is at its end or start.
 	fn drawn(
-		self, colors: Colors, items: impl IntoIterator<Item = IconButton>, fab: Stateful<Div>,
+		self, colors: Colors, items: impl IntoIterator<Item = AnyElement>, fab: Stateful<Div>,
 		lengths: &Entity<Lengths>,
 	) -> Div {
 		let Self {
