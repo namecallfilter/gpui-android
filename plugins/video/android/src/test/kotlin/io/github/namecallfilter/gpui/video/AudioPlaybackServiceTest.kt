@@ -11,11 +11,13 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
+import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.Util
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSessionService
 import java.io.ByteArrayOutputStream
+import java.time.Duration
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -32,6 +34,11 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+
+/** [STREAM] as a live stream, whose playlists have no end. */
+private val LIVE_STREAM = STREAM + listOf("72p.m3u8", "144p.m3u8").associateWith { name ->
+	STREAM.getValue(name).decodeToString().replace("#EXT-X-PLAYLIST-TYPE:VOD", "").replace("#EXT-X-ENDLIST", "").encodeToByteArray()
+}
 
 @RunWith(RobolectricTestRunner::class)
 class AudioPlaybackServiceTest {
@@ -336,6 +343,115 @@ class AudioPlaybackServiceTest {
 	}
 
 	@Test
+	fun aTimelineShowsInPlaceOfALiveStreamsOwnAndItsSeeksComeInItsPositions() {
+		val service = startService()
+		Stream(LIVE_STREAM).use { stream ->
+			stream.open(playing = false)
+			val (commands, sessionJob) = stream.openBackgroundSession(
+				sessionOptions(
+					sessionId = 1,
+					playerId = 1,
+					metadata = metadata("Episode 1", "The Podcast"),
+					commands = "intercept",
+					hasNext = false,
+					hasPrevious = false,
+				),
+			)
+			stream.until { service.sessions.size == 1 && stream.player.playbackState == Player.STATE_READY }
+			val sessionPlayer = service.sessions.single().player
+			assertTrue(sessionPlayer.isCurrentMediaItemLive)
+
+			setTimeline(stream, timeline(positionMs = 95_000, durationMs = 1_800_000, state = "paused"))
+
+			assertFalse(sessionPlayer.isCurrentMediaItemLive)
+			assertTrue(sessionPlayer.isCurrentMediaItemSeekable)
+			assertEquals(1_800_000L, sessionPlayer.duration)
+			assertEquals(95_000L, sessionPlayer.currentPosition)
+			assertEquals(Player.STATE_READY, sessionPlayer.playbackState)
+			assertFalse(sessionPlayer.playWhenReady)
+			assertEquals("Episode 1", sessionPlayer.mediaMetadata.title.toString())
+			// What Media3 reads for the duration and the seek bar of the media notification and the lock screen.
+			assertTrue(sessionPlayer.isCommandAvailable(Player.COMMAND_GET_CURRENT_MEDIA_ITEM))
+			assertTrue(sessionPlayer.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM))
+
+			// Past the end of the stream's own window, which the player would have kept it to.
+			sessionPlayer.seekTo(900_000L)
+			stream.until { commands.isNotEmpty() }
+			assertEquals("seek_to", commands.single().getString("command"))
+			assertEquals(900_000L, commands.single().getLong("position_millis"))
+			assertEquals(95_000L, sessionPlayer.currentPosition)
+
+			setTimeline(stream, null)
+
+			assertTrue(sessionPlayer.isCurrentMediaItemLive)
+			assertEquals(stream.player.duration, sessionPlayer.duration)
+			assertEquals(stream.player.currentPosition, sessionPlayer.currentPosition)
+
+			sessionJob.cancel()
+			stream.until { service.sessions.isEmpty() }
+		}
+	}
+
+	@Test
+	fun aTimelineMovesOnAtItsSpeedOnlyWhilePlayingAndShowsInStandby() {
+		val service = startService()
+		Stream().use { stream ->
+			val (commands, sessionJob) = stream.openBackgroundSession(
+				sessionOptions(
+					sessionId = 1,
+					playerId = null,
+					metadata = metadata("Episode 1", "The Podcast"),
+					commands = "direct",
+					hasNext = false,
+					hasPrevious = false,
+				),
+			)
+			stream.until { service.sessions.size == 1 }
+			val sessionPlayer = service.sessions.single().player
+			assertTrue(sessionPlayer.currentTimeline.isEmpty)
+
+			setTimeline(stream, timeline(positionMs = 10_000, durationMs = 60_000, state = "playing", speed = 2.0))
+			assertTrue(sessionPlayer.isPlaying)
+			assertEquals(2f, sessionPlayer.playbackParameters.speed)
+			assertEquals(60_000L, sessionPlayer.duration)
+			val playedFrom = sessionPlayer.currentPosition
+			shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+			assertEquals(playedFrom + 2_000, sessionPlayer.currentPosition)
+
+			setTimeline(stream, timeline(positionMs = 30_000, durationMs = null, state = "buffering"))
+			assertEquals(Player.STATE_BUFFERING, sessionPlayer.playbackState)
+			assertTrue(sessionPlayer.playWhenReady)
+			assertEquals(C.TIME_UNSET, sessionPlayer.duration)
+			assertFalse(sessionPlayer.isCurrentMediaItemSeekable)
+			assertFalse(sessionPlayer.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM))
+			shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+			assertEquals(30_000L, sessionPlayer.currentPosition)
+
+			setTimeline(stream, timeline(positionMs = 40_000, durationMs = 60_000, state = "stopped"))
+			assertEquals(Player.STATE_IDLE, sessionPlayer.playbackState)
+			assertFalse(sessionPlayer.playWhenReady)
+
+			// A direct session has no player to give a seek in the app's timeline to.
+			sessionPlayer.seekTo(45_000L)
+			stream.until { commands.isNotEmpty() }
+			assertEquals("seek_to", commands.single().getString("command"))
+			assertEquals(45_000L, commands.single().getLong("position_millis"))
+
+			assertThrows(IllegalArgumentException::class.java) {
+				setTimeline(stream, timeline(positionMs = 0, durationMs = null, state = "playing", speed = 0.0))
+			}
+			assertEquals(Player.STATE_IDLE, sessionPlayer.playbackState)
+			assertEquals(40_000L, sessionPlayer.currentPosition)
+
+			setTimeline(stream, null)
+			assertTrue(sessionPlayer.currentTimeline.isEmpty)
+
+			sessionJob.cancel()
+			stream.until { service.sessions.isEmpty() }
+		}
+	}
+
+	@Test
 	fun attachingAPlayerWithItsOwnBackgroundSessionIsRejected() {
 		startService()
 		Stream().use { stream ->
@@ -389,6 +505,15 @@ class AudioPlaybackServiceTest {
 		.put("player", playerId ?: JSONObject.NULL)
 		.put("commands", commands)
 		.put("navigation", JSONObject().put("has_next", hasNext).put("has_previous", hasPrevious))
+
+	private fun timeline(positionMs: Long, durationMs: Long?, state: String, speed: Double = 1.0): JSONObject = JSONObject()
+		.put("position_millis", positionMs)
+		.put("duration_millis", durationMs ?: JSONObject.NULL)
+		.put("state", state)
+		.put("speed", speed)
+
+	private fun setTimeline(stream: Stream, timeline: JSONObject?) =
+		stream.plugin.setSessionTimeline(JSONObject().put("session", 1).put("timeline", timeline ?: JSONObject.NULL))
 
 	private fun tinyPng(): ByteArray {
 		val bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)

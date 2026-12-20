@@ -1,13 +1,13 @@
 //! A [`BackgroundSession`] opens a single host stream that keeps its `MediaSession` alive while
 //! kept, forwards commands from Android's media controls, and accepts live metadata, player
-//! handoff, and navigation updates.
+//! handoff, navigation, and timeline updates.
 
 use std::time::Duration;
 
 use gpui::android::{HostEvent, HostRequest, RequestId, TestApp};
 use gpui_android_video::{
 	Artwork, Background, BackgroundSession, BackgroundSessionOptions, CommandHandling, Media,
-	Player, SessionCommand, SessionNavigation,
+	Player, SessionCommand, SessionNavigation, SessionPlaybackState, SessionTimeline,
 };
 
 #[test]
@@ -140,6 +140,55 @@ fn a_background_session_defaults_to_direct_standby_and_delivers_all_commands() {
 		items
 	});
 	assert_eq!(received, sent.map(|(_, cmd)| cmd));
+}
+
+#[test]
+fn a_background_session_shows_the_apps_timeline_until_it_is_cleared() {
+	let mut app = TestApp::new();
+	let (session, _commands) =
+		app.update(|cx| BackgroundSession::open(cx, &BackgroundSessionOptions::default()));
+	app.take_host_requests();
+
+	let _calls = app.update(|cx| {
+		let playing =
+			SessionTimeline::new(Duration::from_millis(95_250), SessionPlaybackState::Playing)
+				.with_duration(Duration::from_mins(30))
+				.with_speed(1.5);
+		[
+			session.set_timeline(cx, Some(playing)),
+			session.set_timeline(
+				cx,
+				Some(SessionTimeline::new(
+					Duration::ZERO,
+					SessionPlaybackState::Stopped,
+				)),
+			),
+			session.set_timeline(cx, None),
+		]
+	});
+	let calls: Vec<_> = app
+		.take_host_requests()
+		.into_iter()
+		.map(|request| match request {
+			HostRequest::Call {
+				name, arguments, ..
+			} => format!("{name} {arguments}"),
+			other => panic!("unexpected request: {other:?}"),
+		})
+		.collect();
+	assert_eq!(calls, [
+		concat!(
+			r#"io.github.namecallfilter.gpui.video.session_set_timeline "#,
+			r#"{"session":1,"timeline":{"position_millis":95250,"duration_millis":1800000,"#,
+			r#""state":"playing","speed":1.5}}"#
+		),
+		concat!(
+			r#"io.github.namecallfilter.gpui.video.session_set_timeline "#,
+			r#"{"session":1,"timeline":{"position_millis":0,"duration_millis":null,"#,
+			r#""state":"stopped","speed":1.0}}"#
+		),
+		r#"io.github.namecallfilter.gpui.video.session_set_timeline {"session":1,"timeline":null}"#,
+	]);
 }
 
 #[test]
