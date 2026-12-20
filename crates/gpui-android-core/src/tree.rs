@@ -2011,6 +2011,7 @@ impl Commit<'_> {
 			behavior,
 			dismiss,
 			anchor,
+			anchor_offset,
 			edge_margin,
 		} = element;
 		if let Some(dismiss) = dismiss {
@@ -2027,7 +2028,7 @@ impl Commit<'_> {
 				.clone()
 		});
 		let shown = |props: NodeProps, _: &InheritedText| {
-			props.with_overlay(behavior, anchor, edge_margin, order)
+			props.with_overlay(behavior, anchor, anchor_offset, edge_margin, order)
 		};
 		let kind = NodeKind::Overlay;
 		let made = self.interactive(existing, kind, interactivity, shown, text, around);

@@ -848,6 +848,16 @@ props! {
 	/// as the arrow keys and Tab move focus, finds nothing beneath the topmost overlay that does.
 	/// The app moves focus into the overlay as it is shown.
 	OverlayTrapsFocus = 655 => bool = false,
+	/// How far an anchored overlay's content is moved along the side of its anchor that
+	/// [`AnchorSide`](Self::AnchorSide) says, in dp: toward the end, right in a left-to-right
+	/// layout and left in a right-to-left one, for the top and the bottom, and down for the left
+	/// and the right. It moves the content lined up either way, but not where the content is
+	/// against an edge of the area.
+	AnchorOffsetAlong = 656 => f32 = 0.,
+	/// How far an anchored overlay's content is moved away from its anchor, in dp, where the
+	/// content is against the side of the anchor that [`AnchorSide`](Self::AnchorSide) says or
+	/// the opposite one: a negative length moves it over the anchor.
+	AnchorOffsetAway = 657 => f32 = 0.,
 }
 
 pub(crate) const END: u16 = 0;

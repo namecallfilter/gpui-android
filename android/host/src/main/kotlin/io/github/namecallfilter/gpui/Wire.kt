@@ -311,6 +311,8 @@ internal object Wire {
 		const val LIST_REFRESH_VALUES = 653
 		const val LIST_REFRESH_INDICATOR = 654
 		const val OVERLAY_TRAPS_FOCUS = 655
+		const val ANCHOR_OFFSET_ALONG = 656
+		const val ANCHOR_OFFSET_AWAY = 657
 	}
 
 	object LengthTag {
@@ -1828,6 +1830,8 @@ internal object Wire {
 		abstract fun listRefreshValues(value: IntArray)
 		abstract fun listRefreshIndicator(value: Boolean)
 		abstract fun overlayTrapsFocus(value: Boolean)
+		abstract fun anchorOffsetAlong(value: Float)
+		abstract fun anchorOffsetAway(value: Float)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -2061,6 +2065,8 @@ internal object Wire {
 				PropId.LIST_REFRESH_VALUES -> listRefreshValues(IntArray(buffer.getInt()) { buffer.getInt() })
 				PropId.LIST_REFRESH_INDICATOR -> listRefreshIndicator(buffer.get().toInt() != 0)
 				PropId.OVERLAY_TRAPS_FOCUS -> overlayTrapsFocus(buffer.get().toInt() != 0)
+				PropId.ANCHOR_OFFSET_ALONG -> anchorOffsetAlong(buffer.getFloat())
+				PropId.ANCHOR_OFFSET_AWAY -> anchorOffsetAway(buffer.getFloat())
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -2297,6 +2303,8 @@ internal object Wire {
 				PropId.LIST_REFRESH_VALUES -> listRefreshValues(IntArray(0))
 				PropId.LIST_REFRESH_INDICATOR -> listRefreshIndicator(true)
 				PropId.OVERLAY_TRAPS_FOCUS -> overlayTrapsFocus(false)
+				PropId.ANCHOR_OFFSET_ALONG -> anchorOffsetAlong(0.0f)
+				PropId.ANCHOR_OFFSET_AWAY -> anchorOffsetAway(0.0f)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}

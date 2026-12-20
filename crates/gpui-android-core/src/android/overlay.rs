@@ -20,6 +20,7 @@ pub struct Overlay {
 	pub(crate) behavior: OverlayBehavior,
 	pub(crate) dismiss: Option<ElementListener<DismissEvent>>,
 	pub(crate) anchor: Option<Anchor>,
+	pub(crate) anchor_offset: AnchorOffset,
 	pub(crate) edge_margin: Size<Pixels>,
 }
 
@@ -179,6 +180,14 @@ pub(crate) struct Anchor {
 	pub(crate) align: AnchorAlign,
 }
 
+/// How far an anchored overlay's children are moved from where they are placed against the
+/// element it is declared in, as [`Overlay::anchor_offset`] says.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) struct AnchorOffset {
+	pub(crate) along: Pixels,
+	pub(crate) away: Pixels,
+}
+
 /// Creates an overlay: an element placed in the tree like any other child, whose children are
 /// shown in a layer above the window's content.
 ///
@@ -244,6 +253,7 @@ pub fn overlay() -> Overlay {
 		behavior: OverlayBehavior::NONE,
 		dismiss: None,
 		anchor: None,
+		anchor_offset: AnchorOffset::default(),
 		edge_margin: Size::default(),
 	}
 }
@@ -303,9 +313,53 @@ impl Overlay {
 	/// element: along each axis, the box's edge nearer the element, or the middle of where the two
 	/// overlap. So a menu that scales as it enters or exits grows out of, or shrinks into, what
 	/// opened it.
+	///
+	/// A child can be as wide as the element, as Compose's `ExposedDropdownMenuBox` makes a menu
+	/// as wide as its field: the element [tracks](super::FrameElement::track_frame) a
+	/// [`FrameHandle`](super::FrameHandle), and the child takes the handle's
+	/// [width](super::FrameHandle::width) with [`w_frame`](super::FrameElement::w_frame). The
+	/// overlay itself is as large as the host's view whatever its style says.
+	///
+	/// # Examples
+	///
+	/// ```
+	/// use gpui::android::{AnchorAlign, AnchorSide, FrameElement, FrameHandle, overlay};
+	/// use gpui::prelude::*;
+	/// use gpui::{Div, div, px};
+	///
+	/// // A field with a menu under it, 4 pixels down and as wide as the field.
+	/// fn field_with_menu(field: FrameHandle) -> Div {
+	/// 	div().track_frame(&field).child("Fruit").child(
+	/// 		overlay()
+	/// 			.anchor(AnchorSide::Bottom, AnchorAlign::Start)
+	/// 			.anchor_offset(px(0.), px(4.))
+	/// 			.child(div().w_frame(field.width()).child("Apple")),
+	/// 	)
+	/// }
+	/// ```
 	#[must_use]
 	pub fn anchor(mut self, side: AnchorSide, align: AnchorAlign) -> Self {
 		self.anchor = Some(Anchor { side, align });
+		self
+	}
+
+	/// Move an [`anchor`](Self::anchor)ed overlay's children `along` the side of the element that
+	/// they are placed against, and `away` from the element, as a menu is moved off what opened
+	/// it. Both are 0 unless this sets them.
+	///
+	/// `along` moves the children toward the end of the side: right in a left-to-right layout
+	/// and left in a right-to-left one, against the top or the bottom, and down against the left
+	/// or the right. It moves them however they are lined up with the element, as Compose's
+	/// `DropdownMenu` moves a menu by its `offset`. `away` moves them away from the side they are
+	/// against, which is the other side where they fit only there, and a negative `away` moves
+	/// them over the element. Neither moves children that fit only against an edge of the area,
+	/// or centered on the element's top edge.
+	///
+	/// The children are kept inside the area and its [`edge_margin`](Self::edge_margin) as they
+	/// are moved: where they no longer fit, they are placed as where they did not fit before.
+	#[must_use]
+	pub fn anchor_offset(mut self, along: Pixels, away: Pixels) -> Self {
+		self.anchor_offset = AnchorOffset { along, away };
 		self
 	}
 
