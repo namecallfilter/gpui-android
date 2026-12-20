@@ -1,7 +1,7 @@
 //! Exercises `overlay` windows: a modal dialog with scrim, focus/back/outside-click handling,
 //! keyboard avoidance, and scale transitions; anchored menus in scroll/list containers and near
 //! screen edges with margin clamping and group focus; a non-modal snackbar with outside-touch
-//! pass-through; a picker that traps focus and blocks nothing, as wide as its button and moved off
+//! pass-through, stacked above the dialog by its z-index; a picker that traps focus and blocks nothing, as wide as its button and moved off
 //! it, and a shield that blocks what is beneath it and traps no focus; and visibility-coupled
 //! nested overlays.
 
@@ -426,6 +426,7 @@ fn snackbar(cx: &Context<Screen>) -> AnyElement {
 		cx.notify();
 	});
 	overlay()
+		.z_index(1)
 		.on_click_outside(count_outside)
 		.safe_area_padding()
 		.p(px(16.))

@@ -623,8 +623,9 @@ props! {
 	/// How an anchored overlay's content lines up with the node it is declared in, where it fits,
 	/// as [`AnchorSide`](Self::AnchorSide) says.
 	AnchorAlign = 504 => AnchorAlign = AnchorAlign::Start,
-	/// Where an overlay comes in the order that the window's overlays were mounted in. One that
-	/// comes later is shown above one that comes earlier.
+	/// Where an overlay comes in the order that the window's overlays were mounted in. Of two with
+	/// the same [`OverlayZIndex`](Self::OverlayZIndex), the one that comes later is shown above the
+	/// one that comes earlier.
 	OverlayOrder = 505 => u32 = 0,
 	/// How far inside the left and right edges of the area that
 	/// [`AnchorSide`](Self::AnchorSide) says an anchored overlay's content is kept, in dp.
@@ -858,6 +859,11 @@ props! {
 	/// content is against the side of the anchor that [`AnchorSide`](Self::AnchorSide) says or
 	/// the opposite one: a negative length moves it over the anchor.
 	AnchorOffsetAway = 657 => f32 = 0.,
+	/// Where an overlay is stacked among the window's overlays: above every one with a lower
+	/// z-index, and below every one with a higher, whatever their
+	/// [`OverlayOrder`](Self::OverlayOrder). It is shown, takes touches and back, and is seen by
+	/// accessibility services and focus search, as stacked so.
+	OverlayZIndex = 658 => i32 = 0,
 }
 
 pub(crate) const END: u16 = 0;

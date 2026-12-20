@@ -678,6 +678,57 @@ fn focus_goes_back_past_a_modal_overlay_and_one_inside_it_when_both_go() {
 }
 
 #[test]
+fn a_modal_overlay_mounted_after_one_with_a_higher_z_index_is_beneath_it_until_it_goes() {
+	fn raised() -> Div {
+		div().child(overlay().modal().z_index(1).child("Lower"))
+	}
+	fn raised_alone(_: &mut Page, _: &mut Context<Page>) -> AnyElement {
+		div().child(raised()).into_any_element()
+	}
+	fn both(_: &mut Page, _: &mut Context<Page>) -> AnyElement {
+		div().child(raised()).child(upper()).into_any_element()
+	}
+	fn upper_alone(_: &mut Page, _: &mut Context<Page>) -> AnyElement {
+		div().child(div()).child(upper()).into_any_element()
+	}
+	let mut app = TestApp::new();
+	let page = open(&mut app, raised_alone);
+	act(&mut app, &page, focus_field);
+	act(&mut app, &page, show);
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(LOWER)), "{sent:?}");
+	assert!(
+		sent.iter().any(
+			|op| op.starts_with(&format!("SetProps {{ node: {LOWER:?},"))
+				&& op.contains("Set(OverlayZIndex(1))")
+		),
+		"{sent:?}"
+	);
+
+	act(&mut app, &page, |page, _, cx| {
+		page.build = both;
+		cx.notify();
+	});
+	let sent = batches(&mut app).concat();
+	assert!(
+		no_focus_moves(&sent),
+		"focus stays in the overlay with the higher z-index: {sent:?}"
+	);
+
+	act(&mut app, &page, |page, _, cx| {
+		page.build = upper_alone;
+		cx.notify();
+	});
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(UPPER)), "{sent:?}");
+
+	act(&mut app, &page, hide);
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(FIELD)), "{sent:?}");
+	assert_eq!(focused(&mut app, &page), "field");
+}
+
+#[test]
 fn a_modal_overlay_shown_beneath_a_shown_one_takes_focus_only_when_that_one_goes() {
 	fn upper_shown(_: &mut Page, _: &mut Context<Page>) -> AnyElement {
 		div()

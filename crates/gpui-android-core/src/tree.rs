@@ -39,7 +39,7 @@ use crate::elements::{InteractivityExtras, PressedRanges, SvgSource, TextPresses
 use crate::event_targets::{AddedFocus, EventTarget, EventTargets};
 use crate::listeners::Listeners;
 use crate::node_props::{NodeProps, SvgContent};
-use crate::tab_order::TabOrder;
+use crate::tab_order::{Stacking, TabOrder};
 use crate::window::ElementStates;
 use crate::{
 	AnyElement, AnyView, App, ElementId, Entity, EntityId, FocusHandle, ImageSource, ImageStyle,
@@ -403,11 +403,11 @@ enum Held {
 	Input(Entity<TextInputState>),
 	/// What a text keeps of the live text it shows, if it shows one.
 	Text(Option<TextBinding>),
-	/// An overlay's children, and the order and the handle that the overlay keeps once they are
-	/// placed.
+	/// An overlay's children, and where the overlay is stacked and the handle that it keeps once
+	/// they are placed.
 	Overlay {
 		children: Vec<AnyElement>,
-		order: u32,
+		stacking: Stacking,
 		handle: Option<FocusHandle>,
 	},
 }
@@ -2013,6 +2013,7 @@ impl Commit<'_> {
 			anchor,
 			anchor_offset,
 			edge_margin,
+			z_index,
 		} = element;
 		if let Some(dismiss) = dismiss {
 			behavior.listen_for_dismissal(dismiss, interactivity.listeners_mut());
@@ -2020,7 +2021,10 @@ impl Commit<'_> {
 		let kept = existing.and_then(|id| self.nodes.get(id).overlay.as_ref());
 		let kept_order = kept.map(Overlay::order);
 		let kept_handle = kept.and_then(Overlay::trap_handle).cloned();
-		let order = kept_order.unwrap_or_else(|| overlay::next_order(self.overlays));
+		let stacking = Stacking {
+			z_index,
+			order: kept_order.unwrap_or_else(|| overlay::next_order(self.overlays)),
+		};
 		let handle = behavior.traps_focus.then(|| {
 			let tracked = &mut interactivity.extras_mut().tracked_focus_handle;
 			tracked
@@ -2028,14 +2032,14 @@ impl Commit<'_> {
 				.clone()
 		});
 		let shown = |props: NodeProps, _: &InheritedText| {
-			props.with_overlay(behavior, anchor, anchor_offset, edge_margin, order)
+			props.with_overlay(behavior, anchor, anchor_offset, edge_margin, stacking)
 		};
 		let kind = NodeKind::Overlay;
 		let made = self.interactive(existing, kind, interactivity, shown, text, around);
 		Made {
 			held: Held::Overlay {
 				children,
-				order,
+				stacking,
 				handle,
 			},
 			..made
@@ -2337,12 +2341,12 @@ impl Commit<'_> {
 			Held::Text(binding) => self.nodes.bind_text(id, binding),
 			Held::Overlay {
 				children,
-				order,
+				stacking,
 				handle,
 			} => {
 				self.reconcile_children(id, children, inherited);
 				let overlay = &mut self.nodes.get_mut(id).overlay;
-				Overlay::update(overlay, id, order, handle, self.focus_moves);
+				Overlay::update(overlay, id, stacking, handle, self.focus_moves);
 			}
 		}
 		self.window.end_element();

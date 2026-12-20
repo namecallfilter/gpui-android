@@ -245,6 +245,24 @@ fn an_overlay_that_traps_no_focus_leaves_what_is_beneath_it_in_the_order() {
 }
 
 #[test]
+fn overlays_come_in_the_order_they_are_stacked_in_and_focus_stays_in_the_topmost_that_traps_it() {
+	let mut app = TestApp::new();
+	let screen = open(&mut app, |screen| {
+		let top = overlay().z_index(2).child(screen.stop("e", 0));
+		let trap = overlay().modal().z_index(1).child(screen.stop("c", 0));
+		let beneath = overlay().child(screen.stop("d", 0));
+		vec![
+			screen.stop("a", 0).into_any_element(),
+			div().child(top).into_any_element(),
+			div().child(trap).into_any_element(),
+			div().child(beneath).into_any_element(),
+		]
+	});
+	after(&mut app, &screen, |_, window, cx| window.blur(cx));
+	assert_order(&mut app, &screen, &["c", "e"]);
+}
+
+#[test]
 fn the_rows_of_a_list_come_together_where_the_list_does() {
 	let mut app = TestApp::new();
 	let screen = open(&mut app, |screen| {

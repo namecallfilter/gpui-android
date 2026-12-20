@@ -606,6 +606,30 @@ class OverlayTest {
 	}
 
 	@Test
+	fun theSnackbarIsStackedAboveTheDialogMountedAfterItByItsZIndex() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			scenario.onActivity { click(it, "Snackbar") }
+			texts(scenario) { texts -> texts.any { it.text == SNACKBAR } }
+			scenario.onActivity { click(it, "Open dialog") }
+			await(scenario, "Dialog: open")
+			awaitAccessible("services to see the dialog and the snackbar above it") { "Close" in it && SNACKBAR in it }
+			onActivity(scenario) { activity ->
+				val dialog = overlayOf(activity, element(activity, "Dialog"))
+				val snackbar = overlayOf(activity, element(activity, SNACKBAR))
+				val overlays = dialog.parent as ViewGroup
+				assertTrue("the snackbar is drawn above the dialog", overlays.indexOfChild(snackbar) > overlays.indexOfChild(dialog))
+			}
+
+			// The snackbar is above the dialog, so a touch on it is the snackbar's and not outside the dialog.
+			tap(texts(scenario) { true }.first { it.text == SNACKBAR })
+			holds(scenario, "the dialog stayed open") { activity -> elementOrNull(activity, "Dialog: open") != null }
+			scenario.onActivity { click(it, "Close") }
+			await(scenario, "Dialog: closed", "Closed by: close")
+		}
+	}
+
+	@Test
 	fun theBoxsOverlayIsShownOnlyWhileTheBoxIs() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			reset(scenario)
@@ -724,6 +748,11 @@ class OverlayTest {
 	private fun dialogHasFocus(activity: GpuiActivity): Boolean {
 		val focused = gpuiView(activity).findFocus()
 		return focused != null && focused !is EditText && !field(activity, NAME).isFocused
+	}
+
+	private fun overlayOf(activity: GpuiActivity, view: View): View {
+		val gpui = gpuiView(activity)
+		return generateSequence(view) { it.parent as? View }.first { (it.parent as? View)?.parent === gpui }
 	}
 
 	private fun pickerHasFocus(activity: GpuiActivity): Boolean {

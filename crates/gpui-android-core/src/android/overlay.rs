@@ -22,6 +22,7 @@ pub struct Overlay {
 	pub(crate) anchor: Option<Anchor>,
 	pub(crate) anchor_offset: AnchorOffset,
 	pub(crate) edge_margin: Size<Pixels>,
+	pub(crate) z_index: i32,
 }
 
 /// How an [`overlay`] treats what is beneath it and input focus while it is shown, and which of
@@ -255,6 +256,7 @@ pub fn overlay() -> Overlay {
 		anchor: None,
 		anchor_offset: AnchorOffset::default(),
 		edge_margin: Size::default(),
+		z_index: 0,
 	}
 }
 
@@ -372,6 +374,24 @@ impl Overlay {
 			width: x,
 			height: y,
 		};
+		self
+	}
+
+	/// Stack the overlay at `z_index` among the window's overlays, as Compose's `Modifier.zIndex`
+	/// stacks siblings: above every overlay with a lower one and below every overlay with a
+	/// higher one. Of overlays with the same z-index, which is 0 unless this sets it, the one
+	/// mounted later is above. Every overlay is above the window's content.
+	///
+	/// The overlay is drawn, takes touches and back, and is seen by accessibility services as
+	/// stacked so: an overlay above one that
+	/// [blocks what is beneath it](OverlayBehavior::block_underneath) is not blocked by it, and
+	/// the topmost overlay that [traps focus](OverlayBehavior::trap_focus) is the one with the
+	/// highest z-index. An overlay that traps focus and is shown beneath another that does takes
+	/// no focus: it has focus once those above it go. A change of the z-index alone restacks the
+	/// overlay but moves no focus.
+	#[must_use]
+	pub fn z_index(mut self, z_index: i32) -> Self {
+		self.z_index = z_index;
 		self
 	}
 

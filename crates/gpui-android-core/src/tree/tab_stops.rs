@@ -4,16 +4,15 @@ use gpui_android_wire::{NodeId, NodeKind};
 
 use super::{Node, Nodes};
 use crate::event_targets::EventTargets;
-use crate::tab_order::{AmongEquals, TabNode, TabOrder, TabPath, TabStep};
+use crate::tab_order::{AmongEquals, Stacking, TabNode, TabOrder, TabPath, TabStep};
 
 /// The walk of a tree that finds the elements that track a focus handle.
 struct Walk<'tree> {
 	nodes: &'tree Nodes,
 	targets: &'tree EventTargets,
 	found: Vec<TabNode>,
-	/// The order that the topmost overlay that traps focus found so far was mounted in, or 0 for
-	/// none.
-	trap: u32,
+	/// Where the topmost overlay that traps focus found so far is stacked, if one is found.
+	trap: Option<Stacking>,
 	/// The overlay, the groups and the lists around the node that the walk is at.
 	around: TabPath,
 }
@@ -28,7 +27,7 @@ pub(super) fn tab_order(nodes: &Nodes, root: NodeId, targets: &EventTargets) -> 
 		nodes,
 		targets,
 		found: Vec::new(),
-		trap: 0,
+		trap: None,
 		around: TabPath::default(),
 	};
 	walk.add(root);
@@ -52,10 +51,10 @@ impl Walk<'_> {
 			return;
 		};
 		if overlay.trap_handle().is_some() {
-			self.trap = self.trap.max(overlay.order());
+			self.trap = self.trap.max(Some(overlay.stacking()));
 		}
 		let inside = TabPath {
-			overlay: overlay.order(),
+			overlay: Some(overlay.stacking()),
 			steps: Vec::new(),
 		};
 		let around = mem::replace(&mut self.around, inside);
