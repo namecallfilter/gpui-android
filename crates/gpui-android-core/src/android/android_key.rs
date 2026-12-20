@@ -57,6 +57,19 @@ impl AndroidKey {
 			123 => "end".to_owned(),
 			124 => "insert".to_owned(),
 			KEYCODE_F1..=KEYCODE_F12 => format!("f{}", code - KEYCODE_F1 + 1),
+			// GPUI names none of these, so they are named as `KeyboardEvent.key` names them on the
+			// web, in lower case as GPUI's own names are, and the D-pad's center, which it does
+			// not name, after Android's `KEYCODE_DPAD_CENTER`.
+			23 => "dpadcenter".to_owned(),
+			85 => "mediaplaypause".to_owned(),
+			86 => "mediastop".to_owned(),
+			87 => "mediatracknext".to_owned(),
+			88 => "mediatrackprevious".to_owned(),
+			89 => "mediarewind".to_owned(),
+			90 => "mediafastforward".to_owned(),
+			126 => "mediaplay".to_owned(),
+			127 => "mediapause".to_owned(),
+			130 => "mediarecord".to_owned(),
 			_ => printed(plain)?.to_lowercase().to_string(),
 		};
 		let held = |flag| meta & flag != 0;
@@ -149,6 +162,19 @@ mod tests {
 		);
 		assert_eq!(keystroke(f5, 0, None, None).as_deref(), Some("f5->"));
 		assert_eq!(keystroke(volume_up, 0, None, None), None);
+		let (center, play_pause, next) = (23, 85, 87);
+		assert_eq!(
+			keystroke(center, 0, None, None).as_deref(),
+			Some("dpadcenter->")
+		);
+		assert_eq!(
+			keystroke(play_pause, 0, None, None).as_deref(),
+			Some("mediaplaypause->")
+		);
+		assert_eq!(
+			keystroke(next, META_SHIFT_ON, None, None).as_deref(),
+			Some("shift-mediatracknext->")
+		);
 		let dead = AndroidKey {
 			code: 68,
 			meta: 0,

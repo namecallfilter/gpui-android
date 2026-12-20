@@ -10,18 +10,18 @@ use std::time::Duration;
 use async_task::Runnable;
 use gpui_android_layout::LayoutTree;
 use gpui_android_wire::{
-	AttachmentId, Batch, BatchSeq, ClickSource, Header, ImageLoad, NodeId, Op, PointerPhase, Prop,
-	PropChange, PropId, ValueId,
+	AttachmentId, Batch, BatchSeq, ClickSource, Header, ImageLoad, NodeId, Op, PointerAction,
+	PointerPhase, PointerTool, Prop, PropChange, PropId, ValueId,
 };
 
 use crate::android::{
 	AppExt as _, BackEvent, DragEnded, Engine, Environment, Host, HostEvent, HostRequest,
-	ImageLoadEvent, KeyClaims, KeyId, RangeAction, Settled,
+	ImageLoadEvent, KeyClaims, KeyId, Pointer, PointerButtons, PointerEvent, RangeAction, Settled,
 };
 use crate::executor::send_task;
 use crate::{
 	App, AssetSource, Bounds, DevicePixels, ForegroundExecutor, KeyDownEvent, KeyUpEvent,
-	Keystroke, OperatingSystem, Pixels, SharedString, Size,
+	Keystroke, OperatingSystem, Pixels, Point, SharedString, Size, point,
 };
 
 /// How long [`TestApp::block_on`] waits for another thread before it gives the test up.
@@ -521,6 +521,44 @@ impl TestApp {
 			phase,
 			x,
 			y,
+		});
+	}
+
+	/// Has the fingers of a touch that came down on the view of `node`, as the host has it, report
+	/// `action` of the finger `pointer_id` raw, with `fingers` down, each its id and where it is in
+	/// the window.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, or the node has no listener for raw pointers in the last batch
+	/// reported applied.
+	pub fn pointer_event(
+		&mut self, node: NodeId, action: PointerAction, pointer_id: u32,
+		fingers: &[(u32, Point<Pixels>)],
+	) {
+		let attached = self
+			.attached
+			.last()
+			.expect("a touch is on the view of the host that is attached");
+		let pointers = fingers.iter().map(|&(id, position)| Pointer {
+			id,
+			tool: PointerTool::Finger,
+			position,
+			pressure: 1.,
+			tilt: 0.,
+			orientation: 0.,
+		});
+		self.send(HostEvent::RawPointer {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+			event: PointerEvent {
+				action,
+				pointer_id,
+				pointers: pointers.collect(),
+				buttons: PointerButtons::default(),
+				scroll_delta: point(0., 0.),
+			},
 		});
 	}
 
@@ -1146,6 +1184,7 @@ impl TestApp {
 			| HostEvent::LayoutInWindow { .. }
 			| HostEvent::Back { .. }
 			| HostEvent::Pointer { .. }
+			| HostEvent::RawPointer { .. }
 			| HostEvent::Hover { .. }
 			| HostEvent::Scroll { .. }
 			| HostEvent::CanvasSize { .. }

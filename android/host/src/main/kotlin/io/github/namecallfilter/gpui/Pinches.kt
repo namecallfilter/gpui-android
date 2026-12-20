@@ -3,6 +3,7 @@ package io.github.namecallfilter.gpui
 import android.graphics.Matrix
 import android.util.SparseArray
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import kotlin.math.IEEErem
@@ -19,6 +20,8 @@ internal class Pinches(
 ) {
 	private val declared = SparseArray<Wire.Pinch>()
 	private val slop = ViewConfiguration.get(hostView.context).scaledTouchSlop.toFloat()
+	private val maxFling = ViewConfiguration.get(hostView.context).scaledMaximumFlingVelocity.toFloat()
+	private val velocity = VelocityTracker.obtain()
 	private val density = hostView.resources.displayMetrics.density
 	private val fingers = ArrayList<Finger>(2)
 	private var refused = false
@@ -35,6 +38,7 @@ internal class Pinches(
 	}
 
 	fun follow(event: MotionEvent) {
+		velocity.addMovement(event)
 		when (event.actionMasked) {
 			MotionEvent.ACTION_DOWN -> {
 				finish()
@@ -43,7 +47,11 @@ internal class Pinches(
 			MotionEvent.ACTION_POINTER_DOWN -> down(event)
 			MotionEvent.ACTION_MOVE -> move(event)
 			MotionEvent.ACTION_POINTER_UP -> lift(event.getPointerId(event.actionIndex))
-			MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> finish()
+			MotionEvent.ACTION_UP -> {
+				lift(event.getPointerId(0))
+				finish()
+			}
+			MotionEvent.ACTION_CANCEL -> finish()
 		}
 	}
 
@@ -91,7 +99,9 @@ internal class Pinches(
 
 	private fun lift(pointer: Int) {
 		if (!fingers.removeAll { it.pointer == pointer }) return
-		if (fingers.isEmpty()) release() else running?.hold()
+		if (fingers.isNotEmpty()) return running?.hold() ?: Unit
+		running?.coast(pointer)
+		release()
 	}
 
 	private fun start(first: Finger, second: Finger) {
@@ -149,6 +159,7 @@ internal class Pinches(
 
 		private val motion = PinchMotion()
 		private val points = FloatArray(4)
+		private val vector = FloatArray(2)
 
 		init {
 			hold()
@@ -171,8 +182,19 @@ internal class Pinches(
 			motion.follow(fingersAt())
 			scale?.moveTo(motion.scale)
 			rotation?.moveTo(motion.rotation)
-			panX?.moveTo(motion.x)
-			panY?.moveTo(motion.y)
+			panX?.moveTo(motion.x, pinch.minPanX, pinch.maxPanX)
+			panY?.moveTo(motion.y, pinch.minPanY, pinch.maxPanY)
+		}
+
+		// The pan goes on at the speed of the last finger to lift.
+		fun coast(pointer: Int) {
+			val friction = pinch.coast ?: return
+			velocity.computeCurrentVelocity(1000, maxFling)
+			vector[0] = velocity.getXVelocity(pointer)
+			vector[1] = velocity.getYVelocity(pointer)
+			toMiddle.mapVectors(vector)
+			panX?.coast(vector[0], friction, pinch.minPanX, pinch.maxPanX)
+			panY?.coast(vector[1], friction, pinch.minPanY, pinch.maxPanY)
 		}
 
 		fun redeclare(pinch: Wire.Pinch) {
@@ -205,10 +227,17 @@ internal class Pinches(
 			var holding = true
 				private set
 
-			fun moveTo(number: Float) {
+			fun moveTo(number: Float, min: Float = Float.NEGATIVE_INFINITY, max: Float = Float.POSITIVE_INFINITY) {
 				if (!holding) return
-				this.number = number
-				values.drag(value, number / unit)
+				val moved = (number / unit).coerceIn(min, max)
+				this.number = moved * unit
+				values.drag(value, moved)
+			}
+
+			fun coast(speed: Float, friction: Float, min: Float, max: Float) {
+				if (!holding) return
+				holding = false
+				values.coast(value, speed / unit, friction, min, max)
 			}
 
 			fun release() {
@@ -224,8 +253,7 @@ internal class Pinches(
 	}
 }
 
-private fun Wire.Pinch.movesValuesOf(other: Wire.Pinch) =
-	copy(minScale = other.minScale, maxScale = other.maxScale) == other
+private fun Wire.Pinch.movesValuesOf(other: Wire.Pinch) = scale == other.scale && rotation == other.rotation && panX == other.panX && panY == other.panY
 
 internal class PinchMotion {
 	var scale = 1f

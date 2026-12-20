@@ -42,13 +42,6 @@ impl ContentScroll {
 	pub fn allowed_on(self, kind: NodeKind) -> bool {
 		self == Self::Never || !(kind.scrolls() || kind == NodeKind::List)
 	}
-
-	/// Whether a drag along `axis` may have this bound. Content that scrolls sideways moves no
-	/// value, so only a vertical drag has a bound.
-	#[must_use]
-	pub fn allowed_along(self, axis: Axis) -> bool {
-		self == Self::Never || axis == Axis::Vertical
-	}
 }
 
 wire_enum! {
@@ -102,8 +95,7 @@ wire_struct! {
 		/// scrolls it and does not start the drag. As it does, movement toward that bound moves
 		/// the value until it is there and scrolls the content with the rest, and movement the
 		/// other way scrolls the content first and moves the value with what the content does not
-		/// take. The node is not itself a scroll container or a list, and only a vertical drag has
-		/// a bound.
+		/// take. The node is not itself a scroll container or a list.
 		scrolls_content_at: ContentScroll,
 		/// The press-linked values that the drag presses while a finger runs it, as a node presses
 		/// those it names in `PressValues`: from when the finger takes the touch, before the nodes

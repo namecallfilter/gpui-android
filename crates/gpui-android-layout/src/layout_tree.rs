@@ -1206,9 +1206,6 @@ impl LayoutTree {
 				if !drag.scrolls_content_at.allowed_on(kind) {
 					return Err(ApplyError::ContentBoundOnScroll { node: id, kind });
 				}
-				if !drag.scrolls_content_at.allowed_along(drag.axis) {
-					return Err(ApplyError::ContentBoundOnHorizontalDrag { node: id });
-				}
 				self.values.change(id, PropChange::Set(prop))?;
 				return Ok(());
 			}

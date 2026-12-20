@@ -30,6 +30,7 @@ internal class CanvasNodeView(context: Context, override val node: Int, private 
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
+	override var hitSlop: RectF? = null
 	override var occludes = false
 	override var mirrored = false
 		set(value) {

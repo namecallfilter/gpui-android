@@ -88,6 +88,7 @@ pub(crate) struct InteractivityExtras {
 	pub(crate) occludes: bool,
 	pub(crate) drag_handle: bool,
 	pub(crate) touch_target: Option<Pixels>,
+	pub(crate) hit_slop: Option<wire::HitSlop>,
 	pub(crate) clip_shape: Option<wire::OutlineBuf>,
 	pub(crate) bindings: Vec<ElementBinding>,
 	pub(crate) drag: Option<Drag>,
@@ -161,6 +162,7 @@ impl InteractivityExtras {
 			occludes,
 			drag_handle,
 			touch_target,
+			hit_slop,
 			clip_shape,
 			bindings,
 			drag,
@@ -197,6 +199,7 @@ impl InteractivityExtras {
 		self.occludes |= occludes;
 		self.drag_handle |= drag_handle;
 		self.touch_target = touch_target.or(self.touch_target);
+		self.hit_slop = hit_slop.or(self.hit_slop);
 		self.clip_shape = clip_shape.or(self.clip_shape.take());
 		for binding in bindings {
 			binding.add_to(&mut self.bindings);

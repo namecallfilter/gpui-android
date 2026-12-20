@@ -7,8 +7,8 @@ wire_struct! {
 	/// the host takes the touch and moves each of these values with the fingers, so that an element
 	/// that is drawn at `scale` times its size, turned by `rotation` and moved by `pan_x` and
 	/// `pan_y`, about the point that the node is scaled and turned about, stays under them. When the
-	/// last finger lifts, each value stays where it is, and the host tells the app where, in the
-	/// order of these fields.
+	/// last finger lifts, each value stays where it is, or the pan coasts, and the host tells the app
+	/// where each came to rest, in the order of these fields.
 	///
 	/// Each value is a free one, and no two are the same.
 	Pinch {
@@ -23,6 +23,18 @@ wire_struct! {
 		pan_x: Option<ValueId>,
 		/// In dp down.
 		pan_y: Option<ValueId>,
+		/// The least number the fingers move `pan_x` to, which is no more than `max_pan_x`, or
+		/// negative infinity for no bound. It and `max_pan_x` are infinite if there is no pan.
+		min_pan_x: f32,
+		max_pan_x: f32,
+		/// The least number the fingers move `pan_y` to, as `min_pan_x` is for `pan_x`.
+		min_pan_y: f32,
+		max_pan_y: f32,
+		/// The friction that the pan coasts with once the last finger lifts, as a multiple of the
+		/// friction of Android's `FlingAnimation`, which is finite and above 0: it goes on from the
+		/// speed that finger left it at, slowing exponentially, until it comes to rest or to a
+		/// bound. `None` leaves it where the fingers left it. Only a pinch that pans has one.
+		coast: Option<f32>,
 	}
 }
 

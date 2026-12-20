@@ -40,8 +40,8 @@ use windows::{AppWindow, WindowSlot, Windows};
 use crate::android::{
 	ActivityState, AppExt, AppMethods, BackEvent, Base, Clipboard, ContentFiles, DismissAction,
 	DoubleTapEvent, DragEnded, Environment, FrameIds, HostMethod, HostRequests, ImageLoadEvent,
-	LongPressEvent, Notifier, NotifySource, OpenUrl, RangeAction, ReceivedContent, RefreshEvent,
-	ReorderEvent, SetFullscreen, Settled, TextReport, ValueIds, ViewRender,
+	LongPressEvent, Notifier, NotifySource, OpenUrl, PointerEvent, RangeAction, ReceivedContent,
+	RefreshEvent, ReorderEvent, SetFullscreen, Settled, TextReport, ValueIds, ViewRender,
 };
 use crate::element::index;
 use crate::event_targets::EventTargets;
@@ -1097,6 +1097,25 @@ impl App {
 			dispatch(listeners.hover.iter(), &hovered, window, cx);
 		})
 		.expect("a host has views to hover over only once the app has opened its window");
+	}
+
+	/// Runs the listeners of `node` for a raw pointer over it, from the first added to the last,
+	/// until one of them stops the propagation.
+	///
+	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
+	/// was last rendered.
+	pub(crate) fn pointer_event(
+		&mut self, window: WindowId, node: NodeId, event: &PointerEvent,
+		shown: Option<&EventTargets>,
+	) {
+		self.propagate_event = true;
+		self.with_presentation(window, |presentation, cx| {
+			let (window, rendered) = presentation.window_and_event_targets();
+			let listeners = shown.unwrap_or(rendered).pointed(node);
+			let reached = listeners.pointer.iter().map(|(_, listener)| listener);
+			dispatch(reached, event, window, cx);
+		})
+		.expect("a host has views to point at only once the app has opened its window");
 	}
 
 	/// Runs the listeners of the overlay `node` for a touch outside it, from the first added to

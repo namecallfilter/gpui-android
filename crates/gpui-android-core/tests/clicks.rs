@@ -11,7 +11,7 @@ use gpui::android::{
 	TouchTargetElement,
 };
 use gpui::prelude::*;
-use gpui::{AnyElement, App, ClickEvent, Entity, Window, WindowOptions, div, px, rgb, rgba};
+use gpui::{AnyElement, App, ClickEvent, Edges, Entity, Window, WindowOptions, div, px, rgb, rgba};
 
 /// Renders whatever `build` returns and keeps what its listeners log.
 struct Clicks {
@@ -525,6 +525,47 @@ fn a_box_for_touches_is_sent_in_dp_and_reset_when_it_is_gone() {
 	assert_eq!(batches(&mut app), [[
 		"SetProps { node: NodeId(1), props: [Reset(TouchTarget)] }"
 	]]);
+}
+
+#[test]
+fn a_hit_slop_is_sent_in_dp_and_reset_when_it_is_gone() {
+	fn card_with_a_hit_slop(_cx: &mut Context<Clicks>) -> AnyElement {
+		let slop = Edges {
+			top: px(4.),
+			right: px(12.),
+			bottom: px(4.),
+			left: px(0.),
+		};
+		div()
+			.child(div().id("card").hit_slop(slop))
+			.into_any_element()
+	}
+	fn plain_card(_cx: &mut Context<Clicks>) -> AnyElement {
+		div().child(div().id("card")).into_any_element()
+	}
+
+	let mut app = TestApp::new();
+	let clicks = open(&mut app, plain_card);
+
+	show(&mut app, &clicks, card_with_a_hit_slop);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(HitSlop(HitSlop { top: 4.0, right: 12.0, bottom: \
+		 4.0, left: 0.0 }))] }"
+	]]);
+
+	show(&mut app, &clicks, plain_card);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Reset(HitSlop)] }"
+	]]);
+}
+
+#[test]
+#[should_panic(expected = "a hit slop reaches out of the element, not into it")]
+fn a_hit_slop_into_the_element_panics() {
+	let _ = div().hit_slop(Edges {
+		top: px(-1.),
+		..Edges::default()
+	});
 }
 
 #[test]

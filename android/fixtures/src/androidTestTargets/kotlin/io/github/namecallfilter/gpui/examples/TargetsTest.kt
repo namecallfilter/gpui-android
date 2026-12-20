@@ -81,6 +81,20 @@ class TargetsTest {
 	}
 
 	@Test
+	fun aBoxWithAHitSlopTakesTouchesAsFarPastEachSideAsItReaches() {
+		show { scenario ->
+			val slop = bounds(scenario, "Slop")
+			// The slop reaches 32 dp past the box's right side, and not past the others.
+			only(scenario, "Slop", 1) {
+				tapAt(slop.right + dp(scenario, 28), slop.centerY())
+				tapAt(slop.right + dp(scenario, 36), slop.centerY())
+				tapAt(slop.left - dp(scenario, 4), slop.centerY())
+				tapAt(slop.centerX(), slop.bottom + dp(scenario, 4))
+			}
+		}
+	}
+
+	@Test
 	fun aBoxThatGainsItsBoxTakesTouchesInIt() {
 		show { scenario ->
 			val late = bounds(scenario, "Late")
@@ -305,6 +319,6 @@ class TargetsTest {
 	private fun touchAt(x: Int, y: Int, action: Int, downTime: Long) = touch(Text("", Rect(x, y, x, y)), action, downTime)
 
 	private companion object {
-		val BOXES = listOf("Small", "Left", "Right", "Covered", "Under", "Cut", "Late", "Back", "Menu")
+		val BOXES = listOf("Small", "Left", "Right", "Covered", "Under", "Cut", "Late", "Back", "Menu", "Slop")
 	}
 }

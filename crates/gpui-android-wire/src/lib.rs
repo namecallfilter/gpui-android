@@ -58,7 +58,7 @@
 //!             | 5:u8 settle:timing                 predictive back, settling with `settle`
 //! values      = count:u32 value:u32*         the value of `ScrollValues`, `PressValues` and a drag's `presses`
 //! drag        = kind:u8 axis:u8 value:u32 min:f32 max:f32 unit:u8 travel:f32 count:u32 snap:f32* settle:timing content:u8 presses:values velocity_threshold:option positional_threshold:option coast:option
-//! pinch       = scale:option min:f32 max:f32 rotation:option x:option y:option   each option the id of a value
+//! pinch       = scale:option min:f32 max:f32 rotation:option x:option y:option min_x:f32 max_x:f32 min_y:f32 max_y:f32 coast:option   each value option the id of a value
 //! timing      = kind:u8 duration:f32 x1:f32 y1:f32 x2:f32 y2:f32 stiffness:f32 damping_ratio:f32
 //! bool        = 0:u8 | 1:u8
 //! option      = 0:u8 | 1:u8 value
@@ -117,6 +117,7 @@ mod outline;
 mod pinch;
 mod pointer_phase;
 mod prop;
+mod raw_pointer;
 mod reader;
 mod records;
 mod rows;
@@ -160,6 +161,7 @@ pub use outline::{Outline, OutlineBuf};
 pub use pinch::Pinch;
 pub use pointer_phase::PointerPhase;
 pub use prop::{Prop, PropChange, PropId, Props};
+pub use raw_pointer::{HitSlop, PointerAction, PointerTool, RawPointer};
 pub use records::{Records, RecordsBuf};
 pub use rows::{RowIndices, RowIndicesBuf, Rows};
 pub use sides::Sides;

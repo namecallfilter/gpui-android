@@ -26,11 +26,12 @@ use crate::{App, Entity};
 /// than two fingers are down, the pinch follows the two that came down first. While one is, the pinch
 /// pans with it, so fingers can lift and come down again.
 ///
-/// When the last finger lifts, every value stays where it is and emits
-/// [`DragEnded`](super::DragEnded): the scale first, then the rotation and the pan, so that an app
-/// that hears where the pan ended knows the scale. An app that wants the element back within some
-/// bounds [animates](DrivenValue::animate_to) the values there then. A value that something else
-/// takes over during the pinch leaves the others with the fingers.
+/// When the last finger lifts, every value stays where it is, or the pan [coasts](Self::coast), and
+/// emits [`DragEnded`](super::DragEnded) once it is at rest: the scale first, then the rotation and
+/// the pan, so that an app that hears where the pan ended knows the scale. The fingers move the scale
+/// and the pan only within their bounds. An app that wants the element back within some other bounds
+/// [animates](DrivenValue::animate_to) the values there then. A value that something else takes over
+/// during the pinch leaves the others with the fingers.
 ///
 /// # Examples
 ///
@@ -83,6 +84,8 @@ pub struct Pinch {
 	scale: Option<Scale>,
 	rotation: Option<Entity<DrivenValue>>,
 	pan: Option<Pan>,
+	pan_bounds: Option<PanBounds>,
+	coast: Option<f32>,
 }
 
 #[derive(Debug, Clone)]
@@ -95,6 +98,12 @@ struct Scale {
 struct Pan {
 	x: Entity<DrivenValue>,
 	y: Entity<DrivenValue>,
+}
+
+#[derive(Debug, Clone)]
+struct PanBounds {
+	x: RangeInclusive<f32>,
+	y: RangeInclusive<f32>,
 }
 
 impl Pinch {
@@ -145,12 +154,49 @@ impl Pinch {
 		self
 	}
 
+	/// Keeps the [pan](Self::pan) within `x` and `y`, in logical pixels, as the fingers move it and
+	/// as it [coasts](Self::coast). Either end of a bound may be infinite, for no bound that way.
+	///
+	/// # Panics
+	///
+	/// Panics if a bound's start is above its end or either is NaN, and, once an element shows the
+	/// pinch, if it does not pan.
+	pub fn pan_bounds(mut self, x: RangeInclusive<f32>, y: RangeInclusive<f32>) -> Self {
+		for bound in [&x, &y] {
+			assert!(
+				bound.start() <= bound.end(),
+				"a pinch's pan is kept between two numbers, from the lower to the higher, not \
+				 {bound:?}"
+			);
+		}
+		self.pan_bounds = Some(PanBounds { x, y });
+		self
+	}
+
+	/// Has the [pan](Self::pan) go on once the last finger lifts, from the speed that finger left
+	/// it at, slowing with `friction` times the friction of Android's `FlingAnimation`, until it
+	/// comes to rest or to a [bound](Self::pan_bounds), as a drag that
+	/// [coasts](super::Drag::coast) does.
+	///
+	/// # Panics
+	///
+	/// Panics if `friction` is not a finite number above 0, and, once an element shows the pinch,
+	/// if it does not pan.
+	pub fn coast(mut self, friction: f32) -> Self {
+		assert!(
+			friction.is_finite() && friction > 0.,
+			"a pinch coasts with a finite friction above 0, not {friction}"
+		);
+		self.coast = Some(friction);
+		self
+	}
+
 	/// The pinch as a node that shows the element declares it.
 	///
 	/// # Panics
 	///
 	/// Panics if the pinch moves no value, the same one twice, or one that is not
-	/// [free](DrivenValue::free).
+	/// [free](DrivenValue::free), or has pan bounds or coasts and does not pan.
 	pub(crate) fn lower(self, cx: &App) -> NodePinch {
 		let mut values = Vec::new();
 		let mut name = |value: Entity<DrivenValue>| {
@@ -177,6 +223,14 @@ impl Pinch {
 			!values.is_empty(),
 			"a pinch scales, rotates or pans its element"
 		);
+		assert!(
+			pan.is_some() || (self.pan_bounds.is_none() && self.coast.is_none()),
+			"only a pinch that pans has pan bounds or coasts"
+		);
+		let PanBounds { x, y } = self.pan_bounds.unwrap_or(PanBounds {
+			x: f32::NEG_INFINITY..=f32::INFINITY,
+			y: f32::NEG_INFINITY..=f32::INFINITY,
+		});
 		NodePinch {
 			values,
 			wire: wire::Pinch {
@@ -186,6 +240,11 @@ impl Pinch {
 				rotation,
 				pan_x,
 				pan_y,
+				min_pan_x: *x.start(),
+				max_pan_x: *x.end(),
+				min_pan_y: *y.start(),
+				max_pan_y: *y.end(),
+				coast: self.coast,
 			},
 		}
 	}

@@ -118,7 +118,8 @@
 //! - **Absent:** among others, `anchored` and `deferred`, which [overlays](android::overlay) take
 //!   the place of, the `aria_` methods, which [`android::AccessibleElement`] takes the place of,
 //!   `with_spring`, which [`android::Timing::spring`] takes the place of, cached views, task
-//!   priorities, tooltips, drag and drop, the scroll wheel and touch events, the text system but
+//!   priorities, tooltips, drag and drop, the scroll wheel and touch events, which
+//!   [`android::PointerEventElement`] takes the place of, the text system but
 //!   [`TextSystem::add_fonts`], menus, and the platform services but the clipboard's text and
 //!   [`App::open_url`].
 //!

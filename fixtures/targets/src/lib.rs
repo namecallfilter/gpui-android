@@ -1,13 +1,13 @@
 //! Exercises `touch_target` hit-area expansion on 24 dp boxes to 48 dp targets: centered with an
 //! inner `stop_propagation` child, overlapping adjacent targets, non-occluding and occluding
 //! sibling overlays, bounds cut by a parent that clips, targets reaching past a tight header row,
-//! and dynamically enabling `touch_target`.
+//! dynamically enabling `touch_target`, and a `hit_slop` that reaches past one side alone.
 
 use gpui::android::{AccessibleElement, RippleElement, TouchTargetElement};
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Div, MouseButton, Result, SharedString, Stateful, Window, WindowHandle,
-	WindowOptions, div, px, rgb, rgba, white,
+	App, Application, Div, Edges, MouseButton, Result, SharedString, Stateful, Window,
+	WindowHandle, WindowOptions, div, px, rgb, rgba, white,
 };
 
 #[gpui::android::main]
@@ -19,14 +19,15 @@ fn main() {
 
 const SIDE: f32 = 24.;
 const TARGET: f32 = 48.;
-const BOXES: [&str; 9] = [
-	"Small", "Left", "Right", "Covered", "Under", "Cut", "Late", "Back", "Menu",
+const SLOP: f32 = 32.;
+const BOXES: [&str; 10] = [
+	"Small", "Left", "Right", "Covered", "Under", "Cut", "Late", "Back", "Menu", "Slop",
 ];
 
 /// The app's one screen.
 #[derive(Debug, Default)]
 pub struct Targets {
-	clicks: [u32; 9],
+	clicks: [u32; 10],
 	pressed: Option<&'static str>,
 	downs_around: u32,
 	late_box: bool,
@@ -179,6 +180,10 @@ impl Render for Targets {
 					.child(div().child(Self::target(8, cx))),
 			)
 			.child(self.late(cx))
+			.child(Self::plain(9, cx).hit_slop(Edges {
+				right: px(SLOP),
+				..Edges::default()
+			}))
 	}
 }
 

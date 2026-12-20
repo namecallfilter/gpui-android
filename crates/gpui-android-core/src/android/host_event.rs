@@ -6,7 +6,8 @@ use gpui_android_wire::{
 };
 
 use crate::android::{
-	AppCallId, DragEnded, Environment, HostError, KeyId, RangeAction, RequestId, Settled,
+	AppCallId, DragEnded, Environment, HostError, KeyId, PointerEvent, RangeAction, RequestId,
+	Settled,
 };
 use crate::{KeyDownEvent, KeyUpEvent, SharedString};
 
@@ -220,6 +221,18 @@ pub enum HostEvent {
 		x: f32,
 		/// In dp from the top of the host's view.
 		y: f32,
+	},
+	/// A pointer over the view of `node` did what `event` says when `seq` was the last batch the host
+	/// had applied, or 0 if it had applied none. Only a node whose `RawPointer` prop is set is
+	/// reported, and of the nodes under the pointer that have it the innermost, out to one that
+	/// occludes. A host reports each pointer of a touch whose first finger came down on the view to
+	/// that node, from then until the last lifts or the touch is cancelled, and a pointer that
+	/// hovers or scrolls over the view, each as Android reports it.
+	RawPointer {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		node: NodeId,
+		event: PointerEvent,
 	},
 	/// A mouse or a stylus started to hover over the view of `node` if `hovered`, and stopped if not,
 	/// when `seq` was the last batch the host had applied, or 0 if it had applied none. Only a node

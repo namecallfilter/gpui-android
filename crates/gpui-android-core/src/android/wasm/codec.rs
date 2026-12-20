@@ -22,20 +22,22 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui_android_wire::{
-	AttachmentId, BatchSeq, ClickSource, ImageLoad, NodeId, PointerPhase, ValueId,
+	AttachmentId, BatchSeq, ClickSource, ImageLoad, NodeId, PointerAction, PointerPhase,
+	PointerTool, ValueId,
 };
 use image::{Delay, Frame, RgbaImage};
 use thiserror::Error;
 
 use crate::android::{
 	AppCallId, DragEnded, Environment, HostCalendar, HostError, HostEvent, HostStrings, KeyClaims,
-	KeyId, LayoutDirection, RangeAction, RequestId, Settled, SystemPalette, TonalPalette,
+	KeyId, LayoutDirection, Pointer, PointerButtons, PointerEvent, RangeAction, RequestId, Settled,
+	SystemPalette, TonalPalette,
 };
 use crate::image_location::{ImageData, ImageLocation};
 use crate::{
 	ClipboardEntry, ClipboardItem, ClipboardString, Corners, Edges, Image, ImageFormat,
-	KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, Pixels, RenderImage, Rgba, SharedString, Size,
-	WindowAppearance,
+	KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, Pixels, Point, RenderImage, Rgba, SharedString,
+	Size, WindowAppearance,
 };
 
 /// Encodes `event` as a host writes it into a guest's inbox.
@@ -224,6 +226,7 @@ newtypes!(
 	KeyId,
 	NodeId,
 	Pixels,
+	PointerButtons,
 	RequestId,
 	ValueId
 );
@@ -245,7 +248,13 @@ macro_rules! codes {
 	)+};
 }
 
-codes!(ClickSource, ImageLoad, PointerPhase);
+codes!(
+	ClickSource,
+	ImageLoad,
+	PointerAction,
+	PointerPhase,
+	PointerTool
+);
 
 /// Implements [`Value`] for a struct, as each of `fields` in turn, which are all of its fields.
 macro_rules! record {
@@ -528,6 +537,23 @@ impl Value for Arc<RenderImage> {
 
 record!(Range<u32> { start, end });
 record!(Size<Pixels> { width, height });
+record!(Point<Pixels> { x, y });
+record!(Point<f32> { x, y });
+record!(Pointer {
+	id,
+	tool,
+	position,
+	pressure,
+	tilt,
+	orientation,
+});
+record!(PointerEvent {
+	action,
+	pointer_id,
+	pointers,
+	buttons,
+	scroll_delta,
+});
 record!(Edges<Pixels> { top, right, bottom, left });
 record!(Corners<Pixels> {
 	top_left,
@@ -756,12 +782,13 @@ variants!(HostEvent {
 	47 => BytesReply { request, value },
 	48 => BytesStreamItem { request, value },
 	49 => ReceiveContent { attachment, seq, node, uri, mime_type },
+	50 => RawPointer { attachment, seq, node, event },
 });
 
 #[cfg(test)]
 mod tests {
 	use super::*;
-	use crate::{image_location, px};
+	use crate::{image_location, point, px};
 
 	fn click() -> HostEvent {
 		HostEvent::Click {
@@ -875,6 +902,30 @@ mod tests {
 		for event in events {
 			assert_eq!(decode_event(&encode_event(&event)), Ok(event));
 		}
+	}
+
+	#[test]
+	fn a_raw_pointer_comes_back_as_it_was_encoded() {
+		let event = HostEvent::RawPointer {
+			attachment: AttachmentId(7),
+			seq: BatchSeq(3),
+			node: NodeId(9),
+			event: PointerEvent {
+				action: PointerAction::Scroll,
+				pointer_id: 1,
+				pointers: vec![Pointer {
+					id: 1,
+					tool: PointerTool::Stylus,
+					position: point(px(3.), px(-4.5)),
+					pressure: 0.75,
+					tilt: 0.5,
+					orientation: -1.,
+				}],
+				buttons: PointerButtons(32),
+				scroll_delta: point(-1., 2.),
+			},
+		};
+		assert_eq!(decode_event(&encode_event(&event)), Ok(event));
 	}
 
 	#[test]

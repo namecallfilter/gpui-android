@@ -671,6 +671,35 @@ class GpuiView private constructor(
 		}
 	})
 
+	private var claiming = false
+
+	private val rawPointers = RawPointers(object : RawPointers.Host {
+		override fun nodeAt(x: Float, y: Float, wants: (node: Int) -> Boolean): Int {
+			var node = NO_NODE
+			forEachViewAt(x, y) {
+				if (it !is InteractiveView) return@forEachViewAt
+				if (it.occludes) node = NO_NODE
+				if (wants(it.node)) node = it.node
+			}
+			return node
+		}
+
+		override fun claim(node: Int) {
+			claiming = true
+			nodes[node]?.parent?.requestDisallowInterceptTouchEvent(true)
+			claiming = false
+		}
+
+		override fun toDp(values: FloatArray, at: Int) {
+			val density = resources.displayMetrics.density
+			values[at] = fromStart(values[at]) / density
+			values[at + 1] /= density
+		}
+
+		override fun report(node: Int, action: Int, pointer: Int, buttons: Int, scrollX: Float, scrollY: Float, ids: IntArray, values: FloatArray) =
+			Bridge.nativeRawPointer(attachmentId, applied, node, action, pointer, buttons, scrollX, scrollY, ids, values)
+	})
+
 	internal val animatedImages = AnimatedImages(this)
 
 	// Below Android 13, DurationScale only starts tracking once watched, so initialize before attach().
@@ -1076,6 +1105,7 @@ class GpuiView private constructor(
 		pinches.clear()
 		taps.clear()
 		hover.clear()
+		rawPointers.clear()
 		backHandlers.clear()
 		backValues.clear()
 		rowLists.clear()
@@ -1171,7 +1201,10 @@ class GpuiView private constructor(
 
 	// Claim every touch while hosting an app so pointer tracking sees the full gesture to UP/CANCEL.
 	private fun dispatch(event: MotionEvent): Boolean {
-		if (root != null) reportPointer(event)
+		if (root != null) {
+			reportPointer(event)
+			rawPointers.touch(event)
+		}
 		if (event.actionMasked == MotionEvent.ACTION_DOWN) overlays.wentDown(event.x, event.y)
 		taps.follow(event)
 		pinches.follow(event)
@@ -1204,6 +1237,7 @@ class GpuiView private constructor(
 		} else {
 			handled = drags.watch(event) { super.dispatchTouchEvent(event) } || root != null
 		}
+		rawPointers.wentDown(event)
 		if (lifting) {
 			val pointerId = event.getPointerId(event.actionIndex)
 			if (!postedAsync && !postedSync) {
@@ -1241,8 +1275,17 @@ class GpuiView private constructor(
 	}
 
 	override fun dispatchHoverEvent(event: MotionEvent): Boolean {
-		if (root != null) hover.follow(event)
+		if (root != null) {
+			hover.follow(event)
+			rawPointers.hoverOrScroll(event)
+		}
 		return super.dispatchHoverEvent(event)
+	}
+
+	// A hover reaches dispatchHoverEvent through here too, so only a scroll is followed here.
+	override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+		if (root != null && event.actionMasked == MotionEvent.ACTION_SCROLL) rawPointers.hoverOrScroll(event)
+		return super.dispatchGenericMotionEvent(event)
 	}
 
 	private fun reportPointer(event: MotionEvent) {
@@ -1284,10 +1327,12 @@ class GpuiView private constructor(
 		if (!disallowIntercept) return
 		drags.letGo()
 		pinches.letGo()
-		cancelPointer()
+		// A node that claims the touch keeps its mouse listeners and its raw pointers.
+		if (!claiming) cancelPointer()
 	}
 
 	private fun cancelPointer() {
+		rawPointers.cancel()
 		if (pointer == MotionEvent.INVALID_POINTER_ID) return
 		pointer = MotionEvent.INVALID_POINTER_ID
 		val density = resources.displayMetrics.density
@@ -2081,6 +2126,7 @@ class GpuiView private constructor(
 		pinches.declare(node, null)
 		taps.forget(node)
 		hover.forget(node)
+		rawPointers.declare(node, Wire.RawPointer.OFF)
 		backHandlers.delete(node)
 		inlineAt.delete(node)
 		backValues.delete(node)
@@ -2197,7 +2243,7 @@ class GpuiView private constructor(
 		for (child in listed) (nodes[child] as? OverlayView)?.declaredIn = nodes[node]
 	}
 
-	private fun hasTouchBox(node: Int) = ((nodes[node] as? InteractiveView)?.touchTarget ?: 0f) > 0f
+	private fun hasTouchBox(node: Int) = (nodes[node] as? InteractiveView)?.let { it.touchTarget > 0f || it.hitSlop != null } == true
 
 	private fun invalidateFlat(node: Int) {
 		val flat = flatNodes.getOrNull(node) ?: return
@@ -2550,8 +2596,11 @@ class GpuiView private constructor(
 		if (mask and AppliedProps.DRAG_HANDLE != 0L) view.setTag(R.id.gpui_drag_handle, null)
 		if (view is ContainerView) {
 			if (mask and AppliedProps.POINTER_EVENTS != 0L) view.pointerEvents = Wire.PointerEvents.NONE
-			if (mask and AppliedProps.TOUCH_TARGET != 0L) view.touchTarget = 0f
-			if (mask and AppliedProps.OCCLUDE != 0L && view.occludes) {
+			if (mask and AppliedProps.TOUCH_TARGET != 0L) {
+				view.touchTarget = 0f
+				view.hitSlop = null
+			}
+			if (mask and AppliedProps.OCCLUDE != 0L) {
 				view.occludes = false
 				view.setOnTouchListener(null)
 				view.setOnGenericMotionListener(null)
@@ -4433,6 +4482,24 @@ class GpuiView private constructor(
 			touchReach = max(touchReach, target / 2)
 		}
 
+		override fun hitSlop(value: Wire.HitSlop) {
+			val slop = value.takeIf { it != Wire.HitSlop(0f, 0f, 0f, 0f) }?.let {
+				RectF(pixels(it.left), pixels(it.top), pixels(it.right), pixels(it.bottom))
+			}
+			if (slop != null) {
+				markApplied(view, AppliedProps.TOUCH_TARGET)
+				(view.parent as? ViewGroup)?.let(::delegateTouches)
+				touchReach = maxOf(touchReach, slop.left, slop.top, slop.right, slop.bottom)
+			}
+			(view as? InteractiveView)?.hitSlop = slop
+		}
+
+		override fun rawPointer(value: Int) {
+			rawPointers.declare(node, value)
+			if (value == Wire.RawPointer.CLAIM) markApplied(view, AppliedProps.OCCLUDE)
+			takeTouches()
+		}
+
 		override fun dragHandle(value: Boolean) {
 			if (value) markApplied(view, AppliedProps.DRAG_HANDLE)
 			view.setTag(R.id.gpui_drag_handle, if (value) true else null)
@@ -4689,9 +4756,15 @@ class GpuiView private constructor(
 			if (view.occludes == value) return
 			if (value) markApplied(this.view, AppliedProps.OCCLUDE)
 			view.occludes = value
-			val occlusion = if (value) Occlusion else null
-			this.view.setOnTouchListener(occlusion)
-			this.view.setOnGenericMotionListener(occlusion)
+			this.view.setOnGenericMotionListener(if (value) Occlusion else null)
+			takeTouches()
+		}
+
+		// A view that occludes, or that claims a touch for its raw pointers, takes every touch that starts on it, so that no
+		// view around it handles one itself.
+		private fun takeTouches() {
+			val takes = (view as? InteractiveView)?.occludes == true || rawPointers.claims(node)
+			view.setOnTouchListener(if (takes) Occlusion else null)
 		}
 
 		override fun hint(value: String) {

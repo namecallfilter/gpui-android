@@ -26,6 +26,7 @@ use crate::outline::Outline;
 use crate::pinch::Pinch;
 use crate::pointer_phase::PointerPhase;
 use crate::prop::{self, PropChange, PropId};
+use crate::raw_pointer::{HitSlop, PointerAction, PointerTool, RawPointer};
 use crate::source_rect::SourceRect;
 use crate::svg_path::SvgPath;
 use crate::system_bar_icons::SystemBarIcons;
@@ -76,6 +77,9 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("KeyboardFlag", KeyboardFlag::VARIANTS),
 	("ClickSource", ClickSource::VARIANTS),
 	("PointerPhase", PointerPhase::VARIANTS),
+	("RawPointer", RawPointer::VARIANTS),
+	("PointerAction", PointerAction::VARIANTS),
+	("PointerTool", PointerTool::VARIANTS),
 	("ImageLoad", ImageLoad::VARIANTS),
 	("Role", Role::VARIANTS),
 	("Toggled", Toggled::VARIANTS),
@@ -172,6 +176,8 @@ enum Kind {
 	SourceRect,
 	/// The `SvgPath` class that [`generate`] writes.
 	SvgPath,
+	/// The `HitSlop` class that [`generate`] writes.
+	HitSlop,
 }
 
 impl Shape {
@@ -238,7 +244,7 @@ impl One {
 			| "LiveRegion" | "LineCap" | "LineJoin" | "TimingKind" | "AnchorSide"
 			| "AnchorAlign" | "FrameQuantity" | "Axis" | "TravelUnit" | "DragKind"
 			| "ContentScroll" | "Sides" | "ImageCachePolicy" | "GradientKind" | "FillRule"
-			| "TextPaintKind" | "RadialShape" | "RadialSize" => Kind::Code,
+			| "TextPaintKind" | "RadialShape" | "RadialSize" | "RawPointer" => Kind::Code,
 			"u32" | "i32" | "ValueId" | "FrameId" => Kind::Count,
 			"f32" | "NonNegative" => Kind::Float,
 			"Rgba" => Kind::Rgba,
@@ -266,6 +272,7 @@ impl One {
 			"Pinch" => Kind::Pinch,
 			"SourceRect" => Kind::SourceRect,
 			"SvgPath<'text>" => Kind::SvgPath,
+			"HitSlop" => Kind::HitSlop,
 			other => panic!("teach `Kind` how Kotlin takes a `{other}`"),
 		};
 		Self {
@@ -302,6 +309,7 @@ impl One {
 			Kind::Pinch => "Pinch",
 			Kind::SourceRect => "SourceRect",
 			Kind::SvgPath => "SvgPath",
+			Kind::HitSlop => "HitSlop",
 		};
 		let optional = if self.optional { "?" } else { "" };
 		format!("{kind}{optional}")
@@ -338,6 +346,7 @@ impl One {
 			Kind::Pinch => "readPinch(buffer)",
 			Kind::SourceRect => "readSourceRect(buffer)",
 			Kind::SvgPath => "readSvgPath(buffer)",
+			Kind::HitSlop => "readHitSlop(buffer)",
 		};
 		if self.optional {
 			format!("if (buffer.get().toInt() != 0) {value} else null")
@@ -415,6 +424,13 @@ impl One {
 			Kind::Pinch => panic!("write the Kotlin for a pinch that is a default"),
 			Kind::SourceRect => panic!("write the Kotlin for a part of an image that is a default"),
 			Kind::SvgPath => panic!("write the Kotlin for an SVG path that is a default"),
+			Kind::HitSlop => {
+				assert_eq!(
+					bytes, [0; 16],
+					"write the Kotlin for a hit slop that is not none"
+				);
+				"HitSlop(0f, 0f, 0f, 0f)".to_owned()
+			}
 			Kind::DisplayList => {
 				assert_eq!(
 					bytes, [0; 16],
@@ -519,6 +535,11 @@ fn generate() -> String {
 			"`TextColor`.",
 		],
 		SvgPath::FIELDS,
+	));
+	kotlin.push_str(&class(
+		"HitSlop",
+		&["How far past each edge of a node's view, in dp, the view takes touches."],
+		HitSlop::FIELDS,
 	));
 	kotlin.push_str(&animated_values());
 	kotlin.push_str(&defaults());

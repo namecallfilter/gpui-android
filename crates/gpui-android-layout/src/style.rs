@@ -592,6 +592,8 @@ pub(crate) fn classify(id: PropId) -> StreamProp {
 		| PropId::ReportsHover
 		| PropId::Exit
 		| PropId::TouchTarget
+		| PropId::HitSlop
+		| PropId::RawPointer
 		| PropId::Elevation
 		| PropId::Blur
 		| PropId::BorderGapEdge
@@ -835,6 +837,8 @@ macro_rules! non_layout_props {
 			| Prop::ReportsHover(_)
 			| Prop::Exit(_)
 			| Prop::TouchTarget(_)
+			| Prop::HitSlop(_)
+			| Prop::RawPointer(_)
 			| Prop::Elevation(_)
 			| Prop::Blur(_)
 			| Prop::BorderGapEdge(_)

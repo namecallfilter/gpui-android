@@ -13,6 +13,7 @@ use crate::frame_length::{FrameId, FrameLengths};
 use crate::gradient::Gradient;
 use crate::outline::Outline;
 use crate::pinch::Pinch;
+use crate::raw_pointer::{HitSlop, RawPointer};
 use crate::reader::Reader;
 use crate::rows::RowIndices;
 use crate::sides::Sides;
@@ -385,6 +386,16 @@ props! {
 	/// Where a child of a grid node starts along the grid's rows.
 	GridRowStart = 104 => GridPlacement = GridPlacement::Auto,
 	GridRowEnd = 105 => GridPlacement = GridPlacement::Auto,
+	/// Whether the host reports every pointer over the node's view to the node, as the
+	/// [`RawPointer`](crate::RawPointer) says: each finger of a touch that comes down on the view
+	/// until the last lifts, and a mouse or a stylus that hovers or scrolls over it. A pointer is
+	/// reported to the innermost of the nodes under it that have this, out to one that has
+	/// [`Occlude`](Self::Occlude).
+	RawPointer = 106 => RawPointer = RawPointer::Off,
+	/// How far past each edge of the node's view it takes touches, in dp, as it takes those in the
+	/// box that [`TouchTarget`](Self::TouchTarget) gives it. Where the node has both, the box reaches
+	/// as far as the farther of the two on each side.
+	HitSlop = 107 => HitSlop = HitSlop::NONE,
 	/// The radius of the top left corner of a node's box, in dp. The box is drawn with its corners
 	/// rounded, and what the node shows is cut to them. A radius larger than half the box's width
 	/// or height is drawn as that half.
