@@ -311,7 +311,7 @@ fn scrolling_to_the_bottom_asks_the_host_for_the_end_of_the_element() {
 fn animated_to(y: f32) -> String {
 	format!(
 		"AnimateScrollTo {{ node: NodeId(1), x: 0.0, y: {y:?}, timing: Timing {{ kind: Spring, \
-		 duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 700.0, damping_ratio: 0.9 }} }}"
+		 duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 700.0, damping_ratio: 0.9, delay: 0.0 }} }}"
 	)
 }
 

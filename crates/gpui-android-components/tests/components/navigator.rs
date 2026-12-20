@@ -48,10 +48,10 @@ pub(super) const SCALE_Y: &str =
 	"Stops([(-1.0, ScaleY(0.7)), (0.0, ScaleY(1.0)), (1.0, ScaleY(0.7))])";
 
 const MOTION: &str = "timing: Timing { kind: Tween, duration: 700.0, x1: 0.4, y1: 0.0, x2: 0.2, \
-                      y2: 1.0, stiffness: 0.0, damping_ratio: 0.0 } }";
+                      y2: 1.0, stiffness: 0.0, damping_ratio: 0.0, delay: 0.0 } }";
 
 pub(super) const SETTLE: &str = "source: Back { settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: \
-                      0.0, x2: 0.0, y2: 0.0, stiffness: 1600.0, damping_ratio: 1.0 } } }";
+                      0.0, x2: 0.0, y2: 0.0, stiffness: 1600.0, damping_ratio: 1.0, delay: 0.0 } } }";
 
 fn open(app: &mut TestApp) -> (Entity<Pages>, Shown) {
 	let (navigator, ops) = opened(app);

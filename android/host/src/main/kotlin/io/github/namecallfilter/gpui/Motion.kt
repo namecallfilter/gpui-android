@@ -23,6 +23,7 @@ internal class Motion(
 	val target = FloatArray(channels)
 	private var time = 0L
 	private var elapsed = 0.0
+	private var delay = 0.0
 	private lateinit var timing: Wire.Timing
 	private var easing: TimeInterpolator? = null
 	private var decay: Float? = null
@@ -31,11 +32,13 @@ internal class Motion(
 		private set
 
 	fun start(timing: Wire.Timing, target: FloatArray, now: Long) {
+		if (timing.delay > 0f) velocity.fill(0f)
 		value.copyInto(from)
 		velocity.copyInto(fromVelocity)
 		target.copyInto(this.target)
 		time = now
 		elapsed = 0.0
+		delay = timing.delay.toDouble()
 		this.timing = timing
 		easing = if (timing.kind == Wire.TimingKind.TWEEN) easingOf(timing) else null
 		decay = null
@@ -49,6 +52,7 @@ internal class Motion(
 		for (channel in value.indices) target[channel] = (from[channel] - fromVelocity[channel] / decay).coerceIn(min, max)
 		time = now
 		elapsed = 0.0
+		delay = 0.0
 		easing = null
 		this.decay = decay
 		done = false
@@ -61,7 +65,8 @@ internal class Motion(
 			elapsed += (now - time) / scale.toDouble()
 			time = now
 		}
-		val seconds = (elapsed / 1000).toFloat()
+		if (elapsed < delay) return
+		val seconds = ((elapsed - delay) / 1000).toFloat()
 		val easing = easing
 		val decay = decay
 		when {
@@ -164,7 +169,7 @@ internal class Motion(
 		private const val CRITICAL = 0.001
 
 		fun moves(timing: Wire.Timing, durationScale: () -> Float = DurationScale::current): Boolean =
-			!(timing.kind == Wire.TimingKind.TWEEN && timing.duration <= 0f) && durationScale() != 0f
+			!(timing.kind == Wire.TimingKind.TWEEN && timing.duration <= 0f && timing.delay <= 0f) && durationScale() != 0f
 	}
 }
 

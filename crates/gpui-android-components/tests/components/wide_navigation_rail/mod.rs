@@ -32,6 +32,7 @@ const DEFAULT_SPATIAL: Timing = Timing {
 	y2: 0.,
 	stiffness: 380.,
 	damping_ratio: 0.8,
+	delay: 0.0,
 };
 
 const SURFACE: Rgba = Rgba(0xfef7_ffff);

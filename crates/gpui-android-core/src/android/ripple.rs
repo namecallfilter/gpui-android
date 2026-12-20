@@ -1,17 +1,34 @@
-use crate::node_props::GroupFeedback;
+use crate::node_props::{GroupFeedback, Ripple};
 use crate::{Hsla, InteractiveElement, SharedString};
 
 /// What this engine adds to [`InteractiveElement`]: Android's ripple.
 pub trait RippleElement: InteractiveElement {
 	/// Have Android draw its ripple in the given color over the element while it is pressed,
-	/// within the element's corners.
+	/// within the element's corners. A later ripple replaces this one.
 	///
 	/// The element is pressed as [`active`](crate::StatefulInteractiveElement::active) says, and
 	/// like an element with an active style, one with a ripple is pressed without click listeners.
 	/// A touch does not press an element that scrolls.
 	#[must_use]
 	fn ripple(mut self, color: impl Into<Hsla>) -> Self {
-		self.interactivity().extras_mut().press.ripple = Some(color.into());
+		self.interactivity().extras_mut().press.ripple = Some(Ripple {
+			color: color.into(),
+			unbounded: false,
+		});
+		self
+	}
+
+	/// Have Android draw its ripple in the given color while the element is pressed, as
+	/// [`ripple`](Self::ripple) does, but not cut to the element's box: a circle out from where
+	/// the touch came down, as wide as the box's diagonal, as the borderless ripple of Android's
+	/// icon buttons is. It is drawn over what is around the element, and cut off only where an
+	/// ancestor cuts off what is in it.
+	#[must_use]
+	fn ripple_unbounded(mut self, color: impl Into<Hsla>) -> Self {
+		self.interactivity().extras_mut().press.ripple = Some(Ripple {
+			color: color.into(),
+			unbounded: true,
+		});
 		self
 	}
 

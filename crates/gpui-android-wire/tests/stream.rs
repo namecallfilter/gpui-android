@@ -1,15 +1,16 @@
 use gpui_android_wire::{
 	AnimatedProp, AnimatedValuesBuf, AttachmentId, Axis, Batch, BatchReader, BatchSeq, BatchWriter,
-	Binding, BoxShadow, BoxShadowsBuf, ClipRect, ColorStop, ColorStopsBuf, ContentScroll, Display,
-	DisplayListBuf, Drag, DragKind, DrawingGridBuf, DrawingsBuf, Easing, FillRule, FlexDirection,
-	FrameId, FrameLength, FrameLengthsBuf, FrameQuantity, Gradient, GradientKind, GridPlacement,
-	GridStopsBuf, Header, ImageRect, InlineAlignment, InlineImage, Interval, Length, LineCap,
-	LineJoin, LinearGradient, Mapping, NodeId, NodeKind, ObjectFit, OutlineBuf, Paint, Pinch, Prop,
-	PropChange, PropHeader, PropId, Quad, RadialGradient, RadialShape, RadialSize, Repeat,
-	RevealAt, Rgba, RowIndicesBuf, Segment, SnapPointsBuf, SourceRect, StopsBuf, StreamOp, Stroke,
-	SystemBarIcons, TextLine, TextPaint, TextPaintKind, TextRange, TextRangesBuf, TextRun,
-	TextRunsBuf, TextShadow, TextShadowsBuf, Timing, TimingKind, Transform, Transition,
-	TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource,
+	Binding, BoxShadow, BoxShadowsBuf, ClipRect, ColorStop, ColorStopsBuf, CommandRect,
+	ContentScroll, Display, DisplayListBuf, Drag, DragKind, DrawingGridBuf, DrawingsBuf, Easing,
+	FillRule, FlexDirection, FrameId, FrameLength, FrameLengthsBuf, FrameQuantity, Gradient,
+	GradientKind, GridPlacement, GridStopsBuf, Header, ImageRect, InlineAlignment, InlineImage,
+	Interval, Length, LineCap, LineJoin, LinearGradient, Mapping, NodeId, NodeKind, ObjectFit,
+	OutlineBuf, Paint, Pinch, Prop, PropChange, PropHeader, PropId, Quad, RadialGradient,
+	RadialShape, RadialSize, Repeat, RevealAt, Rgba, RowIndicesBuf, Segment, SnapPointsBuf,
+	SourceRect, StopsBuf, StreamOp, Stroke, SystemBarIcons, TextLine, TextPaint, TextPaintKind,
+	TextRange, TextRangesBuf, TextRun, TextRunsBuf, TextShadow, TextShadowsBuf, Timing, TimingKind,
+	Transform, Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange,
+	ValueSource,
 };
 
 fn header() -> Header {
@@ -29,6 +30,7 @@ fn sample_timing() -> Timing {
 		y2: 1.0,
 		stiffness: 0.,
 		damping_ratio: 0.,
+		delay: 0.0,
 	}
 }
 
@@ -117,6 +119,17 @@ fn sample_display_list() -> DisplayListBuf {
 		&segs,
 	);
 	add_quad_text_image(&mut dl);
+	dl.custom(
+		&CommandRect {
+			x: 2.,
+			y: 4.,
+			width: 30.,
+			height: 10.,
+		},
+		&[0.5, 1.5],
+		"wave",
+		r#"{"crests":3}"#,
+	);
 	dl.end();
 	dl.end();
 	dl.end();

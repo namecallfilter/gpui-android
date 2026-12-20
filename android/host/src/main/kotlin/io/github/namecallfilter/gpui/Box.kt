@@ -90,6 +90,8 @@ internal class Box : Drawable() {
 			invalidateSelf()
 		}
 
+	var blurTileMode = Wire.TileMode.DECAL
+
 	val castsShadows: Boolean get() = shadows.isNotEmpty() || raised
 
 	private var caster: ShadowCaster? = null
@@ -105,7 +107,7 @@ internal class Box : Drawable() {
 
 	val isEmpty: Boolean
 		get() = color == Color.TRANSPARENT && onState == null && borderColor == Color.TRANSPARENT &&
-			shadows.isEmpty() && elevation == 0f && blur == 0f && radii[0] == 0f && uniformRadius && !hasBorder &&
+			shadows.isEmpty() && elevation == 0f && blur == 0f && blurTileMode == Wire.TileMode.DECAL && radii[0] == 0f && uniformRadius && !hasBorder &&
 			!borderOverlay && gapEdge == TOP && gapStart == 0f && gapLength == 0f && gradient == null && clipShape == null
 
 	// Outline clipping supports uniform radii on all APIs and asymmetric paths on API 33+,

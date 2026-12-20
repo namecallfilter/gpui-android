@@ -86,7 +86,7 @@ fn a_pager_slides_a_strip_of_its_pages_with_a_drag_that_settles_on_one() {
 			shown.position
 		),
 		"travel_unit: OwnSize, travel: -2.0, snap_points: [0.0, 1.0, 2.0]",
-		"stiffness: 400.0, damping_ratio: 1.0 }",
+		"stiffness: 400.0, damping_ratio: 1.0, delay: 0.0 }",
 		"velocity_threshold: Some(400.0)",
 		"Set(OverflowX(Hidden))",
 	] {

@@ -92,7 +92,7 @@ fn spring() -> Timing {
 }
 
 const SPRING: &str = "Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
-                      stiffness: 400.0, damping_ratio: 0.5 }";
+                      stiffness: 400.0, damping_ratio: 0.5, delay: 0.0 }";
 
 #[test]
 fn a_text_moves_its_color_as_the_transition_of_the_element_that_gives_it_says() {
@@ -166,7 +166,7 @@ fn a_text_in_an_element_that_gives_a_color_or_its_transition_moves_as_that_eleme
 			"[Set(Text(\"Own transition\")), Set(TextColor(Rgba(0xff0000ff))), \
 			 Set(Transitions([Transition { prop: TextColor, timing: Timing { kind: Spring, \
 			 duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 800.0, \
-			 damping_ratio: 1.0 } }]))] }"
+			 damping_ratio: 1.0, delay: 0.0 } }]))] }"
 				.to_owned()
 		],
 	]);

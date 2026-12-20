@@ -2,7 +2,7 @@ use gpui::android::TestApp;
 use gpui_android_wire::Batch;
 
 #[test]
-fn the_boxes_send_their_gradients_their_shapes_and_their_blurs() {
+fn the_boxes_send_their_gradients_shapes_blurs_and_what_the_host_registered() {
 	let mut app = TestApp::new();
 	app.update(fixture_effects::open)
 		.expect("the app has no window yet");
@@ -16,5 +16,18 @@ fn the_boxes_send_their_gradients_their_shapes_and_their_blurs() {
 	assert_eq!(count("kind: Linear"), 5, "{ops:#?}");
 	assert_eq!(count("kind: Radial"), 1, "{ops:#?}");
 	assert_eq!(count("Set(ClipShape"), 3, "{ops:#?}");
-	assert_eq!(count("Set(Blur(6.0))"), 1, "{ops:#?}");
+	assert_eq!(count("Set(Blur(6.0))"), 3, "{ops:#?}");
+	assert_eq!(count("Set(BlurTileMode(Clamp))"), 1, "{ops:#?}");
+	assert_eq!(
+		count(r#"Set(ViewDecorators("{\"fixture.effects.oval\":{\"inset\":30}}"))"#),
+		1,
+		"{ops:#?}"
+	);
+	assert_eq!(count(r#"\"name\":\"fixture.effects.tint\""#), 1, "{ops:#?}");
+	assert_eq!(
+		count(r#"\"name\":\"fixture.effects.shift\""#),
+		1,
+		"{ops:#?}"
+	);
+	assert_eq!(count(r#"name: "fixture.effects.disc""#), 1, "{ops:#?}");
 }

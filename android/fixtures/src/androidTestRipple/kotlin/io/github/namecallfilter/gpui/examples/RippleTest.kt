@@ -57,6 +57,16 @@ class RippleTest {
 	}
 
 	@Test
+	fun anUnboundedRippleShowsPastItsBox() {
+		show { scenario ->
+			whilePressed(scenario, "Unbounded", around = AROUND) { shown ->
+				assertDarkened(BLUE, shown.at(AROUND + 14, AROUND + 14))
+				assertDarkened(Color.WHITE, shown.at(AROUND + 80, AROUND + 88))
+			}
+		}
+	}
+
+	@Test
 	fun anActiveStyleColorsABoxWithNoBackgroundWhileItIsPressed() {
 		show { scenario ->
 			whilePressed(scenario, "Pressed") { shown ->
@@ -100,17 +110,18 @@ class RippleTest {
 		scenario: ActivityScenario<GpuiActivity>,
 		label: String,
 		box: String = label,
+		around: Int = 0,
 		read: (Drawn) -> Unit,
 	) {
 		val text = texts(scenario) { true }.single { it.text == label }
-		val unpressed = shown(scenario, box)
+		val unpressed = shown(scenario, box, around)
 		val down = SystemClock.uptimeMillis()
 		touch(text, MotionEvent.ACTION_DOWN, down)
 		try {
 			var last = unpressed
 			while (true) {
 				SystemClock.sleep(50)
-				val now = shown(scenario, box)
+				val now = shown(scenario, box, around)
 				if (!now.sameAs(unpressed) && now.sameAs(last)) break
 				last = now
 				check(SystemClock.uptimeMillis() < down + 10_000) { "$box did not settle pressed" }
@@ -129,10 +140,13 @@ class RippleTest {
 		assertTrue("#${Integer.toHexString(color)} is not #${Integer.toHexString(base)} darkened", color != base && darker)
 	}
 
-	private fun shown(scenario: ActivityScenario<GpuiActivity>, label: String): Bitmap {
+	// A box and `around` dp past each of its sides.
+	private fun shown(scenario: ActivityScenario<GpuiActivity>, label: String, around: Int = 0): Bitmap {
 		val (origin, size) = onActivity(scenario) { activity ->
 			val box = element(activity, label)
-			IntArray(2).also { box.getLocationOnScreen(it) } to (box.width to box.height)
+			val past = (around * activity.resources.displayMetrics.density).toInt()
+			val origin = IntArray(2).also { box.getLocationOnScreen(it) }.map { it - past }
+			origin to (box.width + 2 * past to box.height + 2 * past)
 		}
 		val screen = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
 		val box = Bitmap.createBitmap(screen, origin[0], origin[1], size.first, size.second)
@@ -141,7 +155,8 @@ class RippleTest {
 	}
 
 	private companion object {
-		const val TEXTS = 7
+		const val TEXTS = 8
+		const val AROUND = 12
 
 		val BLUE = 0xff3b6ea5.toInt()
 		val GREEN = 0xff30a050.toInt()

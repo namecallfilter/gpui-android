@@ -39,6 +39,7 @@ const AT_ONCE: Timing = Timing {
 	y2: 1.,
 	stiffness: 0.,
 	damping_ratio: 0.,
+	delay: 0.0,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]

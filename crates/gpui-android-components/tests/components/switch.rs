@@ -34,6 +34,7 @@ const FAST_SPATIAL: Timing = Timing {
 	y2: 0.,
 	stiffness: 800.,
 	damping_ratio: 0.6,
+	delay: 0.0,
 };
 
 const AT_ONCE: Timing = Timing {
@@ -45,6 +46,7 @@ const AT_ONCE: Timing = Timing {
 	y2: 1.,
 	stiffness: 0.,
 	damping_ratio: 0.,
+	delay: 0.0,
 };
 
 fn listened(checked: bool) -> Switch {

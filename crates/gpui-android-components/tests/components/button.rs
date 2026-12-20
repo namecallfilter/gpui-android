@@ -34,7 +34,7 @@ fn a_filled_button_is_drawn_with_compose_s_tokens_in_a_box_48_dp_tall_and_square
 			.into_any_element()
 	});
 	let spring = "Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
-	              stiffness: 1600.0, damping_ratio: 1.0 }";
+	              stiffness: 1600.0, damping_ratio: 1.0, delay: 0.0 }";
 	let corners = [
 		"TopLeftRadius",
 		"TopRightRadius",

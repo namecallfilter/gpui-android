@@ -6,13 +6,19 @@ import android.app.Notification
 import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.Intent
+import android.graphics.Canvas
+import android.graphics.RectF
+import android.graphics.RenderEffect
 import android.graphics.Typeface
 import android.media.session.MediaSession
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import android.widget.EditText
 import androidx.activity.result.contract.ActivityResultContract
+import androidx.annotation.RequiresApi
 import coil3.network.NetworkHeaders
 import coil3.request.ImageRequest
 import java.io.File
@@ -49,6 +55,9 @@ object GpuiHost {
 	private val streams = ConcurrentHashMap<String, (JSONObject) -> Flow<Any?>>()
 	private val imageRequestInterceptors = CopyOnWriteArrayList<(ImageRequest.Builder, ImageRequestContext) -> Unit>()
 	private val textInputCustomizers = ConcurrentHashMap<String, (EditText, JSONObject) -> Unit>()
+	private val viewDecorators = ConcurrentHashMap<String, (View, JSONObject) -> Unit>()
+	private val renderEffects = ConcurrentHashMap<String, (View, JSONObject) -> RenderEffect>()
+	private val canvasCommands = ConcurrentHashMap<String, (Canvas, RectF, FloatArray, JSONObject) -> Unit>()
 
 	// Ordered by most recently shown; accessed on the main thread only.
 	private val activities = LinkedHashMap<Activity, ShownActivity>()
@@ -170,6 +179,65 @@ object GpuiHost {
 	internal fun textInputCustomizer(name: String) = checkNotNull(textInputCustomizers[name]) {
 		"the app customizes a text input with \"$name\" and no customizer is registered as \"$name\": register one " +
 			"with GpuiHost.registerTextInputCustomizer before the app shows the input"
+	}
+
+	/**
+	 * Registers [decorator] for the Rust elements whose `HostViewElement::decorate` names [name], to set on an
+	 * element's view what the element's own styles do not say, such as its `OutlineProvider` or a listener of its
+	 * own, with the arguments that the element gives.
+	 *
+	 * Invoked on the main thread after the host applies the element's props, each time it applies any, so set
+	 * each value every time it is invoked. A prop that moves through a transition or a bound value is set again
+	 * on each of its frames, as are the view's background and `clipToOutline` when it is one of the element's box
+	 * props, until the host next applies props. What it sets stays when the element no longer names it, and the
+	 * host does not reuse the view for another element. Register it before the app shows an element that names it.
+	 */
+	fun registerViewDecorator(name: String, decorator: (view: View, arguments: JSONObject) -> Unit) {
+		viewDecorators[name] = decorator
+	}
+
+	internal fun viewDecorator(name: String) = checkNotNull(viewDecorators[name]) {
+		"the app decorates a view with \"$name\" and no decorator is registered as \"$name\": register one " +
+			"with GpuiHost.registerViewDecorator before the app shows the element"
+	}
+
+	/**
+	 * Registers [effect] for the Rust elements whose `HostViewElement::render_effect` names [name], to make the
+	 * `RenderEffect` that an element's view is drawn through, after the element's blur, from the view and the
+	 * arguments that the element gives, such as one of a `RuntimeShader` that reads the view's size.
+	 *
+	 * Invoked on the main thread when the element names it or gives it other arguments and when the view's size
+	 * changes. Register it before the app shows an element that names it.
+	 */
+	@RequiresApi(Build.VERSION_CODES.S)
+	fun registerRenderEffect(name: String, effect: (view: View, arguments: JSONObject) -> RenderEffect) {
+		renderEffects[name] = effect
+	}
+
+	internal fun renderEffect(name: String) = checkNotNull(renderEffects[name]) {
+		"the app draws a view through \"$name\" and no render effect is registered as \"$name\": register one " +
+			"with GpuiHost.registerRenderEffect before the app shows the element"
+	}
+
+	/**
+	 * Registers [command] for the Rust canvases whose `HostCommandDrawing::paint_host_command` names [name], to
+	 * draw on a canvas in [bounds][command], in dp, as the canvas is scaled so that a unit is a dp, with the
+	 * numbers and the arguments that the canvas gives. What it does to the canvas's matrix and clip is undone
+	 * after it.
+	 *
+	 * Invoked on the main thread each time the canvas draws, which can be each frame of an animation, so draw
+	 * without allocating. Register it before the app draws a canvas that names it.
+	 */
+	fun registerCanvasCommand(
+		name: String,
+		command: (canvas: Canvas, bounds: RectF, numbers: FloatArray, arguments: JSONObject) -> Unit,
+	) {
+		canvasCommands[name] = command
+	}
+
+	internal fun canvasCommand(name: String) = checkNotNull(canvasCommands[name]) {
+		"the app draws a canvas with \"$name\" and no canvas command is registered as \"$name\": register one " +
+			"with GpuiHost.registerCanvasCommand before the app draws the canvas"
 	}
 
 	/**

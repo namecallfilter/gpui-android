@@ -18,8 +18,8 @@ use crate::binding::Easing;
 use crate::box_shadows::BoxShadow;
 use crate::click_source::ClickSource;
 use crate::display_list::{
-	ClipRect, CommandTag, FillRule, ImageRect, LineCap, LineJoin, LinearGradient, PaintTag, Quad,
-	RadialGradient, SegmentTag, Stroke, TextLine, Transform,
+	ClipRect, CommandRect, CommandTag, FillRule, ImageRect, LineCap, LineJoin, LinearGradient,
+	PaintTag, Quad, RadialGradient, SegmentTag, Stroke, TextLine, Transform,
 };
 use crate::drag::{ContentScroll, Drag, DragKind, TravelUnit};
 use crate::frame_length::{FrameLength, FrameQuantity};
@@ -41,7 +41,7 @@ use crate::value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, Display, Edge, EllipsisPlace, FlexDirection,
 	FlexWrap, GridPlacementTag, ImageCachePolicy, ImeAction, InlineAlignment, InputType,
 	KeyboardFlag, LengthTag, ListAlignment, ObjectFit, Overflow, PointerEvents, Position, RevealAt,
-	TextAlign,
+	TextAlign, TileMode,
 };
 use crate::value_source::{Axis, Repeat, ValueSourceKind};
 
@@ -76,6 +76,7 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("TextAlign", TextAlign::VARIANTS),
 	("ObjectFit", ObjectFit::VARIANTS),
 	("EllipsisPlace", EllipsisPlace::VARIANTS),
+	("TileMode", TileMode::VARIANTS),
 	("InlineAlignment", InlineAlignment::VARIANTS),
 	("ImageCachePolicy", ImageCachePolicy::VARIANTS),
 	("InputType", InputType::VARIANTS),
@@ -255,7 +256,7 @@ impl One {
 			| "AnchorAlign" | "FrameQuantity" | "Axis" | "TravelUnit" | "DragKind"
 			| "ContentScroll" | "Sides" | "ImageCachePolicy" | "GradientKind" | "FillRule"
 			| "TextPaintKind" | "RadialShape" | "RadialSize" | "RawPointer" | "EllipsisPlace"
-			| "InlineAlignment" => Kind::Code,
+			| "InlineAlignment" | "TileMode" => Kind::Code,
 			"u32" | "i32" | "ValueId" | "FrameId" => Kind::Count,
 			"f32" | "NonNegative" => Kind::Float,
 			"Rgba" => Kind::Rgba,
@@ -719,6 +720,24 @@ fn frame_lengths() -> String {
 /// The Kotlin class that a display list is read into, which keeps its commands as they are on the
 /// wire, and the function that reads one, with the classes and functions that read the parts of a
 /// command that are structs, and what each field of those structs is.
+const DISPLAY_LIST: &str = "\n\t/**\n\
+	 \t * What a canvas draws: [count] commands, as the wire encodes them in [commands], recorded for a\n\
+	 \t * canvas [width] by [height] dp.\n\
+	 \t */\n\
+	 \tclass DisplayList(val width: Float, val height: Float, val count: Int, val commands: ByteArray) {\n\
+	 \t\tcompanion object {\n\
+	 \t\t\tval NONE = DisplayList(0f, 0f, 0, ByteArray(0))\n\
+	 \t\t}\n\
+	 \t}\n\n\
+	 \tinternal fun readDisplayList(buffer: ByteBuffer): DisplayList {\n\
+	 \t\tval width = buffer.getFloat()\n\
+	 \t\tval height = buffer.getFloat()\n\
+	 \t\tval count = buffer.getInt()\n\
+	 \t\tval commands = ByteArray(buffer.getInt())\n\
+	 \t\tbuffer.get(commands)\n\
+	 \t\treturn DisplayList(width, height, count, commands)\n\
+	 \t}\n";
+
 fn display_list() -> String {
 	let mut classes = String::new();
 	let mut kinds = String::new();
@@ -796,25 +815,13 @@ fn display_list() -> String {
 		],
 		ImageRect::FIELDS,
 	);
-	let list = "\n\t/**\n\
-	 \t * What a canvas draws: [count] commands, as the wire encodes them in [commands], recorded for a\n\
-	 \t * canvas [width] by [height] dp.\n\
-	 \t */\n\
-	 \tclass DisplayList(val width: Float, val height: Float, val count: Int, val commands: ByteArray) {\n\
-	 \t\tcompanion object {\n\
-	 \t\t\tval NONE = DisplayList(0f, 0f, 0, ByteArray(0))\n\
-	 \t\t}\n\
-	 \t}\n\n\
-	 \tinternal fun readDisplayList(buffer: ByteBuffer): DisplayList {\n\
-	 \t\tval width = buffer.getFloat()\n\
-	 \t\tval height = buffer.getFloat()\n\
-	 \t\tval count = buffer.getInt()\n\
-	 \t\tval commands = ByteArray(buffer.getInt())\n\
-	 \t\tbuffer.get(commands)\n\
-	 \t\treturn DisplayList(width, height, count, commands)\n\
-	 \t}\n";
+	add(
+		"CommandRect",
+		&["A rectangle, in dp, that a command the app's own code on the host registered draws in."],
+		CommandRect::FIELDS,
+	);
 	format!(
-		"{list}{classes}\n\
+		"{DISPLAY_LIST}{classes}\n\
 		 \t/**\n\
 		 \t * What each field of each struct in a display list's commands is, in order: `n` a number, `z` a number\n\
 		 \t * that is held at 0 where a transition moves it below 0 and `c` a color, each four bytes, and `b` a byte\n\

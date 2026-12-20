@@ -92,7 +92,7 @@ fn a_state_scrolls_its_carousel_to_an_item_and_tells_the_item_it_settles_nearest
 	let ops = shown.command(|state, cx| state.animate_scroll_to_item(1, cx));
 	assert!(
 		ops.iter().any(|op| op.starts_with("AnimateScrollTo")
-			&& op.contains("stiffness: 1500.0, damping_ratio: 1.0 }")),
+			&& op.contains("stiffness: 1500.0, damping_ratio: 1.0, delay: 0.0 }")),
 		"the carousel scrolls with Compose's default spring: {ops:#?}"
 	);
 	let first = scrolled(&ops, "AnimateScrollTo").expect("the carousel scrolls");

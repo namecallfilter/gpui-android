@@ -26,7 +26,8 @@ use crate::transition::Transitions;
 use crate::value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, DefiniteLength, Display, Edge,
 	EllipsisPlace, FlexDirection, FlexWrap, GridPlacement, ImageCachePolicy, ImeAction, InputType,
-	Length, ListAlignment, ObjectFit, Overflow, PointerEvents, Position, Rgba, TextAlign, Value,
+	Length, ListAlignment, ObjectFit, Overflow, PointerEvents, Position, Rgba, TextAlign, TileMode,
+	Value,
 };
 use crate::value_ids::ValueIds;
 use crate::value_source::Axis;
@@ -227,6 +228,8 @@ props! {
 	/// The labels of the actions that a selectable text's selection menu has after its own, one
 	/// on each line. The host reports a tap on one with its place in this list.
 	SelectionActions = 246 => &'text str = "",
+	/// What the node's [`Blur`](Self::Blur) reads past the edges of the node's view.
+	BlurTileMode = 247 => TileMode = TileMode::Decal,
 	/// The text of the SVG document that a host renders in an SVG node. An empty one is no SVG.
 	SvgDocument = 34 => &'text str = "",
 	/// A single SVG path in its view box that a host draws directly as a vector in an SVG node.
@@ -632,6 +635,20 @@ props! {
 	/// when it makes the view and each time the arguments change. An empty one is an object with no
 	/// members.
 	NativeViewArguments = 508 => &'text str = "",
+	/// Whether the node's [`Ripple`](Self::Ripple) is not cut to the node's box: a circle out from
+	/// where the touch came down, as wide as the box's diagonal, as Android's borderless ripple is.
+	/// What cuts off what is in an ancestor of the node cuts it all the same.
+	RippleUnbounded = 509 => bool = false,
+	/// The decorators that the app's own code on the host registered that the host gives the
+	/// node's view to after it applies the node's props, each time it applies any, as the text of
+	/// a JSON object of the arguments that it gives each by the name it is registered under. An
+	/// empty one is none.
+	ViewDecorators = 510 => &'text str = "",
+	/// The effect that the app's own code on the host registered that the node's view is drawn
+	/// through, after its [`Blur`](Self::Blur), as the text of a JSON object of the `name` that it
+	/// is registered under and the `arguments` that the host gives it. An empty one is none. A host
+	/// before Android 12 draws the view as it is.
+	RenderEffect = 511 => &'text str = "",
 	/// What an accessibility service reads for the node in place of what is in it. An empty one is
 	/// none, and the service reads what is in the node.
 	AccessibilityLabel = 600 => &'text str = "",

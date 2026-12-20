@@ -524,6 +524,10 @@ pub(crate) fn classify(id: PropId) -> StreamProp {
 		| PropId::TextColor
 		| PropId::Clickable
 		| PropId::Ripple
+		| PropId::RippleUnbounded
+		| PropId::ViewDecorators
+		| PropId::RenderEffect
+		| PropId::BlurTileMode
 		| PropId::OverlayModal
 		| PropId::AnchorSide
 		| PropId::AnchorAlign
@@ -769,6 +773,10 @@ macro_rules! non_layout_props {
 			| Prop::TextColor(_)
 			| Prop::Clickable(_)
 			| Prop::Ripple(_)
+			| Prop::RippleUnbounded(_)
+			| Prop::ViewDecorators(_)
+			| Prop::RenderEffect(_)
+			| Prop::BlurTileMode(_)
 			| Prop::OverlayModal(_)
 			| Prop::AnchorSide(_)
 			| Prop::AnchorAlign(_)

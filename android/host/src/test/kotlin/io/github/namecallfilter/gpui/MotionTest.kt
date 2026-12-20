@@ -245,6 +245,30 @@ class MotionTest {
 		assertFalse(Motion.moves(spring(0.4f)) { 0f })
 	}
 
+	@Test
+	fun aDelayedTimingHoldsTheNumberAtRestUntilItsDelayHasPassedAndThenMovesIt() {
+		val motion = motion()
+		motion.start(spring(1f), floatArrayOf(TARGET), START)
+		motion.advance(START + 100)
+		val held = motion.value[0]
+		motion.start(tween(100f, delay = 200f), floatArrayOf(0f), START + 100)
+		motion.advance(START + 299)
+		assertEquals(held, motion.value[0], 0f)
+		assertEquals(0f, motion.velocity[0], 0f)
+		assertFalse(motion.done)
+		motion.advance(START + 350)
+		assertTrue("moves once its delay has passed, to ${motion.value[0]}", motion.value[0] < held)
+		motion.advance(START + 400)
+		assertTrue(motion.done)
+		assertEquals(0f, motion.value[0], 0f)
+	}
+
+	@Test
+	fun aTweenOfNoDurationMovesOnlyAfterADelay() {
+		assertFalse(Motion.moves(tween(0f)) { 1f })
+		assertTrue(Motion.moves(tween(0f, delay = 100f)) { 1f })
+	}
+
 	private fun springAt(ratio: Float, ms: Long): Float {
 		val motion = motion()
 		motion.start(spring(ratio), floatArrayOf(TARGET), START)
@@ -254,9 +278,11 @@ class MotionTest {
 
 	private fun motion(channels: Int = 1) = Motion(channels, PRECISION, { 1f }) { QUADRATIC }
 
-	private fun spring(ratio: Float) = Wire.Timing(Wire.TimingKind.SPRING, 0f, 0f, 0f, 0f, 0f, STIFFNESS, ratio)
+	private fun spring(ratio: Float, delay: Float = 0f) =
+		Wire.Timing(Wire.TimingKind.SPRING, 0f, 0f, 0f, 0f, 0f, STIFFNESS, ratio, delay)
 
-	private fun tween(duration: Float) = Wire.Timing(Wire.TimingKind.TWEEN, duration, 0f, 0f, 1f, 1f, 0f, 0f)
+	private fun tween(duration: Float, delay: Float = 0f) =
+		Wire.Timing(Wire.TimingKind.TWEEN, duration, 0f, 0f, 1f, 1f, 0f, 0f, delay)
 
 	companion object {
 		// Non-zero start time catches code that assumes t0 = 0.

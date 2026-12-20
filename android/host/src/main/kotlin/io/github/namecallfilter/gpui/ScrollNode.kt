@@ -421,7 +421,7 @@ internal class Glide<V>(private val view: V) : Choreographer.FrameCallback where
 		const val PRECISION = 0.5f
 
 		// Matches Compose's Spring.StiffnessMediumLow used for carousel snapping.
-		val SETTLE = Wire.Timing(Wire.TimingKind.SPRING, 0f, 0f, 0f, 0f, 0f, 400f, 1f)
+		val SETTLE = Wire.Timing(Wire.TimingKind.SPRING, 0f, 0f, 0f, 0f, 0f, 400f, 1f, 0f)
 	}
 }
 

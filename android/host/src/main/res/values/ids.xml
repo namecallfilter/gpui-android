@@ -3,4 +3,6 @@
 	<item name="gpui_move_up" type="id" />
 	<item name="gpui_move_down" type="id" />
 	<item name="gpui_drag_handle" type="id" />
+	<item name="gpui_render_effect" type="id" />
+	<item name="gpui_view_decorators" type="id" />
 </resources>

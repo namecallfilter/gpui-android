@@ -2070,6 +2070,7 @@ impl Commit<'_> {
 			touch_target,
 			hit_slop,
 			clip_shape,
+			host_view,
 			bindings,
 			drag,
 			pinch,
@@ -2178,6 +2179,7 @@ impl Commit<'_> {
 			.with_hit_slop(hit_slop)
 			.with_raw_pointer(listeners.raw_pointer())
 			.with_clip_shape(clip_shape)
+			.with_host_view(host_view)
 			.with_transitions(&transitions)
 			.with_avoids_keyboard(avoids_keyboard)
 			.with_occludes(occludes)

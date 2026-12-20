@@ -155,9 +155,9 @@ pub use box_shadows::{BoxShadow, BoxShadows, BoxShadowsBuf};
 pub use click_source::ClickSource;
 pub use decode_error::{DecodeError, DecodeErrorKind};
 pub use display_list::{
-	ClipRect, Command, DisplayList, DisplayListBuf, FillRule, Floats, ImageRect, LineCap, LineJoin,
-	LinearGradient, NonNegative, Paint, Quad, RadialGradient, Segment, Segments, Stroke, TextLine,
-	Transform,
+	ClipRect, Command, CommandRect, DisplayList, DisplayListBuf, FillRule, Floats, ImageRect,
+	LineCap, LineJoin, LinearGradient, NonNegative, Paint, Quad, RadialGradient, Segment, Segments,
+	Stroke, TextLine, Transform,
 };
 pub use drag::{ContentScroll, Drag, DragKind, SnapPoints, SnapPointsBuf, TravelUnit};
 pub use frame_length::{FrameId, FrameLength, FrameLengths, FrameLengthsBuf, FrameQuantity};
@@ -188,7 +188,7 @@ pub use value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, DefiniteLength, Display, Edge,
 	EllipsisPlace, FlexDirection, FlexWrap, GridPlacement, ImageCachePolicy, ImeAction,
 	InlineAlignment, InputType, KeyboardFlag, Length, ListAlignment, ObjectFit, Overflow,
-	PointerEvents, Position, RevealAt, Rgba, TextAlign,
+	PointerEvents, Position, RevealAt, Rgba, TextAlign, TileMode,
 };
 pub use value_ids::{ValueIds, ValueIdsBuf};
 pub use value_source::{Axis, Repeat, ValueSource};

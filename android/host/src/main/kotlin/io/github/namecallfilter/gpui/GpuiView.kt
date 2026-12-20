@@ -393,6 +393,10 @@ class GpuiView private constructor(
 
 	private val focusShownOtherwise = SparseBooleanArray()
 
+	// The color and the bounds of each node's ripple, kept so that a change of either makes it anew.
+	private val rippleColors = SparseIntArray()
+	private val unboundedRipples = SparseBooleanArray()
+
 	// Allocate a fresh FocusHighlight per newly focused view so Android fades it in on focus gain.
 	private var focusHighlight: FocusHighlight? = null
 
@@ -2126,6 +2130,8 @@ class GpuiView private constructor(
 		backValues.delete(node)
 		tabOrder.forget(node)
 		focusShownOtherwise.delete(node)
+		rippleColors.delete(node)
+		unboundedRipples.delete(node)
 		exits.remove(node)
 		if (runsExit) {
 			exit(node, view, exit!!)
@@ -2147,6 +2153,8 @@ class GpuiView private constructor(
 		view.resetPivot()
 		(view as NodeView).placed = false
 		when {
+			// What a decorator set on a view stays, so a view that had one is not given to another node.
+			view.getTag(R.id.gpui_view_decorators) != null -> Unit
 			view is ContainerView && view::class.java === ContainerView::class.java && view.childCount == 0 &&
 				containerPool.size < VIEW_POOL_CAPACITY -> {
 				view.clearFlat()
@@ -2570,7 +2578,7 @@ class GpuiView private constructor(
 			if (view.translationX != 0f) view.translationX = 0f
 			if (view.translationY != 0f) view.translationY = 0f
 		}
-		if (mask and AppliedProps.BLUR != 0L) blur(view, 0f)
+		if (mask and AppliedProps.BLUR != 0L && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) hostRenderEffect(view, "")
 		if (mask and AppliedProps.CLICKABLE != 0L) {
 			view.setOnClickListener(null)
 			view.isClickable = false
@@ -2645,6 +2653,7 @@ class GpuiView private constructor(
 					(nodes[node] as? NativeSlotView)?.show()
 					props.imagePropsApplied()
 					(nodes[node] as? TextInputView)?.propsApplied()
+					props.decorate()
 					if (inParent && parents.indexOfKey(node) >= 0) keepViewsIn(parents[node])
 					return
 				}
@@ -3550,13 +3559,28 @@ class GpuiView private constructor(
 
 		override fun clipShape(value: Wire.Outline?) = box { it.clipShape = value }
 
-		// Use an opaque mask so RippleDrawable stays bounded to the view's outline/corners.
 		override fun ripple(rgba: Int?) {
+			if (rgba == null) rippleColors.delete(node) else rippleColors.put(node, rgba)
+			showRipple()
+		}
+
+		override fun rippleUnbounded(value: Boolean) {
+			unboundedRipples.put(node, value)
+			if (rippleColors.indexOfKey(node) >= 0) showRipple()
+		}
+
+		// An opaque mask keeps a RippleDrawable to the view's outline and corners; one with none is drawn past them.
+		private fun showRipple() {
 			val target = view
-			if (rgba != null) markApplied(target, AppliedProps.FOREGROUND)
-			withoutVisualLayout {
-				target.foreground = rgba?.let { RippleDrawable(ColorStateList.valueOf(argb(it)), null, ColorDrawable(Color.WHITE)) }
+			val at = rippleColors.indexOfKey(node)
+			val ripple = if (at < 0) {
+				null
+			} else {
+				markApplied(target, AppliedProps.FOREGROUND)
+				val mask = if (unboundedRipples[node]) null else ColorDrawable(Color.WHITE)
+				RippleDrawable(ColorStateList.valueOf(argb(rippleColors.valueAt(at))), null, mask)
 			}
+			withoutVisualLayout { target.foreground = ripple }
 			if (target.isFocused) highlightFocus()
 		}
 
@@ -3630,6 +3654,27 @@ class GpuiView private constructor(
 		override fun elevation(value: Float) = set { it.elevation(value) }
 
 		override fun blur(value: Float) = set { it.blur(value) }
+
+		override fun blurTileMode(value: Int) {
+			box { it.blurTileMode = value }
+			showRenderEffect(view)
+		}
+
+		override fun renderEffect(value: String) {
+			if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+			val target = view
+			markApplied(target, AppliedProps.BLUR)
+			hostRenderEffect(target, value)
+		}
+
+		// An emptied object stays on a view that had decorators, so that it is not pooled.
+		override fun viewDecorators(value: String) = view.setTag(R.id.gpui_view_decorators, JSONObject(value.ifEmpty { "{}" }))
+
+		fun decorate() {
+			val target = viewOrNull ?: return
+			val decorators = target.getTag(R.id.gpui_view_decorators) as JSONObject? ?: return
+			for (name in decorators.keys()) GpuiHost.viewDecorator(name)(target, decorators.getJSONObject(name))
+		}
 
 		private fun translate(prop: Int, tag: Int, length: FloatArray) {
 			val value = length[0]
@@ -4019,7 +4064,7 @@ class GpuiView private constructor(
 					if (blur != ((view.background as? Box)?.blur ?: 0f)) {
 						markApplied(view, AppliedProps.BLUR)
 						box { it.blur = blur }
-						blur(view, blur)
+						showRenderEffect(view)
 					}
 				}
 				in BORDER_WIDTHS -> {

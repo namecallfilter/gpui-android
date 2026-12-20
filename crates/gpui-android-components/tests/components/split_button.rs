@@ -84,7 +84,7 @@ fn a_split_button_s_buttons_round_where_they_meet_and_further_while_pressed() {
 		 BottomLeftRadius(12.0)])",
 	]);
 	let spring = "Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
-	              stiffness: 1600.0, damping_ratio: 1.0 }";
+	              stiffness: 1600.0, damping_ratio: 1.0, delay: 0.0 }";
 	for animated in [
 		"TopLeftRadius",
 		"BottomLeftRadius",

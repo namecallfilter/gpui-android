@@ -122,6 +122,7 @@ internal object Wire {
 		const val FONT_FEATURE_SETTINGS = 244
 		const val FONT_VARIATION_SETTINGS = 245
 		const val SELECTION_ACTIONS = 246
+		const val BLUR_TILE_MODE = 247
 		const val SVG_DOCUMENT = 34
 		const val SVG_PATH = 35
 		const val MARGIN_TOP = 40
@@ -250,6 +251,9 @@ internal object Wire {
 		const val OVERLAY_EDGE_MARGIN_X = 506
 		const val OVERLAY_EDGE_MARGIN_Y = 507
 		const val NATIVE_VIEW_ARGUMENTS = 508
+		const val RIPPLE_UNBOUNDED = 509
+		const val VIEW_DECORATORS = 510
+		const val RENDER_EFFECT = 511
 		const val ACCESSIBILITY_LABEL = 600
 		const val ACCESSIBILITY_ROLE = 601
 		const val CHECKED = 602
@@ -427,6 +431,13 @@ internal object Wire {
 		const val MIDDLE = 2
 	}
 
+	object TileMode {
+		const val DECAL = 0
+		const val CLAMP = 1
+		const val REPEAT = 2
+		const val MIRROR = 3
+	}
+
 	object InlineAlignment {
 		const val CENTER = 0
 		const val BASELINE = 1
@@ -556,6 +567,7 @@ internal object Wire {
 		const val IMAGE = 7
 		const val CLIP_PATH = 8
 		const val LAYER = 9
+		const val CUSTOM = 10
 	}
 
 	object FillRule {
@@ -832,11 +844,13 @@ internal object Wire {
 		val y2: Float,
 		val stiffness: Float,
 		val dampingRatio: Float,
+		val delay: Float,
 	)
 
 	internal fun readTiming(buffer: ByteBuffer) =
 		Timing(
 			buffer.get().toInt(),
+			buffer.getFloat(),
 			buffer.getFloat(),
 			buffer.getFloat(),
 			buffer.getFloat(),
@@ -1111,6 +1125,24 @@ internal object Wire {
 		)
 
 	/**
+	 * A rectangle, in dp, that a command the app's own code on the host registered draws in.
+	 */
+	data class CommandRect(
+		val x: Float,
+		val y: Float,
+		val width: Float,
+		val height: Float,
+	)
+
+	internal fun readCommandRect(buffer: ByteBuffer) =
+		CommandRect(
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+		)
+
+	/**
 	 * What each field of each struct in a display list's commands is, in order: `n` a number, `z` a number
 	 * that is held at 0 where a transition moves it below 0 and `c` a color, each four bytes, and `b` a byte
 	 * that is a code or a flag.
@@ -1124,6 +1156,7 @@ internal object Wire {
 		const val QUAD = "nnzzzzzzczzzzc"
 		const val TEXT_LINE = "nnnznncbbb"
 		const val IMAGE_RECT = "nnzzzzzzbb"
+		const val COMMAND_RECT = "nnzz"
 	}
 
 	/**
@@ -1586,6 +1619,7 @@ internal object Wire {
 		abstract fun fontFeatureSettings(value: String)
 		abstract fun fontVariationSettings(value: String)
 		abstract fun selectionActions(value: String)
+		abstract fun blurTileMode(value: Int)
 		abstract fun svgDocument(value: String)
 		abstract fun svgPath(value: SvgPath?)
 		abstract fun marginTop(tag: Int, value: Float)
@@ -1714,6 +1748,9 @@ internal object Wire {
 		abstract fun overlayEdgeMarginX(value: Float)
 		abstract fun overlayEdgeMarginY(value: Float)
 		abstract fun nativeViewArguments(value: String)
+		abstract fun rippleUnbounded(value: Boolean)
+		abstract fun viewDecorators(value: String)
+		abstract fun renderEffect(value: String)
 		abstract fun accessibilityLabel(value: String)
 		abstract fun accessibilityRole(value: Int?)
 		abstract fun checked(value: Int?)
@@ -1805,6 +1842,7 @@ internal object Wire {
 				PropId.FONT_FEATURE_SETTINGS -> fontFeatureSettings(readString(buffer))
 				PropId.FONT_VARIATION_SETTINGS -> fontVariationSettings(readString(buffer))
 				PropId.SELECTION_ACTIONS -> selectionActions(readString(buffer))
+				PropId.BLUR_TILE_MODE -> blurTileMode(buffer.get().toInt())
 				PropId.SVG_DOCUMENT -> svgDocument(readString(buffer))
 				PropId.SVG_PATH -> svgPath(if (buffer.get().toInt() != 0) readSvgPath(buffer) else null)
 				PropId.MARGIN_TOP -> readLength(buffer) { tag, value -> marginTop(tag, value) }
@@ -1933,6 +1971,9 @@ internal object Wire {
 				PropId.OVERLAY_EDGE_MARGIN_X -> overlayEdgeMarginX(buffer.getFloat())
 				PropId.OVERLAY_EDGE_MARGIN_Y -> overlayEdgeMarginY(buffer.getFloat())
 				PropId.NATIVE_VIEW_ARGUMENTS -> nativeViewArguments(readString(buffer))
+				PropId.RIPPLE_UNBOUNDED -> rippleUnbounded(buffer.get().toInt() != 0)
+				PropId.VIEW_DECORATORS -> viewDecorators(readString(buffer))
+				PropId.RENDER_EFFECT -> renderEffect(readString(buffer))
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel(readString(buffer))
 				PropId.ACCESSIBILITY_ROLE -> accessibilityRole(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
 				PropId.CHECKED -> checked(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
@@ -2027,6 +2068,7 @@ internal object Wire {
 				PropId.FONT_FEATURE_SETTINGS -> fontFeatureSettings("")
 				PropId.FONT_VARIATION_SETTINGS -> fontVariationSettings("")
 				PropId.SELECTION_ACTIONS -> selectionActions("")
+				PropId.BLUR_TILE_MODE -> blurTileMode(0)
 				PropId.SVG_DOCUMENT -> svgDocument("")
 				PropId.SVG_PATH -> svgPath(null)
 				PropId.MARGIN_TOP -> marginTop(1, 0.0f)
@@ -2155,6 +2197,9 @@ internal object Wire {
 				PropId.OVERLAY_EDGE_MARGIN_X -> overlayEdgeMarginX(0.0f)
 				PropId.OVERLAY_EDGE_MARGIN_Y -> overlayEdgeMarginY(0.0f)
 				PropId.NATIVE_VIEW_ARGUMENTS -> nativeViewArguments("")
+				PropId.RIPPLE_UNBOUNDED -> rippleUnbounded(false)
+				PropId.VIEW_DECORATORS -> viewDecorators("")
+				PropId.RENDER_EFFECT -> renderEffect("")
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel("")
 				PropId.ACCESSIBILITY_ROLE -> accessibilityRole(null)
 				PropId.CHECKED -> checked(null)

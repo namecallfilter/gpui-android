@@ -81,9 +81,9 @@ fn a_list_item_is_drawn_with_compose_s_tokens() {
 	}
 	assert_eq!(radii(props), [4.; 4]);
 	let effects = "Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
-	               stiffness: 1600.0, damping_ratio: 1.0 }";
+	               stiffness: 1600.0, damping_ratio: 1.0, delay: 0.0 }";
 	let spatial = "Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
-	               stiffness: 800.0, damping_ratio: 0.6 }";
+	               stiffness: 800.0, damping_ratio: 0.6, delay: 0.0 }";
 	let set = format!("{props:?}");
 	assert!(
 		set.contains(&format!(

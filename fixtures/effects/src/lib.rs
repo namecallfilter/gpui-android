@@ -1,15 +1,19 @@
 //! Exercises visual effects: linear and radial gradients (including rounded, active-state, and
 //! zero-width boxes), custom `clip_path` shapes (with borders, dynamic swaps, and `text_input`),
-//! and static and toggled `blur`.
+//! static and toggled `blur` and a blur that reads its edges past them, and what the fixture's host
+//! registers: a view decorator, render effects, alone and after a blur, and a canvas command.
+
+use std::collections::BTreeMap;
 
 use gpui::android::{
-	ClippedElement, SafeAreaElement, StyledExt, TextInputState, radial_gradient, text_input,
+	ClippedElement, HostCommandDrawing, HostViewElement, SafeAreaElement, StyledExt,
+	TextInputState, TileMode, radial_gradient, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, ClickEvent, Div, Entity, LinearColorStop, Path, PathBuilder, Pixels, Result,
-	Size, Window, WindowHandle, WindowOptions, black, div, linear_color_stop, linear_gradient,
-	point, px, rgb, size, transparent_black, white,
+	App, Application, Bounds, ClickEvent, Div, Entity, LinearColorStop, Path, PathBuilder, Pixels,
+	Result, Size, Window, WindowHandle, WindowOptions, black, canvas, div, linear_color_stop,
+	linear_gradient, point, px, rgb, size, transparent_black, white,
 };
 
 const RED: u32 = 0xff_0000;
@@ -17,6 +21,22 @@ const BLUE: u32 = 0x00_00ff;
 const GREEN: u32 = 0x30_a050;
 const VIEW_BOX: Size<Pixels> = size(px(10.), px(10.));
 const BLUR: Pixels = px(6.);
+
+/// The decorator that the fixture's host registers, which cuts a view to the oval `inset` dp inside
+/// its left and right edges: a circle where that leaves a square, as Android cuts a view to no
+/// other oval before Android 13.
+const OVAL: &str = "fixture.effects.oval";
+
+/// The render effect that the fixture's host registers, which moves what a view draws right by the
+/// `fraction` of its width.
+const SHIFT: &str = "fixture.effects.shift";
+
+/// The render effect that the fixture's host registers, which paints what a view draws in `color`.
+const TINT: &str = "fixture.effects.tint";
+
+/// The canvas command that the fixture's host registers, which draws a disc in `color` with the
+/// radius of its number in the middle of its bounds.
+const DISC: &str = "fixture.effects.disc";
 
 #[gpui::android::main]
 fn main() {
@@ -99,6 +119,7 @@ impl Render for Effects {
 							.when(self.whole, |round| round.blur(BLUR)),
 					),
 			)
+			.children(hosted())
 			.child(
 				text_input(&self.typed)
 					.w(px(120.))
@@ -109,6 +130,52 @@ impl Render for Effects {
 					.clip_path(&diamond(), VIEW_BOX),
 			)
 	}
+}
+
+/// The boxes that what the fixture's host registered decorates, draws through or draws in, with a
+/// blur that reads past the edges of its box beside one that the host's effect tints.
+fn hosted() -> [Div; 3] {
+	[
+		row()
+			.child(
+				boxed("Oval")
+					.bg(rgb(GREEN))
+					.decorate(OVAL, &BTreeMap::from([("inset", 30)])),
+			)
+			.child(
+				boxed("Shifted")
+					.bg(black())
+					.render_effect(SHIFT, &BTreeMap::from([("fraction", 0.5)])),
+			),
+		row()
+			.gap_x(px(48.))
+			.child(
+				boxed("Clamped")
+					.bg(black())
+					.blur(BLUR)
+					.blur_tile_mode(TileMode::Clamp),
+			)
+			.child(
+				boxed("Hazy")
+					.bg(black())
+					.blur(BLUR)
+					.render_effect(TINT, &BTreeMap::from([("color", "#0000ff")])),
+			),
+		// A canvas with no insets would be put below the label.
+		boxed("Disc").bg(white()).child(
+			canvas(|_, _, _| (), disc)
+				.absolute()
+				.top_0()
+				.left_0()
+				.w(px(120.))
+				.h(px(60.)),
+		),
+	]
+}
+
+fn disc(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
+	let color = BTreeMap::from([("color", "#0000ff")]);
+	window.paint_host_command(DISC, bounds, &[20.], &color);
 }
 
 fn row() -> Div {
