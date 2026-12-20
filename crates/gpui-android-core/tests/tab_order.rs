@@ -6,7 +6,7 @@ mod batches;
 use std::iter;
 
 use batches::batches;
-use gpui::android::{NodeId, TestApp, overlay};
+use gpui::android::{NodeId, OverlayBehavior, TestApp, overlay};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Div, Entity, FocusHandle, ListAlignment, ListState, Window, WindowOptions,
@@ -225,6 +225,23 @@ fn focus_stays_in_a_modal_overlay_and_what_is_above_it() {
 	});
 	after(&mut app, &screen, |_, window, cx| window.blur(cx));
 	assert_order(&mut app, &screen, &["b", "c"]);
+}
+
+#[test]
+fn an_overlay_that_traps_no_focus_leaves_what_is_beneath_it_in_the_order() {
+	let mut app = TestApp::new();
+	let screen = open(&mut app, |screen| {
+		let above = overlay().child(screen.stop("c", 0));
+		let blocking = overlay()
+			.behavior(OverlayBehavior::MODAL.trap_focus(false))
+			.child(screen.stop("b", 0))
+			.child(above);
+		vec![
+			screen.stop("a", 0).into_any_element(),
+			blocking.into_any_element(),
+		]
+	});
+	assert_order(&mut app, &screen, &["a", "b", "c"]);
 }
 
 #[test]

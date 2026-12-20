@@ -545,6 +545,51 @@ class OverlayTest {
 	}
 
 	@Test
+	fun thePickerTakesFocusAndKeepsItFromTabYetATouchReachesWhatIsBeneathItAndBackDismissesIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			// The window is kept from the input method, so each Tab reaches the app as it is sent.
+			scenario.onActivity { it.window.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM) }
+			val beneath = line(scenario, "Beneath: ")
+			val count = beneath.removePrefix("Beneath: ").toInt()
+			scenario.onActivity { click(it, "Picker") }
+			await(scenario, PICKER_OPEN) { activity -> pickerHasFocus(activity) }
+
+			tap(texts(scenario) { true }.first { it.text == beneath })
+			await(scenario, "Beneath: ${count + 1}", PICKER_OPEN) { activity -> pickerHasFocus(activity) }
+			repeat(2) {
+				instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+				instrumentation.waitForIdleSync()
+				check(onActivity(scenario) { pickerHasFocus(it) }) { "Tab moved focus out of the picker" }
+			}
+
+			instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+			await(scenario, "Picker: closed")
+		}
+	}
+
+	@Test
+	fun theShieldLeavesFocusWhereItIsAndKeepsATouchFromWhatIsBeneathItWhichDismissesIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			scenario.onActivity { it.window.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM) }
+			scenario.onActivity { field(it, NAME).requestFocus() }
+			until(scenario, "the name took focus") { field(it, NAME).isFocused }
+			val beneath = line(scenario, "Beneath: ")
+			scenario.onActivity { click(it, "Shield") }
+			await(scenario, SHIELD_OPEN, SHIELD)
+			holds(scenario, "the name kept focus and its place in the order that Tab moves focus in") { activity ->
+				val name = field(activity, NAME)
+				name.isFocused && name in ArrayList<View>().also { gpuiView(activity).addFocusables(it, View.FOCUS_FORWARD) }
+			}
+			awaitAccessible("services to see the shield and nothing beneath it") { SHIELD in it && beneath !in it }
+
+			tap(texts(scenario) { true }.first { it.text == beneath })
+			await(scenario, "Shield: closed", beneath) { activity -> field(activity, NAME).isFocused }
+		}
+	}
+
+	@Test
 	fun theBoxsOverlayIsShownOnlyWhileTheBoxIs() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			reset(scenario)
@@ -624,7 +669,11 @@ class OverlayTest {
 		// Typing takes the device out of touch mode, where a view that loses focus hands it to the first view that takes
 		// it, and a field brings the keyboard up as it takes focus.
 		instrumentation.setInTouchMode(true)
-		val shown =texts(scenario) { texts -> texts.any { it.text.startsWith("Beneath: ") } }.map { it.text }
+		val lines = texts(scenario) { texts -> texts.any { it.text.startsWith("Beneath: ") } }
+		val shown = lines.map { it.text }
+		// The shield keeps what is beneath it from a touch, which dismisses it.
+		if (SHIELD in shown) tap(lines.first { it.text.startsWith("Beneath: ") })
+		if (PICKER_OPEN in shown) scenario.onActivity { click(it, "Picker") }
 		if ("Dialog: open" in shown) scenario.onActivity { click(it, "Close") }
 		if ("Menu: open" in shown) scenario.onActivity { click(it, "Menu") }
 		if (SNACKBAR in shown) scenario.onActivity { click(it, "Snackbar") }
@@ -635,7 +684,7 @@ class OverlayTest {
 			until(scenario, "the button of the list's menu is in sight") { elementOrNull(it, "List menu") != null }
 			scenario.onActivity { click(it, "List menu") }
 		}
-		await(scenario, "Dialog: closed", "Menu: closed", LIST_MENU_CLOSED) { activity ->
+		await(scenario, "Dialog: closed", "Menu: closed", LIST_MENU_CLOSED, "Picker: closed", "Shield: closed") { activity ->
 			elementOrNull(activity, SNACKBAR) == null && elementOrNull(activity, BOX_OVERLAY) == null &&
 				elementOrNull(activity, LOW_MENU_ITEM) == null
 		}
@@ -659,6 +708,12 @@ class OverlayTest {
 	private fun dialogHasFocus(activity: GpuiActivity): Boolean {
 		val focused = gpuiView(activity).findFocus()
 		return focused != null && focused !is EditText && !field(activity, NAME).isFocused
+	}
+
+	private fun pickerHasFocus(activity: GpuiActivity): Boolean {
+		val focused = gpuiView(activity).findFocus() ?: return false
+		val item = elementOrNull(activity, PICKER_ITEM) ?: return false
+		return generateSequence(item) { it.parent as? View }.any { it === focused }
 	}
 
 	private fun underItsButton(activity: GpuiActivity): Boolean {
@@ -830,6 +885,10 @@ class OverlayTest {
 		const val OUTSIDE_SNACKBAR = "Outside the snackbar: "
 		const val LIST_MENU_CLOSED = "List menu: closed"
 		const val LOW_MENU_ITEM = "Low menu item"
+		const val PICKER_ITEM = "Picker item"
+		const val PICKER_OPEN = "Picker: open"
+		const val SHIELD = "Shield over the page"
+		const val SHIELD_OPEN = "Shield: open"
 
 		const val MENU_MARGIN = 48
 

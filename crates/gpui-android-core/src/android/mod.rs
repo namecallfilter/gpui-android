@@ -215,7 +215,7 @@ pub use notifications::{
 	NotificationImportance, NotificationStatus, PostNotification,
 };
 pub(crate) use overlay::Anchor;
-pub use overlay::{Overlay, overlay};
+pub use overlay::{DismissEvent, Overlay, OverlayBehavior, overlay};
 pub use passkey::{CreatePasskey, GetPasskey, PasskeySignIn};
 pub use picture_in_picture::PictureInPicture;
 pub(crate) use pinch::NodePinch;

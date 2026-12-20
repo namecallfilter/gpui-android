@@ -1,6 +1,7 @@
 //! An overlay is a child of the element it is declared in, which lives and dies with it. Clicks do
-//! not bubble out of it, a modal one hears of a touch outside it, and a modal one takes focus when
-//! it is shown and gives it back when it goes.
+//! not bubble out of it, a modal one hears of a touch outside it, and one that traps focus takes
+//! focus when it is shown and gives it back when it goes. A touch outside it or back dismisses it
+//! as its behavior says.
 
 mod batches;
 
@@ -8,7 +9,8 @@ use std::mem;
 
 use batches::batches;
 use gpui::android::{
-	AnchorAlign, AnchorSide, AttachmentId, ClickSource, HostEvent, NodeId, TestApp, overlay,
+	AnchorAlign, AnchorSide, AttachmentId, ClickSource, DismissEvent, HostEvent, NodeId,
+	OverlayBehavior, TestApp, overlay,
 };
 use gpui::prelude::*;
 use gpui::{AnyElement, App, ClickEvent, Div, Entity, FocusHandle, Window, WindowOptions, div, px};
@@ -291,6 +293,125 @@ fn a_click_inside_an_overlay_with_no_listener_of_its_own_does_not_bubble_out_of_
 	act(&mut app, &page, show);
 	app.click(INNER);
 	assert_eq!(logged(&mut app, &page), ["inner"]);
+}
+
+/// An overlay with a field that tracks `inner`, which behaves as `behavior` says, and logs how it
+/// is dismissed.
+fn behaving(page: &mut Page, behavior: OverlayBehavior, cx: &mut Context<Page>) -> AnyElement {
+	let dismissed = cx.listener(|page: &mut Page, event: &DismissEvent, _, _| {
+		page.log.push(match event {
+			DismissEvent::ClickOutside => "dismissed outside",
+			DismissEvent::Back => "dismissed back",
+			other => {
+				panic!("the overlay's behavior turns on no other way to dismiss it: {other:?}")
+			}
+		});
+	});
+	overlay()
+		.behavior(behavior)
+		.on_dismiss(dismissed)
+		.child(div().id("inner").track_focus(&page.inner))
+		.into_any_element()
+}
+
+/// What the batches sent set of the overlay's props.
+fn overlay_props(sent: &[String]) -> Vec<&str> {
+	let node = format!("SetProps {{ node: {OVERLAY:?}, ");
+	sent.iter()
+		.filter_map(|op| op.strip_prefix(&node))
+		.collect()
+}
+
+#[test]
+fn an_overlay_s_behaviors_are_sent_each_as_its_own_prop() {
+	let mut app = TestApp::new();
+	let page = open(&mut app, |page, cx| {
+		behaving(page, OverlayBehavior::NONE.block_underneath(true), cx)
+	});
+	act(&mut app, &page, show);
+	let sent = batches(&mut app).concat();
+	assert_eq!(overlay_props(&sent), [
+		"props: [Set(OverlayModal(true)), Set(OverlayOrder(1))] }"
+	]);
+
+	act(&mut app, &page, |page, _, cx| {
+		page.build = |page, cx| behaving(page, OverlayBehavior::NONE.trap_focus(true), cx);
+		cx.notify();
+	});
+	let sent = batches(&mut app).concat();
+	assert_eq!(overlay_props(&sent), [
+		"props: [Set(Focusable(true)), Reset(OverlayModal), Set(OverlayTrapsFocus(true))] }"
+	]);
+}
+
+#[test]
+fn an_overlay_that_blocks_what_is_beneath_it_and_traps_no_focus_leaves_focus_where_it_is() {
+	let mut app = TestApp::new();
+	let page = open(&mut app, |page, cx| {
+		behaving(page, OverlayBehavior::MODAL.trap_focus(false), cx)
+	});
+	act(&mut app, &page, focus_field);
+	batches(&mut app);
+
+	act(&mut app, &page, show);
+	let sent = batches(&mut app).concat();
+	assert!(!sent.contains(&focus(OVERLAY)), "{sent:?}");
+	assert_eq!(focused(&mut app, &page), "field");
+}
+
+#[test]
+fn an_overlay_that_traps_focus_and_blocks_nothing_takes_focus_and_gives_it_back() {
+	let mut app = TestApp::new();
+	let page = open(&mut app, |page, cx| {
+		behaving(page, OverlayBehavior::NONE.trap_focus(true), cx)
+	});
+	act(&mut app, &page, focus_field);
+	batches(&mut app);
+
+	act(&mut app, &page, show);
+	assert!(batches(&mut app).concat().contains(&focus(OVERLAY)));
+	assert_eq!(focused(&mut app, &page), "other");
+	act(&mut app, &page, hide);
+	assert!(batches(&mut app).concat().contains(&focus(FIELD)));
+	assert_eq!(focused(&mut app, &page), "field");
+}
+
+#[test]
+fn a_touch_outside_and_back_dismiss_an_overlay_only_as_its_behavior_says() {
+	let mut app = TestApp::new();
+	let page = open(&mut app, |page, cx| {
+		behaving(
+			page,
+			OverlayBehavior::MODAL
+				.dismiss_on_outside(true)
+				.dismiss_on_back(true),
+			cx,
+		)
+	});
+	act(&mut app, &page, show);
+	let sent = batches(&mut app).concat();
+	assert!(
+		sent.iter().any(|op| op.contains("Set(BackHandler(Some(")),
+		"an overlay that back dismisses takes back: {sent:?}"
+	);
+	app.click_outside(OVERLAY);
+	app.back(OVERLAY, false);
+	assert_eq!(logged(&mut app, &page), [
+		"dismissed outside",
+		"dismissed back"
+	]);
+
+	act(&mut app, &page, |page, _, cx| {
+		page.build = |page, cx| behaving(page, OverlayBehavior::MODAL, cx);
+		cx.notify();
+	});
+	let sent = batches(&mut app).concat();
+	assert!(
+		sent.iter().any(|op| op.contains("Reset(BackHandler)")),
+		"an overlay that back does not dismiss gives back up: {sent:?}"
+	);
+	app.click_outside(OVERLAY);
+	assert_eq!(logged(&mut app, &page), [""; 0]);
 }
 
 #[test]

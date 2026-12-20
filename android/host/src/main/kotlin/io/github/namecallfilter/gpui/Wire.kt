@@ -310,6 +310,7 @@ internal object Wire {
 		const val LIST_SCROLL_STATE_REPORTED = 652
 		const val LIST_REFRESH_VALUES = 653
 		const val LIST_REFRESH_INDICATOR = 654
+		const val OVERLAY_TRAPS_FOCUS = 655
 	}
 
 	object LengthTag {
@@ -1826,6 +1827,7 @@ internal object Wire {
 		abstract fun listScrollStateReported(value: Boolean)
 		abstract fun listRefreshValues(value: IntArray)
 		abstract fun listRefreshIndicator(value: Boolean)
+		abstract fun overlayTrapsFocus(value: Boolean)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -2058,6 +2060,7 @@ internal object Wire {
 				PropId.LIST_SCROLL_STATE_REPORTED -> listScrollStateReported(buffer.get().toInt() != 0)
 				PropId.LIST_REFRESH_VALUES -> listRefreshValues(IntArray(buffer.getInt()) { buffer.getInt() })
 				PropId.LIST_REFRESH_INDICATOR -> listRefreshIndicator(buffer.get().toInt() != 0)
+				PropId.OVERLAY_TRAPS_FOCUS -> overlayTrapsFocus(buffer.get().toInt() != 0)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -2293,6 +2296,7 @@ internal object Wire {
 				PropId.LIST_SCROLL_STATE_REPORTED -> listScrollStateReported(false)
 				PropId.LIST_REFRESH_VALUES -> listRefreshValues(IntArray(0))
 				PropId.LIST_REFRESH_INDICATOR -> listRefreshIndicator(true)
+				PropId.OVERLAY_TRAPS_FOCUS -> overlayTrapsFocus(false)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}

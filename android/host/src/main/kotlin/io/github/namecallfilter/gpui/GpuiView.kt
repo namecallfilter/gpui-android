@@ -1532,7 +1532,8 @@ class GpuiView private constructor(
 		}
 	}
 
-	// Hide views beneath the topmost modal overlay from accessibility and keyboard focus traversal.
+	// Hide views beneath the topmost modal overlay from accessibility, and those beneath the topmost overlay that
+	// traps focus from keyboard focus traversal.
 	override fun addChildrenForAccessibility(outChildren: ArrayList<View>) {
 		val from = outChildren.size
 		super.addChildrenForAccessibility(outChildren)
@@ -1542,11 +1543,11 @@ class GpuiView private constructor(
 	override fun addFocusables(views: ArrayList<View>, direction: Int, focusableMode: Int) {
 		val from = views.size
 		super.addFocusables(views, direction, focusableMode)
-		overlays.dropBeneathModal(views, from)
+		overlays.dropBeneathTrap(views, from)
 		tabOrder.arrange(views, from, direction)
 	}
 
-	// Respect custom tabOrder and modal occlusion when Android searches for initial focus.
+	// Respect custom tabOrder and focus traps when Android searches for initial focus.
 	override fun onRequestFocusInDescendants(direction: Int, previouslyFocusedRect: Rect?): Boolean {
 		val forward = direction and FOCUS_FORWARD != 0
 		val views = ArrayList<View>()
@@ -4983,6 +4984,10 @@ class GpuiView private constructor(
 
 		override fun overlayModal(value: Boolean) {
 			(view as? OverlayView)?.modal = value
+		}
+
+		override fun overlayTrapsFocus(value: Boolean) {
+			(view as? OverlayView)?.trapsFocus = value
 		}
 
 		override fun anchorSide(value: Int?) {

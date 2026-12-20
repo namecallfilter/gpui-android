@@ -2000,7 +2000,7 @@ impl Commit<'_> {
 	}
 
 	/// Does what [`reconcile`](Self::reconcile) does for an overlay, which keeps the order it was
-	/// mounted in and, while it is modal, the handle it tracks.
+	/// mounted in and, while it traps focus, the handle it tracks.
 	fn reconcile_overlay<'update>(
 		&mut self, existing: Option<NodeId>, element: OverlayElement,
 		text: Cow<'update, InheritedText>, around: Around<'update>,
@@ -2008,22 +2008,26 @@ impl Commit<'_> {
 		let OverlayElement {
 			mut interactivity,
 			children,
-			modal,
+			behavior,
+			dismiss,
 			anchor,
 			edge_margin,
 		} = element;
+		if let Some(dismiss) = dismiss {
+			behavior.listen_for_dismissal(dismiss, interactivity.listeners_mut());
+		}
 		let kept = existing.and_then(|id| self.nodes.get(id).overlay.as_ref());
 		let kept_order = kept.map(Overlay::order);
-		let kept_handle = kept.and_then(Overlay::modal_handle).cloned();
+		let kept_handle = kept.and_then(Overlay::trap_handle).cloned();
 		let order = kept_order.unwrap_or_else(|| overlay::next_order(self.overlays));
-		let handle = modal.then(|| {
+		let handle = behavior.traps_focus.then(|| {
 			let tracked = &mut interactivity.extras_mut().tracked_focus_handle;
 			tracked
 				.get_or_insert_with(|| kept_handle.unwrap_or_else(FocusHandle::new))
 				.clone()
 		});
 		let shown = |props: NodeProps, _: &InheritedText| {
-			props.with_overlay(modal, anchor, edge_margin, order)
+			props.with_overlay(behavior, anchor, edge_margin, order)
 		};
 		let kind = NodeKind::Overlay;
 		let made = self.interactive(existing, kind, interactivity, shown, text, around);

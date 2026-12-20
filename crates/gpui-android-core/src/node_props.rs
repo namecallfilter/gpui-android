@@ -8,8 +8,8 @@ use refineable::Refineable;
 
 use crate::android::{
 	Accessibility, Anchor, Animated, DrivenValue, Edge, HostView, InlineImage, ListLayout,
-	NamedValues, NodeBinding, NodeDrag, NodePinch, RefreshIndicator, SelectionConfig, TextInput,
-	TextPaint, TileMode, Timing, wire_shadows,
+	NamedValues, NodeBinding, NodeDrag, NodePinch, OverlayBehavior, RefreshIndicator,
+	SelectionConfig, TextInput, TextPaint, TileMode, Timing, wire_shadows,
 };
 use crate::color::BackgroundTag;
 use crate::elements::{SvgFit, SvgPathData, TextPresses};
@@ -294,7 +294,8 @@ struct HoverProps {
 /// What the host shows of an overlay node, which is the defaults on a node of another kind.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct OverlayProps {
-	modal: bool,
+	blocks_underneath: bool,
+	traps_focus: bool,
 	anchor_side: Option<wire::AnchorSide>,
 	anchor_align: wire::AnchorAlign,
 	edge_margin_x: f32,
@@ -305,7 +306,8 @@ struct OverlayProps {
 
 impl OverlayProps {
 	const DEFAULT: Self = Self {
-		modal: false,
+		blocks_underneath: false,
+		traps_focus: false,
 		anchor_side: None,
 		anchor_align: wire::AnchorAlign::Start,
 		edge_margin_x: 0.,
@@ -1911,14 +1913,16 @@ impl NodeProps {
 		self
 	}
 
-	/// These props for an overlay that takes all input if `modal`, placed by `anchor` if it has
+	/// These props for an overlay that behaves as `behavior` says, placed by `anchor` if it has
 	/// one, `edge_margin` inside the area it is placed in, and mounted as the `order`th of the
 	/// window's overlays.
 	pub(crate) fn with_overlay(
-		mut self, modal: bool, anchor: Option<Anchor>, edge_margin: Size<Pixels>, order: u32,
+		mut self, behavior: OverlayBehavior, anchor: Option<Anchor>, edge_margin: Size<Pixels>,
+		order: u32,
 	) -> Self {
 		let overlay = OverlayProps {
-			modal,
+			blocks_underneath: behavior.blocks_underneath,
+			traps_focus: behavior.traps_focus,
 			anchor_side: anchor.map(|anchor| anchor.side),
 			anchor_align: anchor.map_or(wire::AnchorAlign::Start, |anchor| anchor.align),
 			edge_margin_x: edge_margin.width.into(),
@@ -1926,8 +1930,11 @@ impl NodeProps {
 			order,
 		};
 		let non_default = &mut self.non_default;
-		if overlay.modal {
+		if overlay.blocks_underneath {
 			non_default.set(PropId::OverlayModal);
+		}
+		if overlay.traps_focus {
+			non_default.set(PropId::OverlayTrapsFocus);
 		}
 		if overlay.anchor_side.is_some() {
 			non_default.set(PropId::AnchorSide);
@@ -2400,7 +2407,12 @@ impl NodeProps {
 			PropId::RenderEffect => {
 				Prop::RenderEffect(cold.map_or("", |c| c.render_effect.as_str()))
 			}
-			PropId::OverlayModal => Prop::OverlayModal(cold.is_some_and(|c| c.overlay.modal)),
+			PropId::OverlayModal => {
+				Prop::OverlayModal(cold.is_some_and(|c| c.overlay.blocks_underneath))
+			}
+			PropId::OverlayTrapsFocus => {
+				Prop::OverlayTrapsFocus(cold.is_some_and(|c| c.overlay.traps_focus))
+			}
 			PropId::AnchorSide => Prop::AnchorSide(cold.and_then(|c| c.overlay.anchor_side)),
 			PropId::AnchorAlign => {
 				Prop::AnchorAlign(cold.map_or(wire::AnchorAlign::Start, |c| c.overlay.anchor_align))
@@ -4223,7 +4235,7 @@ mod tests {
 				offset: 4.,
 			}])
 			.with_overlay(
-				true,
+				OverlayBehavior::MODAL,
 				Some(Anchor {
 					side: wire::AnchorSide::Bottom,
 					align: wire::AnchorAlign::End,

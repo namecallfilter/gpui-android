@@ -456,7 +456,8 @@ impl Window {
 	/// The tab stops are the elements that [`tab_index`](crate::InteractiveElement::tab_index)
 	/// makes one, and those that track a handle that
 	/// [`FocusHandle::tab_stop`] makes one, as the window was last rendered. Those that are
-	/// hidden or beneath a modal overlay are left out. After the last comes the first, which is
+	/// hidden or beneath an overlay that [traps focus](crate::android::OverlayBehavior::trap_focus)
+	/// are left out. After the last comes the first, which is
 	/// also the next where nothing is focused. Focus moves as [`focus`](Self::focus) moves it.
 	///
 	/// The Tab key needs no call to this: the host moves focus by itself, and to the elements that

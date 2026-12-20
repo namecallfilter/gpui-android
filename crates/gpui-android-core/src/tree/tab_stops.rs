@@ -11,14 +11,15 @@ struct Walk<'tree> {
 	nodes: &'tree Nodes,
 	targets: &'tree EventTargets,
 	found: Vec<TabNode>,
-	/// The order that the topmost modal overlay found so far was mounted in, or 0 for none.
-	modal: u32,
+	/// The order that the topmost overlay that traps focus found so far was mounted in, or 0 for
+	/// none.
+	trap: u32,
 	/// The overlay, the groups and the lists around the node that the walk is at.
 	around: TabPath,
 }
 
 /// The tab order of the tree under `root`, which is walked only while it has a tab stop. What is
-/// hidden is not in it, nor what is beneath a modal overlay, which takes no focus.
+/// hidden is not in it, nor what is beneath an overlay that traps focus.
 pub(super) fn tab_order(nodes: &Nodes, root: NodeId, targets: &EventTargets) -> TabOrder {
 	if nodes.tab_stops == 0 {
 		return TabOrder::default();
@@ -27,12 +28,12 @@ pub(super) fn tab_order(nodes: &Nodes, root: NodeId, targets: &EventTargets) -> 
 		nodes,
 		targets,
 		found: Vec::new(),
-		modal: 0,
+		trap: 0,
 		around: TabPath::default(),
 	};
 	walk.add(root);
-	let modal = walk.modal;
-	walk.found.retain(|node| node.path.overlay >= modal);
+	let trap = walk.trap;
+	walk.found.retain(|node| node.path.overlay >= trap);
 	TabOrder::new(walk.found)
 }
 
@@ -50,8 +51,8 @@ impl Walk<'_> {
 			self.add_shown(id, node);
 			return;
 		};
-		if overlay.modal_handle().is_some() {
-			self.modal = self.modal.max(overlay.order());
+		if overlay.trap_handle().is_some() {
+			self.trap = self.trap.max(overlay.order());
 		}
 		let inside = TabPath {
 			overlay: overlay.order(),

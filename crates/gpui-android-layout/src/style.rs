@@ -636,6 +636,7 @@ pub(crate) fn classify(id: PropId) -> StreamProp {
 		| PropId::ListScrollStateReported
 		| PropId::ListRefreshValues
 		| PropId::ListRefreshIndicator
+		| PropId::OverlayTrapsFocus
 		| PropId::Dismissable
 		| PropId::AccessibilityError
 		| PropId::AccessibilityHidden
@@ -906,6 +907,7 @@ macro_rules! non_layout_props {
 			| Prop::ListScrollStateReported(_)
 			| Prop::ListRefreshValues(_)
 			| Prop::ListRefreshIndicator(_)
+			| Prop::OverlayTrapsFocus(_)
 			| Prop::Dismissable(_)
 			| Prop::AccessibilityError(_)
 			| Prop::AccessibilityHidden(_)
