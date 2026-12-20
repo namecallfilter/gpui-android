@@ -326,10 +326,9 @@ impl Render for News {
 		let over_list = reader.clone().filter(|_| !two_pane);
 		// The snackbars show over the scaffold, or over the story that covers it, but not over the
 		// lightbox.
-		let snackbars = self
-			.lightbox
-			.is_none()
-			.then(|| SnackbarHost::new("snackbars", self.snackbars.clone(), CLOSE.svg()));
+		let snackbars = self.lightbox.is_none().then(|| {
+			SnackbarHost::new("snackbars", self.snackbars.clone()).dismiss_icon(CLOSE.svg())
+		});
 		let (scaffold_snackbars, reader_snackbars) = if over_list.is_some() {
 			(None, snackbars)
 		} else {

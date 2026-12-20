@@ -29,11 +29,11 @@ use gpui::android::{
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, AsyncApp, ElementId, Entity, Interactivity, Pixels, ReadGlobal, SharedString,
-	StyleRefinement, Svg, Task, WeakEntity, Window, div, px,
+	StyleRefinement, Task, WeakEntity, Window, div, px,
 };
 
 use crate::interactive::MergedElement;
-use crate::{Button, IconButton, Theme, TypeStyleExt};
+use crate::{Button, IconButton, IconSlot, Theme, TypeStyleExt};
 
 const SHORT: Duration = Duration::from_secs(4);
 const LONG: Duration = Duration::from_secs(10);
@@ -206,9 +206,10 @@ impl SnackbarVisuals {
 		self
 	}
 
-	/// Whether the snackbar shows a button that dismisses it, which its host draws with the icon
-	/// given to [`SnackbarHost::new`]. One is recommended for better
-	/// accessibility on a snackbar that is shown for [`SnackbarDuration::Indefinite`].
+	/// Whether the snackbar shows a button that dismisses it, which its host draws with its
+	/// [`dismiss_icon`](SnackbarHost::dismiss_icon), and does not show where the host has none.
+	/// One is recommended for better accessibility on a snackbar that is shown for
+	/// [`SnackbarDuration::Indefinite`].
 	pub fn with_dismiss_action(mut self, with_dismiss_action: bool) -> Self {
 		self.with_dismiss_action = with_dismiss_action;
 		self
@@ -299,7 +300,7 @@ pub enum SnackbarResult {
 ///
 /// ```
 /// use gpui::prelude::*;
-/// use gpui::{ClickEvent, Entity, Window, div, svg};
+/// use gpui::{ClickEvent, Entity, Window, div};
 /// use gpui_android_components::{
 /// 	Button, SnackbarHost, SnackbarHostState, SnackbarResult, SnackbarVisuals,
 /// };
@@ -332,11 +333,7 @@ pub enum SnackbarResult {
 /// 		div()
 /// 			.size_full()
 /// 			.child(Button::filled("archive", "Archive").on_click(archive))
-/// 			.child(SnackbarHost::new(
-/// 				"snackbars",
-/// 				self.snackbars.clone(),
-/// 				svg().path("icons/close.svg"),
-/// 			))
+/// 			.child(SnackbarHost::new("snackbars", self.snackbars.clone()))
 /// 	}
 /// }
 /// ```
@@ -345,7 +342,7 @@ pub enum SnackbarResult {
 pub struct SnackbarHost {
 	id: ElementId,
 	state: Entity<SnackbarHostState>,
-	dismiss_icon: Svg,
+	dismiss_icon: Option<IconSlot>,
 	placement: Placement,
 	style: StyleRefinement,
 	interactivity: Interactivity,
@@ -372,20 +369,24 @@ impl fmt::Debug for SnackbarHost {
 }
 
 impl SnackbarHost {
-	/// A host that shows the snackbars of `state`. It draws the button that dismisses a snackbar,
-	/// where the snackbar's visuals ask for one, as a standard icon button of `dismiss_icon`, which
-	/// accessibility services read as "Dismiss" in the user's language. Upstream's is a close icon.
-	pub fn new(
-		id: impl Into<ElementId>, state: Entity<SnackbarHostState>, dismiss_icon: Svg,
-	) -> Self {
+	/// A host that shows the snackbars of `state`.
+	pub fn new(id: impl Into<ElementId>, state: Entity<SnackbarHostState>) -> Self {
 		Self {
 			id: id.into(),
 			state,
-			dismiss_icon,
+			dismiss_icon: None,
 			placement: Placement::Window,
 			style: StyleRefinement::default(),
 			interactivity: Interactivity::default(),
 		}
+	}
+
+	/// Draws the button that dismisses a snackbar, where the snackbar's visuals ask for one, as a
+	/// standard icon button of `icon`, which accessibility services read as "Dismiss" in the user's
+	/// language. Upstream's is a close icon. A host with no dismiss icon draws no such button.
+	pub fn dismiss_icon(mut self, icon: impl Into<IconSlot>) -> Self {
+		self.dismiss_icon = Some(icon.into());
+		self
 	}
 
 	/// Lays the host out where its parent puts it, in place of the overlay at the bottom of the
@@ -410,7 +411,7 @@ impl SnackbarHost {
 	/// ```
 	/// use gpui::android::{SafeAreaElement, Sides};
 	/// use gpui::prelude::*;
-	/// use gpui::{Entity, Window, div, px, svg};
+	/// use gpui::{Entity, Window, div, px};
 	/// use gpui_android_components::{SnackbarHost, SnackbarHostState};
 	///
 	/// struct Feed {
@@ -419,12 +420,7 @@ impl SnackbarHost {
 	///
 	/// impl Render for Feed {
 	/// 	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-	/// 		let snackbars = SnackbarHost::new(
-	/// 			"snackbars",
-	/// 			self.snackbars.clone(),
-	/// 			svg().path("icons/close.svg"),
-	/// 		)
-	/// 		.inline();
+	/// 		let snackbars = SnackbarHost::new("snackbars", self.snackbars.clone()).inline();
 	/// 		let bar = div()
 	/// 			.safe_area_padding_at(Sides::LEFT | Sides::RIGHT | Sides::BOTTOM)
 	/// 			.child(div().h(px(80.)).child("Bottom bar"));
@@ -555,8 +551,9 @@ impl RenderOnce for SnackbarHost {
 		let scheme = theme.colors.scheme(window);
 		let strings = window.host_strings();
 		let snackbar = shown.map(|(snackbar, visuals)| {
-			let dismiss_button = visuals.with_dismiss_action.then(|| {
-				IconButton::standard("dismiss", strings.dismiss.clone(), dismiss_icon)
+			let dismiss_icon = dismiss_icon.filter(|_| visuals.with_dismiss_action);
+			let dismiss_button = dismiss_icon.map(|icon| {
+				IconButton::standard("dismiss", strings.dismiss.clone(), icon)
 					.content_color(scheme.inverse_on_surface.into())
 					.flex_none()
 					.on_click(answer(&state, snackbar, SnackbarResult::Dismissed))

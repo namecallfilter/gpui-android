@@ -20,11 +20,11 @@ use std::fmt;
 
 use gpui::android::{AccessibleElement, Animated, TransitionElement, WindowExt};
 use gpui::prelude::*;
-use gpui::{App, Interactivity, ReadGlobal, SharedString, StyleRefinement, Svg, Window, div, px};
+use gpui::{App, Interactivity, ReadGlobal, SharedString, StyleRefinement, Window, div, px};
 
 use crate::button::Button;
 use crate::interactive::{ChangeHandler, MergedElement, interactive_box};
-use crate::{ButtonSize, Theme, state};
+use crate::{ButtonSize, IconSlot, Theme, state};
 
 const BETWEEN_SPACE: f32 = 2.;
 const BUTTON_MIN_WIDTH: f32 = 48.;
@@ -127,7 +127,7 @@ impl Metrics {
 pub struct SplitButton {
 	leading: Button,
 	label: SharedString,
-	icon: Svg,
+	icon: IconSlot,
 	checked: bool,
 	on_change: Option<ChangeHandler>,
 	style: StyleRefinement,
@@ -147,11 +147,13 @@ impl fmt::Debug for SplitButton {
 impl SplitButton {
 	/// A split button whose leading button is `leading` and whose trailing button shows `icon`,
 	/// which accessibility services are told is `label`, and is `checked` or not.
-	pub fn new(leading: Button, label: impl Into<SharedString>, icon: Svg, checked: bool) -> Self {
+	pub fn new(
+		leading: Button, label: impl Into<SharedString>, icon: impl Into<IconSlot>, checked: bool,
+	) -> Self {
 		Self {
 			leading,
 			label: label.into(),
-			icon,
+			icon: icon.into(),
 			checked,
 			on_change: None,
 			style: StyleRefinement::default(),

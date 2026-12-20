@@ -26,13 +26,14 @@ use gpui::android::{
 use gpui::prelude::*;
 use gpui::{
 	App, ClickEvent, Div, ElementId, Entity, Hsla, Interactivity, MouseButton, ReadGlobal,
-	Refineable, Stateful, StyleRefinement, Svg, Window, div, px,
+	Refineable, Stateful, StyleRefinement, Window, div, px,
 };
 
 use super::{DISABLED_CONTENT_OPACITY, DropdownMenuItem, ICON_SIZE, surface};
+use crate::icon_slot::Icon;
 use crate::interactive::MergedElement;
 use crate::laid_out_width::{LaidOutWidth, keep_width};
-use crate::{TextField, Theme};
+use crate::{IconSlot, TextField, Theme};
 
 type ExpandedChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 
@@ -75,7 +76,7 @@ pub struct ExposedDropdownMenu {
 	on_expanded_change: ExpandedChange,
 	editable: bool,
 	disabled: bool,
-	trailing_icon: Option<Svg>,
+	trailing_icon: Option<Icon>,
 	items: Vec<DropdownMenuItem>,
 	style: StyleRefinement,
 	interactivity: Interactivity,
@@ -131,8 +132,8 @@ impl ExposedDropdownMenu {
 
 	/// The icon at the end of the field, which takes the place of the field's own trailing icon,
 	/// typically an arrow that points down.
-	pub fn trailing_icon(mut self, icon: Svg) -> Self {
-		self.trailing_icon = Some(icon);
+	pub fn trailing_icon(mut self, icon: impl Into<IconSlot>) -> Self {
+		self.trailing_icon = Some(Icon::new(icon));
 		self
 	}
 

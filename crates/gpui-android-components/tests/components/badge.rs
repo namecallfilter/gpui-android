@@ -1,12 +1,17 @@
 //! A badge is a dot of the theme's error color, or a pill of it around its content, and a badged
-//! box is as big as its anchor and draws the badge over the anchor's top right corner.
+//! box is as big as its anchor and draws the badge over the anchor's top right corner, as a
+//! navigation item draws its badge over its icon.
 
+use gpui::android::{NodeId, TestApp};
 use gpui::prelude::*;
-use gpui::{div, px};
-use gpui_android_components::{Badge, BadgedBox};
-use gpui_android_wire::{Prop, Rgba};
+use gpui::{AnyElement, div, px, svg};
+use gpui_android_components::{
+	Badge, BadgedBox, NavigationSuite, NavigationSuiteItem, Scaffold, ShortNavigationBar,
+	ShortNavigationBarItem, WideNavigationRail, WideNavigationRailItem,
+};
+use gpui_android_wire::{Batch, Prop, Rgba};
 
-use crate::support::{self, shown};
+use crate::support::{self, ADD, Icons, shown};
 
 const ERROR: Rgba = Rgba(0xb326_1eff);
 const ON_ERROR: Rgba = Rgba(0xffff_ffff);
@@ -152,4 +157,52 @@ fn a_badged_box_places_its_badge_against_its_padding_box_and_leaves_the_badge_it
 	]);
 	let moved = laid_out(50., badged(|| Badge::new().ml(px(4.))));
 	assert_eq!(moved[3..], [[18., 0., 10., 6.], [4., 0., 6., 6.]]);
+}
+
+#[test]
+fn a_navigation_item_draws_its_badge_over_its_icon_in_a_badged_box() {
+	let items: [fn() -> AnyElement; 3] = [
+		|| {
+			let item = ShortNavigationBarItem::new("home", "Home", svg().path("add.svg"), true);
+			ShortNavigationBar::new()
+				.item(item.badge(Badge::new()))
+				.into_any_element()
+		},
+		|| {
+			let item = WideNavigationRailItem::new("home", "Home", svg().path("add.svg"), true);
+			WideNavigationRail::new("rail")
+				.item(item.badge(Badge::new()))
+				.into_any_element()
+		},
+		|| {
+			let item = NavigationSuiteItem::new("home", "Home", svg().path("add.svg"), true);
+			Scaffold::new()
+				.navigation(NavigationSuite::new("navigation").item(item.badge(Badge::new())))
+				.into_any_element()
+		},
+	];
+	for item in items {
+		let mut app = TestApp::with_assets(Icons);
+		support::open(&mut app, item);
+		let bytes = support::batch(&mut app);
+		let props = support::props(&bytes);
+		let node = |prop: Prop<'_>| -> NodeId {
+			let (node, _) = props
+				.iter()
+				.find(|(_, props)| props.contains(&prop))
+				.unwrap_or_else(|| panic!("a node has {prop:?}"));
+			*node
+		};
+		let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+		let children = support::children(batch.ops());
+		let parent = |child: NodeId| {
+			children
+				.iter()
+				.find(|(_, children)| children.contains(&child))
+				.map(|(parent, _)| *parent)
+				.expect("the node has a parent")
+		};
+		let badged_box = parent(node(Prop::SvgDocument(ADD)));
+		assert_eq!(parent(parent(node(Prop::Background(ERROR)))), badged_box);
+	}
 }

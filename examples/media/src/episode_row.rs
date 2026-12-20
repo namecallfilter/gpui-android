@@ -117,11 +117,11 @@ fn pill(episode: EpisodeId, session: &Session, window: &Window, cx: &App) -> Div
 		(true, _) => (GRAPHIC_EQ.svg(), "Playing".to_owned(), None),
 		(false, Progress::Played) => (CHECK.svg(), "Played".to_owned(), None),
 		(false, Progress::Started { position, duration }) => (
-			PLAY_ARROW.filled(),
+			PLAY_ARROW.svg_filled(),
 			length,
 			Some(position.as_secs_f32() / duration.as_secs_f32().max(f32::EPSILON)),
 		),
-		(false, Progress::New) => (PLAY_ARROW.filled(), length, None),
+		(false, Progress::New) => (PLAY_ARROW.svg_filled(), length, None),
 	};
 	div()
 		.flex()

@@ -37,7 +37,7 @@ fn main() {
 		let filled = Some(filled).filter(|path| !path.is_empty());
 		writeln!(
 			symbols,
-			"/// The `{name}` symbol.\npub const {prefix}{constant}: Symbol = Symbol {{ name: {name:?}, view_box: [{min_x}, {min_y}, {width}, {height}], outlined: {outlined:?}, filled: {filled:?} }};"
+			"/// The `{name}` symbol.\npub const {prefix}{constant}: Symbol = Symbol::new({name:?}, [{min_x}, {min_y}, {width}, {height}], {outlined:?}, {filled:?});"
 		)
 		.expect("a String takes any text");
 	}

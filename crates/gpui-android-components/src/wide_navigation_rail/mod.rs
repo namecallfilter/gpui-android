@@ -28,16 +28,16 @@ use gpui::android::{
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, ClickEvent, Context, Div, ElementId, Entity, Hsla, Interactivity,
-	JustifyContent, Pixels, ReadGlobal, SharedString, Stateful, StyleRefinement, Svg, Window, div,
-	px,
+	JustifyContent, Pixels, ReadGlobal, SharedString, Stateful, StyleRefinement, Window, div, px,
 };
 
 pub use self::modal::ModalWideNavigationRail;
 use self::moves::{ItemMoves, Labels, Moves, RailMoves};
 use crate::expansion::Expansion;
+use crate::icon_slot::Icon;
 use crate::interactive::MergedElement;
 use crate::navigation_item::{self, Grows, ICON_SIZE, NavigationItem, Parts};
-use crate::{ColorScheme, Theme, TypeStyle, TypeStyleExt, state};
+use crate::{Badge, ColorScheme, IconSlot, Theme, TypeStyle, TypeStyleExt, state};
 
 const COLLAPSED_WIDTH: f32 = 96.;
 const EXPANDED_MIN_WIDTH: f32 = 220.;
@@ -372,11 +372,19 @@ impl fmt::Debug for WideNavigationRailItem {
 impl WideNavigationRailItem {
 	/// An item that shows `icon`, 24 dp square, with `label`, and is `selected` or not.
 	pub fn new(
-		id: impl Into<ElementId>, label: impl Into<SharedString>, icon: Svg, selected: bool,
+		id: impl Into<ElementId>, label: impl Into<SharedString>, icon: impl Into<IconSlot>,
+		selected: bool,
 	) -> Self {
 		Self {
-			item: NavigationItem::new(id, label, icon, selected),
+			item: NavigationItem::new(id, label, Icon::new(icon), selected),
 		}
+	}
+
+	/// Draws `badge` over the top right corner of the item's icon, as a
+	/// [`BadgedBox`](crate::BadgedBox) does.
+	pub fn badge(mut self, badge: Badge) -> Self {
+		self.item.badge(badge);
+		self
 	}
 
 	/// Called when this item is clicked, whether or not it is selected.
@@ -411,7 +419,7 @@ impl WideNavigationRailItem {
 			label,
 			icon,
 			interactive,
-		} = self.item.into_parts();
+		} = self.item.into_parts(colors.icon);
 		let labels =
 			|id: &'static str,
 			 style: TypeStyle,
@@ -433,7 +441,6 @@ impl WideNavigationRailItem {
 			.text_center();
 		let next_to =
 			labels("beside", look.beside, LabelSizes::set_beside).max_w(px(look.beside_room));
-		let icon = icon.flex_none().size(px(ICON_SIZE)).text_color(colors.icon);
 		let parts = Placed::new(layout, index, look.beside_room);
 		root.map(|root| parts.root(root)).child(
 			parts

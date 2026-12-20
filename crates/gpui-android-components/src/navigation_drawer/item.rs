@@ -22,11 +22,12 @@ use gpui::android::{AccessibleElement, RippleElement, Role};
 use gpui::prelude::*;
 use gpui::{
 	AlignSelf, AnyElement, App, ClickEvent, ElementId, Hsla, Interactivity, ReadGlobal,
-	SharedString, StyleRefinement, Svg, Window, div, px,
+	SharedString, StyleRefinement, Window, div, px,
 };
 
+use crate::icon_slot::Icon;
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, MergedElement, interactive_box};
-use crate::{Theme, TypeStyleExt, state};
+use crate::{IconSlot, Theme, TypeStyleExt, state};
 
 const HEIGHT: f32 = 56.;
 const START_PADDING: f32 = 16.;
@@ -53,7 +54,7 @@ pub struct NavigationDrawerItem {
 	id: ElementId,
 	label: SharedString,
 	selected: bool,
-	icon: Option<Svg>,
+	icon: Option<Icon>,
 	badge: Option<AnyElement>,
 	on_click: Option<ClickHandler>,
 	style: StyleRefinement,
@@ -95,8 +96,8 @@ impl NavigationDrawerItem {
 	}
 
 	/// The icon of this item, before its label.
-	pub fn icon(mut self, icon: Svg) -> Self {
-		self.icon = Some(icon);
+	pub fn icon(mut self, icon: impl Into<IconSlot>) -> Self {
+		self.icon = Some(Icon::new(icon));
 		self
 	}
 

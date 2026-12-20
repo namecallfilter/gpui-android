@@ -72,6 +72,6 @@ impl Render for Snackbars {
 					})))
 					.child(ui.status(self.result.clone().unwrap_or_else(|| "Show a snackbar".into()))),
 			))
-			.child(SnackbarHost::new("snackbars", self.state.clone(), symbols::CLOSE.svg()))
+			.child(SnackbarHost::new("snackbars", self.state.clone()).dismiss_icon(symbols::CLOSE.svg()))
 	}
 }

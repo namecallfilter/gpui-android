@@ -105,7 +105,8 @@ impl Render for Fabs {
 			.justify_between()
 			.gap_x(px(16.))
 			.child(
-				ExtendedFloatingActionButton::new("extended", "Compose", symbols::EDIT.svg())
+				ExtendedFloatingActionButton::new("extended", "Compose")
+					.icon(symbols::EDIT.svg())
 					.expanded(self.extended)
 					.on_click(Self::tap("Extended FAB", cx)),
 			)

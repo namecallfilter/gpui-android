@@ -83,11 +83,10 @@ fn what_the_app_does_not_name_has_the_hosts_name() {
 		div()
 			.child(ModalBottomSheet::new(&sheet, |_, _, _| {}))
 			.child(AlertDialog::new(|_, _, _| {}, "OK"))
-			.child(SnackbarHost::new(
-				"snackbars",
-				snackbars.clone(),
-				svg().path("add.svg"),
-			))
+			.child(
+				SnackbarHost::new("snackbars", snackbars.clone())
+					.dismiss_icon(svg().path("add.svg")),
+			)
 			.child(ModalWideNavigationRail::new("rail", |_, _, _| {}).expanded(true))
 			.child(PermanentNavigationDrawer::new(DrawerSheet::new()))
 			.child(SearchBar::docked("search", &query, false, |_, _, _| {}))

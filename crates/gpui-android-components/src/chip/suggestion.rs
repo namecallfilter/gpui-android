@@ -18,12 +18,12 @@
 
 use gpui::prelude::*;
 use gpui::{
-	App, ClickEvent, ElementId, Interactivity, ReadGlobal, SharedString, StyleRefinement, Svg,
-	Window,
+	App, ClickEvent, ElementId, Interactivity, ReadGlobal, SharedString, StyleRefinement, Window,
 };
 
 use super::parts::{Content, Kind, Look, Parts, Slot, Spacing};
-use crate::Theme;
+use crate::icon_slot::Icon;
+use crate::{IconSlot, Theme};
 
 /// [Material Design suggestion chip](https://m3.material.io/components/chips/overview).
 ///
@@ -68,8 +68,8 @@ impl SuggestionChip {
 
 	/// Shows `icon` at the start of the chip, preceding the label, at the chip's icon size and in
 	/// its icon color.
-	pub fn icon(mut self, icon: Svg) -> Self {
-		self.parts.leading = Some(Slot::Icon(icon));
+	pub fn icon(mut self, icon: impl Into<IconSlot>) -> Self {
+		self.parts.leading = Some(Slot::Icon(Icon::new(icon)));
 		self
 	}
 

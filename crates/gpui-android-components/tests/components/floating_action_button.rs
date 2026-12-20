@@ -14,7 +14,8 @@ use gpui::prelude::*;
 use gpui::{App, ElementId, SharedString, Svg, bounds, div, point, px, size, svg};
 use gpui_android_components::{ExtendedFloatingActionButton, FloatingActionButton};
 use gpui_android_wire::{
-	Batch, Length, Mapping, Op, Overflow, Prop, PropChange, PropId, Rgba, Timing, ValueId,
+	Batch, DefiniteLength, Length, Mapping, Op, Overflow, Prop, PropChange, PropId, Rgba, Timing,
+	ValueId,
 };
 
 use crate::support::{self, ADD, Icons, Stops, animations, frames, shown_at, spring};
@@ -29,7 +30,7 @@ const FAST_EFFECTS: Timing = spring(3800., 1.);
 
 const TEXT: f32 = 50.;
 
-type Make = fn(ElementId, SharedString, Svg) -> ExtendedFloatingActionButton;
+type Make = fn(ElementId, SharedString) -> ExtendedFloatingActionButton;
 
 fn container<'nodes, 'bytes>(
 	nodes: &'nodes HashMap<NodeId, Vec<Prop<'bytes>>>,
@@ -181,7 +182,7 @@ fn an_extended_fab_is_drawn_with_compose_s_tokens_6_dp_up_in_the_type_style_of_i
 			.expect("a node shows the text");
 		format!("{:?} {row:?} {text:?}", container(&nodes).1)
 	};
-	let set = container(|| ExtendedFloatingActionButton::new("e", "Edit", add()));
+	let set = container(|| ExtendedFloatingActionButton::new("e", "Edit").icon(add()));
 	for prop in [
 		"MinHeight(Dp(56.0))",
 		"PaddingRight(Dp(20.0))",
@@ -199,17 +200,17 @@ fn an_extended_fab_is_drawn_with_compose_s_tokens_6_dp_up_in_the_type_style_of_i
 	}
 	for (build, size, corner) in [
 		(
-			(|| ExtendedFloatingActionButton::small("e", "Edit", add())) as fn() -> _,
+			(|| ExtendedFloatingActionButton::small("e", "Edit").icon(add())) as fn() -> _,
 			"FontWeight(500.0), LineHeight(1.5)",
 			"TopLeftRadius(16.0)",
 		),
 		(
-			|| ExtendedFloatingActionButton::medium("e", "Edit", add()),
+			|| ExtendedFloatingActionButton::medium("e", "Edit").icon(add()),
 			"TextSize(22.0), LineHeight(1.2727273)",
 			"TopLeftRadius(20.0)",
 		),
 		(
-			|| ExtendedFloatingActionButton::large("e", "Edit", add()),
+			|| ExtendedFloatingActionButton::large("e", "Edit").icon(add()),
 			"TextSize(24.0), LineHeight(1.3333334)",
 			"TopLeftRadius(28.0)",
 		),
@@ -225,7 +226,10 @@ fn an_extended_fab_is_drawn_with_compose_s_tokens_6_dp_up_in_the_type_style_of_i
 #[test]
 fn each_size_of_extended_fab_lays_out_its_icon_and_text_with_compose_s_spaces() {
 	for ((make, _), expanded) in COLLAPSED.into_iter().zip(EXPANDED) {
-		let frames = frames(&shown(move || make("e".into(), "E".into(), add())), TEXT);
+		let frames = frames(
+			&shown(move || make("e".into(), "E".into()).icon(add())),
+			TEXT,
+		);
 		assert_eq!(frames[..5], expanded);
 		assert_eq!(frames[5], [0., 0., TEXT, 20.], "the text fills its room");
 	}
@@ -235,7 +239,7 @@ fn each_size_of_extended_fab_lays_out_its_icon_and_text_with_compose_s_spaces() 
 fn an_extended_fab_is_at_least_its_least_width_with_what_is_in_it_centered() {
 	assert_eq!(
 		frames(
-			&shown(|| ExtendedFloatingActionButton::new("e", "E", add())),
+			&shown(|| ExtendedFloatingActionButton::new("e", "E").icon(add())),
 			0.
 		)[..5],
 		[
@@ -248,7 +252,7 @@ fn an_extended_fab_is_at_least_its_least_width_with_what_is_in_it_centered() {
 	);
 	assert_eq!(
 		frames(
-			&shown(|| ExtendedFloatingActionButton::small("e", "E", add())),
+			&shown(|| ExtendedFloatingActionButton::small("e", "E").icon(add())),
 			0.
 		)[..2],
 		[[0., 0., 64., 56.], [0., 0., 64., 56.]]
@@ -270,7 +274,7 @@ fn the_box_and_the_container_of_an_extended_fab_in_a_narrower_parent_are_its_lea
 				&shown(move || {
 					div()
 						.w(px(40.))
-						.child(fab("e".into(), "E".into(), add()).expanded(expanded))
+						.child(fab("e".into(), "E".into()).icon(add()).expanded(expanded))
 				}),
 				0.,
 			);
@@ -284,13 +288,31 @@ fn the_box_and_the_container_of_an_extended_fab_in_a_narrower_parent_are_its_lea
 }
 
 #[test]
+fn an_extended_fab_with_no_icon_is_its_text_padded_alike_at_its_sides_and_never_collapses() {
+	let bytes = shown(|| ExtendedFloatingActionButton::new("e", "E"));
+	let nodes = support::props(&bytes);
+	let row = nodes
+		.values()
+		.find(|props| props.iter().any(|prop| matches!(prop, Prop::ColumnGap(_))))
+		.expect("a node lays out the text in a row");
+	for prop in [
+		Prop::PaddingLeft(DefiniteLength::Dp(20.)),
+		Prop::PaddingRight(DefiniteLength::Dp(20.)),
+	] {
+		assert!(row.contains(&prop), "{prop:?} in {row:?}");
+	}
+	let collapsed = shown(|| ExtendedFloatingActionButton::new("e", "E").expanded(false));
+	assert_eq!(frames(&collapsed, TEXT), frames(&bytes, TEXT));
+}
+
+#[test]
 fn an_extended_fab_s_text_takes_the_room_its_parent_leaves_it() {
 	// The box, the container, its row, the icon and the text's room, with a text 80 dp wide in a
 	// parent 100 dp wide, where the text's room is 28 dp wide.
 	let in_column = shown(|| {
 		div()
 			.w(px(100.))
-			.child(ExtendedFloatingActionButton::new("e", "E", add()))
+			.child(ExtendedFloatingActionButton::new("e", "E").icon(add()))
 	});
 	let wrapped = [
 		[0., 0., 100., 56.],
@@ -304,7 +326,7 @@ fn an_extended_fab_s_text_takes_the_room_its_parent_leaves_it() {
 		div()
 			.flex()
 			.w(px(100.))
-			.child(ExtendedFloatingActionButton::new("e", "E", add()))
+			.child(ExtendedFloatingActionButton::new("e", "E").icon(add()))
 	});
 	assert_eq!(frames(&in_row, 80.)[1..6], wrapped);
 }
@@ -316,7 +338,8 @@ fn a_click_on_an_extended_fab_runs_its_handler() {
 	let counted = Rc::clone(&clicks);
 	support::open(&mut app, move || {
 		let counted = Rc::clone(&counted);
-		ExtendedFloatingActionButton::small("edit", "Edit", add())
+		ExtendedFloatingActionButton::small("edit", "Edit")
+			.icon(add())
 			.on_click(move |_, _, _| counted.set(counted.get() + 1))
 			.into_any_element()
 	});
@@ -341,7 +364,8 @@ impl Toggled {
 		support::open(&mut app, {
 			let expanded = Rc::clone(&shared);
 			move || {
-				make("e".into(), "E".into(), add())
+				make("e".into(), "E".into())
+					.icon(add())
 					.expanded(expanded.get())
 					.into_any_element()
 			}
@@ -510,7 +534,7 @@ const EXPANDED: [Frames; 4] = [
 #[test]
 fn a_collapsed_extended_fab_is_its_icon_in_a_container_as_wide_as_it_is_tall_cut_at_its_end() {
 	for (make, collapsed) in COLLAPSED {
-		let bytes = shown(move || make("e".into(), "E".into(), add()).expanded(false));
+		let bytes = shown(move || make("e".into(), "E".into()).icon(add()).expanded(false));
 		assert_eq!(frames(&bytes, TEXT)[..5], collapsed);
 		let nodes = support::props(&bytes);
 		let (_, props) = container(&nodes);
@@ -537,8 +561,11 @@ fn a_collapsed_extended_fab_is_its_icon_in_a_container_as_wide_as_it_is_tall_cut
 #[test]
 fn an_extended_fab_s_container_tells_accessibility_services_its_text_expanded_or_not() {
 	for expanded in [true, false] {
-		let bytes =
-			shown(move || ExtendedFloatingActionButton::new("e", "Edit", add()).expanded(expanded));
+		let bytes = shown(move || {
+			ExtendedFloatingActionButton::new("e", "Edit")
+				.icon(add())
+				.expanded(expanded)
+		});
 		let nodes = support::props(&bytes);
 		let (_, props) = container(&nodes);
 		assert!(
@@ -677,8 +704,8 @@ fn an_extended_fab_goes_where_it_is_going_at_once_while_the_host_has_not_laid_ou
 
 #[test]
 fn an_extended_fab_in_a_wider_box_moves_its_row_in_the_middle_of_its_container() {
-	fn wide(id: ElementId, text: SharedString, icon: Svg) -> ExtendedFloatingActionButton {
-		ExtendedFloatingActionButton::new(id, text, icon).w(px(200.))
+	fn wide(id: ElementId, text: SharedString) -> ExtendedFloatingActionButton {
+		ExtendedFloatingActionButton::new(id, text).w(px(200.))
 	}
 	// The box, the container, its row, the icon and the text's room, with the row 122 dp wide
 	// expanded and 56 dp wide collapsed.

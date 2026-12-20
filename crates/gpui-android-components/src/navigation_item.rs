@@ -23,10 +23,12 @@ use std::fmt;
 use gpui::android::{AccessibleElement, Animated, RippleElement, Role, Timing, TransitionElement};
 use gpui::prelude::*;
 use gpui::{
-	App, ClickEvent, Div, ElementId, Hsla, SharedString, Stateful, Svg, Window, div, px, relative,
+	AnyElement, App, ClickEvent, Div, ElementId, Hsla, SharedString, Stateful, Window, div, px,
+	relative,
 };
 
-use crate::ColorScheme;
+use crate::icon_slot::Icon;
+use crate::{Badge, BadgedBox, ColorScheme};
 
 pub(crate) const ICON_SIZE: f32 = 24.;
 const DISABLED_OPACITY: f32 = 0.38;
@@ -39,7 +41,8 @@ type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 pub(crate) struct NavigationItem {
 	pub(crate) id: ElementId,
 	pub(crate) label: SharedString,
-	pub(crate) icon: Svg,
+	icon: Icon,
+	badge: Option<Badge>,
 	pub(crate) selected: bool,
 	on_click: Option<ClickHandler>,
 	disabled: bool,
@@ -73,12 +76,13 @@ pub(crate) struct ItemColors {
 
 impl NavigationItem {
 	pub(crate) fn new(
-		id: impl Into<ElementId>, label: impl Into<SharedString>, icon: Svg, selected: bool,
+		id: impl Into<ElementId>, label: impl Into<SharedString>, icon: Icon, selected: bool,
 	) -> Self {
 		Self {
 			id: id.into(),
 			label: label.into(),
 			icon,
+			badge: None,
 			selected,
 			on_click: None,
 			disabled: false,
@@ -93,6 +97,10 @@ impl NavigationItem {
 
 	pub(crate) fn disabled(&mut self, disabled: bool) {
 		self.disabled = disabled;
+	}
+
+	pub(crate) fn badge(&mut self, badge: Badge) {
+		self.badge = Some(badge);
 	}
 
 	/// The colors of the item's icon and of its label, which is beside the icon where
@@ -154,12 +162,14 @@ impl NavigationItem {
 
 	/// The item's box, a tab that tells accessibility services whether it is selected and whether
 	/// it is disabled and that clicks unless it is disabled, whose press shows in its
-	/// [`ripple`], with the label and icon for the component to lay out in it.
-	pub(crate) fn into_parts(self) -> Parts {
+	/// [`ripple`], with the label and the icon, 24 dp square in `icon_color` and under its badge,
+	/// for the component to lay out in it.
+	pub(crate) fn into_parts(self, icon_color: Hsla) -> Parts {
 		let Self {
 			id,
 			label,
 			icon,
+			badge,
 			selected,
 			on_click,
 			disabled,
@@ -172,6 +182,11 @@ impl NavigationItem {
 			.when(!disabled, |item| {
 				item.when_some(on_click, |item, on_click| item.on_click(on_click))
 			});
+		let icon = icon.flex_none().size(px(ICON_SIZE)).text_color(icon_color);
+		let icon = match badge {
+			Some(badge) => BadgedBox::new(badge, icon).flex_none().into_any_element(),
+			None => icon.into_any_element(),
+		};
 		Parts {
 			root,
 			label,
@@ -184,7 +199,7 @@ impl NavigationItem {
 pub(crate) struct Parts {
 	pub(crate) root: Stateful<Div>,
 	pub(crate) label: SharedString,
-	pub(crate) icon: Svg,
+	pub(crate) icon: AnyElement,
 	pub(crate) interactive: bool,
 }
 

@@ -98,11 +98,9 @@ fn scaffold(snackbars: &Entity<SnackbarHostState>) -> Scaffold {
 	Scaffold::new()
 		.top_bar(TopAppBar::small("Mail"))
 		.floating_action_button(div().test_tag("fab").size(px(56.)))
-		.snackbar_host(SnackbarHost::new(
-			"snackbars",
-			snackbars.clone(),
-			svg().path("add.svg"),
-		))
+		.snackbar_host(
+			SnackbarHost::new("snackbars", snackbars.clone()).dismiss_icon(svg().path("add.svg")),
+		)
 		.child(div().test_tag("content").size_full())
 }
 
@@ -236,11 +234,10 @@ fn without_a_button_a_snackbar_is_12_dp_above_the_bottom_bar() {
 	let mut shown = Shown::new(400., 800., 0., |snackbars| {
 		Scaffold::new()
 			.bottom_bar(div().test_tag("bottom bar").w_full().h(px(80.)))
-			.snackbar_host(SnackbarHost::new(
-				"snackbars",
-				snackbars.clone(),
-				svg().path("add.svg"),
-			))
+			.snackbar_host(
+				SnackbarHost::new("snackbars", snackbars.clone())
+					.dismiss_icon(svg().path("add.svg")),
+			)
 	});
 	shown.show_snackbar();
 	let snackbars = support::live_with(&shown.batches, &Prop::LiveRegion(LiveRegion::Polite));
