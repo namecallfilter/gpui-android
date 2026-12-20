@@ -298,6 +298,27 @@ impl TestApp {
 		});
 	}
 
+	/// Gives the text input `node` an item of content that `uri` reads and whose MIME type is
+	/// `mime_type`, as a keyboard, a paste or a drop does on the host, which is as the last batch
+	/// reported applied left it.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn receive_content(&mut self, node: NodeId, uri: &str, mime_type: &str) {
+		let attached = self
+			.attached
+			.last()
+			.expect("content is given to a view of the host that is attached");
+		self.send(HostEvent::ReceiveContent {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+			uri: uri.to_owned(),
+			mime_type: mime_type.to_owned(),
+		});
+	}
+
 	/// Pulls the list `node` far enough down to refresh it and lets go, as the host has it, which
 	/// is as the last batch reported applied left it.
 	///
@@ -1115,6 +1136,7 @@ impl TestApp {
 			| HostEvent::DoubleTap { .. }
 			| HostEvent::TextClick { .. }
 			| HostEvent::TextLongPress { .. }
+			| HostEvent::ReceiveContent { .. }
 			| HostEvent::ListRefresh { .. }
 			| HostEvent::ListReorder { .. }
 			| HostEvent::OutsideClick { .. }

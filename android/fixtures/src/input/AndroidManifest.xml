@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+	<!-- The app registers the customizer of its message as it starts. -->
+	<application android:name="io.github.namecallfilter.gpui.examples.InputApp" />
+</manifest>

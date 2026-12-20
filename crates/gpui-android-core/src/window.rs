@@ -14,8 +14,8 @@ use gpui_util::collections::FxHashSet;
 pub use handle::{AnyWindowHandle, WindowHandle};
 
 use crate::android::{
-	ActivityState, Base, Environment, NotifySource, SystemBars, TraceSection, Transform,
-	TransformedDrawing,
+	ActivityCommands, ActivityState, Base, Environment, NotifySource, SystemBars, TraceSection,
+	Transform, TransformedDrawing,
 };
 use crate::app::{RenderState, WindowId};
 use crate::elements::{AnimationState, RenderAnimation};
@@ -62,11 +62,6 @@ pub enum WindowAppearance {
 pub(crate) type AppearanceObserver = Box<dyn FnMut(&mut Window, &mut App) -> bool>;
 
 /// Holds the state for a specific window.
-#[expect(
-	clippy::struct_excessive_bools,
-	reason = "independent flags: whether the system bars are hidden, and three requests of the app \
-	          that the engine has yet to act on"
-)]
 pub struct Window {
 	handle: AnyWindowHandle,
 	root: Option<AnyView>,
@@ -78,8 +73,7 @@ pub struct Window {
 	pub(crate) resumption_observers: SubscriberSet<(), ActivationObserver>,
 	pub(crate) start_observers: SubscriberSet<(), ActivationObserver>,
 	pub(crate) locale_observers: SubscriberSet<(), ActivationObserver>,
-	/// Whether the app asked to finish the Activity since the last batch.
-	pub(crate) finishing_activity: bool,
+	pub(crate) activity_commands: ActivityCommands,
 	/// Whether the app removed the window, which closes once the code that has it returns.
 	pub(crate) removed: bool,
 	pub(crate) system_bars: SystemBars,
@@ -182,7 +176,7 @@ impl Debug for Window {
 			.field("focus", &self.focus)
 			.field("environment", &self.environment)
 			.field("activity", &self.activity)
-			.field("finishing_activity", &self.finishing_activity)
+			.field("activity_commands", &self.activity_commands)
 			.field("removed", &self.removed)
 			.field("system_bars", &self.system_bars)
 			.field("fullscreen", &self.fullscreen)
@@ -211,7 +205,7 @@ impl Window {
 			locale_observers: SubscriberSet::new(),
 			drawing: None,
 			canvas_images: Vec::new(),
-			finishing_activity: false,
+			activity_commands: ActivityCommands::default(),
 			removed: false,
 			system_bars: SystemBars::default(),
 			fullscreen: false,
@@ -1095,7 +1089,7 @@ impl Presentation {
 			&& !tree.values_mut().has_changes(cx)
 			&& !tree.has_live_text_changes(cx)
 			&& !window.focus.has_request()
-			&& !window.finishing_activity
+			&& window.activity_commands.is_empty()
 			&& !window.system_bars.changed(window.environment.appearance)
 			&& !window.frames.asks()
 		{
@@ -1159,9 +1153,7 @@ impl Presentation {
 		window
 			.system_bars
 			.write(&mut writer, root, base, window.environment.appearance);
-		if mem::take(&mut window.finishing_activity) && base == Base::LastBatch {
-			writer.finish_activity(root);
-		}
+		window.activity_commands.write(&mut writer, root, base);
 		(!writer.is_empty()).then(|| Rendered {
 			batch: writer.finish(),
 			shown,

@@ -638,6 +638,31 @@ wire_enum! {
 }
 
 wire_enum! {
+	/// A bit of a text input's `KeyboardFlags`, which is set at `1 << flag`: how the on-screen
+	/// keyboard helps with what is typed, beside the input's `InputType`.
+	pub enum KeyboardFlag {
+		/// A number input takes a decimal point.
+		DecimalNumbers = 0,
+		/// A number input takes a sign.
+		SignedNumbers = 1,
+		/// The keyboard capitalizes each character.
+		CapitalizeCharacters = 2,
+		/// The keyboard capitalizes the first character of each word.
+		CapitalizeWords = 3,
+		/// The keyboard capitalizes the first character of each sentence.
+		CapitalizeSentences = 4,
+		/// The keyboard corrects the words that it finds misspelled.
+		Autocorrect = 5,
+		/// The keyboard offers no words to complete what is typed.
+		NoSuggestions = 6,
+		/// The text is a password that the input shows, which the keyboard learns nothing of.
+		VisiblePassword = 7,
+		/// The keyboard learns nothing of what is typed, as in an incognito tab.
+		NoPersonalizedLearning = 8,
+	}
+}
+
+wire_enum! {
 	/// The action key of the on-screen keyboard, which submits the text. As well as that, `Done`
 	/// hides the keyboard, and `Next` and `Previous` move input focus on to the next view or
 	/// back to the one before.

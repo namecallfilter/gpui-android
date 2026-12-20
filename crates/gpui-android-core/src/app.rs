@@ -40,8 +40,8 @@ use windows::{AppWindow, WindowSlot, Windows};
 use crate::android::{
 	ActivityState, AppExt, AppMethods, BackEvent, Base, Clipboard, ContentFiles, DismissAction,
 	DoubleTapEvent, DragEnded, Environment, FrameIds, HostMethod, HostRequests, ImageLoadEvent,
-	LongPressEvent, Notifier, NotifySource, OpenUrl, RangeAction, RefreshEvent, ReorderEvent,
-	SetFullscreen, Settled, TextReport, ValueIds, ViewRender,
+	LongPressEvent, Notifier, NotifySource, OpenUrl, RangeAction, ReceivedContent, RefreshEvent,
+	ReorderEvent, SetFullscreen, Settled, TextReport, ValueIds, ViewRender,
 };
 use crate::element::index;
 use crate::event_targets::EventTargets;
@@ -1002,6 +1002,24 @@ impl App {
 			listener.call(&range, window, cx);
 		})
 		.expect("a host has views to press only once the app has opened its window");
+	}
+
+	/// Calls the listener of the text input `node` for the item of `content` that the user gave
+	/// it, if it still has one.
+	///
+	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
+	/// was last rendered.
+	pub(crate) fn content_received(
+		&mut self, window: WindowId, node: NodeId, content: &ReceivedContent,
+		shown: Option<&EventTargets>,
+	) {
+		self.with_presentation(window, |presentation, cx| {
+			let (window, rendered) = presentation.window_and_event_targets();
+			if let Some(listener) = shown.unwrap_or(rendered).content_received(node) {
+				listener.call(content, window, cx);
+			}
+		})
+		.expect("a host has views to give content only once the app has opened its window");
 	}
 
 	/// Runs the refresh listener of the list `node`, which the user pulled to refresh it, and records

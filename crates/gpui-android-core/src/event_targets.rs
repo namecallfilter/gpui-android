@@ -6,7 +6,7 @@ use gpui_util::collections::{FxBuildHasher, FxHashMap, FxHashSet};
 use indexmap::IndexMap;
 use smallvec::SmallVec;
 
-use crate::android::{ImageLoadEvent, RefreshEvent, ReorderEvent};
+use crate::android::{ImageLoadEvent, ReceivedContent, RefreshEvent, ReorderEvent};
 use crate::focus::Focusable;
 use crate::listeners::{ElementListener, KeyListeners, LayoutSpace, Listeners};
 use crate::{KeyContext, WeakFocusHandle};
@@ -371,6 +371,16 @@ impl EventTargets {
 	///
 	/// Panics if `node` has no listener for one. A host reports a long press on a range only of the
 	/// texts it was given ranges of, so that is a bug in the host.
+	/// The listener of the text input `node` for content that the user gives it, if it still has
+	/// one.
+	pub(crate) fn content_received(
+		&self, node: NodeId,
+	) -> Option<&ElementListener<ReceivedContent>> {
+		self.entries
+			.get(&node)
+			.and_then(|entry| entry.target.listeners.receive_content.as_ref())
+	}
+
 	pub(crate) fn text_long_pressed(&self, node: NodeId) -> &ElementListener<usize> {
 		self.entries
 			.get(&node)

@@ -2,15 +2,16 @@ use gpui::android::{NodeId, TestApp};
 use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
 // The root is node 0 and what scrolls above the buttons is node 1, with the lines of text in it as
-// nodes 2 to 8, the last two in a row that is node 6, the box that outlines the message as node 9
-// and the inputs after it, the notes and the date in a row that is node 12. Each button follows,
+// nodes 2 to 9, the last two in a row that is node 7, the box that outlines the message as node 10
+// and the inputs after it, the notes and the date in a row that is node 13. Each button follows,
 // with its label after it.
-const MESSAGE: NodeId = NodeId(10);
-const PASSWORD: NodeId = NodeId(11);
-const NOTES: NodeId = NodeId(13);
-const DATE: NodeId = NodeId(14);
-const INSERT_SMILEY: NodeId = NodeId(17);
-const START_OVER: NodeId = NodeId(19);
+const MESSAGE: NodeId = NodeId(11);
+const PASSWORD: NodeId = NodeId(12);
+const NOTES: NodeId = NodeId(14);
+const DATE: NodeId = NodeId(15);
+const INSERT_SMILEY: NodeId = NodeId(18);
+const HIDE_KEYBOARD: NodeId = NodeId(20);
+const START_OVER: NodeId = NodeId(22);
 
 fn changes(app: &mut TestApp) -> (Vec<String>, Vec<(NodeId, String, bool)>) {
 	let mut texts = Vec::new();
@@ -42,11 +43,12 @@ fn the_screen_says_what_is_typed_and_sending_or_clearing_empties_an_input() {
 	app.update(fixture_input::open)
 		.expect("the app has no window yet");
 	let (texts, given) = changes(&mut app);
-	assert_eq!(texts[..6], [
+	assert_eq!(texts[..7], [
 		"Message: ",
 		"Sent: ",
 		"Password: 0 characters",
 		"Notes: 0 lines",
+		"Received: ",
 		"Message edits: 0",
 		"Date: 01012000"
 	]);
@@ -122,6 +124,33 @@ fn inserting_puts_a_smiley_in_the_place_of_the_selection_and_the_cursor_after_it
 		[(MESSAGE, "h:):)lo".to_owned(), false)],
 		"the cursor is after the smiley the app put in"
 	);
+}
+
+#[test]
+fn an_image_given_the_message_is_listed_and_the_button_hides_the_keyboard() {
+	let mut app = TestApp::new();
+	app.update(fixture_input::open)
+		.expect("the app has no window yet");
+	changes(&mut app);
+
+	app.receive_content(MESSAGE, "content://fixture/1.png", "image/png");
+	app.receive_content(MESSAGE, "content://fixture/2.gif", "image/gif");
+	assert_eq!(changes(&mut app).0, [
+		"Received: image/png",
+		"Received: image/png, image/gif"
+	]);
+
+	app.click(HIDE_KEYBOARD);
+	let hides = app
+		.take_batches()
+		.iter()
+		.flat_map(|bytes| {
+			let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+			batch.ops().collect::<Vec<_>>()
+		})
+		.filter(|op| matches!(op, Op::HideKeyboard { .. }))
+		.count();
+	assert_eq!(hides, 1);
 }
 
 fn props(app: &mut TestApp, node: NodeId) -> Vec<String> {

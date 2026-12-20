@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui
 
+import android.content.ClipDescription
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -8,22 +9,31 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
 import android.os.Trace
 import android.text.Editable
+import android.text.InputFilter
 import android.text.InputType
+import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.View
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.TextView
+import androidx.core.view.ContentInfoCompat
+import androidx.core.view.OnReceiveContentListener
+import androidx.core.view.ViewCompat
+import androidx.core.view.inputmethod.EditorInfoCompat
+import androidx.core.view.inputmethod.InputConnectionCompat
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import org.json.JSONObject
 
 internal class TextInputView(context: Context, override val node: Int, private val host: GpuiView) :
 	EditText(context),
@@ -58,6 +68,13 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	private var batching = false
 	private var runs = emptyList<Wire.TextRun>()
 	private var kindType = InputType.TYPE_CLASS_TEXT
+	private var keyboardFlags = 0
+	private var androidInputTypeFlags = 0
+	private var action = EditorInfo.IME_ACTION_DONE
+	private var androidImeFlags = 0
+	private var lengthFilter: InputFilter? = null
+	private var allowedFilter: InputFilter? = null
+	private var customizers: JSONObject? = null
 	private var readOnly = false
 	private var horizontalGravity = Gravity.START
 	private var givenType = inputType
@@ -128,7 +145,7 @@ internal class TextInputView(context: Context, override val node: Int, private v
 		revision = base
 		val changed = !this.text.contentEquals(text)
 		setting {
-			if (changed) setText(text)
+			if (changed) unfiltered { setText(text) }
 			setSelection(selection.start, selection.end)
 		}
 		if (changed) restyle()
@@ -310,7 +327,7 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	}
 
 	fun imeAction(value: Int) {
-		imeOptions = when (value) {
+		action = when (value) {
 			Wire.ImeAction.DONE -> EditorInfo.IME_ACTION_DONE
 			Wire.ImeAction.GO -> EditorInfo.IME_ACTION_GO
 			Wire.ImeAction.NEXT -> EditorInfo.IME_ACTION_NEXT
@@ -319,6 +336,69 @@ internal class TextInputView(context: Context, override val node: Int, private v
 			Wire.ImeAction.SEND -> EditorInfo.IME_ACTION_SEND
 			else -> throw IllegalArgumentException("unknown IME action $value")
 		}
+		imeOptionsChanged()
+	}
+
+	fun keyboardFlags(value: Int) {
+		keyboardFlags = value
+		inputTypeChanged()
+		imeOptionsChanged()
+	}
+
+	fun androidInputTypeFlags(value: Int) {
+		androidInputTypeFlags = value
+		inputTypeChanged()
+	}
+
+	fun androidImeFlags(value: Int) {
+		androidImeFlags = value
+		imeOptionsChanged()
+	}
+
+	private fun imeOptionsChanged() {
+		val learning = if (has(Wire.KeyboardFlag.NO_PERSONALIZED_LEARNING)) EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING else 0
+		imeOptions = action or learning or androidImeFlags
+	}
+
+	private fun has(flag: Int) = keyboardFlags and (1 shl flag) != 0
+
+	fun maxLength(value: Int?) {
+		lengthFilter = value?.let(InputFilter::LengthFilter)
+		filtersChanged()
+	}
+
+	fun allowedCharacters(value: String) {
+		allowedFilter = if (value.isEmpty()) null else AllowedCharacters(value)
+		filtersChanged()
+	}
+
+	private fun filtersChanged() {
+		filters = listOfNotNull(allowedFilter, lengthFilter).toTypedArray()
+	}
+
+	// TextView.setText runs the view's filters over the text, which limit only what the user enters.
+	private inline fun unfiltered(change: () -> Unit) {
+		val given = filters
+		filters = emptyArray()
+		try {
+			change()
+		} finally {
+			filters = given
+		}
+	}
+
+	fun receivedContentTypes(value: String) {
+		val types = value.split(' ').filter(String::isNotEmpty).toTypedArray().takeIf { it.isNotEmpty() }
+		ViewCompat.setOnReceiveContentListener(this, types, types?.let(::ContentReceiver))
+	}
+
+	fun customizers(value: String) {
+		customizers = if (value.isEmpty()) null else JSONObject(value)
+	}
+
+	fun propsApplied() {
+		val customizers = customizers ?: return
+		for (name in customizers.keys()) GpuiHost.textInputCustomizer(name)(this, customizers.getJSONObject(name))
 	}
 
 	fun showKeyboard() {
@@ -340,9 +420,15 @@ internal class TextInputView(context: Context, override val node: Int, private v
 		super.onDetachedFromWindow()
 	}
 
-	// IMM rejects showSoftInput until it has requested an InputConnection for this view.
+	// IMM rejects showSoftInput until it has requested an InputConnection for this view. A view that is not
+	// AppCompat's offers the keyboard the content types it takes, and hands on what the keyboard commits, itself.
 	override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
-		val connection = super.onCreateInputConnection(outAttrs)
+		var connection = super.onCreateInputConnection(outAttrs)
+		val types = ViewCompat.getOnReceiveContentMimeTypes(this)
+		if (connection != null && types != null) {
+			EditorInfoCompat.setContentMimeTypes(outAttrs, types)
+			connection = InputConnectionCompat.createWrapper(this, connection, outAttrs)
+		}
 		if (keyboardWanted) {
 			keyboardWanted = false
 			post { context.getSystemService(InputMethodManager::class.java).showSoftInput(this, 0) }
@@ -387,7 +473,7 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	}
 
 	private fun inputTypeChanged() {
-		val type = if (startsLines) kindType or InputType.TYPE_TEXT_FLAG_MULTI_LINE else kindType
+		val type = keyboardType() or androidInputTypeFlags
 		if (type == givenType && readOnly == (keyListener == null)) return
 		val start = selectionStart
 		val end = selectionEnd
@@ -405,6 +491,38 @@ internal class TextInputView(context: Context, override val node: Int, private v
 		setSelection(start, end)
 		givenType = type
 		fontChanged()
+	}
+
+	private fun keyboardType(): Int {
+		var type = kindType
+		when (kindType and InputType.TYPE_MASK_CLASS) {
+			InputType.TYPE_CLASS_NUMBER -> {
+				if (has(Wire.KeyboardFlag.DECIMAL_NUMBERS)) type = type or InputType.TYPE_NUMBER_FLAG_DECIMAL
+				if (has(Wire.KeyboardFlag.SIGNED_NUMBERS)) type = type or InputType.TYPE_NUMBER_FLAG_SIGNED
+			}
+			InputType.TYPE_CLASS_TEXT -> {
+				if (has(Wire.KeyboardFlag.VISIBLE_PASSWORD)) {
+					type = type and InputType.TYPE_MASK_VARIATION.inv() or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+				}
+				for ((flag, bit) in TEXT_FLAGS) if (has(flag)) type = type or bit
+				if (startsLines) type = type or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+			}
+		}
+		return type
+	}
+
+	private inner class ContentReceiver(private val types: Array<String>) : OnReceiveContentListener {
+		override fun onReceiveContent(view: View, payload: ContentInfoCompat): ContentInfoCompat? {
+			val description = payload.clip.description
+			val split = payload.partition { item ->
+				val uri = item.uri ?: return@partition false
+				val type = context.contentResolver.getType(uri) ?: description.getMimeType(0)
+				if (types.none { ClipDescription.compareMimeTypes(type, it) }) return@partition false
+				host.contentReceived(node, uri.toString(), type)
+				true
+			}
+			return split.second
+		}
 	}
 
 	// TextView caches the first cursor drawable it receives; wrap in InsetDrawable so tint updates take effect.
@@ -472,6 +590,34 @@ internal class TextInputView(context: Context, override val node: Int, private v
 		val leading = max(spacing, 0)
 		val above = leading / 2
 		setPadding(insets.left, insets.top + above, insets.right, insets.bottom + leading - above)
+	}
+}
+
+private val TEXT_FLAGS = arrayOf(
+	Wire.KeyboardFlag.CAPITALIZE_CHARACTERS to InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS,
+	Wire.KeyboardFlag.CAPITALIZE_WORDS to InputType.TYPE_TEXT_FLAG_CAP_WORDS,
+	Wire.KeyboardFlag.CAPITALIZE_SENTENCES to InputType.TYPE_TEXT_FLAG_CAP_SENTENCES,
+	Wire.KeyboardFlag.AUTOCORRECT to InputType.TYPE_TEXT_FLAG_AUTO_CORRECT,
+	Wire.KeyboardFlag.NO_SUGGESTIONS to InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
+)
+
+// Drops each character typed or pasted that is not one of [characters], as DigitsKeyListener drops non-digits.
+private class AllowedCharacters(characters: String) : InputFilter {
+	private val allowed = characters.codePoints().toArray().toSet()
+
+	override fun filter(source: CharSequence, start: Int, end: Int, dest: Spanned, dstart: Int, dend: Int): CharSequence? {
+		var kept: SpannableStringBuilder? = null
+		var index = end
+		while (index > start) {
+			val character = Character.codePointBefore(source, index)
+			val count = Character.charCount(character)
+			if (character !in allowed) {
+				val filtered = kept ?: SpannableStringBuilder(source, start, end).also { kept = it }
+				filtered.delete(index - count - start, index - start)
+			}
+			index -= count
+		}
+		return kept
 	}
 }
 

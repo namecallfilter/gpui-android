@@ -1,16 +1,19 @@
-//! Text input fixture exercising IME actions, mention highlighting, input masking, multiline
-//! scrolling, focus and selection manipulation, keyboard avoidance, and programmatic reset.
+//! Text input fixture exercising IME actions, keyboard options, filters, received content and a
+//! customizer, mention highlighting, input masking, multiline scrolling, focus and selection
+//! manipulation, keyboard avoidance and hiding, and programmatic reset.
 
+use std::collections::BTreeMap;
 use std::ops::Range;
 
 use gpui::android::{
-	ImeAction, InputType, KeyboardAvoidingElement, SafeAreaElement, TextInput, TextInputEvent,
-	TextInputState, text_input,
+	Capitalization, ImeAction, InputFilter, InputType, KeyboardAvoidingElement, KeyboardOptions,
+	ReceivedContent, SafeAreaElement, TextInput, TextInputEvent, TextInputState, WindowExt,
+	text_input,
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, ClickEvent, Div, Entity, FontWeight, HighlightStyle, Result, Stateful,
-	Subscription, Window, WindowHandle, WindowOptions, div, px, rgb, white,
+	App, Application, ClickEvent, Div, Entity, FontWeight, HighlightStyle, Result, SharedString,
+	Stateful, Subscription, Window, WindowHandle, WindowOptions, div, px, rgb, white,
 };
 
 #[gpui::android::main]
@@ -21,6 +24,14 @@ fn main() {
 }
 
 const MESSAGE_LIMIT: usize = 20;
+
+const PASSWORD_LIMIT: u32 = 12;
+
+const LETTERS_AND_DIGITS: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+
+/// The customizer that the fixture's host registers, which sets the private IME options of an input
+/// to its `options`.
+const PRIVATE_OPTIONS: &str = "fixture.input.private_options";
 
 const SMILEY: &str = ":)";
 
@@ -37,6 +48,7 @@ pub struct Form {
 	notes: Entity<TextInputState>,
 	date: Entity<TextInputState>,
 	sent: Vec<String>,
+	received: Vec<SharedString>,
 	edits: u32,
 	_subscription: Subscription,
 }
@@ -83,6 +95,10 @@ impl Render for Form {
 				message.set_selection(cursor..cursor, cx);
 			});
 		});
+		let receive = cx.listener(|form: &mut Self, content: &ReceivedContent, _, cx| {
+			form.received.push(content.mime_type.clone());
+			cx.notify();
+		});
 		let start_over = cx.listener(|form: &mut Self, _: &ClickEvent, window, cx| {
 			for input in [&form.message, &form.password, &form.notes] {
 				input.update(cx, |input, cx| input.replace_text("", cx));
@@ -90,6 +106,7 @@ impl Render for Form {
 			form.date
 				.update(cx, |date, cx| date.replace_text(FIRST_DATE, cx));
 			form.sent.clear();
+			form.received.clear();
 			form.edits = 0;
 			window.blur(cx);
 			cx.notify();
@@ -114,6 +131,7 @@ impl Render for Form {
 					.child(format!("Sent: {}", self.sent.join(", ")))
 					.child(format!("Password: {password} characters"))
 					.child(format!("Notes: {notes} lines"))
+					.child(format!("Received: {}", self.received.join(", ")))
 					.child(
 						div()
 							.flex()
@@ -132,13 +150,25 @@ impl Render for Form {
 								text_input(&self.message)
 									.hint("Message")
 									.highlights(mentions(message))
-									.ime_action(ImeAction::Send),
+									.ime_action(ImeAction::Send)
+									.keyboard_options(
+										KeyboardOptions::default()
+											.capitalization(Capitalization::Sentences)
+											.personalized_learning(false),
+									)
+									.on_receive_content(["image/*"], receive)
+									.customize(
+										PRIVATE_OPTIONS,
+										&BTreeMap::from([("options", "fixture.message")]),
+									),
 							)),
 					)
 					.child(
 						field(text_input(&self.password).hint("Password"))
 							.input_type(InputType::Password)
 							.ime_action(ImeAction::Next)
+							.filter(InputFilter::AllowedCharacters(LETTERS_AND_DIGITS.into()))
+							.filter(InputFilter::MaxLength(PASSWORD_LIMIT))
 							.mt_2(),
 					)
 					.child(self.notes_and_date()),
@@ -152,6 +182,11 @@ impl Render for Form {
 				button("insert-smiley", "Insert :)")
 					.mt_2()
 					.on_click(insert_smiley),
+			)
+			.child(
+				button("hide-keyboard", "Hide keyboard")
+					.mt_2()
+					.on_click(|_, window, _| window.hide_keyboard()),
 			)
 			.child(
 				button("start-over", "Start over")
@@ -225,6 +260,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Form>> {
 					date
 				}),
 				sent: Vec::new(),
+				received: Vec::new(),
 				edits: 0,
 				_subscription: subscription,
 			}

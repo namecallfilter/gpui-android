@@ -1,15 +1,20 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipDescription
 import android.graphics.Rect
+import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
+import android.text.InputType
 import android.text.Spanned
 import android.text.TextPaint
 import android.text.method.PasswordTransformationMethod
 import android.text.style.CharacterStyle
 import android.text.style.MetricAffectingSpan
 import android.view.Choreographer
+import android.view.ContentInfo
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -19,9 +24,13 @@ import android.view.ViewTreeObserver
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.inputmethod.EditorInfoCompat
+import androidx.core.view.inputmethod.InputConnectionCompat
+import androidx.core.view.inputmethod.InputContentInfoCompat
 import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import io.github.namecallfilter.gpui.GpuiView
@@ -75,6 +84,79 @@ class InputTest {
 			focus(scenario, PASSWORD)
 			type(scenario, PASSWORD, "secret")
 			status(scenario, "Password: 6 characters") { inputs(it)[PASSWORD].transformationMethod is PasswordTransformationMethod }
+		}
+	}
+
+	@Test
+	fun thePasswordTakesTwelveLettersAndDigitsAtMostFromTheUser() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			focus(scenario, PASSWORD)
+			type(scenario, PASSWORD, "pass word!")
+			type(scenario, PASSWORD, "1234567890")
+			status(scenario, "Password: 12 characters") { inputs(it)[PASSWORD].text.toString() == "password1234" }
+		}
+	}
+
+	@Test
+	fun theMessageAsksTheKeyboardForSentencesAndNoLearningAndItsCustomizerSetsItsPrivateOptions() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			scenario.onActivity {
+				val message = inputs(it)[MESSAGE]
+				check(message.inputType == InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) {
+					"the message's input type is ${message.inputType}"
+				}
+				check(message.imeOptions == EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) {
+					"the message's IME options are ${message.imeOptions}"
+				}
+				check(message.privateImeOptions == "fixture.message") { "the message's private IME options are ${message.privateImeOptions}" }
+			}
+		}
+	}
+
+	@Test
+	fun anImageThatTheKeyboardCommitsReachesTheAppAndNotTheMessage() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			scenario.onActivity {
+				val editor = EditorInfo()
+				val connection = checkNotNull(inputs(it)[MESSAGE].onCreateInputConnection(editor)) { "the message has no connection" }
+				val types = EditorInfoCompat.getContentMimeTypes(editor)
+				check(types.contentEquals(arrayOf("image/*"))) { "the keyboard is offered ${types.toList()}" }
+				val image = InputContentInfoCompat(Uri.parse("content://$NO_PROVIDER/1.gif"), ClipDescription("blink", arrayOf("image/gif")), null)
+				check(InputConnectionCompat.commitContent(connection, editor, image, 0, null)) { "the message refused the image" }
+			}
+			status(scenario, "Received: image/gif", "Message: ")
+		}
+	}
+
+	// Android 11 and lower paste into a view that is not AppCompat's without its listener.
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
+	@Test
+	fun aPastedImageReachesTheAppAndThePastedTextTheMessage() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			scenario.onActivity {
+				val clip = ClipData(ClipDescription("pasted", arrayOf("image/png", "text/plain")), ClipData.Item(Uri.parse("content://$NO_PROVIDER/1.png")))
+				clip.addItem(ClipData.Item("hi"))
+				inputs(it)[MESSAGE].performReceiveContent(ContentInfo.Builder(clip, ContentInfo.SOURCE_CLIPBOARD).build())
+			}
+			status(scenario, "Received: image/png", "Message: hi")
+		}
+	}
+
+	@EmulatorOnly(Needs.KEYBOARD)
+	@Test
+	fun hidingTheKeyboardLeavesTheMessageFocused() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			scenario.onActivity { click(it, "Focus message") }
+			status(scenario) { keyboardShown(inputs(it)[MESSAGE]) }
+
+			scenario.onActivity { click(it, "Hide keyboard") }
+			awaitKeyboardGone(scenario)
+			check(onActivity(scenario) { inputs(it)[MESSAGE].isFocused }) { "the message lost focus" }
 		}
 	}
 
@@ -615,16 +697,19 @@ class InputTest {
 		const val OUTLINE = 0xffc23b3b.toInt()
 		const val MENTION = 0xff8ab4f8.toInt()
 
-		const val STATUS = 6
+		const val STATUS = 7
 
 		const val FIRST_DATE = "01/01/2000"
 		const val FIRST_DATE_STATUS = "Date: $FIRST_DATE"
 		const val UNMASKED_DATE_STATUS = "Date: 01012000"
 
-		val START = listOf("Message: ", "Sent: ", "Password: 0 characters", "Notes: 0 lines", "Message edits: 0", FIRST_DATE_STATUS)
+		val START = listOf("Message: ", "Sent: ", "Password: 0 characters", "Notes: 0 lines", "Received: ", "Message edits: 0", FIRST_DATE_STATUS)
 
 		const val LONG = "A message that is much too long to fit on one line of the narrowest of screens"
 
-		const val TEXTS = 13
+		const val TEXTS = 15
+
+		// No app provides this authority, so the host takes an item's type from the clip.
+		const val NO_PROVIDER = "io.github.namecallfilter.gpui.input.missing"
 	}
 }

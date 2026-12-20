@@ -553,6 +553,31 @@ pub fn native_text_long_press<'local>(
 	});
 }
 
+/// Tells the app that the user gave the text input `node` an item of content, which `uri` reads
+/// and whose MIME type is `mime_type`, when `seq` was the last batch applied.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_receive_content<'local>(
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
+	uri: JString<'local>, mime_type: JString<'local>,
+) {
+	env.with_env_no_catch(|env| -> Result<()> {
+		let uri = uri.try_to_string(env)?;
+		let mime_type = mime_type.try_to_string(env)?;
+		MAIN_THREAD.with_borrow_mut(|main| {
+			let attachment = main.attached(attachment).id;
+			main.send(HostEvent::ReceiveContent {
+				attachment,
+				seq: BatchSeq(seq.cast_unsigned()),
+				node: NodeId(node.cast_unsigned()),
+				uri,
+				mime_type,
+			});
+		});
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
 /// Tells the app that the user let go of a pull of the list `node` far enough down to refresh it
 /// when `seq` was the last batch applied.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]

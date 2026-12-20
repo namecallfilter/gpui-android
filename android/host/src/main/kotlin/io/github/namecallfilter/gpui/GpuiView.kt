@@ -1585,6 +1585,7 @@ class GpuiView private constructor(
 			descendantFocusability = FOCUS_BLOCK_DESCENDANTS
 			var focus = NO_NODE
 			var commandsFocus = false
+			var hidesKeyboard = false
 			var asksFrame = false
 			var attachesAgain = false
 			var mainDirty = false
@@ -1623,6 +1624,7 @@ class GpuiView private constructor(
 						commandsFocus = true
 					}
 					Wire.OpCode.FINISH_ACTIVITY -> activity()?.finish()
+					Wire.OpCode.HIDE_KEYBOARD -> hidesKeyboard = true
 					Wire.OpCode.ATTACH_AGAIN -> attachesAgain = true
 					Wire.OpCode.REQUEST_FRAME -> asksFrame = true
 					Wire.OpCode.SET_SYSTEM_BAR_ICONS -> setSystemBarIcons(activity()?.window, buffer)
@@ -1729,7 +1731,11 @@ class GpuiView private constructor(
 			for (input in disabledOnceFocusMoves) input.disabled(true)
 			disabledOnceFocusMoves.clear()
 			descendantFocusability = focusability
-			if (commandsFocus || keyboardStale) keyboardFollowsFocus()
+			if (hidesKeyboard) {
+				hideKeyboard()
+			} else if (commandsFocus || keyboardStale) {
+				keyboardFollowsFocus()
+			}
 			keyboardStale = false
 			applying = false
 			var requestMain = mainDirty
@@ -2594,6 +2600,7 @@ class GpuiView private constructor(
 					props.applyTransitions()
 					(nodes[node] as? NativeSlotView)?.show()
 					props.imagePropsApplied()
+					(nodes[node] as? TextInputView)?.propsApplied()
 					if (inParent && parents.indexOfKey(node) >= 0) keepViewsIn(parents[node])
 					return
 				}
@@ -2676,6 +2683,9 @@ class GpuiView private constructor(
 	internal fun textClicked(node: Int, range: Int) = Bridge.nativeTextClick(attachmentId, applied, node, range)
 
 	internal fun textLongPressed(node: Int, range: Int) = Bridge.nativeTextLongPress(attachmentId, applied, node, range)
+
+	internal fun contentReceived(node: Int, uri: String, mimeType: String) =
+		Bridge.nativeReceiveContent(attachmentId, applied, node, uri, mimeType)
 
 	private fun scrollContent(node: Int, width: Float, height: Float) {
 		val content = (nodes[node] as ScrollNode).content
@@ -4701,6 +4711,34 @@ class GpuiView private constructor(
 
 		override fun inputMask(value: String) {
 			(view as? TextInputView)?.mask(value)
+		}
+
+		override fun keyboardFlags(value: Int) {
+			(view as? TextInputView)?.keyboardFlags(value)
+		}
+
+		override fun androidInputTypeFlags(value: Int) {
+			(view as? TextInputView)?.androidInputTypeFlags(value)
+		}
+
+		override fun androidImeFlags(value: Int) {
+			(view as? TextInputView)?.androidImeFlags(value)
+		}
+
+		override fun maxLength(value: Int?) {
+			(view as? TextInputView)?.maxLength(value)
+		}
+
+		override fun allowedCharacters(value: String) {
+			(view as? TextInputView)?.allowedCharacters(value)
+		}
+
+		override fun receivedContentTypes(value: String) {
+			(view as? TextInputView)?.receivedContentTypes(value)
+		}
+
+		override fun textInputCustomizers(value: String) {
+			(view as? TextInputView)?.customizers(value)
 		}
 
 		override fun multiLine(value: Boolean) {

@@ -626,6 +626,13 @@ pub(crate) fn classify(id: PropId) -> StreamProp {
 		| PropId::ScrollbarColor
 		| PropId::ClickLabel
 		| PropId::LongPressLabel
+		| PropId::KeyboardFlags
+		| PropId::AndroidInputTypeFlags
+		| PropId::AndroidImeFlags
+		| PropId::MaxLength
+		| PropId::AllowedCharacters
+		| PropId::ReceivedContentTypes
+		| PropId::TextInputCustomizers
 		| PropId::NativeViewKey
 		| PropId::ReportsLayout
 		| PropId::ReportsLayoutInWindow
@@ -863,6 +870,13 @@ macro_rules! non_layout_props {
 			| Prop::ScrollbarColor(_)
 			| Prop::ClickLabel(_)
 			| Prop::LongPressLabel(_)
+			| Prop::KeyboardFlags(_)
+			| Prop::AndroidInputTypeFlags(_)
+			| Prop::AndroidImeFlags(_)
+			| Prop::MaxLength(_)
+			| Prop::AllowedCharacters(_)
+			| Prop::ReceivedContentTypes(_)
+			| Prop::TextInputCustomizers(_)
 			| Prop::NativeViewKey(_)
 			| Prop::ReportsLayout(_)
 			| Prop::ReportsLayoutInWindow(_)

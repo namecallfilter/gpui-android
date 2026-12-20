@@ -5,7 +5,7 @@ use gpui_android_wire::PointerEvents;
 
 use crate::android::{
 	BackEvent, DismissAction, DoubleTapEvent, ImageLoadEvent, LongPressEvent, RangeAction,
-	RefreshEvent, ReorderEvent,
+	ReceivedContent, RefreshEvent, ReorderEvent,
 };
 use crate::{
 	Action, App, Bounds, ClickEvent, KeyDownEvent, KeyUpEvent, MouseDownEvent, MouseMoveEvent,
@@ -119,6 +119,8 @@ pub(crate) struct Listeners {
 	pub(crate) text_long_press: Option<ElementListener<usize>>,
 	/// The one of an image for the end of each load of its image.
 	pub(crate) image_load: Option<ElementListener<ImageLoadEvent>>,
+	/// The one of a text input for an item of content that the user gives it.
+	pub(crate) receive_content: Option<ElementListener<ReceivedContent>>,
 	/// Those of a list, boxed as only a list has them.
 	pub(crate) list: Option<Box<ListListeners>>,
 	pub(crate) mouse_down: Vec<ElementListener<MouseDownEvent>>,
@@ -152,6 +154,7 @@ impl Listeners {
 			text_click,
 			text_long_press,
 			image_load,
+			receive_content,
 			list,
 			mouse_down,
 			mouse_move,
@@ -173,6 +176,7 @@ impl Listeners {
 			&& text_click.is_none()
 			&& text_long_press.is_none()
 			&& image_load.is_none()
+			&& receive_content.is_none()
 			&& list.is_none()
 			&& mouse_down.is_empty()
 			&& mouse_move.is_empty()
@@ -199,6 +203,7 @@ impl Listeners {
 			text_click,
 			text_long_press,
 			image_load,
+			receive_content,
 			list,
 			mouse_down,
 			mouse_move,
@@ -220,6 +225,7 @@ impl Listeners {
 		self.text_click = text_click.or(self.text_click.take());
 		self.text_long_press = text_long_press.or(self.text_long_press.take());
 		self.image_load = image_load.or(self.image_load.take());
+		self.receive_content = receive_content.or(self.receive_content.take());
 		if let Some(list) = list {
 			let ListListeners { refresh, reorder } = *list;
 			let own = self.list_mut();

@@ -5,12 +5,16 @@ use std::ops::Range;
 
 use gpui_android_wire::{BatchSeq, BatchWriter, NodeId, TextRange};
 pub use gpui_android_wire::{ImeAction, InputType};
+use serde::Serialize;
+use serde_json::{Map, Value};
 
+use super::KeyboardOptions;
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement, index};
+use crate::listeners::ElementListener;
 use crate::{
 	AnyElement, App, Context, Element, Entity, EventEmitter, FocusHandle, HighlightStyle, Hsla,
-	InteractiveElement, Interactivity, SharedString, StyleRefinement, Styled,
+	InteractiveElement, Interactivity, SharedString, StyleRefinement, Styled, Window,
 };
 
 /// The text of a [`text_input`] and what is selected of it, which the user and the app both
@@ -183,6 +187,11 @@ pub struct TextInput {
 	pub(crate) autofill_hints: SharedString,
 	pub(crate) highlights: Vec<(Range<usize>, HighlightStyle)>,
 	pub(crate) mask: SharedString,
+	pub(crate) keyboard: KeyboardOptions,
+	pub(crate) max_length: Option<u32>,
+	pub(crate) allowed_characters: SharedString,
+	pub(crate) received_content_types: SharedString,
+	pub(crate) customizers: Map<String, Value>,
 }
 
 /// A text input that shows the text of `state`.
@@ -204,6 +213,11 @@ pub fn text_input(state: &Entity<TextInputState>) -> TextInput {
 		autofill_hints: SharedString::default(),
 		highlights: Vec::new(),
 		mask: SharedString::default(),
+		keyboard: KeyboardOptions::default(),
+		max_length: None,
+		allowed_characters: SharedString::default(),
+		received_content_types: SharedString::default(),
+		customizers: Map::new(),
 	}
 }
 
@@ -297,14 +311,23 @@ impl TextInput {
 	/// What Android's autofill services may fill the input with, each of `hints` a value that
 	/// fits it, such as an email address for a username. With no hints, which is the default, the
 	/// services make out what the input is for themselves.
+	///
+	/// # Panics
+	///
+	/// Panics if a [`Custom`](AutofillHint::Custom) hint is empty or has whitespace.
 	#[must_use]
 	pub fn autofill_hints(mut self, hints: impl IntoIterator<Item = AutofillHint>) -> Self {
 		let mut names = String::new();
 		for hint in hints {
+			let name = hint.android_name();
+			assert!(
+				!name.is_empty() && !name.contains(char::is_whitespace),
+				"an autofill hint {name:?} is one word"
+			);
 			if !names.is_empty() {
 				names.push(' ');
 			}
-			names.push_str(hint.android_name());
+			names.push_str(name);
 		}
 		self.autofill_hints = names.into();
 		self
@@ -345,11 +368,110 @@ impl TextInput {
 		self.mask = mask.into();
 		self
 	}
+
+	/// How the on-screen keyboard helps with what is typed, beside the input's
+	/// [`input_type`](Self::input_type).
+	#[must_use]
+	pub fn keyboard_options(mut self, options: KeyboardOptions) -> Self {
+		self.keyboard = options;
+		self
+	}
+
+	/// Limits what the input takes from the user as `filter` says, along with its other filters.
+	/// A text that the app sets is not limited, though a mask formats it.
+	#[must_use]
+	pub fn filter(mut self, filter: InputFilter) -> Self {
+		match filter {
+			InputFilter::MaxLength(length) => self.max_length = Some(length),
+			InputFilter::Mask(mask) => self.mask = mask,
+			InputFilter::AllowedCharacters(characters) => self.allowed_characters = characters,
+		}
+		self
+	}
+
+	/// Calls `listener` with each item of content of one of `mime_types`, such as `image/*`, that
+	/// the user gives the input: an image that the keyboard inserts, or from Android 12 one that is
+	/// pasted or dropped on the input. The input does not insert such an item itself, and inserts
+	/// the rest of what it is given, such as text, as it would.
+	///
+	/// The app reads an item from its URI at once, as the permission that it is given to read it
+	/// may end with the input.
+	#[must_use]
+	pub fn on_receive_content(
+		mut self, mime_types: impl IntoIterator<Item = impl AsRef<str>>,
+		listener: impl Fn(&ReceivedContent, &mut Window, &mut App) + 'static,
+	) -> Self {
+		let mut types = String::new();
+		for mime_type in mime_types {
+			if !types.is_empty() {
+				types.push(' ');
+			}
+			types.push_str(mime_type.as_ref());
+		}
+		self.received_content_types = types.into();
+		self.interactivity.listeners_mut().receive_content = Some(ElementListener::new(listener));
+		self
+	}
+
+	/// Gives the input's view to the customizer that the app's code on the host registered as
+	/// `name` with `GpuiHost.registerTextInputCustomizer`, with `arguments` as a JSON object, for
+	/// what the input's own options do not say. The host calls it after it applies the input's
+	/// props, each time it applies any, so that what it sets stays over what they set. What it set
+	/// stays when the input no longer names it.
+	///
+	/// # Panics
+	///
+	/// Panics if `arguments` are not serialized as a JSON object, as a struct or a map with string
+	/// keys is.
+	#[must_use]
+	pub fn customize(mut self, name: impl Into<String>, arguments: &impl Serialize) -> Self {
+		let arguments = serde_json::to_value(arguments)
+			.ok()
+			.filter(Value::is_object)
+			.expect("the arguments of a customizer are a JSON object");
+		self.customizers.insert(name.into(), arguments);
+		self
+	}
+
+	/// The customizers of the input as the JSON object of their arguments by their names, or
+	/// nothing if it has none.
+	pub(crate) fn customizers_json(&self) -> SharedString {
+		if self.customizers.is_empty() {
+			SharedString::default()
+		} else {
+			serde_json::to_string(&self.customizers)
+				.expect("a map of JSON values is JSON")
+				.into()
+		}
+	}
+}
+
+/// What a [`text_input`] takes from the user, which [`TextInput::filter`] limits.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum InputFilter {
+	/// At most this many characters, in UTF-16 code units, as Android counts them.
+	MaxLength(u32),
+	/// The text formatted to a mask, as [`TextInput::mask`] formats it.
+	Mask(SharedString),
+	/// Only these characters: a character typed or pasted that is not one of them is dropped.
+	AllowedCharacters(SharedString),
+}
+
+/// An item of content that the user gave a [`text_input`], which its
+/// [`on_receive_content`](TextInput::on_receive_content) listener is called with.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct ReceivedContent {
+	/// The URI that the app reads the item from, such as a `content:` URI.
+	pub uri: SharedString,
+	/// The item's MIME type, such as `image/gif`.
+	pub mime_type: SharedString,
 }
 
 /// A kind of value that an autofill service fills a [`text_input`] with, from what it keeps for
 /// the user.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum AutofillHint {
 	/// The username of an account that the user signs in to.
@@ -372,10 +494,13 @@ pub enum AutofillHint {
 	CreditCardExpirationDate,
 	/// A code that the user is sent in an SMS to sign in with.
 	SmsOtpCode,
+	/// A hint that Android or an autofill service names so, such as Android's
+	/// `postalAddressCountry`, for a value that the others do not say. It has no spaces.
+	Custom(SharedString),
 }
 
 impl AutofillHint {
-	fn android_name(self) -> &'static str {
+	fn android_name(&self) -> &str {
 		match self {
 			Self::Username => "username",
 			Self::Password => "password",
@@ -390,6 +515,7 @@ impl AutofillHint {
 			Self::CreditCardSecurityCode => "creditCardSecurityCode",
 			Self::CreditCardExpirationDate => "creditCardExpirationDate",
 			Self::SmsOtpCode => "smsOTPCode",
+			Self::Custom(name) => name,
 		}
 	}
 }

@@ -755,6 +755,7 @@ variants!(HostEvent {
 	46 => DragStarted { attachment, value },
 	47 => BytesReply { request, value },
 	48 => BytesStreamItem { request, value },
+	49 => ReceiveContent { attachment, seq, node, uri, mime_type },
 });
 
 #[cfg(test)]

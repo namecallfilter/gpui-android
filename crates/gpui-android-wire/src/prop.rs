@@ -538,6 +538,31 @@ props! {
 	/// What accessibility services are told a long press on the node does, as the label of the
 	/// long click they are offered. An empty one is none.
 	LongPressLabel = 261 => &'text str = "",
+	/// How the on-screen keyboard helps with what is typed in a text input, beside its
+	/// `InputType`: each `KeyboardFlag` that is set, at `1 << flag`. A flag that does not apply to
+	/// the input's type, such as `DecimalNumbers` to a text, does nothing.
+	KeyboardFlags = 262 => u32 = 0,
+	/// Flags of Android's `InputType` that a text input's view adds to the input type that its
+	/// `InputType` and its `KeyboardFlags` make.
+	AndroidInputTypeFlags = 263 => u32 = 0,
+	/// Flags of Android's `EditorInfo.imeOptions` that a text input's view adds to its action.
+	AndroidImeFlags = 264 => u32 = 0,
+	/// The most characters, in UTF-16 code units, that a text input takes from the user. None is no
+	/// limit.
+	MaxLength = 265 => Option<u32> = None,
+	/// The only characters that a text input takes from the user: a character typed or pasted
+	/// that is not one of them is dropped. An empty one takes every character.
+	AllowedCharacters = 266 => &'text str = "",
+	/// The MIME types, each after a space but the first, of the content that a text input takes
+	/// from the keyboard, the clipboard or a drag, such as `image/*`: the host reports each item
+	/// of one of them with a URI to the app, and inserts the rest as it would. An empty one
+	/// reports nothing.
+	ReceivedContentTypes = 267 => &'text str = "",
+	/// The customizers that a text input's view is given to, as a JSON object of the arguments of
+	/// each by the name that the app's code on the host registered it under. The host calls each
+	/// with the view and its arguments after the node's props of each batch that sets or resets
+	/// any of them are applied. An empty one is none.
+	TextInputCustomizers = 268 => &'text str = "",
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",
