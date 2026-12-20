@@ -22,10 +22,11 @@ use std::time::Duration;
 use futures_channel::oneshot;
 use gpui::android::{Drag, DragEnded, DrivenValue, Settled, Timing};
 use gpui::prelude::*;
-use gpui::{Axis, Entity, Pixels, ReadGlobal, Size, Subscription, Task, px};
+use gpui::{App, Axis, Entity, Pixels, ReadGlobal, Size, Subscription, Task, px};
 
 use crate::Theme;
 use crate::bottom_sheet::{BACK_SETTLE_DAMPING_RATIO, BACK_SETTLE_STIFFNESS};
+use crate::interactive::ConfirmChange;
 use crate::motion::FAST_OUT_SLOW_IN;
 use crate::side_back::{BackDistances, BackScale, Edge};
 
@@ -75,6 +76,7 @@ pub enum DrawerValue {
 /// the state hears where each motion ends either way. The drawer also closes itself, and a finger
 /// opens and closes it, and the state hears where it settles.
 pub struct DrawerState {
+	confirm: Option<ConfirmChange<DrawerValue>>,
 	value: Entity<DrivenValue>,
 	back: Entity<DrivenValue>,
 	current: DrawerValue,
@@ -104,6 +106,7 @@ impl DrawerState {
 			state.dragged(*ended, cx);
 		});
 		Self {
+			confirm: None,
 			value,
 			back,
 			current: initial,
@@ -112,6 +115,37 @@ impl DrawerState {
 			motions: 0,
 			_drags: drags,
 		}
+	}
+
+	/// Has the state ask `confirm` whether the user may move the drawer to a value other than its
+	/// [current value](Self::current_value), as Compose's `confirmStateChange` does: a drag
+	/// settles only on a value that it allows, and a touch on the scrim, back and an accessibility
+	/// service's dismiss close the drawer only if it allows that, so that the drawer stays where it
+	/// is otherwise. The drawer's own commands, such as [`close`](Self::close), are not asked
+	/// about. A drag asks when the drawer renders, so `confirm` reads what the app renders the
+	/// drawer from.
+	#[must_use]
+	pub fn confirm_value_change(
+		mut self, confirm: impl Fn(DrawerValue, &App) -> bool + 'static,
+	) -> Self {
+		self.confirm = Some(Box::new(confirm));
+		self
+	}
+
+	/// How far the drawer is open, from 0 while it is closed to 1 while it is open, which the host
+	/// keeps as the drawer moves, whether or not the app thread is free. An element can
+	/// [`bind`](gpui::android::DrivenElement::bind) a prop to it, as one that moves aside as the
+	/// drawer opens does.
+	#[must_use]
+	pub fn offset(&self) -> &Entity<DrivenValue> {
+		&self.value
+	}
+
+	/// How far the drawer is open, as [`offset`](Self::offset) has it, as the host last told the
+	/// app.
+	#[must_use]
+	pub fn progress(&self, cx: &App) -> f32 {
+		self.value.read(cx).number()
 	}
 
 	/// Whether the drawer is open.
@@ -161,10 +195,6 @@ impl DrawerState {
 		self.animate(DrawerValue::Closed, motion, cx)
 	}
 
-	pub(crate) fn value(&self) -> &Entity<DrivenValue> {
-		&self.value
-	}
-
 	pub(super) fn back(&self) -> &Entity<DrivenValue> {
 		&self.back
 	}
@@ -178,11 +208,26 @@ impl DrawerState {
 			.unwrap_or(px(widest))
 	}
 
-	/// The drag that opens and closes the drawer along the width of its sheet, at `anchor`.
-	pub(crate) fn drag(&self, anchor: Anchor) -> Drag {
+	/// Whether the user may move the drawer to `value`: its current value, or one that the app
+	/// allows.
+	fn allows(&self, value: DrawerValue, cx: &App) -> bool {
+		value == self.current
+			|| self
+				.confirm
+				.as_ref()
+				.is_none_or(|confirm| confirm(value, cx))
+	}
+
+	/// The drag that opens and closes the drawer along the width of its sheet, at `anchor`, and
+	/// settles it on the values that the user may move it to.
+	pub(crate) fn drag(&self, anchor: Anchor, cx: &App) -> Drag {
+		let snap_points = [DrawerValue::Closed, DrawerValue::Open]
+			.into_iter()
+			.filter(|value| self.allows(*value, cx))
+			.map(number);
 		Drag::new(Axis::Horizontal, &self.value)
 			.travel(self.width(anchor.width) * anchor.edge.sign())
-			.snap_points([0., 1.])
+			.snap_points(snap_points)
 			.settle(Timing::tween(SETTLE_DURATION, FAST_OUT_SLOW_IN))
 			.velocity_threshold(VELOCITY_THRESHOLD)
 	}
@@ -200,17 +245,29 @@ impl DrawerState {
 		}
 	}
 
-	/// Handles back for a sheet at `edge`: closes the drawer, and, if a gesture from that edge
-	/// widened the sheet, narrows it back as it closes, as upstream does so that none of it is left
-	/// in sight.
+	/// Handles back for a sheet at `edge`: closes the drawer, where the app allows it, and, if a
+	/// gesture from that edge widened the sheet, narrows it back, as upstream does so that none of
+	/// it is left in sight as it closes. A gesture that does not close the drawer leaves it as it
+	/// was.
 	pub(super) fn backed(&mut self, edge: Edge, cx: &mut Context<Self>) {
-		if self.back.read(cx).number() * edge.sign() > 0. {
+		let closes = self.allows(DrawerValue::Closed, cx);
+		if !closes || self.back.read(cx).number() * edge.sign() > 0. {
 			let settle = Timing::spring(BACK_SETTLE_STIFFNESS, BACK_SETTLE_DAMPING_RATIO);
 			self.back
 				.update(cx, |back, cx| back.animate_to(0., settle, cx))
 				.detach();
 		}
-		self.close(cx).detach();
+		if closes {
+			self.close(cx).detach();
+		}
+	}
+
+	/// Closes the drawer as a touch on its scrim or an accessibility service's dismiss asks, where
+	/// the app allows it.
+	pub(crate) fn dismissed(&mut self, cx: &mut Context<Self>) {
+		if self.allows(DrawerValue::Closed, cx) {
+			self.close(cx).detach();
+		}
 	}
 
 	/// Moves the drawer to `value` with `timing`, and returns a task that finishes once the motion

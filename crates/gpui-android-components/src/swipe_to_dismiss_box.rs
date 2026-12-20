@@ -27,7 +27,7 @@ use gpui::{
 	Subscription, Task, Window, div, px, relative,
 };
 
-use crate::interactive::MergedElement;
+use crate::interactive::{ConfirmChange, MergedElement};
 
 const POSITIONAL_THRESHOLD: f32 = 56.;
 const VELOCITY_THRESHOLD: f32 = 125.;
@@ -76,6 +76,7 @@ impl SwipeToDismissBoxValue {
 /// finger does, whether or not the app thread is free, and the state hears of it once the content
 /// settles.
 pub struct SwipeToDismissBoxState {
+	confirm: Option<ConfirmChange<SwipeToDismissBoxValue>>,
 	offset: Entity<DrivenValue>,
 	settled: SwipeToDismissBoxValue,
 	/// Generation counter so superseded motion completions are ignored.
@@ -106,11 +107,33 @@ impl SwipeToDismissBoxState {
 			}
 		});
 		Self {
+			confirm: None,
 			offset,
 			settled: initial,
 			motions: 0,
 			_drags: drags,
 		}
+	}
+
+	/// Has the state ask `confirm` whether a finger may dismiss the content in a direction, as
+	/// Compose's `confirmValueChange` does: a swipe that it does not allow settles the content back
+	/// in the box. The state's own commands, such as [`dismiss`](Self::dismiss), are not asked
+	/// about. A swipe asks when the box renders, so `confirm` reads what the app renders the box
+	/// from.
+	#[must_use]
+	pub fn confirm_value_change(
+		mut self, confirm: impl Fn(SwipeToDismissBoxValue, &App) -> bool + 'static,
+	) -> Self {
+		self.confirm = Some(Box::new(confirm));
+		self
+	}
+
+	/// How far the content is moved out of the box, from 0 while it is in it to 1 once it is
+	/// dismissed either way, as the host last told the app. Its
+	/// [`offset`](Self::offset) says which way.
+	#[must_use]
+	pub fn progress(&self, cx: &App) -> f32 {
+		self.offset.read(cx).number().abs()
 	}
 
 	/// The value the content is settled at: [`Settled`](SwipeToDismissBoxValue::Settled) while it
@@ -303,9 +326,10 @@ impl SwipeToDismissBox {
 		self
 	}
 
-	/// The drag that moves the content by `offset`, along the axis it is swiped, as far as the
-	/// box's width either way that it can be dismissed in.
-	fn swipe(&self, offset: &Entity<DrivenValue>) -> Option<Drag> {
+	/// The drag that moves the content of `state`, along the axis it is swiped, as far as the box's
+	/// width either way that it can be dismissed in, and settles it in the box or dismissed in a
+	/// direction that the state allows.
+	fn swipe(&self, state: &SwipeToDismissBoxState, cx: &App) -> Option<Drag> {
 		let ends = [
 			self.end_to_start
 				.then_some(SwipeToDismissBoxValue::EndToStart),
@@ -313,14 +337,21 @@ impl SwipeToDismissBox {
 			self.start_to_end
 				.then_some(SwipeToDismissBoxValue::StartToEnd),
 		];
+		let ends: Vec<SwipeToDismissBoxValue> = ends.into_iter().flatten().collect();
+		let (min, max) = (ends.first()?.offset(), ends.last()?.offset());
 		let snap_points: Vec<f32> = ends
 			.into_iter()
-			.flatten()
+			.filter(|value| {
+				*value == SwipeToDismissBoxValue::Settled
+					|| state
+						.confirm
+						.as_ref()
+						.is_none_or(|confirm| confirm(*value, cx))
+			})
 			.map(SwipeToDismissBoxValue::offset)
 			.collect();
-		let (&min, &max) = (snap_points.first()?, snap_points.last()?);
 		(min < max).then(|| {
-			Drag::new(Axis::Horizontal, offset)
+			Drag::new(Axis::Horizontal, &state.offset)
 				.bounds(min..=max)
 				.travel(relative(max - min))
 				.snap_points(snap_points)
@@ -356,7 +387,7 @@ impl RenderOnce for SwipeToDismissBox {
 		let state = self.state.read(cx);
 		let offset = state.offset.clone();
 		let drag = (self.gestures_enabled && state.settled == SwipeToDismissBoxValue::Settled)
-			.then(|| self.swipe(&offset))
+			.then(|| self.swipe(state, cx))
 			.flatten();
 		if let Some(on_dismiss) = self.on_dismiss {
 			let state = &self.state;

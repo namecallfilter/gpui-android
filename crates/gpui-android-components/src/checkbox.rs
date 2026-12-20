@@ -19,19 +19,17 @@
 use std::fmt;
 
 use gpui::android::{
-	AccessibleElement, Animated, RippleElement, Role, StrokeTrim, TouchTargetElement,
+	AccessibleElement, Animated, RippleElement, Role, StrokeTrim, Toggled, TouchTargetElement,
 	TransitionElement,
 };
 use gpui::prelude::*;
 use gpui::{
-	App, BorderStyle, Bounds, ElementId, Hsla, Interactivity, LineCap, Path, PathBuilder,
-	PathStyle, Pixels, ReadGlobal, SharedString, StrokeOptions, StyleRefinement, Window, canvas,
-	div, point, px, quad, transparent_black,
+	App, BorderStyle, Bounds, ClickEvent, ElementId, Hsla, Interactivity, LineCap, Path,
+	PathBuilder, PathStyle, Pixels, ReadGlobal, SharedString, StrokeOptions, StyleRefinement,
+	Window, canvas, div, point, px, quad, transparent_black,
 };
 
-use crate::interactive::{
-	ChangeHandler, MINIMUM_INTERACTIVE_SIZE, MergedElement, drawn_box, interactive_box,
-};
+use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, MergedElement, drawn_box, interactive_box};
 use crate::{ColorScheme, Theme, state};
 
 const STATE_LAYER_SIZE: f32 = 40.;
@@ -54,27 +52,10 @@ const DISABLED_OPACITY: f32 = 0.38;
 ///
 /// An accessibility service is told a checkbox with [`Checkbox::on_change`] is a checkbox, whether
 /// it is checked and disabled, and its label.
-#[derive(IntoElement)]
+#[derive(Debug, IntoElement)]
 #[must_use]
 pub struct Checkbox {
-	id: ElementId,
-	label: SharedString,
-	checked: bool,
-	on_change: Option<ChangeHandler>,
-	disabled: bool,
-	style: StyleRefinement,
-	interactivity: Interactivity,
-}
-
-impl fmt::Debug for Checkbox {
-	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-		f.debug_struct("Checkbox")
-			.field("id", &self.id)
-			.field("label", &self.label)
-			.field("checked", &self.checked)
-			.field("disabled", &self.disabled)
-			.finish_non_exhaustive()
-	}
+	checkbox: TriStateCheckbox,
 }
 
 impl Checkbox {
@@ -82,13 +63,7 @@ impl Checkbox {
 	/// given [`Checkbox::on_change`].
 	pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>, checked: bool) -> Self {
 		Self {
-			id: id.into(),
-			label: label.into(),
-			checked,
-			on_change: None,
-			disabled: false,
-			style: StyleRefinement::default(),
-			interactivity: Interactivity::default(),
+			checkbox: TriStateCheckbox::new(id, label, checked.into()),
 		}
 	}
 
@@ -97,7 +72,96 @@ impl Checkbox {
 	/// where something else around it, such as a toggleable list item, takes its input and tells
 	/// it its state.
 	pub fn on_change(mut self, handler: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
-		self.on_change = Some(Box::new(handler));
+		let toggled = self.checkbox.state == Toggled::False;
+		self.checkbox = self
+			.checkbox
+			.on_click(move |_, window, cx| handler(&toggled, window, cx));
+		self
+	}
+
+	/// Whether the checkbox is disabled: it takes no touches, looks so and is told so to
+	/// accessibility services.
+	pub fn disabled(mut self, disabled: bool) -> Self {
+		self.checkbox = self.checkbox.disabled(disabled);
+		self
+	}
+}
+
+impl Styled for Checkbox {
+	fn style(&mut self) -> &mut StyleRefinement {
+		self.checkbox.style()
+	}
+}
+
+impl InteractiveElement for Checkbox {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		self.checkbox.interactivity()
+	}
+}
+
+impl StatefulInteractiveElement for Checkbox {}
+
+impl RenderOnce for Checkbox {
+	fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+		self.checkbox
+	}
+}
+
+type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+
+/// [Material Design checkbox](https://m3.material.io/components/checkbox/overview) that is
+/// checked, not checked, or [mixed](Toggled::Mixed): partly checked, as a checkbox is that stands
+/// for a group of options of which some are checked and some not.
+///
+/// It is drawn, laid out and told to accessibility services as a [`Checkbox`] is, with whether it
+/// is checked, not checked or partly, and a mixed one is drawn as a checked one is, with a dash in
+/// place of the check, into which the check folds. It takes touches once it is given
+/// [`on_click`](Self::on_click), and the app gives it the state it moves to, as one that checks
+/// or clears the options it stands for does.
+#[derive(IntoElement)]
+#[must_use]
+pub struct TriStateCheckbox {
+	id: ElementId,
+	label: SharedString,
+	state: Toggled,
+	on_click: Option<ClickHandler>,
+	disabled: bool,
+	style: StyleRefinement,
+	interactivity: Interactivity,
+}
+
+impl fmt::Debug for TriStateCheckbox {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		f.debug_struct("TriStateCheckbox")
+			.field("id", &self.id)
+			.field("label", &self.label)
+			.field("state", &self.state)
+			.field("disabled", &self.disabled)
+			.finish_non_exhaustive()
+	}
+}
+
+impl TriStateCheckbox {
+	/// A checkbox in `state`, which accessibility services read as `label` once it is given
+	/// [`on_click`](Self::on_click).
+	pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>, state: Toggled) -> Self {
+		Self {
+			id: id.into(),
+			label: label.into(),
+			state,
+			on_click: None,
+			disabled: false,
+			style: StyleRefinement::default(),
+			interactivity: Interactivity::default(),
+		}
+	}
+
+	/// Called when the checkbox is clicked. Without it, the checkbox is only drawn, as a
+	/// [`Checkbox`] without [`on_change`](Checkbox::on_change) is.
+	pub fn on_click(
+		mut self, handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+	) -> Self {
+		self.on_click = Some(Box::new(handler));
 		self
 	}
 
@@ -109,15 +173,16 @@ impl Checkbox {
 	}
 
 	fn colors(&self, scheme: &ColorScheme) -> Colors {
+		let checked = self.state != Toggled::False;
 		let disabled = Hsla::from(scheme.on_surface).alpha(DISABLED_OPACITY);
-		let (fill, outline) = match (self.checked, self.disabled) {
+		let (fill, outline) = match (checked, self.disabled) {
 			(true, false) => (scheme.primary.into(), transparent_black()),
 			(false, false) => (transparent_black(), scheme.on_surface_variant.into()),
 			(true, true) => (disabled, transparent_black()),
 			(false, true) => (transparent_black(), disabled),
 		};
 		Colors {
-			check: if self.checked {
+			check: if checked {
 				scheme.on_primary.into()
 			} else {
 				transparent_black()
@@ -128,30 +193,32 @@ impl Checkbox {
 	}
 }
 
-impl Styled for Checkbox {
+impl Styled for TriStateCheckbox {
 	fn style(&mut self) -> &mut StyleRefinement {
 		&mut self.style
 	}
 }
 
-impl InteractiveElement for Checkbox {
+impl InteractiveElement for TriStateCheckbox {
 	fn interactivity(&mut self) -> &mut Interactivity {
 		&mut self.interactivity
 	}
 }
 
-impl StatefulInteractiveElement for Checkbox {}
+impl StatefulInteractiveElement for TriStateCheckbox {}
 
-impl RenderOnce for Checkbox {
+impl RenderOnce for TriStateCheckbox {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let theme = Theme::global(cx);
 		let scheme = theme.colors.scheme(window);
 		let colors = self.colors(&scheme);
 		let stroke = floored(STROKE_WIDTH, window.scale_factor());
-		let check = if self.checked { 1. } else { 0. };
+		let checked = self.state != Toggled::False;
+		let check = if checked { 1. } else { 0. };
+		let dash = if self.state == Toggled::Mixed { 1. } else { 0. };
 		// A change moves with the transitions that the drawing had before it, so each state has the
 		// timing of the change away from it.
-		let timing = if self.checked {
+		let timing = if checked {
 			theme.motion.fast_effects
 		} else {
 			theme.motion.default_spatial
@@ -167,7 +234,7 @@ impl RenderOnce for Checkbox {
 					colors.outline,
 					BorderStyle::default(),
 				));
-				window.paint_path(check_path(bounds, check, stroke), colors.check);
+				window.paint_path(check_path(bounds, check, dash, stroke), colors.check);
 			},
 		)
 		.flex_none()
@@ -175,13 +242,12 @@ impl RenderOnce for Checkbox {
 		.when(!self.disabled, |drawing| {
 			drawing.transition(Animated::Drawing, timing)
 		});
-		let Some(on_change) = self.on_change else {
+		let Some(on_click) = self.on_click else {
 			return drawn_box(&self.style, CHECKBOX_PADDING)
 				.merged(self.interactivity)
 				.child(drawing)
 				.into_any_element();
 		};
-		let toggled = !self.checked;
 		let container = div()
 			.id(self.id)
 			.flex()
@@ -194,13 +260,13 @@ impl RenderOnce for Checkbox {
 			.accessibility(|a| {
 				a.role(Role::Checkbox)
 					.label(self.label)
-					.checked(self.checked)
+					.checked(self.state)
 					.disabled(self.disabled)
 			})
 			.when(!self.disabled, |container| {
 				container
 					.ripple(state::ripple(Hsla::from(scheme.on_surface)))
-					.on_click(move |_, window, cx| on_change(&toggled, window, cx))
+					.on_click(on_click)
 			})
 			.merged(self.interactivity)
 			.child(drawing);
@@ -224,10 +290,12 @@ fn floored(width: f32, scale_factor: f32) -> f32 {
 }
 
 /// The check in the box in `bounds`, `width` dp wide with square caps, drawn `fraction` of the way
-/// from its left end.
-fn check_path(bounds: Bounds<Pixels>, fraction: f32, width: f32) -> Path {
+/// from its left end, and folded `dash` of the way into a dash across the box's middle, as
+/// Compose's `crossCenterGravitation` folds it.
+fn check_path(bounds: Bounds<Pixels>, fraction: f32, dash: f32, width: f32) -> Path {
 	let size = f32::from(bounds.size.width);
-	let at = |x: f32, y: f32| bounds.origin + point(px(x * size), px(y * size));
+	let folded = |at: f32, middle: f32| at + (middle - at) * dash;
+	let at = |x: f32, y: f32| bounds.origin + point(px(x * size), px(folded(y, 0.5) * size));
 	let options = StrokeOptions {
 		line_width: width,
 		line_cap: LineCap::Square,
@@ -237,7 +305,7 @@ fn check_path(bounds: Bounds<Pixels>, fraction: f32, width: f32) -> Path {
 		.with_style(PathStyle::Stroke(options))
 		.trim(0., fraction);
 	builder.move_to(at(0.2, 0.5));
-	builder.line_to(at(0.4, 0.7));
+	builder.line_to(at(folded(0.4, 0.5), 0.7));
 	builder.line_to(at(0.8, 0.3));
 	builder.build().expect("a checkbox's bounds are finite")
 }

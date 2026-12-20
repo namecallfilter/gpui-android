@@ -16,8 +16,8 @@
 
 //! Material's exposed dropdown menu: a text field with a menu of choices under it.
 
+use std::fmt;
 use std::rc::Rc;
-use std::{fmt, mem};
 
 use gpui::android::{
 	AccessibleElement, AnchorAlign, BackHandlingElement, MeasuredElement, Role, StyledExt,
@@ -25,11 +25,12 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, ClickEvent, Div, ElementId, Entity, Hsla, Interactivity, MouseButton,
-	ReadGlobal, Refineable, Stateful, StyleRefinement, Window, div, px,
+	AnyElement, App, ClickEvent, Div, ElementId, Entity, Hsla, Interactivity, ReadGlobal,
+	Refineable, Stateful, StyleRefinement, Window, div, px,
 };
 
 use super::{DISABLED_CONTENT_OPACITY, DropdownMenuItem, ICON_SIZE, surface};
+use crate::down_while_shown::DownWhileShown;
 use crate::icon_slot::Icon;
 use crate::interactive::MergedElement;
 use crate::laid_out_width::{LaidOutWidth, keep_width};
@@ -168,16 +169,12 @@ impl InteractiveElement for ExposedDropdownMenu {
 
 impl StatefulInteractiveElement for ExposedDropdownMenu {}
 
-/// Whether the finger on the trailing icon of an editable field went down while the menu was
-/// shown, which is also a touch outside the menu.
-struct DownWhileShown(bool);
-
 impl RenderOnce for ExposedDropdownMenu {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let (width, down_while_shown) = window.with_id(self.id.clone(), |window| {
 			(
 				window.use_keyed_state("width", cx, |_, _| LaidOutWidth(None)),
-				window.use_keyed_state("toggle", cx, |_, _| DownWhileShown(false)),
+				window.use_keyed_state("toggle", cx, |_, _| DownWhileShown::default()),
 			)
 		});
 		let scheme = Theme::global(cx).colors.scheme(window);
@@ -234,7 +231,7 @@ impl RenderOnce for ExposedDropdownMenu {
 			let close = Rc::clone(&change);
 			if editable {
 				menu.on_click_outside(move |_, window, cx| {
-					let on_toggle = down_while_shown.update(cx, |down, _| mem::take(&mut down.0));
+					let on_toggle = DownWhileShown::take(&down_while_shown, cx);
 					if !on_toggle {
 						close(&false, window, cx);
 					}
@@ -268,15 +265,10 @@ impl RenderOnce for ExposedDropdownMenu {
 fn keep_down(
 	toggle: Stateful<Div>, shown: bool, down_while_shown: &Entity<DownWhileShown>,
 ) -> Stateful<Div> {
-	let pressed = down_while_shown.clone();
 	let clicked = down_while_shown.clone();
-	toggle
-		.on_mouse_down(MouseButton::Left, move |_, _, cx| {
-			pressed.update(cx, |down, _| down.0 = shown);
-		})
-		.on_click(move |_: &ClickEvent, _, cx| {
-			clicked.update(cx, |down, _| down.0 = false);
-		})
+	DownWhileShown::keep(toggle, shown, down_while_shown).on_click(move |_: &ClickEvent, _, cx| {
+		DownWhileShown::take(&clicked, cx);
+	})
 }
 
 /// An element that calls `change` for the menu to be collapsed if it is `expanded` and expanded

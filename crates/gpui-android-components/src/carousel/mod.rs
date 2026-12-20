@@ -22,11 +22,13 @@ mod strategy;
 use std::fmt;
 use std::ops::RangeInclusive;
 
-use gpui::android::{Bound, DrivenElement, DrivenValue, MeasuredElement, ScrollSnapElement};
+use gpui::android::{
+	Bound, DrivenElement, DrivenValue, MeasuredElement, ScrollHandleExt, ScrollSnapElement, Timing,
+};
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, Axis, Div, ElementId, Entity, Interactivity, Pixels, ReadGlobal, Refineable,
-	ScrollHandle, StyleRefinement, Window, div, px,
+	AnyElement, App, Axis, Div, ElementId, Entity, Interactivity, Pixels, Point, ReadGlobal,
+	Refineable, ScrollHandle, StyleRefinement, Window, div, point, px,
 };
 
 use self::keylines::{KeylineList, float};
@@ -41,6 +43,118 @@ const SMALL_ITEM_SIZES: RangeInclusive<f32> = 40.0..=56.;
 /// the host moves it straight between.
 const TOLERANCE: f32 = 0.1;
 
+/// The stiffness of the spring that scrolls the carousel to an item: `animateScrollToItem`'s
+/// default `spring()`, of `Spring.StiffnessMedium`, which is not bouncy.
+const SCROLL_STIFFNESS: f32 = 1500.;
+
+/// The state of a [`Carousel`]: how far it is scrolled, and so the item that it settles with
+/// focal, as Compose's `CarouselState` has it.
+///
+/// The app keeps the state in an entity, which it gives to the carousel with
+/// [`Carousel::state`], and scrolls the carousel with
+/// [`animate_scroll_to_item`](Self::animate_scroll_to_item) and
+/// [`scroll_to_item`](Self::scroll_to_item). A finger scrolls it too, which the host tells the app
+/// of through [`offset`](Self::offset).
+pub struct CarouselState {
+	handle: ScrollHandle,
+	offset: Entity<DrivenValue>,
+	/// How far the carousel is scrolled, in dp, when it settles with each item focal, as it was
+	/// last laid out.
+	snaps: Vec<f32>,
+	/// The item to put the carousel at once it is laid out.
+	pending: Option<usize>,
+}
+
+impl fmt::Debug for CarouselState {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		f.debug_struct("CarouselState")
+			.field("current_item", &self.current_item())
+			.finish_non_exhaustive()
+	}
+}
+
+impl CarouselState {
+	/// The state of a carousel that starts with the item at `initial_item`, counted from 0,
+	/// focal, as Compose's `rememberCarouselState` does.
+	pub fn new(initial_item: usize, cx: &mut Context<Self>) -> Self {
+		let handle = ScrollHandle::new();
+		let offset = cx.new(|cx| DrivenValue::scroll_offset(&handle, Axis::Horizontal, cx));
+		Self {
+			handle,
+			offset,
+			snaps: Vec::new(),
+			pending: (initial_item > 0).then_some(initial_item),
+		}
+	}
+
+	/// How far the carousel is scrolled, in dp, which the host keeps as it scrolls, whether or not
+	/// the app thread is free. The host tells the app where it is only while the app observes it,
+	/// so an app that shows the [current item](Self::current_item) as the carousel scrolls
+	/// observes it, and one that moves its own elements with the carousel binds them to it.
+	#[must_use]
+	pub fn offset(&self) -> &Entity<DrivenValue> {
+		&self.offset
+	}
+
+	/// The item that the carousel is nearest to settling with focal, counted from 0, as the host
+	/// last said it is scrolled, or the item the app put it at that it has yet to lay out. Items
+	/// at the end of a carousel can settle at the same place, which stands for the first of them.
+	#[must_use]
+	pub fn current_item(&self) -> usize {
+		if let Some(item) = self.pending {
+			return item;
+		}
+		let scrolled = -f32::from(self.handle.offset().x);
+		self.snaps
+			.iter()
+			.enumerate()
+			.min_by(|(_, a), (_, b)| (*a - scrolled).abs().total_cmp(&(*b - scrolled).abs()))
+			.map_or(0, |(item, _)| item)
+	}
+
+	/// Scrolls the carousel until `item` is focal, with an animation, as Compose's
+	/// `animateScrollToItem` does. A touch on the carousel stops it where it is. An item past the
+	/// last stands for the last, and a carousel yet to be laid out starts at the item instead.
+	pub fn animate_scroll_to_item(&mut self, item: usize, cx: &mut Context<Self>) {
+		match self.scrolled_to(item) {
+			Some(scrolled) => {
+				let timing = Timing::spring(SCROLL_STIFFNESS, 1.);
+				self.handle.animate_to(scrolled, timing);
+			}
+			None => self.pending = Some(item),
+		}
+		cx.notify();
+	}
+
+	/// Puts the carousel with `item` focal at once, with no animation, as Compose's
+	/// `scrollToItem` does. An item past the last stands for the last.
+	pub fn scroll_to_item(&mut self, item: usize, cx: &mut Context<Self>) {
+		match self.scrolled_to(item) {
+			Some(scrolled) => self.handle.set_offset(scrolled),
+			None => self.pending = Some(item),
+		}
+		cx.notify();
+	}
+
+	/// The scroll offset that has `item` focal, once the carousel is laid out.
+	fn scrolled_to(&self, item: usize) -> Option<Point<Pixels>> {
+		let snap = self.snaps.get(item).or(self.snaps.last())?;
+		Some(point(px(-snap), px(0.)))
+	}
+
+	/// Keeps where the carousel settles with each item focal, as it is laid out, and puts it at
+	/// the item the app asked for before.
+	fn laid_out(&mut self, snaps: Vec<f32>) {
+		self.snaps = snaps;
+		if let Some(item) = self.pending.take() {
+			match self.scrolled_to(item) {
+				Some(scrolled) => self.handle.set_offset(scrolled),
+				None => self.pending = Some(item),
+			}
+		}
+	}
+}
+
 /// [Material Design carousel](https://m3.material.io/components/carousel/overview): items that
 /// scroll sideways, laid out at the size of a large item and masked to grow and shrink between
 /// large, medium and small as they move along the carousel. A fling moves it one item, and it
@@ -48,12 +162,14 @@ const TOLERANCE: f32 = 0.1;
 ///
 /// Its children are its items, each laid out as wide as a large item and as tall as the carousel,
 /// whose height the app gives through `Styled`. The carousel shows no items until the host has
-/// laid it out, as its arrangement follows its width, and keeps how far it is scrolled and how
-/// wide it is by its `id` with [`Window::use_keyed_state`].
+/// laid it out, as its arrangement follows its width, and keeps how wide it is by its `id` with
+/// [`Window::use_keyed_state`], as it does how far it is scrolled unless the app gives it a
+/// [`CarouselState`] with [`state`](Self::state).
 #[derive(IntoElement)]
 #[must_use]
 pub struct Carousel {
 	id: ElementId,
+	state: Option<Entity<CarouselState>>,
 	arrangement: Arrangement,
 	item_spacing: Pixels,
 	items: Vec<AnyElement>,
@@ -127,6 +243,7 @@ impl Carousel {
 	fn new(id: impl Into<ElementId>, arrangement: Arrangement) -> Self {
 		Self {
 			id: id.into(),
+			state: None,
 			arrangement,
 			item_spacing: px(0.),
 			items: Vec::new(),
@@ -138,6 +255,12 @@ impl Carousel {
 	/// The space between items, 0 by default.
 	pub fn item_spacing(mut self, spacing: Pixels) -> Self {
 		self.item_spacing = spacing;
+		self
+	}
+
+	/// Has the carousel scroll as `state` says, which the app keeps to read and scroll it.
+	pub fn state(mut self, state: &Entity<CarouselState>) -> Self {
+		self.state = Some(state.clone());
 		self
 	}
 }
@@ -162,26 +285,38 @@ impl ParentElement for Carousel {
 	}
 }
 
-struct Scrolled {
-	handle: ScrollHandle,
-	offset: Entity<DrivenValue>,
-}
-
 impl RenderOnce for Carousel {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-		let (scrolled, width) = window.with_id(self.id.clone(), |window| {
-			let scrolled = window.use_keyed_state("scrolled", cx, |_, cx| {
-				let handle = ScrollHandle::new();
-				let offset = cx.new(|cx| DrivenValue::scroll_offset(&handle, Axis::Horizontal, cx));
-				Scrolled { handle, offset }
+		let (state, width) = window.with_id(self.id.clone(), |window| {
+			let state = self.state.unwrap_or_else(|| {
+				window.use_keyed_state("state", cx, |_, cx| CarouselState::new(0, cx))
 			});
 			let width = window.use_keyed_state("width", cx, |_, _| LaidOutWidth(None));
-			(scrolled, width)
+			(state, width)
 		});
 		let spacing = f32::from(self.item_spacing);
 		let count = self.items.len();
-		let laid_out = width.read(cx).0;
-		let Scrolled { handle, offset } = scrolled.read(cx);
+		let arranged = width.read(cx).0.and_then(|width| {
+			let keylines = self.arrangement.keylines(width, spacing, count)?;
+			let strategy = Strategy::new(keylines, width, spacing);
+			let max_scroll = (float(count) * strategy.item_size()
+				+ float(count.saturating_sub(1)) * spacing
+				- width)
+				.max(0.);
+			Some((strategy, max_scroll))
+		});
+		if let Some((strategy, max_scroll)) = &arranged {
+			let snaps = (0..count)
+				.map(|index| strategy.snap_offset(index, count).clamp(0., *max_scroll))
+				.collect();
+			state.update(cx, |state, _| state.laid_out(snaps));
+		}
+		let CarouselState {
+			handle,
+			offset,
+			snaps,
+			..
+		} = state.read(cx);
 		let mut root = div()
 			.id(self.id)
 			.flex()
@@ -191,18 +326,11 @@ impl RenderOnce for Carousel {
 			.on_layout(keep_width(width));
 		root.style().refine(&self.style);
 		root.interactivity().merge(self.interactivity);
-		let Some((strategy, width)) = laid_out.and_then(|width| {
-			let keylines = self.arrangement.keylines(width, spacing, count)?;
-			Some((Strategy::new(keylines, width, spacing), width))
-		}) else {
+		let Some((strategy, max_scroll)) = arranged else {
 			return root;
 		};
 		let item_size = strategy.item_size();
-		let max_scroll =
-			(float(count) * item_size + float(count.saturating_sub(1)) * spacing - width).max(0.);
-		let mut snaps: Vec<f32> = (0..count)
-			.map(|index| strategy.snap_offset(index, count).clamp(0., max_scroll))
-			.collect();
+		let mut snaps = snaps.clone();
 		snaps.dedup_by(|next, kept| *next <= *kept);
 		let corner = Theme::global(cx).shapes.extra_large;
 		let places = places(&strategy, count, max_scroll);

@@ -114,6 +114,30 @@ impl SnackbarHostState {
 		})
 	}
 
+	/// What the snackbar that is shown shows, if one is.
+	#[must_use]
+	pub fn current(&self) -> Option<&SnackbarVisuals> {
+		self.current.as_ref().map(|shown| &shown.visuals)
+	}
+
+	/// Ends the snackbar that is shown, if one is, with [`SnackbarResult::Dismissed`], and shows
+	/// the next in its place.
+	pub fn dismiss_current(&mut self, cx: &mut Context<Self>) {
+		if let Some(id) = self.current.as_ref().map(|shown| shown.id) {
+			self.answer(id, SnackbarResult::Dismissed, cx);
+		}
+	}
+
+	/// Ends the snackbar that is shown and each that waits in the queue with
+	/// [`SnackbarResult::Dismissed`], so that none is shown.
+	pub fn clear(&mut self, cx: &mut Context<Self>) {
+		for snackbar in self.current.take().into_iter().chain(self.queue.drain(..)) {
+			// The app no longer waits for the result once it drops the task.
+			let _ = snackbar.result.send(SnackbarResult::Dismissed);
+		}
+		cx.notify();
+	}
+
 	/// Shows the first snackbar of the queue whose task is not dropped, or none, in place of the
 	/// one that is shown.
 	fn show_next(&mut self, cx: &mut Context<Self>) {

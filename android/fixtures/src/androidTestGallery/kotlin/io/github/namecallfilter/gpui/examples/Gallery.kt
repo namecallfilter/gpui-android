@@ -35,6 +35,15 @@ internal fun onScreen(node: GpuiView.FlatInspection): Rect {
 	return Rect(at[0], at[1], at[0] + node.width, at[1] + node.height)
 }
 
+// Checks for a second that `condition` holds, as after a touch that is not to change it.
+internal fun holds(scenario: ActivityScenario<GpuiActivity>, what: String, condition: (GpuiActivity) -> Boolean) {
+	val deadline = SystemClock.uptimeMillis() + 1_000
+	while (SystemClock.uptimeMillis() < deadline) {
+		check(onActivity(scenario, condition)) { "not $what" }
+		SystemClock.sleep(16)
+	}
+}
+
 internal fun entered(view: View): Boolean =
 	generateSequence(view) { it.parent as? View }.all { it.scaleX == 1f && it.scaleY == 1f && it.alpha == 1f }
 

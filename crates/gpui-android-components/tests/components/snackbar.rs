@@ -575,6 +575,31 @@ fn snackbars_are_shown_one_at_a_time_in_order_and_each_tells_the_app_what_ended_
 }
 
 #[test]
+fn the_app_reads_the_snackbar_shown_and_dismisses_it_or_every_snackbar() {
+	let (mut app, state) = open(&window(400.));
+	let mut shown = Shown::default();
+	let first = show(&mut app, &state, indefinite("First"));
+	let second = show(&mut app, &state, indefinite("Second"));
+	let third = show(&mut app, &state, indefinite("Third"));
+	assert_eq!(
+		app.update(|cx| state.read(cx).current().cloned()),
+		Some(indefinite("First"))
+	);
+
+	app.update(|cx| state.update(cx, SnackbarHostState::dismiss_current));
+	shown.update(&mut app);
+	assert_eq!(shown.texts(), ["Second"]);
+	assert_eq!(app.block_on(first), SnackbarResult::Dismissed);
+
+	app.update(|cx| state.update(cx, SnackbarHostState::clear));
+	shown.update(&mut app);
+	assert!(shown.texts().is_empty(), "{:?} is shown", shown.texts());
+	assert_eq!(app.update(|cx| state.read(cx).current().cloned()), None);
+	assert_eq!(app.block_on(second), SnackbarResult::Dismissed);
+	assert_eq!(app.block_on(third), SnackbarResult::Dismissed);
+}
+
+#[test]
 fn dropping_the_task_of_a_snackbar_takes_it_off_the_screen_or_out_of_the_queue() {
 	let (mut app, state) = open(&window(400.));
 	let mut shown = Shown::default();

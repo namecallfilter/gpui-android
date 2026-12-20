@@ -1,13 +1,14 @@
 //! A range slider draws a slider's track with a thumb at each end of its value and the part between
 //! them in the primary color, on canvases whose drawings the host moves with the thumbs' values. A
 //! finger moves the thumb on its side of the middle between the two, no further than the other, and
-//! accessibility services are told that each thumb is a slider whose range ends at the other.
+//! accessibility services are told that each thumb is a slider whose range ends at the other,
+//! labelled as the app labels it. The app hears once the user has finished moving a thumb.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::ops::RangeInclusive;
 use std::rc::Rc;
 
-use gpui::android::{NodeId, RangeAction, Role, TestApp};
+use gpui::android::{DragEnded, NodeId, RangeAction, Role, TestApp};
 use gpui::prelude::*;
 use gpui::{div, px};
 use gpui_android_components::RangeSlider;
@@ -317,6 +318,57 @@ fn each_thumb_is_told_a_slider_labelled_range_start_or_range_end_whose_range_end
 			assert!(props.contains(&prop), "{prop:?} is not in {props:?}");
 		}
 	}
+}
+
+#[test]
+fn the_app_s_labels_name_the_thumbs_and_its_value_label_reads_their_values() {
+	let bytes = shown(|| {
+		price(20.0..=80.)
+			.labels("Lowest price", "Highest price")
+			.value_label(|value| format!("${value}").into())
+	});
+	let props = support::props(&bytes);
+	for (label, described) in [("Lowest price", "$20"), ("Highest price", "$80")] {
+		let thumb = props
+			.values()
+			.find(|props| props.contains(&Prop::AccessibilityLabel(label)))
+			.unwrap_or_else(|| panic!("nothing is labelled {label}"));
+		assert!(
+			thumb.contains(&Prop::StateDescription(described)),
+			"{thumb:?}"
+		);
+	}
+}
+
+#[test]
+fn the_app_hears_once_the_user_has_finished_moving_a_thumb() {
+	let finished = Rc::new(Cell::new(0));
+	let mut app = TestApp::new();
+	support::open(&mut app, {
+		let finished = Rc::clone(&finished);
+		move || {
+			let finished = Rc::clone(&finished);
+			price(20.0..=80.)
+				.on_change_finished(move |_, _| finished.set(finished.get() + 1))
+				.into_any_element()
+		}
+	});
+	let bytes = added(&mut app);
+	let [start, _] = thumbs(&bytes);
+	app.value_changed(start, 30.);
+	assert_eq!(finished.get(), 0, "a thumb that a finger moves is not done");
+	app.drag_ended(start, DragEnded::Settled {
+		snap: None,
+		number: 30.,
+	});
+	assert_eq!(finished.get(), 1);
+	let props = support::props(&bytes);
+	let (&end, _) = props
+		.iter()
+		.find(|(_, props)| props.contains(&Prop::AccessibilityLabel("Range end")))
+		.expect("the end thumb is labelled");
+	app.range_action(end, RangeAction::Decrement);
+	assert_eq!(finished.get(), 2);
 }
 
 #[test]

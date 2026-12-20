@@ -2,7 +2,8 @@
 //! moving its drawing to a new state with the theme's motion, in a box 48 dp square that the app's
 //! style places. It tells accessibility services it is a checkbox, its label and whether it is
 //! checked, and tells the app the state it is to have when it is clicked, unless it is disabled.
-//! One that the app does not listen to is only drawn.
+//! One that the app does not listen to is only drawn. A tri-state checkbox that is partly checked
+//! is drawn checked with a dash, is told so, and leaves its next state to the app.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -10,7 +11,7 @@ use std::rc::Rc;
 use gpui::android::{Environment, Role, TestApp};
 use gpui::prelude::*;
 use gpui::px;
-use gpui_android_components::Checkbox;
+use gpui_android_components::{Checkbox, TriStateCheckbox};
 use gpui_android_wire::{Command, Paint, Prop, Rgba, Toggled};
 
 use crate::support::{self, frames, shown};
@@ -200,6 +201,48 @@ fn a_click_on_a_checkbox_tells_the_app_the_state_it_is_to_have() {
 		app.click(node);
 		assert_eq!(told.get(), Some(!checked));
 	}
+}
+
+#[test]
+fn a_mixed_tri_state_checkbox_is_drawn_checked_with_a_dash_and_told_it_is_partly_checked() {
+	let bytes =
+		shown(|| TriStateCheckbox::new("all", "All", Toggled::Mixed).on_click(|_, _, _| {}));
+	let commands: Vec<String> = drawing(&bytes)
+		.iter()
+		.map(|command| format!("{command:?}"))
+		.collect();
+	assert!(
+		commands[0].contains("background: Rgba(0x6750a4ff)"),
+		"a mixed checkbox is filled as a checked one is: {commands:?}"
+	);
+	assert!(
+		commands[1].ends_with(
+			"paint: Solid(Rgba(0xffffffff)), segments: [MoveTo { x: 4.0, y: 10.0 }, LineTo { x: \
+			 10.0, y: 10.0 }, LineTo { x: 16.0, y: 10.0 }] }"
+		),
+		"a mixed checkbox's check is a dash across its middle: {commands:?}"
+	);
+	let (_, props) = support::with_role(&bytes, Role::Checkbox);
+	assert!(
+		props.contains(&Prop::Checked(Some(Toggled::Mixed))),
+		"{props:?}"
+	);
+}
+
+#[test]
+fn a_click_on_a_tri_state_checkbox_calls_the_app_which_gives_it_its_next_state() {
+	let clicks = Rc::new(Cell::new(0));
+	let mut app = TestApp::new();
+	let counting = Rc::clone(&clicks);
+	support::open(&mut app, move || {
+		let counting = Rc::clone(&counting);
+		TriStateCheckbox::new("all", "All", Toggled::Mixed)
+			.on_click(move |_, _, _| counting.set(counting.get() + 1))
+			.into_any_element()
+	});
+	let (node, _) = support::with_role(&support::batch(&mut app), Role::Checkbox);
+	app.click(node);
+	assert_eq!(clicks.get(), 1);
 }
 
 #[test]

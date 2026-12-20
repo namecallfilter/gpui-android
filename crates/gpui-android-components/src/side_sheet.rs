@@ -220,7 +220,7 @@ impl RenderOnce for StandardSideSheet {
 		sheet.style().refine(&style);
 		sheet.interactivity().merge(interactivity);
 		let drawer = state.read(cx);
-		let value = drawer.value();
+		let value = drawer.offset();
 		div()
 			.id(("standard-side-sheet", state.entity_id().as_u64()))
 			.relative()
@@ -229,7 +229,7 @@ impl RenderOnce for StandardSideSheet {
 			.overflow_hidden()
 			.bind(value, Bound::width([(0., px(0.)), (1., px(SHEET.width))]))
 			.bind(value, Bound::hidden_at(0.))
-			.drag(drawer.drag(SHEET))
+			.drag(drawer.drag(SHEET, cx))
 			.child(
 				div()
 					.absolute()

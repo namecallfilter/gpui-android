@@ -1,10 +1,13 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.graphics.Rect
 import android.os.Build
 import android.view.KeyEvent
+import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
@@ -23,16 +26,20 @@ class SearchBarsTest {
 
 	@EmulatorOnly(Needs.KEYBOARD)
 	@Test
-	fun aTapOnTheFieldExpandsTheSearchBarWithEveryFruitUnderTheFieldAndTellsScreenReadersOfThem() {
+	fun aTapOnTheFieldExpandsTheSearchBarWithTheFruitsUnderTheFieldAndAboveTheKeyboardAndTellsScreenReadersOfThem() {
 		show { scenario ->
 			val node = onActivity(scenario) { field(it).createAccessibilityNodeInfo() }
 			assertEquals("Search, Search fruits", node.hintText?.toString())
 			assertEquals(null, stateDescription(node))
 			expand(scenario)
-			await("the results to be under the field and its divider") {
+			await("the results to be under the field and its divider and to end above the keyboard") {
 				onActivity(scenario) { activity ->
 					val divider = ceil(activity.resources.displayMetrics.density).toInt()
-					onScreen(element(activity, "Apple")).top - onScreen(field(activity)).bottom in divider..divider + 1
+					val window = activity.window.decorView
+					val keyboardTop = window.height - insets(window, WindowInsetsCompat.Type.ime()).bottom
+					val shown = Rect()
+					onScreen(element(activity, "Apple")).top - onScreen(field(activity)).bottom in divider..divider + 1 &&
+						FRUITS.mapNotNull { textNodeOrNull(activity, it) }.all { !it.globalVisibleRect(shown) || shown.bottom <= keyboardTop }
 				}
 			}
 			assertEquals("Suggestions below", stateDescription(onActivity(scenario) { field(it).createAccessibilityNodeInfo() }))
@@ -49,6 +56,26 @@ class SearchBarsTest {
 			tap(texts(scenario) { true }.first { it.text == "Grape" })
 			collapsed(scenario, "Grape")
 			assertEquals("Grape", onActivity(scenario) { field(it).text.toString() })
+		}
+	}
+
+	@EmulatorOnly(Needs.KEYBOARD)
+	@Test
+	fun aTapOnTheFieldKeepsTheSearchBarExpandedAndATapBesideItCollapsesIt() {
+		show { scenario ->
+			expand(scenario)
+			tap(Text("", onActivity(scenario) { onScreen(field(it)) }))
+			holds(scenario, "the search bar expanded") { activity ->
+				field(activity).isFocused && textNodeOrNull(activity, "Search bar: expanded") != null
+			}
+			val (x, y) = onActivity(scenario) { activity ->
+				val bar = onScreen(field(activity).parent as View)
+				val content = onScreen(activity.findViewById<View>(android.R.id.content))
+				assertTrue("there is room beside the bar: $bar in $content", content.right - bar.right > 8)
+				(bar.right + content.right) / 2 to bar.centerY()
+			}
+			tap(x, y)
+			collapsed(scenario, "nothing")
 		}
 	}
 
@@ -103,7 +130,7 @@ class SearchBarsTest {
 
 	private fun expand(scenario: ActivityScenario<GpuiActivity>) {
 		tap(Text("", onActivity(scenario) { onScreen(field(it)) }))
-		texts(scenario) { texts -> texts.any { it.text == "Search bar: expanded" } && FRUITS.all { fruit -> texts.any { it.text == fruit } } }
+		texts(scenario) { texts -> texts.any { it.text == "Search bar: expanded" } && texts.any { it.text == FRUITS.first() } }
 		await("the field to keep focus and the keyboard") { onActivity(scenario) { field(it).let { field -> field.isFocused && keyboardShown(field) } } }
 	}
 

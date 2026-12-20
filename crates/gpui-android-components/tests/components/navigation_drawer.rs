@@ -83,6 +83,10 @@ pub(super) struct Showing {
 
 impl Showing {
 	pub(super) fn open(kind: Kind) -> Self {
+		Self::with_state(kind, |cx| DrawerState::new(DrawerValue::Closed, cx))
+	}
+
+	fn with_state(kind: Kind, new: impl FnOnce(&mut Context<DrawerState>) -> DrawerState) -> Self {
 		let mut app = TestApp::with_assets(Icons);
 		app.environment_changed({
 			let mut environment = Environment::default();
@@ -99,7 +103,7 @@ impl Showing {
 				},
 				cx,
 			);
-			let state = cx.new(|cx| DrawerState::new(DrawerValue::Closed, cx));
+			let state = cx.new(new);
 			let drawers = Drawers {
 				state: state.clone(),
 				kind,
@@ -352,6 +356,60 @@ fn back_and_a_services_dismiss_close_an_open_drawer() {
 	shown.app.dismiss_action(container);
 	let ops = support::ops(&mut shown.app);
 	assert!(shown.moves_to(&ops, "0.0", CLOSE), "{ops:#?}");
+}
+
+#[test]
+fn a_drawer_that_the_app_keeps_open_stays_open_for_a_drag_the_scrim_back_and_a_dismiss() {
+	let mut shown = Showing::with_state(Kind::Modal, |cx| {
+		DrawerState::new(DrawerValue::Closed, cx)
+			.confirm_value_change(|value, _| value == DrawerValue::Open)
+	});
+	let opening = shown.command(DrawerState::open);
+	let ops = shown.settle(&opening, Settled::Completed);
+	assert_eq!(shown.values(), (DrawerValue::Open, DrawerValue::Open));
+	assert!(
+		ops.iter().any(|op| op.contains("snap_points: [1.0]")),
+		"a drag settles the drawer open: {ops:#?}"
+	);
+
+	let scrim = node(&shown.opened, &["Set(Background(Rgba(0x00000052)))"]);
+	let container = node(&shown.opened, &[PANE]);
+	shown.app.click(scrim);
+	shown.app.dismiss_action(container);
+	shown.app.back(container, false);
+	let ops = support::ops(&mut shown.app);
+	assert_eq!(Showing::motion(&ops, shown.value()), None, "{ops:#?}");
+	let back = values_of(&opening, "Back")
+		.next()
+		.expect("an opening drawer takes back");
+	assert!(
+		Showing::motion(&ops, back)
+			.is_some_and(|motion| motion.contains("target: 0.0, ") && motion.contains(BACK_SETTLE)),
+		"the sheet takes back the gesture's scale: {ops:#?}"
+	);
+	assert_eq!(shown.values(), (DrawerValue::Open, DrawerValue::Open));
+
+	let ops = shown.command(DrawerState::close);
+	assert!(
+		shown.moves_to(&ops, "0.0", CLOSE),
+		"the app's own commands are not asked about: {ops:#?}"
+	);
+}
+
+#[test]
+fn a_state_tells_how_far_its_drawer_is_open() {
+	let (mut shown, _) = Showing::opened();
+	let state = shown.state.clone();
+	let told = |shown: &mut Showing| {
+		shown.app.update(|cx| {
+			let state = state.read(cx);
+			(state.offset().read(cx).number(), state.progress(cx))
+		})
+	};
+	assert_eq!(told(&mut shown), (1., 1.));
+	shown.app.value_changed(shown.value(), 0.25);
+	support::ops(&mut shown.app);
+	assert_eq!(told(&mut shown), (0.25, 0.25));
 }
 
 #[test]

@@ -15,6 +15,7 @@
 // limitations under the License.
 
 use std::ops::RangeInclusive;
+use std::rc::Rc;
 use std::time::Duration;
 use std::{fmt, iter};
 
@@ -67,9 +68,9 @@ const ACCESSIBILITY_PARTS: f32 = 20.;
 /// to the app's value when the finger lifts.
 ///
 /// An accessibility service is told that a slider with [`Slider::on_change`] is a slider, and its
-/// label, its range, its value, which it reads as the value to two decimals, and whether it is
-/// disabled. The service can set the value, or move it a stop, or a twentieth of the range where
-/// there are no stops.
+/// label, its range, its value, which it reads as the value to two decimals unless
+/// [`Slider::value_label`] says otherwise, and whether it is disabled. The service can set the
+/// value, or move it a stop, or a twentieth of the range where there are no stops.
 #[derive(IntoElement)]
 #[must_use]
 pub struct Slider {
@@ -79,6 +80,8 @@ pub struct Slider {
 	range: RangeInclusive<f32>,
 	steps: u16,
 	on_change: Option<ChangeHandler<f32>>,
+	on_change_finished: Option<FinishedHandler>,
+	value_label: Option<ValueLabel>,
 	disabled: bool,
 	style: StyleRefinement,
 	interactivity: Interactivity,
@@ -120,6 +123,8 @@ impl Slider {
 			range: 0.0..=1.,
 			steps: 0,
 			on_change: None,
+			on_change_finished: None,
+			value_label: None,
 			disabled: false,
 			style: StyleRefinement::default(),
 			interactivity: Interactivity::default(),
@@ -164,6 +169,22 @@ impl Slider {
 		self
 	}
 
+	/// Called once the user has finished changing the slider's value, as Compose's
+	/// `onValueChangeFinished` is: when a drag or a tap of a finger ends, and after an
+	/// accessibility service sets the value. It is called after [`Slider::on_change`] has been
+	/// called with the last value, and not for a value that the app gives the slider.
+	pub fn on_change_finished(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+		self.on_change_finished = Some(Rc::new(handler));
+		self
+	}
+
+	/// Has accessibility services read the slider's value as `label` gives it, such as "40%" or
+	/// "3 stars", in place of the value to two decimals.
+	pub fn value_label(mut self, label: impl Fn(f32) -> SharedString + 'static) -> Self {
+		self.value_label = Some(Rc::new(label));
+		self
+	}
+
 	/// Whether the slider is disabled: it takes no touches, looks so and is told so to
 	/// accessibility services.
 	pub fn disabled(mut self, disabled: bool) -> Self {
@@ -202,7 +223,11 @@ impl RenderOnce for Slider {
 		let listens = self.on_change.is_some();
 		let on_change = self.on_change.filter(|_| !self.disabled);
 		let enabled = on_change.is_some();
-		let moved = state.update(cx, |position, cx| position.follow(value, on_change, cx));
+		let finished = self.on_change_finished.filter(|_| enabled);
+		let moved = state.update(cx, |position, cx| {
+			position.follow(value, on_change, finished, cx)
+		});
+		let description = state_description(value, self.value_label.as_ref());
 		let mut style = StyleRefinement::default();
 		style.size.width = Some(relative(1.).into());
 		style.refine(&self.style);
@@ -224,15 +249,24 @@ impl RenderOnce for Slider {
 				.size_full()
 				.bind(&press, Bound::hidden_at(0.))
 				.child(drawing(&moved, track, PRESSED_THUMB_WIDTH));
-			let touch = touch(self.id, self.label, value, track, self.disabled)
-				.presses(&press)
-				.drag(drag.bounds(track.start..=track.end).presses(&press))
-				.on_range_action(move |action, window, cx| {
-					if let Some(asked) = track.asked(value, *action, track.start..=track.end) {
-						state.update(cx, |position, cx| position.tell(asked, window, cx));
-					}
-				})
-				.merged(self.interactivity);
+			let touch = touch(
+				self.id,
+				self.label,
+				value,
+				description,
+				track,
+				self.disabled,
+			)
+			.presses(&press)
+			.drag(drag.bounds(track.start..=track.end).presses(&press))
+			.on_range_action(move |action, window, cx| {
+				if let Some(asked) = track.asked(value, *action, track.start..=track.end) {
+					state.update(cx, |position, cx| {
+						position.set_by_service(asked, window, cx);
+					});
+				}
+			})
+			.merged(self.interactivity);
 			slider
 				.child(wide)
 				.child(narrow)
@@ -244,8 +278,15 @@ impl RenderOnce for Slider {
 				.children(dots(&moved, track));
 			if listens {
 				slider.child(
-					touch(self.id, self.label, value, track, self.disabled)
-						.merged(self.interactivity),
+					touch(
+						self.id,
+						self.label,
+						value,
+						description,
+						track,
+						self.disabled,
+					)
+					.merged(self.interactivity),
 				)
 			} else {
 				slider.merged(self.interactivity)
@@ -258,7 +299,8 @@ impl RenderOnce for Slider {
 /// The element that takes a slider's touches and tells accessibility services of it, over its
 /// track from end to end.
 fn touch(
-	id: ElementId, label: SharedString, value: f32, track: Track, disabled: bool,
+	id: ElementId, label: SharedString, value: f32, description: SharedString, track: Track,
+	disabled: bool,
 ) -> Stateful<Div> {
 	div()
 		.id(id)
@@ -271,16 +313,25 @@ fn touch(
 			a.role(Role::Slider)
 				.label(label)
 				.range(track.start..=track.end, value)
-				.state_description(state_description(value))
+				.state_description(description)
 				.disabled(disabled)
 		})
 }
 
-/// What accessibility services read as the state of a slider at `value`, as Compose's
-/// `formatForSemantics` writes it: the value in hundredths, rounded half up and with no negative
-/// zero as Kotlin's `roundToInt` gives them, as Kotlin writes a `Float`, which always has a
-/// decimal point, as Rust's `Debug` does.
-fn state_description(value: f32) -> SharedString {
+/// What accessibility services read as a slider's value.
+type ValueLabel = Rc<dyn Fn(f32) -> SharedString>;
+
+/// What is called once the user has finished changing a slider's value.
+type FinishedHandler = Rc<dyn Fn(&mut Window, &mut App)>;
+
+/// What accessibility services read as the state of a slider at `value`: what the app's `label`
+/// gives, or else the value as Compose's `formatForSemantics` writes it: in hundredths, rounded
+/// half up and with no negative zero as Kotlin's `roundToInt` gives them, as Kotlin writes a
+/// `Float`, which always has a decimal point, as Rust's `Debug` does.
+fn state_description(value: f32, label: Option<&ValueLabel>) -> SharedString {
+	if let Some(label) = label {
+		return label(value);
+	}
 	let hundredths = value * 100.;
 	let floor = hundredths.floor();
 	let rounded = if hundredths - floor < 0.5 {
@@ -301,7 +352,7 @@ fn fractions(steps: u16) -> impl DoubleEndedIterator<Item = f32> {
 }
 
 /// Where a slider's thumb is, on a value that a finger moves on the host, whether the slider is
-/// pressed, and the app's listener of its changes.
+/// pressed, and the app's listeners of its changes.
 ///
 /// The thumb is at the app's value, but from when a finger touches the slider until it lifts and
 /// a drag it made ends, when it follows the finger. The host has the app's command of the value
@@ -316,6 +367,7 @@ struct Position {
 	/// Whether a finger is on the slider, as the host last told.
 	pressed: bool,
 	on_change: Option<ChangeHandler<f32>>,
+	on_change_finished: Option<FinishedHandler>,
 	_moves: Subscription,
 	_ends: Subscription,
 	_presses: Subscription,
@@ -332,8 +384,9 @@ impl Position {
 				position.tell(number, window, cx);
 			}
 		});
-		let ends = cx.subscribe_in(&driven, window, |position, _, _: &DragEnded, _, cx| {
+		let ends = cx.subscribe_in(&driven, window, |position, _, _: &DragEnded, window, cx| {
 			position.dragging = false;
+			position.finish(window, cx);
 			cx.notify();
 		});
 		// Narrowed at once, as upstream's thumb takes its pressed width.
@@ -350,18 +403,21 @@ impl Position {
 			dragging: false,
 			pressed: false,
 			on_change: None,
+			on_change_finished: None,
 			_moves: moves,
 			_ends: ends,
 			_presses: presses,
 		}
 	}
 
-	/// Takes the app's `value` and listener, and returns the value that the thumb follows, which
+	/// Takes the app's `value` and listeners, and returns the value that the thumb follows, which
 	/// is put at the app's value unless a finger is moving it.
 	fn follow(
-		&mut self, value: f32, on_change: Option<ChangeHandler<f32>>, cx: &mut Context<Self>,
+		&mut self, value: f32, on_change: Option<ChangeHandler<f32>>,
+		on_change_finished: Option<FinishedHandler>, cx: &mut Context<Self>,
 	) -> Entity<DrivenValue> {
 		self.on_change = on_change;
+		self.on_change_finished = on_change_finished;
 		if !self.dragging && !self.pressed && !self.is_told(value) {
 			self.told = value;
 			self.value.update(cx, |moved, cx| moved.set(value, cx));
@@ -373,6 +429,18 @@ impl Position {
 		if let Some(on_change) = &self.on_change {
 			on_change(&value, window, cx);
 		}
+	}
+
+	fn finish(&self, window: &mut Window, cx: &mut App) {
+		if let Some(on_change_finished) = &self.on_change_finished {
+			on_change_finished(window, cx);
+		}
+	}
+
+	/// Tells the app of `value` that an accessibility service set, which finishes the change.
+	fn set_by_service(&self, value: f32, window: &mut Window, cx: &mut App) {
+		self.tell(value, window, cx);
+		self.finish(window, cx);
 	}
 
 	#[expect(

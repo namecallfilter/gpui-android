@@ -172,6 +172,7 @@ mod connected_button_group;
 mod date_picker;
 mod dialog;
 mod divider;
+mod down_while_shown;
 mod expansion;
 mod floating_action_button;
 mod floating_action_button_menu;
@@ -231,8 +232,8 @@ pub use button::{Button, ButtonColors};
 pub use button_group::ButtonGroup;
 pub use button_size::ButtonSize;
 pub use card::{Card, CardColors};
-pub use carousel::Carousel;
-pub use checkbox::Checkbox;
+pub use carousel::{Carousel, CarouselState};
+pub use checkbox::{Checkbox, TriStateCheckbox};
 pub use chip::{AssistChip, FilterChip, InputChip, SuggestionChip};
 pub use circular_progress_indicator::CircularProgressIndicator;
 pub use circular_wavy_progress_indicator::CircularWavyProgressIndicator;
@@ -249,7 +250,7 @@ pub use floating_action_button_menu::{
 #[cfg(feature = "material-symbols")]
 pub use gpui_android_material_symbols as material_symbols;
 pub use horizontal_pager::{HorizontalPager, PagerState};
-pub use icon_button::{IconButton, IconButtonColors, IconButtonWidthOption};
+pub use icon_button::{IconButton, IconButtonColors, IconButtonWidthOption, IconToggleButton};
 pub use icon_slot::IconSlot;
 pub use linear_progress_indicator::LinearProgressIndicator;
 pub use linear_wavy_progress_indicator::LinearWavyProgressIndicator;
