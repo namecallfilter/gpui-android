@@ -507,6 +507,9 @@ pub(crate) fn classify(id: PropId) -> StreamProp {
 		| PropId::LetterSpacing
 		| PropId::TextWrap
 		| PropId::TextEllipsis
+		| PropId::EllipsisPlace
+		| PropId::FontFeatureSettings
+		| PropId::FontVariationSettings
 		| PropId::LineClamp
 		| PropId::TextRuns
 		| PropId::Hint
@@ -628,6 +631,7 @@ pub(crate) fn classify(id: PropId) -> StreamProp {
 		| PropId::ClickableRanges
 		| PropId::LongPressRanges
 		| PropId::Selectable
+		| PropId::SelectionActions
 		| PropId::TestTag
 		| PropId::InputMask
 		| PropId::InlineAt
@@ -736,6 +740,9 @@ pub(crate) fn apply(style: &mut LayoutStyle, prop: Prop<'_>, density: f32) -> Ef
 		| Prop::LetterSpacing(_)
 		| Prop::TextWrap(_)
 		| Prop::TextEllipsis(_)
+		| Prop::EllipsisPlace(_)
+		| Prop::FontFeatureSettings(_)
+		| Prop::FontVariationSettings(_)
 		| Prop::LineClamp(_)
 		| Prop::TextRuns(_)
 		| Prop::Hint(_)
@@ -881,6 +888,7 @@ macro_rules! non_layout_props {
 			| Prop::ClickableRanges(_)
 			| Prop::LongPressRanges(_)
 			| Prop::Selectable(_)
+			| Prop::SelectionActions(_)
 			| Prop::TestTag(_)
 			| Prop::InputMask(_)
 			| Prop::InlineAt(_)

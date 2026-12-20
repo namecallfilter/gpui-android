@@ -118,6 +118,10 @@ internal object Wire {
 		const val IMAGE_SOURCE_RECT = 229
 		const val SVG_PRESERVES_COLORS = 241
 		const val SVG_OBJECT_FIT = 242
+		const val ELLIPSIS_PLACE = 243
+		const val FONT_FEATURE_SETTINGS = 244
+		const val FONT_VARIATION_SETTINGS = 245
+		const val SELECTION_ACTIONS = 246
 		const val SVG_DOCUMENT = 34
 		const val SVG_PATH = 35
 		const val MARGIN_TOP = 40
@@ -417,6 +421,19 @@ internal object Wire {
 		const val NONE = 4
 	}
 
+	object EllipsisPlace {
+		const val END = 0
+		const val START = 1
+		const val MIDDLE = 2
+	}
+
+	object InlineAlignment {
+		const val CENTER = 0
+		const val BASELINE = 1
+		const val TOP = 2
+		const val BOTTOM = 3
+	}
+
 	object ImageCachePolicy {
 		const val MEMORY_AND_DISK = 0
 		const val MEMORY = 1
@@ -636,6 +653,10 @@ internal object Wire {
 		val image: InlineImage?,
 		val paint: TextPaint?,
 		val shadows: List<TextShadow>,
+		val fontFeatures: String?,
+		val textSize: Float?,
+		val baselineShift: Float?,
+		val letterSpacing: Float?,
 	)
 
 	internal fun readTextRun(buffer: ByteBuffer) =
@@ -652,6 +673,10 @@ internal object Wire {
 			if (buffer.get().toInt() != 0) readInlineImage(buffer) else null,
 			if (buffer.get().toInt() != 0) readTextPaint(buffer) else null,
 			readTextShadows(buffer),
+			if (buffer.get().toInt() != 0) readString(buffer) else null,
+			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
+			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
+			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
 		)
 
 	/**
@@ -664,6 +689,7 @@ internal object Wire {
 		val fontScaled: Boolean,
 		val background: Int?,
 		val overlay: Boolean,
+		val alignment: Int,
 	)
 
 	internal fun readInlineImage(buffer: ByteBuffer) =
@@ -674,6 +700,7 @@ internal object Wire {
 			buffer.get().toInt() != 0,
 			if (buffer.get().toInt() != 0) buffer.getInt() else null,
 			buffer.get().toInt() != 0,
+			buffer.get().toInt(),
 		)
 
 	/**
@@ -1557,6 +1584,10 @@ internal object Wire {
 		abstract fun imageSourceRect(value: SourceRect?)
 		abstract fun svgPreservesColors(value: Boolean)
 		abstract fun svgObjectFit(value: Int?)
+		abstract fun ellipsisPlace(value: Int)
+		abstract fun fontFeatureSettings(value: String)
+		abstract fun fontVariationSettings(value: String)
+		abstract fun selectionActions(value: String)
 		abstract fun svgDocument(value: String)
 		abstract fun svgPath(value: SvgPath?)
 		abstract fun marginTop(tag: Int, value: Float)
@@ -1772,6 +1803,10 @@ internal object Wire {
 				PropId.IMAGE_SOURCE_RECT -> imageSourceRect(if (buffer.get().toInt() != 0) readSourceRect(buffer) else null)
 				PropId.SVG_PRESERVES_COLORS -> svgPreservesColors(buffer.get().toInt() != 0)
 				PropId.SVG_OBJECT_FIT -> svgObjectFit(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
+				PropId.ELLIPSIS_PLACE -> ellipsisPlace(buffer.get().toInt())
+				PropId.FONT_FEATURE_SETTINGS -> fontFeatureSettings(readString(buffer))
+				PropId.FONT_VARIATION_SETTINGS -> fontVariationSettings(readString(buffer))
+				PropId.SELECTION_ACTIONS -> selectionActions(readString(buffer))
 				PropId.SVG_DOCUMENT -> svgDocument(readString(buffer))
 				PropId.SVG_PATH -> svgPath(if (buffer.get().toInt() != 0) readSvgPath(buffer) else null)
 				PropId.MARGIN_TOP -> readLength(buffer) { tag, value -> marginTop(tag, value) }
@@ -1990,6 +2025,10 @@ internal object Wire {
 				PropId.IMAGE_SOURCE_RECT -> imageSourceRect(null)
 				PropId.SVG_PRESERVES_COLORS -> svgPreservesColors(false)
 				PropId.SVG_OBJECT_FIT -> svgObjectFit(null)
+				PropId.ELLIPSIS_PLACE -> ellipsisPlace(0)
+				PropId.FONT_FEATURE_SETTINGS -> fontFeatureSettings("")
+				PropId.FONT_VARIATION_SETTINGS -> fontVariationSettings("")
+				PropId.SELECTION_ACTIONS -> selectionActions("")
 				PropId.SVG_DOCUMENT -> svgDocument("")
 				PropId.SVG_PATH -> svgPath(null)
 				PropId.MARGIN_TOP -> marginTop(1, 0.0f)

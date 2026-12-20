@@ -122,6 +122,9 @@ internal object Bridge {
 	external fun nativeReceiveContent(attachment: Int, seq: Int, node: Int, uri: String, mimeType: String)
 
 	@JvmStatic
+	external fun nativeSelectionAction(attachment: Int, seq: Int, node: Int, action: Int, start: Int, end: Int)
+
+	@JvmStatic
 	external fun nativeListRefresh(attachment: Int, seq: Int, node: Int)
 
 	@JvmStatic

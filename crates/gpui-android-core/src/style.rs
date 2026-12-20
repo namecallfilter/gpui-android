@@ -14,7 +14,7 @@ use gpui_util::collections::FxHashSet;
 use refineable::Refineable;
 use serde::{Deserialize, Serialize};
 
-use crate::android::{Edge, TextPaint, TextShadow};
+use crate::android::{Edge, FontVariations, TextPaint, TextShadow};
 use crate::{
 	AbsoluteLength, Background, BorderStyle, Bounds, Corners, CornersRefinement, CursorStyle,
 	DefiniteLength, DevicePixels, Edges, EdgesRefinement, Font, FontFallbacks, FontFeatures,
@@ -450,6 +450,9 @@ pub struct TextStyle {
 	/// The font features to use
 	pub font_features: FontFeatures,
 
+	/// The values of the axes of a variable font but its weight.
+	pub font_variations: FontVariations,
+
 	/// The fallback fonts to use
 	pub font_fallbacks: Option<FontFallbacks>,
 
@@ -496,6 +499,7 @@ impl Default for TextStyle {
 			color: black(),
 			font_family: "sans-serif".into(),
 			font_features: FontFeatures::default(),
+			font_variations: FontVariations::default(),
 			font_fallbacks: None,
 			font_size: rems(1.).into(),
 			line_height: phi(),
@@ -580,6 +584,9 @@ impl TextStyle {
 			strikethrough: self.strikethrough,
 			paint: None,
 			shadows: Vec::new(),
+			font_size: None,
+			baseline_shift: None,
+			letter_spacing: None,
 		}
 	}
 }
@@ -618,6 +625,20 @@ pub struct HighlightStyle {
 	/// lists them, which a [`StyledText`](crate::StyledText)'s highlights draw, and
 	/// [`TextStyle::highlight`] leaves out of the style it makes.
 	pub shadows: Vec<TextShadow>,
+
+	/// The size of the letters, which a [`StyledText`](crate::StyledText)'s highlights give
+	/// them, and [`TextStyle::highlight`] leaves out of the style it makes.
+	pub font_size: Option<AbsoluteLength>,
+
+	/// How far the letters are raised from the line's baseline, or lowered if it is negative, as
+	/// a superscript or a subscript is, which a [`StyledText`](crate::StyledText)'s highlights
+	/// give them, and [`TextStyle::highlight`] leaves out of the style it makes.
+	pub baseline_shift: Option<AbsoluteLength>,
+
+	/// The space added between the letters: a length, or a fraction of their size. A
+	/// [`StyledText`](crate::StyledText)'s highlights give it them, and
+	/// [`TextStyle::highlight`] leaves it out of the style it makes.
+	pub letter_spacing: Option<DefiniteLength>,
 }
 
 impl Eq for HighlightStyle {}
@@ -635,6 +656,22 @@ impl Hash for HighlightStyle {
 		));
 		self.paint.hash(state);
 		self.shadows.hash(state);
+		self.font_size.map(absolute_bits).hash(state);
+		self.baseline_shift.map(absolute_bits).hash(state);
+		self.letter_spacing
+			.map(|spacing| match spacing {
+				DefiniteLength::Absolute(length) => absolute_bits(length),
+				DefiniteLength::Fraction(fraction) => (2, fraction.to_bits()),
+			})
+			.hash(state);
+	}
+}
+
+/// What tells two lengths apart, for a hash.
+fn absolute_bits(length: AbsoluteLength) -> (u8, u32) {
+	match length {
+		AbsoluteLength::Pixels(pixels) => (0, pixels.0.to_bits()),
+		AbsoluteLength::Rems(rems) => (1, rems.0.to_bits()),
 	}
 }
 
@@ -796,6 +833,9 @@ impl From<&TextStyle> for HighlightStyle {
 			fade_out: None,
 			paint: None,
 			shadows: Vec::new(),
+			font_size: None,
+			baseline_shift: None,
+			letter_spacing: None,
 		}
 	}
 }
@@ -843,6 +883,9 @@ impl HighlightStyle {
 			} else {
 				other.shadows
 			},
+			font_size: other.font_size.or(self.font_size),
+			baseline_shift: other.baseline_shift.or(self.baseline_shift),
+			letter_spacing: other.letter_spacing.or(self.letter_spacing),
 		}
 	}
 }
@@ -1176,6 +1219,9 @@ mod tests {
 			}),
 			paint: None,
 			shadows: Vec::new(),
+			font_size: None,
+			baseline_shift: None,
+			letter_spacing: None,
 		};
 		let expected_style = style_b.clone();
 
@@ -1210,6 +1256,9 @@ mod tests {
 			}),
 			paint: None,
 			shadows: Vec::new(),
+			font_size: None,
+			baseline_shift: None,
+			letter_spacing: None,
 		};
 
 		let expected_style = HighlightStyle {
@@ -1229,6 +1278,9 @@ mod tests {
 			}),
 			paint: None,
 			shadows: Vec::new(),
+			font_size: None,
+			baseline_shift: None,
+			letter_spacing: None,
 		};
 
 		let style_c = style_c.highlight(style_d);

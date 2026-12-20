@@ -25,8 +25,8 @@ use crate::text_runs::{TextRanges, TextRuns};
 use crate::transition::Transitions;
 use crate::value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, DefiniteLength, Display, Edge,
-	FlexDirection, FlexWrap, GridPlacement, ImageCachePolicy, ImeAction, InputType, Length,
-	ListAlignment, ObjectFit, Overflow, PointerEvents, Position, Rgba, TextAlign, Value,
+	EllipsisPlace, FlexDirection, FlexWrap, GridPlacement, ImageCachePolicy, ImeAction, InputType,
+	Length, ListAlignment, ObjectFit, Overflow, PointerEvents, Position, Rgba, TextAlign, Value,
 };
 use crate::value_ids::ValueIds;
 use crate::value_source::Axis;
@@ -214,6 +214,19 @@ props! {
 	/// How an SVG node fits its `SvgDocument` or `SvgPath` to the node, as `ObjectFit` fits an image.
 	/// None scales it until it is as wide as the node, in the middle of the node's height.
 	SvgObjectFit = 242 => Option<ObjectFit> = None,
+	/// Where `TextEllipsis` cuts a text. Android cuts a text at its start or its middle only on
+	/// one line, so a text of more lines is cut at its end.
+	EllipsisPlace = 243 => EllipsisPlace = EllipsisPlace::End,
+	/// The OpenType features of a text's font as CSS's `font-feature-settings` writes them, such
+	/// as `'tnum' 1, 'liga' 0`. An empty one leaves the font's own.
+	FontFeatureSettings = 244 => &'text str = "",
+	/// The values of the axes of a text's variable font but its weight, which `FontWeight` gives,
+	/// as CSS's `font-variation-settings` writes them, such as `'wdth' 75`. An empty one leaves the
+	/// font's own.
+	FontVariationSettings = 245 => &'text str = "",
+	/// The labels of the actions that a selectable text's selection menu has after its own, one
+	/// on each line. The host reports a tap on one with its place in this list.
+	SelectionActions = 246 => &'text str = "",
 	/// The text of the SVG document that a host renders in an SVG node. An empty one is no SVG.
 	SvgDocument = 34 => &'text str = "",
 	/// A single SVG path in its view box that a host draws directly as a vector in an SVG node.

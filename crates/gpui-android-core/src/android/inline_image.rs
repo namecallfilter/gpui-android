@@ -1,8 +1,8 @@
 use std::ops::Range;
 
-use gpui_android_wire as wire;
+use gpui_android_wire::{self as wire, InlineAlignment};
 
-use super::{InlineElement, TextWithElements};
+use super::{InlineElement, SelectionConfig, TextWithElements};
 use crate::element::seal::Sealed;
 use crate::node_props::rgba;
 use crate::{Hsla, ImageSource, Pixels, SharedUri, Size, StyledText};
@@ -17,6 +17,7 @@ pub struct InlineImage {
 	font_scaled: bool,
 	background: Option<Hsla>,
 	overlay: bool,
+	alignment: InlineAlignment,
 }
 
 impl InlineImage {
@@ -55,6 +56,7 @@ impl InlineImage {
 			font_scaled: false,
 			background: None,
 			overlay: false,
+			alignment: InlineAlignment::Center,
 		}
 	}
 
@@ -86,9 +88,17 @@ impl InlineImage {
 		self
 	}
 
-	/// An image that draws nothing and takes `size` on its line.
-	pub(crate) fn placeholder(size: Size<Pixels>) -> Self {
-		Self::new(SharedUri::default(), size)
+	/// Puts the image at `alignment` on its line, which is in its middle unless this says
+	/// otherwise. An overlay is drawn over the middle of the image it is over wherever that is.
+	#[must_use]
+	pub fn align(mut self, alignment: InlineAlignment) -> Self {
+		self.alignment = alignment;
+		self
+	}
+
+	/// An image that draws nothing and takes `size` on its line at `alignment`.
+	pub(crate) fn placeholder(size: Size<Pixels>, alignment: InlineAlignment) -> Self {
+		Self::new(SharedUri::default(), size).align(alignment)
 	}
 
 	/// The image as a run sends it, loaded from `source`.
@@ -100,6 +110,7 @@ impl InlineImage {
 			font_scaled: self.font_scaled,
 			background: self.background.map(rgba),
 			overlay: self.overlay,
+			alignment: self.alignment,
 		}
 	}
 }
@@ -135,8 +146,9 @@ pub trait StyledTextExt: Sealed {
 	/// The image is as wide and as high on its line as its size, in pixels that do not follow the
 	/// system font scale unless it [scales with the font](InlineImage::scale_with_font). It is
 	/// drawn as large as fits in that size, keeping its ratio, with its middle at the middle of
-	/// the line. A line is as high as the highest image on it where that is higher than its line
-	/// height, and its text stays in its middle. The text is laid out before any image is loaded,
+	/// the line unless it is [aligned](InlineImage::align) otherwise. A line is as high as the
+	/// highest image on it where that is higher than its line height, and its text stays in its
+	/// middle. The text is laid out before any image is loaded,
 	/// so loading one changes nothing but what is drawn, unless the image is
 	/// [as wide as its ratio makes it](InlineImage::with_height): nothing is drawn in an image's
 	/// place until its image is loaded, and nothing if it cannot be. An SVG image is drawn at the
@@ -192,6 +204,11 @@ pub trait StyledTextExt: Sealed {
 	/// around it, but a finger that moves still scrolls the page it is in.
 	#[must_use]
 	fn selectable(self) -> Self;
+
+	/// Makes the text [selectable](Self::selectable), with the actions of `config` in its
+	/// selection menu after Android's own.
+	#[must_use]
+	fn selection(self, config: SelectionConfig) -> Self;
 }
 
 impl StyledTextExt for StyledText {
@@ -210,5 +227,9 @@ impl StyledTextExt for StyledText {
 	fn selectable(mut self) -> Self {
 		self.selectable = true;
 		self
+	}
+
+	fn selection(self, config: SelectionConfig) -> Self {
+		self.with_selection(config)
 	}
 }

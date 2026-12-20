@@ -5,7 +5,7 @@ use crate::decode_error::DecodeError;
 use crate::reader::Reader;
 use crate::records::{Records, RecordsBuf, records};
 use crate::text_paint::{TextPaint, TextShadows};
-use crate::value::{Rgba, Value, wire_struct};
+use crate::value::{InlineAlignment, Rgba, Value, wire_struct};
 
 wire_struct! {
 	/// A part of a text that is drawn in another style than the text's own, or as an image in its
@@ -31,6 +31,15 @@ wire_struct! {
 		/// The shadows that the run's letters cast, the first over the others, which a text
 		/// does not have of its own.
 		shadows: TextShadows<'text>,
+		/// As the text's `FontFeatureSettings`.
+		font_features: Option<&'text str>,
+		/// In sp, as the text's `TextSize`.
+		text_size: Option<f32>,
+		/// How far the run's letters are raised from the line's baseline, in sp, or lowered if
+		/// it is negative, which a text does not have of its own.
+		baseline_shift: Option<f32>,
+		/// As a multiple of the run's text size, as the text's `LetterSpacing`.
+		letter_spacing: Option<f32>,
 	}
 }
 
@@ -53,6 +62,8 @@ wire_struct! {
 		/// Whether the image is drawn over the inline image whose run ends where its own starts,
 		/// with their middles together, and takes no room on its line.
 		overlay: bool,
+		/// Where the image is on its line.
+		alignment: InlineAlignment,
 	}
 }
 
@@ -98,6 +109,10 @@ impl TextRun<'_> {
 			image: None,
 			paint: None,
 			shadows: TextShadows::NONE,
+			font_features: None,
+			text_size: None,
+			baseline_shift: None,
+			letter_spacing: None,
 		}
 	}
 }

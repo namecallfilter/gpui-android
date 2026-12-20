@@ -606,6 +606,34 @@ wire_enum! {
 }
 
 wire_enum! {
+	/// Where a text that is cut short is cut, and ends or starts in an ellipsis there.
+	pub enum EllipsisPlace {
+		/// At its end.
+		End = 0,
+		/// At its start, so its end is shown.
+		Start = 1,
+		/// In its middle, so its start and end are shown.
+		Middle = 2,
+	}
+}
+
+wire_enum! {
+	/// Where an inline image is on its line, which is as tall as its tallest image and text.
+	pub enum InlineAlignment {
+		/// Its middle at the middle of the line.
+		Center = 0,
+		/// Its bottom on the line's baseline, as the letters sit, or its top at the line's top if
+		/// it is taller than the line above its baseline, as the line grows evenly above and below
+		/// its text.
+		Baseline = 1,
+		/// Its top at the top of the line.
+		Top = 2,
+		/// Its bottom at the bottom of the line.
+		Bottom = 3,
+	}
+}
+
+wire_enum! {
 	/// Where a host keeps the image of an image node once it is loaded, and looks for it before it
 	/// loads it. What it keeps on disk is the images that come from the network.
 	pub enum ImageCachePolicy {

@@ -1,5 +1,8 @@
 use std::ops::Range;
 
+use gpui_android_wire::InlineAlignment;
+
+use super::InlineImage;
 use super::text_input::utf16_len;
 use crate::{
 	AnyElement, Div, InteractiveText, IntoElement, ParentElement, Pixels, Size, Styled, StyledText,
@@ -12,6 +15,7 @@ use crate::{
 pub struct InlineElement {
 	element: AnyElement,
 	size: Size<Pixels>,
+	alignment: InlineAlignment,
 }
 
 impl InlineElement {
@@ -30,7 +34,15 @@ impl InlineElement {
 		Self {
 			element: element.into_any_element(),
 			size,
+			alignment: InlineAlignment::Center,
 		}
+	}
+
+	/// Puts the element at `alignment` on its line, as [`InlineImage::align`] puts an image.
+	#[must_use]
+	pub fn align(mut self, alignment: InlineAlignment) -> Self {
+		self.alignment = alignment;
+		self
 	}
 }
 
@@ -81,13 +93,14 @@ impl TextWithElements {
 fn placed(
 	text: StyledText, elements: Vec<(Range<usize>, InlineElement)>,
 ) -> (StyledText, Vec<AnyElement>) {
-	let sizes = elements
-		.iter()
-		.map(|(range, element)| (range.clone(), element.size));
-	let text = text.with_placeholders(sizes);
+	let placeholders = elements.iter().map(|(range, element)| {
+		let placeholder = InlineImage::placeholder(element.size, element.alignment);
+		(range.clone(), placeholder)
+	});
+	let text = text.with_placeholders(placeholders);
 	let boxes = elements
 		.into_iter()
-		.map(|(range, InlineElement { element, size })| {
+		.map(|(range, InlineElement { element, size, .. })| {
 			let before = text
 				.text()
 				.get(..range.start)

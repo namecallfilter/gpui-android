@@ -1,7 +1,7 @@
 use gpui::android::{NodeId, TestApp};
 use gpui_android_wire::{
-	Batch, InlineImage, Op, Prop, PropChange, RadialShape, RadialSize, Rgba, TextAlign,
-	TextPaintKind, TextRun,
+	self as wire, Batch, InlineAlignment, InlineImage, Op, Prop, PropChange, RadialShape,
+	RadialSize, Rgba, TextAlign, TextPaintKind, TextRun,
 };
 
 // The root is node 0, and each text is in an element of its own, which is the node before the
@@ -37,7 +37,7 @@ fn texts(bytes: &[u8]) -> Vec<Vec<Prop<'_>>> {
 			texts.push(style.collect::<Vec<_>>());
 		}
 	}
-	assert_eq!(texts.len(), 61, "the screen has sixty-one texts");
+	assert_eq!(texts.len(), 65, "the screen has sixty-five texts");
 	texts
 }
 
@@ -205,7 +205,7 @@ fn each_painted_text_is_sent_what_fills_its_letters_and_how_many_shadows_they_ca
 	let bytes = opened();
 	let texts = texts(&bytes);
 
-	let sent: Vec<_> = texts[53..]
+	let sent: Vec<_> = texts[53..61]
 		.iter()
 		.map(|text| {
 			let run = runs(text)[0];
@@ -230,6 +230,42 @@ fn each_painted_text_is_sent_what_fills_its_letters_and_how_many_shadows_they_ca
 	assert_eq!(farthest_ellipse.radial_size, RadialSize::FarthestCorner);
 }
 
+#[test]
+fn the_last_texts_are_sent_where_they_are_cut_their_runs_sizes_and_shifts_and_where_images_are() {
+	let bytes = opened();
+	let texts = texts(&bytes);
+	assert_eq!(texts[61], [
+		Prop::TextWrap(false),
+		Prop::TextEllipsis(true),
+		Prop::EllipsisPlace(wire::EllipsisPlace::Start)
+	]);
+	assert_eq!(texts[62], [
+		Prop::TextWrap(false),
+		Prop::TextEllipsis(true),
+		Prop::EllipsisPlace(wire::EllipsisPlace::Middle)
+	]);
+	assert_eq!(runs(&texts[63]), [
+		TextRun {
+			text_color: Some(Rgba(0xff00_00ff)),
+			baseline_shift: Some(8.),
+			..TextRun::new(1, 2)
+		},
+		TextRun {
+			text_color: Some(Rgba(0x0000_ffff)),
+			text_size: Some(48.),
+			..TextRun::new(2, 3)
+		},
+	]);
+	let aligned: Vec<_> = runs(&texts[64])
+		.iter()
+		.map(|run| run.image.map(|image| image.alignment))
+		.collect();
+	assert_eq!(aligned, [
+		Some(InlineAlignment::Top),
+		Some(InlineAlignment::Bottom)
+	]);
+}
+
 /// An image from `source` that is `width` by `height` dp and has none of the other styles.
 fn plain(source: &str, width: Option<f32>, height: f32) -> InlineImage<'_> {
 	InlineImage {
@@ -239,6 +275,7 @@ fn plain(source: &str, width: Option<f32>, height: f32) -> InlineImage<'_> {
 		font_scaled: false,
 		background: None,
 		overlay: false,
+		alignment: InlineAlignment::Center,
 	}
 }
 
@@ -262,13 +299,15 @@ fn the_button_gives_texts_another_style_other_words_or_other_runs_and_takes_them
 		"SetProps { node: NodeId(62), props: [Set(Text(\"Sphinx of black quartz\"))] }",
 		"SetProps { node: NodeId(64), props: [Set(TextRuns([TextRun { start: 0, end: 22, text_color: \
 		 None, text_background: None, font_weight: Some(700.0), font_italic: None, font_family: \
-		 None, underline: None, strikethrough: None, image: None, paint: None, shadows: [] }]))] }",
+		 None, underline: None, strikethrough: None, image: None, paint: None, shadows: [], \
+		 font_features: None, text_size: None, baseline_shift: None, letter_spacing: None }]))] }",
 		"SetProps { node: NodeId(66), props: [Set(TextBackground(Rgba(0xffff00ff)))] }",
 		"SetProps { node: NodeId(86), props: [Set(Text(\"Swapped :green:\")), Set(TextRuns([TextRun \
 		 { start: 8, end: 15, text_color: None, text_background: None, font_weight: None, \
 		 font_italic: None, font_family: None, underline: None, strikethrough: None, image: \
 		 Some(InlineImage { source: \"file:///android_asset/green.png\", width: Some(16.0), height: \
-		 16.0, font_scaled: false, background: None, overlay: false }), paint: None, shadows: [] }]))] }",
+		 16.0, font_scaled: false, background: None, overlay: false, alignment: Center }), paint: None, shadows: [], \
+		 font_features: None, text_size: None, baseline_shift: None, letter_spacing: None }]))] }",
 		"SetProps { node: NodeId(88), props: [Set(LetterSpacing(0.125))] }",
 		"SetProps { node: NodeId(96), props: [Reset(Text)] }",
 	]);
@@ -283,7 +322,8 @@ fn the_button_gives_texts_another_style_other_words_or_other_runs_and_takes_them
 		 start: 5, end: 10, text_color: None, text_background: None, font_weight: None, \
 		 font_italic: None, font_family: None, underline: None, strikethrough: None, image: \
 		 Some(InlineImage { source: \"file:///android_asset/red.png\", width: Some(16.0), height: \
-		 16.0, font_scaled: false, background: None, overlay: false }), paint: None, shadows: [] }]))] }",
+		 16.0, font_scaled: false, background: None, overlay: false, alignment: Center }), paint: None, shadows: [], \
+		 font_features: None, text_size: None, baseline_shift: None, letter_spacing: None }]))] }",
 		"SetProps { node: NodeId(88), props: [Reset(LetterSpacing)] }",
 		"SetProps { node: NodeId(96), props: [Set(Text(\"Emptied\"))] }",
 	]);

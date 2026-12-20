@@ -33,7 +33,8 @@ fn an_inline_element_is_a_box_of_its_size_where_the_text_draws_an_image_of_nothi
 			"SetProps {{ node: NodeId(1), props: [Set(Text(\"A \u{1f600} [new] one\")), \
 			 Set(TextRuns([TextRun {{ start: 5, end: 10, {none}, image: Some(InlineImage {{ \
 			 source: \"\", width: Some(40.0), height: 20.0, font_scaled: false, background: None, \
-			 overlay: false }}), paint: None, shadows: [] }}]))] }}"
+			 overlay: false, alignment: Center }}), paint: None, shadows: [], \
+			 font_features: None, text_size: None, baseline_shift: None, letter_spacing: None }}]))] }}"
 		),
 		"Create { node: NodeId(2), kind: Container }".to_owned(),
 		"SetProps { node: NodeId(2), props: [Set(Width(Dp(40.0))), Set(Height(Dp(20.0))), \

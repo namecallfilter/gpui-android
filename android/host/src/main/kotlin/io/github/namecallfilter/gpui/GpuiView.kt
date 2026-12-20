@@ -2747,6 +2747,9 @@ class GpuiView private constructor(
 	internal fun contentReceived(node: Int, uri: String, mimeType: String) =
 		Bridge.nativeReceiveContent(attachmentId, applied, node, uri, mimeType)
 
+	internal fun selectionActed(node: Int, action: Int, start: Int, end: Int) =
+		Bridge.nativeSelectionAction(attachmentId, applied, node, action, start, end)
+
 	private fun scrollContent(node: Int, width: Float, height: Float) {
 		val content = (nodes[node] as ScrollNode).content
 		content.contentWidth = width.toInt()
@@ -4212,6 +4215,22 @@ class GpuiView private constructor(
 			}
 		}
 
+		override fun fontFeatureSettings(value: String) {
+			when (val target = viewOrNull) {
+				is TextNodeView -> target.fontFeatures(value)
+				is TextInputView -> target.fontFeatures(value)
+				null -> (flatOrNull as? FlatText)?.renderer?.fontFeatures(value)
+			}
+		}
+
+		override fun fontVariationSettings(value: String) {
+			when (val target = viewOrNull) {
+				is TextNodeView -> target.fontVariations(value)
+				is TextInputView -> target.fontVariations(value)
+				null -> (flatOrNull as? FlatText)?.renderer?.fontVariations(value)
+			}
+		}
+
 		override fun lineHeight(value: Float) {
 			when (val target = viewOrNull) {
 				is TextNodeView -> target.lineHeight(value)
@@ -4247,6 +4266,13 @@ class GpuiView private constructor(
 			when (val target = viewOrNull) {
 				is TextNodeView -> target.ellipsis(value)
 				null -> (flatOrNull as? FlatText)?.renderer?.ellipsis(value)
+			}
+		}
+
+		override fun ellipsisPlace(value: Int) {
+			when (val target = viewOrNull) {
+				is TextNodeView -> target.ellipsisPlace(value)
+				null -> (flatOrNull as? FlatText)?.renderer?.ellipsisPlace(value)
 			}
 		}
 
@@ -4300,6 +4326,10 @@ class GpuiView private constructor(
 
 		override fun selectable(value: Boolean) {
 			(view as? TextNodeView)?.selectable(value)
+		}
+
+		override fun selectionActions(value: String) {
+			(view as? TextNodeView)?.selectionActions(value)
 		}
 
 		override fun clickable(value: Boolean) {

@@ -143,6 +143,54 @@ the same script and tools:
 uv run --no-project --python 3.12 --with fonttools==4.55.3 python make_ahem_face.py Ahem.ttf AhemQuiet.ttf "Ahem Quiet" Regular 400 1
 ```
 
+`AhemWidth.ttf` is a variable face of a family of its own, Ahem Width, whose `wdth` axis runs from
+100, where it is by default, to 200. Each glyph's advance is Ahem's at 100 and three times Ahem's
+at 200, and in proportion between them. It is made by the same tools from two faces that
+`make_ahem_face.py` makes, which are not kept:
+
+```sh
+uv run --no-project --python 3.12 --with fonttools==4.55.3 python make_ahem_face.py Ahem.ttf AhemWidth-Normal.ttf "Ahem Width" Regular 400 1
+uv run --no-project --python 3.12 --with fonttools==4.55.3 python make_ahem_face.py Ahem.ttf AhemWidth-Expanded.ttf "Ahem Width" Expanded 400 3
+uv run --no-project --python 3.12 --with fonttools==4.55.3 python make_width_face.py AhemWidth-Normal.ttf AhemWidth-Expanded.ttf AhemWidth.ttf
+```
+
+with this as `make_width_face.py`:
+
+```python
+"""Makes a variable face of two faces of one family that make_ahem_face.py makes: its wdth axis runs from 100, the first's
+width, where it is by default, to 200, the second's."""
+
+import sys
+
+from fontTools import varLib
+from fontTools.designspaceLib import AxisDescriptor, DesignSpaceDocument, SourceDescriptor
+from fontTools.ttLib import TTFont
+
+first, second, target = sys.argv[1:]
+document = DesignSpaceDocument()
+axis = AxisDescriptor()
+axis.tag, axis.name = "wdth", "Width"
+axis.minimum, axis.default, axis.maximum = 100, 100, 200
+document.addAxis(axis)
+for path, width in ((first, 100), (second, 200)):
+    source = SourceDescriptor()
+    source.font = TTFont(path, recalcTimestamp=False)
+    source.location = {"Width": width}
+    document.addSource(source)
+font, _, _ = varLib.build(document)
+font.recalcTimestamp = False
+font.save(target)
+```
+
+`../AhemFile.ttf`, outside this folder so that the host does not read it with the app's fonts, is a
+regular face of a family of its own, Ahem File, whose glyphs are three times as wide as Ahem's. The
+fonts example's tests register it as a file that the app downloaded would be. It is made by the
+same script and tools:
+
+```sh
+uv run --no-project --python 3.12 --with fonttools==4.55.3 python make_ahem_face.py Ahem.ttf AhemFile.ttf "Ahem File" Regular 400 3
+```
+
 The same commands make the same files each time, whose SHA-256s are:
 
 | File | SHA-256 |
@@ -153,3 +201,5 @@ The same commands make the same files each time, whose SHA-256s are:
 | `Ahem-NoCmap.ttf` | `319995a54752bf53674479834cc10873f0db9122581a0ef7f7e1f8538256d0af` |
 | `AhemQuiet.ttf` | `61d2c3570352111efe85ce75214b4c2b922cc6c424bc9e939507e28dda286ac4` |
 | `AhemVariable.ttf` | `60187ee141896a9c8fbf45b968e5c23021b8f272dc5ab78489081b9e7d92b98b` |
+| `AhemWidth.ttf` | `2348c1049e11b025e11a8650078438a4bf4f4dbd43c0dce4860dea3e5cb3b45b` |
+| `../AhemFile.ttf` | `ef9772c7476875f18168aedac1a4decbddf4d6069da61021214e616efa3fc2c9` |

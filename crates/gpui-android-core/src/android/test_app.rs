@@ -322,6 +322,29 @@ impl TestApp {
 		});
 	}
 
+	/// Chooses the action `action`, by its index among the text's selection actions, of the
+	/// selection menu of the text `node` for the selection `selection`, in UTF-16 code units, as
+	/// the host has it, which is as the last batch reported applied left it.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, or the text has no selection actions in the last batch
+	/// reported applied.
+	pub fn choose_selection_action(&mut self, node: NodeId, action: u32, selection: Range<u32>) {
+		let attached = self
+			.attached
+			.last()
+			.expect("a selection is in a view of the host that is attached");
+		self.send(HostEvent::SelectionAction {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+			action,
+			start: selection.start,
+			end: selection.end,
+		});
+	}
+
 	/// Pulls the list `node` far enough down to refresh it and lets go, as the host has it, which
 	/// is as the last batch reported applied left it.
 	///
@@ -1210,6 +1233,7 @@ impl TestApp {
 			| HostEvent::TextClick { .. }
 			| HostEvent::TextLongPress { .. }
 			| HostEvent::ReceiveContent { .. }
+			| HostEvent::SelectionAction { .. }
 			| HostEvent::ListRefresh { .. }
 			| HostEvent::ListReorder { .. }
 			| HostEvent::OutsideClick { .. }

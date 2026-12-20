@@ -12,8 +12,8 @@ use std::mem;
 
 use batches::batches;
 use gpui::android::{
-	AttachmentId, BatchSeq, HostEvent, InlineElement, InlineImage, InteractiveTextExt, NodeId,
-	StyledTextExt, TestApp,
+	AttachmentId, BatchSeq, HostEvent, InlineAlignment, InlineElement, InlineImage,
+	InteractiveTextExt, NodeId, SelectionConfig, StyledTextExt, TestApp,
 };
 use gpui::prelude::*;
 use gpui::{AnyElement, Entity, InteractiveText, StyledText, Window, WindowOptions, div, px, size};
@@ -130,7 +130,8 @@ fn a_text_with_elements_in_its_ranges_is_sent_them_in_utf16_and_is_the_target_of
 	let mut app = TestApp::new();
 	let paragraph = open(&mut app, |cx| {
 		let entity = cx.entity();
-		let badge = InlineElement::new(div().child("new"), size(px(40.), px(20.)));
+		let badge = InlineElement::new(div().child("new"), size(px(40.), px(20.)))
+			.align(InlineAlignment::Bottom);
 		InteractiveText::new("text", StyledText::new("\u{e9} :new: posts"))
 			.on_click(vec![3..8, 9..14], move |index, _, cx| {
 				entity.update(cx, |paragraph, _| {
@@ -147,8 +148,9 @@ fn a_text_with_elements_in_its_ranges_is_sent_them_in_utf16_and_is_the_target_of
 		 Set(TextRuns([TextRun { start: 2, end: 7, text_color: None, text_background: None, \
 		 font_weight: None, font_italic: None, font_family: None, underline: None, \
 		 strikethrough: None, image: Some(InlineImage { source: \"\", width: Some(40.0), \
-		 height: 20.0, font_scaled: false, background: None, overlay: false }), paint: None, \
-		 shadows: [] }])), \
+		 height: 20.0, font_scaled: false, background: None, overlay: false, alignment: Bottom }), \
+		 paint: None, shadows: [], font_features: None, text_size: None, baseline_shift: None, \
+		 letter_spacing: None }])), \
 		 Set(ClickableRanges([TextRange { start: 2, end: 7 }, TextRange { start: 8, end: 13 }]))] }",
 		"Create { node: NodeId(2), kind: Container }",
 		"SetProps { node: NodeId(2), props: [Set(Width(Dp(40.0))), Set(Height(Dp(20.0))), \
@@ -164,6 +166,40 @@ fn a_text_with_elements_in_its_ranges_is_sent_them_in_utf16_and_is_the_target_of
 
 	app.click_text(TEXT, 1);
 	assert_eq!(logged(&mut app, &paragraph), ["range 1"]);
+}
+
+#[test]
+fn a_selection_action_runs_its_listener_with_the_selection_in_bytes_and_its_text() {
+	let mut app = TestApp::new();
+	let paragraph = open(&mut app, |cx| {
+		let (looked_up, quoted) = (cx.entity(), cx.entity());
+		let actions = SelectionConfig::new()
+			.action("Look up", move |selected, _, cx| {
+				looked_up.update(cx, |paragraph, _| {
+					paragraph.log.push(format!("look up {}", selected.text));
+				});
+			})
+			.action("Quote", move |selected, _, cx| {
+				quoted.update(cx, |paragraph, _| {
+					let range = &selected.range;
+					paragraph
+						.log
+						.push(format!("quote {} at {range:?}", selected.text));
+				});
+			});
+		// The wave is four bytes and two code units.
+		StyledText::new("hi \u{1f44b} ann")
+			.selection(actions)
+			.into_any_element()
+	});
+	app.take_batches();
+
+	app.choose_selection_action(NodeId(0), 1, 3..9);
+	app.choose_selection_action(NodeId(0), 0, 0..2);
+	assert_eq!(logged(&mut app, &paragraph), [
+		"quote \u{1f44b} ann at 3..11",
+		"look up hi"
+	]);
 }
 
 #[test]

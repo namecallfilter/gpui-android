@@ -598,7 +598,7 @@ private sealed interface Step {
 		fun draw(canvas: Canvas, display: DisplayMetrics, mirrored: Boolean) {
 			var changed = false
 			if (weight != cachedWeight || Fonts.version != cachedFontVersion) {
-				paint.typeface = typeface(family, weight, italic)
+				paint.typeface = typeface(family, weight, italic, variations = "")
 				cachedWeight = weight
 				cachedFontVersion = Fonts.version
 				changed = true

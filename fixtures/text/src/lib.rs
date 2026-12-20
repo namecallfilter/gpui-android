@@ -2,14 +2,16 @@
 //! of parts of them, and texts that a button gives another style, other words, no words, other
 //! parts or other images. Then a line of more words than fit across a phone is in the middle of the screen,
 //! then texts with images that are as wide as their ratio makes them, follow the font scale, have a
-//! background or are drawn over the image before them, and last texts whose letters are filled with
-//! a gradient or an image or cast shadows, the last of them on two centered lines.
+//! background or are drawn over the image before them, texts whose letters are filled with a
+//! gradient or an image or cast shadows, the last of them on two centered lines, and last texts cut
+//! at their start or their middle, runs raised or larger than their text, and images at the top
+//! and the bottom of a high line.
 
 use std::ops::Range;
 use std::path::Path;
 
 use gpui::android::{
-	InlineImage, SafeAreaElement, StyledExt, StyledTextExt, TextPaint, TextShadow,
+	InlineAlignment, InlineImage, SafeAreaElement, StyledExt, StyledTextExt, TextPaint, TextShadow,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -85,7 +87,42 @@ impl Render for Text {
 			.child(overhanging())
 			.children(drawn_images())
 			.children(painted())
+			.children(cut_and_placed())
 	}
+}
+
+fn cut_and_placed() -> [Div; 4] {
+	let raised = HighlightStyle {
+		color: Some(red()),
+		baseline_shift: Some(px(8.).into()),
+		..HighlightStyle::default()
+	};
+	let larger = HighlightStyle {
+		color: Some(blue()),
+		font_size: Some(px(48.).into()),
+		..HighlightStyle::default()
+	};
+	[
+		div()
+			.overflow_hidden()
+			.whitespace_nowrap()
+			.text_ellipsis_start()
+			.child(LONG),
+		div()
+			.overflow_hidden()
+			.whitespace_nowrap()
+			.text_ellipsis_middle()
+			.child(LONG),
+		as_wide_as_it_is()
+			.text_size(px(32.))
+			.child(StyledText::new("HHH").with_highlights([(1..2, raised), (2..3, larger)])),
+		div()
+			.line_height(px(48.))
+			.child(with_images("Top :red: bottom :blue:", [
+				(4..9, image(RED, 16.).align(InlineAlignment::Top)),
+				(17..23, image(BLUE, 16.).align(InlineAlignment::Bottom)),
+			])),
+	]
 }
 
 fn overhanging() -> Div {

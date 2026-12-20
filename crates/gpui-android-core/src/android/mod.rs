@@ -41,6 +41,7 @@ mod driven_value;
 mod engine;
 mod environment;
 mod focus_within;
+mod font_variations;
 mod frame_handle;
 mod gestures;
 mod group_focus;
@@ -79,6 +80,7 @@ mod saved_state;
 mod scroll_handle_ext;
 mod scroll_snap;
 mod selection;
+mod selection_config;
 mod storage;
 mod styled_ext;
 mod svg_element;
@@ -131,6 +133,7 @@ pub(crate) use driven_value::{Command, ElementBinding, NamedValues, NodeBinding,
 pub(crate) use engine::Engine;
 pub use environment::{Environment, LayoutDirection, SafeAreaElement};
 pub use focus_within::FocusWithinElement;
+pub use font_variations::FontVariations;
 pub use frame_handle::{FrameElement, FrameHandle, FrameLength};
 pub(crate) use frame_handle::{FrameIds, follow_in, follow_length};
 pub use gestures::{DoubleTapEvent, GestureElement, LongPressEvent};
@@ -165,8 +168,8 @@ pub use gpui_android_macros::main;
 pub use gpui_android_wire as wire;
 pub use gpui_android_wire::{
 	AnchorAlign, AnchorSide, AttachmentId, BatchSeq, ClickSource, CollectionInfo,
-	CollectionItemInfo, ImageCachePolicy, ImageLoad, LiveRegion, NodeId, PointerAction,
-	PointerPhase, PointerTool, Repeat, Role, Sides, Toggled, ValueId,
+	CollectionItemInfo, ImageCachePolicy, ImageLoad, InlineAlignment, LiveRegion, NodeId,
+	PointerAction, PointerPhase, PointerTool, Repeat, Role, Sides, Toggled, ValueId,
 };
 pub use group_focus::GroupFocusElement;
 pub use host::{Clipboard, Fonts, Host};
@@ -220,6 +223,8 @@ pub use ripple::RippleElement;
 pub use saved_state::{RestoredState, SaveState};
 pub use scroll_handle_ext::ScrollHandleExt;
 pub use scroll_snap::ScrollSnapElement;
+pub(crate) use selection_config::ChosenAction;
+pub use selection_config::{SelectedText, SelectionConfig};
 pub use storage::{AppDirs, Dirs, ReadPreference, ReadSecret, WritePreference, WriteSecret};
 pub use styled_ext::StyledExt;
 pub use svg_element::SvgElement;

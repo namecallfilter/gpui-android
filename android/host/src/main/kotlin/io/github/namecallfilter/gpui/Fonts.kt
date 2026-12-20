@@ -1,21 +1,29 @@
 package io.github.namecallfilter.gpui
 
 import android.content.res.AssetManager
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.fonts.Font
 import android.graphics.fonts.FontFamily
 import android.graphics.fonts.FontStyle
 import android.util.Log
+import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-// Main thread only. App-bundled/added families override system families of the same name.
+// Main thread only. App-bundled/added families override system families of the same name, and a registered
+// typeface overrides both until fonts of its family are added.
 internal object Fonts {
 	private val families = HashMap<String, Family>()
+	private val registered = HashMap<String, Typeface>()
 	private val systemBases = HashMap<String, Typeface>()
 	private val systemTypefaces = HashMap<String, HashMap<Int, Typeface>>()
+	private val variedTypefaces = object : LinkedHashMap<Pair<Typeface, String>, Typeface>(16, 0.75f, true) {
+		override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<Typeface, String>, Typeface>) =
+			size > VARIED_TYPEFACES
+	}
 	private var assetsRead = false
 	var version = 0
 		private set
@@ -71,24 +79,52 @@ internal object Fonts {
 		}
 	}
 
+	fun read(file: File): List<Pair<FontFace, Font>> = try {
+		StreamFontBytes { file.inputStream() }
+			.use { fontFaces(it) { warning -> Log.w(TAG, "$file: $warning") } }
+			.mapIndexed { ttc, face -> face to drawable(Font.Builder(file).setTtcIndex(ttc)) }
+	} catch (e: UnreadableFont) {
+		throw IllegalArgumentException("$file is not a font that the host can read: ${e.message}", e)
+	} catch (e: IOException) {
+		throw IllegalArgumentException("$file could not be read as a font", e)
+	}
+
 	fun add(fonts: List<Pair<FontFace, Font>>) {
 		for ((face, font) in fonts) {
 			families.getOrPut(face.family, ::Family).add("an added font", face) { font }
+			registered.remove(face.family)
 			systemTypefaces.remove(face.family)
 		}
-		if (fonts.isNotEmpty()) version++
+		if (fonts.isEmpty()) return
+		variedTypefaces.clear()
+		version++
+	}
+
+	fun register(family: String, typeface: Typeface) {
+		registered[family] = typeface
+		systemTypefaces.remove(family)
+		variedTypefaces.clear()
+		version++
 	}
 
 	fun resolve(family: String, weight: Float, italic: Boolean): Typeface {
 		val fontWeight = weight.toInt().coerceIn(1, 1000)
-		typeface(family, fontWeight, italic)?.let { return it }
+		if (family !in registered) typeface(family, fontWeight, italic)?.let { return it }
 		val styleKey = key(fontWeight, if (italic) FontStyle.FONT_SLANT_ITALIC else FontStyle.FONT_SLANT_UPRIGHT)
 		val cached = systemTypefaces[family]
 		cached?.get(styleKey)?.let { return it }
-		val base = systemBases.getOrPut(family) { Typeface.create(family, Typeface.NORMAL) }
+		val base = registered[family] ?: systemBases.getOrPut(family) { Typeface.create(family, Typeface.NORMAL) }
 		val built = Typeface.create(base, fontWeight, italic)
 		(cached ?: HashMap<Int, Typeface>(4).also { systemTypefaces[family] = it })[styleKey] = built
 		return built
+	}
+
+	// Only Paint derives a typeface at other values of its axes, and a Paint ignores settings equal to its last.
+	fun varied(typeface: Typeface, settings: String): Typeface = variedTypefaces.getOrPut(typeface to settings) {
+		Paint().apply {
+			this.typeface = typeface
+			fontVariationSettings = settings
+		}.typeface
 	}
 
 	fun typeface(family: String, weight: Int, italic: Boolean): Typeface? {
@@ -163,6 +199,8 @@ internal object Fonts {
 	private const val ASSETS = "fonts"
 
 	private const val DEFAULT_FAMILY = "sans-serif"
+
+	private const val VARIED_TYPEFACES = 64
 
 	private const val TAG = "gpui"
 

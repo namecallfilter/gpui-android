@@ -10,9 +10,9 @@ use async_task::Runnable;
 
 use crate::android::attachment::Attachment;
 use crate::android::{
-	ActivityState, AttachmentId, BackEvent, BatchSeq, ClickSource, DoubleTapEvent, EventQueue,
-	Host, HostEvent, HostValue, ImageLoad, ImageLoadEvent, Instant, LongPressEvent, Message,
-	NodeId, ReceivedContent, TextChange, TextReport, TraceSection, app_method,
+	ActivityState, AttachmentId, BackEvent, BatchSeq, ChosenAction, ClickSource, DoubleTapEvent,
+	EventQueue, Host, HostEvent, HostValue, ImageLoad, ImageLoadEvent, Instant, LongPressEvent,
+	Message, NodeId, ReceivedContent, TextChange, TextReport, TraceSection, app_method,
 };
 use crate::app::WindowId;
 use crate::element::index;
@@ -299,6 +299,20 @@ impl Engine {
 					mime_type: mime_type.into(),
 				};
 				app.content_received(window, node, &content, shown);
+			}),
+			HostEvent::SelectionAction {
+				attachment,
+				seq,
+				node,
+				action,
+				start,
+				end,
+			} => self.on_views(attachment, seq, |app, window, shown| {
+				let chosen = ChosenAction {
+					action: index(action),
+					selection: start..end,
+				};
+				app.selection_action(window, node, &chosen, shown);
 			}),
 			HostEvent::ListRefresh {
 				attachment,

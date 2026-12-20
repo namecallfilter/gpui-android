@@ -583,6 +583,27 @@ pub fn native_receive_content<'local>(
 	.resolve::<ThrowRuntimeExAndDefault>();
 }
 
+/// Tells the app that the user chose the action `action`, by its index among the text's selection
+/// actions, of the selection menu of the text `node` for the selection from `start` to `end`, in
+/// UTF-16 code units, when `seq` was the last batch applied.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_selection_action<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
+	action: jint, start: jint, end: jint,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached(attachment).id;
+		main.send(HostEvent::SelectionAction {
+			attachment,
+			seq: BatchSeq(seq.cast_unsigned()),
+			node: NodeId(node.cast_unsigned()),
+			action: action.cast_unsigned(),
+			start: start.cast_unsigned(),
+			end: end.cast_unsigned(),
+		});
+	});
+}
+
 /// Tells the app that the user let go of a pull of the list `node` far enough down to refresh it
 /// when `seq` was the last batch applied.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]

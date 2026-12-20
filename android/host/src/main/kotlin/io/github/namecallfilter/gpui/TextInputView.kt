@@ -63,6 +63,8 @@ internal class TextInputView(context: Context, override val node: Int, private v
 		private set
 	override var family = Wire.Defaults.FONT_FAMILY
 		private set
+	override var variations = ""
+		private set
 	private var lineScale = Wire.Defaults.LINE_HEIGHT
 	private var multiLine = false
 	private var lineClamp: Int? = null
@@ -210,7 +212,7 @@ internal class TextInputView(context: Context, override val node: Int, private v
 		for (span in text.getSpans(0, text.length, RunStyle::class.java)) text.removeSpan(span)
 		for (run in runs) {
 			val end = min(run.end, text.length)
-			if (run.start < end) text.setSpan(runSpan(run, this), run.start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+			if (run.start < end) text.setSpan(runSpan(run, this, resources.displayMetrics), run.start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 		}
 	}
 
@@ -272,6 +274,15 @@ internal class TextInputView(context: Context, override val node: Int, private v
 
 	fun family(value: String) {
 		family = value
+		fontChanged()
+	}
+
+	fun fontFeatures(value: String) {
+		fontFeatureSettings = value.ifEmpty { null }
+	}
+
+	fun fontVariations(value: String) {
+		variations = value
 		fontChanged()
 	}
 
@@ -581,7 +592,7 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	}
 
 	private fun fontChanged() {
-		typeface = typeface(family, weight, italic)
+		typeface = typeface(family, weight, italic, variations)
 		lineHeightChanged()
 	}
 

@@ -133,6 +133,18 @@ class TextTest {
 	}
 
 	@Test
+	fun textCutAtItsStartBeginsWithAnEllipsisAndTextCutInItsMiddleKeepsBothItsEnds() {
+		val (line, cut) = read { views ->
+			views[REGULAR].height to listOf(CUT_AT_START, CUT_IN_MIDDLE).map { index ->
+				val text = views[index]
+				val ink = Ink(text)
+				Triple(text.height, ink.startsInAnEllipsis(0 until text.height), ink.endsInAnEllipsis(0 until text.height))
+			}
+		}
+		assertEquals("one line, the first starting with an ellipsis", listOf(Triple(line, true, false), Triple(line, false, false)), cut)
+	}
+
+	@Test
 	fun clampedTextHasNoMoreLinesThanItIsClampedTo() {
 		val (line, clamped, withEllipsis) = read { views ->
 			Triple(views[REGULAR].height, views[CLAMPED].height, views[CLAMPED_WITH_ELLIPSIS].height)
@@ -321,6 +333,32 @@ class TextTest {
 		assertNear("the text is as wide as its words and the image", before + image.width() + after, width)
 		assertEquals("the line is as high as a line of the text", line, height)
 		assertNear("the middle of the image is the middle of the line", height / 2f, image.exactCenterY())
+	}
+
+	@Test
+	fun aRunIsRaisedByItsBaselineShiftAndDrawnAtItsOwnSize() {
+		val (letters, density) = read { views ->
+			val ink = Ink(views[RAISED_AND_LARGER_RUNS])
+			listOf(Color.BLACK, Color.RED, Color.BLUE).map { checkNotNull(ink.box(it)) { "a letter in $it" } } to views[RAISED_AND_LARGER_RUNS].density
+		}
+		val (black, red, blue) = letters
+		assertNear("the red letter is 8 dp above the black one", black.bottom - 8 * density, red.bottom)
+		assertNear("the red letter is as high as the black one", black.height().toFloat(), red.height())
+		assertNear("the blue letter is half as high again", black.height() * 1.5f, blue.height())
+	}
+
+	@Test
+	fun anImageAlignedToTheTopOrTheBottomOfItsLineIsDrawnThere() {
+		val aligned = { activity: GpuiActivity -> Ink(views(activity)[ALIGNED_IMAGES]).let { it.box(Color.RED) != null && it.box(Color.BLUE) != null } }
+		val (height, images) = read({ laidOut(it) && aligned(it) }) { views ->
+			val ink = Ink(views[ALIGNED_IMAGES])
+			views[ALIGNED_IMAGES].height to (ink.box(Color.RED)!! to ink.box(Color.BLUE)!!)
+		}
+		val (top, bottom) = images
+		assertSquare(16, top)
+		assertSquare(16, bottom)
+		assertNear("the red image is at the top of the line", 0f, top.top)
+		assertNear("the blue image is at the bottom of the line", height.toFloat(), bottom.bottom)
 	}
 
 	@Test
@@ -962,6 +1000,12 @@ class TextTest {
 			return dot.last - dot.first < rows.count() / 6
 		}
 
+		fun startsInAnEllipsis(rows: IntRange): Boolean {
+			val start = columns(0 until width, rows).first
+			val dot = rows(start..(start + 2), rows)
+			return dot.last - dot.first < rows.count() / 6
+		}
+
 		fun ruled(): List<Int> {
 			val inked = columns(0 until width, 0 until height)
 			return (0 until height).filter { row -> inked.all { Color.alpha(pixel(it, row)) >= 32 } }
@@ -969,7 +1013,7 @@ class TextTest {
 	}
 
 	private companion object {
-		const val TEXTS = 61
+		const val TEXTS = 65
 
 		const val RESTYLE = 0
 		const val REGULAR = 1
@@ -1032,6 +1076,10 @@ class TextTest {
 		const val WRAPPED_RUN = 58
 		const val RADIAL_FARTHEST_CORNER = 59
 		const val RADIAL_ELLIPSE_FARTHEST_CORNER = 60
+		const val CUT_AT_START = 61
+		const val CUT_IN_MIDDLE = 62
+		const val RAISED_AND_LARGER_RUNS = 63
+		const val ALIGNED_IMAGES = 64
 
 		val IMAGES = listOf(
 			IMAGE_IN_LINE to Color.RED,

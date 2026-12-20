@@ -785,6 +785,7 @@ variants!(HostEvent {
 	49 => ReceiveContent { attachment, seq, node, uri, mime_type },
 	50 => RawPointer { attachment, seq, node, event },
 	51 => CustomAction { attachment, seq, node, action },
+	52 => SelectionAction { attachment, seq, node, action, start, end },
 });
 
 #[cfg(test)]

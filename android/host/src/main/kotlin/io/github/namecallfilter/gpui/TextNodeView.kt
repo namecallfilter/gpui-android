@@ -27,6 +27,7 @@ import android.text.style.ClickableSpan
 import android.text.style.LineHeightSpan
 import android.text.style.MetricAffectingSpan
 import android.text.style.ReplacementSpan
+import android.util.DisplayMetrics
 import android.util.TypedValue
 import android.view.ActionMode
 import android.view.Gravity
@@ -84,10 +85,13 @@ internal class TextRenderer(
 		private set
 	override var family = Wire.Defaults.FONT_FAMILY
 		private set
+	override var variations = ""
+		private set
 	private var lineHeight = Wire.Defaults.LINE_HEIGHT
 	private var alignment = Layout.Alignment.ALIGN_NORMAL
 	private var wrap = Wire.Defaults.TEXT_WRAP
 	private var ellipsis = false
+	private var ellipsisPlace = Wire.EllipsisPlace.END
 	private var lineClamp: Int? = null
 	private var desired: Int? = null
 	private var unbroken: Int? = null
@@ -102,6 +106,16 @@ internal class TextRenderer(
 	val linePixels: Int get() = (lineHeight * paint.textSize).roundToInt()
 
 	val maxLines: Int get() = if (ellipsis && (!wrap || lineClamp == null)) 1 else lineClamp ?: Int.MAX_VALUE
+
+	// StaticLayout cuts a text at its start or middle only on one line.
+	private val cut: TextUtils.TruncateAt?
+		get() = when {
+			!ellipsis -> null
+			maxLines != 1 -> TextUtils.TruncateAt.END
+			ellipsisPlace == Wire.EllipsisPlace.START -> TextUtils.TruncateAt.START
+			ellipsisPlace == Wire.EllipsisPlace.MIDDLE -> TextUtils.TruncateAt.MIDDLE
+			else -> TextUtils.TruncateAt.END
+		}
 
 	// CSS half-leading. StaticLayout skips LineHeightSpan on a trailing empty line, so measure() sums heights manually.
 	val lines = LineHeightSpan { text, start, end, _, _, metrics ->
@@ -171,6 +185,19 @@ internal class TextRenderer(
 		fontChanged()
 	}
 
+	fun fontFeatures(value: String) {
+		val settings = value.ifEmpty { null }
+		if (paint.fontFeatureSettings == settings) return
+		paint.fontFeatureSettings = settings
+		contentChanged()
+	}
+
+	fun fontVariations(value: String) {
+		if (variations == value) return
+		variations = value
+		fontChanged()
+	}
+
 	fun lineHeight(value: Float) {
 		if (lineHeight == value) return
 		lineHeight = value
@@ -204,6 +231,12 @@ internal class TextRenderer(
 	fun ellipsis(value: Boolean) {
 		if (ellipsis == value) return
 		ellipsis = value
+		contentChanged()
+	}
+
+	fun ellipsisPlace(value: Int) {
+		if (ellipsisPlace == value) return
+		ellipsisPlace = value
 		contentChanged()
 	}
 
@@ -250,6 +283,8 @@ internal class TextRenderer(
 			weight = Wire.Defaults.FONT_WEIGHT
 			italic = false
 			family = Wire.Defaults.FONT_FAMILY
+			variations = ""
+			paint.fontFeatureSettings = null
 			resetFont = true
 			resetContent = true
 		}
@@ -271,6 +306,7 @@ internal class TextRenderer(
 		}
 		if (mask and AppliedProps.TEXT_ELLIPSIS != 0L) {
 			ellipsis = false
+			ellipsisPlace = Wire.EllipsisPlace.END
 			resetContent = true
 		}
 		if (mask and AppliedProps.LINE_CLAMP != 0L) {
@@ -345,7 +381,8 @@ internal class TextRenderer(
 
 	fun shownEnd(layout: Layout): Int {
 		val last = min(layout.lineCount, maxLines) - 1
-		return if (layout.getEllipsisCount(last) > 0) layout.getLineStart(last) + layout.getEllipsisStart(last) else layout.getLineEnd(last)
+		val cutAtEnd = cut == TextUtils.TruncateAt.END && layout.getEllipsisCount(last) > 0
+		return if (cutAtEnd) layout.getLineStart(last) + layout.getEllipsisStart(last) else layout.getLineEnd(last)
 	}
 
 	fun content(): SpannableString = content ?: (richContentBuilder?.invoke() ?: buildSimpleContent()).also { content = it }
@@ -356,7 +393,7 @@ internal class TextRenderer(
 		// StaticLayout only paints paint.bgColor behind text styled by a span.
 		if (background != 0) spanned.setSpan(BackgroundColorSpan(background), 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
 		for (run in runs) {
-			spanned.setSpan(runSpan(run, this), run.start, run.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+			spanned.setSpan(runSpan(run, this, host.resources.displayMetrics), run.start, run.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 		}
 		return spanned
 	}
@@ -393,7 +430,7 @@ internal class TextRenderer(
 			.setAlignment(alignment)
 			.setTextDirection(if (rtl) TextDirectionHeuristics.FIRSTSTRONG_RTL else TextDirectionHeuristics.FIRSTSTRONG_LTR)
 			.setMaxLines(maxLines)
-			.setEllipsize(if (ellipsis) TextUtils.TruncateAt.END else null)
+			.setEllipsize(cut)
 			.build()
 			.also { built ->
 				previousLayout = layout
@@ -403,7 +440,7 @@ internal class TextRenderer(
 	}
 
 	private fun fontChanged() {
-		paint.typeface = typeface(family, weight, italic)
+		paint.typeface = typeface(family, weight, italic, variations)
 		contentChanged()
 	}
 
@@ -446,6 +483,7 @@ internal class TextNodeView(
 	private var downX = 0f
 	private var downY = 0f
 	private var selectable = false
+	private var selectionActions = emptyList<String>()
 	private var selection: Selection? = null
 
 	private val longPress = Runnable(::pressedLong)
@@ -458,6 +496,7 @@ internal class TextNodeView(
 	override val weight: Float get() = renderer.weight
 	override val italic: Boolean get() = renderer.italic
 	override val family: String get() = renderer.family
+	override val variations: String get() = renderer.variations
 
 	init {
 		importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
@@ -511,6 +550,7 @@ internal class TextNodeView(
 		}
 		if (mask and AppliedProps.SELECTABLE != 0L) {
 			selectable = false
+			selectionActions = emptyList()
 		}
 	}
 
@@ -539,6 +579,14 @@ internal class TextNodeView(
 		if (selectable == value) return
 		selectable = value
 		if (!value) selection?.close()
+	}
+
+	fun selectionActions(value: String) {
+		appliedProps = appliedProps or AppliedProps.SELECTABLE
+		val actions = if (value.isEmpty()) emptyList() else value.split('\n')
+		if (selectionActions == actions) return
+		selectionActions = actions
+		selection?.actionsChanged()
 	}
 
 	fun clickableRanges(value: List<Wire.TextRange>) {
@@ -589,6 +637,16 @@ internal class TextNodeView(
 		renderer.family(value)
 	}
 
+	fun fontFeatures(value: String) {
+		appliedProps = appliedProps or AppliedProps.FONT
+		renderer.fontFeatures(value)
+	}
+
+	fun fontVariations(value: String) {
+		appliedProps = appliedProps or AppliedProps.FONT
+		renderer.fontVariations(value)
+	}
+
 	fun lineHeight(value: Float) {
 		appliedProps = appliedProps or AppliedProps.LINE_HEIGHT
 		renderer.lineHeight(value)
@@ -612,6 +670,11 @@ internal class TextNodeView(
 	fun ellipsis(value: Boolean) {
 		appliedProps = appliedProps or AppliedProps.TEXT_ELLIPSIS
 		renderer.ellipsis(value)
+	}
+
+	fun ellipsisPlace(value: Int) {
+		appliedProps = appliedProps or AppliedProps.TEXT_ELLIPSIS
+		renderer.ellipsisPlace(value)
 	}
 
 	fun lineClamp(value: Int?) {
@@ -771,7 +834,8 @@ internal class TextNodeView(
 		val line = layout.getLineForOffset(shown)
 		val edge = renderer.drawnFrom(layout, width) + layout.getPrimaryHorizontal(shown)
 		val left = if (layout.isRtlCharAt(shown)) edge - image.width else edge
-		return RectF(left, layout.getLineTop(line).toFloat(), left + image.width, layout.getLineBottom(line).toFloat())
+		val above = image.above(layout.getLineTop(line), layout.getLineBaseline(line), layout.getLineBottom(line))
+		return RectF(left, above.toFloat(), left + image.width, (above + image.height).toFloat())
 	}
 
 	private fun offsetAt(layout: Layout, x: Float, y: Float): Int =
@@ -835,6 +899,10 @@ internal class TextNodeView(
 			if (mode != null) mode.finish() else closed()
 		}
 
+		fun actionsChanged() {
+			mode?.invalidate()
+		}
+
 		private fun closed() {
 			mode = null
 			selection = null
@@ -886,11 +954,20 @@ internal class TextNodeView(
 
 		override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
 			menu.findItem(android.R.id.selectAll).isVisible = start > 0 || end < renderer.shownEnd(renderer.layoutFor(width))
+			menu.removeGroup(APP_ACTIONS)
+			selectionActions.forEachIndexed { index, label -> menu.add(APP_ACTIONS, index, OWN_ACTIONS + index, label) }
 			return true
 		}
 
 		override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
-			val selected = renderer.text.substring(textOffset(renderer.runs, start), textOffset(renderer.runs, end))
+			val from = textOffset(renderer.runs, start)
+			val to = textOffset(renderer.runs, end)
+			if (item.groupId == APP_ACTIONS) {
+				host.selectionActed(node, item.itemId, from, to)
+				mode.finish()
+				return true
+			}
+			val selected = renderer.text.substring(from, to)
 			when (item.itemId) {
 				android.R.id.copy ->
 					context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, selected))
@@ -1038,7 +1115,7 @@ internal class TextNodeView(
 				(images ?: ArrayList<InlineImage>().also { images = it }).add(image)
 				taken += run.end - run.start - OBJECT_REPLACEMENT.length
 			}
-			val style = image ?: runSpan(run, this)
+			val style = image ?: runSpan(run, this, resources.displayMetrics)
 			spanned.setSpan(style, start, run.end - taken, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 			if (image == null && (run.paint != null || run.shadows.isNotEmpty())) {
 				val paint = paintedBefore?.find { it.paint == run.paint && it.shadows == run.shadows }?.also(paintedBefore::remove)
@@ -1103,13 +1180,21 @@ internal class TextNodeView(
 		override fun draw(canvas: Canvas, text: CharSequence?, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
 			if (under != null) return
 			val left = x.roundToInt()
-			drawIn(canvas, left, top, bottom)
-			for (overlay in overlays) overlay.drawIn(canvas, left + (width - overlay.width) / 2, top, bottom)
+			val above = above(top, y, bottom)
+			drawIn(canvas, left, above)
+			for (overlay in overlays) overlay.drawIn(canvas, left + (width - overlay.width) / 2, above + (height - overlay.height) / 2)
 		}
 
-		private fun drawIn(canvas: Canvas, left: Int, top: Int, bottom: Int) {
+		// The top of the image on a line from top to bottom whose baseline is at y.
+		fun above(top: Int, y: Int, bottom: Int): Int = when (image.alignment) {
+			Wire.InlineAlignment.TOP -> top
+			Wire.InlineAlignment.BOTTOM -> bottom - height
+			Wire.InlineAlignment.BASELINE -> max(top, y - height)
+			else -> (top + bottom - height) / 2
+		}
+
+		private fun drawIn(canvas: Canvas, left: Int, above: Int) {
 			image.background?.let { color ->
-				val above = (top + bottom - height) / 2
 				val bg = imageBackground ?: Paint().also { imageBackground = it }
 				bg.color = argb(color)
 				canvas.drawRect(left.toFloat(), above.toFloat(), (left + width).toFloat(), (above + height).toFloat(), bg)
@@ -1119,14 +1204,18 @@ internal class TextNodeView(
 			val drawnWidth = (drawable.intrinsicWidth * scale).roundToInt()
 			val drawnHeight = (drawable.intrinsicHeight * scale).roundToInt()
 			val drawnLeft = left + (width - drawnWidth) / 2
-			val above = (top + bottom - drawnHeight) / 2
-			drawable.setBounds(drawnLeft, above, drawnLeft + drawnWidth, above + drawnHeight)
+			val drawnTop = above + (height - drawnHeight) / 2
+			drawable.setBounds(drawnLeft, drawnTop, drawnLeft + drawnWidth, drawnTop + drawnHeight)
 			drawable.draw(canvas)
 		}
 	}
 }
 
 private const val OBJECT_REPLACEMENT = "\uFFFC"
+
+// The group of the actions that the app adds to a selection's menu, after the host's own three.
+private const val APP_ACTIONS = 1
+private const val OWN_ACTIONS = 3
 
 internal fun shownOffset(runs: List<Wire.TextRun>, offset: Int, atStart: Boolean): Int {
 	var taken = 0
@@ -1149,19 +1238,29 @@ internal fun textOffset(runs: List<Wire.TextRun>, shown: Int): Int {
 	return shown + taken
 }
 
-internal fun typeface(family: String, weight: Float, italic: Boolean): Typeface = Fonts.resolve(family, weight, italic)
+internal fun typeface(family: String, weight: Float, italic: Boolean, variations: String): Typeface {
+	val typeface = Fonts.resolve(family, weight, italic)
+	return if (variations.isEmpty()) typeface else Fonts.varied(typeface, "'wght' $weight, $variations")
+}
 
 internal interface TextFont {
 	val family: String
 	val weight: Float
 	val italic: Boolean
+	val variations: String
 }
 
 internal interface RunStyle
 
-// Only use MetricAffectingSpan when the font changes so Android does not split text shaping unnecessarily.
-internal fun runSpan(run: Wire.TextRun, font: TextFont): CharacterStyle =
-	if (run.fontFamily != null || run.fontWeight != null || run.fontItalic != null) RunFont(run, font) else RunPaint(run)
+// Only use MetricAffectingSpan when the font or its metrics change so Android does not split text shaping unnecessarily.
+internal fun runSpan(run: Wire.TextRun, font: TextFont, metrics: DisplayMetrics): CharacterStyle =
+	if (run.ownsFont || run.fontFeatures != null || run.textSize != null || run.baselineShift != null || run.letterSpacing != null) {
+		RunFont(run, font, metrics)
+	} else {
+		RunPaint(run)
+	}
+
+private val Wire.TextRun.ownsFont: Boolean get() = fontFamily != null || fontWeight != null || fontItalic != null
 
 private class RunPaint(private val run: Wire.TextRun) :
 	CharacterStyle(),
@@ -1169,11 +1268,21 @@ private class RunPaint(private val run: Wire.TextRun) :
 	override fun updateDrawState(paint: TextPaint) = restyle(paint, run)
 }
 
-private class RunFont(private val run: Wire.TextRun, private val font: TextFont) :
+private class RunFont(private val run: Wire.TextRun, private val font: TextFont, metrics: DisplayMetrics) :
 	MetricAffectingSpan(),
 	RunStyle {
+	private val textSize = run.textSize?.let { TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, it, metrics) }
+	private val raised = run.baselineShift?.let { TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, it, metrics).roundToInt() }
+
 	override fun updateMeasureState(paint: TextPaint) {
-		paint.typeface = typeface(run.fontFamily ?: font.family, run.fontWeight ?: font.weight, run.fontItalic ?: font.italic)
+		if (run.ownsFont) {
+			val weight = run.fontWeight ?: font.weight
+			paint.typeface = typeface(run.fontFamily ?: font.family, weight, run.fontItalic ?: font.italic, font.variations)
+		}
+		run.fontFeatures?.let { paint.fontFeatureSettings = it }
+		textSize?.let { paint.textSize = it }
+		raised?.let { paint.baselineShift -= it }
+		run.letterSpacing?.let { paint.letterSpacing = it }
 	}
 
 	override fun updateDrawState(paint: TextPaint) {

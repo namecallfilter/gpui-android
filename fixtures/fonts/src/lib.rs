@@ -1,10 +1,11 @@
 //! Exercises custom font loading from APK `assets/fonts/` and runtime `TextSystem::add_fonts`
 //! using Ahem-based test fonts: weights, italic fallback, variable font axes, `StyledText` runs,
-//! `text_input`, `list` rows, unknown families, and malformed font rejection.
+//! `text_input`, `list` rows, unknown families, malformed font rejection, and families that the
+//! host registers as it runs.
 
 use std::borrow::Cow;
 
-use gpui::android::{SafeAreaElement, TextInputState, text_input};
+use gpui::android::{FontVariations, SafeAreaElement, StyledExt, TextInputState, text_input};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, Entity, Font, FontWeight, ListAlignment, ListState, Result,
@@ -25,6 +26,10 @@ const AHEM_EARLY: &str = "Ahem Early";
 const AHEM_LATE: &str = "Ahem Late";
 const AHEM_NEVER: &str = "Ahem Never";
 const AHEM_QUIET: &str = "Ahem Quiet";
+const AHEM_WIDTH: &str = "Ahem Width";
+/// Families that no font of the app has, which the host's tests register.
+const AHEM_REGISTERED: &str = "Ahem Registered";
+const AHEM_FILE: &str = "Ahem File";
 const EARLY: &[u8] = include_bytes!("../fonts/AhemEarly.ttf");
 const LATE: &[u8] = include_bytes!("../fonts/AhemLate.ttf");
 const NEVER: &[u8] = include_bytes!("../fonts/AhemNever.ttf");
@@ -142,6 +147,19 @@ impl Render for Fonts {
 				line("Quiet")
 					.font_family(AHEM_QUIET)
 					.font_weight(FontWeight::BOLD),
+			)
+			.child(
+				div()
+					.flex()
+					.gap_x(px(8.))
+					.child(line("Reg").font_family(AHEM_REGISTERED))
+					.child(line("Fil").font_family(AHEM_FILE))
+					.child(line("W1").font_family(AHEM_WIDTH))
+					.child(
+						line("W2")
+							.font_family(AHEM_WIDTH)
+							.font_variations(FontVariations::new([("wdth", 150.)])),
+					),
 			)
 	}
 }
