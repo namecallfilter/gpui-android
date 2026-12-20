@@ -347,6 +347,14 @@ impl Engine {
 			} => self.on_views(attachment, seq, |app, window, shown| {
 				app.dismiss_action(window, node, shown);
 			}),
+			HostEvent::CustomAction {
+				attachment,
+				seq,
+				node,
+				action,
+			} => self.on_views(attachment, seq, |app, window, shown| {
+				app.custom_action(window, node, &action, shown);
+			}),
 			HostEvent::Layout {
 				attachment,
 				seq,

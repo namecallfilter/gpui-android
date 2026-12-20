@@ -1,6 +1,6 @@
 //! What an element tells accessibility services reaches the host as the props of its node, and
-//! what a service asks of an element, a change of its range or a dismiss, reaches the element's own
-//! listeners.
+//! what a service asks of an element, a change of its range, a dismiss or a custom action, reaches
+//! the element's own listeners.
 
 mod batches;
 mod support;
@@ -9,8 +9,8 @@ use std::mem;
 
 use batches::batches;
 use gpui::android::{
-	Accessibility, AccessibleElement, DismissAction, LiveRegion, NodeId, RangeAction, Role,
-	TestApp, Toggled,
+	Accessibility, AccessibleElement, CollectionInfo, CollectionItemInfo, CustomAction,
+	DismissAction, LiveRegion, NodeId, RangeAction, Role, TestApp, Toggled, WindowExt,
 };
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Entity, Window, WindowOptions, div};
@@ -46,6 +46,42 @@ fn an_element_sends_what_it_tells_accessibility_services() {
 		 Set(Selected(Some(true))), Set(Expanded(Some(false))), Set(Disabled(true)), \
 		 Set(ValueRange(Some(ValueRange { min: 0.0, max: 10.0, value: 4.0 }))), \
 		 Set(LiveRegion(Polite)), Set(PaneTitle(\"Network\"))] }",
+		"SetRoot { node: NodeId(0) }",
+	]]);
+}
+
+#[test]
+fn an_element_sends_how_a_screen_reader_moves_through_it_and_what_collection_it_is_in() {
+	let mut app = TestApp::new();
+	support::open(&mut app, || {
+		div()
+			.accessibility(|a| {
+				a.role_description("Card")
+					.merge_descendants()
+					.traversal_before("total")
+					.traversal_after("title")
+					.collection(CollectionInfo {
+						rows: 3,
+						columns: 2,
+					})
+					.collection_item(CollectionItemInfo {
+						row: 1,
+						row_span: 1,
+						column: 0,
+						column_span: 2,
+						heading: true,
+					})
+			})
+			.into_any_element()
+	});
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(0), kind: Container }",
+		"SetProps { node: NodeId(0), props: [Set(RoleDescription(\"Card\")), \
+		 Set(MergeDescendants(true)), Set(TraversalBefore(\"total\")), \
+		 Set(TraversalAfter(\"title\")), \
+		 Set(CollectionInfo(Some(CollectionInfo { rows: 3, columns: 2 }))), \
+		 Set(CollectionItemInfo(Some(CollectionItemInfo { row: 1, row_span: 1, column: 0, \
+		 column_span: 2, heading: true })))] }",
 		"SetRoot { node: NodeId(0) }",
 	]]);
 }
@@ -484,6 +520,87 @@ fn a_dismiss_of_a_view_that_an_outstanding_batch_deletes_still_reaches_its_liste
 
 	app.dismiss_action(NodeId(1));
 	assert_eq!(logged(&mut app, &adjusted), ["sheet"]);
+}
+
+/// A row in node 1 that offers to archive it and to delete it, and logs which a service asks for.
+fn row(cx: &mut Context<Adjusted>) -> AnyElement {
+	let act = cx.listener(|adjusted: &mut Adjusted, action: &CustomAction, _, _| {
+		adjusted
+			.log
+			.push(match (action.index, action.label.as_ref()) {
+				(0, "Archive") => "archive",
+				(1, "Delete") => "delete",
+				_ => "unknown",
+			});
+	});
+	div()
+		.on_custom_action(log("outer", cx))
+		.child(
+			div()
+				.accessibility(|a| a.custom_actions(["Archive", "Delete"]))
+				.on_custom_action(act),
+		)
+		.into_any_element()
+}
+
+#[test]
+fn a_custom_action_reaches_the_elements_own_listeners_with_its_place_and_label() {
+	let mut app = TestApp::new();
+	let adjusted = open(&mut app, row);
+	app.custom_action(NodeId(1), "Delete");
+	app.custom_action(NodeId(1), "Archive");
+	assert_eq!(logged(&mut app, &adjusted), ["delete", "archive"]);
+}
+
+#[test]
+fn an_element_offers_its_custom_actions_only_while_it_has_a_listener_for_them() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || {
+		div()
+			.accessibility(|a| a.custom_actions(["Archive", "Delete"]))
+			.into_any_element()
+	});
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(0), kind: Container }",
+		"SetRoot { node: NodeId(0) }",
+	]]);
+
+	support::show(&mut app, &screen, || {
+		div()
+			.accessibility(|a| a.custom_actions(["Archive", "Delete"]))
+			.on_custom_action(|_, _, _| {})
+			.into_any_element()
+	});
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(0), props: [Set(CustomActions(\"Archive\\u{1f}Delete\"))] }"
+	]]);
+}
+
+#[test]
+#[should_panic(expected = "a custom action's label \"Arch\\u{1f}ive\" is empty or holds U+001F")]
+fn a_custom_action_label_that_holds_the_separator_is_a_bug() {
+	let _ = Accessibility::default().custom_actions(["Arch\u{1f}ive"]);
+}
+
+#[test]
+fn an_announcement_is_sent_in_order_with_the_next_batch() {
+	let mut app = TestApp::new();
+	support::open(&mut app, || {
+		div()
+			.id("save")
+			.on_click(|_, window, _| {
+				window.announce_for_accessibility("Saved");
+				window.announce_for_accessibility("Synced");
+			})
+			.into_any_element()
+	});
+	app.take_batches();
+
+	app.click(NodeId(0));
+	assert_eq!(batches(&mut app), [[
+		"Announce { node: NodeId(0), text: \"Saved\" }",
+		"Announce { node: NodeId(0), text: \"Synced\" }",
+	]]);
 }
 
 #[test]

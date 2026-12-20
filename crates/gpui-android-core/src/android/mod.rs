@@ -101,7 +101,9 @@ mod window_ext;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use std::time::Instant;
 
-pub use accessibility::{Accessibility, AccessibleElement, DismissAction, RangeAction};
+pub use accessibility::{
+	Accessibility, AccessibleElement, CustomAction, DismissAction, RangeAction,
+};
 pub(crate) use activity::ActivityState;
 pub use activity::ContextExt;
 pub(crate) use activity_commands::ActivityCommands;
@@ -162,9 +164,9 @@ pub use gestures::{DoubleTapEvent, GestureElement, LongPressEvent};
 pub use gpui_android_macros::main;
 pub use gpui_android_wire as wire;
 pub use gpui_android_wire::{
-	AnchorAlign, AnchorSide, AttachmentId, BatchSeq, ClickSource, ImageCachePolicy, ImageLoad,
-	LiveRegion, NodeId, PointerAction, PointerPhase, PointerTool, Repeat, Role, Sides, Toggled,
-	ValueId,
+	AnchorAlign, AnchorSide, AttachmentId, BatchSeq, ClickSource, CollectionInfo,
+	CollectionItemInfo, ImageCachePolicy, ImageLoad, LiveRegion, NodeId, PointerAction,
+	PointerPhase, PointerTool, Repeat, Role, Sides, Toggled, ValueId,
 };
 pub use group_focus::GroupFocusElement;
 pub use host::{Clipboard, Fonts, Host};

@@ -6,8 +6,8 @@ use gpui_android_wire::{
 };
 
 use crate::android::{
-	AppCallId, DragEnded, Environment, HostError, KeyId, PointerEvent, RangeAction, RequestId,
-	Settled,
+	AppCallId, CustomAction, DragEnded, Environment, HostError, KeyId, PointerEvent, RangeAction,
+	RequestId, Settled,
 };
 use crate::{KeyDownEvent, KeyUpEvent, SharedString};
 
@@ -157,6 +157,15 @@ pub enum HostEvent {
 		attachment: AttachmentId,
 		seq: BatchSeq,
 		node: NodeId,
+	},
+	/// An accessibility service asked for `action` of the view of `node` when `seq` was the last
+	/// batch the host had applied, or 0 if it had applied none. Only a node whose `CustomActions`
+	/// prop has the action is asked.
+	CustomAction {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		node: NodeId,
+		action: CustomAction,
 	},
 	/// The host laid the view of `node` out `width` by `height` dp, `x` dp right and `y` dp down
 	/// of the top left of the node it is in, before that node scrolls it, when `seq` was the last

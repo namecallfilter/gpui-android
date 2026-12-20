@@ -1,7 +1,9 @@
 use std::f32::consts::GOLDEN_RATIO;
 use std::fmt::{self, Debug, Formatter};
 
-use crate::accessibility::{LiveRegion, Role, Toggled, ValueRange};
+use crate::accessibility::{
+	CollectionInfo, CollectionItemInfo, LiveRegion, Role, Toggled, ValueRange,
+};
 use crate::animated_prop::AnimatedValues;
 use crate::batch::ValueId;
 use crate::binding::Binding;
@@ -760,6 +762,27 @@ props! {
 	/// its left in a right-to-left locale, and at its bottom in a horizontal list). Full-span rows
 	/// and sticky headers share this outer edge. Only a list reads it.
 	ListContentPaddingEnd = 638 => f32 = 0.,
+	/// The labels of what accessibility services offer to do with the node besides what its own
+	/// listeners do, each after a [`CUSTOM_ACTION_SEPARATOR`](crate::CUSTOM_ACTION_SEPARATOR) but
+	/// the first. The host reports which a
+	/// service performs, by its place among them, and does nothing itself. An empty one is none.
+	CustomActions = 639 => &'text str = "",
+	/// What a service says the node is, in place of what its role or its view's class says. An
+	/// empty one is none.
+	RoleDescription = 640 => &'text str = "",
+	/// Whether a service moves to the node as one, and reads what is in it as part of it, rather
+	/// than moving to each node in it that tells it something.
+	MergeDescendants = 641 => bool = false,
+	/// The `TestTag` of the node that a service moves to after this one, in place of the next in
+	/// the tree. An empty one is none.
+	TraversalBefore = 642 => &'text str = "",
+	/// The `TestTag` of the node that a service moves to before this one, in place of the one
+	/// before it in the tree. An empty one is none.
+	TraversalAfter = 643 => &'text str = "",
+	/// The rows and columns of the collection that the node is, which tells a service so.
+	CollectionInfo = 644 => Option<CollectionInfo> = None,
+	/// Where the node is in the collection around it, which tells a service so.
+	CollectionItemInfo = 645 => Option<CollectionItemInfo> = None,
 }
 
 pub(crate) const END: u16 = 0;

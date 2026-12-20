@@ -148,6 +148,8 @@ class GpuiView private constructor(
 
 	private val dirtyLists = ArrayList<ListView>()
 
+	private val announcements = ArrayList<String>()
+
 	private val layoutListsScratch = ArrayList<ListView>()
 
 	private val containerPool = ArrayList<ContainerView>()
@@ -1597,6 +1599,9 @@ class GpuiView private constructor(
 	internal fun dismissAction(node: Int) =
 		Bridge.nativeAccessibilityAction(attachmentId, applied, node, Wire.AccessibilityAction.DISMISS, 0f)
 
+	internal fun customAction(node: Int, index: Int, label: String) =
+		Bridge.nativeCustomAction(attachmentId, applied, node, index, label)
+
 	private inline fun <T> traced(name: String, block: () -> T): T {
 		Trace.beginSection(name)
 		try {
@@ -1670,6 +1675,7 @@ class GpuiView private constructor(
 					}
 					Wire.OpCode.FINISH_ACTIVITY -> activity()?.finish()
 					Wire.OpCode.HIDE_KEYBOARD -> hidesKeyboard = true
+					Wire.OpCode.ANNOUNCE -> announcements.add(Wire.readString(buffer))
 					Wire.OpCode.ATTACH_AGAIN -> attachesAgain = true
 					Wire.OpCode.REQUEST_FRAME -> asksFrame = true
 					Wire.OpCode.SET_SYSTEM_BAR_ICONS -> setSystemBarIcons(activity()?.window, buffer)
@@ -1783,6 +1789,10 @@ class GpuiView private constructor(
 				keyboardFollowsFocus()
 			}
 			keyboardStale = false
+			// Announce once the batch shows what it announces. No replacement tells what no view shows.
+			@Suppress("DEPRECATION")
+			for (text in announcements) announceForAccessibility(text)
+			announcements.clear()
 			applying = false
 			var requestMain = mainDirty
 			var listsDirty = false
@@ -4435,6 +4445,21 @@ class GpuiView private constructor(
 		override fun clickLabel(value: String) = described { it.clickLabel = value }
 
 		override fun longPressLabel(value: String) = described { it.longPressLabel = value }
+
+		override fun customActions(value: String) =
+			described { it.customActions = if (value.isEmpty()) emptyList() else value.split(Wire.CUSTOM_ACTION_SEPARATOR) }
+
+		override fun roleDescription(value: String) = described { it.roleDescription = value }
+
+		override fun mergeDescendants(value: Boolean) = described { it.mergeDescendants = value }
+
+		override fun traversalBefore(value: String) = described { it.traversalBefore = value }
+
+		override fun traversalAfter(value: String) = described { it.traversalAfter = value }
+
+		override fun collectionInfo(value: Wire.CollectionInfo?) = described { it.collection = value }
+
+		override fun collectionItemInfo(value: Wire.CollectionItemInfo?) = described { it.collectionItem = value }
 
 		override fun debugName(value: String) {
 			if (value.isEmpty()) debugNames.remove(node) else debugNames.put(node, value)

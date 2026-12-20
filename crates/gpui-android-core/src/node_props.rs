@@ -1124,9 +1124,12 @@ impl NodeProps {
 	/// These props for a node that tells accessibility services what `accessibility` says, and
 	/// whose range they can set and move a step if `adjustable`.
 	pub(crate) fn with_accessibility(
-		mut self, accessibility: Option<Box<Accessibility>>, adjustable: bool,
+		mut self, accessibility: Option<Box<Accessibility>>, listeners: &Listeners,
 	) -> Self {
-		if let Some(a) = accessibility {
+		if let Some(mut a) = accessibility {
+			if listeners.custom_action.is_empty() {
+				a.custom_actions = SharedString::default();
+			}
 			let non_default = &mut self.non_default;
 			if !a.label.is_empty() {
 				non_default.set(PropId::AccessibilityLabel);
@@ -1176,9 +1179,30 @@ impl NodeProps {
 			if !a.pane_title.is_empty() {
 				non_default.set(PropId::PaneTitle);
 			}
+			if !a.custom_actions.is_empty() {
+				non_default.set(PropId::CustomActions);
+			}
+			if !a.role_description.is_empty() {
+				non_default.set(PropId::RoleDescription);
+			}
+			if a.merge_descendants {
+				non_default.set(PropId::MergeDescendants);
+			}
+			if !a.traversal_before.is_empty() {
+				non_default.set(PropId::TraversalBefore);
+			}
+			if !a.traversal_after.is_empty() {
+				non_default.set(PropId::TraversalAfter);
+			}
+			if a.collection.is_some() {
+				non_default.set(PropId::CollectionInfo);
+			}
+			if a.collection_item.is_some() {
+				non_default.set(PropId::CollectionItemInfo);
+			}
 			self.cold.get_or_insert_default().accessibility = *a;
 		}
-		if adjustable {
+		if !listeners.range_action.is_empty() {
 			self.cold_mut().adjustable = true;
 			self.non_default.set(PropId::Adjustable);
 		}
@@ -2256,6 +2280,27 @@ impl NodeProps {
 			PropId::LetterSpacing => Prop::LetterSpacing(text.map_or(0., |t| t.letter_spacing)),
 			PropId::PaneTitle => {
 				Prop::PaneTitle(cold.map_or("", |c| c.accessibility.pane_title.as_str()))
+			}
+			PropId::CustomActions => {
+				Prop::CustomActions(cold.map_or("", |c| c.accessibility.custom_actions.as_str()))
+			}
+			PropId::RoleDescription => Prop::RoleDescription(
+				cold.map_or("", |c| c.accessibility.role_description.as_str()),
+			),
+			PropId::MergeDescendants => {
+				Prop::MergeDescendants(cold.is_some_and(|c| c.accessibility.merge_descendants))
+			}
+			PropId::TraversalBefore => Prop::TraversalBefore(
+				cold.map_or("", |c| c.accessibility.traversal_before.as_str()),
+			),
+			PropId::TraversalAfter => {
+				Prop::TraversalAfter(cold.map_or("", |c| c.accessibility.traversal_after.as_str()))
+			}
+			PropId::CollectionInfo => {
+				Prop::CollectionInfo(cold.and_then(|c| c.accessibility.collection))
+			}
+			PropId::CollectionItemInfo => {
+				Prop::CollectionItemInfo(cold.and_then(|c| c.accessibility.collection_item))
 			}
 			PropId::Dismissable => Prop::Dismissable(cold.is_some_and(|c| c.dismissable)),
 			PropId::TrackedFrame => Prop::TrackedFrame(cold.and_then(|c| c.tracked_frame)),
@@ -3839,6 +3884,22 @@ mod tests {
 			click_label: "tap".into(),
 			long_press_label: "hold".into(),
 			pane_title: "pane".into(),
+			custom_actions: "archive".into(),
+			role_description: "card".into(),
+			merge_descendants: true,
+			traversal_before: "next".into(),
+			traversal_after: "previous".into(),
+			collection: Some(wire::CollectionInfo {
+				rows: 2,
+				columns: 3,
+			}),
+			collection_item: Some(wire::CollectionItemInfo {
+				row: 1,
+				row_span: 1,
+				column: 2,
+				column_span: 1,
+				heading: false,
+			}),
 		}
 	}
 
@@ -3846,8 +3907,9 @@ mod tests {
 	fn bitmask_changes_from_matches_linear_scan_for_cold_props() {
 		use std::time::Duration;
 
-		use crate::android::{CubicBezier, ListLayout};
+		use crate::android::{CubicBezier, CustomAction, ListLayout, RangeAction};
 		use crate::elements::SvgPathData;
+		use crate::listeners::ElementListener;
 		use crate::{red, size};
 
 		let default = NodeProps::default();
@@ -3875,8 +3937,15 @@ mod tests {
 		tab.group = true;
 		tab.stop = Some(false);
 
+		let mut listeners = Listeners::default();
+		listeners
+			.range_action
+			.push(ElementListener::new(|_: &RangeAction, _, _| {}));
+		listeners
+			.custom_action
+			.push(ElementListener::new(|_: &CustomAction, _, _| {}));
 		let cold_props = NodeProps::default()
-			.with_accessibility(Some(Box::new(full_accessibility())), true)
+			.with_accessibility(Some(Box::new(full_accessibility())), &listeners)
 			.with_dismissable(true)
 			.with_reports_layout(true)
 			.with_reports_layout_in_window(true)

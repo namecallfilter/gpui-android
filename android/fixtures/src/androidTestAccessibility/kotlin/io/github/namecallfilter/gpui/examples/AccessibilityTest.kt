@@ -782,9 +782,81 @@ class AccessibilityTest {
 		}
 	}
 
+	@Test
+	fun theMessageIsOneStopThatTellsWhatItIsAndOffersItsOwnActionsWhichReachTheApp() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			shown(scenario, "Settings")
+			val message = onActivity(scenario) { tagged(it, "message") }
+			val info = onActivity(scenario) { message.createAccessibilityNodeInfo() }
+			assertEquals("Message", AccessibilityNodeInfoCompat.wrap(info).roleDescription?.toString())
+			assertTrue(onActivity(scenario) { message.isScreenReaderFocusable })
+			val offered = info.actionList.filter { it.label != null }
+			assertEquals(listOf("Archive", "Delete"), offered.map { it.label.toString() })
+
+			assertTrue(onActivity(scenario) { message.performAccessibilityAction(offered[1].id, null) })
+			shown(scenario, "Status: Message Delete")
+		}
+	}
+
+	@Test
+	fun aScreenReaderReachesTheMessageBeforeTheSaveButton() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			shown(scenario, "Settings")
+			assertEquals("save", seenTagged("message").traversalBefore?.viewIdResourceName)
+			assertEquals("message", seenTagged("save").traversalAfter?.viewIdResourceName)
+		}
+	}
+
+	@Test
+	fun thePlansTellTheirGridAndEachPlanItsPlaceInIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			shown(scenario, "Settings")
+			val plans = onActivity(scenario) { tagged(it, "plans").createAccessibilityNodeInfo() }
+			assertEquals(1, plans.collectionInfo.rowCount)
+			assertEquals(2, plans.collectionInfo.columnCount)
+			val pro = onActivity(scenario) { element(it, "Pro").createAccessibilityNodeInfo() }
+			assertEquals(0, pro.collectionItemInfo.rowIndex)
+			assertEquals(1, pro.collectionItemInfo.columnIndex)
+		}
+	}
+
+	@EmulatorOnly(Needs.ACCESSIBILITY_SERVICES)
+	@Test
+	fun savingTellsServicesTheSettingsWereSaved() {
+		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			shown(scenario, "Settings")
+			servicesOn(scenario)
+
+			val announced = automation.executeAndWaitForEvent(
+				{ scenario.onActivity { click(it, "Save") } },
+				{ it.eventType == AccessibilityEvent.TYPE_ANNOUNCEMENT },
+				5_000,
+			)
+			assertEquals(listOf("Settings saved"), announced.text.map { it.toString() })
+		}
+	}
+
 	private fun shown(scenario: ActivityScenario<GpuiActivity>, text: String) {
 		texts(scenario) { texts -> texts.any { it.text == text } }
 	}
+
+	private fun tagged(activity: GpuiActivity, tag: String): View =
+		checkNotNull(activity.findViewById<View>(android.R.id.content).findViewWithTag(tag)) { "nothing is tagged $tag" }
+
+	private fun seenTagged(tag: String): AccessibilityNodeInfo {
+		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (true) {
+			automation.rootInActiveWindow?.let { root -> taggedIn(root, tag)?.let { return it } }
+			check(SystemClock.uptimeMillis() < deadline) { "a service never sees $tag" }
+			SystemClock.sleep(50)
+		}
+	}
+
+	private fun taggedIn(node: AccessibilityNodeInfo, tag: String): AccessibilityNodeInfo? =
+		node.takeIf { it.viewIdResourceName == tag }
+			?: (0 until node.childCount).firstNotNullOfOrNull { index -> node.getChild(index)?.let { taggedIn(it, tag) } }
 
 	// The app's state outlasts an activity, so each test starts by putting what it reads in a known
 	// state, as a service would.

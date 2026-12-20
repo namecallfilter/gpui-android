@@ -38,10 +38,11 @@ pub use windows::WindowId;
 use windows::{AppWindow, WindowSlot, Windows};
 
 use crate::android::{
-	ActivityState, AppExt, AppMethods, BackEvent, Base, Clipboard, ContentFiles, DismissAction,
-	DoubleTapEvent, DragEnded, Environment, FrameIds, HostMethod, HostRequests, ImageLoadEvent,
-	LongPressEvent, Notifier, NotifySource, OpenUrl, PointerEvent, RangeAction, ReceivedContent,
-	RefreshEvent, ReorderEvent, SetFullscreen, Settled, TextReport, ValueIds, ViewRender,
+	ActivityState, AppExt, AppMethods, BackEvent, Base, Clipboard, ContentFiles, CustomAction,
+	DismissAction, DoubleTapEvent, DragEnded, Environment, FrameIds, HostMethod, HostRequests,
+	ImageLoadEvent, LongPressEvent, Notifier, NotifySource, OpenUrl, PointerEvent, RangeAction,
+	ReceivedContent, RefreshEvent, ReorderEvent, SetFullscreen, Settled, TextReport, ValueIds,
+	ViewRender,
 };
 use crate::element::index;
 use crate::event_targets::EventTargets;
@@ -1182,6 +1183,29 @@ impl App {
 			dispatch(listeners.dismiss_action.iter(), &DismissAction, window, cx);
 		})
 		.expect("a host has views to dismiss only once the app has opened its window");
+	}
+
+	/// Runs the custom action listeners of `node` for `action`, which an accessibility service
+	/// asked for, from the first added to the last, until one of them stops its propagation.
+	///
+	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
+	/// was last rendered.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for it there, which is a bug in the host: it offers custom
+	/// actions only on the nodes it was told have them.
+	pub(crate) fn custom_action(
+		&mut self, window: WindowId, node: NodeId, action: &CustomAction,
+		shown: Option<&EventTargets>,
+	) {
+		self.propagate_event = true;
+		self.with_presentation(window, |presentation, cx| {
+			let (window, rendered) = presentation.window_and_event_targets();
+			let listeners = shown.unwrap_or(rendered).custom_acted(node);
+			dispatch(listeners.custom_action.iter(), action, window, cx);
+		})
+		.expect("a host has views to act on only once the app has opened its window");
 	}
 
 	/// Runs the layout listeners of `node` for `space`, which the host laid out in `bounds` there,

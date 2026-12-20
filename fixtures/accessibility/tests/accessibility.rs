@@ -150,6 +150,27 @@ fn a_service_dismisses_the_tip_in_the_section_which_comes_back_when_the_section_
 	);
 }
 
+#[test]
+fn a_service_archives_the_message_and_saving_is_announced() {
+	let mut app = open();
+	let message = app.find_tag("message").expect("the message is tagged");
+	app.custom_action(message, "Archive");
+	assert_eq!(changes(&mut app), ["Status: Message Archive"]);
+
+	let save = app.find_tag("save").expect("the save button is tagged");
+	app.click(save);
+	let mut announced = Vec::new();
+	for bytes in app.take_batches() {
+		let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+		for op in batch.ops() {
+			if let Op::Announce { text, .. } = op {
+				announced.push(text.to_owned());
+			}
+		}
+	}
+	assert_eq!(announced, ["Settings saved"]);
+}
+
 fn dismissable(batches: &[Vec<u8>]) -> NodeId {
 	let mut found = Vec::new();
 	for bytes in batches {

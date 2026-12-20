@@ -1,10 +1,11 @@
 //! A gpui-android app that shows a long list: ten thousand rows, the row that was clicked last, a
 //! button that leaves the list a handful of rows and gives it back the rest, a button that brings
-//! row [`MIDDLE`] to the middle of the list, and a button that glides the list back to its top.
+//! row [`MIDDLE`] to the middle of the list, and a button that glides the list back to its top,
+//! which the list also offers accessibility services.
 
 use std::ops::Range;
 
-use gpui::android::{SafeAreaElement, UniformListScrollHandleExt};
+use gpui::android::{AccessibleElement, CustomAction, SafeAreaElement, UniformListScrollHandleExt};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, Result, ScrollStrategy, Stateful, UniformListScrollHandle, Window,
@@ -70,6 +71,10 @@ impl Render for List {
 			list.rows_handle
 				.animate_scroll_to_item(0, ScrollStrategy::Top);
 		});
+		let back_to_top = cx.listener(|list: &mut Self, _: &CustomAction, _, _| {
+			list.rows_handle
+				.animate_scroll_to_item(0, ScrollStrategy::Top);
+		});
 		let rows = cx.processor(|list: &mut Self, rows, _, cx| list.render_rows(rows, cx));
 		div()
 			.flex()
@@ -115,6 +120,9 @@ impl Render for List {
 			.child(
 				uniform_list("rows", self.rows, rows)
 					.track_scroll(&self.rows_handle)
+					.test_tag("rows")
+					.accessibility(|a| a.role_description("Feed").custom_actions(["Back to top"]))
+					.on_custom_action(back_to_top)
 					.flex_grow_1(),
 			)
 	}

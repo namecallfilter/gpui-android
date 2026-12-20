@@ -2152,7 +2152,6 @@ impl Commit<'_> {
 			"only an element that scrolls sideways and not up and down has snap offsets"
 		);
 		let props = props.with_scroll_snap(&snap_offsets);
-		let adjustable = !listeners.range_action.is_empty();
 		let own_focus_handle = (focusable && tracked_focus_handle.is_none()).then(|| {
 			let kept = existing.and_then(|id| self.nodes.get(id).focus_handle.clone());
 			kept.unwrap_or_else(FocusHandle::new)
@@ -2163,7 +2162,7 @@ impl Commit<'_> {
 		let props = of_kind(props, &text)
 			.with_focusable(focus_handle.is_some())
 			.with_tab_place(tab_place)
-			.with_accessibility(accessibility, adjustable)
+			.with_accessibility(accessibility, &listeners)
 			.with_dismissable(!listeners.dismiss_action.is_empty())
 			.with_taps(
 				&listeners,

@@ -15,6 +15,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.EdgeEffect
 import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -22,6 +23,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.LinearSmoothScroller
 import androidx.recyclerview.widget.PagerSnapHelper
 import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.RecyclerViewAccessibilityDelegate
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import kotlin.math.max
 import kotlin.math.min
@@ -48,6 +50,20 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		clipChildren = false
 		clipToPadding = false
 		focusable = FOCUSABLE
+		setAccessibilityDelegateCompat(ListAccessibility())
+	}
+
+	// Keeps what RecyclerView tells of the list, its rows and its scrolls, and adds what the node tells.
+	private inner class ListAccessibility : RecyclerViewAccessibilityDelegate(this) {
+		override fun onInitializeAccessibilityNodeInfo(view: View, info: AccessibilityNodeInfoCompat) {
+			super.onInitializeAccessibilityNodeInfo(view, info)
+			accessibility?.tell(view, info.unwrap())
+		}
+
+		override fun performAccessibilityAction(view: View, action: Int, args: Bundle?): Boolean {
+			val accessibility = accessibility ?: return super.performAccessibilityAction(view, action, args)
+			return accessibility.perform(view, action, args) { super.performAccessibilityAction(view, action, args) }
+		}
 	}
 
 	@Suppress("SENSELESS_COMPARISON")

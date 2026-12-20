@@ -2,6 +2,9 @@ package io.github.namecallfilter.gpui.examples
 
 import android.view.Choreographer
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -9,6 +12,7 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,6 +61,25 @@ class ListTest {
 			shown(scenario) { it[0].text == "Clicked ${row.text.lowercase()}" }
 			val color = onActivity(scenario) { color(it, row.text) }
 			assertEquals("the row that was clicked is drawn as the last one clicked", 0xFF4752C4.toInt(), color)
+		}
+	}
+
+	@Test
+	fun theListKeepsWhatRecyclerViewTellsOfItAndOffersItsOwnActionBesideItsScrolls() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			started(scenario)
+			val info = onActivity(scenario) { list(it).createAccessibilityNodeInfo() }
+			assertEquals(RecyclerView::class.java.name, info.className)
+			assertNotNull(info.collectionInfo)
+			assertTrue(AccessibilityAction.ACTION_SCROLL_FORWARD in info.actionList)
+			assertEquals("rows", info.viewIdResourceName)
+			assertEquals("Feed", AccessibilityNodeInfoCompat.wrap(info).roleDescription?.toString())
+			val top = info.actionList.single { it.label?.toString() == "Back to top" }
+
+			assertTrue(onActivity(scenario) { list(it).performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null) })
+			shown(scenario) { it.rows.first().text != "Row 0" }
+			assertTrue(onActivity(scenario) { list(it).performAccessibilityAction(top.id, null) })
+			shown(scenario) { it.rows.first().text == "Row 0" }
 		}
 	}
 

@@ -1,7 +1,10 @@
 use std::mem;
 use std::ops::RangeInclusive;
 
-use gpui_android_wire::{LiveRegion, Role, Toggled, ValueRange};
+use gpui_android_wire::{
+	CUSTOM_ACTION_SEPARATOR, CollectionInfo, CollectionItemInfo, LiveRegion, Role, Toggled,
+	ValueRange,
+};
 
 use crate::listeners::ElementListener;
 use crate::{App, InteractiveElement, SharedString, Window};
@@ -30,6 +33,10 @@ use crate::{App, InteractiveElement, SharedString, Window};
 /// ```
 #[derive(Debug, Clone, PartialEq)]
 #[must_use]
+#[expect(
+	clippy::struct_excessive_bools,
+	reason = "each flag is a prop of its own on the wire, which Android's node has independently"
+)]
 pub struct Accessibility {
 	pub(crate) label: SharedString,
 	pub(crate) role: Option<Role>,
@@ -47,6 +54,14 @@ pub struct Accessibility {
 	pub(crate) test_tag: SharedString,
 	pub(crate) click_label: SharedString,
 	pub(crate) long_press_label: SharedString,
+	/// The labels of the element's custom actions, separated by [`CUSTOM_ACTION_SEPARATOR`].
+	pub(crate) custom_actions: SharedString,
+	pub(crate) role_description: SharedString,
+	pub(crate) merge_descendants: bool,
+	pub(crate) traversal_before: SharedString,
+	pub(crate) traversal_after: SharedString,
+	pub(crate) collection: Option<CollectionInfo>,
+	pub(crate) collection_item: Option<CollectionItemInfo>,
 }
 
 impl Accessibility {
@@ -211,6 +226,90 @@ impl Accessibility {
 		self
 	}
 
+	/// Offers a service these actions on the element, beside those it has, each named by its label,
+	/// as Compose's `customActions` are: a screen reader lists them in its actions menu, in this
+	/// order. What they do is the element's [listeners](AccessibleElement::on_custom_action)' to
+	/// decide, which are told which of them the service asked for. On Android each is a custom
+	/// `AccessibilityAction` of the node.
+	///
+	/// # Panics
+	///
+	/// Panics if a label is empty or holds U+001F, the unit separator, or if there are more than
+	/// 32 of them, as many as Android keeps ids for.
+	pub fn custom_actions<L: Into<SharedString>>(
+		mut self, labels: impl IntoIterator<Item = L>,
+	) -> Self {
+		let mut joined = String::new();
+		for (index, label) in labels.into_iter().enumerate() {
+			assert!(
+				index < MAX_CUSTOM_ACTIONS,
+				"an element has at most {MAX_CUSTOM_ACTIONS} custom actions"
+			);
+			let label = label.into();
+			assert!(
+				!label.is_empty() && !label.contains(CUSTOM_ACTION_SEPARATOR),
+				"a custom action's label {label:?} is empty or holds U+001F"
+			);
+			if !joined.is_empty() {
+				joined.push(CUSTOM_ACTION_SEPARATOR);
+			}
+			joined.push_str(&label);
+		}
+		self.custom_actions = joined.into();
+		self
+	}
+
+	/// What a service says the element is, in place of what its [role](Self::role) would have it
+	/// say, as Compose's `roleDescription` is. An empty description is none. On Android it is the
+	/// node's role description.
+	pub fn role_description(mut self, role_description: impl Into<SharedString>) -> Self {
+		self.role_description = role_description.into();
+		self
+	}
+
+	/// Makes the element one stop for a screen reader, which reads with it the text of what is in
+	/// it that is not a stop of its own, such as the label and the value of a row, as Compose's
+	/// `semantics(mergeDescendants = true)` does. On Android the view is screen-reader focusable.
+	pub fn merge_descendants(mut self) -> Self {
+		self.merge_descendants = true;
+		self
+	}
+
+	/// Has a screen reader reach the element before the one whose [test
+	/// tag](AccessibleElement::test_tag) is `tag`, whatever the order in which they lie. An empty
+	/// tag is none. On Android the node is traversed before that element's.
+	pub fn traversal_before(mut self, tag: impl Into<SharedString>) -> Self {
+		self.traversal_before = tag.into();
+		self
+	}
+
+	/// Has a screen reader reach the element after the one whose [test
+	/// tag](AccessibleElement::test_tag) is `tag`, whatever the order in which they lie. An empty
+	/// tag is none. On Android the node is traversed after that element's.
+	pub fn traversal_after(mut self, tag: impl Into<SharedString>) -> Self {
+		self.traversal_after = tag.into();
+		self
+	}
+
+	/// Tells the element as a collection of so many rows and columns, as a grid or a table is,
+	/// whose items say where they are in it with [`collection_item`](Self::collection_item). A
+	/// screen reader says how big it is as the user moves into it. It is told in place of what a
+	/// [selectable group](Self::selectable_group) counts. On Android it is the node's collection
+	/// info.
+	pub fn collection(mut self, collection: CollectionInfo) -> Self {
+		self.collection = Some(collection);
+		self
+	}
+
+	/// Tells the element as an item of the [collection](Self::collection) around it, where it says
+	/// it is, which a screen reader says as the user moves to it. It is told in place of the place
+	/// that a [selectable group](Self::selectable_group) gives it. On Android it is the node's
+	/// collection item info.
+	pub fn collection_item(mut self, item: CollectionItemInfo) -> Self {
+		self.collection_item = Some(item);
+		self
+	}
+
 	/// Tells what `other` tells, in place of what this tells of the same: each text that it gives,
 	/// each value that it sets and each flag that it raises.
 	pub(crate) fn merge(&mut self, other: Self) {
@@ -231,6 +330,13 @@ impl Accessibility {
 			test_tag,
 			click_label,
 			long_press_label,
+			custom_actions,
+			role_description,
+			merge_descendants,
+			traversal_before,
+			traversal_after,
+			collection,
+			collection_item,
 		} = other;
 		for (own, given) in [
 			(&mut self.label, label),
@@ -239,6 +345,10 @@ impl Accessibility {
 			(&mut self.test_tag, test_tag),
 			(&mut self.click_label, click_label),
 			(&mut self.long_press_label, long_press_label),
+			(&mut self.custom_actions, custom_actions),
+			(&mut self.role_description, role_description),
+			(&mut self.traversal_before, traversal_before),
+			(&mut self.traversal_after, traversal_after),
 		] {
 			if !given.is_empty() {
 				*own = given;
@@ -256,6 +366,9 @@ impl Accessibility {
 		self.error = error.or(self.error.take());
 		self.hidden |= hidden;
 		self.selectable_group |= selectable_group;
+		self.merge_descendants |= merge_descendants;
+		self.collection = collection.or(self.collection);
+		self.collection_item = collection_item.or(self.collection_item);
 	}
 }
 
@@ -279,6 +392,13 @@ impl Default for Accessibility {
 			test_tag: SharedString::default(),
 			click_label: SharedString::default(),
 			long_press_label: SharedString::default(),
+			custom_actions: SharedString::default(),
+			role_description: SharedString::default(),
+			merge_descendants: false,
+			traversal_before: SharedString::default(),
+			traversal_after: SharedString::default(),
+			collection: None,
+			collection_item: None,
 		}
 	}
 }
@@ -303,14 +423,30 @@ pub enum RangeAction {
 #[non_exhaustive]
 pub struct DismissAction;
 
+/// How many custom actions an element can offer: androidx.core keeps as many ids for them, which
+/// the host gives them.
+const MAX_CUSTOM_ACTIONS: usize = 32;
+
+/// The custom action that an accessibility service asked for on an element, as a screen reader
+/// does when the user picks it from its actions menu.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct CustomAction {
+	/// Where the action is among those the element offered, from 0.
+	pub index: usize,
+	/// The action's label.
+	pub label: SharedString,
+}
+
 /// What this engine adds to [`InteractiveElement`]: what an element tells accessibility services,
 /// and what it does with what they ask of it.
 ///
 /// A click that a service makes reaches the element's click listeners as one whose
 /// [`source`](crate::ClickEvent::source) is [`ClickSource::Accessibility`](crate::android::ClickSource::Accessibility).
 ///
-/// A list takes only a label, a live region and a pane title of these: Android's list describes
-/// itself to the services.
+/// A list tells services how many items it has and where each is, and offers to scroll itself, as
+/// Android's list does: what its element tells them is told beside that, in place of what Android
+/// would tell of the same.
 pub trait AccessibleElement: InteractiveElement {
 	/// Changes what the element tells accessibility services, which is passed to `f` and replaced
 	/// by what it returns.
@@ -376,6 +512,26 @@ pub trait AccessibleElement: InteractiveElement {
 		self.interactivity()
 			.listeners_mut()
 			.dismiss_action
+			.push(ElementListener::new(listener));
+		self
+	}
+
+	/// Bind the given callback to what an accessibility service asks of the element's [custom
+	/// actions](Accessibility::custom_actions).
+	///
+	/// The element offers its custom actions only while it has such a listener. Only the
+	/// element's own listeners run, from the first added to the last, unless one of them calls
+	/// [`App::stop_propagation`].
+	///
+	/// See [`Context::listener`](crate::Context::listener) to get access to a view's state from
+	/// this callback.
+	#[must_use]
+	fn on_custom_action(
+		mut self, listener: impl Fn(&CustomAction, &mut Window, &mut App) + 'static,
+	) -> Self {
+		self.interactivity()
+			.listeners_mut()
+			.custom_action
 			.push(ElementListener::new(listener));
 		self
 	}

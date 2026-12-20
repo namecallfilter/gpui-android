@@ -113,6 +113,7 @@ wire_enum! {
 		FinishActivity = 13,
 		AttachAgain = 14,
 		HideKeyboard = 15,
+		Announce = 16,
 		Enter = 20,
 		RequestFrame = 21,
 		SetSystemBarIcons = 22,
@@ -173,6 +174,13 @@ pub enum Op<'batch> {
 	/// leaves input focus where it is. A command, like `Focus`.
 	HideKeyboard {
 		node: NodeId,
+	},
+	/// Has accessibility services tell the user `text` at once, wherever they are, as an
+	/// announcement of the window that shows the tree whose root is the node. A command, like
+	/// `Focus`.
+	Announce {
+		node: NodeId,
+		text: &'batch str,
 	},
 	/// Has the host drop the tree whose root is the node and attach again once it has applied the
 	/// batch, as it does when the density changes, so that it shows nothing until a window is opened
@@ -397,6 +405,10 @@ impl<'batch> Op<'batch> {
 			OpCode::FinishActivity => Self::FinishActivity { node },
 			OpCode::AttachAgain => Self::AttachAgain { node },
 			OpCode::HideKeyboard => Self::HideKeyboard { node },
+			OpCode::Announce => Self::Announce {
+				node,
+				text: reader.str()?,
+			},
 			OpCode::RequestFrame => Self::RequestFrame { node },
 			OpCode::SetSystemBarIcons => Self::SetSystemBarIcons {
 				node,
