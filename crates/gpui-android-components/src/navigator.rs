@@ -25,7 +25,7 @@ use gpui::android::{
 	BackEvent, BackHandlingElement, Bound, DrivenElement, DrivenValue, Settled, Timing,
 };
 use gpui::prelude::*;
-use gpui::{AnyView, App, Entity, EntityId, Task, Window, div};
+use gpui::{AnyView, App, Entity, EntityId, Task, Window, div, relative};
 
 use crate::motion::FAST_OUT_SLOW_IN;
 
@@ -49,18 +49,20 @@ const SETTLE_DAMPING_RATIO: f32 = 1.;
 /// [`Route::stack`](crate::Route::stack) makes of the route that [`Links`](crate::Links) finds for
 /// the link.
 ///
-/// The navigator shows the screen on top. The screens under it stay mounted, hidden, so that a pop
-/// shows the screen under the top as it was, with its state and how far it was scrolled. A hidden
-/// screen holds no focus, so a text field on a screen that another covers loses its focus and the
+/// The navigator makes the view of a screen as it first renders it. The screens under the top stay
+/// mounted, hidden once an [opaque](Self::opaque) screen over them is in, so that a pop shows the
+/// screen under the top as it was, with its state and how far it was scrolled. A hidden screen
+/// holds no focus, so a text field on a screen that another covers loses its focus and the
 /// keyboard once the other is in, and nothing has focus once a pop shows the screen again.
 ///
 /// Each screen has a value that says how far it is dismissed, from 0, where it is shown, to 1, or
-/// -1 for a back gesture from the right edge. The screen is scaled down to 0.7 and faded out as the
-/// value goes to either end, and the screen under it is hidden only while the value is at 0. A
-/// push puts the screen on top dismissed and moves it in over 700 ms; a pop moves the top screen
-/// out over 700 ms and then unmounts it. While the stack has more than one screen, the top screen
-/// takes the system's back, which pops it, and Android's predictive back gesture moves its value
-/// with the finger. A completed gesture that has moved the screen out has it only unmounted; a
+/// -1 for a back gesture from the right edge, and its route's [`RouteTransition`] says what the
+/// value does to it: by default, the screen is scaled down to 0.7 and faded out as the value goes
+/// to either end. A push puts the screen on top dismissed and moves it in over 700 ms; a pop moves
+/// the top screen out over 700 ms and then unmounts it. While the stack has more than one screen,
+/// the top screen takes the system's back, which pops it unless
+/// [`on_back_request`](Self::on_back_request) says otherwise, and Android's predictive back
+/// gesture moves its value with the finger. A completed gesture that has moved the screen out has it only unmounted; a
 /// gesture that starts while the screen moves in leaves its value alone, and pops it as the back
 /// key does. A back that the host took before a change to the stack reached it pops the screen on
 /// top now, unless it is a completed gesture, which unmounts the screen it moved out. With one
@@ -131,6 +133,9 @@ const SETTLE_DAMPING_RATIO: f32 = 1.;
 /// ```
 pub struct Navigator<R> {
 	view: ViewOf<R>,
+	transition: Box<dyn Fn(&R) -> RouteTransition>,
+	opaque: Box<dyn Fn(&R) -> bool>,
+	back_request: Option<BackRequest<R>>,
 	/// The screens under the top, from the first up.
 	below: Vec<Screen<R>>,
 	top: Screen<R>,
@@ -138,7 +143,8 @@ pub struct Navigator<R> {
 	going: Option<Going>,
 }
 
-type ViewOf<R> = Box<dyn Fn(&R, &mut Context<Navigator<R>>) -> AnyView>;
+type ViewOf<R> = Box<dyn Fn(&R, &mut Window, &mut Context<Navigator<R>>) -> AnyView>;
+type BackRequest<R> = Box<dyn Fn(&R, &mut Window, &mut App) -> bool>;
 
 impl<R: fmt::Debug> fmt::Debug for Navigator<R> {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -158,23 +164,13 @@ struct Screen<R> {
 	result: Option<Box<dyn Any>>,
 }
 
-impl<R> Screen<R> {
-	fn new(route: R, view: AnyView, cx: &mut App) -> Self {
-		Self {
-			route,
-			shown: Shown {
-				view,
-				dismissed: dismissal(cx),
-			},
-			result: None,
-		}
-	}
-}
-
 #[derive(Debug)]
 struct Shown {
-	view: AnyView,
+	/// The view, which the navigator makes as it first renders the screen.
+	view: Option<AnyView>,
 	dismissed: Entity<DrivenValue>,
+	transition: RouteTransition,
+	opaque: bool,
 }
 
 #[derive(Debug)]
@@ -200,13 +196,86 @@ impl<R: 'static> Navigator<R> {
 		first: R, view: impl Fn(&R, &mut Context<Self>) -> AnyView + 'static,
 		cx: &mut Context<Self>,
 	) -> Self {
-		let shown = view(&first, cx);
+		Self::new_with_window(first, move |route, _, cx| view(route, cx), cx)
+	}
+
+	/// A navigator that shows the screen of `first`, as [`new`](Self::new) does, and makes the view
+	/// of each route with `view`, which is given the window the navigator renders in.
+	pub fn new_with_window(
+		first: R, view: impl Fn(&R, &mut Window, &mut Context<Self>) -> AnyView + 'static,
+		cx: &mut Context<Self>,
+	) -> Self {
 		Self {
 			view: Box::new(view),
+			transition: Box::new(|_| RouteTransition::default()),
+			opaque: Box::new(|_| true),
+			back_request: None,
 			below: Vec::new(),
-			top: Screen::new(first, shown, cx),
+			top: Screen {
+				route: first,
+				shown: Shown {
+					view: None,
+					dismissed: dismissal(cx),
+					transition: RouteTransition::default(),
+					opaque: true,
+				},
+				result: None,
+			},
 			going: None,
 		}
+	}
+
+	/// Moves the screen of each route as `transition` gives it for the route, in place of
+	/// [`RouteTransition::default`].
+	#[must_use]
+	pub fn transition(mut self, transition: impl Fn(&R) -> RouteTransition + 'static) -> Self {
+		self.top.shown.transition = transition(&self.top.route);
+		self.transition = Box::new(transition);
+		self
+	}
+
+	/// Says which routes' screens are opaque, which hide the screens under them once they are in.
+	/// The screen of a route that is not, such as a dialog's, leaves the screens under it in sight.
+	/// Every screen is opaque unless this says otherwise.
+	#[must_use]
+	pub fn opaque(mut self, opaque: impl Fn(&R) -> bool + 'static) -> Self {
+		self.top.shown.opaque = opaque(&self.top.route);
+		self.opaque = Box::new(opaque);
+		self
+	}
+
+	/// Asks `request`, with the route of the top screen, whether a back pops it: the back pops the
+	/// screen only if `request` returns true, so that the app can ask first and pop the screen
+	/// itself later. While `request` is set, the top screen does not follow Android's predictive
+	/// back gesture, which would move it out before `request` is asked.
+	#[must_use]
+	pub fn on_back_request(
+		mut self, request: impl Fn(&R, &mut Window, &mut App) -> bool + 'static,
+	) -> Self {
+		self.back_request = Some(Box::new(request));
+		self
+	}
+
+	/// The route of the top screen.
+	#[must_use]
+	pub fn current(&self) -> &R {
+		&self.top.route
+	}
+
+	/// How many screens the stack has, which is at least one.
+	#[must_use]
+	#[expect(
+		clippy::len_without_is_empty,
+		reason = "a navigator's stack always has a screen"
+	)]
+	pub fn len(&self) -> usize {
+		self.below.len() + 1
+	}
+
+	/// Whether [`pop`](Self::pop) would pop the top screen: whether a screen is under it.
+	#[must_use]
+	pub fn can_pop(&self) -> bool {
+		!self.below.is_empty()
 	}
 
 	/// The routes of the stack, from the first up to the one on top.
@@ -285,6 +354,21 @@ impl<R: 'static> Navigator<R> {
 		self.pop(cx);
 	}
 
+	/// Pops to the highest screen whose route `until` is true of, as
+	/// [`pop_to_root`](Self::pop_to_root) pops to the first, and returns whether there is one. The
+	/// stack stays as it is if the top screen is that one, or if there is none.
+	pub fn pop_until(&mut self, until: impl Fn(&R) -> bool, cx: &mut Context<Self>) -> bool {
+		if until(&self.top.route) {
+			return true;
+		}
+		let Some(index) = self.below.iter().rposition(|screen| until(&screen.route)) else {
+			return false;
+		};
+		self.below.truncate(index + 1);
+		self.pop(cx);
+		true
+	}
+
 	/// Puts the screens of `routes`, from the first up, in place of the stack at once, with no
 	/// motion. The screens of the routes that the stack and `routes` start with stay as they are,
 	/// and the other screens of the stack are unmounted.
@@ -321,9 +405,17 @@ impl<R: 'static> Navigator<R> {
 		cx.notify();
 	}
 
-	fn screen(&self, route: R, cx: &mut Context<Self>) -> Screen<R> {
-		let view = (self.view)(&route, cx);
-		Screen::new(route, view, cx)
+	fn screen(&self, route: R, cx: &mut App) -> Screen<R> {
+		Screen {
+			shown: Shown {
+				view: None,
+				dismissed: dismissal(cx),
+				transition: (self.transition)(&route),
+				opaque: (self.opaque)(&route),
+			},
+			route,
+			result: None,
+		}
 	}
 
 	fn push_screen(&mut self, screen: Screen<R>, cx: &mut Context<Self>) {
@@ -337,14 +429,14 @@ impl<R: 'static> Navigator<R> {
 	fn enter(shown: &Shown, cx: &mut Context<Self>) -> Task<Settled> {
 		shown.dismissed.update(cx, |dismissed, cx| {
 			dismissed.set(1., cx);
-			dismissed.animate_to(0., motion(), cx)
+			shown.transition.move_to(dismissed, 0., cx)
 		})
 	}
 
 	fn leave(&mut self, shown: Shown, cx: &mut Context<Self>) {
-		let left = shown
-			.dismissed
-			.update(cx, |dismissed, cx| dismissed.animate_to(1., motion(), cx));
+		let left = shown.dismissed.update(cx, |dismissed, cx| {
+			shown.transition.move_to(dismissed, 1., cx)
+		});
 		Self::unmount_when_settled(left, shown.dismissed.entity_id(), cx);
 		self.going = Some(Going::Popped(shown));
 		cx.notify();
@@ -370,12 +462,22 @@ impl<R: 'static> Navigator<R> {
 		.detach();
 	}
 
-	/// Pops the top screen for a back that settled no value. A back gesture that has moved the
-	/// screen whose value is `dismissed` out, and that the host has settled there, only unmounts
-	/// that screen, which a push may have covered since the host took the back.
-	fn back(&mut self, dismissed: EntityId, event: BackEvent, cx: &mut Context<Self>) {
+	/// Pops the top screen for a back that settled no value, if the app's back request lets it. A
+	/// back gesture that has moved the screen whose value is `dismissed` out, and that the host has
+	/// settled there, only unmounts that screen, which a push may have covered since the host took
+	/// the back.
+	fn back(
+		&mut self, dismissed: EntityId, event: BackEvent, window: &mut Window,
+		cx: &mut Context<Self>,
+	) {
 		if !event.settled {
-			self.pop(cx);
+			let pops = self
+				.back_request
+				.as_ref()
+				.is_none_or(|request| request(&self.top.route, window, cx));
+			if pops {
+				self.pop(cx);
+			}
 		} else if self.top.shown.dismissed.entity_id() == dismissed {
 			if let Some(next) = self.below.pop() {
 				self.top = next;
@@ -391,39 +493,152 @@ impl<R: 'static> Navigator<R> {
 }
 
 impl<R: 'static> Render for Navigator<R> {
-	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-		let top = &self.top.shown;
-		let mut drawn: Vec<&Shown> = self.below.iter().map(|screen| &screen.shown).collect();
-		match &self.going {
-			Some(Going::Popped(popped)) => drawn.extend([top, popped]),
-			Some(Going::Replaced(covered)) => drawn.extend([covered, top]),
+	fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let Self {
+			view,
+			below,
+			top,
+			going,
+			back_request,
+			..
+		} = self;
+		for screen in below.iter_mut().chain(iter::once(&mut *top)) {
+			let route = &screen.route;
+			screen
+				.shown
+				.view
+				.get_or_insert_with(|| view(route, window, cx));
+		}
+		let top = &top.shown;
+		let mut drawn: Vec<&Shown> = below.iter().map(|screen| &screen.shown).collect();
+		match going {
+			Some(Going::Popped(popped)) => drawn.extend([top, &*popped]),
+			Some(Going::Replaced(covered)) => drawn.extend([&*covered, top]),
 			None => drawn.push(top),
 		}
-		let takes_back = !self.below.is_empty();
+		let takes_back = !below.is_empty();
+		let follows_gesture = back_request.is_none();
 		let screens = drawn.iter().enumerate().map(|(index, screen)| {
 			let id = screen.dismissed.entity_id();
 			let shown = div()
 				.id(("screen", id.as_u64()))
 				.absolute()
 				.inset_0()
-				.child(screen.view.clone());
-			let shown = dismissed_by(shown, &screen.dismissed)
-				.when_some(drawn.get(index + 1), |shown, over| {
+				.children(screen.view.clone());
+			let covering = drawn[index + 1..].iter().find(|over| over.opaque);
+			let shown = screen
+				.transition
+				.bind(shown, &screen.dismissed)
+				.when_some(covering, |shown, over| {
 					shown.bind(&over.dismissed, Bound::hidden_at(0.))
 				});
 			if takes_back && id == top.dismissed.entity_id() {
 				shown
-					.on_back(
-						cx.listener(move |navigator: &mut Self, event: &BackEvent, _, cx| {
-							navigator.back(id, *event, cx);
-						}),
-					)
-					.back_value(&top.dismissed)
+					.on_back(cx.listener(
+						move |navigator: &mut Self, event: &BackEvent, window, cx| {
+							navigator.back(id, *event, window, cx);
+						},
+					))
+					.when(follows_gesture, |shown| shown.back_value(&top.dismissed))
 			} else {
 				shown
 			}
 		});
 		div().relative().size_full().children(screens)
+	}
+}
+
+/// How the screen of a route moves in and out of a [`Navigator`]: what the screen's value of how
+/// far it is dismissed does to it, from 0, where it is shown, to 1, or -1 for a back gesture from
+/// the right edge, and how long a push or a pop takes to move the value.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RouteTransition {
+	bounds: Vec<Bound>,
+	duration: Duration,
+}
+
+impl RouteTransition {
+	/// Navigation 3's transition, which scales the screen down to 0.7 and fades it out as it is
+	/// dismissed, over 700 ms.
+	#[must_use]
+	pub fn scale_fade() -> Self {
+		let scale = [(-1., DISMISSED_SCALE), (0., 1.), (1., DISMISSED_SCALE)];
+		Self::custom(
+			[
+				Bound::scale_x(scale),
+				Bound::scale_y(scale),
+				Bound::opacity([(-1., 0.), (0., 1.), (1., 0.)]),
+			],
+			MOTION_DURATION,
+		)
+	}
+
+	/// Slides the screen out to the right as it is dismissed, and to the left for a back gesture
+	/// from the right edge, over 700 ms.
+	#[must_use]
+	pub fn slide() -> Self {
+		Self::custom(
+			[Bound::translate_x([
+				(-1., relative(-1.)),
+				(0., relative(0.)),
+				(1., relative(1.)),
+			])],
+			MOTION_DURATION,
+		)
+	}
+
+	/// Fades the screen out as it is dismissed, over 700 ms.
+	#[must_use]
+	pub fn fade() -> Self {
+		Self::custom(
+			[Bound::opacity([(-1., 0.), (0., 1.), (1., 0.)])],
+			MOTION_DURATION,
+		)
+	}
+
+	/// No motion: a push shows the screen at once, and a pop unmounts it at once.
+	#[must_use]
+	pub fn none() -> Self {
+		Self::custom([], Duration::ZERO)
+	}
+
+	/// Binds each of `bounds` to the screen's value of how far it is dismissed, which a push or a
+	/// pop moves over `duration` with Material's standard easing.
+	#[must_use]
+	pub fn custom(bounds: impl IntoIterator<Item = Bound>, duration: Duration) -> Self {
+		Self {
+			bounds: bounds.into_iter().collect(),
+			duration,
+		}
+	}
+
+	/// This transition, with a push or a pop taking `duration`.
+	#[must_use]
+	pub fn duration(self, duration: Duration) -> Self {
+		Self { duration, ..self }
+	}
+
+	fn bind<E: DrivenElement>(&self, screen: E, dismissed: &Entity<DrivenValue>) -> E {
+		self.bounds.iter().fold(screen, |screen, bound| {
+			screen.bind(dismissed, bound.clone())
+		})
+	}
+
+	fn move_to(
+		&self, dismissed: &mut DrivenValue, target: f32, cx: &mut Context<DrivenValue>,
+	) -> Task<Settled> {
+		if self.duration.is_zero() {
+			dismissed.set(target, cx);
+			return Task::ready(Settled::Completed(target));
+		}
+		dismissed.animate_to(target, Timing::tween(self.duration, FAST_OUT_SLOW_IN), cx)
+	}
+}
+
+impl Default for RouteTransition {
+	/// [`RouteTransition::scale_fade`], Navigation 3's.
+	fn default() -> Self {
+		Self::scale_fade()
 	}
 }
 
@@ -436,15 +651,7 @@ pub(crate) fn dismissal(cx: &mut App) -> Entity<DrivenValue> {
 /// Has `dismissed` scale `screen` down to 0.7 and fade it out as the value goes from 0 to either
 /// end, as Navigation 3's predictive pop does.
 pub(crate) fn dismissed_by<E: DrivenElement>(screen: E, dismissed: &Entity<DrivenValue>) -> E {
-	let scale = [(-1., DISMISSED_SCALE), (0., 1.), (1., DISMISSED_SCALE)];
-	screen
-		.bind(dismissed, Bound::scale_x(scale))
-		.bind(dismissed, Bound::scale_y(scale))
-		.bind(dismissed, Bound::opacity([(-1., 0.), (0., 1.), (1., 0.)]))
-}
-
-fn motion() -> Timing {
-	Timing::tween(MOTION_DURATION, FAST_OUT_SLOW_IN)
+	RouteTransition::scale_fade().bind(screen, dismissed)
 }
 
 fn settle() -> Timing {

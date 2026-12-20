@@ -55,7 +55,7 @@ impl DrawerSheet {
 	}
 
 	/// The sheet of a permanent drawer, in the layout at its left: on the theme's surface color.
-	pub(super) fn permanent(self, window: &Window, cx: &App) -> Div {
+	pub(crate) fn permanent(self, window: &Window, cx: &App) -> Div {
 		let scheme = Theme::global(cx).colors.scheme(window);
 		div()
 			.flex_none()

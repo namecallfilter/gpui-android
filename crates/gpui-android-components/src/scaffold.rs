@@ -47,9 +47,11 @@ pub enum FabPosition {
 /// bars, the display cutout and the on-screen keyboard. It belongs at the root of the window,
 /// filling it.
 ///
-/// - The [top bar](Self::top_bar) lies over the top of the content, which starts under it.
+/// - The [top bar](Self::top_bar) lies over the top of the content, which starts under it, or
+///   behind it with [`content_behind_top_bar`](Self::content_behind_top_bar).
 /// - A [navigation suite](Self::navigation) is a bar at the bottom of a narrow window and a rail at
-///   the left of a wider one, and switches as the window is resized, folded or turned. A
+///   the left of a wider one, and switches as the window is resized, folded or turned, unless its
+///   [type](NavigationSuite::suite_type) is set, as to a drawer at the left or to none. A
 ///   [bottom bar](Self::bottom_bar), such as a [`FlexibleBottomAppBar`](crate::FlexibleBottomAppBar),
 ///   is at the bottom instead: a scaffold has one or the other, as each replaces the other.
 /// - The content is between them, padded by the safe area at each edge of the window that it
@@ -60,7 +62,8 @@ pub enum FabPosition {
 ///   or above the bottom of the content.
 ///
 /// While the on-screen keyboard is up, the scaffold leaves out the bar at the bottom, which the
-/// keyboard covers, and its content, floating action button and snackbars stay above the keyboard.
+/// keyboard covers, unless [`hide_bottom_bar_for_keyboard`](Self::hide_bottom_bar_for_keyboard)
+/// says otherwise, and its content, floating action button and snackbars stay above the keyboard.
 ///
 /// The scaffold is on the theme's background color, and its content in the on background color.
 /// The scaffold lays out its content's children in a column, as a [`div`] with
@@ -73,6 +76,8 @@ pub struct Scaffold {
 	snackbar_host: Option<SnackbarHost>,
 	floating_action_button: Option<AnyElement>,
 	floating_action_button_position: FabPosition,
+	content_behind_top_bar: bool,
+	bottom_bar_over_keyboard: bool,
 	children: Vec<AnyElement>,
 	style: StyleRefinement,
 	interactivity: Interactivity,
@@ -201,6 +206,24 @@ impl Scaffold {
 		self.floating_action_button_position = position;
 		self
 	}
+
+	/// Whether the content starts at the top of the window, behind the top bar, rather than under
+	/// it. Content behind the bar is not padded at its top at all, so that it can scroll under the
+	/// bar: the app gives its first item the room under the bar, as tall as the bar's
+	/// [`expanded_height`](TopAppBar::expanded_height) and the safe area's top, as
+	/// `div().pt(bar.expanded_height()).safe_area_padding_at(Sides::TOP)` is.
+	pub fn content_behind_top_bar(mut self, behind: bool) -> Self {
+		self.content_behind_top_bar = behind;
+		self
+	}
+
+	/// Whether the scaffold leaves out the bar at the bottom while the on-screen keyboard is up,
+	/// as it does unless this says otherwise. A bar that stays is kept above the keyboard, with the
+	/// content.
+	pub fn hide_bottom_bar_for_keyboard(mut self, hide: bool) -> Self {
+		self.bottom_bar_over_keyboard = !hide;
+		self
+	}
 }
 
 impl ParentElement for Scaffold {
@@ -229,12 +252,15 @@ impl RenderOnce for Scaffold {
 		let (rail, bottom_bar) = match self.bottom {
 			None => (None, None),
 			Some(Bottom::Bar(bar)) => (None, Some(*bar)),
-			Some(Bottom::Navigation(suite)) => match suite.shown(window) {
+			Some(Bottom::Navigation(suite)) => match suite.shown(window, cx) {
 				Shown::Bar(bar) => (None, Some(bar)),
-				Shown::Rail(rail) => (Some(rail), None),
+				Shown::Side(side) => (Some(side), None),
+				Shown::None => (None, None),
 			},
 		};
-		let bottom_bar = bottom_bar.filter(|_| window.keyboard_inset() == px(0.));
+		let bottom_bar = bottom_bar
+			.filter(|_| self.bottom_bar_over_keyboard || window.keyboard_inset() == px(0.));
+		let over_keyboard = self.bottom_bar_over_keyboard && bottom_bar.is_some();
 		// The content and what is over it are padded by the safe area at each edge of the window
 		// that they reach, as the bars pad themselves at theirs.
 		let mut sides = Sides::RIGHT;
@@ -246,12 +272,17 @@ impl RenderOnce for Scaffold {
 			sides = sides | Sides::BOTTOM;
 		}
 		let (top_bar, top_space) = self.top_bar.map(TopBar::drawn).unzip();
+		let (top_padding, content_sides) = if self.content_behind_top_bar {
+			(px(0.), sides)
+		} else {
+			(top_space.unwrap_or(px(0.)), sides | Sides::TOP)
+		};
 		let content = div()
 			.flex()
 			.flex_col()
 			.size_full()
-			.pt(top_space.unwrap_or(px(0.)))
-			.safe_area_padding_at(sides | Sides::TOP)
+			.pt(top_padding)
+			.safe_area_padding_at(content_sides)
 			.when(at_bottom, KeyboardAvoidingElement::avoid_keyboard)
 			.children(self.children);
 		let floating_action_button = self.floating_action_button.map(|button| {
@@ -284,6 +315,7 @@ impl RenderOnce for Scaffold {
 			.text_color(scheme.on_background);
 		scaffold.style().refine(&self.style);
 		scaffold
+			.when(over_keyboard, KeyboardAvoidingElement::avoid_keyboard)
 			.merged(self.interactivity)
 			.child(
 				div().flex().flex_1().min_h(px(0.)).children(rail).child(

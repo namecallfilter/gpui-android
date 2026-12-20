@@ -14,18 +14,21 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The navigation bar or rail of a scaffold, whichever suits the window.
+//! The navigation bar, rail or drawer of a scaffold, whichever suits the window.
 
 use std::fmt;
 
 use gpui::prelude::*;
-use gpui::{AnyElement, App, ClickEvent, ElementId, SharedString, Window};
+use gpui::{AnyElement, App, ClickEvent, ElementId, SharedString, Window, px};
 
 use crate::window_size_class::{SizeClass, WindowSizeClass};
 use crate::{
-	Badge, IconSlot, ShortNavigationBar, ShortNavigationBarItem, WideNavigationRail,
-	WideNavigationRailItem,
+	Badge, DrawerSheet, IconSlot, NavigationDrawerItem, ShortNavigationBar, ShortNavigationBarItem,
+	WideNavigationRail, WideNavigationRailItem,
 };
+
+/// How far in from the sides of a drawer's sheet Material places its items.
+const DRAWER_ITEM_INSET: f32 = 12.;
 
 /// Which navigation a [`NavigationSuite`] shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -36,6 +39,11 @@ pub enum NavigationSuiteType {
 	ShortNavigationBarMedium,
 	/// A collapsed [`WideNavigationRail`] at the left.
 	WideNavigationRailCollapsed,
+	/// The sheet of a [`PermanentNavigationDrawer`](crate::PermanentNavigationDrawer) at the left,
+	/// with a [`NavigationDrawerItem`] for each item.
+	NavigationDrawer,
+	/// No navigation, as for a screen that shows its content alone.
+	None,
 }
 
 impl NavigationSuiteType {
@@ -56,7 +64,7 @@ impl NavigationSuiteType {
 
 /// The navigation of a [`Scaffold`](crate::Scaffold): the same destinations as a navigation bar at
 /// the bottom of a narrow window, and as a rail at the left of a wider one, as Compose's
-/// `NavigationSuiteScaffold` shows them.
+/// `NavigationSuiteScaffold` shows them, or as a drawer at the left, or not at all.
 ///
 /// The suite shows the navigation that [`NavigationSuiteType::recommended`] gives for the window's
 /// [`WindowSizeClass`], unless the app sets it with [`suite_type`](Self::suite_type), and switches
@@ -81,7 +89,9 @@ impl fmt::Debug for NavigationSuite {
 
 pub(crate) enum Shown {
 	Bar(AnyElement),
-	Rail(AnyElement),
+	/// A rail or a drawer at the left.
+	Side(AnyElement),
+	None,
 }
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -114,7 +124,7 @@ impl NavigationSuite {
 		self
 	}
 
-	pub(crate) fn shown(self, window: &Window) -> Shown {
+	pub(crate) fn shown(self, window: &Window, cx: &App) -> Shown {
 		let suite_type = self
 			.suite_type
 			.unwrap_or_else(|| NavigationSuiteType::recommended(WindowSizeClass::of(window)));
@@ -132,11 +142,18 @@ impl NavigationSuite {
 						.into_any_element(),
 				)
 			}
-			NavigationSuiteType::WideNavigationRailCollapsed => Shown::Rail(
+			NavigationSuiteType::WideNavigationRailCollapsed => Shown::Side(
 				WideNavigationRail::new(self.id)
 					.items(self.items.into_iter().map(NavigationSuiteItem::in_rail))
 					.into_any_element(),
 			),
+			NavigationSuiteType::NavigationDrawer => Shown::Side(
+				DrawerSheet::new()
+					.children(self.items.into_iter().map(NavigationSuiteItem::in_drawer))
+					.permanent(window, cx)
+					.into_any_element(),
+			),
+			NavigationSuiteType::None => Shown::None,
 		}
 	}
 }
@@ -214,6 +231,20 @@ impl NavigationSuiteItem {
 		match self.on_click {
 			Some(handler) => item.on_click(handler),
 			None => item,
+		}
+	}
+
+	/// The item in a drawer, which does nothing while it is disabled.
+	fn in_drawer(self) -> NavigationDrawerItem {
+		let mut item = NavigationDrawerItem::new(self.id, self.label, self.selected)
+			.icon(self.icon)
+			.mx(px(DRAWER_ITEM_INSET));
+		if let Some(badge) = self.badge {
+			item = item.badge(badge);
+		}
+		match self.on_click {
+			Some(handler) if !self.disabled => item.on_click(handler),
+			_ => item,
 		}
 	}
 

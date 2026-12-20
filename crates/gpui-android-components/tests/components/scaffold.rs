@@ -1,7 +1,8 @@
 //! A scaffold lays its top bar over the top of its content, and its navigation under the content
 //! as a bar in a compact window and beside it as a rail in a wider one. Its floating action button
 //! is 16 dp inside the bottom corner of the content, with the snackbars above it, and each of them
-//! stays clear of the safe area and of the keyboard, which covers the bar.
+//! stays clear of the safe area and of the keyboard, which covers the bar unless the app keeps it.
+//! The navigation can be a drawer or none, and the content can start behind the top bar.
 
 use gpui::android::{AccessibleElement, Environment, NodeId, Role, TestApp};
 use gpui::prelude::*;
@@ -311,5 +312,62 @@ fn a_custom_top_bar_lies_over_the_top_and_takes_its_touches_and_the_content_star
 		SAFE_TOP + 40.,
 		400.,
 		800. - SAFE_TOP - 40. - SAFE_BOTTOM
+	]);
+}
+
+#[test]
+fn content_behind_the_top_bar_starts_at_the_top_of_the_window() {
+	let shown = Shown::new(400., 800., 0., |snackbars| {
+		scaffold(snackbars).content_behind_top_bar(true)
+	});
+	assert_eq!(shown.tagged("content"), [0., 0., 400., 800. - SAFE_BOTTOM]);
+}
+
+#[test]
+fn a_bottom_bar_kept_for_the_keyboard_stays_above_it_with_the_content() {
+	let keyboard = 300.;
+	let shown = Shown::new(400., 800., keyboard, |snackbars| {
+		scaffold(snackbars)
+			.navigation(navigation())
+			.hide_bottom_bar_for_keyboard(false)
+	});
+	let items = shown.items();
+	assert_eq!(items.len(), 2, "the bar is kept");
+	let [_, bar_top, _, bar] = shown.frame(items[0]);
+	assert!(
+		bar_top + bar <= 800. - keyboard,
+		"the bar is above the keyboard"
+	);
+	let [_, content_top, _, content] = shown.tagged("content");
+	assert_eq!(
+		content_top + content,
+		bar_top,
+		"the content is over the bar"
+	);
+}
+
+#[test]
+fn a_drawer_suite_is_a_sheet_beside_the_content_and_none_leaves_the_content_alone() {
+	let shown = Shown::new(1000., 700., 0., |snackbars| {
+		scaffold(snackbars)
+			.navigation(navigation().suite_type(NavigationSuiteType::NavigationDrawer))
+	});
+	assert_eq!(shown.items().len(), 2, "the drawer has both items");
+	assert_eq!(shown.tagged("content"), [
+		360.,
+		SAFE_TOP + TOP_BAR,
+		1000. - 360.,
+		700. - SAFE_TOP - TOP_BAR - SAFE_BOTTOM
+	]);
+
+	let shown = Shown::new(1000., 700., 0., |snackbars| {
+		scaffold(snackbars).navigation(navigation().suite_type(NavigationSuiteType::None))
+	});
+	assert!(shown.items().is_empty(), "there is no navigation");
+	assert_eq!(shown.tagged("content"), [
+		0.,
+		SAFE_TOP + TOP_BAR,
+		1000.,
+		700. - SAFE_TOP - TOP_BAR - SAFE_BOTTOM
 	]);
 }

@@ -5,11 +5,17 @@
 //! moved the screen out already, only unmounts it.
 //! The navigator keeps the route of each screen, sets its stack at once, and returns a result to a
 //! screen that pushed another for one.
+//! A route's transition, whether it is opaque and the app's back request change how its screen
+//! moves, what it hides and when back pops it.
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+use std::time::Duration;
 
 use gpui::android::{HostEvent, NodeId, Settled, TestApp, ValueId};
 use gpui::prelude::*;
 use gpui::{AnyView, Entity, Task, Window, WindowOptions, div};
-use gpui_android_components::Navigator;
+use gpui_android_components::{Navigator, RouteTransition};
 use gpui_android_wire::{Batch, Header};
 
 use crate::support;
@@ -59,8 +65,21 @@ fn opened(app: &mut TestApp) -> (Entity<Pages>, Vec<String>) {
 fn opened_with(
 	app: &mut TestApp, view: impl Fn(&&'static str, &mut Context<Pages>) -> AnyView + 'static,
 ) -> (Entity<Pages>, Vec<String>) {
+	opened_as(app, |cx| Navigator::new("First", view, cx))
+}
+
+fn configured(
+	app: &mut TestApp, configure: impl FnOnce(Pages) -> Pages + 'static,
+) -> (Entity<Pages>, Shown) {
+	let (navigator, ops) = opened_as(app, |cx| configure(Navigator::new("First", page, cx)));
+	(navigator, mounted(&ops))
+}
+
+fn opened_as(
+	app: &mut TestApp, make: impl FnOnce(&mut Context<Pages>) -> Pages + 'static,
+) -> (Entity<Pages>, Vec<String>) {
 	let navigator = app.update(|cx| {
-		let navigator = cx.new(|cx| Navigator::new("First", view, cx));
+		let navigator = cx.new(make);
 		let root = navigator.clone();
 		cx.open_window(WindowOptions::default(), |_, _| root)
 			.expect("the app has no window yet");
@@ -114,13 +133,18 @@ fn mounted(ops: &[String]) -> Shown {
 }
 
 fn all_mounted(ops: &[String]) -> Vec<Shown> {
+	all_mounted_with(ops, FADE)
+}
+
+/// The screens mounted in `ops`, found by the `mapping` that each binds to its value.
+fn all_mounted_with(ops: &[String], mapping: &str) -> Vec<Shown> {
 	let values = ops
 		.iter()
 		.filter_map(|op| op.strip_prefix("CreateValue { value: ValueId("));
 	values
 		.map(|value| {
 			let value = ValueId(id(value));
-			let faded = bind(value, FADE);
+			let faded = bind(value, mapping);
 			let node = ops
 				.iter()
 				.filter(|op| op.contains(&faded))
@@ -683,4 +707,188 @@ fn a_pop_with_a_result_of_another_type_than_the_screen_was_pushed_for_panics() {
 	change(&mut app, &navigator, |navigator, cx| {
 		navigator.pop_with_result("seven", cx);
 	});
+}
+
+const SLIDE: &str = "Stops([(-1.0, TranslateX(Fraction(-1.0))), (0.0, TranslateX(Fraction(0.0))), \
+                     (1.0, TranslateX(Fraction(1.0)))])";
+
+#[test]
+fn a_route_s_transition_says_what_its_value_does_to_its_screen_and_how_long_it_moves() {
+	let mut app = TestApp::new();
+	let (navigator, _) = configured(&mut app, |navigator| {
+		navigator.transition(|route| match *route {
+			"Slide" => RouteTransition::slide().duration(Duration::from_millis(300)),
+			_ => RouteTransition::default(),
+		})
+	});
+
+	let ops = change(&mut app, &navigator, |navigator, cx| {
+		navigator.push("Slide", cx);
+	});
+	let slide = all_mounted_with(&ops, SLIDE)[0];
+	assert!(!props_of(&ops, slide.node).contains(FADE), "{ops:#?}");
+	let moved_in = format!("AnimateValue {{ value: {:?}, ", slide.value);
+	assert!(
+		ops.iter()
+			.any(|op| op.starts_with(&moved_in) && op.contains("duration: 300.0")),
+		"{ops:#?}"
+	);
+
+	complete(&mut app, &ops);
+	support::ops(&mut app);
+	let (faded, ops) = push(&mut app, &navigator, "Faded");
+	assert!(
+		!props_of(&ops, faded.node).contains("TranslateX"),
+		"{ops:#?}"
+	);
+}
+
+#[test]
+fn a_route_with_no_transition_is_shown_and_unmounted_at_once() {
+	let mut app = TestApp::new();
+	let (navigator, first) = configured(&mut app, |navigator| {
+		navigator.transition(|route| match *route {
+			"Still" => RouteTransition::none(),
+			_ => RouteTransition::default(),
+		})
+	});
+
+	let ops = change(&mut app, &navigator, |navigator, cx| {
+		navigator.push("Still", cx);
+	});
+	assert!(
+		!ops.iter().any(|op| op.starts_with("AnimateValue")),
+		"{ops:#?}"
+	);
+	assert!(
+		props_of(&ops, first.node).contains("HiddenAt(0.0)"),
+		"the screen is in at once and hides the one under it: {ops:#?}"
+	);
+
+	let mut ops = change(&mut app, &navigator, Navigator::pop);
+	ops.extend(support::ops(&mut app));
+	assert!(
+		!ops.iter().any(|op| op.starts_with("AnimateValue")),
+		"{ops:#?}"
+	);
+	assert!(
+		ops.contains(&format!(
+			"SetChildren {{ node: NodeId(0), children: [{:?}] }}",
+			first.node
+		)),
+		"the popped screen is unmounted at once: {ops:#?}"
+	);
+}
+
+#[test]
+fn a_screen_that_is_not_opaque_leaves_the_ones_under_it_in_sight() {
+	let mut app = TestApp::new();
+	let (navigator, first) = configured(&mut app, |navigator| {
+		navigator.opaque(|route| *route != "Dialog")
+	});
+
+	let (dialog, ops) = push(&mut app, &navigator, "Dialog");
+	assert!(
+		!props_of(&ops, first.node).contains(&bind(dialog.value, "HiddenAt(0.0)")),
+		"{ops:#?}"
+	);
+	complete(&mut app, &ops);
+	support::ops(&mut app);
+
+	let (over, ops) = push(&mut app, &navigator, "Over");
+	assert!(
+		props_of(&ops, first.node).contains(&bind(over.value, "HiddenAt(0.0)")),
+		"an opaque screen hides every screen under it once it is in: {ops:#?}"
+	);
+	assert!(
+		props_of(&ops, dialog.node).contains(&bind(over.value, "HiddenAt(0.0)")),
+		"{ops:#?}"
+	);
+}
+
+#[test]
+fn a_back_request_decides_whether_back_pops_the_top_screen() {
+	let mut app = TestApp::new();
+	let allowed = Rc::new(Cell::new(false));
+	let asked = Rc::new(RefCell::new(Vec::new()));
+	let (navigator, _) = configured(&mut app, {
+		let (allowed, asked) = (Rc::clone(&allowed), Rc::clone(&asked));
+		move |navigator| {
+			navigator.on_back_request(move |route, _, _| {
+				asked.borrow_mut().push(*route);
+				allowed.get()
+			})
+		}
+	});
+	let (second, ops) = push(&mut app, &navigator, "Second");
+	let props = props_of(&ops, second.node);
+	assert!(
+		props.contains("Set(BackHandler(Some(") && !props.contains("BackValue"),
+		"the screen takes back but does not follow the gesture: {props}"
+	);
+	complete(&mut app, &ops);
+	support::ops(&mut app);
+
+	app.back(second.node, true);
+	assert!(
+		!animates(&support::ops(&mut app), second.value, "1.0"),
+		"a refused back leaves the screen"
+	);
+	assert_eq!(*asked.borrow(), ["Second"]);
+
+	allowed.set(true);
+	app.back(second.node, false);
+	assert!(animates(&support::ops(&mut app), second.value, "1.0"));
+	assert_eq!(*asked.borrow(), ["Second", "Second"]);
+}
+
+#[test]
+fn the_stack_tells_its_top_and_size_and_pops_until_a_route() {
+	let mut app = TestApp::new();
+	let (navigator, _) = open(&mut app);
+	let stack = |app: &mut TestApp| {
+		app.update(|cx| {
+			let navigator = navigator.read(cx);
+			(*navigator.current(), navigator.len(), navigator.can_pop())
+		})
+	};
+	assert_eq!(stack(&mut app), ("First", 1, false));
+	for name in ["Second", "Third", "Fourth"] {
+		pushed(&mut app, &navigator, name);
+	}
+	assert_eq!(stack(&mut app), ("Fourth", 4, true));
+
+	let mut found = None;
+	change(&mut app, &navigator, |navigator, cx| {
+		found = Some(navigator.pop_until(|route| *route == "Nowhere", cx));
+	});
+	assert_eq!((found, stack(&mut app)), (Some(false), ("Fourth", 4, true)));
+
+	change(&mut app, &navigator, |navigator, cx| {
+		found = Some(navigator.pop_until(|route| route.starts_with('S'), cx));
+	});
+	assert_eq!((found, stack(&mut app)), (Some(true), ("Second", 2, true)));
+}
+
+#[test]
+fn a_window_aware_builder_makes_each_view_as_it_is_first_rendered() {
+	let mut app = TestApp::new();
+	let made = Rc::new(Cell::new(0));
+	let (navigator, _) = opened_as(&mut app, {
+		let made = Rc::clone(&made);
+		move |cx| {
+			Navigator::new_with_window(
+				"First",
+				move |name, _window, cx| {
+					made.set(made.get() + 1);
+					page(name, cx)
+				},
+				cx,
+			)
+		}
+	});
+	assert_eq!(made.get(), 1);
+
+	pushed(&mut app, &navigator, "Second");
+	assert_eq!(made.get(), 2);
 }

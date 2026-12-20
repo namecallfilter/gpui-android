@@ -17,6 +17,7 @@ mod exposed_dropdown_menu;
 mod floating_action_button;
 mod floating_action_button_menu;
 mod frame_lengths;
+mod horizontal_pager;
 mod host_strings;
 mod icon_button;
 mod interactive;

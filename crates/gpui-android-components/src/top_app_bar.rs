@@ -653,6 +653,16 @@ impl TopAppBarScroll {
 		}
 	}
 
+	/// The value of how far the content is scrolled from its top, in logical pixels, that the bar
+	/// follows. The host moves it as the content scrolls, and tells the app where it is only while
+	/// the app observes it, so an app binds its own elements to it, such as a title that fades in,
+	/// rather than reading it on each frame. Of a list, it moves only while the list's first item
+	/// is in sight, as [`DrivenValue::list_offset`] says.
+	#[must_use]
+	pub fn offset(&self) -> &Entity<DrivenValue> {
+		&self.offset
+	}
+
 	/// What a bar that collapses by `distance` dp follows.
 	fn follow(&mut self, distance: f32, cx: &mut Context<Self>) -> Following {
 		let collapse = match &mut self.follow {
