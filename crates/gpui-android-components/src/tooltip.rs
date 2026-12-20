@@ -61,6 +61,7 @@ const DESCENT: f32 = 0.244;
 pub struct TooltipState {
 	visible: bool,
 	persistent: bool,
+	duration: Duration,
 	/// What hides a tooltip that is not persistent once it has been shown for a while.
 	hiding: Option<Task<()>>,
 }
@@ -75,14 +76,24 @@ impl Global for Shown {}
 impl TooltipState {
 	/// The state of a hidden tooltip. A `persistent` one stays shown until it is dismissed, by a
 	/// tap outside it, back or [`dismiss`](Self::dismiss), as a tooltip with an action should,
-	/// and one that is not hides itself 1.5 s after it is shown.
+	/// and one that is not hides itself 1.5 s after it is shown unless it is given another
+	/// [`duration`](Self::duration).
 	#[must_use]
 	pub fn new(persistent: bool) -> Self {
 		Self {
 			visible: false,
 			persistent,
+			duration: DURATION,
 			hiding: None,
 		}
+	}
+
+	/// Has a tooltip that is not persistent hide itself `duration` after it is shown, at once for
+	/// zero, instead of 1.5 s. A persistent tooltip stays shown whatever its duration.
+	#[must_use]
+	pub fn duration(mut self, duration: Duration) -> Self {
+		self.duration = duration;
+		self
 	}
 
 	/// Whether the tooltip is shown.
@@ -98,7 +109,12 @@ impl TooltipState {
 	}
 
 	/// Shows the tooltip, and hides the one that was shown, if another was. A tooltip that is not
-	/// persistent hides itself 1.5 s later.
+	/// persistent hides itself its [`duration`](Self::duration) later.
+	///
+	/// # Panics
+	///
+	/// Panics if the tooltip is not persistent and the time that is its duration from now is later
+	/// than an [`Instant`](std::time::Instant) can hold.
 	pub fn show(&mut self, cx: &mut Context<Self>) {
 		self.show_hiding(!self.persistent, cx);
 	}
@@ -112,7 +128,7 @@ impl TooltipState {
 		}
 	}
 
-	/// Shows the tooltip, and hides it 1.5 s later if `hides`.
+	/// Shows the tooltip, and hides it its duration later if `hides`.
 	fn show_hiding(&mut self, hides: bool, cx: &mut Context<Self>) {
 		let this = cx.weak_entity();
 		let shown = cx.default_global::<Shown>().0.replace(this.clone());
@@ -120,9 +136,10 @@ impl TooltipState {
 			// A tooltip that is gone is hidden already.
 			let _ = shown.update(cx, TooltipState::dismiss);
 		}
+		let duration = self.duration;
 		self.hiding = hides.then(|| {
 			cx.spawn(async move |state, cx| {
-				cx.background_executor().timer(DURATION).await;
+				cx.background_executor().timer(duration).await;
 				// A tooltip that is gone is hidden already.
 				let _ = state.update(cx, TooltipState::dismiss);
 			})
