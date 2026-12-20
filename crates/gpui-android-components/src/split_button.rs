@@ -103,9 +103,9 @@ impl Metrics {
 /// and the trailing button, which shows an icon, performs a secondary action that is contextually
 /// related to the primary action, such as opening a menu of more actions.
 ///
-/// The leading button is a [`Button`], whose kind, size, label, icon, handler and disabled state
-/// the split button keeps, and the trailing button is of the same kind and size and is disabled
-/// with it. The size, one of the five [`ButtonSize`]s, sets the buttons' height, padding, icons and
+/// The leading button is a [`Button`], whose kind, size, [colors](Button::colors), label, icon,
+/// handler and disabled state the split button keeps, and the trailing button is of the same kind,
+/// size and colors and is disabled with it. The size, one of the five [`ButtonSize`]s, sets the buttons' height, padding, icons and
 /// type style, and the corners where they meet. Each
 /// button's corners where they meet round further while it is pressed. The trailing button is
 /// checked or not: a checked one has full corners at both sides, as a button has at its ends, is
@@ -121,7 +121,8 @@ impl Metrics {
 /// tall as each other, and in which each takes touches in the 48 dp of the box's height around it.
 /// The style that the app gives the split button is the box's, as [the crate's docs](crate) say,
 /// and a width it gives the box widens the leading button. The style that it gives the leading
-/// button is not used.
+/// button is not used, nor is its [shape](Button::shape) or
+/// [content padding](Button::content_padding).
 #[derive(IntoElement)]
 #[must_use]
 pub struct SplitButton {
@@ -187,13 +188,13 @@ impl RenderOnce for SplitButton {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let motion = Theme::global(cx).motion.default_effects;
 		let checked = self.checked;
-		let trailing = self.leading.alike("trailing").icon(self.icon).when_some(
-			self.on_change,
-			|trailing, on_change| {
+		let (leading, trailing) = self.leading.split("trailing");
+		let trailing = trailing
+			.icon(self.icon)
+			.when_some(self.on_change, |trailing, on_change| {
 				trailing.on_click(move |_, window, cx| on_change(&!checked, window, cx))
-			},
-		);
-		let leading = self.leading.drawn(window, cx);
+			});
+		let leading = leading.drawn(window, cx);
 		let trailing = trailing.drawn(window, cx);
 		let metrics = Metrics::new(leading.size);
 		let line = f32::from(leading.metrics.type_style.line_height) * window.font_scale();

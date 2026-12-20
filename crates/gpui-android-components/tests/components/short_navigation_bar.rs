@@ -10,7 +10,7 @@ use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use gpui::android::{Environment, NodeId, Role, TestApp};
+use gpui::android::{Environment, NodeId, Role, Sides, TestApp};
 use gpui::prelude::*;
 use gpui::{App, div, px, svg};
 use gpui_android_components::{ShortNavigationBar, ShortNavigationBarItem};
@@ -424,4 +424,23 @@ fn an_item_is_a_tab_of_the_bar_s_group_that_ripples_in_its_indicator_and_a_disab
 		2,
 		"an item is clicked whether or not it is selected"
 	);
+}
+
+#[test]
+fn the_app_s_safe_area_sides_pad_the_bar_s_items_in_place_of_its_left_right_and_bottom() {
+	let shown = |bar: fn() -> ShortNavigationBar| {
+		let mut app = TestApp::with_assets(Icons);
+		support::open(&mut app, move || bar().into_any_element());
+		support::batch(&mut app)
+	};
+	let bytes = shown(|| ShortNavigationBar::new().items(items(&["One", "Two"], 0)));
+	assert_eq!(support::safe_area_paddings(&bytes), [Sides::RIGHT
+		| Sides::BOTTOM
+		| Sides::LEFT]);
+	let bytes = shown(|| {
+		ShortNavigationBar::new()
+			.items(items(&["One", "Two"], 0))
+			.safe_area_sides(Sides::NONE)
+	});
+	assert_eq!(support::safe_area_paddings(&bytes), []);
 }

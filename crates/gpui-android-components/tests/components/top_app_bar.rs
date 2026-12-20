@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 use std::iter;
 
-use gpui::android::{Environment, NodeId, TestApp};
+use gpui::android::{Environment, NodeId, Sides, TestApp};
 use gpui::prelude::*;
 use gpui::{
 	Context, Edges, Entity, ListAlignment, ListState, ScrollHandle, div, list, px, size, svg,
@@ -702,4 +702,14 @@ fn custom_icons_and_title_take_the_colors_of_those_they_replace_and_the_bar_its_
 		"the title's text is not drawn"
 	);
 	assert!(props[&bar_node(&bytes)].contains(&Prop::AccessibilityLabel(TITLE)));
+}
+
+#[test]
+fn the_app_s_safe_area_sides_pad_the_bar_s_rows_in_place_of_its_top_left_and_right() {
+	let bytes = support::shown(|| TopAppBar::small(TITLE));
+	assert_eq!(support::safe_area_paddings(&bytes), [Sides::TOP
+		| Sides::RIGHT
+		| Sides::LEFT]);
+	let bytes = support::shown(|| TopAppBar::medium(TITLE).safe_area_sides(Sides::LEFT));
+	assert_eq!(support::safe_area_paddings(&bytes), [Sides::LEFT]);
 }

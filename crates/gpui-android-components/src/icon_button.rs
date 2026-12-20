@@ -69,6 +69,8 @@ pub struct IconButton {
 	icon: Icon,
 	on_click: Option<ClickHandler>,
 	disabled: bool,
+	colors: Option<IconButtonColors>,
+	shape: Option<Pixels>,
 	content_color: Option<Hsla>,
 	style: StyleRefinement,
 	interactivity: Interactivity,
@@ -161,6 +163,8 @@ impl IconButton {
 			icon: Icon::new(icon),
 			on_click: None,
 			disabled: false,
+			colors: None,
+			shape: None,
 			content_color: None,
 			style: StyleRefinement::default(),
 			interactivity: Interactivity::default(),
@@ -195,6 +199,20 @@ impl IconButton {
 		self
 	}
 
+	/// Draws this icon button in `colors` in place of its kind's, which keeps its kind's outline. A
+	/// bar does not give its content color to an icon button with colors of its own.
+	pub fn colors(mut self, colors: IconButtonColors) -> Self {
+		self.colors = Some(colors);
+		self
+	}
+
+	/// Rounds this icon button's corners by `radius`, whether it is pressed or not, in place of its
+	/// full corners that square while it is pressed.
+	pub fn shape(mut self, radius: Pixels) -> Self {
+		self.shape = Some(radius);
+		self
+	}
+
 	/// Draws this icon button's icon, and its ripple, in `color` if it is a standard or an outlined
 	/// one, as upstream's take the content color of what they are in, and in `color` dimmed while it
 	/// is disabled. A filled or a tonal one keeps its kind's colors.
@@ -224,7 +242,9 @@ impl RenderOnce for IconButton {
 		let mut colors = self
 			.variant
 			.colors(&theme.colors.scheme(window), self.disabled);
-		if let Some(color) = self.content_color
+		if let Some(custom) = self.colors {
+			(colors.container, colors.content) = custom.picked(self.disabled);
+		} else if let Some(color) = self.content_color
 			&& matches!(self.variant, Variant::Standard | Variant::Outlined)
 		{
 			colors.content = if self.disabled {
@@ -243,7 +263,7 @@ impl RenderOnce for IconButton {
 			.justify_center()
 			.w(px(metrics.width(self.width)))
 			.h(px(height))
-			.rounded(px(height / 2.))
+			.rounded(self.shape.unwrap_or(px(height / 2.)))
 			.bg(colors.container)
 			.when_some(colors.outline, |container, outline| {
 				container
@@ -259,7 +279,7 @@ impl RenderOnce for IconButton {
 			.when(!self.disabled, |container| {
 				container
 					.ripple(state::ripple(colors.content))
-					.active(|style| style.rounded(metrics.pressed_corner))
+					.active(|style| style.rounded(self.shape.unwrap_or(metrics.pressed_corner)))
 					.transition(Animated::CornerRadii, theme.motion.default_effects)
 					.when_some(self.on_click, |container, on_click| {
 						container.on_click(on_click)
@@ -347,43 +367,101 @@ struct Colors {
 
 impl Variant {
 	fn colors(self, scheme: &ColorScheme, disabled: bool) -> Colors {
-		let disabled_content = Hsla::from(scheme.on_surface).alpha(DISABLED_OPACITY);
-		match (self, disabled) {
-			(Self::Standard, false) => Colors {
-				container: transparent_black(),
-				content: scheme.on_surface_variant.into(),
-				outline: None,
-			},
-			(Self::Standard, true) => Colors {
-				container: transparent_black(),
-				content: disabled_content,
-				outline: None,
-			},
-			(Self::Filled, false) => Colors {
-				container: scheme.primary.into(),
-				content: scheme.on_primary.into(),
-				outline: None,
-			},
-			(Self::Tonal, false) => Colors {
-				container: scheme.secondary_container.into(),
-				content: scheme.on_secondary_container.into(),
-				outline: None,
-			},
-			(Self::Filled | Self::Tonal, true) => Colors {
-				container: Hsla::from(scheme.on_surface).alpha(DISABLED_CONTAINER_OPACITY),
-				content: disabled_content,
-				outline: None,
-			},
-			(Self::Outlined, false) => Colors {
-				container: transparent_black(),
-				content: scheme.on_surface_variant.into(),
-				outline: Some(scheme.outline_variant.into()),
-			},
-			(Self::Outlined, true) => Colors {
-				container: transparent_black(),
-				content: disabled_content,
-				outline: Some(Hsla::from(scheme.outline_variant).alpha(DISABLED_OPACITY)),
-			},
+		let (colors, outline) = match self {
+			Self::Standard => (IconButtonColors::standard(scheme), None),
+			Self::Filled => (IconButtonColors::filled(scheme), None),
+			Self::Tonal => (IconButtonColors::tonal(scheme), None),
+			Self::Outlined => {
+				let outline = Hsla::from(scheme.outline_variant);
+				let outline = if disabled {
+					outline.alpha(DISABLED_OPACITY)
+				} else {
+					outline
+				};
+				(IconButtonColors::outlined(scheme), Some(outline))
+			}
+		};
+		let (container, content) = colors.picked(disabled);
+		Colors {
+			container,
+			content,
+			outline,
+		}
+	}
+}
+
+/// The colors of an [`IconButton`] while it is enabled and while it is disabled, as Compose's
+/// `IconButtonColors` are, which [`IconButton::colors`] draws it in.
+///
+/// Each kind of icon button's colors in a scheme are a constructor, from which the app changes
+/// what it wants: `IconButtonColors { content: ..., ..IconButtonColors::standard(&scheme) }`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct IconButtonColors {
+	/// The container's color while the icon button is enabled.
+	pub container: Hsla,
+	/// The icon's color while the icon button is enabled.
+	pub content: Hsla,
+	/// The container's color while the icon button is disabled.
+	pub disabled_container: Hsla,
+	/// The icon's color while the icon button is disabled.
+	pub disabled_content: Hsla,
+}
+
+impl IconButtonColors {
+	/// A [standard](IconButton::standard) icon button's colors in `scheme`, as Compose's
+	/// `IconButtonDefaults.iconButtonColors` are outside a bar.
+	#[must_use]
+	pub fn standard(scheme: &ColorScheme) -> Self {
+		Self {
+			container: transparent_black(),
+			content: scheme.on_surface_variant.into(),
+			disabled_container: transparent_black(),
+			disabled_content: Hsla::from(scheme.on_surface).alpha(DISABLED_OPACITY),
+		}
+	}
+
+	/// A [filled](IconButton::filled) icon button's colors in `scheme`, as Compose's
+	/// `IconButtonDefaults.filledIconButtonColors` are.
+	#[must_use]
+	pub fn filled(scheme: &ColorScheme) -> Self {
+		Self::contained(scheme, scheme.primary.into(), scheme.on_primary.into())
+	}
+
+	/// A [tonal](IconButton::tonal) icon button's colors in `scheme`, as Compose's
+	/// `IconButtonDefaults.filledTonalIconButtonColors` are.
+	#[must_use]
+	pub fn tonal(scheme: &ColorScheme) -> Self {
+		Self::contained(
+			scheme,
+			scheme.secondary_container.into(),
+			scheme.on_secondary_container.into(),
+		)
+	}
+
+	/// An [outlined](IconButton::outlined) icon button's colors in `scheme`, as Compose's
+	/// `IconButtonDefaults.outlinedIconButtonColors` are outside a bar.
+	#[must_use]
+	pub fn outlined(scheme: &ColorScheme) -> Self {
+		Self::standard(scheme)
+	}
+
+	/// The colors of an icon button with a `container` and `content` in it, whose container is
+	/// the on surface color at 10% while it is disabled.
+	fn contained(scheme: &ColorScheme, container: Hsla, content: Hsla) -> Self {
+		Self {
+			container,
+			content,
+			disabled_container: Hsla::from(scheme.on_surface).alpha(DISABLED_CONTAINER_OPACITY),
+			..Self::standard(scheme)
+		}
+	}
+
+	/// The container's color and the icon's color of an icon button that is `disabled` or not.
+	fn picked(self, disabled: bool) -> (Hsla, Hsla) {
+		if disabled {
+			(self.disabled_container, self.disabled_content)
+		} else {
+			(self.container, self.content)
 		}
 	}
 }

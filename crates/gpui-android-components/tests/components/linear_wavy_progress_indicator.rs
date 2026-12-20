@@ -460,3 +460,22 @@ fn indeterminate_indicators_keep_their_values_through_renders() {
 		"the indicator keeps its values: {rendered:?}"
 	);
 }
+
+#[test]
+fn the_app_s_colors_draw_the_indicator_and_its_track() {
+	let (_, drawn) = support::sent(
+		|| {
+			LinearWavyProgressIndicator::determinate("upload", "Uploading", 0.5)
+				.color(support::red())
+				.track_color(support::blue())
+		},
+		(240., 10.),
+	);
+	let (_, grid) = grid(&drawn);
+	let [corner, ..] = grid.cells().next().expect("the grid has a cell");
+	assert_eq!(support::paints(&corner), [
+		support::BLUE,
+		support::RED,
+		support::RED
+	]);
+}

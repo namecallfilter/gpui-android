@@ -24,14 +24,15 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Bounds, Canvas, ElementId, Entity, Interactivity, LineCap, PathBuilder, PathStyle, Pixels,
-	Point, ReadGlobal, Refineable, Rgba, SharedString, StrokeOptions, StyleRefinement, Window, div,
-	point, px,
+	App, Bounds, Canvas, ElementId, Entity, Hsla, Interactivity, LineCap, PathBuilder, PathStyle,
+	Pixels, Point, ReadGlobal, Refineable, Rgba, SharedString, StrokeOptions, StyleRefinement,
+	Window, div, point, px,
 };
 
 use crate::interactive::MergedElement;
-use crate::wave::{self, Colors, Wave};
-use crate::{Theme, linear_progress_indicator, progress};
+use crate::progress::{self, ChosenColors, Colors};
+use crate::wave::{self, Wave};
+use crate::{Theme, linear_progress_indicator};
 
 const WIDTH: f32 = 240.;
 const HEIGHT: f32 = 10.;
@@ -65,6 +66,7 @@ pub struct LinearWavyProgressIndicator {
 	id: ElementId,
 	label: SharedString,
 	progress: Option<f32>,
+	colors: ChosenColors,
 	style: StyleRefinement,
 	interactivity: Interactivity,
 }
@@ -96,9 +98,23 @@ impl LinearWavyProgressIndicator {
 			id,
 			label,
 			progress,
+			colors: ChosenColors::default(),
 			style: StyleRefinement::default(),
 			interactivity: Interactivity::default(),
 		}
+	}
+
+	/// Draws this indicator in `color` in place of the theme's primary color.
+	pub fn color(mut self, color: impl Into<Hsla>) -> Self {
+		self.colors.indicator = Some(color.into());
+		self
+	}
+
+	/// Draws this indicator's track in `color` in place of the theme's secondary container
+	/// color.
+	pub fn track_color(mut self, color: impl Into<Hsla>) -> Self {
+		self.colors.track = Some(color.into());
+		self
 	}
 }
 
@@ -118,11 +134,9 @@ impl StatefulInteractiveElement for LinearWavyProgressIndicator {}
 
 impl RenderOnce for LinearWavyProgressIndicator {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-		let scheme = Theme::global(cx).colors.scheme(window);
-		let colors = Colors {
-			indicator: scheme.primary,
-			track: scheme.secondary_container,
-		};
+		let colors = self
+			.colors
+			.in_scheme(&Theme::global(cx).colors.scheme(window));
 		let mut root = div().id(self.id.clone()).w(px(WIDTH)).h(px(HEIGHT));
 		root.style().refine(&self.style);
 		let root = root

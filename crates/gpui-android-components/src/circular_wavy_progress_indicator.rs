@@ -25,14 +25,15 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Bounds, Canvas, ElementId, Entity, Interactivity, LineCap, PathBuilder, PathStyle, Pixels,
-	Point, ReadGlobal, Refineable, Rgba, SharedString, Size, StrokeOptions, StyleRefinement,
-	Window, div, point, px, size,
+	App, Bounds, Canvas, ElementId, Entity, Hsla, Interactivity, LineCap, PathBuilder, PathStyle,
+	Pixels, Point, ReadGlobal, Refineable, Rgba, SharedString, Size, StrokeOptions,
+	StyleRefinement, Window, div, point, px, size,
 };
 
 use crate::interactive::MergedElement;
-use crate::wave::{self, Colors, Wave};
-use crate::{CornerRounding, Morph, RoundedPolygon, Theme, circular_progress_indicator, progress};
+use crate::progress::{self, ChosenColors, Colors};
+use crate::wave::{self, Wave};
+use crate::{CornerRounding, Morph, RoundedPolygon, Theme, circular_progress_indicator};
 
 const SIZE: f32 = 48.;
 const STROKE: f32 = 4.;
@@ -77,6 +78,7 @@ pub struct CircularWavyProgressIndicator {
 	id: ElementId,
 	label: SharedString,
 	progress: Option<f32>,
+	colors: ChosenColors,
 	style: StyleRefinement,
 	interactivity: Interactivity,
 }
@@ -108,9 +110,23 @@ impl CircularWavyProgressIndicator {
 			id,
 			label,
 			progress,
+			colors: ChosenColors::default(),
 			style: StyleRefinement::default(),
 			interactivity: Interactivity::default(),
 		}
+	}
+
+	/// Draws this indicator in `color` in place of the theme's primary color.
+	pub fn color(mut self, color: impl Into<Hsla>) -> Self {
+		self.colors.indicator = Some(color.into());
+		self
+	}
+
+	/// Draws this indicator's track in `color` in place of the theme's secondary container
+	/// color.
+	pub fn track_color(mut self, color: impl Into<Hsla>) -> Self {
+		self.colors.track = Some(color.into());
+		self
 	}
 }
 
@@ -130,11 +146,9 @@ impl StatefulInteractiveElement for CircularWavyProgressIndicator {}
 
 impl RenderOnce for CircularWavyProgressIndicator {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-		let scheme = Theme::global(cx).colors.scheme(window);
-		let colors = Colors {
-			indicator: scheme.primary,
-			track: scheme.secondary_container,
-		};
+		let colors = self
+			.colors
+			.in_scheme(&Theme::global(cx).colors.scheme(window));
 		let mut root = div().id(self.id.clone()).size(px(SIZE));
 		root.style().refine(&self.style);
 		let root = root

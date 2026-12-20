@@ -24,13 +24,14 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Bounds, Context, Div, ElementId, Entity, Interactivity, LineCap, PathBuilder, PathStyle,
-	Pixels, ReadGlobal, Refineable, Rgba, SharedString, Stateful, StrokeOptions, StyleRefinement,
-	Window, canvas, div, point, px,
+	App, Bounds, Context, Div, ElementId, Entity, Hsla, Interactivity, LineCap, PathBuilder,
+	PathStyle, Pixels, ReadGlobal, Refineable, Rgba, SharedString, Stateful, StrokeOptions,
+	StyleRefinement, Window, canvas, div, point, px,
 };
 
+use crate::Theme;
 use crate::interactive::MergedElement;
-use crate::{Theme, progress};
+use crate::progress::{self, ChosenColors};
 
 const WIDTH: f32 = 240.;
 const HEIGHT: f32 = 4.;
@@ -72,6 +73,7 @@ pub struct LinearProgressIndicator {
 	id: ElementId,
 	label: SharedString,
 	progress: Option<f32>,
+	colors: ChosenColors,
 	style: StyleRefinement,
 	interactivity: Interactivity,
 }
@@ -101,9 +103,23 @@ impl LinearProgressIndicator {
 			id,
 			label,
 			progress,
+			colors: ChosenColors::default(),
 			style: StyleRefinement::default(),
 			interactivity: Interactivity::default(),
 		}
+	}
+
+	/// Draws this indicator in `color` in place of the theme's primary color.
+	pub fn color(mut self, color: impl Into<Hsla>) -> Self {
+		self.colors.indicator = Some(color.into());
+		self
+	}
+
+	/// Draws this indicator's track in `color` in place of the theme's secondary container
+	/// color.
+	pub fn track_color(mut self, color: impl Into<Hsla>) -> Self {
+		self.colors.track = Some(color.into());
+		self
 	}
 }
 
@@ -124,7 +140,7 @@ impl StatefulInteractiveElement for LinearProgressIndicator {}
 impl RenderOnce for LinearProgressIndicator {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let scheme = Theme::global(cx).colors.scheme(window);
-		let (indicator, track) = (scheme.primary, scheme.secondary_container);
+		let progress::Colors { indicator, track } = self.colors.in_scheme(&scheme);
 		let mut root = div().id(self.id.clone()).w(px(WIDTH)).h(px(HEIGHT));
 		root.style().refine(&self.style);
 		let root = root

@@ -5,12 +5,14 @@ use std::collections::HashMap;
 
 use gpui::android::{Environment, NodeId, Role, TestApp};
 use gpui::prelude::*;
-use gpui::{AnyElement, AssetSource, Result, SharedString, Window, WindowOptions, div, px, size};
+use gpui::{
+	AnyElement, AssetSource, Hsla, Result, SharedString, Window, WindowOptions, div, px, rgb, size,
+};
 use gpui_android_components::{ColorScheme, Colors, Theme};
 use gpui_android_layout::{Constraint, Frame, Insets, LayoutTree, Size};
 use gpui_android_wire::{
-	Batch, Binding, DefiniteLength, Length, Mapping, NodeKind, Op, Prop, PropChange, PropId,
-	Timing, TimingKind, ValueId,
+	Batch, Binding, Command, DefiniteLength, DisplayList, Length, Mapping, NodeKind, Op, Paint,
+	Prop, PropChange, PropId, Rgba, Sides, Timing, TimingKind, ValueId,
 };
 
 struct Screen {
@@ -173,6 +175,63 @@ pub fn animations(bytes: &[u8]) -> Vec<(ValueId, u32, f32, Timing)> {
 		_ => None,
 	});
 	animations.collect()
+}
+
+/// A color that the tests give components in place of the theme's, which the host gets as [`RED`].
+pub fn red() -> Hsla {
+	rgb(0x00ff_0000).into()
+}
+
+pub const RED: Rgba = Rgba(0xff00_00ff);
+
+/// A color that the tests give components in place of the theme's, which the host gets as
+/// [`BLUE`].
+pub fn blue() -> Hsla {
+	rgb(0x0000_00ff).into()
+}
+
+pub const BLUE: Rgba = Rgba(0x0000_ffff);
+
+/// The display list of the one canvas in `bytes`.
+pub fn display_list(bytes: &[u8]) -> DisplayList<'_> {
+	let mut lists = props(bytes)
+		.into_values()
+		.flatten()
+		.filter_map(|prop| match prop {
+			Prop::DisplayList(list) => Some(list),
+			_ => None,
+		});
+	let list = lists.next().expect("a node is a canvas");
+	assert!(lists.next().is_none(), "one node is a canvas");
+	list
+}
+
+/// The sides at which each node in `bytes` that the safe area pads is padded.
+pub fn safe_area_paddings(bytes: &[u8]) -> Vec<Sides> {
+	let paddings = props(bytes)
+		.into_values()
+		.flatten()
+		.filter_map(|prop| match prop {
+			Prop::SafeAreaPadding(sides) => Some(sides),
+			_ => None,
+		});
+	paddings.collect()
+}
+
+/// The colors of the solid strokes and fills that `list` draws, in order.
+pub fn paints(list: &DisplayList<'_>) -> Vec<Rgba> {
+	let paints = list.commands().map(|command| match command {
+		Command::Stroke {
+			paint: Paint::Solid(color),
+			..
+		}
+		| Command::Fill {
+			paint: Paint::Solid(color),
+			..
+		} => color,
+		_ => panic!("a solid stroke or fill: {command:?}"),
+	});
+	paints.collect()
 }
 
 pub fn batch(app: &mut TestApp) -> Vec<u8> {

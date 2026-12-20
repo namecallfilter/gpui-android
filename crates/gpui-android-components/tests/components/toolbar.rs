@@ -12,12 +12,14 @@ use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use gpui::android::{AccessibleElement, DrivenValue, Environment, NodeId, Role, Settled, TestApp};
+use gpui::android::{
+	AccessibleElement, DrivenValue, Environment, NodeId, Role, Settled, Sides, TestApp,
+};
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Axis, Edges, Entity, bounds, div, point, px, size, svg};
 use gpui_android_components::{
-	BarAction, FlexibleBottomAppBar, FloatingActionButton, FloatingToolbar,
-	FloatingToolbarExitDirection, IconButton,
+	BarAction, ColorScheme, FlexibleBottomAppBar, FloatingActionButton, FloatingToolbar,
+	FloatingToolbarExitDirection, IconButton, IconButtonColors,
 };
 use gpui_android_wire::{
 	AlignContent, Batch, DefiniteLength, Length, Prop, PropId, Rgba, Timing, ValueId,
@@ -169,32 +171,42 @@ fn a_toolbar_gives_its_standard_icon_buttons_its_content_color_and_its_filled_on
 
 #[test]
 fn a_docked_toolbar_collapses_by_its_exit_value_down_to_no_height_with_the_safe_area_under_it() {
-	let mut app = TestApp::with_assets(Icons);
-	let value = app.update(|cx| cx.new(|cx| DrivenValue::free(0., cx)));
-	support::open(&mut app, move || {
-		FlexibleBottomAppBar::new()
-			.exit_always(&value)
-			.item(icon("A"))
-			.into_any_element()
-	});
-	app.environment_changed(Environment {
-		safe_area: Edges {
-			bottom: px(24.),
-			..Edges::default()
-		},
-		..Environment::default()
-	});
-	let batches = app.take_batches();
-	let bound = support::bound(&batches);
-	let heights: Vec<&Stops<'_>> = bound
-		.iter()
-		.filter(|((_, prop), _)| *prop == PropId::Height)
-		.map(|(_, (_, stops))| stops)
-		.collect();
-	assert_eq!(heights, [&vec![
-		(0., Prop::Height(Length::Dp(88.))),
-		(88., Prop::Height(Length::Dp(0.))),
-	]]);
+	for (sides, height) in [
+		(Sides::RIGHT | Sides::BOTTOM | Sides::LEFT, 88.),
+		(Sides::LEFT, 64.),
+	] {
+		let mut app = TestApp::with_assets(Icons);
+		let value = app.update(|cx| cx.new(|cx| DrivenValue::free(0., cx)));
+		support::open(&mut app, move || {
+			FlexibleBottomAppBar::new()
+				.exit_always(&value)
+				.item(icon("A"))
+				.safe_area_sides(sides)
+				.into_any_element()
+		});
+		app.environment_changed(Environment {
+			safe_area: Edges {
+				bottom: px(24.),
+				..Edges::default()
+			},
+			..Environment::default()
+		});
+		let batches = app.take_batches();
+		let bound = support::bound(&batches);
+		let heights: Vec<&Stops<'_>> = bound
+			.iter()
+			.filter(|((_, prop), _)| *prop == PropId::Height)
+			.map(|(_, (_, stops))| stops)
+			.collect();
+		assert_eq!(
+			heights,
+			[&vec![
+				(0., Prop::Height(Length::Dp(height))),
+				(height, Prop::Height(Length::Dp(0.))),
+			]],
+			"the safe area under the bar counts only where it pads the bar: {sides:?}"
+		);
+	}
 }
 
 fn exits_while_exploring(
@@ -845,4 +857,29 @@ fn a_toolbar_lays_a_custom_item_out_down_its_middle_among_its_items_in_its_conte
 			.item(custom())
 	});
 	assert_eq!(svg_colors(&floating), [Some(ON_SURFACE); 2]);
+}
+
+#[test]
+fn the_app_s_safe_area_sides_pad_a_flexible_bottom_app_bar_in_place_of_its_left_right_and_bottom() {
+	let bytes = shown(|| FlexibleBottomAppBar::new().item(icon("A")));
+	assert_eq!(support::safe_area_paddings(&bytes), [Sides::RIGHT
+		| Sides::BOTTOM
+		| Sides::LEFT]);
+	let bytes = shown(|| {
+		FlexibleBottomAppBar::new()
+			.item(icon("A"))
+			.safe_area_sides(Sides::LEFT)
+	});
+	assert_eq!(support::safe_area_paddings(&bytes), [Sides::LEFT]);
+}
+
+#[test]
+fn a_bar_leaves_an_icon_button_with_colors_of_its_own_in_them() {
+	let bytes = shown(|| {
+		FlexibleBottomAppBar::new().item(icon("A").colors(IconButtonColors {
+			content: support::red(),
+			..IconButtonColors::standard(&ColorScheme::light())
+		}))
+	});
+	assert_eq!(icon_colors(&bytes), [support::RED]);
 }

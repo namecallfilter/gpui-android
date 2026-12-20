@@ -63,6 +63,7 @@ const START_ICON_TO_LABEL: f32 = 4.;
 pub struct ShortNavigationBar {
 	items: Vec<ShortNavigationBarItem>,
 	snackbar_host: Option<SnackbarHost>,
+	safe_area: Option<Sides>,
 	style: StyleRefinement,
 	interactivity: Interactivity,
 }
@@ -102,6 +103,14 @@ impl ShortNavigationBar {
 		self.snackbar_host = Some(host);
 		self
 	}
+
+	/// Pads the bar's items by the safe area at `sides` in place of its left, right and bottom, as
+	/// Compose's `windowInsets` does: `Sides::NONE` for a bar that is not at the bottom of the
+	/// window.
+	pub fn safe_area_sides(mut self, sides: Sides) -> Self {
+		self.safe_area = Some(sides);
+		self
+	}
 }
 
 impl Styled for ShortNavigationBar {
@@ -133,7 +142,10 @@ impl RenderOnce for ShortNavigationBar {
 		bar.interactivity().merge(self.interactivity);
 		let bar = bar.child(
 			div()
-				.safe_area_padding_at(Sides::RIGHT | Sides::BOTTOM | Sides::LEFT)
+				.safe_area_padding_at(
+					self.safe_area
+						.unwrap_or(Sides::RIGHT | Sides::BOTTOM | Sides::LEFT),
+				)
 				.child(
 					div()
 						.flex()

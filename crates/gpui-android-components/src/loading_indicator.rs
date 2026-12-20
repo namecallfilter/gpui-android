@@ -26,7 +26,7 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Bounds, Div, ElementId, Entity, Interactivity, PathBuilder, Pixels, ReadGlobal,
+	App, Bounds, Div, ElementId, Entity, Hsla, Interactivity, PathBuilder, Pixels, ReadGlobal,
 	Refineable, Rgba, SharedString, Stateful, StyleRefinement, Window, canvas, div, point, px,
 	size,
 };
@@ -87,6 +87,8 @@ pub struct LoadingIndicator {
 	label: SharedString,
 	progress: Progress,
 	contained: bool,
+	color: Option<Hsla>,
+	container_color: Option<Hsla>,
 	style: StyleRefinement,
 	interactivity: Interactivity,
 }
@@ -140,12 +142,28 @@ impl LoadingIndicator {
 		self
 	}
 
+	/// Draws this indicator's shapes in `color` in place of the theme's.
+	pub fn color(mut self, color: impl Into<Hsla>) -> Self {
+		self.color = Some(color.into());
+		self
+	}
+
+	/// The indicator drawn on a circle in `color`, as [`contained`](Self::contained) draws it on
+	/// one in the theme's primary container color.
+	pub fn container_color(mut self, color: impl Into<Hsla>) -> Self {
+		self.contained = true;
+		self.container_color = Some(color.into());
+		self
+	}
+
 	fn new(id: ElementId, label: SharedString, progress: Progress) -> Self {
 		Self {
 			id,
 			label,
 			progress,
 			contained: false,
+			color: None,
+			container_color: None,
 			style: StyleRefinement::default(),
 			interactivity: Interactivity::default(),
 		}
@@ -181,11 +199,15 @@ impl RenderOnce for LoadingIndicator {
 		let scheme = Theme::global(cx).colors.scheme(window);
 		let mut root = div().id(self.id.clone()).size(px(CONTAINER_SIZE));
 		let color = if self.contained {
-			root = root.bg(scheme.primary_container).rounded_full();
+			let container = self
+				.container_color
+				.unwrap_or_else(|| scheme.primary_container.into());
+			root = root.bg(container).rounded_full();
 			scheme.on_primary_container
 		} else {
 			scheme.primary
 		};
+		let color = self.color.map_or(color, Rgba::from);
 		root.style().refine(&self.style);
 		let told = match self.progress {
 			Progress::Rendered(progress) => Some(progress),

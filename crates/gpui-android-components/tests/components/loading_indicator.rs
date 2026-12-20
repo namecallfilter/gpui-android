@@ -645,3 +645,26 @@ fn indeterminate_indicators_with_two_ids_each_keep_their_motion_through_renders(
 		"the indicators keep their values: {rendered:?}"
 	);
 }
+
+#[test]
+fn the_app_s_colors_draw_the_indicator_and_its_container() {
+	let (_, drawn) = support::sent(
+		|| LoadingIndicator::determinate("refresh", "Refreshing", 0.5).color(support::red()),
+		(48., 48.),
+	);
+	assert_eq!(filled(&drawn).0, support::RED);
+
+	let (added, drawn) = support::sent(
+		|| {
+			LoadingIndicator::determinate("refresh", "Refreshing", 0.5)
+				.container_color(support::blue())
+		},
+		(48., 48.),
+	);
+	let props = support::indicator(&added);
+	assert!(
+		props.contains(&Prop::Background(support::BLUE)),
+		"a container color draws the indicator contained: {props:?}"
+	);
+	assert_eq!(filled(&drawn).0, ON_PRIMARY_CONTAINER);
+}

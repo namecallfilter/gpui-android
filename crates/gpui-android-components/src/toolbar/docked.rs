@@ -55,6 +55,7 @@ pub struct FlexibleBottomAppBar {
 	vibrant: bool,
 	fixed_spacing: bool,
 	exit: Option<Entity<DrivenValue>>,
+	safe_area: Option<Sides>,
 	style: StyleRefinement,
 	interactivity: Interactivity,
 }
@@ -114,6 +115,15 @@ impl FlexibleBottomAppBar {
 		self.exit = Some(value.clone());
 		self
 	}
+
+	/// Pads the bar's content by the safe area at `sides` in place of its left, right and bottom,
+	/// as Compose's `windowInsets` does: `Sides::NONE` for a bar that is not at the bottom of the
+	/// window. A bar that [exits](Self::exit_always) is then as tall as the safe area at its
+	/// bottom only if `sides` has it.
+	pub fn safe_area_sides(mut self, sides: Sides) -> Self {
+		self.safe_area = Some(sides);
+		self
+	}
 }
 
 impl Styled for FlexibleBottomAppBar {
@@ -134,7 +144,15 @@ impl RenderOnce for FlexibleBottomAppBar {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let scheme = Theme::global(cx).colors.scheme(window);
 		let colors = Colors::of(&scheme, self.vibrant);
-		let height = CONTAINER_HEIGHT + f32::from(window.safe_area_insets().bottom);
+		let safe_area = self
+			.safe_area
+			.unwrap_or(Sides::RIGHT | Sides::BOTTOM | Sides::LEFT);
+		let bottom = if safe_area.contains(Sides::BOTTOM) {
+			f32::from(window.safe_area_insets().bottom)
+		} else {
+			0.
+		};
+		let height = CONTAINER_HEIGHT + bottom;
 		let row = div()
 			.flex()
 			.items_center()
@@ -165,7 +183,7 @@ impl RenderOnce for FlexibleBottomAppBar {
 				.flex()
 				.flex_col()
 				.flex_none()
-				.safe_area_padding_at(Sides::RIGHT | Sides::BOTTOM | Sides::LEFT)
+				.safe_area_padding_at(safe_area)
 				.child(row),
 		)
 	}
