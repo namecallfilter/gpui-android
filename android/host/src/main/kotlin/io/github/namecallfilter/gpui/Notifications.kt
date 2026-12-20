@@ -73,7 +73,10 @@ internal class Notifications(private val context: Context) {
 			Intent(Intent.ACTION_VIEW, Uri.parse(link)).setComponent(launcher)
 				.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 		}
-		return PendingIntent.getActivity(context, 0, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
+		// PendingIntents match on all but extras, so without FLAG_UPDATE_CURRENT a tap would carry those of an equal one that the
+		// app made earlier.
+		val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+		return PendingIntent.getActivity(context, 0, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), flags)
 	}
 
 	private companion object {
