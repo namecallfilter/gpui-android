@@ -152,10 +152,10 @@ pub enum HostEvent {
 		from: u32,
 		to: u32,
 	},
-	/// A touch went down and came up on the modal overlay `node` and on none of its children, or
-	/// went down outside the overlay `node` that is not modal, when `seq` was the last batch the
-	/// host had applied, or 0 if it had applied none. A host reports it on any overlay, whatever
-	/// its listeners.
+	/// A touch went down and came up on the overlay `node` that blocks what is beneath it and on
+	/// none of its children, or went down outside the overlay `node` that does not, when `seq` was
+	/// the last batch the host had applied, or 0 if it had applied none. A host reports it on any
+	/// overlay, whatever its listeners.
 	OutsideClick {
 		attachment: AttachmentId,
 		seq: BatchSeq,

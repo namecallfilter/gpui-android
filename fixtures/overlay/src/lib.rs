@@ -1,15 +1,16 @@
 //! Exercises `overlay` windows: a modal dialog with scrim, focus/back/outside-click handling,
 //! keyboard avoidance, and scale transitions; anchored menus in scroll/list containers and near
 //! screen edges with margin clamping and group focus; a non-modal snackbar with outside-touch
-//! pass-through; and visibility-coupled nested overlays.
+//! pass-through; a picker that traps focus and blocks nothing, and a shield that blocks what is
+//! beneath it and traps no focus; and visibility-coupled nested overlays.
 
 use std::ops::Range;
 use std::time::Duration;
 
 use gpui::android::{
-	AnchorAlign, AnchorSide, Animated, BackHandlingElement, CubicBezier, GroupFocusElement,
-	KeyboardAvoidingElement, SafeAreaElement, StyledExt, TextInputState, Timing, TransitionElement,
-	overlay, text_input,
+	AnchorAlign, AnchorSide, Animated, BackHandlingElement, CubicBezier, DismissEvent,
+	GroupFocusElement, KeyboardAvoidingElement, OverlayBehavior, SafeAreaElement, StyledExt,
+	TextInputState, Timing, TransitionElement, overlay, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -48,6 +49,8 @@ enum Part {
 	Box,
 	ListMenu,
 	LowMenu,
+	Picker,
+	Shield,
 }
 
 /// The app's one screen.
@@ -81,9 +84,6 @@ impl Render for Screen {
 			cx.notify();
 		});
 		let note = self.note.read(cx).text().clone();
-		let low_menu_button = button("low menu", "Low menu")
-			.on_click(toggle(Part::LowMenu))
-			.children(self.is_open(Part::LowMenu).then(|| low_menu(cx)));
 		div()
 			.flex()
 			.flex_col()
@@ -145,8 +145,13 @@ impl Render for Screen {
 			.child(self.beneath(cx))
 			.child(format!("Pressed beneath: {}", self.pressed_beneath))
 			.child(format!("Outside the snackbar: {}", self.outside_snackbar))
-			.child(div().flex().justify_end().child(low_menu_button))
+			.child(format!("Picker: {}", self.open_or_closed(Part::Picker)))
+			.child(format!("Shield: {}", self.open_or_closed(Part::Shield)))
+			.child(self.bottom_buttons(cx))
 			.child(overlay().modal().invisible())
+			.when(self.is_open(Part::Shield), |screen| {
+				screen.child(shield(cx))
+			})
 			.when(self.is_open(Part::Snackbar), |screen| {
 				screen.child(snackbar(cx))
 			})
@@ -234,6 +239,27 @@ impl Screen {
 		row_box.child(button("menu", "Menu").on_click(toggle).children(menu))
 	}
 
+	fn bottom_buttons(&self, cx: &mut Context<Self>) -> Div {
+		let toggle = |part: Part| {
+			cx.listener(move |screen: &mut Self, _: &ClickEvent, _, cx| screen.toggle(part, cx))
+		};
+		div()
+			.flex()
+			.gap_x(px(8.))
+			.justify_end()
+			.child(
+				button("picker", "Picker")
+					.on_click(toggle(Part::Picker))
+					.children(self.is_open(Part::Picker).then(|| picker(cx))),
+			)
+			.child(button("shield", "Shield").on_click(toggle(Part::Shield)))
+			.child(
+				button("low menu", "Low menu")
+					.on_click(toggle(Part::LowMenu))
+					.children(self.is_open(Part::LowMenu).then(|| low_menu(cx))),
+			)
+	}
+
 	fn beneath(&self, cx: &mut Context<Self>) -> Stateful<Div> {
 		let count = cx.listener(|screen: &mut Self, _: &ClickEvent, _, cx| {
 			screen.beneath += 1;
@@ -254,12 +280,22 @@ impl Screen {
 	}
 
 	fn dialog(&self, cx: &mut Context<Self>) -> AnyElement {
-		let close = |how: &'static str| {
-			cx.listener(move |screen: &mut Self, _: &ClickEvent, _, cx| screen.close(how, cx))
-		};
-		let back = cx.listener(|screen: &mut Self, _, _, cx| screen.close("back", cx));
+		let close =
+			cx.listener(|screen: &mut Self, _: &ClickEvent, _, cx| screen.close("close", cx));
+		let dismissed = cx.listener(|screen: &mut Self, dismissal: &DismissEvent, _, cx| {
+			let how = match dismissal {
+				DismissEvent::ClickOutside => "outside",
+				DismissEvent::Back => "back",
+			};
+			screen.close(how, cx);
+		});
 		overlay()
-			.modal()
+			.behavior(
+				OverlayBehavior::MODAL
+					.dismiss_on_outside(true)
+					.dismiss_on_back(true),
+			)
+			.on_dismiss(dismissed)
 			.safe_area_padding()
 			.avoid_keyboard()
 			.p(px(16.))
@@ -273,8 +309,6 @@ impl Screen {
 			)
 			.entrance(|style| style.scale(0.8))
 			.exit(|style| style.scale(0.8))
-			.on_click_outside(close("outside"))
-			.on_back(back)
 			.child(
 				div()
 					.flex()
@@ -284,7 +318,7 @@ impl Screen {
 					.bg(white())
 					.child("Dialog")
 					.child(text_input(&self.note).hint("Note").p(px(8.)).bg(rgb(FIELD)))
-					.child(button("close", "Close").on_click(close("close"))),
+					.child(button("close", "Close").on_click(close)),
 			)
 			.into_any_element()
 	}
@@ -337,6 +371,42 @@ fn low_menu(cx: &Context<Screen>) -> AnyElement {
 				.group_focus("low menu items", |style| style.bg(white()))
 				.child("Low menu item"),
 		)
+		.into_any_element()
+}
+
+fn picker(cx: &Context<Screen>) -> AnyElement {
+	let close = cx.listener(|screen: &mut Screen, _: &DismissEvent, _, cx| {
+		screen.shut(Part::Picker, cx);
+	});
+	overlay()
+		.behavior(OverlayBehavior::NONE.trap_focus(true).dismiss_on_back(true))
+		.on_dismiss(close)
+		.anchor(AnchorSide::Top, AnchorAlign::Start)
+		.edge_margin(px(8.), px(8.))
+		.child(
+			div()
+				.w(px(160.))
+				.p(px(12.))
+				.bg(rgb(GREEN))
+				.child("Picker item"),
+		)
+		.into_any_element()
+}
+
+fn shield(cx: &Context<Screen>) -> AnyElement {
+	let close = cx.listener(|screen: &mut Screen, _: &DismissEvent, _, cx| {
+		screen.shut(Part::Shield, cx);
+	});
+	overlay()
+		.behavior(
+			OverlayBehavior::MODAL
+				.trap_focus(false)
+				.dismiss_on_outside(true),
+		)
+		.on_dismiss(close)
+		.safe_area_padding()
+		.p(px(16.))
+		.child(div().p(px(16.)).bg(white()).child("Shield over the page"))
 		.into_any_element()
 }
 

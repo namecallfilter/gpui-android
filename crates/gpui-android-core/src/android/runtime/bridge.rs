@@ -755,8 +755,9 @@ fn click_source(code: jint) -> ClickSource {
 		.expect("the host has the click sources of the wire version it checked when it loaded")
 }
 
-/// Tells the app that a touch went down and came up on the modal overlay `node` and on none of its
-/// children when `seq` was the last batch applied.
+/// Tells the app that a touch went down and came up on the overlay `node` that blocks what is
+/// beneath it and on none of its children, or went down outside the overlay `node` that does not,
+/// when `seq` was the last batch applied.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_outside_click<'local>(
 	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,

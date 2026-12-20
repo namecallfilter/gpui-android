@@ -23,6 +23,7 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 	ViewTreeObserver.OnPreDrawListener {
 	private val all = ArrayList<OverlayView>()
 	private var modal: OverlayView? = null
+	private var trap: OverlayView? = null
 	private var outsideOf: OverlayView? = null
 	private val point = FloatArray(2)
 	private val anchor = RectF()
@@ -113,10 +114,12 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 		return if (child == null || indexOfChild(child) < indexOfChild(modal)) modal else null
 	}
 
-	private fun topmostModal(): OverlayView? {
+	private fun topmostModal(): OverlayView? = topmost { it.modal }
+
+	private inline fun topmost(which: (OverlayView) -> Boolean): OverlayView? {
 		for (child in childCount - 1 downTo 0) {
 			val overlay = getChildAt(child) as OverlayView
-			if (overlay.modal && overlay.visibility == VISIBLE) return overlay
+			if (which(overlay) && overlay.visibility == VISIBLE) return overlay
 		}
 		return null
 	}
@@ -148,6 +151,7 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 		all.clear()
 		removeAllViewsInLayout()
 		modal = null
+		trap = null
 	}
 
 	fun update(): Boolean {
@@ -171,6 +175,7 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 			this.modal = modal
 			gpui.parent?.notifySubtreeAccessibilityStateChanged(gpui, gpui, AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE)
 		}
+		trap = topmost { it.trapsFocus }
 		return changed
 	}
 
@@ -257,11 +262,13 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 		return any
 	}
 
-	fun isBeneathModal(view: View): Boolean {
-		val modal = modal ?: return false
+	fun isBeneathModal(view: View): Boolean = isBeneath(view, modal)
+
+	private fun isBeneath(view: View, overlay: OverlayView?): Boolean {
+		overlay ?: return false
 		var child = view
 		while (child.parent !== this) child = child.parent as? View ?: return true
-		return indexOfChild(child) < indexOfChild(modal)
+		return indexOfChild(child) < indexOfChild(overlay)
 	}
 
 	override fun addChildrenForAccessibility(outChildren: ArrayList<View>) {
@@ -271,10 +278,14 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 		dropBeneathModal(outChildren, from)
 	}
 
-	fun dropBeneathModal(views: ArrayList<View>, from: Int) {
+	fun dropBeneathModal(views: ArrayList<View>, from: Int) = dropBeneath(views, from, modal)
+
+	fun dropBeneathTrap(views: ArrayList<View>, from: Int) = dropBeneath(views, from, trap)
+
+	private fun dropBeneath(views: ArrayList<View>, from: Int, overlay: OverlayView?) {
 		for (index in views.size - 1 downTo from) {
 			val view = views[index]
-			if (view !== this && isBeneathModal(view)) views.removeAt(index)
+			if (view !== this && isBeneath(view, overlay)) views.removeAt(index)
 		}
 	}
 }
@@ -306,6 +317,7 @@ internal class OverlayView(context: Context, override val node: Int, private val
 	}
 
 	var modal = false
+	var trapsFocus = false
 	var anchorSide: Int? = null
 	var anchorAlign = Wire.AnchorAlign.START
 	var edgeMarginX = 0f
@@ -339,7 +351,7 @@ internal class OverlayView(context: Context, override val node: Int, private val
 	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
 		inSight(super.getChildVisibleRect(child, r, offset), r)
 
-	// Enable focusableInTouchMode so programmatic focus moves to a modal overlay succeed in touch mode.
+	// Enable focusableInTouchMode so programmatic focus moves to an overlay that traps focus succeed in touch mode.
 	override fun setFocusable(focusable: Int) {
 		super.setFocusable(focusable)
 		isFocusableInTouchMode = focusable == FOCUSABLE

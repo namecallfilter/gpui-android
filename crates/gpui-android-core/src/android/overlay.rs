@@ -1,8 +1,11 @@
+use std::rc::Rc;
+
 use gpui_android_wire::{AnchorAlign, AnchorSide};
 
+use super::BackEvent;
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
-use crate::listeners::ElementListener;
+use crate::listeners::{ElementListener, Listeners};
 use crate::{
 	AnyElement, App, ClickEvent, Element, InteractiveElement, Interactivity, ParentElement, Pixels,
 	Size, StyleRefinement, Styled, Window,
@@ -14,9 +17,152 @@ use crate::{
 pub struct Overlay {
 	pub(crate) interactivity: Interactivity,
 	pub(crate) children: Vec<AnyElement>,
-	pub(crate) modal: bool,
+	pub(crate) behavior: OverlayBehavior,
+	pub(crate) dismiss: Option<ElementListener<DismissEvent>>,
 	pub(crate) anchor: Option<Anchor>,
 	pub(crate) edge_margin: Size<Pixels>,
+}
+
+/// How an [`overlay`] treats what is beneath it and input focus while it is shown, and which of
+/// the user's ways to dismiss it call its [`on_dismiss`](Overlay::on_dismiss) listener. Each
+/// behavior is off unless it is turned on, as in [`NONE`](Self::NONE), and
+/// [`MODAL`](Self::MODAL) has the two that [`Overlay::modal`] gives.
+///
+/// An overlay is as large as the host's view, so its own background is the scrim that dims what
+/// is beneath it.
+///
+/// # Examples
+///
+/// ```
+/// use gpui::android::OverlayBehavior;
+///
+/// // A dialog that a touch outside it or back dismisses.
+/// const DIALOG: OverlayBehavior = OverlayBehavior::MODAL
+/// 	.dismiss_on_outside(true)
+/// 	.dismiss_on_back(true);
+/// // A menu that leaves what is beneath it to the user, and that a touch outside it closes.
+/// const MENU: OverlayBehavior = OverlayBehavior::NONE
+/// 	.trap_focus(true)
+/// 	.dismiss_on_outside(true);
+/// ```
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[expect(
+	clippy::struct_excessive_bools,
+	reason = "each is a behavior of its own that an app turns on or off, as Compose's \
+	          PopupProperties has them"
+)]
+pub struct OverlayBehavior {
+	pub(crate) blocks_underneath: bool,
+	pub(crate) traps_focus: bool,
+	dismisses_on_outside: bool,
+	dismisses_on_back: bool,
+}
+
+impl OverlayBehavior {
+	/// The behavior that [`Overlay::modal`] gives: the overlay
+	/// [blocks what is beneath it](Self::block_underneath) and
+	/// [traps focus](Self::trap_focus).
+	pub const MODAL: Self = Self::NONE.block_underneath(true).trap_focus(true);
+	/// The behavior of an overlay that is given none: what is beneath it takes the input that its
+	/// children do not, it takes no focus, and nothing that the user does dismisses it.
+	pub const NONE: Self = Self {
+		blocks_underneath: false,
+		traps_focus: false,
+		dismisses_on_outside: false,
+		dismisses_on_back: false,
+	};
+
+	/// Have the overlay take every touch, mouse and hover event, whether or not one of its children
+	/// does, and keep back and accessibility services from what is beneath it, if `blocks`.
+	///
+	/// A touch on none of the overlay's children is outside it: its
+	/// [`on_click_outside`](Overlay::on_click_outside) listeners run as it ends, and it goes to
+	/// nothing beneath. Back goes to the element in the overlay that was given a back listener
+	/// last, if one in the topmost overlay that blocks what is beneath it has one, or in an overlay
+	/// above that one.
+	///
+	/// An overlay that does not block what is beneath it takes a touch only where one of its
+	/// children is drawn: its [`on_click_outside`](Overlay::on_click_outside) listeners run as any
+	/// other touch goes down, and the touch goes on to what it is on.
+	#[must_use]
+	pub const fn block_underneath(mut self, blocks: bool) -> Self {
+		self.blocks_underneath = blocks;
+		self
+	}
+
+	/// Have the overlay take input focus while it is shown, and keep it inside it, if `traps`.
+	///
+	/// When it is shown, the overlay takes input focus from the element that has it, and the
+	/// on-screen keyboard goes. App code focuses an element inside it with that element's
+	/// [`FocusHandle`](crate::FocusHandle), in the same turn that shows the overlay or later. When
+	/// the overlay goes, or stops trapping focus, while it or an element inside it has focus, focus
+	/// returns to the element that had it when the overlay was shown, if that element tracks the
+	/// same handle then, and nothing has focus otherwise. While another overlay that traps focus,
+	/// mounted after it, stays shown, the overlay gives no focus back, and an element inside it
+	/// that has focus and goes with it is like any focused element that is removed: its handle
+	/// keeps the app's focus until the host says that nothing has it.
+	///
+	/// Tab and the arrow keys move focus only among the elements in the topmost overlay that traps
+	/// focus and in the overlays above it, so what is beneath takes no focus and no key.
+	#[must_use]
+	pub const fn trap_focus(mut self, traps: bool) -> Self {
+		self.traps_focus = traps;
+		self
+	}
+
+	/// Have a touch outside the overlay, as its [`on_click_outside`](Overlay::on_click_outside)
+	/// listeners are called for, call its [`on_dismiss`](Overlay::on_dismiss) listener with
+	/// [`DismissEvent::ClickOutside`], if `dismisses`.
+	#[must_use]
+	pub const fn dismiss_on_outside(mut self, dismisses: bool) -> Self {
+		self.dismisses_on_outside = dismisses;
+		self
+	}
+
+	/// Have the system's back call the overlay's [`on_dismiss`](Overlay::on_dismiss) listener
+	/// with [`DismissEvent::Back`], if `dismisses`. The overlay then takes back, as an element
+	/// with an [`on_back`](super::BackHandlingElement::on_back) listener does, and its other
+	/// back listeners run before it.
+	#[must_use]
+	pub const fn dismiss_on_back(mut self, dismisses: bool) -> Self {
+		self.dismisses_on_back = dismisses;
+		self
+	}
+
+	/// Adds to `listeners` those that call `dismiss` for each way to dismiss the overlay that the
+	/// behavior turns on.
+	pub(crate) fn listen_for_dismissal(
+		self, dismiss: ElementListener<DismissEvent>, listeners: &mut Listeners,
+	) {
+		let dismiss = Rc::new(dismiss);
+		if self.dismisses_on_outside {
+			let dismiss = Rc::clone(&dismiss);
+			listeners.click_outside.push(ElementListener::new(
+				move |_: &ClickEvent, window, cx| {
+					dismiss.call(&DismissEvent::ClickOutside, window, cx);
+				},
+			));
+		}
+		if self.dismisses_on_back {
+			listeners
+				.back
+				.push(ElementListener::new(move |_: &BackEvent, window, cx| {
+					dismiss.call(&DismissEvent::Back, window, cx);
+				}));
+		}
+	}
+}
+
+/// What an overlay's [`on_dismiss`](Overlay::on_dismiss) listener is told: how the user asked
+/// to dismiss it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DismissEvent {
+	/// A touch outside the overlay, while its behavior has it
+	/// [dismiss on one](OverlayBehavior::dismiss_on_outside).
+	ClickOutside,
+	/// The system's back, while the overlay's behavior has it
+	/// [dismiss on back](OverlayBehavior::dismiss_on_back).
+	Back,
 }
 
 /// Where an anchored overlay's children are placed against the element it is declared in.
@@ -41,11 +187,12 @@ pub(crate) struct Anchor {
 /// A click inside an overlay does not bubble out of it. A touch on one of its children, where the
 /// child is drawn, is the overlay's, and goes to nothing outside it even if nothing inside takes
 /// it. A touch on none of its children is outside it, and runs its
-/// [`on_click_outside`](Overlay::on_click_outside) listeners. On an overlay that is not
-/// [`modal`](Overlay::modal), they run as it goes down, and it goes on to what is beneath. A modal
-/// overlay takes it, and they run when it ends. A scrim that closes a dialog is either the
-/// overlay's own background, with a listener for a click outside, or a child with a click listener
-/// of its own.
+/// [`on_click_outside`](Overlay::on_click_outside) listeners. On an overlay that does not
+/// [block what is beneath it](OverlayBehavior::block_underneath), they run as it goes down, and it
+/// goes on to what is beneath. One that blocks it takes it, and they run when it ends. A scrim
+/// that closes a dialog is either the overlay's own background, with a behavior that
+/// [dismisses it on a touch outside](OverlayBehavior::dismiss_on_outside), or a child with a
+/// click listener of its own.
 ///
 /// [`safe_area_padding`]: super::SafeAreaElement::safe_area_padding
 /// [`avoid_keyboard`]: super::KeyboardAvoidingElement::avoid_keyboard
@@ -53,7 +200,7 @@ pub(crate) struct Anchor {
 /// # Examples
 ///
 /// ```
-/// use gpui::android::overlay;
+/// use gpui::android::{OverlayBehavior, overlay};
 /// use gpui::prelude::*;
 /// use gpui::{Window, div, px, rgb, rgba};
 ///
@@ -70,12 +217,12 @@ pub(crate) struct Anchor {
 /// 		div().child("Page").when(self.confirming, |page| {
 /// 			page.child(
 /// 				overlay()
-/// 					.modal()
+/// 					.behavior(OverlayBehavior::MODAL.dismiss_on_outside(true))
+/// 					.on_dismiss(close)
 /// 					.flex()
 /// 					.items_center()
 /// 					.justify_center()
 /// 					.bg(rgba(0x0000_0080))
-/// 					.on_click_outside(close)
 /// 					.child(div().w(px(280.)).bg(rgb(0xffffff)).child("Delete it?")),
 /// 			)
 /// 		})
@@ -87,31 +234,44 @@ pub fn overlay() -> Overlay {
 	Overlay {
 		interactivity: Interactivity::default(),
 		children: Vec::new(),
-		modal: false,
+		behavior: OverlayBehavior::NONE,
+		dismiss: None,
 		anchor: None,
 		edge_margin: Size::default(),
 	}
 }
 
 impl Overlay {
-	/// Have the overlay take all input while it is shown.
-	///
-	/// When it is shown, the overlay takes input focus from the element that has it, and the
-	/// on-screen keyboard goes. App code focuses an element inside it with that element's
-	/// [`FocusHandle`](crate::FocusHandle), in the same turn that shows the overlay or later. When
-	/// the overlay goes, or stops being modal, while it or an element inside it has focus, focus
-	/// returns to the element that had it when the overlay was shown, if that element tracks the
-	/// same handle then, and nothing has focus otherwise. While another modal overlay, mounted after
-	/// it, stays shown, the overlay gives no focus back, and an element inside it that has focus and
-	/// goes with it is like any focused element that is removed: its handle keeps the app's focus
-	/// until the host says that nothing has it.
-	///
-	/// What is beneath the overlay takes no touch, no key and no focus, and accessibility services
-	/// do not see it. Back goes to the element in the overlay that was given a back listener last,
-	/// if one in the topmost modal overlay has one.
+	/// Have the overlay take all input while it is shown: it
+	/// [blocks what is beneath it](OverlayBehavior::block_underneath) and
+	/// [traps focus](OverlayBehavior::trap_focus), as [`OverlayBehavior::MODAL`] has it. This
+	/// replaces the overlay's [behavior](Self::behavior).
 	#[must_use]
-	pub fn modal(mut self) -> Self {
-		self.modal = true;
+	pub fn modal(self) -> Self {
+		self.behavior(OverlayBehavior::MODAL)
+	}
+
+	/// Have the overlay behave as `behavior` says while it is shown. This replaces the behavior
+	/// that the overlay was given before, which is [`OverlayBehavior::NONE`] unless it was given
+	/// one.
+	#[must_use]
+	pub fn behavior(mut self, behavior: OverlayBehavior) -> Self {
+		self.behavior = behavior;
+		self
+	}
+
+	/// Call `listener` when the user asks to dismiss the overlay in a way that its
+	/// [behavior](Self::behavior) turns on: with a [touch outside it](OverlayBehavior::dismiss_on_outside)
+	/// or [back](OverlayBehavior::dismiss_on_back). The overlay stays until the app stops
+	/// rendering it. A later listener replaces this one.
+	///
+	/// See [`Context::listener`](crate::Context::listener) to get access to a view's state from
+	/// this callback.
+	#[must_use]
+	pub fn on_dismiss(
+		mut self, listener: impl Fn(&DismissEvent, &mut Window, &mut App) + 'static,
+	) -> Self {
+		self.dismiss = Some(ElementListener::new(listener));
 		self
 	}
 
@@ -154,11 +314,11 @@ impl Overlay {
 		self
 	}
 
-	/// Bind the given callback to a touch outside the overlay. On a [`modal`](Self::modal)
-	/// overlay, that is a touch that starts and ends on none of its children, and the callback is
-	/// called as it ends. On one that is not modal, it is a touch that goes down on none of its
-	/// children, or where an overlay above takes it, and the callback is called as it goes down,
-	/// while the touch goes on to what it is on.
+	/// Bind the given callback to a touch outside the overlay. On an overlay that
+	/// [blocks what is beneath it](OverlayBehavior::block_underneath), that is a touch that starts
+	/// and ends on none of its children, and the callback is called as it ends. On one that does
+	/// not, it is a touch that goes down on none of its children, or where an overlay above takes
+	/// it, and the callback is called as it goes down, while the touch goes on to what it is on.
 	///
 	/// See [`Context::listener`](crate::Context::listener) to get access to a view's state from
 	/// this callback.

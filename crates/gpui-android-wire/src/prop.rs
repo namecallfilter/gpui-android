@@ -598,9 +598,10 @@ props! {
 	/// The color of the ripple that Android draws over what the node's view shows while it is
 	/// pressed, within the node's corners, if it draws one.
 	Ripple = 501 => Option<Rgba> = None,
-	/// Whether an overlay takes all input while it is shown: a touch on none of its children is
-	/// reported as a click outside it, and what is beneath it takes no touch, no key and no
-	/// focus, and is hidden from accessibility services.
+	/// Whether an overlay blocks what is beneath it while it is shown: a touch on none of its
+	/// children is reported as a click outside it as it ends, and what is beneath it takes no
+	/// touch, no mouse or hover event and no back, and is hidden from accessibility services. Keys
+	/// and focus are kept from it by [`OverlayTrapsFocus`](Self::OverlayTrapsFocus).
 	OverlayModal = 502 => bool = false,
 	/// Which side of the node it is declared in, its anchor, an overlay's content is placed
 	/// against. None is an overlay that is not anchored, whose content is where its layout puts
@@ -843,6 +844,10 @@ props! {
 	/// moves its `ListRefreshValues` and tells services that it refreshes. Only a vertical list reads
 	/// it.
 	ListRefreshIndicator = 654 => bool = true,
+	/// Whether an overlay keeps input focus inside it while it is shown: Android's focus search,
+	/// as the arrow keys and Tab move focus, finds nothing beneath the topmost overlay that does.
+	/// The app moves focus into the overlay as it is shown.
+	OverlayTrapsFocus = 655 => bool = false,
 }
 
 pub(crate) const END: u16 = 0;
