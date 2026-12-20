@@ -12,6 +12,7 @@ import android.os.Trace
 import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
+import android.text.Layout
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.TextWatcher
@@ -71,6 +72,7 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	private var mask = ""
 	private var batching = false
 	private var runs = emptyList<Wire.TextRun>()
+	private var painted = emptyList<PaintedRun>()
 	private var kindType = InputType.TYPE_CLASS_TEXT
 	private var keyboardFlags = 0
 	private var androidInputTypeFlags = 0
@@ -210,10 +212,21 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	private fun restyle() {
 		val text = text
 		for (span in text.getSpans(0, text.length, RunStyle::class.java)) text.removeSpan(span)
-		for (run in runs) {
+		for (run in painted) text.removeSpan(run)
+		val before = painted.toMutableList()
+		painted = runs.mapNotNull { run ->
 			val end = min(run.end, text.length)
-			if (run.start < end) text.setSpan(runSpan(run, this, resources.displayMetrics), run.start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+			if (run.start >= end) return@mapNotNull null
+			val style = runSpan(run, this, resources.displayMetrics)
+			text.setSpan(style, run.start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+			if (run.paint == null && run.shadows.isEmpty()) return@mapNotNull null
+			paintedRun(this, host.animatedImages, run, before).also { paint ->
+				paint.style = style
+				paint.background = run.textBackground?.let(::argb) ?: 0
+				text.setSpan(paint, run.start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+			}
 		}
+		for (run in before) run.loaded?.detach()
 	}
 
 	override fun onSelectionChanged(selStart: Int, selEnd: Int) {
@@ -425,6 +438,39 @@ internal class TextInputView(context: Context, override val node: Int, private v
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
+	override fun onDraw(canvas: Canvas) {
+		val layout = layout
+		if (painted.isNotEmpty() && layout != null) drawUnderPainted(canvas, layout)
+		super.onDraw(canvas)
+	}
+
+	// TextView draws its layout at its total padding, clipped to its padding but at the top and the bottom while it is
+	// scrolled to them, and widens the clip by how far its shadow reaches. An EditText keeps what it drew of each block
+	// of lines until a span on them changes, so a run whose shader changes is set again where it is.
+	private fun drawUnderPainted(canvas: Canvas, layout: Layout) {
+		val text = text
+		val shown = layout.text
+		val reach = painted.maxOf { it.reach }
+		val lastScrollY = layout.height - (height - compoundPaddingTop - compoundPaddingBottom)
+		val saved = canvas.save()
+		canvas.clipRect(
+			scrollX + totalPaddingLeft - reach,
+			(if (scrollY == 0) 0 else scrollY + extendedPaddingTop) - reach,
+			scrollX + width - totalPaddingRight + reach,
+			scrollY + height - (if (scrollY == lastScrollY) 0 else extendedPaddingBottom) + reach,
+		)
+		canvas.translate(totalPaddingLeft.toFloat(), totalPaddingTop.toFloat())
+		for (run in painted) {
+			val shader = run.shader
+			run.start = text.getSpanStart(run)
+			run.end = text.getSpanEnd(run)
+			run.laidOut(layout, shown.length)
+			run.drawUnder(canvas, shown, paint)
+			if (run.shader !== shader && run.start < run.end) text.setSpan(run, run.start, run.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+		}
+		canvas.restoreToCount(saved)
+	}
+
 	override fun post(action: Runnable?): Boolean = AsyncTouch.post(this, action) || super.post(action)
 
 	override fun removeCallbacks(action: Runnable?): Boolean {
@@ -432,10 +478,19 @@ internal class TextInputView(context: Context, override val node: Int, private v
 		return super.removeCallbacks(action)
 	}
 
+	override fun onAttachedToWindow() {
+		super.onAttachedToWindow()
+		for (run in painted) run.loaded?.attach()
+	}
+
 	override fun onDetachedFromWindow() {
 		AsyncTouch.clear(this)
+		for (run in painted) run.loaded?.detach()
 		super.onDetachedFromWindow()
 	}
+
+	// TextView's constructor asks of the drawables it is given before the fields of this view are set.
+	override fun verifyDrawable(who: Drawable): Boolean = super.verifyDrawable(who) || made && painted.any { it.loaded?.drawable === who }
 
 	// IMM rejects showSoftInput until it has requested an InputConnection for this view. A view that is not
 	// AppCompat's offers the keyboard the content types it takes, and hands on what the keyboard commits, itself.

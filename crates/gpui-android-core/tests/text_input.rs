@@ -12,12 +12,13 @@ use std::{mem, thread};
 use batches::batches;
 use gpui::android::{
 	self, AttachmentId, BatchSeq, Host, HostEvent, ImeAction, InputType, NodeId, PointerPhase,
-	StyledExt, TestApp, TextInput, TextInputEvent, TextInputState, text_input,
+	StyledExt, TestApp, TextInput, TextInputEvent, TextInputState, TextPaint, TextShadow,
+	text_input,
 };
 use gpui::prelude::*;
 use gpui::{
 	Application, Entity, FocusHandle, FontWeight, HighlightStyle, MouseButton, SharedString,
-	Subscription, Window, WindowOptions, div, red, relative,
+	Subscription, Window, WindowOptions, blue, div, linear_color_stop, point, px, red, relative,
 };
 
 const INPUT: NodeId = NodeId(1);
@@ -252,6 +253,64 @@ fn an_input_s_mask_and_its_highlights_reach_the_host_in_utf_16_code_units_of_its
 		 font_family: None, underline: None, strikethrough: None, image: None, paint: None, shadows: \
 		 [], font_features: None, text_size: None, baseline_shift: None, letter_spacing: None }}])), \
 		 Reset(InputMask)] }}"
+	)]]);
+}
+
+#[test]
+fn an_input_s_highlights_reach_the_host_with_their_paints_and_shadows() {
+	let mut app = TestApp::new();
+	let chat = open(&mut app, input);
+	app.edit_text(INPUT, 1, "ada grace linus");
+	app.take_batches();
+
+	app.update(|cx| {
+		chat.update(cx, |chat, cx| {
+			chat.input = |chat| {
+				let stops = [linear_color_stop(red(), 0.), linear_color_stop(blue(), 1.)];
+				let painted = |paint| HighlightStyle {
+					paint: Some(paint),
+					..HighlightStyle::default()
+				};
+				let shadowed = HighlightStyle {
+					shadows: vec![TextShadow {
+						color: blue(),
+						offset: point(px(1.), px(2.)),
+						blur_radius: px(3.),
+					}],
+					..painted(TextPaint::linear_gradient(90., stops))
+				};
+				text_input(&chat.state).highlights([
+					(0..3, shadowed),
+					(
+						4..9,
+						painted(TextPaint::radial_gradient(point(0.25, 0.75), 0.5, stops)),
+					),
+					(
+						10..15,
+						painted(TextPaint::image("https://example.com/wave.png")),
+					),
+				])
+			};
+			cx.notify();
+		});
+	});
+	let unstyled = "text_color: None, text_background: None, font_weight: None, font_italic: None, \
+	                font_family: None, underline: None, strikethrough: None, image: None";
+	let stops = "stops: [ColorStop { at: 0.0, color: Rgba(0xff0000ff) }, ColorStop { at: 1.0, \
+	             color: Rgba(0x0000ffff) }]";
+	let font = "font_features: None, text_size: None, baseline_shift: None, letter_spacing: None";
+	assert_eq!(batches(&mut app), [[format!(
+		"SetProps {{ node: {INPUT:?}, props: [Set(TextRuns([TextRun {{ start: 0, end: 3, \
+		 {unstyled}, paint: Some(TextPaint {{ kind: Linear, angle: 90.0, center_x: 0.0, center_y: \
+		 0.0, radius: 0.0, radial_shape: Circle, radial_size: Box, repeat: false, {stops}, source: \
+		 \"\" }}), shadows: [TextShadow {{ color: Rgba(0x0000ffff), offset_x: 1.0, offset_y: 2.0, \
+		 blur: 3.0 }}], {font} }}, TextRun {{ start: 4, end: 9, {unstyled}, paint: \
+		 Some(TextPaint {{ kind: Radial, angle: 0.0, center_x: 0.25, center_y: 0.75, radius: 0.5, \
+		 radial_shape: Circle, radial_size: Box, repeat: false, {stops}, source: \"\" }}), shadows: \
+		 [], {font} }}, TextRun {{ start: 10, end: 15, {unstyled}, paint: Some(TextPaint {{ kind: \
+		 Image, angle: 0.0, center_x: 0.0, center_y: 0.0, radius: 0.0, radial_shape: Circle, \
+		 radial_size: Box, repeat: false, stops: [], source: \"https://example.com/wave.png\" }}), \
+		 shadows: [], {font} }}]))] }}"
 	)]]);
 }
 

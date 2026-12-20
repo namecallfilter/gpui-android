@@ -3,19 +3,22 @@
 //! parts or other images. Then a line of more words than fit across a phone is in the middle of the screen,
 //! then texts with images that are as wide as their ratio makes them, follow the font scale, have a
 //! background or are drawn over the image before them, texts whose letters are filled with a
-//! gradient or an image or cast shadows, the last of them on two centered lines, and last texts cut
+//! gradient or an image or cast shadows, the last of them on two centered lines, inputs whose
+//! highlights are painted and cast shadows as those texts' do, and last texts cut
 //! at their start or their middle, runs raised or larger than their text, and images at the top
 //! and the bottom of a high line.
 
+use std::array;
 use std::ops::Range;
 use std::path::Path;
 
 use gpui::android::{
-	InlineAlignment, InlineImage, SafeAreaElement, StyledExt, StyledTextExt, TextPaint, TextShadow,
+	InlineAlignment, InlineImage, SafeAreaElement, StyledExt, StyledTextExt, TextInputState,
+	TextPaint, TextShadow, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Div, FontStyle, FontWeight, HighlightStyle, Result, SharedUri,
+	App, Application, Div, Entity, FontStyle, FontWeight, HighlightStyle, Result, SharedUri,
 	StrikethroughStyle, StyledText, TextStyle, UnderlineStyle, Window, WindowHandle, WindowOptions,
 	blue, div, font, green, linear_color_stop, point, px, red, relative, rgb, size, white, yellow,
 };
@@ -35,6 +38,8 @@ const WRAPPED: &str = "Each bold child held each kind old lord and told all whic
 const CUT: &str = ":red: Each bold child held each kind old lord and told all which wild cold wind \
                    had chilled each hill :red:";
 
+const PAINTED: &str = "Painted";
+
 const RED: &str = "file:///android_asset/red.png";
 const GREEN: &str = "file:///android_asset/green.png";
 const BLUE: &str = "file:///android_asset/blue.png";
@@ -51,6 +56,7 @@ fn main() {
 #[derive(Debug)]
 pub struct Text {
 	restyled: bool,
+	painted_inputs: [Entity<TextInputState>; 4],
 }
 
 impl Render for Text {
@@ -86,7 +92,7 @@ impl Render for Text {
 			.child(div().child(if self.restyled { "" } else { "Emptied" }))
 			.child(overhanging())
 			.children(drawn_images())
-			.children(painted())
+			.children(painted(&self.painted_inputs, cx))
 			.children(cut_and_placed())
 	}
 }
@@ -309,7 +315,9 @@ fn drawn_images() -> [Div; 4] {
 	]
 }
 
-fn painted() -> [Div; 8] {
+/// The painted texts, and the four `inputs`, whose highlights of the word "Painted" are those of
+/// the first four texts.
+fn painted(inputs: &[Entity<TextInputState>; 4], cx: &App) -> [Div; 12] {
 	let from_red = || [linear_color_stop(red(), 0.), linear_color_stop(blue(), 1.)];
 	let filled = |paint| HighlightStyle {
 		paint: Some(paint),
@@ -329,7 +337,7 @@ fn painted() -> [Div; 8] {
 		background_color: Some(yellow()),
 		..HighlightStyle::default()
 	};
-	let [linear, radial, image, shadowed, backed] = [
+	let painted = [
 		filled(TextPaint::linear_gradient(90., from_red())),
 		filled(TextPaint::radial_gradient(point(0.5, 0.5), 0.5, from_red())),
 		filled(TextPaint::image(SharedUri::from(GREEN))),
@@ -341,14 +349,22 @@ fn painted() -> [Div; 8] {
 			}],
 			..HighlightStyle::default()
 		},
-		on_yellow,
-	]
-	.map(|highlight| {
+	];
+	let large = || {
 		as_wide_as_it_is()
 			.text_size(px(32.))
 			.font_weight(FontWeight::BLACK)
-			.child(highlighted("Painted", 0..7, highlight))
+	};
+	// The highlight stays on the word as the user types before it.
+	let [linear_input, radial_input, image_input, shadowed_input] = array::from_fn(|index| {
+		let state = &inputs[index];
+		let start = state.read(cx).text().find(PAINTED);
+		let highlights = start.map(|start| (start..start + PAINTED.len(), painted[index].clone()));
+		large().child(text_input(state).highlights(highlights).w(px(320.)))
 	});
+	let [linear, radial, image, shadowed] = painted;
+	let [linear, radial, image, shadowed, backed] = [linear, radial, image, shadowed, on_yellow]
+		.map(|highlight| large().child(highlighted(PAINTED, 0..7, highlight)));
 	let wrapped = div().w(px(300.)).text_center().child(highlighted(
 		"Plain shadowed\nwords",
 		6..20,
@@ -366,12 +382,7 @@ fn painted() -> [Div; 8] {
 				.farthest_corner(),
 		),
 	]
-	.map(|highlight| {
-		as_wide_as_it_is()
-			.text_size(px(32.))
-			.font_weight(FontWeight::BLACK)
-			.child(highlighted("WIDE RADIAL", 0..11, highlight))
-	});
+	.map(|highlight| large().child(highlighted("WIDE RADIAL", 0..11, highlight)));
 	[
 		linear,
 		radial,
@@ -381,6 +392,10 @@ fn painted() -> [Div; 8] {
 		wrapped,
 		farthest_circle,
 		farthest_ellipse,
+		linear_input,
+		radial_input,
+		image_input,
+		shadowed_input,
 	]
 }
 
@@ -412,6 +427,15 @@ fn as_wide_as_it_is() -> Div {
 /// Returns an error if the app already has a window.
 pub fn open(cx: &mut App) -> Result<WindowHandle<Text>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
-		cx.new(|_| Text { restyled: false })
+		cx.new(|cx| Text {
+			restyled: false,
+			painted_inputs: array::from_fn(|_| {
+				cx.new(|cx| {
+					let mut input = TextInputState::new(cx);
+					input.set_text(PAINTED, cx);
+					input
+				})
+			}),
+		})
 	})
 }

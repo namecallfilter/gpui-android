@@ -116,7 +116,8 @@
 //!   and [`TextRun`] also have a `paint` that fills the letters with a gradient or an image, the
 //!   `shadows` that they cast ([`android::TextPaint`] and [`android::TextShadow`]), and a
 //!   `font_size`, `baseline_shift` and `letter_spacing` of their own, which the highlights of a
-//!   [`StyledText`] draw, so a [`HighlightStyle`] is `Clone` but not `Copy`. [`TextStyle`] also
+//!   [`StyledText`] and of an [`android::TextInput`] draw, so a [`HighlightStyle`] is `Clone` but
+//!   not `Copy`. [`TextStyle`] also
 //!   has the `font_variations` of a variable font ([`android::FontVariations`]).
 //! - **Absent:** among others, `anchored` and `deferred`, which [overlays](android::overlay) take
 //!   the place of, the `aria_` methods, which [`android::AccessibleElement`] takes the place of,

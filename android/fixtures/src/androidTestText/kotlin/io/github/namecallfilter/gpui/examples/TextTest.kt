@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
+import android.os.SystemClock
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.util.TypedValue
@@ -13,6 +14,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.EditText
 import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -506,7 +508,7 @@ class TextTest {
 			ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 				texts(scenario, ::laidOut) { true }
 				try {
-					drawnInSight(scenario, IMAGE_IN_LINE)
+					drawnInSight(scenario) { views(it)[IMAGE_IN_LINE].view!! }
 					Gate.open()
 					val (x, y) = onActivity(scenario) { activity ->
 						val view = views(activity)[IMAGE_IN_LINE]
@@ -753,6 +755,77 @@ class TextTest {
 	}
 
 	@Test
+	fun anInputFillsTheLettersOfAHighlightWithItsGradientFromItsStartToItsEnd() {
+		val (first, last) = readInputs { inputs -> Ink(inputs[LINEAR_INPUT]).letterColors().run { first() to last() } }
+		assertTrue("the first letter is red, not #${Integer.toHexString(first)}", Color.red(first) > 200 && Color.blue(first) < 80)
+		assertTrue("the last letter is blue, not #${Integer.toHexString(last)}", Color.blue(last) > 200 && Color.red(last) < 80)
+	}
+
+	@Test
+	fun anInputFillsTheLettersOfAHighlightWithItsRadialGradientOutFromItsCenter() {
+		val (middle, side) = readInputs { inputs ->
+			val ink = Ink(inputs[RADIAL_INPUT])
+			val letters = (0 until ink.width).flatMap { x -> (0 until ink.height).map { y -> x to y } }
+				.filter { (x, y) -> Color.alpha(ink.pixel(x, y)) == 255 }
+			val centerX = (letters.minOf { it.first } + letters.maxOf { it.first }) / 2f
+			val middle = letters.minBy { (x, y) -> hypot(x - centerX, y - ink.height / 2f) }
+			ink.pixel(middle.first, middle.second) to ink.letterColors().first()
+		}
+		assertTrue("the letters in the middle are red, not #${Integer.toHexString(middle)}", Color.red(middle) > Color.blue(middle))
+		assertTrue("the letters at the side are blue, not #${Integer.toHexString(side)}", Color.blue(side) > 200 && Color.red(side) < 80)
+	}
+
+	@Test
+	fun anInputDrawsEachShadowOfAHighlightWhereItsOffsetPutsItPastItsEdges() {
+		val (letters, shadows) = readInputs { inputs ->
+			val ink = inkAround(inputs[SHADOWED_INPUT], 8)
+			ink.box(Color.BLACK)!! to (ink.box(Color.RED)!! to ink.box(Color.BLUE)!!)
+		}
+		val (red, blue) = shadows
+		assertNear("the red shadow reaches 2 dp right of the letters", (letters.right + dp(2)).toFloat(), red.right)
+		assertNear("the red shadow reaches 2 dp below the letters", (letters.bottom + dp(2)).toFloat(), red.bottom)
+		assertNear("the blue shadow reaches 2 dp left of the letters", (letters.left - dp(2)).toFloat(), blue.left)
+		assertNear("the blue shadow reaches 2 dp above the letters", (letters.top - dp(2)).toFloat(), blue.top)
+	}
+
+	@Test
+	fun anInputThatIsOnTheScreenFillsTheLettersOfAHighlightWithItsImageOnceItIsLoaded() {
+		Gate.close()
+		try {
+			ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+				texts(scenario, ::inputsLaidOut) { true }
+				val input = { activity: GpuiActivity -> inputs(activity)[IMAGE_INPUT] }
+				try {
+					drawnInSight(scenario, input)
+					awaitOnScreen(scenario, "the letters in their color", input) { it.box(Color.BLACK) != null }
+					Gate.open()
+					awaitOnScreen(scenario, "the letters filled with the image", input) { it.box(Color.GREEN) != null && it.box(Color.BLACK) == null }
+				} finally {
+					scenario.onActivity { activity -> scrollView(input(activity)).scrollTo(0, 0) }
+				}
+			}
+		} finally {
+			Gate.open()
+		}
+	}
+
+	@Test
+	fun aGradientInAnInputStaysOnTheLettersOfItsHighlightAsTheUserTypesBeforeThem() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario, ::inputsLaidOut) { true }
+			scenario.onActivity { activity -> inputs(activity)[LINEAR_INPUT].text.insert(0, "XX") }
+			val painted = try {
+				onActivity(scenario) { activity -> Ink(inputs(activity)[LINEAR_INPUT]).letterColors().filter { it and 0xffffff != 0 } }
+			} finally {
+				scenario.onActivity { activity -> inputs(activity)[LINEAR_INPUT].text.delete(0, 2) }
+			}
+			val (first, last) = painted.first() to painted.last()
+			assertTrue("the first painted letter is red, not #${Integer.toHexString(first)}", Color.red(first) > 200 && Color.blue(first) < 80)
+			assertTrue("the last letter is blue, not #${Integer.toHexString(last)}", Color.blue(last) > 200 && Color.red(last) < 80)
+		}
+	}
+
+	@Test
 	fun aTextThatDoesNotWrapInTheMiddleOfAColumnTooNarrowForItIsAsWideAsItsWordsAndOverhangsBothSides() {
 		val (sides, widths) = read { views ->
 			val view = views[OVERHANGING]
@@ -909,6 +982,47 @@ class TextTest {
 	private fun imagesDrawn(activity: GpuiActivity): Boolean =
 		laidOut(activity) && IMAGES.all { (index, color) -> Ink(views(activity)[index]).box(color) != null }
 
+	private fun <T> readInputs(read: (List<EditText>) -> T): T =
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario, ::inputsLaidOut) { true }
+			onActivity(scenario) { read(inputs(it)) }
+		}
+
+	private fun inputsLaidOut(activity: GpuiActivity): Boolean {
+		val inputs = inputs(activity)
+		return laidOut(activity) && inputs.size == INPUTS && inputs.all { it.isLaidOut }
+	}
+
+	private fun inputs(activity: GpuiActivity): List<EditText> {
+		val inputs = ArrayList<EditText>()
+		collectInputs(activity.findViewById(android.R.id.content), inputs)
+		return inputs
+	}
+
+	private fun collectInputs(view: View, inputs: MutableList<EditText>) {
+		when (view) {
+			is EditText -> inputs.add(view)
+			is ViewGroup -> for (index in 0 until view.childCount) collectInputs(view.getChildAt(index), inputs)
+		}
+	}
+
+	// Reads what the compositor shows rather than what View.draw() draws, so missing invalidations fail.
+	private fun awaitOnScreen(scenario: ActivityScenario<GpuiActivity>, what: String, view: (GpuiActivity) -> View, shows: (Ink) -> Boolean) {
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (true) {
+			val (origin, size) = onActivity(scenario) { activity ->
+				val shown = view(activity)
+				IntArray(2).also(shown::getLocationOnScreen) to (shown.width to shown.height)
+			}
+			val screen = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+			val ink = Ink(Bitmap.createBitmap(screen, origin[0], origin[1], size.first, size.second))
+			screen.recycle()
+			if (shows(ink)) return
+			check(SystemClock.uptimeMillis() < deadline) { "the screen never showed $what" }
+			SystemClock.sleep(50)
+		}
+	}
+
 	private fun advance(view: GpuiView.FlatInspection, text: String, letterSpacing: Float = 0f): Float {
 		val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
 		paint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f, view.host.resources.displayMetrics)
@@ -923,21 +1037,28 @@ class TextTest {
 		return Ink(bitmap)
 	}
 
+	private fun inkAround(view: View, room: Int): Ink {
+		val edge = dp(room)
+		val bitmap = Bitmap.createBitmap(view.width + 2 * edge, view.height + 2 * edge, Bitmap.Config.ARGB_8888)
+		view.draw(Canvas(bitmap).apply { translate(edge.toFloat(), edge.toFloat()) })
+		return Ink(bitmap)
+	}
+
 	private fun dp(value: Int): Int =
 		(value * InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density).roundToInt()
 
-	private fun drawnInSight(scenario: ActivityScenario<GpuiActivity>, index: Int) {
+	private fun drawnInSight(scenario: ActivityScenario<GpuiActivity>, view: (GpuiActivity) -> View) {
 		val drawn = CountDownLatch(1)
 		val listener = ViewTreeObserver.OnDrawListener { drawn.countDown() }
 		scenario.onActivity { activity ->
 			activity.window.decorView.viewTreeObserver.addOnDrawListener(listener)
-			val text = views(activity)[index].view!!
+			val shown = view(activity)
 			@Suppress("DEPRECATION") // Its replacement, getInsets, came in API 30.
-			val bar = text.rootWindowInsets.systemWindowInsetBottom
-			text.requestRectangleOnScreen(Rect(0, 0, text.width, text.height + bar), true)
-			text.invalidate()
+			val bar = shown.rootWindowInsets.systemWindowInsetBottom
+			shown.requestRectangleOnScreen(Rect(0, 0, shown.width, shown.height + bar), true)
+			shown.invalidate()
 		}
-		assertTrue("the window draws the text", drawn.await(5, TimeUnit.SECONDS))
+		assertTrue("the window draws the view", drawn.await(5, TimeUnit.SECONDS))
 		// A listener cannot be removed while it is called, and once this runs the window has drawn.
 		scenario.onActivity { activity -> activity.window.decorView.viewTreeObserver.removeOnDrawListener(listener) }
 	}
@@ -953,6 +1074,8 @@ class TextTest {
 	private class Ink(bitmap: Bitmap) {
 		constructor(view: GpuiView.FlatInspection) : this(Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) })
 
+		constructor(view: View) : this(Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) })
+
 		val width = bitmap.width
 		val height = bitmap.height
 		private val pixels = IntArray(width * height).also { bitmap.getPixels(it, 0, width, 0, 0, width, height) }
@@ -962,6 +1085,8 @@ class TextTest {
 		private fun at(column: Int, row: Int): Boolean = Color.alpha(pixel(column, row)) >= 128
 
 		fun color(column: Int): Int = pixel(column, (0 until height).first { at(column, it) })
+
+		fun letterColors(): List<Int> = (0 until width).filter { column -> (0 until height).any { at(column, it) } }.map(::color)
 
 		fun box(color: Int): Rect? {
 			val columns = (0 until width).filter { column -> (0 until height).any { pixel(column, it) == color } }
@@ -1080,6 +1205,12 @@ class TextTest {
 		const val CUT_IN_MIDDLE = 62
 		const val RAISED_AND_LARGER_RUNS = 63
 		const val ALIGNED_IMAGES = 64
+
+		const val INPUTS = 4
+		const val LINEAR_INPUT = 0
+		const val RADIAL_INPUT = 1
+		const val IMAGE_INPUT = 2
+		const val SHADOWED_INPUT = 3
 
 		val IMAGES = listOf(
 			IMAGE_IN_LINE to Color.RED,
