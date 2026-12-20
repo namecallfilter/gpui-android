@@ -569,6 +569,22 @@ class OverlayTest {
 	}
 
 	@Test
+	fun thePickerIsAsWideAsItsButtonAndMovedAlongItAndUpOffIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			scenario.onActivity { click(it, "Picker") }
+			until(scenario, "the picker is as wide as its button, moved right along it and up off it") { activity ->
+				val button = drawn(element(activity, "Picker"))
+				val picker = drawn(elementOrNull(activity, PICKER_ITEM) ?: return@until false)
+				abs(picker.width() - button.width()) <= 1 && abs(picker.left - (button.left + dp(activity, PICKER_ALONG))) <= 1 &&
+					abs(picker.bottom - (button.top - dp(activity, PICKER_AWAY))) <= 1
+			}
+			instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+			await(scenario, "Picker: closed")
+		}
+	}
+
+	@Test
 	fun theShieldLeavesFocusWhereItIsAndKeepsATouchFromWhatIsBeneathItWhichDismissesIt() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			reset(scenario)
@@ -891,6 +907,10 @@ class OverlayTest {
 		const val SHIELD_OPEN = "Shield: open"
 
 		const val MENU_MARGIN = 48
+
+		const val PICKER_ALONG = 8
+
+		const val PICKER_AWAY = 4
 
 		const val MENU_SIDE_MARGIN = 8
 

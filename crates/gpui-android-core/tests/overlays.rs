@@ -146,6 +146,7 @@ fn an_overlay_is_a_child_of_the_element_it_is_declared_in_and_goes_with_it() {
 		overlay()
 			.modal()
 			.anchor(AnchorSide::Bottom, AnchorAlign::End)
+			.anchor_offset(px(4.), px(-2.))
 			.edge_margin(px(8.), px(48.))
 			.child("Menu")
 			.into_any_element()
@@ -169,6 +170,8 @@ fn an_overlay_is_a_child_of_the_element_it_is_declared_in_and_goes_with_it() {
 		"Set(OverlayModal(true))",
 		"Set(AnchorSide(Some(Bottom)))",
 		"Set(AnchorAlign(End))",
+		"Set(AnchorOffsetAlong(4.0))",
+		"Set(AnchorOffsetAway(-2.0))",
 		"Set(OverlayOrder(1))",
 		"Set(OverlayEdgeMarginX(8.0))",
 		"Set(OverlayEdgeMarginY(48.0))",

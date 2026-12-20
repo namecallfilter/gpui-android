@@ -7,8 +7,8 @@ use gpui_android_wire::{self as wire, Prop, PropChange, PropId};
 use refineable::Refineable;
 
 use crate::android::{
-	Accessibility, Anchor, Animated, DrivenValue, Edge, HostView, InlineImage, ListLayout,
-	NamedValues, NodeBinding, NodeDrag, NodePinch, OverlayBehavior, RefreshIndicator,
+	Accessibility, Anchor, AnchorOffset, Animated, DrivenValue, Edge, HostView, InlineImage,
+	ListLayout, NamedValues, NodeBinding, NodeDrag, NodePinch, OverlayBehavior, RefreshIndicator,
 	SelectionConfig, TextInput, TextPaint, TileMode, Timing, wire_shadows,
 };
 use crate::color::BackgroundTag;
@@ -298,6 +298,8 @@ struct OverlayProps {
 	traps_focus: bool,
 	anchor_side: Option<wire::AnchorSide>,
 	anchor_align: wire::AnchorAlign,
+	anchor_along: f32,
+	anchor_away: f32,
 	edge_margin_x: f32,
 	edge_margin_y: f32,
 	/// Where the overlay comes in the order the window's overlays were mounted in.
@@ -310,6 +312,8 @@ impl OverlayProps {
 		traps_focus: false,
 		anchor_side: None,
 		anchor_align: wire::AnchorAlign::Start,
+		anchor_along: 0.,
+		anchor_away: 0.,
 		edge_margin_x: 0.,
 		edge_margin_y: 0.,
 		order: 0,
@@ -1914,17 +1918,19 @@ impl NodeProps {
 	}
 
 	/// These props for an overlay that behaves as `behavior` says, placed by `anchor` if it has
-	/// one, `edge_margin` inside the area it is placed in, and mounted as the `order`th of the
-	/// window's overlays.
+	/// one and moved by `offset` from there, `edge_margin` inside the area it is placed in, and
+	/// mounted as the `order`th of the window's overlays.
 	pub(crate) fn with_overlay(
-		mut self, behavior: OverlayBehavior, anchor: Option<Anchor>, edge_margin: Size<Pixels>,
-		order: u32,
+		mut self, behavior: OverlayBehavior, anchor: Option<Anchor>, offset: AnchorOffset,
+		edge_margin: Size<Pixels>, order: u32,
 	) -> Self {
 		let overlay = OverlayProps {
 			blocks_underneath: behavior.blocks_underneath,
 			traps_focus: behavior.traps_focus,
 			anchor_side: anchor.map(|anchor| anchor.side),
 			anchor_align: anchor.map_or(wire::AnchorAlign::Start, |anchor| anchor.align),
+			anchor_along: offset.along.into(),
+			anchor_away: offset.away.into(),
 			edge_margin_x: edge_margin.width.into(),
 			edge_margin_y: edge_margin.height.into(),
 			order,
@@ -1941,6 +1947,12 @@ impl NodeProps {
 		}
 		if overlay.anchor_align != wire::AnchorAlign::Start {
 			non_default.set(PropId::AnchorAlign);
+		}
+		if overlay.anchor_along != 0. {
+			non_default.set(PropId::AnchorOffsetAlong);
+		}
+		if overlay.anchor_away != 0. {
+			non_default.set(PropId::AnchorOffsetAway);
 		}
 		if overlay.edge_margin_x != 0. {
 			non_default.set(PropId::OverlayEdgeMarginX);
@@ -2418,6 +2430,12 @@ impl NodeProps {
 				Prop::AnchorAlign(cold.map_or(wire::AnchorAlign::Start, |c| c.overlay.anchor_align))
 			}
 			PropId::OverlayOrder => Prop::OverlayOrder(cold.map_or(0, |c| c.overlay.order)),
+			PropId::AnchorOffsetAlong => {
+				Prop::AnchorOffsetAlong(cold.map_or(0., |c| c.overlay.anchor_along))
+			}
+			PropId::AnchorOffsetAway => {
+				Prop::AnchorOffsetAway(cold.map_or(0., |c| c.overlay.anchor_away))
+			}
 			PropId::OverlayEdgeMarginX => {
 				Prop::OverlayEdgeMarginX(cold.map_or(0., |c| c.overlay.edge_margin_x))
 			}
@@ -4164,19 +4182,13 @@ mod tests {
 		}
 	}
 
-	#[test]
-	fn bitmask_changes_from_matches_linear_scan_for_cold_props() {
+	fn full_cold_props() -> NodeProps {
 		use std::time::Duration;
 
 		use crate::android::{CubicBezier, CustomAction, ListLayout, RangeAction};
 		use crate::elements::SvgPathData;
 		use crate::listeners::ElementListener;
 		use crate::{red, size};
-
-		let default = NodeProps::default();
-		let full_ref = full_style_refinement();
-		let full_container =
-			NodeProps::for_container_refinement(Some(&full_ref), wire::PointerEvents::All);
 
 		let list_layout = ListLayout {
 			row_height_estimate: Some(px(64.)),
@@ -4205,7 +4217,7 @@ mod tests {
 		listeners
 			.custom_action
 			.push(ElementListener::new(|_: &CustomAction, _, _| {}));
-		let cold_props = NodeProps::default()
+		NodeProps::default()
 			.with_accessibility(Some(Box::new(full_accessibility())), &listeners)
 			.with_dismissable(true)
 			.with_reports_layout(true)
@@ -4240,6 +4252,10 @@ mod tests {
 					side: wire::AnchorSide::Bottom,
 					align: wire::AnchorAlign::End,
 				}),
+				AnchorOffset {
+					along: px(4.),
+					away: px(-2.),
+				},
 				size(px(8.), px(12.)),
 				2,
 			)
@@ -4263,7 +4279,16 @@ mod tests {
 				},
 			)
 			.with_debug_name("Screen #1".into())
-			.with_focus_shown_inside(true);
+			.with_focus_shown_inside(true)
+	}
+
+	#[test]
+	fn bitmask_changes_from_matches_linear_scan_for_cold_props() {
+		let default = NodeProps::default();
+		let full_ref = full_style_refinement();
+		let full_container =
+			NodeProps::for_container_refinement(Some(&full_ref), wire::PointerEvents::All);
+		let cold_props = full_cold_props();
 
 		assert_diff_matches_linear(&cold_props, &default, &default);
 		assert_diff_matches_linear(&default, &cold_props, &default);

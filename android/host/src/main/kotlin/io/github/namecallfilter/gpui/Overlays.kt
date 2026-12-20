@@ -224,14 +224,16 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 			val width = content.width()
 			val height = content.height()
 			val align = overlay.anchorAlign
+			val along = overlay.anchorAlong * density
+			val away = overlay.anchorAway * density
 			val x: Float
 			val y: Float
 			if (side == Wire.AnchorSide.TOP || side == Wire.AnchorSide.BOTTOM) {
-				x = AnchorPlacement.along(align, anchor.left, anchor.right, width, areaX)
-				y = AnchorPlacement.across(side, anchor.top, anchor.bottom, height, areaY)
+				x = AnchorPlacement.along(align, along, anchor.left, anchor.right, width, areaX)
+				y = AnchorPlacement.across(side, away, anchor.top, anchor.bottom, height, areaY)
 			} else {
-				x = AnchorPlacement.across(side, anchor.left, anchor.right, width, areaX)
-				y = AnchorPlacement.along(align, anchor.top, anchor.bottom, height, areaY)
+				x = AnchorPlacement.across(side, away, anchor.left, anchor.right, width, areaX)
+				y = AnchorPlacement.along(align, along, anchor.top, anchor.bottom, height, areaY)
 			}
 			shown.translationX = if (rtl) content.left - x else x - content.left
 			shown.translationY = y - content.top
@@ -320,6 +322,8 @@ internal class OverlayView(context: Context, override val node: Int, private val
 	var trapsFocus = false
 	var anchorSide: Int? = null
 	var anchorAlign = Wire.AnchorAlign.START
+	var anchorAlong = 0f
+	var anchorAway = 0f
 	var edgeMarginX = 0f
 	var edgeMarginY = 0f
 	var order = 0
@@ -422,10 +426,10 @@ internal class AnchorArea(var start: Float = 0f, var end: Float = 0f, var margin
 
 // Matches Compose DropdownMenuPositionProvider fallback order and calculateTransformOrigin.
 internal object AnchorPlacement {
-	fun across(side: Int, anchorStart: Float, anchorEnd: Float, size: Float, area: AnchorArea): Float {
+	fun across(side: Int, away: Float, anchorStart: Float, anchorEnd: Float, size: Float, area: AnchorArea): Float {
 		val after = side == Wire.AnchorSide.RIGHT || side == Wire.AnchorSide.BOTTOM
-		val beside = if (after) anchorEnd else anchorStart - size
-		val opposite = if (after) anchorStart - size else anchorEnd
+		val beside = if (after) anchorEnd + away else anchorStart - size - away
+		val opposite = if (after) anchorStart - size - away else anchorEnd + away
 		val centered = anchorStart - size / 2
 		val vertical = side == Wire.AnchorSide.TOP || side == Wire.AnchorSide.BOTTOM
 		return when {
@@ -436,12 +440,12 @@ internal object AnchorPlacement {
 		}
 	}
 
-	fun along(align: Int, anchorStart: Float, anchorEnd: Float, size: Float, area: AnchorArea): Float {
-		val start = anchorStart
-		val end = anchorEnd - size
+	fun along(align: Int, offset: Float, anchorStart: Float, anchorEnd: Float, size: Float, area: AnchorArea): Float {
+		val start = anchorStart + offset
+		val end = anchorEnd - size + offset
 		val lined = when (align) {
 			Wire.AnchorAlign.START -> start
-			Wire.AnchorAlign.CENTER -> (anchorStart + anchorEnd - size) / 2
+			Wire.AnchorAlign.CENTER -> (anchorStart + anchorEnd - size) / 2 + offset
 			else -> end
 		}
 		val other = if (align == Wire.AnchorAlign.START) end else start

@@ -635,6 +635,49 @@ fn a_node_laid_out_apart_from_a_prop_takes_no_frame_from_it_though_it_comes_late
 	assert_eq!(resolved(&mut tree), [(3, Prop::Width(Length::Dp(100.)))]);
 }
 
+/// [`tabs`] with the overlay 4 declared in the tab 2, holding the container 5, which follows
+/// `lengths`.
+fn overlay_on_the_tab<const N: usize>(lengths: [FrameLength; N]) -> LayoutTree {
+	let mut tree = tabs(true);
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(4), NodeKind::Overlay);
+		writer.create(NodeId(5), NodeKind::Container);
+		children(writer, 4, [5]);
+		children(writer, 2, [4]);
+		follow(writer, 5, lengths);
+	});
+	tree
+}
+
+#[test]
+fn a_width_in_an_overlay_follows_the_frame_named_where_the_node_it_is_declared_in_is_laid_out() {
+	let mut tree = overlay_on_the_tab([of_tab(PropId::Width, FrameQuantity::Width)]);
+	assert_eq!(twice(&mut tree), [
+		vec![(5, Prop::Width(Length::Dp(100.)))],
+		vec![],
+	]);
+	assert_eq!(frames(&tree)[5], [0., 0., 200., 0.]);
+}
+
+#[test]
+fn an_overlay_follows_no_left_edge_outside_it_and_no_width_while_it_holds_a_node_that_an_id_names()
+{
+	let mut tree = overlay_on_the_tab([
+		of_tab(PropId::Width, FrameQuantity::Width),
+		of_tab(PropId::TranslateX, FrameQuantity::Left),
+		of_tab(PropId::TranslateY, FrameQuantity::Height),
+	]);
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(6), NodeKind::Container);
+		set(writer, 6, [Prop::TrackedFrame(Some(FrameId(8)))]);
+		children(writer, 4, [5, 6]);
+	});
+	assert_eq!(resolved(&mut tree), [(
+		5,
+		Prop::TranslateY(DefiniteLength::Dp(20.))
+	)]);
+}
+
 #[test]
 fn each_row_of_a_list_follows_the_frame_that_its_own_node_names() {
 	let mut tree = list(2, 0);

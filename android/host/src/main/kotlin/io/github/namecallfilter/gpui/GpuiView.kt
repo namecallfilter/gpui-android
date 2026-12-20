@@ -5005,6 +5005,16 @@ class GpuiView private constructor(
 			markOverlayFollowDirty()
 		}
 
+		override fun anchorOffsetAlong(value: Float) {
+			(view as? OverlayView)?.anchorAlong = value
+			markOverlayFollowDirty()
+		}
+
+		override fun anchorOffsetAway(value: Float) {
+			(view as? OverlayView)?.anchorAway = value
+			markOverlayFollowDirty()
+		}
+
 		override fun overlayEdgeMarginX(value: Float) {
 			(view as? OverlayView)?.edgeMarginX = value
 			markOverlayFollowDirty()

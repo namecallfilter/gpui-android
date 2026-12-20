@@ -55,8 +55,9 @@ pub struct LayoutTree {
 	/// Reused by each batch: each node's props that follow a frame, by their index in its
 	/// `follows`, and the node whose frame each follows, if it follows one.
 	sources: Vec<(NodeId, usize, Option<NodeId>)>,
-	/// The props of nodes in rows that follow the frame of a node outside their row, by node and
-	/// index in its `follows`, which each resolution resolves whatever it laid out.
+	/// The props of nodes in rows or overlays that follow the frame of a node outside their row or
+	/// overlay, by node and index in its `follows`, which each resolution resolves whatever it laid
+	/// out.
 	outer_follows: Vec<(NodeId, usize)>,
 	/// Reused by each resolution: each node's props that follow a frame, by their index in its
 	/// `follows`, and the length each takes.
@@ -857,12 +858,13 @@ impl LayoutTree {
 	/// the same [`compute`](Self::compute) or [`compute_row`](Self::compute_row) and inside the
 	/// same root, overlay or row, the last in tree order whose
 	/// [`TrackedFrame`](PropId::TrackedFrame) is that id. A `Width` or `Height` that a prop in a
-	/// row takes from a frame that no node in the row names is of the frame that the id names
-	/// where the row's list is laid out, and so on out, as it was last laid out. A layout prop,
-	/// `Width`, `Height` or a padding, follows it only where its length can move no frame that an
-	/// id names: the prop's node or a node around it is absolutely positioned, or the frame is
-	/// outside its row, and the nearest such node, or else the row, neither is nor holds a node
-	/// that an id names. A prop that follows no frame shows its own value.
+	/// row or an overlay takes from a frame that no node in the row or the overlay names is of the
+	/// frame that the id names where the row's list, or the node the overlay is a child of, is
+	/// laid out, and so on out, as it was last laid out. A layout prop, `Width`, `Height` or a
+	/// padding, follows it only where its length can move no frame that an id names: the prop's
+	/// node or a node around it is absolutely positioned, or the frame is outside its row or
+	/// overlay, and the nearest such node, or else the row or the overlay, neither is nor holds a
+	/// node that an id names. A prop that follows no frame shows its own value.
 	///
 	/// A host that shows a layout prop at once lays the tree out again and resolves again. That
 	/// layout moves no frame that an id names, so the second resolution shows no layout prop: only
@@ -898,7 +900,7 @@ impl LayoutTree {
 			let followed = &nodes.live(reader).frame_props.follows()[index];
 			let source = followed
 				.source
-				.expect("a prop that follows a frame outside its row follows one");
+				.expect("a prop that follows a frame outside its row or overlay follows one");
 			let length = nodes.followed_length(reader, source, &followed.from, *density);
 			resolved.push((reader, index, length));
 		}
@@ -1688,20 +1690,21 @@ impl Nodes {
 			if let Some(&source) = named.get(&(scope, from.frame)) {
 				return Some((source, scope));
 			}
-			let Place::RowOf(list) = self.live(scope).place else {
+			let (Place::RowOf(around) | Place::OverlayOf(around)) = self.live(scope).place else {
 				return None;
 			};
-			// A row is laid out apart from its list, so their left edges are not compared.
+			// A row is laid out apart from its list, and an overlay apart from the node it is a
+			// child of, so their left edges are not compared.
 			if from.quantity == FrameQuantity::Left {
 				return None;
 			}
-			scope = self.laid_out_in(list);
+			scope = self.laid_out_in(around);
 		}
 	}
 
 	/// The length, in dp, that `from`, a length of `reader`, takes from the frame of `source`, a
-	/// node laid out with it or outside its row, both laid out with `density` device pixels to the
-	/// dp.
+	/// node laid out with it or outside its row or overlay, both laid out with `density` device
+	/// pixels to the dp.
 	fn followed_length(
 		&self, reader: NodeId, source: NodeId, from: &FromFrame, density: f32,
 	) -> f32 {

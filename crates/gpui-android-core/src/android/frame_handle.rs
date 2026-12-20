@@ -25,12 +25,14 @@ use crate::{App, InteractiveElement, Interactivity, Pixels};
 /// render gives the prop: a change moves under the prop's transition. The frame is that of the
 /// element that the handle names: of the elements that track it and are laid out with the prop's,
 /// in the same window, the same overlay or the same row of a list, the last in tree order. An
-/// element in a row of a list that no element in the row tracks the handle for takes a width or
-/// a height from the frame that the handle names where the list is laid out, as the host last
-/// laid it out, so a row can follow a header that floats over the list. A width, a height or a
-/// padding follows it only where it can move no frame that a handle names: the element or one
-/// around it is absolutely positioned, or the frame is outside its row, and the nearest such
-/// element, or else the row, neither is nor holds one that a handle names. The layout that the
+/// element in a row of a list, or in an overlay, that no element in the row or the overlay tracks
+/// the handle for takes a width or a height from the frame that the handle names where the list,
+/// or the element that the overlay is declared in, is laid out, as the host last laid it out. So
+/// a row can follow a header that floats over the list, and a menu can be as wide as the field
+/// that opens it. A width, a height or a padding follows it only where it can move no frame that a
+/// handle names: the element or one around it is absolutely positioned, or the frame is outside
+/// its row or its overlay, and the nearest such element, or else the row or the overlay, neither
+/// is nor holds one that a handle names. The layout that the
 /// width, height or padding then takes is laid out again in the same frame. So a height follows a
 /// frame whose text grows with the system's font scale in the layout that grows it.
 /// Until it has a length, and while it follows no frame, the prop shows the value that the

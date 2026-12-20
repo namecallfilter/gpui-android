@@ -214,7 +214,7 @@ pub use notifications::{
 	CancelNotification, CreateNotificationChannel, DeleteNotificationChannel,
 	NotificationImportance, NotificationStatus, PostNotification,
 };
-pub(crate) use overlay::Anchor;
+pub(crate) use overlay::{Anchor, AnchorOffset};
 pub use overlay::{DismissEvent, Overlay, OverlayBehavior, overlay};
 pub use passkey::{CreatePasskey, GetPasskey, PasskeySignIn};
 pub use picture_in_picture::PictureInPicture;

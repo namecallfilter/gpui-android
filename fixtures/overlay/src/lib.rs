@@ -1,16 +1,17 @@
 //! Exercises `overlay` windows: a modal dialog with scrim, focus/back/outside-click handling,
 //! keyboard avoidance, and scale transitions; anchored menus in scroll/list containers and near
 //! screen edges with margin clamping and group focus; a non-modal snackbar with outside-touch
-//! pass-through; a picker that traps focus and blocks nothing, and a shield that blocks what is
-//! beneath it and traps no focus; and visibility-coupled nested overlays.
+//! pass-through; a picker that traps focus and blocks nothing, as wide as its button and moved off
+//! it, and a shield that blocks what is beneath it and traps no focus; and visibility-coupled
+//! nested overlays.
 
 use std::ops::Range;
 use std::time::Duration;
 
 use gpui::android::{
 	AnchorAlign, AnchorSide, Animated, BackHandlingElement, CubicBezier, DismissEvent,
-	GroupFocusElement, KeyboardAvoidingElement, OverlayBehavior, SafeAreaElement, StyledExt,
-	TextInputState, Timing, TransitionElement, overlay, text_input,
+	FrameElement, FrameHandle, GroupFocusElement, KeyboardAvoidingElement, OverlayBehavior,
+	SafeAreaElement, StyledExt, TextInputState, Timing, TransitionElement, overlay, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -34,6 +35,8 @@ const ROWS: u32 = 20;
 const MENU_ROW: u32 = 2;
 const LIST_ROWS: usize = 5;
 const LIST_MENU_ROW: usize = 1;
+const PICKER_ALONG: f32 = 8.;
+const PICKER_AWAY: f32 = 4.;
 const PLACEMENTS: [(AnchorSide, AnchorAlign, &str); 4] = [
 	(AnchorSide::Bottom, AnchorAlign::Start, "bottom start"),
 	(AnchorSide::Right, AnchorAlign::Center, "right center"),
@@ -65,6 +68,7 @@ pub struct Screen {
 	box_overlay_pressed: u32,
 	outside_snackbar: u32,
 	placement: usize,
+	picker_button: FrameHandle,
 }
 
 impl Render for Screen {
@@ -249,8 +253,12 @@ impl Screen {
 			.justify_end()
 			.child(
 				button("picker", "Picker")
+					.track_frame(&self.picker_button)
 					.on_click(toggle(Part::Picker))
-					.children(self.is_open(Part::Picker).then(|| picker(cx))),
+					.children(
+						self.is_open(Part::Picker)
+							.then(|| picker(self.picker_button, cx)),
+					),
 			)
 			.child(button("shield", "Shield").on_click(toggle(Part::Shield)))
 			.child(
@@ -375,7 +383,7 @@ fn low_menu(cx: &Context<Screen>) -> AnyElement {
 		.into_any_element()
 }
 
-fn picker(cx: &Context<Screen>) -> AnyElement {
+fn picker(button: FrameHandle, cx: &Context<Screen>) -> AnyElement {
 	let close = cx.listener(|screen: &mut Screen, _: &DismissEvent, _, cx| {
 		screen.shut(Part::Picker, cx);
 	});
@@ -383,10 +391,11 @@ fn picker(cx: &Context<Screen>) -> AnyElement {
 		.behavior(OverlayBehavior::NONE.trap_focus(true).dismiss_on_back(true))
 		.on_dismiss(close)
 		.anchor(AnchorSide::Top, AnchorAlign::Start)
+		.anchor_offset(px(PICKER_ALONG), px(PICKER_AWAY))
 		.edge_margin(px(8.), px(8.))
 		.child(
 			div()
-				.w(px(160.))
+				.w_frame(button.width())
 				.p(px(12.))
 				.bg(rgb(GREEN))
 				.child("Picker item"),
@@ -444,6 +453,7 @@ fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
 /// Returns an error if the app already has a window.
 pub fn open(cx: &mut App) -> Result<WindowHandle<Screen>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
+		let picker_button = FrameHandle::new(cx);
 		cx.new(|cx| Screen {
 			name: cx.new(TextInputState::new),
 			note: cx.new(TextInputState::new),
@@ -455,6 +465,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Screen>> {
 			box_overlay_pressed: 0,
 			outside_snackbar: 0,
 			placement: 0,
+			picker_button,
 		})
 	})
 }
