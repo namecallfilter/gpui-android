@@ -7,9 +7,11 @@ use std::sync::Arc;
 use gpui_android_wire::{ImageCachePolicy, ImageLoad};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC};
 
+use crate::android::{ImageLoadEvent, ImageRequest};
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, ImgNodeElement, NodeElement};
 use crate::image_location::{ImageData, ImageLocation};
+use crate::listeners::ElementListener;
 use crate::{
 	AnyElement, Bounds, DevicePixels, Element, Image, InteractiveElement, Interactivity, ObjectFit,
 	RenderImage, Resource, SharedString, SharedUri, Stateful, StyleRefinement, Styled,
@@ -29,8 +31,8 @@ pub enum ImageSource {
 
 impl ImageSource {
 	/// Where the host loads the image from: the URI of the resource, a `file` URI for its path, or
-	/// the app's memory. It is nowhere for a resource that is embedded and for a path that is not
-	/// absolute or not UTF-8.
+	/// the app's memory. It is nowhere for a resource that is embedded, which only the app can load
+	/// from its [`AssetSource`](crate::AssetSource), and for a path that is not absolute or not UTF-8.
 	pub(crate) fn location(&self) -> ImageLocation {
 		match self {
 			Self::Resource(Resource::Uri(uri)) => ImageLocation::Uri(SharedString::clone(uri)),
@@ -133,14 +135,17 @@ pub struct ImageStyle {
 	pub(crate) object_fit: ObjectFit,
 	pub(crate) cache_policy: ImageCachePolicy,
 	pub(crate) source_rect: Option<Bounds<DevicePixels>>,
+	pub(crate) request: ImageRequest,
+	pub(crate) on_load: Option<ElementListener<ImageLoadEvent>>,
 	loading: Option<Box<dyn Fn() -> AnyElement>>,
 	fallback: Option<Box<dyn Fn() -> AnyElement>>,
 }
 
 impl ImageStyle {
-	/// Whether anything is shown in the image's place while it is not.
-	pub(crate) fn has_replacement(&self) -> bool {
-		self.loading.is_some() || self.fallback.is_some()
+	/// Whether the host is to report how the image's load stands: for what is shown in the image's
+	/// place while it is not, or for a listener of the load's end.
+	pub(crate) fn reports_load(&self) -> bool {
+		self.loading.is_some() || self.fallback.is_some() || self.on_load.is_some()
 	}
 
 	/// What is shown in the place of an image whose load stands as `load`.
@@ -161,6 +166,7 @@ impl Debug for ImageStyle {
 			.field("object_fit", &self.object_fit)
 			.field("cache_policy", &self.cache_policy)
 			.field("source_rect", &self.source_rect)
+			.field("request", &self.request)
 			.finish_non_exhaustive()
 	}
 }
@@ -172,6 +178,8 @@ impl Default for ImageStyle {
 			object_fit: ObjectFit::Contain,
 			cache_policy: ImageCachePolicy::MemoryAndDisk,
 			source_rect: None,
+			request: ImageRequest::default(),
+			on_load: None,
 			loading: None,
 			fallback: None,
 		}
@@ -250,8 +258,9 @@ pub struct Img {
 /// absolute path of a file. An [`Image`] or a [`RenderImage`] is shown from the app's memory.
 ///
 /// A string is a URI if it starts with a scheme, such as `file:///android_asset/cat.png`. Any
-/// other string, such as `cat.png`, names an embedded resource. Give the path of a file as a
-/// [`Path`].
+/// other string, such as `cat.png`, names an embedded resource: an asset of the app's
+/// [`AssetSource`](crate::AssetSource), which the app loads into its memory once and keeps there
+/// for the host. Give the path of a file as a [`Path`].
 #[must_use]
 pub fn img(source: impl Into<ImageSource>) -> Img {
 	Img {

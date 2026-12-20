@@ -1,19 +1,23 @@
 //! Image fixture exercising Android assets, HTTP, file-path, in-memory, inline, and animated
 //! images across sizing, `ObjectFit`, grayscale, clipping, loading/fallback, prefetching, and
-//! parts of an image, and an animated image that fills the letters of a word.
+//! parts of an image, an animated image that fills the letters of a word, an image of the app's
+//! assets, and one asked for with headers and request options whose loads a listener is told of.
 
+use std::borrow::Cow;
 use std::ops::Range;
 use std::path::Path;
 use std::sync::Arc;
 
 use gpui::android::{
-	AppExt, ImageCachePolicy, ImageElement, InlineImage, SafeAreaElement, StyledTextExt, TextPaint,
+	AppExt, ImageCachePolicy, ImageElement, ImageLoadEvent, InlineImage, SafeAreaElement,
+	StyledTextExt, TextPaint,
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Bounds, DevicePixels, Div, FontWeight, HighlightStyle, Image, ImageFormat,
-	Img, MouseButton, ObjectFit, RenderImage, Result, SharedUri, StyledText, Window, WindowHandle,
-	WindowOptions, blue, div, green, img, point, px, size, uniform_list, white,
+	App, Application, AssetSource, Bounds, DevicePixels, Div, FontWeight, HighlightStyle, Image,
+	ImageFormat, Img, MouseButton, ObjectFit, RenderImage, Result, SharedString, SharedUri,
+	StyledText, Window, WindowHandle, WindowOptions, blue, div, green, img, point, px, size,
+	uniform_list, white,
 };
 use image::{Delay, Frame, Rgba, RgbaImage};
 
@@ -31,15 +35,39 @@ const MISSING: &str = "file:///android_asset/missing.png";
 const SERVED: &str = "http://127.0.0.1:8317/flag.png";
 const SERVED_LATE: &str = "http://127.0.0.1:8318/flag.png";
 
+// Served on 8317 too, and asked for with headers that the device test checks.
+const ASKED: &str = "http://127.0.0.1:8317/asked.png";
+
 // Written by the device test; passed via Path::new because it has no scheme.
 const SAVED: &str = "/data/data/io.github.namecallfilter.gpui.images/files/flag #1.png";
 
-// Non-URI embedded resource path so img() resolves to no image source.
+// Embedded resource paths, which the app's assets have only the first of.
+const EMBEDDED: &str = "images/flag.png";
 const NOTHING: &str = "images/nothing.png";
+
+const FLAG_PNG: &[u8] = include_bytes!("../../../android/fixtures/src/images/assets/flag.png");
+
+/// The app's assets.
+#[derive(Debug)]
+pub struct Assets;
+
+impl AssetSource for Assets {
+	fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+		Ok((path == EMBEDDED).then_some(Cow::Borrowed(FLAG_PNG)))
+	}
+
+	fn list(&self, path: &str) -> Result<Vec<SharedString>> {
+		Ok(EMBEDDED
+			.starts_with(path)
+			.then(|| SharedString::from(EMBEDDED))
+			.into_iter()
+			.collect())
+	}
+}
 
 #[gpui::android::main]
 fn main() {
-	Application::new().run(|cx| {
+	Application::new().with_assets(Assets).run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
@@ -49,6 +77,8 @@ fn main() {
 pub struct Images {
 	clicks: u32,
 	presses: u32,
+	retries: u64,
+	asked: SharedString,
 	flag: Arc<Image>,
 	blink: Arc<RenderImage>,
 }
@@ -78,6 +108,28 @@ impl Render for Images {
 				ObjectFit::Cover
 			})
 			.grayscale(!pressed_twice);
+		let retry = cx.listener(|images: &mut Self, _, _, cx| {
+			images.retries += 1;
+			cx.notify();
+		});
+		let ended = cx.listener(|images: &mut Self, event: &ImageLoadEvent, _, cx| {
+			images.asked = match event {
+				ImageLoadEvent::Loaded { size } => {
+					format!("Loaded {} by {}", size.width.0, size.height.0).into()
+				}
+				ImageLoadEvent::Failed { .. } => "Failed".into(),
+				_ => "Ended".into(),
+			};
+			cx.notify();
+		});
+		let asked = img(ASKED)
+			.headers([("X-Flag", "red")])
+			.request_options("fixture", &"blue")
+			.retry_key(self.retries)
+			.on_load(ended)
+			// A failed image takes no room unless it is sized, and a tap on this one retries it.
+			.w(px(40.))
+			.h(px(20.));
 		let rows = cx.processor(|_: &mut Self, rows: Range<usize>, _, _| {
 			let row = |_| div().p_1().child(asset(FLAG));
 			rows.map(row).collect::<Vec<_>>()
@@ -127,6 +179,13 @@ impl Render for Images {
 					.child(div().h(px(200.))),
 			)
 			.child(row(parts()))
+			.child(
+				div()
+					.flex()
+					.child(div().p_1().child(img(EMBEDDED)))
+					.child(div().p_1().child(asked.id("asked").on_click(retry)))
+					.child(div().p_1().child(self.asked.clone())),
+			)
 	}
 }
 
@@ -235,6 +294,8 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Images>> {
 		cx.new(|_| Images {
 			clicks: 0,
 			presses: 0,
+			retries: 0,
+			asked: SharedString::from("Not loaded"),
 			flag: Arc::new(Image::from_bytes(
 				ImageFormat::Png,
 				include_bytes!("../../../android/fixtures/src/images/assets/flag.png").to_vec(),

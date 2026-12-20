@@ -30,7 +30,7 @@ pub use context::Context;
 use entity_map::{Accessed, EntityMap};
 pub use entity_map::{AnyEntity, AnyWeakEntity, Entity, EntityId, WeakEntity};
 use gpui_android_wire::{
-	BatchSeq, BatchWriter, ClickSource, Header, NodeId, PointerPhase, ValueId,
+	BatchSeq, BatchWriter, ClickSource, Header, ImageLoad, NodeId, PointerPhase, ValueId,
 };
 use gpui_util::collections::{FxHashMap, FxHashSet};
 pub(crate) use windows::RenderState;
@@ -39,12 +39,13 @@ use windows::{AppWindow, WindowSlot, Windows};
 
 use crate::android::{
 	ActivityState, AppExt, AppMethods, BackEvent, Base, Clipboard, ContentFiles, DismissAction,
-	DoubleTapEvent, DragEnded, Environment, FrameIds, HostMethod, HostRequests, LongPressEvent,
-	Notifier, NotifySource, OpenUrl, RangeAction, RefreshEvent, ReorderEvent, SetFullscreen,
-	Settled, TextReport, ValueIds, ViewRender,
+	DoubleTapEvent, DragEnded, Environment, FrameIds, HostMethod, HostRequests, ImageLoadEvent,
+	LongPressEvent, Notifier, NotifySource, OpenUrl, RangeAction, RefreshEvent, ReorderEvent,
+	SetFullscreen, Settled, TextReport, ValueIds, ViewRender,
 };
 use crate::element::index;
 use crate::event_targets::EventTargets;
+use crate::image_location::{EmbeddedImages, ImageLocation};
 use crate::key_dispatch::{self, KeyDispatch, OfferedKey};
 use crate::listeners::{ElementListener, LayoutSpace};
 use crate::subscription::SubscriberSet;
@@ -187,6 +188,7 @@ pub struct App {
 	pub(crate) clipboard: Box<dyn Clipboard>,
 	pub(crate) content_files: Arc<dyn ContentFiles>,
 	svg_renderer: SvgRenderer,
+	embedded_images: EmbeddedImages,
 	entities: EntityMap,
 	pub(crate) windows: Windows,
 	/// Whether the host was last told to hide the system bars.
@@ -255,6 +257,7 @@ impl App {
 			background_executor: BackgroundExecutor::new(),
 			foreground_executor,
 			svg_renderer: SvgRenderer::new(Arc::clone(&asset_source)),
+			embedded_images: EmbeddedImages::default(),
 			asset_source,
 			text_system,
 			clipboard,
@@ -543,6 +546,12 @@ impl App {
 	/// Returns the text of the SVG asset at `path`, as [`SvgRenderer::document`] says.
 	pub(crate) fn svg_document(&mut self, path: SharedString) -> Option<SharedString> {
 		self.svg_renderer.document(path)
+	}
+
+	/// Where the host loads the image of the asset at `path` from, as [`EmbeddedImages::location`]
+	/// says.
+	pub(crate) fn embedded_image(&mut self, path: &SharedString) -> ImageLocation {
+		self.embedded_images.location(&*self.asset_source, path)
 	}
 
 	/// Tell GPUI that an entity has changed and observers of it should be notified.
@@ -1265,6 +1274,32 @@ impl App {
 		let view = self
 			.with_presentation(window, |presentation, _| record(presentation.tree_mut()))
 			.expect("a host has views to tell of only once the app has opened its window");
+		if let Some(view) = view {
+			self.notify_from(view, NotifySource::Host);
+		}
+	}
+
+	/// Records that the host's load of the image at `source` for the image `node` stands as
+	/// `load`, as [`Tree::image_load`] does, and runs the node's listener for the end of the load
+	/// with `ended`, if the load ended and the node still shows that image.
+	pub(crate) fn image_load(
+		&mut self, window: WindowId, node: NodeId, source: &str, load: ImageLoad,
+		ended: Option<&ImageLoadEvent>,
+	) {
+		let view = self
+			.with_presentation(window, |presentation, cx| {
+				let tree = presentation.tree_mut();
+				let shows_image = tree.shows_image(node, source);
+				let view = tree.image_load(node, source, load);
+				if let Some(ended) = ended.filter(|_| shows_image) {
+					let (window, rendered) = presentation.window_and_event_targets();
+					if let Some(listener) = rendered.image_loaded(node) {
+						listener.call(ended, window, cx);
+					}
+				}
+				view
+			})
+			.expect("a host loads images only once the app has opened its window");
 		if let Some(view) = view {
 			self.notify_from(view, NotifySource::Host);
 		}

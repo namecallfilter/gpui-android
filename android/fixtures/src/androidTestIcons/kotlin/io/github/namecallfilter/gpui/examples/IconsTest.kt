@@ -56,6 +56,28 @@ class IconsTest {
 	}
 
 	@Test
+	fun anIconInItsOwnColorsShowsThemWithNoColorOfItsElement() {
+		val (asWide, filled) = read { icons -> Drawn(icons[OWN_COLORS]) to Drawn(icons[OWN_COLORS_FILLED]) }
+		assertEquals(
+			"the icon is 40 by 20 dp in the middle of the square, red on its left and blue on its right",
+			listOf(CLEAR, Color.RED, Color.BLUE, CLEAR),
+			asWide.at(5 to 5, 5 to 20, 30 to 20, 30 to 35),
+		)
+		assertEquals("the icon is stretched to the square", listOf(Color.RED, Color.RED, Color.BLUE, Color.BLUE), filled.at(5 to 5, 5 to 35, 30 to 5, 30 to 35))
+	}
+
+	@Test
+	fun anIconThatCoversItsElementIsCutToIt() {
+		val covers = read { icons -> drawnAround(icons[COVERS], 4) }
+		// The icon is 80 by 40 dp, and its left quarter is covered, which reaches 20 dp left of the element.
+		assertEquals(
+			"the covered half of the icon is in the left half of the element, and the room around it shows the screen",
+			listOf(Color.WHITE, Color.RED, Color.RED, Color.WHITE),
+			covers.at(1 to 24, 10 to 24, 19 to 9, 40 to 24),
+		)
+	}
+
+	@Test
 	fun anIconWithNoColorOfItsOwnNoAssetOrAnAssetThatIsNotAnSvgShowsNothing() {
 		val drawn = read { icons -> listOf(NO_COLOR, MISSING, NOT_AN_SVG).map { Drawn(icons[it]).at(5 to 20, 30 to 20) } }
 		assertEquals(List(3) { listOf(CLEAR, CLEAR) }, drawn)
@@ -133,7 +155,10 @@ class IconsTest {
 		const val CLICKED = 8
 		const val CUT = 9
 		const val SYMBOL = 10
-		const val ICONS = 11
+		const val OWN_COLORS = 11
+		const val OWN_COLORS_FILLED = 12
+		const val COVERS = 13
+		const val ICONS = 14
 
 		const val CLEAR = 0
 	}

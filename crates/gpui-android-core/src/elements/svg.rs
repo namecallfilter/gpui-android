@@ -3,7 +3,8 @@
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement, SvgNodeElement};
 use crate::{
-	AnyElement, Element, InteractiveElement, Interactivity, SharedString, StyleRefinement, Styled,
+	AnyElement, Element, InteractiveElement, Interactivity, ObjectFit, SharedString,
+	StyleRefinement, Styled,
 };
 
 /// An SVG element.
@@ -12,6 +13,7 @@ use crate::{
 /// own style, or else the one that an element around it gives, which moves as that element says,
 /// and nothing if neither gives it one. The SVG is scaled until it is as wide as the
 /// element, keeps its proportions, and is in the middle of the element. It is cut to the element.
+/// [`SvgElement`](crate::android::SvgElement) draws it in its own colors, and fits it otherwise.
 ///
 /// An SVG has no size of its own: an element whose style leaves its width or its height auto is
 /// as large along it as its parent makes it.
@@ -19,6 +21,16 @@ use crate::{
 pub struct Svg {
 	interactivity: Interactivity,
 	source: Option<SvgSource>,
+	pub(crate) fit: SvgFit,
+}
+
+/// How an [`Svg`] is drawn in its element, which [`SvgElement`](crate::android::SvgElement) sets.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) struct SvgFit {
+	/// Whether a document is drawn in its own colors, and not in one.
+	pub(crate) preserves_colors: bool,
+	/// How the SVG is fitted to the element, which is as wide as the element for none.
+	pub(crate) object_fit: Option<ObjectFit>,
 }
 
 /// A single SVG path inside its view box.
@@ -48,6 +60,7 @@ pub fn svg() -> Svg {
 	Svg {
 		interactivity: Interactivity::default(),
 		source: None,
+		fit: SvgFit::default(),
 	}
 }
 
@@ -119,6 +132,7 @@ impl Element for Svg {
 			SvgNodeElement {
 				interactivity: self.interactivity,
 				source: self.source,
+				fit: self.fit,
 			},
 		))))
 	}

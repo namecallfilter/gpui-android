@@ -552,6 +552,9 @@ pub(crate) fn classify(id: PropId) -> StreamProp {
 		| PropId::ObjectFit
 		| PropId::Grayscale
 		| PropId::ImageSourceRect
+		| PropId::ImageRequest
+		| PropId::SvgPreservesColors
+		| PropId::SvgObjectFit
 		| PropId::SvgDocument
 		| PropId::SvgPath
 		| PropId::BorderColor
@@ -775,6 +778,9 @@ macro_rules! non_layout_props {
 			| Prop::ObjectFit(_)
 			| Prop::Grayscale(_)
 			| Prop::ImageSourceRect(_)
+			| Prop::ImageRequest(_)
+			| Prop::SvgPreservesColors(_)
+			| Prop::SvgObjectFit(_)
 			| Prop::SvgDocument(_)
 			| Prop::SvgPath(_)
 			| Prop::BorderColor(_)

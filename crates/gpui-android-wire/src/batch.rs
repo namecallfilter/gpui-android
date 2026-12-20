@@ -58,7 +58,7 @@ wire_enum! {
 		/// the image's place, until the host has an image to show.
 		Image = 5,
 		/// An SVG, which the host renders from the node's `SvgDocument` or `SvgPath` in the node's
-		/// `TextColor`. It has no children.
+		/// `TextColor`, or a document in its own colors if `SvgPreservesColors`. It has no children.
 		Svg = 6,
 		/// A text that the user edits, which the host measures. It has no children. `SetText`
 		/// gives it its text, and the host counts the user's edits of it: each one adds one to

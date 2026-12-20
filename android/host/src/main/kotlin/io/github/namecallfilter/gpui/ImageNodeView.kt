@@ -34,6 +34,9 @@ internal class ImageRenderer(
 		}
 
 	private var source = ""
+	private var requestProp = ""
+	private var requested = RequestedImage.NONE
+	private var requestChanged = false
 	private var image: LoadedImage? = null
 	private var imageSpec: ImageLoadSpec? = null
 	private var pending: LoadedImage? = null
@@ -65,8 +68,8 @@ internal class ImageRenderer(
 			load?.let(::report)
 		}
 
-	private var load: Int? = null
-	private val stillLoading = Runnable { report(Wire.ImageLoad.LOADING) }
+	private var load: ImageLoadReport? = null
+	private val stillLoading = Runnable { report(ImageLoadReport(Wire.ImageLoad.LOADING)) }
 
 	val hasDrawable: Boolean get() = image?.drawable != null
 
@@ -137,11 +140,28 @@ internal class ImageRenderer(
 	fun source(value: String) {
 		detachImage()
 		source = value
+		requestChanged = false
 		load = null
 		image = null
 		imageSpec = null
 		onInvalidate()
 		syncLoad()
+	}
+
+	// A batch gives a node its request before its source, so a node loads its first image with it. A
+	// request that changes without the source loads the image again once the node's props are applied,
+	// so that it is never sent to a source that the same batch replaces.
+	fun request(value: String) {
+		if (value == requestProp) return
+		requestProp = value
+		requested = RequestedImage(value)
+		requestChanged = true
+	}
+
+	fun propsApplied() {
+		if (!requestChanged) return
+		requestChanged = false
+		if (source.isNotEmpty()) source(source)
 	}
 
 	fun styledWidth(tag: Int, value: Float) {
@@ -280,13 +300,14 @@ internal class ImageRenderer(
 				uri = source,
 				size = desired.size,
 				scale = desired.scale,
-				failed = { if (image === next) ended(Wire.ImageLoad.FAILED) },
+				requested = requested,
+				failed = { error -> if (image === next) ended(ImageLoadReport(Wire.ImageLoad.FAILED, error = error.toString())) },
 			) { _, drawable ->
 				if (image !== next) return@LoadedImage
 				drawable.callback = callbackView ?: this
 				show(drawable)
-				reportSize(drawable)
-				ended(Wire.ImageLoad.LOADED)
+				val (width, height) = reportSize(drawable)
+				ended(ImageLoadReport(Wire.ImageLoad.LOADED, width.coerceAtLeast(0), height.coerceAtLeast(0)))
 				if (callbackView == null && drawable is Animatable) onAnimatedLoaded?.invoke()
 				syncLoad()
 			}
@@ -307,6 +328,7 @@ internal class ImageRenderer(
 				uri = source,
 				size = desired.size,
 				scale = desired.scale,
+				requested = requested,
 				failed = {
 					if (pending === replacement) {
 						pending = null
@@ -331,19 +353,22 @@ internal class ImageRenderer(
 		}
 	}
 
-	private fun ended(load: Int) {
+	private fun ended(load: ImageLoadReport) {
 		host.removeCallbacks(stillLoading)
 		report(load)
 	}
 
-	private fun report(load: Int) {
+	private fun report(load: ImageLoadReport) {
 		this.load = load
-		if (reportsLoad) Bridge.nativeImageLoad(host.attachmentId, node, source, load)
+		if (reportsLoad) Bridge.nativeImageLoad(host.attachmentId, node, source, load.load, load.width, load.height, load.error)
 	}
 
-	private fun reportSize(drawable: Drawable) {
+	private fun reportSize(drawable: Drawable): Pair<Int, Int> {
 		val part = part
-		host.imageLoaded(node, part?.width() ?: drawable.intrinsicWidth, part?.height() ?: drawable.intrinsicHeight)
+		val width = part?.width() ?: drawable.intrinsicWidth
+		val height = part?.height() ?: drawable.intrinsicHeight
+		host.imageLoaded(node, width, height)
+		return width to height
 	}
 
 	private fun show(drawable: Drawable) {
@@ -405,6 +430,8 @@ internal class ImageNodeView(
 
 	fun source(value: String) = renderer.source(value)
 
+	fun request(value: String) = renderer.request(value)
+
 	fun styledWidth(tag: Int, value: Float) = renderer.styledWidth(tag, value)
 
 	fun styledHeight(tag: Int, value: Float) = renderer.styledHeight(tag, value)
@@ -444,6 +471,9 @@ internal class ImageNodeView(
 		renderer.setSize(width, height, layoutDirection == LAYOUT_DIRECTION_RTL)
 	}
 }
+
+// Where the load of an image node's image stands, as the host reports it to the app.
+internal class ImageLoadReport(val load: Int, val width: Int = 0, val height: Int = 0, val error: String = "")
 
 internal data class ImageLoadSpec(val size: Size, val scale: Scale)
 

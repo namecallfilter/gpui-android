@@ -15,7 +15,7 @@ pub use div::*;
 pub use img::*;
 pub use list::*;
 pub use svg::{Svg, svg};
-pub(crate) use svg::{SvgPathData, SvgSource};
+pub(crate) use svg::{SvgFit, SvgPathData, SvgSource};
 pub use text::*;
 pub(crate) use text::{PressedRanges, TextPresses};
 pub use uniform_list::*;

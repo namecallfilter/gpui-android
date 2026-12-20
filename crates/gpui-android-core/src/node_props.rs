@@ -1,3 +1,4 @@
+use std::array;
 use std::f32::consts::GOLDEN_RATIO;
 use std::ops::Range;
 
@@ -9,7 +10,7 @@ use crate::android::{
 	NodeBinding, NodeDrag, NodePinch, TextInput, TextPaint, Timing, wire_shadows,
 };
 use crate::color::BackgroundTag;
-use crate::elements::{SvgPathData, TextPresses};
+use crate::elements::{SvgFit, SvgPathData, TextPresses};
 use crate::image_location::ImageLocation;
 use crate::listeners::Listeners;
 use crate::tab_order::TabPlace;
@@ -25,7 +26,7 @@ use crate::{
 /// sp.
 pub(crate) const REM_SIZE: Pixels = px(16.);
 
-const PROP_MASK_WORDS: usize = 3;
+const PROP_MASK_WORDS: usize = 4;
 const _: () = assert!(
 	PropId::ALL.len() <= PROP_MASK_WORDS * 64,
 	"PropMask must have enough bits for every PropId"
@@ -62,11 +63,7 @@ impl PropMask {
 
 	#[inline]
 	fn union(self, other: Self) -> Self {
-		Self([
-			self.0[0] | other.0[0],
-			self.0[1] | other.0[1],
-			self.0[2] | other.0[2],
-		])
+		Self(array::from_fn(|word| self.0[word] | other.0[word]))
 	}
 
 	#[inline]
@@ -148,6 +145,8 @@ struct ColdNodeProps {
 	image: ImageProps,
 	/// What an SVG node draws: an SVG document, a single vector path, or nothing.
 	svg: SvgContent,
+	/// How an SVG node draws what it does.
+	svg_fit: SvgFit,
 	input: InputProps,
 	native_view: NativeViewProps,
 	accessibility: Accessibility,
@@ -218,6 +217,7 @@ impl Default for ColdNodeProps {
 			list: ListProps::DEFAULT,
 			image: ImageProps::default(),
 			svg: SvgContent::None,
+			svg_fit: SvgFit::default(),
 			input: InputProps::default(),
 			native_view: NativeViewProps::default(),
 			accessibility: Accessibility::default(),
@@ -511,6 +511,8 @@ struct ImageProps {
 	/// Where the host loads the image from, which is nowhere on a node that is not an image and on
 	/// one whose image the host is given nowhere to load from.
 	source: ImageLocation,
+	/// The wire's `ImageRequest`, which is empty for none.
+	request: SharedString,
 	cache_policy: wire::ImageCachePolicy,
 	object_fit: wire::ObjectFit,
 	grayscale: bool,
@@ -522,6 +524,7 @@ impl Default for ImageProps {
 	fn default() -> Self {
 		Self {
 			source: ImageLocation::default(),
+			request: SharedString::default(),
 			cache_policy: wire::ImageCachePolicy::MemoryAndDisk,
 			object_fit: wire::ObjectFit::Contain,
 			grayscale: false,
@@ -1472,10 +1475,14 @@ impl NodeProps {
 			.map_or("", |cold| cold.image.source.uri())
 	}
 
-	/// These props for an image node that shows the image at `source` as `style` has it.
-	pub(crate) fn with_image(mut self, source: ImageLocation, style: &ImageStyle) -> Self {
+	/// These props for an image node that shows the image at `source` as `style` has it, and whose
+	/// host reports how its load stands if `reports_load`.
+	pub(crate) fn with_image(
+		mut self, source: ImageLocation, style: &ImageStyle, reports_load: bool,
+	) -> Self {
 		let image = ImageProps {
 			source,
+			request: style.request.to_wire(),
 			cache_policy: style.cache_policy,
 			object_fit: object_fit(style.object_fit),
 			grayscale: style.grayscale,
@@ -1485,11 +1492,14 @@ impl NodeProps {
 				width: rect.size.width.into(),
 				height: rect.size.height.into(),
 			}),
-			reports_load: style.has_replacement(),
+			reports_load,
 		};
 		let non_default = &mut self.non_default;
 		if !image.source.uri().is_empty() {
 			non_default.set(PropId::ImageSource);
+		}
+		if !image.request.is_empty() {
+			non_default.set(PropId::ImageRequest);
 		}
 		if image.cache_policy != wire::ImageCachePolicy::MemoryAndDisk {
 			non_default.set(PropId::ImageCachePolicy);
@@ -1510,9 +1520,9 @@ impl NodeProps {
 		self
 	}
 
-	/// These props for an SVG node that renders `svg` in `color`, or in the color that a binding
-	/// gives it.
-	pub(crate) fn with_svg(mut self, svg: SvgContent, color: Hsla) -> Self {
+	/// These props for an SVG node that renders `svg` as `fit` says: in `color` if there is one, or
+	/// in the color that a binding gives it, or in the document's own colors.
+	pub(crate) fn with_svg(mut self, svg: SvgContent, color: Option<Hsla>, fit: SvgFit) -> Self {
 		match &svg {
 			SvgContent::None => {}
 			SvgContent::Document(doc) => {
@@ -1525,8 +1535,18 @@ impl NodeProps {
 		if !matches!(svg, SvgContent::None) {
 			self.cold_mut().svg = svg;
 		}
-		let color = rgba(color);
-		if color != wire::Rgba(0x0000_00ff) {
+		if fit.preserves_colors {
+			self.non_default.set(PropId::SvgPreservesColors);
+		}
+		if fit.object_fit.is_some() {
+			self.non_default.set(PropId::SvgObjectFit);
+		}
+		if fit != SvgFit::default() {
+			self.cold_mut().svg_fit = fit;
+		}
+		if let Some(color) = color.map(rgba)
+			&& color != wire::Rgba(0x0000_00ff)
+		{
 			self.text_mut().color = color;
 			self.non_default.set(PropId::TextColor);
 		}
@@ -1905,6 +1925,9 @@ impl NodeProps {
 					c.image.cache_policy
 				}))
 			}
+			PropId::ImageRequest => {
+				Prop::ImageRequest(cold.map_or("", |c| c.image.request.as_str()))
+			}
 			PropId::ImageSource => Prop::ImageSource(cold.map_or("", |c| c.image.source.uri())),
 			PropId::ObjectFit => {
 				Prop::ObjectFit(cold.map_or(wire::ObjectFit::Contain, |c| c.image.object_fit))
@@ -1912,6 +1935,12 @@ impl NodeProps {
 			PropId::Grayscale => Prop::Grayscale(cold.is_some_and(|c| c.image.grayscale)),
 			PropId::ImageSourceRect => {
 				Prop::ImageSourceRect(cold.and_then(|c| c.image.source_rect))
+			}
+			PropId::SvgPreservesColors => {
+				Prop::SvgPreservesColors(cold.is_some_and(|c| c.svg_fit.preserves_colors))
+			}
+			PropId::SvgObjectFit => {
+				Prop::SvgObjectFit(cold.and_then(|c| c.svg_fit.object_fit.map(object_fit)))
 			}
 			PropId::SvgDocument => Prop::SvgDocument(match cold.map(|c| &c.svg) {
 				Some(SvgContent::Document(document)) => document,
@@ -3808,7 +3837,11 @@ mod tests {
 					height: 24.,
 					data: "M0 0 L24 24".into(),
 				}),
-				red(),
+				Some(red()),
+				SvgFit {
+					preserves_colors: true,
+					object_fit: Some(ObjectFit::Cover),
+				},
 			)
 			.with_debug_name("Screen #1".into())
 			.with_focus_shown_inside(true);

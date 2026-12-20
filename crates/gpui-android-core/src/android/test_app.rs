@@ -16,12 +16,12 @@ use gpui_android_wire::{
 
 use crate::android::{
 	AppExt as _, BackEvent, DragEnded, Engine, Environment, Host, HostEvent, HostRequest,
-	KeyClaims, KeyId, RangeAction, Settled,
+	ImageLoadEvent, KeyClaims, KeyId, RangeAction, Settled,
 };
 use crate::executor::send_task;
 use crate::{
-	App, AssetSource, Bounds, ForegroundExecutor, KeyDownEvent, KeyUpEvent, Keystroke,
-	OperatingSystem, Pixels, SharedString,
+	App, AssetSource, Bounds, DevicePixels, ForegroundExecutor, KeyDownEvent, KeyUpEvent,
+	Keystroke, OperatingSystem, Pixels, SharedString, Size,
 };
 
 /// How long [`TestApp::block_on`] waits for another thread before it gives the test up.
@@ -559,12 +559,41 @@ impl TestApp {
 		});
 	}
 
-	/// Reports that the load of the image at `source` for the image `node` stands as `load`.
+	/// Reports that the load of the image at `source` for the image `node` stands as `load`, for
+	/// an image of 0 by 0 pixels that is loaded and with no error for one that failed.
+	/// [`image_load_ended`](Self::image_load_ended) reports an end with what its event says.
 	///
 	/// # Panics
 	///
 	/// Panics if no host is attached.
 	pub fn image_load(&mut self, node: NodeId, source: &str, load: ImageLoad) {
+		self.send_image_load(node, source, load, Size::default(), String::new());
+	}
+
+	/// Reports that the load of the image at `source` for the image `node` ended as `ended`.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, or if a loaded image's size is less than 0.
+	pub fn image_load_ended(&mut self, node: NodeId, source: &str, ended: ImageLoadEvent) {
+		match ended {
+			ImageLoadEvent::Loaded { size } => {
+				let pixels = |length: DevicePixels| {
+					u32::try_from(length.0).expect("an image is at least 0 pixels large")
+				};
+				let size = size.map(pixels);
+				self.send_image_load(node, source, ImageLoad::Loaded, size, String::new());
+			}
+			ImageLoadEvent::Failed { error } => {
+				let error = error.to_string();
+				self.send_image_load(node, source, ImageLoad::Failed, Size::default(), error);
+			}
+		}
+	}
+
+	fn send_image_load(
+		&mut self, node: NodeId, source: &str, load: ImageLoad, size: Size<u32>, error: String,
+	) {
 		let attached = self
 			.attached
 			.last()
@@ -574,6 +603,9 @@ impl TestApp {
 			node,
 			source: source.to_owned(),
 			load,
+			width: size.width,
+			height: size.height,
+			error,
 		});
 	}
 

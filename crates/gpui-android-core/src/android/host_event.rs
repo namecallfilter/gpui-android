@@ -246,11 +246,18 @@ pub enum HostEvent {
 	/// prop is set, stands as `load`. A host reports that it is loading once that has taken 200
 	/// ms, and each time it ends. It reports where the load stands again when it is given that
 	/// prop after the fact. The app drops a report of a source that the node no longer has.
+	///
+	/// A loaded image is `width` by `height` of its own pixels, or the part of it that the node's
+	/// `ImageSourceRect` cuts is, and `error` says what went wrong with an image that failed to
+	/// load. The size is 0 by 0 and `error` is empty otherwise.
 	ImageLoad {
 		attachment: AttachmentId,
 		node: NodeId,
 		source: String,
 		load: ImageLoad,
+		width: u32,
+		height: u32,
+		error: String,
 	},
 	/// The host wants a node for each of the rows from `start` up to `end` of the list `node`,
 	/// as the list is after the `ListSplice`, `ListScrollTo` or `ListScrollToStart` op that gave

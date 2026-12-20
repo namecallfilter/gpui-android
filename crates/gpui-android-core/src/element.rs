@@ -11,7 +11,7 @@ use std::ops::Range;
 use gpui_android_wire::NodeKind;
 
 use crate::android::{DrivenPaint, ListLayout, LiveText, Overlay, TextInput};
-use crate::elements::{RenderAnimation, SvgSource};
+use crate::elements::{RenderAnimation, SvgFit, SvgSource};
 use crate::node_props::NativeViewProps;
 use crate::util::FluentBuilder;
 use crate::{
@@ -175,6 +175,7 @@ pub(crate) struct ImgNodeElement {
 pub(crate) struct SvgNodeElement {
 	pub(crate) interactivity: Interactivity,
 	pub(crate) source: Option<SvgSource>,
+	pub(crate) fit: SvgFit,
 }
 
 #[derive(Debug)]

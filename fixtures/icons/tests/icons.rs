@@ -8,7 +8,7 @@ enum Sent<'a> {
 }
 
 #[test]
-fn each_icon_with_a_color_and_an_asset_is_sent_its_document_or_vector_path() {
+fn each_icon_with_a_color_or_colors_of_its_own_and_an_asset_is_sent_its_document_or_vector_path() {
 	let mut app = TestApp::with_assets(fixture_icons::Icons);
 	app.update(fixture_icons::open)
 		.expect("the app has no window yet");
@@ -48,6 +48,7 @@ fn each_icon_with_a_color_and_an_asset_is_sent_its_document_or_vector_path() {
 
 	let half = Sent::Document(include_str!("../assets/icons/half.svg"));
 	let tall = Sent::Document(include_str!("../assets/icons/tall.svg"));
+	let colors = Sent::Document(include_str!("../assets/icons/colors.svg"));
 	let not_an_svg = Sent::Document(include_str!("../assets/icons/not-an-svg.txt"));
 	let add = Sent::Path(SvgPath {
 		min_x: 0.,
@@ -67,6 +68,9 @@ fn each_icon_with_a_color_and_an_asset_is_sent_its_document_or_vector_path() {
 		Some(half),
 		Some(half),
 		Some(tall),
-		Some(add)
+		Some(add),
+		Some(colors),
+		Some(colors),
+		Some(half)
 	]);
 }

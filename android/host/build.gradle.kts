@@ -46,7 +46,9 @@ dependencies {
 	implementation("io.coil-kt.coil3:coil-svg:3.6.3")
 	// Already brought in by coil-svg; used directly for custom arbitrary SVG documents in SvgNodeView.
 	implementation("com.caverock:androidsvg-aar:1.4")
-	implementation("io.coil-kt.coil3:coil-network-okhttp:3.6.3")
+	// An app's image request interceptors set headers with Coil's NetworkHeaders, and an app can give
+	// its image loader its own OkHttp client with OkHttpNetworkFetcherFactory.
+	api("io.coil-kt.coil3:coil-network-okhttp:3.6.3")
 	testImplementation("junit:junit:4.13.2")
 	testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
 	// Android's own `org.json` only throws in the tests that run on the build machine.

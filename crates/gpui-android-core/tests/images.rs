@@ -4,20 +4,21 @@
 mod batches;
 mod support;
 
-use std::cell::Cell;
+use std::borrow::Cow;
+use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::android::{
-	AttachmentId, Environment, HostEvent, ImageCachePolicy, ImageElement, ImageLoad, InlineImage,
-	StyledTextExt, TestApp,
+	AttachmentId, Environment, HostEvent, ImageCachePolicy, ImageElement, ImageLoad,
+	ImageLoadEvent, InlineImage, StyledTextExt, TestApp,
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, Bounds, DevicePixels, Image, ImageFormat, ImageSource, ObjectFit, RenderImage,
-	Resource, SharedString, SharedUri, StyledText, Window, WindowOptions, div, img, point, px,
-	size,
+	AnyElement, AssetSource, Bounds, DevicePixels, Image, ImageFormat, ImageSource, ObjectFit,
+	RenderImage, Resource, SharedString, SharedUri, StyledText, Window, WindowOptions, div, img,
+	point, px, size,
 };
 use gpui_android_wire::NodeId;
 use image::{Frame, RgbaImage};
@@ -233,13 +234,93 @@ fn an_image_whose_source_is_given_another_way_that_the_host_loads_alike_is_sent_
 	assert_eq!(batches::batches(&mut app), Vec::<Vec<String>>::new());
 }
 
+/// The assets of an app that has an image of a cat and no other.
+struct Cat;
+
+impl AssetSource for Cat {
+	fn load(&self, path: &str) -> gpui::Result<Option<Cow<'static, [u8]>>> {
+		Ok((path == "images/cat.png").then_some(Cow::Borrowed(b"a cat")))
+	}
+
+	fn list(&self, _path: &str) -> gpui::Result<Vec<SharedString>> {
+		Ok(vec![])
+	}
+}
+
 #[test]
-fn an_embedded_image_is_sent_no_source() {
-	let ops = shown(|| img("images/cat.png").into_any_element());
-	assert_eq!(ops, [
-		"Create { node: NodeId(0), kind: Image }",
-		"SetRoot { node: NodeId(0) }",
-	]);
+fn an_embedded_image_is_loaded_from_the_app_s_assets_into_its_memory() {
+	let mut app = TestApp::with_assets(Cat);
+	support::open(&mut app, || {
+		div()
+			.child(img("images/cat.png"))
+			.child(img("images/dog.png"))
+			.into_any_element()
+	});
+	let ops = batches::batches(&mut app).concat().join("\n");
+	let cat = Image::from_bytes(ImageFormat::Png, b"a cat".to_vec());
+	let source = format!("ImageSource(\"gpui-image:encoded/{:x}\")", cat.id());
+	assert!(ops.contains(&source), "{ops}");
+	assert_eq!(
+		ops.matches("ImageSource").count(),
+		1,
+		"an asset that the app does not have is nowhere: {ops}"
+	);
+}
+
+#[test]
+fn an_image_is_sent_its_request_before_its_source() {
+	let ops = shown(|| {
+		img("https://example.com/cat.png")
+			.headers([("Authorization", "Bearer token")])
+			.request_options("com.example.size", &[64, 48])
+			.retry_key(2)
+			.into_any_element()
+	});
+	assert_eq!(
+		ops[1],
+		r#"SetProps { node: NodeId(0), props: [Set(ImageRequest("{\"headers\":[[\"Authorization\",\"Bearer token\"]],\"options\":{\"com.example.size\":[64,48]},\"retry_key\":2}")), Set(ImageSource("https://example.com/cat.png"))] }"#
+	);
+}
+
+/// An image of a cat that records how each load of its image ended.
+struct Recorded(Rc<RefCell<Vec<ImageLoadEvent>>>);
+
+impl Render for Recorded {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		let ended = Rc::clone(&self.0);
+		img("file:///cat.png").on_load(move |event, _, _| ended.borrow_mut().push(event.clone()))
+	}
+}
+
+#[test]
+fn an_image_s_listener_is_told_how_each_load_of_its_image_ended() {
+	let ended = Rc::new(RefCell::new(Vec::new()));
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		let ended = Rc::clone(&ended);
+		cx.open_window(WindowOptions::default(), |_, cx| {
+			cx.new(|_| Recorded(ended))
+		})
+		.expect("the app has no window yet");
+	});
+	let ops = batches::batches(&mut app).concat();
+	assert!(ops[1].contains("Set(ReportsImageLoad(true))"), "{ops:?}");
+
+	let loaded = ImageLoadEvent::Loaded {
+		size: size(DevicePixels(64), DevicePixels(48)),
+	};
+	let failed = ImageLoadEvent::Failed {
+		error: "HTTP 404".into(),
+	};
+	app.image_load(NodeId(0), "file:///cat.png", ImageLoad::Loading);
+	app.image_load_ended(NodeId(0), "file:///cat.png", loaded.clone());
+	app.image_load_ended(NodeId(0), "file:///dog.png", failed.clone());
+	app.image_load_ended(NodeId(0), "file:///cat.png", failed.clone());
+	assert_eq!(
+		*ended.borrow(),
+		[loaded, failed],
+		"neither a load that goes on nor one of another source has ended"
+	);
 }
 
 #[test]

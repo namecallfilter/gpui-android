@@ -187,6 +187,13 @@ props! {
 	/// Where the image of an image node is kept. A batch has it before the `ImageSource` that it
 	/// changes with, as a host loads the image once it has that.
 	ImageCachePolicy = 225 => ImageCachePolicy = ImageCachePolicy::MemoryAndDisk,
+	/// What a host's request for the image of an image node has besides its URI, as a JSON
+	/// object: `headers`, the `[name, value]` of each HTTP header that it sends; `options`, the
+	/// app's options for the host's image request interceptors, by tag; and `retry_key`, a number
+	/// that has the host load the image again each time it changes. A member that is missing is
+	/// none, and an empty string is none of them. A batch has it before the `ImageSource` that it
+	/// changes with, as a host loads the image once it has that.
+	ImageRequest = 240 => &'text str = "",
 	/// The URI that a host loads the image of an image node from. One that is only a path names
 	/// a file. An empty one is no image.
 	ImageSource = 31 => &'text str = "",
@@ -198,6 +205,12 @@ props! {
 	/// it. A batch has it after the `ImageSource` that it changes with, so that the host cuts the
 	/// new image and not the one it replaces.
 	ImageSourceRect = 229 => Option<SourceRect> = None,
+	/// Whether an SVG node draws its `SvgDocument` in the document's own colors, and not in the
+	/// node's `TextColor`.
+	SvgPreservesColors = 241 => bool = false,
+	/// How an SVG node fits its `SvgDocument` or `SvgPath` to the node, as `ObjectFit` fits an image.
+	/// None scales it until it is as wide as the node, in the middle of the node's height.
+	SvgObjectFit = 242 => Option<ObjectFit> = None,
 	/// The text of the SVG document that a host renders in an SVG node. An empty one is no SVG.
 	SvgDocument = 34 => &'text str = "",
 	/// A single SVG path in its view box that a host draws directly as a vector in an SVG node.

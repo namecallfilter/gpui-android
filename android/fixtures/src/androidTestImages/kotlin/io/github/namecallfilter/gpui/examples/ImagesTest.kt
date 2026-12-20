@@ -15,11 +15,13 @@ import coil3.DrawableImage
 import coil3.EventListener
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.network.httpHeaders
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiHost
 import io.github.namecallfilter.gpui.GpuiView
 import java.io.File
 import java.net.InetAddress
@@ -41,6 +43,7 @@ class ImagesTest {
 	@Before
 	fun forgetLoads() {
 		Loads.animated.clear()
+		heard.clear()
 		// Coil keeps what a test served for the tests after it.
 		SingletonImageLoader.get(InstrumentationRegistry.getInstrumentation().targetContext).run {
 			memoryCache?.clear()
@@ -121,6 +124,28 @@ class ImagesTest {
 			}
 		}
 		assertDp(40, 20, read { images -> Size(images[SERVED]) })
+	}
+
+	@Test
+	fun anImageOfTheAppsAssetsIsShownAsOneThatIsLoaded() {
+		val (size, colors) = read { images -> Size(images[EMBEDDED]) to Drawn(images[EMBEDDED]).at(5 to 10, 20 to 10) }
+		assertDp(40, 20, size)
+		assertEquals(listOf(Color.RED, Color.BLUE), colors)
+	}
+
+	@Test
+	fun anImageIsAskedForWithItsHeadersAndThoseOfItsRequestOptionsAgainWhenItsRetryKeyChanges() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario, ::loaded) { texts -> texts.any { it.text == "Failed" } }
+			whileServed(8317) {
+				tap(image(scenario, ASKED))
+				texts(scenario, ::loaded) { texts -> texts.any { it.text == "Loaded 40 by 20" } }
+			}
+		}
+		val asked = heard.filter { it.startsWith("GET /asked.png ") }
+		assertEquals("the image is asked for once it is retried", 1, asked.size)
+		assertTrue("the request has the image's header in $heard", heard.any { it.equals("X-Flag: red", ignoreCase = true) })
+		assertTrue("the request has the header of its options in $heard", heard.any { it.equals("X-Option: blue", ignoreCase = true) })
 	}
 
 	private fun kept(port: Int): List<Boolean> {
@@ -357,7 +382,7 @@ class ImagesTest {
 		playing == count
 	}
 
-	private fun presses(texts: List<Text>): Int = texts.single().text.removePrefix(":blink: Pressed ").toInt()
+	private fun presses(texts: List<Text>): Int = texts.single { it.text.startsWith(":blink:") }.text.removePrefix(":blink: Pressed ").toInt()
 
 	private fun pressed(activity: GpuiActivity): View {
 		val parent = images(activity)[GIF].host
@@ -383,6 +408,7 @@ class ImagesTest {
 							val request = socket.getInputStream().bufferedReader()
 							do {
 								val line = request.readLine()
+								heard += line
 							} while (line.isNotEmpty())
 							answer.await()
 							val head = "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: ${flag.size}\r\nConnection: close\r\n\r\n"
@@ -469,7 +495,9 @@ class ImagesTest {
 		const val PART_CONTAINED = 27
 		const val PART_CUT = 28
 		const val PART_OUTSIDE = 29
-		const val IMAGES = 30
+		const val EMBEDDED = 30
+		const val ASKED = 31
+		const val IMAGES = 32
 
 		const val ANIMATED = 5
 
@@ -486,6 +514,18 @@ class ImagesTest {
 		@JvmStatic
 		fun keepImagesInMemory() {
 			SingletonImageLoader.setSafe { context -> ImageLoader.Builder(context).allowHardware(false).eventListener(Loads).build() }
+		}
+
+		// The lines of the requests that the servers of the tests are sent.
+		val heard: MutableList<String> = CopyOnWriteArrayList()
+
+		@BeforeClass
+		@JvmStatic
+		fun askWithTheHeaderOfTheOptions() {
+			GpuiHost.registerImageRequestInterceptor { request, context ->
+				val option = context.options.optString("fixture")
+				if (option.isNotEmpty()) request.httpHeaders(context.headers.newBuilder().set("X-Option", option).build())
+			}
 		}
 
 		@BeforeClass

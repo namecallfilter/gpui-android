@@ -43,8 +43,8 @@ use crate::tab_order::TabOrder;
 use crate::window::ElementStates;
 use crate::{
 	AnyElement, AnyView, App, ElementId, Entity, EntityId, FocusHandle, ImageSource, ImageStyle,
-	Interactivity, ListScrollEvent, ListState, Pixels, Point, ScrollHandle, SharedString, Size,
-	Style, StyleRefinement, StyledText, Window,
+	Interactivity, ListScrollEvent, ListState, Pixels, Point, Resource, ScrollHandle, SharedString,
+	Size, Style, StyleRefinement, StyledText, Window,
 };
 
 /// Pending row-release deletes accumulate until the next batch, or flush once this many nodes
@@ -1036,6 +1036,16 @@ impl Tree {
 		}
 	}
 
+	/// Whether `node` is an image node that shows the image at `source`. A host tells of the views
+	/// it has, which are without the last batch until it applies it, so a node that it tells of
+	/// can be gone, and can have another source.
+	pub(crate) fn shows_image(&self, node: NodeId, source: &str) -> bool {
+		let slot = self.nodes.slots.get(slot_index(node));
+		slot.and_then(Option::as_ref).is_some_and(|image| {
+			image.kind == NodeKind::Image && image.props.image_source() == source
+		})
+	}
+
 	/// Records that the host's load of the image at `source` for the image `node` stands as
 	/// `load`. If that changes what takes the image's place, returns the view that gave the image
 	/// its element, whose render shows it.
@@ -1045,11 +1055,10 @@ impl Tree {
 	pub(crate) fn image_load(
 		&mut self, node: NodeId, source: &str, load: ImageLoad,
 	) -> Option<EntityId> {
-		let slot = self.nodes.slots.get_mut(slot_index(node));
-		let image = slot.and_then(Option::as_mut)?;
-		if image.kind != NodeKind::Image || image.props.image_source() != source {
+		if !self.shows_image(node, source) {
 			return None;
 		}
+		let image = self.nodes.get_mut(node);
 		let load = Some(load).filter(|&load| load != ImageLoad::Loaded);
 		if mem::replace(&mut image.image_load, load) == load {
 			None
@@ -1704,25 +1713,9 @@ impl Commit<'_> {
 					source,
 					style,
 				} = *img;
-				self.reconcile_image(existing, interactivity, &source, &style, text, around)
+				self.reconcile_image(existing, interactivity, &source, style, text, around)
 			}
-			NodeElement::Svg(svg) => {
-				let SvgNodeElement {
-					interactivity,
-					source,
-				} = *svg;
-				let content = source.and_then(|source| match source {
-					SvgSource::Asset(path) => self.cx.svg_document(path).map(SvgContent::Document),
-					SvgSource::Document(document) => Some(SvgContent::Document(document)),
-					SvgSource::Path(path) => Some(SvgContent::Path(path)),
-				});
-				let shown =
-					|props: NodeProps, text: &InheritedText| match content.zip(text.svg_color()) {
-						Some((content, color)) => props.with_svg(content, color),
-						None => props,
-					};
-				self.interactive(existing, kind, interactivity, shown, text, around)
-			}
+			NodeElement::Svg(svg) => self.reconcile_svg(existing, *svg, text, around),
 			NodeElement::TextInput(mut input) => {
 				let mut interactivity = mem::take(&mut input.interactivity);
 				let state = input.state.read(self.cx);
@@ -1836,10 +1829,18 @@ impl Commit<'_> {
 	/// Does what [`reconcile`](Self::reconcile) does for an image, which holds what is shown in its
 	/// place while the host loads it, or once the host cannot.
 	fn reconcile_image<'update>(
-		&mut self, existing: Option<NodeId>, interactivity: Interactivity, source: &ImageSource,
-		style: &ImageStyle, text: Cow<'update, InheritedText>, around: Around<'update>,
+		&mut self, existing: Option<NodeId>, mut interactivity: Interactivity,
+		source: &ImageSource, mut style: ImageStyle, text: Cow<'update, InheritedText>,
+		around: Around<'update>,
 	) -> Made<'update> {
-		let source = source.location();
+		let reports_load = style.reports_load();
+		if let Some(listener) = style.on_load.take() {
+			interactivity.listeners_mut().image_load = Some(listener);
+		}
+		let source = match source {
+			ImageSource::Resource(Resource::Embedded(path)) => self.cx.embedded_image(path),
+			source => source.location(),
+		};
 		let load = if source.uri().is_empty() {
 			Some(ImageLoad::Failed)
 		} else {
@@ -1848,7 +1849,8 @@ impl Commit<'_> {
 				.filter(|node| node.props.image_source() == source.uri().as_str())
 				.and_then(|node| node.image_load)
 		};
-		let shown = |props: NodeProps, _: &InheritedText| props.with_image(source, style);
+		let shown =
+			|props: NodeProps, _: &InheritedText| props.with_image(source, &style, reports_load);
 		let kind = NodeKind::Image;
 		let made = self.interactive(existing, kind, interactivity, shown, text, around);
 		self.nodes.get_mut(made.id).image_load = load;
@@ -1857,6 +1859,35 @@ impl Commit<'_> {
 			held: Held::Children(replacement.into_iter().collect()),
 			..made
 		}
+	}
+
+	/// Does what [`reconcile`](Self::reconcile) does for an SVG, which is shown in the text's color
+	/// unless it is a document that keeps its own colors.
+	fn reconcile_svg<'update>(
+		&mut self, existing: Option<NodeId>, svg: SvgNodeElement,
+		text: Cow<'update, InheritedText>, around: Around<'update>,
+	) -> Made<'update> {
+		let SvgNodeElement {
+			interactivity,
+			source,
+			fit,
+		} = svg;
+		let content = source.and_then(|source| match source {
+			SvgSource::Asset(path) => self.cx.svg_document(path).map(SvgContent::Document),
+			SvgSource::Document(document) => Some(SvgContent::Document(document)),
+			SvgSource::Path(path) => Some(SvgContent::Path(path)),
+		});
+		let shown = |props: NodeProps, text: &InheritedText| {
+			let color = text.svg_color();
+			match content {
+				Some(content @ SvgContent::Document(_)) if fit.preserves_colors => {
+					props.with_svg(content, color, fit)
+				}
+				Some(content) if color.is_some() => props.with_svg(content, color, fit),
+				_ => props,
+			}
+		};
+		self.interactive(existing, NodeKind::Svg, interactivity, shown, text, around)
 	}
 
 	/// Does what [`reconcile`](Self::reconcile) does for a list, which has `rows`, but leaves
