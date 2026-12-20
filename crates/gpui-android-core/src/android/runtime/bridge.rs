@@ -1066,40 +1066,48 @@ pub fn native_image_load<'local>(
 }
 
 /// Tells the app that the host wants a node for each of the rows from `start` up to `end` of
-/// the list `node`, which it has as it is after the splice that gave it `version`.
+/// the list `node`, which it has as it is after the splice that gave it `version`. Tells it nothing
+/// of rows before the first, as `RecyclerView.NO_POSITION` is.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_list_range<'local>(
 	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, node: jint, version: jint,
 	start: jint, end: jint,
 ) {
+	let (Ok(start), Ok(end)) = (u32::try_from(start), u32::try_from(end)) else {
+		return;
+	};
 	MAIN_THREAD.with_borrow_mut(|main| {
 		let attachment = main.attached(attachment).id;
 		main.send(HostEvent::ListRange {
 			attachment,
 			node: NodeId(node.cast_unsigned()),
 			version: version.cast_unsigned(),
-			start: start.cast_unsigned(),
-			end: end.cast_unsigned(),
+			start,
+			end,
 		});
 	});
 }
 
 /// Tells the app that the list `node`, which the host has as it is after the splice that gave it
 /// `version`, has the rows from `first` up to `end` in sight with the top of the row `first`
-/// `offset` dp above the top of the list, and whether the list is at its start.
+/// `offset` dp above the top of the list, and whether the list is at its start. Tells it nothing of
+/// rows before the first, as `RecyclerView.NO_POSITION` is.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_list_scroll<'local>(
 	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, node: jint, version: jint,
 	first: jint, end: jint, offset: jfloat, at_start: jboolean,
 ) {
+	let (Ok(first), Ok(end)) = (u32::try_from(first), u32::try_from(end)) else {
+		return;
+	};
 	MAIN_THREAD.with_borrow_mut(|main| {
 		let attachment = main.attached(attachment).id;
 		main.send(HostEvent::ListScroll {
 			attachment,
 			node: NodeId(node.cast_unsigned()),
 			version: version.cast_unsigned(),
-			first: first.cast_unsigned(),
-			end: end.cast_unsigned(),
+			first,
+			end,
 			offset,
 			at_start,
 		});
