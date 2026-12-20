@@ -110,6 +110,11 @@ impl TooltipState {
 
 	/// Shows the tooltip, and hides the one that was shown, if another was. A tooltip that is not
 	/// persistent hides itself its [`duration`](Self::duration) later.
+	///
+	/// # Panics
+	///
+	/// Panics if the tooltip is not persistent and the time that is its duration from now is later
+	/// than an [`Instant`](std::time::Instant) can hold.
 	pub fn show(&mut self, cx: &mut Context<Self>) {
 		self.show_hiding(!self.persistent, cx);
 	}
