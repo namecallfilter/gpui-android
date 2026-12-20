@@ -9,7 +9,9 @@ use std::rc::Rc;
 use gpui::android::{AccessibleElement, NodeId, Role, TestApp};
 use gpui::prelude::*;
 use gpui::{Svg, div, px, svg};
-use gpui_android_components::{ButtonSize, IconButton, IconButtonWidthOption, IconSlot};
+use gpui_android_components::{
+	ButtonSize, ColorScheme, IconButton, IconButtonColors, IconButtonWidthOption, IconSlot,
+};
 use gpui_android_wire::{Batch, Prop, Rgba};
 
 use crate::support::{self, ADD, Icons, frames};
@@ -299,4 +301,42 @@ fn a_custom_icon_is_centered_in_a_box_of_the_icon_s_size_and_color() {
 	);
 	let frames = support::node_frames(&[&bytes], 0., []);
 	assert_eq!(frames[custom], [3., 3., 18., 18.]);
+}
+
+#[test]
+fn the_app_s_colors_and_shape_replace_the_icon_button_s() {
+	fn custom() -> IconButton {
+		IconButton::filled("b", "B", add()).colors(IconButtonColors {
+			container: support::red(),
+			disabled_content: support::blue(),
+			..IconButtonColors::filled(&ColorScheme::light())
+		})
+	}
+	let some = |color| Some(Rgba(color));
+	assert_eq!(colors(custom), [
+		Some(support::RED),
+		some(0xffff_ffff),
+		None,
+		some(0xffff_ff1a),
+	]);
+	assert_eq!(colors(|| custom().disabled(true)), [
+		some(0x1d1b_201a),
+		Some(support::BLUE),
+		None,
+		None
+	]);
+	let bytes = shown(|| IconButton::standard("b", "B", add()).shape(px(6.)));
+	let nodes = support::props(&bytes);
+	let (_, props) = container(&nodes);
+	let set = format!("{props:?}");
+	assert!(
+		set.contains(
+			"TopLeftRadius(6.0), TopRightRadius(6.0), BottomRightRadius(6.0), BottomLeftRadius(6.0)"
+		),
+		"{set}"
+	);
+	assert!(
+		!set.contains("Pressed("),
+		"the shape holds while the icon button is pressed: {set}"
+	);
 }

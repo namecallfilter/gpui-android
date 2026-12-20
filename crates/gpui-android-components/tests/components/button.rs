@@ -9,7 +9,7 @@ use std::rc::Rc;
 use gpui::android::{Environment, NodeId, Role, TestApp};
 use gpui::prelude::*;
 use gpui::{WindowAppearance, div, px, relative, rems, svg};
-use gpui_android_components::{Button, ButtonSize};
+use gpui_android_components::{Button, ButtonColors, ButtonSize, ColorScheme};
 use gpui_android_wire::{Prop, Rgba};
 
 use crate::support::{self, ADD, Icons, frames};
@@ -532,4 +532,59 @@ fn content_takes_the_label_s_place_in_its_style_and_services_read_the_label() {
 			.any(|prop| matches!(prop, Prop::AccessibilityLabel(_))),
 		"services read a label's text: {button:?}"
 	);
+}
+
+#[test]
+fn the_app_s_colors_replace_the_button_s_and_keep_its_outline() {
+	fn custom() -> Button {
+		Button::outlined("b", "B").colors(ButtonColors {
+			container: support::red(),
+			content: support::blue(),
+			disabled_container: support::blue(),
+			..ButtonColors::outlined(&ColorScheme::light())
+		})
+	}
+	let some = |color| Some(Rgba(color));
+	assert_eq!(colors(custom), [
+		Some(support::RED),
+		Some(support::BLUE),
+		some(0xcac4_d0ff),
+		some(0x0000_ff1a),
+	]);
+	assert_eq!(
+		colors(|| custom().disabled(true)),
+		[
+			Some(support::BLUE),
+			some(0x4945_4f61),
+			some(0xcac4_d01a),
+			None
+		],
+		"a disabled button takes the colors' disabled ones"
+	);
+}
+
+#[test]
+fn the_app_s_shape_and_content_padding_replace_the_button_s() {
+	let bytes = support::shown(|| {
+		Button::filled("save", "Save")
+			.shape(px(4.))
+			.content_padding(px(24.), px(16.))
+	});
+	let nodes = support::props(&bytes);
+	let (_, props) = container(&nodes);
+	let set = format!("{props:?}");
+	for prop in [
+		"PaddingTop(Dp(16.0)), PaddingRight(Dp(24.0)), PaddingBottom(Dp(16.0)), \
+		 PaddingLeft(Dp(24.0))",
+		"TopLeftRadius(4.0), TopRightRadius(4.0), BottomRightRadius(4.0), BottomLeftRadius(4.0)",
+	] {
+		assert!(set.contains(prop), "{prop} in {set}");
+	}
+	assert!(
+		!set.contains("Pressed("),
+		"the shape holds while the button is pressed: {set}"
+	);
+	assert_eq!(frames(&bytes, 30.)[..2], [[0., 0., 78., 52.], [
+		0., 0., 78., 52.
+	]]);
 }

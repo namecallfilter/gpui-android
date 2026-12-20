@@ -14,14 +14,13 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! What Material's wavy progress indicators share: their colors and the values that move their
-//! waves.
+//! What Material's wavy progress indicators share: the values that move their waves.
 
 use std::time::Duration;
 
 use gpui::android::{CubicBezier, DrawingStops, DrivenValue, Repeat, Timing};
 use gpui::prelude::*;
-use gpui::{App, Context, ElementId, Entity, Rgba, Window};
+use gpui::{App, Context, ElementId, Entity, Window};
 
 /// How long a wave takes to move along by its wavelength: Compose's moves a wavelength a second.
 const PERIOD: Duration = Duration::from_secs(1);
@@ -34,12 +33,6 @@ const RISING: CubicBezier = CubicBezier::new(0.2, 0., 0., 1.);
 
 /// How a determinate indicator's wave falls: `MotionTokens.EasingEmphasizedAccelerateCubicBezier`.
 const FALLING: CubicBezier = CubicBezier::new(0.3, 0., 0.8, 0.15);
-
-#[derive(Clone, Copy)]
-pub(crate) struct Colors {
-	pub(crate) indicator: Rgba,
-	pub(crate) track: Rgba,
-}
 
 /// A value that moves a wave along, from 0 to 1 of its wavelength, which the host runs over and
 /// over.

@@ -346,3 +346,32 @@ fn indeterminate_indicators_with_two_ids_each_keep_a_value_of_their_own_through_
 		"the indicators keep their values: {rendered:?}"
 	);
 }
+
+#[test]
+fn the_app_s_colors_and_stroke_width_draw_the_indicator_and_its_track() {
+	let (_, drawn) = support::sent(
+		|| {
+			CircularProgressIndicator::determinate("upload", "Uploading", 0.25)
+				.color(support::red())
+				.track_color(support::blue())
+				.stroke_width(px(8.))
+		},
+		(40., 40.),
+	);
+	let list = support::display_list(&drawn);
+	assert_eq!(support::paints(&list), [support::BLUE, support::RED]);
+	let trims: Vec<(f32, f32)> = list
+		.commands()
+		.map(|command| {
+			let Command::Stroke { stroke, .. } = command else {
+				panic!("the indicator is drawn of strokes: {command:?}");
+			};
+			assert_eq!(stroke.width, 8.);
+			(stroke.trim_start, stroke.trim_end)
+		})
+		.collect();
+	// Each round cap reaches half the stroke's 8 dp past its end, so the 4 dp gap is 12 dp apart.
+	let gap = around(12., 40.);
+	assert_trim((0.25 + gap, 1. - gap), trims[0]);
+	assert_trim((0., 0.25), trims[1]);
+}

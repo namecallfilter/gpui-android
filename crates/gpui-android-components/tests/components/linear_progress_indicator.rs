@@ -497,3 +497,20 @@ fn indeterminate_indicators_with_two_ids_each_keep_a_value_of_their_own_through_
 		"the indicators keep their values: {rendered:?}"
 	);
 }
+
+#[test]
+fn the_app_s_colors_draw_the_indicator_and_its_track() {
+	let (_, drawn) = support::sent(
+		|| {
+			LinearProgressIndicator::determinate("upload", "Uploading", 0.25)
+				.color(support::red())
+				.track_color(support::blue())
+		},
+		(240., 4.),
+	);
+	assert_eq!(support::paints(&support::display_list(&drawn)), [
+		support::BLUE,
+		support::RED,
+		support::RED
+	]);
+}

@@ -21,8 +21,11 @@ use gpui::{Hsla, Rgba};
 const PRESSED_STATE_LAYER_OPACITY: f32 = 0.1;
 
 /// The ripple over a component whose content is `content`: the content color at the opacity of
-/// the pressed state layer, as Compose's ripple is.
-pub(crate) fn ripple(content: Hsla) -> Hsla {
+/// the pressed state layer, as Compose's ripple is. An element that the app makes clickable takes
+/// it through [`RippleElement::ripple`](gpui::android::RippleElement::ripple), so that it ripples
+/// as this crate's components do.
+#[must_use]
+pub fn ripple(content: Hsla) -> Hsla {
 	content.alpha(PRESSED_STATE_LAYER_OPACITY)
 }
 

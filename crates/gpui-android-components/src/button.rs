@@ -82,6 +82,9 @@ pub struct Button {
 	icon: Option<Icon>,
 	on_click: Option<ClickHandler>,
 	disabled: bool,
+	colors: Option<ButtonColors>,
+	shape: Option<Pixels>,
+	padding: Option<(Pixels, Pixels)>,
 	content_color: Option<Hsla>,
 	style: StyleRefinement,
 	interactivity: Interactivity,
@@ -204,6 +207,9 @@ impl Button {
 			icon: None,
 			on_click: None,
 			disabled: false,
+			colors: None,
+			shape: None,
+			padding: None,
 			content_color: None,
 			style: StyleRefinement::default(),
 			interactivity: Interactivity::default(),
@@ -245,18 +251,44 @@ impl Button {
 		self
 	}
 
+	/// Draws this button in `colors` in place of its kind's, which keeps its kind's outline.
+	pub fn colors(mut self, colors: ButtonColors) -> Self {
+		self.colors = Some(colors);
+		self
+	}
+
+	/// Rounds this button's corners by `radius`, whether it is pressed or not, in place of its
+	/// full corners that square while it is pressed.
+	pub fn shape(mut self, radius: Pixels) -> Self {
+		self.shape = Some(radius);
+		self
+	}
+
+	/// Puts `horizontal` between this button's sides and its content, and `vertical` above and
+	/// below its content, in place of its size's padding, as Compose's
+	/// `PaddingValues(horizontal, vertical)` does.
+	pub fn content_padding(mut self, horizontal: Pixels, vertical: Pixels) -> Self {
+		self.padding = Some((horizontal, vertical));
+		self
+	}
+
 	/// Draws this button's content, and its ripple, in `color` rather than in its kind's color.
 	pub(crate) fn content_color(mut self, color: Hsla) -> Self {
 		self.content_color = Some(color);
 		self
 	}
 
-	/// A button of this one's kind and size with the id `id` and no label, disabled where this one
-	/// is, for a split button's trailing button.
-	pub(crate) fn alike(&self, id: impl Into<ElementId>) -> Self {
-		Self::new(id, self.kind, "")
+	/// This button and a button of its kind, size and colors with the id `id` and no label,
+	/// disabled where it is, as a split button's leading and trailing buttons. Neither keeps a
+	/// shape or content padding, as the split button shapes and pads them itself.
+	pub(crate) fn split(mut self, id: impl Into<ElementId>) -> (Self, Self) {
+		let mut trailing = Self::new(id, self.kind, "")
 			.button_size(self.size)
-			.disabled(self.disabled)
+			.disabled(self.disabled);
+		trailing.colors = self.colors;
+		self.shape = None;
+		self.padding = None;
+		(self, trailing)
 	}
 
 	/// Tells an accessibility service that this toggle button is a `role`.
@@ -271,16 +303,37 @@ impl Button {
 		matches!(self.kind, Kind::Toggle(Toggle { checked: true, .. }))
 	}
 
+	fn colors_in(&self, scheme: &ColorScheme) -> Colors {
+		let mut colors = self.kind.colors(scheme, self.disabled);
+		if let Some(custom) = self.colors {
+			(colors.container, colors.content) = custom.picked(self.disabled);
+		}
+		colors.content = self.content_color.unwrap_or(colors.content);
+		colors
+	}
+
+	fn metrics(&self, theme: &Theme) -> Metrics {
+		let mut metrics = Metrics::new(self.size, theme);
+		if let Some((horizontal, vertical)) = self.padding {
+			metrics.side_space = horizontal.into();
+			metrics.vertical_padding = vertical.into();
+		}
+		if let Some(shape) = self.shape {
+			metrics.pressed_corner = shape;
+		}
+		metrics
+	}
+
 	pub(crate) fn drawn(self, window: &mut Window, cx: &mut App) -> Drawn {
 		let theme = Theme::global(cx);
-		let mut colors = self
-			.kind
-			.colors(&theme.colors.scheme(window), self.disabled);
-		colors.content = self.content_color.unwrap_or(colors.content);
-		let metrics = Metrics::new(self.size, theme);
+		let colors = self.colors_in(&theme.colors.scheme(window));
+		let metrics = self.metrics(theme);
 		let full_corner = metrics.full_corner(window.font_scale());
 		let (corner, motion) = match self.kind {
-			Kind::Button(_) => (full_corner, theme.motion.default_effects),
+			Kind::Button(_) => (
+				self.shape.unwrap_or(full_corner),
+				theme.motion.default_effects,
+			),
 			Kind::Toggle(Toggle { checked, .. }) => {
 				let corner = if checked {
 					metrics.checked_corner
@@ -576,62 +629,123 @@ impl Kind {
 
 impl Variant {
 	fn colors(self, scheme: &ColorScheme, disabled: bool) -> Colors {
-		let disabled_content = |color: Rgba| Hsla::from(color).alpha(DISABLED_CONTENT_OPACITY);
-		match (self, disabled) {
-			(Self::Elevated, false) => Colors {
-				container: scheme.surface_container_low.into(),
-				content: scheme.primary.into(),
-				outline: None,
-			},
-			(Self::Elevated, true) => Colors {
-				container: Hsla::from(scheme.on_surface).alpha(ELEVATED_DISABLED_CONTAINER_OPACITY),
-				content: disabled_content(scheme.on_surface_variant),
-				outline: None,
-			},
-			(Self::Filled, false) => Colors {
-				container: scheme.primary.into(),
-				content: scheme.on_primary.into(),
-				outline: None,
-			},
-			(Self::Filled, true) => Colors {
-				container: Hsla::from(scheme.on_surface).alpha(FILLED_DISABLED_CONTAINER_OPACITY),
-				content: disabled_content(scheme.on_surface_variant),
-				outline: None,
-			},
-			(Self::Tonal, false) => Colors {
-				container: scheme.secondary_container.into(),
-				content: scheme.on_secondary_container.into(),
-				outline: None,
-			},
-			(Self::Tonal, true) => Colors {
-				container: Hsla::from(scheme.on_surface).alpha(TONAL_DISABLED_CONTAINER_OPACITY),
-				content: disabled_content(scheme.on_surface),
-				outline: None,
-			},
-			(Self::Outlined, false) => Colors {
-				container: transparent_black(),
-				content: scheme.on_surface_variant.into(),
-				outline: Some(scheme.outline_variant.into()),
-			},
-			(Self::Outlined, true) => Colors {
-				container: transparent_black(),
-				content: disabled_content(scheme.on_surface_variant),
-				outline: Some(
-					Hsla::from(scheme.outline_variant).alpha(OUTLINED_DISABLED_OUTLINE_OPACITY),
-				),
-			},
-			(Self::Text, false) => Colors {
-				container: transparent_black(),
-				content: scheme.primary.into(),
-				outline: None,
-			},
-			(Self::Text, true) => Colors {
-				container: transparent_black(),
-				content: disabled_content(scheme.on_surface_variant),
-				outline: None,
-			},
+		let (colors, outline) = match self {
+			Self::Elevated => (ButtonColors::elevated(scheme), None),
+			Self::Filled => (ButtonColors::filled(scheme), None),
+			Self::Tonal => (ButtonColors::tonal(scheme), None),
+			Self::Outlined => {
+				let outline = Hsla::from(scheme.outline_variant);
+				let outline = if disabled {
+					outline.alpha(OUTLINED_DISABLED_OUTLINE_OPACITY)
+				} else {
+					outline
+				};
+				(ButtonColors::outlined(scheme), Some(outline))
+			}
+			Self::Text => (ButtonColors::text(scheme), None),
+		};
+		let (container, content) = colors.picked(disabled);
+		Colors {
+			container,
+			content,
+			outline,
 		}
 	}
+}
+
+/// The colors of a [`Button`] while it is enabled and while it is disabled, as Compose's
+/// `ButtonColors` are, which [`Button::colors`] draws it in.
+///
+/// Each kind of button's colors in a scheme are a constructor, from which the app changes what it
+/// wants: `ButtonColors { container: ..., ..ButtonColors::filled(&scheme) }`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ButtonColors {
+	/// The container's color while the button is enabled.
+	pub container: Hsla,
+	/// The color of the label and the icon while the button is enabled.
+	pub content: Hsla,
+	/// The container's color while the button is disabled.
+	pub disabled_container: Hsla,
+	/// The color of the label and the icon while the button is disabled.
+	pub disabled_content: Hsla,
+}
+
+impl ButtonColors {
+	/// A [filled](Button::filled) button's colors in `scheme`, as Compose's
+	/// `ButtonDefaults.buttonColors` are.
+	#[must_use]
+	pub fn filled(scheme: &ColorScheme) -> Self {
+		Self {
+			container: scheme.primary.into(),
+			content: scheme.on_primary.into(),
+			disabled_container: Hsla::from(scheme.on_surface)
+				.alpha(FILLED_DISABLED_CONTAINER_OPACITY),
+			disabled_content: disabled_content(scheme.on_surface_variant),
+		}
+	}
+
+	/// An [elevated](Button::elevated) button's colors in `scheme`, as Compose's
+	/// `ButtonDefaults.elevatedButtonColors` are.
+	#[must_use]
+	pub fn elevated(scheme: &ColorScheme) -> Self {
+		Self {
+			container: scheme.surface_container_low.into(),
+			content: scheme.primary.into(),
+			disabled_container: Hsla::from(scheme.on_surface)
+				.alpha(ELEVATED_DISABLED_CONTAINER_OPACITY),
+			disabled_content: disabled_content(scheme.on_surface_variant),
+		}
+	}
+
+	/// A [tonal](Button::tonal) button's colors in `scheme`, as Compose's
+	/// `ButtonDefaults.filledTonalButtonColors` are.
+	#[must_use]
+	pub fn tonal(scheme: &ColorScheme) -> Self {
+		Self {
+			container: scheme.secondary_container.into(),
+			content: scheme.on_secondary_container.into(),
+			disabled_container: Hsla::from(scheme.on_surface)
+				.alpha(TONAL_DISABLED_CONTAINER_OPACITY),
+			disabled_content: disabled_content(scheme.on_surface),
+		}
+	}
+
+	/// An [outlined](Button::outlined) button's colors in `scheme`, as Compose's
+	/// `ButtonDefaults.outlinedButtonColors` are.
+	#[must_use]
+	pub fn outlined(scheme: &ColorScheme) -> Self {
+		Self {
+			container: transparent_black(),
+			content: scheme.on_surface_variant.into(),
+			disabled_container: transparent_black(),
+			disabled_content: disabled_content(scheme.on_surface_variant),
+		}
+	}
+
+	/// A [text](Button::text) button's colors in `scheme`, as Compose's
+	/// `ButtonDefaults.textButtonColors` are.
+	#[must_use]
+	pub fn text(scheme: &ColorScheme) -> Self {
+		Self {
+			container: transparent_black(),
+			content: scheme.primary.into(),
+			disabled_container: transparent_black(),
+			disabled_content: disabled_content(scheme.on_surface_variant),
+		}
+	}
+
+	/// The container's color and the content's color of a button that is `disabled` or not.
+	fn picked(self, disabled: bool) -> (Hsla, Hsla) {
+		if disabled {
+			(self.disabled_container, self.disabled_content)
+		} else {
+			(self.container, self.content)
+		}
+	}
+}
+
+fn disabled_content(color: Rgba) -> Hsla {
+	Hsla::from(color).alpha(DISABLED_CONTENT_OPACITY)
 }
 
 impl Toggle {

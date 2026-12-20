@@ -1,6 +1,7 @@
-//! A card is drawn with Compose's tokens and the theme's colors, filling a box at least 48 dp
-//! square that the app's style places and sizes, with its children in a column in it. A click on a
-//! card calls the app if it is given a listener and is not disabled.
+//! A card is drawn with Compose's tokens and the theme's colors, or the app's, with its children in
+//! a column in it. A card with a listener fills a box at least 48 dp square that the app's style
+//! places and sizes, and one with none takes the app's style itself. A click on a card calls the
+//! app if it is given a listener and is not disabled.
 
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -9,8 +10,8 @@ use std::rc::Rc;
 use gpui::android::{NodeId, TestApp};
 use gpui::prelude::*;
 use gpui::{Div, div, px};
-use gpui_android_components::Card;
-use gpui_android_wire::{Prop, Rgba};
+use gpui_android_components::{Card, CardColors};
+use gpui_android_wire::{DefiniteLength, Prop, Rgba};
 
 use crate::support::{self, frames, shown};
 
@@ -186,61 +187,125 @@ fn a_card_lays_its_children_out_in_a_column_from_its_top_and_start() {
 		laid_out(|| Card::filled("card")
 			.child(block(100., 30.))
 			.child(block(60., 40.))),
-		[
-			[0., 0., 100., 70.],
-			[0., 0., 100., 70.],
-			[0., 0., 100., 30.],
-			[0., 30., 60., 40.],
-		]
+		[[0., 0., 100., 70.], [0., 0., 100., 30.], [
+			0., 30., 60., 40.
+		],]
 	);
 	assert_eq!(
 		laid_out(|| Card::outlined("card").child(block(100., 60.))),
-		[[0., 0., 100., 60.], [0., 0., 100., 60.], [
-			0., 0., 100., 60.
-		]],
+		[[0., 0., 100., 60.], [0., 0., 100., 60.]],
 		"an outlined card's outline takes no room, as upstream's is drawn over its content"
 	);
 }
 
 #[test]
-fn a_card_fills_its_box_which_is_at_least_48_dp_square() {
-	assert_eq!(laid_out(|| Card::filled("card").child(block(20., 10.))), [
-		[0., 0., 48., 48.],
-		[0., 0., 48., 48.],
-		[0., 0., 20., 10.]
-	]);
-	let stretched = shown(|| {
-		div()
-			.w(px(400.))
-			.flex()
-			.flex_col()
-			.child(Card::filled("card").child(block(100., 60.)))
-	});
+fn a_clicked_card_fills_its_box_which_is_at_least_48_dp_square_and_one_with_no_listener_has_none() {
 	assert_eq!(
-		frames(&stretched, 50.)[1..4],
-		[[0., 0., 400., 60.], [0., 0., 400., 60.], [
-			0., 0., 100., 60.
-		]],
-		"a column that stretches its children stretches a card, whose children keep their width"
+		laid_out(|| Card::filled("card")
+			.on_click(|_, _, _| {})
+			.child(block(20., 10.))),
+		[[0., 0., 48., 48.], [0., 0., 48., 48.], [0., 0., 20., 10.]]
 	);
+	assert_eq!(
+		laid_out(|| Card::filled("card").child(block(20., 10.))),
+		[[0., 0., 20., 10.], [0., 0., 20., 10.]],
+		"a card with no listener is as large as its content, as upstream's has no least size"
+	);
+	for clicked in [false, true] {
+		let stretched = shown(move || {
+			let card = Card::filled("card").child(block(100., 60.));
+			div()
+				.w(px(400.))
+				.flex()
+				.flex_col()
+				.child(card.when(clicked, |card| card.on_click(|_, _, _| {})))
+		});
+		let frames = frames(&stretched, 50.);
+		assert_eq!(
+			(frames[1], frames.last()),
+			([0., 0., 400., 60.], Some(&[0., 0., 100., 60.])),
+			"a column that stretches its children stretches a card, whose children keep their width"
+		);
+	}
 }
 
 #[test]
-fn the_app_s_style_sizes_the_card_and_its_margin_and_padding_are_outside_it() {
+fn the_app_s_style_sizes_a_clicked_card_and_its_margin_and_padding_are_outside_it() {
 	let set = laid_out(|| {
 		Card::filled("card")
+			.on_click(|_, _, _| {})
 			.w(px(180.))
 			.h(px(100.))
 			.mt(px(4.))
 			.p(px(8.))
 	});
 	assert_eq!(set, [[0., 4., 180., 100.], [8., 8., 164., 84.]]);
-	let narrow = laid_out(|| Card::filled("card").w(px(60.)).child(block(100., 30.)));
+	let narrow = laid_out(|| {
+		Card::filled("card")
+			.on_click(|_, _, _| {})
+			.w(px(60.))
+			.child(block(100., 30.))
+	});
 	assert_eq!(
 		narrow[1],
 		[0., 0., 60., 48.],
 		"a card narrower than its content keeps the width the app gives it"
 	);
+}
+
+#[test]
+fn the_app_s_style_is_a_card_s_own_where_it_has_no_listener() {
+	let bytes = shown(|| {
+		Card::filled("card")
+			.w(px(180.))
+			.mt(px(4.))
+			.p(px(8.))
+			.child(block(100., 30.))
+	});
+	assert_eq!(frames(&bytes, 50.), [[0., 4., 180., 46.], [
+		8., 8., 100., 30.
+	]]);
+	let nodes = support::props(&bytes);
+	let (_, props) = container(&nodes);
+	assert!(
+		props.contains(&Prop::PaddingLeft(DefiniteLength::Dp(8.))),
+		"the padding is inside the container: {props:?}"
+	);
+}
+
+#[test]
+fn the_app_s_colors_and_shape_replace_the_card_s() {
+	fn red() -> CardColors {
+		CardColors {
+			container: support::red(),
+			content: support::blue(),
+			disabled_container: support::blue(),
+			disabled_content: support::red(),
+		}
+	}
+	let props = drawn(|| Card::outlined("card").colors(red()).shape(px(4.)));
+	for prop in [
+		Prop::Background(support::RED),
+		Prop::TextColor(support::BLUE),
+		Prop::BorderColor(Rgba(0xcac4_d0ff)),
+		Prop::TopLeftRadius(4.),
+		Prop::BottomRightRadius(4.),
+	] {
+		assert!(
+			props.contains(&format!("{prop:?}")),
+			"{prop:?} in {props:#?}"
+		);
+	}
+	let disabled = drawn(|| Card::outlined("card").colors(red()).disabled(true));
+	for prop in [
+		Prop::Background(support::BLUE),
+		Prop::TextColor(support::RED),
+	] {
+		assert!(
+			disabled.contains(&format!("{prop:?}")),
+			"{prop:?} in {disabled:#?}"
+		);
+	}
 }
 
 fn clicks(card: fn(Box<dyn Fn()>) -> Card) -> (u32, Vec<String>) {

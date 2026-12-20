@@ -52,14 +52,20 @@
 //!   `indeterminate`, and takes the label that accessibility services read. A progress goes from 0
 //!   to 1: one under 0 is shown as 0, one over 1 as 1, and one that is not a number as 0. The
 //!   indicator tells services that it is a progress indicator and, if it is determinate, its
-//!   progress in the range from 0 to 1.
+//!   progress in the range from 0 to 1. `color` and `track_color` draw it in the app's colors.
+//! - `colors` takes a component's colors in place of its kind's, as Compose's `*Colors` do: a
+//!   struct such as [`ButtonColors`], whose fields are public and whose constructors are each
+//!   kind's colors in a scheme. `shape` takes the radius of its corners, `content_padding` the
+//!   space around its content, and a bar's `safe_area_sides` the sides of the
+//!   [safe area](gpui::android::SafeAreaElement) that pad it, as Compose's `windowInsets` do.
 //!
 //! A component reads the theme each time it renders, so a change of the theme, or of the window's
 //! appearance, shows when it next renders. Its sizes, colors, opacities, shapes and timings are
 //! those of the Compose Material 3 component, and so is what it tells accessibility services; the
 //! header comment of its file names the Compose files it is adapted from. A component is pressed
 //! as Compose's is, with Android's ripple in the color of its content, but for a switch, which
-//! shows its press in a circle of that color around its thumb.
+//! shows its press in a circle of that color around its thumb. An element that the app makes
+//! clickable ripples as a component does in [`state::ripple`] of its content's color.
 //!
 //! In a window that is laid out from right to left a component is mirrored, as Compose's is, and what
 //! these docs say of its left is its right, as [`LayoutDirection`](gpui::android::LayoutDirection) has
@@ -197,7 +203,7 @@ mod side_sheet;
 mod slider;
 mod snackbar;
 mod split_button;
-mod state;
+pub mod state;
 mod swipe_to_dismiss_box;
 mod switch;
 mod tab;
@@ -219,10 +225,10 @@ mod window_size_class;
 pub use badge::{Badge, BadgedBox};
 pub use bar_action::BarAction;
 pub use bottom_sheet::{ModalBottomSheet, SheetState, SheetValue};
-pub use button::Button;
+pub use button::{Button, ButtonColors};
 pub use button_group::ButtonGroup;
 pub use button_size::ButtonSize;
-pub use card::Card;
+pub use card::{Card, CardColors};
 pub use carousel::Carousel;
 pub use checkbox::Checkbox;
 pub use chip::{AssistChip, FilterChip, InputChip, SuggestionChip};
@@ -240,7 +246,7 @@ pub use floating_action_button_menu::{
 };
 #[cfg(feature = "material-symbols")]
 pub use gpui_android_material_symbols as material_symbols;
-pub use icon_button::{IconButton, IconButtonWidthOption};
+pub use icon_button::{IconButton, IconButtonColors, IconButtonWidthOption};
 pub use icon_slot::IconSlot;
 pub use linear_progress_indicator::LinearProgressIndicator;
 pub use linear_wavy_progress_indicator::LinearWavyProgressIndicator;

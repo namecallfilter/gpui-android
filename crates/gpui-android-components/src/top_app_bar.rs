@@ -92,6 +92,7 @@ pub struct TopAppBar {
 	navigation_icon: Option<BarAction>,
 	actions: Vec<BarAction>,
 	scroll: Option<Entity<TopAppBarScroll>>,
+	safe_area: Sides,
 	style: StyleRefinement,
 	interactivity: Interactivity,
 }
@@ -149,6 +150,7 @@ impl TopAppBar {
 			navigation_icon: None,
 			actions: Vec::new(),
 			scroll: None,
+			safe_area: Sides::TOP | Sides::RIGHT | Sides::LEFT,
 			style: StyleRefinement::default(),
 			interactivity: Interactivity::default(),
 		}
@@ -200,6 +202,13 @@ impl TopAppBar {
 	/// Has the bar follow the content that `scroll` tracks.
 	pub fn scroll(mut self, scroll: &Entity<TopAppBarScroll>) -> Self {
 		self.scroll = Some(scroll.clone());
+		self
+	}
+
+	/// Pads the bar's rows by the safe area at `sides` in place of its top, left and right, as
+	/// Compose's `windowInsets` does: `Sides::NONE` for a bar that is not at the top of the window.
+	pub fn safe_area_sides(mut self, sides: Sides) -> Self {
+		self.safe_area = sides;
 		self
 	}
 
@@ -285,6 +294,7 @@ impl RenderOnce for TopAppBar {
 				.into_iter()
 				.map(|action| action.colored(scheme.on_surface_variant.into()))
 				.collect(),
+			safe_area: self.safe_area,
 			scheme: &scheme,
 			typography: &theme.typography,
 		};
@@ -305,6 +315,7 @@ struct Drawn<'a> {
 	centered: bool,
 	navigation_icon: Option<AnyElement>,
 	actions: Vec<AnyElement>,
+	safe_area: Sides,
 	scheme: &'a ColorScheme,
 	typography: &'a Typography,
 }
@@ -343,7 +354,7 @@ impl Drawn<'_> {
 			),
 			None => bar.bg(scheme.surface),
 		};
-		bar.child(rows([row]))
+		bar.child(rows(self.safe_area, [row]))
 	}
 
 	/// `bar` as a medium or large bar, whose lower row, with the title in `lower`'s styles,
@@ -422,7 +433,7 @@ impl Drawn<'_> {
 		let top_row =
 			row(self.navigation_icon, top_title, self.actions, self.centered).h(px(SMALL_HEIGHT));
 		bar.accessibility(|accessibility| accessibility.label(label))
-			.child(rows([top_row, lower_row]))
+			.child(rows(self.safe_area, [top_row, lower_row]))
 	}
 
 	/// The title in `title_style` over the subtitle in `subtitle_style`, each on one line that
@@ -454,10 +465,10 @@ impl Drawn<'_> {
 	}
 }
 
-/// The rows of a bar, one under another, padded by the safe area at their top, left and right.
-fn rows(rows: impl IntoIterator<Item = Div>) -> Div {
+/// The rows of a bar, one under another, padded by the safe area at `sides`.
+fn rows(sides: Sides, rows: impl IntoIterator<Item = Div>) -> Div {
 	div()
-		.safe_area_padding_at(Sides::TOP | Sides::RIGHT | Sides::LEFT)
+		.safe_area_padding_at(sides)
 		.flex()
 		.flex_col()
 		.children(rows)

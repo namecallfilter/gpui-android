@@ -25,13 +25,14 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Bounds, Context, Div, ElementId, Entity, Interactivity, LineCap, Path, PathBuilder,
+	App, Bounds, Context, Div, ElementId, Entity, Hsla, Interactivity, LineCap, Path, PathBuilder,
 	PathStyle, Pixels, ReadGlobal, Refineable, Rgba, SharedString, Stateful, StrokeOptions,
 	StyleRefinement, Window, canvas, div, point, px,
 };
 
+use crate::Theme;
 use crate::interactive::MergedElement;
-use crate::{Theme, progress};
+use crate::progress::{self, ChosenColors};
 
 const DIAMETER: f32 = 40.;
 const STROKE_WIDTH: f32 = 4.;
@@ -65,7 +66,8 @@ const TURNS: [(f32, f32); 9] = [
 /// as the process has come, over a track that goes the rest of the way. An indeterminate one turns
 /// around the circle, growing and shrinking as it turns, with no track.
 ///
-/// The indicator is 40 dp across unless the app's style sizes it. It takes no touches, so it has no
+/// The indicator is 40 dp across unless the app's style sizes it, and its strokes are 4 dp wide
+/// unless the app gives them a width with [`stroke_width`](Self::stroke_width). It takes no touches, so it has no
 /// box around it, and the style the app gives it is the indicator's own.
 ///
 /// An accessibility service is told it is a progress indicator and reads its label, and the
@@ -76,6 +78,8 @@ pub struct CircularProgressIndicator {
 	id: ElementId,
 	label: SharedString,
 	progress: Option<f32>,
+	colors: ChosenColors,
+	stroke_width: Pixels,
 	style: StyleRefinement,
 	interactivity: Interactivity,
 }
@@ -105,9 +109,30 @@ impl CircularProgressIndicator {
 			id,
 			label,
 			progress,
+			colors: ChosenColors::default(),
+			stroke_width: px(STROKE_WIDTH),
 			style: StyleRefinement::default(),
 			interactivity: Interactivity::default(),
 		}
+	}
+
+	/// Draws this indicator in `color` in place of the theme's primary color.
+	pub fn color(mut self, color: impl Into<Hsla>) -> Self {
+		self.colors.indicator = Some(color.into());
+		self
+	}
+
+	/// Draws this indicator's track in `color` in place of the theme's secondary container
+	/// color. An indeterminate indicator has no track.
+	pub fn track_color(mut self, color: impl Into<Hsla>) -> Self {
+		self.colors.track = Some(color.into());
+		self
+	}
+
+	/// Strokes this indicator and its track `width` wide in place of 4 dp.
+	pub fn stroke_width(mut self, width: Pixels) -> Self {
+		self.stroke_width = width;
+		self
 	}
 }
 
@@ -128,7 +153,8 @@ impl StatefulInteractiveElement for CircularProgressIndicator {}
 impl RenderOnce for CircularProgressIndicator {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let scheme = Theme::global(cx).colors.scheme(window);
-		let (indicator, track) = (scheme.primary, scheme.secondary_container);
+		let progress::Colors { indicator, track } = self.colors.in_scheme(&scheme);
+		let stroke = f32::from(self.stroke_width);
 		let mut root = div().id(self.id.clone()).size(px(DIAMETER));
 		root.style().refine(&self.style);
 		let root = root
@@ -136,9 +162,9 @@ impl RenderOnce for CircularProgressIndicator {
 			.merged(self.interactivity);
 		let Some(progress) = self.progress else {
 			let turning = window.use_keyed_state(self.id, cx, |_, cx| Turning(cx.new(turning)));
-			return indeterminate(root, &turning.read(cx).0, indicator);
+			return indeterminate(root, &turning.read(cx).0, stroke, indicator);
 		};
-		determinate(root, progress, indicator, track)
+		determinate(root, progress, stroke, indicator, track)
 	}
 }
 
@@ -148,18 +174,20 @@ impl RenderOnce for CircularProgressIndicator {
 /// observes a value the host tells it of each frame of the value.
 struct Turning(Entity<DrivenValue>);
 
-fn determinate(root: Stateful<Div>, progress: f32, indicator: Rgba, track: Rgba) -> Stateful<Div> {
+fn determinate(
+	root: Stateful<Div>, progress: f32, stroke: f32, indicator: Rgba, track: Rgba,
+) -> Stateful<Div> {
 	root.child(
 		canvas(
 			|_, _, _| (),
 			move |bounds, (), window, _| {
-				let gap = gap(bounds).min(progress);
+				let gap = gap(bounds, stroke).min(progress);
 				// Where less than two gaps are left, Compose's track has a negative sweep,
 				// which Android draws back from its start: this track goes over the same part of
 				// the circle.
 				let (start, end) = (progress + gap, 1. - gap);
-				window.paint_path(arc(bounds, start.min(end), start.max(end)), track);
-				window.paint_path(arc(bounds, 0., progress), indicator);
+				window.paint_path(arc(bounds, stroke, start.min(end), start.max(end)), track);
+				window.paint_path(arc(bounds, stroke, 0., progress), indicator);
 			},
 		)
 		.size_full(),
@@ -186,13 +214,15 @@ pub(crate) fn turns() -> Bound {
 }
 
 fn indeterminate(
-	root: Stateful<Div>, turning: &Entity<DrivenValue>, indicator: Rgba,
+	root: Stateful<Div>, turning: &Entity<DrivenValue>, stroke: f32, indicator: Rgba,
 ) -> Stateful<Div> {
 	let canvas = driven_canvas(
 		turning,
 		|_| sweeps(),
 		|_, end, _, _| *end.stop,
-		move |bounds, sweep, window, _| window.paint_path(arc(bounds, 0., sweep), indicator),
+		move |bounds, sweep, window, _| {
+			window.paint_path(arc(bounds, stroke, 0., sweep), indicator);
+		},
 	);
 	root.child(
 		div()
@@ -203,25 +233,21 @@ fn indeterminate(
 }
 
 /// How much of the way around the circle in `bounds` the gap between the indicator and its track
-/// is, with the half of the stroke's width that each round cap reaches past its end.
+/// is, with the half of the `stroke`'s width that each round cap reaches past its end.
 ///
 /// As in Compose, the way around is that of a circle as wide as `bounds`, and the caps are not
 /// counted where `bounds` are taller than wide.
-fn gap(bounds: Bounds<Pixels>) -> f32 {
+fn gap(bounds: Bounds<Pixels>, stroke: f32) -> f32 {
 	let (width, height) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
-	let gap = if height > width {
-		GAP
-	} else {
-		GAP + STROKE_WIDTH
-	};
+	let gap = if height > width { GAP } else { GAP + stroke };
 	gap / (PI * width)
 }
 
-/// A stroke with round caps of the circle as wide as `bounds`, at their top left, from `start` to
-/// `end` of the way around it, clockwise from its top.
-fn arc(bounds: Bounds<Pixels>, start: f32, end: f32) -> Path {
+/// A stroke `stroke` wide with round caps of the circle as wide as `bounds`, at their top left,
+/// from `start` to `end` of the way around it, clockwise from its top.
+fn arc(bounds: Bounds<Pixels>, stroke: f32, start: f32, end: f32) -> Path {
 	let options = StrokeOptions {
-		line_width: STROKE_WIDTH,
+		line_width: stroke,
 		line_cap: LineCap::Round,
 		..StrokeOptions::default()
 	};
@@ -229,7 +255,7 @@ fn arc(bounds: Bounds<Pixels>, start: f32, end: f32) -> Path {
 		.with_style(PathStyle::Stroke(options))
 		.trim(start, end);
 	let width = f32::from(bounds.size.width);
-	let radius = (width - STROKE_WIDTH) / 2.;
+	let radius = (width - stroke) / 2.;
 	let at = |x: f32, y: f32| {
 		bounds.origin + point(px(width / 2. + x * radius), px(width / 2. + y * radius))
 	};

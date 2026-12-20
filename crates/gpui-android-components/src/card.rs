@@ -21,8 +21,8 @@ use std::fmt;
 use gpui::android::{AccessibleElement, RippleElement, StyledExt};
 use gpui::prelude::*;
 use gpui::{
-	AlignSelf, AnyElement, App, ClickEvent, ElementId, Hsla, Interactivity, ReadGlobal, Rgba,
-	StyleRefinement, Window, div, px,
+	AlignSelf, AnyElement, App, ClickEvent, ElementId, Hsla, Interactivity, Pixels, ReadGlobal,
+	Refineable, Rgba, StyleRefinement, Window, div, px,
 };
 
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, MergedElement, interactive_box};
@@ -45,10 +45,12 @@ const DISABLED_CONTENT_OPACITY: f32 = 0.38;
 /// left and as wide as it is. Text in it is in the card's content color. It is clicked if it is
 /// given a listener with [`Card::on_click`], and otherwise does not handle input events.
 ///
-/// A card takes up a box at least 48 dp wide and tall, and its container fills the box, so the
-/// size that the app's style gives the card is its container's. The style the app gives the card
-/// is the box's, as [the crate's docs](crate) say: a margin, padding or background is outside the
-/// container, as a modifier is outside upstream's card.
+/// A card with a listener takes up a box at least 48 dp wide and tall, and its container fills the
+/// box, so the size that the app's style gives the card is its container's. The style the app
+/// gives such a card is the box's, as [the crate's docs](crate) say: a margin, padding or
+/// background is outside the container, as a modifier is outside upstream's clickable card. A card
+/// with no listener has no box, as upstream's has no least size, and the style the app gives it is
+/// its container's own.
 ///
 /// An accessibility service reads a card that is clicked or disabled as one, with the text in it,
 /// and is told a disabled card is disabled. It goes through what is in a card that is neither.
@@ -60,6 +62,8 @@ pub struct Card {
 	children: Vec<AnyElement>,
 	on_click: Option<ClickHandler>,
 	disabled: bool,
+	colors: Option<CardColors>,
+	shape: Option<Pixels>,
 	style: StyleRefinement,
 	interactivity: Interactivity,
 }
@@ -115,6 +119,8 @@ impl Card {
 			children: Vec::new(),
 			on_click: None,
 			disabled: false,
+			colors: None,
+			shape: None,
 			style: StyleRefinement::default(),
 			interactivity: Interactivity::default(),
 		}
@@ -132,6 +138,19 @@ impl Card {
 	/// it appears visually disabled and disabled to accessibility services.
 	pub fn disabled(mut self, disabled: bool) -> Self {
 		self.disabled = disabled;
+		self
+	}
+
+	/// Draws this card's container and content in `colors` in place of its kind's, which keeps its
+	/// kind's outline and shadow.
+	pub fn colors(mut self, colors: CardColors) -> Self {
+		self.colors = Some(colors);
+		self
+	}
+
+	/// Rounds this card's container's corners by `radius` in place of the theme's medium shape.
+	pub fn shape(mut self, radius: Pixels) -> Self {
+		self.shape = Some(radius);
 		self
 	}
 }
@@ -159,99 +178,146 @@ impl StatefulInteractiveElement for Card {}
 impl RenderOnce for Card {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let theme = Theme::global(cx);
-		let colors = Colors::of(&theme.colors.scheme(window), self.variant, self.disabled);
+		let scheme = theme.colors.scheme(window);
+		let outline = self.variant.outline(&scheme, self.disabled);
+		let (container_color, content) = self
+			.colors
+			.unwrap_or_else(|| self.variant.colors(&scheme))
+			.picked(self.disabled);
+		let in_box = self.on_click.is_some();
 		let mut container = div()
 			.id(self.id)
 			.flex()
 			.flex_col()
 			.items_start()
-			.flex_grow_1()
-			.min_w(px(0.))
-			.rounded(theme.shapes.medium)
+			.rounded(self.shape.unwrap_or(theme.shapes.medium))
 			// Cut to the container's shape, as upstream's surface clips its content.
 			.overflow_hidden()
-			.bg(colors.container)
+			.bg(container_color)
 			.when(self.variant == Variant::Elevated, |container| {
 				container.elevation(px(ELEVATED_CONTAINER_ELEVATION))
 			})
-			.when_some(colors.outline, |container, outline| {
+			.when_some(outline, |container, outline| {
 				container
 					.border(px(OUTLINE_WIDTH))
 					.border_overlay()
 					.border_color(outline)
 			})
-			.text_color(colors.content)
+			.text_color(content)
 			.accessibility(|a| a.disabled(self.disabled))
 			.when(!self.disabled, |container| {
 				container.when_some(self.on_click, |container, on_click| {
-					container
-						.ripple(state::ripple(colors.content))
-						.on_click(on_click)
+					container.ripple(state::ripple(content)).on_click(on_click)
 				})
 			})
 			.merged(self.interactivity)
 			.children(self.children);
+		if !in_box {
+			container.style().refine(&self.style);
+			return container.into_any_element();
+		}
+		container = container.flex_grow_1().min_w(px(0.));
 		container.style().align_self = Some(AlignSelf::Stretch);
-		interactive_box(&self.style, MINIMUM_INTERACTIVE_SIZE, window).child(container)
+		interactive_box(&self.style, MINIMUM_INTERACTIVE_SIZE, window)
+			.child(container)
+			.into_any_element()
 	}
 }
 
-struct Colors {
-	container: Rgba,
-	content: Hsla,
-	outline: Option<Rgba>,
-}
-
-impl Colors {
-	fn of(scheme: &ColorScheme, variant: Variant, disabled: bool) -> Self {
-		let over = |color: Rgba, opacity: f32, under: Rgba| {
-			under.blend(Rgba {
-				a: opacity,
-				..color
-			})
-		};
-		let content = if disabled {
-			Hsla::from(scheme.on_surface).alpha(DISABLED_CONTENT_OPACITY)
-		} else {
-			scheme.on_surface.into()
-		};
-		match variant {
-			Variant::Filled => Self {
-				container: if disabled {
-					over(
-						scheme.surface_variant,
-						FILLED_DISABLED_CONTAINER_OPACITY,
-						scheme.surface_container_highest,
-					)
-				} else {
-					scheme.surface_container_highest
-				},
-				content,
-				outline: None,
-			},
-			// Upstream's disabled container is `surface` at 0.38 over `surface`, which is `surface`.
-			Variant::Elevated => Self {
-				container: if disabled {
-					scheme.surface
-				} else {
-					scheme.surface_container_low
-				},
-				content,
-				outline: None,
-			},
-			Variant::Outlined => Self {
-				container: scheme.surface,
-				content,
-				outline: Some(if disabled {
-					over(
-						scheme.outline,
-						OUTLINED_DISABLED_OUTLINE_OPACITY,
-						scheme.surface_container_low,
-					)
-				} else {
-					scheme.outline_variant
-				}),
-			},
+impl Variant {
+	fn colors(self, scheme: &ColorScheme) -> CardColors {
+		match self {
+			Self::Filled => CardColors::filled(scheme),
+			Self::Elevated => CardColors::elevated(scheme),
+			Self::Outlined => CardColors::outlined(scheme),
 		}
 	}
+
+	fn outline(self, scheme: &ColorScheme, disabled: bool) -> Option<Rgba> {
+		match (self, disabled) {
+			(Self::Filled | Self::Elevated, _) => None,
+			(Self::Outlined, false) => Some(scheme.outline_variant),
+			(Self::Outlined, true) => Some(over(
+				scheme.outline,
+				OUTLINED_DISABLED_OUTLINE_OPACITY,
+				scheme.surface_container_low,
+			)),
+		}
+	}
+}
+
+/// The colors of a [`Card`] while it is enabled and while it is disabled, as Compose's
+/// `CardColors` are, which [`Card::colors`] draws it in.
+///
+/// Each kind of card's colors in a scheme are a constructor, from which the app changes what it
+/// wants: `CardColors { container: ..., ..CardColors::filled(&scheme) }`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CardColors {
+	/// The container's color while the card is enabled.
+	pub container: Hsla,
+	/// The color of the text in the card while it is enabled.
+	pub content: Hsla,
+	/// The container's color while the card is disabled.
+	pub disabled_container: Hsla,
+	/// The color of the text in the card while it is disabled.
+	pub disabled_content: Hsla,
+}
+
+impl CardColors {
+	/// A [filled](Card::filled) card's colors in `scheme`, as Compose's `CardDefaults.cardColors`
+	/// are.
+	#[must_use]
+	pub fn filled(scheme: &ColorScheme) -> Self {
+		Self {
+			container: scheme.surface_container_highest.into(),
+			disabled_container: over(
+				scheme.surface_variant,
+				FILLED_DISABLED_CONTAINER_OPACITY,
+				scheme.surface_container_highest,
+			)
+			.into(),
+			..Self::outlined(scheme)
+		}
+	}
+
+	/// An [elevated](Card::elevated) card's colors in `scheme`, as Compose's
+	/// `CardDefaults.elevatedCardColors` are.
+	#[must_use]
+	pub fn elevated(scheme: &ColorScheme) -> Self {
+		Self {
+			container: scheme.surface_container_low.into(),
+			// Upstream's is `surface` at 0.38 over `surface`, which is `surface`.
+			disabled_container: scheme.surface.into(),
+			..Self::outlined(scheme)
+		}
+	}
+
+	/// An [outlined](Card::outlined) card's colors in `scheme`, as Compose's
+	/// `CardDefaults.outlinedCardColors` are.
+	#[must_use]
+	pub fn outlined(scheme: &ColorScheme) -> Self {
+		Self {
+			container: scheme.surface.into(),
+			content: scheme.on_surface.into(),
+			disabled_container: scheme.surface.into(),
+			disabled_content: Hsla::from(scheme.on_surface).alpha(DISABLED_CONTENT_OPACITY),
+		}
+	}
+
+	/// The container's color and the content's color of a card that is `disabled` or not.
+	fn picked(self, disabled: bool) -> (Hsla, Hsla) {
+		if disabled {
+			(self.disabled_container, self.disabled_content)
+		} else {
+			(self.container, self.content)
+		}
+	}
+}
+
+/// `color` at `opacity` over `under`.
+fn over(color: Rgba, opacity: f32, under: Rgba) -> Rgba {
+	under.blend(Rgba {
+		a: opacity,
+		..color
+	})
 }

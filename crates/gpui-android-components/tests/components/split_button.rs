@@ -9,7 +9,7 @@ use std::rc::Rc;
 use gpui::android::{Environment, NodeId, Role, TestApp};
 use gpui::prelude::*;
 use gpui::{px, svg};
-use gpui_android_components::{Button, ButtonSize, SplitButton};
+use gpui_android_components::{Button, ButtonColors, ButtonSize, ColorScheme, SplitButton};
 use gpui_android_wire::Prop;
 
 use crate::support::{self, Icons};
@@ -415,5 +415,34 @@ fn a_split_button_of_each_size_takes_its_spaces_icon_and_inner_corners_from_comp
 		let frames = support::frames(&bytes, 40.);
 		let shown_icon = frames.last().expect("the trailing button shows its icon");
 		assert_eq!([shown_icon[2], shown_icon[3]], [icon, icon], "{size:?}");
+	}
+}
+
+#[test]
+fn the_leading_button_s_colors_are_both_buttons_and_its_shape_and_padding_are_not_used() {
+	let custom = || {
+		Button::filled("save", "Save")
+			.colors(ButtonColors {
+				container: support::red(),
+				content: support::blue(),
+				..ButtonColors::filled(&ColorScheme::light())
+			})
+			.shape(px(4.))
+			.content_padding(px(40.), px(20.))
+	};
+	let [(_, leading), (_, trailing)] = buttons(&shown(move || split(custom(), false)));
+	for props in [&leading, &trailing] {
+		assert_has(props, &[
+			"Background(Rgba(0xff0000ff))",
+			"Ripple(Some(Rgba(0x0000ff1a)))",
+		]);
+	}
+	let [(_, plain), _] = buttons(&shown(|| save(false)));
+	let of = |props: &[String], drawn: &str| {
+		let start = format!("{drawn}(");
+		props.iter().find(|prop| prop.starts_with(&start)).cloned()
+	};
+	for drawn in ["PaddingLeft", "PaddingTop", "TopLeftRadius", "Pressed"] {
+		assert_eq!(of(&leading, drawn), of(&plain, drawn), "{drawn}");
 	}
 }
