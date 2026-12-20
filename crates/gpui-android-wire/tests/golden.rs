@@ -4,17 +4,18 @@
 use gpui_android_wire::{
 	AccessibilityAction, AlignContent, AlignItems, AnimatedProp, AnimatedValuesBuf, AttachmentId,
 	Axis, Batch, BatchSeq, BatchWriter, Binding, BoxShadow, BoxShadowsBuf, ClickSource, ClipRect,
-	ColorStop, ColorStopsBuf, Command, ContentScroll, DecodeError, DecodeErrorKind, DefiniteLength,
-	Display, DisplayListBuf, Drag, DragKind, DrawingGridBuf, DrawingsBuf, Easing, FillRule,
-	FlexWrap, FrameId, FrameLength, FrameLengthsBuf, FrameQuantity, Gradient, GradientKind,
-	GridPlacement, GridStopsBuf, Header, ImageLoad, ImageRect, InlineImage, Interval, Length,
-	LineCap, LineJoin, LinearGradient, LiveRegion, Mapping, MappingBuf, NodeId, NodeKind,
-	ObjectFit, Op, OutlineBuf, Paint, Pinch, PointerPhase, Position, Prop, PropChange, PropId,
-	Quad, RadialGradient, RadialShape, RadialSize, Repeat, RevealAt, Rgba, Role, RowIndicesBuf,
-	Rows, Segment, Sides, SnapPointsBuf, SourceRect, StopsBuf, Stroke, SvgPath, SystemBarIcons,
-	TextLine, TextPaint, TextPaintKind, TextRange, TextRangesBuf, TextRun, TextRunsBuf, TextShadow,
-	TextShadowsBuf, Timing, TimingKind, Toggled, Transform, Transition, TransitionsBuf, TravelUnit,
-	ValueId, ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
+	CollectionInfo, CollectionItemInfo, ColorStop, ColorStopsBuf, Command, ContentScroll,
+	DecodeError, DecodeErrorKind, DefiniteLength, Display, DisplayListBuf, Drag, DragKind,
+	DrawingGridBuf, DrawingsBuf, Easing, FillRule, FlexWrap, FrameId, FrameLength, FrameLengthsBuf,
+	FrameQuantity, Gradient, GradientKind, GridPlacement, GridStopsBuf, Header, ImageLoad,
+	ImageRect, InlineImage, Interval, Length, LineCap, LineJoin, LinearGradient, LiveRegion,
+	Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, Paint, Pinch, PointerPhase,
+	Position, Prop, PropChange, PropId, Quad, RadialGradient, RadialShape, RadialSize, Repeat,
+	RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment, Sides, SnapPointsBuf, SourceRect, StopsBuf,
+	Stroke, SvgPath, SystemBarIcons, TextLine, TextPaint, TextPaintKind, TextRange, TextRangesBuf,
+	TextRun, TextRunsBuf, TextShadow, TextShadowsBuf, Timing, TimingKind, Toggled, Transform,
+	Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource,
+	WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -1353,6 +1354,64 @@ fn the_accessibility_props_have_the_pinned_bytes() {
 		b'M', b'e', b'n', b'u',
 		0x65, 0x02, 1,                        // Dismissable = true
 		0, 0,
+	]);
+}
+
+#[test]
+fn the_custom_actions_traversal_and_collection_props_have_the_pinned_bytes() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(
+		NodeId(3),
+		[
+			Prop::CustomActions("A\u{1f}B"),
+			Prop::RoleDescription("Map"),
+			Prop::MergeDescendants(true),
+			Prop::TraversalBefore("x"),
+			Prop::TraversalAfter("y"),
+			Prop::CollectionInfo(Some(CollectionInfo {
+				rows: 2,
+				columns: 3,
+			})),
+			Prop::CollectionItemInfo(Some(CollectionItemInfo {
+				row: 1,
+				row_span: 1,
+				column: 2,
+				column_span: 2,
+				heading: true,
+			})),
+		]
+		.map(PropChange::Set),
+	);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		0x7f, 0x02, 3, 0, 0, 0, b'A', 0x1f, b'B', // CustomActions = "A\u{1f}B"
+		0x80, 0x02, 3, 0, 0, 0, b'M', b'a', b'p', // RoleDescription = "Map"
+		0x81, 0x02, 1,                            // MergeDescendants = true
+		0x82, 0x02, 1, 0, 0, 0, b'x',             // TraversalBefore = "x"
+		0x83, 0x02, 1, 0, 0, 0, b'y',             // TraversalAfter = "y"
+		0x84, 0x02, 1, 2, 0, 0, 0, 3, 0, 0, 0,    // CollectionInfo = Some(2 by 3)
+		0x85, 0x02, 1,                            // CollectionItemInfo = Some
+		1, 0, 0, 0, 1, 0, 0, 0,                   // row 1, one row
+		2, 0, 0, 0, 2, 0, 0, 0,                   // column 2, two columns
+		1,                                        // a heading
+		0, 0,
+	]);
+}
+
+#[test]
+fn announce_is_its_code_the_node_and_the_text() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.announce(NodeId(0), "Saved");
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		16, 0, 0, 0, 0,
+		5, 0, 0, 0, b'S', b'a', b'v', b'e', b'd',
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"Announce { node: NodeId(0), text: \"Saved\" }"
 	]);
 }
 

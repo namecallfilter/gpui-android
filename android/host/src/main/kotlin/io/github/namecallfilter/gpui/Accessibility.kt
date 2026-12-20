@@ -46,17 +46,29 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 	var testTag = ""
 	var clickLabel = ""
 	var longPressLabel = ""
+	var customActions = emptyList<String>()
+	var roleDescription = ""
+	var mergeDescendants = false
+	var traversalBefore = ""
+	var traversalAfter = ""
+	var collection: Wire.CollectionInfo? = null
+	var collectionItem: Wire.CollectionItemInfo? = null
 
 	val isEmpty: Boolean
 		get() = !describes && !clickable && !adjustable && !dismissable && paneTitle.isEmpty() && !hidden &&
-			!selectableGroup && selected == null
+			!selectableGroup && selected == null && !extra
 
 	val isUsed: Boolean
-		get() = !isEmpty || testTag.isNotEmpty() || clickLabel.isNotEmpty() || longPressLabel.isNotEmpty()
+		get() = !isEmpty || testTag.isNotEmpty() || clickLabel.isNotEmpty() || longPressLabel.isNotEmpty() ||
+			traversalBefore.isNotEmpty() || traversalAfter.isNotEmpty()
 
 	private val describes: Boolean
 		get() = label.isNotEmpty() || role != null || toggled != null || expanded != null || disabled || range != null ||
-			stateDescription.isNotEmpty() || error != null
+			stateDescription.isNotEmpty() || error != null || roleDescription.isNotEmpty()
+
+	// What a service is told of the node beside a description: the actions it offers and how it groups what is in it.
+	private val extra: Boolean
+		get() = customActions.isNotEmpty() || mergeDescendants || collection != null || collectionItem != null
 
 	// Match Compose: non-tab selectable items expose checkable/checked instead of selected.
 	private val toggled: Int?
@@ -83,22 +95,26 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		val relabelled = view.contentDescription?.toString() != description
 		if (relabelled) view.contentDescription = description
 		view.accessibilityPaneTitle = paneTitle.ifEmpty { null }
-		if (view is ListView) return
-		val own = own(view)
-		when {
-			isUsed -> view.accessibilityDelegate = this
-			own != null -> ViewCompat.setAccessibilityDelegate(view, own)
-			else -> view.accessibilityDelegate = null
+		// A list keeps RecyclerView's delegate, which tells this beside what the list tells of itself.
+		if (view !is ListView) {
+			val own = own(view)
+			when {
+				isUsed -> view.accessibilityDelegate = this
+				own != null -> ViewCompat.setAccessibilityDelegate(view, own)
+				else -> view.accessibilityDelegate = null
+			}
 		}
 		// Mark IMPORTANT_FOR_ACCESSIBILITY_YES so API 29-34 doesn't prune views whose semantics live
-		// only in a delegate (or pane titles when cleared).
+		// only in a delegate (or pane titles when cleared). RecyclerView marks itself YES.
 		view.importantForAccessibility = when {
 			hidden -> View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-			describes || paneTitle.isNotEmpty() || selectableGroup || dismissable -> View.IMPORTANT_FOR_ACCESSIBILITY_YES
+			view is ListView || describes || paneTitle.isNotEmpty() || selectableGroup || dismissable || extra ->
+				View.IMPORTANT_FOR_ACCESSIBILITY_YES
 			else -> View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
 		}
-		// Prevent screen readers from skipping past non-clickable semantic containers into child text.
-		view.isScreenReaderFocusable = describes && !hidden
+		// Prevent screen readers from skipping past non-clickable semantic containers into child text. A list's
+		// rows stay stops of their own unless it merges them.
+		view.isScreenReaderFocusable = (mergeDescendants || describes && view !is ListView) && !hidden
 		if (!relabelled) notifyAccessibilityChange(view, changeType, gpui.accessibilityManager)
 	}
 
@@ -109,6 +125,11 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		val own = own(host)
 		if (own == null) super.onInitializeAccessibilityNodeInfo(host, info)
 		else own.onInitializeAccessibilityNodeInfo(host, AccessibilityNodeInfoCompat.wrap(info))
+		tell(host, info)
+	}
+
+	// Adds what the node tells to the info that its view's own delegate gave.
+	fun tell(host: View, info: AccessibilityNodeInfo) {
 		touchBox(host)?.let { widen(host, info, it) }
 		if (testTag.isNotEmpty()) info.viewIdResourceName = testTag
 		when (role) {
@@ -122,6 +143,9 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 			Wire.Role.HEADING -> info.isHeading = true
 			Wire.Role.TAB -> AccessibilityNodeInfoCompat.wrap(info).roleDescription = gpui.resources.getString(R.string.gpui_tab)
 		}
+		if (roleDescription.isNotEmpty()) AccessibilityNodeInfoCompat.wrap(info).roleDescription = roleDescription
+		traversed(traversalBefore)?.let(info::setTraversalBefore)
+		traversed(traversalAfter)?.let(info::setTraversalAfter)
 		toggled?.let { checked ->
 			info.isCheckable = true
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
@@ -145,7 +169,18 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		labelAction(info, AccessibilityAction.ACTION_LONG_CLICK, longPressLabel)
 		(host.parent as? RowView)?.takeIf { (host as? NodeView)?.node == it.rowNode }?.offerMoves(info)
 		if (selectableGroup) tellGroup(host, info)
+		collection?.let {
+			AccessibilityNodeInfoCompat.wrap(info).setCollectionInfo(
+				CollectionInfoCompat.obtain(it.rows, it.columns, false, CollectionInfoCompat.SELECTION_MODE_NONE),
+			)
+		}
 		selected?.let { tellItem(host, info, it) }
+		collectionItem?.let {
+			AccessibilityNodeInfoCompat.wrap(info).setCollectionItemInfo(
+				CollectionItemInfoCompat.obtain(it.row, it.rowSpan, it.column, it.columnSpan, it.heading, selected == true),
+			)
+		}
+		customActions.forEachIndexed { index, label -> info.addAction(AccessibilityAction(CUSTOM_ACTION_IDS[index], label)) }
 		expanded?.let { expanded ->
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
 				info.expandedState =
@@ -181,7 +216,15 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		}
 	}
 
-	override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
+	override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean =
+		perform(host, action, args) {
+			gpui.accessibilityAction {
+				own(host)?.performAccessibilityAction(host, action, args) ?: super.performAccessibilityAction(host, action, args)
+			}
+		}
+
+	// Performs what the node offers itself, or else what its view's own delegate does.
+	fun perform(host: View, action: Int, args: Bundle?, otherwise: () -> Boolean): Boolean {
 		if ((host.parent as? RowView)?.takeIf { (host as? NodeView)?.node == it.rowNode }?.move(action) == true) return true
 		val node = (host as NodeView).node
 		val range = range
@@ -209,6 +252,11 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 			gpui.dismissAction(node)
 			return true
 		}
+		val custom = CUSTOM_ACTION_IDS.indexOf(action)
+		if (custom in customActions.indices) {
+			gpui.customAction(node, custom, customActions[custom])
+			return true
+		}
 		val expanded = expanded
 		if (clickable && expanded != null) {
 			when (action) {
@@ -216,9 +264,7 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 				AccessibilityNodeInfo.ACTION_COLLAPSE -> return expanded && gpui.accessibilityAction { host.performClick() }
 			}
 		}
-		return gpui.accessibilityAction {
-			own(host)?.performAccessibilityAction(host, action, args) ?: super.performAccessibilityAction(host, action, args)
-		}
+		return otherwise()
 	}
 
 	// TalkBack announces programmatic focus changes from TYPE_VIEW_FOCUSED's contentDescription/text
@@ -267,6 +313,8 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 	}
 
 	private fun own(view: View): AccessibilityDelegateCompat? = (view as? ScrollYView)?.scrollAccessibility
+
+	private fun traversed(tag: String): View? = tag.ifEmpty { null }?.let { gpui.findViewWithTag(it) }
 
 	private fun tellGroup(host: View, info: AccessibilityNodeInfo) {
 		val items = items(host as? ParentView ?: return)
@@ -357,6 +405,26 @@ internal fun notifyAccessibilityChange(view: View, changeType: Int, accessibilit
 		view.sendAccessibilityEventUnchecked(event)
 	}
 }
+
+// androidx.core keeps these ids for custom actions, as Compose gives its own.
+private val CUSTOM_ACTION_IDS = intArrayOf(
+	androidx.core.R.id.accessibility_custom_action_0, androidx.core.R.id.accessibility_custom_action_1,
+	androidx.core.R.id.accessibility_custom_action_2, androidx.core.R.id.accessibility_custom_action_3,
+	androidx.core.R.id.accessibility_custom_action_4, androidx.core.R.id.accessibility_custom_action_5,
+	androidx.core.R.id.accessibility_custom_action_6, androidx.core.R.id.accessibility_custom_action_7,
+	androidx.core.R.id.accessibility_custom_action_8, androidx.core.R.id.accessibility_custom_action_9,
+	androidx.core.R.id.accessibility_custom_action_10, androidx.core.R.id.accessibility_custom_action_11,
+	androidx.core.R.id.accessibility_custom_action_12, androidx.core.R.id.accessibility_custom_action_13,
+	androidx.core.R.id.accessibility_custom_action_14, androidx.core.R.id.accessibility_custom_action_15,
+	androidx.core.R.id.accessibility_custom_action_16, androidx.core.R.id.accessibility_custom_action_17,
+	androidx.core.R.id.accessibility_custom_action_18, androidx.core.R.id.accessibility_custom_action_19,
+	androidx.core.R.id.accessibility_custom_action_20, androidx.core.R.id.accessibility_custom_action_21,
+	androidx.core.R.id.accessibility_custom_action_22, androidx.core.R.id.accessibility_custom_action_23,
+	androidx.core.R.id.accessibility_custom_action_24, androidx.core.R.id.accessibility_custom_action_25,
+	androidx.core.R.id.accessibility_custom_action_26, androidx.core.R.id.accessibility_custom_action_27,
+	androidx.core.R.id.accessibility_custom_action_28, androidx.core.R.id.accessibility_custom_action_29,
+	androidx.core.R.id.accessibility_custom_action_30, androidx.core.R.id.accessibility_custom_action_31,
+)
 
 internal const val ERROR_CHANGE =
 	AccessibilityEventCompat.CONTENT_CHANGE_TYPE_ERROR or AccessibilityEventCompat.CONTENT_CHANGE_TYPE_CONTENT_INVALID

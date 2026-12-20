@@ -27,6 +27,7 @@ internal object Wire {
 		const val FINISH_ACTIVITY = 13
 		const val ATTACH_AGAIN = 14
 		const val HIDE_KEYBOARD = 15
+		const val ANNOUNCE = 16
 		const val ENTER = 20
 		const val REQUEST_FRAME = 21
 		const val SET_SYSTEM_BAR_ICONS = 22
@@ -284,6 +285,13 @@ internal object Wire {
 		const val LIST_LANE_GAP = 636
 		const val LIST_CONTENT_PADDING_START = 637
 		const val LIST_CONTENT_PADDING_END = 638
+		const val CUSTOM_ACTIONS = 639
+		const val ROLE_DESCRIPTION = 640
+		const val MERGE_DESCENDANTS = 641
+		const val TRAVERSAL_BEFORE = 642
+		const val TRAVERSAL_AFTER = 643
+		const val COLLECTION_INFO = 644
+		const val COLLECTION_ITEM_INFO = 645
 	}
 
 	object LengthTag {
@@ -1160,6 +1168,7 @@ internal object Wire {
 			buffer.get().toInt(),
 			readPath(buffer),
 		)
+	const val CUSTOM_ACTION_SEPARATOR = '\u001F'
 
 	/**
 	 * A value from [min] to [max], as a slider or a progress indicator has one.
@@ -1175,6 +1184,41 @@ internal object Wire {
 			buffer.getFloat(),
 			buffer.getFloat(),
 			buffer.getFloat(),
+		)
+
+	/**
+	 * A collection of [rows] rows and [columns] columns, as a grid or a table is.
+	 */
+	data class CollectionInfo(
+		val rows: Int,
+		val columns: Int,
+	)
+
+	internal fun readCollectionInfo(buffer: ByteBuffer) =
+		CollectionInfo(
+			buffer.getInt(),
+			buffer.getInt(),
+		)
+
+	/**
+	 * An item of a collection that starts at row [row] and column [column], from 0, covers [rowSpan]
+	 * rows and [columnSpan] columns, and heads its row or column if [heading].
+	 */
+	data class CollectionItemInfo(
+		val row: Int,
+		val rowSpan: Int,
+		val column: Int,
+		val columnSpan: Int,
+		val heading: Boolean,
+	)
+
+	internal fun readCollectionItemInfo(buffer: ByteBuffer) =
+		CollectionItemInfo(
+			buffer.getInt(),
+			buffer.getInt(),
+			buffer.getInt(),
+			buffer.getInt(),
+			buffer.get().toInt() != 0,
 		)
 
 	/**
@@ -1680,6 +1724,13 @@ internal object Wire {
 		abstract fun listLaneGap(value: Float)
 		abstract fun listContentPaddingStart(value: Float)
 		abstract fun listContentPaddingEnd(value: Float)
+		abstract fun customActions(value: String)
+		abstract fun roleDescription(value: String)
+		abstract fun mergeDescendants(value: Boolean)
+		abstract fun traversalBefore(value: String)
+		abstract fun traversalAfter(value: String)
+		abstract fun collectionInfo(value: CollectionInfo?)
+		abstract fun collectionItemInfo(value: CollectionItemInfo?)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -1888,6 +1939,13 @@ internal object Wire {
 				PropId.LIST_LANE_GAP -> listLaneGap(buffer.getFloat())
 				PropId.LIST_CONTENT_PADDING_START -> listContentPaddingStart(buffer.getFloat())
 				PropId.LIST_CONTENT_PADDING_END -> listContentPaddingEnd(buffer.getFloat())
+				PropId.CUSTOM_ACTIONS -> customActions(readString(buffer))
+				PropId.ROLE_DESCRIPTION -> roleDescription(readString(buffer))
+				PropId.MERGE_DESCENDANTS -> mergeDescendants(buffer.get().toInt() != 0)
+				PropId.TRAVERSAL_BEFORE -> traversalBefore(readString(buffer))
+				PropId.TRAVERSAL_AFTER -> traversalAfter(readString(buffer))
+				PropId.COLLECTION_INFO -> collectionInfo(if (buffer.get().toInt() != 0) readCollectionInfo(buffer) else null)
+				PropId.COLLECTION_ITEM_INFO -> collectionItemInfo(if (buffer.get().toInt() != 0) readCollectionItemInfo(buffer) else null)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -2099,6 +2157,13 @@ internal object Wire {
 				PropId.LIST_LANE_GAP -> listLaneGap(0.0f)
 				PropId.LIST_CONTENT_PADDING_START -> listContentPaddingStart(0.0f)
 				PropId.LIST_CONTENT_PADDING_END -> listContentPaddingEnd(0.0f)
+				PropId.CUSTOM_ACTIONS -> customActions("")
+				PropId.ROLE_DESCRIPTION -> roleDescription("")
+				PropId.MERGE_DESCENDANTS -> mergeDescendants(false)
+				PropId.TRAVERSAL_BEFORE -> traversalBefore("")
+				PropId.TRAVERSAL_AFTER -> traversalAfter("")
+				PropId.COLLECTION_INFO -> collectionInfo(null)
+				PropId.COLLECTION_ITEM_INFO -> collectionItemInfo(null)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}

@@ -470,6 +470,17 @@ impl EventTargets {
 			.expect("the host reported a dismiss on a node that was not dismissable then")
 	}
 
+	/// The listeners of `node`, which an accessibility service asked for a custom action of.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for one. A host offers custom actions only on the nodes
+	/// it was told have them, so that is a bug in the host.
+	pub(crate) fn custom_acted(&self, node: NodeId) -> &Listeners {
+		self.listeners_with(node, |listeners| !listeners.custom_action.is_empty())
+			.expect("the host reported a custom action on a node that had none then")
+	}
+
 	/// The listeners of `node`, whose frame in `space` the host reported.
 	///
 	/// # Panics

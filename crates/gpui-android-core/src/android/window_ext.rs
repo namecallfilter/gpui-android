@@ -8,8 +8,9 @@ use crate::{Corners, Edges, Pixels, SharedString, Window};
 
 /// What this engine adds to [`Window`]: the Activity that shows it, the icons of the system bars,
 /// what covers the host's view, how large the system draws text, how long animations take, how
-/// long UI that hides itself stays, whether touch exploration is on, how wide the platform prefers
-/// dialogs, the system's color palette, which way the window is laid out and the user's locales.
+/// long UI that hides itself stays, whether touch exploration is on, what accessibility services
+/// announce, how wide the platform prefers dialogs, the system's color palette, which way the
+/// window is laid out and the user's locales.
 ///
 /// The host measures what covers its view against the view itself. The host's `GpuiActivity`
 /// draws its view edge to edge, under the system bars, the display cutout and the keyboard.
@@ -26,6 +27,16 @@ pub trait WindowExt: Sealed {
 	/// the keyboard's own button does. A text input that the user taps or that the app focuses
 	/// afterwards shows it again.
 	fn hide_keyboard(&mut self);
+
+	/// Has accessibility services tell the user `text` at the end of the turn, as a screen reader
+	/// speaks it at once, without moving its focus, as Android's `announceForAccessibility` does.
+	/// Services that are off tell nothing, and nor does a host that the window is shown to from
+	/// nothing at the end of the turn.
+	///
+	/// Android deprecates announcements for what a [live region](crate::android::Accessibility::live_region)
+	/// or a [pane title](crate::android::Accessibility::pane_title) can tell: this is for what neither
+	/// can, such as the end of an action that changes nothing on screen.
+	fn announce_for_accessibility(&mut self, text: impl Into<SharedString>);
 
 	/// Gives the status bar `icons` at the end of the turn, and for the rest of the window's
 	/// life. Until the app gives it some, and once it gives it [`SystemBarIcons::Auto`], the status
@@ -213,6 +224,10 @@ impl WindowExt for Window {
 
 	fn hide_keyboard(&mut self) {
 		self.activity_commands.hide_keyboard = true;
+	}
+
+	fn announce_for_accessibility(&mut self, text: impl Into<SharedString>) {
+		self.activity_commands.announcements.push(text.into());
 	}
 
 	fn set_status_bar_icons(&mut self, icons: SystemBarIcons) {

@@ -8,7 +8,10 @@
 use std::fmt::Write;
 use std::{env, fs};
 
-use crate::accessibility::{AccessibilityAction, LiveRegion, Role, Toggled, ValueRange};
+use crate::accessibility::{
+	AccessibilityAction, CUSTOM_ACTION_SEPARATOR, CollectionInfo, CollectionItemInfo, LiveRegion,
+	Role, Toggled, ValueRange,
+};
 use crate::animated_prop::AnimatedProp;
 use crate::batch::{NodeKind, OpCode, WIRE_VERSION};
 use crate::binding::Easing;
@@ -178,6 +181,10 @@ enum Kind {
 	SvgPath,
 	/// The `HitSlop` class that [`generate`] writes.
 	HitSlop,
+	/// The `CollectionInfo` class that [`generate`] writes.
+	CollectionInfo,
+	/// The `CollectionItemInfo` class that [`generate`] writes.
+	CollectionItemInfo,
 }
 
 impl Shape {
@@ -273,6 +280,8 @@ impl One {
 			"SourceRect" => Kind::SourceRect,
 			"SvgPath<'text>" => Kind::SvgPath,
 			"HitSlop" => Kind::HitSlop,
+			"CollectionInfo" => Kind::CollectionInfo,
+			"CollectionItemInfo" => Kind::CollectionItemInfo,
 			other => panic!("teach `Kind` how Kotlin takes a `{other}`"),
 		};
 		Self {
@@ -310,6 +319,8 @@ impl One {
 			Kind::SourceRect => "SourceRect",
 			Kind::SvgPath => "SvgPath",
 			Kind::HitSlop => "HitSlop",
+			Kind::CollectionInfo => "CollectionInfo",
+			Kind::CollectionItemInfo => "CollectionItemInfo",
 		};
 		let optional = if self.optional { "?" } else { "" };
 		format!("{kind}{optional}")
@@ -347,6 +358,8 @@ impl One {
 			Kind::SourceRect => "readSourceRect(buffer)",
 			Kind::SvgPath => "readSvgPath(buffer)",
 			Kind::HitSlop => "readHitSlop(buffer)",
+			Kind::CollectionInfo => "readCollectionInfo(buffer)",
+			Kind::CollectionItemInfo => "readCollectionItemInfo(buffer)",
 		};
 		if self.optional {
 			format!("if (buffer.get().toInt() != 0) {value} else null")
@@ -424,6 +437,9 @@ impl One {
 			Kind::Pinch => panic!("write the Kotlin for a pinch that is a default"),
 			Kind::SourceRect => panic!("write the Kotlin for a part of an image that is a default"),
 			Kind::SvgPath => panic!("write the Kotlin for an SVG path that is a default"),
+			Kind::CollectionInfo | Kind::CollectionItemInfo => {
+				panic!("write the Kotlin for a collection's info that is a default")
+			}
 			Kind::HitSlop => {
 				assert_eq!(
 					bytes, [0; 16],
@@ -494,11 +510,7 @@ fn generate() -> String {
 		],
 		Outline::FIELDS,
 	));
-	kotlin.push_str(&class(
-		"ValueRange",
-		&["A value from [min] to [max], as a slider or a progress indicator has one."],
-		ValueRange::FIELDS,
-	));
+	kotlin.push_str(&accessibility());
 	kotlin.push_str(&class(
 		"Drag",
 		&[
@@ -545,6 +557,33 @@ fn generate() -> String {
 	kotlin.push_str(&defaults());
 	kotlin.push_str(&prop_reader());
 	kotlin.push_str("}\n");
+	kotlin
+}
+
+/// The records of what a node tells accessibility services, and what separates its custom actions.
+fn accessibility() -> String {
+	let mut kotlin = format!(
+		"\tconst val CUSTOM_ACTION_SEPARATOR = '\\u{:04X}'\n",
+		u32::from(CUSTOM_ACTION_SEPARATOR)
+	);
+	kotlin.push_str(&class(
+		"ValueRange",
+		&["A value from [min] to [max], as a slider or a progress indicator has one."],
+		ValueRange::FIELDS,
+	));
+	kotlin.push_str(&class(
+		"CollectionInfo",
+		&["A collection of [rows] rows and [columns] columns, as a grid or a table is."],
+		CollectionInfo::FIELDS,
+	));
+	kotlin.push_str(&class(
+		"CollectionItemInfo",
+		&[
+			"An item of a collection that starts at row [row] and column [column], from 0, covers [rowSpan]",
+			"rows and [columnSpan] columns, and heads its row or column if [heading].",
+		],
+		CollectionItemInfo::FIELDS,
+	));
 	kotlin
 }
 

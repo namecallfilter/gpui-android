@@ -65,6 +65,9 @@ pub enum StreamOp<'a, 'batch> {
 	HideKeyboard {
 		node: NodeId,
 	},
+	Announce {
+		node: NodeId,
+	},
 	RequestFrame {
 		node: NodeId,
 	},
@@ -247,6 +250,10 @@ impl<'batch> BatchReader<'batch> {
 			OpCode::FinishActivity => StreamOp::FinishActivity { node },
 			OpCode::AttachAgain => StreamOp::AttachAgain { node },
 			OpCode::HideKeyboard => StreamOp::HideKeyboard { node },
+			OpCode::Announce => {
+				self.reader.skip_str()?;
+				StreamOp::Announce { node }
+			}
 			OpCode::RequestFrame => StreamOp::RequestFrame { node },
 			OpCode::SetSystemBarIcons => {
 				Option::<SystemBarIcons>::skip(&mut self.reader)?;

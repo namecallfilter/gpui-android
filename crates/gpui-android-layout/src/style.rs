@@ -613,6 +613,13 @@ pub(crate) fn classify(id: PropId) -> StreamProp {
 		| PropId::Adjustable
 		| PropId::LiveRegion
 		| PropId::PaneTitle
+		| PropId::CustomActions
+		| PropId::RoleDescription
+		| PropId::MergeDescendants
+		| PropId::TraversalBefore
+		| PropId::TraversalAfter
+		| PropId::CollectionInfo
+		| PropId::CollectionItemInfo
 		| PropId::Dismissable
 		| PropId::AccessibilityError
 		| PropId::AccessibilityHidden
@@ -859,6 +866,13 @@ macro_rules! non_layout_props {
 			| Prop::Adjustable(_)
 			| Prop::LiveRegion(_)
 			| Prop::PaneTitle(_)
+			| Prop::CustomActions(_)
+			| Prop::RoleDescription(_)
+			| Prop::MergeDescendants(_)
+			| Prop::TraversalBefore(_)
+			| Prop::TraversalAfter(_)
+			| Prop::CollectionInfo(_)
+			| Prop::CollectionItemInfo(_)
 			| Prop::Dismissable(_)
 			| Prop::AccessibilityError(_)
 			| Prop::AccessibilityHidden(_)

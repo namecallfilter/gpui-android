@@ -4,8 +4,8 @@ use std::fmt::{self, Debug, Formatter};
 use gpui_android_wire::{PointerEvents, RawPointer};
 
 use crate::android::{
-	BackEvent, DismissAction, DoubleTapEvent, ImageLoadEvent, LongPressEvent, PointerEvent,
-	PointerOptions, RangeAction, ReceivedContent, RefreshEvent, ReorderEvent,
+	BackEvent, CustomAction, DismissAction, DoubleTapEvent, ImageLoadEvent, LongPressEvent,
+	PointerEvent, PointerOptions, RangeAction, ReceivedContent, RefreshEvent, ReorderEvent,
 };
 use crate::{
 	Action, App, Bounds, ClickEvent, KeyDownEvent, KeyUpEvent, MouseDownEvent, MouseMoveEvent,
@@ -136,6 +136,7 @@ pub(crate) struct Listeners {
 	pub(crate) focus_within: Vec<ElementListener<bool>>,
 	pub(crate) range_action: Vec<ElementListener<RangeAction>>,
 	pub(crate) dismiss_action: Vec<ElementListener<DismissAction>>,
+	pub(crate) custom_action: Vec<ElementListener<CustomAction>>,
 	pub(crate) layout: Vec<ElementListener<Bounds<Pixels>>>,
 	/// Those for where the element is in its window.
 	pub(crate) layout_in_window: Vec<ElementListener<Bounds<Pixels>>>,
@@ -167,6 +168,7 @@ impl Listeners {
 			focus_within,
 			range_action,
 			dismiss_action,
+			custom_action,
 			layout,
 			layout_in_window,
 			back,
@@ -190,6 +192,7 @@ impl Listeners {
 			&& focus_within.is_empty()
 			&& range_action.is_empty()
 			&& dismiss_action.is_empty()
+			&& custom_action.is_empty()
 			&& layout.is_empty()
 			&& layout_in_window.is_empty()
 			&& back.is_empty()
@@ -218,6 +221,7 @@ impl Listeners {
 			focus_within,
 			range_action,
 			dismiss_action,
+			custom_action,
 			layout,
 			layout_in_window,
 			back,
@@ -246,6 +250,7 @@ impl Listeners {
 		self.focus_within.extend(focus_within);
 		self.range_action.extend(range_action);
 		self.dismiss_action.extend(dismiss_action);
+		self.custom_action.extend(custom_action);
 		self.layout.extend(layout);
 		self.layout_in_window.extend(layout_in_window);
 		self.back.extend(back);

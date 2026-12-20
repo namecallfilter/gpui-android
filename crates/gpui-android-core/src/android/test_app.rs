@@ -10,13 +10,14 @@ use std::time::Duration;
 use async_task::Runnable;
 use gpui_android_layout::LayoutTree;
 use gpui_android_wire::{
-	AttachmentId, Batch, BatchSeq, ClickSource, Header, ImageLoad, NodeId, Op, PointerAction,
-	PointerPhase, PointerTool, Prop, PropChange, PropId, ValueId,
+	AttachmentId, Batch, BatchSeq, CUSTOM_ACTION_SEPARATOR, ClickSource, Header, ImageLoad, NodeId,
+	Op, PointerAction, PointerPhase, PointerTool, Prop, PropChange, PropId, ValueId,
 };
 
 use crate::android::{
-	AppExt as _, BackEvent, DragEnded, Engine, Environment, Host, HostEvent, HostRequest,
-	ImageLoadEvent, KeyClaims, KeyId, Pointer, PointerButtons, PointerEvent, RangeAction, Settled,
+	AppExt as _, BackEvent, CustomAction, DragEnded, Engine, Environment, Host, HostEvent,
+	HostRequest, ImageLoadEvent, KeyClaims, KeyId, Pointer, PointerButtons, PointerEvent,
+	RangeAction, Settled,
 };
 use crate::executor::send_task;
 use crate::{
@@ -66,6 +67,8 @@ struct Attached {
 	applied: BatchSeq,
 	/// The test tag of each node that has one.
 	tags: HashMap<NodeId, String>,
+	/// The custom actions of each node that has any.
+	custom_actions: HashMap<NodeId, String>,
 }
 
 struct ChannelHost {
@@ -412,6 +415,37 @@ impl TestApp {
 			attachment: attached.id,
 			seq: attached.applied,
 			node,
+		});
+	}
+
+	/// Has an accessibility service ask for the custom action labelled `label` of the view of
+	/// `node`, as the host has it, which is as the last batch reported applied left it.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, or the node offers no such action in that batch.
+	pub fn custom_action(&mut self, node: NodeId, label: &str) {
+		let attached = self
+			.attached
+			.last()
+			.expect("a custom action is of a view of the host that is attached");
+		let index = attached
+			.custom_actions
+			.get(&node)
+			.and_then(|labels| {
+				labels
+					.split(CUSTOM_ACTION_SEPARATOR)
+					.position(|given| given == label)
+			})
+			.unwrap_or_else(|| panic!("the node {node:?} offers no custom action {label:?}"));
+		self.send(HostEvent::CustomAction {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+			action: CustomAction {
+				index,
+				label: SharedString::new(label),
+			},
 		});
 	}
 
@@ -1155,6 +1189,7 @@ impl TestApp {
 					outstanding: None,
 					applied: BatchSeq(0),
 					tags: HashMap::new(),
+					custom_actions: HashMap::new(),
 				});
 			}
 			HostEvent::Detached { attachment } => {
@@ -1180,6 +1215,7 @@ impl TestApp {
 			| HostEvent::OutsideClick { .. }
 			| HostEvent::RangeAction { .. }
 			| HostEvent::DismissAction { .. }
+			| HostEvent::CustomAction { .. }
 			| HostEvent::Layout { .. }
 			| HostEvent::LayoutInWindow { .. }
 			| HostEvent::Back { .. }
@@ -1255,12 +1291,19 @@ impl TestApp {
 							| PropChange::Reset(PropId::TestTag) => {
 								attached.tags.remove(&node);
 							}
+							PropChange::Set(Prop::CustomActions(labels)) => {
+								attached.custom_actions.insert(node, labels.to_owned());
+							}
+							PropChange::Reset(PropId::CustomActions) => {
+								attached.custom_actions.remove(&node);
+							}
 							_ => {}
 						}
 					}
 				}
 				Op::Delete { node } => {
 					attached.tags.remove(&node);
+					attached.custom_actions.remove(&node);
 				}
 				_ => {}
 			}

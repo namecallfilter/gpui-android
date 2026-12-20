@@ -137,6 +137,9 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeAccessibilityAction(attachment: Int, seq: Int, node: Int, action: Int, value: Float)
 
+	@JvmStatic
+	external fun nativeCustomAction(attachment: Int, seq: Int, node: Int, index: Int, label: String)
+
 	// Coordinates and size are in dp, relative to parent's top-left before parent scroll.
 	@JvmStatic
 	external fun nativeLaidOut(attachment: Int, seq: Int, node: Int, x: Float, y: Float, width: Float, height: Float)

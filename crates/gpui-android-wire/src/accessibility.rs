@@ -67,6 +67,31 @@ wire_struct! {
 	}
 }
 
+/// What separates the labels of a node's `CustomActions`.
+pub const CUSTOM_ACTION_SEPARATOR: char = '\u{1f}';
+
+wire_struct! {
+	/// How many rows and columns a collection has, as a grid or a table does, whose items say
+	/// where they are in it.
+	CollectionInfo {
+		rows: u32,
+		columns: u32,
+	}
+}
+
+wire_struct! {
+	/// Where an item is in the collection around it: the row and the column it starts at, from 0,
+	/// and how many of each it covers.
+	CollectionItemInfo {
+		row: u32,
+		row_span: u32,
+		column: u32,
+		column_span: u32,
+		/// Whether the item heads its row or its column.
+		heading: bool,
+	}
+}
+
 wire_enum! {
 	/// What an accessibility service asked of a node. The host sends it with the action as its
 	/// code, and with the value that is asked for, which only a set reads.

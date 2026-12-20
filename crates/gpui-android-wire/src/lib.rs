@@ -34,6 +34,7 @@
 //! ListMove    = version:u32 from:u32 to:u32
 //! ListAnimateReveal = version:u32 row:u32 at:u8   a `RevealAt` code
 //! SetText     = base:u32 forced:bool text:string start:u32 end:u32   the selection
+//! Announce    = text:string
 //! SetSystemBarIcons = status:option navigation:option   each a `SystemBarIcons` code, or none for a bar the app has not set
 //! CreateValue = number:f32 source
 //! SetValue    = number:f32
@@ -52,6 +53,8 @@
 //! outline     = width:f32 height:f32 rule:u8 count:u32 segment*
 //! animated    = count:u32 (id:u16 value)*   each a prop that a transition can move
 //! range       = min:f32 max:f32 value:f32
+//! collection  = rows:u32 columns:u32
+//! item        = row:u32 row_span:u32 column:u32 column_span:u32 heading:bool
 //! source      = 0:u8 | 1:u8 period:f32 repeat:u8   free, or looping over `period` ms
 //!             | 2:u8 axis:u8 | 3:u8 axis:u8 min:f32 max:f32   a scroll's offset, or its movement from `min` to `max`
 //!             | 4:u8 press:timing release:timing   a press's, to 1 with `press` and back to 0 with `release`
@@ -134,7 +137,10 @@ mod value;
 mod value_ids;
 mod value_source;
 
-pub use accessibility::{AccessibilityAction, LiveRegion, Role, Toggled, ValueRange};
+pub use accessibility::{
+	AccessibilityAction, CUSTOM_ACTION_SEPARATOR, CollectionInfo, CollectionItemInfo, LiveRegion,
+	Role, Toggled, ValueRange,
+};
 pub use animated_prop::{AnimatedProp, AnimatedValues, AnimatedValuesBuf};
 pub use batch::{
 	AttachmentId, Batch, BatchSeq, Header, NodeId, NodeIds, NodeKind, Op, Ops, ValueId,

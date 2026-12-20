@@ -300,6 +300,7 @@ impl LayoutTree {
 				| Op::FinishActivity { node }
 				| Op::AttachAgain { node }
 				| Op::HideKeyboard { node }
+				| Op::Announce { node, .. }
 				| Op::RequestFrame { node }
 				| Op::SetSystemBarIcons { node, .. }
 				| Op::Enter { node, .. } => {
@@ -366,6 +367,7 @@ impl LayoutTree {
 				| StreamOp::FinishActivity { node }
 				| StreamOp::AttachAgain { node }
 				| StreamOp::HideKeyboard { node }
+				| StreamOp::Announce { node }
 				| StreamOp::RequestFrame { node }
 				| StreamOp::SetSystemBarIcons { node }
 				| StreamOp::Enter { node } => {

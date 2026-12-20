@@ -22,8 +22,9 @@ use crate::android::environment::PackedLocaleStrings;
 use crate::android::runtime::app_thread::{self, AppThread};
 use crate::android::runtime::buffers::DirectBuffer;
 use crate::android::{
-	AppCallId, DragEnded, Environment, HostError, HostEvent, KeyClaims, KeyId, LayoutDirection,
-	Pointer, PointerButtons, PointerEvent, RangeAction, RequestId, Settled, SystemPalette,
+	AppCallId, CustomAction, DragEnded, Environment, HostError, HostEvent, KeyClaims, KeyId,
+	LayoutDirection, Pointer, PointerButtons, PointerEvent, RangeAction, RequestId, Settled,
+	SystemPalette,
 };
 use crate::{
 	Corners, Edges, KeyDownEvent, KeyUpEvent, WindowAppearance, image_location, point, px,
@@ -695,6 +696,32 @@ pub fn native_accessibility_action<'local>(
 			},
 		});
 	});
+}
+
+/// Tells the app that an accessibility service asked for the custom action at `index`, labelled
+/// `label`, of the view of `node` when `seq` was the last batch applied.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_custom_action<'local>(
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
+	index: jint, label: JString<'local>,
+) {
+	env.with_env_no_catch(|env| -> Result<()> {
+		let label = label.try_to_string(env)?;
+		MAIN_THREAD.with_borrow_mut(|main| {
+			let attachment = main.attached(attachment).id;
+			main.send(HostEvent::CustomAction {
+				attachment,
+				seq: BatchSeq(seq.cast_unsigned()),
+				node: NodeId(node.cast_unsigned()),
+				action: CustomAction {
+					index: usize::try_from(index).expect("the host reports an action by its index"),
+					label: label.into(),
+				},
+			});
+		});
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
 }
 
 /// Tells the app that the view of `node` is laid out `width` by `height` dp, `x` dp right and

@@ -29,9 +29,9 @@ use image::{Delay, Frame, RgbaImage};
 use thiserror::Error;
 
 use crate::android::{
-	AppCallId, DragEnded, Environment, HostCalendar, HostError, HostEvent, HostStrings, KeyClaims,
-	KeyId, LayoutDirection, Pointer, PointerButtons, PointerEvent, RangeAction, RequestId, Settled,
-	SystemPalette, TonalPalette,
+	AppCallId, CustomAction, DragEnded, Environment, HostCalendar, HostError, HostEvent,
+	HostStrings, KeyClaims, KeyId, LayoutDirection, Pointer, PointerButtons, PointerEvent,
+	RangeAction, RequestId, Settled, SystemPalette, TonalPalette,
 };
 use crate::image_location::{ImageData, ImageLocation};
 use crate::{
@@ -554,6 +554,7 @@ record!(PointerEvent {
 	buttons,
 	scroll_delta,
 });
+record!(CustomAction { index, label });
 record!(Edges<Pixels> { top, right, bottom, left });
 record!(Corners<Pixels> {
 	top_left,
@@ -783,6 +784,7 @@ variants!(HostEvent {
 	48 => BytesStreamItem { request, value },
 	49 => ReceiveContent { attachment, seq, node, uri, mime_type },
 	50 => RawPointer { attachment, seq, node, event },
+	51 => CustomAction { attachment, seq, node, action },
 });
 
 #[cfg(test)]
@@ -923,6 +925,20 @@ mod tests {
 				}],
 				buttons: PointerButtons(32),
 				scroll_delta: point(-1., 2.),
+			},
+		};
+		assert_eq!(decode_event(&encode_event(&event)), Ok(event));
+	}
+
+	#[test]
+	fn a_custom_action_comes_back_as_it_was_encoded() {
+		let event = HostEvent::CustomAction {
+			attachment: AttachmentId(7),
+			seq: BatchSeq(3),
+			node: NodeId(9),
+			action: CustomAction {
+				index: 2,
+				label: "Archive".into(),
 			},
 		};
 		assert_eq!(decode_event(&encode_event(&event)), Ok(event));

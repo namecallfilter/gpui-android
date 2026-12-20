@@ -1,12 +1,14 @@
 //! Exercises accessibility semantics: roles (heading, tab, checkbox, slider, progress indicator,
-//! button), checked/selected/expanded states, range and dismiss actions, labels, errors, state
-//! descriptions, live regions, pane titles, and hidden elements.
+//! button), checked/selected/expanded states, range, dismiss and custom actions, labels, errors,
+//! state descriptions, role descriptions, live regions, pane titles, hidden and merged elements,
+//! traversal order, collections, and announcements.
 
 use std::ops::RangeInclusive;
 
 use gpui::android::{
-	Accessibility, AccessibleElement, DismissAction, InputType, LiveRegion, RangeAction, Role,
-	SafeAreaElement, TextInputState, Toggled, text_input,
+	Accessibility, AccessibleElement, CollectionInfo, CollectionItemInfo, CustomAction,
+	DismissAction, InputType, LiveRegion, RangeAction, Role, SafeAreaElement, TextInputState,
+	Toggled, WindowExt, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -144,6 +146,16 @@ impl Render for Settings {
 					.accessibility(|a| a.live_region(LiveRegion::Polite))
 					.child(format!("Status: {}", self.status)),
 			)
+			// Past the bottom of a phone's screen, so that the status line above stays on it.
+			.child(
+				div()
+					.flex()
+					.gap_2()
+					.pt_4()
+					.child(Self::message(cx))
+					.child(plans())
+					.child(Self::save(cx)),
+			)
 	}
 }
 
@@ -191,6 +203,39 @@ impl Settings {
 					}),
 			)
 		})
+	}
+
+	fn message(cx: &mut Context<Self>) -> Div {
+		let act = cx.listener(|settings: &mut Self, action: &CustomAction, _, cx| {
+			settings.status = format!("Message {}", action.label).into();
+			cx.notify();
+		});
+		div()
+			.p_4()
+			.bg(rgb(0x2b_2d31))
+			.test_tag("message")
+			.accessibility(|a| {
+				a.role_description("Message")
+					.merge_descendants()
+					.custom_actions(["Archive", "Delete"])
+					.traversal_before("save")
+			})
+			.on_custom_action(act)
+			.child("Inbox")
+			.child("2 new")
+	}
+
+	fn save(cx: &mut Context<Self>) -> Stateful<Div> {
+		button("save", "Save")
+			.test_tag("save")
+			.accessibility(|a| a.role(Role::Button).traversal_after("message"))
+			.on_click(
+				cx.listener(|settings: &mut Self, _: &ClickEvent, window, cx| {
+					window.announce_for_accessibility("Settings saved");
+					settings.status = "Saved".into();
+					cx.notify();
+				}),
+			)
 	}
 
 	fn edit_name(&self, window: &Window, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -480,6 +525,36 @@ fn card_preview() -> Div {
 				.accessibility(|a| a.role(Role::Button).label("Try the card").hidden())
 				.child("Try it"),
 		)
+}
+
+fn plans() -> Div {
+	let plan = |label: &'static str, column| {
+		div()
+			.p_4()
+			.bg(rgb(0x3b_3d44))
+			.accessibility(|a| {
+				a.collection_item(CollectionItemInfo {
+					row: 0,
+					row_span: 1,
+					column,
+					column_span: 1,
+					heading: false,
+				})
+			})
+			.child(label)
+	};
+	div()
+		.flex()
+		.gap_2()
+		.test_tag("plans")
+		.accessibility(|a| {
+			a.collection(CollectionInfo {
+				rows: 1,
+				columns: 2,
+			})
+		})
+		.child(plan("Free", 0))
+		.child(plan("Pro", 1))
 }
 
 fn button(id: &'static str, label: &'static str) -> Stateful<Div> {

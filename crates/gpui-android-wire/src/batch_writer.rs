@@ -95,6 +95,14 @@ impl BatchWriter {
 		self.op(OpCode::HideKeyboard, node.0);
 	}
 
+	/// # Panics
+	///
+	/// Panics if `text` is 4 GiB or longer.
+	pub fn announce(&mut self, node: NodeId, text: &str) {
+		self.op(OpCode::Announce, node.0);
+		text.write(&mut self.bytes);
+	}
+
 	pub fn request_frame(&mut self, node: NodeId) {
 		self.op(OpCode::RequestFrame, node.0);
 	}
