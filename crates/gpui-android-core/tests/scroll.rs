@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use batches::batches;
 use gpui::android::{
-	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, NodeId, PointerPhase,
-	ScrollHandleExt, ScrollSnapElement, StyledExt, TestApp, Timing,
+	self, AttachmentId, BatchSeq, Host, HostEvent, NodeId, PointerPhase, ScrollHandleExt,
+	ScrollSnapElement, StyledExt, TestApp, Timing,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -376,7 +376,7 @@ fn a_host_that_attaches_before_the_last_one_glided_the_element_starts_it_where_t
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(0), kind: Container }",
@@ -533,7 +533,7 @@ fn a_host_that_attaches_later_is_told_how_far_each_element_was_scrolled() {
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(0), kind: Container }",
@@ -563,7 +563,7 @@ fn a_host_that_attaches_before_the_last_one_reported_an_offset_is_asked_for_it()
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(0), kind: Container }",
@@ -611,7 +611,7 @@ fn a_scroll_that_a_host_reported_before_another_took_its_place_is_dropped() {
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 
 	app.send(HostEvent::Scroll {
@@ -723,7 +723,7 @@ fn an_app_that_is_behind_is_told_of_the_last_of_the_scrolls_of_an_element_that_i
 	send(HostEvent::Attached {
 		attachment: ATTACHMENT,
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	batches
 		.recv_timeout(WAIT)

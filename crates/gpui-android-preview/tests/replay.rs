@@ -1,8 +1,8 @@
 //! What a user's taps, typing and backs do to an app in a preview.
 
 use gpui::android::{
-	AccessibleElement, AttachmentId, BackHandlingElement, Environment, HostEvent, Role,
-	TextInputEvent, TextInputState, Toggled, overlay, text_input,
+	AccessibleElement, AttachmentId, BackHandlingElement, HostEvent, Role, TextInputEvent,
+	TextInputState, Toggled, overlay, text_input,
 };
 use gpui::prelude::*;
 use gpui::{ClickEvent, Entity, SharedString, Window, WindowOptions, div, px, rgba};
@@ -420,7 +420,7 @@ fn the_screen_is_the_window_of_the_host_that_the_user_acts_on() {
 	preview.app().send(HostEvent::Attached {
 		attachment: second,
 		window: Some("second".into()),
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	let options = WindowOptions {
 		name: Some("second".into()),

@@ -186,10 +186,8 @@ impl InputFormat {
 
 	/// The digits that the user types for `date`, in ASCII.
 	pub(super) fn digits(&self, date: CalendarDate) -> String {
-		let calendar = HostCalendar {
-			zero_digit: '0',
-			..HostCalendar::default()
-		};
+		let mut calendar = HostCalendar::default();
+		calendar.zero_digit = '0';
 		format_date(date, &self.without_delimiters(), &calendar)
 	}
 

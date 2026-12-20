@@ -8,8 +8,7 @@ use std::ops::Range;
 
 use batches::batches;
 use gpui::android::{
-	AttachmentId, BatchSeq, Edge, Environment, HostEvent, NodeId, StyledExt, TestApp,
-	TransitionElement,
+	AttachmentId, BatchSeq, Edge, HostEvent, NodeId, StyledExt, TestApp, TransitionElement,
 };
 use gpui::prelude::*;
 use gpui::{AnyElement, Div, Entity, Window, WindowOptions, div, px, uniform_list};
@@ -145,7 +144,7 @@ fn a_host_that_attaches_again_is_sent_no_entrance() {
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	let ops = ops(&mut app);
 	assert!(

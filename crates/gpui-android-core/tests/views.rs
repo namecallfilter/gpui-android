@@ -9,9 +9,7 @@ use std::mem;
 use std::rc::Rc;
 
 use batches::batches;
-use gpui::android::{
-	AttachmentId, BatchSeq, Environment, HostEvent, NodeId, PointerPhase, TestApp,
-};
+use gpui::android::{AttachmentId, BatchSeq, HostEvent, NodeId, PointerPhase, TestApp};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, AnyView, App, ClickEvent, Div, Empty, Entity, MouseButton, MouseDownEvent,
@@ -509,7 +507,7 @@ fn a_host_that_attaches_later_is_sent_the_views_as_they_are_and_none_is_rendered
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 
 	assert_eq!(logged(&log), [""; 0]);
@@ -1144,7 +1142,7 @@ fn a_cached_kept_subtree_containing_a_list_invalidates_after_delta_row_release_a
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	app.take_batches();
 

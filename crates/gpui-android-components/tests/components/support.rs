@@ -260,10 +260,9 @@ pub fn node_frames<'a>(
 }
 
 fn screen() -> Environment {
-	Environment {
-		viewport_size: size(px(400.), px(800.)),
-		..Environment::default()
-	}
+	let mut environment = Environment::default();
+	environment.viewport_size = size(px(400.), px(800.));
+	environment
 }
 
 pub fn frames_in(bytes: &[u8], text_width: f32, environment: &Environment) -> Vec<[f32; 4]> {
@@ -340,7 +339,7 @@ pub fn window_frames(
 		bottom: safe_area.bottom.into(),
 		left: safe_area.left.into(),
 	});
-	tree.set_keyboard(environment.keyboard_inset.into());
+	tree.set_keyboard(environment.window_insets.ime.bottom.into());
 	let screen = Size {
 		width: Some(environment.viewport_size.width.into()),
 		height: Some(environment.viewport_size.height.into()),

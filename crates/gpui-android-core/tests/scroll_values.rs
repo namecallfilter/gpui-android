@@ -5,9 +5,7 @@
 mod batches;
 
 use batches::batches;
-use gpui::android::{
-	AttachmentId, DrivenValue, Environment, FrameHandle, HostEvent, NodeId, TestApp,
-};
+use gpui::android::{AttachmentId, DrivenValue, FrameHandle, HostEvent, NodeId, TestApp};
 use gpui::prelude::*;
 use gpui::{
 	Axis, Entity, ListAlignment, ListState, ScrollHandle, Window, WindowOptions, div, list, point,
@@ -223,7 +221,7 @@ fn another_host_has_a_movement_value_at_the_last_number_the_app_had_and_the_scro
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	assert_eq!(batches(&mut app), [[
 		CREATE_OFFSET,

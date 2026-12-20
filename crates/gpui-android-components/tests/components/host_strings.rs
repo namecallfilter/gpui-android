@@ -14,57 +14,58 @@ use gpui_android_wire::Prop;
 use crate::support::{self, Icons};
 
 fn swedish() -> HostStrings {
-	HostStrings {
-		bottom_sheet: "Bottensida".into(),
-		drag_handle: "Handtag".into(),
-		dialog: "Dialogruta".into(),
-		alert: "Varning".into(),
-		dismiss: "Stäng".into(),
-		navigation_rail: "Navigeringsskena".into(),
-		navigation_menu: "Navigeringsmeny".into(),
-		tooltip: "Beskrivning".into(),
-		show_tooltip: "Visa beskrivning".into(),
-		range_start: "Intervallets början".into(),
-		range_end: "Intervallets slut".into(),
-		side_sheet: "Ark på sidan av skärmen".into(),
-		menu_expanded: "Utökad".into(),
-		menu_collapsed: "Komprimerad".into(),
-		toggle_dropdown_menu: "Utöka/komprimera rullgardinsmeny".into(),
-		search: "Sök".into(),
-		suggestions_available: "Se förslag nedan".into(),
-		date_picker_title: "Välj datum".into(),
-		date_picker_headline: "Valt datum".into(),
-		date_picker_switch_to_year_selection: "Aktivera för att ändra år".into(),
-		date_picker_switch_to_day_selection: "Aktivera för att ändra månad och datum".into(),
-		date_picker_switch_to_next_month: "Ändra till nästa månad".into(),
-		date_picker_switch_to_previous_month: "Ändra till föregående månad".into(),
-		date_picker_navigate_to_year_description: "Navigera till %1$s".into(),
-		date_picker_headline_description: "Aktuellt val: %1$s".into(),
-		date_picker_no_selection_description: "Inga".into(),
-		date_picker_today_description: "I dag".into(),
-		date_picker_year_picker_pane_title: "Årväljaren är synlig".into(),
-		date_input_title: "Välj datum".into(),
-		date_input_headline: "Angivet datum".into(),
-		date_input_label: "Datum".into(),
-		date_input_headline_description: "Angivet datum: %1$s".into(),
-		date_input_no_input_description: "Inga".into(),
-		date_input_invalid_not_allowed: "Datumet är inte tillåtet: %1$s".into(),
-		date_input_invalid_for_pattern: "Datumet matchar inte det förväntade formatet: %1$s".into(),
-		date_input_invalid_year_range:
-			"Datumet faller utanför det förväntade årsintervallet %1$s–%2$s".into(),
-		date_picker_switch_to_calendar_mode: "Byt till kalender som inmatningsläge".into(),
-		date_picker_switch_to_input_mode: "Byt till text som inmatningsläge".into(),
-		..HostStrings::default()
-	}
+	let mut strings = HostStrings::default();
+	strings.bottom_sheet = "Bottensida".into();
+	strings.drag_handle = "Handtag".into();
+	strings.dialog = "Dialogruta".into();
+	strings.alert = "Varning".into();
+	strings.dismiss = "Stäng".into();
+	strings.navigation_rail = "Navigeringsskena".into();
+	strings.navigation_menu = "Navigeringsmeny".into();
+	strings.tooltip = "Beskrivning".into();
+	strings.show_tooltip = "Visa beskrivning".into();
+	strings.range_start = "Intervallets början".into();
+	strings.range_end = "Intervallets slut".into();
+	strings.side_sheet = "Ark på sidan av skärmen".into();
+	strings.menu_expanded = "Utökad".into();
+	strings.menu_collapsed = "Komprimerad".into();
+	strings.toggle_dropdown_menu = "Utöka/komprimera rullgardinsmeny".into();
+	strings.search = "Sök".into();
+	strings.suggestions_available = "Se förslag nedan".into();
+	strings.date_picker_title = "Välj datum".into();
+	strings.date_picker_headline = "Valt datum".into();
+	strings.date_picker_switch_to_year_selection = "Aktivera för att ändra år".into();
+	strings.date_picker_switch_to_day_selection = "Aktivera för att ändra månad och datum".into();
+	strings.date_picker_switch_to_next_month = "Ändra till nästa månad".into();
+	strings.date_picker_switch_to_previous_month = "Ändra till föregående månad".into();
+	strings.date_picker_navigate_to_year_description = "Navigera till %1$s".into();
+	strings.date_picker_headline_description = "Aktuellt val: %1$s".into();
+	strings.date_picker_no_selection_description = "Inga".into();
+	strings.date_picker_today_description = "I dag".into();
+	strings.date_picker_year_picker_pane_title = "Årväljaren är synlig".into();
+	strings.date_input_title = "Välj datum".into();
+	strings.date_input_headline = "Angivet datum".into();
+	strings.date_input_label = "Datum".into();
+	strings.date_input_headline_description = "Angivet datum: %1$s".into();
+	strings.date_input_no_input_description = "Inga".into();
+	strings.date_input_invalid_not_allowed = "Datumet är inte tillåtet: %1$s".into();
+	strings.date_input_invalid_for_pattern =
+		"Datumet matchar inte det förväntade formatet: %1$s".into();
+	strings.date_input_invalid_year_range =
+		"Datumet faller utanför det förväntade årsintervallet %1$s–%2$s".into();
+	strings.date_picker_switch_to_calendar_mode = "Byt till kalender som inmatningsläge".into();
+	strings.date_picker_switch_to_input_mode = "Byt till text som inmatningsläge".into();
+	strings
 }
 
 #[test]
 fn what_the_app_does_not_name_has_the_hosts_name() {
 	let mut app = TestApp::with_assets(Icons);
-	app.environment_changed(Environment {
-		viewport_size: size(px(400.), px(800.)),
-		host_strings: Box::new(swedish()),
-		..Environment::default()
+	app.environment_changed({
+		let mut environment = Environment::default();
+		environment.viewport_size = size(px(400.), px(800.));
+		environment.host_strings = Box::new(swedish());
+		environment
 	});
 	let (sheet, snackbars, query, tooltip) = app.update(|cx| {
 		let snackbars = cx.new(|_| SnackbarHostState::default());

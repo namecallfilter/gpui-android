@@ -97,9 +97,10 @@ fn a_checkbox_s_outline_and_check_are_a_whole_number_of_device_pixels_wide() {
 	let mut app = TestApp::new();
 	support::open(&mut app, || listened(true).into_any_element());
 	app.take_batches();
-	app.environment_changed(Environment {
-		scale_factor: 2.625,
-		..Environment::default()
+	app.environment_changed({
+		let mut environment = Environment::default();
+		environment.scale_factor = 2.625;
+		environment
 	});
 	let bytes = support::batch(&mut app);
 	let commands = drawing(&bytes);

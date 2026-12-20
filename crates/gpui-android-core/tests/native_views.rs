@@ -5,7 +5,7 @@ mod batches;
 mod support;
 
 use batches::batches;
-use gpui::android::{AttachmentId, Environment, HostEvent, NodeId, TestApp, native_view};
+use gpui::android::{AttachmentId, HostEvent, NodeId, TestApp, native_view};
 use gpui::prelude::*;
 use gpui::{AnyElement, div, px, uniform_list};
 use serde::Serialize;
@@ -154,7 +154,7 @@ fn a_host_that_attaches_later_is_sent_the_native_view_to_make_again() {
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	assert_eq!(
 		batches(&mut app),

@@ -184,12 +184,13 @@ fn a_docked_toolbar_collapses_by_its_exit_value_down_to_no_height_with_the_safe_
 				.safe_area_sides(sides)
 				.into_any_element()
 		});
-		app.environment_changed(Environment {
-			safe_area: Edges {
+		app.environment_changed({
+			let mut environment = Environment::default();
+			environment.safe_area = Edges {
 				bottom: px(24.),
 				..Edges::default()
-			},
-			..Environment::default()
+			};
+			environment
 		});
 		let batches = app.take_batches();
 		let bound = support::bound(&batches);
@@ -217,9 +218,10 @@ fn exits_while_exploring(
 	support::open(&mut app, move || make(&value));
 	let mut batches = app.take_batches();
 	[false, true, false].map(|on| {
-		app.environment_changed(Environment {
-			touch_exploration_enabled: on,
-			..Environment::default()
+		app.environment_changed({
+			let mut environment = Environment::default();
+			environment.touch_exploration_enabled = on;
+			environment
 		});
 		batches.extend(app.take_batches());
 		support::bound(&batches)
@@ -527,9 +529,10 @@ fn a_floating_toolbar_that_jumps_to_where_it_is_moving_rests_there() {
 #[test]
 fn a_floating_toolbar_that_the_app_collapses_is_expanded_while_touch_exploration_is_on() {
 	let explore = |toggled: &mut Toggled, on: bool| {
-		toggled.app.environment_changed(Environment {
-			touch_exploration_enabled: on,
-			..Environment::default()
+		toggled.app.environment_changed({
+			let mut environment = Environment::default();
+			environment.touch_exploration_enabled = on;
+			environment
 		});
 		toggled.take()
 	};

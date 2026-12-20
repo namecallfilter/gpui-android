@@ -3,7 +3,7 @@
 
 use std::mem;
 
-use gpui::android::{AttachmentId, ContextExt, Environment, HostEvent, TestApp, WindowExt};
+use gpui::android::{AttachmentId, ContextExt, HostEvent, TestApp, WindowExt};
 use gpui::prelude::*;
 use gpui::{Entity, Subscription, Window, WindowOptions, div};
 
@@ -106,7 +106,7 @@ fn a_new_host_starts_stopped_and_a_host_that_is_gone_starts_and_resumes_nothing(
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	app.send(HostEvent::Started {
 		attachment: AttachmentId(1),

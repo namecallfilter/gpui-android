@@ -2,15 +2,16 @@ use std::time::Duration;
 
 use crate::android::{
 	HostCalendar, HostStrings, LayoutDirection, SystemBarIcons, SystemBarsStyle, SystemPalette,
+	WindowInsets,
 };
 use crate::element::seal::Sealed;
 use crate::{Corners, Edges, Pixels, SharedString, Window};
 
 /// What this engine adds to [`Window`]: the Activity that shows it, the icons of the system bars,
-/// what covers the host's view, how large the system draws text, how long animations take, how
-/// long UI that hides itself stays, whether touch exploration is on, what accessibility services
-/// announce, how wide the platform prefers dialogs, the system's color palette, which way the
-/// window is laid out and the user's locales.
+/// what covers the host's view, how large and heavy the system draws text, how long animations
+/// take, how long UI that hides itself stays, whether touch exploration is on, what accessibility
+/// services announce, how wide the platform prefers dialogs, the system's color palette and
+/// contrast, which way the window is laid out, and the user's locales and clock.
 ///
 /// The host measures what covers its view against the view itself. The host's `GpuiActivity`
 /// draws its view edge to edge, under the system bars, the display cutout and the keyboard.
@@ -95,6 +96,15 @@ pub trait WindowExt: Sealed {
 	/// Every view is rendered again when it changes.
 	fn stable_safe_area_insets(&self) -> Edges<Pixels>;
 
+	/// How far each kind of system UI covers the host's view at each edge: the status bars, the
+	/// navigation bars, the display cutout, where system gestures take swipes, the keyboard and the
+	/// [stable safe area](Self::stable_safe_area_insets), each apart from the others where
+	/// [`safe_area_insets`](Self::safe_area_insets) has the bars and the cutout together.
+	///
+	/// Every view is rendered again when they change.
+	#[must_use]
+	fn window_insets(&self) -> WindowInsets;
+
 	/// The radius of the display's rounded corner at each corner of the host's window, which is 0
 	/// where the window does not reach a rounded corner of the display, and before Android 12.
 	///
@@ -112,6 +122,14 @@ pub trait WindowExt: Sealed {
 	///
 	/// Every view is rendered again when it changes.
 	fn font_scale(&self) -> f32;
+
+	/// How much the user has Android add to the weight of text, as Android's
+	/// `Configuration.fontWeightAdjustment` has it from Android 12 on: 300 while bold text is on,
+	/// and 0 while it is off and before Android 12.
+	///
+	/// Every view is rendered again when it changes.
+	#[must_use]
+	fn font_weight_adjustment(&self) -> i32;
 
 	/// How many times as long as its own an animation takes, as Android's animator duration scale
 	/// has it, or 0 while animations are off.
@@ -163,6 +181,15 @@ pub trait WindowExt: Sealed {
 	#[must_use]
 	fn system_palette(&self) -> Option<&SystemPalette>;
 
+	/// The contrast that the user set in Android's settings, from -1 to 1, where 0 is the standard
+	/// contrast and 1 the highest, as Android's `UiModeManager.getContrast` has it from Android 14
+	/// on, and 0 before. Material's medium and high contrast color schemes are for 0.5 and 1.
+	///
+	/// The host reads it again each time Android tells it changed. Every view is rendered again
+	/// when it changes.
+	#[must_use]
+	fn contrast(&self) -> f32;
+
 	/// Which way the host lays the window out, as Android resolves the layout direction of the
 	/// host's view: from right to left where the language of the first of the
 	/// [`locales`](Self::locales) is written so and the app's manifest has
@@ -189,6 +216,15 @@ pub trait WindowExt: Sealed {
 	/// Every view is rendered again when they change, as they do with the [`locales`](Self::locales).
 	#[must_use]
 	fn host_strings(&self) -> &HostStrings;
+
+	/// Whether the user tells the time on the 24-hour clock, as Android's
+	/// `DateFormat.is24HourFormat` says: what they set in the system's settings, or what the first
+	/// of their [`locales`](Self::locales) has where they set nothing.
+	///
+	/// The host reads it again as the time or its settings change. Every view is rendered again
+	/// when it changes.
+	#[must_use]
+	fn is_24_hour_format(&self) -> bool;
 
 	/// Today where the user is, and how their locale names the months and the days of the week
 	/// and writes dates.
@@ -255,7 +291,11 @@ impl WindowExt for Window {
 	}
 
 	fn stable_safe_area_insets(&self) -> Edges<Pixels> {
-		self.environment().stable_safe_area
+		self.environment().window_insets.stable
+	}
+
+	fn window_insets(&self) -> WindowInsets {
+		self.environment().window_insets
 	}
 
 	fn display_corner_radii(&self) -> Corners<Pixels> {
@@ -263,11 +303,15 @@ impl WindowExt for Window {
 	}
 
 	fn keyboard_inset(&self) -> Pixels {
-		self.environment().keyboard_inset
+		self.environment().window_insets.ime.bottom
 	}
 
 	fn font_scale(&self) -> f32 {
 		self.environment().font_scale
+	}
+
+	fn font_weight_adjustment(&self) -> i32 {
+		self.environment().font_weight_adjustment
 	}
 
 	fn animator_duration_scale(&self) -> f32 {
@@ -298,6 +342,10 @@ impl WindowExt for Window {
 		self.environment().system_palette.as_deref()
 	}
 
+	fn contrast(&self) -> f32 {
+		self.environment().contrast
+	}
+
 	fn layout_direction(&self) -> LayoutDirection {
 		self.environment().layout_direction
 	}
@@ -308,6 +356,10 @@ impl WindowExt for Window {
 
 	fn host_strings(&self) -> &HostStrings {
 		&self.environment().host_strings
+	}
+
+	fn is_24_hour_format(&self) -> bool {
+		self.environment().is_24_hour_format
 	}
 
 	fn host_calendar(&self) -> &HostCalendar {

@@ -19,11 +19,10 @@ fn texts(app: &mut TestApp) -> Vec<String> {
 }
 
 fn in_locales(locales: &[&'static str], layout_direction: LayoutDirection) -> Environment {
-	Environment {
-		layout_direction,
-		locales: locales.iter().map(|&tag| tag.into()).collect(),
-		..Environment::default()
-	}
+	let mut environment = Environment::default();
+	environment.layout_direction = layout_direction;
+	environment.locales = locales.iter().map(|&tag| tag.into()).collect();
+	environment
 }
 
 #[test]

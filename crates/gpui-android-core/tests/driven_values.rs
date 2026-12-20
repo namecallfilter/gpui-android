@@ -11,8 +11,8 @@ use std::time::Duration;
 
 use gpui::android::{
 	self, Animated, AttachmentId, BatchSeq, Bound, Corner, DragEnded, DrivenElement, DrivenValue,
-	Edge, Environment, Host, HostEvent, NodeId, PointerPhase, Repeat, Settled, StyledExt, TestApp,
-	Timing, TransitionElement, ValueId,
+	Edge, Host, HostEvent, NodeId, PointerPhase, Repeat, Settled, StyledExt, TestApp, Timing,
+	TransitionElement, ValueId,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -786,7 +786,7 @@ fn a_host_that_attaches_is_given_every_value_the_app_holds_at_the_app_s_number()
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	assert_eq!(batches::batches(&mut app), [[
 		"CreateValue { value: ValueId(0), number: 0.5, source: Free }",
@@ -811,7 +811,7 @@ fn a_value_dropped_while_no_host_is_attached_is_not_given_to_the_next() {
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	assert_eq!(batches::batches(&mut app), [[
 		"Create { node: NodeId(0), kind: Container }",
@@ -934,7 +934,7 @@ fn a_looping_value_is_given_to_each_host_with_its_period_and_how_it_repeats() {
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	assert_eq!(
 		batches::batches(&mut app).concat()[0],
@@ -1118,7 +1118,7 @@ fn a_host_that_attaches_is_given_an_animation_that_no_host_was_given_and_not_one
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	let attached = [
 		"CreateValue { value: ValueId(0), number: 1.0, source: Free }".to_owned(),
@@ -1137,7 +1137,7 @@ fn a_host_that_attaches_is_given_an_animation_that_no_host_was_given_and_not_one
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(3),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	assert_eq!(
 		batches::batches(&mut app).concat(),
@@ -1170,7 +1170,7 @@ fn an_animation_that_a_host_detached_without_telling_of_never_reached_it() {
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	assert_eq!(
 		batches::batches(&mut app).concat().last(),
@@ -1336,7 +1336,7 @@ fn a_host_that_attaches_is_told_that_the_app_observes_a_value_a_shown_view_read(
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	let ops = batches::batches(&mut app).concat();
 	assert_eq!(
@@ -1421,7 +1421,7 @@ fn an_app_that_is_behind_is_told_of_the_last_number_of_a_value_that_it_missed() 
 	send(HostEvent::Attached {
 		attachment: ATTACHMENT,
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	assert_eq!(logged(), "rendered at 0");
 	batches

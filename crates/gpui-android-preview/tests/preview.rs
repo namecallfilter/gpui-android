@@ -303,13 +303,14 @@ impl Render for Padded {
 fn a_screen_is_as_large_and_padded_as_its_environment_says() {
 	let mut preview = open(200., 100., |_| Padded);
 
-	preview.set_environment(Environment {
-		viewport_size: size(px(300.), px(50.)),
-		safe_area: Edges {
+	preview.set_environment({
+		let mut environment = Environment::default();
+		environment.viewport_size = size(px(300.), px(50.));
+		environment.safe_area = Edges {
 			top: px(24.),
 			..Edges::default()
-		},
-		..Environment::default()
+		};
+		environment
 	});
 
 	let tree = preview.tree().expect("the app has a window");

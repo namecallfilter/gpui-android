@@ -12,6 +12,7 @@ use crate::{
 /// What a host tells the app of its view and the screen the view is on. The host tells it when it
 /// attaches and whenever it changes, and every view is rendered again then.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct Environment {
 	/// The size of the host's view.
 	pub viewport_size: Size<Pixels>,
@@ -37,23 +38,30 @@ pub struct Environment {
 	pub touch_exploration_enabled: bool,
 	/// How far the system bars and the display cutout cover the host's view at each edge.
 	pub safe_area: Edges<Pixels>,
-	/// How far the system bars and the display cutout cover the host's view at each edge while the
-	/// bars are shown, as Android's `WindowInsets.getInsetsIgnoringVisibility` has it: the
-	/// [`safe_area`](Self::safe_area) while the bars are shown, and what they would cover while
-	/// they are hidden, as in a full-screen video player.
-	pub stable_safe_area: Edges<Pixels>,
+	/// How far each kind of system UI covers the host's view at each edge.
+	pub window_insets: WindowInsets,
 	/// The radius of the display's rounded corner at each corner of the host's window, as
 	/// Android's `WindowInsets.getRoundedCorner` has it from Android 12 on: 0 where the window does
 	/// not reach a rounded corner of the display, and before Android 12.
 	pub display_corner_radii: Corners<Pixels>,
-	/// How far up from the bottom of the host's view the keyboard covers it.
-	pub keyboard_inset: Pixels,
 	/// The width that Android first measures a dialog window that wraps its content at, the
 	/// platform's `config_prefDialogWidth` for the screen: 320 dp on a phone, and on a device that
 	/// has no resource by that name, which is not a public one.
 	pub preferred_dialog_width: Pixels,
 	/// Dark while the system is in dark mode, and light otherwise.
 	pub appearance: WindowAppearance,
+	/// The contrast that the user set in Android's settings, from -1 to 1, where 0 is the standard
+	/// contrast and 1 the highest, as Android's `UiModeManager.getContrast` has it from Android 14
+	/// on, and 0 before.
+	pub contrast: f32,
+	/// How much the user has Android add to the weight of text, as Android's
+	/// `Configuration.fontWeightAdjustment` has it from Android 12 on: 300 while bold text is on,
+	/// and 0 while it is off and before Android 12.
+	pub font_weight_adjustment: i32,
+	/// Whether the user tells the time on the 24-hour clock, as Android's
+	/// `DateFormat.is24HourFormat` says: what they set in the system's settings, or what their
+	/// locale has where they set nothing.
+	pub is_24_hour_format: bool,
 	/// The system's color palette, which Android has from Android 12 on.
 	pub system_palette: Option<Box<SystemPalette>>,
 	/// Which way the host lays the window out.
@@ -70,8 +78,9 @@ impl Default for Environment {
 	/// The environment of a view that no host has told of: empty, at one device pixel to the pixel,
 	/// with text at its size, animations at their own durations, UI that hides itself at its own
 	/// timeout, touch exploration off, nothing over it, dialogs preferred 320 dp wide, as on a
-	/// phone, light, with no system palette, from left to right, with no locales, with strings in English
-	/// and with the calendar of the United States on 1 January 1970.
+	/// phone, light, at the standard contrast and text weight, on the 12-hour clock, with no system
+	/// palette, from left to right, with no locales, with strings in English and with the calendar
+	/// of the United States on 1 January 1970.
 	fn default() -> Self {
 		Self {
 			viewport_size: size(px(0.), px(0.)),
@@ -82,11 +91,13 @@ impl Default for Environment {
 			non_interactive_ui_timeout: Duration::ZERO,
 			touch_exploration_enabled: false,
 			safe_area: Edges::default(),
-			stable_safe_area: Edges::default(),
+			window_insets: WindowInsets::default(),
 			display_corner_radii: Corners::default(),
-			keyboard_inset: px(0.),
 			preferred_dialog_width: px(320.),
 			appearance: WindowAppearance::Light,
+			contrast: 0.,
+			font_weight_adjustment: 0,
+			is_24_hour_format: false,
 			system_palette: None,
 			layout_direction: LayoutDirection::LeftToRight,
 			locales: Vec::new(),
@@ -94,6 +105,36 @@ impl Default for Environment {
 			host_calendar: Box::default(),
 		}
 	}
+}
+
+/// How far each kind of system UI covers the host's view at each edge, as Android's
+/// `WindowInsets.getInsets` has it for each type. An edge's inset is how far in from that edge of the
+/// view the UI reaches, 0 where it does not reach the view. Before Android 11, which has no insets of
+/// each type, the status bars are the system window's inset at the top, the navigation bars its
+/// insets at the other edges, and the keyboard what the system window covers at the bottom beyond
+/// them.
+///
+/// See [`WindowExt::window_insets`](super::WindowExt::window_insets).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[non_exhaustive]
+pub struct WindowInsets {
+	/// The status bar, and the bar of a window's caption where it has one.
+	pub status_bars: Edges<Pixels>,
+	/// The navigation bar, and the taskbar where it shows.
+	pub navigation_bars: Edges<Pixels>,
+	/// The display cutout: the camera's notch or hole.
+	pub display_cutout: Edges<Pixels>,
+	/// Where Android takes a swipe for a system gesture, such as going back or home, before the app
+	/// gets it.
+	pub system_gestures: Edges<Pixels>,
+	/// The keyboard: how far up from the bottom of the view it covers it, at the
+	/// [`bottom`](Edges::bottom).
+	pub ime: Edges<Pixels>,
+	/// How far the system bars and the display cutout cover the view while the bars are shown, as
+	/// Android's `WindowInsets.getInsetsIgnoringVisibility` has it: the
+	/// [`safe_area`](Environment::safe_area) while the bars are shown, and what they would cover
+	/// while they are hidden, as in a full-screen video player.
+	pub stable: Edges<Pixels>,
 }
 
 /// Which way the host lays a window out.
@@ -193,21 +234,25 @@ pub(crate) struct PackedLocaleStrings {
 #[cfg(any(target_os = "android", test))]
 impl PackedLocaleStrings {
 	/// Decodes `bytes`, which holds little-endian `u32`-length-prefixed UTF-8 strings: first the
-	/// comma-separated `locales` tag list, then the 53 [`HostStrings`] fields, then the 62
-	/// [`CalendarNames`] fields.
+	/// comma-separated `locales` tag list, then a little-endian `u32` count of [`HostStrings`] and
+	/// that many pairs of a string's key and the string, then the 62 [`CalendarNames`] fields.
 	///
 	/// # Panics
 	///
-	/// Panics if `bytes` is truncated, contains invalid UTF-8, has trailing bytes, or gives an
+	/// Panics if `bytes` is truncated, contains invalid UTF-8, has trailing bytes, gives a host
+	/// string that [`HostStrings`] does not have or a number of them other than it has, or gives an
 	/// empty zero-digit string.
 	pub(crate) fn decode(mut bytes: &[u8]) -> Self {
-		fn next_str<'a>(bytes: &mut &'a [u8]) -> &'a str {
+		fn next_u32(bytes: &mut &[u8]) -> usize {
 			let (len_bytes, rest) = bytes
 				.split_first_chunk::<4>()
-				.expect("packed locale strings hold a 4-byte length for each string");
-			let len = usize::try_from(u32::from_le_bytes(*len_bytes))
-				.expect("a packed string length fits in `usize`");
-			let (utf8, rest) = rest
+				.expect("packed locale strings hold a 4-byte length or count");
+			*bytes = rest;
+			usize::try_from(u32::from_le_bytes(*len_bytes)).expect("a `u32` fits in `usize`")
+		}
+		fn next_str<'a>(bytes: &mut &'a [u8]) -> &'a str {
+			let len = next_u32(bytes);
+			let (utf8, rest) = bytes
 				.split_at_checked(len)
 				.expect("packed locale strings hold the full UTF-8 bytes of each string");
 			*bytes = rest;
@@ -217,62 +262,21 @@ impl PackedLocaleStrings {
 			.split(',')
 			.map(|tag| tag.to_owned().into())
 			.collect();
+		let mut host_strings = Box::<HostStrings>::default();
+		let given = next_u32(&mut bytes);
+		for _ in 0..given {
+			let key = next_str(&mut bytes);
+			let value = next_str(&mut bytes);
+			*host_strings.get_mut(key).unwrap_or_else(|| {
+				panic!("the host gives a string `{key}` that `HostStrings` does not have")
+			}) = value.to_owned().into();
+		}
+		assert_eq!(
+			given,
+			HostStrings::KEYS.len(),
+			"the host gives as many strings as `HostStrings` has"
+		);
 		let mut next = || -> SharedString { next_str(&mut bytes).to_owned().into() };
-		let host_strings = Box::new(HostStrings {
-			bottom_sheet: next(),
-			drag_handle: next(),
-			dialog: next(),
-			alert: next(),
-			dismiss: next(),
-			navigation_rail: next(),
-			navigation_menu: next(),
-			tooltip: next(),
-			show_tooltip: next(),
-			range_start: next(),
-			range_end: next(),
-			side_sheet: next(),
-			menu_expanded: next(),
-			menu_collapsed: next(),
-			toggle_dropdown_menu: next(),
-			search: next(),
-			suggestions_available: next(),
-			date_picker_title: next(),
-			date_picker_headline: next(),
-			date_picker_switch_to_year_selection: next(),
-			date_picker_switch_to_day_selection: next(),
-			date_picker_switch_to_next_month: next(),
-			date_picker_switch_to_previous_month: next(),
-			date_picker_navigate_to_year_description: next(),
-			date_picker_headline_description: next(),
-			date_picker_no_selection_description: next(),
-			date_picker_today_description: next(),
-			date_picker_year_picker_pane_title: next(),
-			date_input_title: next(),
-			date_input_headline: next(),
-			date_input_label: next(),
-			date_input_headline_description: next(),
-			date_input_no_input_description: next(),
-			date_input_invalid_not_allowed: next(),
-			date_input_invalid_for_pattern: next(),
-			date_input_invalid_year_range: next(),
-			date_picker_switch_to_calendar_mode: next(),
-			date_picker_switch_to_input_mode: next(),
-			am: next(),
-			pm: next(),
-			select_am_or_pm: next(),
-			select_hour: next(),
-			select_minutes: next(),
-			hour_suffix: next(),
-			hour_24h_suffix: next(),
-			minute_suffix: next(),
-			hour: next(),
-			minute: next(),
-			hour_text_field: next(),
-			minute_text_field: next(),
-			hour_error: next(),
-			hour_error_24h: next(),
-			minute_error: next(),
-		});
 		let calendar_names = Box::new(CalendarNames {
 			months: array::from_fn(|_| next()),
 			standalone_months: array::from_fn(|_| next()),
@@ -306,41 +310,52 @@ impl PackedLocaleStrings {
 mod tests {
 	use super::*;
 
-	fn pack(strings: &[&str]) -> Vec<u8> {
-		let mut out = Vec::new();
-		for text in strings {
+	/// The bytes that the host packs `locales`, `host_strings` and the calendar names in.
+	fn pack(locales: &str, host_strings: &[(&str, String)], calendar: &[String]) -> Vec<u8> {
+		fn put(out: &mut Vec<u8>, text: &str) {
 			let len = u32::try_from(text.len()).expect("test string fits in u32");
 			out.extend_from_slice(&len.to_le_bytes());
 			out.extend_from_slice(text.as_bytes());
 		}
+		let mut out = Vec::new();
+		put(&mut out, locales);
+		let count = u32::try_from(host_strings.len()).expect("test strings are few");
+		out.extend_from_slice(&count.to_le_bytes());
+		for (key, text) in host_strings {
+			put(&mut out, key);
+			put(&mut out, text);
+		}
+		for text in calendar {
+			put(&mut out, text);
+		}
 		out
 	}
 
-	#[test]
-	fn decodes_packed_locales_host_strings_and_calendar_names() {
-		let mut strings: Vec<String> = Vec::with_capacity(1 + 53 + 62);
-		strings.push("ar-EG,en-US".to_owned());
-		for index in 0..53 {
-			strings.push(format!("host-{index}"));
-		}
-		for index in 0..57 {
-			strings.push(format!("cal-{index}"));
-		}
-		strings.push("d/M/yy".to_owned());
-		strings.push("MMMM y".to_owned());
-		strings.push("d MMM y".to_owned());
-		strings.push("EEEE، d MMMM y".to_owned());
-		strings.push("٠".to_owned());
+	fn host_strings() -> Vec<(&'static str, String)> {
+		HostStrings::KEYS
+			.iter()
+			.map(|&key| (key, format!("host {key}")))
+			.collect()
+	}
 
-		let refs: Vec<&str> = strings.iter().map(String::as_str).collect();
-		let decoded = PackedLocaleStrings::decode(&pack(&refs));
+	fn calendar() -> Vec<String> {
+		let mut strings: Vec<String> = (0..57).map(|index| format!("cal-{index}")).collect();
+		strings.extend(["d/M/yy", "MMMM y", "d MMM y", "EEEE، d MMMM y", "٠"].map(String::from));
+		strings
+	}
+
+	#[test]
+	fn decodes_packed_locales_host_strings_by_key_and_calendar_names() {
+		let mut host_strings = host_strings();
+		host_strings.reverse();
+		let decoded = PackedLocaleStrings::decode(&pack("ar-EG,en-US", &host_strings, &calendar()));
 
 		assert_eq!(decoded.locales, [
 			SharedString::from("ar-EG"),
 			SharedString::from("en-US")
 		]);
-		assert_eq!(decoded.host_strings.bottom_sheet, "host-0");
-		assert_eq!(decoded.host_strings.minute_error, "host-52");
+		assert_eq!(decoded.host_strings.bottom_sheet, "host bottom_sheet");
+		assert_eq!(decoded.host_strings.minute_error, "host minute_error");
 
 		let calendar = decoded.calendar_names.to_host_calendar(6, 20_000);
 		assert_eq!(calendar.first_day_of_week, 6);
@@ -352,13 +367,36 @@ mod tests {
 	}
 
 	#[test]
+	#[should_panic(expected = "a string `bottom_sheets` that `HostStrings` does not have")]
+	fn rejects_a_host_string_that_host_strings_does_not_have() {
+		let mut host_strings = host_strings();
+		host_strings[0].0 = "bottom_sheets";
+		let _ = PackedLocaleStrings::decode(&pack("en-US", &host_strings, &calendar()));
+	}
+
+	#[test]
+	#[should_panic(expected = "as many strings as `HostStrings` has")]
+	fn rejects_packed_locale_strings_without_every_host_string() {
+		let mut host_strings = host_strings();
+		host_strings.pop();
+		let _ = PackedLocaleStrings::decode(&pack("en-US", &host_strings, &calendar()));
+	}
+
+	#[test]
 	#[should_panic(expected = "unexpected trailing bytes")]
 	fn rejects_trailing_bytes_in_packed_locale_strings() {
-		let mut strings: Vec<String> = vec!["0".to_owned(); 1 + 53 + 62];
-		strings[0] = "en-US".to_owned();
-		let refs: Vec<&str> = strings.iter().map(String::as_str).collect();
-		let mut bytes = pack(&refs);
+		let mut bytes = pack("en-US", &host_strings(), &calendar());
 		bytes.push(0);
 		let _ = PackedLocaleStrings::decode(&bytes);
+	}
+
+	#[test]
+	fn a_host_string_is_found_by_its_key() {
+		let strings = HostStrings::default();
+		assert_eq!(
+			strings.get("date_picker_title"),
+			Some(&strings.date_picker_title)
+		);
+		assert_eq!(strings.get("gpui_date_picker_title"), None);
 	}
 }

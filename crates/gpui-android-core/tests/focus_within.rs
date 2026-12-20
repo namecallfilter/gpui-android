@@ -4,8 +4,7 @@
 use std::mem;
 
 use gpui::android::{
-	AccessibleElement, AttachmentId, Environment, FocusWithinElement, HostEvent, NodeId, TestApp,
-	overlay,
+	AccessibleElement, AttachmentId, FocusWithinElement, HostEvent, NodeId, TestApp, overlay,
 };
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Entity, Window, WindowOptions, div};
@@ -197,7 +196,7 @@ fn an_element_is_told_focus_left_it_when_the_host_that_had_focus_detaches() {
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	assert_eq!(focus(&mut app, &screen, None), Vec::<String>::new());
 	assert_eq!(focus(&mut app, &screen, Some("a")), ["card true"]);

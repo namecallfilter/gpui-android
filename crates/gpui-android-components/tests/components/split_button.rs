@@ -126,9 +126,10 @@ fn a_split_button_s_buttons_are_2_dp_apart_and_as_tall_as_each_other_in_a_box_48
 	let mut app = TestApp::with_assets(Icons);
 	support::open(&mut app, || save(false).into_any_element());
 	app.take_batches();
-	app.environment_changed(Environment {
-		font_scale: 3.,
-		..Environment::default()
+	app.environment_changed({
+		let mut environment = Environment::default();
+		environment.font_scale = 3.;
+		environment
 	});
 	let bytes = support::batch(&mut app);
 	let set: Vec<String> = support::props(&bytes)

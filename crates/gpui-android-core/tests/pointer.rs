@@ -9,8 +9,7 @@ use std::{mem, thread};
 
 use batches::batches;
 use gpui::android::{
-	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, NodeId, PointerPhase, TestApp,
-	overlay,
+	self, AttachmentId, BatchSeq, Host, HostEvent, NodeId, PointerPhase, TestApp, overlay,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -521,7 +520,7 @@ fn an_app_that_is_behind_is_told_of_the_last_of_the_moves_it_missed_and_of_every
 	send(HostEvent::Attached {
 		attachment: ATTACHMENT,
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	batches
 		.recv_timeout(WAIT)

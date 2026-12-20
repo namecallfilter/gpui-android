@@ -30,36 +30,48 @@ fn the_screen_shows_the_environment_and_turns_dark_with_the_system() {
 		"the root is padded by the safe area: {shown:#?}"
 	);
 
-	let dark = Environment {
-		viewport_size: size(px(400.), px(800.)),
-		scale_factor: 2.5,
-		font_scale: 1.3,
-		animator_duration_scale: 1.,
-		interactive_ui_timeout: Duration::from_secs(30),
-		non_interactive_ui_timeout: Duration::from_secs(10),
-		touch_exploration_enabled: true,
-		safe_area: Edges {
+	let dark = {
+		let mut environment = Environment::default();
+		environment.viewport_size = size(px(400.), px(800.));
+		environment.scale_factor = 2.5;
+		environment.font_scale = 1.3;
+		environment.animator_duration_scale = 1.;
+		environment.interactive_ui_timeout = Duration::from_secs(30);
+		environment.non_interactive_ui_timeout = Duration::from_secs(10);
+		environment.touch_exploration_enabled = true;
+		environment.safe_area = Edges {
 			top: px(24.),
 			right: px(0.),
 			bottom: px(48.),
 			left: px(0.),
-		},
-		stable_safe_area: Edges {
+		};
+		environment.window_insets.stable = Edges {
 			top: px(24.),
 			right: px(0.),
 			bottom: px(56.),
 			left: px(0.),
-		},
-		display_corner_radii: Corners {
+		};
+		environment.display_corner_radii = Corners {
 			top_left: px(40.),
 			top_right: px(40.),
 			bottom_right: px(52.),
 			bottom_left: px(52.),
-		},
-		keyboard_inset: px(300.),
-		preferred_dialog_width: px(320.),
-		appearance: WindowAppearance::Dark,
-		..Environment::default()
+		};
+		environment.window_insets.status_bars.top = px(24.);
+		environment.window_insets.navigation_bars.bottom = px(48.);
+		environment.window_insets.system_gestures = Edges {
+			top: px(0.),
+			right: px(30.),
+			bottom: px(48.),
+			left: px(30.),
+		};
+		environment.window_insets.ime.bottom = px(300.);
+		environment.preferred_dialog_width = px(320.);
+		environment.appearance = WindowAppearance::Dark;
+		environment.contrast = 0.5;
+		environment.font_weight_adjustment = 300;
+		environment.is_24_hour_format = true;
+		environment
 	};
 	app.environment_changed(dark.clone());
 	assert_eq!(ops(&mut app), [
@@ -74,22 +86,30 @@ fn the_screen_shows_the_environment_and_turns_dark_with_the_system() {
 		white_text(8, "Touch exploration: on"),
 		white_text(9, "Stable safe area: 24.00 0.00 56.00 0.00"),
 		white_text(10, "Display corners: 40.00 40.00 52.00 52.00"),
-		"SetProps { node: NodeId(11), props: [Set(TextColor(Rgba(0xffffffff)))] }".to_owned(),
+		white_text(11, "Status bars: 24.00 0.00 0.00 0.00"),
+		white_text(12, "Navigation bars: 0.00 0.00 48.00 0.00"),
+		white_text(13, "System gestures: 0.00 30.00 48.00 30.00"),
+		white_text(14, "Contrast: 0.50"),
+		white_text(15, "Font weight adjustment: 300"),
+		white_text(16, "Clock: 24 hours"),
+		"SetProps { node: NodeId(17), props: [Set(TextColor(Rgba(0xffffffff)))] }".to_owned(),
 		"SetSystemBarIcons { node: NodeId(0), status: Some(Light), navigation: Some(Light) }"
 			.to_owned(),
 	]);
 
-	app.environment_changed(Environment {
-		keyboard_inset: px(0.),
-		..dark.clone()
+	app.environment_changed({
+		let mut environment = dark.clone();
+		environment.window_insets.ime.bottom = px(0.);
+		environment
 	});
 	assert_eq!(ops(&mut app), [
 		"SetProps { node: NodeId(6), props: [Set(Text(\"Keyboard: 0.00\"))] }"
 	]);
 
-	app.environment_changed(Environment {
-		appearance: WindowAppearance::Light,
-		..dark
+	app.environment_changed({
+		let mut environment = dark;
+		environment.appearance = WindowAppearance::Light;
+		environment
 	});
 	assert!(
 		ops(&mut app).contains(

@@ -94,9 +94,10 @@ fn asked_for(app: &mut TestApp, log: &Entity<Log>) -> Vec<usize> {
 
 /// Makes the host's view 480 dp tall, which ten rows of the default estimate fill.
 fn ten_rows_tall(app: &mut TestApp) {
-	app.environment_changed(Environment {
-		viewport_size: size(px(400.), px(480.)),
-		..Environment::default()
+	app.environment_changed({
+		let mut environment = Environment::default();
+		environment.viewport_size = size(px(400.), px(480.));
+		environment
 	});
 }
 

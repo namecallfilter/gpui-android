@@ -20,9 +20,10 @@ struct Media {
 impl Media {
 	fn open() -> Self {
 		let mut app = TestApp::new();
-		app.environment_changed(Environment {
-			viewport_size: size(px(412.), px(915.)),
-			..Environment::default()
+		app.environment_changed({
+			let mut environment = Environment::default();
+			environment.viewport_size = size(px(412.), px(915.));
+			environment
 		});
 		app.update(media::open).expect("the app has no window yet");
 		let mut media = Self {

@@ -48,10 +48,9 @@ fn click(app: &mut TestApp, tag: &str) {
 }
 
 fn environment(appearance: WindowAppearance) -> Environment {
-	Environment {
-		appearance,
-		..Environment::default()
-	}
+	let mut environment = Environment::default();
+	environment.appearance = appearance;
+	environment
 }
 
 /// The system bar ops of each batch submitted since the last call.
@@ -191,7 +190,7 @@ fn a_host_that_attaches_later_is_given_the_icons_of_its_appearance_without_the_a
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: environment(WindowAppearance::Dark),
+		environment: Box::new(environment(WindowAppearance::Dark)),
 	});
 	assert_eq!(icons(&mut app), [[op(
 		SystemBarIcons::Light,

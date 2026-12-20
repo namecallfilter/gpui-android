@@ -7,7 +7,7 @@ mod batches;
 use std::mem;
 
 use batches::batches;
-use gpui::android::{AttachmentId, BatchSeq, Environment, HostEvent, NodeId, TestApp, overlay};
+use gpui::android::{AttachmentId, BatchSeq, HostEvent, NodeId, TestApp, overlay};
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Entity, FocusHandle, Subscription, Window, WindowOptions, div};
 
@@ -439,7 +439,7 @@ fn a_report_from_a_host_that_is_gone_is_dropped() {
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	app.take_batches();
 
@@ -654,7 +654,7 @@ fn the_window_is_active_while_the_host_says_its_window_has_focus() {
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	assert_eq!(
 		heard(&mut app, &form),
@@ -748,7 +748,7 @@ fn a_new_host_is_told_to_focus_what_has_focus_and_nothing_else() {
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	let sent = batches(&mut app);
 	let [snapshot] = sent.as_slice() else {
@@ -776,7 +776,7 @@ fn a_new_host_is_not_told_to_focus_anything_when_nothing_has_focus() {
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	let sent = batches(&mut app);
 	assert!(
@@ -805,7 +805,7 @@ fn a_new_host_has_nothing_focused_when_no_element_tracks_the_focused_handle() {
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	app.window_active(true);
 	let sent = batches(&mut app);

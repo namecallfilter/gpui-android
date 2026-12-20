@@ -44,16 +44,17 @@ impl Shown {
 				.child(build(&state))
 				.into_any_element()
 		});
-		let environment = Environment {
-			viewport_size: size(px(width), px(height)),
-			safe_area: Edges {
+		let environment = {
+			let mut environment = Environment::default();
+			environment.viewport_size = size(px(width), px(height));
+			environment.safe_area = Edges {
 				top: px(SAFE_TOP),
 				right: px(0.),
 				bottom: px(SAFE_BOTTOM),
 				left: px(0.),
-			},
-			keyboard_inset: px(keyboard),
-			..Environment::default()
+			};
+			environment.window_insets.ime.bottom = px(keyboard);
+			environment
 		};
 		app.environment_changed(environment.clone());
 		let batches = app.take_batches();

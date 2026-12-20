@@ -51,9 +51,10 @@ impl Shown {
 		kind: Kind, text: &'static str, field: impl Fn(TextField) -> TextField + 'static,
 	) -> Self {
 		let mut app = TestApp::new();
-		app.environment_changed(Environment {
-			font_scale: 0.75,
-			..Environment::default()
+		app.environment_changed({
+			let mut environment = Environment::default();
+			environment.font_scale = 0.75;
+			environment
 		});
 		let state: Entity<TextInputState> = app.update(|cx| {
 			cx.new(|cx| {
@@ -161,9 +162,10 @@ fn laid_out_width(parent: fn() -> Div, field: fn(TextField) -> TextField, text_w
 	let [field] = support::children(batch.ops())[&parent][..] else {
 		panic!("the parent holds only the field");
 	};
-	let screen = Environment {
-		viewport_size: size(px(360.), px(800.)),
-		..Environment::default()
+	let screen = {
+		let mut environment = Environment::default();
+		environment.viewport_size = size(px(360.), px(800.));
+		environment
 	};
 	support::window_frames(&batches, text_width, &screen)[&field][2]
 }

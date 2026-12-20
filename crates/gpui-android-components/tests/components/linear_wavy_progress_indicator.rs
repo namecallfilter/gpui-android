@@ -315,9 +315,10 @@ fn an_indicator_laid_out_from_right_to_left_is_turned_half_a_turn() {
 			.any(|prop| prop == Prop::Rotation(180.))
 	};
 	assert!(!turned(&support::batch(&mut app)));
-	app.environment_changed(Environment {
-		layout_direction: LayoutDirection::RightToLeft,
-		..Environment::default()
+	app.environment_changed({
+		let mut environment = Environment::default();
+		environment.layout_direction = LayoutDirection::RightToLeft;
+		environment
 	});
 	assert!(turned(&support::batch(&mut app)));
 }

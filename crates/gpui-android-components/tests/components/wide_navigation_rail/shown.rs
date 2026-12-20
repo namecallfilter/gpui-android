@@ -49,9 +49,10 @@ impl Shown {
 					.into_any_element()
 			}
 		});
-		app.environment_changed(Environment {
-			viewport_size: size(px(WINDOW.0), px(WINDOW.1)),
-			..Environment::default()
+		app.environment_changed({
+			let mut environment = Environment::default();
+			environment.viewport_size = size(px(WINDOW.0), px(WINDOW.1));
+			environment
 		});
 		let batches = app.take_batches();
 		Self {
@@ -65,9 +66,10 @@ impl Shown {
 
 	pub(super) fn narrow(&mut self, width: f32) {
 		self.width = width;
-		self.app.environment_changed(Environment {
-			viewport_size: size(px(width), px(WINDOW.1)),
-			..Environment::default()
+		self.app.environment_changed({
+			let mut environment = Environment::default();
+			environment.viewport_size = size(px(width), px(WINDOW.1));
+			environment
 		});
 		self.batches.extend(self.app.take_batches());
 	}

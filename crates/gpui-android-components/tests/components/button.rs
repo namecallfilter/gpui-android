@@ -255,9 +255,10 @@ fn a_button_takes_its_colors_from_the_theme_each_time_it_renders() {
 		Button::filled("save", "Save").into_any_element()
 	});
 	app.take_batches();
-	app.environment_changed(Environment {
-		appearance: WindowAppearance::Dark,
-		..Environment::default()
+	app.environment_changed({
+		let mut environment = Environment::default();
+		environment.appearance = WindowAppearance::Dark;
+		environment
 	});
 	let bytes = support::batch(&mut app);
 	let nodes = support::props(&bytes);
@@ -398,9 +399,10 @@ fn a_button_s_corners_are_half_its_height_where_the_font_scale_makes_its_label_t
 				.into_any_element()
 		});
 		app.take_batches();
-		app.environment_changed(Environment {
-			font_scale: 2.,
-			..Environment::default()
+		app.environment_changed({
+			let mut environment = Environment::default();
+			environment.font_scale = 2.;
+			environment
 		});
 		let bytes = support::batch(&mut app);
 		let set: Vec<Prop<'_>> = support::props(&bytes).into_values().flatten().collect();

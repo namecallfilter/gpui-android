@@ -114,9 +114,10 @@ impl Preview {
 	/// Creates an app as [`new`](Self::new) does, whose assets are those of `assets`.
 	#[must_use]
 	pub fn with_assets(width: f32, height: f32, assets: impl AssetSource) -> Self {
-		let environment = Environment {
-			viewport_size: size(px(width), px(height)),
-			..Environment::default()
+		let environment = {
+			let mut environment = Environment::default();
+			environment.viewport_size = size(px(width), px(height));
+			environment
 		};
 		Self::from_app(TestApp::with_assets(assets), environment)
 	}
@@ -160,7 +161,7 @@ impl Preview {
 		let Environment {
 			viewport_size,
 			safe_area,
-			keyboard_inset,
+			window_insets,
 			..
 		} = &environment;
 		self.size = Size {
@@ -173,7 +174,7 @@ impl Preview {
 			bottom: f32::from(safe_area.bottom),
 			left: f32::from(safe_area.left),
 		};
-		let keyboard = f32::from(*keyboard_inset);
+		let keyboard = f32::from(window_insets.ime.bottom);
 		if let Some(scene) = self.scene() {
 			scene.set_insets(safe_area, keyboard);
 		}

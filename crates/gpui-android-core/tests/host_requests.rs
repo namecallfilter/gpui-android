@@ -10,13 +10,12 @@ use std::path::Path;
 use gpui::Task;
 use gpui::android::{
 	AppDirs, AppExt, AttachmentId, CancelNotification, CheckPermissions, ContentInfo, ContentMode,
-	CreateNotificationChannel, CreatePasskey, DeleteNotificationChannel, Environment, GetPasskey,
-	HostBytes, HostError, HostEvent, HostItems, HostMethod, HostRequest, HostStream, Intent,
-	Intents, KeepContentAccess, KeptContent, MediaKind, MemoryTrim, MemoryTrims,
-	NotificationImportance, NotificationStatus, PasskeySignIn, PermissionStatus, PickFiles,
-	PickMedia, PostNotification, QueryContent, ReadPreference, ReadSecret, ReleaseContentAccess,
-	RequestId, RequestPermissions, RestoredState, SaveState, Share, TestApp, WritePreference,
-	WriteSecret,
+	CreateNotificationChannel, CreatePasskey, DeleteNotificationChannel, GetPasskey, HostBytes,
+	HostError, HostEvent, HostItems, HostMethod, HostRequest, HostStream, Intent, Intents,
+	KeepContentAccess, KeptContent, MediaKind, MemoryTrim, MemoryTrims, NotificationImportance,
+	NotificationStatus, PasskeySignIn, PermissionStatus, PickFiles, PickMedia, PostNotification,
+	QueryContent, ReadPreference, ReadSecret, ReleaseContentAccess, RequestId, RequestPermissions,
+	RestoredState, SaveState, Share, TestApp, WritePreference, WriteSecret,
 };
 use gpui::prelude::*;
 use serde::de::DeserializeOwned;
@@ -110,7 +109,7 @@ fn a_call_goes_on_while_one_host_detaches_and_another_attaches() {
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		window: None,
-		environment: Environment::default(),
+		environment: Box::default(),
 	});
 	assert_eq!(app.take_host_requests(), [], "the call goes on as it was");
 	app.send(reply(FIRST, r#"{"uris":[]}"#));

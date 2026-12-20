@@ -14,10 +14,9 @@ use gpui_android_wire::{AnchorSide, DefiniteLength, Length, Prop, Rgba};
 use crate::support::{self, Icons, frames_in};
 
 fn window() -> Environment {
-	Environment {
-		viewport_size: size(px(400.), px(800.)),
-		..Environment::default()
-	}
+	let mut environment = Environment::default();
+	environment.viewport_size = size(px(400.), px(800.));
+	environment
 }
 
 fn shown_in(environment: &Environment, build: impl Fn() -> AnyElement + 'static) -> Vec<u8> {
@@ -244,22 +243,24 @@ fn a_menu_is_as_wide_as_its_widest_item_between_112_and_280_dp() {
 #[test]
 fn a_menu_is_no_taller_than_the_safe_area_above_the_keyboard() {
 	let items = || menu((0..30).map(|item| DropdownMenuItem::new(item, format!("Item {item}"))));
-	let barred = Environment {
-		safe_area: Edges {
+	let barred = {
+		let mut environment = window();
+		environment.safe_area = Edges {
 			top: px(24.),
 			bottom: px(48.),
 			..Edges::default()
-		},
-		..window()
+		};
+		environment
 	};
 	let tall = shown_in(&barred, items);
 	let container = node_with(&tall, &Prop::Background(Rgba(0xf3ed_f7ff)));
 	assert_has(&container, &[Prop::MaxHeight(Length::Dp(728.))]);
 	assert_eq!(frames_in(&tall, 50., &barred)[2][3], 728.);
 
-	let typing = Environment {
-		keyboard_inset: px(300.),
-		..barred
+	let typing = {
+		let mut environment = barred;
+		environment.window_insets.ime.bottom = px(300.);
+		environment
 	};
 	let typed = shown_in(&typing, items);
 	let container = node_with(&typed, &Prop::Background(Rgba(0xf3ed_f7ff)));

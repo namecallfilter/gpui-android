@@ -31,7 +31,7 @@ use thiserror::Error;
 use crate::android::{
 	AppCallId, CustomAction, DragEnded, Environment, HostCalendar, HostError, HostEvent,
 	HostStrings, KeyClaims, KeyId, LayoutDirection, Pointer, PointerButtons, PointerEvent,
-	RangeAction, RequestId, Settled, SystemPalette, TonalPalette,
+	RangeAction, RequestId, Settled, SystemPalette, TonalPalette, WindowInsets,
 };
 use crate::image_location::{ImageData, ImageLocation};
 use crate::{
@@ -202,7 +202,7 @@ macro_rules! numbers {
 	)+};
 }
 
-numbers!(u8, u32, u64, i64, f32);
+numbers!(u8, u32, u64, i32, i64, f32);
 
 /// Implements [`Value`] for each wrapper of one value.
 macro_rules! newtypes {
@@ -658,6 +658,14 @@ record!(HostStrings {
 });
 record!(ClipboardItem { entries });
 record!(ClipboardString { text, metadata });
+record!(WindowInsets {
+	status_bars,
+	navigation_bars,
+	display_cutout,
+	system_gestures,
+	ime,
+	stable,
+});
 record!(Environment {
 	viewport_size,
 	scale_factor,
@@ -667,11 +675,13 @@ record!(Environment {
 	non_interactive_ui_timeout,
 	touch_exploration_enabled,
 	safe_area,
-	stable_safe_area,
+	window_insets,
 	display_corner_radii,
-	keyboard_inset,
 	preferred_dialog_width,
 	appearance,
+	contrast,
+	font_weight_adjustment,
+	is_24_hour_format,
 	system_palette,
 	layout_direction,
 	locales,
@@ -809,18 +819,25 @@ mod tests {
 		]);
 	}
 
-	#[test]
-	fn every_kind_of_field_comes_back_as_it_was_encoded() {
-		let attachment = AttachmentId(7);
-		let seq = BatchSeq(3);
-		let node = NodeId(9);
+	fn every_kind_of_environment_field() -> Environment {
 		let mut environment = Environment {
 			interactive_ui_timeout: Duration::new(3, 5),
-			stable_safe_area: Edges {
-				top: px(24.),
-				right: px(0.),
-				bottom: px(48.),
-				left: px(0.),
+			window_insets: WindowInsets {
+				status_bars: Edges {
+					top: px(24.),
+					..Edges::default()
+				},
+				ime: Edges {
+					bottom: px(300.5),
+					..Edges::default()
+				},
+				stable: Edges {
+					top: px(24.),
+					right: px(0.),
+					bottom: px(48.),
+					left: px(0.),
+				},
+				..WindowInsets::default()
 			},
 			display_corner_radii: Corners {
 				top_left: px(16.),
@@ -833,16 +850,27 @@ mod tests {
 			))),
 			layout_direction: LayoutDirection::RightToLeft,
 			appearance: WindowAppearance::Dark,
+			contrast: -0.5,
+			font_weight_adjustment: 300,
+			is_24_hour_format: true,
 			locales: vec!["ar-EG".into(), "en".into()],
 			..Environment::default()
 		};
 		environment.host_calendar.zero_digit = '٠';
 		environment.host_strings.am = "ص".into();
+		environment
+	}
+
+	#[test]
+	fn every_kind_of_field_comes_back_as_it_was_encoded() {
+		let attachment = AttachmentId(7);
+		let seq = BatchSeq(3);
+		let node = NodeId(9);
 		let events = [
 			HostEvent::Attached {
 				attachment,
 				window: Some("settings".into()),
-				environment,
+				environment: Box::new(every_kind_of_environment_field()),
 			},
 			HostEvent::KeyDown {
 				attachment,

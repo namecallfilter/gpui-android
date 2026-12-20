@@ -64,9 +64,10 @@ struct Showing {
 impl Showing {
 	fn open(hides: bool) -> Self {
 		let mut app = TestApp::with_assets(Icons);
-		app.environment_changed(Environment {
-			viewport_size: size(px(WIDTH), px(HEIGHT)),
-			..Environment::default()
+		app.environment_changed({
+			let mut environment = Environment::default();
+			environment.viewport_size = size(px(WIDTH), px(HEIGHT));
+			environment
 		});
 		let rails = app.update(|cx| {
 			let colors = Colors::custom(ColorScheme::light(), ColorScheme::dark());

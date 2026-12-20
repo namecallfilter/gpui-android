@@ -40,9 +40,10 @@ impl Shown {
 				.child(scaffold)
 				.into_any_element()
 		});
-		let environment = Environment {
-			viewport_size: size(px(width), px(800.)),
-			..Environment::default()
+		let environment = {
+			let mut environment = Environment::default();
+			environment.viewport_size = size(px(width), px(800.));
+			environment
 		};
 		app.environment_changed(environment.clone());
 		let batches = app.take_batches();

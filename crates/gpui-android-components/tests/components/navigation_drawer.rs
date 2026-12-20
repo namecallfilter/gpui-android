@@ -84,9 +84,10 @@ pub(super) struct Showing {
 impl Showing {
 	pub(super) fn open(kind: Kind) -> Self {
 		let mut app = TestApp::with_assets(Icons);
-		app.environment_changed(Environment {
-			viewport_size: size(px(WIDTH), px(HEIGHT)),
-			..Environment::default()
+		app.environment_changed({
+			let mut environment = Environment::default();
+			environment.viewport_size = size(px(WIDTH), px(HEIGHT));
+			environment
 		});
 		let clicks = Rc::new(Cell::new(0));
 		let state = app.update(|cx| {
