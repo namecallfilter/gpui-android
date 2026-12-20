@@ -4484,7 +4484,7 @@ class GpuiView private constructor(
 
 		override fun hitSlop(value: Wire.HitSlop) {
 			val slop = value.takeIf { it != Wire.HitSlop(0f, 0f, 0f, 0f) }?.let {
-				RectF(pixels(it.left), pixels(it.top), pixels(it.right), pixels(it.bottom))
+				RectF(pixels(if (rtl) it.right else it.left), pixels(it.top), pixels(if (rtl) it.left else it.right), pixels(it.bottom))
 			}
 			if (slop != null) {
 				markApplied(view, AppliedProps.TOUCH_TARGET)

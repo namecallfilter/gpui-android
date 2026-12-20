@@ -22,7 +22,7 @@ internal class RawPointers(private val host: Host) {
 	private val declared = SparseIntArray()
 	private var touched = NO_NODE
 
-	// Where the touch's pointers were last reported, for a cancel that comes with no event.
+	// Where the touch's pointers were last reported, for a cancel.
 	private var lastIds = IntArray(0)
 	private var lastValues = FloatArray(0)
 
@@ -47,10 +47,11 @@ internal class RawPointers(private val host: Host) {
 			MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> Wire.PointerAction.DOWN
 			MotionEvent.ACTION_MOVE -> Wire.PointerAction.MOVE
 			MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> Wire.PointerAction.UP
-			MotionEvent.ACTION_CANCEL -> Wire.PointerAction.CANCEL
+			// Android does not transform a cancel into the view's coordinates.
+			MotionEvent.ACTION_CANCEL -> return cancelled(node)
 			else -> return
 		}
-		if (masked == MotionEvent.ACTION_UP || masked == MotionEvent.ACTION_CANCEL) touched = NO_NODE
+		if (masked == MotionEvent.ACTION_UP) touched = NO_NODE
 		report(node, action, event, touches = true)
 	}
 
@@ -62,7 +63,10 @@ internal class RawPointers(private val host: Host) {
 	// A view around the touch's node took the touch from it.
 	fun cancel() {
 		val node = touched
-		if (node == NO_NODE || claims(node)) return
+		if (node != NO_NODE && !claims(node)) cancelled(node)
+	}
+
+	private fun cancelled(node: Int) {
 		touched = NO_NODE
 		host.report(node, Wire.PointerAction.CANCEL, lastIds[0], 0, 0f, 0f, lastIds, lastValues)
 	}

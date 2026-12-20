@@ -33,7 +33,8 @@ pub trait TouchTargetElement: InteractiveElement {
 	/// square, unlike the one that [`touch_target`](Self::touch_target) centers on the element.
 	///
 	/// The box takes touches as that one does, and with both, it reaches as far as the farther of
-	/// the two on each side. An edge of 0 is the element's own.
+	/// the two on each side. An edge of 0 is the element's own. In a window from right to left,
+	/// `left` and `right` swap, as the element's borders do.
 	///
 	/// # Panics
 	///
