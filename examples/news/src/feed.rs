@@ -10,8 +10,8 @@ use gpui::components::{
 use gpui::material_symbols::{CHECK, CHECK_CIRCLE, CLOSE, SEARCH};
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, Context, Div, Entity, EventEmitter, FontWeight, Hsla, ListAlignment,
-	ListState, ReadGlobal, Subscription, Window, black, div, list, px, white,
+	AnyElement, App, Context, Div, Entity, EventEmitter, FontWeight, ListAlignment, ListState,
+	ReadGlobal, Subscription, Window, black, div, list, px, white,
 };
 
 use crate::article::{Article, Topic, articles};
@@ -20,7 +20,6 @@ use crate::library::Library;
 
 const REFRESH_TIME: Duration = Duration::from_millis(1200);
 const MASTHEAD: f32 = 52.;
-const SEARCH_ROOM: f32 = 68.;
 const PICKS_HEIGHT: f32 = 156.;
 const SUGGESTIONS: usize = 4;
 
@@ -453,7 +452,6 @@ impl Render for Feed {
 		let tall_enough = WindowSizeClass::of(window).height != SizeClass::Compact;
 		// A short window keeps its height for the stories, and the list pane beside a story is too
 		// narrow for four fixed tabs.
-		let masthead_height = if tall_enough { MASTHEAD } else { 0. };
 		let tabs = if crate::two_pane(window) {
 			TabPager::primary_scrollable
 		} else {
@@ -486,13 +484,19 @@ impl Render for Feed {
 			.text_color(scheme.on_surface)
 			.child("Halftone");
 		div()
-			.relative()
 			.flex()
 			.flex_col()
 			.size_full()
 			.when(tall_enough, |feed| feed.child(masthead))
-			// The search bar lies over this room, so that its results hang over the feed.
-			.child(div().flex_none().h(px(SEARCH_ROOM)))
+			.child(
+				div()
+					.test_tag("search")
+					.flex()
+					.justify_center()
+					.px(px(16.))
+					.pb(px(12.))
+					.child(self.search(window, cx)),
+			)
 			.when(tall_enough, |feed| feed.child(self.picks(window, cx)))
 			.child(
 				tabs("topics", &self.pager)
@@ -500,30 +504,6 @@ impl Render for Feed {
 					.children(pages)
 					.flex_1()
 					.min_h(px(0.)),
-			)
-			.when(self.searching, |feed| {
-				feed.child(
-					div()
-						.id("scrim")
-						.absolute()
-						.inset_0()
-						.bg(Hsla::from(scheme.scrim).opacity(0.32))
-						.on_click(cx.listener(|feed, _, _, cx| {
-							feed.searching = false;
-							cx.notify();
-						})),
-				)
-			})
-			.child(
-				div()
-					.test_tag("search")
-					.absolute()
-					.top(px(masthead_height))
-					.left(px(16.))
-					.right(px(16.))
-					.flex()
-					.justify_center()
-					.child(self.search(window, cx)),
 			)
 	}
 }

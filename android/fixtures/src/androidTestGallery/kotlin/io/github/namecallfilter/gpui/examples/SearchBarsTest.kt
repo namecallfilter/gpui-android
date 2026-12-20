@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui.examples
 
 import android.os.Build
 import android.view.KeyEvent
+import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
@@ -49,6 +50,26 @@ class SearchBarsTest {
 			tap(texts(scenario) { true }.first { it.text == "Grape" })
 			collapsed(scenario, "Grape")
 			assertEquals("Grape", onActivity(scenario) { field(it).text.toString() })
+		}
+	}
+
+	@EmulatorOnly(Needs.KEYBOARD)
+	@Test
+	fun aTapOnTheFieldKeepsTheSearchBarExpandedAndATapBesideItCollapsesIt() {
+		show { scenario ->
+			expand(scenario)
+			tap(Text("", onActivity(scenario) { onScreen(field(it)) }))
+			holds(scenario, "the search bar expanded") { activity ->
+				field(activity).isFocused && textNodeOrNull(activity, "Search bar: expanded") != null
+			}
+			val (x, y) = onActivity(scenario) { activity ->
+				val bar = onScreen(field(activity).parent as View)
+				val content = onScreen(activity.findViewById<View>(android.R.id.content))
+				assertTrue("there is room beside the bar: $bar in $content", content.right - bar.right > 8)
+				(bar.right + content.right) / 2 to bar.centerY()
+			}
+			tap(x, y)
+			collapsed(scenario, "nothing")
 		}
 	}
 

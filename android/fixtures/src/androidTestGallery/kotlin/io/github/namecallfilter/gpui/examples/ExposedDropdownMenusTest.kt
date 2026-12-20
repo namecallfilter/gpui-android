@@ -148,14 +148,6 @@ class ExposedDropdownMenusTest {
 	private fun menu(activity: GpuiActivity, item: String): View =
 		generateSequence(element(activity, item)) { it.parent as? View }.elementAt(3)
 
-	private fun holds(scenario: ActivityScenario<GpuiActivity>, what: String, condition: (GpuiActivity) -> Boolean) {
-		val deadline = SystemClock.uptimeMillis() + 1_000
-		while (SystemClock.uptimeMillis() < deadline) {
-			check(onActivity(scenario, condition)) { "not $what" }
-			SystemClock.sleep(16)
-		}
-	}
-
 	private companion object {
 		const val TOGGLE = "Toggle dropdown menu"
 

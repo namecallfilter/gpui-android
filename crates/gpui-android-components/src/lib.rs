@@ -172,6 +172,7 @@ mod connected_button_group;
 mod date_picker;
 mod dialog;
 mod divider;
+mod down_while_shown;
 mod expansion;
 mod floating_action_button;
 mod floating_action_button_menu;

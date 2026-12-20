@@ -1,18 +1,25 @@
-//! A docked search bar asks the app to expand it when its field gains focus, shows its results
-//! under the field while the app has it expanded, asks to collapse it on back, and takes focus
-//! from its field once the app collapses it. An inline one is only its field, and an icon in either
+//! A docked search bar asks the app to expand it when its field gains focus, hangs its results
+//! under the field in an overlay while the app has it expanded, asks to collapse it on back and on
+//! a touch outside it, and takes focus from its field once the app collapses it. A full-screen one
+//! fills what it is in while it is expanded. An inline one is only its field, and an icon in any
 //! takes the color of its slot unless it has its own.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use gpui::android::{AccessibleElement, NodeId, TestApp, TextInputState};
+use gpui::android::{AccessibleElement, Environment, NodeId, TestApp, TextInputState};
 use gpui::prelude::*;
-use gpui::{Entity, div, rgb, svg};
+use gpui::{Entity, bounds, div, point, px, rgb, size, svg};
 use gpui_android_components::SearchBar;
-use gpui_android_wire::{Prop, Rgba};
+use gpui_android_wire::{AnchorSide, Length, PointerPhase, Prop, Rgba};
 
 use crate::support::{self, Icons};
+
+#[derive(Clone, Copy)]
+enum Kind {
+	Docked,
+	FullScreen,
+}
 
 struct Shown {
 	app: TestApp,
@@ -22,6 +29,10 @@ struct Shown {
 
 impl Shown {
 	fn open(expanded: bool) -> Self {
+		Self::with(Kind::Docked, expanded)
+	}
+
+	fn with(kind: Kind, expanded: bool) -> Self {
 		let mut app = TestApp::new();
 		app.window_active(true);
 		let state: Entity<TextInputState> = app.update(|cx| cx.new(TextInputState::new));
@@ -30,16 +41,21 @@ impl Shown {
 		support::open(&mut app, {
 			let asked = Rc::clone(&asked);
 			move || {
+				let shown = expanded.get();
 				let (expanded, asked) = (Rc::clone(&expanded), Rc::clone(&asked));
-				SearchBar::docked("search", &state, expanded.get(), move |wanted, _, cx| {
+				let change = move |wanted: &bool, _: &mut _, cx: &mut gpui::App| {
 					asked.borrow_mut().push(*wanted);
 					expanded.set(*wanted);
 					cx.refresh_windows();
-				})
-				.placeholder("Search fruit")
-				.child(div().child("Apple"))
-				.child(div().child("Banana"))
-				.into_any_element()
+				};
+				let bar = match kind {
+					Kind::Docked => SearchBar::docked("search", &state, shown, change),
+					Kind::FullScreen => SearchBar::full_screen("search", &state, shown, change),
+				};
+				bar.placeholder("Search fruit")
+					.child(div().child("Apple"))
+					.child(div().child("Banana"))
+					.into_any_element()
 			}
 		});
 		let bytes = support::batch(&mut app);
@@ -107,6 +123,84 @@ fn back_asks_to_collapse_the_search_bar_which_then_takes_focus_from_the_field() 
 		ops.iter().any(|op| op.starts_with("Blur")),
 		"the field loses focus: {ops:?}"
 	);
+}
+
+#[test]
+fn a_docked_search_bar_s_results_hang_below_it_as_wide_as_it_and_above_the_keyboard() {
+	let mut shown = Shown::open(true);
+	let overlay = shown.node(|prop| *prop == Prop::AnchorSide(Some(AnchorSide::Bottom)));
+	let hanging = &support::props(&shown.bytes)[&overlay];
+	assert!(
+		!hanging.contains(&Prop::OverlayModal(true)),
+		"the field keeps focus: {hanging:?}"
+	);
+
+	let root = shown.node(|prop| *prop == Prop::ReportsLayoutInWindow(true));
+	let mut environment = Environment::default();
+	environment.viewport_size = size(px(400.), px(800.));
+	environment.window_insets.ime.bottom = px(300.);
+	shown.app.environment_changed(environment);
+	let bar = bounds(point(px(20.), px(100.)), size(px(360.), px(56.)));
+	shown.app.laid_out(root, bar);
+	shown.app.laid_out_in_window(root, bar);
+	let batches = shown.app.take_batches();
+	let last = batches.last().expect("the results follow the bar");
+	assert!(
+		batches
+			.iter()
+			.any(|bytes| sends(bytes, &Prop::Width(Length::Dp(360.))))
+	);
+	// 800 dp less the 156 down to the bar's bottom, the keyboard's 300 and the divider's 1.
+	assert!(sends(last, &Prop::MaxHeight(Length::Dp(343.))));
+	assert!(
+		batches
+			.iter()
+			.any(|bytes| sends(bytes, &Prop::MinHeight(Length::Dp(240.))))
+	);
+}
+
+#[test]
+fn a_touch_outside_a_docked_search_bar_and_its_results_asks_to_collapse_it_but_one_on_it_does_not()
+{
+	let mut shown = Shown::open(true);
+	let overlay = shown.node(|prop| *prop == Prop::AnchorSide(Some(AnchorSide::Bottom)));
+	let bar = shown.node(|prop| *prop == Prop::MinHeight(Length::Dp(56.)));
+	shown.app.pointer(Some(bar), PointerPhase::Down, 24., 24.);
+	shown.app.click_outside(overlay);
+	assert!(shown.asked().is_empty(), "the touch is the field's");
+
+	shown.app.click_outside(overlay);
+	assert_eq!(shown.asked(), [false]);
+}
+
+#[test]
+fn an_expanded_full_screen_search_bar_fills_what_it_is_in_with_its_results_under_its_field() {
+	let collapsed = Shown::with(Kind::FullScreen, false);
+	for prop in [
+		Prop::MinHeight(Length::Dp(56.)),
+		Prop::TopLeftRadius(28.),
+		Prop::Width(Length::Dp(360.)),
+	] {
+		assert!(sends(&collapsed.bytes, &prop), "{prop:?}");
+	}
+
+	let expanded = Shown::with(Kind::FullScreen, true);
+	assert!(sends(&expanded.bytes, &Prop::Text("Apple")));
+	assert!(
+		!support::props(&expanded.bytes)
+			.values()
+			.flatten()
+			.any(|prop| matches!(prop, Prop::AnchorSide(_) | Prop::TopLeftRadius(_))),
+		"the results are under a square field, in no overlay"
+	);
+	let root = expanded.node(|prop| matches!(prop, Prop::BackHandler(Some(_))));
+	let root = &support::props(&expanded.bytes)[&root];
+	for prop in [
+		Prop::Width(Length::Fraction(1.)),
+		Prop::Height(Length::Fraction(1.)),
+	] {
+		assert!(root.contains(&prop), "{prop:?} is not in {root:?}");
+	}
 }
 
 #[test]
