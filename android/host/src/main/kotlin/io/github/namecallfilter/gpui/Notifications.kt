@@ -50,8 +50,9 @@ internal class Notifications(private val context: Context) {
 			.setStyle(Notification.BigTextStyle().bigText(text))
 			.setContentIntent(opensApp(arguments.opt("link") as? String))
 			.setAutoCancel(true)
-			.build()
-		manager.notify(arguments.getInt("id"), notification)
+		val notificationId = arguments.getInt("id")
+		GpuiHost.customizeNotification(notification, notificationId, id)
+		manager.notify(notificationId, notification.build())
 		return "posted"
 	}
 

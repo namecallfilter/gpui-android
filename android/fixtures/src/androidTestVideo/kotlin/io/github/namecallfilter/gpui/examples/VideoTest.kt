@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.accessibilityservice.AccessibilityService
+import android.app.Activity
 import android.content.Context
 import android.media.MediaMetadata
 import android.media.session.MediaController
@@ -225,17 +226,25 @@ class VideoTest {
 	@EmulatorOnly(Needs.VIDEO_AND_WEB)
 	@Test
 	fun theVideoPlaysOnAloneInPictureInPictureAndTheAppComesBackWhole() {
-		show { scenario ->
-			val video = onActivity(scenario) { player(it) }
+		val instrumentation = InstrumentationRegistry.getInstrumentation()
+		var customized: Activity? = null
+		instrumentation.runOnMainSync { GpuiHost.customizePictureInPicture = { _, activity -> customized = activity } }
+		try {
+			show { scenario ->
+				val video = onActivity(scenario) { player(it) }
 
-			onActivity(scenario) { click(it, "Pop out") }
+				onActivity(scenario) { click(it, "Pop out") }
 
-			fillsPictureInPicture(scenario)
-			assertSame("the video keeps its view", video, onActivity(scenario) { player(it) })
+				fillsPictureInPicture(scenario)
+				assertSame("the video keeps its view", video, onActivity(scenario) { player(it) })
+				assertSame("the Android code sets up the window for the Activity", onActivity(scenario) { it }, customized)
 
-			comeBack()
-			shown(scenario, "Shrink")
-			showsTheVideo(scenario, LARGE)
+				comeBack()
+				shown(scenario, "Shrink")
+				showsTheVideo(scenario, LARGE)
+			}
+		} finally {
+			instrumentation.runOnMainSync { GpuiHost.customizePictureInPicture = { _, _ -> } }
 		}
 	}
 
@@ -282,6 +291,8 @@ class VideoTest {
 			}
 			val artwork = awaitValue(scenario) { session.metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART) }
 			assertEquals("the artwork that the app has in memory", ARTWORK, artwork.getPixel(artwork.width / 2, artwork.height / 2))
+			val context = InstrumentationRegistry.getInstrumentation().targetContext
+			assertEquals("what the Android code sets up", VideoApp.opensApp(context), session.sessionActivity)
 
 			session.transportControls.pause()
 			shown(scenario, "Play")

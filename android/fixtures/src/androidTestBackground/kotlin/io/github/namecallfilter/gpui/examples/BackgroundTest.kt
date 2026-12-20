@@ -137,6 +137,18 @@ class BackgroundTest {
 	}
 
 	@Test
+	fun theAndroidCodeAddsToEachNotificationWhatTheAppLeavesOut() {
+		allow()
+		instrumentation.runOnMainSync { GpuiHost.customizeNotification = { builder, id, channel -> builder.setSubText("$channel $id") } }
+		try {
+			val posted = push("Customized")
+			assertEquals("messages ${posted.id}", posted.notification.extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString())
+		} finally {
+			instrumentation.runOnMainSync { GpuiHost.customizeNotification = { _, _, _ -> } }
+		}
+	}
+
+	@Test
 	fun theAndroidCodeIsToldWhyACallFails() {
 		fun failure(name: String) = assertThrows(AppCallException::class.java) { runBlocking { GpuiHost.callApp(context, name) } }.message!!
 		assertEquals("the app has registered no method as `background.none`", failure("background.none"))
