@@ -235,7 +235,7 @@ class GpuiView private constructor(
 
 	private var applying = false
 
-	private val editedInBatch = ArrayList<() -> Unit>()
+	private val reportedInBatch = ArrayList<() -> Unit>()
 
 	private var keyboardStale = false
 
@@ -1815,8 +1815,8 @@ class GpuiView private constructor(
 			Bridge.nativeApplied(attachmentId, seq, slot)
 			released = true
 			if (asksFrame) frameAsked(frameTime)
-			for (report in editedInBatch) report()
-			editedInBatch.clear()
+			for (report in reportedInBatch) report()
+			reportedInBatch.clear()
 			reportFocus(always = commandsFocus)
 			backHandlersChanged()
 			drivenValues.wake()
@@ -2699,6 +2699,18 @@ class GpuiView private constructor(
 
 	internal fun pulledToRefresh(node: Int) = Bridge.nativeListRefresh(attachmentId, applied, node)
 
+	internal fun refreshPulled(values: IntArray, number: Float) = drivenValues.pull(values, number)
+
+	internal fun scrollStateChanged(list: ListView, state: Int) {
+		if (!list.reportsScrollState || nodes.getOrNull(list.node) !== list) return
+		// Deferred as text edits are, and asked again then, as the batch may remove the list or stop its reports.
+		if (applying) {
+			reportedInBatch.add { scrollStateChanged(list, state) }
+			return
+		}
+		Bridge.nativeListScrollState(attachmentId, applied, list.node, state)
+	}
+
 	internal fun reordered(node: Int, version: Int, from: Int, to: Int) = Bridge.nativeListReorder(attachmentId, applied, node, version, from, to)
 
 	internal fun scrolled(node: Int, dx: Int, dy: Int) {
@@ -2761,7 +2773,7 @@ class GpuiView private constructor(
 	internal fun textEdited(node: Int, revision: Int, text: String, start: Int, end: Int) {
 		// Defer until batch completes so Rust sees the new batch seq instead of rejecting a stale seq.
 		if (applying) {
-			editedInBatch.add { textEdited(node, revision, text, start, end) }
+			reportedInBatch.add { textEdited(node, revision, text, start, end) }
 			return
 		}
 		Bridge.nativeTextChanged(attachmentId, applied, node, revision, text, start, end)
@@ -4735,6 +4747,18 @@ class GpuiView private constructor(
 
 		override fun listRefreshLabel(value: String) {
 			(view as? ListView)?.refresh?.label = value
+		}
+
+		override fun listRefreshValues(value: IntArray) {
+			(view as? ListView)?.refresh?.values = value
+		}
+
+		override fun listRefreshIndicator(value: Boolean) {
+			(view as? ListView)?.refresh?.drawn = value
+		}
+
+		override fun listScrollStateReported(value: Boolean) {
+			(view as? ListView)?.reportsScrollState = value
 		}
 
 		override fun listStickyHeaders(value: IntArray) {

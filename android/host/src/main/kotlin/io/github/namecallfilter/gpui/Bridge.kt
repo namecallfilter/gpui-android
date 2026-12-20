@@ -97,6 +97,9 @@ internal object Bridge {
 	external fun nativeListRefresh(attachment: Int, seq: Int, node: Int)
 
 	@JvmStatic
+	external fun nativeListScrollState(attachment: Int, seq: Int, node: Int, state: Int)
+
+	@JvmStatic
 	external fun nativeListReorder(attachment: Int, seq: Int, node: Int, version: Int, from: Int, to: Int)
 
 	@JvmStatic

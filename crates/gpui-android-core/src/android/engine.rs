@@ -321,6 +321,14 @@ impl Engine {
 			} => self.on_views(attachment, seq, |app, window, shown| {
 				app.list_refresh(window, node, shown);
 			}),
+			HostEvent::ListScrollState {
+				attachment,
+				seq,
+				node,
+				state,
+			} => self.on_views(attachment, seq, |app, window, shown| {
+				app.list_scroll_state(window, node, state, shown);
+			}),
 			HostEvent::ListReorder {
 				attachment,
 				seq,

@@ -30,8 +30,8 @@ use thiserror::Error;
 
 use crate::android::{
 	AppCallId, CustomAction, DragEnded, Environment, HostCalendar, HostError, HostEvent,
-	HostStrings, KeyClaims, KeyId, LayoutDirection, Pointer, PointerButtons, PointerEvent,
-	RangeAction, RequestId, Settled, SystemPalette, TonalPalette, WindowInsets,
+	HostStrings, KeyClaims, KeyId, LayoutDirection, ListScrollState, Pointer, PointerButtons,
+	PointerEvent, RangeAction, RequestId, Settled, SystemPalette, TonalPalette, WindowInsets,
 };
 use crate::image_location::{ImageData, ImageLocation};
 use crate::{
@@ -717,6 +717,11 @@ variants!(LayoutDirection {
 	0 => LeftToRight,
 	1 => RightToLeft,
 });
+variants!(ListScrollState {
+	0 => Idle,
+	1 => Dragging,
+	2 => Settling,
+});
 variants!(RangeAction {
 	0 => Set(number),
 	1 => Increment,
@@ -796,6 +801,7 @@ variants!(HostEvent {
 	50 => RawPointer { attachment, seq, node, event },
 	51 => CustomAction { attachment, seq, node, action },
 	52 => SelectionAction { attachment, seq, node, action, start, end },
+	53 => ListScrollState { attachment, seq, node, state },
 });
 
 #[cfg(test)]
@@ -971,6 +977,23 @@ mod tests {
 			},
 		};
 		assert_eq!(decode_event(&encode_event(&event)), Ok(event));
+	}
+
+	#[test]
+	fn a_list_scroll_state_comes_back_as_it_was_encoded() {
+		for state in [
+			ListScrollState::Idle,
+			ListScrollState::Dragging,
+			ListScrollState::Settling,
+		] {
+			let event = HostEvent::ListScrollState {
+				attachment: AttachmentId(7),
+				seq: BatchSeq(3),
+				node: NodeId(9),
+				state,
+			};
+			assert_eq!(decode_event(&encode_event(&event)), Ok(event));
+		}
 	}
 
 	#[test]

@@ -40,9 +40,9 @@ use windows::{AppWindow, WindowSlot, Windows};
 use crate::android::{
 	ActivityState, AppExt, AppMethods, BackEvent, Base, ChosenAction, Clipboard, ContentFiles,
 	CustomAction, DismissAction, DoubleTapEvent, DragEnded, Environment, FrameIds, HostMethod,
-	HostRequests, ImageLoadEvent, LongPressEvent, Notifier, NotifySource, OpenUrl, PointerEvent,
-	RangeAction, ReceivedContent, RefreshEvent, ReorderEvent, SetFullscreen, Settled, TextReport,
-	ValueIds, ViewRender,
+	HostRequests, ImageLoadEvent, ListScrollState, LongPressEvent, Notifier, NotifySource, OpenUrl,
+	PointerEvent, RangeAction, ReceivedContent, RefreshEvent, ReorderEvent, SetFullscreen, Settled,
+	TextReport, ValueIds, ViewRender,
 };
 use crate::element::index;
 use crate::event_targets::EventTargets;
@@ -1064,6 +1064,28 @@ impl App {
 			presentation.tree_mut().list_refreshed(node);
 		})
 		.expect("a host has lists to pull only once the app has opened its window");
+	}
+
+	/// Runs the scroll state listener of the list `node`, which started to scroll as `state` says,
+	/// or stopped.
+	///
+	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
+	/// was last rendered.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no scroll state listener there, which is a bug in the host: it reports
+	/// the scroll states only of the lists it was told to.
+	pub(crate) fn list_scroll_state(
+		&mut self, window: WindowId, node: NodeId, state: ListScrollState,
+		shown: Option<&EventTargets>,
+	) {
+		self.with_presentation(window, |presentation, cx| {
+			let (window, rendered) = presentation.window_and_event_targets();
+			let listener = shown.unwrap_or(rendered).scroll_state_changed(node);
+			listener.call(&state, window, cx);
+		})
+		.expect("a host has lists to scroll only once the app has opened its window");
 	}
 
 	/// Moves the item `from` of the list `node` to `to`, as the user dragged it on a host whose list

@@ -23,8 +23,8 @@ use crate::android::runtime::app_thread::{self, AppThread};
 use crate::android::runtime::buffers::DirectBuffer;
 use crate::android::{
 	AppCallId, CustomAction, DragEnded, Environment, HostError, HostEvent, KeyClaims, KeyId,
-	LayoutDirection, Pointer, PointerButtons, PointerEvent, RangeAction, RequestId, Settled,
-	SystemPalette, WindowInsets,
+	LayoutDirection, ListScrollState, Pointer, PointerButtons, PointerEvent, RangeAction,
+	RequestId, Settled, SystemPalette, WindowInsets,
 };
 use crate::{
 	Corners, Edges, KeyDownEvent, KeyUpEvent, WindowAppearance, image_location, point, px,
@@ -696,6 +696,34 @@ pub fn native_list_refresh<'local>(
 			attachment,
 			seq: BatchSeq(seq.cast_unsigned()),
 			node: NodeId(node.cast_unsigned()),
+		});
+	});
+}
+
+/// Tells the app that the list `node` started to scroll as `state` says, which is a
+/// `RecyclerView` scroll state, or stopped, when `seq` was the last batch applied.
+///
+/// # Panics
+///
+/// Panics if `state` is not one of `RecyclerView`'s three scroll states.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_list_scroll_state<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
+	state: jint,
+) {
+	let state = match state {
+		0 => ListScrollState::Idle,
+		1 => ListScrollState::Dragging,
+		2 => ListScrollState::Settling,
+		_ => panic!("a list's scroll state is 0, 1 or 2, as RecyclerView's are, not {state}"),
+	};
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached(attachment).id;
+		main.send(HostEvent::ListScrollState {
+			attachment,
+			seq: BatchSeq(seq.cast_unsigned()),
+			node: NodeId(node.cast_unsigned()),
+			state,
 		});
 	});
 }

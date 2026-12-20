@@ -3,9 +3,9 @@ use std::ops::Range;
 use gpui_android_wire as wire;
 use serde::Serialize;
 
-use super::FrameLength;
+use super::{DrivenValue, FrameLength};
 use crate::element::seal::Sealed;
-use crate::{App, Hsla, ListOffset, Pixels, ScrollStrategy, SharedString, Window};
+use crate::{App, Entity, Hsla, ListOffset, Pixels, ScrollStrategy, SharedString, Window};
 
 /// What this engine adds to [`list`](crate::list) and [`uniform_list`](crate::uniform_list): which
 /// way the list lays its items out, in how many lanes and with what gap and padding across them,
@@ -203,6 +203,26 @@ pub trait ListElement: Sealed {
 	#[must_use]
 	fn refresh_container_color(self, color: impl Into<Hsla>) -> Self;
 
+	/// Have the list draw its indicator that it [refreshes](Self::on_refresh) as `indicator` says.
+	/// A list that draws [none](RefreshIndicator::Hidden) still refreshes as it is pulled, moves
+	/// its [refresh pull](Self::refresh_pull) values and tells accessibility services that it
+	/// refreshes, for the app to draw an indicator of its own. The default is
+	/// [`RefreshIndicator::Material`].
+	#[must_use]
+	fn refresh_indicator(self, indicator: RefreshIndicator) -> Self;
+
+	/// Have the host move `value`, which [`DrivenValue::refresh_pull`] made, as the user pulls the
+	/// list to [refresh](Self::on_refresh) it and as the list shows that it refreshes, whether or
+	/// not the app's thread is busy, for the app to draw an indicator of its own from it. A list
+	/// moves each value that it is given.
+	///
+	/// # Panics
+	///
+	/// When the list is rendered, panics if `value` is not one that `DrivenValue::refresh_pull`
+	/// made.
+	#[must_use]
+	fn refresh_pull(self, value: &Entity<DrivenValue>) -> Self;
+
 	/// Have accessibility services told `label`, wherever their focus is, each time the list starts
 	/// to show that it [refreshes](Self::on_refresh). The default is the host's localized "In
 	/// progress", which services are told of an indeterminate progress indicator.
@@ -258,6 +278,16 @@ pub trait ListElement: Sealed {
 	/// whether or not the app's thread is busy. An item that fades out takes no touch.
 	#[must_use]
 	fn animated(self) -> Self;
+
+	/// Call `listener` each time the list starts or stops scrolling, with how it then scrolls, as
+	/// Android's `RecyclerView` has it: [`Dragging`](ListScrollState::Dragging) as a finger starts
+	/// to drag it, [`Settling`](ListScrollState::Settling) as it goes on by itself, and
+	/// [`Idle`](ListScrollState::Idle) once it stops. The host tells the app of each change after
+	/// the list has made it, whether or not the app's thread was busy then.
+	#[must_use]
+	fn on_scroll_state(
+		self, listener: impl Fn(&ListScrollState, &mut Window, &mut App) + 'static,
+	) -> Self;
 
 	/// Let the user drag the list's items to reorder them. An item that is pressed and held, or
 	/// touched on its [drag handle](crate::android::DragHandleElement::drag_handle), lifts and
@@ -421,6 +451,30 @@ pub trait UniformListScrollHandleExt: Sealed {
 	fn animate_scroll_to_bottom(&self);
 }
 
+/// How a list scrolls, as its [scroll state listener](ListElement::on_scroll_state) is told.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ListScrollState {
+	/// The list does not scroll.
+	Idle,
+	/// A finger drags the list.
+	Dragging,
+	/// The list scrolls by itself: on from a fling, to a [snap](ListElement::scroll_snap) or a
+	/// [page](ListElement::paged), or in a scroll that the host animates.
+	Settling,
+}
+
+/// What a list that the user can pull to [refresh](ListElement::on_refresh) draws to show how far
+/// it is pulled and that it refreshes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum RefreshIndicator {
+	/// Material's loading indicator on a circle, as [`ListElement::on_refresh`] has it.
+	#[default]
+	Material,
+	/// Nothing, for the app to draw an indicator of its own from a
+	/// [refresh pull](ListElement::refresh_pull) value.
+	Hidden,
+}
+
 /// What an [`on_refresh`](ListElement::on_refresh) listener is told of a pull that refreshes a
 /// list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -465,6 +519,8 @@ pub(crate) struct ListLayout {
 	pub(crate) refresh_color: Option<Hsla>,
 	pub(crate) refresh_container_color: Option<Hsla>,
 	pub(crate) refresh_label: SharedString,
+	pub(crate) refresh_indicator: RefreshIndicator,
+	pub(crate) refresh_pulls: Vec<Entity<DrivenValue>>,
 	pub(crate) sticky_headers: wire::RowIndicesBuf,
 	pub(crate) full_span_items: wire::RowIndicesBuf,
 	pub(crate) paged: bool,
@@ -574,6 +630,8 @@ impl Default for ListLayout {
 			refresh_color: None,
 			refresh_container_color: None,
 			refresh_label: SharedString::default(),
+			refresh_indicator: RefreshIndicator::Material,
+			refresh_pulls: Vec::new(),
 			sticky_headers: wire::RowIndicesBuf::default(),
 			full_span_items: wire::RowIndicesBuf::default(),
 			paged: false,

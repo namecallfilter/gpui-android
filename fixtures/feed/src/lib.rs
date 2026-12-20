@@ -1,15 +1,21 @@
 //! A gpui-android app that shows a feed: a few hundred posts with the newest at the top, a button
-//! that brings a new one, a button that hides the one at the top of those in sight and a button
-//! that brings post [`REVEALED`] into full sight. Pulling the feed down from its top brings a new
-//! one too, and shows that the feed refreshes [`REFRESH_OFFSET`] below its top, in
-//! [`REFRESH_COLOR`] on [`REFRESH_CONTAINER_COLOR`], with accessibility services told
-//! [`REFRESH_LABEL`].
+//! that brings a new one, a button that hides the one at the top of those in sight, a button
+//! that brings post [`REVEALED`] into full sight and a button that has the feed draw its own
+//! indicator that it refreshes in place of the host's, or the host's again. Pulling the feed down
+//! from its top brings a new one too, and shows that the feed refreshes [`REFRESH_OFFSET`] below
+//! its top, in [`REFRESH_COLOR`] on [`REFRESH_CONTAINER_COLOR`], with accessibility services told
+//! [`REFRESH_LABEL`]. Above the feed are how many scroll states it was told of and the last three,
+//! and [`PULL_MARK`], an invisible text that is as opaque as the feed is pulled: not at all at
+//! rest, and fully half again as far as letting go refreshes it from.
 
-use gpui::android::{ListElement, RefreshEvent, SafeAreaElement};
+use gpui::android::{
+	Bound, DrivenElement, DrivenValue, ListElement, ListScrollState, RefreshEvent,
+	RefreshIndicator, SafeAreaElement,
+};
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, Application, ClickEvent, ListAlignment, ListState, Pixels, Result, Window,
-	WindowHandle, WindowOptions, div, list, px, rgb, white,
+	AnyElement, App, Application, ClickEvent, Entity, ListAlignment, ListState, Pixels, Result,
+	Window, WindowHandle, WindowOptions, div, list, px, rgb, transparent_black, white,
 };
 
 /// How many posts the feed starts with.
@@ -24,6 +30,8 @@ pub const REFRESH_COLOR: u32 = 0x58_65f2;
 pub const REFRESH_CONTAINER_COLOR: u32 = 0x2b_2d31;
 /// What accessibility services are told once the feed starts to refresh.
 pub const REFRESH_LABEL: &str = "Bringing new posts";
+/// The text that shows how far the feed is pulled.
+pub const PULL_MARK: &str = "Pull mark";
 
 #[gpui::android::main]
 fn main() {
@@ -38,14 +46,20 @@ pub struct Feed {
 	posts: Vec<usize>,
 	brought: usize,
 	list: ListState,
+	pull: Entity<DrivenValue>,
+	own_indicator: bool,
+	scroll_states: Vec<ListScrollState>,
 }
 
 impl Feed {
-	fn new() -> Self {
+	fn new(cx: &mut App) -> Self {
 		Self {
 			posts: (0..START).rev().collect(),
 			brought: START,
 			list: ListState::new(START, ListAlignment::Top, px(0.)),
+			pull: cx.new(DrivenValue::refresh_pull),
+			own_indicator: false,
+			scroll_states: Vec::new(),
 		}
 	}
 
@@ -95,6 +109,19 @@ fn button(
 impl Render for Feed {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let posts = cx.processor(|feed: &mut Self, item, _, _| feed.post(item));
+		let indicator = if self.own_indicator {
+			("Own", RefreshIndicator::Hidden)
+		} else {
+			("Material", RefreshIndicator::Material)
+		};
+		let toggle = cx.listener(|feed, _, _, cx| {
+			feed.own_indicator = !feed.own_indicator;
+			cx.notify();
+		});
+		let scrolled = cx.listener(|feed, state: &ListScrollState, _, cx| {
+			feed.scroll_states.push(*state);
+			cx.notify();
+		});
 		div()
 			.flex()
 			.flex_col()
@@ -110,7 +137,25 @@ impl Render for Feed {
 					.pb_4()
 					.child(button("New", cx.listener(|feed, _, _, _| feed.bring_new())))
 					.child(button("Hide", cx.listener(|feed, _, _, _| feed.hide_top())))
-					.child(button("Reveal", cx.listener(|feed, _, _, _| feed.reveal()))),
+					.child(button("Reveal", cx.listener(|feed, _, _, _| feed.reveal())))
+					.child(button(indicator.0, toggle)),
+			)
+			.child(
+				div()
+					.flex()
+					.px_4()
+					.pb_4()
+					.child(format!(
+						"Scroll states: {}, the last {:?}",
+						self.scroll_states.len(),
+						&self.scroll_states[self.scroll_states.len().saturating_sub(3)..]
+					))
+					.child(
+						div()
+							.text_color(transparent_black())
+							.child(PULL_MARK)
+							.bind(&self.pull, Bound::opacity([(0., 0.), (1.5, 1.)])),
+					),
 			)
 			.child(
 				list(self.list.clone(), posts)
@@ -119,6 +164,9 @@ impl Render for Feed {
 					.refresh_color(rgb(REFRESH_COLOR))
 					.refresh_container_color(rgb(REFRESH_CONTAINER_COLOR))
 					.refresh_label(REFRESH_LABEL)
+					.refresh_indicator(indicator.1)
+					.refresh_pull(&self.pull)
+					.on_scroll_state(scrolled)
 					.flex_grow_1(),
 			)
 	}
@@ -130,5 +178,5 @@ impl Render for Feed {
 ///
 /// Returns an error if the app already has a window.
 pub fn open(cx: &mut App) -> Result<WindowHandle<Feed>> {
-	cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Feed::new()))
+	cx.open_window(WindowOptions::default(), |_, cx| cx.new(|cx| Feed::new(cx)))
 }

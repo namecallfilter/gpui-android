@@ -7,8 +7,8 @@ use std::mem;
 
 use batches::batches;
 use gpui::android::{
-	AttachmentId, BatchSeq, Environment, HostEvent, ListElement, ListStateExt, NodeId,
-	RefreshEvent, TestApp,
+	AttachmentId, BatchSeq, DrivenValue, Environment, HostEvent, ListElement, ListScrollState,
+	ListStateExt, NodeId, RefreshEvent, RefreshIndicator, TestApp,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -743,6 +743,140 @@ fn a_horizontal_list_with_a_refresh_listener_panics() {
 		cx.open_window(WindowOptions::default(), |_, _| pulled)
 			.expect("the app has no window yet");
 	});
+	app.take_batches();
+}
+
+/// Shows a list of 100 items, node 1, that the user can pull to refresh, which moves `pull` if
+/// it has one and draws `indicator`, and keeps the scroll states that it is told of while
+/// `listened`.
+struct Watched {
+	state: ListState,
+	pull: Option<Entity<DrivenValue>>,
+	indicator: RefreshIndicator,
+	listened: bool,
+	scroll_states: Vec<ListScrollState>,
+}
+
+impl Render for Watched {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let scrolled = cx.listener(|watched: &mut Self, state: &ListScrollState, _, _| {
+			watched.scroll_states.push(*state);
+		});
+		let item = |item, _: &mut Window, _: &mut App| format!("item {item}").into_any_element();
+		let list = list(self.state.clone(), item)
+			.on_refresh(|_, _, _| {})
+			.refresh_indicator(self.indicator)
+			.when_some(self.pull.as_ref(), ListElement::refresh_pull)
+			.when(self.listened, |list| list.on_scroll_state(scrolled));
+		div().child(list)
+	}
+}
+
+/// Opens a window that shows a [`Watched`] list that moves `pull`.
+fn open_watched(app: &mut TestApp, pull: Option<Entity<DrivenValue>>) -> Entity<Watched> {
+	app.update(|cx| {
+		let watched = cx.new(|_| Watched {
+			state: ListState::new(100, ListAlignment::Top, px(0.)),
+			pull,
+			indicator: RefreshIndicator::Material,
+			listened: false,
+			scroll_states: Vec::new(),
+		});
+		let root = watched.clone();
+		cx.open_window(WindowOptions::default(), |_, _| root)
+			.expect("the app has no window yet");
+		watched
+	})
+}
+
+fn change_watched(app: &mut TestApp, watched: &Entity<Watched>, change: impl FnOnce(&mut Watched)) {
+	app.update(|cx| {
+		watched.update(cx, |watched, cx| {
+			change(watched);
+			cx.notify();
+		});
+	});
+}
+
+#[test]
+fn a_list_has_the_host_report_its_scroll_states_while_it_has_a_listener_for_them() {
+	let mut app = TestApp::new();
+	let watched = open_watched(&mut app, None);
+	let opened = batches(&mut app).concat();
+	assert!(
+		opened
+			.iter()
+			.all(|op| !op.contains("ListScrollStateReported")),
+		"{opened:#?}"
+	);
+
+	change_watched(&mut app, &watched, |watched| watched.listened = true);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(ListScrollStateReported(true))] }"
+	]]);
+	for state in [
+		ListScrollState::Dragging,
+		ListScrollState::Settling,
+		ListScrollState::Idle,
+	] {
+		app.change_list_scroll_state(LIST, state);
+	}
+	assert_eq!(app.update(|cx| watched.read(cx).scroll_states.clone()), [
+		ListScrollState::Dragging,
+		ListScrollState::Settling,
+		ListScrollState::Idle
+	]);
+
+	change_watched(&mut app, &watched, |watched| watched.listened = false);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Reset(ListScrollStateReported)] }"
+	]]);
+}
+
+#[test]
+fn a_list_s_refresh_pull_is_given_to_the_host_before_the_list_and_goes_with_its_last_handle() {
+	let mut app = TestApp::new();
+	let pull = app.update(|cx| cx.new(DrivenValue::refresh_pull));
+	let watched = open_watched(&mut app, Some(pull.clone()));
+
+	let opened = batches(&mut app).concat();
+	let created = opened
+		.iter()
+		.position(|op| op == "CreateValue { value: ValueId(0), number: 0.0, source: RefreshPull }");
+	let named = opened
+		.iter()
+		.position(|op| op.contains("Set(ListRefreshValues([ValueId(0)]))"));
+	assert!(
+		created.is_some_and(|created| named.is_some_and(|named| created < named)),
+		"{opened:#?}"
+	);
+
+	change_watched(&mut app, &watched, |watched| {
+		watched.indicator = RefreshIndicator::Hidden;
+	});
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(ListRefreshIndicator(false))] }"
+	]]);
+
+	drop(pull);
+	change_watched(&mut app, &watched, |watched| {
+		watched.pull = None;
+		watched.indicator = RefreshIndicator::Material;
+	});
+	assert_eq!(batches(&mut app).concat(), [
+		"SetProps { node: NodeId(1), props: [Reset(ListRefreshValues), \
+		 Reset(ListRefreshIndicator)] }",
+		"DeleteValue { value: ValueId(0) }",
+	]);
+}
+
+#[test]
+#[should_panic = "a list moves as it is pulled to refresh only a value that \
+                  `DrivenValue::refresh_pull` made"]
+fn a_refresh_pull_that_refresh_pull_did_not_make_panics() {
+	let mut app = TestApp::new();
+	let free = app.update(|cx| cx.new(|cx| DrivenValue::free(0., cx)));
+	open_watched(&mut app, Some(free));
 	app.take_batches();
 }
 

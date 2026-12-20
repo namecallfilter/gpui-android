@@ -106,6 +106,12 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		wake()
 	}
 
+	// A list that animates out keeps settling its pull after the app has deleted the values it named.
+	fun pull(ids: IntArray, number: Float) {
+		for (id in ids) values[id]?.let { moveTo(it, number) }
+		wake()
+	}
+
 	fun hold(value: Int, holder: Holder): Float {
 		val held = values[value]!!
 		takeOver(value, held, AnimationUtils.currentAnimationTimeMillis())

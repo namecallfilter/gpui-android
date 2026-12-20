@@ -40,7 +40,11 @@ internal class Refresh {
 	}
 }
 
-internal class ListRefresh(private val list: RecyclerView, private val report: () -> Unit) {
+internal class ListRefresh(
+	private val list: RecyclerView,
+	private val report: () -> Unit,
+	private val move: (values: IntArray, number: Float) -> Unit,
+) {
 	val state = Refresh()
 
 	private val density = list.resources.displayMetrics.density
@@ -51,6 +55,11 @@ internal class ListRefresh(private val list: RecyclerView, private val report: (
 	private var givenContainerColor: Int? = null
 	private var pulled = 0f
 	private var travel = 0f
+		set(travel) {
+			field = travel
+			if (values.isNotEmpty()) move(values, travel / rest)
+			if (drawn) list.invalidate()
+		}
 	private var settling: ValueAnimator? = null
 	private var spinning: Spinning? = null
 	private var crossfading: ValueAnimator? = null
@@ -58,6 +67,18 @@ internal class ListRefresh(private val list: RecyclerView, private val report: (
 	private val container = Paint(Paint.ANTI_ALIAS_FLAG)
 
 	var label = ""
+
+	var values = IntArray(0)
+		set(values) {
+			field = values
+			move(values, travel / rest)
+		}
+
+	var drawn = true
+		set(drawn) {
+			field = drawn
+			list.invalidate()
+		}
 
 	val edge: EdgeEffect = object : EdgeEffect(list.context) {
 		override fun onPull(deltaDistance: Float) {
@@ -100,7 +121,6 @@ internal class ListRefresh(private val list: RecyclerView, private val report: (
 		spinning = null
 		// Match SwipeRefreshLayout's 0.5x drag rate.
 		travel = min(pulled / 2, rest * 1.5f)
-		list.invalidate()
 		return (pulled - before) / list.height
 	}
 
@@ -177,14 +197,13 @@ internal class ListRefresh(private val list: RecyclerView, private val report: (
 			duration = 200
 			addUpdateListener {
 				travel = it.animatedValue as Float
-				list.invalidate()
 			}
 			start()
 		}
 	}
 
 	fun draw(canvas: Canvas) {
-		if (travel <= 0f) return
+		if (!drawn || travel <= 0f) return
 		// GpuiActivity handles uiMode changes itself, so the theme can turn dark under a list that stays.
 		val dark = list.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 		container.color = givenContainerColor ?: defaultContainerColor(dark)

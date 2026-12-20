@@ -201,8 +201,8 @@ pub use keyboard_options::{Capitalization, KeyboardOptions};
 pub use keys::{KeyClaims, KeyId};
 pub(crate) use list_element::ListLayout;
 pub use list_element::{
-	ListElement, ListStateExt, RefreshEvent, ReorderEvent, ScrollConfig, ScrollSnap,
-	UniformListScrollHandleExt,
+	ListElement, ListScrollState, ListStateExt, RefreshEvent, RefreshIndicator, ReorderEvent,
+	ScrollConfig, ScrollSnap, UniformListScrollHandleExt,
 };
 pub use live_text::LiveText;
 pub(crate) use live_text::TextBinding;

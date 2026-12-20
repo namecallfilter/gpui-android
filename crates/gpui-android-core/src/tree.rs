@@ -1901,7 +1901,7 @@ impl Commit<'_> {
 	/// horizontal, or is reordered and has no state.
 	fn reconcile_list<'update>(
 		&mut self, existing: Option<NodeId>, interactivity: Interactivity, rows: &RowCount,
-		layout: ListLayout, text: Cow<'update, InheritedText>, around: Around<'update>,
+		mut layout: ListLayout, text: Cow<'update, InheritedText>, around: Around<'update>,
 	) -> Made<'update> {
 		let (alignment, link) = match rows {
 			RowCount::Fixed { .. } => (ListAlignment::Top, NamedValues::default()),
@@ -1948,11 +1948,16 @@ impl Commit<'_> {
 			!reorderable || matches!(rows, RowCount::Tracked(_)),
 			"a list that is reordered has a `ListState` to move its items in"
 		);
+		let scroll_state = listeners.is_some_and(|listeners| listeners.scroll_state.is_some());
+		let pulled = NamedValues::refresh_pulled(mem::take(&mut layout.refresh_pulls), self.cx);
+		let indicator = layout.refresh_indicator;
 		let aligned = |props: NodeProps, _: &InheritedText| {
 			props
 				.with_list_alignment(alignment)
 				.with_list_layout(layout, refreshable)
 				.with_list_reorderable(reorderable)
+				.with_list_scroll_state(scroll_state)
+				.with_list_refresh_display(pulled, indicator)
 				.with_scroll_link(link)
 		};
 		if let Some(frame) = self.keep_frames.last_mut() {

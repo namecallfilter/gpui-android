@@ -145,7 +145,8 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private var overscroll = true
 	private var staggered = false
 
-	val refresh = ListRefresh(this) { host.pulledToRefresh(node) }
+	val refresh = ListRefresh(this, { host.pulledToRefresh(node) }) { values, number -> host.refreshPulled(values, number) }
+	var reportsScrollState = false
 	val reorder = ListReorder(this) { version, from, to -> host.reordered(node, version, from, to) }
 
 	private var headers = IntArray(0)
@@ -1252,6 +1253,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	override fun onScrollStateChanged(state: Int) {
 		super.onScrollStateChanged(state)
+		host.scrollStateChanged(this, state)
 		// The glide measured its last stretch to blanks of estimated length that may since have got their nodes: the jump
 		// to its place lands exactly once the row's node is laid out.
 		if (state == SCROLL_STATE_IDLE) glide?.let { landGlide(it.place) }

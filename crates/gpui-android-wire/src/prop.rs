@@ -833,6 +833,16 @@ props! {
 	/// Where a list settles a row once a finger lets it go. Only a list that is not a pager reads
 	/// it.
 	ListSnap = 651 => ListSnap = ListSnap::None,
+	/// Whether the host reports each time a list starts to be dragged, settles or stops scrolling.
+	/// Only a list reads it.
+	ListScrollStateReported = 652 => bool = false,
+	/// The values that the host has at how far a list is pulled to refresh, which are all
+	/// `RefreshPull`. Only a vertical list reads it.
+	ListRefreshValues = 653 => ValueIds<'text> = ValueIds::NONE,
+	/// Whether a list draws its indicator that it refreshes. A list that does not still refreshes,
+	/// moves its `ListRefreshValues` and tells services that it refreshes. Only a vertical list reads
+	/// it.
+	ListRefreshIndicator = 654 => bool = true,
 }
 
 pub(crate) const END: u16 = 0;

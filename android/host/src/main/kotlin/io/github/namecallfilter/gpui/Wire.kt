@@ -68,6 +68,7 @@ internal object Wire {
 		const val PRESSED = 4
 		const val BACK = 5
 		const val SCROLL_MOVEMENT_TO_FRAME = 6
+		const val REFRESH_PULL = 7
 	}
 
 	object Axis {
@@ -306,6 +307,9 @@ internal object Wire {
 		const val LIST_OVERSCROLL = 649
 		const val LIST_NESTED_SCROLLING = 650
 		const val LIST_SNAP = 651
+		const val LIST_SCROLL_STATE_REPORTED = 652
+		const val LIST_REFRESH_VALUES = 653
+		const val LIST_REFRESH_INDICATOR = 654
 	}
 
 	object LengthTag {
@@ -1585,6 +1589,7 @@ internal object Wire {
 		const val LIST_LANES = 1
 		const val LIST_OVERSCROLL = true
 		const val LIST_NESTED_SCROLLING = true
+		const val LIST_REFRESH_INDICATOR = true
 	}
 
 	/**
@@ -1818,6 +1823,9 @@ internal object Wire {
 		abstract fun listOverscroll(value: Boolean)
 		abstract fun listNestedScrolling(value: Boolean)
 		abstract fun listSnap(value: Int)
+		abstract fun listScrollStateReported(value: Boolean)
+		abstract fun listRefreshValues(value: IntArray)
+		abstract fun listRefreshIndicator(value: Boolean)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -2047,6 +2055,9 @@ internal object Wire {
 				PropId.LIST_OVERSCROLL -> listOverscroll(buffer.get().toInt() != 0)
 				PropId.LIST_NESTED_SCROLLING -> listNestedScrolling(buffer.get().toInt() != 0)
 				PropId.LIST_SNAP -> listSnap(buffer.get().toInt())
+				PropId.LIST_SCROLL_STATE_REPORTED -> listScrollStateReported(buffer.get().toInt() != 0)
+				PropId.LIST_REFRESH_VALUES -> listRefreshValues(IntArray(buffer.getInt()) { buffer.getInt() })
+				PropId.LIST_REFRESH_INDICATOR -> listRefreshIndicator(buffer.get().toInt() != 0)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -2279,6 +2290,9 @@ internal object Wire {
 				PropId.LIST_OVERSCROLL -> listOverscroll(true)
 				PropId.LIST_NESTED_SCROLLING -> listNestedScrolling(true)
 				PropId.LIST_SNAP -> listSnap(0)
+				PropId.LIST_SCROLL_STATE_REPORTED -> listScrollStateReported(false)
+				PropId.LIST_REFRESH_VALUES -> listRefreshValues(IntArray(0))
+				PropId.LIST_REFRESH_INDICATOR -> listRefreshIndicator(true)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
