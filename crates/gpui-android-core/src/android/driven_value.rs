@@ -16,7 +16,7 @@ use super::{Animated, Drag, DragEnded, DragStarted, FrameLength, Pinch, Timing};
 use crate::node_props::{definite_length, dp, finite_scale, opacity, rgba};
 use crate::{
 	AbsoluteLength, App, Axis, Context, DefiniteLength, Entity, Hsla, InteractiveElement,
-	ListState, ScrollHandle, StyleRefinement, Task,
+	ListState, Pixels, ScrollHandle, StyleRefinement, Task,
 };
 
 /// A number that lives on the host, and moves the props of elements bound to it on the frame it
@@ -676,6 +676,8 @@ enum BoundProp {
 	BorderWidth(Edge),
 	BorderGapStart,
 	BorderGapLength,
+	Elevation,
+	Blur,
 	Hidden,
 	/// A canvas's drawing, which no style gives.
 	Drawing,
@@ -908,6 +910,26 @@ impl Bound {
 		Self::stops(BoundProp::BorderGapLength, stops)
 	}
 
+	/// How far above its parent the element is, which casts its shadow, as
+	/// [`elevation`](super::StyledExt::elevation) gives it, and which never goes below 0.
+	#[must_use]
+	pub fn elevation(stops: impl IntoIterator<Item = (f32, Pixels)>) -> Self {
+		let stops = stops
+			.into_iter()
+			.map(|(at, elevation)| (at, wire::Prop::Elevation(elevation.into())));
+		Self::stops(BoundProp::Elevation, stops)
+	}
+
+	/// The standard deviation of the blur that the element is drawn with, as
+	/// [`blur`](super::StyledExt::blur) gives it, which never goes below 0.
+	#[must_use]
+	pub fn blur(stops: impl IntoIterator<Item = (f32, Pixels)>) -> Self {
+		let stops = stops
+			.into_iter()
+			.map(|(at, deviation)| (at, wire::Prop::Blur(deviation.into())));
+		Self::stops(BoundProp::Blur, stops)
+	}
+
 	/// Whether the element is hidden, as [`invisible`](crate::Styled::invisible) hides it: while
 	/// the value is at `number`, and not otherwise.
 	///
@@ -973,6 +995,8 @@ impl BoundProp {
 			Self::BorderWidth(Edge::Left) => style.border_widths.left.is_some(),
 			Self::BorderGapStart => style.border_gap_start.is_some(),
 			Self::BorderGapLength => style.border_gap_length.is_some(),
+			Self::Elevation => style.elevation.is_some(),
+			Self::Blur => style.blur.is_some(),
 			Self::Hidden => style.visibility.is_some(),
 			Self::Drawing => false,
 		}

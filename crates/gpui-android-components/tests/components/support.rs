@@ -160,6 +160,7 @@ pub const fn spring(stiffness: f32, damping_ratio: f32) -> Timing {
 		y2: 0.,
 		stiffness,
 		damping_ratio,
+		delay: 0.,
 	}
 }
 

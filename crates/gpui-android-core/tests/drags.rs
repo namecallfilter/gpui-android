@@ -119,7 +119,7 @@ fn a_drag_is_given_to_the_host_after_its_value_and_is_reset_when_the_element_sto
 		"SetProps { node: NodeId(1), props: [Set(Drag(Some(Drag { kind: Movement, axis: Vertical, \
 		 value: ValueId(0), min: 0.0, max: 1.0, travel_unit: OwnSize, travel: 1.0, snap_points: \
 		 [], settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
-		 stiffness: 700.0, damping_ratio: 0.9 }, scrolls_content_at: Never, presses: [], \
+		 stiffness: 700.0, damping_ratio: 0.9, delay: 0.0 }, scrolls_content_at: Never, presses: [], \
 		 velocity_threshold: None, positional_threshold: None, coast: None })))] }",
 	]);
 
@@ -136,7 +136,7 @@ fn a_drag_is_given_to_the_host_after_its_value_and_is_reset_when_the_element_sto
 		"SetProps { node: NodeId(1), props: [Set(Drag(Some(Drag { kind: Position, axis: Vertical, \
 		 value: ValueId(0), min: -1.0, max: 1.0, travel_unit: Dp, travel: -200.0, snap_points: \
 		 [-1.0, 0.0, 1.0], settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: \
-		 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 1.0 }, scrolls_content_at: Never, presses: \
+		 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 1.0, delay: 0.0 }, scrolls_content_at: Never, presses: \
 		 [], velocity_threshold: None, positional_threshold: None, coast: None })))] }",
 	]);
 

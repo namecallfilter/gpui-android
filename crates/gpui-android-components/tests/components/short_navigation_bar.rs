@@ -136,7 +136,7 @@ fn spring(props: &[&str]) -> String {
 		.map(|prop| {
 			format!(
 				"Transition {{ prop: {prop}, timing: Timing {{ kind: Spring, duration: 0.0, x1: \
-				 0.0, y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 380.0, damping_ratio: 0.8 }} }}"
+				 0.0, y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 380.0, damping_ratio: 0.8, delay: 0.0 }} }}"
 			)
 		})
 		.collect();

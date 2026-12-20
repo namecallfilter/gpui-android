@@ -30,5 +30,7 @@ wire_struct! {
 		/// A spring's damping as a part of the damping that stops it soonest without overshooting,
 		/// above 0. A spring with less than 1 overshoots its target.
 		damping_ratio: f32,
+		/// How long the number holds where it is, at rest, before it moves, in milliseconds.
+		delay: f32,
 	}
 }

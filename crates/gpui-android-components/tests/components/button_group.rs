@@ -27,6 +27,7 @@ const FAST_SPATIAL: Timing = Timing {
 	y2: 0.,
 	stiffness: 800.,
 	damping_ratio: 0.6,
+	delay: 0.0,
 };
 
 fn filled(labels: &'static [&'static str]) -> impl Fn() -> ButtonGroup + 'static {

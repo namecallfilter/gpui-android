@@ -21,9 +21,9 @@ const HEIGHT: f32 = 800.;
 
 const NO_REQUESTS: [DismissRequest; 0] = [];
 
-const SHOW: &str = "stiffness: 380.0, damping_ratio: 0.8 }";
+const SHOW: &str = "stiffness: 380.0, damping_ratio: 0.8, delay: 0.0 }";
 
-const HIDE: &str = "stiffness: 3800.0, damping_ratio: 1.0 }";
+const HIDE: &str = "stiffness: 3800.0, damping_ratio: 1.0, delay: 0.0 }";
 
 struct Sheets {
 	state: Entity<SheetState>,
@@ -238,7 +238,7 @@ fn a_sheet_is_drawn_with_compose_s_tokens_at_the_bottom_of_the_window() {
 		"Set(OverlayModal(true))",
 		// The scrim fades with the theme's `default_effects`.
 		"Transition { prop: Background, timing: Timing { kind: Spring, duration: 0.0, x1: 0.0, \
-		 y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 1600.0, damping_ratio: 1.0 } }",
+		 y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 1600.0, damping_ratio: 1.0, delay: 0.0 } }",
 	] {
 		assert!(overlay.contains(prop), "{prop} is not in {overlay}");
 	}
@@ -512,7 +512,7 @@ fn back_moves_an_expanded_sheet_to_partially_expanded_and_hides_any_other() {
 		ops.iter().any(
 			|op| op.starts_with(&format!("AnimateValue {{ value: {:?}, ", shown.back))
 				&& op.contains("target: 0.0, ")
-				&& op.ends_with("stiffness: 1500.0, damping_ratio: 1.0 } }")
+				&& op.ends_with("stiffness: 1500.0, damping_ratio: 1.0, delay: 0.0 } }")
 		),
 		"the gesture's shrink goes back with Compose's default spring: {ops:#?}"
 	);

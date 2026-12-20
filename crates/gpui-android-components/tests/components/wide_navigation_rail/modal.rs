@@ -19,11 +19,11 @@ use crate::support::{self, Icons};
 const WIDTH: f32 = 600.;
 const HEIGHT: f32 = 800.;
 
-const SPATIAL: &str = "stiffness: 380.0, damping_ratio: 0.8 }";
+const SPATIAL: &str = "stiffness: 380.0, damping_ratio: 0.8, delay: 0.0 }";
 
 const RAIL: f32 = 220.;
 
-const BACK_SETTLE: &str = "stiffness: 1500.0, damping_ratio: 1.0 }";
+const BACK_SETTLE: &str = "stiffness: 1500.0, damping_ratio: 1.0, delay: 0.0 }";
 
 struct Rails {
 	expanded: bool,
@@ -283,7 +283,7 @@ fn an_expanded_rail_expands_from_the_collapsed_rail_over_a_scrim_and_leaves_once
 		"Background(Rgba(0x00000052))",
 		// The scrim fades in and out with the theme's `default_effects`.
 		"Transition { prop: Background, timing: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: \
-		 0.0, x2: 0.0, y2: 0.0, stiffness: 1600.0, damping_ratio: 1.0 } }",
+		 0.0, x2: 0.0, y2: 0.0, stiffness: 1600.0, damping_ratio: 1.0, delay: 0.0 } }",
 	] {
 		assert!(scrim.contains(prop), "{prop} is not in {scrim}");
 	}

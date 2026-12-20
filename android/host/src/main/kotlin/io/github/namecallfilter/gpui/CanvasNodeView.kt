@@ -22,6 +22,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import org.json.JSONObject
 
 internal class CanvasNodeView(context: Context, override val node: Int, private val host: GpuiView) :
 	View(context), DrawingView {
@@ -221,6 +222,7 @@ internal class Drawing(val list: Wire.DisplayList) {
 				}
 				is Step.Text -> step.draw(canvas, display, mirrored)
 				is Step.Image -> image(step.image)?.let { step.draw(canvas, display.density, it) }
+				is Step.Custom -> step.draw(canvas)
 			}
 		}
 		canvas.restoreToCount(saved)
@@ -740,6 +742,28 @@ private sealed interface Step {
 			canvas.restoreToCount(saved)
 		}
 	}
+
+	class Custom(
+		rect: Wire.CommandRect,
+		private val numbers: FloatArray,
+		private val command: (Canvas, RectF, FloatArray, JSONObject) -> Unit,
+		private val arguments: JSONObject,
+	) : Step {
+		private val bounds = RectF(rect.x, rect.y, rect.x + rect.width, rect.y + rect.height)
+
+		override fun update(cursor: ChannelCursor) {
+			val x = cursor.number()
+			val y = cursor.number()
+			bounds.set(x, y, x + cursor.atLeastZero(), y + cursor.atLeastZero())
+			cursor.numbers(numbers)
+		}
+
+		fun draw(canvas: Canvas) {
+			val saved = canvas.save()
+			command(canvas, bounds, numbers, arguments)
+			canvas.restoreToCount(saved)
+		}
+	}
 }
 
 private class StepReader(commands: ByteArray, private val places: Places) {
@@ -796,6 +820,12 @@ private class StepReader(commands: ByteArray, private val places: Places) {
 		Wire.DrawCommand.IMAGE -> {
 			val rect = struct(Wire.Fields.IMAGE_RECT) { Wire.readImageRect(it) }
 			Step.Image(rect, CanvasImage(Wire.readString(buffer), rect.grayscale))
+		}
+		Wire.DrawCommand.CUSTOM -> {
+			val rect = struct(Wire.Fields.COMMAND_RECT) { Wire.readCommandRect(it) }
+			val numbers = FloatArray(buffer.getInt()) { number() }
+			val command = GpuiHost.canvasCommand(Wire.readString(buffer))
+			Step.Custom(rect, numbers, command, JSONObject(Wire.readString(buffer)))
 		}
 		else -> throw IllegalArgumentException("unknown draw command $command")
 	}

@@ -606,6 +606,20 @@ wire_enum! {
 }
 
 wire_enum! {
+	/// What a blur reads past the edges of what it blurs, as Android's `Shader.TileMode` says.
+	pub enum TileMode {
+		/// Transparency, so what is blurred fades out toward its edges.
+		Decal = 0,
+		/// The color at the nearest edge.
+		Clamp = 1,
+		/// What is blurred, again beside itself.
+		Repeat = 2,
+		/// What is blurred, again beside itself and mirrored.
+		Mirror = 3,
+	}
+}
+
+wire_enum! {
 	/// Where a text that is cut short is cut, and ends or starts in an ellipsis there.
 	pub enum EllipsisPlace {
 		/// At its end.

@@ -1,6 +1,6 @@
 //! Exercises Android ripple feedback on rounded and single-corner boxes, combined with `:active`
-//! styling, inside a scroll container, an `:active`-only box without ripple, and `group_ripple`
-//! triggered from an enclosing clickable item.
+//! styling, inside a scroll container, an `:active`-only box without ripple, `group_ripple`
+//! triggered from an enclosing clickable item, and an unbounded ripple that replaces a bounded one.
 
 use gpui::android::{RippleElement, SafeAreaElement};
 use gpui::prelude::*;
@@ -94,6 +94,7 @@ impl Render for Boxes {
 					)
 					.child(format!("Clicked {}", self.item_clicks)),
 			)
+			.child(pressable("Unbounded").ripple_unbounded(rgba(SHADE)))
 	}
 }
 

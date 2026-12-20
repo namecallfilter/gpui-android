@@ -4,18 +4,18 @@
 use gpui_android_wire::{
 	AccessibilityAction, AlignContent, AlignItems, AnimatedProp, AnimatedValuesBuf, AttachmentId,
 	Axis, Batch, BatchSeq, BatchWriter, Binding, BoxShadow, BoxShadowsBuf, ClickSource, ClipRect,
-	CollectionInfo, CollectionItemInfo, ColorStop, ColorStopsBuf, Command, ContentScroll,
-	DecodeError, DecodeErrorKind, DefiniteLength, Display, DisplayListBuf, Drag, DragKind,
-	DrawingGridBuf, DrawingsBuf, Easing, FillRule, FlexWrap, FrameId, FrameLength, FrameLengthsBuf,
-	FrameQuantity, Gradient, GradientKind, GridPlacement, GridStopsBuf, Header, ImageLoad,
-	ImageRect, InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin, LinearGradient,
-	LiveRegion, Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, Paint, Pinch,
-	PointerPhase, Position, Prop, PropChange, PropId, Quad, RadialGradient, RadialShape,
-	RadialSize, Repeat, RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment, Sides, SnapPointsBuf,
-	SourceRect, StopsBuf, Stroke, SvgPath, SystemBarIcons, TextLine, TextPaint, TextPaintKind,
-	TextRange, TextRangesBuf, TextRun, TextRunsBuf, TextShadow, TextShadowsBuf, Timing, TimingKind,
-	Toggled, Transform, Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange,
-	ValueSource, WIRE_VERSION,
+	CollectionInfo, CollectionItemInfo, ColorStop, ColorStopsBuf, Command, CommandRect,
+	ContentScroll, DecodeError, DecodeErrorKind, DefiniteLength, Display, DisplayListBuf, Drag,
+	DragKind, DrawingGridBuf, DrawingsBuf, Easing, FillRule, FlexWrap, FrameId, FrameLength,
+	FrameLengthsBuf, FrameQuantity, Gradient, GradientKind, GridPlacement, GridStopsBuf, Header,
+	ImageLoad, ImageRect, InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin,
+	LinearGradient, LiveRegion, Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf,
+	Paint, Pinch, PointerPhase, Position, Prop, PropChange, PropId, Quad, RadialGradient,
+	RadialShape, RadialSize, Repeat, RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment, Sides,
+	SnapPointsBuf, SourceRect, StopsBuf, Stroke, SvgPath, SystemBarIcons, TextLine, TextPaint,
+	TextPaintKind, TextRange, TextRangesBuf, TextRun, TextRunsBuf, TextShadow, TextShadowsBuf,
+	Timing, TimingKind, Toggled, Transform, Transition, TransitionsBuf, TravelUnit, ValueId,
+	ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -850,6 +850,63 @@ fn a_line_of_text_and_an_image_are_each_its_struct_and_then_its_strings() {
 }
 
 #[test]
+fn a_command_the_host_registered_is_its_rect_its_numbers_its_name_and_its_arguments() {
+	let rect = CommandRect {
+		x: 1.,
+		y: 2.,
+		width: 4.,
+		height: 0.,
+	};
+	let mut list = DisplayListBuf::new(10., 10.);
+	list.custom(&rect, &[0.5], "w", "{}");
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::DisplayList(
+		list.as_list(),
+	))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		0x62, 0x02,
+		0x00, 0x00, 0x20, 0x41,             // 10.0 wide
+		0x00, 0x00, 0x20, 0x41,             // 10.0 high
+		1, 0, 0, 0,                         // one command
+		36, 0, 0, 0,                        // in 36 bytes
+		10,                                 // custom
+		0x00, 0x00, 0x80, 0x3f,             // at x 1.0
+		0x00, 0x00, 0x00, 0x40,             // and y 2.0
+		0x00, 0x00, 0x80, 0x40,             // 4.0 wide
+		0, 0, 0, 0,                         // and 0.0 high
+		1, 0, 0, 0,                         // one number
+		0x00, 0x00, 0x00, 0x3f,             // 0.5
+		1, 0, 0, 0, b'w',                   // "w"
+		2, 0, 0, 0, b'{', b'}',             // with {}
+		0, 0,
+	]);
+	let batch = Batch::parse(&bytes).expect("the test wrote a well-formed batch");
+	let Some(Op::SetProps { mut props, .. }) = batch.ops().next() else {
+		panic!("the batch sets a display list");
+	};
+	let Some(PropChange::Set(Prop::DisplayList(read))) = props.next() else {
+		panic!("the op sets the display list");
+	};
+	let commands: Vec<Command<'_>> = read.commands().collect();
+	let [
+		Command::Custom {
+			rect: read_rect,
+			numbers,
+			name: "w",
+			arguments: "{}",
+		},
+	] = &commands[..]
+	else {
+		panic!("the list has the custom command: {commands:?}");
+	};
+	assert_eq!(*read_rect, rect);
+	assert_eq!(numbers.iter().collect::<Vec<_>>(), [0.5]);
+}
+
+#[test]
 fn a_radial_gradient_in_a_clip_path_and_layers_with_a_color_matrix_and_without_is_read_back() {
 	let stops = color_stops(&[(0.25, 0x1122_33ff), (0.75, 0x4455_66ff)]);
 	let gradient = Paint::RadialGradient {
@@ -1672,6 +1729,7 @@ fn transitions_are_their_number_and_then_each_prop_and_its_timing() {
 				y2: 1.0,
 				stiffness: 0.0,
 				damping_ratio: 0.0,
+				delay: 50.0,
 			},
 		},
 		Transition {
@@ -1685,6 +1743,7 @@ fn transitions_are_their_number_and_then_each_prop_and_its_timing() {
 				y2: 0.0,
 				stiffness: 400.0,
 				damping_ratio: 0.5,
+				delay: 0.0,
 			},
 		},
 	];
@@ -1710,6 +1769,7 @@ fn transitions_are_their_number_and_then_each_prop_and_its_timing() {
 		0x00, 0x00, 0x80, 0x3f,             // y2 = 1.0
 		0x00, 0x00, 0x00, 0x00,
 		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x48, 0x42,             // after 50.0 ms
 		209, 0,                             // Rotation
 		1,                                  // a spring
 		0x00, 0x00, 0x00, 0x00,
@@ -1719,6 +1779,7 @@ fn transitions_are_their_number_and_then_each_prop_and_its_timing() {
 		0x00, 0x00, 0x00, 0x00,
 		0x00, 0x00, 0xc8, 0x43,             // of stiffness 400.0
 		0x00, 0x00, 0x00, 0x3f,             // damped by 0.5
+		0x00, 0x00, 0x00, 0x00,
 		0, 0,
 	]);
 	let batch = Batch::parse(&bytes).expect("the test wrote a well-formed batch");
@@ -2001,6 +2062,7 @@ fn animate_scroll_to_is_its_code_the_node_two_floats_and_the_timing() {
 		y2: 0.0,
 		stiffness: 400.0,
 		damping_ratio: 0.5,
+		delay: 0.0,
 	});
 	let bytes = writer.finish();
 	#[rustfmt::skip]
@@ -2016,10 +2078,11 @@ fn animate_scroll_to_is_its_code_the_node_two_floats_and_the_timing() {
 		0x00, 0x00, 0x00, 0x00,
 		0x00, 0x00, 0xc8, 0x43,
 		0x00, 0x00, 0x00, 0x3f,
+		0x00, 0x00, 0x00, 0x00,
 	]);
 	assert_eq!(debug_ops(&bytes), [
 		"AnimateScrollTo { node: NodeId(9), x: 1.0, y: -2.0, timing: Timing { kind: Spring, \
-		 duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 0.5 } }"
+		 duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 0.5, delay: 0.0 } }"
 	]);
 }
 
@@ -2471,6 +2534,7 @@ fn the_value_ops_are_their_code_the_value_and_their_fields() {
 		y2: 0.0,
 		stiffness: 400.0,
 		damping_ratio: 0.5,
+		delay: 0.0,
 	});
 	writer.delete_value(ValueId(5));
 	let bytes = writer.finish();
@@ -2490,6 +2554,7 @@ fn the_value_ops_are_their_code_the_value_and_their_fields() {
 		0x00, 0x00, 0x00, 0x00,
 		0x00, 0x00, 0xc8, 0x43,                     // of stiffness 400.0
 		0x00, 0x00, 0x00, 0x3f,                     // and damping ratio 0.5
+		0x00, 0x00, 0x00, 0x00,
 		71, 5, 0, 0, 0,                             // DeleteValue 5
 	]);
 	assert_eq!(debug_ops(&bytes), [
@@ -2497,7 +2562,7 @@ fn the_value_ops_are_their_code_the_value_and_their_fields() {
 		"SetValue { value: ValueId(5), number: 1.0 }",
 		"ObserveValue { value: ValueId(5), observed: true }",
 		"AnimateValue { value: ValueId(5), token: 2, target: 0.0, timing: Timing { kind: Spring, \
-		 duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 0.5 } }",
+		 duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 0.5, delay: 0.0 } }",
 		"DeleteValue { value: ValueId(5) }",
 	]);
 }
@@ -2677,6 +2742,7 @@ fn a_press_source_is_its_kind_and_its_two_timings() {
 			y2: 1.0,
 			stiffness: 0.0,
 			damping_ratio: 0.0,
+			delay: 0.0,
 		},
 		release: Timing {
 			kind: TimingKind::Spring,
@@ -2687,6 +2753,7 @@ fn a_press_source_is_its_kind_and_its_two_timings() {
 			y2: 0.0,
 			stiffness: 400.0,
 			damping_ratio: 0.5,
+			delay: 0.0,
 		},
 	});
 	let bytes = writer.finish();
@@ -2702,6 +2769,7 @@ fn a_press_source_is_its_kind_and_its_two_timings() {
 		0x00, 0x00, 0x80, 0x3f,
 		0x00, 0x00, 0x00, 0x00,
 		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
 		1,                                      // released with a spring
 		0x00, 0x00, 0x00, 0x00,
 		0x00, 0x00, 0x00, 0x00,
@@ -2710,12 +2778,13 @@ fn a_press_source_is_its_kind_and_its_two_timings() {
 		0x00, 0x00, 0x00, 0x00,
 		0x00, 0x00, 0xc8, 0x43,                 // of stiffness 400.0
 		0x00, 0x00, 0x00, 0x3f,                 // and damping ratio 0.5
+		0x00, 0x00, 0x00, 0x00,
 	]);
 	assert_eq!(debug_ops(&bytes), [
 		"CreateValue { value: ValueId(6), number: 0.0, source: Pressed { press: Timing { kind: \
 		 Tween, duration: 100.0, x1: 0.0, y1: 0.0, x2: 1.0, y2: 1.0, stiffness: 0.0, \
-		 damping_ratio: 0.0 }, release: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, \
-		 x2: 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 0.5 } } }"
+		 damping_ratio: 0.0, delay: 0.0 }, release: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, \
+		 x2: 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 0.5, delay: 0.0 } } }"
 	]);
 }
 
@@ -2732,6 +2801,7 @@ fn a_back_source_is_its_kind_and_its_timing() {
 			y2: 0.0,
 			stiffness: 400.0,
 			damping_ratio: 0.5,
+			delay: 0.0,
 		},
 	});
 	let bytes = writer.finish();
@@ -2747,11 +2817,12 @@ fn a_back_source_is_its_kind_and_its_timing() {
 		0x00, 0x00, 0x00, 0x00,
 		0x00, 0x00, 0xc8, 0x43,                 // of stiffness 400.0
 		0x00, 0x00, 0x00, 0x3f,                 // and damping ratio 0.5
+		0x00, 0x00, 0x00, 0x00,
 	]);
 	assert_eq!(debug_ops(&bytes), [
 		"CreateValue { value: ValueId(6), number: 0.0, source: Back { settle: Timing { kind: \
 		 Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 400.0, \
-		 damping_ratio: 0.5 } } }"
+		 damping_ratio: 0.5, delay: 0.0 } } }"
 	]);
 }
 
@@ -2832,6 +2903,7 @@ fn a_drag_is_its_kind_axis_value_bounds_travel_snap_points_settle_content_bound_
 			y2: 0.,
 			stiffness: 400.,
 			damping_ratio: 0.5,
+			delay: 0.,
 		},
 		scrolls_content_at: ContentScroll::End,
 		presses: presses.as_records(),
@@ -2862,6 +2934,7 @@ fn a_drag_is_its_kind_axis_value_bounds_travel_snap_points_settle_content_bound_
 		0x00, 0x00, 0x00, 0x00,
 		0x00, 0x00, 0xc8, 0x43, // of stiffness 400.0
 		0x00, 0x00, 0x00, 0x3f, // and damping ratio 0.5
+		0x00, 0x00, 0x00, 0x00,
 		2,                      // content that scrolls at the end
 		1, 0, 0, 0,             // one value it presses
 		6, 0, 0, 0,             // value 6
@@ -2876,7 +2949,7 @@ fn a_drag_is_its_kind_axis_value_bounds_travel_snap_points_settle_content_bound_
 		"SetProps { node: NodeId(3), props: [Set(Drag(Some(Drag { kind: Position, axis: Vertical, \
 		 value: ValueId(5), min: 0.0, max: 1.0, travel_unit: OwnSize, travel: -1.0, snap_points: \
 		 [0.0, 1.0], settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: \
-		 0.0, stiffness: 400.0, damping_ratio: 0.5 }, scrolls_content_at: End, presses: \
+		 0.0, stiffness: 400.0, damping_ratio: 0.5, delay: 0.0 }, scrolls_content_at: End, presses: \
 		 [ValueId(6)], velocity_threshold: Some(125.0), positional_threshold: None, coast: \
 		 Some(2.0) })))] }"
 	]);

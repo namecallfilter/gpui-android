@@ -84,7 +84,7 @@ fn radii(props: &[Prop<'_>]) -> Vec<f32> {
 fn spring(stiffness: &str, damping_ratio: &str) -> String {
 	format!(
 		"Timing {{ kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, stiffness: \
-		 {stiffness}, damping_ratio: {damping_ratio} }}"
+		 {stiffness}, damping_ratio: {damping_ratio}, delay: 0.0 }}"
 	)
 }
 

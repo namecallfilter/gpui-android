@@ -30,11 +30,11 @@ fn an_element_sends_a_transition_for_each_prop_it_moves_and_the_last_one_given_w
 		"Create { node: NodeId(0), kind: Container }",
 		"SetProps { node: NodeId(0), props: [Set(Transitions([\
 		 Transition { prop: Opacity, timing: Timing { kind: Tween, duration: 300.0, x1: 0.0, \
-		 y1: 0.0, x2: 1.0, y2: 1.0, stiffness: 0.0, damping_ratio: 0.0 } }, \
+		 y1: 0.0, x2: 1.0, y2: 1.0, stiffness: 0.0, damping_ratio: 0.0, delay: 0.0 } }, \
 		 Transition { prop: ScaleX, timing: Timing { kind: Spring, duration: 0.0, x1: 0.0, \
-		 y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 0.5 } }, \
+		 y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 0.5, delay: 0.0 } }, \
 		 Transition { prop: ScaleY, timing: Timing { kind: Spring, duration: 0.0, x1: 0.0, \
-		 y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 0.5 } }]))] }",
+		 y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 0.5, delay: 0.0 } }]))] }",
 		"SetRoot { node: NodeId(0) }",
 	]);
 
@@ -156,13 +156,38 @@ fn each_named_easing_reaches_the_host_with_the_control_points_of_css_s() {
 		"Create { node: NodeId(0), kind: Container }",
 		"SetProps { node: NodeId(0), props: [Set(Transitions([\
 		 Transition { prop: Opacity, timing: Timing { kind: Tween, duration: 300.0, x1: 0.25, \
-		 y1: 0.1, x2: 0.25, y2: 1.0, stiffness: 0.0, damping_ratio: 0.0 } }, \
+		 y1: 0.1, x2: 0.25, y2: 1.0, stiffness: 0.0, damping_ratio: 0.0, delay: 0.0 } }, \
 		 Transition { prop: Rotation, timing: Timing { kind: Tween, duration: 300.0, x1: 0.42, \
-		 y1: 0.0, x2: 1.0, y2: 1.0, stiffness: 0.0, damping_ratio: 0.0 } }, \
+		 y1: 0.0, x2: 1.0, y2: 1.0, stiffness: 0.0, damping_ratio: 0.0, delay: 0.0 } }, \
 		 Transition { prop: Background, timing: Timing { kind: Tween, duration: 300.0, x1: 0.0, \
-		 y1: 0.0, x2: 0.58, y2: 1.0, stiffness: 0.0, damping_ratio: 0.0 } }, \
+		 y1: 0.0, x2: 0.58, y2: 1.0, stiffness: 0.0, damping_ratio: 0.0, delay: 0.0 } }, \
 		 Transition { prop: BorderColor, timing: Timing { kind: Tween, duration: 300.0, x1: 0.42, \
-		 y1: 0.0, x2: 0.58, y2: 1.0, stiffness: 0.0, damping_ratio: 0.0 } }]))] }",
+		 y1: 0.0, x2: 0.58, y2: 1.0, stiffness: 0.0, damping_ratio: 0.0, delay: 0.0 } }]))] }",
+		"SetRoot { node: NodeId(0) }",
+	]);
+}
+
+#[test]
+fn a_delayed_timing_reaches_the_host_with_the_last_delay_it_was_given_in_milliseconds() {
+	let mut app = TestApp::new();
+	support::open(&mut app, || {
+		let delay = Duration::from_millis(120);
+		let tween = Timing::tween(Duration::from_millis(300), CubicBezier::EASE);
+		div()
+			.transition(Animated::Opacity, Timing::spring(400., 1.).delayed(delay))
+			.transition(
+				Animated::Rotation,
+				tween.delayed(Duration::from_secs(1)).delayed(delay),
+			)
+			.into_any_element()
+	});
+	assert_eq!(batches::batches(&mut app).concat(), [
+		"Create { node: NodeId(0), kind: Container }",
+		"SetProps { node: NodeId(0), props: [Set(Transitions([\
+		 Transition { prop: Opacity, timing: Timing { kind: Spring, duration: 0.0, x1: 0.0, \
+		 y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 1.0, delay: 120.0 } }, \
+		 Transition { prop: Rotation, timing: Timing { kind: Tween, duration: 300.0, x1: 0.25, \
+		 y1: 0.1, x2: 0.25, y2: 1.0, stiffness: 0.0, damping_ratio: 0.0, delay: 120.0 } }]))] }",
 		"SetRoot { node: NodeId(0) }",
 	]);
 }
@@ -250,7 +275,7 @@ fn a_canvas_sends_a_transition_of_its_drawing() {
 		"SetProps { node: NodeId(0), props: [Set(Width(Dp(10.0))), Set(Height(Dp(10.0))), \
 		 Set(Transitions([Transition { prop: DisplayList, timing: Timing { kind: Spring, \
 		 duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 400.0, \
-		 damping_ratio: 0.5 } }])), \
+		 damping_ratio: 0.5, delay: 0.0 } }])), \
 		 Set(DisplayList(DisplayList { width: 10.0, height: 10.0, commands: [] }))] }",
 		"SetRoot { node: NodeId(0) }",
 	]);

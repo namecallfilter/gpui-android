@@ -1,3 +1,5 @@
+use serde::{Deserialize, Serialize};
+
 use super::{Edge, FontVariations};
 use crate::{AbsoluteLength, DefiniteLength, Hsla, Pixels, Styled};
 
@@ -78,6 +80,15 @@ pub trait StyledExt: Styled {
 	#[must_use]
 	fn blur(mut self, radius: Pixels) -> Self {
 		self.style().blur = Some(radius);
+		self
+	}
+
+	/// Have the element's [blur](Self::blur) read what `mode` says past the element's edges, in
+	/// place of transparency, which fades the blurred element out toward its edges as CSS's
+	/// `blur` filter does.
+	#[must_use]
+	fn blur_tile_mode(mut self, mode: TileMode) -> Self {
+		self.style().blur_tile_mode = Some(mode);
 		self
 	}
 
@@ -163,3 +174,18 @@ pub trait StyledExt: Styled {
 }
 
 impl<E: Styled> StyledExt for E {}
+
+/// What the [blur](StyledExt::blur) of an element reads past the element's edges, as Android's
+/// `Shader.TileMode` says.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TileMode {
+	/// Transparency, so the element fades out toward its edges.
+	#[default]
+	Decal,
+	/// The color at the nearest edge, so the element's edges keep their opacity.
+	Clamp,
+	/// The element again, beside itself.
+	Repeat,
+	/// The element again, beside itself and mirrored.
+	Mirror,
+}

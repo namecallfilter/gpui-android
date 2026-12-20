@@ -5,7 +5,8 @@ mod batches;
 mod support;
 
 use gpui::android::{
-	Animated, ClippedElement, Edge, StyledExt, TestApp, Timing, TransitionElement, radial_gradient,
+	Animated, ClippedElement, Edge, StyledExt, TestApp, TileMode, Timing, TransitionElement,
+	radial_gradient,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -341,6 +342,32 @@ fn an_element_sends_its_blur_what_it_is_while_pressed_and_where_it_exits_to() {
 		ops.iter().any(|op| op.contains("Reset(Blur)")),
 		"a blur taken away is reset: {ops:?}"
 	);
+}
+
+#[test]
+fn an_element_sends_what_its_blur_reads_past_its_edges_until_it_reads_transparency() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || {
+		div()
+			.blur(px(4.))
+			.blur_tile_mode(TileMode::Clamp)
+			.into_any_element()
+	});
+	assert_eq!(batches::batches(&mut app).concat(), [
+		"Create { node: NodeId(0), kind: Container }",
+		"SetProps { node: NodeId(0), props: [Set(BlurTileMode(Clamp)), Set(Blur(4.0))] }",
+		"SetRoot { node: NodeId(0) }",
+	]);
+
+	support::show(&mut app, &screen, || {
+		div()
+			.blur(px(4.))
+			.blur_tile_mode(TileMode::Decal)
+			.into_any_element()
+	});
+	assert_eq!(batches::batches(&mut app).concat(), [
+		"SetProps { node: NodeId(0), props: [Reset(BlurTileMode)] }"
+	]);
 }
 
 #[test]

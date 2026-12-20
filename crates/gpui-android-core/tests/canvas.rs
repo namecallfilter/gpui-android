@@ -14,8 +14,9 @@ use std::time::Duration;
 use batches::batches;
 use gpui::android::{
 	self, AttachmentId, BatchSeq, ClippedDrawing, ColorFilter, DashPhase, Gradient,
-	GradientDrawing, Host, HostEvent, ImageDrawing, Layer, LayeredDrawing, NodeId, PointerPhase,
-	StrokeTrim, TestApp, TextDrawing, Transform, TransformedDrawing, radial_gradient,
+	GradientDrawing, Host, HostCommandDrawing, HostEvent, ImageDrawing, Layer, LayeredDrawing,
+	NodeId, PointerPhase, StrokeTrim, TestApp, TextDrawing, Transform, TransformedDrawing,
+	radial_gradient,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -26,11 +27,12 @@ use gpui::{
 	linear_gradient, outline, pattern_slash, point, px, quad, rems, rgb, size, uniform_list,
 };
 use gpui_android_wire::{
-	self as wire, Batch, ClipRect, ColorStop, ColorStopsBuf, DisplayListBuf, FillRule, ImageRect,
-	LinearGradient, Op, Paint, Prop, PropChange, Quad, RadialGradient, Rgba, Segment, Stroke,
-	TextLine,
+	self as wire, Batch, ClipRect, ColorStop, ColorStopsBuf, CommandRect, DisplayListBuf, FillRule,
+	ImageRect, LinearGradient, Op, Paint, Prop, PropChange, Quad, RadialGradient, Rgba, Segment,
+	Stroke, TextLine,
 };
 use image::{Frame, RgbaImage};
+use serde_json::json;
 
 const RED: Paint = Paint::Solid(Rgba(0xff00_00ff));
 
@@ -785,6 +787,45 @@ fn an_image_is_drawn_in_its_bounds_with_its_corners_fit_and_grayscale() {
 		"file:///android_asset/cat.png",
 	);
 	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
+}
+
+#[test]
+fn a_command_the_host_registered_is_drawn_in_its_bounds_with_its_numbers_and_its_arguments() {
+	let mut app = TestApp::new();
+	let lists = opened(&mut app, || {
+		let painted = canvas(
+			|_, _, _| (),
+			|_, (), window, _| {
+				let area = bounds(point(px(5.), px(2.)), size(px(30.), px(20.)));
+				let arguments = json!({ "crests": 3 });
+				window.paint_host_command("app.wave", area, &[0.25, 4.], &arguments);
+			},
+		);
+		painted.w(px(40.)).h(px(30.)).into_any_element()
+	});
+
+	let rect = CommandRect {
+		x: 5.,
+		y: 2.,
+		width: 30.,
+		height: 20.,
+	};
+	let mut list = DisplayListBuf::new(40., 30.);
+	list.custom(&rect, &[0.25, 4.], "app.wave", r#"{"crests":3}"#);
+	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
+}
+
+#[test]
+#[should_panic(expected = "the arguments of a canvas command are a JSON object")]
+fn a_command_whose_arguments_are_not_an_object_panics() {
+	let mut app = TestApp::new();
+	opened(&mut app, || {
+		let painted = canvas(
+			|_, _, _| (),
+			|bounds, (), window, _| window.paint_host_command("app.wave", bounds, &[], &3),
+		);
+		painted.w(px(40.)).h(px(30.)).into_any_element()
+	});
 }
 
 /// A view that shows a canvas that draws its image until it is rendered again.

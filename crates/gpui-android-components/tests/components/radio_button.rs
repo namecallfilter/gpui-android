@@ -98,7 +98,7 @@ fn a_radio_button_springs_to_selected_and_to_unselected_with_the_theme_s_fast_sp
 		format!(
 			"[Transition {{ prop: DisplayList, timing: Timing {{ kind: Spring, duration: 0.0, x1: \
 			 0.0, y1: 0.0, x2: 0.0, y2: 0.0, stiffness: {stiffness}, damping_ratio: \
-			 {damping_ratio} }} }}]"
+			 {damping_ratio}, delay: 0.0 }} }}]"
 		)
 	};
 	assert_eq!(transitions(|| listened(false)), [spring("800.0", "0.6")]);

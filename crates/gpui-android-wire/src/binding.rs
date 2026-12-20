@@ -878,6 +878,8 @@ fn takes_stops(prop: PropId) -> bool {
 			| PropId::BorderLeftWidth
 			| PropId::BorderGapStart
 			| PropId::BorderGapLength
+			| PropId::Elevation
+			| PropId::Blur
 	)
 }
 

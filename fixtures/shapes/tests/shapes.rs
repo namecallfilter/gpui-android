@@ -26,7 +26,7 @@ fn the_canvases_move_their_drawings_and_the_app_sends_only_the_new_one() {
 	let shown = ops(&mut app);
 	let transition = "Set(Transitions([Transition { prop: DisplayList, timing: Timing { kind: \
 	                  Tween, duration: 2000.0, x1: 0.0, y1: 0.0, x2: 1.0, y2: 1.0, stiffness: 0.0, \
-	                  damping_ratio: 0.0 } }]))";
+	                  damping_ratio: 0.0, delay: 0.0 } }]))";
 	assert_eq!(
 		shown.iter().filter(|op| op.contains(transition)).count(),
 		3,

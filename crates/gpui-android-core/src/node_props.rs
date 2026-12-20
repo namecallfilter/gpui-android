@@ -7,8 +7,9 @@ use gpui_android_wire::{self as wire, Prop, PropChange, PropId};
 use refineable::Refineable;
 
 use crate::android::{
-	Accessibility, Anchor, Animated, DrivenValue, Edge, InlineImage, ListLayout, NamedValues,
-	NodeBinding, NodeDrag, NodePinch, SelectionConfig, TextInput, TextPaint, Timing, wire_shadows,
+	Accessibility, Anchor, Animated, DrivenValue, Edge, HostView, InlineImage, ListLayout,
+	NamedValues, NodeBinding, NodeDrag, NodePinch, SelectionConfig, TextInput, TextPaint, TileMode,
+	Timing, wire_shadows,
 };
 use crate::color::BackgroundTag;
 use crate::elements::{SvgFit, SvgPathData, TextPresses};
@@ -141,6 +142,9 @@ pub(crate) struct NodeProps {
 )]
 struct ColdNodeProps {
 	ripple: Option<wire::Rgba>,
+	ripple_unbounded: bool,
+	view_decorators: SharedString,
+	render_effect: SharedString,
 	list_alignment: wire::ListAlignment,
 	list: ListProps,
 	image: ImageProps,
@@ -218,6 +222,9 @@ impl Default for ColdNodeProps {
 	fn default() -> Self {
 		Self {
 			ripple: None,
+			ripple_unbounded: false,
+			view_decorators: SharedString::default(),
+			render_effect: SharedString::default(),
 			list_alignment: wire::ListAlignment::Top,
 			list: ListProps::DEFAULT,
 			image: ImageProps::default(),
@@ -363,6 +370,7 @@ struct StyleProps {
 	rotation: f32,
 	elevation: f32,
 	blur: f32,
+	blur_tile_mode: wire::TileMode,
 	scrollbar_color: Option<wire::Rgba>,
 	overflow_x: wire::Overflow,
 	overflow_y: wire::Overflow,
@@ -577,12 +585,12 @@ pub(crate) struct NativeViewProps {
 	pub(crate) key: SharedString,
 }
 
-/// How an element is pressed: the style it has while it is, the color of the ripple drawn over it
-/// then, the driven values it presses, and the style and ripple it has while its group is pressed.
+/// How an element is pressed: the style it has while it is, the ripple drawn over it then, the
+/// driven values it presses, and the style and ripple it has while its group is pressed.
 #[derive(Debug, Default)]
 pub(crate) struct Press {
 	pub(crate) active_style: Option<Box<StyleRefinement>>,
-	pub(crate) ripple: Option<Hsla>,
+	pub(crate) ripple: Option<Ripple>,
 	pub(crate) presses: Vec<Entity<DrivenValue>>,
 	pub(crate) group_active: Option<GroupFeedback<Box<StyleRefinement>>>,
 	pub(crate) group_ripple: Option<GroupFeedback<Hsla>>,
@@ -633,6 +641,14 @@ impl Focus {
 	}
 }
 
+/// The ripple that Android draws over an element while it is pressed: its color, and whether it is
+/// not cut to the element's box.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Ripple {
+	pub(crate) color: Hsla,
+	pub(crate) unbounded: bool,
+}
+
 /// What an element shows while the group of a name is pressed.
 #[derive(Debug)]
 pub(crate) struct GroupFeedback<T> {
@@ -645,7 +661,7 @@ pub(crate) enum Feedback {
 	/// Its own, which with its click listeners makes it a click target.
 	Own {
 		style: Option<Box<StyleRefinement>>,
-		ripple: Option<Hsla>,
+		ripple: Option<Ripple>,
 		presses: Vec<Entity<DrivenValue>>,
 		has_click_listeners: bool,
 	},
@@ -653,7 +669,7 @@ pub(crate) enum Feedback {
 	/// in, the group's element.
 	Group {
 		style: Option<Box<StyleRefinement>>,
-		ripple: Option<Hsla>,
+		ripple: Option<Ripple>,
 	},
 }
 
@@ -718,7 +734,11 @@ impl Press {
 		}
 		let mut dropped = Vec::new();
 		let style = GroupFeedback::shown(group_active, pressed_group, &mut dropped);
-		let ripple = GroupFeedback::shown(group_ripple, pressed_group, &mut dropped);
+		let ripple =
+			GroupFeedback::shown(group_ripple, pressed_group, &mut dropped).map(|color| Ripple {
+				color,
+				unbounded: false,
+			});
 		(Feedback::Group { style, ripple }, dropped)
 	}
 }
@@ -833,9 +853,14 @@ impl NodeProps {
 			}
 		}
 		let has_ripple = ripple.is_some();
-		if let Some(ripple) = ripple {
-			self.cold_mut().ripple = Some(rgba(ripple));
+		if let Some(Ripple { color, unbounded }) = ripple {
+			let cold = self.cold_mut();
+			cold.ripple = Some(rgba(color));
+			cold.ripple_unbounded = unbounded;
 			self.non_default.set(PropId::Ripple);
+			if unbounded {
+				self.non_default.set(PropId::RippleUnbounded);
+			}
 		}
 		let has_press_values = !presses.is_empty();
 		if has_press_values {
@@ -1306,6 +1331,21 @@ impl NodeProps {
 		if raw_pointer != wire::RawPointer::Off {
 			self.cold_mut().raw_pointer = raw_pointer;
 			self.non_default.set(PropId::RawPointer);
+		}
+		self
+	}
+
+	/// These props for a node whose view the app's code on the host decorates and draws through
+	/// an effect as `host_view` says.
+	pub(crate) fn with_host_view(mut self, host_view: HostView) -> Self {
+		let decorators = host_view.decorators_json();
+		if !decorators.is_empty() {
+			self.cold_mut().view_decorators = decorators;
+			self.non_default.set(PropId::ViewDecorators);
+		}
+		if !host_view.render_effect.is_empty() {
+			self.cold_mut().render_effect = host_view.render_effect;
+			self.non_default.set(PropId::RenderEffect);
 		}
 		self
 	}
@@ -2215,6 +2255,7 @@ impl NodeProps {
 				cold.and_then(|c| c.clip_shape.as_ref().map(wire::OutlineBuf::as_outline)),
 			),
 			PropId::Blur => Prop::Blur(style.blur),
+			PropId::BlurTileMode => Prop::BlurTileMode(style.blur_tile_mode),
 			PropId::AutofillHints => {
 				Prop::AutofillHints(cold.map_or("", |c| c.input.autofill_hints.as_str()))
 			}
@@ -2264,6 +2305,15 @@ impl NodeProps {
 				Prop::NativeViewName(cold.map_or("", |c| c.native_view.name.as_str()))
 			}
 			PropId::Ripple => Prop::Ripple(cold.and_then(|c| c.ripple)),
+			PropId::RippleUnbounded => {
+				Prop::RippleUnbounded(cold.is_some_and(|c| c.ripple_unbounded))
+			}
+			PropId::ViewDecorators => {
+				Prop::ViewDecorators(cold.map_or("", |c| c.view_decorators.as_str()))
+			}
+			PropId::RenderEffect => {
+				Prop::RenderEffect(cold.map_or("", |c| c.render_effect.as_str()))
+			}
 			PropId::OverlayModal => Prop::OverlayModal(cold.is_some_and(|c| c.overlay.modal)),
 			PropId::AnchorSide => Prop::AnchorSide(cold.and_then(|c| c.overlay.anchor_side)),
 			PropId::AnchorAlign => {
@@ -2466,6 +2516,7 @@ impl Default for StyleProps {
 			rotation: 0.,
 			elevation: 0.,
 			blur: 0.,
+			blur_tile_mode: wire::TileMode::Decal,
 			scrollbar_color: None,
 			overflow_x: wire::Overflow::Visible,
 			overflow_y: wire::Overflow::Visible,
@@ -2734,6 +2785,10 @@ impl StyleProps {
 			s.blur = b.into();
 			mask.set(PropId::Blur);
 		}
+		if let Some(mode) = r.blur_tile_mode {
+			s.blur_tile_mode = tile_mode(mode);
+			mask.set(PropId::BlurTileMode);
+		}
 		if let Some(color) = r.scrollbar_color {
 			s.scrollbar_color = Some(rgba(color));
 			mask.set(PropId::ScrollbarColor);
@@ -2952,6 +3007,9 @@ impl StyleProps {
 		if s.blur != 0. {
 			mask.set(PropId::Blur);
 		}
+		if s.blur_tile_mode != wire::TileMode::Decal {
+			mask.set(PropId::BlurTileMode);
+		}
 		if s.scrollbar_color.is_some() {
 			mask.set(PropId::ScrollbarColor);
 		}
@@ -3058,6 +3116,7 @@ impl StyleProps {
 			rotation: style.rotate,
 			elevation: style.elevation.into(),
 			blur: style.blur.into(),
+			blur_tile_mode: tile_mode(style.blur_tile_mode),
 			scrollbar_color: style.scrollbar_color.map(rgba),
 			overflow_x: overflow(style.overflow.x),
 			overflow_y: overflow(style.overflow.y),
@@ -3436,6 +3495,15 @@ fn overflow(overflow: Overflow) -> wire::Overflow {
 		Overflow::Visible => wire::Overflow::Visible,
 		Overflow::Clip => wire::Overflow::Clip,
 		Overflow::Hidden | Overflow::Scroll => wire::Overflow::Hidden,
+	}
+}
+
+fn tile_mode(mode: TileMode) -> wire::TileMode {
+	match mode {
+		TileMode::Decal => wire::TileMode::Decal,
+		TileMode::Clamp => wire::TileMode::Clamp,
+		TileMode::Repeat => wire::TileMode::Repeat,
+		TileMode::Mirror => wire::TileMode::Mirror,
 	}
 }
 
@@ -3844,6 +3912,7 @@ mod tests {
 		r.rotate = Some(30.);
 		r.elevation = Some(px(6.));
 		r.blur = Some(px(8.));
+		r.blur_tile_mode = Some(TileMode::Mirror);
 		r.scrollbar_color = Some(red());
 		r.border_overlay = Some(true);
 		r.border_gap_edge = Some(Edge::Bottom);

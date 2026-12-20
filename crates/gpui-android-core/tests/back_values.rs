@@ -70,7 +70,7 @@ fn update(app: &mut TestApp, screen: &Entity<Screen>, change: impl FnOnce(&mut S
 
 const CREATE: &str = "CreateValue { value: ValueId(0), number: 0.0, source: Back { settle: Timing \
                       { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
-                      stiffness: 400.0, damping_ratio: 1.0 } } }";
+                      stiffness: 400.0, damping_ratio: 1.0, delay: 0.0 } } }";
 
 /// The node of the page.
 const PAGE_NODE: NodeId = NodeId(1);
@@ -114,7 +114,7 @@ fn the_app_sets_and_animates_a_back_value() {
 	assert_eq!(batches(&mut app).concat(), [
 		"AnimateValue { value: ValueId(0), token: 2, target: 1.0, timing: Timing { kind: Spring, \
 		 duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: \
-		 1.0 } }"
+		 1.0, delay: 0.0 } }"
 	]);
 }
 

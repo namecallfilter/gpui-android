@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+	<!-- The app registers its view decorator, its render effects and its canvas command as it starts. -->
+	<application android:name="io.github.namecallfilter.gpui.examples.EffectsApp" />
+</manifest>

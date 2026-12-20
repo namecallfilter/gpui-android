@@ -527,7 +527,7 @@ fn a_snackbar_fades_in_growing_from_80_percent_of_its_size_and_goes_shrinking_an
 	let spring = |stiffness: &str, damping_ratio: &str| {
 		format!(
 			"timing: Timing {{ kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
-			 stiffness: {stiffness}, damping_ratio: {damping_ratio} }}"
+			 stiffness: {stiffness}, damping_ratio: {damping_ratio}, delay: 0.0 }}"
 		)
 	};
 	for wanted in [

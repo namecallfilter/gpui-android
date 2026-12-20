@@ -145,6 +145,66 @@ class EffectsTest {
 		}
 	}
 
+	@Test
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
+	fun aBlurThatClampsReadsTheEdgesOfItsBoxPastThemSoTheyStayAsDarkAsItsMiddle() {
+		show { scenario ->
+			awaitGray(scenario, 0, 60, 30, "Clamped")
+			awaitGray(scenario, 0, 60, 1, "Clamped")
+			awaitGray(scenario, 0, 1, 1, "Clamped")
+			awaitGray(scenario, 104, 60, 1, "Blurred")
+		}
+	}
+
+	@Test
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
+	fun aRenderEffectThatTheHostRegisteredDrawsTheViewAfterItsBlur() {
+		show { scenario ->
+			awaitShownNode(scenario, BLUE, 60, 30, tolerance = 6) { box(it, "Hazy") }
+			awaitShownNode(scenario, Color.rgb(209, 209, 255), 60, -6, tolerance = 6) { box(it, "Hazy") }
+		}
+	}
+
+	@Test
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
+	fun aRenderEffectIsMadeAgainForTheSizeOfItsView() {
+		show { scenario ->
+			awaitShownNode(scenario, Color.WHITE, 30, 30) { box(it, "Shifted") }
+			awaitShownNode(scenario, Color.BLACK, 90, 30) { box(it, "Shifted") }
+		}
+	}
+
+	@Test
+	@SdkSuppress(maxSdkVersion = Build.VERSION_CODES.R)
+	fun aViewIsDrawnWithoutItsRenderEffectBeforeAndroid12() {
+		show { scenario ->
+			awaitShownNode(scenario, Color.BLACK, 30, 30) { box(it, "Shifted") }
+			awaitSharp(scenario, "Hazy")
+		}
+	}
+
+	@Test
+	fun aDecoratorThatTheHostRegisteredSetsTheOutlineThatItsViewIsCutTo() {
+		show { scenario ->
+			// The decorator cuts the box to the circle 30 dp inside its sides.
+			awaitShownNode(scenario, GREEN, 60, 30) { box(it, "Oval") }
+			awaitShownNode(scenario, GREEN, 60, 3) { box(it, "Oval") }
+			awaitShownNode(scenario, Color.WHITE, 25, 30) { box(it, "Oval") }
+			awaitShownNode(scenario, Color.WHITE, 36, 6) { box(it, "Oval") }
+		}
+	}
+
+	@Test
+	fun aCanvasCommandThatTheHostRegisteredDrawsInItsBoundsWithItsNumbers() {
+		show { scenario ->
+			// The command draws a disc of the radius of its number, 20 dp, in the middle of the canvas.
+			awaitShownNode(scenario, BLUE, 60, 30) { box(it, "Disc") }
+			awaitShownNode(scenario, BLUE, 60, 47) { box(it, "Disc") }
+			awaitShownNode(scenario, Color.WHITE, 60, 54) { box(it, "Disc") }
+			awaitShownNode(scenario, Color.WHITE, 85, 30) { box(it, "Disc") }
+		}
+	}
+
 	private fun awaitSharp(scenario: ActivityScenario<GpuiActivity>, label: String) {
 		awaitShownNode(scenario, Color.WHITE, 60, -2) { box(it, label) }
 		awaitShownNode(scenario, Color.BLACK, 60, 1) { box(it, label) }
@@ -176,7 +236,7 @@ class EffectsTest {
 	}
 
 	private companion object {
-		const val TEXTS = 9
+		const val TEXTS = 14
 		val BLUE = Color.BLUE
 		val GREEN = 0xff30a050.toInt()
 	}

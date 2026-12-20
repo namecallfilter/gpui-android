@@ -169,7 +169,10 @@ impl CubicBezier {
 
 /// How a transition moves a prop to a new value, or an animation a driven value to its target.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Timing(TimingOf);
+pub struct Timing {
+	of: TimingOf,
+	delay: Duration,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum TimingOf {
@@ -187,7 +190,7 @@ impl Timing {
 	/// Over `duration`, along `easing`.
 	#[must_use]
 	pub fn tween(duration: Duration, easing: CubicBezier) -> Self {
-		Self(TimingOf::Tween { duration, easing })
+		Self::of(TimingOf::Tween { duration, easing })
 	}
 
 	/// As a spring pulls a prop or value that weighs 1: one of `stiffness`, damped by
@@ -207,15 +210,31 @@ impl Timing {
 			damping_ratio > 0. && damping_ratio.is_finite(),
 			"a spring's damping ratio is a finite number above 0"
 		);
-		Self(TimingOf::Spring {
+		Self::of(TimingOf::Spring {
 			stiffness,
 			damping_ratio,
 		})
 	}
 
+	/// This timing after `delay`, in place of any it had: what it moves holds where it is, at rest,
+	/// until the delay has passed, and then moves from rest. Android's animator duration scale
+	/// scales the delay as it does the rest.
+	#[must_use]
+	pub fn delayed(self, delay: Duration) -> Self {
+		Self { delay, ..self }
+	}
+
+	const fn of(of: TimingOf) -> Self {
+		Self {
+			of,
+			delay: Duration::ZERO,
+		}
+	}
+
 	/// This timing as the wire has it.
 	pub(crate) fn to_wire(self) -> wire::Timing {
-		match self.0 {
+		let delay = self.delay.as_secs_f32() * 1000.;
+		match self.of {
 			TimingOf::Tween { duration, easing } => wire::Timing {
 				kind: TimingKind::Tween,
 				duration: duration.as_secs_f32() * 1000.,
@@ -225,6 +244,7 @@ impl Timing {
 				y2: easing.y2,
 				stiffness: 0.,
 				damping_ratio: 0.,
+				delay,
 			},
 			TimingOf::Spring {
 				stiffness,
@@ -238,6 +258,7 @@ impl Timing {
 				y2: 0.,
 				stiffness,
 				damping_ratio,
+				delay,
 			},
 		}
 	}

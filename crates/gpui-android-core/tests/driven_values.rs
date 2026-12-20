@@ -359,6 +359,12 @@ mod a_debug_build_panics_on_a_bound_prop_that_the_style_gives_a_value {
 		border_gap_length: "the element's BorderGapLength is bound to a value, so its style gives it no other value",
 			|this| this.border_gap(Edge::Top, px(1.), px(2.)),
 			Bound::border_gap_length([(0., px(2.))]);
+		elevation: "the element's Elevation is bound to a value, so its style gives it no other value",
+			|this| this.elevation(px(1.)),
+			Bound::elevation([(0., px(2.))]);
+		blur: "the element's Blur is bound to a value, so its style gives it no other value",
+			|this| this.blur(px(1.)),
+			Bound::blur([(0., px(2.))]);
 		hidden: "the element's Hidden is bound to a value, so its style gives it no other value",
 			|this| this.invisible(),
 			Bound::hidden_at(0.5);
@@ -561,6 +567,8 @@ fn each_drawn_prop_is_bound_to_a_value_through_stops() {
 			.bind(value, Bound::scale_x([(0., 7.)]))
 			.bind(value, Bound::scale_y([(0., 8.)]))
 			.bind(value, Bound::rotate([(0., 9.)]))
+			.bind(value, Bound::elevation([(0., px(10.))]))
+			.bind(value, Bound::blur([(0., px(11.))]))
 			.into_any_element()
 	});
 	let bound = [
@@ -576,6 +584,8 @@ fn each_drawn_prop_is_bound_to_a_value_through_stops() {
 		"ScaleX(7.0)",
 		"ScaleY(8.0)",
 		"Rotation(9.0)",
+		"Elevation(10.0)",
+		"Blur(11.0)",
 	]
 	.map(|prop| format!("Bind(Binding {{ value: ValueId(0), mapping: Stops([(0.0, {prop})]) }})"));
 	assert_eq!(set_props(&mut app), [format!(
@@ -970,7 +980,7 @@ fn a_free_value_at_no_number_is_refused_where_it_is_made() {
 
 const ANIMATE_TO_1: &str = "AnimateValue { value: ValueId(0), token: 1, target: 1.0, timing: Timing { \
                             kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
-                            stiffness: 400.0, damping_ratio: 0.5 } }";
+                            stiffness: 400.0, damping_ratio: 0.5, delay: 0.0 } }";
 
 /// Has the value animate to `target`, and returns where the animation's task puts how it settled
 /// once it resolves.

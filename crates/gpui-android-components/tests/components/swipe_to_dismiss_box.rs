@@ -112,7 +112,7 @@ fn a_box_drags_its_content_as_far_as_its_width_either_way_that_it_can_be_dismiss
 			both.offset
 		),
 		"travel_unit: OwnSize, travel: 2.0, snap_points: [-1.0, 0.0, 1.0]",
-		"stiffness: 1500.0, damping_ratio: 1.0 }",
+		"stiffness: 1500.0, damping_ratio: 1.0, delay: 0.0 }",
 		"velocity_threshold: Some(125.0), positional_threshold: Some(56.0)",
 	] {
 		assert!(drag.contains(part), "{part} is not in {drag}");

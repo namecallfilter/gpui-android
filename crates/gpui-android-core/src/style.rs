@@ -14,7 +14,7 @@ use gpui_util::collections::FxHashSet;
 use refineable::Refineable;
 use serde::{Deserialize, Serialize};
 
-use crate::android::{Edge, FontVariations, TextPaint, TextShadow};
+use crate::android::{Edge, FontVariations, TextPaint, TextShadow, TileMode};
 use crate::{
 	AbsoluteLength, Background, BorderStyle, Bounds, Corners, CornersRefinement, CursorStyle,
 	DefiniteLength, DevicePixels, Edges, EdgesRefinement, Font, FontFallbacks, FontFeatures,
@@ -298,6 +298,9 @@ pub struct Style {
 
 	/// The standard deviation of the blur that the element is drawn with.
 	pub blur: Pixels,
+
+	/// What the element's blur reads past the element's edges.
+	pub blur_tile_mode: TileMode,
 
 	/// The color of the thumb of the element's scrollbar, if it scrolls, in place of the color of
 	/// the Activity's theme.
@@ -740,6 +743,7 @@ impl Default for Style {
 			rotate: 0.,
 			elevation: Pixels::ZERO,
 			blur: Pixels::ZERO,
+			blur_tile_mode: TileMode::Decal,
 			scrollbar_color: None,
 			border_overlay: false,
 			border_gap_edge: Edge::default(),

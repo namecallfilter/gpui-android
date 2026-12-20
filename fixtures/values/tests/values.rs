@@ -76,7 +76,7 @@ fn sliding_in_animates_the_value_and_the_app_says_how_the_animation_ended() {
 	app.click(SLIDE);
 	assert_eq!(ops(&mut app), [
 		"AnimateValue { value: ValueId(0), token: 1, target: 1.0, timing: Timing { kind: Tween, \
-		 duration: 2000.0, x1: 0.0, y1: 0.0, x2: 1.0, y2: 1.0, stiffness: 0.0, damping_ratio: 0.0 } }"
+		 duration: 2000.0, x1: 0.0, y1: 0.0, x2: 1.0, y2: 1.0, stiffness: 0.0, damping_ratio: 0.0, delay: 0.0 } }"
 	]);
 
 	app.value_settled(ValueId(0), 1, Settled::Completed(1.));

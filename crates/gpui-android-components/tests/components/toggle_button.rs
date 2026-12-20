@@ -110,7 +110,7 @@ fn a_disabled_toggle_button_takes_its_kind_s_disabled_colors() {
 #[test]
 fn a_toggle_button_is_told_a_checkbox_and_squares_while_checked_and_further_while_pressed() {
 	let spring = "Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
-	              stiffness: 800.0, damping_ratio: 0.6 }";
+	              stiffness: 800.0, damping_ratio: 0.6, delay: 0.0 }";
 	for (checked, radius) in [(false, 20.), (true, 12.)] {
 		let (_, props) = container(&support::shown(move || {
 			ToggleButton::filled("t", "Bold", checked).on_change(|_, _, _| {})
@@ -184,7 +184,7 @@ fn an_outlined_toggle_button_s_outline_fades_with_default_effects_and_narrows_wi
 	let spring = |stiffness: f32, damping_ratio: f32| {
 		format!(
 			"Timing {{ kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
-			 stiffness: {stiffness:?}, damping_ratio: {damping_ratio:?} }}"
+			 stiffness: {stiffness:?}, damping_ratio: {damping_ratio:?}, delay: 0.0 }}"
 		)
 	};
 	let fast_spatial = spring(800., 0.6);

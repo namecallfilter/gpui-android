@@ -88,6 +88,7 @@ pub fn spring() -> Timing {
 		y2: 0.,
 		stiffness: 400.,
 		damping_ratio: 0.5,
+		delay: 0.0,
 	}
 }
 

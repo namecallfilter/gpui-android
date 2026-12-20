@@ -7,7 +7,9 @@
 //! - **Elements & styling:** [`text_input`], [`LiveText`], [`overlay`], [`InlineImage`],
 //!   [`InlineElement`], [`TextPaint`] and [`TextShadow`] (of highlights), [`ClippedElement`],
 //!   [`StyledExt`] (blur, transforms, scrollbar colors), [`radial_gradient`],
-//!   [`AccessibleElement`], [`RippleElement`], [`TouchTargetElement`], [`FrameElement`] /
+//!   [`AccessibleElement`], [`RippleElement`], [`HostViewElement`] (decorators and render effects
+//!   that the app's Kotlin code registers) and [`HostCommandDrawing`] (its canvas commands),
+//!   [`TouchTargetElement`], [`FrameElement`] /
 //!   [`FrameHandle`], [`MeasuredElement`], and [`SafeAreaElement`] / [`KeyboardAvoidingElement`].
 //! - **Motion & gestures:** [`DrivenValue`], [`DrivenElement`], [`driven_canvas`] /
 //!   [`driven_canvas2`], [`TransitionElement`], [`Drag`], [`DragHandleElement`], [`Pinch`],
@@ -50,6 +52,7 @@ mod host_calendar;
 mod host_event;
 mod host_request;
 mod host_strings;
+mod host_view;
 mod image_element;
 mod inline_element;
 mod inline_image;
@@ -124,8 +127,9 @@ pub(crate) use drag::NodeDrag;
 pub use drag::{Drag, DragBound, DragEnded, DragStarted};
 pub use drag_handle::DragHandleElement;
 pub use drawing::{
-	ClippedDrawing, ColorFilter, DashPhase, Gradient, GradientDrawing, ImageDrawing, Layer,
-	LayeredDrawing, StrokeTrim, TextDrawing, Transform, TransformedDrawing, radial_gradient,
+	ClippedDrawing, ColorFilter, DashPhase, Gradient, GradientDrawing, HostCommandDrawing,
+	ImageDrawing, Layer, LayeredDrawing, StrokeTrim, TextDrawing, Transform, TransformedDrawing,
+	radial_gradient,
 };
 pub(crate) use driven_canvas::DrivenPaint;
 pub use driven_canvas::{DrawingStops, IntervalEnd, driven_canvas, driven_canvas2};
@@ -181,6 +185,8 @@ pub use host_request::{
 };
 pub(crate) use host_request::{HostRequests, HostValue};
 pub use host_strings::HostStrings;
+pub(crate) use host_view::HostView;
+pub use host_view::HostViewElement;
 pub(crate) use image_element::ImageRequest;
 pub use image_element::{ImageElement, ImageLoadEvent};
 pub use inline_element::{InlineElement, TextWithElements};
@@ -227,7 +233,7 @@ pub use scroll_snap::ScrollSnapElement;
 pub(crate) use selection_config::ChosenAction;
 pub use selection_config::{SelectedText, SelectionConfig};
 pub use storage::{AppDirs, Dirs, ReadPreference, ReadSecret, WritePreference, WriteSecret};
-pub use styled_ext::StyledExt;
+pub use styled_ext::{StyledExt, TileMode};
 pub use svg_element::SvgElement;
 pub(crate) use system_bars::SystemBars;
 pub use system_bars::{SystemBarIcons, SystemBarsStyle};

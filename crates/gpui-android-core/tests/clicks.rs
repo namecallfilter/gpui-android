@@ -507,6 +507,39 @@ fn a_ripple_is_sent_before_any_press_and_makes_the_element_clickable() {
 }
 
 #[test]
+fn an_unbounded_ripple_is_sent_as_unbounded_until_a_bounded_one_replaces_it() {
+	fn card_with_an_unbounded_ripple(_cx: &mut Context<Clicks>) -> AnyElement {
+		let card = div().id("card").bg(rgb(0x58_65f2));
+		div()
+			.child(card.ripple_unbounded(rgba(0xffff_ff40)))
+			.into_any_element()
+	}
+	fn card_with_a_ripple(_cx: &mut Context<Clicks>) -> AnyElement {
+		let card = div().id("card").bg(rgb(0x58_65f2));
+		div()
+			.child(
+				card.ripple_unbounded(rgba(0xffff_ff40))
+					.ripple(rgba(0xffff_ff40)),
+			)
+			.into_any_element()
+	}
+
+	let mut app = TestApp::new();
+	let clicks = open(&mut app, card);
+
+	show(&mut app, &clicks, card_with_an_unbounded_ripple);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(Clickable(true)), \
+		 Set(Ripple(Some(Rgba(0xffffff40)))), Set(RippleUnbounded(true))] }"
+	]]);
+
+	show(&mut app, &clicks, card_with_a_ripple);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Reset(RippleUnbounded)] }"
+	]]);
+}
+
+#[test]
 fn a_box_for_touches_is_sent_in_dp_and_reset_when_it_is_gone() {
 	fn card_with_a_box_for_touches(_cx: &mut Context<Clicks>) -> AnyElement {
 		let card = div().id("card").bg(rgb(0x58_65f2));

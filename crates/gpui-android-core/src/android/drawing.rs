@@ -1,5 +1,7 @@
 use gpui_android_wire as wire;
+use serde::Serialize;
 
+use super::host_view;
 use crate::node_props::{dp, gradient, object_fit, rgba, times_size};
 use crate::{
 	Background, Bounds, Corners, FontStyle, Hsla, ImageSource, LinearColorStop, ObjectFit, Path,
@@ -363,6 +365,41 @@ impl TextDrawing for Window {
 			strikethrough: style.strikethrough.is_some(),
 		};
 		self.drawing().text(&line, &style.font_family, &text);
+	}
+}
+
+/// What this engine adds to [`Window`] for drawing in a [`canvas`](crate::canvas): what the app's
+/// own code on the host draws.
+pub trait HostCommandDrawing {
+	/// Has the command that the app's code on the host registered as `name` with
+	/// `GpuiHost.registerCanvasCommand` draw on the canvas in `bounds`, with `numbers` and with
+	/// `arguments` as a JSON object, inside the clips and transforms around it.
+	///
+	/// The bounds and the numbers are in the display list the canvas sends, so a list that differs
+	/// from another only in these numbers has the same commands; the name and the arguments are
+	/// not. The host throws if no command is registered as `name`.
+	///
+	/// # Panics
+	///
+	/// Panics outside of a canvas's closures, and if `arguments` are not serialized as a JSON
+	/// object, as a struct or a map with string keys is.
+	fn paint_host_command(
+		&mut self, name: &str, bounds: Bounds<Pixels>, numbers: &[f32], arguments: &impl Serialize,
+	);
+}
+
+impl HostCommandDrawing for Window {
+	fn paint_host_command(
+		&mut self, name: &str, bounds: Bounds<Pixels>, numbers: &[f32], arguments: &impl Serialize,
+	) {
+		let rect = wire::CommandRect {
+			x: bounds.origin.x.into(),
+			y: bounds.origin.y.into(),
+			width: bounds.size.width.into(),
+			height: bounds.size.height.into(),
+		};
+		let arguments = host_view::object(arguments, "a canvas command").to_string();
+		self.drawing().custom(&rect, numbers, name, &arguments);
 	}
 }
 

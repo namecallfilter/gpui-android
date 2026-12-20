@@ -84,8 +84,8 @@ fn a_value_is_given_to_the_host_before_the_nodes_that_press_it_and_goes_with_its
 	assert_eq!(batches(&mut app).concat(), [
 		"CreateValue { value: ValueId(0), number: 0.0, source: Pressed { press: Timing { kind: \
 		 Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 400.0, \
-		 damping_ratio: 1.0 }, release: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, \
-		 x2: 0.0, y2: 0.0, stiffness: 200.0, damping_ratio: 0.5 } } }",
+		 damping_ratio: 1.0, delay: 0.0 }, release: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, \
+		 x2: 0.0, y2: 0.0, stiffness: 200.0, damping_ratio: 0.5, delay: 0.0 } } }",
 		&format!("SetProps {{ node: NodeId(1), {pressing}"),
 		&format!("SetProps {{ node: NodeId(2), {pressing}"),
 	]);

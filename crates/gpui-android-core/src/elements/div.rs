@@ -10,8 +10,8 @@ use std::rc::Rc;
 use gpui_android_wire::{self as wire, Sides, ValueId};
 
 use crate::android::{
-	Accessibility, Animated, Drag, DrivenValue, ElementBinding, FrameHandle, NamedValues, Pinch,
-	ScrollHandleExt, Timing, follow_length,
+	Accessibility, Animated, Drag, DrivenValue, ElementBinding, FrameHandle, HostView, NamedValues,
+	Pinch, ScrollHandleExt, Timing, follow_length,
 };
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
@@ -90,6 +90,7 @@ pub(crate) struct InteractivityExtras {
 	pub(crate) touch_target: Option<Pixels>,
 	pub(crate) hit_slop: Option<wire::HitSlop>,
 	pub(crate) clip_shape: Option<wire::OutlineBuf>,
+	pub(crate) host_view: HostView,
 	pub(crate) bindings: Vec<ElementBinding>,
 	pub(crate) drag: Option<Drag>,
 	pub(crate) pinch: Option<Box<Pinch>>,
@@ -164,6 +165,7 @@ impl InteractivityExtras {
 			touch_target,
 			hit_slop,
 			clip_shape,
+			host_view,
 			bindings,
 			drag,
 			pinch,
@@ -201,6 +203,7 @@ impl InteractivityExtras {
 		self.touch_target = touch_target.or(self.touch_target);
 		self.hit_slop = hit_slop.or(self.hit_slop);
 		self.clip_shape = clip_shape.or(self.clip_shape.take());
+		self.host_view.merge(host_view);
 		for binding in bindings {
 			binding.add_to(&mut self.bindings);
 		}

@@ -18,6 +18,7 @@ wire_enum! {
 		Image = 7,
 		ClipPath = 8,
 		Layer = 9,
+		Custom = 10,
 	}
 }
 
@@ -210,6 +211,16 @@ wire_struct! {
 	}
 }
 
+wire_struct! {
+	/// A rectangle, in dp, that a command the app's own code on the host registered draws in.
+	CommandRect {
+		x: f32,
+		y: f32,
+		width: NonNegative,
+		height: NonNegative,
+	}
+}
+
 /// What an outline is painted with.
 ///
 /// A gradient goes through at least two stops, in the order they are along it: a point has the
@@ -310,6 +321,14 @@ pub enum Command<'list> {
 	/// Draws the image at the URI `source` in `rect` once the host has loaded it, and nothing if
 	/// `source` is empty or the host cannot load it.
 	Image { rect: ImageRect, source: &'list str },
+	/// Has the command that the app's own code on the host registered as `name` draw in `rect`,
+	/// with `numbers` and with `arguments`, the text of a JSON object.
+	Custom {
+		rect: CommandRect,
+		numbers: Floats<'list>,
+		name: &'list str,
+		arguments: &'list str,
+	},
 }
 
 /// What a canvas draws, as commands in the order they are drawn, in the coordinates of a canvas
@@ -317,9 +336,9 @@ pub enum Command<'list> {
 /// canvas out at another size scales the list to it.
 ///
 /// Two lists match when their commands are of the same variants, with the same rules, caps,
-/// joins, fits, flags, kinds of paint, numbers of dashes, stops and numbers of a color matrix,
-/// variants of segments and strings: each number and each color of one is then where a number or
-/// a color of the other is.
+/// joins, fits, flags, kinds of paint, numbers of dashes and stops, numbers in a color matrix and
+/// in a command the host registered, variants of segments and strings: each number and each color
+/// of one is then where a number or a color of the other is.
 #[derive(Clone, Copy, PartialEq)]
 pub struct DisplayList<'list> {
 	width: f32,
@@ -413,7 +432,8 @@ impl<'list> Value<'list> for DisplayList<'list> {
 				| Command::Stroke { .. }
 				| Command::Quad(_)
 				| Command::Text { .. }
-				| Command::Image { .. } => {}
+				| Command::Image { .. }
+				| Command::Custom { .. } => {}
 			}
 		}
 		if open != 0 || !commands.is_at_end() {
@@ -502,6 +522,20 @@ impl DisplayListBuf {
 		CommandTag::Image.write(&mut self.encoded);
 		rect.write(&mut self.encoded);
 		source.write(&mut self.encoded);
+		self.count += 1;
+	}
+
+	/// Adds a command that the app's own code on the host registered as `name`, which draws in
+	/// `rect` with `numbers` and with `arguments`, the text of a JSON object.
+	pub fn custom(&mut self, rect: &CommandRect, numbers: &[f32], name: &str, arguments: &str) {
+		CommandTag::Custom.write(&mut self.encoded);
+		rect.write(&mut self.encoded);
+		count(numbers).write(&mut self.encoded);
+		for number in numbers {
+			number.write(&mut self.encoded);
+		}
+		name.write(&mut self.encoded);
+		arguments.write(&mut self.encoded);
 		self.count += 1;
 	}
 
@@ -756,6 +790,18 @@ impl<'list> Value<'list> for Command<'list> {
 				rect.write(out);
 				source.write(out);
 			}
+			Self::Custom {
+				rect,
+				numbers,
+				name,
+				arguments,
+			} => {
+				CommandTag::Custom.write(out);
+				rect.write(out);
+				numbers.write(out);
+				name.write(out);
+				arguments.write(out);
+			}
 		}
 	}
 
@@ -801,6 +847,12 @@ impl<'list> Value<'list> for Command<'list> {
 				rect: Value::read(reader)?,
 				source: Value::read(reader)?,
 			},
+			CommandTag::Custom => Self::Custom {
+				rect: Value::read(reader)?,
+				numbers: Value::read(reader)?,
+				name: Value::read(reader)?,
+				arguments: Value::read(reader)?,
+			},
 		})
 	}
 
@@ -836,6 +888,12 @@ impl<'list> Value<'list> for Command<'list> {
 			}
 			CommandTag::Image => {
 				ImageRect::skip(reader)?;
+				reader.skip_str()
+			}
+			CommandTag::Custom => {
+				CommandRect::skip(reader)?;
+				Floats::skip(reader)?;
+				reader.skip_str()?;
 				reader.skip_str()
 			}
 		}

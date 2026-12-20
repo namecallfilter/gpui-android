@@ -54,7 +54,7 @@ fn a_filled_icon_button_is_drawn_with_compose_s_tokens_and_squares_while_pressed
 		"Pressed([TopLeftRadius(8.0), TopRightRadius(8.0), BottomRightRadius(8.0), \
 		 BottomLeftRadius(8.0)])",
 		"Transition { prop: TopLeftRadius, timing: Timing { kind: Spring, duration: 0.0, x1: 0.0, \
-		 y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 1600.0, damping_ratio: 1.0 } }",
+		 y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 1600.0, damping_ratio: 1.0, delay: 0.0 } }",
 		"TouchTarget(48.0)",
 		"AccessibilityLabel(\"Add\")",
 	] {

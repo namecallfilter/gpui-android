@@ -22,11 +22,11 @@ use crate::support::{self, Icons};
 const WIDTH: f32 = 400.;
 pub(super) const HEIGHT: f32 = 800.;
 
-const OPEN: &str = "stiffness: 380.0, damping_ratio: 0.8 }";
+const OPEN: &str = "stiffness: 380.0, damping_ratio: 0.8, delay: 0.0 }";
 
-pub(super) const CLOSE: &str = "stiffness: 3800.0, damping_ratio: 1.0 }";
+pub(super) const CLOSE: &str = "stiffness: 3800.0, damping_ratio: 1.0, delay: 0.0 }";
 
-pub(super) const BACK_SETTLE: &str = "stiffness: 1500.0, damping_ratio: 1.0 }";
+pub(super) const BACK_SETTLE: &str = "stiffness: 1500.0, damping_ratio: 1.0, delay: 0.0 }";
 
 const PANE: &str = "PaneTitle(\"Navigation menu\")";
 
@@ -231,7 +231,7 @@ pub(super) fn drag(value: ValueId, width: f32) -> String {
 		"Set(Drag(Some(Drag {{ kind: Movement, axis: Horizontal, value: {value:?}, min: 0.0, max: \
 		 1.0, travel_unit: Dp, travel: {width:?}, snap_points: [0.0, 1.0], settle: Timing {{ kind: \
 		 Tween, duration: 256.0, x1: 0.4, y1: 0.0, x2: 0.2, y2: 1.0, stiffness: 0.0, \
-		 damping_ratio: 0.0 }}, scrolls_content_at: Never, presses: [], velocity_threshold: \
+		 damping_ratio: 0.0, delay: 0.0 }}, scrolls_content_at: Never, presses: [], velocity_threshold: \
 		 Some(400.0), positional_threshold: None, coast: None }})))"
 	)
 }
