@@ -363,11 +363,14 @@ internal object Bridge {
 	fun readClipboard(): Array<String?>? = SystemServices.readClipboard()
 
 	@JvmStatic
-	fun writeClipboard(text: String, metadata: String?) = SystemServices.writeClipboard(text, metadata)
+	fun writeClipboard(text: String, metadata: String?, sensitive: Boolean) = SystemServices.writeClipboard(text, metadata, sensitive)
+
+	@JvmStatic
+	fun clipboardMimeTypes(): Array<String> = SystemServices.clipboardMimeTypes()
 
 	// Invoked on Rust's background executor thread.
 	@JvmStatic
-	fun openContent(uri: String): Int = SystemServices.openContent(uri)
+	fun openContent(uri: String, mode: String): Int = SystemServices.openContent(uri, mode)
 
 	// Validates/builds fonts synchronously on caller thread so errors return immediately, then posts
 	// registration to the main thread ahead of subsequent batches.

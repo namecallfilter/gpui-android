@@ -1,8 +1,9 @@
 //! A gpui-android app built for `wasm32-unknown-unknown`, which `gpui-android-wasm` runs: a count
 //! that the app keeps with [`SaveState`] and gets back with [`RestoredState`] when a new build of
 //! its module replaces it, a line that a timer changes, what a method and a stream of its host
-//! give, whether the host took its font, and what it pasted from the host's clipboard. A button
-//! panics, which traps the module. Its nodes have test tags, which its tests find them by.
+//! give, whether the host took its font, and what it pasted from the host's clipboard and of which
+//! types, before it copies a sensitive text there. A button panics, which traps the module. Its
+//! nodes have test tags, which its tests find them by.
 
 use std::borrow::Cow;
 use std::time::Duration;
@@ -136,10 +137,11 @@ impl Render for Counter {
 			cx.notify();
 		});
 		let paste = cx.listener(|counter: &mut Self, _: &ClickEvent, _, cx| {
+			let types = cx.clipboard_mime_types().join(" ");
 			let pasted = cx.read_from_clipboard().and_then(|item| item.text());
-			counter.pasted = format!("Pasted: {}", pasted.unwrap_or_default()).into();
+			counter.pasted = format!("Pasted {types}: {}", pasted.unwrap_or_default()).into();
 			let copied = format!("Copied at {}", counter.count);
-			cx.write_to_clipboard(ClipboardItem::new_string(copied));
+			cx.write_sensitive_to_clipboard(ClipboardItem::new_string(copied));
 			cx.notify();
 		});
 		div()

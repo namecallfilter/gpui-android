@@ -47,7 +47,12 @@
 //! host_clipboard_read(into: *mut u8, cap: usize) -> usize     Clipboard::read: the length of the item as encode_clipboard_item
 //!                                                             encodes it, which the host writes at `into` if `cap` holds it, or 0
 //!                                                             if there is none
-//! host_clipboard_write(item: *const u8, len: usize)           Clipboard::write, of the item as encode_clipboard_item encodes it
+//! host_clipboard_write(item: *const u8, len: usize, sensitive: bool)
+//!                                                             Clipboard::write, or write_sensitive if `sensitive`, of the item
+//!                                                             as encode_clipboard_item encodes it
+//! host_clipboard_mime_types(into: *mut u8, cap: usize) -> usize
+//!                                                             Clipboard::mime_types, each on a line, as host_clipboard_read
+//!                                                             gives the item
 //! host_image_hold(uri: *const u8, uri_len: usize, image: *const u8, len: usize)
 //!                                                             an image that the app has in memory from now on, at its URI, as
 //!                                                             the codec encodes it, which decode_image holds
@@ -56,7 +61,8 @@
 //!
 //! In WebAssembly a pointer, a `usize`, a `u32` and a `bool`, 0 or 1, are an `i32`, and a `u64` is
 //! an `i64`. Text is UTF-8. A pointer and its length are of the guest's memory, which the host
-//! reads before the import returns, and writes only for `host_clipboard_read`. A panic logs its
+//! reads before the import returns, and writes only for `host_clipboard_read` and
+//! `host_clipboard_mime_types`. A panic logs its
 //! message as an error, and then traps.
 //!
 //! A guest has none of the device's content files, but the default of
@@ -77,4 +83,4 @@ pub(crate) use guest::{Instant, first_image_named, hold_image, launched, release
 /// [`encode_event`] and [`encode_key_claims`]. It changes with any of them, including a change to
 /// what a [`HostEvent`](super::HostEvent) holds. A host runs only a guest whose
 /// `gpui_android_abi_version` returns its own.
-pub const ABI_VERSION: u32 = 4;
+pub const ABI_VERSION: u32 = 5;

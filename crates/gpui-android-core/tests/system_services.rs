@@ -36,6 +36,23 @@ fn the_clipboard_holds_the_last_item_written_and_its_metadata() {
 }
 
 #[test]
+fn the_clipboard_says_whether_it_has_text_and_holds_a_sensitive_item_as_any() {
+	TestApp::new().update(|cx| {
+		assert!(!cx.has_clipboard_text());
+		assert_eq!(cx.clipboard_mime_types(), Vec::<String>::new());
+
+		cx.write_sensitive_to_clipboard(ClipboardItem::new_string("secret".to_owned()));
+
+		assert!(cx.has_clipboard_text());
+		assert_eq!(cx.clipboard_mime_types(), ["text/plain"]);
+		assert_eq!(
+			cx.read_from_clipboard().and_then(|item| item.text()),
+			Some("secret".to_owned())
+		);
+	});
+}
+
+#[test]
 fn a_string_with_no_metadata_is_the_same_item_however_it_is_made() {
 	let text = || "text".to_owned();
 	let item = ClipboardItem::new_string(text());

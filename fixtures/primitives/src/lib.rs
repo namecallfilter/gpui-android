@@ -1,7 +1,7 @@
 //! A gpui-android app that uses what Android has for every app, with no Android code of its own.
 //! Its buttons copy a text with metadata that only an app like this one reads, paste what is on the
-//! clipboard into a line, open a web page in the browser and in a Custom Tab, give haptic feedback
-//! and show a toast.
+//! clipboard into a line if it is text, open a web page in the browser and in a Custom Tab, give
+//! haptic feedback, show a toast and copy a secret.
 
 use gpui::android::{AppExt, HapticFeedback, SafeAreaElement, ToastDuration};
 use gpui::prelude::*;
@@ -26,7 +26,12 @@ pub struct Screen {
 
 impl Screen {
 	fn paste(&mut self, cx: &mut Context<Self>) {
-		self.pasted = match cx.read_from_clipboard() {
+		let item = if cx.has_clipboard_text() {
+			cx.read_from_clipboard()
+		} else {
+			None
+		};
+		self.pasted = match item {
 			Some(item) => {
 				let text = item.text().unwrap_or_default();
 				match item.metadata() {
@@ -67,6 +72,9 @@ impl Render for Screen {
 			}))
 			.child(button(cx, "Toast", |_, cx| {
 				cx.show_toast("Hello from Rust", ToastDuration::Short);
+			}))
+			.child(button(cx, "Copy secret", |_, cx| {
+				cx.write_sensitive_to_clipboard(ClipboardItem::new_string("hunter2".to_owned()));
 			}))
 	}
 }

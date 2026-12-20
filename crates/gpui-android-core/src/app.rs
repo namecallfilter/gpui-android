@@ -184,7 +184,7 @@ pub struct App {
 	foreground_executor: ForegroundExecutor,
 	asset_source: Arc<dyn AssetSource>,
 	text_system: Arc<TextSystem>,
-	clipboard: Box<dyn Clipboard>,
+	pub(crate) clipboard: Box<dyn Clipboard>,
 	pub(crate) content_files: Arc<dyn ContentFiles>,
 	svg_renderer: SvgRenderer,
 	entities: EntityMap,

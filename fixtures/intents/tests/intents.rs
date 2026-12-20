@@ -111,6 +111,10 @@ fn the_link_line_follows_the_intents_that_have_a_link() {
 			r#"{"action":"VIEW","data":"gpui-intents://b"}"#,
 			Some("Link 2: gpui-intents://b"),
 		),
+		(
+			r#"{"action":"SEND","data":null,"mime_type":"text/plain","clip_uris":["content://a"],"extras":{"TEXT":"Hi","N":[1]}}"#,
+			Some(r#"Link 3: text/plain, content://a, N=[1], TEXT="Hi""#),
+		),
 	] {
 		app.take_batches();
 		app.send(HostEvent::StreamItem {
@@ -125,7 +129,10 @@ fn the_link_line_follows_the_intents_that_have_a_link() {
 fn the_photos_that_were_picked_are_shared_and_a_text_if_none_were() {
 	let (mut app, ..) = opened();
 	let (_, shared) = call(&mut app, SHARE);
-	assert_eq!(shared, r#"{"text":"Shared from gpui-android"}"#);
+	assert_eq!(
+		shared,
+		r#"{"text":"Shared from gpui-android","uris":[],"mime_type":null,"subject":null,"title":null}"#
+	);
 
 	let (pick, _) = call(&mut app, PICK_PHOTOS);
 	app.send(reply(pick, r#"["content://a","content://b"]"#));
@@ -133,7 +140,7 @@ fn the_photos_that_were_picked_are_shared_and_a_text_if_none_were() {
 	let (_, shared) = call(&mut app, SHARE);
 	assert_eq!(
 		shared,
-		r#"{"files":{"uris":["content://a","content://b"],"mime_type":"image/*"}}"#
+		r#"{"text":null,"uris":["content://a","content://b"],"mime_type":"image/*","subject":null,"title":null}"#
 	);
 }
 
@@ -165,7 +172,7 @@ fn keeping_a_file_shows_the_files_that_the_app_keeps() {
 	let (pick, _) = call(&mut app, PICK_FILE);
 	app.send(reply(pick, r#"["content://a"]"#));
 	let (keep, arguments) = call(&mut app, KEEP_IT);
-	assert_eq!(arguments, r#"{"uri":"content://a"}"#);
+	assert_eq!(arguments, r#"{"uri":"content://a","mode":"read"}"#);
 	app.send(reply(keep, "null"));
 	let requests = app.take_host_requests();
 	let [

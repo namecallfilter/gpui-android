@@ -144,19 +144,92 @@ impl HostMethod for PickFiles<'_> {
 
 /// Opens the system's share sheet, and returns once it is asked for: Android does not say what the
 /// user does there.
+///
+/// # Examples
+///
+/// ```
+/// use gpui::android::{AppExt, Share};
+/// use gpui::{App, TaskExt as _};
+///
+/// fn share_photos(photos: &[&str], cx: &App) {
+/// 	let share = cx.call_host(&Share::files(photos, "image/*").with_text("From the beach"));
+/// 	cx.foreground_executor().spawn(share).detach_and_log_err(cx);
+/// }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Share<'a> {
-	/// Shares a text, such as a message or a link.
-	Text(&'a str),
-	/// Shares files, which the app that the user picks is let read.
-	Files {
-		/// The `content` URIs of the files. One that the user picked can be shared for as long as the
-		/// app can read it, and a file of the app's own has one from a `FileProvider` in its manifest.
-		uris: &'a [&'a str],
-		/// The MIME type of the files, such as `image/*`, which says which apps the sheet shows.
-		mime_type: &'a str,
-	},
+pub struct Share<'a> {
+	text: Option<&'a str>,
+	uris: &'a [&'a str],
+	mime_type: Option<&'a str>,
+	subject: Option<&'a str>,
+	title: Option<&'a str>,
+}
+
+impl<'a> Share<'a> {
+	/// Shares a text, such as a message or a link, as `text/plain`.
+	#[must_use]
+	pub const fn text(text: &'a str) -> Self {
+		Self {
+			text: Some(text),
+			uris: &[],
+			mime_type: None,
+			subject: None,
+			title: None,
+		}
+	}
+
+	/// Shares files, which the app that the user picks is let read: their `content` URIs, and their
+	/// MIME type, such as `image/*`, which says which apps the sheet shows.
+	///
+	/// A file that the user picked can be shared for as long as the app can read it, and a file of the
+	/// app's own has a URI from a `FileProvider` in its manifest.
+	#[must_use]
+	pub const fn files(uris: &'a [&'a str], mime_type: &'a str) -> Self {
+		Self {
+			text: None,
+			uris,
+			mime_type: Some(mime_type),
+			subject: None,
+			title: None,
+		}
+	}
+
+	/// Shares `text` too, such as a caption of the files, in place of any text it had.
+	#[must_use]
+	pub const fn with_text(self, text: &'a str) -> Self {
+		Self {
+			text: Some(text),
+			..self
+		}
+	}
+
+	/// Has what is shared be of `mime_type`, such as `text/html`, in place of the type it had.
+	#[must_use]
+	pub const fn with_mime_type(self, mime_type: &'a str) -> Self {
+		Self {
+			mime_type: Some(mime_type),
+			..self
+		}
+	}
+
+	/// Gives what is shared a subject, which an app for email makes the subject of its message.
+	#[must_use]
+	pub const fn with_subject(self, subject: &'a str) -> Self {
+		Self {
+			subject: Some(subject),
+			..self
+		}
+	}
+
+	/// Gives the share sheet's preview of the text a title, such as that of the page that a shared link
+	/// opens.
+	#[must_use]
+	pub const fn with_title(self, title: &'a str) -> Self {
+		Self {
+			title: Some(title),
+			..self
+		}
+	}
 }
 
 impl HostMethod for Share<'_> {
@@ -217,4 +290,19 @@ pub struct Intent {
 	pub action: Option<String>,
 	/// The URI that the app is asked to open, if there is one.
 	pub data: Option<String>,
+	/// The MIME type of what the intent has, such as `text/plain` for a text shared with the app.
+	pub mime_type: Option<String>,
+	/// The categories of the intent, such as `android.intent.category.BROWSABLE` for a link that a
+	/// browser opens, in order.
+	#[serde(default)]
+	pub categories: Vec<String>,
+	/// The URIs of the files that the intent gives the app, such as those shared with it, from its
+	/// clip data and its `android.intent.extra.STREAM`, once each.
+	#[serde(default)]
+	pub clip_uris: Vec<String>,
+	/// The extras of the intent that JSON holds, by their names: booleans, numbers, texts, and arrays
+	/// of them. One of another type, such as a `Parcelable`, is left out, as is an array that holds
+	/// one.
+	#[serde(default)]
+	pub extras: serde_json::Map<String, serde_json::Value>,
 }

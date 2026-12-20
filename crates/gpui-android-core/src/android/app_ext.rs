@@ -11,15 +11,20 @@ use crate::android::system_method::{
 	HapticFeedback, OpenCustomTab, PerformHapticFeedback, PrefetchImage, ShowToast, ToastDuration,
 };
 use crate::android::window_controls::{ScreenOrientation, SetKeepScreenOn, SetScreenOrientation};
-use crate::android::{AppMethod, HostCall, HostItems, HostMethod, HostStream, ViewRender};
+use crate::android::{
+	AppMethod, ContentMode, HostCall, HostItems, HostMethod, HostStream, ViewRender,
+};
 use crate::element::seal::Sealed;
 use crate::image_location::ImageLocation;
-use crate::{App, Entity, ImageSource, Subscription, Task, TaskExt as _};
+use crate::{App, ClipboardItem, Entity, ImageSource, Subscription, Task, TaskExt as _};
+
+// Android's clips of these types have text in their items, and one of `text/uri-list` a URI and no text.
+const CLIPBOARD_TEXT_TYPES: [&str; 2] = ["text/plain", "text/html"];
 
 /// What this engine adds to [`App`]: calls to and from its own Android code, Custom Tabs, haptic feedback,
-/// toasts, images that are loaded ahead, whether the screen stays on and which way up it is,
-/// picture-in-picture, the media session, the files behind `content` URIs, which views the window
-/// rendered and why, and observers of a part of an entity.
+/// toasts, images that are loaded ahead, the clipboard's sensitive text and what it holds, whether the
+/// screen stays on and which way up it is, picture-in-picture, the media session, the files behind
+/// `content` URIs, which views the window rendered and why, and observers of a part of an entity.
 pub trait AppExt: Sealed {
 	/// Calls `method` on Android's main thread, once the turn that this is called in ends. The
 	/// methods that an app calls are started in the order it called them.
@@ -167,7 +172,37 @@ pub trait AppExt: Sealed {
 	/// 	.detach();
 	/// }
 	/// ```
-	fn open_content(&self, uri: &str) -> Task<io::Result<File>>;
+	fn open_content(&self, uri: &str) -> Task<io::Result<File>> {
+		self.open_content_with_mode(uri, ContentMode::Read)
+	}
+
+	/// Opens the file at the `content` URI `uri` for `mode`, as
+	/// [`open_content`](Self::open_content) opens it for reading.
+	///
+	/// The app can write a file that the system's document picker returned if the file's provider lets
+	/// it, and keeps its access to write with [`KeepContentAccess`](crate::android::KeepContentAccess)
+	/// of [`ContentMode::Write`]. The task fails with an error of
+	/// [`ErrorKind::PermissionDenied`](io::ErrorKind::PermissionDenied) if the app may not open the file
+	/// for `mode`.
+	fn open_content_with_mode(&self, uri: &str, mode: ContentMode) -> Task<io::Result<File>>;
+
+	/// Puts `item` on the clipboard as [`App::write_to_clipboard`] does, marked as sensitive, as a
+	/// password is: from Android 13 on, the system does not show it in its preview of what was
+	/// copied, and keyboards that read the mark do not suggest it.
+	fn write_sensitive_to_clipboard(&self, item: ClipboardItem);
+
+	/// Returns whether there is text on the clipboard, which [`App::read_from_clipboard`] would read,
+	/// without reading it: from Android 12 on, Android tells the user each time that the app reads the
+	/// clipboard, but not that it asks this, as for whether to show a Paste button. It is `false`
+	/// while the app's window has no input focus.
+	#[must_use]
+	fn has_clipboard_text(&self) -> bool;
+
+	/// Returns the MIME types of what is on the clipboard, such as `text/plain`, without reading it,
+	/// as [`has_clipboard_text`](Self::has_clipboard_text) does, or none if there is nothing or the
+	/// app's window has no input focus.
+	#[must_use]
+	fn clipboard_mime_types(&self) -> Vec<String>;
 
 	/// The views that the last render of a window rendered, in the order it rendered them, each with
 	/// why. It is empty until a window is first rendered, and a turn that renders nothing leaves it
@@ -311,11 +346,26 @@ impl AppExt for App {
 		self.open_host_stream(&MediaActions)
 	}
 
-	fn open_content(&self, uri: &str) -> Task<io::Result<File>> {
+	fn open_content_with_mode(&self, uri: &str, mode: ContentMode) -> Task<io::Result<File>> {
 		let files = Arc::clone(&self.content_files);
 		let uri = uri.to_owned();
 		self.background_executor()
-			.spawn(async move { files.open(&uri) })
+			.spawn(async move { files.open(&uri, mode) })
+	}
+
+	fn write_sensitive_to_clipboard(&self, item: ClipboardItem) {
+		self.clipboard.write_sensitive(item);
+	}
+
+	fn has_clipboard_text(&self) -> bool {
+		self.clipboard
+			.mime_types()
+			.iter()
+			.any(|mime_type| CLIPBOARD_TEXT_TYPES.contains(&mime_type.as_str()))
+	}
+
+	fn clipboard_mime_types(&self) -> Vec<String> {
+		self.clipboard.mime_types()
 	}
 
 	fn last_renders(&self) -> &[ViewRender] {

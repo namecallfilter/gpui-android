@@ -1,9 +1,11 @@
 package io.github.namecallfilter.gpui
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Bundle
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
@@ -11,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.core.app.ActivityCompat
 import androidx.core.app.ShareCompat
+import androidx.core.os.BundleCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -23,7 +26,7 @@ internal object SystemIntents {
 	private const val GRANTED = "granted"
 
 	// Replays launch intents emitted before the stream subscribes.
-	private val intents = MutableSharedFlow<Map<String, String?>>(replay = Int.MAX_VALUE)
+	private val intents = MutableSharedFlow<Map<String, Any?>>(replay = Int.MAX_VALUE)
 
 	fun register() {
 		GpuiHost.registerBuiltInStream("gpui.intents") { intents.onSubscription { intents.resetReplayCache() } }
@@ -36,9 +39,67 @@ internal object SystemIntents {
 
 	fun deliver(intent: Intent) {
 		if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-		intents.tryEmit(mapOf("action" to intent.action, "data" to intent.dataString))
+		val extras = unparceled(null) { intent.extras?.apply { keySet() } }
+		intents.tryEmit(
+			mapOf(
+				"action" to intent.action,
+				"data" to intent.dataString,
+				"mime_type" to intent.type,
+				"categories" to intent.categories.orEmpty().sorted(),
+				"clip_uris" to clipUris(intent.clipData, extras),
+				"extras" to extras?.let(::jsonExtras).orEmpty(),
+			),
+		)
 		if (intents.subscriptionCount.value > 0) intents.resetReplayCache()
 	}
+
+	// An app can send a list of other Parcelables as EXTRA_STREAM, which the typed read does not check.
+	private fun clipUris(clip: ClipData?, extras: Bundle?): List<String> {
+		val clipped = if (clip == null) emptyList() else List(clip.itemCount) { clip.getItemAt(it).uri }
+		val streams = if (extras == null) {
+			emptyList()
+		} else {
+			unparceled(emptyList()) {
+				BundleCompat.getParcelableArrayList(extras, Intent.EXTRA_STREAM, Uri::class.java)
+					?: listOfNotNull(BundleCompat.getParcelable(extras, Intent.EXTRA_STREAM, Uri::class.java))
+			}
+		}
+		return (clipped + streams).filterIsInstance<Uri>().map(Uri::toString).distinct()
+	}
+
+	@Suppress("DEPRECATION") // Bundle.get, which reads an extra of any type
+	private fun jsonExtras(extras: Bundle): Map<String, Any> =
+		extras.keySet().mapNotNull { key -> unparceled(null) { json(extras.get(key)) }?.let { key to it } }.toMap()
+
+	// Any app can send an intent whose extras hold a Parcelable or Serializable that this one has no class for, which throws
+	// once read: a BadParcelableException, or before Android 13 a bare RuntimeException for a Serializable.
+	private inline fun <T> unparceled(otherwise: T, read: () -> T): T = try {
+		read()
+	} catch (_: RuntimeException) {
+		otherwise
+	}
+
+	// Matches Intent.extras in intents.rs: null for a value that JSON cannot hold.
+	private fun json(value: Any?): Any? = when (value) {
+		null -> JSONObject.NULL
+		is Boolean, is Int, is Long, is Short, is Byte, is String -> value
+		is Float -> value.takeIf { it.isFinite() }
+		is Double -> value.takeIf { it.isFinite() }
+		is Char, is CharSequence -> value.toString()
+		is BooleanArray -> jsonArray(value.asList())
+		is ByteArray -> jsonArray(value.asList())
+		is ShortArray -> jsonArray(value.asList())
+		is CharArray -> jsonArray(value.asList())
+		is IntArray -> jsonArray(value.asList())
+		is LongArray -> jsonArray(value.asList())
+		is FloatArray -> jsonArray(value.asList())
+		is DoubleArray -> jsonArray(value.asList())
+		is Array<*> -> jsonArray(value.asList())
+		is List<*> -> jsonArray(value)
+		else -> null
+	}
+
+	private fun jsonArray(values: List<*>): List<Any>? = values.map { json(it) ?: return null }
 
 	private suspend fun permissionStatuses(permissions: List<String>): Map<String, String> = GpuiHost.withActivity { activity ->
 		permissions.associateWith { permission ->
@@ -86,17 +147,18 @@ internal object SystemIntents {
 		return ResultFragment.await(contract, mimeTypes.ifEmpty { listOf("*/*") }.toTypedArray()).map(Uri::toString)
 	}
 
+	// Matches Share in intents.rs.
 	private suspend fun share(arguments: JSONObject) = GpuiHost.withActivity { activity ->
-		val share = ShareCompat.IntentBuilder(activity)
-		val files = arguments.optJSONObject("files")
-		if (files == null) {
-			share.setType("text/plain").setText(arguments.getString("text"))
-		} else {
-			share.setType(files.getString("mime_type"))
-			files.strings("uris").forEach { share.addStream(Uri.parse(it)) }
-		}
+		val uris = arguments.strings("uris")
+		val share = ShareCompat.IntentBuilder(activity).setType(arguments.text("mime_type") ?: "text/plain")
+		arguments.text("text")?.let(share::setText)
+		arguments.text("subject")?.let(share::setSubject)
+		uris.forEach { share.addStream(Uri.parse(it)) }
+		arguments.text("title")?.let { share.intent.putExtra(Intent.EXTRA_TITLE, it) }
 		share.startChooser()
 	}
 
 	private fun JSONObject.strings(name: String): List<String> = getJSONArray(name).let { array -> List(array.length(), array::getString) }
+
+	private fun JSONObject.text(name: String): String? = if (isNull(name)) null else getString(name)
 }

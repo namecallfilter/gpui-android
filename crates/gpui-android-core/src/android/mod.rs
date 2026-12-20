@@ -108,7 +108,8 @@ pub use back::{BackEvent, BackHandlingElement};
 pub use clipped_element::ClippedElement;
 pub use connection::{Connection, connect, take_connection};
 pub use content::{
-	ContentFiles, ContentInfo, KeepContentAccess, KeptContent, QueryContent, ReleaseContentAccess,
+	ContentFiles, ContentInfo, ContentMode, KeepContentAccess, KeptContent, QueryContent,
+	ReleaseContentAccess,
 };
 pub(crate) use drag::NodeDrag;
 pub use drag::{Drag, DragBound, DragEnded, DragStarted};

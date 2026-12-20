@@ -1,7 +1,9 @@
 package io.github.namecallfilter.gpui
 
 import android.app.Activity
+import android.content.ClipData
 import android.content.Intent
+import android.os.Bundle
 import java.lang.ref.WeakReference
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -291,7 +293,7 @@ class HostRequestsTest {
 		GpuiHost.deliverIntent(intent("MAIN", null))
 		GpuiHost.deliverIntent(intent("VIEW", "app:a"))
 		requests.openStream(1, "gpui.intents", "null")
-		assertEquals(listOf("1 gives {\"action\":\"MAIN\"}", "1 gives ${view("app:a")}"), answers())
+		assertEquals(listOf("1 gives ${delivered("MAIN", null)}", "1 gives ${view("app:a")}"), answers())
 
 		requests.openStream(2, "gpui.intents", "null")
 		assertEquals("an intent is not given again", emptyList<String>(), answers())
@@ -348,7 +350,26 @@ class HostRequestsTest {
 		override fun getDataString() = data
 
 		override fun getFlags() = flags
+
+		override fun getType(): String? = null
+
+		override fun getCategories(): Set<String>? = null
+
+		override fun getClipData(): ClipData? = null
+
+		override fun getExtras(): Bundle? = null
 	}
 
-	private fun view(data: String) = JSONObject(mapOf("action" to "VIEW", "data" to data))
+	private fun delivered(action: String, data: String?) = JSONObject(
+		mapOf(
+			"action" to action,
+			"data" to data,
+			"mime_type" to null,
+			"categories" to emptyList<String>(),
+			"clip_uris" to emptyList<String>(),
+			"extras" to emptyMap<String, Any>(),
+		),
+	)
+
+	private fun view(data: String) = delivered("VIEW", data)
 }

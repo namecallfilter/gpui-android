@@ -127,6 +127,16 @@ impl Clipboard for Device {
 			.lock()
 			.expect("no test panics while it holds the clipboard") = Some(item);
 	}
+
+	fn write_sensitive(&self, item: ClipboardItem) {
+		let secret = item.text().map(|text| format!("sensitive {text}"));
+		self.write(ClipboardItem::new_string(secret.unwrap_or_default()));
+	}
+
+	fn mime_types(&self) -> Vec<String> {
+		let item = self.read();
+		item.iter().map(|_| "text/plain".to_owned()).collect()
+	}
 }
 
 /// The runtime on a thread of its own, as the host of one view sees it.
@@ -448,7 +458,7 @@ fn a_guest_adds_fonts_to_its_host_and_pastes_from_and_copies_to_its_clipboard() 
 
 	*app.device.clipboard.lock().unwrap() = Some(ClipboardItem::new_string("from the host".into()));
 	app.click("paste");
-	app.shows("Pasted: from the host");
+	app.shows("Pasted text/plain: from the host");
 	let copied = app
 		.device
 		.clipboard
@@ -456,7 +466,7 @@ fn a_guest_adds_fonts_to_its_host_and_pastes_from_and_copies_to_its_clipboard() 
 		.unwrap()
 		.as_ref()
 		.and_then(ClipboardItem::text);
-	assert_eq!(copied.as_deref(), Some("Copied at 0"));
+	assert_eq!(copied.as_deref(), Some("sensitive Copied at 0"));
 }
 
 #[test]

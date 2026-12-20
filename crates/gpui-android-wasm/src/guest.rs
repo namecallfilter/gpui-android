@@ -233,6 +233,11 @@ fn define_imports(linker: &mut Linker<Imports>) -> Result<(), LinkerError> {
 		.func_wrap(MODULE, "host_add_fonts", host_add_fonts)?
 		.func_wrap(MODULE, "host_clipboard_read", host_clipboard_read)?
 		.func_wrap(MODULE, "host_clipboard_write", host_clipboard_write)?
+		.func_wrap(
+			MODULE,
+			"host_clipboard_mime_types",
+			host_clipboard_mime_types,
+		)?
 		.func_wrap(MODULE, "host_image_hold", host_image_hold)?
 		.func_wrap(MODULE, "host_image_release", host_image_release)?;
 	Ok(())
@@ -364,28 +369,50 @@ fn host_add_fonts(caller: Caller<'_, Imports>, fonts: u32, len: u32) -> Result<u
 	Ok(u32::from(added.is_ok()))
 }
 
-fn host_clipboard_read(mut caller: Caller<'_, Imports>, into: u32, cap: u32) -> Result<u32, Trap> {
-	let Some(item) = caller.data().clipboard.read() else {
-		return Ok(0);
-	};
-	let item = encode_clipboard_item(&item);
-	let len = u32::try_from(item.len()).expect("Android's clipboard holds less than 4 GiB");
-	if len <= cap {
-		let into = usize::try_from(into).expect("a `u32` fits in a `usize` here");
-		memory(&caller)?.write(&mut caller, into, &item)?;
-	}
-	Ok(len)
+fn host_clipboard_read(caller: Caller<'_, Imports>, into: u32, cap: u32) -> Result<u32, Trap> {
+	let item = caller
+		.data()
+		.clipboard
+		.read()
+		.map(|item| encode_clipboard_item(&item));
+	give_clipboard(caller, into, cap, &item.unwrap_or_default())
 }
 
 #[expect(
 	clippy::needless_pass_by_value,
 	reason = "Wasmi hands an import its caller by value"
 )]
-fn host_clipboard_write(caller: Caller<'_, Imports>, item: u32, len: u32) -> Result<(), Trap> {
+fn host_clipboard_write(
+	caller: Caller<'_, Imports>, item: u32, len: u32, sensitive: u32,
+) -> Result<(), Trap> {
 	let item =
 		decode_clipboard_item(&read(&caller, item, len)?).map_err(undecoded("a clipboard item"))?;
-	caller.data().clipboard.write(item);
+	let clipboard = &caller.data().clipboard;
+	if sensitive == 0 {
+		clipboard.write(item);
+	} else {
+		clipboard.write_sensitive(item);
+	}
 	Ok(())
+}
+
+fn host_clipboard_mime_types(
+	caller: Caller<'_, Imports>, into: u32, cap: u32,
+) -> Result<u32, Trap> {
+	let types = caller.data().clipboard.mime_types().join("\n");
+	give_clipboard(caller, into, cap, types.as_bytes())
+}
+
+/// Writes `bytes` at `into` if `cap` holds them, and returns how many there are.
+fn give_clipboard(
+	mut caller: Caller<'_, Imports>, into: u32, cap: u32, bytes: &[u8],
+) -> Result<u32, Trap> {
+	let len = u32::try_from(bytes.len()).expect("Android's clipboard holds less than 4 GiB");
+	if len <= cap {
+		let into = usize::try_from(into).expect("a `u32` fits in a `usize` here");
+		memory(&caller)?.write(&mut caller, into, bytes)?;
+	}
+	Ok(len)
 }
 
 fn host_image_hold(

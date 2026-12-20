@@ -42,6 +42,20 @@ class PrimitivesTest {
 		}
 	}
 
+	@EmulatorOnly(Needs.CLIPBOARD_EXTRAS)
+	@Test
+	fun whatTheAppCopiesAsASecretIsMarkedSensitive() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			copy(scenario, ClipData.newPlainText(null, "before"))
+			tap(scenario, "Copy secret")
+			await("the app's secret on the clipboard, marked sensitive") {
+				onActivity(scenario) { clipboard(it).primaryClipDescription?.extras?.getBoolean("android.content.extra.IS_SENSITIVE") } == true
+			}
+			tap(scenario, "Paste")
+			awaitText(scenario, "Pasted: hunter2")
+		}
+	}
+
 	@Test
 	fun whatAnotherAppCopiedIsPastedAsItsText() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->

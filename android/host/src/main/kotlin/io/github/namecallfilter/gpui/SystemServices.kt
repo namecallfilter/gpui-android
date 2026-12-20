@@ -26,6 +26,11 @@ import kotlinx.coroutines.withContext
 internal object SystemServices {
 	private const val METADATA = "io.github.namecallfilter.gpui.METADATA"
 
+	// ClipDescription.EXTRA_IS_SENSITIVE from API 33, which Android's docs have apps set before it too, as keyboards read it.
+	private const val IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
+
+	private const val READ_AND_WRITE = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+
 	// CustomTabsIntent.EXTRA_SESSION from androidx.browser (null binder = sessionless tab).
 	private const val CUSTOM_TAB_SESSION = "android.support.customtabs.extra.SESSION"
 
@@ -52,13 +57,13 @@ internal object SystemServices {
 		}
 		GpuiHost.registerBuiltInMethod("gpui.query_content") { queryContent(Uri.parse(it.getString("uri"))) }
 		GpuiHost.registerBuiltInMethod("gpui.keep_content_access") {
-			app.contentResolver.takePersistableUriPermission(Uri.parse(it.getString("uri")), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+			app.contentResolver.takePersistableUriPermission(Uri.parse(it.getString("uri")), grants(it.getString("mode")))
 		}
 		GpuiHost.registerBuiltInMethod("gpui.release_content_access") {
-			app.contentResolver.releasePersistableUriPermission(Uri.parse(it.getString("uri")), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+			app.contentResolver.releasePersistableUriPermission(Uri.parse(it.getString("uri")), READ_AND_WRITE)
 		}
 		GpuiHost.registerBuiltInMethod("gpui.kept_content") {
-			app.contentResolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri.toString() }
+			app.contentResolver.persistedUriPermissions.filter { it.isReadPermission || it.isWritePermission }.map { it.uri.toString() }
 		}
 		GpuiHost.registerBuiltInStream("gpui.memory_trims") { memoryTrims() }
 		WindowControls.registerMethods()
@@ -75,6 +80,14 @@ internal object SystemServices {
 	private fun view(url: String) = Intent(Intent.ACTION_VIEW, Uri.parse(url).normalizeScheme())
 
 	private suspend fun open(intent: Intent) = GpuiHost.withActivity { it.startActivity(intent) }
+
+	// Matches ContentMode in content.rs.
+	private fun grants(mode: String) = when (mode) {
+		"read" -> Intent.FLAG_GRANT_READ_URI_PERMISSION
+		"write" -> Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+		"read_write" -> READ_AND_WRITE
+		else -> throw IllegalArgumentException("no content mode is $mode")
+	}
 
 	private suspend fun queryContent(uri: Uri): Map<String, Any?> = withContext(Dispatchers.IO) {
 		val resolver = context.contentResolver
@@ -117,8 +130,8 @@ internal object SystemServices {
 	}
 
 	// Thread-safe and blocking; caller owns the returned file descriptor.
-	fun openContent(uri: String): Int =
-		context.contentResolver.openFileDescriptor(Uri.parse(uri), "r")?.detachFd() ?: throw FileNotFoundException("$uri has no provider")
+	fun openContent(uri: String, mode: String): Int =
+		context.contentResolver.openFileDescriptor(Uri.parse(uri), mode)?.detachFd() ?: throw FileNotFoundException("$uri has no provider")
 
 	// Thread-safe; joins multi-item clips with '\n' to match Android text-field paste.
 	fun readClipboard(): Array<String?>? {
@@ -128,10 +141,21 @@ internal object SystemServices {
 		return arrayOf(texts.joinToString("\n"), clip.description.extras?.getString(METADATA))
 	}
 
-	fun writeClipboard(text: String, metadata: String?) {
+	fun writeClipboard(text: String, metadata: String?, sensitive: Boolean) {
 		val clip = ClipData.newPlainText(null, text)
-		if (metadata != null) clip.description.extras = PersistableBundle().apply { putString(METADATA, metadata) }
+		if (metadata != null || sensitive) {
+			clip.description.extras = PersistableBundle().apply {
+				if (metadata != null) putString(METADATA, metadata)
+				if (sensitive) putBoolean(IS_SENSITIVE, true)
+			}
+		}
 		clipboard().setPrimaryClip(clip)
+	}
+
+	// Thread-safe; unlike the clip, its description shows no "pasted from your clipboard" toast from Android 12 on.
+	fun clipboardMimeTypes(): Array<String> {
+		val description = clipboard().primaryClipDescription ?: return emptyArray()
+		return Array(description.mimeTypeCount, description::getMimeType)
 	}
 
 	private fun clipboard() = context.getSystemService(ClipboardManager::class.java)
