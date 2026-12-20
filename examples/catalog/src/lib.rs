@@ -6,7 +6,6 @@ mod component;
 mod demos;
 mod detail;
 mod home;
-mod palette;
 mod theme;
 mod ui;
 

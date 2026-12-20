@@ -17,15 +17,15 @@
 //! Material's color roles.
 
 use gpui::android::SystemPalette;
-use gpui::{Rgba, rgb};
+use gpui::{Rgba, WindowAppearance, rgb};
 
 use super::{dynamic, palette_tokens as palette};
 
 /// The colors of Material's color roles, which components take their colors from.
 ///
-/// [`ColorScheme::light`] and [`ColorScheme::dark`] are Material's baseline schemes, and
+/// [`ColorScheme::light`] and [`ColorScheme::dark`] are Material's baseline schemes,
 /// [`ColorScheme::dynamic_light`] and [`ColorScheme::dynamic_dark`] derive the roles from the
-/// system's palette.
+/// system's palette, and [`ColorScheme::from_seed`] derives them from one color.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ColorScheme {
 	/// The primary color is the color displayed most frequently across your app's screens and
@@ -307,7 +307,7 @@ impl ColorScheme {
 	/// [`ColorScheme::light`].
 	#[must_use]
 	pub fn dynamic_light(palette: &SystemPalette) -> Self {
-		dynamic::light(palette)
+		dynamic::light(dynamic::system_palettes(palette))
 	}
 
 	/// The dark scheme of the system's `palette`, whose roles are tones of its palettes as Compose
@@ -315,7 +315,20 @@ impl ColorScheme {
 	/// [`ColorScheme::dark`].
 	#[must_use]
 	pub fn dynamic_dark(palette: &SystemPalette) -> Self {
-		dynamic::dark(palette)
+		dynamic::dark(dynamic::system_palettes(palette))
+	}
+
+	/// The scheme of `appearance` that Material derives from the `seed` color: tonal palettes of
+	/// the seed's CAM16 hue and chroma, as Android 12 derives the system's palette from a wallpaper,
+	/// whose tones give the roles that [`ColorScheme::dynamic_light`] and
+	/// [`ColorScheme::dynamic_dark`] give the system's.
+	#[must_use]
+	pub fn from_seed(seed: Rgba, appearance: WindowAppearance) -> Self {
+		let palettes = dynamic::seed_palettes(seed);
+		match appearance {
+			WindowAppearance::Light | WindowAppearance::VibrantLight => dynamic::light(palettes),
+			WindowAppearance::Dark | WindowAppearance::VibrantDark => dynamic::dark(palettes),
+		}
 	}
 }
 
