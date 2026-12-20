@@ -10,7 +10,7 @@ use gpui::android::{NodeId, Role, TestApp, TextInputState};
 use gpui::prelude::*;
 use gpui::{App, Entity, bounds, point, px, size, svg};
 use gpui_android_components::{DropdownMenuItem, ExposedDropdownMenu, TextField};
-use gpui_android_wire::{AnchorSide, Length, PointerPhase, Prop, Rgba};
+use gpui_android_wire::{AnchorSide, Batch, Length, PointerPhase, Prop, Rgba};
 
 use crate::support::{self, Icons};
 
@@ -248,4 +248,21 @@ fn a_disabled_exposed_dropdown_menu_takes_no_taps_and_is_told_disabled() {
 		shown.sent(&Prop::InputDisabled(true)),
 		"the field is disabled"
 	);
+}
+
+#[test]
+fn an_expanded_menu_shows_its_children_after_its_items_and_with_children_alone() {
+	let shown = Shown::open(true, |menu| with_flavors(menu).child("Custom"));
+	let custom = shown.node(&Prop::Text("Custom"));
+	let batch = Batch::parse(&shown.bytes).expect("the engine writes well-formed batches");
+	let column = support::children(batch.ops())
+		.into_values()
+		.find(|children| children.contains(&custom))
+		.expect("the child is in the menu's column");
+	assert_eq!(column.len(), 3, "both items and the child");
+	assert_eq!(column.last(), Some(&custom));
+
+	let alone = Shown::open(true, |menu| menu.child("Custom"));
+	assert!(alone.sent(&Prop::AnchorSide(Some(AnchorSide::Bottom))));
+	assert!(alone.sent(&Prop::Text("Custom")));
 }

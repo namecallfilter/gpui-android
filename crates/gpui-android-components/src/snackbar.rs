@@ -245,6 +245,51 @@ impl SnackbarVisuals {
 	}
 }
 
+/// A snackbar that a [`SnackbarHost`] shows, for a [custom](SnackbarHost::snackbar) snackbar to
+/// draw and to end.
+#[derive(Debug, Clone)]
+pub struct SnackbarData {
+	id: SnackbarId,
+	visuals: SnackbarVisuals,
+	state: Entity<SnackbarHostState>,
+}
+
+impl SnackbarData {
+	/// The snackbar's message.
+	#[must_use]
+	pub fn message(&self) -> &SharedString {
+		&self.visuals.message
+	}
+
+	/// The label of the snackbar's action, if it has one.
+	#[must_use]
+	pub fn action_label(&self) -> Option<&SharedString> {
+		self.visuals.action_label.as_ref()
+	}
+
+	/// Whether the snackbar shows a button that dismisses it.
+	#[must_use]
+	pub fn has_dismiss_action(&self) -> bool {
+		self.visuals.with_dismiss_action
+	}
+
+	/// Ends the snackbar with [`SnackbarResult::ActionPerformed`], as its action does, if it has
+	/// not ended.
+	pub fn perform_action(&self, cx: &mut App) {
+		self.end(SnackbarResult::ActionPerformed, cx);
+	}
+
+	/// Ends the snackbar with [`SnackbarResult::Dismissed`], if it has not ended.
+	pub fn dismiss(&self, cx: &mut App) {
+		self.end(SnackbarResult::Dismissed, cx);
+	}
+
+	fn end(&self, result: SnackbarResult, cx: &mut App) {
+		self.state
+			.update(cx, |state, cx| state.answer(self.id, result, cx));
+	}
+}
+
 /// How long a snackbar is shown before it is dismissed by itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SnackbarDuration {
@@ -343,9 +388,39 @@ pub struct SnackbarHost {
 	id: ElementId,
 	state: Entity<SnackbarHostState>,
 	dismiss_icon: Option<IconSlot>,
+	snackbar: Option<DrawSnackbar>,
 	placement: Placement,
 	style: StyleRefinement,
 	interactivity: Interactivity,
+}
+
+type DrawSnackbar = Box<dyn FnOnce(SnackbarData, &mut Window, &mut App) -> AnyElement>;
+
+/// What a [`SnackbarHost`] shows of its snackbar.
+enum Content {
+	Default(SnackbarVisuals),
+	Custom(AnyElement),
+}
+
+impl Content {
+	/// What a host of `state` shows of its snackbar `id`, of `visuals`: what `draw` draws of it, or
+	/// the host's own snackbar.
+	fn of(
+		id: SnackbarId, visuals: SnackbarVisuals, draw: Option<DrawSnackbar>,
+		state: &Entity<SnackbarHostState>, window: &mut Window, cx: &mut App,
+	) -> Self {
+		match draw {
+			Some(draw) => {
+				let data = SnackbarData {
+					id,
+					visuals,
+					state: state.clone(),
+				};
+				Self::Custom(draw(data, window, cx))
+			}
+			None => Self::Default(visuals),
+		}
+	}
 }
 
 /// Where a [`SnackbarHost`] shows its snackbars.
@@ -375,6 +450,7 @@ impl SnackbarHost {
 			id: id.into(),
 			state,
 			dismiss_icon: None,
+			snackbar: None,
 			placement: Placement::Window,
 			style: StyleRefinement::default(),
 			interactivity: Interactivity::default(),
@@ -386,6 +462,20 @@ impl SnackbarHost {
 	/// language. Upstream's is a close icon. A host with no dismiss icon draws no such button.
 	pub fn dismiss_icon(mut self, icon: impl Into<IconSlot>) -> Self {
 		self.dismiss_icon = Some(icon.into());
+		self
+	}
+
+	/// Draws the snackbar that the host shows as `snackbar` returns, in place of the host's own,
+	/// from its [`SnackbarData`], with which it ends the snackbar. The host centers what it
+	/// returns across its width, and shows it, dismisses it once its time is up and tells
+	/// accessibility services of it as it does its own snackbars. It does not use its
+	/// [dismiss icon](Self::dismiss_icon) then.
+	pub fn snackbar<E: IntoElement>(
+		mut self, snackbar: impl FnOnce(SnackbarData, &mut Window, &mut App) -> E + 'static,
+	) -> Self {
+		self.snackbar = Some(Box::new(|data, window, cx| {
+			snackbar(data, window, cx).into_any_element()
+		}));
 		self
 	}
 
@@ -515,6 +605,7 @@ impl RenderOnce for SnackbarHost {
 			id,
 			state,
 			dismiss_icon,
+			snackbar: draw,
 			placement,
 			style,
 			interactivity,
@@ -525,58 +616,72 @@ impl RenderOnce for SnackbarHost {
 			.as_ref()
 			.map(|shown| (shown.id, shown.visuals.clone()));
 		let timer = window.use_keyed_state(id.clone(), cx, |_, _| Timer::default());
-		let shown_id = shown.as_ref().map(|(id, _)| *id);
-		if timer.read(cx).snackbar != shown_id {
-			let timeout = shown
-				.as_ref()
-				.and_then(|(id, visuals)| Some((*id, visuals.timeout(window)?)));
-			let weak_state = state.downgrade();
-			timer.update(cx, |timer, cx| {
-				let due = timeout.map(|(id, timeout)| {
-					cx.spawn(async move |_, cx| {
-						cx.background_executor().timer(timeout).await;
-						// Nothing is left to dismiss once the state is gone.
-						let _ = weak_state.update(cx, |state, cx| {
-							state.answer(id, SnackbarResult::Dismissed, cx);
-						});
-					})
-				});
-				*timer = Timer {
-					snackbar: shown_id,
-					_due: due,
-				};
-			});
-		}
+		let shown_visuals = shown.as_ref().map(|(id, visuals)| (*id, visuals));
+		time(&timer, shown_visuals, &state, window, cx);
+		let shown =
+			shown.map(|(id, visuals)| (id, Content::of(id, visuals, draw, &state, window, cx)));
 		let theme = Theme::global(cx);
 		let scheme = theme.colors.scheme(window);
 		let strings = window.host_strings();
-		let snackbar = shown.map(|(snackbar, visuals)| {
-			let dismiss_icon = dismiss_icon.filter(|_| visuals.with_dismiss_action);
-			let dismiss_button = dismiss_icon.map(|icon| {
-				IconButton::standard("dismiss", strings.dismiss.clone(), icon)
-					.content_color(scheme.inverse_on_surface.into())
-					.flex_none()
-					.on_click(answer(&state, snackbar, SnackbarResult::Dismissed))
-			});
-			let end = if dismiss_button.is_some() {
-				0.
-			} else {
-				END_SPACE
+		let snackbar = shown.map(|(snackbar, content)| {
+			let container = div().id(ElementId::Integer(snackbar.0));
+			let container = match content {
+				Content::Custom(element) => container
+					.w_full()
+					.flex()
+					.flex_col()
+					.items_center()
+					.child(element),
+				Content::Default(visuals) => {
+					let dismiss_icon = dismiss_icon.filter(|_| visuals.with_dismiss_action);
+					let dismiss_button = dismiss_icon.map(|icon| {
+						IconButton::standard("dismiss", strings.dismiss.clone(), icon)
+							.content_color(scheme.inverse_on_surface.into())
+							.flex_none()
+							.on_click(answer(&state, snackbar, SnackbarResult::Dismissed))
+					});
+					let end = if dismiss_button.is_some() {
+						0.
+					} else {
+						END_SPACE
+					};
+					container
+						.flex()
+						.items_center()
+						.w_full()
+						.max_w(px(CONTENT_MAX_WIDTH + START_PADDING + end))
+						.min_h(px(MIN_HEIGHT))
+						.pl(px(START_PADDING))
+						.pr(px(end))
+						.rounded(theme.shapes.extra_small)
+						.bg(scheme.inverse_surface)
+						.elevation(px(ELEVATION))
+						.text_color(scheme.inverse_on_surface)
+						.type_style(theme.typography.body_medium)
+						.child(
+							div()
+								.flex_1()
+								.min_w(px(0.))
+								.py(px(MESSAGE_VERTICAL_PADDING))
+								.pr(px(end))
+								.child(visuals.message),
+						)
+						.when_some(visuals.action_label, |container, label| {
+							container.child(
+								Button::text("action", label)
+									.content_color(scheme.inverse_primary.into())
+									.flex_none()
+									.on_click(answer(
+										&state,
+										snackbar,
+										SnackbarResult::ActionPerformed,
+									)),
+							)
+						})
+						.children(dismiss_button)
+				}
 			};
-			div()
-				.id(ElementId::Integer(snackbar.0))
-				.flex()
-				.items_center()
-				.w_full()
-				.max_w(px(CONTENT_MAX_WIDTH + START_PADDING + end))
-				.min_h(px(MIN_HEIGHT))
-				.pl(px(START_PADDING))
-				.pr(px(end))
-				.rounded(theme.shapes.extra_small)
-				.bg(scheme.inverse_surface)
-				.elevation(px(ELEVATION))
-				.text_color(scheme.inverse_on_surface)
-				.type_style(theme.typography.body_medium)
+			container
 				.transition(Animated::Opacity, theme.motion.fast_effects)
 				.transition(Animated::Scale, theme.motion.fast_spatial)
 				.entrance(|style| style.opacity(0.).scale(HIDDEN_SCALE))
@@ -586,26 +691,38 @@ impl RenderOnce for SnackbarHost {
 						.pane_title(strings.alert.clone())
 				})
 				.on_dismiss_action(answer(&state, snackbar, SnackbarResult::Dismissed))
-				.child(
-					div()
-						.flex_1()
-						.min_w(px(0.))
-						.py(px(MESSAGE_VERTICAL_PADDING))
-						.pr(px(end))
-						.child(visuals.message),
-				)
-				.when_some(visuals.action_label, |container, label| {
-					container.child(
-						Button::text("action", label)
-							.content_color(scheme.inverse_primary.into())
-							.flex_none()
-							.on_click(answer(&state, snackbar, SnackbarResult::ActionPerformed)),
-					)
-				})
-				.children(dismiss_button)
 		});
 		placement.holding(id, snackbar, &style, interactivity, window)
 	}
+}
+
+/// Has `timer`, a host's, dismiss the snackbar that the host shows, `shown`, once its time is
+/// up, unless the timer already times it.
+fn time(
+	timer: &Entity<Timer>, shown: Option<(SnackbarId, &SnackbarVisuals)>,
+	state: &Entity<SnackbarHostState>, window: &Window, cx: &mut App,
+) {
+	let shown_id = shown.map(|(id, _)| id);
+	if timer.read(cx).snackbar == shown_id {
+		return;
+	}
+	let timeout = shown.and_then(|(id, visuals)| Some((id, visuals.timeout(window)?)));
+	let weak_state = state.downgrade();
+	timer.update(cx, |timer, cx| {
+		let due = timeout.map(|(id, timeout)| {
+			cx.spawn(async move |_, cx| {
+				cx.background_executor().timer(timeout).await;
+				// Nothing is left to dismiss once the state is gone.
+				let _ = weak_state.update(cx, |state, cx| {
+					state.answer(id, SnackbarResult::Dismissed, cx);
+				});
+			})
+		});
+		*timer = Timer {
+			snackbar: shown_id,
+			_due: due,
+		};
+	});
 }
 
 impl Placement {

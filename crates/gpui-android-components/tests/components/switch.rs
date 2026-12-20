@@ -10,7 +10,7 @@ use std::rc::Rc;
 
 use gpui::android::{NodeId, Role, TestApp};
 use gpui::prelude::*;
-use gpui::{ReadGlobal, px};
+use gpui::{ReadGlobal, div, px};
 use gpui_android_components::{MotionScheme, Switch, Theme};
 use gpui_android_wire::{
 	Batch, DefiniteLength, Mapping, Op, Prop, PropId, Rgba, Timing, TimingKind, Toggled,
@@ -323,4 +323,49 @@ fn a_switch_the_app_does_not_listen_to_is_only_drawn_in_the_middle_of_its_style(
 		"a switch that is only drawn takes no touches and is told nothing: {nodes:?}"
 	);
 	assert_eq!(support::bindings(&bytes), []);
+}
+
+#[test]
+fn thumb_content_is_in_the_middle_of_a_thumb_24_dp_across_in_the_scheme_s_icon_color() {
+	let frames = frames(
+		&shown(|| listened(false).thumb_content(div().size(px(16.)))),
+		0.,
+	);
+	assert_eq!(frames[4], [8., 8., 24., 24.], "as large as a checked thumb");
+	assert_eq!(
+		frames[7..],
+		[[0., 0., 40., 40.], [12., 12., 16., 16.]],
+		"over the thumb and its pressed layers, in their middle"
+	);
+	let color = |switch: fn() -> Switch| {
+		let bytes = shown(switch);
+		support::props(&bytes)
+			.into_values()
+			.find(|props| props.contains(&Prop::Text("I")))
+			.and_then(|props| {
+				props.into_iter().find_map(|prop| match prop {
+					Prop::TextColor(color) => Some(color),
+					_ => None,
+				})
+			})
+	};
+	assert_eq!(
+		color(|| listened(true).thumb_content("I")),
+		Some(Rgba(0x2100_5dff)),
+		"`OnPrimaryContainer`"
+	);
+	assert_eq!(
+		color(|| listened(false).thumb_content("I")),
+		Some(SURFACE_CONTAINER_HIGHEST)
+	);
+	assert_eq!(
+		color(|| listened(true).disabled(true).thumb_content("I")),
+		Some(Rgba(0xa9a3_aaff)),
+		"`OnSurface` at 38% over the surface"
+	);
+	assert_eq!(
+		color(|| listened(false).disabled(true).thumb_content("I")),
+		Some(Rgba(0xf5ee_f7ff)),
+		"`SurfaceContainerHighest` at 38% over the surface"
+	);
 }

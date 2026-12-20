@@ -12,12 +12,12 @@ use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use gpui::android::{DrivenValue, Environment, NodeId, Role, Settled, TestApp};
+use gpui::android::{AccessibleElement, DrivenValue, Environment, NodeId, Role, Settled, TestApp};
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Axis, Edges, Entity, bounds, div, point, px, size, svg};
 use gpui_android_components::{
-	FlexibleBottomAppBar, FloatingActionButton, FloatingToolbar, FloatingToolbarExitDirection,
-	IconButton,
+	BarAction, FlexibleBottomAppBar, FloatingActionButton, FloatingToolbar,
+	FloatingToolbarExitDirection, IconButton,
 };
 use gpui_android_wire::{
 	AlignContent, Batch, DefiniteLength, Length, Prop, PropId, Rgba, Timing, ValueId,
@@ -802,4 +802,47 @@ fn a_toolbar_gives_a_disabled_icon_button_its_content_color_dimmed_and_an_outlin
 		Rgba(0x2100_5d61),
 		ON_PRIMARY_CONTAINER
 	]);
+}
+
+#[test]
+fn a_toolbar_lays_a_custom_item_out_down_its_middle_among_its_items_in_its_content_color() {
+	let custom = || {
+		BarAction::custom(
+			div()
+				.size(px(32.))
+				.test_tag("custom")
+				.child(svg().path("add.svg").size(px(24.))),
+		)
+	};
+	let svg_colors = |bytes: &[u8]| {
+		let mut svgs: Vec<(NodeId, Vec<Prop<'_>>)> = support::props(bytes)
+			.into_iter()
+			.filter(|(_, props)| props.contains(&Prop::SvgDocument(support::ADD)))
+			.collect();
+		svgs.sort_by_key(|(node, _)| *node);
+		svgs.into_iter()
+			.map(|(_, props)| {
+				props.into_iter().find_map(|prop| match prop {
+					Prop::TextColor(color) => Some(color),
+					_ => None,
+				})
+			})
+			.collect::<Vec<_>>()
+	};
+	let docked = shown(move || {
+		FlexibleBottomAppBar::new()
+			.vibrant()
+			.items([icon("A").into(), custom(), icon("C").into()])
+	});
+	let frames = support::node_frames(&[&docked], 0., []);
+	let custom_box = parent(&docked, with_prop(&docked, &Prop::TestTag("custom")));
+	// The items are 48, 32 and 48 dp wide, with 120 dp between them in the 368 dp inside the ends.
+	assert_eq!(frames[&custom_box], [184., 16., 32., 32.]);
+	assert_eq!(svg_colors(&docked), [Some(ON_PRIMARY_CONTAINER); 3]);
+	let floating = shown(move || {
+		FloatingToolbar::horizontal("toolbar")
+			.item(icon("A"))
+			.item(custom())
+	});
+	assert_eq!(svg_colors(&floating), [Some(ON_SURFACE); 2]);
 }

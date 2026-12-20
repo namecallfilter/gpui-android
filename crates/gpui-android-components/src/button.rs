@@ -19,13 +19,13 @@
 use std::fmt;
 
 use gpui::android::{
-	AccessibleElement, Animated, RippleElement, Role, StyledExt, TouchTargetElement,
+	Accessibility, AccessibleElement, Animated, RippleElement, Role, StyledExt, TouchTargetElement,
 	TransitionElement, WindowExt,
 };
 use gpui::prelude::*;
 use gpui::{
-	App, ClickEvent, Div, ElementId, Hsla, Interactivity, Pixels, ReadGlobal, Rgba, SharedString,
-	Stateful, StyleRefinement, Window, div, px, transparent_black,
+	AnyElement, App, ClickEvent, Div, ElementId, Hsla, Interactivity, Pixels, ReadGlobal, Rgba,
+	SharedString, Stateful, StyleRefinement, Window, div, px, transparent_black,
 };
 
 use crate::icon_slot::Icon;
@@ -78,6 +78,7 @@ pub struct Button {
 	kind: Kind,
 	size: ButtonSize,
 	label: SharedString,
+	content: Option<AnyElement>,
 	icon: Option<Icon>,
 	on_click: Option<ClickHandler>,
 	disabled: bool,
@@ -199,6 +200,7 @@ impl Button {
 			kind,
 			size: ButtonSize::default(),
 			label: label.into(),
+			content: None,
 			icon: None,
 			on_click: None,
 			disabled: false,
@@ -211,6 +213,13 @@ impl Button {
 	/// Shows `icon` before the label, at the button's icon size and in the color of its content.
 	pub fn icon(mut self, icon: impl Into<IconSlot>) -> Self {
 		self.icon = Some(Icon::new(icon));
+		self
+	}
+
+	/// Draws `content` in place of the label's text, after the icon, in the button's content color
+	/// and type style. An accessibility service reads the label in place of any text in it.
+	pub fn content(mut self, content: impl IntoElement) -> Self {
+		self.content = Some(content.into_any_element());
 		self
 	}
 
@@ -287,6 +296,10 @@ impl Button {
 		} else {
 			OUTLINED_OUTLINE_WIDTH
 		};
+		let (label, described) = match self.content {
+			Some(content) => (content, Some(self.label)),
+			None => (self.label.into_any_element(), None),
+		};
 		let container = div()
 			.id(self.id.clone())
 			.flex()
@@ -310,15 +323,11 @@ impl Button {
 			.type_style(metrics.type_style)
 			.touch_target(px(MINIMUM_INTERACTIVE_SIZE))
 			.accessibility(|a| {
-				match self.kind {
-					Kind::Button(_) => a.role(Role::Button),
-					Kind::Toggle(Toggle { checked, role, .. }) => match role {
-						ToggleRole::Checkbox => a.role(Role::Checkbox).checked(checked),
-						ToggleRole::RadioButton => a.role(Role::RadioButton).selected(checked),
-						ToggleRole::Tab => a.role(Role::Tab).selected(checked),
-					},
+				let a = self.kind.told(a).disabled(self.disabled);
+				match described {
+					Some(label) => a.label(label),
+					None => a,
 				}
-				.disabled(self.disabled)
 			})
 			.when(toggle || !self.disabled, |container| {
 				container.transition(Animated::CornerRadii, motion)
@@ -346,7 +355,7 @@ impl Button {
 			id: self.id,
 			container,
 			icon,
-			label: self.label,
+			label,
 			style: self.style,
 			disabled: self.disabled,
 			colors,
@@ -389,7 +398,8 @@ pub(crate) struct Drawn {
 	pub(crate) container: Stateful<Div>,
 	/// The button's icon, at its size and in the color of its content.
 	pub(crate) icon: Option<Icon>,
-	pub(crate) label: SharedString,
+	/// The button's label, or the content in its place.
+	pub(crate) label: AnyElement,
 	/// The style that the app gives the button.
 	pub(crate) style: StyleRefinement,
 	pub(crate) disabled: bool,
@@ -528,6 +538,18 @@ pub(crate) struct Colors {
 }
 
 impl Kind {
+	/// `a`, with what accessibility services are told a button of this kind is.
+	fn told(self, a: Accessibility) -> Accessibility {
+		match self {
+			Self::Button(_) => a.role(Role::Button),
+			Self::Toggle(Toggle { checked, role, .. }) => match role {
+				ToggleRole::Checkbox => a.role(Role::Checkbox).checked(checked),
+				ToggleRole::RadioButton => a.role(Role::RadioButton).selected(checked),
+				ToggleRole::Tab => a.role(Role::Tab).selected(checked),
+			},
+		}
+	}
+
 	fn colors(self, scheme: &ColorScheme, disabled: bool) -> Colors {
 		match self {
 			Self::Button(variant) => variant.colors(scheme, disabled),

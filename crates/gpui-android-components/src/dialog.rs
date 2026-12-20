@@ -104,6 +104,7 @@ pub struct AlertDialog {
 	dismiss_button: Option<AnyElement>,
 	icon: Option<Icon>,
 	title: Option<SharedString>,
+	title_content: Option<AnyElement>,
 	text: Option<AnyElement>,
 	pane_title: Option<SharedString>,
 	style: StyleRefinement,
@@ -137,6 +138,7 @@ impl AlertDialog {
 			dismiss_button: None,
 			icon: None,
 			title: None,
+			title_content: None,
 			text: None,
 			pane_title: None,
 			style: StyleRefinement::default(),
@@ -164,6 +166,14 @@ impl AlertDialog {
 	/// dialog's pane title, unless the app gives it [another](Self::pane_title).
 	pub fn title(mut self, title: impl Into<SharedString>) -> Self {
 		self.title = Some(title.into());
+		self
+	}
+
+	/// Draws `content` where the title is, in place of its text, in the title's color and type
+	/// style. The dialog is still titled with its [title](Self::title) or its
+	/// [pane title](Self::pane_title) for accessibility services.
+	pub fn title_content(mut self, content: impl IntoElement) -> Self {
+		self.title_content = Some(content.into_any_element());
 		self
 	}
 
@@ -210,7 +220,10 @@ impl RenderOnce for AlertDialog {
 					.text_color(scheme.secondary),
 			)
 		});
-		let title = self.title.clone().map(|title| {
+		let title = self
+			.title_content
+			.or_else(|| self.title.clone().map(IntoElement::into_any_element));
+		let title = title.map(|title| {
 			let align = if centered {
 				AlignSelf::Center
 			} else {

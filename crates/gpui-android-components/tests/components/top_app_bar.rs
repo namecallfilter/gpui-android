@@ -15,7 +15,7 @@ use gpui::{
 	Context, Edges, Entity, ListAlignment, ListState, ScrollHandle, div, list, px, size, svg,
 };
 use gpui_android_components::{
-	IconButton, Theme, TopAppBar, TopAppBarScroll, TypeStyle, Typography,
+	BarAction, IconButton, Theme, TopAppBar, TopAppBarScroll, TypeStyle, Typography,
 };
 use gpui_android_wire::{
 	Axis, Batch, Binding, DefiniteLength, Length, Mapping, Op, Prop, Rgba, ValueId, ValueSource,
@@ -659,4 +659,47 @@ fn a_centered_title_is_centered_across_the_bar_as_far_as_the_icons_leave_room() 
 	// One 208 dp wide with its padding ends 4 dp into two actions in the middle, so it moves left.
 	let two = move || centered().action(search());
 	assert_eq!(title_x(two, 200.), 92.);
+}
+
+#[test]
+fn custom_icons_and_title_take_the_colors_of_those_they_replace_and_the_bar_its_title_as_its_label()
+{
+	const ON_SURFACE: Rgba = Rgba(0x1d1b_20ff);
+	const ON_SURFACE_VARIANT: Rgba = Rgba(0x4945_4fff);
+	let custom = || BarAction::custom(svg().path("add.svg").size(px(24.)));
+	let (_, bytes, _) = shown(TopAppBarScroll::exit_until_collapsed, move |scroll| {
+		TopAppBar::medium(TITLE)
+			.navigation_icon(custom())
+			.action(custom())
+			.title_content(|| "Custom")
+			.scroll(scroll)
+	});
+	let props = support::props(&bytes);
+	let color = |props: &Vec<Prop<'_>>| {
+		props.iter().find_map(|prop| match prop {
+			Prop::TextColor(color) => Some(*color),
+			_ => None,
+		})
+	};
+	let mut icons: Vec<(NodeId, Option<Rgba>)> = props
+		.iter()
+		.filter(|(_, props)| props.contains(&Prop::SvgDocument(support::ADD)))
+		.map(|(node, props)| (*node, color(props)))
+		.collect();
+	icons.sort_by_key(|(node, _)| *node);
+	let icons: Vec<Option<Rgba>> = icons.into_iter().map(|(_, color)| color).collect();
+	assert_eq!(icons, [Some(ON_SURFACE), Some(ON_SURFACE_VARIANT)]);
+	let titles: Vec<Option<Rgba>> = props
+		.values()
+		.filter(|props| props.contains(&Prop::Text("Custom")))
+		.map(color)
+		.collect();
+	assert_eq!(titles, [Some(ON_SURFACE); 2], "the content is in both rows");
+	assert!(
+		!props
+			.values()
+			.any(|props| props.contains(&Prop::Text(TITLE))),
+		"the title's text is not drawn"
+	);
+	assert!(props[&bar_node(&bytes)].contains(&Prop::AccessibilityLabel(TITLE)));
 }

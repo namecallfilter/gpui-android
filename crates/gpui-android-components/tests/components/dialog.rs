@@ -384,3 +384,27 @@ fn a_dialog_fades_in_as_it_rises_20_dp_and_fades_out() {
 		"{dialog}"
 	);
 }
+
+#[test]
+fn title_content_takes_the_title_s_place_and_style_and_the_dialog_keeps_its_title_as_its_pane_title()
+ {
+	let bytes = support::shown(|| alert_dialog().title_content("Custom"));
+	let (_, title) = node_with(&bytes, &Prop::Text("Custom"));
+	assert_has(&title, &[
+		Prop::TextColor(Rgba(0x1d1b_20ff)),
+		Prop::TextSize(24.),
+	]);
+	let props = support::props(&bytes);
+	assert!(
+		!props
+			.values()
+			.any(|props| props.contains(&Prop::Text("Title"))),
+		"the title's text is not drawn"
+	);
+	assert!(
+		props
+			.values()
+			.flatten()
+			.any(|prop| *prop == Prop::PaneTitle("Title"))
+	);
+}
