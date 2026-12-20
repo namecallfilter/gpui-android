@@ -65,6 +65,10 @@ struct Showing {
 
 impl Showing {
 	fn open(content: f32) -> Self {
+		Self::with_state(content, SheetState::new)
+	}
+
+	fn with_state(content: f32, new: impl FnOnce(&mut Context<SheetState>) -> SheetState) -> Self {
 		let mut app = TestApp::new();
 		app.environment_changed({
 			let mut environment = Environment::default();
@@ -81,7 +85,7 @@ impl Showing {
 				},
 				cx,
 			);
-			let state = cx.new(SheetState::new);
+			let state = cx.new(new);
 			let sheets = cx.new(|_| Sheets {
 				state: state.clone(),
 				shown: true,
@@ -399,6 +403,59 @@ fn a_touch_on_the_scrim_hides_the_sheet_and_then_asks_the_app_to_dismiss_it() {
 
 	shown.settle(&ops, Settled::Completed);
 	assert_eq!(shown.requests(), [DismissRequest::ClickOutside]);
+}
+
+#[test]
+fn a_sheet_that_the_app_keeps_from_hiding_stays_shown_for_a_drag_the_scrim_and_back() {
+	let mut shown = Showing::with_state(600., |cx| {
+		SheetState::new(cx).confirm_value_change(|value, _| value != SheetValue::Hidden)
+	});
+	let ops = shown.lay_out(600.);
+	let ops = shown.settle(&ops, Settled::Completed);
+	assert!(
+		props_of(&ops, shown.sheet).contains("min: 0.0, max: 1.0")
+			&& props_of(&ops, shown.sheet).contains("snap_points: [0.6666667, 1.0]"),
+		"a drag moves the sheet as far down but settles it shown: {ops:#?}"
+	);
+
+	shown.app.click_outside(shown.overlay);
+	shown.app.back(shown.sheet, false);
+	let ops = support::ops(&mut shown.app);
+	assert_eq!(shown.motion(&ops), None, "{ops:#?}");
+	assert_eq!(
+		shown.values(),
+		(SheetValue::PartiallyExpanded, SheetValue::PartiallyExpanded)
+	);
+	assert_eq!(shown.requests(), NO_REQUESTS);
+
+	let state = shown.state.clone();
+	shown
+		.app
+		.update(|cx| state.update(cx, SheetState::hide).detach());
+	let ops = support::ops(&mut shown.app);
+	assert!(
+		moves_to(shown.motion(&ops), "0.0", HIDE),
+		"the app's own commands are not asked about: {ops:#?}"
+	);
+}
+
+#[test]
+fn a_state_tells_how_far_its_sheet_is_shown() {
+	let mut shown = Showing::open(600.);
+	let state = shown.state.clone();
+	let told = |shown: &mut Showing| {
+		shown.app.update(|cx| {
+			let state = state.read(cx);
+			(state.offset().read(cx).number(), state.progress(cx))
+		})
+	};
+	assert_eq!(told(&mut shown), (0., 0.), "a sheet that is yet to show");
+	let ops = shown.lay_out(600.);
+	shown.settle(&ops, Settled::Completed);
+	assert_eq!(told(&mut shown), (0.666_666_7, 0.666_666_7));
+	shown.app.value_changed(shown.shown, 0.9);
+	support::ops(&mut shown.app);
+	assert_eq!(told(&mut shown), (0.9, 0.9));
 }
 
 #[test]

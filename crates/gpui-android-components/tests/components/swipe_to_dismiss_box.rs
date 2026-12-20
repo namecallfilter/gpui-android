@@ -26,9 +26,20 @@ struct Shown {
 
 impl Shown {
 	fn open(start_to_end: bool) -> Self {
+		Self::with_state(start_to_end, |state| state)
+	}
+
+	fn with_state(
+		start_to_end: bool, with: impl FnOnce(SwipeToDismissBoxState) -> SwipeToDismissBoxState,
+	) -> Self {
 		let mut app = TestApp::new();
 		let state = app.update(|cx| {
-			cx.new(|cx| SwipeToDismissBoxState::new(SwipeToDismissBoxValue::Settled, cx))
+			cx.new(|cx| {
+				with(SwipeToDismissBoxState::new(
+					SwipeToDismissBoxValue::Settled,
+					cx,
+				))
+			})
 		});
 		let dismissed: Rc<RefCell<Vec<SwipeToDismissBoxValue>>> = Rc::default();
 		let (shown, told) = (state.clone(), Rc::clone(&dismissed));
@@ -156,6 +167,34 @@ fn a_swipe_that_settles_the_content_out_dismisses_the_box_which_takes_no_swipe_u
 	assert_eq!(shown.settled_value(), SwipeToDismissBoxValue::Settled);
 	drag_of(&support::ops(&mut shown.app));
 	assert_eq!(shown.dismissed(), [SwipeToDismissBoxValue::StartToEnd]);
+}
+
+#[test]
+fn a_swipe_settles_the_content_back_from_a_direction_that_the_state_does_not_allow() {
+	let mut shown = Shown::with_state(true, |state| {
+		state.confirm_value_change(|value, _| value != SwipeToDismissBoxValue::EndToStart)
+	});
+	let drag = drag_of(&shown.opened);
+	assert!(
+		drag.contains(
+			"min: -1.0, max: 1.0, travel_unit: OwnSize, travel: 2.0, snap_points: [0.0, 1.0]"
+		),
+		"the content still follows the finger either way: {drag}"
+	);
+	let progress = |shown: &mut Shown| {
+		let state = shown.state.clone();
+		shown.app.update(|cx| state.read(cx).progress(cx))
+	};
+	shown.app.value_changed(shown.offset, -0.5);
+	support::ops(&mut shown.app);
+	assert_eq!(progress(&mut shown), 0.5);
+
+	shown.app.drag_ended(shown.offset, DragEnded::Settled {
+		snap: Some(1),
+		number: 1.,
+	});
+	assert_eq!(shown.dismissed(), [SwipeToDismissBoxValue::StartToEnd]);
+	assert_eq!(progress(&mut shown), 1.);
 }
 
 #[test]

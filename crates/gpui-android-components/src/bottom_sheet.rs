@@ -33,6 +33,7 @@ use gpui::{
 };
 
 use crate::dialog::{DismissHandler, SCRIM_OPACITY};
+use crate::interactive::ConfirmChange;
 use crate::{ColorScheme, DismissRequest, Theme, motion, state};
 
 const MAX_WIDTH: f32 = 640.;
@@ -80,6 +81,7 @@ pub enum SheetValue {
 /// expanded, as is a sheet that the host has yet to lay out.
 pub struct SheetState {
 	skip_partially_expanded: bool,
+	confirm: Option<ConfirmChange<SheetValue>>,
 	shown: Entity<DrivenValue>,
 	back: Entity<DrivenValue>,
 	current: SheetValue,
@@ -120,6 +122,7 @@ impl SheetState {
 		});
 		Self {
 			skip_partially_expanded: false,
+			confirm: None,
 			shown,
 			back,
 			current: SheetValue::Hidden,
@@ -140,6 +143,36 @@ impl SheetState {
 	pub fn skip_partially_expanded(mut self) -> Self {
 		self.skip_partially_expanded = true;
 		self
+	}
+
+	/// Has the state ask `confirm` whether the user may move the sheet to a value other than its
+	/// [current value](Self::current_value), as Compose's `confirmValueChange` does: a drag
+	/// settles only on values that it allows, and a touch on the scrim, back and the drag handle
+	/// move the sheet only to one that it allows, so that the sheet stays where it is otherwise.
+	/// The sheet's own commands, such as [`hide`](Self::hide), are not asked about. A drag asks
+	/// when the sheet renders, so `confirm` reads what the app renders the sheet from.
+	#[must_use]
+	pub fn confirm_value_change(
+		mut self, confirm: impl Fn(SheetValue, &App) -> bool + 'static,
+	) -> Self {
+		self.confirm = Some(Box::new(confirm));
+		self
+	}
+
+	/// How far the sheet is shown, from 0 while it is hidden to 1 while it is expanded, as a
+	/// fraction of its height, which the host keeps as the sheet moves, whether or not the app
+	/// thread is free. An element can [`bind`](DrivenElement::bind) a prop to it, as one that fades
+	/// as the sheet rises over it does.
+	#[must_use]
+	pub fn offset(&self) -> &Entity<DrivenValue> {
+		&self.shown
+	}
+
+	/// How far the sheet is shown, as [`offset`](Self::offset) has it, as the host last told the
+	/// app.
+	#[must_use]
+	pub fn progress(&self, cx: &App) -> f32 {
+		self.shown.read(cx).number()
 	}
 
 	/// The current value of the state.
@@ -219,18 +252,31 @@ impl SheetState {
 	}
 
 	/// Hides the sheet as [`hide`](Self::hide) does, and has the state emit `request` once the
-	/// motion leaves the sheet hidden.
+	/// motion leaves the sheet hidden, unless the app does not allow the sheet to be hidden.
 	fn dismiss(&mut self, request: DismissRequest, cx: &mut Context<Self>) {
+		if !self.allows(SheetValue::Hidden, cx) {
+			return;
+		}
 		let motion = Theme::global(cx).motion.fast_effects;
 		self.animate(SheetValue::Hidden, motion, Some(request), cx)
 			.detach();
 	}
 
-	fn drag(&self, settle: Timing) -> Option<Drag> {
+	/// Whether the user may move the sheet to `value`: its current value, or one that the app
+	/// allows.
+	fn allows(&self, value: SheetValue, cx: &App) -> bool {
+		value == self.current
+			|| self
+				.confirm
+				.as_ref()
+				.is_none_or(|confirm| confirm(value, cx))
+	}
+
+	fn drag(&self, settle: Timing, cx: &App) -> Option<Drag> {
 		(self.current != SheetValue::Hidden).then(|| {
 			Drag::new(Axis::Vertical, &self.shown)
 				.travel(relative(-1.))
-				.snap_points(self.snap_points())
+				.snap_points(self.snap_points(cx))
 				.settle(settle)
 				.velocity_threshold(VELOCITY_THRESHOLD)
 				.positional_threshold(px(POSITIONAL_THRESHOLD))
@@ -363,33 +409,50 @@ impl SheetState {
 		}
 	}
 
-	fn snap_points(&self) -> Vec<f32> {
-		let mut points = vec![0.];
-		points.extend(self.partial);
-		points.push(1.);
-		points
+	/// The numbers of the values that a drag settles the sheet on: those it has that the user may
+	/// move it to.
+	fn snap_points(&self, cx: &App) -> Vec<f32> {
+		let partial = self.partial.map(|_| SheetValue::PartiallyExpanded);
+		[
+			Some(SheetValue::Hidden),
+			partial,
+			Some(SheetValue::Expanded),
+		]
+		.into_iter()
+		.flatten()
+		.filter(|value| self.allows(*value, cx))
+		.map(|value| self.number(value))
+		.collect()
 	}
 
 	/// Handles back: a sheet that is expanded and has a partially expanded value moves there, and
-	/// any other hides and then asks to be dismissed.
+	/// any other hides and then asks to be dismissed, where the app allows it. A sheet that does
+	/// not move takes back the shrinking of the back gesture.
 	fn back(&mut self, cx: &mut Context<Self>) {
-		if self.current == SheetValue::Expanded && self.partial.is_some() {
-			self.partial_expand(cx).detach();
-			let settle = Timing::spring(BACK_SETTLE_STIFFNESS, BACK_SETTLE_DAMPING_RATIO);
-			self.back
-				.update(cx, |back, cx| back.animate_to(0., settle, cx))
-				.detach();
-		} else {
+		let partial = self.current == SheetValue::Expanded && self.partial.is_some();
+		if !partial && self.allows(SheetValue::Hidden, cx) {
 			self.dismiss(DismissRequest::Back, cx);
+			return;
 		}
+		if partial && self.allows(SheetValue::PartiallyExpanded, cx) {
+			self.partial_expand(cx).detach();
+		}
+		let settle = Timing::spring(BACK_SETTLE_STIFFNESS, BACK_SETTLE_DAMPING_RATIO);
+		self.back
+			.update(cx, |back, cx| back.animate_to(0., settle, cx))
+			.detach();
 	}
 
 	/// Handles a click on the drag handle: an expanded sheet hides and then asks to be dismissed,
-	/// a partially expanded one expands, and a hidden one shows.
+	/// and a partially expanded one expands, where the app allows it, and a hidden one shows.
 	fn click_drag_handle(&mut self, cx: &mut Context<Self>) {
 		match self.current {
 			SheetValue::Expanded => self.dismiss(DismissRequest::DragHandle, cx),
-			SheetValue::PartiallyExpanded => self.expand(cx).detach(),
+			SheetValue::PartiallyExpanded => {
+				if self.allows(SheetValue::Expanded, cx) {
+					self.expand(cx).detach();
+				}
+			}
 			SheetValue::Hidden => self.show(cx).detach(),
 		}
 	}
@@ -553,7 +616,7 @@ impl RenderOnce for ModalBottomSheet {
 		} else {
 			SCRIM_OPACITY
 		});
-		let drag = sheet.drag(motion.default_spatial);
+		let drag = sheet.drag(motion.default_spatial, cx);
 		let scaled = sheet.size.map(|size| BackScale::new(sheet, size));
 		let current = sheet.current;
 		let drag_handle =

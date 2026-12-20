@@ -29,6 +29,10 @@ use gpui::{
 /// that the component is to have: whether it is checked, for a component that the app toggles.
 pub(crate) type ChangeHandler<T = bool> = Box<dyn Fn(&T, &mut Window, &mut App)>;
 
+/// What says whether the user may move a component that the app keeps the state of, such as a
+/// sheet, to a value, as Compose's `confirmValueChange` does.
+pub(crate) type ConfirmChange<T> = Box<dyn Fn(T, &App) -> bool>;
+
 /// The least width and height, in dp, of the box that a component that can be clicked takes up
 /// and takes touches in.
 pub(crate) const MINIMUM_INTERACTIVE_SIZE: f32 = 48.;

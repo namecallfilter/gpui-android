@@ -120,9 +120,9 @@ impl RenderOnce for DismissibleNavigationDrawer {
 		} = self;
 		let drawer = state.read(cx);
 		let id = state.entity_id().as_u64();
-		let value = drawer.value();
+		let value = drawer.offset();
 		let width = drawer.width(DRAWER.width);
-		let drag = gestures_enabled.then(|| drawer.drag(DRAWER));
+		let drag = gestures_enabled.then(|| drawer.drag(DRAWER, cx));
 		let content = div()
 			.flex()
 			.flex_col()

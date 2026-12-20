@@ -126,7 +126,7 @@ impl RenderOnce for ModalNavigationDrawer {
 			interactivity,
 		} = self;
 		let drawer = state.read(cx);
-		let opens = gestures_enabled.then(|| drawer.drag(DRAWER));
+		let opens = gestures_enabled.then(|| drawer.drag(DRAWER, cx));
 		let sheet = sheet.sliding(&state, Sliding::Modal, window, cx);
 		let layer = modal_layer(&state, DRAWER, gestures_enabled, sheet, window, cx);
 		let mut root = div()
@@ -154,9 +154,9 @@ pub(crate) fn modal_layer(
 	let scheme = Theme::global(cx).colors.scheme(window);
 	let drawer = state.read(cx);
 	let id = state.entity_id().as_u64();
-	let value = drawer.value();
+	let value = drawer.offset();
 	let shown = drawer.is_open() || drawer.target_value() == DrawerValue::Open;
-	let closes = gestures_enabled.then(|| drawer.drag(anchor));
+	let closes = gestures_enabled.then(|| drawer.drag(anchor, cx));
 	let dismissed = (gestures_enabled && drawer.is_open()).then(|| state.clone());
 	let scrim = div()
 		.id(("sheet-scrim", id))
@@ -167,7 +167,7 @@ pub(crate) fn modal_layer(
 		.accessibility(Accessibility::hidden)
 		.when_some(dismissed, |scrim, state| {
 			scrim.on_click(move |_, _, cx| {
-				state.update(cx, |state, cx| state.close(cx).detach());
+				state.update(cx, DrawerState::dismissed);
 			})
 		});
 	let layer = div()

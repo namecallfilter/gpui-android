@@ -132,7 +132,7 @@ pub(crate) fn container(
 		})
 		.when_some(dismissed, |container, state| {
 			container.on_dismiss_action(move |_, _, cx| {
-				state.update(cx, |state, cx| state.close(cx).detach());
+				state.update(cx, DrawerState::dismissed);
 			})
 		})
 		.when_some(backed, |container, state| {
@@ -155,7 +155,7 @@ pub(crate) fn container(
 pub(crate) fn slide_in(
 	state: &Entity<DrawerState>, anchor: Anchor, sheet: impl IntoElement, cx: &App,
 ) -> Stateful<Div> {
-	let value = state.read(cx).value();
+	let value = state.read(cx).offset();
 	let Anchor { edge, width } = anchor;
 	div()
 		.id(("sliding-sheet", state.entity_id().as_u64()))
