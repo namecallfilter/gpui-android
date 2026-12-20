@@ -31,8 +31,9 @@ use gpui::{
 };
 
 use super::{
-	Layout, Place, Position, THUMB_WIDTH, TRACK_CORNER, TRACK_GAP, TRACK_INSIDE_CORNER, Track, bar,
-	colors, dot, drawing_stops, fractions, over_track, state_description, thumb,
+	FinishedHandler, Layout, Place, Position, THUMB_WIDTH, TRACK_CORNER, TRACK_GAP,
+	TRACK_INSIDE_CORNER, Track, ValueLabel, bar, colors, dot, drawing_stops, fractions, over_track,
+	state_description, thumb,
 };
 use crate::Theme;
 use crate::interactive::{ChangeHandler, MINIMUM_INTERACTIVE_SIZE, MergedElement, interactive_box};
@@ -63,9 +64,10 @@ const NEAR: f32 = 1e-4;
 ///
 /// Accessibility services are told that each thumb of a range slider with
 /// [`RangeSlider::on_change`] is a slider, labelled "Range start" and "Range end" in the user's
-/// language, whose range is from the end of the slider's range to the other thumb, with its value,
-/// which they read as the value to two decimals, and whether it is disabled. A service can set a
-/// thumb's value, or move it a stop, or a twentieth of its range where there are no stops.
+/// language unless [`RangeSlider::labels`] says otherwise, whose range is from the end of the
+/// slider's range to the other thumb, with its value, which they read as the value to two decimals
+/// unless [`RangeSlider::value_label`] says otherwise, and whether it is disabled. A service can
+/// set a thumb's value, or move it a stop, or a twentieth of its range where there are no stops.
 #[derive(IntoElement)]
 #[must_use]
 pub struct RangeSlider {
@@ -74,6 +76,9 @@ pub struct RangeSlider {
 	range: RangeInclusive<f32>,
 	steps: u16,
 	on_change: Option<ChangeHandler<RangeInclusive<f32>>>,
+	on_change_finished: Option<FinishedHandler>,
+	labels: Option<[SharedString; 2]>,
+	value_label: Option<ValueLabel>,
 	disabled: bool,
 	style: StyleRefinement,
 	interactivity: Interactivity,
@@ -114,6 +119,9 @@ impl RangeSlider {
 			range: 0.0..=1.,
 			steps: 0,
 			on_change: None,
+			on_change_finished: None,
+			labels: None,
+			value_label: None,
 			disabled: false,
 			style: StyleRefinement::default(),
 			interactivity: Interactivity::default(),
@@ -157,6 +165,27 @@ impl RangeSlider {
 		mut self, handler: impl Fn(&RangeInclusive<f32>, &mut Window, &mut App) + 'static,
 	) -> Self {
 		self.on_change = Some(Box::new(handler));
+		self
+	}
+
+	/// Called once the user has finished changing the slider's range, as
+	/// [`Slider::on_change_finished`](super::Slider::on_change_finished) is called for a slider.
+	pub fn on_change_finished(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+		self.on_change_finished = Some(Rc::new(handler));
+		self
+	}
+
+	/// What accessibility services read the start thumb and the end thumb as, in place of "Range
+	/// start" and "Range end" in the user's language, such as "Lowest price" and "Highest price".
+	pub fn labels(mut self, start: impl Into<SharedString>, end: impl Into<SharedString>) -> Self {
+		self.labels = Some([start.into(), end.into()]);
+		self
+	}
+
+	/// Has accessibility services read each thumb's value as `label` gives it, as
+	/// [`Slider::value_label`](super::Slider::value_label) has them read a slider's.
+	pub fn value_label(mut self, label: impl Fn(f32) -> SharedString + 'static) -> Self {
+		self.value_label = Some(Rc::new(label));
 		self
 	}
 
@@ -232,6 +261,7 @@ impl RenderOnce for RangeSlider {
 		// Each thumb tells the app of the range with the other thumb where the app has it.
 		let on_change = self.on_change.filter(|_| !self.disabled).map(Rc::new);
 		let enabled = on_change.is_some();
+		let finished = self.on_change_finished.filter(|_| enabled);
 		let start_change = on_change.as_ref().map(|on_change| {
 			let on_change = Rc::clone(on_change);
 			Box::new(move |moved: &f32, window: &mut Window, cx: &mut App| {
@@ -244,17 +274,28 @@ impl RenderOnce for RangeSlider {
 				on_change(&(start..=moved), window, cx);
 			}) as ChangeHandler<f32>
 		});
-		let start_value =
-			start_thumb.update(cx, |position, cx| position.follow(start, start_change, cx));
+		let start_finished = finished.clone();
+		let start_value = start_thumb.update(cx, |position, cx| {
+			position.follow(start, start_change, start_finished, cx)
+		});
 		let end_value = end_thumb.update(cx, |position, cx| {
-			position.follow(Thumb::End.number(track, end), end_change, cx)
+			position.follow(Thumb::End.number(track, end), end_change, finished, cx)
 		});
 		let mut style = StyleRefinement::default();
 		style.size.width = Some(relative(1.).into());
 		style.refine(&self.style);
 		let services = listens.then(|| {
 			let thumbs = enabled.then(|| [start_thumb.clone(), end_thumb.clone()]);
-			services(track, start..=end, self.disabled, thumbs, window)
+			let labels = self.labels.unwrap_or_else(|| {
+				let strings = window.host_strings();
+				[strings.range_start.clone(), strings.range_end.clone()]
+			});
+			let told = Told {
+				labels,
+				value_label: self.value_label,
+				disabled: self.disabled,
+			};
+			services(track, start..=end, told, thumbs)
 		});
 		let slider = div()
 			.relative()
@@ -296,16 +337,27 @@ impl RenderOnce for RangeSlider {
 	}
 }
 
+/// What accessibility services are told of a range slider's thumbs besides their values.
+struct Told {
+	labels: [SharedString; 2],
+	value_label: Option<ValueLabel>,
+	disabled: bool,
+}
+
 /// The elements that tell accessibility services of a range slider's thumbs, at the ends of `at`,
 /// each centered on its thumb, and that move `thumbs` as the services ask, if it is given.
 fn services(
-	track: Track, at: RangeInclusive<f32>, disabled: bool, thumbs: Option<[Entity<Position>; 2]>,
-	window: &Window,
+	track: Track, at: RangeInclusive<f32>, told: Told, thumbs: Option<[Entity<Position>; 2]>,
 ) -> Div {
 	let (start, end) = at.into_inner();
-	let labels = window.host_strings();
+	let Told {
+		labels: [start_label, end_label],
+		value_label,
+		disabled,
+	} = told;
 	let service =
 		|id: &'static str, label: SharedString, value: f32, range: RangeInclusive<f32>| {
+			let description = state_description(value, value_label.as_ref());
 			div()
 				.id(id)
 				.absolute()
@@ -318,33 +370,27 @@ fn services(
 					a.role(Role::Slider)
 						.label(label)
 						.range(range, value)
-						.state_description(state_description(value))
+						.state_description(description)
 						.disabled(disabled)
 				})
 		};
-	let start_service = service(
-		"range-start",
-		labels.range_start.clone(),
-		start,
-		track.start..=end,
-	);
-	let end_service = service(
-		"range-end",
-		labels.range_end.clone(),
-		end,
-		start..=track.end,
-	);
+	let start_service = service("range-start", start_label, start, track.start..=end);
+	let end_service = service("range-end", end_label, end, start..=track.end);
 	let (start_service, end_service) = if let Some([start_thumb, end_thumb]) = thumbs {
 		(
 			start_service.on_range_action(move |action, window, cx| {
 				if let Some(asked) = track.asked(start, *action, track.start..=end) {
-					start_thumb.update(cx, |position, cx| position.tell(asked, window, cx));
+					start_thumb.update(cx, |position, cx| {
+						position.set_by_service(asked, window, cx);
+					});
 				}
 			}),
 			end_service.on_range_action(move |action, window, cx| {
 				if let Some(asked) = track.asked(end, *action, start..=track.end) {
 					let number = Thumb::End.number(track, asked);
-					end_thumb.update(cx, |position, cx| position.tell(number, window, cx));
+					end_thumb.update(cx, |position, cx| {
+						position.set_by_service(number, window, cx);
+					});
 				}
 			}),
 		)

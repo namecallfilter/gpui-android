@@ -2,9 +2,9 @@
 //! canvas whose drawing the host moves with the slider's value, and narrows its thumb at once while
 //! it is pressed. Its value follows a finger on the host, which tells the app each value it moves
 //! to, and goes to the app's value when the drag ends. It tells accessibility services it is a
-//! slider, its label, its range and its value to two decimals, and takes what they set, on the
-//! nearest stop. One that is disabled takes no touches, and one the app does not listen to is only
-//! drawn.
+//! slider, its label, its range and its value to two decimals or as the app labels it, and takes
+//! what they set, on the nearest stop. The app hears once the user has finished a change. One that
+//! is disabled takes no touches, and one the app does not listen to is only drawn.
 
 use std::cell::{Cell, RefCell};
 use std::iter;
@@ -659,6 +659,47 @@ fn a_slider_is_told_a_slider_with_its_label_its_range_and_its_value_to_two_decim
 			assert!(props.contains(&prop), "{prop:?} is not in {props:?}");
 		}
 	}
+}
+
+#[test]
+fn a_slider_s_value_label_is_what_accessibility_services_read_as_its_value() {
+	let bytes = shown(|| listened(0.4).value_label(|value| format!("{}%", value * 100.).into()));
+	let (_, props) = support::with_role(&bytes, Role::Slider);
+	assert!(props.contains(&Prop::StateDescription("40%")), "{props:?}");
+}
+
+#[test]
+fn the_app_hears_that_the_user_has_finished_changing_the_value_after_its_last_change() {
+	let heard = Rc::new(RefCell::new(Vec::new()));
+	let mut app = TestApp::new();
+	support::open(&mut app, {
+		let heard = Rc::clone(&heard);
+		move || {
+			let (changed, finished) = (Rc::clone(&heard), Rc::clone(&heard));
+			Slider::new("volume", "Volume", 0.3)
+				.on_change(move |value, _, _| changed.borrow_mut().push(value.to_string()))
+				.on_change_finished(move |_, _| finished.borrow_mut().push("finished".to_owned()))
+				.into_any_element()
+		}
+	});
+	let bytes = added(&mut app);
+	let (node, _) = support::with_role(&bytes, Role::Slider);
+	let moved = created(&bytes)
+		.iter()
+		.find_map(|&(value, _, ref source)| (*source == ValueSource::Free).then_some(value))
+		.expect("the slider makes a free value");
+	app.value_changed(moved, 0.6);
+	app.value_changed(moved, 0.7);
+	assert_eq!(*heard.borrow(), ["0.6", "0.7"]);
+	app.drag_ended(moved, DragEnded::Settled {
+		snap: None,
+		number: 0.7,
+	});
+	assert_eq!(*heard.borrow(), ["0.6", "0.7", "finished"]);
+	app.range_action(node, RangeAction::Set(0.2));
+	assert_eq!(*heard.borrow(), [
+		"0.6", "0.7", "finished", "0.2", "finished"
+	]);
 }
 
 #[test]
