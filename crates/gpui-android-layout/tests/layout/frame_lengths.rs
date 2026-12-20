@@ -679,6 +679,34 @@ fn an_overlay_follows_no_left_edge_outside_it_and_no_width_while_it_holds_a_node
 }
 
 #[test]
+fn an_overlay_in_a_row_follows_a_frame_in_the_row_once_the_row_is_laid_out() {
+	const ROW: FrameId = FrameId(9);
+	let mut tree = list_under_a_header();
+	// 5, the row 30 dp tall, tracks ROW, and 7, in the overlay 6 declared in it, follows its height.
+	apply(&mut tree, |writer| {
+		set(writer, 5, [Prop::TrackedFrame(Some(ROW))]);
+		writer.create(NodeId(6), NodeKind::Overlay);
+		writer.create(NodeId(7), NodeKind::Container);
+		children(writer, 6, [7]);
+		children(writer, 5, [6]);
+		follow(writer, 7, [FrameLength {
+			prop: PropId::Height,
+			frame: ROW,
+			quantity: FrameQuantity::Height,
+			scale: 1.,
+			offset: 0.,
+		}]);
+	});
+	for (node, prop) in resolved_measuring(&mut tree, text(10.)) {
+		tree.show(NodeId(node), prop);
+	}
+	assert_eq!(resolved_row(&mut tree, 5), [(
+		7,
+		Prop::Height(Length::Dp(30.))
+	)]);
+}
+
+#[test]
 fn each_row_of_a_list_follows_the_frame_that_its_own_node_names() {
 	let mut tree = list(2, 0);
 	// Each row holds a container that tracks the id, 40 and 70 dp wide, and then one out of flow
