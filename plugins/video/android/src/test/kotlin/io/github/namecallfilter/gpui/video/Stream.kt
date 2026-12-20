@@ -103,8 +103,8 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 	private var latestPlayer: ExoPlayer? = null
 
 	/**
-	 * Opens the player, and runs [inTheSameTurn] in the next message, as a method that the app calls in the turn that it
-	 * opens the player runs.
+	 * Opens the player, whose builder the app's `VideoPlugin.playerBuilder` sets up with [builder], and runs [inTheSameTurn]
+	 * in the next message, as a method that the app calls in the turn that it opens the player runs.
 	 */
 	fun open(
 		playing: Boolean,
@@ -112,9 +112,10 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 		audio: JSONObject = audio(focus = true, pauseWhenNoisy = true),
 		background: JSONObject? = null,
 		media: JSONObject.() -> Unit = {},
+		builder: ExoPlayer.Builder.() -> Unit = {},
 		inTheSameTurn: () -> Unit = {},
 	) = apply {
-		configureFactories()
+		configureFactories(builder)
 		latestPlayer = null
 		val arguments = openArguments(1, playing, schemes, audio, background).apply(media)
 		playback = collect { plugin.openPlayer(RuntimeEnvironment.getApplication(), arguments) }
@@ -142,7 +143,7 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 		return checkNotNull(latestPlayer) to job
 	}
 
-	private fun configureFactories() {
+	private fun configureFactories(builder: ExoPlayer.Builder.() -> Unit = {}) {
 		VideoPlugin.playerBuilder = { context, _ ->
 			val clock = FakeClock(/* isAutoAdvancing= */ true)
 			val analytics = object : DefaultAnalyticsCollector(clock) {
@@ -158,7 +159,7 @@ internal class Stream(private val files: Map<String, ByteArray> = STREAM) : Auto
 					.plus(FakeAudioRenderer(clock.createHandler(handler.looper, /* callback= */ null), audio))
 					.toTypedArray()
 			}
-			ExoPlayer.Builder(context, renderers).setClock(clock).setAnalyticsCollector(analytics)
+			ExoPlayer.Builder(context, renderers).setClock(clock).setAnalyticsCollector(analytics).apply(builder)
 		}
 		VideoPlugin.dataSourceFactory = {
 			ResolvingDataSource.Factory({ ByteArrayDataSource { files.getValue(checkNotNull(it.lastPathSegment)) } }) { spec ->

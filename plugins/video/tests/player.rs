@@ -10,7 +10,7 @@ use gpui_android_video::{
 	Artwork, Audio, AudioContentType, AudioUsage, Background, Buffering, Cue, Decoder, Id3Frame,
 	LivePosition, Media, NATIVE_TEXTURE_VIEW, NATIVE_VIEW, Playback, PlaybackError, PlaybackState,
 	Player, PlayerViewOptions, ResizeMode, SurfaceType, TimedMetadata, Track, TrackKind,
-	TrackSelection, VideoSize, decoders,
+	TrackSelection, VideoSize, WakeMode, decoders,
 };
 use gpui_android_wire::{Batch, Op, Prop, PropChange};
 use serde_json::json;
@@ -31,7 +31,7 @@ fn a_player_is_open_while_its_playback_is_kept_and_tells_where_it_is() {
 			r#"{"player":1,"uri":"asset:///quadrants.mp4","mime_type":null,"headers":{},"#,
 			r#""looping":true,"playing":false,"#,
 			r#""audio":{"focus":true,"pause_when_noisy":true,"content_type":null,"usage":null},"#,
-			r#""buffering":null,"#,
+			r#""buffering":null,"wake_mode":null,"#,
 			r#""id3_emsg_schemes":[],"background":null,"tag":null,"extras":null}"#
 		)
 		.to_owned(),
@@ -376,6 +376,7 @@ fn media_says_how_it_plays_and_its_debug_output_redacts_its_uri_headers_and_extr
 			for_playback: Duration::from_millis(500),
 			after_rebuffer: Duration::from_secs(2),
 		}),
+		wake_mode: Some(WakeMode::Network),
 		id3_emsg_schemes: &["urn:example:id3"],
 		background: Some(Background {
 			title: "Episode 1",
@@ -396,6 +397,7 @@ fn media_says_how_it_plays_and_its_debug_output_redacts_its_uri_headers_and_extr
 			"looping: false, playing: false, ",
 			"audio: Audio { focus: false, pause_when_noisy: true, content_type: Some(Speech), usage: Some(Media) }, ",
 			"buffering: Some(Buffering { min: 4s, max: 20s, for_playback: 500ms, after_rebuffer: 2s }), ",
+			"wake_mode: Some(Network), ",
 			r#"id3_emsg_schemes: ["urn:example:id3"], "#,
 			r#"background: Some(Background { title: "Episode 1", artist: "The Podcast", "#,
 			r#"artwork: Some(Uri("[redacted]")) }), "#,
@@ -416,7 +418,7 @@ fn media_says_how_it_plays_and_its_debug_output_redacts_its_uri_headers_and_extr
 			r#""looping":false,"playing":false,"#,
 			r#""audio":{"focus":false,"pause_when_noisy":true,"content_type":"speech","usage":"media"},"#,
 			r#""buffering":{"min_millis":4000,"max_millis":20000,"#,
-			r#""for_playback_millis":500,"after_rebuffer_millis":2000},"#,
+			r#""for_playback_millis":500,"after_rebuffer_millis":2000},"wake_mode":"network","#,
 			r#""id3_emsg_schemes":["urn:example:id3"],"#,
 			r#""background":{"title":"Episode 1","artist":"The Podcast","#,
 			r#""artwork":{"uri":"https://example.com/art.png?token=super-secret-value"}},"#,

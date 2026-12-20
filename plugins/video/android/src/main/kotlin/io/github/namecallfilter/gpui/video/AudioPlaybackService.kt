@@ -13,9 +13,12 @@ import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.ForwardingSimpleBasePlayer
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
+import androidx.media3.common.SimpleBasePlayer.PositionSupplier
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import androidx.media3.session.MediaController
 import androidx.media3.session.MediaNotification
 import androidx.media3.session.MediaSession
@@ -114,6 +117,8 @@ class AudioPlaybackService : MediaSessionService() {
 
 		fun updateNavigation(hasNext: Boolean, hasPrevious: Boolean) = statePlayer.updateNavigation(hasNext, hasPrevious)
 
+		fun updateTimeline(timeline: SessionTimeline?) = statePlayer.updateTimeline(timeline)
+
 		override fun close() {
 			MediaController.releaseFuture(connection)
 			openSessions.remove(session.id)
@@ -174,6 +179,29 @@ class AudioPlaybackService : MediaSessionService() {
 	}
 }
 
+/**
+ * What the crate's `SessionTimeline` says, which a session shows in place of its player's own position, duration, state and
+ * speed. It fails for a speed that is not above 0.
+ */
+@OptIn(UnstableApi::class)
+internal class SessionTimeline(positionMs: Long, val durationMs: Long?, state: String, speed: Float) {
+	val parameters = PlaybackParameters(speed)
+
+	val playbackState = when (state) {
+		"playing", "paused" -> Player.STATE_READY
+		"buffering" -> Player.STATE_BUFFERING
+		"stopped" -> Player.STATE_IDLE
+		else -> throw IllegalArgumentException("unknown playback state $state")
+	}
+
+	val playWhenReady = state == "playing" || state == "buffering"
+
+	// Made once, as an extrapolating position moves on from when it is made and the session reads its state again at each
+	// of its player's events.
+	val position: PositionSupplier =
+		if (state == "playing") PositionSupplier.getExtrapolating(positionMs, speed) else PositionSupplier.getConstant(positionMs)
+}
+
 @OptIn(UnstableApi::class)
 private class StandbyPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
 	private var handoff = false
@@ -216,10 +244,14 @@ private class SessionStatePlayer(
 	initialHasPrevious: Boolean,
 ) : ForwardingSimpleBasePlayer(initialPlayer ?: standby) {
 	private var metadata = initialMetadata
+	private var timeline: SessionTimeline? = null
 	var hasNext = initialHasNext
 		private set
 	var hasPrevious = initialHasPrevious
 		private set
+
+	val hasTimeline: Boolean
+		get() = timeline != null
 
 	val isStandby: Boolean
 		get() = player === standby
@@ -258,12 +290,47 @@ private class SessionStatePlayer(
 		invalidateState()
 	}
 
+	fun updateTimeline(newTimeline: SessionTimeline?) {
+		timeline = newTimeline
+		invalidateState()
+	}
+
 	override fun getState(): State {
 		val state = super.getState()
-		return state.buildUpon()
+		val timeline = timeline ?: return state.buildUpon()
 			.setAvailableCommands(effectiveCommands(state.availableCommands))
 			.setPlaylist(state.timeline, state.currentTracks, metadata)
 			.setPlaylistMetadata(metadata)
+			.build()
+		val seekable = timeline.durationMs != null
+		val item = MediaItemData.Builder("timeline")
+			.setTracks(state.currentTracks)
+			.setMediaMetadata(metadata)
+			.setDurationUs(timeline.durationMs?.let(Util::msToUs) ?: C.TIME_UNSET)
+			.setIsSeekable(seekable)
+			.setIsDynamic(!seekable)
+			.build()
+		val commands = state.availableCommands.buildUpon()
+			.addAll(Player.COMMAND_GET_CURRENT_MEDIA_ITEM, Player.COMMAND_GET_TIMELINE)
+			.apply { if (seekable) add(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM) else remove(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM) }
+			.build()
+		// The player's own positions, ads, errors and loading are of its timeline, not of this one.
+		return state.buildUpon()
+			.setAvailableCommands(effectiveCommands(commands))
+			.setPlaylist(listOf(item))
+			.setPlaylistMetadata(metadata)
+			.setCurrentMediaItemIndex(0)
+			.setCurrentAd(C.INDEX_UNSET, C.INDEX_UNSET)
+			.clearPositionDiscontinuity()
+			.setContentPositionMs(timeline.position)
+			.setContentBufferedPositionMs(timeline.position)
+			.setTotalBufferedDurationMs(PositionSupplier.ZERO)
+			.setPlaybackState(timeline.playbackState)
+			.setPlayWhenReady(timeline.playWhenReady, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+			.setPlaybackSuppressionReason(Player.PLAYBACK_SUPPRESSION_REASON_NONE)
+			.setPlaybackParameters(timeline.parameters)
+			.setPlayerError(null)
+			.setIsLoading(false)
 			.build()
 	}
 
@@ -353,8 +420,9 @@ private class CommandInterceptingPlayer(
 		}
 	}
 
+	// A timeline's positions are the app's, not the player's.
 	override fun seekTo(positionMs: Long) {
-		if (interceptCommands) {
+		if (interceptCommands || statePlayer.hasTimeline) {
 			emitSeekTo(positionMs)
 		} else if (!statePlayer.isStandby) {
 			super.seekTo(positionMs)
@@ -362,7 +430,7 @@ private class CommandInterceptingPlayer(
 	}
 
 	override fun seekTo(mediaItemIndex: Int, positionMs: Long) {
-		if (interceptCommands) {
+		if (interceptCommands || statePlayer.hasTimeline) {
 			emitSeekTo(positionMs)
 		} else if (!statePlayer.isStandby) {
 			super.seekTo(mediaItemIndex, positionMs)

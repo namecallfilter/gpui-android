@@ -102,7 +102,7 @@ mod view;
 pub use audio::{Audio, AudioContentType, AudioUsage};
 pub use background::{
 	Artwork, Background, BackgroundSession, BackgroundSessionOptions, CommandHandling,
-	SessionCommand, SessionNavigation,
+	SessionCommand, SessionNavigation, SessionPlaybackState, SessionTimeline,
 };
 pub use cue::Cue;
 pub use decoder::{Decoder, decoders};
@@ -139,6 +139,10 @@ pub struct Media<'a> {
 	/// How much of the video the player loads ahead, or `None` for as much as the app's Android
 	/// code has its players load, which is Media3's own choice unless the app makes another.
 	pub buffering: Option<Buffering>,
+	/// What the player keeps awake while it plays, or `None` for what the app's Android code gives
+	/// its players, which is Media3's own choice unless its `VideoPlugin.playerBuilder` makes
+	/// another.
+	pub wake_mode: Option<WakeMode>,
 	/// The schemes of the event messages, or `emsg` boxes, that hold ID3 tags in the fMP4 segments of
 	/// an HLS stream, for [`Player::metadata`] to give with those of
 	/// `https://aomedia.org/emsg/ID3` and `https://developer.apple.com/streaming/emsg-id3`, which
@@ -182,6 +186,7 @@ impl<'a> Media<'a> {
 			playing: false,
 			audio: Audio::new(),
 			buffering: None,
+			wake_mode: None,
 			id3_emsg_schemes: &[],
 			background: None,
 			tag: None,
@@ -200,6 +205,7 @@ impl Debug for Media<'_> {
 			playing,
 			audio,
 			buffering,
+			wake_mode,
 			id3_emsg_schemes,
 			background,
 			tag,
@@ -213,6 +219,7 @@ impl Debug for Media<'_> {
 			.field("playing", playing)
 			.field("audio", audio)
 			.field("buffering", buffering)
+			.field("wake_mode", wake_mode)
 			.field("id3_emsg_schemes", id3_emsg_schemes)
 			.field("background", background)
 			.field("tag", tag)
@@ -257,6 +264,21 @@ pub struct Buffering {
 
 fn as_millis<S: Serializer>(duration: &Duration, serializer: S) -> Result<S::Ok, S::Error> {
 	serializer.serialize_u128(duration.as_millis())
+}
+
+/// What a player keeps awake while it plays, so that it plays on while the screen is off, as
+/// Media3's `C.WAKE_MODE_*` say. Either lock needs the `android.permission.WAKE_LOCK` permission in
+/// the app's manifest, without which Media3 takes none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum WakeMode {
+	/// Nothing, so the phone can sleep while the player plays with the screen off.
+	None,
+	/// The CPU, with a wake lock, for media that the player has on the phone or has loaded.
+	Local,
+	/// The CPU and the Wi-Fi, with a wake lock and a Wi-Fi lock, for media that the player streams.
+	Network,
 }
 
 /// What a player does, as it tells the app at each change and as [`Player::playback`] asks it.

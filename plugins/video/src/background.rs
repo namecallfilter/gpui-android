@@ -71,7 +71,7 @@ impl<'a> Background<'a> {
 pub enum CommandHandling {
 	/// Media3 forwards play, pause, stop, and seek commands straight to the attached [`Player`].
 	/// Skip commands enabled via [`SessionNavigation`] are still delivered to the session's command
-	/// stream.
+	/// stream, and so are seeks to a position while the session has a [`SessionTimeline`].
 	#[default]
 	Direct,
 	/// Media3 delivers play, pause, stop, seek, and skip commands to the session's
@@ -107,6 +107,77 @@ pub struct BackgroundSessionOptions<'a> {
 	pub navigation: SessionNavigation,
 }
 
+/// Where the media of a [`BackgroundSession`] is and how it plays, which Android's media controls
+/// show in place of what the attached [`Player`] says, as
+/// [`BackgroundSession::set_timeline`] sets it.
+///
+/// # Examples
+///
+/// ```
+/// use std::time::Duration;
+///
+/// use gpui_android_video::{SessionPlaybackState, SessionTimeline};
+///
+/// let timeline = SessionTimeline::new(Duration::from_secs(95), SessionPlaybackState::Playing)
+/// 	.with_duration(Duration::from_mins(30))
+/// 	.with_speed(1.5);
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
+pub struct SessionTimeline {
+	/// Where the media is now. Android moves it on at `speed` while the media plays, so the app
+	/// tells of it again only when it is elsewhere, as after a seek.
+	pub position: Duration,
+	/// How long the media is, or `None` if that is not known or it has no end, as a live stream has
+	/// none. The user can seek only in media whose duration is given.
+	pub duration: Option<Duration>,
+	pub state: SessionPlaybackState,
+	/// How fast the media plays while it does, where 1 is its own speed.
+	pub speed: f32,
+}
+
+impl SessionTimeline {
+	/// Media at `position` that is `state`, of no known duration, which plays at its own speed.
+	#[must_use]
+	pub const fn new(position: Duration, state: SessionPlaybackState) -> Self {
+		Self {
+			position,
+			duration: None,
+			state,
+			speed: 1.,
+		}
+	}
+
+	/// Tells how long the media is, or with `None` that it is not known or the media has no end.
+	#[must_use]
+	pub fn with_duration(self, duration: impl Into<Option<Duration>>) -> Self {
+		Self {
+			duration: duration.into(),
+			..self
+		}
+	}
+
+	/// Tells how fast the media plays while it does, where 1 is its own speed.
+	#[must_use]
+	pub const fn with_speed(self, speed: f32) -> Self {
+		Self { speed, ..self }
+	}
+}
+
+/// Whether the media of a [`SessionTimeline`] plays.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum SessionPlaybackState {
+	Playing,
+	Paused,
+	/// The media plays once enough of it is loaded.
+	Buffering,
+	/// The media is stopped, as after [`SessionCommand::Stop`]. The media notification stays until
+	/// the user dismisses it, but no longer keeps the service in the foreground.
+	Stopped,
+}
+
 /// A playback command sent to a [`BackgroundSession`] from Android's media controls, such as the
 /// media notification, lock screen, or a headset.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
@@ -116,7 +187,8 @@ pub enum SessionCommand {
 	Play,
 	Pause,
 	Stop,
-	/// Seek to this position in the media.
+	/// Seek to this position in the media, which is in the session's [`SessionTimeline`] while it
+	/// has one.
 	SeekTo(Duration),
 	SeekBack,
 	SeekForward,
@@ -216,6 +288,25 @@ impl BackgroundSession {
 			navigation,
 		})
 	}
+
+	/// Has Android's media controls show `timeline` in place of the position, duration, state, and
+	/// speed of the attached player, or with `None` the player's own again, such as for a stream
+	/// whose program does not start where its playlist does. The timeline stays across
+	/// [`set_player`](Self::set_player) and in standby.
+	///
+	/// While a timeline is set, the controls seek in it: a seek to a position comes to the
+	/// session's command stream as a [`SessionCommand::SeekTo`] even with
+	/// [`CommandHandling::Direct`], for the app to move its player. Other commands are handled as
+	/// [`BackgroundSessionOptions::commands`] says, and the app tells of the timeline again as they
+	/// change what plays.
+	///
+	/// Fails if `timeline`'s speed is not above 0.
+	pub fn set_timeline(self, cx: &App, timeline: Option<SessionTimeline>) -> HostCall<()> {
+		cx.call_host(&SetSessionTimeline {
+			session: self.id,
+			timeline: timeline.map(TimelineMillis::from),
+		})
+	}
 }
 
 #[derive(Default)]
@@ -273,6 +364,37 @@ impl HostMethod for SetSessionNavigation {
 	type Output = ();
 
 	const NAME: &'static str = "io.github.namecallfilter.gpui.video.session_set_navigation";
+}
+
+#[derive(Serialize)]
+struct SetSessionTimeline {
+	session: u64,
+	timeline: Option<TimelineMillis>,
+}
+
+impl HostMethod for SetSessionTimeline {
+	type Output = ();
+
+	const NAME: &'static str = "io.github.namecallfilter.gpui.video.session_set_timeline";
+}
+
+#[derive(Serialize)]
+struct TimelineMillis {
+	position_millis: u128,
+	duration_millis: Option<u128>,
+	state: SessionPlaybackState,
+	speed: f32,
+}
+
+impl From<SessionTimeline> for TimelineMillis {
+	fn from(timeline: SessionTimeline) -> Self {
+		Self {
+			position_millis: timeline.position.as_millis(),
+			duration_millis: timeline.duration.as_ref().map(Duration::as_millis),
+			state: timeline.state,
+			speed: timeline.speed,
+		}
+	}
 }
 
 #[derive(Serialize)]

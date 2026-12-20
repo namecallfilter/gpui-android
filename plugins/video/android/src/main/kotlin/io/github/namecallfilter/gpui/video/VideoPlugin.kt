@@ -61,6 +61,7 @@ class VideoPlugin : GpuiPlugin {
 		GpuiHost.registerMethod("$PREFIX.session_set_metadata") { setSessionMetadata(it) }
 		GpuiHost.registerMethod("$PREFIX.session_set_player") { setSessionPlayer(it) }
 		GpuiHost.registerMethod("$PREFIX.session_set_navigation") { setSessionNavigation(it) }
+		GpuiHost.registerMethod("$PREFIX.session_set_timeline") { setSessionTimeline(it) }
 		// The process's first MediaCodecList reads the list of the phone's codecs.
 		GpuiHost.registerMethod("$PREFIX.decoders") { withContext(Dispatchers.Default) { decoders(it.getString("mime")) } }
 		GpuiView.registerNativeView("$PREFIX.player", Views.surface)
@@ -90,6 +91,7 @@ class VideoPlugin : GpuiPlugin {
 		}
 		dataSources?.let { builder.setMediaSourceFactory(DefaultMediaSourceFactory(it)) }
 		arguments.optJSONObject("buffering")?.let { builder.setLoadControl(loadControl(it)) }
+		if (!arguments.isNull("wake_mode")) builder.setWakeMode(wakeMode(arguments.getString("wake_mode")))
 		val background = arguments.optJSONObject("background")
 		val item = mediaItemBuilder(media)
 			.apply {
@@ -255,6 +257,19 @@ class VideoPlugin : GpuiPlugin {
 		val managed = BackgroundSessions.open(arguments)
 		val navigation = arguments.getJSONObject("navigation")
 		managed.session.updateNavigation(navigation.getBoolean("has_next"), navigation.getBoolean("has_previous"))
+	}
+
+	internal fun setSessionTimeline(arguments: JSONObject) {
+		val managed = BackgroundSessions.open(arguments)
+		val timeline = arguments.optJSONObject("timeline")?.let {
+			SessionTimeline(
+				positionMs = it.getLong("position_millis"),
+				durationMs = if (it.isNull("duration_millis")) null else it.getLong("duration_millis"),
+				state = it.getString("state"),
+				speed = it.getDouble("speed").toFloat(),
+			)
+		}
+		managed.session.updateTimeline(timeline)
 	}
 
 	private fun attachablePlayer(playerId: Long): OpenPlayer {
@@ -426,7 +441,7 @@ class VideoPlugin : GpuiPlugin {
 		 * the plugin, before it opens a player, such as in `Application.onCreate`, to give its players other renderers or a
 		 * cache. The player is given its own track selector, whose parameters [onCreatePlayer] sets, loads an HLS stream with
 		 * what [dataSourceFactory] makes, and takes the audio focus and pauses as its audio becomes noisy as the crate's
-		 * `Audio` says, whatever the builder has.
+		 * `Audio` says, and keeps the phone awake as its `Media::wake_mode` says if it has one, whatever the builder has.
 		 */
 		@JvmStatic
 		var playerBuilder: (Context, MediaContext) -> ExoPlayer.Builder = { context, _ -> ExoPlayer.Builder(context) }
@@ -475,3 +490,10 @@ class VideoPlugin : GpuiPlugin {
 }
 
 private fun repeatMode(looping: Boolean) = if (looping) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+
+private fun wakeMode(name: String) = when (name) {
+	"none" -> C.WAKE_MODE_NONE
+	"local" -> C.WAKE_MODE_LOCAL
+	"network" -> C.WAKE_MODE_NETWORK
+	else -> throw IllegalArgumentException("unknown wake mode $name")
+}
