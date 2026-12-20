@@ -334,9 +334,10 @@ fn a_bottom_bar_kept_for_the_keyboard_stays_above_it_with_the_content() {
 	let items = shown.items();
 	assert_eq!(items.len(), 2, "the bar is kept");
 	let [_, bar_top, _, bar] = shown.frame(items[0]);
-	assert!(
-		bar_top + bar <= 800. - keyboard,
-		"the bar is above the keyboard"
+	assert_eq!(
+		bar_top + bar,
+		800. - keyboard,
+		"the bar is right above the keyboard"
 	);
 	let [_, content_top, _, content] = shown.tagged("content");
 	assert_eq!(

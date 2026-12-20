@@ -88,7 +88,7 @@ impl fmt::Debug for NavigationSuite {
 }
 
 pub(crate) enum Shown {
-	Bar(AnyElement),
+	Bar(Box<ShortNavigationBar>),
 	/// A rail or a drawer at the left.
 	Side(AnyElement),
 	None,
@@ -132,15 +132,13 @@ impl NavigationSuite {
 			NavigationSuiteType::ShortNavigationBarCompact
 			| NavigationSuiteType::ShortNavigationBarMedium => {
 				let icon_at_start = suite_type == NavigationSuiteType::ShortNavigationBarMedium;
-				Shown::Bar(
-					ShortNavigationBar::new()
-						.items(
-							self.items
-								.into_iter()
-								.map(|item| item.in_bar(icon_at_start)),
-						)
-						.into_any_element(),
-				)
+				Shown::Bar(Box::new(
+					ShortNavigationBar::new().items(
+						self.items
+							.into_iter()
+							.map(|item| item.in_bar(icon_at_start)),
+					),
+				))
 			}
 			NavigationSuiteType::WideNavigationRailCollapsed => Shown::Side(
 				WideNavigationRail::new(self.id)
@@ -213,7 +211,8 @@ impl NavigationSuiteItem {
 		self
 	}
 
-	/// Whether this item does nothing for now, as a disabled item of a bar or a rail does.
+	/// Whether this item does nothing for now, as a disabled item of a bar or a rail does. An item
+	/// of a drawer, which has no look of its own for that, only ignores clicks.
 	pub fn disabled(mut self, disabled: bool) -> Self {
 		self.disabled = disabled;
 		self

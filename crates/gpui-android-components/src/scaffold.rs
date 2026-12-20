@@ -172,7 +172,10 @@ impl Scaffold {
 	/// Shows `bar` at the bottom of the window, under the content, in place of a navigation suite.
 	/// The bar pads itself by the safe area at its bottom, as one at the bottom of the window does.
 	/// The scaffold leaves the bar out while the keyboard is up, so a text input, such as a message
-	/// composer's, belongs in the content.
+	/// composer's, belongs in the content. A bar that [stays](Self::hide_bottom_bar_for_keyboard)
+	/// keeps itself above the keyboard, with
+	/// [`avoid_keyboard`](gpui::android::KeyboardAvoidingElement::avoid_keyboard) on the element
+	/// that it pads by the safe area at its bottom.
 	pub fn bottom_bar(mut self, bar: impl IntoElement) -> Self {
 		self.bottom = Some(Bottom::Bar(Box::new(bar.into_any_element())));
 		self
@@ -218,8 +221,8 @@ impl Scaffold {
 	}
 
 	/// Whether the scaffold leaves out the bar at the bottom while the on-screen keyboard is up,
-	/// as it does unless this says otherwise. A bar that stays is kept above the keyboard, with the
-	/// content.
+	/// as it does unless this says otherwise. A navigation bar that stays is kept above the
+	/// keyboard, with the content; a [bottom bar](Self::bottom_bar) keeps itself there.
 	pub fn hide_bottom_bar_for_keyboard(mut self, hide: bool) -> Self {
 		self.bottom_bar_over_keyboard = !hide;
 		self
@@ -253,14 +256,19 @@ impl RenderOnce for Scaffold {
 			None => (None, None),
 			Some(Bottom::Bar(bar)) => (None, Some(*bar)),
 			Some(Bottom::Navigation(suite)) => match suite.shown(window, cx) {
-				Shown::Bar(bar) => (None, Some(bar)),
+				Shown::Bar(bar) => (
+					None,
+					Some(
+						bar.avoiding_keyboard(self.bottom_bar_over_keyboard)
+							.into_any_element(),
+					),
+				),
 				Shown::Side(side) => (Some(side), None),
 				Shown::None => (None, None),
 			},
 		};
 		let bottom_bar = bottom_bar
 			.filter(|_| self.bottom_bar_over_keyboard || window.keyboard_inset() == px(0.));
-		let over_keyboard = self.bottom_bar_over_keyboard && bottom_bar.is_some();
 		// The content and what is over it are padded by the safe area at each edge of the window
 		// that they reach, as the bars pad themselves at theirs.
 		let mut sides = Sides::RIGHT;
@@ -315,7 +323,6 @@ impl RenderOnce for Scaffold {
 			.text_color(scheme.on_background);
 		scaffold.style().refine(&self.style);
 		scaffold
-			.when(over_keyboard, KeyboardAvoidingElement::avoid_keyboard)
 			.merged(self.interactivity)
 			.child(
 				div().flex().flex_1().min_h(px(0.)).children(rail).child(
