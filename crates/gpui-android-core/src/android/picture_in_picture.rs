@@ -10,7 +10,11 @@ use crate::{Bounds, Pixels};
 /// [`AppExt::enter_picture_in_picture`](super::AppExt::enter_picture_in_picture) and
 /// [`AppExt::set_picture_in_picture_on_leave`](super::AppExt::set_picture_in_picture_on_leave) ask
 /// it to. An aspect ratio alone is one with no source rect hint.
+///
+/// The host's `GpuiHost.customizePictureInPicture` sets up Android's parameters further, such as
+/// with actions or a title, before the host gives them to the Activity.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[non_exhaustive]
 pub struct PictureInPicture {
 	/// How many times as wide as it is high the small window is, or as near to that as Android
 	/// allows, from 1:2.39 to 2.39:1.
@@ -28,12 +32,30 @@ pub struct PictureInPicture {
 	pub source_rect_hint: Option<Bounds<Pixels>>,
 }
 
-impl From<f32> for PictureInPicture {
-	fn from(aspect_ratio: f32) -> Self {
+impl PictureInPicture {
+	/// Picture-in-picture of `aspect_ratio` with no source rect hint.
+	#[must_use]
+	pub const fn new(aspect_ratio: f32) -> Self {
 		Self {
 			aspect_ratio,
 			source_rect_hint: None,
 		}
+	}
+
+	/// Animates the video at `hint` in the window, as [`source_rect_hint`](Self::source_rect_hint)
+	/// says, or the whole window with `None`.
+	#[must_use]
+	pub fn with_source_rect_hint(self, hint: impl Into<Option<Bounds<Pixels>>>) -> Self {
+		Self {
+			source_rect_hint: hint.into(),
+			..self
+		}
+	}
+}
+
+impl From<f32> for PictureInPicture {
+	fn from(aspect_ratio: f32) -> Self {
+		Self::new(aspect_ratio)
 	}
 }
 

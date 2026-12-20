@@ -428,21 +428,20 @@ impl Session {
 		};
 		let episode = current.episode.episode();
 		let show = current.episode.show();
-		cx.set_media_session(Some(&MediaSession {
-			title: episode.title.into(),
-			artist: show.title.into(),
-			artwork: Some(show.cover().into()),
-			duration: current.duration(),
-			state: if self.is_playing() {
-				PlaybackState::Playing
-			} else {
-				PlaybackState::Paused
-			},
-			position: current.position(self.speed),
-			speed: self.speed.factor(),
-			has_next: !self.queue.is_empty(),
-			has_previous: true,
-		}));
+		let state = if self.is_playing() {
+			PlaybackState::Playing
+		} else {
+			PlaybackState::Paused
+		};
+		let session = MediaSession::new(episode.title, show.title)
+			.with_artwork(show.cover())
+			.with_duration(current.duration())
+			.with_state(state)
+			.with_position(current.position(self.speed))
+			.with_speed(self.speed.factor())
+			.with_next(!self.queue.is_empty())
+			.with_previous(true);
+		cx.set_media_session(Some(&session));
 	}
 
 	fn follow_playing(&self, cx: &App) {

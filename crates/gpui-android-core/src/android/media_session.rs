@@ -10,7 +10,23 @@ use crate::{ImageSource, SharedString};
 
 /// What the app plays, as it tells Android with
 /// [`AppExt::set_media_session`](super::AppExt::set_media_session).
+///
+/// The host's `GpuiHost.customizeMediaSession` sets up Android's session further, such as with
+/// the Activity that a tap on its notification opens, once the host has made it.
+///
+/// # Examples
+///
+/// ```
+/// use std::time::Duration;
+///
+/// use gpui::android::{MediaSession, PlaybackState};
+///
+/// let session = MediaSession::new("Lullaby", "Ada")
+/// 	.with_duration(Duration::from_secs(180))
+/// 	.with_state(PlaybackState::Playing);
+/// ```
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[non_exhaustive]
 pub struct MediaSession {
 	pub title: SharedString,
 	pub artist: SharedString,
@@ -35,6 +51,69 @@ pub struct MediaSession {
 	pub has_next: bool,
 	/// Whether the app takes a [`MediaAction::SkipToPrevious`].
 	pub has_previous: bool,
+}
+
+impl MediaSession {
+	/// Media of `title` by `artist`, which is otherwise as [`MediaSession::default`] has it.
+	#[must_use]
+	pub fn new(title: impl Into<SharedString>, artist: impl Into<SharedString>) -> Self {
+		Self {
+			title: title.into(),
+			artist: artist.into(),
+			..Self::default()
+		}
+	}
+
+	/// Has Android show `artwork` with the media.
+	#[must_use]
+	pub fn with_artwork(self, artwork: impl Into<ImageSource>) -> Self {
+		Self {
+			artwork: Some(artwork.into()),
+			..self
+		}
+	}
+
+	/// Tells how long the media is, or with `None` that it is not known or the media has no end.
+	#[must_use]
+	pub fn with_duration(self, duration: impl Into<Option<Duration>>) -> Self {
+		Self {
+			duration: duration.into(),
+			..self
+		}
+	}
+
+	/// Tells whether the media plays, is paused or buffers.
+	#[must_use]
+	pub fn with_state(self, state: PlaybackState) -> Self {
+		Self { state, ..self }
+	}
+
+	/// Tells where the media is now.
+	#[must_use]
+	pub fn with_position(self, position: Duration) -> Self {
+		Self { position, ..self }
+	}
+
+	/// Tells how fast the media plays while it does, where 1 is its own speed.
+	#[must_use]
+	pub fn with_speed(self, speed: f32) -> Self {
+		Self { speed, ..self }
+	}
+
+	/// Tells whether the app takes a [`MediaAction::SkipToNext`].
+	#[must_use]
+	pub fn with_next(self, has_next: bool) -> Self {
+		Self { has_next, ..self }
+	}
+
+	/// Tells whether the app takes a [`MediaAction::SkipToPrevious`].
+	#[must_use]
+	pub fn with_previous(self, has_previous: bool) -> Self {
+		Self {
+			has_previous,
+			..self
+		}
+	}
 }
 
 impl Default for MediaSession {

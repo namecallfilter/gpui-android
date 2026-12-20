@@ -120,9 +120,7 @@ impl Profile {
 			"authenticatorSelection": { "residentKey": "required", "userVerification": "preferred" },
 		})
 		.to_string();
-		let call = cx.call_host(&CreatePasskey {
-			request_json: &request,
-		});
+		let call = cx.call_host(&CreatePasskey::new(&request));
 		self.show(Passkey::Waiting, cx);
 		cx.spawn(async move |profile, cx| {
 			let passkey = match call.await {
@@ -136,9 +134,7 @@ impl Profile {
 	}
 
 	fn sign_in(&mut self, cx: &mut Context<Self>) {
-		let call = cx.call_host(&GetPasskey {
-			request_json: SIGN_IN,
-		});
+		let call = cx.call_host(&GetPasskey::new(SIGN_IN));
 		self.show(Passkey::Waiting, cx);
 		cx.spawn(async move |profile, cx| {
 			let passkey = match call.await {

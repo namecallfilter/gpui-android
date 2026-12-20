@@ -32,9 +32,7 @@ pub struct SignIn {
 
 impl SignIn {
 	fn create_passkey(cx: &mut Context<Self>) {
-		let call = cx.call_host(&CreatePasskey {
-			request_json: CREATION,
-		});
+		let call = cx.call_host(&CreatePasskey::new(CREATION));
 		cx.spawn(async move |screen, cx| {
 			let passkey = match call.await {
 				Ok(Some(_)) => "Passkey: made".into(),
@@ -47,9 +45,7 @@ impl SignIn {
 	}
 
 	fn get_passkey(cx: &mut Context<Self>) {
-		let call = cx.call_host(&GetPasskey {
-			request_json: REQUEST,
-		});
+		let call = cx.call_host(&GetPasskey::new(REQUEST));
 		cx.spawn(async move |screen, cx| {
 			let passkey = match call.await {
 				Ok(PasskeySignIn::Signed { .. }) => "Passkey: signed in".into(),
