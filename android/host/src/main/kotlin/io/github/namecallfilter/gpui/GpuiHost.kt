@@ -19,6 +19,7 @@ import android.view.View
 import android.widget.EditText
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.annotation.RequiresApi
+import androidx.recyclerview.widget.RecyclerView
 import coil3.network.NetworkHeaders
 import coil3.request.ImageRequest
 import java.io.File
@@ -195,6 +196,23 @@ object GpuiHost {
 	fun registerViewDecorator(name: String, decorator: (view: View, arguments: JSONObject) -> Unit) {
 		viewDecorators[name] = decorator
 	}
+
+	/**
+	 * Registers [customizer] for the Rust lists whose `ListElement::customize` names [name], to set on a list's
+	 * `RecyclerView` what the list's own props do not say, such as an `OnScrollListener` or an `ItemDecoration` of
+	 * its own, with the arguments that the list gives. A list that snaps or is a pager has an `OnFlingListener` of
+	 * its own.
+	 *
+	 * Invoked on the main thread after the host applies the list's props, each time it applies any, so set each
+	 * value every time it is invoked. What the list's props set, such as its padding, layout manager, item animator,
+	 * edge effects and snap helper, the host sets again when they change. Register it before the app shows a list
+	 * that names it, under a name that no `HostViewElement::decorate` names.
+	 */
+	fun registerListCustomizer(name: String, customizer: (list: RecyclerView, arguments: JSONObject) -> Unit) =
+		registerViewDecorator(name) { view, arguments ->
+			check(view is RecyclerView) { "the app decorates a view that is not a list with the list customizer \"$name\"" }
+			customizer(view, arguments)
+		}
 
 	internal fun viewDecorator(name: String) = checkNotNull(viewDecorators[name]) {
 		"the app decorates a view with \"$name\" and no decorator is registered as \"$name\": register one " +

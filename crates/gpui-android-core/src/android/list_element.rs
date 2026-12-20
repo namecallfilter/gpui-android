@@ -1,6 +1,7 @@
 use std::ops::Range;
 
 use gpui_android_wire as wire;
+use serde::Serialize;
 
 use super::FrameLength;
 use crate::element::seal::Sealed;
@@ -70,6 +71,72 @@ pub trait ListElement: Sealed {
 	/// Panics if `start` or `end` is negative or not finite.
 	#[must_use]
 	fn content_padding_across(self, start: Pixels, end: Pixels) -> Self;
+
+	/// Pad the content along the list by `start` before its first item and `end` after its last:
+	/// at the top and bottom of a vertical list, or at the left and right of a
+	/// [horizontal](Self::horizontal) list (mirrored in a right-to-left locale). The items scroll
+	/// through the padding, so the list starts with its first item `start` from its start and ends
+	/// with its last item `end` from its end, and what scrolls past the padding is still drawn
+	/// there, as under a bar that floats over the list. The offsets that the list's
+	/// [`ListState`](crate::ListState) reports and scrolls to are from past `start`, and a
+	/// [sticky header](Self::sticky_headers) sticks `start` below the top. The default is zero at
+	/// both ends.
+	///
+	/// # Panics
+	///
+	/// Panics if `start` or `end` is negative or not finite. When the list is rendered, panics if it
+	/// has padding along it and is [paged](Self::paged).
+	#[must_use]
+	fn content_padding_along(self, start: Pixels, end: Pixels) -> Self;
+
+	/// Have the list put `gap` of space along it between neighboring items, or between neighboring
+	/// lines of its [lanes](Self::lanes), and none before its first line or after its last. A
+	/// [staggered](Self::staggered) list puts it between neighboring items in a lane. A scroll to
+	/// an item puts the item itself where it was asked to be, not the gap before it. The default is
+	/// zero.
+	///
+	/// # Panics
+	///
+	/// Panics if `gap` is negative or not finite. When the list is rendered, panics if it has a
+	/// gap and is [paged](Self::paged).
+	#[must_use]
+	fn item_gap(self, gap: Pixels) -> Self;
+
+	/// Have the list scroll as `config` says, where it differs from Android's default for a
+	/// `RecyclerView`.
+	#[must_use]
+	fn scroll_config(self, config: ScrollConfig) -> Self;
+
+	/// Have the list settle an item as `snap` says once a finger lets it go, after a fling or a
+	/// drag, as Android's `SnapHelper` does. A fling settles on the item that the speed of the
+	/// fling reaches, and a release with no fling on the item nearest where `snap` aligns it. A
+	/// list at an end where no item can be aligned, as at its end for [`ScrollSnap::Start`], rests
+	/// at that end. The host settles the list as it scrolls it, whether or not the app's thread is
+	/// busy. The default is [`ScrollSnap::None`].
+	///
+	/// # Panics
+	///
+	/// When the list is rendered, panics if it snaps and is [paged](Self::paged), which settles on
+	/// its pages.
+	#[must_use]
+	fn scroll_snap(self, snap: ScrollSnap) -> Self;
+
+	/// Gives the list's `RecyclerView` to the customizer that the app's code on the host
+	/// registered as `name` with `GpuiHost.registerListCustomizer`, with `arguments` as a JSON
+	/// object, to set on it what the list's own props do not say, such as an `OnScrollListener` or
+	/// an `ItemDecoration` of its own. The host calls it after it applies the list's props, each
+	/// time it applies any, in the order of the customizers' names. What the list's props set, such
+	/// as its padding, layout manager, item animator, edge effects and snap helper, the host sets
+	/// again when they change, and a list that [snaps](Self::scroll_snap) or is
+	/// [paged](Self::paged) has an `OnFlingListener` of its own. What a customizer set stays when
+	/// the list no longer names it.
+	///
+	/// # Panics
+	///
+	/// Panics if `arguments` are not serialized as a JSON object, as a struct or a map with string
+	/// keys is.
+	#[must_use]
+	fn customize(self, name: impl Into<String>, arguments: &impl Serialize) -> Self;
 
 	/// Have the list put each item in the lane that ends nearest its start, right after the last
 	/// item in that lane, rather than fill a line of its [lanes](Self::lanes) at a time: the lanes
@@ -227,6 +294,71 @@ pub trait ListElement: Sealed {
 	fn reorderable_items(self, items: Range<usize>) -> Self;
 }
 
+/// How a [list](ListElement::scroll_config) scrolls, where it differs from Android's default for a
+/// `RecyclerView`, which [`ScrollConfig::default`] is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ScrollConfig {
+	pub(crate) overscroll: bool,
+	pub(crate) nested_scrolling: bool,
+}
+
+impl ScrollConfig {
+	/// Have the list stretch as a finger pulls it past either end, and when a fling reaches one,
+	/// as Android's `EdgeEffect` does, if `overscroll`. A list that the user can pull to
+	/// [refresh](ListElement::on_refresh) is pulled at its top either way. The default is true.
+	#[must_use]
+	pub const fn overscroll(mut self, overscroll: bool) -> Self {
+		self.overscroll = overscroll;
+		self
+	}
+
+	/// Have the list scroll as a nested scrolling child, as Android's `NestedScrollingChild` does,
+	/// if `nested_scrolling`: a scroll container or a native view around it that is a nested
+	/// scrolling parent hears of the list's scrolls and takes those that the list does not, as a
+	/// collapsing app bar does. Otherwise the list keeps its scrolls, and what it does not take
+	/// goes to no one. The default is true.
+	#[must_use]
+	pub const fn nested_scrolling(mut self, nested_scrolling: bool) -> Self {
+		self.nested_scrolling = nested_scrolling;
+		self
+	}
+}
+
+impl Default for ScrollConfig {
+	fn default() -> Self {
+		Self {
+			overscroll: true,
+			nested_scrolling: true,
+		}
+	}
+}
+
+/// Where a [list](ListElement::scroll_snap) settles an item once a finger lets it go, along it and
+/// past its [content padding](ListElement::content_padding_along).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ScrollSnap {
+	/// Wherever the list stops.
+	#[default]
+	None,
+	/// With the start of an item at the start of the list.
+	Start,
+	/// With the center of an item at the center of the list.
+	Center,
+	/// With the end of an item at the end of the list.
+	End,
+}
+
+impl ScrollSnap {
+	pub(crate) fn wire(self) -> wire::ListSnap {
+		match self {
+			Self::None => wire::ListSnap::None,
+			Self::Start => wire::ListSnap::Start,
+			Self::Center => wire::ListSnap::Center,
+			Self::End => wire::ListSnap::End,
+		}
+	}
+}
+
 /// What this engine adds to [`ListState`](crate::ListState): moving an item, and scrolls that the
 /// host animates.
 pub trait ListStateExt: Sealed {
@@ -322,6 +454,11 @@ pub(crate) struct ListLayout {
 	pub(crate) lane_gap: Pixels,
 	pub(crate) content_padding_start: Pixels,
 	pub(crate) content_padding_end: Pixels,
+	pub(crate) content_padding_along_start: Pixels,
+	pub(crate) content_padding_along_end: Pixels,
+	pub(crate) item_gap: Pixels,
+	pub(crate) scroll_config: ScrollConfig,
+	pub(crate) snap: ScrollSnap,
 	pub(crate) staggered: bool,
 	pub(crate) refreshing: bool,
 	pub(crate) refresh_offset: Pixels,
@@ -375,6 +512,28 @@ impl ListLayout {
 		self.content_padding_end = end;
 	}
 
+	/// See [`ListElement::content_padding_along`].
+	pub(crate) fn content_padding_along(&mut self, start: Pixels, end: Pixels) {
+		assert!(
+			f32::from(start).is_finite()
+				&& start >= Pixels::ZERO
+				&& f32::from(end).is_finite()
+				&& end >= Pixels::ZERO,
+			"main-axis content padding is finite and not negative"
+		);
+		self.content_padding_along_start = start;
+		self.content_padding_along_end = end;
+	}
+
+	/// See [`ListElement::item_gap`].
+	pub(crate) fn item_gap(&mut self, gap: Pixels) {
+		assert!(
+			f32::from(gap).is_finite() && gap >= Pixels::ZERO,
+			"an item gap is finite and not negative"
+		);
+		self.item_gap = gap;
+	}
+
 	/// See [`ListElement::sticky_headers`].
 	pub(crate) fn stick(&mut self, items: impl IntoIterator<Item = usize>) {
 		self.sticky_headers = ascending_rows(items, "sticky headers");
@@ -404,6 +563,11 @@ impl Default for ListLayout {
 			lane_gap: Pixels::ZERO,
 			content_padding_start: Pixels::ZERO,
 			content_padding_end: Pixels::ZERO,
+			content_padding_along_start: Pixels::ZERO,
+			content_padding_along_end: Pixels::ZERO,
+			item_gap: Pixels::ZERO,
+			scroll_config: ScrollConfig::default(),
+			snap: ScrollSnap::None,
 			staggered: false,
 			refreshing: false,
 			refresh_offset: Pixels::ZERO,

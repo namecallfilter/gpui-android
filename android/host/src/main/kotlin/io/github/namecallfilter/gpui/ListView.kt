@@ -21,10 +21,12 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.LinearSmoothScroller
+import androidx.recyclerview.widget.LinearSnapHelper
 import androidx.recyclerview.widget.PagerSnapHelper
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.RecyclerViewAccessibilityDelegate
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -137,6 +139,10 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private var laneGapPx = 0
 	private var contentPaddingStartPx = 0
 	private var contentPaddingEndPx = 0
+	private var alongStartPx = 0
+	private var alongEndPx = 0
+	private var itemGapPx = 0
+	private var overscroll = true
 	private var staggered = false
 
 	val refresh = ListRefresh(this) { host.pulledToRefresh(node) }
@@ -148,16 +154,30 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private var pinned: RowView? = null
 	private val pages = PagerSnapHelper()
 	private var paged = false
+	private val rowSnap = RowSnap()
 
-	val pageLength: Int? get() = if (!paged) null else if (horizontal) width else height
+	val pageLength: Int? get() = if (!paged) null else length
 
 	private val edges = object : EdgeEffectFactory() {
-		override fun createEdgeEffect(view: RecyclerView, direction: Int): EdgeEffect =
-			if (direction == DIRECTION_TOP && refresh.state.refreshable && !horizontal) {
-				refresh.edge
-			} else {
-				super.createEdgeEffect(view, direction)
+		override fun createEdgeEffect(view: RecyclerView, direction: Int): EdgeEffect = when {
+			direction == DIRECTION_TOP && refresh.state.refreshable && !horizontal -> refresh.edge
+			overscroll -> super.createEdgeEffect(view, direction)
+			else -> object : EdgeEffect(view.context) {
+				override fun onPull(deltaDistance: Float) {}
+
+				override fun onPull(deltaDistance: Float, displacement: Float) {}
+
+				override fun onPullDistance(deltaDistance: Float, displacement: Float) = 0f
+
+				override fun getDistance() = 0f
+
+				override fun onAbsorb(velocity: Int) {}
+
+				override fun isFinished() = true
+
+				override fun draw(canvas: Canvas) = false
 			}
+		}
 	}
 
 	private val animator = DefaultItemAnimator().apply {
@@ -167,31 +187,34 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	private val moved = ArrayList<Int>()
 
-	private val laneDecoration = object : ItemDecoration() {
+	private val gaps = object : ItemDecoration() {
 		override fun getItemOffsets(outRect: Rect, view: View, parent: RecyclerView, state: State) {
-			if (laneGapPx <= 0 || lanes <= 1 || view === pinned) {
-				outRect.setEmpty()
-				return
+			outRect.setEmpty()
+			if (view === pinned) return
+			laneOffsets(outRect, view)
+			val before = gapBefore((view.layoutParams as LayoutParams).viewLayoutPosition)
+			when {
+				!horizontal -> outRect.top = before
+				host.rtl -> outRect.right = before
+				else -> outRect.left = before
 			}
+		}
+
+		private fun laneOffsets(outRect: Rect, view: View) {
+			if (laneGapPx <= 0 || lanes <= 1) return
 			val parentAcross = if (horizontal) rowLayout.height else rowLayout.width
 			val contentAcross = max(parentAcross - contentPaddingStartPx - contentPaddingEndPx, 0)
 			when (val params = view.layoutParams) {
 				is GridLayoutManager.LayoutParams -> {
 					val spanIndex = params.spanIndex
-					if (params.spanSize >= lanes || spanIndex < 0) {
-						outRect.setEmpty()
-						return
-					}
+					if (params.spanSize >= lanes || spanIndex < 0) return
 					val physicalLane = if (!horizontal && host.rtl) lanes - 1 - spanIndex else spanIndex
 					val offsets = gridLaneOffsets(contentAcross, lanes, laneGapPx, physicalLane)
 					if (horizontal) outRect.set(0, offsets.start, 0, offsets.end) else outRect.set(offsets.start, 0, offsets.end, 0)
 				}
 				is StaggeredGridLayoutManager.LayoutParams -> {
 					val spanIndex = params.spanIndex
-					if (params.isFullSpan || spanIndex < 0) {
-						outRect.setEmpty()
-						return
-					}
+					if (params.isFullSpan || spanIndex < 0) return
 					val logicalLane = if (!horizontal && host.rtl) lanes - 1 - spanIndex else spanIndex
 					val offsets = staggeredLaneOffsets(contentAcross, lanes, laneGapPx, logicalLane)
 					when {
@@ -200,7 +223,6 @@ internal class ListView(context: Context, override val node: Int, private val ho
 						else -> outRect.set(offsets.start, 0, offsets.end, 0)
 					}
 				}
-				else -> outRect.setEmpty()
 			}
 		}
 	}
@@ -326,7 +348,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		grid.isMeasurementCacheEnabled = false
 		masonry.isItemPrefetchEnabled = true
 		estimateRowHeight(Wire.Defaults.ROW_HEIGHT_ESTIMATE)
-		addItemDecoration(laneDecoration)
+		addItemDecoration(gaps)
 		edgeEffectFactory = edges
 		grid.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
 			override fun getSpanSize(position: Int) = if (spansLanes(position)) grid.spanCount else 1
@@ -360,7 +382,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 			}
 		}
 		applyPadding()
-		if (laneGapPx > 0 && lanes > 1) invalidateItemDecorations()
+		invalidateGaps()
 		invalidateAllRows()
 		edgeEffectFactory = edges
 		requestLayout()
@@ -402,7 +424,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		if (this.lanes == lanes) return
 		this.lanes = lanes
 		arrange()
-		if (laneGapPx > 0) invalidateItemDecorations()
+		if (laneGapPx > 0 || itemGapPx > 0) invalidateItemDecorations()
 		invalidateAllRows()
 		requestLayout()
 	}
@@ -432,29 +454,77 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	private fun applyCrossAxisPadding() {
 		applyPadding()
-		if (laneGapPx > 0 && lanes > 1) invalidateItemDecorations()
+		invalidateGaps()
 		invalidateAllRows()
 		requestLayout()
 	}
 
+	fun contentPaddingAlongStart(dp: Float) {
+		val next = max((dp * resources.displayMetrics.density).roundToInt(), 0)
+		if (alongStartPx == next) return
+		alongStartPx = next
+		applyPadding()
+	}
+
+	fun contentPaddingAlongEnd(dp: Float) {
+		val next = max((dp * resources.displayMetrics.density).roundToInt(), 0)
+		if (alongEndPx == next) return
+		alongEndPx = next
+		applyPadding()
+	}
+
 	private fun applyPadding() {
 		if (horizontal) {
-			setPadding(0, contentPaddingStartPx, 0, contentPaddingEndPx)
+			setPadding(
+				if (host.rtl) alongEndPx else alongStartPx,
+				contentPaddingStartPx,
+				if (host.rtl) alongStartPx else alongEndPx,
+				contentPaddingEndPx,
+			)
 		} else {
 			setPadding(
 				if (host.rtl) contentPaddingEndPx else contentPaddingStartPx,
-				0,
+				alongStartPx,
 				if (host.rtl) contentPaddingStartPx else contentPaddingEndPx,
-				0,
+				alongEndPx,
 			)
 		}
+	}
+
+	fun itemGap(dp: Float) {
+		val next = max((dp * resources.displayMetrics.density).roundToInt(), 0)
+		if (itemGapPx == next) return
+		itemGapPx = next
+		invalidateItemDecorations()
+	}
+
+	private fun invalidateGaps() {
+		if (laneGapPx > 0 && lanes > 1 || itemGapPx > 0) invalidateItemDecorations()
+	}
+
+	// The first line of lanes is the rows before the first that spans them or fills the last lane, as GridLayoutManager
+	// and StaggeredGridLayoutManager lay them out from the start.
+	private fun gapBefore(row: Int) =
+		if (itemGapPx == 0 || row <= 0 || row < lanes && (0..row).none(::spansLanes)) 0 else itemGapPx
+
+	fun overscroll(overscroll: Boolean) {
+		if (this.overscroll == overscroll) return
+		this.overscroll = overscroll
+		// Reassigning forces RecyclerView to recreate its cached EdgeEffect instances.
+		edgeEffectFactory = edges
+	}
+
+	fun snap(at: Int) {
+		if (rowSnap.at == at) return
+		rowSnap.at = at
+		attachSnap()
 	}
 
 	fun stagger(staggered: Boolean) {
 		if (this.staggered == staggered) return
 		this.staggered = staggered
 		arrange()
-		if (laneGapPx > 0 && lanes > 1) invalidateItemDecorations()
+		invalidateGaps()
 		invalidateAllRows()
 		requestLayout()
 	}
@@ -463,7 +533,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		if (this.headers.contentEquals(headers)) return
 		this.headers = headers
 		releaseUnwanted()
-		if (laneGapPx > 0 && lanes > 1) invalidateItemDecorations()
+		invalidateGaps()
 		invalidateAllRows()
 		requestLayout()
 	}
@@ -472,7 +542,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		if (fullSpans.contentEquals(rows)) return
 		fullSpans = rows
 		masonry.invalidateSpanAssignments()
-		if (laneGapPx > 0 && lanes > 1) invalidateItemDecorations()
+		invalidateGaps()
 		invalidateAllRows()
 		requestLayout()
 	}
@@ -480,9 +550,19 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	fun page(paged: Boolean) {
 		if (this.paged == paged) return
 		this.paged = paged
-		pages.attachToRecyclerView(if (paged) this else null)
+		attachSnap()
 		invalidateAllRows()
 		requestLayout()
+	}
+
+	// A RecyclerView takes one OnFlingListener, and a batch that swaps a pager for a row snap may apply either first.
+	private fun attachSnap() {
+		pages.attachToRecyclerView(null)
+		rowSnap.attachToRecyclerView(null)
+		when {
+			paged -> pages.attachToRecyclerView(this)
+			rowSnap.at != Wire.ListSnap.NONE -> rowSnap.attachToRecyclerView(this)
+		}
 	}
 
 	fun animate(animated: Boolean) {
@@ -568,7 +648,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		var first: View? = null
 		for (index in 0 until manager.childCount) {
 			val slot = manager.getChildAt(index)!!
-			if (slot !== pinned && endOf(slot) > 0) {
+			if (slot !== pinned && endOf(slot) > alongStartPx) {
 				first = slot
 				break
 			}
@@ -576,7 +656,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		val header = first?.let { headerOf(manager.getPosition(it)) } ?: -1
 		val node = rows.get(header, NO_NODE)
 		val own = slotOf(manager, header)
-		if (node == NO_NODE || own != null && startOf(own) >= 0) return unpin(manager, recycler)
+		if (node == NO_NODE || own != null && startOf(own) >= alongStartPx) return unpin(manager, recycler)
 		var slot = pinned
 		val shown = slot != null && manager.getPosition(slot) == header && slot.rowNode == node
 		if (slot == null) {
@@ -591,10 +671,10 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		if (!shown) releaseUnwanted()
 		if (laidOut || !shown) {
 			manager.measureChildWithMargins(slot, 0, 0)
-			manager.layoutDecoratedWithMargins(slot, paddingLeft, 0, paddingLeft + slot.measuredWidth, slot.measuredHeight)
+			manager.layoutDecoratedWithMargins(slot, paddingLeft, alongStartPx, paddingLeft + slot.measuredWidth, alongStartPx + slot.measuredHeight)
 		}
 		val next = headers.getOrNull(headers.binarySearch(header) + 1)?.let { slotOf(manager, it) }
-		slot.translationY = if (next == null) 0f else min(startOf(next) - slot.measuredHeight, 0).toFloat()
+		slot.translationY = if (next == null) 0f else min(placeOf(next) - slot.measuredHeight, 0).toFloat()
 	}
 
 	private fun unpin(manager: LayoutManager, recycler: Recycler) {
@@ -730,7 +810,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		}
 		rows = kept
 		needsRowsLayout = true
-		if (laneGapPx > 0 && lanes > 1) invalidateItemDecorations()
+		invalidateGaps()
 		slots.notifyItemRangeRemoved(start, removed)
 		slots.notifyItemRangeInserted(start, inserted)
 	}
@@ -768,7 +848,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		for (index in 0 until rows.size()) after.put(movedRow(rows.keyAt(index), from, to), rows.valueAt(index))
 		rows = after
 		needsRowsLayout = true
-		if (laneGapPx > 0 && lanes > 1) invalidateItemDecorations()
+		invalidateGaps()
 		slots.notifyItemMoved(from, to)
 	}
 
@@ -830,16 +910,16 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		val rowLength = lengthOf(row)
 		var at = reveal.at
 		if (!reveal.moving) {
-			val start = rowLayout.findViewByPosition(row)?.let(::startOf)
-			if (start != null && start >= 0 && start + rowLength <= length) return keepRowInSight()
+			val start = rowLayout.findViewByPosition(row)?.let(::placeOf)
+			if (start != null && start >= 0 && start + rowLength <= contentLength) return keepRowInSight()
 			if (at == Wire.RevealAt.NEAREST) {
 				val first = rowLayout.getChildAt(0)?.let(rowLayout::getPosition) ?: 0
 				val before = if (start == null) row < first else start < 0
-				at = if (before || rowLength > length) Wire.RevealAt.START else Wire.RevealAt.END
+				at = if (before || rowLength > contentLength) Wire.RevealAt.START else Wire.RevealAt.END
 			}
 			target.move(at)
 		}
-		scrollRowTo(row, revealedStart(at, rowLength, length))
+		scrollRowTo(row, revealedStart(at, rowLength, contentLength))
 	}
 
 	private fun revealedStart(at: Int, rowLength: Int, listLength: Int) = when (at) {
@@ -898,12 +978,61 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		requestLayout()
 	}
 
+	// LinearSnapHelper aligns the centers of rows' bounds, which take the gap before a row in, with the list's own.
+	private inner class RowSnap : LinearSnapHelper() {
+		var at = Wire.ListSnap.NONE
+
+		override fun calculateDistanceToFinalSnap(manager: LayoutManager, target: View): IntArray {
+			val distance = distanceToSnap(target)
+			return when {
+				!horizontal -> intArrayOf(0, distance)
+				host.rtl -> intArrayOf(-distance, 0)
+				else -> intArrayOf(distance, 0)
+			}
+		}
+
+		override fun findSnapView(manager: LayoutManager): View? {
+			// At an end that no row can be moved to align with, the list rests at that end.
+			if (at != Wire.ListSnap.END && !canScrollAlong(1) || at != Wire.ListSnap.START && !canScrollAlong(-1)) return null
+			var nearest: View? = null
+			var nearestDistance = Int.MAX_VALUE
+			for (index in 0 until manager.childCount) {
+				val slot = manager.getChildAt(index) ?: continue
+				if (slot === pinned) continue
+				val distance = abs(distanceToSnap(slot))
+				if (distance < nearestDistance) {
+					nearest = slot
+					nearestDistance = distance
+				}
+			}
+			return nearest
+		}
+
+		private fun canScrollAlong(toEnd: Int) = when {
+			!horizontal -> canScrollVertically(toEnd)
+			host.rtl -> canScrollHorizontally(-toEnd)
+			else -> canScrollHorizontally(toEnd)
+		}
+
+		private fun distanceToSnap(view: View): Int {
+			val start = placeOf(view)
+			val rowLength = if (horizontal) view.width else view.height
+			return when (at) {
+				Wire.ListSnap.START -> start
+				Wire.ListSnap.END -> start + rowLength - contentLength
+				else -> start + rowLength / 2 - contentLength / 2
+			}
+		}
+	}
+
 	private inner class Glide(var place: ListTarget.Asked) : LinearSmoothScroller(context) {
 		// LinearSmoothScroller measures from the left, which is a horizontal list's end in a right-to-left locale.
 		override fun calculateDtToFit(viewStart: Int, viewEnd: Int, boxStart: Int, boxEnd: Int, snapPreference: Int): Int {
 			val mirrored = horizontal && host.rtl
-			val start = if (mirrored) boxEnd - viewEnd else viewStart - boxStart
-			val shift = glidedStart(place, start, viewEnd - viewStart, boxEnd - boxStart) - start
+			// The view's bounds here take the gap before its row in.
+			val gap = gapBefore(targetPosition)
+			val start = (if (mirrored) boxEnd - viewEnd else viewStart - boxStart) + gap
+			val shift = glidedStart(place, start, viewEnd - viewStart - gap, boxEnd - boxStart) - start
 			return if (mirrored) -shift else shift
 		}
 
@@ -928,10 +1057,13 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		return host.layoutRow(node, across)
 	}
 
+	// Puts the start of the row's view `offset` past the padding at the start of the list.
 	private fun scrollRowTo(row: Int, offset: Int) {
+		// Layout managers place a row's bounds with the gap before it.
+		val decorated = offset - gapBefore(row)
 		when (val manager = rowLayout) {
-			is LinearLayoutManager -> manager.scrollToPositionWithOffset(row, offset)
-			is StaggeredGridLayoutManager -> manager.scrollToPositionWithOffset(row, offset)
+			is LinearLayoutManager -> manager.scrollToPositionWithOffset(row, decorated)
+			is StaggeredGridLayoutManager -> manager.scrollToPositionWithOffset(row, decorated)
 		}
 	}
 
@@ -956,7 +1088,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 			}
 			held = held ?: slot
 		}
-		held?.let { scrollRowTo(rowLayout.getPosition(it), startOf(it)) }
+		held?.let { scrollRowTo(rowLayout.getPosition(it), placeOf(it)) }
 	}
 
 	private fun laidOut() {
@@ -975,6 +1107,11 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	}
 
 	private fun endOf(view: View) = startOf(view) + if (horizontal) view.width else view.height
+
+	// Where the view starts past the padding at the start of the list, as scrollRowTo places it.
+	private fun placeOf(view: View) = startOf(view) - alongStartPx
+
+	private val contentLength get() = max(length - alongStartPx - alongEndPx, 0)
 
 	fun giveRow(ofApp: Int, row: Int) {
 		val index = reorder.drag?.shown(ofApp) ?: ofApp
@@ -1089,7 +1226,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		// The view's own `childCount` has the removed rows that still fade out too.
 		if (rowLayout.childCount == 0) return 0f
 		val first = rowLayout.findViewByPosition(0) ?: return Float.MAX_VALUE
-		return max(-startOf(first), 0) / resources.displayMetrics.density
+		return max(-placeOf(first), 0) / resources.displayMetrics.density
 	}
 
 	override fun post(action: Runnable?): Boolean = AsyncTouch.post(this, action) || super.post(action)
@@ -1186,16 +1323,20 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		}
 	}
 
-	private fun tellOfScroll(first: Int, end: Int) {
+	private fun tellOfScroll(firstInSight: Int, end: Int) {
+		// A row all in the padding at the start of the list is drawn there but is not yet the one the list is scrolled to.
+		val first = (firstInSight until end).firstOrNull { row ->
+			rowLayout.findViewByPosition(row)?.let { endOf(it) > alongStartPx } == true
+		} ?: firstInSight
 		val edge = rowLayout.findViewByPosition(if (fromEnd) count - 1 else 0)
 		val atStart = when {
 			edge == null -> count == 0
-			fromEnd -> endOf(edge) <= length
-			else -> startOf(edge) >= 0
+			fromEnd -> endOf(edge) <= length - alongEndPx
+			else -> placeOf(edge) >= 0
 		}
 		target.atStart = atStart
 		if (target.asking) return
-		val offset = rowLayout.findViewByPosition(first)?.let { -startOf(it) } ?: 0
+		val offset = rowLayout.findViewByPosition(first)?.let { -placeOf(it) } ?: 0
 		if (version == toldVersion && first == toldFirst && end == toldEnd && offset == toldOffset && atStart == toldAtStart) {
 			return
 		}

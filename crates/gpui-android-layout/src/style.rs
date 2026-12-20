@@ -627,6 +627,12 @@ pub(crate) fn classify(id: PropId) -> StreamProp {
 		| PropId::TraversalAfter
 		| PropId::CollectionInfo
 		| PropId::CollectionItemInfo
+		| PropId::ListContentPaddingAlongStart
+		| PropId::ListContentPaddingAlongEnd
+		| PropId::ListItemGap
+		| PropId::ListOverscroll
+		| PropId::ListNestedScrolling
+		| PropId::ListSnap
 		| PropId::Dismissable
 		| PropId::AccessibilityError
 		| PropId::AccessibilityHidden
@@ -888,6 +894,12 @@ macro_rules! non_layout_props {
 			| Prop::TraversalAfter(_)
 			| Prop::CollectionInfo(_)
 			| Prop::CollectionItemInfo(_)
+			| Prop::ListContentPaddingAlongStart(_)
+			| Prop::ListContentPaddingAlongEnd(_)
+			| Prop::ListItemGap(_)
+			| Prop::ListOverscroll(_)
+			| Prop::ListNestedScrolling(_)
+			| Prop::ListSnap(_)
 			| Prop::Dismissable(_)
 			| Prop::AccessibilityError(_)
 			| Prop::AccessibilityHidden(_)

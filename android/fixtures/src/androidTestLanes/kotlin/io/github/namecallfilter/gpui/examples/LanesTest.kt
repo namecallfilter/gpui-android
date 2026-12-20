@@ -40,6 +40,14 @@ private const val HEADER_HEIGHT = 306f
 
 private const val HEADER_TILE_HEIGHT = 215f
 
+private const val ALONG_START = 24f
+
+private const val ALONG_END = 40f
+
+private const val ITEM_GAP = 6f
+
+private const val TILES = 1_000
+
 @RunWith(AndroidJUnit4::class)
 class LanesTest {
 	@Test
@@ -250,6 +258,80 @@ class LanesTest {
 		}
 	}
 
+	@Test
+	fun theSpacedGridStartsAndEndsPastItsPaddingAndPutsItsGapBetweenLines() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = dp(scenario, ALONG_START)
+			val end = dp(scenario, ALONG_END)
+			val gap = dp(scenario, ITEM_GAP)
+			tap(texts(scenario) { it.any { text -> text.text == "Spaced" } }.first { it.text == "Spaced" })
+			try {
+				val first = shown(scenario, ::masonry, ::spaced)
+				val lines = first.filter { it.index < 3 * LANES }.groupBy { it.index / LANES }
+				for (slot in lines.getValue(0)) assertEquals("tile ${slot.index} starts past the padding", start, slot.top)
+				for (line in 1..2) {
+					val above = lines.getValue(line - 1).maxOf { it.bottom }
+					for (slot in lines.getValue(line)) {
+						assertEquals("tile ${slot.index} is a gap under the line above it", above + gap, slot.top)
+					}
+				}
+
+				scenario.onActivity { masonry(it).scrollBy(0, 3_000_000) }
+
+				val last = shown(scenario, ::masonry) { slots -> slots.last().index == TILES - 1 }
+				val height = onActivity(scenario) { masonry(it).height }
+				assertEquals("the last line ends past the padding", height - end, last.maxOf { it.bottom })
+			} finally {
+				tap(texts(scenario) { it.any { text -> text.text == "Back" } }.first { it.text == "Back" })
+				texts(scenario) { it.any { text -> text.text == "Spaced" } }
+			}
+		}
+	}
+
+	@Test
+	fun theSpacedGridSettlesALineAtItsStartWhenAScrollStopsAndRestsAtItsEnd() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = dp(scenario, ALONG_START)
+			val end = dp(scenario, ALONG_END)
+			val scroll = dp(scenario, 150f)
+			tap(texts(scenario) { it.any { text -> text.text == "Spaced" } }.first { it.text == "Spaced" })
+			try {
+				shown(scenario, ::masonry, ::spaced)
+
+				scenario.onActivity { masonry(it).smoothScrollBy(0, scroll) }
+
+				val deadline = SystemClock.uptimeMillis() + 10_000
+				while (true) {
+					val settled = onActivity(scenario) { masonry(it).scrollState == RecyclerView.SCROLL_STATE_IDLE }
+					val slots = shown(scenario, ::masonry)
+					if (settled && slots.any { it.index > 0 && it.top == start }) break
+					check(SystemClock.uptimeMillis() < deadline) { "the grid settled with $slots" }
+					SystemClock.sleep(16)
+				}
+
+				scenario.onActivity { masonry(it).smoothScrollBy(0, 3_000_000) }
+
+				val endDeadline = SystemClock.uptimeMillis() + 20_000
+				while (true) {
+					val settled = onActivity(scenario) { masonry(it).scrollState == RecyclerView.SCROLL_STATE_IDLE }
+					if (settled && shown(scenario, ::masonry).last().index == TILES - 1) break
+					check(SystemClock.uptimeMillis() < endDeadline) { "the grid did not reach its end" }
+					SystemClock.sleep(16)
+				}
+				SystemClock.sleep(500)
+				val (height, idle) = onActivity(scenario) { masonry(it).height to (masonry(it).scrollState == RecyclerView.SCROLL_STATE_IDLE) }
+				assertTrue("the grid rests at its end", idle)
+				assertEquals("the last line ends past the padding", height - end, shown(scenario, ::masonry).maxOf { it.bottom })
+			} finally {
+				tap(texts(scenario) { it.any { text -> text.text == "Back" } }.first { it.text == "Back" })
+				texts(scenario) { it.any { text -> text.text == "Spaced" } }
+			}
+		}
+	}
+
+	// The main screen's last list stays in sight until the spaced screen replaces it.
+	private fun spaced(slots: List<Slot>) = slots.any { it.index == 2 * LANES && it.label == "Tile ${2 * LANES}" }
+
 	private data class Slot(
 		val index: Int,
 		val label: String?,
@@ -261,9 +343,9 @@ class LanesTest {
 		val itemHeight: Int,
 	)
 
-	private fun strip(activity: GpuiActivity): RecyclerView = (masonry(activity).parent as ViewGroup).getChildAt(1) as RecyclerView
+	private fun strip(activity: GpuiActivity): RecyclerView = (masonry(activity).parent as ViewGroup).getChildAt(2) as RecyclerView
 
-	private fun grid(activity: GpuiActivity): RecyclerView = (masonry(activity).parent as ViewGroup).getChildAt(2) as RecyclerView
+	private fun grid(activity: GpuiActivity): RecyclerView = (masonry(activity).parent as ViewGroup).getChildAt(3) as RecyclerView
 
 	private fun masonry(activity: GpuiActivity): RecyclerView = list(activity) as RecyclerView
 

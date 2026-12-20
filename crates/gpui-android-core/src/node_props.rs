@@ -514,6 +514,12 @@ pub(crate) struct ListProps {
 	pub(crate) lane_gap: f32,
 	pub(crate) content_padding_start: f32,
 	pub(crate) content_padding_end: f32,
+	pub(crate) content_padding_along_start: f32,
+	pub(crate) content_padding_along_end: f32,
+	pub(crate) item_gap: f32,
+	pub(crate) overscroll: bool,
+	pub(crate) nested_scrolling: bool,
+	pub(crate) snap: wire::ListSnap,
 	pub(crate) staggered: bool,
 	pub(crate) refreshable: bool,
 	pub(crate) refreshing: bool,
@@ -534,6 +540,12 @@ impl ListProps {
 		lane_gap: 0.,
 		content_padding_start: 0.,
 		content_padding_end: 0.,
+		content_padding_along_start: 0.,
+		content_padding_along_end: 0.,
+		item_gap: 0.,
+		overscroll: true,
+		nested_scrolling: true,
+		snap: wire::ListSnap::None,
 		staggered: false,
 		refreshable: false,
 		refreshing: false,
@@ -1033,6 +1045,7 @@ impl NodeProps {
 	/// These props for a list that lays its rows out and shows that it refreshes as `layout` says,
 	/// and that the user can pull to refresh if `refreshable`.
 	pub(crate) fn with_list_layout(mut self, layout: ListLayout, refreshable: bool) -> Self {
+		self = self.with_list_scrolling(&layout);
 		let row_height_estimate = layout.row_height_estimate.map_or(48., f32::from);
 		let lane_gap: f32 = layout.lane_gap.into();
 		let content_padding_start: f32 = layout.content_padding_start.into();
@@ -1118,6 +1131,45 @@ impl NodeProps {
 		cold.full_span_rows = layout.full_span_items;
 		cold.reorderable_rows = layout.reorderable_items;
 		cold.refresh_label = layout.refresh_label;
+		self
+	}
+
+	/// These props for a list that is padded and spaced along it and scrolls as `layout` says.
+	fn with_list_scrolling(mut self, layout: &ListLayout) -> Self {
+		let content_padding_along_start: f32 = layout.content_padding_along_start.into();
+		let content_padding_along_end: f32 = layout.content_padding_along_end.into();
+		let item_gap: f32 = layout.item_gap.into();
+		let snap = layout.snap.wire();
+		let mut mask = PropMask::EMPTY;
+		if content_padding_along_start != 0. {
+			mask.set(PropId::ListContentPaddingAlongStart);
+		}
+		if content_padding_along_end != 0. {
+			mask.set(PropId::ListContentPaddingAlongEnd);
+		}
+		if item_gap != 0. {
+			mask.set(PropId::ListItemGap);
+		}
+		if !layout.scroll_config.overscroll {
+			mask.set(PropId::ListOverscroll);
+		}
+		if !layout.scroll_config.nested_scrolling {
+			mask.set(PropId::ListNestedScrolling);
+		}
+		if snap != wire::ListSnap::None {
+			mask.set(PropId::ListSnap);
+		}
+		if mask.is_empty() {
+			return self;
+		}
+		self.non_default = self.non_default.union(mask);
+		let list = &mut self.cold.get_or_insert_default().list;
+		list.content_padding_along_start = content_padding_along_start;
+		list.content_padding_along_end = content_padding_along_end;
+		list.item_gap = item_gap;
+		list.overscroll = layout.scroll_config.overscroll;
+		list.nested_scrolling = layout.scroll_config.nested_scrolling;
+		list.snap = snap;
 		self
 	}
 
@@ -2427,6 +2479,18 @@ impl NodeProps {
 			PropId::ListRefreshLabel => {
 				Prop::ListRefreshLabel(cold.map_or("", |c| c.refresh_label.as_str()))
 			}
+			PropId::ListContentPaddingAlongStart => Prop::ListContentPaddingAlongStart(
+				cold.map_or(0., |c| c.list.content_padding_along_start),
+			),
+			PropId::ListContentPaddingAlongEnd => Prop::ListContentPaddingAlongEnd(
+				cold.map_or(0., |c| c.list.content_padding_along_end),
+			),
+			PropId::ListItemGap => Prop::ListItemGap(cold.map_or(0., |c| c.list.item_gap)),
+			PropId::ListOverscroll => Prop::ListOverscroll(cold.is_none_or(|c| c.list.overscroll)),
+			PropId::ListNestedScrolling => {
+				Prop::ListNestedScrolling(cold.is_none_or(|c| c.list.nested_scrolling))
+			}
+			PropId::ListSnap => Prop::ListSnap(cold.map_or(wire::ListSnap::None, |c| c.list.snap)),
 			PropId::ScrollSnapOffsets => Prop::ScrollSnapOffsets(
 				cold.map_or(wire::SnapPoints::NONE, |c| c.scroll_snap.as_records()),
 			),

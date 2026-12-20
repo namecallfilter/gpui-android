@@ -4685,6 +4685,30 @@ class GpuiView private constructor(
 			(view as? ListView)?.contentPaddingEnd(value)
 		}
 
+		override fun listContentPaddingAlongStart(value: Float) {
+			(view as? ListView)?.contentPaddingAlongStart(value)
+		}
+
+		override fun listContentPaddingAlongEnd(value: Float) {
+			(view as? ListView)?.contentPaddingAlongEnd(value)
+		}
+
+		override fun listItemGap(value: Float) {
+			(view as? ListView)?.itemGap(value)
+		}
+
+		override fun listOverscroll(value: Boolean) {
+			(view as? ListView)?.overscroll(value)
+		}
+
+		override fun listNestedScrolling(value: Boolean) {
+			(view as? ListView)?.isNestedScrollingEnabled = value
+		}
+
+		override fun listSnap(value: Int) {
+			(view as? ListView)?.snap(value)
+		}
+
 		override fun listStaggered(value: Boolean) {
 			(view as? ListView)?.stagger(value)
 		}

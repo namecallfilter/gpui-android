@@ -26,8 +26,8 @@ use crate::transition::Transitions;
 use crate::value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, DefiniteLength, Display, Edge,
 	EllipsisPlace, FlexDirection, FlexWrap, GridPlacement, ImageCachePolicy, ImeAction, InputType,
-	Length, ListAlignment, ObjectFit, Overflow, PointerEvents, Position, Rgba, TextAlign, TileMode,
-	Value,
+	Length, ListAlignment, ListSnap, ObjectFit, Overflow, PointerEvents, Position, Rgba, TextAlign,
+	TileMode, Value,
 };
 use crate::value_ids::ValueIds;
 use crate::value_source::Axis;
@@ -813,6 +813,26 @@ props! {
 	CollectionInfo = 644 => Option<CollectionInfo> = None,
 	/// Where the node is in the collection around it, which tells a service so.
 	CollectionItemInfo = 645 => Option<CollectionItemInfo> = None,
+	/// The padding in dp along a list before its first row (at its top in a vertical list, and at
+	/// its left in a horizontal list, or its right in a right-to-left locale), which the rows
+	/// scroll through. Only a list reads it.
+	ListContentPaddingAlongStart = 646 => f32 = 0.,
+	/// The padding in dp along a list after its last row (at its bottom in a vertical list, and at
+	/// its right in a horizontal list, or its left in a right-to-left locale), which the rows
+	/// scroll through. Only a list reads it.
+	ListContentPaddingAlongEnd = 647 => f32 = 0.,
+	/// The space in dp along a list between neighboring lines of its rows. Only a list reads it.
+	ListItemGap = 648 => f32 = 0.,
+	/// Whether a list stretches as a finger pulls it past an end, and when a fling reaches one, as
+	/// Android's `EdgeEffect` does. A list that is pulled to refresh is pulled at its top either
+	/// way. Only a list reads it.
+	ListOverscroll = 649 => bool = true,
+	/// Whether a list scrolls as a nested scrolling child, passing the scrolls it does not take on
+	/// to the nested scrolling parent around it. Only a list reads it.
+	ListNestedScrolling = 650 => bool = true,
+	/// Where a list settles a row once a finger lets it go. Only a list that is not a pager reads
+	/// it.
+	ListSnap = 651 => ListSnap = ListSnap::None,
 }
 
 pub(crate) const END: u16 = 0;

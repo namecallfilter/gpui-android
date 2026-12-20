@@ -25,12 +25,10 @@ pub trait HostViewElement: InteractiveElement {
 	/// keys is.
 	#[must_use]
 	fn decorate(mut self, name: impl Into<String>, arguments: &impl Serialize) -> Self {
-		let arguments = object(arguments, "a decorator");
 		self.interactivity()
 			.extras_mut()
 			.host_view
-			.decorators
-			.insert(name.into(), arguments);
+			.decorate(name.into(), arguments, "a decorator");
 		self
 	}
 
@@ -70,6 +68,16 @@ pub(crate) struct HostView {
 }
 
 impl HostView {
+	/// Gives the view to `of`, which the host knows as `name`, with `arguments`, in place of
+	/// those it had.
+	///
+	/// # Panics
+	///
+	/// Panics if `arguments` are not serialized as a JSON object.
+	pub(crate) fn decorate(&mut self, name: String, arguments: &impl Serialize, of: &str) {
+		self.decorators.insert(name, object(arguments, of));
+	}
+
 	/// Has the decorators of `other` too, in place of those of the same names, and its effect in
 	/// place of this one's if it has one.
 	pub(crate) fn merge(&mut self, other: Self) {

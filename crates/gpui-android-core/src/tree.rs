@@ -28,8 +28,8 @@ use values::HostValues;
 
 use crate::android::{
 	Base, DrivenValue, FrameHandle, InputNode, ListLayout, LiveText, NamedValues, NodeBinding,
-	Notification, Overlay as OverlayElement, RenderCause, TextBinding, TextInputState, Timing,
-	ViewRender,
+	Notification, Overlay as OverlayElement, RenderCause, ScrollSnap, TextBinding, TextInputState,
+	Timing, ViewRender,
 };
 use crate::element::{
 	CanvasNodeElement, ElementKind, ImgNodeElement, ListNodeElement, NativeViewNodeElement,
@@ -1928,6 +1928,20 @@ impl Commit<'_> {
 		assert!(
 			!layout.paged || (layout.lanes == 1 && !sticky),
 			"a pager is in one lane and has no sticky headers"
+		);
+		assert!(
+			!layout.paged || layout.snap == ScrollSnap::None,
+			"a pager settles on its pages and not as a scroll snap says"
+		);
+		assert!(
+			!layout.paged || layout.item_gap == Pixels::ZERO,
+			"a pager has no gap between its items"
+		);
+		assert!(
+			!layout.paged
+				|| (layout.content_padding_along_start == Pixels::ZERO
+					&& layout.content_padding_along_end == Pixels::ZERO),
+			"a pager has no padding along it"
 		);
 		let reorderable = listeners.is_some_and(|listeners| listeners.reorder.is_some());
 		assert!(

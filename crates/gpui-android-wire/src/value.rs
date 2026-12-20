@@ -558,6 +558,21 @@ wire_enum! {
 }
 
 wire_enum! {
+	/// Where a list settles a row once a finger lets it go, along the list, past its content
+	/// padding.
+	pub enum ListSnap {
+		/// Wherever it stops.
+		None = 0,
+		/// With the start of the row nearest the start of the list at the start.
+		Start = 1,
+		/// With the center of the row nearest the center of the list at the center.
+		Center = 2,
+		/// With the end of the row nearest the end of the list at the end.
+		End = 3,
+	}
+}
+
+wire_enum! {
 	/// Where a `ListReveal` or `ListAnimateReveal` op has a list put the row that it brings into
 	/// full sight.
 	pub enum RevealAt {

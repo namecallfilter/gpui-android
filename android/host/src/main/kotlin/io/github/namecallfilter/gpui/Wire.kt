@@ -300,6 +300,12 @@ internal object Wire {
 		const val TRAVERSAL_AFTER = 643
 		const val COLLECTION_INFO = 644
 		const val COLLECTION_ITEM_INFO = 645
+		const val LIST_CONTENT_PADDING_ALONG_START = 646
+		const val LIST_CONTENT_PADDING_ALONG_END = 647
+		const val LIST_ITEM_GAP = 648
+		const val LIST_OVERSCROLL = 649
+		const val LIST_NESTED_SCROLLING = 650
+		const val LIST_SNAP = 651
 	}
 
 	object LengthTag {
@@ -402,6 +408,13 @@ internal object Wire {
 	object ListAlignment {
 		const val TOP = 0
 		const val BOTTOM = 1
+	}
+
+	object ListSnap {
+		const val NONE = 0
+		const val START = 1
+		const val CENTER = 2
+		const val END = 3
 	}
 
 	object RevealAt {
@@ -1570,6 +1583,8 @@ internal object Wire {
 		const val ROW_HEIGHT_ESTIMATE = 48.0f
 		const val LIST_AXIS = 1
 		const val LIST_LANES = 1
+		const val LIST_OVERSCROLL = true
+		const val LIST_NESTED_SCROLLING = true
 	}
 
 	/**
@@ -1797,6 +1812,12 @@ internal object Wire {
 		abstract fun traversalAfter(value: String)
 		abstract fun collectionInfo(value: CollectionInfo?)
 		abstract fun collectionItemInfo(value: CollectionItemInfo?)
+		abstract fun listContentPaddingAlongStart(value: Float)
+		abstract fun listContentPaddingAlongEnd(value: Float)
+		abstract fun listItemGap(value: Float)
+		abstract fun listOverscroll(value: Boolean)
+		abstract fun listNestedScrolling(value: Boolean)
+		abstract fun listSnap(value: Int)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -2020,6 +2041,12 @@ internal object Wire {
 				PropId.TRAVERSAL_AFTER -> traversalAfter(readString(buffer))
 				PropId.COLLECTION_INFO -> collectionInfo(if (buffer.get().toInt() != 0) readCollectionInfo(buffer) else null)
 				PropId.COLLECTION_ITEM_INFO -> collectionItemInfo(if (buffer.get().toInt() != 0) readCollectionItemInfo(buffer) else null)
+				PropId.LIST_CONTENT_PADDING_ALONG_START -> listContentPaddingAlongStart(buffer.getFloat())
+				PropId.LIST_CONTENT_PADDING_ALONG_END -> listContentPaddingAlongEnd(buffer.getFloat())
+				PropId.LIST_ITEM_GAP -> listItemGap(buffer.getFloat())
+				PropId.LIST_OVERSCROLL -> listOverscroll(buffer.get().toInt() != 0)
+				PropId.LIST_NESTED_SCROLLING -> listNestedScrolling(buffer.get().toInt() != 0)
+				PropId.LIST_SNAP -> listSnap(buffer.get().toInt())
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -2246,6 +2273,12 @@ internal object Wire {
 				PropId.TRAVERSAL_AFTER -> traversalAfter("")
 				PropId.COLLECTION_INFO -> collectionInfo(null)
 				PropId.COLLECTION_ITEM_INFO -> collectionItemInfo(null)
+				PropId.LIST_CONTENT_PADDING_ALONG_START -> listContentPaddingAlongStart(0.0f)
+				PropId.LIST_CONTENT_PADDING_ALONG_END -> listContentPaddingAlongEnd(0.0f)
+				PropId.LIST_ITEM_GAP -> listItemGap(0.0f)
+				PropId.LIST_OVERSCROLL -> listOverscroll(true)
+				PropId.LIST_NESTED_SCROLLING -> listNestedScrolling(true)
+				PropId.LIST_SNAP -> listSnap(0)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}

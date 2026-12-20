@@ -12,10 +12,11 @@ use std::rc::{Rc, Weak};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use gpui_android_wire::{self as wire, ValueId};
+use serde::Serialize;
 
 use crate::android::{
 	DrivenValue, FrameLength, ListElement, ListLayout, ListStateExt, NamedValues, RefreshEvent,
-	ReorderEvent, follow_in,
+	ReorderEvent, ScrollConfig, ScrollSnap, follow_in,
 };
 use crate::element::seal::Sealed;
 use crate::element::{
@@ -106,6 +107,35 @@ impl ListElement for List {
 
 	fn content_padding_across(mut self, start: Pixels, end: Pixels) -> Self {
 		self.layout.content_padding_across(start, end);
+		self
+	}
+
+	fn content_padding_along(mut self, start: Pixels, end: Pixels) -> Self {
+		self.layout.content_padding_along(start, end);
+		self
+	}
+
+	fn item_gap(mut self, gap: Pixels) -> Self {
+		self.layout.item_gap(gap);
+		self
+	}
+
+	fn scroll_config(mut self, config: ScrollConfig) -> Self {
+		self.layout.scroll_config = config;
+		self
+	}
+
+	fn scroll_snap(mut self, snap: ScrollSnap) -> Self {
+		self.layout.snap = snap;
+		self
+	}
+
+	fn customize(mut self, name: impl Into<String>, arguments: &impl Serialize) -> Self {
+		self.interactivity.extras_mut().host_view.decorate(
+			name.into(),
+			arguments,
+			"a list customizer",
+		);
 		self
 	}
 
