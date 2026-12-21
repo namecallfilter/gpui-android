@@ -33,7 +33,7 @@ body:
     id: blocker
     attributes:
       label: What stops an app
-      description: What stops an app from building this itself today with the public API? If nothing does, it belongs in the app.
+      description: What stopped an attempt to build it in a crate outside this repo, with the public API alone? Give a few lines of its code or a link, and where it stopped. If nothing stops it, it belongs in the app.
     validations:
       required: true
   - type: textarea

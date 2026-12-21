@@ -22,7 +22,8 @@ Body must include:
   - "## Acceptance Criteria" (or "## Reproduction")
 
 A feature's body must also include:
-  - "## What stops an app": what stops an app from building it today with the public API
+  - "## What stops an app": what stopped an attempt to build it in a crate outside this repo, with
+    the public API alone: a few lines of its code or a link, and where it stopped
   - "## Building block": the smallest general building block that lets apps build it
   - "## Prior art": how Compose or another framework does it
   - "## Other apps": a list of at least two unrelated kinds of app that would use it as it is
