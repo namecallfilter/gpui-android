@@ -2,7 +2,6 @@
 
 #![expect(
 	clippy::pedantic,
-	clippy::doc_paragraphs_missing_punctuation,
 	reason = "vendored from GPUI; kept close to upstream"
 )]
 
@@ -24,6 +23,7 @@ const ELLIPSIS: SharedString = SharedString::new_static("…");
 
 /// A trait for elements that can be styled.
 /// Use this to opt-in to a utility CSS-like styling API.
+#[cfg_attr(debug_assertions, gpui_macros::derive_inspector_reflection)]
 pub trait Styled: Sized {
 	/// Returns a reference to the style memory of this element.
 	fn style(&mut self) -> &mut StyleRefinement;

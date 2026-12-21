@@ -18,7 +18,7 @@
 - `examples/` — six standalone apps, indexed in `examples/README.md`
 - `plugins/` — first-party plugins (`webview`, `video`); `plugins/README.md` has how to write and use one
 - `benchmarks/` — the Jetpack Macrobenchmark suite against Compose: the same screens as a gpui-android app (Cargo package `bench_gpui`) and a Compose app, the benchmarks, the baseline-profile generator, `footprint.py` and `analyze.py`; `benchmarks/README.md` has how to run it
-- `api/` — the public API of each published crate, which `.github/scripts/public_api.py` writes; `api/README.md` has where each area of the API stands
+- `api/` — the public API of each published crate, which `.github/scripts/public_api.py` writes, and GPUI's in `api/gpui/` with the reason for each difference from it; `api/README.md` has where each area of the API stands
 - `SPEC.md` — local design spec (gitignored)
 - `.github/REVIEW.md` — code review policy (always read from `master`)
 

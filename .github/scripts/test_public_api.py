@@ -45,6 +45,88 @@ class WithoutImplMethodsTest(unittest.TestCase):
         )
 
 
+GPUI_API = """pub mod gpui
+pub mod gpui::prelude
+pub enum gpui::ClickEvent
+pub gpui::ClickEvent::Mouse(gpui::MouseClickEvent)
+pub fn gpui::ClickEvent::modifiers(&self) -> gpui::Modifiers
+pub fn gpui::Context<'a, T>::notify(&mut self)
+pub fn gpui::Div::id(self, impl core::convert::Into<gpui::ElementId>) -> gpui::Stateful<Self>
+pub trait gpui::FluentBuilder
+pub fn gpui::FluentBuilder::when(self, bool, impl core::ops::function::FnOnce(Self) -> Self) -> Self
+pub trait gpui::prelude::FluentBuilder
+pub fn gpui::prelude::FluentBuilder::when(self, bool, impl core::ops::function::FnOnce(Self) -> Self) -> Self
+pub enum gpui::FollowMode
+pub gpui::FollowMode::Tail
+pub trait gpui::Styled
+pub fn gpui::Styled::bg<F>(self, F) -> Self where F: core::convert::Into<gpui::Fill>
+pub fn gpui::Window::play_system_bell(&self)
+"""
+
+OUR_API = """pub mod gpui
+pub mod gpui::prelude
+pub struct gpui::ClickEvent
+pub fn gpui::ClickEvent::modifiers(&self) -> gpui::Modifiers
+pub fn gpui::Context<T>::notify(&mut self)
+pub fn gpui::Div::id(self, impl core::convert::Into<gpui_android_core::ElementId>) -> gpui::Stateful<gpui::Div>
+pub trait gpui::Styled
+pub fn gpui::Styled::bg<F>(self, F) -> Self where F: core::convert::Into<gpui::Fill>, Self: core::marker::Sized
+pub fn gpui::Window::appearance(&self) -> gpui::WindowAppearance
+"""
+
+LISTED = """desktop: the system bell
+\tgpui::Window::play_system_bell
+different: a click is one struct for a tap, a mouse click and a key
+\tgpui::ClickEvent
+\tgpui::ClickEvent::Mouse
+replaced by gpui::Window::appearance: a sentence on why
+\tgpui::FluentBuilder
+not ported: #904
+\tgpui::FollowMode
+"""
+
+
+class DifferencesFromGpuiTest(unittest.TestCase):
+    def test_reports_what_is_missing_or_different_once_and_not_what_differs_only_in_how_it_is_written(self) -> None:
+        self.assertEqual(
+            public_api.differences(GPUI_API, OUR_API),
+            {
+                "gpui::ClickEvent": "is `pub enum ClickEvent` in GPUI",
+                "gpui::ClickEvent::Mouse": "is missing",
+                "gpui::FluentBuilder": "is missing",
+                "gpui::FollowMode": "is missing",
+                "gpui::Window::play_system_bell": "is missing",
+            },
+        )
+
+    def test_accepts_a_list_that_gives_each_difference_a_reason(self) -> None:
+        self.assertEqual(public_api.unlisted_differences(GPUI_API, OUR_API, LISTED), [])
+
+    def test_fails_for_a_difference_that_the_list_does_not_name(self) -> None:
+        listed = LISTED.replace("\tgpui::FollowMode\n", "")
+        self.assertEqual(
+            public_api.unlisted_differences(GPUI_API, OUR_API, listed),
+            ["GPUI's `gpui::FollowMode` is missing: port it, or list it with a reason"],
+        )
+
+    def test_fails_for_an_entry_or_reason_that_is_not_true(self) -> None:
+        listed = (
+            "\tgpui::Div::id\n"
+            + LISTED.replace("gpui::Window::appearance", "gpui::Window::theme").replace("not ported: #904", "later")
+            + "\tgpui::Nope\n"
+        )
+        self.assertEqual(
+            public_api.unlisted_differences(GPUI_API, OUR_API, listed),
+            [
+                "line 1: `gpui::Div::id` has no reason above it",
+                "line 7: `gpui::Window::theme` is not in gpui-android-core's API",
+                "line 9: `later` is not `desktop: …`, `different: …`, `replaced by …` or `not ported: #…`",
+                "`gpui::Div::id` is no longer missing or different: remove it from the list",
+                "`gpui::Nope` is not in GPUI's API: remove it from the list",
+            ],
+        )
+
+
 class PublishedLibrariesTest(unittest.TestCase):
     def test_names_the_library_of_each_publishable_package(self) -> None:
         def package(name: str, publish: list | None, *kinds: list[str]) -> dict:

@@ -25,6 +25,8 @@ mod focus;
 mod geometry;
 mod global;
 mod image_location;
+#[cfg(debug_assertions)]
+pub mod inspector_reflection;
 mod interactive;
 mod key_dispatch;
 mod keymap;

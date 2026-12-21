@@ -62,6 +62,8 @@ adapts follow gpui {synced}. List the upstream commits that touch them with:
 `scripts/upstream-diff.sh` to v{latest}.
 - Bump GPUI's own crates in the workspace `Cargo.toml` and update the compatibility section of the `gpui-android` \
 crate docs.
+- Render gpui {latest}'s API with `python3 .github/scripts/public_api.py --gpui`, then port each item that \
+`python3 .github/scripts/public_api.py --check` reports, or list it in `api/gpui/differences.txt` with a reason.
 """
 
 

@@ -22,6 +22,8 @@ import re
 import subprocess
 import sys
 
+from upstream_gpui_watch import synced_version
+
 NIGHTLY = "nightly-2026-12-03"
 CARGO_PUBLIC_API = "0.53.0"
 ROOT = Path(__file__).resolve().parents[2]
@@ -32,7 +34,18 @@ FIRST_PARTY = ("crates/gpui-android-components/src", "crates/gpui-android-materi
 ENGINE = ("crates/gpui-android-core/src", "crates/gpui-android-wire/src", "crates/gpui-android-layout/src")
 HOST = "android/host/src/main"
 
+GPUI = API / "gpui"
+GPUI_DIFFERENCES = GPUI / "differences.txt"
+# GPUI's API differs by platform, and Linux's is the one that CI and each contributor can render.
+GPUI_TARGET = "x86_64-unknown-linux-gnu"
+CORE = API / "gpui-android-core.txt"
+
 FN_RE = re.compile(r'^pub (?:const )?(?:async )?(?:unsafe )?(?:extern "[^"]+" )?fn (.+)$')
+ITEM_RE = re.compile(
+    r"^(?:#\[[^\]]*\] )*pub (?:(?P<kind>(?:(?:const|async|unsafe|extern \"\w+\") )*fn|struct|enum|union"
+    r"|(?:unsafe |auto )?trait|type|const|static|mod|macro|proc macro) )?(?P<rest>\w+::.+)$"
+)
+REASON_RE = re.compile(r"^(?:desktop: .+|different: .+|replaced by (?P<replacement>.+?)(?:: .+)?|not ported: #\d+)$")
 # A module is named only as a path's segment, `module::`, and the other items as words.
 RUST_ITEM_RE = re.compile(
     r"\b(?:(?P<module>mod)|struct|enum|union|trait|fn|type|const|static(?: mut)?|macro_rules!) (?P<name>(?!fn\b)\w+)"
@@ -92,6 +105,128 @@ def without_impl_methods(lines: Iterable[str]) -> Iterator[str]:
         elif not line.startswith((f"pub type {implementor}::", f"pub const {implementor}::")):
             implementor = None
         yield line
+
+
+def item_path(rest: str) -> str:
+    """The path that `rest` starts with, without its generic arguments."""
+    path = []
+    depth = 0
+    for index, char in enumerate(rest):
+        if char == "<":
+            depth += 1
+        elif char == ">":
+            depth -= 1
+        elif depth == 0:
+            if char in " (=,{" or (char == ":" and ":" not in (rest[index - 1], rest[index + 1 : index + 2])):
+                break
+            path.append(char)
+    return "".join(path)
+
+
+def without_generic_parameters(line: str) -> str:
+    """`line` without the generic parameters of the function it declares, and without its where clause."""
+    line = line.partition(" where ")[0]
+    if not (function := re.search(r"\bfn (?:[^(]*::)?\w+<", line)):
+        return line
+    depth = 0
+    for index in range(function.end() - 1, len(line)):
+        depth += {"<": 1, ">": -1}.get(line[index], 0)
+        if depth == 0:
+            return line[: function.end() - 1] + line[index + 1 :]
+    return line
+
+
+def signature(line: str, path: str) -> str:
+    """`line` in a form that GPUI's rendering and ours share when the item is the same for an app.
+
+    Paths are cut to their last segment and lifetimes to `'_`. A function keeps its parameters and result, without its
+    generic parameters, their bounds, or `'static` in a parameter's.
+    """
+    owner = path.split("::")[-2] if path.count("::") > 1 else ""
+    line = re.sub(r"#\[repr\([^)]*\)\] ", "", line)
+    line = re.sub(r"\b(?:\w+::)+", "", line)
+    line = re.sub(r"^(pub struct \w+(?:<[^()]*>)?)\(.*\)", r"\1", line)
+    line = without_generic_parameters(re.sub(r"\bconst (?=(?:\w+ )*fn )", "", line))
+    line = re.sub(r" \+ 'static\b|(?<!&)'static \+ ", "", line)
+    line = re.sub(r"'(?!static\b)\w+", "'_", line)
+    line = re.sub(r"(?<=&)'_ |<'_>|'_, |, '_| \+ '_", "", line)
+    return re.sub(rf"\b{owner}<[^<>]*>", owner, re.sub(r"\bSelf\b", owner, line)) if owner else line
+
+
+def items(listing: str) -> dict[str, frozenset[str]]:
+    """Each item of an API listing by path, with its signatures."""
+    parsed = []
+    for line in listing.splitlines():
+        if item := ITEM_RE.match(line):
+            parsed.append((item["kind"] or "", item_path(item["rest"]), line))
+    parents = set(re.findall(r"^pub mod (\S+)$", listing, re.MULTILINE))
+    parents.update(path for kind, path, _ in parsed if kind.endswith("trait"))
+    found: dict[str, set[str]] = {}
+    for kind, path, line in parsed:
+        # An anonymous re-export, `use Trait as _`, names nothing, and a trait impl's associated type is the impl's.
+        if "_" in path.split("::") or (kind == "type" and path.rpartition("::")[0] not in parents):
+            continue
+        found.setdefault(path, set()).add(signature(line, path))
+    return {path: frozenset(signatures) for path, signatures in found.items()}
+
+
+def differences(theirs: str, ours: str) -> dict[str, str]:
+    """GPUI's items that `ours` lacks or has with another signature, by path, as what is wrong with each.
+
+    An item inside one that `ours` lacks is left out, as is a re-export of one that is reported.
+    """
+    their_items = items(theirs)
+    our_items = items(ours)
+    modules = set(re.findall(r"^pub mod (\S+)$", theirs, re.MULTILINE))
+    wrong = {
+        path: "is missing" if path not in our_items else f"is `{' / '.join(sorted(signatures))}` in GPUI"
+        for path, signatures in their_items.items()
+        if our_items.get(path) != signatures
+    }
+
+    def reported(path: str) -> bool:
+        segments = path.split("::")
+        inside = any(wrong.get("::".join(segments[:end])) == "is missing" for end in range(1, len(segments)))
+        reexport = any(
+            "::".join(segments[:end]) in modules and "::".join(segments[: end - 1] + segments[end:]) in wrong
+            for end in range(2, len(segments))
+        )
+        return not inside and not reexport
+
+    return {path: what for path, what in sorted(wrong.items()) if reported(path)}
+
+
+def unlisted_differences(theirs: str, ours: str, listed: str) -> list[str]:
+    """What is wrong with `listed`, the list of GPUI's items that `ours` lacks or has differently, by reason.
+
+    Each reason is a line of its own, and the paths that it is the reason for are indented below it.
+    """
+    found = differences(theirs, ours)
+    their_paths = set(items(theirs))
+    our_paths = set(items(ours))
+    entries = set()
+    failures = []
+    reasoned = False
+    for number, line in enumerate(listed.splitlines(), start=1):
+        if line[:1].isspace():
+            if not reasoned:
+                failures.append(f"line {number}: `{line.strip()}` has no reason above it")
+            entries.add(line.strip())
+            continue
+        reasoned = reasoned or bool(line)
+        if line and not (reason := REASON_RE.match(line)):
+            failures.append(
+                f"line {number}: `{line}` is not `desktop: …`, `different: …`, `replaced by …` or `not ported: #…`"
+            )
+        elif line and (replacement := reason["replacement"] or "").startswith("gpui::") and replacement not in our_paths:
+            failures.append(f"line {number}: `{replacement}` is not in gpui-android-core's API")
+    for path in sorted(entries - set(found)):
+        gone = "is not in GPUI's API" if path not in their_paths else "is no longer missing or different"
+        failures.append(f"`{path}` {gone}: remove it from the list")
+    for path, wrong in found.items():
+        if path not in entries:
+            failures.append(f"GPUI's `{path}` {wrong}: port it, or list it with a reason")
+    return failures
 
 
 def without_comments(source: str) -> str:
@@ -188,23 +323,67 @@ def render(rustdoc_json: Path) -> str:
     return "".join(f"{line}\n" for line in sorted(set(without_impl_methods(api.splitlines()))))
 
 
+def target_directory() -> Path:
+    metadata = run(["cargo", "metadata", "--no-deps", "--format-version", "1"], capture_output=True, text=True)
+    return Path(json.loads(metadata.stdout)["target_directory"])
+
+
+def rustdoc_json(*args: str) -> None:
+    env = {**os.environ, "RUSTDOCFLAGS": "-Z unstable-options --output-format json"}
+    run(["cargo", f"+{NIGHTLY}", "doc", "--no-deps", *args], env=env)
+
+
 def public_apis() -> dict[Path, str]:
     metadata = json.loads(
         run(["cargo", "metadata", "--no-deps", "--format-version", "1"], capture_output=True, text=True).stdout
     )
     libraries = published_libraries(metadata)
     install_tools()
-    packages = [arg for package, _ in libraries for arg in ("--package", package)]
-    env = {**os.environ, "RUSTDOCFLAGS": "-Z unstable-options --output-format json"}
-    run(["cargo", f"+{NIGHTLY}", "doc", "--no-deps", "--all-features", *packages], env=env)
+    rustdoc_json("--all-features", *(arg for package, _ in libraries for arg in ("--package", package)))
     doc = Path(metadata["target_directory"]) / "doc"
     return {API / f"{package}.txt": render(doc / f"{library}.json") for package, library in libraries}
+
+
+def gpui_api(version: str) -> str:
+    """GPUI's public API at `version`, as crates.io has it."""
+    install_tools()
+    run(["rustup", "target", "add", "--toolchain", NIGHTLY, GPUI_TARGET])
+    project = target_directory() / "gpui-api"
+    (project / "src").mkdir(parents=True, exist_ok=True)
+    (project / "src" / "lib.rs").write_text("", encoding="utf-8")
+    (project / "Cargo.toml").write_text(
+        f'[package]\nname = "gpui-api"\nversion = "0.0.0"\nedition = "2024"\npublish = false\n\n'
+        f'[dependencies]\ngpui = "={version}"\n\n[workspace]\n',
+        encoding="utf-8",
+    )
+    manifest = ["--manifest-path", str(project / "Cargo.toml"), "--target-dir", str(project / "target")]
+    rustdoc_json(*manifest, "--package", "gpui", "--target", GPUI_TARGET)
+    return render(project / "target" / GPUI_TARGET / "doc" / "gpui.json")
+
+
+def gpui_failures(core_api: str) -> list[str]:
+    """What is wrong with the list of GPUI's items that the core lacks or has differently, at the synced release."""
+    listing = GPUI / f"{synced_version()}.txt"
+    if not listing.exists():
+        return [f"{listing.relative_to(ROOT).as_posix()} is missing: run python3 .github/scripts/public_api.py --gpui"]
+    failures = [
+        f"{path.relative_to(ROOT).as_posix()} is of no GPUI release that the core follows: delete it"
+        for path in sorted(GPUI.glob("*.txt"))
+        if path not in (listing, GPUI_DIFFERENCES)
+    ]
+    listed = GPUI_DIFFERENCES.read_text(encoding="utf-8") if GPUI_DIFFERENCES.exists() else ""
+    name = GPUI_DIFFERENCES.relative_to(ROOT).as_posix()
+    differences = unlisted_differences(listing.read_text(encoding="utf-8"), core_api, listed)
+    return failures + [f"{name}: {failure}" for failure in differences]
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="fail if a file in api/ is not current, and write none")
     parser.add_argument("--uses", action="store_true", help="only check what first-party code names")
+    parser.add_argument(
+        "--gpui", action="store_true", help="write api/gpui/<version>.txt, the API of the GPUI release that the core follows"
+    )
     args = parser.parse_args(argv)
 
     if args.uses:
@@ -212,6 +391,16 @@ def main(argv: list[str] | None = None) -> int:
         for failure in failures:
             print(f"error: {failure}", file=sys.stderr)
         return 1 if failures else 0
+
+    if args.gpui:
+        version = synced_version()
+        for path in GPUI.glob("*.txt"):
+            if path != GPUI_DIFFERENCES:
+                path.unlink()
+        GPUI.mkdir(parents=True, exist_ok=True)
+        (GPUI / f"{version}.txt").write_text(gpui_api(version), encoding="utf-8", newline="\n")
+        print(f"wrote api/gpui/{version}.txt")
+        return 0
 
     failures = []
     apis = public_apis()
@@ -233,6 +422,7 @@ def main(argv: list[str] | None = None) -> int:
             API.mkdir(exist_ok=True)
             path.write_text(api, encoding="utf-8", newline="\n")
             print(f"wrote {name}")
+    failures += gpui_failures(apis[CORE])
 
     for failure in failures:
         print(f"error: {failure}", file=sys.stderr)

@@ -5,6 +5,11 @@ pull request that changes the API changes its file, so the change shows in revie
 `python3 .github/scripts/public_api.py`. CI runs it with `--check`. Impls of auto traits, such as `Send` and `Sync`, are
 left out, as they would add several lines to each type.
 
+`gpui/<version>.txt` is GPUI's public API at the release that `gpui-android-core` follows, written with `--gpui`.
+`gpui/differences.txt` names each of its items that `gpui-android-core` lacks or has with another signature, below
+the reason: `desktop: …`, `different: …`, `replaced by …` or `not ported: #<issue>`. `--check` fails for a difference
+that the list doesn't name and for an entry that is no longer one.
+
 ## Where each area stands
 
 What an app can build from the public API alone, by area. Bring it up to date before each minor release.

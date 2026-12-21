@@ -2131,6 +2131,7 @@ impl<T: 'static> gpui::Element for gpui::Canvas<T>
 impl<T: 'static> gpui::Entity<T>
 impl<T: 'static> gpui::WeakEntity<T>
 impl<T: 'static> gpui::android::ContextExt<T> for gpui::Context<'_, T>
+impl<T: 'static> gpui::inspector_reflection::FunctionReflection<T>
 impl<T: core::clone::Clone + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::clone::Clone for gpui::Bounds<T>
 impl<T: core::clone::Clone + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::clone::Clone for gpui::BoundsRefinement<T>
 impl<T: core::clone::Clone + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::clone::Clone for gpui::Corners<T>
@@ -2189,6 +2190,7 @@ impl<T: core::clone::Clone + core::fmt::Debug + core::default::Default + core::c
 impl<T: core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> refineable::Refineable for gpui::PointRefinement<T> where core::option::Option<T>: core::clone::Clone
 impl<T: core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> refineable::Refineable for gpui::Size<T> where core::option::Option<T>: core::clone::Clone
 impl<T: core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> refineable::Refineable for gpui::SizeRefinement<T> where core::option::Option<T>: core::clone::Clone
+impl<T: core::clone::Clone> core::clone::Clone for gpui::inspector_reflection::FunctionReflection<T>
 impl<T: core::cmp::Eq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::cmp::Eq for gpui::Bounds<T>
 impl<T: core::cmp::Eq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::cmp::Eq for gpui::Corners<T>
 impl<T: core::cmp::Eq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::cmp::Eq for gpui::Edges<T>
@@ -2231,6 +2233,7 @@ impl<T: core::hash::Hash + core::clone::Clone + core::fmt::Debug + core::default
 impl<T: core::marker::Copy + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::marker::Copy for gpui::Bounds<T>
 impl<T: core::marker::Copy + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::marker::Copy for gpui::Point<T>
 impl<T: core::marker::Copy + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::marker::Copy for gpui::Size<T>
+impl<T: core::marker::Copy> core::marker::Copy for gpui::inspector_reflection::FunctionReflection<T>
 impl<T: core::ops::arith::Div<f32, Output = T> + core::cmp::Ord + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> gpui::Corners<T>
 impl<T: gpui::AsKeystroke + ?core::marker::Sized> gpui::AsKeystroke for &T
 impl<T: gpui::Element> gpui::IntoElement for T
@@ -6820,6 +6823,7 @@ pub fn gpui::fill(impl core::convert::Into<gpui::Bounds<gpui::Pixels>>, impl cor
 pub fn gpui::font(impl core::convert::Into<gpui_shared_string::SharedString>) -> gpui::Font
 pub fn gpui::heartbeat(f32) -> f32
 pub fn gpui::img(impl core::convert::Into<gpui::ImageSource>) -> gpui::Img
+pub fn gpui::inspector_reflection::FunctionReflection<T>::invoke(&self, T) -> T
 pub fn gpui::is_no_action(&dyn gpui::Action) -> bool
 pub fn gpui::is_unbind(&dyn gpui::Action) -> bool
 pub fn gpui::linear(f32) -> f32
@@ -10108,6 +10112,8 @@ pub fn gpui::radians(f32) -> gpui::Radians
 pub fn gpui::rgb(u32) -> gpui::Rgba
 pub fn gpui::rgba(u32) -> gpui::Rgba
 pub fn gpui::solid_background(impl core::convert::Into<gpui::Hsla>) -> gpui::Background
+pub fn gpui::styled_reflection::find_method<T: gpui::Styled + 'static>(&str) -> core::option::Option<gpui::inspector_reflection::FunctionReflection<T>>
+pub fn gpui::styled_reflection::methods<T: gpui::Styled + 'static>() -> alloc::vec::Vec<gpui::inspector_reflection::FunctionReflection<T>>
 pub fn gpui::svg() -> gpui::Svg
 pub fn gpui::uniform_list<R>(impl core::convert::Into<gpui::ElementId>, usize, impl 'static + core::ops::function::Fn(core::ops::range::Range<usize>, &mut gpui::Window, &mut gpui::App) -> alloc::vec::Vec<R>) -> gpui::UniformList where R: gpui::IntoElement
 pub fn gpui::util::FluentBuilder::map<U>(self, impl core::ops::function::FnOnce(Self) -> U) -> U where Self: core::marker::Sized
@@ -11203,12 +11209,18 @@ pub gpui::android::wasm::DecodeError::Invalid::offset: usize
 pub gpui::android::wasm::DecodeError::Invalid::what: &'static str
 pub gpui::android::wasm::DecodeError::Trailing
 pub gpui::android::wasm::DecodeError::Trailing::offset: usize
+pub gpui::inspector_reflection::FunctionReflection::_type: core::marker::PhantomData<T>
+pub gpui::inspector_reflection::FunctionReflection::documentation: core::option::Option<&'static str>
+pub gpui::inspector_reflection::FunctionReflection::function: fn(alloc::boxed::Box<dyn core::any::Any>) -> alloc::boxed::Box<dyn core::any::Any>
+pub gpui::inspector_reflection::FunctionReflection::name: &'static str
 pub macro gpui::actions!
 pub mod gpui
 pub mod gpui::android
 pub mod gpui::android::prelude
 pub mod gpui::android::wasm
+pub mod gpui::inspector_reflection
 pub mod gpui::prelude
+pub mod gpui::styled_reflection
 pub mod gpui::util
 pub struct gpui::Animation
 pub struct gpui::AnimationElement<E>
@@ -11375,6 +11387,7 @@ pub struct gpui::android::ViewRender
 pub struct gpui::android::WritePreference<'a>
 pub struct gpui::android::WriteSecret<'a>
 pub struct gpui::android::wasm::HeldImage
+pub struct gpui::inspector_reflection::FunctionReflection<T>
 pub struct gpui::prelude::Context<'app, T>
 pub trait gpui::Action: core::any::Any + core::marker::Send
 pub trait gpui::Along

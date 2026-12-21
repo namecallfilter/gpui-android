@@ -75,18 +75,21 @@
 //! # Compatibility with GPUI
 //!
 //! The API follows GPUI 0.3.0. An API that is not implemented is absent, so code that uses it
-//! fails to compile rather than doing nothing.
+//! fails to compile rather than doing nothing, but for the styles with no effect below.
+//! [`api/gpui/differences.txt`](https://github.com/namecallfilter/gpui-android/blob/master/api/gpui/differences.txt)
+//! names each item of GPUI 0.3.0's public API that is absent or different here, with the reason:
+//! desktop only, different on Android, replaced by what it names, or not ported yet, with its
+//! issue. CI fails while an item is absent or different and not in it.
 //!
 //! - **The same:** the geometry, color and style value types, [`Styled`] and its helper methods,
-//!   entities and their contexts, observers, events and globals, actions and key bindings, focus
-//!   and the tab order, animations, assets, and the tasks and timers of the two executors have
-//!   GPUI's names and signatures.
-//! - **Accepted, with no effect yet:** every [`Styled`] method compiles and is stored in the
-//!   style, but the host is sent only the parts of a style that it lays out or draws. It is sent
-//!   no inset shadow, no [`pattern_slash`] or [`checkerboard`] and no `scrollbar_width`, cuts a
-//!   text of more than one line that has `text_ellipsis_start` or `text_ellipsis_middle` at its
-//!   end, as Android does, and lays out a grid's tracks as `grid_cols` and `grid_rows` do whatever
-//!   their minimum size.
+//!   entities, events and globals, actions and key bindings, the tab order and animations have
+//!   GPUI's names and signatures, but for the items that the list names.
+//! - **Accepted, with no effect yet:** these style methods compile and are stored in the style,
+//!   but the host is sent nothing for them: `border_dashed`, `cursor` and each `cursor_*` method,
+//!   a background of `pattern_slash` or `checkerboard`, the `font_fallbacks` of a font, a shadow
+//!   whose `BoxShadow::inset` is true and `scrollbar_width`
+//!   ([#899](https://github.com/namecallfilter/gpui-android/issues/899)), and
+//!   `text_decoration_color` ([#884](https://github.com/namecallfilter/gpui-android/issues/884)).
 //! - **Different:** an element becomes an Android view, not painted quads, so there is no
 //!   `paint` or `Scene`, and [`canvas`] (or [`android::driven_canvas`]) is the only custom drawing.
 //!   A canvas is an [`InteractiveElement`], which GPUI's is not, so it takes listeners as a div
@@ -121,14 +124,25 @@
 //!   `font_size`, `baseline_shift` and `letter_spacing` of their own, which the highlights of a
 //!   [`StyledText`] and of an [`android::TextInput`] draw, so a [`HighlightStyle`] is `Clone` but
 //!   not `Copy`. [`TextStyle`] also
-//!   has the `font_variations` of a variable font ([`android::FontVariations`]).
-//! - **Absent:** among others, `anchored` and `deferred`, which [overlays](android::overlay) take
-//!   the place of, the `aria_` methods, which [`android::AccessibleElement`] takes the place of,
-//!   `with_spring`, which [`android::Timing::spring`] takes the place of, cached views, task
-//!   priorities, tooltips, drag and drop, the scroll wheel and touch events, which
-//!   [`android::PointerEventElement`] takes the place of, the text system but
-//!   [`TextSystem::add_fonts`], menus, and the platform services but the clipboard's text and
-//!   [`App::open_url`].
+//!   has the `font_variations` of a variable font ([`android::FontVariations`]). The host cuts a
+//!   text of more than one line that has `text_ellipsis_start` or `text_ellipsis_middle` at its
+//!   end, as Android does, and lays out a grid's tracks as `grid_cols` and `grid_rows` do whatever
+//!   their minimum size.
+//! - **Replaced:** an overlay ([`android::overlay`]) takes the place of `anchored` and `deferred`,
+//!   [`android::AccessibleElement`] of the `aria_` methods, [`android::Timing::spring`] of
+//!   `with_spring`, [`android::PointerEventElement`] of the scroll wheel and touch events,
+//!   [`android::TextInput`] of `EntityInputHandler`, and the host's services, such as
+//!   [`android::Clipboard`] and [`android::PostNotification`], of GPUI's platform services.
+//! - **Not ported yet:** among the most used, focus listeners, focus styles and the details of a
+//!   click ([#885](https://github.com/namecallfilter/gpui-android/issues/885)), window-bound tasks
+//!   and the rem size ([#886](https://github.com/namecallfilter/gpui-android/issues/886)), assets
+//!   and image caches ([#889](https://github.com/namecallfilter/gpui-android/issues/889)), text
+//!   layout ([#882](https://github.com/namecallfilter/gpui-android/issues/882)), drag and drop
+//!   ([#904](https://github.com/namecallfilter/gpui-android/issues/904)), tooltips
+//!   ([#905](https://github.com/namecallfilter/gpui-android/issues/905)), and cached views and
+//!   task priorities ([#907](https://github.com/namecallfilter/gpui-android/issues/907)).
+//! - **Desktop only, so absent:** windows that the user moves, resizes and decorates, menus,
+//!   displays, the mouse cursor's visibility and screen capture.
 //!
 //! What GPUI does not have, such as the bridge to the host's Kotlin, native views, overlays,
 //! safe areas and test tags, is in [`android`]. Each file of `gpui-android-core` that is adapted
