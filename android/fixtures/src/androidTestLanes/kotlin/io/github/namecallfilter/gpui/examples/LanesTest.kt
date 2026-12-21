@@ -371,7 +371,7 @@ class LanesTest {
 			// The spinners turn on every frame, so the test reads the activity [now].
 			withAnimators(scenario) {
 				try {
-					await("the grid shows the first tile") { now { elementOrNull(it, "Spinner 0")?.isAttachedToWindow == true } }
+					await("the grid to show the first tile") { now { elementOrNull(it, "Spinner 0")?.isAttachedToWindow == true } }
 					val spinner = now { element(it, "Spinner 0") }
 					awaitTurns(spinner)
 
@@ -383,7 +383,7 @@ class LanesTest {
 					// RecyclerView keeps the slot of a tile that it scrolls just out of sight aside, out of the window but
 					// with the tile's views still in it, while the spinner's value goes on asking whether they are shown.
 					assertTrue("the first tile is kept aside", now { keptAside(spinner) })
-					SystemClock.sleep(500)
+					awaitTurns(spinner)
 
 					now { masonry(it).scrollBy(0, -3_000_000) }
 					assertTrue("the first tile is back in sight", now { spinner.isAttachedToWindow })
@@ -398,7 +398,7 @@ class LanesTest {
 
 	private fun awaitTurns(spinner: View) {
 		val from = now { spinner.rotation }
-		await("the spinner turns from $from degrees") { now { spinner.rotation } != from }
+		await("the spinner to turn on from $from degrees") { now { spinner.rotation } != from }
 	}
 
 	private fun keptAside(view: View) =
