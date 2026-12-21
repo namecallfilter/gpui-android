@@ -42,4 +42,4 @@ Focus review effort on bugs that CI and unit tests easily miss:
 
 ## Automated Reviewer Model Preference
 
-- Prefer a low-noise primary reviewer (e.g., `Claude Fable 5.2`) for automated PR review loops.
+- Prefer `Claude Opus 5.6` (`effort: "high"`, or `"xhigh"` for High-risk PRs) running in a fresh, read-only context (`isolation: "shared"`) for automated PR review loops.

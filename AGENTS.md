@@ -79,7 +79,7 @@ cd android && ./gradlew :fixtures:connectedAndroidTest -Pabis=x86_64
 This section is the user's standing request for separate threads. It overrides any tool default that prefers sub-agents.
 
 - **Orchestrator:** only dispatches and tracks work. Launch every implementation task, however small, as a top-level worktree thread (`t3_thread_launch` with a `workspaceStrategy`) in the `gpui-native development` thread group. Never use `delegate_task` for work that edits the repo.
-- **Sub-agents (`delegate_task`):** only for PR reviews and small read-only lookups, with `isolation: "shared"`.
+- **Sub-agents (`delegate_task`):** only for PR reviews — fresh-context, read-only (`isolation: "shared"`) on **Claude Opus 5.6 (`effort: "high"`, or `"xhigh"` for High-risk PRs)** reading `.github/REVIEW.md` from `master` — and small read-only lookups.
 - **Workers:** implement your own issues in your own worktree. Don't launch threads or delegate implementation; delegate only reviews and lookups.
 - **Handoff:** every worker brief includes the orchestrator's thread ID. The worker stays silent while working, then sends one DONE or BLOCKED message with `t3_thread_send`.
 
