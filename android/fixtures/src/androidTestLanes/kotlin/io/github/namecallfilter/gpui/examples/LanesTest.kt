@@ -364,6 +364,46 @@ class LanesTest {
 		}
 	}
 
+	@Test
+	fun aSpinnerTurnsOnInATileThatTheGridKeepsAsideOutOfSightAndBringsBack() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			tap(texts(scenario) { it.any { text -> text.text == "Spinning" } }.first { it.text == "Spinning" })
+			// The spinners turn on every frame, so the test reads the activity [now].
+			withAnimators(scenario) {
+				try {
+					await("the grid to show the first tile") { now { elementOrNull(it, "Spinner 0")?.isAttachedToWindow == true } }
+					val spinner = now { element(it, "Spinner 0") }
+					awaitTurns(spinner)
+
+					now {
+						val grid = masonry(it)
+						val slot = generateSequence(spinner) { view -> view.parent as? View }.first { view -> view.parent === grid }
+						grid.scrollBy(0, slot.bottom + 1)
+					}
+					// RecyclerView keeps the slot of a tile that it scrolls just out of sight aside, out of the window but
+					// with the tile's views still in it, while the spinner's value goes on asking whether they are shown.
+					assertTrue("the first tile is kept aside", now { keptAside(spinner) })
+					awaitTurns(spinner)
+
+					now { masonry(it).scrollBy(0, -3_000_000) }
+					assertTrue("the first tile is back in sight", now { spinner.isAttachedToWindow })
+					awaitTurns(spinner)
+				} finally {
+					now { click(it, "Back") }
+				}
+			}
+			texts(scenario) { it.any { text -> text.text == "Spinning" } }
+		}
+	}
+
+	private fun awaitTurns(spinner: View) {
+		val from = now { spinner.rotation }
+		await("the spinner to turn on from $from degrees") { now { spinner.rotation } != from }
+	}
+
+	private fun keptAside(view: View) =
+		!view.isAttachedToWindow && generateSequence(view) { it.parent as? View }.last().javaClass.simpleName == "RowView"
+
 	// Each fling starts before the host has the pages that the last one loaded.
 	private fun flingToEnd(scenario: ActivityScenario<GpuiActivity>) {
 		val deadline = SystemClock.uptimeMillis() + 60_000
@@ -418,9 +458,9 @@ class LanesTest {
 		val itemHeight: Int,
 	)
 
-	private fun strip(activity: GpuiActivity): RecyclerView = (masonry(activity).parent as ViewGroup).getChildAt(3) as RecyclerView
+	private fun strip(activity: GpuiActivity): RecyclerView = (masonry(activity).parent as ViewGroup).getChildAt(4) as RecyclerView
 
-	private fun grid(activity: GpuiActivity): RecyclerView = (masonry(activity).parent as ViewGroup).getChildAt(4) as RecyclerView
+	private fun grid(activity: GpuiActivity): RecyclerView = (masonry(activity).parent as ViewGroup).getChildAt(5) as RecyclerView
 
 	private fun masonry(activity: GpuiActivity): RecyclerView = list(activity) as RecyclerView
 

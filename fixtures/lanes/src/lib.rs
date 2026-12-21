@@ -1,15 +1,20 @@
 //! Multi-lane list fixture exercising a horizontal card strip, a 3-lane variable-height grid, and
 //! a 3-lane staggered grid using `uniform_list`. In each grid, item [`BANNER`] takes a line of the
 //! lanes to itself. Its "Spaced" screen shows a grid padded and spaced along it that snaps its lines
-//! to its start, and its "Paged" screen a grid that loads pages as it is scrolled to its end.
+//! to its start, its "Paged" screen a grid that loads pages as it is scrolled to its end, and its
+//! "Spinning" screen a grid whose tiles each turn a spinner of their own on the host.
 
 use std::ops::Range;
+use std::time::Duration;
 
-use gpui::android::{ListElement, SafeAreaElement, ScrollSnap};
+use gpui::android::{
+	Bound, DrivenElement, DrivenValue, ListElement, Repeat, SafeAreaElement, ScrollSnap,
+};
 use gpui::prelude::*;
 use gpui::{
-	App, Application, ClickEvent, Div, ListAlignment, ListScrollEvent, ListState, Result, Stateful,
-	Window, WindowHandle, WindowOptions, div, list, px, rgb, uniform_list, white,
+	App, Application, ClickEvent, Div, Entity, ListAlignment, ListScrollEvent, ListState, Result,
+	Stateful, Window, WindowHandle, WindowOptions, div, list, px, rgb, transparent_black,
+	uniform_list, white,
 };
 
 const CARDS: usize = 1_000;
@@ -33,6 +38,9 @@ const SPACED_TILE: f32 = 60.;
 /// At its end, the spaced grid's line nearest its start is then 20 dp above the start padding, which
 /// a start snap that ignored the end would scroll back to.
 const SPACED_HEIGHT: f32 = 482.;
+const SPINNING_TILES: usize = 120;
+const SPINNER: f32 = 24.;
+const TURN: Duration = Duration::from_secs(1);
 
 /// The item of each grid that takes a line of its lanes to itself.
 pub const BANNER: usize = 100;
@@ -68,12 +76,19 @@ struct Paged {
 	pages: usize,
 }
 
+/// A grid whose tiles each turn a spinner by a looping value of their own.
+#[derive(Debug)]
+struct Spinning {
+	turns: Vec<Entity<DrivenValue>>,
+}
+
 /// The app's one screen.
 #[derive(Debug)]
 pub struct Lanes {
 	header_grid: Option<HeaderGrid>,
 	spaced: bool,
 	paged: Option<Paged>,
+	spinning: Option<Spinning>,
 }
 
 impl Render for Lanes {
@@ -86,6 +101,9 @@ impl Render for Lanes {
 		}
 		if let Some(paged) = &self.paged {
 			return Self::render_paged(paged, cx);
+		}
+		if self.spinning.is_some() {
+			return Self::render_spinning(cx);
 		}
 		let cards = |items: Range<usize>, _: &mut Window, _: &mut App| items.map(card).collect();
 		let tiles = |items: Range<usize>, _: &mut Window, _: &mut App| {
@@ -123,6 +141,13 @@ impl Render for Lanes {
 			lanes.paged = Some(Paged { state, pages: 1 });
 			cx.notify();
 		});
+		let open_spinning = cx.listener(|lanes: &mut Self, _, _, cx| {
+			let turns = (0..SPINNING_TILES)
+				.map(|_| cx.new(|cx| DrivenValue::looping(TURN, Repeat::Restart, cx)))
+				.collect();
+			lanes.spinning = Some(Spinning { turns });
+			cx.notify();
+		});
 		div()
 			.flex()
 			.flex_col()
@@ -133,6 +158,7 @@ impl Render for Lanes {
 			.child(button("header-grid", "Header grid", open_header_grid))
 			.child(button("spaced", "Spaced", open_spaced))
 			.child(button("paged", "Paged", open_paged))
+			.child(button("spinning", "Spinning", open_spinning))
 			.child(
 				uniform_list("cards", CARDS, cards)
 					.horizontal()
@@ -194,6 +220,35 @@ impl Lanes {
 					.scroll_snap(ScrollSnap::Start)
 					.flex_none()
 					.h(px(SPACED_HEIGHT)),
+			)
+	}
+
+	fn render_spinning(cx: &mut Context<Self>) -> Div {
+		let back = cx.listener(|lanes: &mut Self, _, _, cx| {
+			lanes.spinning = None;
+			cx.notify();
+		});
+		let tiles = cx.processor(|lanes: &mut Self, items: Range<usize>, _, _| {
+			let spinning = lanes
+				.spinning
+				.as_ref()
+				.expect("the spinning grid is only on the spinning screen");
+			items
+				.map(|index| spinning_tile(index, &spinning.turns[index]))
+				.collect()
+		});
+		div()
+			.flex()
+			.flex_col()
+			.size_full()
+			.safe_area_padding()
+			.bg(rgb(0x1e_1f22))
+			.text_color(white())
+			.child(button("back", "Back", back))
+			.child(
+				uniform_list("spinning", SPINNING_TILES, tiles)
+					.lanes(LANES)
+					.flex_grow_1(),
 			)
 	}
 
@@ -357,6 +412,23 @@ fn tile(name: &str, index: usize) -> Div {
 		.child(format!("{name} {index}"))
 }
 
+// The spinner's text is transparent, so that UI tests can find the spinner by it.
+fn spinning_tile(index: usize, turn: &Entity<DrivenValue>) -> Div {
+	div()
+		.h(px(SPACED_TILE))
+		.my(px(TILE_MARGIN))
+		.p(px(8.))
+		.bg(rgb(0x3b_3d44))
+		.child(
+			div()
+				.size(px(SPINNER))
+				.bg(rgb(0x58_65f2))
+				.text_color(transparent_black())
+				.child(format!("Spinner {index}"))
+				.bind(turn, Bound::rotate([(0., 0.), (1., 360.)])),
+		)
+}
+
 /// Opens the app's window.
 ///
 /// # Errors
@@ -368,6 +440,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Lanes>> {
 			header_grid: None,
 			spaced: false,
 			paged: None,
+			spinning: None,
 		})
 	})
 }
