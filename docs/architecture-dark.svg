@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 486" width="960" height="486" role="img" aria-labelledby="arch-title arch-desc">
+  <title id="arch-title">gpui-android Architecture</title>
+  <desc id="arch-desc">Three-layer architecture showing the Rust App Thread (App Views and M3 Components, Core Reconciler, Binary Wire Batches, optional Debug WASM hot reload), the Zero-Copy JNI Bridge (Host Events, DirectByteBuffer Pool, SoA Taffy Layout with MeasureCache, Shared FloatBuffer), and the Android Main Thread (Single-Pass Apply, Hybrid Rendering, Host-Driven Paths, and Native Plugins).</desc>
+  <defs>
+    <marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M 0.5 1 L 7.2 4 L 0.5 7 z" fill="#cccccc"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas background -->
+  <rect x="0" y="0" width="960" height="486" rx="6" fill="#0d1117"/>
+
+  <!-- Swimlane 1: Rust App Thread -->
+  <g>
+    <clipPath id="clip-b1-dark"><rect x="14" y="14" width="932" height="96" rx="3"/></clipPath>
+    <rect x="14" y="14" width="932" height="96" rx="3" fill="#474949"/>
+    <rect x="14" y="14" width="122" height="96" fill="#3c3e3e" clip-path="url(#clip-b1-dark)"/>
+    <line x1="136" y1="14" x2="136" y2="110" stroke="#6d7070" stroke-width="1"/>
+    <rect x="14" y="14" width="932" height="96" rx="3" fill="none" stroke="#9a9d9e" stroke-width="1"/>
+    <text x="28" y="42" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#f2f4f6">Rust App</text>
+    <text x="28" y="57" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#f2f4f6">Thread</text>
+    <text x="28" y="75" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#c9cdcf">gpui-app</text>
+    <text x="28" y="88" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#c9cdcf">priority + ADPF</text>
+  </g>
+
+  <!-- Swimlane 2: Zero-Copy JNI Bridge -->
+  <g>
+    <clipPath id="clip-b2-dark"><rect x="14" y="160" width="932" height="96" rx="3"/></clipPath>
+    <rect x="14" y="160" width="932" height="96" rx="3" fill="#474949"/>
+    <rect x="14" y="160" width="122" height="96" fill="#3c3e3e" clip-path="url(#clip-b2-dark)"/>
+    <line x1="136" y1="160" x2="136" y2="256" stroke="#6d7070" stroke-width="1"/>
+    <rect x="14" y="160" width="932" height="96" rx="3" fill="none" stroke="#9a9d9e" stroke-width="1"/>
+    <text x="28" y="188" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#f2f4f6">Zero-Copy</text>
+    <text x="28" y="203" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#f2f4f6">JNI Bridge</text>
+    <text x="28" y="221" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#c9cdcf">Bridge</text>
+    <text x="28" y="234" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#c9cdcf">direct buffers</text>
+  </g>
+
+  <!-- Swimlane 3: Android Main Thread -->
+  <g>
+    <clipPath id="clip-b3-dark"><rect x="14" y="308" width="932" height="164" rx="3"/></clipPath>
+    <rect x="14" y="308" width="932" height="164" rx="3" fill="#474949"/>
+    <rect x="14" y="308" width="122" height="164" fill="#3c3e3e" clip-path="url(#clip-b3-dark)"/>
+    <line x1="136" y1="308" x2="136" y2="472" stroke="#6d7070" stroke-width="1"/>
+    <rect x="14" y="308" width="932" height="164" rx="3" fill="none" stroke="#9a9d9e" stroke-width="1"/>
+    <text x="28" y="370" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#f2f4f6">Android</text>
+    <text x="28" y="385" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#f2f4f6">Main Thread</text>
+    <text x="28" y="403" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#c9cdcf">GpuiView /</text>
+    <text x="28" y="416" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#c9cdcf">GpuiActivity</text>
+  </g>
+
+  <!-- Connectors -->
+  <!-- Band 1 internal -->
+  <path d="M 330 62 L 351 62" fill="none" stroke="#cccccc" stroke-width="1.35" marker-end="url(#ah)"/>
+  <path d="M 524 62 L 545 62" fill="none" stroke="#cccccc" stroke-width="1.35" marker-end="url(#ah)"/>
+  <path d="M 770 67 L 717 67" fill="none" stroke="#cccccc" stroke-width="1.3" stroke-dasharray="3.5 3" marker-end="url(#ah)"/>
+  <rect x="719" y="45" width="48" height="16" rx="2" fill="#585858"/>
+  <text x="743" y="56.5" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" fill="#f2f4f6">hot reload</text>
+
+  <!-- Gutter 1 <-> 2 -->
+  <!-- Host Events -> Core Reconciler -->
+  <path d="M 247 176 L 247 142 Q 247 135 254 135 L 403 135 Q 410 135 410 128 L 410 95" fill="none" stroke="#cccccc" stroke-width="1.35" marker-end="url(#ah)"/>
+  <!-- Binary Wire Batches -> DirectByteBuffer Pool -->
+  <path d="M 631 94 L 631 128 Q 631 135 624 135 L 473 135 Q 466 135 466 142 L 466 175" fill="none" stroke="#cccccc" stroke-width="1.35" marker-end="url(#ah)"/>
+
+  <!-- Band 2 internal: SoA Taffy Layout -> Shared FloatBuffer -->
+  <path d="M 716 208 L 769 208" fill="none" stroke="#cccccc" stroke-width="1.35" marker-end="url(#ah)"/>
+
+  <!-- Gutter 2 <-> 3 -->
+  <!-- Bottom event bus from Hybrid Rendering + Native Plugins -> Left spine -> Host Events -->
+  <path d="M 852 404 L 852 438 Q 852 445 845 445 L 157 445 Q 150 445 150 438 L 150 215 Q 150 208 157 208 L 163 208" fill="none" stroke="#cccccc" stroke-width="1.35" marker-end="url(#ah)"/>
+  <path d="M 631 404 L 631 438 Q 631 445 624 445" fill="none" stroke="#cccccc" stroke-width="1.35"/>
+
+  <!-- Host-Driven Paths -> Host Events (dashed state sync) -->
+  <path d="M 247 340 L 247 241" fill="none" stroke="#cccccc" stroke-width="1.3" stroke-dasharray="3.5 3" marker-end="url(#ah)"/>
+
+  <!-- DirectByteBuffer Pool -> Single-Pass Apply -->
+  <path d="M 404 240 L 404 339" fill="none" stroke="#cccccc" stroke-width="1.35" marker-end="url(#ah)"/>
+
+  <!-- Single-Pass Apply -> SoA Taffy Layout (nativeApply / nativeLayout) -->
+  <path d="M 454 340 L 454 289 Q 454 282 461 282 L 651 282 Q 658 282 658 275 L 658 241" fill="none" stroke="#cccccc" stroke-width="1.35" marker-end="url(#ah)"/>
+
+  <!-- Shared FloatBuffer -> Hybrid Rendering (frames[]) -->
+  <path d="M 852 240 L 852 339" fill="none" stroke="#cccccc" stroke-width="1.35" marker-end="url(#ah)"/>
+
+  <!-- Band 3 internal: Single-Pass Apply -> Host-Driven Paths, Native Plugins, Hybrid Rendering -->
+  <path d="M 352 372 L 331 372" fill="none" stroke="#cccccc" stroke-width="1.35" marker-end="url(#ah)"/>
+  <path d="M 524 372 L 545 372" fill="none" stroke="#cccccc" stroke-width="1.35" marker-end="url(#ah)"/>
+  <path d="M 498 340 L 498 329 Q 498 323 504 323 L 799 323 Q 805 323 805 329 L 805 339" fill="none" stroke="#cccccc" stroke-width="1.35" marker-end="url(#ah)"/>
+
+  <!-- Band 1 Cards -->
+  <rect x="164" y="30" width="166" height="64" rx="2" fill="#1f2020" stroke="#cccccc" stroke-width="1"/>
+  <text x="247" y="57" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#f2f4f6">App Views &amp; M3</text>
+  <text x="247" y="75" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#b8bcbd">gpui-android · components</text>
+  <rect x="352" y="30" width="172" height="64" rx="2" fill="#1f2020" stroke="#cccccc" stroke-width="1"/>
+  <text x="438" y="57" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#f2f4f6">Core Reconciler</text>
+  <text x="438" y="75" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#b8bcbd">gpui-android-core</text>
+  <rect x="546" y="30" width="170" height="64" rx="2" fill="#1f2020" stroke="#cccccc" stroke-width="1"/>
+  <text x="631" y="57" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#f2f4f6">Binary Wire Batches</text>
+  <text x="631" y="75" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#b8bcbd">gpui-android-wire</text>
+  <rect x="770" y="30" width="164" height="64" rx="2" fill="#1f2020" stroke="#a6a9aa" stroke-width="1" stroke-dasharray="5 3.5"/>
+  <text x="852" y="57" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#f2f4f6">Debug WASM</text>
+  <text x="852" y="75" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#b8bcbd">gpui-android-wasm (dev)</text>
+
+  <!-- Band 2 Cards -->
+  <rect x="164" y="176" width="166" height="64" rx="2" fill="#1f2020" stroke="#cccccc" stroke-width="1"/>
+  <text x="247" y="203" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#f2f4f6">Host Events</text>
+  <text x="247" y="221" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#b8bcbd">input · scroll · list · lifecycle</text>
+  <rect x="352" y="176" width="172" height="64" rx="2" fill="#1f2020" stroke="#cccccc" stroke-width="1"/>
+  <text x="438" y="203" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#f2f4f6">DirectByteBuffer Pool</text>
+  <text x="438" y="221" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#b8bcbd">zero-copy Rust → Host</text>
+  <rect x="546" y="176" width="170" height="64" rx="2" fill="#1f2020" stroke="#cccccc" stroke-width="1"/>
+  <text x="631" y="203" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#f2f4f6">SoA Taffy Layout</text>
+  <text x="631" y="221" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#b8bcbd">taffy + MeasureCache</text>
+  <rect x="770" y="176" width="164" height="64" rx="2" fill="#1f2020" stroke="#cccccc" stroke-width="1"/>
+  <text x="852" y="203" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#f2f4f6">Shared FloatBuffer</text>
+  <text x="852" y="221" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#b8bcbd">computed frames[]</text>
+
+  <!-- Band 3 Cards -->
+  <rect x="164" y="340" width="166" height="64" rx="2" fill="#1f2020" stroke="#cccccc" stroke-width="1"/>
+  <text x="247" y="361" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#f2f4f6">Host-Driven Paths</text>
+  <text x="247" y="378" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#b8bcbd">scroll · gestures · springs</text>
+  <text x="247" y="393" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" fill="#a8adaf">0 Rust turns / frame</text>
+  <rect x="352" y="340" width="172" height="64" rx="2" fill="#1f2020" stroke="#cccccc" stroke-width="1"/>
+  <text x="438" y="367" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#f2f4f6">Single-Pass Apply</text>
+  <text x="438" y="385" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#b8bcbd">decode · update · pool return</text>
+  <rect x="546" y="340" width="170" height="64" rx="2" fill="#1f2020" stroke="#cccccc" stroke-width="1"/>
+  <text x="631" y="367" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#f2f4f6">Native Plugins</text>
+  <text x="631" y="385" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#b8bcbd">video · webview · slots</text>
+  <rect x="770" y="340" width="164" height="64" rx="2" fill="#1f2020" stroke="#cccccc" stroke-width="1"/>
+  <text x="852" y="367" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#f2f4f6">Hybrid Rendering</text>
+  <text x="852" y="385" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#b8bcbd">FlatLayer · Views · TalkBack</text>
+
+  <!-- Edge Labels -->
+  <rect x="287" y="125.5" width="82" height="19" rx="2" fill="#585858"/>
+  <text x="328" y="138.5" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#f2f4f6">host events</text>
+  <rect x="504" y="125.5" width="88" height="19" rx="2" fill="#585858"/>
+  <text x="548" y="138.5" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#f2f4f6">wire batches</text>
+  <rect x="212" y="272.5" width="70" height="19" rx="2" fill="#585858"/>
+  <text x="247" y="285.5" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#f2f4f6">state sync</text>
+  <rect x="380" y="272.5" width="48" height="19" rx="2" fill="#585858"/>
+  <text x="404" y="285.5" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#f2f4f6">apply</text>
+  <rect x="473" y="272.5" width="166" height="19" rx="2" fill="#585858"/>
+  <text x="556" y="285.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="9.8" fill="#f2f4f6">nativeApply / nativeLayout</text>
+  <rect x="821" y="272.5" width="62" height="19" rx="2" fill="#585858"/>
+  <text x="852" y="285.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="9.8" fill="#f2f4f6">frames[]</text>
+  <rect x="441" y="435.5" width="118" height="19" rx="2" fill="#585858"/>
+  <text x="500" y="448.5" text-anchor="middle" font-family="'trebuchet ms', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#f2f4f6">UI &amp; plugin events</text>
+</svg>
