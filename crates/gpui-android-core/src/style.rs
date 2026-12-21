@@ -14,7 +14,7 @@ use gpui_util::collections::FxHashSet;
 use refineable::Refineable;
 use serde::{Deserialize, Serialize};
 
-use crate::android::{Edge, FontVariations, TextPaint, TextShadow, TileMode};
+use crate::android::{Brush, Edge, FontVariations, TextShadow, TileMode};
 use crate::{
 	AbsoluteLength, Background, BorderStyle, Bounds, Corners, CornersRefinement, CursorStyle,
 	DefiniteLength, DevicePixels, Edges, EdgesRefinement, Font, FontFallbacks, FontFeatures,
@@ -585,7 +585,7 @@ impl TextStyle {
 			background_color: self.background_color,
 			underline: self.underline,
 			strikethrough: self.strikethrough,
-			paint: None,
+			brush: None,
 			shadows: Vec::new(),
 			font_size: None,
 			baseline_shift: None,
@@ -622,7 +622,7 @@ pub struct HighlightStyle {
 	/// What the letters are filled with in the place of the color, of which only the opacity is
 	/// kept. A [`StyledText`](crate::StyledText)'s highlights draw it, and
 	/// [`TextStyle::highlight`] leaves it out of the style it makes.
-	pub paint: Option<TextPaint>,
+	pub brush: Option<Brush>,
 
 	/// The shadows that the letters cast, the first over the others, as CSS's `text-shadow`
 	/// lists them, which a [`StyledText`](crate::StyledText)'s highlights draw, and
@@ -657,7 +657,7 @@ impl Hash for HighlightStyle {
 		state.write_u32(u32::from_be_bytes(
 			self.fade_out.map(|f| f.to_be_bytes()).unwrap_or_default(),
 		));
-		self.paint.hash(state);
+		self.brush.hash(state);
 		self.shadows.hash(state);
 		self.font_size.map(absolute_bits).hash(state);
 		self.baseline_shift.map(absolute_bits).hash(state);
@@ -835,7 +835,7 @@ impl From<&TextStyle> for HighlightStyle {
 			underline: other.underline,
 			strikethrough: other.strikethrough,
 			fade_out: None,
-			paint: None,
+			brush: None,
 			shadows: Vec::new(),
 			font_size: None,
 			baseline_shift: None,
@@ -881,7 +881,7 @@ impl HighlightStyle {
 						.unwrap_or(source_fade)
 				})
 				.or(self.fade_out),
-			paint: other.paint.or(self.paint),
+			brush: other.brush.or(self.brush),
 			shadows: if other.shadows.is_empty() {
 				self.shadows
 			} else {
@@ -1221,7 +1221,7 @@ mod tests {
 				color: Some(red()),
 				wavy: true,
 			}),
-			paint: None,
+			brush: None,
 			shadows: Vec::new(),
 			font_size: None,
 			baseline_shift: None,
@@ -1258,7 +1258,7 @@ mod tests {
 				color: None,
 				wavy: false,
 			}),
-			paint: None,
+			brush: None,
 			shadows: Vec::new(),
 			font_size: None,
 			baseline_shift: None,
@@ -1280,7 +1280,7 @@ mod tests {
 				color: None,
 				wavy: false,
 			}),
-			paint: None,
+			brush: None,
 			shadows: Vec::new(),
 			font_size: None,
 			baseline_shift: None,

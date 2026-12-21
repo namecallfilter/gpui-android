@@ -13,7 +13,7 @@ use gpui::prelude::*;
 use gpui::{App, div, px};
 use gpui_android_components::LinearWavyProgressIndicator;
 use gpui_android_wire::{
-	Batch, Command, DisplayList, DrawingGrid, Easing, LineCap, Mapping, Op, Paint, Prop, Rgba,
+	Batch, Brush, Command, DisplayList, DrawingGrid, Easing, LineCap, Mapping, Op, Prop, Rgba,
 	Segment, ValueId, ValueRange, ValueSource,
 };
 
@@ -46,7 +46,7 @@ fn marks(list: &DisplayList<'_>) -> Vec<Mark> {
 	let marks = list.commands().map(|command| match command {
 		Command::Stroke {
 			stroke,
-			paint: Paint::Solid(color),
+			brush: Brush::Solid(color),
 			segments,
 			..
 		} => {
@@ -79,7 +79,7 @@ fn marks(list: &DisplayList<'_>) -> Vec<Mark> {
 			}
 		}
 		Command::Fill {
-			paint: Paint::Solid(color),
+			brush: Brush::Solid(color),
 			segments,
 			..
 		} => {

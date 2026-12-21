@@ -5,7 +5,7 @@
 //!   (with `test-support`) and the [`wire`] of the batches that it gives, and the [`wasm`] ABI of
 //!   an app built for `wasm32-unknown-unknown`.
 //! - **Elements & styling:** [`text_input`], [`LiveText`], [`overlay`], [`InlineImage`],
-//!   [`InlineElement`], [`TextPaint`] and [`TextShadow`] (of highlights), [`ClippedElement`],
+//!   [`InlineElement`], [`Brush`] and [`TextShadow`] (of highlights), [`ClippedElement`],
 //!   [`StyledExt`] (blur, transforms, scrollbar colors), [`radial_gradient`],
 //!   [`AccessibleElement`], [`RippleElement`], [`HostViewElement`] (decorators and render effects
 //!   that the app's Kotlin code registers) and [`HostCommandDrawing`] (its canvas commands),
@@ -32,6 +32,7 @@ mod app_ext;
 mod app_method;
 mod attachment;
 mod back;
+mod brush;
 mod clipped_element;
 pub(crate) mod connection;
 mod content;
@@ -93,7 +94,7 @@ mod system_palette;
 #[cfg(feature = "test-support")]
 mod test_app;
 mod text_input;
-mod text_paint;
+mod text_shadow;
 mod touch_target;
 mod trace_section;
 mod transition;
@@ -117,6 +118,12 @@ pub(crate) use app_method::AppMethods;
 pub use app_method::{AppCallId, AppMethod};
 pub(crate) use attachment::Base;
 pub use back::{BackEvent, BackHandlingElement};
+#[expect(
+	deprecated,
+	reason = "the deprecated alias stays exported for the apps that name it"
+)]
+pub use brush::TextPaint;
+pub use brush::{Brush, RadialShape, RadialSize};
 pub use clipped_element::ClippedElement;
 pub use connection::{Connection, connect, take_connection};
 pub use content::{
@@ -127,10 +134,14 @@ pub(crate) use drag::NodeDrag;
 pub use drag::{Drag, DragBound, DragEnded, DragStarted};
 pub use drag_handle::DragHandleElement;
 pub use drawing::{
-	ClippedDrawing, ColorFilter, DashPhase, Gradient, GradientDrawing, HostCommandDrawing,
-	ImageDrawing, Layer, LayeredDrawing, StrokeTrim, TextDrawing, Transform, TransformedDrawing,
-	radial_gradient,
+	BrushDrawing, ClippedDrawing, ColorFilter, DashPhase, HostCommandDrawing, ImageDrawing, Layer,
+	LayeredDrawing, StrokeTrim, TextDrawing, Transform, TransformedDrawing, radial_gradient,
 };
+#[expect(
+	deprecated,
+	reason = "the deprecated names stay exported for the apps that use them"
+)]
+pub use drawing::{Gradient, GradientDrawing};
 pub(crate) use driven_canvas::DrivenPaint;
 pub use driven_canvas::{DrawingStops, IntervalEnd, driven_canvas, driven_canvas2};
 pub use driven_value::{Bound, Corner, DrivenElement, DrivenValue, Edge, MovementRange, Settled};
@@ -248,8 +259,8 @@ pub use text_input::{
 	TextInputState, text_input,
 };
 pub(crate) use text_input::{InputNode, TextChange, TextReport};
-pub(crate) use text_paint::wire_shadows;
-pub use text_paint::{RadialShape, RadialSize, TextPaint, TextShadow};
+pub use text_shadow::TextShadow;
+pub(crate) use text_shadow::wire_shadows;
 pub use touch_target::TouchTargetElement;
 pub(crate) use trace_section::TraceSection;
 pub use transition::{Animated, CubicBezier, Timing, TransitionElement};

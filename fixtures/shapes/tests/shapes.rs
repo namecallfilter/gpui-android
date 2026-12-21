@@ -39,7 +39,7 @@ fn the_canvases_move_their_drawings_and_the_app_sends_only_the_new_one() {
 	assert!(
 		starred[0].starts_with(&format!(
 			"SetProps {{ node: {SHAPE:?}, props: [Set(DisplayList(DisplayList {{ width: 100.0, \
-			 height: 100.0, commands: [Fill {{ rule: EvenOdd, paint: Solid(Rgba(0xffcc00ff))"
+			 height: 100.0, commands: [Fill {{ rule: EvenOdd, brush: Solid(Rgba(0xffcc00ff))"
 		)),
 		"{starred:#?}"
 	);

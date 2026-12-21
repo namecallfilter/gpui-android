@@ -149,7 +149,7 @@ fn a_text_with_elements_in_its_ranges_is_sent_them_in_utf16_and_is_the_target_of
 		 font_weight: None, font_italic: None, font_family: None, underline: None, \
 		 strikethrough: None, image: Some(InlineImage { source: \"\", width: Some(40.0), \
 		 height: 20.0, font_scaled: false, background: None, overlay: false, alignment: Bottom }), \
-		 paint: None, shadows: [], font_features: None, text_size: None, baseline_shift: None, \
+		 brush: None, shadows: [], font_features: None, text_size: None, baseline_shift: None, \
 		 letter_spacing: None }])), \
 		 Set(ClickableRanges([TextRange { start: 2, end: 7 }, TextRange { start: 8, end: 13 }]))] }",
 		"Create { node: NodeId(2), kind: Container }",

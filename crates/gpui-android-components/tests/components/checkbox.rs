@@ -12,7 +12,7 @@ use gpui::android::{Environment, Role, TestApp};
 use gpui::prelude::*;
 use gpui::px;
 use gpui_android_components::{Checkbox, TriStateCheckbox};
-use gpui_android_wire::{Command, Paint, Prop, Rgba, Toggled};
+use gpui_android_wire::{Brush, Command, Prop, Rgba, Toggled};
 
 use crate::support::{self, frames, shown};
 
@@ -45,7 +45,7 @@ fn drawn(checkbox: fn() -> Checkbox) -> (Rgba, Rgba, Rgba, f32) {
 		Command::Quad(quad),
 		Command::Stroke {
 			stroke,
-			paint: Paint::Solid(check),
+			brush: Brush::Solid(check),
 			..
 		},
 	] = commands[..]
@@ -68,7 +68,7 @@ fn a_checkbox_draws_a_box_20_dp_square_with_2_dp_corners_and_outline_and_compose
 		 Rgba(0x6750a4ff), border_top_width: 2.0, border_right_width: 2.0, border_bottom_width: \
 		 2.0, border_left_width: 2.0, border_color: Rgba(0x00000000) })",
 		"Stroke { stroke: Stroke { width: 2.0, cap: Square, join: Miter, miter_limit: 4.0, \
-		 trim_start: 0.0, trim_end: 1.0, dash_phase: 0.0 }, dashes: [], paint: \
+		 trim_start: 0.0, trim_end: 1.0, dash_phase: 0.0 }, dashes: [], brush: \
 		 Solid(Rgba(0xffffffff)), segments: [MoveTo { x: 4.0, y: 10.0 }, LineTo { x: 8.0, y: 14.0 }, LineTo { x: 16.0, y: 6.0 }] }",
 	]);
 }
@@ -217,7 +217,7 @@ fn a_mixed_tri_state_checkbox_is_drawn_checked_with_a_dash_and_told_it_is_partly
 	);
 	assert!(
 		commands[1].ends_with(
-			"paint: Solid(Rgba(0xffffffff)), segments: [MoveTo { x: 4.0, y: 10.0 }, LineTo { x: \
+			"brush: Solid(Rgba(0xffffffff)), segments: [MoveTo { x: 4.0, y: 10.0 }, LineTo { x: \
 			 10.0, y: 10.0 }, LineTo { x: 16.0, y: 10.0 }] }"
 		),
 		"a mixed checkbox's check is a dash across its middle: {commands:?}"

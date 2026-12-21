@@ -12,10 +12,8 @@ pub use gpui_android_wire::{FillRule, LineCap, LineJoin};
 
 use self::affine::Affine;
 use self::arc::ArcFlags;
-use crate::android::{DashPhase, Gradient, StrokeTrim};
-use crate::color::BackgroundTag;
-use crate::node_props::rgba;
-use crate::{Background, Bounds, Pixels, Point, Size, px};
+use crate::android::{Brush, DashPhase, StrokeTrim};
+use crate::{Bounds, Pixels, Point, Size, px};
 
 /// Style of the [`PathBuilder`].
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -391,7 +389,7 @@ impl DashPhase for PathBuilder {
 pub struct Path {
 	segments: Vec<Segment>,
 	outline: Outline,
-	/// What the path covers, which a gradient that paints it spans.
+	/// What the path covers, which a brush that paints it spans.
 	bounds: Bounds<Pixels>,
 }
 
@@ -430,39 +428,33 @@ impl Path {
 		}
 	}
 
-	/// Adds the command that paints the path with `background` to `list`. A pattern paints
-	/// nothing, and so does a path that covers nothing: one whose bounds have no area, or a stroke
-	/// with no width, which Android would draw a pixel wide.
-	pub(crate) fn paint(self, background: &Background, list: &mut DisplayListBuf) {
-		if background.tag == BackgroundTag::Solid {
-			self.draw(wire::Paint::Solid(rgba(background.solid)), list);
-		} else if let Some(gradient) = Gradient::of(background) {
-			self.paint_gradient(&gradient, list);
-		}
-	}
-
-	/// Adds the command that paints the path with `gradient`, which spans its bounds, to `list`,
-	/// unless a number of the gradient is not finite or the path covers nothing.
-	pub(crate) fn paint_gradient(self, gradient: &Gradient, list: &mut DisplayListBuf) {
-		if let Some(paint) = gradient.paint(&self.bounds) {
-			self.draw(paint, list);
-		}
-	}
-
-	/// Adds the command that paints the path with `paint` to `list`, unless the path covers
-	/// nothing: its bounds have no area, or it is a stroke with no width, which Android would draw
-	/// a pixel wide.
-	fn draw(self, paint: wire::Paint<'_>, list: &mut DisplayListBuf) {
-		let Size { width, height } = self.bounds.size;
+	/// Adds the command that paints the path with `brush`, which spans its bounds, to `list`,
+	/// unless the brush is an image or a number of it is not finite, or the path covers nothing:
+	/// its bounds have no area, or it is a stroke with no width, which Android would draw a pixel
+	/// wide.
+	pub(crate) fn paint(self, brush: &Brush, list: &mut DisplayListBuf) {
+		let Bounds { origin, size } = self.bounds;
 		let no_width =
 			matches!(&self.outline, Outline::Stroke { stroke, .. } if stroke.width <= 0.);
-		if width <= px(0.) || height <= px(0.) || no_width {
+		if size.width <= px(0.) || size.height <= px(0.) || no_width {
 			return;
 		}
+		if brush.image_source().is_some() {
+			return;
+		}
+		let area = wire::BrushArea {
+			x: origin.x.into(),
+			y: origin.y.into(),
+			width: size.width.into(),
+			height: size.height.into(),
+		};
+		let Some(brush) = brush.to_wire("", Some(area)) else {
+			return;
+		};
 		match self.outline {
-			Outline::Fill(rule) => list.fill(rule, paint, &self.segments),
+			Outline::Fill(rule) => list.fill(rule, brush, &self.segments),
 			Outline::Stroke { stroke, dashes } => {
-				list.stroke(&stroke, &dashes, paint, &self.segments);
+				list.stroke(&stroke, &dashes, brush, &self.segments);
 			}
 		}
 	}

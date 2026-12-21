@@ -9,8 +9,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use gpui::android::{
-	FontVariations, InlineAlignment, InlineImage, RadialShape, RadialSize, SelectionConfig,
-	StyledExt, StyledTextExt, TestApp, TextPaint, TextShadow,
+	Brush, FontVariations, InlineAlignment, InlineImage, RadialShape, RadialSize, SelectionConfig,
+	StyledExt, StyledTextExt, TestApp, TextShadow,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -910,10 +910,10 @@ fn an_inline_image_that_ends_inside_a_character_is_refused() {
 	let _ = StyledText::new("\u{e9}").with_inline_images([(0..1, wave())]);
 }
 
-/// A highlight whose letters are filled with `paint`.
-fn painted(paint: TextPaint) -> HighlightStyle {
+/// A highlight whose letters are filled with `brush`.
+fn brushed(brush: Brush) -> HighlightStyle {
 	HighlightStyle {
-		paint: Some(paint),
+		brush: Some(brush),
 		..HighlightStyle::default()
 	}
 }
@@ -934,24 +934,22 @@ fn red_to_green_sent() -> wire::ColorStopsBuf {
 	stops
 }
 
-/// A paint of `kind` with no place, stops or image.
-fn paint_sent(kind: wire::TextPaintKind) -> wire::TextPaint<'static> {
-	wire::TextPaint {
-		kind,
-		angle: 0.,
-		center_x: 0.,
-		center_y: 0.,
-		radius: 0.,
-		radial_shape: wire::RadialShape::Circle,
-		radial_size: wire::RadialSize::Box,
-		repeat: false,
-		stops: wire::ColorStops::NONE,
-		source: "",
+/// A gradient through `stops` that `tile` repeats or not, as a run sends it, over the run's box.
+fn gradient_sent(tile: wire::TileMode, stops: &wire::ColorStopsBuf) -> wire::BrushGradient<'_> {
+	wire::BrushGradient {
+		tile,
+		stops: stops.as_records(),
+		area: None,
 	}
 }
 
+/// The image at `source`, as a run sends it, over the run's box.
+fn image_sent(source: &str) -> wire::Brush<'_> {
+	wire::Brush::Image { source, area: None }
+}
+
 #[test]
-fn a_highlight_is_sent_its_paint_and_its_shadows_as_its_run_has_them() {
+fn a_highlight_is_sent_its_brush_and_its_shadows_as_its_run_has_them() {
 	check_runs(
 		|| {
 			let highlight = HighlightStyle {
@@ -966,7 +964,7 @@ fn a_highlight_is_sent_its_paint_and_its_shadows_as_its_run_has_them() {
 						..TextShadow::default()
 					},
 				],
-				..painted(TextPaint::linear_gradient(90., red_to_green()).repeating())
+				..brushed(Brush::linear_gradient(90., red_to_green()).repeating())
 			};
 			StyledText::new("painted plain")
 				.with_highlights([(0..7, highlight)])
@@ -988,11 +986,9 @@ fn a_highlight_is_sent_its_paint_and_its_shadows_as_its_run_has_them() {
 				blur: 0.,
 			});
 			assert_eq!(runs, [TextRun {
-				paint: Some(wire::TextPaint {
+				brush: Some(wire::Brush::Linear {
 					angle: 90.,
-					repeat: true,
-					stops: stops.as_records(),
-					..paint_sent(wire::TextPaintKind::Linear)
+					gradient: gradient_sent(wire::TileMode::Repeat, &stops),
 				}),
 				shadows: shadows.as_records(),
 				..TextRun::new(0, 7)
@@ -1002,14 +998,41 @@ fn a_highlight_is_sent_its_paint_and_its_shadows_as_its_run_has_them() {
 }
 
 #[test]
-fn a_radial_paint_is_sent_its_center_and_radius_and_an_image_paint_where_it_loads_from() {
+fn a_solid_brush_is_sent_as_the_color_of_its_run_and_fades_out_with_it() {
 	check_runs(
 		|| {
-			let radial = TextPaint::radial_gradient(point(0.25, 0.75), 0.5, red_to_green());
+			let faded = HighlightStyle {
+				fade_out: Some(0.5),
+				..brushed(Brush::from(red()))
+			};
+			StyledText::new("red faded")
+				.with_highlights([(0..3, brushed(Brush::from(red()))), (4..9, faded)])
+				.into_any_element()
+		},
+		|runs| {
+			assert_eq!(runs, [
+				TextRun {
+					text_color: Some(RED),
+					..TextRun::new(0, 3)
+				},
+				TextRun {
+					text_color: Some(Rgba(0xff00_0080)),
+					..TextRun::new(4, 9)
+				},
+			]);
+		},
+	);
+}
+
+#[test]
+fn a_radial_brush_is_sent_its_center_and_radius_and_an_image_brush_where_it_loads_from() {
+	check_runs(
+		|| {
+			let radial = Brush::radial_gradient(point(0.25, 0.75), 0.5, red_to_green());
 			let highlights = [
-				(0..3, painted(radial)),
-				(4..7, painted(TextPaint::image(WAVE))),
-				(8..11, painted(TextPaint::image(Path::new("wave.png")))),
+				(0..3, brushed(radial)),
+				(4..7, brushed(Brush::image(WAVE))),
+				(8..11, brushed(Brush::image(Path::new("wave.png")))),
 			];
 			StyledText::new("one two six")
 				.with_highlights(highlights)
@@ -1019,24 +1042,24 @@ fn a_radial_paint_is_sent_its_center_and_radius_and_an_image_paint_where_it_load
 			let stops = red_to_green_sent();
 			assert_eq!(runs, [
 				TextRun {
-					paint: Some(wire::TextPaint {
-						center_x: 0.25,
-						center_y: 0.75,
-						radius: 0.5,
-						stops: stops.as_records(),
-						..paint_sent(wire::TextPaintKind::Radial)
+					brush: Some(wire::Brush::Radial {
+						circle: wire::BrushCircle {
+							center_x: 0.25,
+							center_y: 0.75,
+							radius: 0.5,
+							shape: wire::RadialShape::Circle,
+							size: wire::RadialSize::Box,
+						},
+						gradient: gradient_sent(wire::TileMode::Clamp, &stops),
 					}),
 					..TextRun::new(0, 3)
 				},
 				TextRun {
-					paint: Some(wire::TextPaint {
-						source: WAVE,
-						..paint_sent(wire::TextPaintKind::Image)
-					}),
+					brush: Some(image_sent(WAVE)),
 					..TextRun::new(4, 7)
 				},
 				TextRun {
-					paint: Some(paint_sent(wire::TextPaintKind::Image)),
+					brush: Some(image_sent("")),
 					..TextRun::new(8, 11)
 				},
 			]);
@@ -1045,27 +1068,23 @@ fn a_radial_paint_is_sent_its_center_and_radius_and_an_image_paint_where_it_load
 }
 
 #[test]
-fn a_paint_over_an_inline_image_is_on_the_text_on_either_side_of_it() {
+fn a_brush_over_an_inline_image_is_on_the_text_on_either_side_of_it() {
 	check_runs(
 		|| {
 			StyledText::new("ab :wave: cd")
-				.with_highlights([(0..12, painted(TextPaint::image(WAVE)))])
+				.with_highlights([(0..12, brushed(Brush::image(WAVE)))])
 				.with_inline_images([(3..9, wave())])
 				.into_any_element()
 		},
 		|runs| {
-			let paint = wire::TextPaint {
-				source: WAVE,
-				..paint_sent(wire::TextPaintKind::Image)
-			};
 			assert_eq!(runs, [
 				TextRun {
-					paint: Some(paint),
+					brush: Some(image_sent(WAVE)),
 					..TextRun::new(0, 3)
 				},
 				waving(3, 9),
 				TextRun {
-					paint: Some(paint),
+					brush: Some(image_sent(WAVE)),
 					..TextRun::new(9, 12)
 				},
 			]);
@@ -1074,74 +1093,83 @@ fn a_paint_over_an_inline_image_is_on_the_text_on_either_side_of_it() {
 }
 
 #[test]
-fn a_radial_paint_sends_its_shape_and_size_and_ignores_them_on_other_paints() {
+fn a_radial_brush_sends_its_shape_and_size_and_other_brushes_ignore_them() {
 	check_runs(
 		|| {
 			let circle_fc =
-				TextPaint::radial_gradient(point(0.25, 0.5), 1., red_to_green()).farthest_corner();
+				Brush::radial_gradient(point(0.25, 0.5), 1., red_to_green()).farthest_corner();
 			let ellipse_box =
-				TextPaint::radial_gradient(point(0.5, 0.5), 0.5, red_to_green()).ellipse();
-			let ellipse_fc = TextPaint::radial_gradient(point(0.75, 0.25), 1., red_to_green())
+				Brush::radial_gradient(point(0.5, 0.5), 0.5, red_to_green()).ellipse();
+			let ellipse_fc = Brush::radial_gradient(point(0.75, 0.25), 1., red_to_green())
 				.radial_shape(RadialShape::Ellipse)
 				.radial_size(RadialSize::FarthestCorner)
 				.repeating();
-			let linear = TextPaint::linear_gradient(45., red_to_green())
+			let linear = Brush::linear_gradient(45., red_to_green())
 				.ellipse()
 				.farthest_corner();
 			StyledText::new("aaa bbb ccc ddd")
 				.with_highlights([
-					(0..3, painted(circle_fc)),
-					(4..7, painted(ellipse_box)),
-					(8..11, painted(ellipse_fc)),
-					(12..15, painted(linear)),
+					(0..3, brushed(circle_fc)),
+					(4..7, brushed(ellipse_box)),
+					(8..11, brushed(ellipse_fc)),
+					(12..15, brushed(linear)),
 				])
 				.into_any_element()
 		},
 		|runs| {
 			let stops = red_to_green_sent();
+			let circle = |center_x, center_y, radius, shape, size| wire::BrushCircle {
+				center_x,
+				center_y,
+				radius,
+				shape,
+				size,
+			};
+			let clamped = gradient_sent(wire::TileMode::Clamp, &stops);
 			assert_eq!(runs, [
 				TextRun {
-					paint: Some(wire::TextPaint {
-						center_x: 0.25,
-						center_y: 0.5,
-						radius: 1.,
-						radial_shape: wire::RadialShape::Circle,
-						radial_size: wire::RadialSize::FarthestCorner,
-						stops: stops.as_records(),
-						..paint_sent(wire::TextPaintKind::Radial)
+					brush: Some(wire::Brush::Radial {
+						circle: circle(
+							0.25,
+							0.5,
+							1.,
+							wire::RadialShape::Circle,
+							wire::RadialSize::FarthestCorner,
+						),
+						gradient: clamped,
 					}),
 					..TextRun::new(0, 3)
 				},
 				TextRun {
-					paint: Some(wire::TextPaint {
-						center_x: 0.5,
-						center_y: 0.5,
-						radius: 0.5,
-						radial_shape: wire::RadialShape::Ellipse,
-						radial_size: wire::RadialSize::Box,
-						stops: stops.as_records(),
-						..paint_sent(wire::TextPaintKind::Radial)
+					brush: Some(wire::Brush::Radial {
+						circle: circle(
+							0.5,
+							0.5,
+							0.5,
+							wire::RadialShape::Ellipse,
+							wire::RadialSize::Box,
+						),
+						gradient: clamped,
 					}),
 					..TextRun::new(4, 7)
 				},
 				TextRun {
-					paint: Some(wire::TextPaint {
-						center_x: 0.75,
-						center_y: 0.25,
-						radius: 1.,
-						radial_shape: wire::RadialShape::Ellipse,
-						radial_size: wire::RadialSize::FarthestCorner,
-						repeat: true,
-						stops: stops.as_records(),
-						..paint_sent(wire::TextPaintKind::Radial)
+					brush: Some(wire::Brush::Radial {
+						circle: circle(
+							0.75,
+							0.25,
+							1.,
+							wire::RadialShape::Ellipse,
+							wire::RadialSize::FarthestCorner,
+						),
+						gradient: gradient_sent(wire::TileMode::Repeat, &stops),
 					}),
 					..TextRun::new(8, 11)
 				},
 				TextRun {
-					paint: Some(wire::TextPaint {
+					brush: Some(wire::Brush::Linear {
 						angle: 45.,
-						stops: stops.as_records(),
-						..paint_sent(wire::TextPaintKind::Linear)
+						gradient: clamped,
 					}),
 					..TextRun::new(12, 15)
 				},
@@ -1151,9 +1179,9 @@ fn a_radial_paint_sends_its_shape_and_size_and_ignores_them_on_other_paints() {
 }
 
 #[test]
-#[should_panic(expected = "a text's gradient has at least two stops, not 1")]
+#[should_panic(expected = "a gradient has at least two stops, not 1")]
 fn a_gradient_of_one_stop_is_refused() {
-	let _ = TextPaint::linear_gradient(0., [linear_color_stop(red(), 0.)]);
+	let _ = Brush::linear_gradient(0., [linear_color_stop(red(), 0.)]);
 }
 
 #[test]

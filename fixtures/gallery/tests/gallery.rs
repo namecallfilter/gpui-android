@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use gpui::android::{NodeId, RangeAction, TestApp};
-use gpui_android_wire::{Batch, Command, Op, Paint, Prop, PropChange, Rgba, Segment, Toggled};
+use gpui_android_wire::{Batch, Brush, Command, Op, Prop, PropChange, Rgba, Segment, Toggled};
 
 const ON_SURFACE: Prop<'_> = Prop::TextColor(Rgba(0x1d1b_20ff));
 const PRIMARY_10: Rgba = Rgba(0x2100_5dff);
@@ -537,7 +537,7 @@ fn chosen(set: &str) -> Vec<u8> {
 	batch(&mut app)
 }
 
-fn fills(bytes: &[u8], side: f32) -> Vec<(Paint<'_>, Vec<Segment>)> {
+fn fills(bytes: &[u8], side: f32) -> Vec<(Brush<'_>, Vec<Segment>)> {
 	let mut nodes: Vec<(NodeId, Vec<Prop<'_>>)> = props(bytes).into_iter().collect();
 	nodes.sort_by_key(|(node, _)| *node);
 	nodes
@@ -552,13 +552,13 @@ fn fills(bytes: &[u8], side: f32) -> Vec<(Paint<'_>, Vec<Segment>)> {
 			let commands: Vec<Command<'_>> = list.commands().collect();
 			let [
 				Command::Fill {
-					paint, segments, ..
+					brush, segments, ..
 				},
 			] = commands[..]
 			else {
 				panic!("a shape is one fill: {commands:?}");
 			};
-			(paint, segments.iter().collect())
+			(brush, segments.iter().collect())
 		})
 		.collect()
 }
@@ -568,10 +568,10 @@ fn each_material_shape_fills_its_canvas_along_its_longer_side_and_is_centered_al
 	let shapes = chosen("Shapes");
 	let fills = fills(&shapes, 56.);
 	assert_eq!(fills.len(), 35, "a canvas for each shape");
-	for (paint, segments) in &fills {
+	for (brush, segments) in &fills {
 		assert_eq!(
-			*paint,
-			Paint::Solid(PRIMARY_40),
+			*brush,
+			Brush::Solid(PRIMARY_40),
 			"a shape is filled in the primary color"
 		);
 		assert!(

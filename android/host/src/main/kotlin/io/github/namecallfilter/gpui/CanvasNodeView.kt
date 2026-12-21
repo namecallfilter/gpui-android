@@ -4,13 +4,11 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.DashPathEffect
-import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PathMeasure
 import android.graphics.RectF
-import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.util.DisplayMetrics
 import android.util.TypedValue
@@ -314,45 +312,59 @@ private sealed class CompiledPaint {
 		}
 	}
 
-	// [line] is its start's x and y, then its end's.
-	class Linear(private val line: FloatArray, private val stops: GradientStops) : CompiledPaint() {
+	// [shape] is a gradient's angle, or the center and radius of its [circle], and [area] the left, top, width and
+	// height of the box it fills.
+	class Gradient(
+		private val shape: FloatArray,
+		private val circle: Wire.BrushCircle?,
+		private val tile: Int,
+		private val stops: GradientStops,
+		private val area: FloatArray,
+	) : CompiledPaint() {
+		private val box = RectF()
+
 		init {
 			refresh()
 		}
 
 		override fun update(cursor: ChannelCursor) {
-			val lineChanged = cursor.numbers(line)
-			if (stops.update(cursor) || lineChanged) refresh()
+			var changed = false
+			for (index in shape.indices) {
+				val next = if (circle != null && index == RADIUS) cursor.atLeastZero() else cursor.number()
+				if (next != shape[index]) {
+					shape[index] = next
+					changed = true
+				}
+			}
+			if (stops.update(cursor)) changed = true
+			if (cursor.numbers(area)) changed = true
+			if (changed) refresh()
 		}
 
 		private fun refresh() {
-			paint.shader = LinearGradient(line[0], line[1], line[2], line[3], stops.colors, stops.positions, Shader.TileMode.CLAMP)
+			box.set(area[0], area[1], area[0] + area[2], area[1] + area[3])
+			val shader = if (circle == null) {
+				linearShader(shape[0], tile, stops.positions, stops.colors, box)
+			} else {
+				radialShader(shape[0], shape[1], shape[RADIUS], circle.shape, circle.size, tile, stops.positions, stops.colors, box)
+			}
+			paint.shader = shader
+			paint.alpha = if (shader == null) 0 else 255
+		}
+
+		private companion object {
+			const val RADIUS = 2
 		}
 	}
 
-	class Radial(
-		private var centerX: Float,
-		private var centerY: Float,
-		private var radius: Float,
-		private val stops: GradientStops,
-	) : CompiledPaint() {
+	// An image, which a path is not painted with.
+	class Clear(private val area: FloatArray) : CompiledPaint() {
 		init {
-			refresh()
+			paint.color = 0
 		}
 
 		override fun update(cursor: ChannelCursor) {
-			val nextCenterX = cursor.number()
-			val nextCenterY = cursor.number()
-			val nextRadius = cursor.atLeastZero()
-			val circleChanged = nextCenterX != centerX || nextCenterY != centerY || nextRadius != radius
-			centerX = nextCenterX
-			centerY = nextCenterY
-			radius = nextRadius
-			if (stops.update(cursor) || circleChanged) refresh()
-		}
-
-		private fun refresh() {
-			paint.shader = radialGradient(centerX, centerY, radius, stops.colors, stops.positions)
+			cursor.numbers(area)
 		}
 	}
 }
@@ -840,37 +852,30 @@ private class StepReader(commands: ByteArray, private val places: Places) {
 		return buffer.getFloat()
 	}
 
-	private fun stops(): GradientStops {
-		val count = buffer.getInt()
-		val positions = FloatArray(count)
-		val colors = IntArray(count)
-		for (index in 0 until count) {
-			positions[index] = number()
-			places.color(buffer.position())
-			colors[index] = argb(buffer.getInt())
-		}
-		return GradientStops(positions, colors)
-	}
-
 	private inline fun <T> struct(fields: String, read: (ByteBuffer) -> T): T {
 		places.struct(buffer.position(), fields)
 		return read(buffer)
 	}
 
-	private fun paint(): CompiledPaint = when (val kind = buffer.get().toInt()) {
-		Wire.Paint.SOLID -> {
-			places.color(buffer.position())
-			CompiledPaint.Solid(argb(buffer.getInt()))
+	private fun paint(): CompiledPaint = when (val brush = readBrush(buffer, places)) {
+		is Brush.Solid -> CompiledPaint.Solid(argb(brush.color))
+		is Brush.Linear -> gradient(floatArrayOf(brush.angle), null, brush.gradient)
+		is Brush.Radial -> {
+			val circle = brush.circle
+			gradient(floatArrayOf(circle.centerX, circle.centerY, circle.radius), circle, brush.gradient)
 		}
-		Wire.Paint.LINEAR_GRADIENT -> {
-			val line = struct(Wire.Fields.LINEAR_GRADIENT) { Wire.readLinearGradient(it) }
-			CompiledPaint.Linear(floatArrayOf(line.startX, line.startY, line.endX, line.endY), stops())
-		}
-		Wire.Paint.RADIAL_GRADIENT -> {
-			val circle = struct(Wire.Fields.RADIAL_GRADIENT) { Wire.readRadialGradient(it) }
-			CompiledPaint.Radial(circle.centerX, circle.centerY, circle.radius, stops())
-		}
-		else -> throw IllegalArgumentException("unknown paint $kind")
+		is Brush.Image -> CompiledPaint.Clear(area(brush.area))
+	}
+
+	private fun gradient(shape: FloatArray, circle: Wire.BrushCircle?, gradient: Wire.BrushGradient): CompiledPaint {
+		val stops = GradientStops(positions(gradient.stops), colors(gradient.stops))
+		return CompiledPaint.Gradient(shape, circle, gradient.tile, stops, area(gradient.area))
+	}
+
+	// A display list gives each brush but a color its area.
+	private fun area(area: Wire.BrushArea?): FloatArray {
+		requireNotNull(area) { "a brush in a display list has an area" }
+		return floatArrayOf(area.x, area.y, area.width, area.height)
 	}
 }
 
@@ -938,7 +943,7 @@ private fun trimInto(source: Path, start: Float, end: Float, measure: PathMeasur
 	} while (measure.nextContour())
 }
 
-private class Places {
+internal class Places {
 	// Packed as (byteOffset << 2) | kind.
 	private var places = IntArray(16)
 	private var size = 0

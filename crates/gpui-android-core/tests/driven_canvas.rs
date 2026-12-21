@@ -15,7 +15,7 @@ use gpui::{
 	point, px, rgb,
 };
 use gpui_android_wire::{
-	DisplayListBuf, DrawingGridBuf, DrawingsBuf, Easing, FillRule, GridStopsBuf, Interval, Paint,
+	Brush, DisplayListBuf, DrawingGridBuf, DrawingsBuf, Easing, FillRule, GridStopsBuf, Interval,
 	Rgba, Segment, ValueId,
 };
 
@@ -109,7 +109,7 @@ const LINEAR: Easing = Easing {
 fn sent(width: f32, first: f32, intervals: &[(Easing, [f32; 2], f32)]) -> String {
 	let bar = |wide: f32, tall: f32| {
 		let mut list = DisplayListBuf::new(width, 30.);
-		list.fill(FillRule::EvenOdd, Paint::Solid(Rgba(0xff00_00ff)), &[
+		list.fill(FillRule::EvenOdd, Brush::Solid(Rgba(0xff00_00ff)), &[
 			Segment::MoveTo { x: 0., y: 0. },
 			Segment::LineTo { x: wide, y: 0. },
 			Segment::LineTo { x: wide, y: tall },
@@ -365,7 +365,7 @@ fn quads(along: &Entity<DrivenValue>, across: &Entity<DrivenValue>) -> Canvas<Pa
 fn quads_sent() -> String {
 	let quad = |[along, along_neighbor]: [f32; 2], [across, across_neighbor]: [f32; 2]| {
 		let mut list = DisplayListBuf::new(40., 30.);
-		list.fill(FillRule::EvenOdd, Paint::Solid(Rgba(0xff00_00ff)), &[
+		list.fill(FillRule::EvenOdd, Brush::Solid(Rgba(0xff00_00ff)), &[
 			Segment::MoveTo { x: 0., y: 0. },
 			Segment::LineTo { x: along, y: 0. },
 			Segment::LineTo {

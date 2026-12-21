@@ -1,7 +1,7 @@
 use gpui::android::{NodeId, TestApp};
 use gpui_android_wire::{
 	self as wire, Batch, InlineAlignment, InlineImage, Op, Prop, PropChange, RadialShape,
-	RadialSize, Rgba, TextAlign, TextPaintKind, TextRun,
+	RadialSize, Rgba, TextAlign, TextRun,
 };
 
 // The root is node 0, and each text is in an element of its own, which is the node before the
@@ -209,25 +209,37 @@ fn each_painted_text_is_sent_what_fills_its_letters_and_how_many_shadows_they_ca
 		.iter()
 		.map(|text| {
 			let run = runs(text)[0];
-			(run.paint.map(|paint| paint.kind), run.shadows.iter().len())
+			let kind = run.brush.map(|brush| match brush {
+				wire::Brush::Solid(_) => "solid",
+				wire::Brush::Linear { .. } => "linear",
+				wire::Brush::Radial { .. } => "radial",
+				wire::Brush::Image { .. } => "image",
+			});
+			(kind, run.shadows.iter().len())
 		})
 		.collect();
 	assert_eq!(sent, [
-		(Some(TextPaintKind::Linear), 0),
-		(Some(TextPaintKind::Radial), 0),
-		(Some(TextPaintKind::Image), 0),
+		(Some("linear"), 0),
+		(Some("radial"), 0),
+		(Some("image"), 0),
 		(None, 2),
-		(Some(TextPaintKind::Linear), 1),
+		(Some("linear"), 1),
 		(None, 1),
-		(Some(TextPaintKind::Radial), 0),
-		(Some(TextPaintKind::Radial), 0),
+		(Some("radial"), 0),
+		(Some("radial"), 0),
 	]);
-	let farthest_circle = runs(&texts[59])[0].paint.expect("farthest-corner circle");
-	assert_eq!(farthest_circle.radial_shape, RadialShape::Circle);
-	assert_eq!(farthest_circle.radial_size, RadialSize::FarthestCorner);
-	let farthest_ellipse = runs(&texts[60])[0].paint.expect("farthest-corner ellipse");
-	assert_eq!(farthest_ellipse.radial_shape, RadialShape::Ellipse);
-	assert_eq!(farthest_ellipse.radial_size, RadialSize::FarthestCorner);
+	let circle = |text: &[Prop<'_>]| match runs(text)[0].brush {
+		Some(wire::Brush::Radial { circle, .. }) => (circle.shape, circle.size),
+		brush => panic!("a farthest-corner gradient is radial, not {brush:?}"),
+	};
+	assert_eq!(
+		circle(&texts[59]),
+		(RadialShape::Circle, RadialSize::FarthestCorner)
+	);
+	assert_eq!(
+		circle(&texts[60]),
+		(RadialShape::Ellipse, RadialSize::FarthestCorner)
+	);
 }
 
 #[test]
@@ -299,14 +311,14 @@ fn the_button_gives_texts_another_style_other_words_or_other_runs_and_takes_them
 		"SetProps { node: NodeId(62), props: [Set(Text(\"Sphinx of black quartz\"))] }",
 		"SetProps { node: NodeId(64), props: [Set(TextRuns([TextRun { start: 0, end: 22, text_color: \
 		 None, text_background: None, font_weight: Some(700.0), font_italic: None, font_family: \
-		 None, underline: None, strikethrough: None, image: None, paint: None, shadows: [], \
+		 None, underline: None, strikethrough: None, image: None, brush: None, shadows: [], \
 		 font_features: None, text_size: None, baseline_shift: None, letter_spacing: None }]))] }",
 		"SetProps { node: NodeId(66), props: [Set(TextBackground(Rgba(0xffff00ff)))] }",
 		"SetProps { node: NodeId(86), props: [Set(Text(\"Swapped :green:\")), Set(TextRuns([TextRun \
 		 { start: 8, end: 15, text_color: None, text_background: None, font_weight: None, \
 		 font_italic: None, font_family: None, underline: None, strikethrough: None, image: \
 		 Some(InlineImage { source: \"file:///android_asset/green.png\", width: Some(16.0), height: \
-		 16.0, font_scaled: false, background: None, overlay: false, alignment: Center }), paint: None, shadows: [], \
+		 16.0, font_scaled: false, background: None, overlay: false, alignment: Center }), brush: None, shadows: [], \
 		 font_features: None, text_size: None, baseline_shift: None, letter_spacing: None }]))] }",
 		"SetProps { node: NodeId(88), props: [Set(LetterSpacing(0.125))] }",
 		"SetProps { node: NodeId(96), props: [Reset(Text)] }",
@@ -322,7 +334,7 @@ fn the_button_gives_texts_another_style_other_words_or_other_runs_and_takes_them
 		 start: 5, end: 10, text_color: None, text_background: None, font_weight: None, \
 		 font_italic: None, font_family: None, underline: None, strikethrough: None, image: \
 		 Some(InlineImage { source: \"file:///android_asset/red.png\", width: Some(16.0), height: \
-		 16.0, font_scaled: false, background: None, overlay: false, alignment: Center }), paint: None, shadows: [], \
+		 16.0, font_scaled: false, background: None, overlay: false, alignment: Center }), brush: None, shadows: [], \
 		 font_features: None, text_size: None, baseline_shift: None, letter_spacing: None }]))] }",
 		"SetProps { node: NodeId(88), props: [Reset(LetterSpacing)] }",
 		"SetProps { node: NodeId(96), props: [Set(Text(\"Emptied\"))] }",

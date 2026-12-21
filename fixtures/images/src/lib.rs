@@ -9,8 +9,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use gpui::android::{
-	AppExt, ImageCachePolicy, ImageElement, ImageLoadEvent, InlineImage, SafeAreaElement,
-	StyledTextExt, TextPaint,
+	AppExt, Brush, ImageCachePolicy, ImageElement, ImageLoadEvent, InlineImage, SafeAreaElement,
+	StyledTextExt,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -264,7 +264,7 @@ fn presses(presses: u32) -> StyledText {
 	let blink = InlineImage::new(SharedUri::from(BLINK_GIF), size(px(40.), px(20.)));
 	let blinking = HighlightStyle {
 		font_weight: Some(FontWeight::BLACK),
-		paint: Some(TextPaint::image(SharedUri::from(BLINK_WEBP))),
+		brush: Some(Brush::image(SharedUri::from(BLINK_WEBP))),
 		..HighlightStyle::default()
 	};
 	let word = BLINK.len() + 1..BLINK.len() + 8;

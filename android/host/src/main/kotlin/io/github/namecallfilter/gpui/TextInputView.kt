@@ -219,7 +219,7 @@ internal class TextInputView(context: Context, override val node: Int, private v
 			if (run.start >= end) return@mapNotNull null
 			val style = runSpan(run, this, resources.displayMetrics)
 			text.setSpan(style, run.start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-			if (run.paint == null && run.shadows.isEmpty()) return@mapNotNull null
+			if (run.brush == null && run.shadows.isEmpty()) return@mapNotNull null
 			paintedRun(this, host.animatedImages, run, before).also { paint ->
 				paint.style = style
 				paint.background = run.textBackground?.let(::argb) ?: 0

@@ -8,7 +8,7 @@ use gpui::prelude::*;
 use gpui::{App, div, px};
 use gpui_android_components::LinearProgressIndicator;
 use gpui_android_wire::{
-	Batch, Command, DisplayList, Drawings, Easing, LineCap, Mapping, Op, Paint, Prop, Rgba,
+	Batch, Brush, Command, DisplayList, Drawings, Easing, LineCap, Mapping, Op, Prop, Rgba,
 	Segment, ValueRange, ValueSource,
 };
 
@@ -86,7 +86,7 @@ fn marks(list: &DisplayList<'_>) -> Vec<Mark> {
 		Command::Stroke {
 			stroke,
 			dashes,
-			paint: Paint::Solid(color),
+			brush: Brush::Solid(color),
 			segments,
 		} => {
 			let style = (stroke.width, stroke.trim_start, stroke.trim_end);
@@ -117,7 +117,7 @@ fn marks(list: &DisplayList<'_>) -> Vec<Mark> {
 			}
 		}
 		Command::Fill {
-			paint: Paint::Solid(color),
+			brush: Brush::Solid(color),
 			segments,
 			..
 		} => {

@@ -13,8 +13,8 @@ use std::ops::Range;
 use std::path::Path;
 
 use gpui::android::{
-	InlineAlignment, InlineImage, SafeAreaElement, StyledExt, StyledTextExt, TextInputState,
-	TextPaint, TextShadow, text_input,
+	Brush, InlineAlignment, InlineImage, SafeAreaElement, StyledExt, StyledTextExt, TextInputState,
+	TextShadow, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -319,8 +319,8 @@ fn drawn_images() -> [Div; 4] {
 /// the first four texts.
 fn painted(inputs: &[Entity<TextInputState>; 4], cx: &App) -> [Div; 12] {
 	let from_red = || [linear_color_stop(red(), 0.), linear_color_stop(blue(), 1.)];
-	let filled = |paint| HighlightStyle {
-		paint: Some(paint),
+	let filled = |brush| HighlightStyle {
+		brush: Some(brush),
 		..HighlightStyle::default()
 	};
 	let shadow = TextShadow {
@@ -329,7 +329,7 @@ fn painted(inputs: &[Entity<TextInputState>; 4], cx: &App) -> [Div; 12] {
 		blur_radius: px(0.),
 	};
 	let on_yellow = HighlightStyle {
-		paint: Some(TextPaint::linear_gradient(90., [
+		brush: Some(Brush::linear_gradient(90., [
 			linear_color_stop(green(), 0.),
 			linear_color_stop(blue(), 1.),
 		])),
@@ -338,9 +338,9 @@ fn painted(inputs: &[Entity<TextInputState>; 4], cx: &App) -> [Div; 12] {
 		..HighlightStyle::default()
 	};
 	let painted = [
-		filled(TextPaint::linear_gradient(90., from_red())),
-		filled(TextPaint::radial_gradient(point(0.5, 0.5), 0.5, from_red())),
-		filled(TextPaint::image(SharedUri::from(GREEN))),
+		filled(Brush::linear_gradient(90., from_red())),
+		filled(Brush::radial_gradient(point(0.5, 0.5), 0.5, from_red())),
+		filled(Brush::image(SharedUri::from(GREEN))),
 		HighlightStyle {
 			shadows: vec![shadow, TextShadow {
 				color: blue(),
@@ -375,9 +375,9 @@ fn painted(inputs: &[Entity<TextInputState>; 4], cx: &App) -> [Div; 12] {
 		},
 	));
 	let [farthest_circle, farthest_ellipse] = [
-		filled(TextPaint::radial_gradient(point(0.25, 0.5), 1., from_red()).farthest_corner()),
+		filled(Brush::radial_gradient(point(0.25, 0.5), 1., from_red()).farthest_corner()),
 		filled(
-			TextPaint::radial_gradient(point(0.5, 0.5), 1., from_red())
+			Brush::radial_gradient(point(0.5, 0.5), 1., from_red())
 				.ellipse()
 				.farthest_corner(),
 		),
