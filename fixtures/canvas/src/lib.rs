@@ -1,8 +1,8 @@
 //! Exercises `canvas` painting: fixed and resizable path canvases, gradients, content masks,
 //! transforms, dashed and trimmed strokes, even-odd and non-zero fill rules, quads with per-corner
 //! radii and per-edge borders, images (`ObjectFit`, grayscale, rounded clip), aligned text, clip
-//! paths, layers with a color filter, gradients of three stops, a transform about an origin and
-//! dashes that start part of the way into their lengths.
+//! paths, layers with a color filter, gradients of three stops out of order, a transform about an
+//! origin and dashes that start part of the way into their lengths.
 
 use std::sync::Arc;
 
@@ -234,8 +234,8 @@ fn effects(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 	window.with_clip_path(&built(disc), |window| {
 		let stops = [
 			linear_color_stop(rgb(0xff_0000), 0.),
-			linear_color_stop(rgb(0x00_ff00), 0.5),
-			linear_color_stop(rgb(0x00_00ff), 1.),
+			linear_color_stop(rgb(0x00_ff00), 0.6),
+			linear_color_stop(rgb(0x00_00ff), 0.25),
 		];
 		let left = Bounds::new(bounds.origin, size(px(60.), px(60.)));
 		window.paint_path_brush(rectangle(left), &Brush::linear_gradient(90., stops));

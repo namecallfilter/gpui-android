@@ -76,8 +76,9 @@ internal fun colors(stops: List<Wire.ColorStop>) = IntArray(stops.size) { argb(s
 
 // Skia pins stops to 0..1 and starts a repeat at the line's start or the circle's center, so a line is cut to the
 // first and last stops, and the stops of a radial gradient are turned to start a repeat at its center.
-internal fun linearShader(angle: Float, tile: Int, positions: FloatArray, colors: IntArray, box: RectF): Shader? {
+internal fun linearShader(angle: Float, tile: Int, stops: FloatArray, colors: IntArray, box: RectF): Shader? {
 	if (box.isEmpty) return null
+	val positions = inOrder(stops)
 	val first = positions.first()
 	val last = positions.last()
 	val span = last - first
@@ -99,7 +100,7 @@ internal fun radialShader(
 	shape: Int,
 	size: Int,
 	tile: Int,
-	positions: FloatArray,
+	stops: FloatArray,
 	colors: IntArray,
 	box: RectF,
 ): Shader? {
@@ -111,6 +112,7 @@ internal fun radialShader(
 	val cy = height * centerY
 	if (!rx.isFinite() || !ry.isFinite() || !cx.isFinite() || !cy.isFinite()) return null
 	if (rx <= 0f || ry <= 0f) return LinearGradient(0f, 0f, 1f, 0f, colors.last(), colors.last(), Shader.TileMode.CLAMP)
+	val positions = inOrder(stops)
 	val first = positions.first()
 	val last = positions.last()
 	val span = last - first
@@ -131,6 +133,9 @@ internal fun radialShader(
 	)
 	return shader
 }
+
+// A stop before the one before it is where that one is.
+private fun inOrder(stops: FloatArray) = stops.copyOf().also { for (i in 1 until it.size) it[i] = maxOf(it[i], it[i - 1]) }
 
 private fun along(positions: FloatArray, first: Float, span: Float) =
 	FloatArray(positions.size) { if (span > 0f) (positions[it] - first) / span else positions[it] }

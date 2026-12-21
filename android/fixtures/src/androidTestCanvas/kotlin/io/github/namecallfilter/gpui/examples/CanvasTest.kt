@@ -168,7 +168,7 @@ class CanvasTest {
 			// Each point is worked out from what the example draws in its 200 by 60 dp.
 			assertEquals("outside the disc that the gradient is cut to", Color.TRANSPARENT, drawn.at(3f, 3f))
 			assertTrue("at the gradient's red start", drawn.at(4f, 30f).let { Color.red(it) > Color.green(it) && Color.red(it) > Color.blue(it) })
-			assertTrue("at its green middle", drawn.at(30f, 30f).let { Color.green(it) > Color.red(it) && Color.green(it) > Color.blue(it) })
+			assertTrue("at its green middle, as its blue stop is no earlier than its green one", drawn.at(30f, 30f).let { Color.green(it) > Color.red(it) && Color.green(it) > Color.blue(it) })
 			assertTrue("at its blue end", drawn.at(56f, 30f).let { Color.blue(it) > Color.red(it) && Color.blue(it) > Color.green(it) })
 			// How much blue a half-transparent pixel reads as is left out: DroidSim reads this one as 0x80000080.
 			val layer = drawn.at(100f, 30f)
