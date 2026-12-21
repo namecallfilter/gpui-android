@@ -2,6 +2,9 @@ name: CI
 
 on:
   pull_request:
+  # Saves the caches that pull requests read, of which each merge can make the last ones stale.
+  push:
+    branches: [master]
   workflow_dispatch:
     inputs:
       android:
@@ -17,7 +20,8 @@ on:
     - cron: '17 7 * * *'
 
 # A run with the device tests has a group of its own, so that a later run without them does not replace
-# it while it waits.
+# it while it waits. A push to master cancels no run, as one that is cancelled saves no cache: of several merges in a
+# row, GitHub runs the first and the last.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'schedule' || inputs.android == true }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -40,14 +44,16 @@ jobs:
       - if: steps.changes.outputs.run_rust == 'true'
         run: rustup toolchain install stable --profile minimal --component clippy --no-self-update --target aarch64-linux-android --target wasm32-unknown-unknown
       - if: steps.changes.outputs.run_rust == 'true'
-        run: rustup toolchain install nightly --profile minimal --component rustfmt --no-self-update
-      - if: steps.changes.outputs.run_rust == 'true'
         uses: Swatinem/rust-cache@v2
         with:
           # A copy saved by every pull request fills the repository's 10 GB of caches, and GitHub
           # then drops the ones read least recently: the nightly job's. A pull request reads
           # master's.
           save-if: ${{ github.ref == 'refs/heads/master' }}
+      # After the cache, whose key has the version of every installed toolchain: with a new nightly every day, no run would
+      # find the copy of the day before.
+      - if: steps.changes.outputs.run_rust == 'true'
+        run: rustup toolchain install nightly --profile minimal --component rustfmt --no-self-update
       - if: steps.changes.outputs.run_rust == 'true'
         run: bash .github/scripts/rust-checks.sh
 
@@ -61,7 +67,8 @@ jobs:
       - id: changes
         run: python3 .github/scripts/changed_checks.py --event "${{ github.event_name }}"
       # Maven Central answers 429 to a runner that downloads every dependency in every run. A run
-      # whose build files have changed starts from the newest copy and downloads what they add.
+      # whose build files have changed starts from the newest copy and downloads what they add. A release changes only the
+      # version in `publishing.gradle.kts`, which is no reason to save 700 MB again.
       - if: steps.changes.outputs.run_host == 'true'
         uses: actions/cache/restore@v6
         id: gradle
@@ -69,7 +76,7 @@ jobs:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper
-          key: gradle-host-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          key: gradle-host-${{ hashFiles('android/**/*.gradle.kts', '!android/publishing.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-host-
       # What Gradle built in master's last run, of which a pull request builds only what it changes. Master itself
       # looks up the key alone and builds everything, so a copy never carries over what an older one had.
@@ -141,7 +148,7 @@ jobs:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper
-          key: gradle-android-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          key: gradle-android-${{ hashFiles('android/**/*.gradle.kts', '!android/publishing.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-android-
       # One release app shows that the engine and the host build for release, for the ABI a phone
       # runs. The examples differ in little else, and packaging each one takes half a minute. Only the first device's

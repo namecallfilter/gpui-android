@@ -41,6 +41,11 @@ jobs:
         with:
           ref: ${{ env.REF }}
       - run: rustup toolchain install stable --profile minimal --no-self-update
+      # A run for a tag reads master's caches, and only that tag's runs could read its own. So the dry run on master
+      # before a release saves them, and a run that publishes saves none.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' && inputs.dry_run == true }}
       - run: python3 .github/scripts/publish_crates.py "$TAG" --dry-run
       - if: ${{ !inputs.dry_run }}
         env:
@@ -74,7 +79,21 @@ jobs:
           java-version: '21'
       # The `wasm` artifact has the library of gpui-android-wasm, which cargo-ndk builds for each ABI.
       - run: rustup toolchain install stable --profile minimal --no-self-update --target aarch64-linux-android --target x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' && inputs.dry_run == true }}
       - run: cargo install cargo-ndk --locked --version 4.1.2
+      # Has Dokka, which CI's copy lacks.
+      - uses: actions/cache/restore@v6
+        id: gradle
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-release-${{ hashFiles('android/**/*.gradle.kts', '!android/publishing.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-release-
+            gradle-host-
       - working-directory: android
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
@@ -82,6 +101,8 @@ jobs:
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.MAVEN_SIGNING_KEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.MAVEN_SIGNING_KEY_PASSWORD }}
           TASK: ${{ inputs.dry_run && 'publishToMavenLocal' || 'publishAndReleaseToMavenCentral' }}
+          # A dry run cannot show that the upload works with the configuration cache, and no run here has one to reuse.
+          GRADLE_OPTS: -Dorg.gradle.configuration-cache=false
         run: |
           # A step's `if` cannot read `secrets`.
           if [[ -z "$ORG_GRADLE_PROJECT_mavenCentralUsername" ]]; then
@@ -93,10 +114,18 @@ jobs:
             echo "::error::Tag $TAG does not match the version in android/publishing.gradle.kts"
             exit 1
           fi
+          # A dry run builds what is already released too, or it would save caches that lack it.
           released() {
-            curl -sfI "https://repo1.maven.org/maven2/io/github/namecallfilter/gpui/$1/$version/$1-$version.pom"
+            [[ "$TASK" != publishToMavenLocal ]] && curl -sfI "https://repo1.maven.org/maven2/io/github/namecallfilter/gpui/$1/$version/$1-$version.pom"
           }
           released host || ./gradlew --stacktrace ":host:$TASK" ":video:$TASK" ":webview:$TASK"
           # Before the plugin, which adds the `wasm` artifact of its own version to an app in WASM mode.
           released wasm || ./gradlew --stacktrace ":wasm:$TASK"
           released gradle-plugin || ./gradlew --stacktrace -p gradle-plugin "$TASK"
+      - if: github.ref == 'refs/heads/master' && inputs.dry_run && steps.gradle.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle.outputs.cache-primary-key }}

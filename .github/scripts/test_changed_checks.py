@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 import unittest
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -17,6 +19,10 @@ from changed_checks import SAMPLE_FIXTURES, CheckPlan, classify_paths, fixture_l
 class ChangedChecksTest(unittest.TestCase):
     def test_docs_only_skips_all(self) -> None:
         plan = classify_paths(["README.md", "AGENTS.md", ".github/pull_request_template.md", "LICENSE"])
+        self.assertEqual(plan, CheckPlan(False, False, False))
+
+    def test_docs_images_skip_all(self) -> None:
+        plan = classify_paths(["docs/architecture-light.svg", "docs/architecture-dark.svg"])
         self.assertEqual(plan, CheckPlan(False, False, False))
 
     def test_rust_only_skips_host(self) -> None:
@@ -79,6 +85,32 @@ class ChangedChecksTest(unittest.TestCase):
         build = (SCRIPT_DIR.parents[1] / "android/fixtures/build.gradle.kts").read_text(encoding="utf-8")
         for name in SAMPLE_FIXTURES:
             self.assertIn(f'"{name.lower()}"', build)
+
+    def test_a_push_checks_what_its_merge_commit_changes_and_everything_without_one(self) -> None:
+        with tempfile.TemporaryDirectory() as repo:
+
+            def git(*args: str) -> None:
+                config = ("-c", "user.name=test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false")
+                subprocess.run(["git", *config, *args], cwd=repo, check=True, capture_output=True)
+
+            def runs(event: str) -> tuple[bool, bool]:
+                command = [sys.executable, SCRIPT_DIR / "changed_checks.py", "--event", event, "--github-output", ""]
+                output = subprocess.run(command, cwd=repo, check=True, capture_output=True, text=True).stdout
+                return "run_rust=true" in output, "run_host=true" in output
+
+            git("init")
+            git("commit", "--allow-empty", "-m", "base")
+            git("checkout", "-b", "feature")
+            (Path(repo) / "Cargo.lock").touch()
+            git("add", ".")
+            git("commit", "-m", "feature")
+            git("checkout", "-")
+            git("merge", "--no-ff", "-m", "merge", "feature")
+            self.assertEqual(runs("push"), (True, False))
+            self.assertEqual(runs("schedule"), (True, True))
+
+            git("commit", "--allow-empty", "-m", "direct")
+            self.assertEqual(runs("push"), (True, True))
 
 
 if __name__ == "__main__":
