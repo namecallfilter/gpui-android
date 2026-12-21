@@ -20,6 +20,12 @@ Valid areas:
 Body must include:
   - "## Problem" (or "## Scope")
   - "## Acceptance Criteria" (or "## Reproduction")
+
+A feature's body must also include:
+  - "## What stops an app": what stops an app from building it today with the public API
+  - "## Building block": the smallest general building block that lets apps build it
+  - "## Prior art": how Compose or another framework does it
+  - "## Other apps": a list of at least two unrelated kinds of app that would use it as it is
 EOF
 	exit 2
 }
@@ -111,6 +117,23 @@ fi
 if ! grep -qE '^## (Acceptance Criteria|Reproduction)' <<<"$body"; then
 	echo "error: body must contain a '## Acceptance Criteria' or '## Reproduction' section" >&2
 	exit 1
+fi
+
+section() {
+	awk -v heading="## $1" '{ sub(/[ \t\r]+$/, "") } $0 == heading { on = 1; next } /^## / { on = 0 } on' <<<"$body"
+}
+
+if [[ "$type" == feature ]]; then
+	for heading in "What stops an app" "Building block" "Prior art" "Other apps"; do
+		if [[ -z "$(section "$heading" | tr -d '[:space:]')" ]]; then
+			echo "error: a feature needs a non-empty '## $heading' section (see --help)" >&2
+			exit 1
+		fi
+	done
+	if (($(section "Other apps" | grep -cE '^[[:space:]]*[-*] ') < 2)); then
+		echo "error: '## Other apps' must list at least two unrelated kinds of app, one per '- ' line" >&2
+		exit 1
+	fi
 fi
 
 cmd=(gh issue create --title "$title" --body "$body")

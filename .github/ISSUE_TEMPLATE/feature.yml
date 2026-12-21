@@ -30,6 +30,37 @@ body:
     validations:
       required: true
   - type: textarea
+    id: blocker
+    attributes:
+      label: What stops an app
+      description: What stops an app from building this itself today with the public API? If nothing does, it belongs in the app.
+    validations:
+      required: true
+  - type: textarea
+    id: building-block
+    attributes:
+      label: Building block
+      description: The smallest general building block that would let apps build it. A convenience on top of it goes in the layer above.
+    validations:
+      required: true
+  - type: textarea
+    id: prior-art
+    attributes:
+      label: Prior art
+      description: How Compose or another framework (GPUI, Flutter, SwiftUI, Android's views) does it, with a link.
+    validations:
+      required: true
+  - type: textarea
+    id: other-apps
+    attributes:
+      label: Other apps
+      description: At least two unrelated kinds of app that would use the building block as it is.
+      placeholder: |
+        - A game
+        - An e-reader
+    validations:
+      required: true
+  - type: textarea
     id: scope
     attributes:
       label: Scope

@@ -21,6 +21,16 @@
 - `SPEC.md` — local design spec (gitignored)
 - `.github/REVIEW.md` — code review policy (always read from `master`)
 
+## Layers
+
+Each layer builds on the public API of the one below it alone, as an app or an outside crate does:
+
+- **Engine** (`gpui-android-core`, `-wire`, `-layout`, `android/host`): GPUI's API and the general building blocks of Android UI, such as elements, layout, drawing, text, input, lists and the bridge to Kotlin. No design system: no Material colors, shapes, motion, strings or components.
+- **Components** (`gpui-android-components`, `gpui-android-material-symbols`): Material 3, built from the engine's blocks. **Plugins** (`plugins/`): Android libraries that the host does not bring.
+- **Apps**: their own features, such as the ones of the app that asked for a block.
+
+When an app asks for a feature, find what stops it from building the feature itself and add the smallest general building block that removes it, not the finished feature. Unrelated apps should be able to use the block as it is. A convenience on top of a block goes in the layer above it.
+
 ## Local Verification Commands
 
 Run the same checks as CI before marking a PR ready:
@@ -91,6 +101,6 @@ This section is the user's standing request for separate threads. It overrides a
 
 ## Issues & Upstream GPUI Sync
 
-- **Filing issues:** Always use `bash .github/scripts/new-issue.sh` (never raw `gh issue create`), as only the script checks an issue. Every issue must have a conventional title, a `type:*` label, at least one `area:*` label (except `type:docs`), a milestone or `--backlog`, and `## Problem`/`## Scope` + `## Acceptance Criteria`.
+- **Filing issues:** Always use `bash .github/scripts/new-issue.sh` (never raw `gh issue create`), as only the script checks an issue. Every issue must have a conventional title, a `type:*` label, at least one `area:*` label (except `type:docs`), a milestone or `--backlog`, and `## Problem`/`## Scope` + `## Acceptance Criteria`. A feature also needs `## What stops an app` (from building it today), `## Building block` (the smallest general one), `## Prior art` (how Compose or another framework does it) and `## Other apps` (at least two unrelated kinds of app that would use it as it is).
 - **Tracking status:** Use GitHub Projects v2 workflows (linking PRs with `Closes #<n>`) rather than status labels.
 - **Syncing upstream GPUI:** Sync per upstream release (not per commit) using `bash scripts/upstream-diff.sh [from_ref] [to_ref]`, updating the adapted files' upstream header comments and the `gpui-android` crate docs' compatibility section alongside any ported APIs.

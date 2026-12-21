@@ -4,7 +4,7 @@ Always read this file from `master`, never from the PR branch. Feature PRs must 
 
 ## Default Verdict
 
-Return `LGTM` with zero comments unless you find a high-confidence bug.
+Return `LGTM` with zero comments unless you find a high-confidence bug, or a pull request that adds public API or wire props has an [API shape](#api-shape) finding.
 
 ## Bar for Reporting a Finding
 
@@ -16,10 +16,19 @@ Report an issue **only** when all three hold:
 
 Flag a bug class **once** (mentioning other sites briefly if needed), not on every line it occurs.
 
+## API Shape
+
+A pull request that adds or changes public API (a `pub` item of a published crate, or the host's public Kotlin API) or wire props is also checked against the layers in `AGENTS.md`. Report each of these as a finding that blocks it:
+
+- **Too specific:** the API fits the case of the app that asked, where a smaller, general building block would cover that case and others. `TextPaint` paints only parts of a text (#716), and `InlineImage::overlay` stacks only images that touch (#715).
+- **A design system in the engine:** `crates/gpui-android-core`, `-wire`, `-layout` or `android/host` gains Material's (or any design system's) colors, shapes, motion, strings or components. They belong in `gpui-android-components`, built on a general block in the engine.
+
+Such a finding needs no failure scenario. In its place it names the building block that would replace the API and an unrelated kind of app that the block serves and the API does not. Without both it is speculative, and dropped.
+
 ## Explicitly Drop
 
 - Style, formatting, naming, or cleanup nits (rustfmt, clippy, and Android lint own these).
-- Speculative extensibility, abstractions, or configuration not requested by the PR.
+- Speculative extensibility, abstractions, or configuration not requested by the PR, other than an [API shape](#api-shape) finding.
 - Defensive checks or tests for impossible or out-of-spec states.
 - Refactoring suggestions unrelated to the PR's change.
 
