@@ -128,11 +128,13 @@ class TooltipsTest {
 
 	@Test
 	fun showingTheRichTooltipHidesThePlainOne() = show { scenario ->
-		// A mouse's hover shows the plain tooltip for as long as the mouse stays, so only the rich one hides it.
+		// A mouse's hover shows the plain tooltip for as long as the mouse stays, and a touch outside it would hide it,
+		// so only the rich one, shown without a touch, hides it.
 		val add = button(scenario, "Add").bounds
 		hover(scenario, MotionEvent.ACTION_HOVER_ENTER, add.centerX(), add.centerY())
 		line(scenario, PLAIN_SHOWN)
-		longPress(scenario, button(scenario, "Search"), RICH_SHOWN)
+		now { activity -> assertTrue(described(activity, "Search").performAccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, null)) }
+		line(scenario, RICH_SHOWN)
 		instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
 		awaitHidden(scenario)
 		hover(scenario, MotionEvent.ACTION_HOVER_EXIT, add.centerX(), add.centerY())
