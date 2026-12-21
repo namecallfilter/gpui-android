@@ -12,7 +12,9 @@ internal class ListTarget {
 
 	var atStart = true
 
-	// Whether the list follows its end: its ListFollowsEnd prop is set and it is at its end.
+	// Whether the list follows its end: its ListFollowsEnd prop is set and it was at its end when it was last laid out. An
+	// ask from the app stops it following until the list is laid out again: the app asks a list that follows its end only
+	// to scroll there, which takes it there all the same.
 	var following = false
 
 	val asking: Boolean get() = asked != null
@@ -30,16 +32,19 @@ internal class ListTarget {
 	fun scrollTo(row: Int, offset: Int) {
 		asked = Row(row, offset)
 		glide = null
+		following = false
 	}
 
 	fun reveal(row: Int, at: Int) {
 		asked = Reveal(row, at, moving = false)
 		glide = null
+		following = false
 	}
 
 	fun glideTo(place: Asked) {
 		asked = null
 		glide = place
+		following = false
 	}
 
 	fun startGlide(): Asked? = glide.also { glide = null }
@@ -52,6 +57,7 @@ internal class ListTarget {
 		asked = null
 		glide = null
 		atStart = true
+		following = false
 	}
 
 	fun scrolled() {

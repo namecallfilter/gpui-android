@@ -168,7 +168,8 @@ class FollowTest {
 		}
 	}
 
-	// Hides the log and shows it again, then hides it, adds a line, makes the screen shorter and shows it again.
+	// Hides the log and shows it again, then hides it, adds more lines than it shows, makes the screen shorter and shows it
+	// again.
 	private fun assertBackAtItsEndAfterItWasHidden(scenario: ActivityScenario<GpuiActivity>, start: List<Text>) {
 		val count = shown(scenario) { true }.count
 		tap(start[HIDE])
@@ -180,9 +181,9 @@ class FollowTest {
 
 		tap(start[HIDE])
 		await("the log to be hidden") { onActivity(scenario) { elementOrNull(it, "Show") != null && !log(it).isShown } }
-		tap(start[ADD])
-		await("a line to come") {
-			onActivity(scenario) { activity -> listOf("following", "not following").any { elementOrNull(activity, "${count + 1} lines, $it") != null } }
+		tap(start[ADD_MANY])
+		await("lines to come") {
+			onActivity(scenario) { activity -> listOf("following", "not following").any { elementOrNull(activity, "${count + MANY} lines, $it") != null } }
 		}
 		val height = onActivity(scenario) { content(it).height }
 		scenario.onActivity { content(it).setPadding(0, 0, 0, height / 4) }
@@ -190,7 +191,7 @@ class FollowTest {
 		tap(start[HIDE])
 
 		val back = shown(scenario) { it[HIDE].text == "Hide" }
-		assertEquals("Line $count", back.rows.last().text)
+		assertEquals("Line ${count + MANY - 1}", back.rows.last().text)
 		assertTrue("the last line is at the end of the log", onActivity(scenario) { lastAtEnd(it) })
 	}
 
@@ -237,11 +238,14 @@ class FollowTest {
 	private fun find(view: View): RecyclerView? = view as? RecyclerView
 		?: (view as? ViewGroup)?.let { group -> (0 until group.childCount).firstNotNullOfOrNull { find(group.getChildAt(it)) } }
 
-	private fun firstAtTop(activity: GpuiActivity): Boolean = log(activity).findViewHolderForAdapterPosition(0)?.itemView?.top == 0
+	private fun firstAtTop(activity: GpuiActivity): Boolean {
+		val log = log(activity)
+		return log.findViewHolderForAdapterPosition(0)?.itemView?.top == log.paddingTop
+	}
 
 	private fun lastAtEnd(activity: GpuiActivity): Boolean {
 		val log = log(activity)
-		return log.findViewHolderForAdapterPosition(log.adapter!!.itemCount - 1)?.itemView?.bottom == log.height
+		return log.findViewHolderForAdapterPosition(log.adapter!!.itemCount - 1)?.itemView?.bottom == log.height - log.paddingBottom
 	}
 
 	private fun lastLength(activity: GpuiActivity): Int {

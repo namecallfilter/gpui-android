@@ -105,6 +105,29 @@ class ListTargetTest {
 	}
 
 	@Test
+	fun anAskFromTheAppStopsAListFollowingItsEnd() {
+		val asks = listOf<(ListTarget) -> Unit>(
+			{ it.scrollToStart() },
+			{ it.scrollTo(2, 0) },
+			{ it.reveal(2, Wire.RevealAt.NEAREST) },
+			{ it.glideTo(ListTarget.Row(2, 0)) },
+		)
+		for (ask in asks) {
+			val target = ListTarget()
+			target.following = true
+
+			ask(target)
+
+			assertFalse("the list follows its end", target.following)
+		}
+
+		val target = ListTarget()
+		target.following = true
+		target.scrollToStart()
+		assertEquals("the list goes to its start", ListTarget.Start, target.next(5))
+	}
+
+	@Test
 	fun rowZeroThatIsAskedForMovesWithTheRowsPutBeforeIt() {
 		val target = ListTarget()
 		target.atStart = false

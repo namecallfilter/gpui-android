@@ -1,11 +1,11 @@
-//! A gpui-android app that shows a log that follows its end: [`START`] lines at first, how many
-//! lines it has and whether it follows its end, and buttons that add a line at its end, add
-//! [`MANY`] lines at its end, add a line above the others, grow its last line, grow its last line
-//! with the log paused where it is, switch the log between following its end and not, switch it
-//! between a list aligned to its top and one aligned to its bottom, hide the element around it or
-//! show it again, and start the app over.
+//! A gpui-android app that shows a log, padded at its ends, that follows its end: [`START`] lines
+//! at first, how many lines it has and whether it follows its end, and buttons that add a line at
+//! its end, add [`MANY`] lines at its end, add a line above the others, grow its last line, grow
+//! its last line with the log paused where it is, switch the log between following its end and
+//! not, switch it between a list aligned to its top and one aligned to its bottom, hide the
+//! element around it or show it again, and start the app over.
 
-use gpui::android::SafeAreaElement;
+use gpui::android::{ListElement, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Application, Div, FollowMode, ListAlignment, ListScrollEvent, ListState,
@@ -198,7 +198,11 @@ impl Render for Log {
 					.flex_col()
 					.flex_grow_1()
 					.when(self.hidden, Styled::hidden)
-					.child(list(self.state.clone(), lines).flex_grow_1()),
+					.child(
+						list(self.state.clone(), lines)
+							.content_padding_along(px(16.), px(40.))
+							.flex_grow_1(),
+					),
 			)
 	}
 }

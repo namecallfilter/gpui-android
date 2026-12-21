@@ -361,20 +361,20 @@ impl List {
 	/// list to scroll to, or where the list is taken to be if it is not asked. Returns whether
 	/// that changed the rows it wants.
 	///
-	/// Those are the rows from the first in sight on, or at the end of the list if it is at its
-	/// start and aligned to its bottom or follows its end, and at the end if they would pass it.
-	/// Of a row that the
-	/// list is asked to reveal and that the host does not want, they are those that reach as far
-	/// before it as the host will put it from the start of the list. The host has yet to lay the
+	/// Those are the rows at the end of the list if it follows its end, or if it is at its start
+	/// and aligned to its bottom, and otherwise the rows from the first in sight on, and at the end
+	/// if they would pass it. Of a row that the list is asked to reveal and that the host does not
+	/// want, they are those that reach as far before it as the host will put it from the start of
+	/// the list. The host has yet to lay the
 	/// list out there, so how many it shows is a guess. A host that shows others asks for them as
 	/// it would have without these.
 	fn give_ahead(
 		&mut self, id: NodeId, request: Option<ScrollRequest>, rows: u32, writer: &mut BatchWriter,
 	) -> bool {
 		let state = self.shown.as_ref().map(Shown::state);
-		let from_end = state.is_some_and(|state| {
-			state.alignment() == ListAlignment::Bottom || state.is_following_tail()
-		});
+		let following = state.is_some_and(ListState::is_following_tail);
+		let from_end =
+			following || state.is_some_and(|state| state.alignment() == ListAlignment::Bottom);
 		let start = || if from_end { self.count } else { 0 };
 		let first = match request {
 			Some(ScrollRequest::Start) => start(),
@@ -389,6 +389,7 @@ impl List {
 					RevealAt::End | RevealAt::Nearest => before_end,
 				}
 			}
+			None if following => self.count,
 			Some(ScrollRequest::Hold) | None => self.scroll_top.map_or_else(start, |top| top.row),
 		};
 		let first = first.min(self.count.saturating_sub(rows));

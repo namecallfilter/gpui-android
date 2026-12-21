@@ -291,8 +291,49 @@ fn a_list_that_follows_its_end_is_given_the_rows_at_its_end_as_it_is_reset() {
 	app.update(|_| state.reset(50));
 
 	let ops = ops(&mut app);
+	let asked = [
+		"ListWanted { node: NodeId(1), start: 38, end: 50 }",
+		"ListScrollTo { node: NodeId(1), version: 4, row: 50, offset: 0.0 }",
+	];
 	assert!(
-		ops.contains(&"ListWanted { node: NodeId(1), start: 38, end: 50 }".to_owned()),
+		asked.iter().all(|op| ops.contains(&(*op).to_owned())),
+		"{ops:#?}"
+	);
+	assert!(state.is_following_tail());
+}
+
+#[test]
+fn a_list_that_stopped_following_its_end_is_reset_to_its_start() {
+	let mut app = TestApp::new();
+	let state = following(&mut app, 100);
+	app.list_following(LIST, 2, 90..100, 0.);
+	app.take_batches();
+
+	app.update(|_| {
+		state.pause_following_tail();
+		state.reset(50);
+	});
+
+	let ops = ops(&mut app);
+	assert!(
+		ops.contains(&"ListScrollToStart { node: NodeId(1), version: 4 }".to_owned()),
+		"{ops:#?}"
+	);
+}
+
+#[test]
+fn a_list_that_follows_its_end_is_given_the_rows_at_its_end_as_all_its_rows_are_replaced() {
+	let mut app = TestApp::new();
+	let state = following(&mut app, 18);
+	app.list_range(LIST, 2, 6..18);
+	app.list_following(LIST, 2, 13..18, 4.);
+	app.take_batches();
+
+	app.update(|_| state.splice(0..18, 60));
+
+	let ops = ops(&mut app);
+	assert!(
+		ops.contains(&"ListWanted { node: NodeId(1), start: 48, end: 60 }".to_owned()),
 		"{ops:#?}"
 	);
 }

@@ -541,6 +541,10 @@ impl ListState {
 	/// Panics if `element_count` is more than `i32::MAX`.
 	pub fn reset(&self, element_count: usize) {
 		self.splice(0..self.item_count(), element_count);
+		if self.is_following_tail() {
+			self.scroll_to_end();
+			return;
+		}
 		let mut state = self.0.borrow_mut();
 		state.scroll_top = None;
 		state.reveal = None;

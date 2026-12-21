@@ -1097,9 +1097,16 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private fun losesFocusedRow(next: ListTarget.Place?): Boolean {
 		val row = rowLayout.focusedChild ?: return false
 		if (length == laidOutLength || next != null && next != ListTarget.Start) return false
-		// Rows held at the end of the list move with it.
-		val endHeld = if (next == null) target.following else fromEnd
-		val moved = if (endHeld) length - laidOutLength else 0
+		val moved = when {
+			next == ListTarget.Start -> if (fromEnd) length - laidOutLength else 0
+			// The rows of a list that follows its end move as far as the end of the last is past the list's end, and not at
+			// all while they fit.
+			target.following -> {
+				val end = rowLayout.findViewByPosition(count - 1)?.let(::endOf) ?: (laidOutLength - alongEndPx)
+				min(length - alongEndPx - end, 0)
+			}
+			else -> 0
+		}
 		return startOf(row) + moved < 0 || endOf(row) + moved > length
 	}
 
@@ -1366,9 +1373,10 @@ internal class ListView(context: Context, override val node: Int, private val ho
 			else -> placeOf(edge) >= 0
 		}
 		target.atStart = atStart
-		// The rows end at the end of the list, or before it if they do not fill it.
+		// The rows end at the end of the list, or before it if they do not fill it. Measured from the padding at the start, as
+		// holdEnd places the last row, a list laid out shorter than its padding, as a hidden one is, is still at its end.
 		val last = rowLayout.findViewByPosition(count - 1)
-		val following = follows && if (last == null) count == 0 else endOf(last) <= length - alongEndPx
+		val following = follows && if (last == null) count == 0 else endOf(last) - alongStartPx <= contentLength
 		target.following = following
 		if (target.asking) return
 		val offset = rowLayout.findViewByPosition(first)?.let { -placeOf(it) } ?: 0
