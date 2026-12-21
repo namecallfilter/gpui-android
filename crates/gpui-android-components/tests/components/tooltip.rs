@@ -1,9 +1,10 @@
 //! A tooltip is shown in an overlay above its box while its state is visible: a long press of a
 //! button in the box, or of the box, which is clickable only where a click on it does something,
-//! and a mouse's hover show it, and one that is not persistent hides itself after
-//! a while, or is shown while a button in its box has keyboard focus. A persistent one takes all
-//! input until a tap outside it or back dismisses it. Escape dismisses a tooltip while focus is in
-//! its box. Only one tooltip is shown at a time.
+//! and a mouse's hover show it, and one that is not persistent hides itself after a while or as a
+//! touch that it leaves to what is under it goes down outside it, or is shown while a button in its
+//! box has keyboard focus. A persistent one takes all input until a tap outside it or back
+//! dismisses it. Escape dismisses a tooltip while focus is in its box. Only one tooltip is shown at
+//! a time.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -198,6 +199,18 @@ fn a_long_press_shows_a_plain_tooltip_above_its_box_as_a_pane_read_at_once_that_
 		support::ops(&mut tooltips.app).contains(&format!("Delete {{ node: {layer:?} }}")),
 		"the tooltip is still shown"
 	);
+}
+
+#[test]
+fn a_touch_outside_a_tooltip_that_is_not_persistent_dismisses_it_without_taking_the_touch() {
+	let mut tooltips = Tooltips::open();
+	let plain = tooltips.plain.clone();
+	tooltips.app.long_press(Tooltips::ADD, 10., 10.);
+	let ops = support::ops(&mut tooltips.app);
+	let (layer, props) = overlay(&ops);
+	assert!(!props.contains("OverlayModal"), "{props}");
+	tooltips.app.click_outside(layer);
+	assert!(!tooltips.visible(&plain));
 }
 
 #[test]

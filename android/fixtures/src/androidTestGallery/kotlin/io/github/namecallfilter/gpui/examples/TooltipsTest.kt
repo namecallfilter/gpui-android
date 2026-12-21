@@ -8,11 +8,13 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -66,6 +68,45 @@ class TooltipsTest {
 	}
 
 	@Test
+	fun aTapOutsideThePlainTooltipDismissesItAsItGoesDownAndStillClicksWhatItIsOn() = show { scenario ->
+		val add = button(scenario, "Add")
+		longPress(scenario, add, PLAIN_SHOWN)
+		// Lifting the finger that showed the tooltip leaves it shown.
+		SystemClock.sleep(500)
+		line(scenario, PLAIN_SHOWN)
+		tap(add)
+		// The tooltip hides as the tap goes down, so no line shows it with the note that the tap adds.
+		val added = texts(scenario) { texts -> texts.any { it.text.startsWith(ONE_NOTE) } }.first { it.text.startsWith(ONE_NOTE) }
+		assertEquals(ADDED, added.text)
+		texts(scenario, { tooltip(it, PLAIN) == null }) { texts -> texts.any { it.text == ADDED } }
+	}
+
+	@Test
+	fun aScrollThatStartsOutsideThePlainTooltipDismissesItAsItGoesDownAndScrollsThePage() = show { scenario ->
+		val add = button(scenario, "Add")
+		longPress(scenario, add, PLAIN_SHOWN)
+		val shown = SystemClock.uptimeMillis()
+		val density = onActivity(scenario) { it.resources.displayMetrics.density }
+		val x = add.bounds.centerX()
+		val from = add.bounds.centerY() + (150 * density).roundToInt()
+		val drag = (100 * density).roundToInt()
+		val at = { y: Int -> Text("", Rect(x, y, x, y)) }
+		val down = SystemClock.uptimeMillis()
+		touch(at(from), MotionEvent.ACTION_DOWN, down)
+		await("the tooltip hides as the scroll goes down") { now { activity -> textNodeOrNull(activity, HIDDEN) != null } }
+		val hid = SystemClock.uptimeMillis() - shown
+		// It hides itself 1.5 s after it is shown.
+		assertTrue("the tooltip hid $hid ms after it was shown, late enough to have hidden itself", hid < 1_000)
+		for (step in 1..DRAG_STEPS) {
+			SystemClock.sleep(25)
+			touch(at(from - drag * step / DRAG_STEPS), MotionEvent.ACTION_MOVE, down)
+		}
+		touch(at(from - drag), MotionEvent.ACTION_UP, down)
+		await("the page scrolls") { now { activity -> page(activity).scrollY > 0 } }
+		await("the tooltip is gone") { now { activity -> tooltip(activity, PLAIN) == null } }
+	}
+
+	@Test
 	fun theRichTooltipStaysUntilATapOutsideBackOrItsActionDismissesIt() = show { scenario ->
 		val search = button(scenario, "Search")
 		longPress(scenario, search, RICH_SHOWN)
@@ -87,11 +128,13 @@ class TooltipsTest {
 
 	@Test
 	fun showingTheRichTooltipHidesThePlainOne() = show { scenario ->
-		// A mouse's hover shows the plain tooltip for as long as the mouse stays, so only the rich one hides it.
+		// A mouse's hover shows the plain tooltip for as long as the mouse stays, and a touch outside it would hide it,
+		// so only the rich one, shown without a touch, hides it.
 		val add = button(scenario, "Add").bounds
 		hover(scenario, MotionEvent.ACTION_HOVER_ENTER, add.centerX(), add.centerY())
 		line(scenario, PLAIN_SHOWN)
-		longPress(scenario, button(scenario, "Search"), RICH_SHOWN)
+		now { activity -> assertTrue(described(activity, "Search").performAccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, null)) }
+		line(scenario, RICH_SHOWN)
 		instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
 		awaitHidden(scenario)
 		hover(scenario, MotionEvent.ACTION_HOVER_EXIT, add.centerX(), add.centerY())
@@ -192,6 +235,9 @@ class TooltipsTest {
 	private fun button(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 		Text("", onActivity(scenario) { onScreen(described(it, label)) })
 
+	private fun page(activity: GpuiActivity): NestedScrollView =
+		generateSequence(described(activity, "Add").parent) { it.parent }.filterIsInstance<NestedScrollView>().first()
+
 	private fun box(button: View): View = generateSequence(button.parent as? View) { it.parent as? View }.first { it.isLongClickable }
 
 	private fun tooltip(activity: GpuiActivity, text: String): View? {
@@ -209,5 +255,9 @@ class TooltipsTest {
 		const val HIDDEN = "Notes: 0, the plain tooltip hidden, the rich tooltip hidden"
 		const val PLAIN_SHOWN = "Notes: 0, the plain tooltip shown, the rich tooltip hidden"
 		const val RICH_SHOWN = "Notes: 0, the plain tooltip hidden, the rich tooltip shown"
+		const val ONE_NOTE = "Notes: 1,"
+		const val ADDED = "Notes: 1, the plain tooltip hidden, the rich tooltip hidden"
+
+		const val DRAG_STEPS = 8
 	}
 }

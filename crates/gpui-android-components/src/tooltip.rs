@@ -77,7 +77,7 @@ impl TooltipState {
 	/// The state of a hidden tooltip. A `persistent` one stays shown until it is dismissed, by a
 	/// tap outside it, back or [`dismiss`](Self::dismiss), as a tooltip with an action should,
 	/// and one that is not hides itself 1.5 s after it is shown unless it is given another
-	/// [`duration`](Self::duration).
+	/// [`duration`](Self::duration), or sooner, as a touch goes down outside it.
 	#[must_use]
 	pub fn new(persistent: bool) -> Self {
 		Self {
@@ -172,8 +172,10 @@ impl TooltipState {
 /// centered over the box and shown by a long press anywhere in it. The style that the app gives the
 /// box is its own.
 ///
-/// A persistent tooltip takes all input while it is shown: a tap outside it or back dismisses it,
-/// and the tap goes to nothing else. Accessibility services are offered the anchor's long press
+/// A touch that goes down outside a tooltip that is not persistent dismisses it as it goes down,
+/// and goes on to what it is on, which it taps or scrolls as it would were no tooltip shown. A
+/// persistent tooltip takes all input while it is shown: a tap outside it or back dismisses it, and
+/// the tap goes to nothing else. Accessibility services are offered the anchor's long press
 /// labelled "Show tooltip", and told the tooltip is a pane titled "Tooltip", each in the user's
 /// language, and read it as it appears.
 #[derive(IntoElement)]
@@ -287,7 +289,8 @@ impl RenderOnce for TooltipBox {
 	}
 }
 
-/// The layer that shows `tooltip` over its anchor, which takes all input if `persistent`.
+/// The layer that shows `tooltip` over its anchor, which a touch outside it dismisses, and which
+/// takes all input if `persistent`.
 fn layer(
 	state: &Entity<TooltipState>, persistent: bool, tooltip: AnyElement, window: &Window, cx: &App,
 ) -> impl IntoElement {
@@ -308,14 +311,14 @@ fn layer(
 				.accessibility(|a| a.pane_title(pane_title).live_region(LiveRegion::Assertive))
 				.child(tooltip),
 		);
+	let outside = state.clone();
+	let layer = layer.on_click_outside(move |_, _, cx| outside.update(cx, TooltipState::dismiss));
 	if !persistent {
 		return layer;
 	}
-	let outside = state.clone();
 	let back = state.clone();
 	layer
 		.modal()
-		.on_click_outside(move |_, _, cx| outside.update(cx, TooltipState::dismiss))
 		.on_back(move |_, _, cx| back.update(cx, TooltipState::dismiss))
 }
 
