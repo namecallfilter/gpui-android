@@ -114,8 +114,9 @@ jobs:
             echo "::error::Tag $TAG does not match the version in android/publishing.gradle.kts"
             exit 1
           fi
+          # A dry run builds what is already released too, or it would save caches that lack it.
           released() {
-            curl -sfI "https://repo1.maven.org/maven2/io/github/namecallfilter/gpui/$1/$version/$1-$version.pom"
+            [[ "$TASK" != publishToMavenLocal ]] && curl -sfI "https://repo1.maven.org/maven2/io/github/namecallfilter/gpui/$1/$version/$1-$version.pom"
           }
           released host || ./gradlew --stacktrace ":host:$TASK" ":video:$TASK" ":webview:$TASK"
           # Before the plugin, which adds the `wasm` artifact of its own version to an app in WASM mode.
