@@ -135,61 +135,28 @@ Keep the checkout in place. An app made with `--gpui-path` stores its absolute p
 
 ## Architecture
 
-```mermaid
-flowchart TB
-    subgraph rust["Rust App Thread (gpui-app: elevated priority + ADPF)"]
-        views["App Views & Material 3 Components (gpui-android, gpui-android-components, gpui-android-material-symbols)"]
-        reconciler["Reconciler & Element Tree (gpui-android-core)"]
-        wire["Incremental Binary Wire Batches (gpui-android-wire)"]
-        wasm["Optional Debug WASM Mode (gpui-android-wasm)"]
-        views --> reconciler --> wire
-        wasm -.->|"debug hot reload"| wire
-    end
-
-    subgraph boundary["JNI / Zero-Copy Boundary (Bridge)"]
-        batches["Zero-Copy DirectByteBuffer Batches (Rust to Host)"]
-        layout["SoA Taffy Layout Engine (gpui-android-layout + MeasureCache)"]
-        frames["Shared Direct FloatBuffer (computed frames[])"]
-        events["Host Events: input, scroll, list, lifecycle (Host to Rust)"]
-        layout --> frames
-    end
-
-    subgraph host["Android Main Thread (android/host: GpuiView / GpuiActivity)"]
-        apply["Single-Pass Batch Apply"]
-        hybrid["Hybrid Rendering: FlatLayer / RenderNode visual subtrees + native Android Views & RecyclerView + TalkBack FlatAccessibilityProvider"]
-        hostdriven["Zero-Rust-Turn Host Paths: scrolling, DrivenValue gestures & springs, transitions"]
-        plugins["Native Plugins: video, webview, custom NativeSlotView"]
-        apply --> hybrid
-        apply --> hostdriven
-        apply --> plugins
-    end
-
-    wire --> batches --> apply
-    apply -->|"nativeApply / nativeLayout"| layout
-    frames --> hybrid
-    hybrid --> events
-    hostdriven -.->|"state sync"| events
-    plugins --> events
-    events --> reconciler
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/namecallfilter/gpui-android/master/docs/architecture-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/namecallfilter/gpui-android/master/docs/architecture-light.svg">
+  <img alt="gpui-android architecture: Rust App Thread, Zero-Copy JNI Bridge, and Android Main Thread" src="https://raw.githubusercontent.com/namecallfilter/gpui-android/master/docs/architecture-light.svg">
+</picture>
 
 The [Rust engine](crates/gpui-android-core) runs app state, rendering, and tree diffing on a dedicated `gpui-app`
-thread (with `ANDROID_PRIORITY_DISPLAY` priority and an ADPF `PerformanceHintSession` on supported devices, or inside a
-[Wasmi](crates/gpui-android-wasm) interpreter during debug WASM hot reload). On attach, it encodes the full tree;
-subsequent [wire batches](crates/gpui-android-wire) carry incremental diffs verified against a matching `WIRE_VERSION`
-in pooled, zero-copy `DirectByteBuffer`s.
+thread (`ANDROID_PRIORITY_DISPLAY` priority with an ADPF `PerformanceHintSession` on supported devices, or inside a
+[Wasmi](crates/gpui-android-wasm) interpreter for debug WASM hot reload). On attach, it encodes the full tree;
+subsequent [wire batches](crates/gpui-android-wire) carry incremental diffs checked against `WIRE_VERSION` in pooled,
+zero-copy `DirectByteBuffer`s.
 
 On the Android main thread, the [Kotlin host](android/host) (`GpuiView` / `GpuiActivity`) applies each batch in a
 single pass: `Bridge.nativeApply` updates the Rust [SoA Taffy layout tree](crates/gpui-android-layout) (backed by
-`MeasureCache`), the host updates its hybrid UI tree, and `Bridge.nativeApplied` returns the batch buffer to the pool.
-Non-interactive visual subtrees draw flat through `FlatLayer` / `RenderNode` with virtual TalkBack nodes via
+`MeasureCache`), the host updates its hybrid view tree, and `Bridge.nativeApplied` returns the buffer to the pool.
+During measure, `Bridge.nativeLayout` writes computed `frames[]` into a shared direct `FloatBuffer` without per-node
+JNI calls. Non-interactive subtrees draw flat via `FlatLayer` / `RenderNode` with virtual TalkBack nodes from
 `FlatAccessibilityProvider`, while interactive widgets, text input, `RecyclerView` lists, and
-[native plugins](plugins/README.md) (`video`, `webview`, custom `NativeSlotView`) remain real Android `View`s. During
-measure, `Bridge.nativeLayout` writes computed `frames[]` into a shared direct `FloatBuffer` without per-node JNI
-calls.
+[native plugins](plugins/README.md) (`video`, `webview`, `NativeSlotView`) remain real Android `View`s.
 
 Scrolling (`RecyclerView` / `ScrollNode`), transitions, and `DrivenValue` gestures and spring animations run directly
-on Android's main thread with zero Rust turns per frame. One app can host a full-screen `GpuiActivity` or embed
+on Android's main thread with zero Rust turns per frame. An app can host a full-screen `GpuiActivity` or embed
 multiple independent `GpuiView` windows inside an existing Android or Compose UI.
 
 ## Benchmarks
