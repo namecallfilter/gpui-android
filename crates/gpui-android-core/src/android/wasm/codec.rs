@@ -770,7 +770,7 @@ variants!(HostEvent {
 	19 => CanvasSize { attachment, node, width, height },
 	20 => ImageLoad { attachment, node, source, load, width, height, error },
 	21 => ListRange { attachment, node, version, start, end },
-	22 => ListScroll { attachment, node, version, first, end, offset, at_start },
+	22 => ListScroll { attachment, node, version, first, end, offset, at_start, following },
 	23 => FocusChanged { attachment, seq, node },
 	24 => WindowActive { attachment, active },
 	25 => Resumed { attachment },

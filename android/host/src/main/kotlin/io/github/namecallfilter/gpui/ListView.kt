@@ -127,6 +127,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private var toldEnd = 0
 	private var toldOffset = 0
 	private var toldAtStart = true
+	private var toldFollowing = false
 
 	private var estimate = 1
 	private var measured = 0
@@ -144,6 +145,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private var itemGapPx = 0
 	private var overscroll = true
 	private var staggered = false
+	private var follows = false
 
 	val refresh = ListRefresh(this, { host.pulledToRefresh(node) }) { values, number -> host.refreshPulled(values, number) }
 	var reportsScrollState = false
@@ -368,6 +370,11 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		line.stackFromEnd = stack
 		needsRowsLayout = true
 		requestLayout()
+	}
+
+	fun follow(follows: Boolean) {
+		this.follows = follows
+		if (!follows) target.following = false
 	}
 
 	fun orient(axis: Int) {
@@ -883,6 +890,13 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		requestLayout()
 	}
 
+	fun pauseFollowing(version: Int) {
+		versioned(version)
+		target.following = false
+		needsRowsLayout = true
+		requestLayout()
+	}
+
 	fun want(start: Int, end: Int) {
 		val drag = reorder.drag
 		wantedStart = drag?.coverStart(start, end) ?: start
@@ -890,8 +904,8 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		releaseUnwanted()
 	}
 
-	// Anchors on the first visible non-blank row so late-arriving nodes don't shift visible rows,
-	// unless resizing would push the focused row out of sight (let LinearLayoutManager keep focus visible).
+	// Anchors on the first visible non-blank row so late-arriving nodes don't shift visible rows, or on the end of a list
+	// that follows it, unless resizing would push the focused row out of sight (let LinearLayoutManager keep focus visible).
 	private fun place() {
 		target.glide?.let { return approach(it) }
 		val next = target.next(count)
@@ -899,11 +913,21 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		when (next) {
 			is ListTarget.Row -> scrollRowTo(next.row, -next.offset)
 			is ListTarget.Reveal -> reveal(next)
-			ListTarget.End -> if (count > 0) rowLayout.scrollToPosition(count - 1)
+			ListTarget.End -> holdEnd()
 			ListTarget.Start -> if (count > 0) rowLayout.scrollToPosition(if (fromEnd) count - 1 else 0)
 			// ItemTouchHelper anchors the dragged item itself during drag relayouts.
-			null -> if (!reorder.dragging) keepRowInSight()
+			null -> if (!reorder.dragging) stay()
 		}
+	}
+
+	private fun stay() = if (target.following) holdEnd() else keepRowInSight()
+
+	// Puts the end of the last row at the end of the list, which LinearLayoutManager moves to the start of the list along
+	// with rows that do not fill it. In lanes, where a line is as long as its longest row, it puts the line there itself.
+	private fun holdEnd() {
+		if (count == 0) return
+		if (rowLayout !== line) return rowLayout.scrollToPosition(count - 1)
+		scrollRowTo(count - 1, contentLength - lengthOf(count - 1))
 	}
 
 	private fun reveal(reveal: ListTarget.Reveal) {
@@ -912,7 +936,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		var at = reveal.at
 		if (!reveal.moving) {
 			val start = rowLayout.findViewByPosition(row)?.let(::placeOf)
-			if (start != null && start >= 0 && start + rowLength <= contentLength) return keepRowInSight()
+			if (start != null && start >= 0 && start + rowLength <= contentLength) return stay()
 			if (at == Wire.RevealAt.NEAREST) {
 				val first = rowLayout.getChildAt(0)?.let(rowLayout::getPosition) ?: 0
 				val before = if (start == null) row < first else start < 0
@@ -938,7 +962,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		when {
 			row > inSight.last + reach -> scrollRowTo(row - reach, 0)
 			row < inSight.first - reach -> scrollRowTo(row + reach, 0)
-			else -> keepRowInSight()
+			else -> stay()
 		}
 	}
 
@@ -1073,7 +1097,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private fun losesFocusedRow(next: ListTarget.Place?): Boolean {
 		val row = rowLayout.focusedChild ?: return false
 		if (length == laidOutLength || next != null && next != ListTarget.Start) return false
-		val moved = if (next == ListTarget.Start && fromEnd) length - laidOutLength else 0
+		// Rows held at the end of the list move with it.
+		val endHeld = if (next == null) target.following else fromEnd
+		val moved = if (endHeld) length - laidOutLength else 0
 		return startOf(row) + moved < 0 || endOf(row) + moved > length
 	}
 
@@ -1340,9 +1366,15 @@ internal class ListView(context: Context, override val node: Int, private val ho
 			else -> placeOf(edge) >= 0
 		}
 		target.atStart = atStart
+		// The rows end at the end of the list, or before it if they do not fill it.
+		val last = rowLayout.findViewByPosition(count - 1)
+		val following = follows && if (last == null) count == 0 else endOf(last) <= length - alongEndPx
+		target.following = following
 		if (target.asking) return
 		val offset = rowLayout.findViewByPosition(first)?.let { -placeOf(it) } ?: 0
-		if (version == toldVersion && first == toldFirst && end == toldEnd && offset == toldOffset && atStart == toldAtStart) {
+		if (version == toldVersion && first == toldFirst && end == toldEnd && offset == toldOffset && atStart == toldAtStart &&
+			following == toldFollowing
+		) {
 			return
 		}
 		toldVersion = version
@@ -1350,10 +1382,12 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		toldEnd = end
 		toldOffset = offset
 		toldAtStart = atStart
+		toldFollowing = following
 		val drag = reorder.drag
 		val firstOfApp = drag?.ofApp(first) ?: first
 		val endOfApp = drag?.coverEnd(first, end) ?: end
-		Bridge.nativeListScroll(host.attachmentId, node, version, firstOfApp, endOfApp, offset / resources.displayMetrics.density, atStart)
+		val dp = offset / resources.displayMetrics.density
+		Bridge.nativeListScroll(host.attachmentId, node, version, firstOfApp, endOfApp, dp, atStart, following)
 	}
 
 	// Must match header_before in crates/gpui-android-core/src/tree/list.rs.

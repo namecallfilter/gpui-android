@@ -202,11 +202,13 @@ fn the_scroll_handler_is_told_which_items_are_in_sight() {
 			visible_range: 0..12,
 			count: 100,
 			is_scrolled: false,
+			is_following_tail: false,
 		},
 		ListScrollEvent {
 			visible_range: 40..52,
 			count: 100,
 			is_scrolled: true,
+			is_following_tail: false,
 		},
 	]);
 }
@@ -229,6 +231,7 @@ fn a_host_that_has_yet_to_run_a_splice_is_taken_to_be_where_the_splice_leaves_it
 		visible_range: 45..57,
 		count: 100,
 		is_scrolled: true,
+		is_following_tail: false,
 	}]);
 
 	app.list_scroll(LIST, 2, 40..52, 12.5);
@@ -247,6 +250,7 @@ fn a_host_that_has_yet_to_run_a_splice_is_taken_to_be_where_the_splice_leaves_it
 			visible_range: 0..5,
 			count: 5,
 			is_scrolled: true,
+			is_following_tail: false,
 		}),
 		"the list has fewer rows than the host had in sight"
 	);
@@ -271,6 +275,7 @@ fn where_a_host_has_a_list_is_taken_as_the_splices_the_list_has_yet_to_make_leav
 		visible_range: 90..102,
 		count: 151,
 		is_scrolled: true,
+		is_following_tail: false,
 	}]);
 
 	// The list goes before it makes a splice that leaves it fewer rows than the host had before
@@ -863,6 +868,7 @@ fn an_app_that_is_behind_is_told_only_of_where_the_host_last_had_the_list() {
 			end: first + 12,
 			offset: 0.,
 			at_start: false,
+			following: false,
 		});
 	};
 	let logged = || log.recv_timeout(WAIT).expect("the app handles every event");

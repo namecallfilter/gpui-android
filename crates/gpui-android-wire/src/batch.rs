@@ -125,6 +125,7 @@ wire_enum! {
 		ListMove = 54,
 		ListAnimateScrollTo = 55,
 		ListAnimateReveal = 56,
+		ListPauseFollowing = 57,
 		CreateValue = 70,
 		DeleteValue = 71,
 		SetValue = 72,
@@ -297,6 +298,13 @@ pub enum Op<'batch> {
 		row: u32,
 		at: RevealAt,
 	},
+	/// Has a list that [follows its end](crate::PropId::ListFollowsEnd) stop following it, and
+	/// keep the rows in sight where they are, until it is at its end again, and makes `version`
+	/// the list's version. A command, which the host runs as it lays the batch out.
+	ListPauseFollowing {
+		node: NodeId,
+		version: u32,
+	},
 	/// Makes the rows of the list from `start` up to `end` the ones that the host wants, as if it
 	/// had asked for them: the batch gives it their nodes, and it asks for rows again only once it
 	/// wants others. The engine sends it where it gives a list rows ahead of the host's asking:
@@ -451,6 +459,10 @@ impl<'batch> Op<'batch> {
 				offset: reader.f32()?,
 			},
 			OpCode::ListScrollToStart => Self::ListScrollToStart {
+				node,
+				version: reader.u32()?,
+			},
+			OpCode::ListPauseFollowing => Self::ListPauseFollowing {
 				node,
 				version: reader.u32()?,
 			},

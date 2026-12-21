@@ -335,7 +335,8 @@ pub enum HostEvent {
 	/// to `end` in sight, and the top of the row `first` is `offset` dp above the top of the list.
 	/// `at_start` says that the list is at its start: its first row is at its top or, if the
 	/// list is aligned to its bottom, its last row is at its bottom. A list that has no rows is
-	/// at its start.
+	/// at its start. `following` says that the list follows its end, as its `ListFollowsEnd`
+	/// prop has it do while it is there.
 	///
 	/// A host reports it when any of that changes, but not of a list that it has yet to scroll
 	/// to where a `ListScrollTo` op said, as the splices since moved that, and that has not been
@@ -351,6 +352,7 @@ pub enum HostEvent {
 		end: u32,
 		offset: f32,
 		at_start: bool,
+		following: bool,
 	},
 	/// Input focus moved to the view of `node`, or to none of the host's views, when `seq` was the
 	/// last batch the host had applied, or 0 if it had applied none. A host reports it when focus

@@ -1753,6 +1753,11 @@ class GpuiView private constructor(
 						list.scrollToStart(buffer.getInt())
 						markListNeedsLayout(list)
 					}
+					Wire.OpCode.LIST_PAUSE_FOLLOWING -> {
+						val list = nodes[node] as ListView
+						list.pauseFollowing(buffer.getInt())
+						markListNeedsLayout(list)
+					}
 					Wire.OpCode.LIST_WANTED -> (nodes[node] as ListView).want(buffer.getInt(), buffer.getInt())
 					Wire.OpCode.LIST_REVEAL, Wire.OpCode.LIST_ANIMATE_REVEAL -> {
 						val version = buffer.getInt()
@@ -4809,6 +4814,10 @@ class GpuiView private constructor(
 
 		override fun listScrollStateReported(value: Boolean) {
 			(view as? ListView)?.reportsScrollState = value
+		}
+
+		override fun listFollowsEnd(value: Boolean) {
+			(view as? ListView)?.follow(value)
 		}
 
 		override fun listStickyHeaders(value: IntArray) {

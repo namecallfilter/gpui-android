@@ -107,7 +107,10 @@
 //!   `Activity` has focus goes to the window whose `GpuiView` was added last, and a scroll handle,
 //!   list state, text input state or driven value is for the elements of one window. [`list`] and
 //!   [`uniform_list`] are each a `RecyclerView`, and the host scrolls them, a frame at a time where
-//!   [`android::ListStateExt`] or [`android::UniformListScrollHandleExt`] asks it to. An [`svg`]
+//!   [`android::ListStateExt`] or [`android::UniformListScrollHandleExt`] asks it to. A list in
+//!   [`FollowMode::Tail`] is kept at its end by the host as it lays the list out, so
+//!   [`ListState::is_following_tail`] is what the host last told of the list, or what the app did
+//!   since, and the list has one lane. An [`svg`]
 //!   that is given no text color of its own takes the one that an element around it gives, where
 //!   GPUI's shows nothing. Built for
 //!   `wasm32-unknown-unknown`, as a guest that a native host runs ([`android::wasm`]),

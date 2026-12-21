@@ -12,6 +12,9 @@ internal class ListTarget {
 
 	var atStart = true
 
+	// Whether the list follows its end: its ListFollowsEnd prop is set and it is at its end.
+	var following = false
+
 	val asking: Boolean get() = asked != null
 
 	fun splice(start: Int, removed: Int, inserted: Int) {
@@ -60,11 +63,13 @@ internal class ListTarget {
 		if (row < 0 || hasNode(row)) asked = null
 	}
 
+	// A list whose rows do not fill it is at its start and its end at once, and one that follows its end keeps that in
+	// sight as rows come to fill it.
 	fun next(count: Int): Place? = when (val asked = asked) {
 		is Row -> if (asked.row < count) asked else End
 		is Reveal -> asked.copy(row = min(asked.row, count - 1)).takeIf { count > 0 }
 		null -> null
-	} ?: Start.takeIf { atStart }
+	} ?: Start.takeIf { atStart && !following }
 
 	sealed interface Place
 

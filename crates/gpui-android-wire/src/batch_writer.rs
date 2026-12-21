@@ -167,6 +167,11 @@ impl BatchWriter {
 		self.bytes.extend_from_slice(&version.to_le_bytes());
 	}
 
+	pub fn list_pause_following(&mut self, node: NodeId, version: u32) {
+		self.op(OpCode::ListPauseFollowing, node.0);
+		self.bytes.extend_from_slice(&version.to_le_bytes());
+	}
+
 	pub fn list_wanted(&mut self, node: NodeId, start: u32, end: u32) {
 		self.op(OpCode::ListWanted, node.0);
 		for field in [start, end] {

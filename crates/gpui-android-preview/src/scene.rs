@@ -107,6 +107,7 @@ impl Scene {
 				| Op::ListScrollTo { node, .. }
 				| Op::ListAnimateScrollTo { node, .. }
 				| Op::ListScrollToStart { node, .. }
+				| Op::ListPauseFollowing { node, .. }
 				| Op::ListReveal { node, .. }
 				| Op::ListAnimateReveal { node, .. } => {
 					let list = self.lists.get_mut(&node);

@@ -5,7 +5,7 @@ use gpui_android_wire::{Axis, BatchWriter, ListAlignment, NodeId, RevealAt, RowI
 
 use crate::android::NamedValues;
 use crate::element::{RenderRows, RowChange, RowCount, Splice, index, row_count};
-use crate::elements::{ScrollRequest, ScrollTop, Shown};
+use crate::elements::{ScrollRequest, ScrollTop, Shown, Sight};
 use crate::node_props::ListProps;
 use crate::tree::inherited_text::InheritedText;
 use crate::{
@@ -13,13 +13,15 @@ use crate::{
 };
 
 /// Where a host has a list, as of `version`: at its start if `at_start`, and otherwise scrolled
-/// until the top of the first of the rows `in_sight` is `offset` above its own.
+/// until the top of the first of the rows `in_sight` is `offset` above its own, and whether it
+/// follows its end.
 #[derive(Debug)]
 pub(crate) struct ListScrolled {
 	pub(crate) version: u32,
 	pub(crate) in_sight: Range<u32>,
 	pub(crate) offset: Pixels,
 	pub(crate) at_start: bool,
+	pub(crate) following: bool,
 }
 
 /// Owned counterpart of [`super::Around`] stored on a list for delta row rendering.
@@ -186,6 +188,7 @@ impl List {
 			in_sight,
 			offset,
 			at_start,
+			following,
 		} = scrolled;
 		// A host has the list as of its last version or the one it had before its last batch, so a
 		// version from the ask on is one from the ask up to the last.
@@ -209,7 +212,12 @@ impl List {
 		);
 		self.scroll_top = (!at_start).then_some(first);
 		let shown = self.shown.as_ref()?;
-		let event = shown.scrolled(first, at_start, in_sight.len())?;
+		let event = shown.scrolled(Sight {
+			first,
+			rows: in_sight.len(),
+			at_start,
+			following,
+		})?;
 		Some((shown.state(), event))
 	}
 
@@ -243,11 +251,16 @@ impl List {
 		}
 	}
 
-	/// Whether the state that the list shows was spliced since the list was, or has a value to
-	/// move that `named`, the list's link, does not name.
-	pub(super) fn has_changes(&self, named: Option<&NamedValues>) -> bool {
-		let changed =
-			|shown: &Shown| shown.has_row_changes() || shown.state().has_unnamed_values(named);
+	/// Whether the state that the list shows was spliced since the list was, has a value to move
+	/// that `named`, the list's link, does not name, or follows its end where `follows_end`, as
+	/// the list was rendered, says it does not, or the other way around.
+	pub(super) fn has_changes(&self, named: Option<&NamedValues>, follows_end: bool) -> bool {
+		let changed = |shown: &Shown| {
+			let state = shown.state();
+			shown.has_row_changes()
+				|| state.has_unnamed_values(named)
+				|| state.follows_end() != follows_end
+		};
 		self.shown.as_ref().is_some_and(changed)
 	}
 
@@ -268,7 +281,8 @@ impl List {
 			0 => in_sight.saturating_mul(2),
 			_ => u32::try_from(wanted).expect("a list has fewer than 2^32 rows"),
 		};
-		let moves = request.is_some() || (spliced && self.wanted.is_empty());
+		let moves =
+			request.is_some_and(ScrollRequest::moves) || (spliced && self.wanted.is_empty());
 		let given = moves && self.give_ahead(id, request, many, writer);
 		self.given_ahead = given.then_some(version);
 	}
@@ -348,7 +362,8 @@ impl List {
 	/// that changed the rows it wants.
 	///
 	/// Those are the rows from the first in sight on, or at the end of the list if it is at its
-	/// start and aligned to its bottom, and at the end if they would pass it. Of a row that the
+	/// start and aligned to its bottom or follows its end, and at the end if they would pass it.
+	/// Of a row that the
 	/// list is asked to reveal and that the host does not want, they are those that reach as far
 	/// before it as the host will put it from the start of the list. The host has yet to lay the
 	/// list out there, so how many it shows is a guess. A host that shows others asks for them as
@@ -356,11 +371,11 @@ impl List {
 	fn give_ahead(
 		&mut self, id: NodeId, request: Option<ScrollRequest>, rows: u32, writer: &mut BatchWriter,
 	) -> bool {
-		let alignment = self.shown.as_ref().map(|shown| shown.state().alignment());
-		let start = || match alignment {
-			Some(ListAlignment::Bottom) => self.count,
-			_ => 0,
-		};
+		let state = self.shown.as_ref().map(Shown::state);
+		let from_end = state.is_some_and(|state| {
+			state.alignment() == ListAlignment::Bottom || state.is_following_tail()
+		});
+		let start = || if from_end { self.count } else { 0 };
 		let first = match request {
 			Some(ScrollRequest::Start) => start(),
 			Some(ScrollRequest::To { top, .. }) => top.row,
@@ -374,7 +389,7 @@ impl List {
 					RevealAt::End | RevealAt::Nearest => before_end,
 				}
 			}
-			None => self.scroll_top.map_or_else(start, |top| top.row),
+			Some(ScrollRequest::Hold) | None => self.scroll_top.map_or_else(start, |top| top.row),
 		};
 		let first = first.min(self.count.saturating_sub(rows));
 		let ahead = first..first.saturating_add(rows).min(self.count);
@@ -432,6 +447,10 @@ impl List {
 					writer.list_reveal(id, version, row, at);
 				}
 			}
+			Some(ScrollRequest::Hold) => {
+				let version = self.ask();
+				writer.list_pause_following(id, version);
+			}
 			None => {}
 		}
 	}
@@ -451,9 +470,10 @@ impl List {
 	}
 
 	/// Writes the ops that give a host which has none of the list its rows, under the list's new
-	/// id, scroll it to where the last host had it, and have it want the rows that the last host
-	/// wanted and their section's `header`. Returns the nodes of those rows, which the caller
-	/// gives the new host under new ids. The nodes of the other rows go.
+	/// id, scroll it to where the last host had it, or to its end if it follows that, and have it
+	/// want the rows that the last host wanted and their section's `header`. Returns the nodes of
+	/// those rows, which the caller gives the new host under new ids. The nodes of the other rows
+	/// go.
 	pub(super) fn snapshot(
 		&mut self, id: NodeId, header: Option<u32>, writer: &mut BatchWriter,
 	) -> Rows {
@@ -463,6 +483,13 @@ impl List {
 		}
 		if !self.wanted.is_empty() {
 			writer.list_wanted(id, self.wanted.start, self.wanted.end);
+		}
+		let shown = self.shown.as_ref();
+		if shown.is_some_and(|shown| shown.state().is_following_tail()) {
+			self.scroll_top = Some(ScrollTop {
+				row: self.count,
+				offset: Pixels::ZERO,
+			});
 		}
 		if self.scroll_top.is_some() {
 			self.ask_to_scroll(id, writer);

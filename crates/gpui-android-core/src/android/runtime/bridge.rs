@@ -1090,12 +1090,12 @@ pub fn native_list_range<'local>(
 
 /// Tells the app that the list `node`, which the host has as it is after the splice that gave it
 /// `version`, has the rows from `first` up to `end` in sight with the top of the row `first`
-/// `offset` dp above the top of the list, and whether the list is at its start. Tells it nothing of
-/// rows before the first, as `RecyclerView.NO_POSITION` is.
+/// `offset` dp above the top of the list, whether the list is at its start and whether it follows
+/// its end. Tells it nothing of rows before the first, as `RecyclerView.NO_POSITION` is.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_list_scroll<'local>(
 	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, node: jint, version: jint,
-	first: jint, end: jint, offset: jfloat, at_start: jboolean,
+	first: jint, end: jint, offset: jfloat, at_start: jboolean, following: jboolean,
 ) {
 	let (Ok(first), Ok(end)) = (u32::try_from(first), u32::try_from(end)) else {
 		return;
@@ -1110,6 +1110,7 @@ pub fn native_list_scroll<'local>(
 			end,
 			offset,
 			at_start,
+			following,
 		});
 	});
 }

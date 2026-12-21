@@ -543,6 +543,7 @@ pub(crate) struct ListProps {
 	pub(crate) reorderable: bool,
 	pub(crate) scroll_state_reported: bool,
 	pub(crate) refresh_indicator: bool,
+	pub(crate) follows_end: bool,
 }
 
 impl ListProps {
@@ -570,6 +571,7 @@ impl ListProps {
 		reorderable: false,
 		scroll_state_reported: false,
 		refresh_indicator: true,
+		follows_end: false,
 	};
 }
 
@@ -1203,6 +1205,15 @@ impl NodeProps {
 		if reported {
 			self.cold_mut().list.scroll_state_reported = true;
 			self.non_default.set(PropId::ListScrollStateReported);
+		}
+		self
+	}
+
+	/// These props for a list that follows its end if `follows`.
+	pub(crate) fn with_list_follows_end(mut self, follows: bool) -> Self {
+		if follows {
+			self.cold_mut().list.follows_end = true;
+			self.non_default.set(PropId::ListFollowsEnd);
 		}
 		self
 	}
@@ -2556,6 +2567,9 @@ impl NodeProps {
 			PropId::ListRefreshValues => Prop::ListRefreshValues(
 				cold.map_or(wire::ValueIds::NONE, |c| c.refresh_values.ids()),
 			),
+			PropId::ListFollowsEnd => {
+				Prop::ListFollowsEnd(cold.is_some_and(|c| c.list.follows_end))
+			}
 			PropId::ListRefreshIndicator => {
 				Prop::ListRefreshIndicator(cold.is_none_or(|c| c.list.refresh_indicator))
 			}

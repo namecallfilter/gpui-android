@@ -94,6 +94,17 @@ class ListTargetTest {
 	}
 
 	@Test
+	fun aListAtItsStartThatFollowsItsEndIsHeldAtItsEndUnlessItIsAskedForARow() {
+		val target = ListTarget()
+		target.following = true
+
+		assertNull("the list stays at its end", target.next(5))
+
+		target.scrollTo(2, 0)
+		assertEquals(ListTarget.Row(2, 0), target.next(5))
+	}
+
+	@Test
 	fun rowZeroThatIsAskedForMovesWithTheRowsPutBeforeIt() {
 		val target = ListTarget()
 		target.atStart = false

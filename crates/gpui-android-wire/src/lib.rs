@@ -33,6 +33,7 @@
 //! ListReveal  = version:u32 row:u32 at:u8      a `RevealAt` code
 //! ListMove    = version:u32 from:u32 to:u32
 //! ListAnimateReveal = version:u32 row:u32 at:u8   a `RevealAt` code
+//! ListPauseFollowing = version:u32
 //! SetText     = base:u32 forced:bool text:string start:u32 end:u32   the selection
 //! Announce    = text:string
 //! SetSystemBarIcons = status:option navigation:option   each a `SystemBarIcons` code, or none for a bar the app has not set

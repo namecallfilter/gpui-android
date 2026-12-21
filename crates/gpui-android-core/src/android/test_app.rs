@@ -20,9 +20,10 @@ use crate::android::{
 	PointerEvent, RangeAction, Settled,
 };
 use crate::executor::send_task;
+use crate::tree::ListScrolled;
 use crate::{
 	App, AssetSource, Bounds, DevicePixels, ForegroundExecutor, KeyDownEvent, KeyUpEvent,
-	Keystroke, OperatingSystem, Pixels, Point, SharedString, Size, point,
+	Keystroke, OperatingSystem, Pixels, Point, SharedString, Size, point, px,
 };
 
 /// How long [`TestApp::block_on`] waits for another thread before it gives the test up.
@@ -773,7 +774,13 @@ impl TestApp {
 	///
 	/// Panics if no host is attached.
 	pub fn list_scroll(&mut self, node: NodeId, version: u32, in_sight: Range<u32>, offset: f32) {
-		self.send_list_scroll(node, version, in_sight, offset, false);
+		self.send_list_scroll(node, ListScrolled {
+			version,
+			in_sight,
+			offset: px(offset),
+			at_start: false,
+			following: false,
+		});
 	}
 
 	/// Reports that the list `node`, which the host has as it is after the splice that gave it
@@ -783,12 +790,43 @@ impl TestApp {
 	///
 	/// Panics if no host is attached.
 	pub fn list_at_start(&mut self, node: NodeId, version: u32, in_sight: Range<u32>) {
-		self.send_list_scroll(node, version, in_sight, 0., true);
+		self.send_list_scroll(node, ListScrolled {
+			version,
+			in_sight,
+			offset: Pixels::ZERO,
+			at_start: true,
+			following: false,
+		});
 	}
 
-	fn send_list_scroll(
-		&mut self, node: NodeId, version: u32, in_sight: Range<u32>, offset: f32, at_start: bool,
+	/// Reports that the list `node`, which the host has as it is after the splice that gave it
+	/// `version`, has the rows `in_sight` in sight with the top of the first of them `offset` dp
+	/// above the top of the list, is away from its start and follows its end, as a list does that
+	/// is at its end while its `ListFollowsEnd` prop is set.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn list_following(
+		&mut self, node: NodeId, version: u32, in_sight: Range<u32>, offset: f32,
 	) {
+		self.send_list_scroll(node, ListScrolled {
+			version,
+			in_sight,
+			offset: px(offset),
+			at_start: false,
+			following: true,
+		});
+	}
+
+	fn send_list_scroll(&mut self, node: NodeId, scrolled: ListScrolled) {
+		let ListScrolled {
+			version,
+			in_sight,
+			offset,
+			at_start,
+			following,
+		} = scrolled;
 		let attached = self
 			.attached
 			.last()
@@ -799,8 +837,9 @@ impl TestApp {
 			version,
 			first: in_sight.start,
 			end: in_sight.end,
-			offset,
+			offset: offset.into(),
 			at_start,
+			following,
 		});
 	}
 

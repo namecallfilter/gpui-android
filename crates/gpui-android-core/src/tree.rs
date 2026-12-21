@@ -1081,7 +1081,8 @@ impl Tree {
 		let nodes = &self.nodes;
 		let list_changed = |&&id: &&NodeId| {
 			let node = nodes.get(id);
-			node.list().has_changes(node.props.scroll_link())
+			node.list()
+				.has_changes(node.props.scroll_link(), node.props.list().follows_end)
 		};
 		let relinked = |&&id: &&NodeId| {
 			let node = nodes.get(id);
@@ -1897,19 +1898,25 @@ impl Commit<'_> {
 	///
 	/// # Panics
 	///
-	/// Panics if the list has more than one lane and is aligned to its bottom, refreshes and is
-	/// horizontal, or is reordered and has no state.
+	/// Panics if the list has more than one lane and is aligned to its bottom or follows its end,
+	/// refreshes and is horizontal, or is reordered and has no state.
 	fn reconcile_list<'update>(
 		&mut self, existing: Option<NodeId>, interactivity: Interactivity, rows: &RowCount,
 		mut layout: ListLayout, text: Cow<'update, InheritedText>, around: Around<'update>,
 	) -> Made<'update> {
-		let (alignment, link) = match rows {
-			RowCount::Fixed { .. } => (ListAlignment::Top, NamedValues::default()),
-			RowCount::Tracked(state) => (state.alignment(), state.scroll_link()),
+		let (alignment, follows_end, link) = match rows {
+			RowCount::Fixed { .. } => (ListAlignment::Top, false, NamedValues::default()),
+			RowCount::Tracked(state) => {
+				(state.alignment(), state.follows_end(), state.scroll_link())
+			}
 		};
 		assert!(
 			layout.lanes == 1 || alignment == ListAlignment::Top,
 			"a list aligned to its bottom has one lane"
+		);
+		assert!(
+			layout.lanes == 1 || !follows_end,
+			"a list that follows its end has one lane"
 		);
 		let listeners = interactivity
 			.extras
@@ -1954,6 +1961,7 @@ impl Commit<'_> {
 		let aligned = |props: NodeProps, _: &InheritedText| {
 			props
 				.with_list_alignment(alignment)
+				.with_list_follows_end(follows_end)
 				.with_list_layout(layout, refreshable)
 				.with_list_reorderable(reorderable)
 				.with_list_scroll_state(scroll_state)

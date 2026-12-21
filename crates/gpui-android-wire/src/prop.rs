@@ -864,6 +864,12 @@ props! {
 	/// [`OverlayOrder`](Self::OverlayOrder). It is shown, takes touches and back, and is seen by
 	/// accessibility services and focus search, as stacked so.
 	OverlayZIndex = 658 => i32 = 0,
+	/// Whether a list follows its end: while the end of its last row is at its own end, or its
+	/// rows end before it, the host keeps them so as it lays the list out, whatever rows come, go
+	/// or change length and however long the list is. A list that is scrolled away from its end
+	/// stops following it, and keeps the rows in sight where they are, until it is at its end
+	/// again. Only a list in one lane reads it.
+	ListFollowsEnd = 659 => bool = false,
 }
 
 pub(crate) const END: u16 = 0;
