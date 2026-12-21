@@ -169,6 +169,29 @@ class FollowTest {
 		}
 	}
 
+	@Test
+	fun aLogThatStartsFollowingItsEndWhileItIsHiddenIsAtItsEndWhenItIsShown() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+			tap(start[MODE])
+			shown(scenario) { it[MODE].text == "Normal" }
+			tap(start[ADD_MANY])
+			shown(scenario) { it.count == START + MANY }
+			assertTrue("line 0 is at the top of the log", onActivity(scenario) { firstAtTop(it) })
+			tap(start[HIDE])
+			await("the log to be hidden") { onActivity(scenario) { elementOrNull(it, "Show") != null && !log(it).isShown } }
+
+			tap(start[MODE])
+			await("the log to follow its end") { onActivity(scenario) { elementOrNull(it, "Tail") != null } }
+			tap(start[HIDE])
+
+			val shown = shown(scenario) { it[HIDE].text == "Hide" }
+			assertEquals("Line ${START + MANY - 1}", shown.rows.last().text)
+			assertTrue("the last line is at the end of the log", onActivity(scenario) { lastAtEnd(it) })
+			assertTrue("the log follows its end", shown(scenario) { true }.following)
+		}
+	}
+
 	// Hides the log and shows it again, then hides it, adds more lines than it shows, makes the screen shorter and shows it
 	// again.
 	private fun assertBackAtItsEndAfterItWasHidden(scenario: ActivityScenario<GpuiActivity>, start: List<Text>) {

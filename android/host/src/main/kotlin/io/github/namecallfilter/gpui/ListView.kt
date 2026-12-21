@@ -1128,6 +1128,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private fun laidOut() {
 		moved.clear()
 		laidOutLength = length
+		// A list that is laid out with no length, as a hidden one is, shows no rows, so where it was asked to scroll to waits
+		// for a layout that shows them.
+		if (length == 0) return
 		target.laidOut(count) { rows.indexOfKey(it) >= 0 }
 		target.startGlide()?.let(::startGlide)
 	}
