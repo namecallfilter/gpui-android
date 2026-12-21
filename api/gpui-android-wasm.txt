@@ -1,0 +1,18 @@
+#[non_exhaustive] pub enum gpui_android_wasm::TrapPolicy
+impl gpui::android::app_method::AppMethod for gpui_android_wasm::LoadModule
+impl gpui_android_wasm::RuntimeConfig
+pub const gpui_android_wasm::LoadModule::NAME: &'static str
+pub fn gpui_android_wasm::RuntimeConfig::imports(self, impl core::ops::function::Fn(&mut wasmi::linker::Linker<gpui_android_wasm::Imports>) -> core::result::Result<(), wasmi::linker::LinkerError> + 'static) -> Self
+pub fn gpui_android_wasm::RuntimeConfig::on_trap(self, gpui_android_wasm::TrapPolicy) -> Self
+pub fn gpui_android_wasm::RuntimeConfig::wasmi(self, wasmi::engine::config::Config) -> Self
+pub fn gpui_android_wasm::run()
+pub fn gpui_android_wasm::run_with(gpui_android_wasm::RuntimeConfig)
+pub gpui_android_wasm::LoadModule::path: std::path::PathBuf
+pub gpui_android_wasm::TrapPolicy::Panic
+pub gpui_android_wasm::TrapPolicy::WaitForReload
+pub mod gpui_android_wasm
+pub struct gpui_android_wasm::Imports
+pub struct gpui_android_wasm::LoadModule
+pub struct gpui_android_wasm::RuntimeConfig
+pub type gpui_android_wasm::LoadModule::Output = ()
+pub use gpui_android_wasm::wasmi

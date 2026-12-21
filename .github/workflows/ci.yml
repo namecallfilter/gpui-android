@@ -56,6 +56,9 @@ jobs:
         run: rustup toolchain install nightly --profile minimal --component rustfmt --no-self-update
       - if: steps.changes.outputs.run_rust == 'true'
         run: bash .github/scripts/rust-checks.sh
+      # Installs its own nightly and cargo-public-api, whose binary the cache keeps.
+      - if: steps.changes.outputs.run_rust == 'true'
+        run: python3 .github/scripts/public_api.py --check
 
   host:
     runs-on: ubuntu-latest

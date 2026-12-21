@@ -1,0 +1,2 @@
+pub mod gpui_android_macros
+pub proc macro gpui_android_macros::#[main]

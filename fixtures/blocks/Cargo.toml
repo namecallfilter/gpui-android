@@ -1,0 +1,21 @@
+[package]
+name = "fixture_blocks"
+version = "0.0.0"
+description = "Controls that aren't Material's, built from the public API of gpui-android alone, as an outside crate builds them."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# No `components` feature: what this builds, an app can build without them.
+[dependencies]
+gpui = { package = "gpui-android", path = "../../crates/gpui-android" }
+
+[dev-dependencies]
+gpui = { package = "gpui-android", path = "../../crates/gpui-android", features = ["test-support"] }
+gpui-android-wire.workspace = true
+
+[lints]
+workspace = true

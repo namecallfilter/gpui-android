@@ -31,6 +31,7 @@ HOST_SKIP_RE = re.compile(
     r".*\.md"
     r"|docs/.*"
     r"|LICENSE"
+    r"|api/.*"
     r"|crates/.*"
     r"|fixtures/.*"
     r"|Cargo\.toml"
@@ -38,6 +39,7 @@ HOST_SKIP_RE = re.compile(
     r"|clippy\.toml"
     r"|rustfmt\.toml"
     r"|\.github/scripts/rust-checks\.sh"
+    r"|\.github/scripts/(?:test_)?public_api\.py"
     r"|\.github/scripts/(?:test_)?droidsim\.py"
     r"|\.github/scripts/(?:test_)?upstream_gpui_watch\.py"
     r"|\.github/workflows/upstream-gpui-watch\.yml"
@@ -47,7 +49,7 @@ HOST_SKIP_RE = re.compile(
 
 SCRIPT_TEST_RE = re.compile(
     r"^(?:"
-    r"\.github/scripts/(?:test_)?(?:changed_checks|droidsim|publish_crates|upstream_gpui_watch)\.py"
+    r"\.github/scripts/(?:test_)?(?:changed_checks|droidsim|public_api|publish_crates|upstream_gpui_watch)\.py"
     r"|scripts/upstream-diff\.sh"
     r"|\.github/workflows/ci\.yml"
     r")$"

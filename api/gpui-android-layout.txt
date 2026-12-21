@@ -1,0 +1,113 @@
+#[non_exhaustive] pub enum gpui_android_layout::ApplyError
+#[non_exhaustive] pub enum gpui_android_layout::ApplyStreamError
+impl gpui_android_layout::LayoutTree
+impl gpui_android_layout::MeasureCache
+pub enum gpui_android_layout::Constraint
+pub fn gpui_android_layout::LayoutTree::apply(&mut self, &gpui_android_wire::batch::Batch<'_>) -> core::result::Result<(), gpui_android_layout::ApplyError>
+pub fn gpui_android_layout::LayoutTree::apply_stream(&mut self, gpui_android_wire::stream::BatchReader<'_>) -> core::result::Result<(), gpui_android_layout::ApplyStreamError>
+pub fn gpui_android_layout::LayoutTree::compute(&mut self, gpui_android_layout::Size<core::option::Option<f32>>, impl core::ops::function::FnMut(gpui_android_wire::batch::NodeId, gpui_android_layout::Size<gpui_android_layout::Constraint>) -> gpui_android_layout::Size<f32>)
+pub fn gpui_android_layout::LayoutTree::compute_measured(&mut self, gpui_android_layout::Size<core::option::Option<f32>>, impl core::ops::function::FnMut(gpui_android_layout::MeasuredNode, gpui_android_layout::Size<gpui_android_layout::Constraint>) -> gpui_android_layout::Size<f32>)
+pub fn gpui_android_layout::LayoutTree::compute_row(&mut self, gpui_android_wire::batch::NodeId, f32, impl core::ops::function::FnMut(gpui_android_wire::batch::NodeId, gpui_android_layout::Size<gpui_android_layout::Constraint>) -> gpui_android_layout::Size<f32>) -> f32
+pub fn gpui_android_layout::LayoutTree::compute_row_measured(&mut self, gpui_android_wire::batch::NodeId, f32, impl core::ops::function::FnMut(gpui_android_layout::MeasuredNode, gpui_android_layout::Size<gpui_android_layout::Constraint>) -> gpui_android_layout::Size<f32>) -> f32
+pub fn gpui_android_layout::LayoutTree::content_sizes(&self) -> impl core::iter::traits::iterator::Iterator<Item = (gpui_android_wire::batch::NodeId, gpui_android_layout::Size<f32>)>
+pub fn gpui_android_layout::LayoutTree::frames(&self) -> impl core::iter::traits::iterator::Iterator<Item = (gpui_android_wire::batch::NodeId, gpui_android_layout::Frame)>
+pub fn gpui_android_layout::LayoutTree::insets(&self) -> impl core::iter::traits::iterator::Iterator<Item = (gpui_android_wire::batch::NodeId, gpui_android_layout::Insets)>
+pub fn gpui_android_layout::LayoutTree::measure_again(&mut self, gpui_android_wire::batch::NodeId)
+pub fn gpui_android_layout::LayoutTree::new(f32) -> Self
+pub fn gpui_android_layout::LayoutTree::release_row(&mut self, gpui_android_wire::batch::NodeId, gpui_android_wire::batch::NodeId)
+pub fn gpui_android_layout::LayoutTree::resolve_frame_lengths(&mut self, impl core::ops::function::FnMut(gpui_android_wire::batch::NodeId, gpui_android_wire::prop::Prop<'static>))
+pub fn gpui_android_layout::LayoutTree::resolve_value_ranges(&mut self, impl core::ops::function::FnMut(gpui_android_wire::batch::ValueId, gpui_android_wire::batch::NodeId, f32))
+pub fn gpui_android_layout::LayoutTree::set_image_size(&mut self, gpui_android_wire::batch::NodeId, gpui_android_layout::Size<f32>) -> bool
+pub fn gpui_android_layout::LayoutTree::set_keyboard(&mut self, f32) -> bool
+pub fn gpui_android_layout::LayoutTree::set_safe_area(&mut self, gpui_android_layout::Insets) -> bool
+pub fn gpui_android_layout::LayoutTree::show(&mut self, gpui_android_wire::batch::NodeId, gpui_android_wire::prop::Prop<'_>)
+pub fn gpui_android_layout::LayoutTree::unfollow_frame_lengths(&mut self, impl core::ops::function::FnMut(gpui_android_wire::batch::NodeId, gpui_android_wire::prop::Prop<'static>))
+pub fn gpui_android_layout::MeasureCache::measure(&mut self, gpui_android_layout::MeasuredNode, gpui_android_layout::Size<gpui_android_layout::Constraint>, impl core::ops::function::FnOnce(gpui_android_wire::batch::NodeId, gpui_android_layout::Size<gpui_android_layout::Constraint>) -> gpui_android_layout::Size<f32>) -> gpui_android_layout::Size<f32>
+pub fn gpui_android_layout::MeasureCache::new() -> Self
+pub gpui_android_layout::ApplyError::ChildHasParent
+pub gpui_android_layout::ApplyError::ChildHasParent::child: gpui_android_wire::batch::NodeId
+pub gpui_android_layout::ApplyError::ChildHasParent::parent: gpui_android_wire::batch::NodeId
+pub gpui_android_layout::ApplyError::ChildIsRoot
+pub gpui_android_layout::ApplyError::ChildIsRoot::child: gpui_android_wire::batch::NodeId
+pub gpui_android_layout::ApplyError::ChildIsRoot::parent: gpui_android_wire::batch::NodeId
+pub gpui_android_layout::ApplyError::ContentBoundOnScroll
+pub gpui_android_layout::ApplyError::ContentBoundOnScroll::kind: gpui_android_wire::batch::NodeKind
+pub gpui_android_layout::ApplyError::ContentBoundOnScroll::node: gpui_android_wire::batch::NodeId
+pub gpui_android_layout::ApplyError::Cycle
+pub gpui_android_layout::ApplyError::Cycle::child: gpui_android_wire::batch::NodeId
+pub gpui_android_layout::ApplyError::Cycle::parent: gpui_android_wire::batch::NodeId
+pub gpui_android_layout::ApplyError::DeletedInUse
+pub gpui_android_layout::ApplyError::DeletedInUse::node: gpui_android_wire::batch::NodeId
+pub gpui_android_layout::ApplyError::Detached
+pub gpui_android_layout::ApplyError::Detached::node: gpui_android_wire::batch::NodeId
+pub gpui_android_layout::ApplyError::Exists
+pub gpui_android_layout::ApplyError::Exists::node: gpui_android_wire::batch::NodeId
+pub gpui_android_layout::ApplyError::FrameLengthForUnsupportedProp
+pub gpui_android_layout::ApplyError::FrameLengthForUnsupportedProp::node: gpui_android_wire::batch::NodeId
+pub gpui_android_layout::ApplyError::FrameLengthForUnsupportedProp::prop: gpui_android_wire::prop::PropId
+pub gpui_android_layout::ApplyError::Missing
+pub gpui_android_layout::ApplyError::Missing::node: gpui_android_wire::batch::NodeId
+pub gpui_android_layout::ApplyError::NotAContainer
+pub gpui_android_layout::ApplyError::NotAContainer::kind: gpui_android_wire::batch::NodeKind
+pub gpui_android_layout::ApplyError::NotAContainer::node: gpui_android_wire::batch::NodeId
+pub gpui_android_layout::ApplyError::NotAList
+pub gpui_android_layout::ApplyError::NotAList::kind: gpui_android_wire::batch::NodeKind
+pub gpui_android_layout::ApplyError::NotAList::node: gpui_android_wire::batch::NodeId
+pub gpui_android_layout::ApplyError::NotAScroll
+pub gpui_android_layout::ApplyError::NotAScroll::kind: gpui_android_wire::batch::NodeKind
+pub gpui_android_layout::ApplyError::NotAScroll::node: gpui_android_wire::batch::NodeId
+pub gpui_android_layout::ApplyError::NotATextInput
+pub gpui_android_layout::ApplyError::NotATextInput::kind: gpui_android_wire::batch::NodeKind
+pub gpui_android_layout::ApplyError::NotATextInput::node: gpui_android_wire::batch::NodeId
+pub gpui_android_layout::ApplyError::RootHasParent
+pub gpui_android_layout::ApplyError::RootHasParent::node: gpui_android_wire::batch::NodeId
+pub gpui_android_layout::ApplyError::RowsOutOfRange
+pub gpui_android_layout::ApplyError::RowsOutOfRange::node: gpui_android_wire::batch::NodeId
+pub gpui_android_layout::ApplyError::SizeFromFrameLeft
+pub gpui_android_layout::ApplyError::SizeFromFrameLeft::node: gpui_android_wire::batch::NodeId
+pub gpui_android_layout::ApplyError::SizeFromFrameLeft::prop: gpui_android_wire::prop::PropId
+pub gpui_android_layout::ApplyError::SparseId
+pub gpui_android_layout::ApplyError::SparseId::node: gpui_android_wire::batch::NodeId
+pub gpui_android_layout::ApplyError::TwoFrameLengthsForProp
+pub gpui_android_layout::ApplyError::TwoFrameLengthsForProp::node: gpui_android_wire::batch::NodeId
+pub gpui_android_layout::ApplyError::TwoFrameLengthsForProp::prop: gpui_android_wire::prop::PropId
+pub gpui_android_layout::ApplyError::ValueDeletedInUse
+pub gpui_android_layout::ApplyError::ValueDeletedInUse::value: gpui_android_wire::batch::ValueId
+pub gpui_android_layout::ApplyError::ValueMissing
+pub gpui_android_layout::ApplyError::ValueMissing::value: gpui_android_wire::batch::ValueId
+pub gpui_android_layout::ApplyError::ValueNotBackLinked
+pub gpui_android_layout::ApplyError::ValueNotBackLinked::value: gpui_android_wire::batch::ValueId
+pub gpui_android_layout::ApplyError::ValueNotFree
+pub gpui_android_layout::ApplyError::ValueNotFree::value: gpui_android_wire::batch::ValueId
+pub gpui_android_layout::ApplyError::ValueNotPressLinked
+pub gpui_android_layout::ApplyError::ValueNotPressLinked::value: gpui_android_wire::batch::ValueId
+pub gpui_android_layout::ApplyError::ValueNotScrollLinked
+pub gpui_android_layout::ApplyError::ValueNotScrollLinked::value: gpui_android_wire::batch::ValueId
+pub gpui_android_layout::ApplyError::ValueReused
+pub gpui_android_layout::ApplyError::ValueReused::value: gpui_android_wire::batch::ValueId
+pub gpui_android_layout::ApplyStreamError::Apply(gpui_android_layout::ApplyError)
+pub gpui_android_layout::ApplyStreamError::Decode(gpui_android_wire::decode_error::DecodeError)
+pub gpui_android_layout::Constraint::AtMost(f32)
+pub gpui_android_layout::Constraint::Exactly(f32)
+pub gpui_android_layout::Constraint::MaxContent
+pub gpui_android_layout::Constraint::MinContent
+pub gpui_android_layout::Frame::height: f32
+pub gpui_android_layout::Frame::width: f32
+pub gpui_android_layout::Frame::x: f32
+pub gpui_android_layout::Frame::y: f32
+pub gpui_android_layout::Insets::bottom: f32
+pub gpui_android_layout::Insets::left: f32
+pub gpui_android_layout::Insets::right: f32
+pub gpui_android_layout::Insets::top: f32
+pub gpui_android_layout::MeasuredNode::id: gpui_android_wire::batch::NodeId
+pub gpui_android_layout::MeasuredNode::kind: gpui_android_wire::batch::NodeKind
+pub gpui_android_layout::MeasuredNode::version: u64
+pub gpui_android_layout::Size::height: T
+pub gpui_android_layout::Size::width: T
+pub mod gpui_android_layout
+pub struct gpui_android_layout::Frame
+pub struct gpui_android_layout::Insets
+pub struct gpui_android_layout::LayoutTree
+pub struct gpui_android_layout::MeasureCache
+pub struct gpui_android_layout::MeasuredNode
+pub struct gpui_android_layout::Size<T>

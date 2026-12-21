@@ -1,0 +1,1496 @@
+#[non_exhaustive] pub enum gpui_android_components::DismissRequest
+impl core::convert::From<gpui::elements::svg::Svg> for gpui_android_components::IconSlot
+impl core::convert::From<gpui_android_components::IconButton> for gpui_android_components::BarAction
+impl core::convert::From<gpui_android_components::TopAppBar> for gpui_android_components::TopBar
+impl core::convert::From<gpui_android_material_symbols::symbol::Symbol> for gpui_android_components::IconSlot
+impl core::default::Default for gpui_android_components::Colors
+impl core::default::Default for gpui_android_components::RouteTransition
+impl core::default::Default for gpui_android_components::Shapes
+impl core::default::Default for gpui_android_components::Theme
+impl core::default::Default for gpui_android_components::Typography
+impl core::fmt::Debug for gpui_android_components::AlertDialog
+impl core::fmt::Debug for gpui_android_components::Badge
+impl core::fmt::Debug for gpui_android_components::BadgedBox
+impl core::fmt::Debug for gpui_android_components::BarAction
+impl core::fmt::Debug for gpui_android_components::BasicAlertDialog
+impl core::fmt::Debug for gpui_android_components::Button
+impl core::fmt::Debug for gpui_android_components::ButtonGroup
+impl core::fmt::Debug for gpui_android_components::Card
+impl core::fmt::Debug for gpui_android_components::Carousel
+impl core::fmt::Debug for gpui_android_components::CarouselState
+impl core::fmt::Debug for gpui_android_components::DatePicker
+impl core::fmt::Debug for gpui_android_components::DatePickerState
+impl core::fmt::Debug for gpui_android_components::DismissibleNavigationDrawer
+impl core::fmt::Debug for gpui_android_components::DrawerSheet
+impl core::fmt::Debug for gpui_android_components::DrawerState
+impl core::fmt::Debug for gpui_android_components::DropdownMenu
+impl core::fmt::Debug for gpui_android_components::DropdownMenuItem
+impl core::fmt::Debug for gpui_android_components::ExposedDropdownMenu
+impl core::fmt::Debug for gpui_android_components::ExtendedFloatingActionButton
+impl core::fmt::Debug for gpui_android_components::FlexibleBottomAppBar
+impl core::fmt::Debug for gpui_android_components::FloatingActionButton
+impl core::fmt::Debug for gpui_android_components::FloatingActionButtonMenu
+impl core::fmt::Debug for gpui_android_components::FloatingActionButtonMenuItem
+impl core::fmt::Debug for gpui_android_components::FloatingToolbar
+impl core::fmt::Debug for gpui_android_components::HorizontalPager
+impl core::fmt::Debug for gpui_android_components::IconButton
+impl core::fmt::Debug for gpui_android_components::InputChip
+impl core::fmt::Debug for gpui_android_components::ListDetailPaneScaffold
+impl core::fmt::Debug for gpui_android_components::ListItem
+impl core::fmt::Debug for gpui_android_components::ModalBottomSheet
+impl core::fmt::Debug for gpui_android_components::ModalNavigationDrawer
+impl core::fmt::Debug for gpui_android_components::ModalSideSheet
+impl core::fmt::Debug for gpui_android_components::ModalWideNavigationRail
+impl core::fmt::Debug for gpui_android_components::NavigationDrawerItem
+impl core::fmt::Debug for gpui_android_components::NavigationSuite
+impl core::fmt::Debug for gpui_android_components::NavigationSuiteItem
+impl core::fmt::Debug for gpui_android_components::PagerState
+impl core::fmt::Debug for gpui_android_components::PermanentNavigationDrawer
+impl core::fmt::Debug for gpui_android_components::PlainTooltip
+impl core::fmt::Debug for gpui_android_components::RadioButton
+impl core::fmt::Debug for gpui_android_components::RangeSlider
+impl core::fmt::Debug for gpui_android_components::RichTooltip
+impl core::fmt::Debug for gpui_android_components::Scaffold
+impl core::fmt::Debug for gpui_android_components::SearchBar
+impl core::fmt::Debug for gpui_android_components::SheetState
+impl core::fmt::Debug for gpui_android_components::ShortNavigationBar
+impl core::fmt::Debug for gpui_android_components::ShortNavigationBarItem
+impl core::fmt::Debug for gpui_android_components::Slider
+impl core::fmt::Debug for gpui_android_components::SnackbarHost
+impl core::fmt::Debug for gpui_android_components::SplitButton
+impl core::fmt::Debug for gpui_android_components::StandardSideSheet
+impl core::fmt::Debug for gpui_android_components::SwipeToDismissBox
+impl core::fmt::Debug for gpui_android_components::SwipeToDismissBoxState
+impl core::fmt::Debug for gpui_android_components::Switch
+impl core::fmt::Debug for gpui_android_components::Tab
+impl core::fmt::Debug for gpui_android_components::TabPager
+impl core::fmt::Debug for gpui_android_components::TabRow
+impl core::fmt::Debug for gpui_android_components::TextField
+impl core::fmt::Debug for gpui_android_components::ToggleFloatingActionButton
+impl core::fmt::Debug for gpui_android_components::TooltipBox
+impl core::fmt::Debug for gpui_android_components::TopAppBar
+impl core::fmt::Debug for gpui_android_components::TopAppBarScroll
+impl core::fmt::Debug for gpui_android_components::TopBar
+impl core::fmt::Debug for gpui_android_components::TriStateCheckbox
+impl core::fmt::Debug for gpui_android_components::WideNavigationRail
+impl core::fmt::Debug for gpui_android_components::WideNavigationRailItem
+impl core::fmt::Display for gpui_android_components::CalendarDate
+impl gpui::element::IntoElement for gpui_android_components::AlertDialog
+impl gpui::element::IntoElement for gpui_android_components::AssistChip
+impl gpui::element::IntoElement for gpui_android_components::Badge
+impl gpui::element::IntoElement for gpui_android_components::BadgedBox
+impl gpui::element::IntoElement for gpui_android_components::BasicAlertDialog
+impl gpui::element::IntoElement for gpui_android_components::Button
+impl gpui::element::IntoElement for gpui_android_components::ButtonGroup
+impl gpui::element::IntoElement for gpui_android_components::Card
+impl gpui::element::IntoElement for gpui_android_components::Carousel
+impl gpui::element::IntoElement for gpui_android_components::Checkbox
+impl gpui::element::IntoElement for gpui_android_components::CircularProgressIndicator
+impl gpui::element::IntoElement for gpui_android_components::CircularWavyProgressIndicator
+impl gpui::element::IntoElement for gpui_android_components::ConnectedButtonGroup
+impl gpui::element::IntoElement for gpui_android_components::DatePicker
+impl gpui::element::IntoElement for gpui_android_components::DismissibleNavigationDrawer
+impl gpui::element::IntoElement for gpui_android_components::Divider
+impl gpui::element::IntoElement for gpui_android_components::DropdownMenu
+impl gpui::element::IntoElement for gpui_android_components::DropdownMenuItem
+impl gpui::element::IntoElement for gpui_android_components::ExposedDropdownMenu
+impl gpui::element::IntoElement for gpui_android_components::ExtendedFloatingActionButton
+impl gpui::element::IntoElement for gpui_android_components::FilterChip
+impl gpui::element::IntoElement for gpui_android_components::FlexibleBottomAppBar
+impl gpui::element::IntoElement for gpui_android_components::FloatingActionButton
+impl gpui::element::IntoElement for gpui_android_components::FloatingActionButtonMenu
+impl gpui::element::IntoElement for gpui_android_components::FloatingToolbar
+impl gpui::element::IntoElement for gpui_android_components::HorizontalPager
+impl gpui::element::IntoElement for gpui_android_components::IconButton
+impl gpui::element::IntoElement for gpui_android_components::IconToggleButton
+impl gpui::element::IntoElement for gpui_android_components::InputChip
+impl gpui::element::IntoElement for gpui_android_components::LinearProgressIndicator
+impl gpui::element::IntoElement for gpui_android_components::LinearWavyProgressIndicator
+impl gpui::element::IntoElement for gpui_android_components::ListDetailPaneScaffold
+impl gpui::element::IntoElement for gpui_android_components::ListItem
+impl gpui::element::IntoElement for gpui_android_components::LoadingIndicator
+impl gpui::element::IntoElement for gpui_android_components::ModalBottomSheet
+impl gpui::element::IntoElement for gpui_android_components::ModalNavigationDrawer
+impl gpui::element::IntoElement for gpui_android_components::ModalSideSheet
+impl gpui::element::IntoElement for gpui_android_components::ModalWideNavigationRail
+impl gpui::element::IntoElement for gpui_android_components::NavigationDrawerItem
+impl gpui::element::IntoElement for gpui_android_components::PermanentNavigationDrawer
+impl gpui::element::IntoElement for gpui_android_components::PlainTooltip
+impl gpui::element::IntoElement for gpui_android_components::RadioButton
+impl gpui::element::IntoElement for gpui_android_components::RangeSlider
+impl gpui::element::IntoElement for gpui_android_components::RichTooltip
+impl gpui::element::IntoElement for gpui_android_components::Scaffold
+impl gpui::element::IntoElement for gpui_android_components::SearchBar
+impl gpui::element::IntoElement for gpui_android_components::ShortNavigationBar
+impl gpui::element::IntoElement for gpui_android_components::Slider
+impl gpui::element::IntoElement for gpui_android_components::SnackbarHost
+impl gpui::element::IntoElement for gpui_android_components::SplitButton
+impl gpui::element::IntoElement for gpui_android_components::StandardSideSheet
+impl gpui::element::IntoElement for gpui_android_components::SuggestionChip
+impl gpui::element::IntoElement for gpui_android_components::SwipeToDismissBox
+impl gpui::element::IntoElement for gpui_android_components::Switch
+impl gpui::element::IntoElement for gpui_android_components::TabPager
+impl gpui::element::IntoElement for gpui_android_components::TabRow
+impl gpui::element::IntoElement for gpui_android_components::TextField
+impl gpui::element::IntoElement for gpui_android_components::TimeInput
+impl gpui::element::IntoElement for gpui_android_components::TimePicker
+impl gpui::element::IntoElement for gpui_android_components::ToggleButton
+impl gpui::element::IntoElement for gpui_android_components::ToggleFloatingActionButton
+impl gpui::element::IntoElement for gpui_android_components::TooltipBox
+impl gpui::element::IntoElement for gpui_android_components::TopAppBar
+impl gpui::element::IntoElement for gpui_android_components::TriStateCheckbox
+impl gpui::element::IntoElement for gpui_android_components::WideNavigationRail
+impl gpui::element::ParentElement for gpui_android_components::Badge
+impl gpui::element::ParentElement for gpui_android_components::BasicAlertDialog
+impl gpui::element::ParentElement for gpui_android_components::Card
+impl gpui::element::ParentElement for gpui_android_components::Carousel
+impl gpui::element::ParentElement for gpui_android_components::DismissibleNavigationDrawer
+impl gpui::element::ParentElement for gpui_android_components::DrawerSheet
+impl gpui::element::ParentElement for gpui_android_components::DropdownMenu
+impl gpui::element::ParentElement for gpui_android_components::ExposedDropdownMenu
+impl gpui::element::ParentElement for gpui_android_components::HorizontalPager
+impl gpui::element::ParentElement for gpui_android_components::ModalBottomSheet
+impl gpui::element::ParentElement for gpui_android_components::ModalNavigationDrawer
+impl gpui::element::ParentElement for gpui_android_components::ModalSideSheet
+impl gpui::element::ParentElement for gpui_android_components::PermanentNavigationDrawer
+impl gpui::element::ParentElement for gpui_android_components::PlainTooltip
+impl gpui::element::ParentElement for gpui_android_components::RichTooltip
+impl gpui::element::ParentElement for gpui_android_components::Scaffold
+impl gpui::element::ParentElement for gpui_android_components::SearchBar
+impl gpui::element::ParentElement for gpui_android_components::StandardSideSheet
+impl gpui::element::ParentElement for gpui_android_components::SwipeToDismissBox
+impl gpui::element::ParentElement for gpui_android_components::TabPager
+impl gpui::element::ParentElement for gpui_android_components::TooltipBox
+impl gpui::element::RenderOnce for gpui_android_components::AlertDialog
+impl gpui::element::RenderOnce for gpui_android_components::AssistChip
+impl gpui::element::RenderOnce for gpui_android_components::Badge
+impl gpui::element::RenderOnce for gpui_android_components::BadgedBox
+impl gpui::element::RenderOnce for gpui_android_components::BasicAlertDialog
+impl gpui::element::RenderOnce for gpui_android_components::Button
+impl gpui::element::RenderOnce for gpui_android_components::ButtonGroup
+impl gpui::element::RenderOnce for gpui_android_components::Card
+impl gpui::element::RenderOnce for gpui_android_components::Carousel
+impl gpui::element::RenderOnce for gpui_android_components::Checkbox
+impl gpui::element::RenderOnce for gpui_android_components::CircularProgressIndicator
+impl gpui::element::RenderOnce for gpui_android_components::CircularWavyProgressIndicator
+impl gpui::element::RenderOnce for gpui_android_components::ConnectedButtonGroup
+impl gpui::element::RenderOnce for gpui_android_components::DatePicker
+impl gpui::element::RenderOnce for gpui_android_components::DismissibleNavigationDrawer
+impl gpui::element::RenderOnce for gpui_android_components::Divider
+impl gpui::element::RenderOnce for gpui_android_components::DropdownMenu
+impl gpui::element::RenderOnce for gpui_android_components::DropdownMenuItem
+impl gpui::element::RenderOnce for gpui_android_components::ExposedDropdownMenu
+impl gpui::element::RenderOnce for gpui_android_components::ExtendedFloatingActionButton
+impl gpui::element::RenderOnce for gpui_android_components::FilterChip
+impl gpui::element::RenderOnce for gpui_android_components::FlexibleBottomAppBar
+impl gpui::element::RenderOnce for gpui_android_components::FloatingActionButton
+impl gpui::element::RenderOnce for gpui_android_components::FloatingActionButtonMenu
+impl gpui::element::RenderOnce for gpui_android_components::FloatingToolbar
+impl gpui::element::RenderOnce for gpui_android_components::HorizontalPager
+impl gpui::element::RenderOnce for gpui_android_components::IconButton
+impl gpui::element::RenderOnce for gpui_android_components::IconToggleButton
+impl gpui::element::RenderOnce for gpui_android_components::InputChip
+impl gpui::element::RenderOnce for gpui_android_components::LinearProgressIndicator
+impl gpui::element::RenderOnce for gpui_android_components::LinearWavyProgressIndicator
+impl gpui::element::RenderOnce for gpui_android_components::ListDetailPaneScaffold
+impl gpui::element::RenderOnce for gpui_android_components::ListItem
+impl gpui::element::RenderOnce for gpui_android_components::LoadingIndicator
+impl gpui::element::RenderOnce for gpui_android_components::ModalBottomSheet
+impl gpui::element::RenderOnce for gpui_android_components::ModalNavigationDrawer
+impl gpui::element::RenderOnce for gpui_android_components::ModalSideSheet
+impl gpui::element::RenderOnce for gpui_android_components::ModalWideNavigationRail
+impl gpui::element::RenderOnce for gpui_android_components::NavigationDrawerItem
+impl gpui::element::RenderOnce for gpui_android_components::PermanentNavigationDrawer
+impl gpui::element::RenderOnce for gpui_android_components::PlainTooltip
+impl gpui::element::RenderOnce for gpui_android_components::RadioButton
+impl gpui::element::RenderOnce for gpui_android_components::RangeSlider
+impl gpui::element::RenderOnce for gpui_android_components::RichTooltip
+impl gpui::element::RenderOnce for gpui_android_components::Scaffold
+impl gpui::element::RenderOnce for gpui_android_components::SearchBar
+impl gpui::element::RenderOnce for gpui_android_components::ShortNavigationBar
+impl gpui::element::RenderOnce for gpui_android_components::Slider
+impl gpui::element::RenderOnce for gpui_android_components::SnackbarHost
+impl gpui::element::RenderOnce for gpui_android_components::SplitButton
+impl gpui::element::RenderOnce for gpui_android_components::StandardSideSheet
+impl gpui::element::RenderOnce for gpui_android_components::SuggestionChip
+impl gpui::element::RenderOnce for gpui_android_components::SwipeToDismissBox
+impl gpui::element::RenderOnce for gpui_android_components::Switch
+impl gpui::element::RenderOnce for gpui_android_components::TabPager
+impl gpui::element::RenderOnce for gpui_android_components::TabRow
+impl gpui::element::RenderOnce for gpui_android_components::TextField
+impl gpui::element::RenderOnce for gpui_android_components::TimeInput
+impl gpui::element::RenderOnce for gpui_android_components::TimePicker
+impl gpui::element::RenderOnce for gpui_android_components::ToggleButton
+impl gpui::element::RenderOnce for gpui_android_components::ToggleFloatingActionButton
+impl gpui::element::RenderOnce for gpui_android_components::TooltipBox
+impl gpui::element::RenderOnce for gpui_android_components::TopAppBar
+impl gpui::element::RenderOnce for gpui_android_components::TriStateCheckbox
+impl gpui::element::RenderOnce for gpui_android_components::WideNavigationRail
+impl gpui::elements::div::InteractiveElement for gpui_android_components::AlertDialog
+impl gpui::elements::div::InteractiveElement for gpui_android_components::AssistChip
+impl gpui::elements::div::InteractiveElement for gpui_android_components::Badge
+impl gpui::elements::div::InteractiveElement for gpui_android_components::BadgedBox
+impl gpui::elements::div::InteractiveElement for gpui_android_components::BasicAlertDialog
+impl gpui::elements::div::InteractiveElement for gpui_android_components::Button
+impl gpui::elements::div::InteractiveElement for gpui_android_components::ButtonGroup
+impl gpui::elements::div::InteractiveElement for gpui_android_components::Card
+impl gpui::elements::div::InteractiveElement for gpui_android_components::Carousel
+impl gpui::elements::div::InteractiveElement for gpui_android_components::Checkbox
+impl gpui::elements::div::InteractiveElement for gpui_android_components::CircularProgressIndicator
+impl gpui::elements::div::InteractiveElement for gpui_android_components::CircularWavyProgressIndicator
+impl gpui::elements::div::InteractiveElement for gpui_android_components::ConnectedButtonGroup
+impl gpui::elements::div::InteractiveElement for gpui_android_components::DatePicker
+impl gpui::elements::div::InteractiveElement for gpui_android_components::DismissibleNavigationDrawer
+impl gpui::elements::div::InteractiveElement for gpui_android_components::Divider
+impl gpui::elements::div::InteractiveElement for gpui_android_components::DropdownMenu
+impl gpui::elements::div::InteractiveElement for gpui_android_components::DropdownMenuItem
+impl gpui::elements::div::InteractiveElement for gpui_android_components::ExposedDropdownMenu
+impl gpui::elements::div::InteractiveElement for gpui_android_components::ExtendedFloatingActionButton
+impl gpui::elements::div::InteractiveElement for gpui_android_components::FilterChip
+impl gpui::elements::div::InteractiveElement for gpui_android_components::FlexibleBottomAppBar
+impl gpui::elements::div::InteractiveElement for gpui_android_components::FloatingActionButton
+impl gpui::elements::div::InteractiveElement for gpui_android_components::FloatingActionButtonMenu
+impl gpui::elements::div::InteractiveElement for gpui_android_components::FloatingToolbar
+impl gpui::elements::div::InteractiveElement for gpui_android_components::HorizontalPager
+impl gpui::elements::div::InteractiveElement for gpui_android_components::IconButton
+impl gpui::elements::div::InteractiveElement for gpui_android_components::IconToggleButton
+impl gpui::elements::div::InteractiveElement for gpui_android_components::InputChip
+impl gpui::elements::div::InteractiveElement for gpui_android_components::LinearProgressIndicator
+impl gpui::elements::div::InteractiveElement for gpui_android_components::LinearWavyProgressIndicator
+impl gpui::elements::div::InteractiveElement for gpui_android_components::ListDetailPaneScaffold
+impl gpui::elements::div::InteractiveElement for gpui_android_components::ListItem
+impl gpui::elements::div::InteractiveElement for gpui_android_components::LoadingIndicator
+impl gpui::elements::div::InteractiveElement for gpui_android_components::ModalBottomSheet
+impl gpui::elements::div::InteractiveElement for gpui_android_components::ModalNavigationDrawer
+impl gpui::elements::div::InteractiveElement for gpui_android_components::ModalSideSheet
+impl gpui::elements::div::InteractiveElement for gpui_android_components::ModalWideNavigationRail
+impl gpui::elements::div::InteractiveElement for gpui_android_components::NavigationDrawerItem
+impl gpui::elements::div::InteractiveElement for gpui_android_components::PermanentNavigationDrawer
+impl gpui::elements::div::InteractiveElement for gpui_android_components::PlainTooltip
+impl gpui::elements::div::InteractiveElement for gpui_android_components::RadioButton
+impl gpui::elements::div::InteractiveElement for gpui_android_components::RangeSlider
+impl gpui::elements::div::InteractiveElement for gpui_android_components::RichTooltip
+impl gpui::elements::div::InteractiveElement for gpui_android_components::Scaffold
+impl gpui::elements::div::InteractiveElement for gpui_android_components::SearchBar
+impl gpui::elements::div::InteractiveElement for gpui_android_components::ShortNavigationBar
+impl gpui::elements::div::InteractiveElement for gpui_android_components::Slider
+impl gpui::elements::div::InteractiveElement for gpui_android_components::SnackbarHost
+impl gpui::elements::div::InteractiveElement for gpui_android_components::SplitButton
+impl gpui::elements::div::InteractiveElement for gpui_android_components::StandardSideSheet
+impl gpui::elements::div::InteractiveElement for gpui_android_components::SuggestionChip
+impl gpui::elements::div::InteractiveElement for gpui_android_components::SwipeToDismissBox
+impl gpui::elements::div::InteractiveElement for gpui_android_components::Switch
+impl gpui::elements::div::InteractiveElement for gpui_android_components::TabPager
+impl gpui::elements::div::InteractiveElement for gpui_android_components::TabRow
+impl gpui::elements::div::InteractiveElement for gpui_android_components::TextField
+impl gpui::elements::div::InteractiveElement for gpui_android_components::TimeInput
+impl gpui::elements::div::InteractiveElement for gpui_android_components::TimePicker
+impl gpui::elements::div::InteractiveElement for gpui_android_components::ToggleButton
+impl gpui::elements::div::InteractiveElement for gpui_android_components::ToggleFloatingActionButton
+impl gpui::elements::div::InteractiveElement for gpui_android_components::TooltipBox
+impl gpui::elements::div::InteractiveElement for gpui_android_components::TopAppBar
+impl gpui::elements::div::InteractiveElement for gpui_android_components::TriStateCheckbox
+impl gpui::elements::div::InteractiveElement for gpui_android_components::WideNavigationRail
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::AlertDialog
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::AssistChip
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::Badge
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::BadgedBox
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::BasicAlertDialog
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::Button
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::ButtonGroup
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::Card
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::Carousel
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::Checkbox
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::CircularProgressIndicator
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::CircularWavyProgressIndicator
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::ConnectedButtonGroup
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::DatePicker
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::DismissibleNavigationDrawer
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::Divider
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::DropdownMenu
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::DropdownMenuItem
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::ExposedDropdownMenu
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::ExtendedFloatingActionButton
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::FilterChip
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::FlexibleBottomAppBar
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::FloatingActionButton
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::FloatingActionButtonMenu
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::FloatingToolbar
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::HorizontalPager
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::IconButton
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::IconToggleButton
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::InputChip
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::LinearProgressIndicator
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::LinearWavyProgressIndicator
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::ListDetailPaneScaffold
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::ListItem
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::LoadingIndicator
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::ModalBottomSheet
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::ModalNavigationDrawer
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::ModalSideSheet
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::ModalWideNavigationRail
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::NavigationDrawerItem
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::PermanentNavigationDrawer
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::PlainTooltip
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::RadioButton
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::RangeSlider
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::RichTooltip
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::Scaffold
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::SearchBar
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::ShortNavigationBar
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::Slider
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::SnackbarHost
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::SplitButton
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::StandardSideSheet
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::SuggestionChip
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::SwipeToDismissBox
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::Switch
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::TabPager
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::TabRow
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::TextField
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::TimeInput
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::TimePicker
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::ToggleButton
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::ToggleFloatingActionButton
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::TooltipBox
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::TopAppBar
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::TriStateCheckbox
+impl gpui::elements::div::StatefulInteractiveElement for gpui_android_components::WideNavigationRail
+impl gpui::global::Global for gpui_android_components::Theme
+impl gpui::styled::Styled for gpui_android_components::AlertDialog
+impl gpui::styled::Styled for gpui_android_components::AssistChip
+impl gpui::styled::Styled for gpui_android_components::Badge
+impl gpui::styled::Styled for gpui_android_components::BadgedBox
+impl gpui::styled::Styled for gpui_android_components::BasicAlertDialog
+impl gpui::styled::Styled for gpui_android_components::Button
+impl gpui::styled::Styled for gpui_android_components::ButtonGroup
+impl gpui::styled::Styled for gpui_android_components::Card
+impl gpui::styled::Styled for gpui_android_components::Carousel
+impl gpui::styled::Styled for gpui_android_components::Checkbox
+impl gpui::styled::Styled for gpui_android_components::CircularProgressIndicator
+impl gpui::styled::Styled for gpui_android_components::CircularWavyProgressIndicator
+impl gpui::styled::Styled for gpui_android_components::ConnectedButtonGroup
+impl gpui::styled::Styled for gpui_android_components::DatePicker
+impl gpui::styled::Styled for gpui_android_components::DismissibleNavigationDrawer
+impl gpui::styled::Styled for gpui_android_components::Divider
+impl gpui::styled::Styled for gpui_android_components::DropdownMenu
+impl gpui::styled::Styled for gpui_android_components::DropdownMenuItem
+impl gpui::styled::Styled for gpui_android_components::ExposedDropdownMenu
+impl gpui::styled::Styled for gpui_android_components::ExtendedFloatingActionButton
+impl gpui::styled::Styled for gpui_android_components::FilterChip
+impl gpui::styled::Styled for gpui_android_components::FlexibleBottomAppBar
+impl gpui::styled::Styled for gpui_android_components::FloatingActionButton
+impl gpui::styled::Styled for gpui_android_components::FloatingActionButtonMenu
+impl gpui::styled::Styled for gpui_android_components::FloatingToolbar
+impl gpui::styled::Styled for gpui_android_components::HorizontalPager
+impl gpui::styled::Styled for gpui_android_components::IconButton
+impl gpui::styled::Styled for gpui_android_components::IconToggleButton
+impl gpui::styled::Styled for gpui_android_components::InputChip
+impl gpui::styled::Styled for gpui_android_components::LinearProgressIndicator
+impl gpui::styled::Styled for gpui_android_components::LinearWavyProgressIndicator
+impl gpui::styled::Styled for gpui_android_components::ListDetailPaneScaffold
+impl gpui::styled::Styled for gpui_android_components::ListItem
+impl gpui::styled::Styled for gpui_android_components::LoadingIndicator
+impl gpui::styled::Styled for gpui_android_components::ModalBottomSheet
+impl gpui::styled::Styled for gpui_android_components::ModalNavigationDrawer
+impl gpui::styled::Styled for gpui_android_components::ModalSideSheet
+impl gpui::styled::Styled for gpui_android_components::ModalWideNavigationRail
+impl gpui::styled::Styled for gpui_android_components::NavigationDrawerItem
+impl gpui::styled::Styled for gpui_android_components::PermanentNavigationDrawer
+impl gpui::styled::Styled for gpui_android_components::PlainTooltip
+impl gpui::styled::Styled for gpui_android_components::RadioButton
+impl gpui::styled::Styled for gpui_android_components::RangeSlider
+impl gpui::styled::Styled for gpui_android_components::RichTooltip
+impl gpui::styled::Styled for gpui_android_components::Scaffold
+impl gpui::styled::Styled for gpui_android_components::SearchBar
+impl gpui::styled::Styled for gpui_android_components::ShortNavigationBar
+impl gpui::styled::Styled for gpui_android_components::Slider
+impl gpui::styled::Styled for gpui_android_components::SnackbarHost
+impl gpui::styled::Styled for gpui_android_components::SplitButton
+impl gpui::styled::Styled for gpui_android_components::StandardSideSheet
+impl gpui::styled::Styled for gpui_android_components::SuggestionChip
+impl gpui::styled::Styled for gpui_android_components::SwipeToDismissBox
+impl gpui::styled::Styled for gpui_android_components::Switch
+impl gpui::styled::Styled for gpui_android_components::TabPager
+impl gpui::styled::Styled for gpui_android_components::TabRow
+impl gpui::styled::Styled for gpui_android_components::TextField
+impl gpui::styled::Styled for gpui_android_components::TimeInput
+impl gpui::styled::Styled for gpui_android_components::TimePicker
+impl gpui::styled::Styled for gpui_android_components::ToggleButton
+impl gpui::styled::Styled for gpui_android_components::ToggleFloatingActionButton
+impl gpui::styled::Styled for gpui_android_components::TooltipBox
+impl gpui::styled::Styled for gpui_android_components::TopAppBar
+impl gpui::styled::Styled for gpui_android_components::TriStateCheckbox
+impl gpui::styled::Styled for gpui_android_components::WideNavigationRail
+impl gpui_android_components::AlertDialog
+impl gpui_android_components::AssistChip
+impl gpui_android_components::Badge
+impl gpui_android_components::BadgedBox
+impl gpui_android_components::BarAction
+impl gpui_android_components::BasicAlertDialog
+impl gpui_android_components::Button
+impl gpui_android_components::ButtonColors
+impl gpui_android_components::ButtonGroup
+impl gpui_android_components::CalendarDate
+impl gpui_android_components::Card
+impl gpui_android_components::CardColors
+impl gpui_android_components::Carousel
+impl gpui_android_components::CarouselState
+impl gpui_android_components::Checkbox
+impl gpui_android_components::CircularProgressIndicator
+impl gpui_android_components::CircularWavyProgressIndicator
+impl gpui_android_components::ColorScheme
+impl gpui_android_components::Colors
+impl gpui_android_components::ConnectedButtonGroup
+impl gpui_android_components::CornerRounding
+impl gpui_android_components::DatePicker
+impl gpui_android_components::DatePickerState
+impl gpui_android_components::DismissibleNavigationDrawer
+impl gpui_android_components::Divider
+impl gpui_android_components::DrawerSheet
+impl gpui_android_components::DrawerState
+impl gpui_android_components::DropdownMenu
+impl gpui_android_components::DropdownMenuItem
+impl gpui_android_components::ExposedDropdownMenu
+impl gpui_android_components::ExtendedFloatingActionButton
+impl gpui_android_components::FilterChip
+impl gpui_android_components::FlexibleBottomAppBar
+impl gpui_android_components::FloatingActionButton
+impl gpui_android_components::FloatingActionButtonMenu
+impl gpui_android_components::FloatingActionButtonMenuItem
+impl gpui_android_components::FloatingToolbar
+impl gpui_android_components::HorizontalPager
+impl gpui_android_components::IconButton
+impl gpui_android_components::IconButtonColors
+impl gpui_android_components::IconSlot
+impl gpui_android_components::IconToggleButton
+impl gpui_android_components::InputChip
+impl gpui_android_components::LinearProgressIndicator
+impl gpui_android_components::LinearWavyProgressIndicator
+impl gpui_android_components::ListDetailPaneScaffold
+impl gpui_android_components::ListItem
+impl gpui_android_components::LoadingIndicator
+impl gpui_android_components::MaterialShape
+impl gpui_android_components::ModalBottomSheet
+impl gpui_android_components::ModalNavigationDrawer
+impl gpui_android_components::ModalSideSheet
+impl gpui_android_components::ModalWideNavigationRail
+impl gpui_android_components::Morph
+impl gpui_android_components::MotionScheme
+impl gpui_android_components::NavigationDrawerItem
+impl gpui_android_components::NavigationSuite
+impl gpui_android_components::NavigationSuiteItem
+impl gpui_android_components::NavigationSuiteType
+impl gpui_android_components::PagerState
+impl gpui_android_components::PermanentNavigationDrawer
+impl gpui_android_components::PlainTooltip
+impl gpui_android_components::RadioButton
+impl gpui_android_components::RangeSlider
+impl gpui_android_components::RichTooltip
+impl gpui_android_components::RoundedPolygon
+impl gpui_android_components::RouteTransition
+impl gpui_android_components::Scaffold
+impl gpui_android_components::SearchBar
+impl gpui_android_components::SheetState
+impl gpui_android_components::ShortNavigationBar
+impl gpui_android_components::ShortNavigationBarItem
+impl gpui_android_components::Slider
+impl gpui_android_components::SnackbarData
+impl gpui_android_components::SnackbarHost
+impl gpui_android_components::SnackbarHostState
+impl gpui_android_components::SnackbarVisuals
+impl gpui_android_components::SplitButton
+impl gpui_android_components::StandardSideSheet
+impl gpui_android_components::SuggestionChip
+impl gpui_android_components::SwipeToDismissBox
+impl gpui_android_components::SwipeToDismissBoxState
+impl gpui_android_components::Switch
+impl gpui_android_components::Tab
+impl gpui_android_components::TabPager
+impl gpui_android_components::TabRow
+impl gpui_android_components::TextField
+impl gpui_android_components::Theme
+impl gpui_android_components::TimeInput
+impl gpui_android_components::TimePicker
+impl gpui_android_components::TimePickerState
+impl gpui_android_components::ToggleButton
+impl gpui_android_components::ToggleFloatingActionButton
+impl gpui_android_components::TooltipBox
+impl gpui_android_components::TooltipState
+impl gpui_android_components::TopAppBar
+impl gpui_android_components::TopAppBarScroll
+impl gpui_android_components::TopBar
+impl gpui_android_components::TriStateCheckbox
+impl gpui_android_components::Typography
+impl gpui_android_components::WideNavigationRail
+impl gpui_android_components::WideNavigationRailItem
+impl gpui_android_components::WindowSizeClass
+impl<'a> gpui_android_components::LinkParams<'a>
+impl<E: gpui::styled::Styled> gpui_android_components::TypeStyleExt for E
+impl<R: 'static> gpui::element::Render for gpui_android_components::Navigator<R>
+impl<R: 'static> gpui::element::Render for gpui_android_components::TabNavigator<R>
+impl<R: 'static> gpui_android_components::Navigator<R>
+impl<R: 'static> gpui_android_components::TabNavigator<R>
+impl<R: core::fmt::Debug> core::fmt::Debug for gpui_android_components::Navigator<R>
+impl<R: core::fmt::Debug> core::fmt::Debug for gpui_android_components::TabNavigator<R>
+impl<R> core::default::Default for gpui_android_components::Links<R>
+impl<R> core::fmt::Debug for gpui_android_components::Links<R>
+impl<R> gpui_android_components::Links<R>
+pub const fn gpui_android_components::Links<R>::new() -> Self
+pub const fn gpui_android_components::TabNavigator<R>::selected(&self) -> usize
+pub const gpui_android_components::CornerRounding::UNROUNDED: Self
+pub const gpui_android_components::MaterialShape::ALL: [Self; 35]
+pub enum gpui_android_components::ButtonSize
+pub enum gpui_android_components::ColorMode
+pub enum gpui_android_components::DisplayMode
+pub enum gpui_android_components::DrawerValue
+pub enum gpui_android_components::FabPosition
+pub enum gpui_android_components::FloatingToolbarExitDirection
+pub enum gpui_android_components::HorizontalAlignment
+pub enum gpui_android_components::IconButtonWidthOption
+pub enum gpui_android_components::MaterialShape
+pub enum gpui_android_components::NavigationSuiteType
+pub enum gpui_android_components::Rounding<'a>
+pub enum gpui_android_components::SheetValue
+pub enum gpui_android_components::SizeClass
+pub enum gpui_android_components::SnackbarDuration
+pub enum gpui_android_components::SnackbarResult
+pub enum gpui_android_components::SwipeToDismissBoxValue
+pub enum gpui_android_components::TimePickerSelectionMode
+pub enum gpui_android_components::ToggleRole
+pub enum gpui_android_components::VerticalArrangement
+pub fn gpui_android_components::AlertDialog::dismiss_button(self, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::AlertDialog::icon(self, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::AlertDialog::new(impl core::ops::function::Fn(&gpui_android_components::DismissRequest, &mut gpui::window::Window, &mut gpui::app::App) + 'static, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::AlertDialog::pane_title(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::AlertDialog::text(self, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::AlertDialog::title(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::AlertDialog::title_content(self, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::AssistChip::disabled(self, bool) -> Self
+pub fn gpui_android_components::AssistChip::elevated(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::AssistChip::leading_icon(self, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::AssistChip::new(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::AssistChip::on_click(self, impl core::ops::function::Fn(&gpui::interactive::ClickEvent, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::AssistChip::trailing_icon(self, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::Badge::new() -> Self
+pub fn gpui_android_components::BadgedBox::new(gpui_android_components::Badge, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::BarAction::custom(impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::BasicAlertDialog::new(impl core::convert::Into<gpui_shared_string::SharedString>, impl core::ops::function::Fn(&gpui_android_components::DismissRequest, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::Button::button_size(self, gpui_android_components::ButtonSize) -> Self
+pub fn gpui_android_components::Button::colors(self, gpui_android_components::ButtonColors) -> Self
+pub fn gpui_android_components::Button::content(self, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::Button::content_padding(self, gpui::geometry::Pixels, gpui::geometry::Pixels) -> Self
+pub fn gpui_android_components::Button::disabled(self, bool) -> Self
+pub fn gpui_android_components::Button::elevated(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::Button::filled(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::Button::icon(self, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::Button::on_click(self, impl core::ops::function::Fn(&gpui::interactive::ClickEvent, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::Button::outlined(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::Button::shape(self, gpui::geometry::Pixels) -> Self
+pub fn gpui_android_components::Button::text(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::Button::tonal(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::ButtonColors::elevated(&gpui_android_components::ColorScheme) -> Self
+pub fn gpui_android_components::ButtonColors::filled(&gpui_android_components::ColorScheme) -> Self
+pub fn gpui_android_components::ButtonColors::outlined(&gpui_android_components::ColorScheme) -> Self
+pub fn gpui_android_components::ButtonColors::text(&gpui_android_components::ColorScheme) -> Self
+pub fn gpui_android_components::ButtonColors::tonal(&gpui_android_components::ColorScheme) -> Self
+pub fn gpui_android_components::ButtonGroup::button(self, gpui_android_components::Button) -> Self
+pub fn gpui_android_components::ButtonGroup::buttons(self, impl core::iter::traits::collect::IntoIterator<Item = gpui_android_components::Button>) -> Self
+pub fn gpui_android_components::ButtonGroup::new(impl core::convert::Into<gpui::element_id::ElementId>) -> Self
+pub fn gpui_android_components::CalendarDate::day(self) -> u8
+pub fn gpui_android_components::CalendarDate::day_of_week(self) -> u8
+pub fn gpui_android_components::CalendarDate::days_in_month(self) -> u8
+pub fn gpui_android_components::CalendarDate::epoch_day(self) -> i64
+pub fn gpui_android_components::CalendarDate::from_epoch_day(i64) -> Self
+pub fn gpui_android_components::CalendarDate::month(self) -> u8
+pub fn gpui_android_components::CalendarDate::new(i32, u8, u8) -> core::option::Option<Self>
+pub fn gpui_android_components::CalendarDate::plus_days(self, i64) -> Self
+pub fn gpui_android_components::CalendarDate::year(self) -> i32
+pub fn gpui_android_components::Card::colors(self, gpui_android_components::CardColors) -> Self
+pub fn gpui_android_components::Card::disabled(self, bool) -> Self
+pub fn gpui_android_components::Card::elevated(impl core::convert::Into<gpui::element_id::ElementId>) -> Self
+pub fn gpui_android_components::Card::filled(impl core::convert::Into<gpui::element_id::ElementId>) -> Self
+pub fn gpui_android_components::Card::on_click(self, impl core::ops::function::Fn(&gpui::interactive::ClickEvent, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::Card::outlined(impl core::convert::Into<gpui::element_id::ElementId>) -> Self
+pub fn gpui_android_components::Card::shape(self, gpui::geometry::Pixels) -> Self
+pub fn gpui_android_components::CardColors::elevated(&gpui_android_components::ColorScheme) -> Self
+pub fn gpui_android_components::CardColors::filled(&gpui_android_components::ColorScheme) -> Self
+pub fn gpui_android_components::CardColors::outlined(&gpui_android_components::ColorScheme) -> Self
+pub fn gpui_android_components::Carousel::centered_hero(impl core::convert::Into<gpui::element_id::ElementId>, core::option::Option<gpui::geometry::Pixels>) -> Self
+pub fn gpui_android_components::Carousel::item_spacing(self, gpui::geometry::Pixels) -> Self
+pub fn gpui_android_components::Carousel::multi_browse(impl core::convert::Into<gpui::element_id::ElementId>, gpui::geometry::Pixels) -> Self
+pub fn gpui_android_components::Carousel::state(self, &gpui::app::entity_map::Entity<gpui_android_components::CarouselState>) -> Self
+pub fn gpui_android_components::CarouselState::animate_scroll_to_item(&mut self, usize, &mut gpui::app::context::Context<'_, Self>)
+pub fn gpui_android_components::CarouselState::current_item(&self) -> usize
+pub fn gpui_android_components::CarouselState::new(usize, &mut gpui::app::context::Context<'_, Self>) -> Self
+pub fn gpui_android_components::CarouselState::offset(&self) -> &gpui::app::entity_map::Entity<gpui::android::driven_value::DrivenValue>
+pub fn gpui_android_components::CarouselState::scroll_to_item(&mut self, usize, &mut gpui::app::context::Context<'_, Self>)
+pub fn gpui_android_components::Checkbox::disabled(self, bool) -> Self
+pub fn gpui_android_components::Checkbox::new(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, bool) -> Self
+pub fn gpui_android_components::Checkbox::on_change(self, impl core::ops::function::Fn(&bool, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::CircularProgressIndicator::color(self, impl core::convert::Into<gpui::color::Hsla>) -> Self
+pub fn gpui_android_components::CircularProgressIndicator::determinate(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, f32) -> Self
+pub fn gpui_android_components::CircularProgressIndicator::indeterminate(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::CircularProgressIndicator::stroke_width(self, gpui::geometry::Pixels) -> Self
+pub fn gpui_android_components::CircularProgressIndicator::track_color(self, impl core::convert::Into<gpui::color::Hsla>) -> Self
+pub fn gpui_android_components::CircularWavyProgressIndicator::color(self, impl core::convert::Into<gpui::color::Hsla>) -> Self
+pub fn gpui_android_components::CircularWavyProgressIndicator::determinate(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, f32) -> Self
+pub fn gpui_android_components::CircularWavyProgressIndicator::indeterminate(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::CircularWavyProgressIndicator::track_color(self, impl core::convert::Into<gpui::color::Hsla>) -> Self
+pub fn gpui_android_components::ColorScheme::dark() -> Self
+pub fn gpui_android_components::ColorScheme::dynamic_dark(&gpui::android::system_palette::SystemPalette) -> Self
+pub fn gpui_android_components::ColorScheme::dynamic_light(&gpui::android::system_palette::SystemPalette) -> Self
+pub fn gpui_android_components::ColorScheme::expressive_light() -> Self
+pub fn gpui_android_components::ColorScheme::from_seed(gpui::color::Rgba, gpui::window::WindowAppearance) -> Self
+pub fn gpui_android_components::ColorScheme::light() -> Self
+pub fn gpui_android_components::Colors::custom(gpui_android_components::ColorScheme, gpui_android_components::ColorScheme) -> Self
+pub fn gpui_android_components::Colors::is_dark(&self, &gpui::window::Window) -> bool
+pub fn gpui_android_components::Colors::map(self, impl core::ops::function::Fn(gpui_android_components::ColorScheme) -> gpui_android_components::ColorScheme + 'static) -> Self
+pub fn gpui_android_components::Colors::mode(self, gpui_android_components::ColorMode) -> Self
+pub fn gpui_android_components::Colors::scheme(&self, &gpui::window::Window) -> alloc::rcs::rc::Rc<gpui_android_components::ColorScheme>
+pub fn gpui_android_components::Colors::system() -> Self
+pub fn gpui_android_components::Colors::system_with_fallback(gpui_android_components::ColorScheme, gpui_android_components::ColorScheme) -> Self
+pub fn gpui_android_components::ConnectedButtonGroup::button(self, gpui_android_components::ToggleButton) -> Self
+pub fn gpui_android_components::ConnectedButtonGroup::buttons(self, impl core::iter::traits::collect::IntoIterator<Item = gpui_android_components::ToggleButton>) -> Self
+pub fn gpui_android_components::ConnectedButtonGroup::new() -> Self
+pub fn gpui_android_components::ConnectedButtonGroup::role(self, gpui_android_components::ToggleRole) -> Self
+pub fn gpui_android_components::DatePicker::new(impl core::convert::Into<gpui::element_id::ElementId>, &gpui::app::entity_map::Entity<gpui_android_components::DatePickerState>, gpui_android_components::DatePickerIcons) -> Self
+pub fn gpui_android_components::DatePicker::show_mode_toggle(self, bool) -> Self
+pub fn gpui_android_components::DatePickerState::display_mode(&self) -> gpui_android_components::DisplayMode
+pub fn gpui_android_components::DatePickerState::displayed_month(&self) -> gpui_android_components::CalendarDate
+pub fn gpui_android_components::DatePickerState::new(&mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>) -> Self
+pub fn gpui_android_components::DatePickerState::selectable_dates(self, impl core::ops::function::Fn(gpui_android_components::CalendarDate) -> bool + 'static) -> Self
+pub fn gpui_android_components::DatePickerState::selected_date(&self) -> core::option::Option<gpui_android_components::CalendarDate>
+pub fn gpui_android_components::DatePickerState::set_display_mode(&mut self, gpui_android_components::DisplayMode, &gpui::window::Window, &mut gpui::app::context::Context<'_, Self>)
+pub fn gpui_android_components::DatePickerState::set_displayed_month(&mut self, gpui_android_components::CalendarDate, &mut gpui::app::context::Context<'_, Self>)
+pub fn gpui_android_components::DatePickerState::set_selected_date(&mut self, core::option::Option<gpui_android_components::CalendarDate>, &gpui::window::Window, &mut gpui::app::context::Context<'_, Self>)
+pub fn gpui_android_components::DatePickerState::year_range(self, core::ops::range::RangeInclusive<i32>, &gpui::window::Window) -> Self
+pub fn gpui_android_components::DismissibleNavigationDrawer::gestures_enabled(self, bool) -> Self
+pub fn gpui_android_components::DismissibleNavigationDrawer::new(&gpui::app::entity_map::Entity<gpui_android_components::DrawerState>, gpui_android_components::DrawerSheet) -> Self
+pub fn gpui_android_components::Divider::horizontal() -> Self
+pub fn gpui_android_components::Divider::vertical() -> Self
+pub fn gpui_android_components::DrawerSheet::new() -> Self
+pub fn gpui_android_components::DrawerState::close(&mut self, &mut gpui::app::context::Context<'_, Self>) -> gpui::executor::Task<()>
+pub fn gpui_android_components::DrawerState::confirm_value_change(self, impl core::ops::function::Fn(gpui_android_components::DrawerValue, &gpui::app::App) -> bool + 'static) -> Self
+pub fn gpui_android_components::DrawerState::current_value(&self) -> gpui_android_components::DrawerValue
+pub fn gpui_android_components::DrawerState::is_closed(&self) -> bool
+pub fn gpui_android_components::DrawerState::is_open(&self) -> bool
+pub fn gpui_android_components::DrawerState::new(gpui_android_components::DrawerValue, &mut gpui::app::context::Context<'_, Self>) -> Self
+pub fn gpui_android_components::DrawerState::offset(&self) -> &gpui::app::entity_map::Entity<gpui::android::driven_value::DrivenValue>
+pub fn gpui_android_components::DrawerState::open(&mut self, &mut gpui::app::context::Context<'_, Self>) -> gpui::executor::Task<()>
+pub fn gpui_android_components::DrawerState::progress(&self, &gpui::app::App) -> f32
+pub fn gpui_android_components::DrawerState::target_value(&self) -> gpui_android_components::DrawerValue
+pub fn gpui_android_components::DropdownMenu::align(self, gpui_android_wire::value::AnchorAlign) -> Self
+pub fn gpui_android_components::DropdownMenu::new(impl core::convert::Into<gpui::element_id::ElementId>, impl core::ops::function::Fn(&gpui_android_components::DismissRequest, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::DropdownMenuItem::disabled(self, bool) -> Self
+pub fn gpui_android_components::DropdownMenuItem::leading_icon(self, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::DropdownMenuItem::new(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::DropdownMenuItem::on_click(self, impl core::ops::function::Fn(&gpui::interactive::ClickEvent, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::DropdownMenuItem::selected(self, bool) -> Self
+pub fn gpui_android_components::DropdownMenuItem::trailing_icon(self, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::ExposedDropdownMenu::disabled(self, bool) -> Self
+pub fn gpui_android_components::ExposedDropdownMenu::editable(self, bool) -> Self
+pub fn gpui_android_components::ExposedDropdownMenu::items(self, impl core::iter::traits::collect::IntoIterator<Item = gpui_android_components::DropdownMenuItem>) -> Self
+pub fn gpui_android_components::ExposedDropdownMenu::new(impl core::convert::Into<gpui::element_id::ElementId>, gpui_android_components::TextField, bool, impl core::ops::function::Fn(&bool, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::ExposedDropdownMenu::trailing_icon(self, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::ExtendedFloatingActionButton::expanded(self, bool) -> Self
+pub fn gpui_android_components::ExtendedFloatingActionButton::icon(self, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::ExtendedFloatingActionButton::large(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::ExtendedFloatingActionButton::medium(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::ExtendedFloatingActionButton::new(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::ExtendedFloatingActionButton::on_click(self, impl core::ops::function::Fn(&gpui::interactive::ClickEvent, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::ExtendedFloatingActionButton::small(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::FilterChip::disabled(self, bool) -> Self
+pub fn gpui_android_components::FilterChip::elevated(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, bool) -> Self
+pub fn gpui_android_components::FilterChip::leading_icon(self, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::FilterChip::new(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, bool) -> Self
+pub fn gpui_android_components::FilterChip::on_click(self, impl core::ops::function::Fn(&gpui::interactive::ClickEvent, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::FilterChip::trailing_icon(self, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::FlexibleBottomAppBar::exit_always(self, &gpui::app::entity_map::Entity<gpui::android::driven_value::DrivenValue>) -> Self
+pub fn gpui_android_components::FlexibleBottomAppBar::fixed_spacing(self) -> Self
+pub fn gpui_android_components::FlexibleBottomAppBar::item(self, impl core::convert::Into<gpui_android_components::BarAction>) -> Self
+pub fn gpui_android_components::FlexibleBottomAppBar::items(self, impl core::iter::traits::collect::IntoIterator<Item = impl core::convert::Into<gpui_android_components::BarAction>>) -> Self
+pub fn gpui_android_components::FlexibleBottomAppBar::new() -> Self
+pub fn gpui_android_components::FlexibleBottomAppBar::safe_area_sides(self, gpui_android_wire::sides::Sides) -> Self
+pub fn gpui_android_components::FlexibleBottomAppBar::vibrant(self) -> Self
+pub fn gpui_android_components::FloatingActionButton::large(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::FloatingActionButton::medium(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::FloatingActionButton::new(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::FloatingActionButton::on_click(self, impl core::ops::function::Fn(&gpui::interactive::ClickEvent, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::FloatingActionButton::small(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::FloatingActionButtonMenu::horizontal_alignment(self, gpui_android_components::HorizontalAlignment) -> Self
+pub fn gpui_android_components::FloatingActionButtonMenu::item(self, gpui_android_components::FloatingActionButtonMenuItem) -> Self
+pub fn gpui_android_components::FloatingActionButtonMenu::items(self, impl core::iter::traits::collect::IntoIterator<Item = gpui_android_components::FloatingActionButtonMenuItem>) -> Self
+pub fn gpui_android_components::FloatingActionButtonMenu::new(impl core::convert::Into<gpui::element_id::ElementId>, bool, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::FloatingActionButtonMenuItem::new(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::FloatingActionButtonMenuItem::on_click(self, impl core::ops::function::Fn(&gpui::interactive::ClickEvent, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::FloatingToolbar::exit_always(self, &gpui::app::entity_map::Entity<gpui::android::driven_value::DrivenValue>, gpui_android_components::FloatingToolbarExitDirection) -> Self
+pub fn gpui_android_components::FloatingToolbar::expanded(self, bool) -> Self
+pub fn gpui_android_components::FloatingToolbar::fab(self, gpui_android_components::FloatingActionButton) -> Self
+pub fn gpui_android_components::FloatingToolbar::fab_at_start(self) -> Self
+pub fn gpui_android_components::FloatingToolbar::horizontal(impl core::convert::Into<gpui::element_id::ElementId>) -> Self
+pub fn gpui_android_components::FloatingToolbar::item(self, impl core::convert::Into<gpui_android_components::BarAction>) -> Self
+pub fn gpui_android_components::FloatingToolbar::items(self, impl core::iter::traits::collect::IntoIterator<Item = impl core::convert::Into<gpui_android_components::BarAction>>) -> Self
+pub fn gpui_android_components::FloatingToolbar::leading_items(self, impl core::iter::traits::collect::IntoIterator<Item = impl core::convert::Into<gpui_android_components::BarAction>>) -> Self
+pub fn gpui_android_components::FloatingToolbar::trailing_items(self, impl core::iter::traits::collect::IntoIterator<Item = impl core::convert::Into<gpui_android_components::BarAction>>) -> Self
+pub fn gpui_android_components::FloatingToolbar::vertical(impl core::convert::Into<gpui::element_id::ElementId>) -> Self
+pub fn gpui_android_components::FloatingToolbar::vibrant(self) -> Self
+pub fn gpui_android_components::HorizontalPager::new(impl core::convert::Into<gpui::element_id::ElementId>, &gpui::app::entity_map::Entity<gpui_android_components::PagerState>) -> Self
+pub fn gpui_android_components::IconButton::button_size(self, gpui_android_components::ButtonSize) -> Self
+pub fn gpui_android_components::IconButton::colors(self, gpui_android_components::IconButtonColors) -> Self
+pub fn gpui_android_components::IconButton::disabled(self, bool) -> Self
+pub fn gpui_android_components::IconButton::filled(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::IconButton::on_click(self, impl core::ops::function::Fn(&gpui::interactive::ClickEvent, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::IconButton::outlined(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::IconButton::shape(self, gpui::geometry::Pixels) -> Self
+pub fn gpui_android_components::IconButton::standard(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::IconButton::tonal(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::IconButton::width_option(self, gpui_android_components::IconButtonWidthOption) -> Self
+pub fn gpui_android_components::IconButtonColors::filled(&gpui_android_components::ColorScheme) -> Self
+pub fn gpui_android_components::IconButtonColors::outlined(&gpui_android_components::ColorScheme) -> Self
+pub fn gpui_android_components::IconButtonColors::standard(&gpui_android_components::ColorScheme) -> Self
+pub fn gpui_android_components::IconButtonColors::tonal(&gpui_android_components::ColorScheme) -> Self
+pub fn gpui_android_components::IconSlot::custom(impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::IconToggleButton::button_size(self, gpui_android_components::ButtonSize) -> Self
+pub fn gpui_android_components::IconToggleButton::disabled(self, bool) -> Self
+pub fn gpui_android_components::IconToggleButton::filled(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_android_components::IconSlot>, bool) -> Self
+pub fn gpui_android_components::IconToggleButton::on_change(self, impl core::ops::function::Fn(&bool, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::IconToggleButton::outlined(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_android_components::IconSlot>, bool) -> Self
+pub fn gpui_android_components::IconToggleButton::standard(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_android_components::IconSlot>, bool) -> Self
+pub fn gpui_android_components::IconToggleButton::tonal(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_android_components::IconSlot>, bool) -> Self
+pub fn gpui_android_components::IconToggleButton::width_option(self, gpui_android_components::IconButtonWidthOption) -> Self
+pub fn gpui_android_components::InputChip::avatar(self, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::InputChip::disabled(self, bool) -> Self
+pub fn gpui_android_components::InputChip::leading_icon(self, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::InputChip::new(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, bool) -> Self
+pub fn gpui_android_components::InputChip::on_click(self, impl core::ops::function::Fn(&gpui::interactive::ClickEvent, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::InputChip::trailing_icon(self, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::LinearProgressIndicator::color(self, impl core::convert::Into<gpui::color::Hsla>) -> Self
+pub fn gpui_android_components::LinearProgressIndicator::determinate(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, f32) -> Self
+pub fn gpui_android_components::LinearProgressIndicator::indeterminate(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::LinearProgressIndicator::track_color(self, impl core::convert::Into<gpui::color::Hsla>) -> Self
+pub fn gpui_android_components::LinearWavyProgressIndicator::color(self, impl core::convert::Into<gpui::color::Hsla>) -> Self
+pub fn gpui_android_components::LinearWavyProgressIndicator::determinate(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, f32) -> Self
+pub fn gpui_android_components::LinearWavyProgressIndicator::indeterminate(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::LinearWavyProgressIndicator::track_color(self, impl core::convert::Into<gpui::color::Hsla>) -> Self
+pub fn gpui_android_components::LinkParams<'a>::get(&self, &str) -> core::option::Option<alloc::borrow::Cow<'a, str>>
+pub fn gpui_android_components::Links<R>::link(self, &'static str, impl core::ops::function::Fn(&gpui_android_components::LinkParams<'_>) -> core::option::Option<R> + 'static) -> Self
+pub fn gpui_android_components::Links<R>::route(&self, &str) -> core::option::Option<R>
+pub fn gpui_android_components::ListDetailPaneScaffold::detail(self, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::ListDetailPaneScaffold::new(impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::ListDetailPaneScaffold::on_back(self, impl core::ops::function::Fn(&gpui::android::back::BackEvent, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::ListItem::disabled(self, bool) -> Self
+pub fn gpui_android_components::ListItem::leading(self, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::ListItem::new(impl core::convert::Into<gpui::element_id::ElementId>, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::ListItem::on_change(self, impl core::ops::function::Fn(&bool, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::ListItem::on_click(self, impl core::ops::function::Fn(&gpui::interactive::ClickEvent, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::ListItem::overline(self, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::ListItem::selectable(impl core::convert::Into<gpui::element_id::ElementId>, impl gpui::element::IntoElement, bool) -> Self
+pub fn gpui_android_components::ListItem::supporting(self, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::ListItem::toggleable(impl core::convert::Into<gpui::element_id::ElementId>, impl gpui::element::IntoElement, bool) -> Self
+pub fn gpui_android_components::ListItem::trailing(self, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::LoadingIndicator::color(self, impl core::convert::Into<gpui::color::Hsla>) -> Self
+pub fn gpui_android_components::LoadingIndicator::contained(self) -> Self
+pub fn gpui_android_components::LoadingIndicator::container_color(self, impl core::convert::Into<gpui::color::Hsla>) -> Self
+pub fn gpui_android_components::LoadingIndicator::determinate(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, f32) -> Self
+pub fn gpui_android_components::LoadingIndicator::driven(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, &gpui::app::entity_map::Entity<gpui::android::driven_value::DrivenValue>) -> Self
+pub fn gpui_android_components::LoadingIndicator::indeterminate(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::MaterialShape::polygon(self) -> gpui_android_components::RoundedPolygon
+pub fn gpui_android_components::ModalBottomSheet::container_color(self, impl core::convert::Into<gpui::color::Hsla>) -> Self
+pub fn gpui_android_components::ModalBottomSheet::drag_handle(self, bool) -> Self
+pub fn gpui_android_components::ModalBottomSheet::new(&gpui::app::entity_map::Entity<gpui_android_components::SheetState>, impl core::ops::function::Fn(&gpui_android_components::DismissRequest, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::ModalBottomSheet::pane_title(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::ModalNavigationDrawer::gestures_enabled(self, bool) -> Self
+pub fn gpui_android_components::ModalNavigationDrawer::new(&gpui::app::entity_map::Entity<gpui_android_components::DrawerState>, gpui_android_components::DrawerSheet) -> Self
+pub fn gpui_android_components::ModalSideSheet::new(&gpui::app::entity_map::Entity<gpui_android_components::DrawerState>) -> Self
+pub fn gpui_android_components::ModalWideNavigationRail::arrangement(self, gpui_android_components::VerticalArrangement) -> Self
+pub fn gpui_android_components::ModalWideNavigationRail::expanded(self, bool) -> Self
+pub fn gpui_android_components::ModalWideNavigationRail::expanded_header_top_padding(self, gpui::geometry::Pixels) -> Self
+pub fn gpui_android_components::ModalWideNavigationRail::header(self, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::ModalWideNavigationRail::hide_on_collapse(self, bool) -> Self
+pub fn gpui_android_components::ModalWideNavigationRail::item(self, gpui_android_components::WideNavigationRailItem) -> Self
+pub fn gpui_android_components::ModalWideNavigationRail::items(self, impl core::iter::traits::collect::IntoIterator<Item = gpui_android_components::WideNavigationRailItem>) -> Self
+pub fn gpui_android_components::ModalWideNavigationRail::new(impl core::convert::Into<gpui::element_id::ElementId>, impl core::ops::function::Fn(&gpui_android_components::DismissRequest, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::ModalWideNavigationRail::pane_title(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::Morph::add_to(&self, f32, &mut gpui::path_builder::PathBuilder, gpui::geometry::Bounds<gpui::geometry::Pixels>)
+pub fn gpui_android_components::Morph::bounds(&self) -> gpui::geometry::Bounds<f32>
+pub fn gpui_android_components::Morph::control_bounds(&self) -> gpui::geometry::Bounds<f32>
+pub fn gpui_android_components::Morph::max_bounds(&self) -> gpui::geometry::Bounds<f32>
+pub fn gpui_android_components::Morph::new(gpui_android_components::RoundedPolygon, gpui_android_components::RoundedPolygon) -> Self
+pub fn gpui_android_components::MotionScheme::expressive() -> Self
+pub fn gpui_android_components::MotionScheme::standard() -> Self
+pub fn gpui_android_components::NavigationDrawerItem::badge(self, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::NavigationDrawerItem::icon(self, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::NavigationDrawerItem::new(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, bool) -> Self
+pub fn gpui_android_components::NavigationDrawerItem::on_click(self, impl core::ops::function::Fn(&gpui::interactive::ClickEvent, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::NavigationSuite::item(self, gpui_android_components::NavigationSuiteItem) -> Self
+pub fn gpui_android_components::NavigationSuite::items(self, impl core::iter::traits::collect::IntoIterator<Item = gpui_android_components::NavigationSuiteItem>) -> Self
+pub fn gpui_android_components::NavigationSuite::new(impl core::convert::Into<gpui::element_id::ElementId>) -> Self
+pub fn gpui_android_components::NavigationSuite::suite_type(self, gpui_android_components::NavigationSuiteType) -> Self
+pub fn gpui_android_components::NavigationSuiteItem::badge(self, gpui_android_components::Badge) -> Self
+pub fn gpui_android_components::NavigationSuiteItem::disabled(self, bool) -> Self
+pub fn gpui_android_components::NavigationSuiteItem::new(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_android_components::IconSlot>, bool) -> Self
+pub fn gpui_android_components::NavigationSuiteItem::on_click(self, impl core::ops::function::Fn(&gpui::interactive::ClickEvent, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::NavigationSuiteType::recommended(gpui_android_components::WindowSizeClass) -> Self
+pub fn gpui_android_components::Navigator<R>::can_pop(&self) -> bool
+pub fn gpui_android_components::Navigator<R>::current(&self) -> &R
+pub fn gpui_android_components::Navigator<R>::len(&self) -> usize
+pub fn gpui_android_components::Navigator<R>::new(R, impl core::ops::function::Fn(&R, &mut gpui::app::context::Context<'_, Self>) -> gpui::view::AnyView + 'static, &mut gpui::app::context::Context<'_, Self>) -> Self
+pub fn gpui_android_components::Navigator<R>::new_with_window(R, impl core::ops::function::Fn(&R, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>) -> gpui::view::AnyView + 'static, &mut gpui::app::context::Context<'_, Self>) -> Self
+pub fn gpui_android_components::Navigator<R>::on_back_request(self, impl core::ops::function::Fn(&R, &mut gpui::window::Window, &mut gpui::app::App) -> bool + 'static) -> Self
+pub fn gpui_android_components::Navigator<R>::opaque(self, impl core::ops::function::Fn(&R) -> bool + 'static) -> Self
+pub fn gpui_android_components::Navigator<R>::pop(&mut self, &mut gpui::app::context::Context<'_, Self>)
+pub fn gpui_android_components::Navigator<R>::pop_to_root(&mut self, &mut gpui::app::context::Context<'_, Self>)
+pub fn gpui_android_components::Navigator<R>::pop_until(&mut self, impl core::ops::function::Fn(&R) -> bool, &mut gpui::app::context::Context<'_, Self>) -> bool
+pub fn gpui_android_components::Navigator<R>::pop_with_result<T: 'static>(&mut self, T, &mut gpui::app::context::Context<'_, Self>)
+pub fn gpui_android_components::Navigator<R>::push(&mut self, R, &mut gpui::app::context::Context<'_, Self>)
+pub fn gpui_android_components::Navigator<R>::push_for_result<T: 'static>(&mut self, R, &mut gpui::app::context::Context<'_, Self>) -> gpui::executor::Task<core::option::Option<T>>
+pub fn gpui_android_components::Navigator<R>::replace(&mut self, R, &mut gpui::app::context::Context<'_, Self>)
+pub fn gpui_android_components::Navigator<R>::routes(&self) -> impl core::iter::traits::iterator::Iterator<Item = &R>
+pub fn gpui_android_components::Navigator<R>::set_stack(&mut self, alloc::vec::Vec<R>, &mut gpui::app::context::Context<'_, Self>) where R: core::cmp::PartialEq
+pub fn gpui_android_components::Navigator<R>::transition(self, impl core::ops::function::Fn(&R) -> gpui_android_components::RouteTransition + 'static) -> Self
+pub fn gpui_android_components::PagerState::animate_scroll_to_page(&mut self, usize, &mut gpui::app::context::Context<'_, Self>) -> gpui::executor::Task<()>
+pub fn gpui_android_components::PagerState::current_page(&self) -> usize
+pub fn gpui_android_components::PagerState::new(usize, &mut gpui::app::context::Context<'_, Self>) -> Self
+pub fn gpui_android_components::PagerState::position(&self) -> &gpui::app::entity_map::Entity<gpui::android::driven_value::DrivenValue>
+pub fn gpui_android_components::PagerState::scroll_to_page(&mut self, usize, &mut gpui::app::context::Context<'_, Self>)
+pub fn gpui_android_components::PermanentNavigationDrawer::new(gpui_android_components::DrawerSheet) -> Self
+pub fn gpui_android_components::PlainTooltip::new() -> Self
+pub fn gpui_android_components::RadioButton::disabled(self, bool) -> Self
+pub fn gpui_android_components::RadioButton::new(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, bool) -> Self
+pub fn gpui_android_components::RadioButton::on_click(self, impl core::ops::function::Fn(&gpui::interactive::ClickEvent, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::RangeSlider::disabled(self, bool) -> Self
+pub fn gpui_android_components::RangeSlider::labels(self, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::RangeSlider::new(impl core::convert::Into<gpui::element_id::ElementId>, core::ops::range::RangeInclusive<f32>) -> Self
+pub fn gpui_android_components::RangeSlider::on_change(self, impl core::ops::function::Fn(&core::ops::range::RangeInclusive<f32>, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::RangeSlider::on_change_finished(self, impl core::ops::function::Fn(&mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::RangeSlider::range(self, core::ops::range::RangeInclusive<f32>) -> Self
+pub fn gpui_android_components::RangeSlider::steps(self, u16) -> Self
+pub fn gpui_android_components::RangeSlider::value_label(self, impl core::ops::function::Fn(f32) -> gpui_shared_string::SharedString + 'static) -> Self
+pub fn gpui_android_components::RichTooltip::action(self, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::RichTooltip::new() -> Self
+pub fn gpui_android_components::RichTooltip::title(self, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::RoundedPolygon::add_to(&self, &mut gpui::path_builder::PathBuilder, gpui::geometry::Bounds<gpui::geometry::Pixels>)
+pub fn gpui_android_components::RoundedPolygon::bounds(&self) -> gpui::geometry::Bounds<f32>
+pub fn gpui_android_components::RoundedPolygon::center(&self) -> gpui::geometry::Point<f32>
+pub fn gpui_android_components::RoundedPolygon::circle(usize, f32, gpui::geometry::Point<f32>) -> Self
+pub fn gpui_android_components::RoundedPolygon::control_bounds(&self) -> gpui::geometry::Bounds<f32>
+pub fn gpui_android_components::RoundedPolygon::max_bounds(&self) -> gpui::geometry::Bounds<f32>
+pub fn gpui_android_components::RoundedPolygon::new(&[gpui::geometry::Point<f32>], gpui_android_components::Rounding<'_>, core::option::Option<gpui::geometry::Point<f32>>) -> Self
+pub fn gpui_android_components::RoundedPolygon::normalized(&self) -> Self
+pub fn gpui_android_components::RoundedPolygon::rectangle(gpui::geometry::Size<f32>, gpui::geometry::Point<f32>, gpui_android_components::Rounding<'_>) -> Self
+pub fn gpui_android_components::RoundedPolygon::regular(usize, f32, gpui::geometry::Point<f32>, gpui_android_components::Rounding<'_>) -> Self
+pub fn gpui_android_components::RoundedPolygon::star(usize, f32, f32, gpui::geometry::Point<f32>, gpui_android_components::CornerRounding, gpui_android_components::CornerRounding) -> Self
+pub fn gpui_android_components::RoundedPolygon::transformed(&self, impl core::ops::function::Fn(gpui::geometry::Point<f32>) -> gpui::geometry::Point<f32>) -> Self
+pub fn gpui_android_components::Route::parent(&self) -> core::option::Option<Self>
+pub fn gpui_android_components::Route::stack(self) -> alloc::vec::Vec<Self>
+pub fn gpui_android_components::RouteTransition::custom(impl core::iter::traits::collect::IntoIterator<Item = gpui::android::driven_value::Bound>, core::time::Duration) -> Self
+pub fn gpui_android_components::RouteTransition::duration(self, core::time::Duration) -> Self
+pub fn gpui_android_components::RouteTransition::fade() -> Self
+pub fn gpui_android_components::RouteTransition::none() -> Self
+pub fn gpui_android_components::RouteTransition::scale_fade() -> Self
+pub fn gpui_android_components::RouteTransition::slide() -> Self
+pub fn gpui_android_components::Scaffold::bottom_bar(self, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::Scaffold::content_behind_top_bar(self, bool) -> Self
+pub fn gpui_android_components::Scaffold::floating_action_button(self, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::Scaffold::floating_action_button_position(self, gpui_android_components::FabPosition) -> Self
+pub fn gpui_android_components::Scaffold::hide_bottom_bar_for_keyboard(self, bool) -> Self
+pub fn gpui_android_components::Scaffold::navigation(self, gpui_android_components::NavigationSuite) -> Self
+pub fn gpui_android_components::Scaffold::new() -> Self
+pub fn gpui_android_components::Scaffold::snackbar_host(self, gpui_android_components::SnackbarHost) -> Self
+pub fn gpui_android_components::Scaffold::top_bar(self, impl core::convert::Into<gpui_android_components::TopBar>) -> Self
+pub fn gpui_android_components::SearchBar::configure_input(self, impl core::ops::function::FnOnce(gpui::android::text_input::TextInput) -> gpui::android::text_input::TextInput + 'static) -> Self
+pub fn gpui_android_components::SearchBar::disabled(self, bool) -> Self
+pub fn gpui_android_components::SearchBar::docked(impl core::convert::Into<gpui::element_id::ElementId>, &gpui::app::entity_map::Entity<gpui::android::text_input::TextInputState>, bool, impl core::ops::function::Fn(&bool, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::SearchBar::full_screen(impl core::convert::Into<gpui::element_id::ElementId>, &gpui::app::entity_map::Entity<gpui::android::text_input::TextInputState>, bool, impl core::ops::function::Fn(&bool, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::SearchBar::inline(impl core::convert::Into<gpui::element_id::ElementId>, &gpui::app::entity_map::Entity<gpui::android::text_input::TextInputState>) -> Self
+pub fn gpui_android_components::SearchBar::leading_icon(self, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::SearchBar::placeholder(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::SearchBar::trailing_icon(self, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::SheetState::confirm_value_change(self, impl core::ops::function::Fn(gpui_android_components::SheetValue, &gpui::app::App) -> bool + 'static) -> Self
+pub fn gpui_android_components::SheetState::current_value(&self) -> gpui_android_components::SheetValue
+pub fn gpui_android_components::SheetState::expand(&mut self, &mut gpui::app::context::Context<'_, Self>) -> gpui::executor::Task<()>
+pub fn gpui_android_components::SheetState::has_partially_expanded_state(&self) -> bool
+pub fn gpui_android_components::SheetState::hide(&mut self, &mut gpui::app::context::Context<'_, Self>) -> gpui::executor::Task<()>
+pub fn gpui_android_components::SheetState::is_visible(&self) -> bool
+pub fn gpui_android_components::SheetState::new(&mut gpui::app::context::Context<'_, Self>) -> Self
+pub fn gpui_android_components::SheetState::offset(&self) -> &gpui::app::entity_map::Entity<gpui::android::driven_value::DrivenValue>
+pub fn gpui_android_components::SheetState::partial_expand(&mut self, &mut gpui::app::context::Context<'_, Self>) -> gpui::executor::Task<()>
+pub fn gpui_android_components::SheetState::progress(&self, &gpui::app::App) -> f32
+pub fn gpui_android_components::SheetState::show(&mut self, &mut gpui::app::context::Context<'_, Self>) -> gpui::executor::Task<()>
+pub fn gpui_android_components::SheetState::skip_partially_expanded(self) -> Self
+pub fn gpui_android_components::SheetState::target_value(&self) -> gpui_android_components::SheetValue
+pub fn gpui_android_components::ShortNavigationBar::item(self, gpui_android_components::ShortNavigationBarItem) -> Self
+pub fn gpui_android_components::ShortNavigationBar::items(self, impl core::iter::traits::collect::IntoIterator<Item = gpui_android_components::ShortNavigationBarItem>) -> Self
+pub fn gpui_android_components::ShortNavigationBar::new() -> Self
+pub fn gpui_android_components::ShortNavigationBar::safe_area_sides(self, gpui_android_wire::sides::Sides) -> Self
+pub fn gpui_android_components::ShortNavigationBar::snackbar_host(self, gpui_android_components::SnackbarHost) -> Self
+pub fn gpui_android_components::ShortNavigationBarItem::badge(self, gpui_android_components::Badge) -> Self
+pub fn gpui_android_components::ShortNavigationBarItem::disabled(self, bool) -> Self
+pub fn gpui_android_components::ShortNavigationBarItem::icon_at_start(self) -> Self
+pub fn gpui_android_components::ShortNavigationBarItem::new(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_android_components::IconSlot>, bool) -> Self
+pub fn gpui_android_components::ShortNavigationBarItem::on_click(self, impl core::ops::function::Fn(&gpui::interactive::ClickEvent, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::Slider::disabled(self, bool) -> Self
+pub fn gpui_android_components::Slider::new(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, f32) -> Self
+pub fn gpui_android_components::Slider::on_change(self, impl core::ops::function::Fn(&f32, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::Slider::on_change_finished(self, impl core::ops::function::Fn(&mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::Slider::range(self, core::ops::range::RangeInclusive<f32>) -> Self
+pub fn gpui_android_components::Slider::steps(self, u16) -> Self
+pub fn gpui_android_components::Slider::value_label(self, impl core::ops::function::Fn(f32) -> gpui_shared_string::SharedString + 'static) -> Self
+pub fn gpui_android_components::SnackbarData::action_label(&self) -> core::option::Option<&gpui_shared_string::SharedString>
+pub fn gpui_android_components::SnackbarData::dismiss(&self, &mut gpui::app::App)
+pub fn gpui_android_components::SnackbarData::has_dismiss_action(&self) -> bool
+pub fn gpui_android_components::SnackbarData::message(&self) -> &gpui_shared_string::SharedString
+pub fn gpui_android_components::SnackbarData::perform_action(&self, &mut gpui::app::App)
+pub fn gpui_android_components::SnackbarHost::dismiss_icon(self, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::SnackbarHost::inline(self) -> Self
+pub fn gpui_android_components::SnackbarHost::new(impl core::convert::Into<gpui::element_id::ElementId>, gpui::app::entity_map::Entity<gpui_android_components::SnackbarHostState>) -> Self
+pub fn gpui_android_components::SnackbarHost::snackbar<E: gpui::element::IntoElement>(self, impl core::ops::function::FnOnce(gpui_android_components::SnackbarData, &mut gpui::window::Window, &mut gpui::app::App) -> E + 'static) -> Self
+pub fn gpui_android_components::SnackbarHostState::clear(&mut self, &mut gpui::app::context::Context<'_, Self>)
+pub fn gpui_android_components::SnackbarHostState::current(&self) -> core::option::Option<&gpui_android_components::SnackbarVisuals>
+pub fn gpui_android_components::SnackbarHostState::dismiss_current(&mut self, &mut gpui::app::context::Context<'_, Self>)
+pub fn gpui_android_components::SnackbarHostState::show(&mut self, gpui_android_components::SnackbarVisuals, &mut gpui::app::context::Context<'_, Self>) -> gpui::executor::Task<gpui_android_components::SnackbarResult>
+pub fn gpui_android_components::SnackbarVisuals::action_label(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::SnackbarVisuals::duration(self, gpui_android_components::SnackbarDuration) -> Self
+pub fn gpui_android_components::SnackbarVisuals::new(impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::SnackbarVisuals::with_dismiss_action(self, bool) -> Self
+pub fn gpui_android_components::SplitButton::new(gpui_android_components::Button, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_android_components::IconSlot>, bool) -> Self
+pub fn gpui_android_components::SplitButton::on_change(self, impl core::ops::function::Fn(&bool, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::StandardSideSheet::new(&gpui::app::entity_map::Entity<gpui_android_components::DrawerState>) -> Self
+pub fn gpui_android_components::SuggestionChip::disabled(self, bool) -> Self
+pub fn gpui_android_components::SuggestionChip::elevated(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::SuggestionChip::icon(self, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::SuggestionChip::new(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::SuggestionChip::on_click(self, impl core::ops::function::Fn(&gpui::interactive::ClickEvent, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::SwipeToDismissBox::background_content(self, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::SwipeToDismissBox::enable_dismiss_from_end_to_start(self, bool) -> Self
+pub fn gpui_android_components::SwipeToDismissBox::enable_dismiss_from_start_to_end(self, bool) -> Self
+pub fn gpui_android_components::SwipeToDismissBox::gestures_enabled(self, bool) -> Self
+pub fn gpui_android_components::SwipeToDismissBox::new(impl core::convert::Into<gpui::element_id::ElementId>, &gpui::app::entity_map::Entity<gpui_android_components::SwipeToDismissBoxState>) -> Self
+pub fn gpui_android_components::SwipeToDismissBox::on_dismiss(self, impl core::ops::function::Fn(&gpui_android_components::SwipeToDismissBoxValue, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::SwipeToDismissBoxState::confirm_value_change(self, impl core::ops::function::Fn(gpui_android_components::SwipeToDismissBoxValue, &gpui::app::App) -> bool + 'static) -> Self
+pub fn gpui_android_components::SwipeToDismissBoxState::dismiss(&mut self, gpui_android_components::SwipeToDismissBoxValue, &mut gpui::app::context::Context<'_, Self>) -> gpui::executor::Task<()>
+pub fn gpui_android_components::SwipeToDismissBoxState::new(gpui_android_components::SwipeToDismissBoxValue, &mut gpui::app::context::Context<'_, Self>) -> Self
+pub fn gpui_android_components::SwipeToDismissBoxState::offset(&self) -> &gpui::app::entity_map::Entity<gpui::android::driven_value::DrivenValue>
+pub fn gpui_android_components::SwipeToDismissBoxState::progress(&self, &gpui::app::App) -> f32
+pub fn gpui_android_components::SwipeToDismissBoxState::reset(&mut self, &mut gpui::app::context::Context<'_, Self>) -> gpui::executor::Task<()>
+pub fn gpui_android_components::SwipeToDismissBoxState::settled_value(&self) -> gpui_android_components::SwipeToDismissBoxValue
+pub fn gpui_android_components::SwipeToDismissBoxState::snap_to(&mut self, gpui_android_components::SwipeToDismissBoxValue, &mut gpui::app::context::Context<'_, Self>)
+pub fn gpui_android_components::Switch::disabled(self, bool) -> Self
+pub fn gpui_android_components::Switch::new(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, bool) -> Self
+pub fn gpui_android_components::Switch::on_change(self, impl core::ops::function::Fn(&bool, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::Switch::thumb_content(self, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::Tab::disabled(self, bool) -> Self
+pub fn gpui_android_components::Tab::icon(self, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::Tab::leading_icon(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::Tab::new(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::Tab::on_click(self, impl core::ops::function::Fn(&gpui::interactive::ClickEvent, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::Tab::selected_content_color(self, impl core::convert::Into<gpui::color::Hsla>) -> Self
+pub fn gpui_android_components::Tab::unselected_content_color(self, impl core::convert::Into<gpui::color::Hsla>) -> Self
+pub fn gpui_android_components::TabNavigator<R>::lazy(impl core::iter::traits::collect::IntoIterator<Item = R>, impl core::ops::function::Fn(&R, &mut gpui::app::context::Context<'_, gpui_android_components::Navigator<R>>) -> gpui::view::AnyView + 'static, &mut gpui::app::context::Context<'_, Self>) -> Self
+pub fn gpui_android_components::TabNavigator<R>::new(impl core::iter::traits::collect::IntoIterator<Item = R>, impl core::ops::function::Fn(&R, &mut gpui::app::context::Context<'_, gpui_android_components::Navigator<R>>) -> gpui::view::AnyView + 'static, &mut gpui::app::context::Context<'_, Self>) -> Self
+pub fn gpui_android_components::TabNavigator<R>::open(&mut self, R, &mut gpui::app::context::Context<'_, Self>) -> bool where R: gpui_android_components::Route + core::cmp::PartialEq
+pub fn gpui_android_components::TabNavigator<R>::select(&mut self, usize, &mut gpui::app::context::Context<'_, Self>)
+pub fn gpui_android_components::TabNavigator<R>::tab(&mut self, usize, &mut gpui::app::context::Context<'_, Self>) -> gpui::app::entity_map::Entity<gpui_android_components::Navigator<R>>
+pub fn gpui_android_components::TabNavigator<R>::tabs(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = core::option::Option<&gpui::app::entity_map::Entity<gpui_android_components::Navigator<R>>>>
+pub fn gpui_android_components::TabPager::primary(impl core::convert::Into<gpui::element_id::ElementId>, &gpui::app::entity_map::Entity<gpui_android_components::PagerState>) -> Self
+pub fn gpui_android_components::TabPager::primary_scrollable(impl core::convert::Into<gpui::element_id::ElementId>, &gpui::app::entity_map::Entity<gpui_android_components::PagerState>) -> Self
+pub fn gpui_android_components::TabPager::secondary(impl core::convert::Into<gpui::element_id::ElementId>, &gpui::app::entity_map::Entity<gpui_android_components::PagerState>) -> Self
+pub fn gpui_android_components::TabPager::secondary_scrollable(impl core::convert::Into<gpui::element_id::ElementId>, &gpui::app::entity_map::Entity<gpui_android_components::PagerState>) -> Self
+pub fn gpui_android_components::TabPager::tab(self, gpui_android_components::Tab) -> Self
+pub fn gpui_android_components::TabPager::tabs(self, impl core::iter::traits::collect::IntoIterator<Item = gpui_android_components::Tab>) -> Self
+pub fn gpui_android_components::TabRow::primary(impl core::convert::Into<gpui::element_id::ElementId>, usize) -> Self
+pub fn gpui_android_components::TabRow::primary_scrollable(impl core::convert::Into<gpui::element_id::ElementId>, usize) -> Self
+pub fn gpui_android_components::TabRow::secondary(impl core::convert::Into<gpui::element_id::ElementId>, usize) -> Self
+pub fn gpui_android_components::TabRow::secondary_scrollable(impl core::convert::Into<gpui::element_id::ElementId>, usize) -> Self
+pub fn gpui_android_components::TabRow::tab(self, gpui_android_components::Tab) -> Self
+pub fn gpui_android_components::TabRow::tabs(self, impl core::iter::traits::collect::IntoIterator<Item = gpui_android_components::Tab>) -> Self
+pub fn gpui_android_components::TextField::configure_input(self, impl core::ops::function::FnOnce(gpui::android::text_input::TextInput) -> gpui::android::text_input::TextInput + 'static) -> Self
+pub fn gpui_android_components::TextField::disabled(self, bool) -> Self
+pub fn gpui_android_components::TextField::error(self, bool) -> Self
+pub fn gpui_android_components::TextField::filled(impl core::convert::Into<gpui::element_id::ElementId>, &gpui::app::entity_map::Entity<gpui::android::text_input::TextInputState>) -> Self
+pub fn gpui_android_components::TextField::ime_action(self, gpui_android_wire::value::ImeAction) -> Self
+pub fn gpui_android_components::TextField::input_type(self, gpui_android_wire::value::InputType) -> Self
+pub fn gpui_android_components::TextField::label(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::TextField::leading_icon(self, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::TextField::max_lines(self, usize) -> Self
+pub fn gpui_android_components::TextField::outlined(impl core::convert::Into<gpui::element_id::ElementId>, &gpui::app::entity_map::Entity<gpui::android::text_input::TextInputState>) -> Self
+pub fn gpui_android_components::TextField::placeholder(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::TextField::prefix(self, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::TextField::read_only(self, bool) -> Self
+pub fn gpui_android_components::TextField::single_line(self) -> Self
+pub fn gpui_android_components::TextField::suffix(self, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::TextField::supporting_text(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::TextField::trailing_icon(self, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::Theme::set(Self, &mut gpui::app::App)
+pub fn gpui_android_components::TimeInput::new(impl core::convert::Into<gpui::element_id::ElementId>, &gpui::app::entity_map::Entity<gpui_android_components::TimePickerState>) -> Self
+pub fn gpui_android_components::TimePicker::new(impl core::convert::Into<gpui::element_id::ElementId>, &gpui::app::entity_map::Entity<gpui_android_components::TimePickerState>) -> Self
+pub fn gpui_android_components::TimePickerState::hour(&self) -> u8
+pub fn gpui_android_components::TimePickerState::is_24_hour(&self) -> bool
+pub fn gpui_android_components::TimePickerState::is_input_valid(&self) -> bool
+pub fn gpui_android_components::TimePickerState::is_pm(&self) -> bool
+pub fn gpui_android_components::TimePickerState::minute(&self) -> u8
+pub fn gpui_android_components::TimePickerState::new(u8, u8, bool) -> Self
+pub fn gpui_android_components::TimePickerState::selection(&self) -> gpui_android_components::TimePickerSelectionMode
+pub fn gpui_android_components::TimePickerState::set_hour(&mut self, u8, &mut gpui::app::context::Context<'_, Self>)
+pub fn gpui_android_components::TimePickerState::set_minute(&mut self, u8, &mut gpui::app::context::Context<'_, Self>)
+pub fn gpui_android_components::TimePickerState::set_selection(&mut self, gpui_android_components::TimePickerSelectionMode, &mut gpui::app::context::Context<'_, Self>)
+pub fn gpui_android_components::ToggleButton::button_size(self, gpui_android_components::ButtonSize) -> Self
+pub fn gpui_android_components::ToggleButton::disabled(self, bool) -> Self
+pub fn gpui_android_components::ToggleButton::elevated(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, bool) -> Self
+pub fn gpui_android_components::ToggleButton::filled(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, bool) -> Self
+pub fn gpui_android_components::ToggleButton::icon(self, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::ToggleButton::on_change(self, impl core::ops::function::Fn(&bool, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::ToggleButton::outlined(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, bool) -> Self
+pub fn gpui_android_components::ToggleButton::tonal(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, bool) -> Self
+pub fn gpui_android_components::ToggleFloatingActionButton::large(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, bool, impl core::convert::Into<gpui_android_components::IconSlot>, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::ToggleFloatingActionButton::medium(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, bool, impl core::convert::Into<gpui_android_components::IconSlot>, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::ToggleFloatingActionButton::new(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, bool, impl core::convert::Into<gpui_android_components::IconSlot>, impl core::convert::Into<gpui_android_components::IconSlot>) -> Self
+pub fn gpui_android_components::ToggleFloatingActionButton::on_change(self, impl core::ops::function::Fn(&bool, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::TooltipBox::new(&gpui::app::entity_map::Entity<gpui_android_components::TooltipState>, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::TooltipState::dismiss(&mut self, &mut gpui::app::context::Context<'_, Self>)
+pub fn gpui_android_components::TooltipState::duration(self, core::time::Duration) -> Self
+pub fn gpui_android_components::TooltipState::is_persistent(&self) -> bool
+pub fn gpui_android_components::TooltipState::is_visible(&self) -> bool
+pub fn gpui_android_components::TooltipState::new(bool) -> Self
+pub fn gpui_android_components::TooltipState::show(&mut self, &mut gpui::app::context::Context<'_, Self>)
+pub fn gpui_android_components::TopAppBar::action(self, impl core::convert::Into<gpui_android_components::BarAction>) -> Self
+pub fn gpui_android_components::TopAppBar::actions(self, impl core::iter::traits::collect::IntoIterator<Item = impl core::convert::Into<gpui_android_components::BarAction>>) -> Self
+pub fn gpui_android_components::TopAppBar::centered(self) -> Self
+pub fn gpui_android_components::TopAppBar::expanded_height(&self) -> gpui::geometry::Pixels
+pub fn gpui_android_components::TopAppBar::large(impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::TopAppBar::medium(impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::TopAppBar::navigation_icon(self, impl core::convert::Into<gpui_android_components::BarAction>) -> Self
+pub fn gpui_android_components::TopAppBar::safe_area_sides(self, gpui_android_wire::sides::Sides) -> Self
+pub fn gpui_android_components::TopAppBar::scroll(self, &gpui::app::entity_map::Entity<gpui_android_components::TopAppBarScroll>) -> Self
+pub fn gpui_android_components::TopAppBar::small(impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::TopAppBar::subtitle(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui_android_components::TopAppBar::title_content<E: gpui::element::IntoElement>(self, impl core::ops::function::Fn() -> E + 'static) -> Self
+pub fn gpui_android_components::TopAppBarScroll::enter_always(&gpui::elements::div::ScrollHandle, &mut gpui::app::context::Context<'_, Self>) -> Self
+pub fn gpui_android_components::TopAppBarScroll::enter_always_in_list(&gpui::elements::list::ListState, &mut gpui::app::context::Context<'_, Self>) -> Self
+pub fn gpui_android_components::TopAppBarScroll::exit_until_collapsed(&gpui::elements::div::ScrollHandle, &mut gpui::app::context::Context<'_, Self>) -> Self
+pub fn gpui_android_components::TopAppBarScroll::exit_until_collapsed_in_list(&gpui::elements::list::ListState, &mut gpui::app::context::Context<'_, Self>) -> Self
+pub fn gpui_android_components::TopAppBarScroll::offset(&self) -> &gpui::app::entity_map::Entity<gpui::android::driven_value::DrivenValue>
+pub fn gpui_android_components::TopAppBarScroll::pinned(&gpui::elements::div::ScrollHandle, &mut gpui::app::context::Context<'_, Self>) -> Self
+pub fn gpui_android_components::TopAppBarScroll::pinned_in_list(&gpui::elements::list::ListState, &mut gpui::app::context::Context<'_, Self>) -> Self
+pub fn gpui_android_components::TopBar::custom(impl gpui::element::IntoElement, gpui::geometry::Pixels) -> Self
+pub fn gpui_android_components::TriStateCheckbox::disabled(self, bool) -> Self
+pub fn gpui_android_components::TriStateCheckbox::new(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, gpui_android_wire::accessibility::Toggled) -> Self
+pub fn gpui_android_components::TriStateCheckbox::on_click(self, impl core::ops::function::Fn(&gpui::interactive::ClickEvent, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::TypeStyleExt::type_style(self, gpui_android_components::TypeStyle) -> Self
+pub fn gpui_android_components::Typography::with_fonts(self, &'static str, &'static str) -> Self
+pub fn gpui_android_components::WideNavigationRail::arrangement(self, gpui_android_components::VerticalArrangement) -> Self
+pub fn gpui_android_components::WideNavigationRail::expanded(self, bool) -> Self
+pub fn gpui_android_components::WideNavigationRail::header(self, impl gpui::element::IntoElement) -> Self
+pub fn gpui_android_components::WideNavigationRail::item(self, gpui_android_components::WideNavigationRailItem) -> Self
+pub fn gpui_android_components::WideNavigationRail::items(self, impl core::iter::traits::collect::IntoIterator<Item = gpui_android_components::WideNavigationRailItem>) -> Self
+pub fn gpui_android_components::WideNavigationRail::new(impl core::convert::Into<gpui::element_id::ElementId>) -> Self
+pub fn gpui_android_components::WideNavigationRailItem::badge(self, gpui_android_components::Badge) -> Self
+pub fn gpui_android_components::WideNavigationRailItem::disabled(self, bool) -> Self
+pub fn gpui_android_components::WideNavigationRailItem::new(impl core::convert::Into<gpui::element_id::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_android_components::IconSlot>, bool) -> Self
+pub fn gpui_android_components::WideNavigationRailItem::on_click(self, impl core::ops::function::Fn(&gpui::interactive::ClickEvent, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn gpui_android_components::WindowSizeClass::from_size(gpui::geometry::Size<gpui::geometry::Pixels>) -> Self
+pub fn gpui_android_components::WindowSizeClass::of(&gpui::window::Window) -> Self
+pub fn gpui_android_components::prelude::_::parent(&self) -> core::option::Option<Self>
+pub fn gpui_android_components::prelude::_::stack(self) -> alloc::vec::Vec<Self>
+pub fn gpui_android_components::prelude::_::type_style(self, gpui_android_components::TypeStyle) -> Self
+pub fn gpui_android_components::state::ripple(gpui::color::Hsla) -> gpui::color::Hsla
+pub gpui_android_components::ButtonColors::container: gpui::color::Hsla
+pub gpui_android_components::ButtonColors::content: gpui::color::Hsla
+pub gpui_android_components::ButtonColors::disabled_container: gpui::color::Hsla
+pub gpui_android_components::ButtonColors::disabled_content: gpui::color::Hsla
+pub gpui_android_components::ButtonSize::ExtraLarge
+pub gpui_android_components::ButtonSize::ExtraSmall
+pub gpui_android_components::ButtonSize::Large
+pub gpui_android_components::ButtonSize::Medium
+pub gpui_android_components::ButtonSize::Small
+pub gpui_android_components::CardColors::container: gpui::color::Hsla
+pub gpui_android_components::CardColors::content: gpui::color::Hsla
+pub gpui_android_components::CardColors::disabled_container: gpui::color::Hsla
+pub gpui_android_components::CardColors::disabled_content: gpui::color::Hsla
+pub gpui_android_components::ColorMode::Dark
+pub gpui_android_components::ColorMode::Light
+pub gpui_android_components::ColorMode::System
+pub gpui_android_components::ColorScheme::background: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::error: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::error_container: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::inverse_on_surface: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::inverse_primary: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::inverse_surface: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::on_background: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::on_error: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::on_error_container: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::on_primary: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::on_primary_container: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::on_primary_fixed: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::on_primary_fixed_variant: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::on_secondary: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::on_secondary_container: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::on_secondary_fixed: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::on_secondary_fixed_variant: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::on_surface: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::on_surface_variant: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::on_tertiary: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::on_tertiary_container: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::on_tertiary_fixed: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::on_tertiary_fixed_variant: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::outline: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::outline_variant: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::primary: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::primary_container: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::primary_fixed: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::primary_fixed_dim: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::scrim: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::secondary: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::secondary_container: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::secondary_fixed: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::secondary_fixed_dim: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::surface: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::surface_bright: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::surface_container: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::surface_container_high: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::surface_container_highest: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::surface_container_low: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::surface_container_lowest: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::surface_dim: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::surface_tint: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::surface_variant: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::tertiary: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::tertiary_container: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::tertiary_fixed: gpui::color::Rgba
+pub gpui_android_components::ColorScheme::tertiary_fixed_dim: gpui::color::Rgba
+pub gpui_android_components::CornerRounding::radius: f32
+pub gpui_android_components::CornerRounding::smoothing: f32
+pub gpui_android_components::DatePickerIcons::input_mode: gpui::elements::svg::Svg
+pub gpui_android_components::DatePickerIcons::next_month: gpui::elements::svg::Svg
+pub gpui_android_components::DatePickerIcons::picker_mode: gpui::elements::svg::Svg
+pub gpui_android_components::DatePickerIcons::previous_month: gpui::elements::svg::Svg
+pub gpui_android_components::DatePickerIcons::year_menu: gpui::elements::svg::Svg
+pub gpui_android_components::DismissRequest::Back
+pub gpui_android_components::DismissRequest::ClickOutside
+pub gpui_android_components::DismissRequest::Drag
+pub gpui_android_components::DismissRequest::DragHandle
+pub gpui_android_components::DisplayMode::Input
+pub gpui_android_components::DisplayMode::Picker
+pub gpui_android_components::DrawerValue::Closed
+pub gpui_android_components::DrawerValue::Open
+pub gpui_android_components::FabPosition::Center
+pub gpui_android_components::FabPosition::End
+pub gpui_android_components::FabPosition::Start
+pub gpui_android_components::FloatingToolbarExitDirection::Bottom
+pub gpui_android_components::FloatingToolbarExitDirection::End
+pub gpui_android_components::FloatingToolbarExitDirection::Start
+pub gpui_android_components::FloatingToolbarExitDirection::Top
+pub gpui_android_components::HorizontalAlignment::Center
+pub gpui_android_components::HorizontalAlignment::End
+pub gpui_android_components::HorizontalAlignment::Start
+pub gpui_android_components::IconButtonColors::container: gpui::color::Hsla
+pub gpui_android_components::IconButtonColors::content: gpui::color::Hsla
+pub gpui_android_components::IconButtonColors::disabled_container: gpui::color::Hsla
+pub gpui_android_components::IconButtonColors::disabled_content: gpui::color::Hsla
+pub gpui_android_components::IconButtonWidthOption::Narrow
+pub gpui_android_components::IconButtonWidthOption::Uniform
+pub gpui_android_components::IconButtonWidthOption::Wide
+pub gpui_android_components::MaterialShape::Arch
+pub gpui_android_components::MaterialShape::Arrow
+pub gpui_android_components::MaterialShape::Boom
+pub gpui_android_components::MaterialShape::Bun
+pub gpui_android_components::MaterialShape::Burst
+pub gpui_android_components::MaterialShape::Circle
+pub gpui_android_components::MaterialShape::ClamShell
+pub gpui_android_components::MaterialShape::Clover4Leaf
+pub gpui_android_components::MaterialShape::Clover8Leaf
+pub gpui_android_components::MaterialShape::Cookie12Sided
+pub gpui_android_components::MaterialShape::Cookie4Sided
+pub gpui_android_components::MaterialShape::Cookie6Sided
+pub gpui_android_components::MaterialShape::Cookie7Sided
+pub gpui_android_components::MaterialShape::Cookie9Sided
+pub gpui_android_components::MaterialShape::Diamond
+pub gpui_android_components::MaterialShape::Fan
+pub gpui_android_components::MaterialShape::Flower
+pub gpui_android_components::MaterialShape::Gem
+pub gpui_android_components::MaterialShape::Ghostish
+pub gpui_android_components::MaterialShape::Heart
+pub gpui_android_components::MaterialShape::Oval
+pub gpui_android_components::MaterialShape::Pentagon
+pub gpui_android_components::MaterialShape::Pill
+pub gpui_android_components::MaterialShape::PixelCircle
+pub gpui_android_components::MaterialShape::PixelTriangle
+pub gpui_android_components::MaterialShape::Puffy
+pub gpui_android_components::MaterialShape::PuffyDiamond
+pub gpui_android_components::MaterialShape::SemiCircle
+pub gpui_android_components::MaterialShape::Slanted
+pub gpui_android_components::MaterialShape::SoftBoom
+pub gpui_android_components::MaterialShape::SoftBurst
+pub gpui_android_components::MaterialShape::Square
+pub gpui_android_components::MaterialShape::Sunny
+pub gpui_android_components::MaterialShape::Triangle
+pub gpui_android_components::MaterialShape::VerySunny
+pub gpui_android_components::MotionScheme::default_effects: gpui::android::transition::Timing
+pub gpui_android_components::MotionScheme::default_spatial: gpui::android::transition::Timing
+pub gpui_android_components::MotionScheme::fast_effects: gpui::android::transition::Timing
+pub gpui_android_components::MotionScheme::fast_spatial: gpui::android::transition::Timing
+pub gpui_android_components::MotionScheme::slow_effects: gpui::android::transition::Timing
+pub gpui_android_components::MotionScheme::slow_spatial: gpui::android::transition::Timing
+pub gpui_android_components::NavigationSuiteType::NavigationDrawer
+pub gpui_android_components::NavigationSuiteType::None
+pub gpui_android_components::NavigationSuiteType::ShortNavigationBarCompact
+pub gpui_android_components::NavigationSuiteType::ShortNavigationBarMedium
+pub gpui_android_components::NavigationSuiteType::WideNavigationRailCollapsed
+pub gpui_android_components::Rounding::All(gpui_android_components::CornerRounding)
+pub gpui_android_components::Rounding::PerVertex(&'a [gpui_android_components::CornerRounding])
+pub gpui_android_components::Shapes::extra_extra_large: gpui::geometry::Pixels
+pub gpui_android_components::Shapes::extra_large: gpui::geometry::Pixels
+pub gpui_android_components::Shapes::extra_large_increased: gpui::geometry::Pixels
+pub gpui_android_components::Shapes::extra_small: gpui::geometry::Pixels
+pub gpui_android_components::Shapes::large: gpui::geometry::Pixels
+pub gpui_android_components::Shapes::large_increased: gpui::geometry::Pixels
+pub gpui_android_components::Shapes::medium: gpui::geometry::Pixels
+pub gpui_android_components::Shapes::small: gpui::geometry::Pixels
+pub gpui_android_components::SheetValue::Expanded
+pub gpui_android_components::SheetValue::Hidden
+pub gpui_android_components::SheetValue::PartiallyExpanded
+pub gpui_android_components::SizeClass::Compact
+pub gpui_android_components::SizeClass::Expanded
+pub gpui_android_components::SizeClass::Medium
+pub gpui_android_components::SnackbarDuration::Indefinite
+pub gpui_android_components::SnackbarDuration::Long
+pub gpui_android_components::SnackbarDuration::Short
+pub gpui_android_components::SnackbarResult::ActionPerformed
+pub gpui_android_components::SnackbarResult::Dismissed
+pub gpui_android_components::SwipeToDismissBoxValue::EndToStart
+pub gpui_android_components::SwipeToDismissBoxValue::Settled
+pub gpui_android_components::SwipeToDismissBoxValue::StartToEnd
+pub gpui_android_components::Theme::colors: gpui_android_components::Colors
+pub gpui_android_components::Theme::motion: gpui_android_components::MotionScheme
+pub gpui_android_components::Theme::shapes: gpui_android_components::Shapes
+pub gpui_android_components::Theme::typography: gpui_android_components::Typography
+pub gpui_android_components::TimePickerSelectionMode::Hour
+pub gpui_android_components::TimePickerSelectionMode::Minute
+pub gpui_android_components::ToggleRole::Checkbox
+pub gpui_android_components::ToggleRole::RadioButton
+pub gpui_android_components::ToggleRole::Tab
+pub gpui_android_components::TypeStyle::font_family: core::option::Option<&'static str>
+pub gpui_android_components::TypeStyle::line_height: gpui::geometry::Pixels
+pub gpui_android_components::TypeStyle::size: gpui::geometry::Pixels
+pub gpui_android_components::TypeStyle::tracking: gpui::geometry::Pixels
+pub gpui_android_components::TypeStyle::weight: gpui::text_system::FontWeight
+pub gpui_android_components::Typography::body_large: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::body_large_emphasized: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::body_medium: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::body_medium_emphasized: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::body_small: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::body_small_emphasized: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::display_large: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::display_large_emphasized: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::display_medium: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::display_medium_emphasized: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::display_small: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::display_small_emphasized: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::headline_large: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::headline_large_emphasized: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::headline_medium: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::headline_medium_emphasized: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::headline_small: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::headline_small_emphasized: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::label_large: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::label_large_emphasized: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::label_medium: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::label_medium_emphasized: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::label_small: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::label_small_emphasized: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::title_large: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::title_large_emphasized: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::title_medium: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::title_medium_emphasized: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::title_small: gpui_android_components::TypeStyle
+pub gpui_android_components::Typography::title_small_emphasized: gpui_android_components::TypeStyle
+pub gpui_android_components::VerticalArrangement::Bottom
+pub gpui_android_components::VerticalArrangement::Center
+pub gpui_android_components::VerticalArrangement::SpaceAround
+pub gpui_android_components::VerticalArrangement::SpaceBetween
+pub gpui_android_components::VerticalArrangement::SpaceEvenly
+pub gpui_android_components::VerticalArrangement::Top
+pub gpui_android_components::WindowSizeClass::height: gpui_android_components::SizeClass
+pub gpui_android_components::WindowSizeClass::width: gpui_android_components::SizeClass
+pub mod gpui_android_components
+pub mod gpui_android_components::prelude
+pub mod gpui_android_components::state
+pub struct gpui_android_components::AlertDialog
+pub struct gpui_android_components::AssistChip
+pub struct gpui_android_components::Badge
+pub struct gpui_android_components::BadgedBox
+pub struct gpui_android_components::BarAction(_)
+pub struct gpui_android_components::BasicAlertDialog
+pub struct gpui_android_components::Button
+pub struct gpui_android_components::ButtonColors
+pub struct gpui_android_components::ButtonGroup
+pub struct gpui_android_components::CalendarDate
+pub struct gpui_android_components::Card
+pub struct gpui_android_components::CardColors
+pub struct gpui_android_components::Carousel
+pub struct gpui_android_components::CarouselState
+pub struct gpui_android_components::Checkbox
+pub struct gpui_android_components::CircularProgressIndicator
+pub struct gpui_android_components::CircularWavyProgressIndicator
+pub struct gpui_android_components::ColorScheme
+pub struct gpui_android_components::Colors
+pub struct gpui_android_components::ConnectedButtonGroup
+pub struct gpui_android_components::CornerRounding
+pub struct gpui_android_components::DatePicker
+pub struct gpui_android_components::DatePickerIcons
+pub struct gpui_android_components::DatePickerState
+pub struct gpui_android_components::DismissibleNavigationDrawer
+pub struct gpui_android_components::Divider
+pub struct gpui_android_components::DrawerSheet
+pub struct gpui_android_components::DrawerState
+pub struct gpui_android_components::DropdownMenu
+pub struct gpui_android_components::DropdownMenuItem
+pub struct gpui_android_components::ExposedDropdownMenu
+pub struct gpui_android_components::ExtendedFloatingActionButton
+pub struct gpui_android_components::FilterChip
+pub struct gpui_android_components::FlexibleBottomAppBar
+pub struct gpui_android_components::FloatingActionButton
+pub struct gpui_android_components::FloatingActionButtonMenu
+pub struct gpui_android_components::FloatingActionButtonMenuItem
+pub struct gpui_android_components::FloatingToolbar
+pub struct gpui_android_components::HorizontalPager
+pub struct gpui_android_components::IconButton
+pub struct gpui_android_components::IconButtonColors
+pub struct gpui_android_components::IconSlot(_)
+pub struct gpui_android_components::IconToggleButton
+pub struct gpui_android_components::InputChip
+pub struct gpui_android_components::LinearProgressIndicator
+pub struct gpui_android_components::LinearWavyProgressIndicator
+pub struct gpui_android_components::LinkParams<'a>
+pub struct gpui_android_components::Links<R>
+pub struct gpui_android_components::ListDetailPaneScaffold
+pub struct gpui_android_components::ListItem
+pub struct gpui_android_components::LoadingIndicator
+pub struct gpui_android_components::ModalBottomSheet
+pub struct gpui_android_components::ModalNavigationDrawer
+pub struct gpui_android_components::ModalSideSheet
+pub struct gpui_android_components::ModalWideNavigationRail
+pub struct gpui_android_components::Morph
+pub struct gpui_android_components::MotionScheme
+pub struct gpui_android_components::NavigationDrawerItem
+pub struct gpui_android_components::NavigationSuite
+pub struct gpui_android_components::NavigationSuiteItem
+pub struct gpui_android_components::Navigator<R>
+pub struct gpui_android_components::PagerState
+pub struct gpui_android_components::PermanentNavigationDrawer
+pub struct gpui_android_components::PlainTooltip
+pub struct gpui_android_components::RadioButton
+pub struct gpui_android_components::RangeSlider
+pub struct gpui_android_components::RichTooltip
+pub struct gpui_android_components::RoundedPolygon
+pub struct gpui_android_components::RouteTransition
+pub struct gpui_android_components::Scaffold
+pub struct gpui_android_components::SearchBar
+pub struct gpui_android_components::Shapes
+pub struct gpui_android_components::SheetState
+pub struct gpui_android_components::ShortNavigationBar
+pub struct gpui_android_components::ShortNavigationBarItem
+pub struct gpui_android_components::Slider
+pub struct gpui_android_components::SnackbarData
+pub struct gpui_android_components::SnackbarHost
+pub struct gpui_android_components::SnackbarHostState
+pub struct gpui_android_components::SnackbarVisuals
+pub struct gpui_android_components::SplitButton
+pub struct gpui_android_components::StandardSideSheet
+pub struct gpui_android_components::SuggestionChip
+pub struct gpui_android_components::SwipeToDismissBox
+pub struct gpui_android_components::SwipeToDismissBoxState
+pub struct gpui_android_components::Switch
+pub struct gpui_android_components::Tab
+pub struct gpui_android_components::TabNavigator<R>
+pub struct gpui_android_components::TabPager
+pub struct gpui_android_components::TabRow
+pub struct gpui_android_components::TextField
+pub struct gpui_android_components::Theme
+pub struct gpui_android_components::TimeInput
+pub struct gpui_android_components::TimePicker
+pub struct gpui_android_components::TimePickerState
+pub struct gpui_android_components::ToggleButton
+pub struct gpui_android_components::ToggleFloatingActionButton
+pub struct gpui_android_components::TooltipBox
+pub struct gpui_android_components::TooltipState
+pub struct gpui_android_components::TopAppBar
+pub struct gpui_android_components::TopAppBarScroll
+pub struct gpui_android_components::TopBar(_)
+pub struct gpui_android_components::TriStateCheckbox
+pub struct gpui_android_components::TypeStyle
+pub struct gpui_android_components::Typography
+pub struct gpui_android_components::WideNavigationRail
+pub struct gpui_android_components::WideNavigationRailItem
+pub struct gpui_android_components::WindowSizeClass
+pub trait gpui_android_components::Route: core::marker::Sized
+pub trait gpui_android_components::TypeStyleExt: gpui::styled::Styled
+pub trait gpui_android_components::prelude::_: core::marker::Sized
+pub trait gpui_android_components::prelude::_: gpui::styled::Styled
+pub type gpui_android_components::AlertDialog::Element = gpui::element::ViewElement<gpui_android_components::AlertDialog>
+pub type gpui_android_components::AssistChip::Element = gpui::element::ViewElement<gpui_android_components::AssistChip>
+pub type gpui_android_components::Badge::Element = gpui::element::ViewElement<gpui_android_components::Badge>
+pub type gpui_android_components::BadgedBox::Element = gpui::element::ViewElement<gpui_android_components::BadgedBox>
+pub type gpui_android_components::BasicAlertDialog::Element = gpui::element::ViewElement<gpui_android_components::BasicAlertDialog>
+pub type gpui_android_components::Button::Element = gpui::element::ViewElement<gpui_android_components::Button>
+pub type gpui_android_components::ButtonGroup::Element = gpui::element::ViewElement<gpui_android_components::ButtonGroup>
+pub type gpui_android_components::Card::Element = gpui::element::ViewElement<gpui_android_components::Card>
+pub type gpui_android_components::Carousel::Element = gpui::element::ViewElement<gpui_android_components::Carousel>
+pub type gpui_android_components::Checkbox::Element = gpui::element::ViewElement<gpui_android_components::Checkbox>
+pub type gpui_android_components::CircularProgressIndicator::Element = gpui::element::ViewElement<gpui_android_components::CircularProgressIndicator>
+pub type gpui_android_components::CircularWavyProgressIndicator::Element = gpui::element::ViewElement<gpui_android_components::CircularWavyProgressIndicator>
+pub type gpui_android_components::ConnectedButtonGroup::Element = gpui::element::ViewElement<gpui_android_components::ConnectedButtonGroup>
+pub type gpui_android_components::DatePicker::Element = gpui::element::ViewElement<gpui_android_components::DatePicker>
+pub type gpui_android_components::DismissibleNavigationDrawer::Element = gpui::element::ViewElement<gpui_android_components::DismissibleNavigationDrawer>
+pub type gpui_android_components::Divider::Element = gpui::element::ViewElement<gpui_android_components::Divider>
+pub type gpui_android_components::DropdownMenu::Element = gpui::element::ViewElement<gpui_android_components::DropdownMenu>
+pub type gpui_android_components::DropdownMenuItem::Element = gpui::element::ViewElement<gpui_android_components::DropdownMenuItem>
+pub type gpui_android_components::ExposedDropdownMenu::Element = gpui::element::ViewElement<gpui_android_components::ExposedDropdownMenu>
+pub type gpui_android_components::ExtendedFloatingActionButton::Element = gpui::element::ViewElement<gpui_android_components::ExtendedFloatingActionButton>
+pub type gpui_android_components::FilterChip::Element = gpui::element::ViewElement<gpui_android_components::FilterChip>
+pub type gpui_android_components::FlexibleBottomAppBar::Element = gpui::element::ViewElement<gpui_android_components::FlexibleBottomAppBar>
+pub type gpui_android_components::FloatingActionButton::Element = gpui::element::ViewElement<gpui_android_components::FloatingActionButton>
+pub type gpui_android_components::FloatingActionButtonMenu::Element = gpui::element::ViewElement<gpui_android_components::FloatingActionButtonMenu>
+pub type gpui_android_components::FloatingToolbar::Element = gpui::element::ViewElement<gpui_android_components::FloatingToolbar>
+pub type gpui_android_components::HorizontalPager::Element = gpui::element::ViewElement<gpui_android_components::HorizontalPager>
+pub type gpui_android_components::IconButton::Element = gpui::element::ViewElement<gpui_android_components::IconButton>
+pub type gpui_android_components::IconToggleButton::Element = gpui::element::ViewElement<gpui_android_components::IconToggleButton>
+pub type gpui_android_components::InputChip::Element = gpui::element::ViewElement<gpui_android_components::InputChip>
+pub type gpui_android_components::LinearProgressIndicator::Element = gpui::element::ViewElement<gpui_android_components::LinearProgressIndicator>
+pub type gpui_android_components::LinearWavyProgressIndicator::Element = gpui::element::ViewElement<gpui_android_components::LinearWavyProgressIndicator>
+pub type gpui_android_components::ListDetailPaneScaffold::Element = gpui::element::ViewElement<gpui_android_components::ListDetailPaneScaffold>
+pub type gpui_android_components::ListItem::Element = gpui::element::ViewElement<gpui_android_components::ListItem>
+pub type gpui_android_components::LoadingIndicator::Element = gpui::element::ViewElement<gpui_android_components::LoadingIndicator>
+pub type gpui_android_components::ModalBottomSheet::Element = gpui::element::ViewElement<gpui_android_components::ModalBottomSheet>
+pub type gpui_android_components::ModalNavigationDrawer::Element = gpui::element::ViewElement<gpui_android_components::ModalNavigationDrawer>
+pub type gpui_android_components::ModalSideSheet::Element = gpui::element::ViewElement<gpui_android_components::ModalSideSheet>
+pub type gpui_android_components::ModalWideNavigationRail::Element = gpui::element::ViewElement<gpui_android_components::ModalWideNavigationRail>
+pub type gpui_android_components::NavigationDrawerItem::Element = gpui::element::ViewElement<gpui_android_components::NavigationDrawerItem>
+pub type gpui_android_components::PermanentNavigationDrawer::Element = gpui::element::ViewElement<gpui_android_components::PermanentNavigationDrawer>
+pub type gpui_android_components::PlainTooltip::Element = gpui::element::ViewElement<gpui_android_components::PlainTooltip>
+pub type gpui_android_components::RadioButton::Element = gpui::element::ViewElement<gpui_android_components::RadioButton>
+pub type gpui_android_components::RangeSlider::Element = gpui::element::ViewElement<gpui_android_components::RangeSlider>
+pub type gpui_android_components::RichTooltip::Element = gpui::element::ViewElement<gpui_android_components::RichTooltip>
+pub type gpui_android_components::Scaffold::Element = gpui::element::ViewElement<gpui_android_components::Scaffold>
+pub type gpui_android_components::SearchBar::Element = gpui::element::ViewElement<gpui_android_components::SearchBar>
+pub type gpui_android_components::ShortNavigationBar::Element = gpui::element::ViewElement<gpui_android_components::ShortNavigationBar>
+pub type gpui_android_components::Slider::Element = gpui::element::ViewElement<gpui_android_components::Slider>
+pub type gpui_android_components::SnackbarHost::Element = gpui::element::ViewElement<gpui_android_components::SnackbarHost>
+pub type gpui_android_components::SplitButton::Element = gpui::element::ViewElement<gpui_android_components::SplitButton>
+pub type gpui_android_components::StandardSideSheet::Element = gpui::element::ViewElement<gpui_android_components::StandardSideSheet>
+pub type gpui_android_components::SuggestionChip::Element = gpui::element::ViewElement<gpui_android_components::SuggestionChip>
+pub type gpui_android_components::SwipeToDismissBox::Element = gpui::element::ViewElement<gpui_android_components::SwipeToDismissBox>
+pub type gpui_android_components::Switch::Element = gpui::element::ViewElement<gpui_android_components::Switch>
+pub type gpui_android_components::TabPager::Element = gpui::element::ViewElement<gpui_android_components::TabPager>
+pub type gpui_android_components::TabRow::Element = gpui::element::ViewElement<gpui_android_components::TabRow>
+pub type gpui_android_components::TextField::Element = gpui::element::ViewElement<gpui_android_components::TextField>
+pub type gpui_android_components::TimeInput::Element = gpui::element::ViewElement<gpui_android_components::TimeInput>
+pub type gpui_android_components::TimePicker::Element = gpui::element::ViewElement<gpui_android_components::TimePicker>
+pub type gpui_android_components::ToggleButton::Element = gpui::element::ViewElement<gpui_android_components::ToggleButton>
+pub type gpui_android_components::ToggleFloatingActionButton::Element = gpui::element::ViewElement<gpui_android_components::ToggleFloatingActionButton>
+pub type gpui_android_components::TooltipBox::Element = gpui::element::ViewElement<gpui_android_components::TooltipBox>
+pub type gpui_android_components::TopAppBar::Element = gpui::element::ViewElement<gpui_android_components::TopAppBar>
+pub type gpui_android_components::TriStateCheckbox::Element = gpui::element::ViewElement<gpui_android_components::TriStateCheckbox>
+pub type gpui_android_components::WideNavigationRail::Element = gpui::element::ViewElement<gpui_android_components::WideNavigationRail>
+pub use gpui_android_components::material_symbols

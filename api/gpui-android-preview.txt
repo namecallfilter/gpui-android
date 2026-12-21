@@ -1,0 +1,62 @@
+#[non_exhaustive] pub enum gpui_android_preview::Error
+#[non_exhaustive] pub enum gpui_android_preview::Query
+#[non_exhaustive] pub struct gpui_android_preview::ViewNode
+impl core::fmt::Display for gpui_android_preview::Query
+impl core::fmt::Display for gpui_android_preview::ViewNode
+impl gpui_android_preview::Preview
+impl gpui_android_preview::Rect
+impl gpui_android_preview::ViewNode
+pub fn gpui_android_preview::Preview::add_font(&mut self, alloc::vec::Vec<u8>)
+pub fn gpui_android_preview::Preview::app(&mut self) -> &mut gpui::android::test_app::TestApp
+pub fn gpui_android_preview::Preview::back(&mut self) -> core::result::Result<(), gpui_android_preview::Error>
+pub fn gpui_android_preview::Preview::enter_text(&mut self, &str, &str) -> core::result::Result<(), gpui_android_preview::Error>
+pub fn gpui_android_preview::Preview::find(&mut self, &gpui_android_preview::Query) -> core::option::Option<gpui_android_preview::ViewNode>
+pub fn gpui_android_preview::Preview::from_app(gpui::android::test_app::TestApp, gpui::android::environment::Environment) -> Self
+pub fn gpui_android_preview::Preview::new(f32, f32) -> Self
+pub fn gpui_android_preview::Preview::png(&mut self, f32) -> alloc::vec::Vec<u8>
+pub fn gpui_android_preview::Preview::set_environment(&mut self, gpui::android::environment::Environment)
+pub fn gpui_android_preview::Preview::submit_text(&mut self, &str) -> core::result::Result<(), gpui_android_preview::Error>
+pub fn gpui_android_preview::Preview::svg(&mut self) -> alloc::string::String
+pub fn gpui_android_preview::Preview::sync_batches(&mut self) -> alloc::vec::Vec<alloc::vec::Vec<u8>>
+pub fn gpui_android_preview::Preview::tap(&mut self, f32, f32) -> core::result::Result<(), gpui_android_preview::Error>
+pub fn gpui_android_preview::Preview::tap_label(&mut self, &str) -> core::result::Result<(), gpui_android_preview::Error>
+pub fn gpui_android_preview::Preview::tap_tag(&mut self, &str) -> core::result::Result<(), gpui_android_preview::Error>
+pub fn gpui_android_preview::Preview::tap_text(&mut self, &str) -> core::result::Result<(), gpui_android_preview::Error>
+pub fn gpui_android_preview::Preview::tree(&mut self) -> core::option::Option<gpui_android_preview::ViewNode>
+pub fn gpui_android_preview::Preview::with_assets(f32, f32, impl gpui::assets::AssetSource) -> Self
+pub fn gpui_android_preview::Rect::center(&self) -> (f32, f32)
+pub fn gpui_android_preview::Rect::contains(&self, f32, f32) -> bool
+pub fn gpui_android_preview::ViewNode::find(&self, impl core::ops::function::FnMut(&gpui_android_preview::ViewNode) -> bool) -> core::option::Option<&gpui_android_preview::ViewNode>
+pub gpui_android_preview::Error::NoBackHandler
+pub gpui_android_preview::Error::NotClickable(gpui_android_wire::batch::NodeId)
+pub gpui_android_preview::Error::NotEditable(gpui_android_wire::batch::NodeId)
+pub gpui_android_preview::Error::NotFound(gpui_android_preview::Query)
+pub gpui_android_preview::Error::NothingAt
+pub gpui_android_preview::Error::NothingAt::x: f32
+pub gpui_android_preview::Error::NothingAt::y: f32
+pub gpui_android_preview::Query::Label(alloc::string::String)
+pub gpui_android_preview::Query::Tag(alloc::string::String)
+pub gpui_android_preview::Query::Text(alloc::string::String)
+pub gpui_android_preview::Rect::height: f32
+pub gpui_android_preview::Rect::width: f32
+pub gpui_android_preview::Rect::x: f32
+pub gpui_android_preview::Rect::y: f32
+pub gpui_android_preview::ViewNode::bounds: gpui_android_preview::Rect
+pub gpui_android_preview::ViewNode::checked: core::option::Option<gpui_android_wire::accessibility::Toggled>
+pub gpui_android_preview::ViewNode::children: alloc::vec::Vec<gpui_android_preview::ViewNode>
+pub gpui_android_preview::ViewNode::clickable: bool
+pub gpui_android_preview::ViewNode::disabled: bool
+pub gpui_android_preview::ViewNode::focusable: bool
+pub gpui_android_preview::ViewNode::id: gpui_android_wire::batch::NodeId
+pub gpui_android_preview::ViewNode::kind: gpui_android_wire::batch::NodeKind
+pub gpui_android_preview::ViewNode::label: core::option::Option<alloc::string::String>
+pub gpui_android_preview::ViewNode::role: core::option::Option<gpui_android_wire::accessibility::Role>
+pub gpui_android_preview::ViewNode::test_tag: core::option::Option<alloc::string::String>
+pub gpui_android_preview::ViewNode::text: core::option::Option<alloc::string::String>
+pub mod gpui_android_preview
+pub struct gpui_android_preview::Preview
+pub struct gpui_android_preview::Rect
+pub use gpui_android_preview::NodeId
+pub use gpui_android_preview::NodeKind
+pub use gpui_android_preview::Role
+pub use gpui_android_preview::Toggled

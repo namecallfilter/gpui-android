@@ -1,0 +1,205 @@
+#[non_exhaustive] pub enum gpui_android_video::Artwork<'a>
+#[non_exhaustive] pub enum gpui_android_video::AudioUsage
+#[non_exhaustive] pub enum gpui_android_video::Id3Frame
+#[non_exhaustive] pub enum gpui_android_video::SessionCommand
+#[non_exhaustive] pub enum gpui_android_video::SessionPlaybackState
+#[non_exhaustive] pub enum gpui_android_video::WakeMode
+#[non_exhaustive] pub struct gpui_android_video::SessionTimeline
+impl core::default::Default for gpui_android_video::Audio
+impl core::default::Default for gpui_android_video::PlayerViewOptions
+impl core::fmt::Debug for gpui_android_video::Artwork<'_>
+impl core::fmt::Debug for gpui_android_video::Media<'_>
+impl gpui_android_video::Audio
+impl gpui_android_video::BackgroundSession
+impl gpui_android_video::Player
+impl gpui_android_video::SessionTimeline
+impl serde_core::ser::Serialize for gpui_android_video::Artwork<'_>
+impl<'a> gpui_android_video::Background<'a>
+impl<'a> gpui_android_video::Media<'a>
+pub const fn gpui_android_video::Audio::new() -> Self
+pub const fn gpui_android_video::Background<'a>::new(&'a str, &'a str) -> Self
+pub const fn gpui_android_video::Media<'a>::new(&'a str) -> Self
+pub const fn gpui_android_video::SessionTimeline::new(core::time::Duration, gpui_android_video::SessionPlaybackState) -> Self
+pub const fn gpui_android_video::SessionTimeline::with_speed(self, f32) -> Self
+pub const gpui_android_video::NATIVE_TEXTURE_VIEW: &str
+pub const gpui_android_video::NATIVE_VIEW: &str
+pub enum gpui_android_video::AudioContentType
+pub enum gpui_android_video::CommandHandling
+pub enum gpui_android_video::PlaybackState
+pub enum gpui_android_video::ResizeMode
+pub enum gpui_android_video::SurfaceType
+pub enum gpui_android_video::TrackKind
+pub enum gpui_android_video::TrackSelection
+pub fn gpui_android_video::BackgroundSession::id(self) -> u64
+pub fn gpui_android_video::BackgroundSession::open(&mut gpui::app::App, &gpui_android_video::BackgroundSessionOptions<'_>) -> (Self, gpui::android::host_request::HostItems<gpui_android_video::SessionCommand>)
+pub fn gpui_android_video::BackgroundSession::set_metadata(self, &gpui::app::App, &gpui_android_video::Background<'_>) -> gpui::android::host_request::HostCall<()>
+pub fn gpui_android_video::BackgroundSession::set_navigation(self, &gpui::app::App, gpui_android_video::SessionNavigation) -> gpui::android::host_request::HostCall<()>
+pub fn gpui_android_video::BackgroundSession::set_player(self, &gpui::app::App, core::option::Option<gpui_android_video::Player>) -> gpui::android::host_request::HostCall<()>
+pub fn gpui_android_video::BackgroundSession::set_timeline(self, &gpui::app::App, core::option::Option<gpui_android_video::SessionTimeline>) -> gpui::android::host_request::HostCall<()>
+pub fn gpui_android_video::Player::cues(self, &gpui::app::App) -> gpui::android::host_request::HostItems<alloc::vec::Vec<gpui_android_video::Cue>>
+pub fn gpui_android_video::Player::id(self) -> u64
+pub fn gpui_android_video::Player::metadata(self, &gpui::app::App) -> gpui::android::host_request::HostItems<gpui_android_video::TimedMetadata>
+pub fn gpui_android_video::Player::open(&mut gpui::app::App, &gpui_android_video::Media<'_>) -> (Self, gpui::android::host_request::HostItems<gpui_android_video::Playback>)
+pub fn gpui_android_video::Player::playback(self, &gpui::app::App) -> gpui::android::host_request::HostCall<gpui_android_video::Playback>
+pub fn gpui_android_video::Player::prepare(self, &gpui::app::App) -> gpui::android::host_request::HostCall<()>
+pub fn gpui_android_video::Player::seek_to(self, &gpui::app::App, core::time::Duration) -> gpui::android::host_request::HostCall<()>
+pub fn gpui_android_video::Player::seek_to_live(self, &gpui::app::App) -> gpui::android::host_request::HostCall<()>
+pub fn gpui_android_video::Player::select_track(self, &gpui::app::App, gpui_android_video::TrackKind, gpui_android_video::TrackSelection) -> gpui::android::host_request::HostCall<()>
+pub fn gpui_android_video::Player::set_background(self, &gpui::app::App, &gpui_android_video::Background<'_>) -> gpui::android::host_request::HostCall<()>
+pub fn gpui_android_video::Player::set_looping(self, &gpui::app::App, bool) -> gpui::android::host_request::HostCall<()>
+pub fn gpui_android_video::Player::set_playing(self, &gpui::app::App, bool) -> gpui::android::host_request::HostCall<()>
+pub fn gpui_android_video::Player::set_speed(self, &gpui::app::App, f32) -> gpui::android::host_request::HostCall<()>
+pub fn gpui_android_video::Player::set_volume(self, &gpui::app::App, f32) -> gpui::android::host_request::HostCall<()>
+pub fn gpui_android_video::Player::tracks(self, &gpui::app::App, gpui_android_video::TrackKind) -> gpui::android::host_request::HostItems<alloc::vec::Vec<gpui_android_video::Track>>
+pub fn gpui_android_video::Player::view(self) -> gpui::android::native_view::NativeView
+pub fn gpui_android_video::Player::view_with(self, &gpui_android_video::PlayerViewOptions) -> gpui::android::native_view::NativeView
+pub fn gpui_android_video::SessionTimeline::with_duration(self, impl core::convert::Into<core::option::Option<core::time::Duration>>) -> Self
+pub fn gpui_android_video::decoders(&gpui::app::App, &str) -> gpui::android::host_request::HostCall<alloc::vec::Vec<gpui_android_video::Decoder>>
+pub gpui_android_video::Artwork::Bytes(&'a [u8])
+pub gpui_android_video::Artwork::Uri(&'a str)
+pub gpui_android_video::Audio::content_type: core::option::Option<gpui_android_video::AudioContentType>
+pub gpui_android_video::Audio::focus: bool
+pub gpui_android_video::Audio::pause_when_noisy: bool
+pub gpui_android_video::Audio::usage: core::option::Option<gpui_android_video::AudioUsage>
+pub gpui_android_video::AudioContentType::Movie
+pub gpui_android_video::AudioContentType::Music
+pub gpui_android_video::AudioContentType::Sonification
+pub gpui_android_video::AudioContentType::Speech
+pub gpui_android_video::AudioUsage::Accessibility
+pub gpui_android_video::AudioUsage::Alarm
+pub gpui_android_video::AudioUsage::Assistant
+pub gpui_android_video::AudioUsage::Game
+pub gpui_android_video::AudioUsage::Media
+pub gpui_android_video::AudioUsage::NavigationGuidance
+pub gpui_android_video::AudioUsage::Notification
+pub gpui_android_video::AudioUsage::Sonification
+pub gpui_android_video::AudioUsage::VoiceCommunication
+pub gpui_android_video::Background::artist: &'a str
+pub gpui_android_video::Background::artwork: core::option::Option<gpui_android_video::Artwork<'a>>
+pub gpui_android_video::Background::title: &'a str
+pub gpui_android_video::BackgroundSessionOptions::commands: gpui_android_video::CommandHandling
+pub gpui_android_video::BackgroundSessionOptions::metadata: gpui_android_video::Background<'a>
+pub gpui_android_video::BackgroundSessionOptions::navigation: gpui_android_video::SessionNavigation
+pub gpui_android_video::BackgroundSessionOptions::player: core::option::Option<gpui_android_video::Player>
+pub gpui_android_video::Buffering::after_rebuffer: core::time::Duration
+pub gpui_android_video::Buffering::for_playback: core::time::Duration
+pub gpui_android_video::Buffering::max: core::time::Duration
+pub gpui_android_video::Buffering::min: core::time::Duration
+pub gpui_android_video::CommandHandling::Direct
+pub gpui_android_video::CommandHandling::Intercept
+pub gpui_android_video::Cue::line: core::option::Option<f32>
+pub gpui_android_video::Cue::position: core::option::Option<f32>
+pub gpui_android_video::Cue::text: alloc::string::String
+pub gpui_android_video::Decoder::hardware_accelerated: bool
+pub gpui_android_video::Decoder::name: alloc::string::String
+pub gpui_android_video::Id3Frame::Private
+pub gpui_android_video::Id3Frame::Private::data: alloc::vec::Vec<u8>
+pub gpui_android_video::Id3Frame::Private::owner: alloc::string::String
+pub gpui_android_video::Id3Frame::Text
+pub gpui_android_video::Id3Frame::Text::description: core::option::Option<alloc::string::String>
+pub gpui_android_video::Id3Frame::Text::id: alloc::string::String
+pub gpui_android_video::Id3Frame::Text::values: alloc::vec::Vec<alloc::string::String>
+pub gpui_android_video::LivePosition::offset: core::time::Duration
+pub gpui_android_video::LivePosition::window_start_epoch: core::option::Option<core::time::Duration>
+pub gpui_android_video::Media::audio: gpui_android_video::Audio
+pub gpui_android_video::Media::background: core::option::Option<gpui_android_video::Background<'a>>
+pub gpui_android_video::Media::buffering: core::option::Option<gpui_android_video::Buffering>
+pub gpui_android_video::Media::extras: core::option::Option<&'a serde_json::value::Value>
+pub gpui_android_video::Media::headers: &'a [(&'a str, &'a str)]
+pub gpui_android_video::Media::id3_emsg_schemes: &'a [&'a str]
+pub gpui_android_video::Media::looping: bool
+pub gpui_android_video::Media::mime_type: core::option::Option<&'a str>
+pub gpui_android_video::Media::playing: bool
+pub gpui_android_video::Media::tag: core::option::Option<&'a str>
+pub gpui_android_video::Media::uri: &'a str
+pub gpui_android_video::Media::wake_mode: core::option::Option<gpui_android_video::WakeMode>
+pub gpui_android_video::Playback::buffered: core::time::Duration
+pub gpui_android_video::Playback::duration: core::option::Option<core::time::Duration>
+pub gpui_android_video::Playback::ended: bool
+pub gpui_android_video::Playback::error: core::option::Option<gpui_android_video::PlaybackError>
+pub gpui_android_video::Playback::is_playing: bool
+pub gpui_android_video::Playback::live: core::option::Option<gpui_android_video::LivePosition>
+pub gpui_android_video::Playback::playing: bool
+pub gpui_android_video::Playback::position: core::time::Duration
+pub gpui_android_video::Playback::speed: f32
+pub gpui_android_video::Playback::state: gpui_android_video::PlaybackState
+pub gpui_android_video::Playback::video_size: core::option::Option<gpui_android_video::VideoSize>
+pub gpui_android_video::PlaybackError::code: i32
+pub gpui_android_video::PlaybackError::message: alloc::string::String
+pub gpui_android_video::PlaybackState::Buffering
+pub gpui_android_video::PlaybackState::Ended
+pub gpui_android_video::PlaybackState::Idle
+pub gpui_android_video::PlaybackState::Ready
+pub gpui_android_video::PlayerViewOptions::keep_screen_on: bool
+pub gpui_android_video::PlayerViewOptions::resize_mode: gpui_android_video::ResizeMode
+pub gpui_android_video::PlayerViewOptions::shutter_color: gpui::color::Hsla
+pub gpui_android_video::PlayerViewOptions::surface_type: gpui_android_video::SurfaceType
+pub gpui_android_video::ResizeMode::Fill
+pub gpui_android_video::ResizeMode::Fit
+pub gpui_android_video::ResizeMode::FixedHeight
+pub gpui_android_video::ResizeMode::FixedWidth
+pub gpui_android_video::ResizeMode::Zoom
+pub gpui_android_video::SessionCommand::Pause
+pub gpui_android_video::SessionCommand::Play
+pub gpui_android_video::SessionCommand::SeekBack
+pub gpui_android_video::SessionCommand::SeekForward
+pub gpui_android_video::SessionCommand::SeekTo(core::time::Duration)
+pub gpui_android_video::SessionCommand::SkipToNext
+pub gpui_android_video::SessionCommand::SkipToPrevious
+pub gpui_android_video::SessionCommand::Stop
+pub gpui_android_video::SessionNavigation::has_next: bool
+pub gpui_android_video::SessionNavigation::has_previous: bool
+pub gpui_android_video::SessionPlaybackState::Buffering
+pub gpui_android_video::SessionPlaybackState::Paused
+pub gpui_android_video::SessionPlaybackState::Playing
+pub gpui_android_video::SessionPlaybackState::Stopped
+pub gpui_android_video::SessionTimeline::duration: core::option::Option<core::time::Duration>
+pub gpui_android_video::SessionTimeline::position: core::time::Duration
+pub gpui_android_video::SessionTimeline::speed: f32
+pub gpui_android_video::SessionTimeline::state: gpui_android_video::SessionPlaybackState
+pub gpui_android_video::SurfaceType::Surface
+pub gpui_android_video::SurfaceType::Texture
+pub gpui_android_video::TimedMetadata::frames: alloc::vec::Vec<gpui_android_video::Id3Frame>
+pub gpui_android_video::TimedMetadata::position: core::time::Duration
+pub gpui_android_video::Track::bitrate: core::option::Option<u32>
+pub gpui_android_video::Track::channel_count: core::option::Option<u32>
+pub gpui_android_video::Track::codecs: core::option::Option<alloc::string::String>
+pub gpui_android_video::Track::frame_rate: core::option::Option<f32>
+pub gpui_android_video::Track::height: core::option::Option<u32>
+pub gpui_android_video::Track::id: alloc::string::String
+pub gpui_android_video::Track::label: core::option::Option<alloc::string::String>
+pub gpui_android_video::Track::language: core::option::Option<alloc::string::String>
+pub gpui_android_video::Track::sample_rate: core::option::Option<u32>
+pub gpui_android_video::Track::selected: bool
+pub gpui_android_video::Track::supported: bool
+pub gpui_android_video::Track::width: core::option::Option<u32>
+pub gpui_android_video::TrackKind::Audio
+pub gpui_android_video::TrackKind::Text
+pub gpui_android_video::TrackKind::Video
+pub gpui_android_video::TrackSelection::Auto
+pub gpui_android_video::TrackSelection::Off
+pub gpui_android_video::TrackSelection::Track(alloc::string::String)
+pub gpui_android_video::VideoSize::height: u32
+pub gpui_android_video::VideoSize::pixel_aspect_ratio: f32
+pub gpui_android_video::VideoSize::width: u32
+pub gpui_android_video::WakeMode::Local
+pub gpui_android_video::WakeMode::Network
+pub gpui_android_video::WakeMode::None
+pub mod gpui_android_video
+pub struct gpui_android_video::Audio
+pub struct gpui_android_video::Background<'a>
+pub struct gpui_android_video::BackgroundSession
+pub struct gpui_android_video::BackgroundSessionOptions<'a>
+pub struct gpui_android_video::Buffering
+pub struct gpui_android_video::Cue
+pub struct gpui_android_video::Decoder
+pub struct gpui_android_video::LivePosition
+pub struct gpui_android_video::Media<'a>
+pub struct gpui_android_video::Playback
+pub struct gpui_android_video::PlaybackError
+pub struct gpui_android_video::Player
+pub struct gpui_android_video::PlayerViewOptions
+pub struct gpui_android_video::SessionNavigation
+pub struct gpui_android_video::TimedMetadata
+pub struct gpui_android_video::Track
+pub struct gpui_android_video::VideoSize
