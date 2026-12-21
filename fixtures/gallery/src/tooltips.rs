@@ -89,5 +89,7 @@ impl Render for Tooltips {
 						.child(search),
 					),
 			)
+			// Makes the page tall enough to scroll, so a scroll can start outside a tooltip.
+			.child(div().h(px(1000.)))
 	}
 }
