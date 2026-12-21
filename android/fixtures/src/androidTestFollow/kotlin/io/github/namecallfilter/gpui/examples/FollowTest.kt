@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
@@ -179,12 +180,19 @@ class FollowTest {
 		assertEquals("Line ${count - 1}", shown.rows.last().text)
 		assertTrue("the last line is at the end of the log", onActivity(scenario) { lastAtEnd(it) })
 
+		val told = shown(scenario) { true }.let { it[STATUS].text.substringAfter(", ") to it[SCROLLED].text }
 		tap(start[HIDE])
 		await("the log to be hidden") { onActivity(scenario) { elementOrNull(it, "Show") != null && !log(it).isShown } }
 		tap(start[ADD_MANY])
 		await("lines to come") {
 			onActivity(scenario) { activity -> listOf("following", "not following").any { elementOrNull(activity, "${count + MANY} lines, $it") != null } }
 		}
+		// A list that told the app where it is while hidden would do so within a few frames.
+		SystemClock.sleep(500)
+		assertTrue(
+			"the app is told nothing of where the hidden log is",
+			onActivity(scenario) { elementOrNull(it, "${count + MANY} lines, ${told.first}") != null && elementOrNull(it, told.second) != null },
+		)
 		val height = onActivity(scenario) { content(it).height }
 		scenario.onActivity { content(it).setPadding(0, 0, 0, height / 4) }
 		await("the screen to get shorter") { onActivity(scenario) { gpuiView(it).height < height } }
@@ -259,16 +267,17 @@ class FollowTest {
 
 	private companion object {
 		const val STATUS = 0
-		const val ADD = 1
-		const val ADD_MANY = 2
-		const val GROW_PAUSED = 5
-		const val MODE = 6
-		const val ALIGNMENT = 7
-		const val HIDE = 8
-		const val RESET = 9
+		const val SCROLLED = 1
+		const val ADD = 2
+		const val ADD_MANY = 3
+		const val GROW_PAUSED = 6
+		const val MODE = 7
+		const val ALIGNMENT = 8
+		const val HIDE = 9
+		const val RESET = 10
 
-		// The texts above the log's lines: its status and its nine buttons.
-		const val ROWS = 10
+		// The texts above the log's lines: its status, whether it is scrolled and its nine buttons.
+		const val ROWS = 11
 
 		// The follow fixture's START and MANY.
 		const val START = 3

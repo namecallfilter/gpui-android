@@ -1,9 +1,10 @@
-//! A gpui-android app that shows a log, padded at its ends, that follows its end: [`START`] lines
-//! at first, how many lines it has and whether it follows its end, and buttons that add a line at
-//! its end, add [`MANY`] lines at its end, add a line above the others, grow its last line, grow
-//! its last line with the log paused where it is, switch the log between following its end and
-//! not, switch it between a list aligned to its top and one aligned to its bottom, hide the
-//! element around it or show it again, and start the app over.
+//! A gpui-android app that shows a log of rows of a fixed height, padded at its ends, that follows
+//! its end: [`START`] lines at first, how many lines it has, whether it follows its end and
+//! whether the app was last told that it is scrolled, and buttons that add a line at its end, add
+//! [`MANY`] lines at its end, add a line above the others, grow its last line, grow its last line
+//! with the log paused where it is, switch the log between following its end and not, switch it
+//! between a list aligned to its top and one aligned to its bottom, hide the element around it or
+//! show it again, and start the app over.
 
 use gpui::android::{ListElement, SafeAreaElement};
 use gpui::prelude::*;
@@ -36,6 +37,7 @@ pub struct Log {
 	/// How many times each line grew.
 	growths: Vec<u16>,
 	shows_following: bool,
+	scrolled: bool,
 }
 
 impl Log {
@@ -52,6 +54,7 @@ impl Log {
 			first: 0,
 			growths: vec![0; START],
 			shows_following: false,
+			scrolled: false,
 		}
 	}
 
@@ -62,7 +65,10 @@ impl Log {
 		state.set_follow_mode(mode);
 		state.set_scroll_handler(
 			cx.listener(|log: &mut Self, event: &ListScrollEvent, _, cx| {
-				if log.shows_following != event.is_following_tail {
+				if log.shows_following != event.is_following_tail
+					|| log.scrolled != event.is_scrolled
+				{
+					log.scrolled = event.is_scrolled;
 					cx.notify();
 				}
 			}),
@@ -112,9 +118,9 @@ impl Log {
 	fn line(&self, item: usize) -> AnyElement {
 		let number = self.first + isize::try_from(item).expect("a log has fewer lines than that");
 		div()
+			.h(px(56. + 48. * f32::from(self.growths[item])))
 			.px_4()
 			.pt_4()
-			.pb(px(16. + 48. * f32::from(self.growths[item])))
 			.child(format!("Line {number}"))
 			.into_any_element()
 	}
@@ -162,8 +168,15 @@ impl Render for Log {
 			.text_color(white())
 			.child(
 				div()
+					.flex()
+					.justify_between()
 					.p_4()
-					.child(format!("{} lines, {following}", self.growths.len())),
+					.child(format!("{} lines, {following}", self.growths.len()))
+					.child(if self.scrolled {
+						"Scrolled"
+					} else {
+						"Not scrolled"
+					}),
 			)
 			.child(
 				div()
@@ -200,7 +213,7 @@ impl Render for Log {
 					.when(self.hidden, Styled::hidden)
 					.child(
 						list(self.state.clone(), lines)
-							.content_padding_along(px(16.), px(40.))
+							.content_padding_along(px(96.), px(40.))
 							.flex_grow_1(),
 					),
 			)

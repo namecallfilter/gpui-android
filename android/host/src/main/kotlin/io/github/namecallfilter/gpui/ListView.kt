@@ -1314,6 +1314,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	}
 
 	private fun rowsMoved() {
+		// A list that is laid out with no length, as a hidden one is, shows no rows, so it is still where it was and wants the
+		// rows it wanted.
+		if (length == 0) return
 		val inSight = rowsInSight()
 		askForRows(inSight.first, inSight.last + 1)
 		tellOfScroll(inSight.first, inSight.last + 1)
@@ -1374,7 +1377,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		}
 		target.atStart = atStart
 		// The rows end at the end of the list, or before it if they do not fill it. Measured from the padding at the start, as
-		// holdEnd places the last row, a list laid out shorter than its padding, as a hidden one is, is still at its end.
+		// holdEnd places the last row, a list shorter than its padding is at its end too.
 		val last = rowLayout.findViewByPosition(count - 1)
 		val following = follows && if (last == null) count == 0 else endOf(last) - alongStartPx <= contentLength
 		target.following = following
