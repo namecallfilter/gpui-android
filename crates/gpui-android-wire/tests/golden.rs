@@ -4,18 +4,18 @@
 use gpui_android_wire::{
 	AccessibilityAction, AlignContent, AlignItems, AnimatedProp, AnimatedValuesBuf, AttachmentId,
 	Axis, Batch, BatchSeq, BatchWriter, Binding, BoxShadow, BoxShadowsBuf, Brush, BrushArea,
-	BrushCircle, BrushGradient, ClickSource, ClipRect, CollectionInfo, CollectionItemInfo,
-	ColorStop, ColorStopsBuf, Command, CommandRect, ContentScroll, DecodeError, DecodeErrorKind,
-	DefiniteLength, Display, DisplayListBuf, Drag, DragKind, DrawingGridBuf, DrawingsBuf, Easing,
-	FillRule, FlexWrap, FrameId, FrameLength, FrameLengthsBuf, FrameQuantity, Gradient,
-	GradientKind, GridPlacement, GridStopsBuf, Header, ImageLoad, ImageRect, InlineAlignment,
-	InlineImage, Interval, Length, LineCap, LineJoin, LiveRegion, Mapping, MappingBuf, NodeId,
-	NodeKind, ObjectFit, Op, OutlineBuf, Pinch, PointerPhase, Position, Prop, PropChange, PropId,
-	Quad, RadialShape, RadialSize, Repeat, RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment,
-	Sides, SnapPointsBuf, SourceRect, StopsBuf, Stroke, SvgPath, SystemBarIcons, TextLine,
-	TextRange, TextRangesBuf, TextRun, TextRunsBuf, TextShadow, TextShadowsBuf, TileMode, Timing,
-	TimingKind, Toggled, Transform, Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf,
-	ValueRange, ValueSource, WIRE_VERSION,
+	BrushCircle, BrushGradient, BrushImage, ClickSource, ClipRect, CollectionInfo,
+	CollectionItemInfo, ColorStop, ColorStopsBuf, Command, CommandRect, ContentScroll, DecodeError,
+	DecodeErrorKind, DefiniteLength, Display, DisplayListBuf, Drag, DragKind, DrawingGridBuf,
+	DrawingsBuf, Easing, FillRule, FlexWrap, FrameId, FrameLength, FrameLengthsBuf, FrameQuantity,
+	Gradient, GradientKind, GridPlacement, GridStopsBuf, Header, ImageLoad, ImageRect,
+	InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin, LiveRegion, Mapping,
+	MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, Pinch, PointerPhase, Position, Prop,
+	PropChange, PropId, Quad, RadialShape, RadialSize, Repeat, RevealAt, Rgba, Role, RowIndicesBuf,
+	Rows, Segment, Sides, SnapPointsBuf, SourceRect, StopsBuf, Stroke, SvgPath, SystemBarIcons,
+	TextLine, TextRange, TextRangesBuf, TextRun, TextRunsBuf, TextShadow, TextShadowsBuf, TileMode,
+	Timing, TimingKind, Toggled, Transform, Transition, TransitionsBuf, TravelUnit, ValueId,
+	ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -772,6 +772,30 @@ fn each_number_and_color_of_a_command_is_read_back() {
 	assert_eq!(*brush, gradient);
 	assert_eq!(read_segments.iter().collect::<Vec<_>>(), segments);
 	assert_eq!(*read_quad, quad);
+}
+
+#[test]
+fn an_image_brush_is_read_back_with_its_fit_its_tile_its_opacity_and_its_area() {
+	let image = Brush::Image {
+		image: BrushImage {
+			fit: ObjectFit::None,
+			tile: TileMode::Mirror,
+			opacity: 0.5,
+		},
+		source: "hatch",
+		area: Some(AREA),
+	};
+	let mut list = DisplayListBuf::new(20., 30.);
+	list.fill(FillRule::EvenOdd, image, &[Segment::MoveTo {
+		x: 1.,
+		y: 1.,
+	}]);
+	let read = list.as_list();
+	let commands: Vec<Command<'_>> = read.commands().collect();
+	let [Command::Fill { brush, .. }] = commands.as_slice() else {
+		panic!("the list is a fill, and not {commands:?}");
+	};
+	assert_eq!(*brush, image);
 }
 
 #[test]

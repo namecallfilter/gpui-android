@@ -1,23 +1,17 @@
 package io.github.namecallfilter.gpui
 
-import android.graphics.Bitmap
-import android.graphics.BitmapShader
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
-import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.drawable.Animatable
-import android.graphics.drawable.Drawable
 import android.text.Layout
 import android.text.TextPaint
 import android.text.style.CharacterStyle
 import android.view.View
 import coil3.size.Size
 import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -55,14 +49,11 @@ internal class PaintedRun(
 	val reach = (shadows.maxOfOrNull { max(abs(it.offsetX), abs(it.offsetY)) + 3 * it.blur } ?: 0f) * density
 	var shader: Shader? = null
 		private set
-	private var frame: Bitmap? = null
-	private val framing = Canvas()
-	private var framed = false
+	private val shading = (brush as? Brush.Image)?.let { ImageShading(it.image) }
 
 	val loaded = (brush as? Brush.Image)?.takeIf { it.source.isNotEmpty() }?.let {
 		LoadedImage(view, animatedImages, it.source, Size.ORIGINAL, software = true) { _, drawable ->
 			drawable.callback = view
-			framed = false
 			view.invalidate()
 		}
 	}
@@ -95,8 +86,14 @@ internal class PaintedRun(
 		// A run that is where it was keeps its shader, which an EditText keeps in the text it drew of the run's lines.
 		if (laidBounds == bounds) return
 		bounds.set(laidBounds)
-		frame = null
-		shader = brush?.let { shader(it, bounds) }
+		shader = brush?.let { fill(it) { left, top, width, height -> shader(it, left, top, width, height) } }
+	}
+
+	// What `shade` makes for the box the run's brush fills, in px: the brush's own, from the text's top left, or the
+	// run's.
+	private inline fun fill(brush: Brush, shade: (Float, Float, Float, Float) -> Shader?): Shader? {
+		val area = brush.area ?: return shade(bounds.left, bounds.top, bounds.width(), bounds.height())
+		return shade(area.x * density, area.y * density, area.width * density, area.height * density)
 	}
 
 	fun drawUnder(canvas: Canvas, text: CharSequence, letters: TextPaint) {
@@ -105,12 +102,16 @@ internal class PaintedRun(
 			canvas.drawPath(area, fill)
 		}
 		drawShadows(canvas, text, letters)
-		frameImage()
+		val image = brush as? Brush.Image ?: return
+		val drawable = loaded?.drawable ?: return
+		shader = fill(image) { left, top, width, height -> shading?.shader(drawable, left, top, width, height, 1f, density) }
 	}
 
 	override fun updateDrawState(letters: TextPaint) {
 		letters.bgColor = 0
-		shader?.let { letters.shader = it }
+		val shader = shader ?: return
+		letters.shader = shader
+		if (brush is Brush.Image) letters.alpha = (letters.alpha * brush.image.opacity.coerceIn(0f, 1f)).roundToInt()
 	}
 
 	// CSS draws the first shadow over the others.
@@ -128,35 +129,6 @@ internal class PaintedRun(
 				canvas.drawTextRun(text, part.from, part.to, part.start, part.end, x, y, part.rtl, shadowPaint)
 			}
 		}
-	}
-
-	private fun frameImage() {
-		val drawable = loaded?.drawable ?: return
-		val width = ceil(bounds.width()).toInt()
-		val height = ceil(bounds.height()).toInt()
-		if (width <= 0 || height <= 0) return
-		val frame = frame ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { frame ->
-			this.frame = frame
-			framing.setBitmap(frame)
-			framed = false
-			shader = BitmapShader(frame, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
-				setLocalMatrix(Matrix().apply { setTranslate(bounds.left, bounds.top) })
-			}
-		}
-		if (framed && drawable !is Animatable) return
-		frame.eraseColor(0)
-		cover(drawable, width, height)
-		drawable.draw(framing)
-		framed = true
-	}
-
-	private fun cover(drawable: Drawable, width: Int, height: Int) {
-		val scale = max(width.toFloat() / drawable.intrinsicWidth, height.toFloat() / drawable.intrinsicHeight)
-		val coverWidth = (drawable.intrinsicWidth * scale).roundToInt()
-		val coverHeight = (drawable.intrinsicHeight * scale).roundToInt()
-		val left = (width - coverWidth) / 2
-		val top = (height - coverHeight) / 2
-		drawable.setBounds(left, top, left + coverWidth, top + coverHeight)
 	}
 }
 

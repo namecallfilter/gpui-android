@@ -6,8 +6,11 @@ use gpui_android_wire as wire;
 
 use super::TileMode;
 use crate::color::BackgroundTag;
-use crate::node_props::{rgba, tile_mode};
-use crate::{Background, Hsla, ImageSource, LinearColorStop, Point, Rgba, transparent_black};
+use crate::node_props::{channel, object_fit, rgba, tile_mode};
+use crate::{
+	Background, Bounds, Hsla, ImageSource, LinearColorStop, ObjectFit, Pixels, Point, Rgba, px,
+	size, transparent_black,
+};
 
 /// What a text or a path is filled with: a color, a gradient or an image, as Compose's `Brush` is.
 ///
@@ -22,9 +25,13 @@ use crate::{Background, Hsla, ImageSource, LinearColorStop, Point, Rgba, transpa
 /// - [`BrushDrawing::paint_path_brush`](super::BrushDrawing::paint_path_brush) fills a path in a
 ///   [`canvas`](crate::canvas) over the path's bounds.
 ///
+/// [`relative_to`](Self::relative_to) gives a brush a box of its own in the place of that one,
+/// such as one that a gradient spans across several paths in.
+///
 /// Angles are CSS's: 0 is up, and they turn clockwise. Points and radii are fractions of the box:
 /// `point(0., 0.)` is its top left and `point(1., 1.)` its bottom right. A gradient is mixed in
-/// sRGB, whatever color space its colors are in. Cloning a gradient or an image shares it.
+/// sRGB, whatever color space its colors are in. Cloning a gradient or an image shares it. A
+/// brush with a number that is not finite draws nothing.
 ///
 /// # Examples
 ///
@@ -74,7 +81,7 @@ pub enum RadialSize {
 enum Fill {
 	Solid(Hsla),
 	Gradient(Arc<Gradient>),
-	Image(ImageSource),
+	Image(Arc<Image>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -82,6 +89,16 @@ struct Gradient {
 	shape: GradientShape,
 	tile: TileMode,
 	stops: wire::ColorStopsBuf,
+	area: Option<Bounds<Pixels>>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct Image {
+	source: ImageSource,
+	fit: ObjectFit,
+	tile: TileMode,
+	opacity: f32,
+	area: Option<Bounds<Pixels>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -142,13 +159,21 @@ impl Brush {
 	}
 
 	/// The image loaded from `source`, as [`img`](crate::img) loads one, covering the box it
-	/// fills, keeping its ratio, with its middle at the box's middle. An animated image plays.
-	/// A text is drawn in its color until the image is loaded, and if it cannot be, and a path
-	/// is not painted with an image.
+	/// fills, keeping its ratio, with its middle at the box's middle, and nothing past its edges.
+	/// [`fit`](Self::fit) and [`tile`](Self::tile) change these. An animated image plays. Until
+	/// the image is loaded, and if it cannot be, a text is drawn in its color and a path is not
+	/// painted.
 	#[must_use]
 	pub fn image(source: impl Into<ImageSource>) -> Self {
+		let image = Image {
+			source: source.into(),
+			fit: ObjectFit::Cover,
+			tile: TileMode::Decal,
+			opacity: 1.,
+			area: None,
+		};
 		Self {
-			fill: Fill::Image(source.into()),
+			fill: Fill::Image(Arc::new(image)),
 		}
 	}
 
@@ -186,15 +211,85 @@ impl Brush {
 		self
 	}
 
-	/// Has a gradient repeat its stops, from the first to the last, before and past them, as
-	/// CSS's `repeating-linear-gradient` and `repeating-radial-gradient` do. Has no effect on
-	/// another brush.
+	/// Fits an image brush's image in its box as [`object_fit`](crate::StyledImage::object_fit)
+	/// fits an [`img`](crate::img)'s: [`ObjectFit::Cover`] unless this says otherwise. Has no
+	/// effect on another brush.
 	#[must_use]
-	pub fn repeating(mut self) -> Self {
-		if let Fill::Gradient(gradient) = &mut self.fill {
-			Arc::make_mut(gradient).tile = TileMode::Repeat;
+	pub fn fit(mut self, fit: ObjectFit) -> Self {
+		if let Fill::Image(image) = &mut self.fill {
+			Arc::make_mut(image).fit = fit;
 		}
 		self
+	}
+
+	/// Sets what a gradient has before its first stop and past its last, or an image past its
+	/// edges: [`TileMode::Clamp`] for a gradient and [`TileMode::Decal`] for an image unless this
+	/// says otherwise. A gradient repeats its stops from the first to the last, and an image
+	/// itself as it is fitted. Has no effect on a color.
+	#[must_use]
+	pub fn tile(mut self, mode: TileMode) -> Self {
+		match &mut self.fill {
+			Fill::Solid(_) => {}
+			Fill::Gradient(gradient) => Arc::make_mut(gradient).tile = mode,
+			Fill::Image(image) => Arc::make_mut(image).tile = mode,
+		}
+		self
+	}
+
+	/// Has a gradient repeat its stops, from the first to the last, before and past them, as
+	/// CSS's `repeating-linear-gradient` and `repeating-radial-gradient` do, or an image repeat
+	/// itself: [`tile`](Self::tile) with [`TileMode::Repeat`].
+	#[must_use]
+	pub fn repeating(self) -> Self {
+		self.tile(TileMode::Repeat)
+	}
+
+	/// Fills `bounds` in the place of the box that what the brush is drawn in gives it. `bounds`
+	/// is in the coordinates of that: a canvas's, as the points of a path are, or a text's, from
+	/// its top left. A negative width or height mirrors the brush in it, and no width or height
+	/// draws nothing. Has no effect on a color.
+	#[must_use]
+	pub fn relative_to(mut self, bounds: Bounds<Pixels>) -> Self {
+		match &mut self.fill {
+			Fill::Solid(_) => {}
+			Fill::Gradient(gradient) => Arc::make_mut(gradient).area = Some(bounds),
+			Fill::Image(image) => Arc::make_mut(image).area = Some(bounds),
+		}
+		self
+	}
+
+	/// Has the brush's points and radii in pixels, in the coordinates that
+	/// [`relative_to`](Self::relative_to) takes, which it is relative to a box 1 pixel square at
+	/// the origin of.
+	#[must_use]
+	pub fn in_pixels(self) -> Self {
+		self.relative_to(Bounds::new(Point::default(), size(px(1.), px(1.))))
+	}
+
+	/// The brush with its opacity multiplied by `factor`, held to 0 through 1, as
+	/// [`Background::opacity`] does: the alpha of its color or of each of its gradient's colors,
+	/// or how opaque its image is.
+	#[must_use]
+	pub fn opacity(&self, factor: f32) -> Self {
+		let mut brush = self.clone();
+		match &mut brush.fill {
+			Fill::Solid(color) => *color = color.opacity(factor),
+			Fill::Gradient(gradient) => {
+				let gradient = Arc::make_mut(gradient);
+				let mut stops = wire::ColorStopsBuf::default();
+				for stop in gradient.stops.as_records().iter() {
+					let [r, g, b, a] = stop.color.0.to_be_bytes();
+					let a = channel(f32::from(a) / 255. * factor.clamp(0., 1.));
+					stops.push(&wire::ColorStop {
+						at: stop.at,
+						color: wire::Rgba(u32::from_be_bytes([r, g, b, a])),
+					});
+				}
+				gradient.stops = stops;
+			}
+			Fill::Image(image) => Arc::make_mut(image).opacity *= factor.clamp(0., 1.),
+		}
+		brush
 	}
 
 	/// The color of a solid brush.
@@ -208,24 +303,39 @@ impl Brush {
 	/// The image that the brush is, which the props that send it keep the location of.
 	pub(crate) fn image_source(&self) -> Option<&ImageSource> {
 		match &self.fill {
-			Fill::Image(source) => Some(source),
+			Fill::Image(image) => Some(&image.source),
 			Fill::Solid(_) | Fill::Gradient(_) => None,
 		}
 	}
 
-	/// The brush as the wire has it, filling `area`, or the box of what it is drawn in if that is
-	/// none, with `source` where its image is loaded from. It is `None` if a number of it is not
-	/// finite, which Android throws on.
+	/// The brush as the wire has it, filling its own box, or `area` if it has none, or the box of
+	/// what it is drawn in if that is none too, with `source` where its image is loaded from. It
+	/// is `None` if a number of it is not finite, which Android throws on.
 	pub(crate) fn to_wire<'brush>(
-		&'brush self, source: &'brush str, area: Option<wire::BrushArea>,
+		&'brush self, source: &'brush str, area: Option<&Bounds<Pixels>>,
 	) -> Option<wire::Brush<'brush>> {
 		let gradient = match &self.fill {
 			Fill::Solid(color) => return Some(wire::Brush::Solid(rgba(*color))),
-			Fill::Image(_) => return Some(wire::Brush::Image { source, area }),
+			Fill::Image(image) => {
+				let area = image.area.as_ref().or(area).map(brush_area);
+				let image_brush = wire::BrushImage {
+					fit: object_fit(image.fit),
+					tile: tile_mode(image.tile),
+					opacity: image.opacity,
+				};
+				return (image.opacity.is_finite() && area.is_none_or(finite)).then_some(
+					wire::Brush::Image {
+						image: image_brush,
+						source,
+						area,
+					},
+				);
+			}
 			Fill::Gradient(gradient) => gradient,
 		};
 		let stops = gradient.stops.as_records();
-		if !stops.iter().all(|stop| stop.at.is_finite()) {
+		let area = gradient.area.as_ref().or(area).map(brush_area);
+		if !stops.iter().all(|stop| stop.at.is_finite()) || !area.is_none_or(finite) {
 			return None;
 		}
 		let sent = wire::BrushGradient {
@@ -282,6 +392,7 @@ impl Brush {
 			shape,
 			tile: TileMode::Clamp,
 			stops: sent,
+			area: None,
 		};
 		Self {
 			fill: Fill::Gradient(Arc::new(gradient)),
@@ -294,6 +405,21 @@ impl Brush {
 			Fill::Solid(_) | Fill::Image(_) => None,
 		}
 	}
+}
+
+fn brush_area(bounds: &Bounds<Pixels>) -> wire::BrushArea {
+	wire::BrushArea {
+		x: bounds.origin.x.into(),
+		y: bounds.origin.y.into(),
+		width: bounds.size.width.into(),
+		height: bounds.size.height.into(),
+	}
+}
+
+fn finite(area: wire::BrushArea) -> bool {
+	[area.x, area.y, area.width, area.height]
+		.into_iter()
+		.all(f32::is_finite)
 }
 
 impl From<Hsla> for Brush {
@@ -361,8 +487,15 @@ impl Hash for Brush {
 					stop.at.to_bits().hash(state);
 					stop.color.hash(state);
 				}
+				gradient.area.hash(state);
 			}
-			Fill::Image(source) => source.hash(state),
+			Fill::Image(image) => {
+				image.source.hash(state);
+				object_fit(image.fit).hash(state);
+				image.tile.hash(state);
+				image.opacity.to_bits().hash(state);
+				image.area.hash(state);
+			}
 		}
 	}
 }

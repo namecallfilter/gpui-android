@@ -987,6 +987,23 @@ internal object Wire {
 		)
 
 	/**
+	 * How an image brush draws its image in its box: fitted as the [ObjectFit] [fit] says, with what
+	 * the [TileMode] [tile] says past its edges, at [opacity] from 0 to 1.
+	 */
+	data class BrushImage(
+		val fit: Int,
+		val tile: Int,
+		val opacity: Float,
+	)
+
+	internal fun readBrushImage(buffer: ByteBuffer) =
+		BrushImage(
+			buffer.get().toInt(),
+			buffer.get().toInt(),
+			buffer.getFloat(),
+		)
+
+	/**
 	 * A rectangle that what is drawn is clipped to, in dp.
 	 */
 	data class ClipRect(
@@ -1157,6 +1174,7 @@ internal object Wire {
 		const val STROKE = "zbbznnn"
 		const val BRUSH_CIRCLE = "nnzbb"
 		const val BRUSH_AREA = "nnnn"
+		const val BRUSH_IMAGE = "bbn"
 		const val CLIP_RECT = "nnzz"
 		const val TRANSFORM = "nnnnnnn"
 		const val QUAD = "nnzzzzzzczzzzc"

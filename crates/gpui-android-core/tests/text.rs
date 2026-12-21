@@ -10,11 +10,11 @@ use std::sync::Arc;
 
 use gpui::android::{
 	Brush, FontVariations, InlineAlignment, InlineImage, RadialShape, RadialSize, SelectionConfig,
-	StyledExt, StyledTextExt, TestApp, TextShadow,
+	StyledExt, StyledTextExt, TestApp, TextShadow, TileMode,
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, FontFeatures, FontStyle, FontWeight, HighlightStyle, StrikethroughStyle,
+	AnyElement, FontFeatures, FontStyle, FontWeight, HighlightStyle, ObjectFit, StrikethroughStyle,
 	StyledText, TextStyle, UnderlineStyle, div, font, green, linear_color_stop, point, px, red,
 	relative, rems, size,
 };
@@ -943,9 +943,17 @@ fn gradient_sent(tile: wire::TileMode, stops: &wire::ColorStopsBuf) -> wire::Bru
 	}
 }
 
-/// The image at `source`, as a run sends it, over the run's box.
+/// The image at `source`, as a run sends it, covering the run's box.
 fn image_sent(source: &str) -> wire::Brush<'_> {
-	wire::Brush::Image { source, area: None }
+	wire::Brush::Image {
+		image: wire::BrushImage {
+			fit: wire::ObjectFit::Cover,
+			tile: wire::TileMode::Decal,
+			opacity: 1.,
+		},
+		source,
+		area: None,
+	}
 }
 
 #[test]
@@ -1061,6 +1069,57 @@ fn a_radial_brush_is_sent_its_center_and_radius_and_an_image_brush_where_it_load
 				TextRun {
 					brush: Some(image_sent("")),
 					..TextRun::new(8, 11)
+				},
+			]);
+		},
+	);
+}
+
+#[test]
+fn a_brush_of_a_box_of_its_own_is_sent_it_in_the_texts_coordinates_with_its_fit_and_its_tile() {
+	check_runs(
+		|| {
+			let line = gpui::bounds(point(px(0.), px(0.)), size(px(120.), px(20.)));
+			let gradient = Brush::linear_gradient(90., red_to_green())
+				.tile(TileMode::Decal)
+				.relative_to(line);
+			let image = Brush::image(WAVE)
+				.fit(ObjectFit::Contain)
+				.tile(TileMode::Clamp)
+				.opacity(0.5);
+			StyledText::new("one two")
+				.with_highlights([(0..3, brushed(gradient)), (4..7, brushed(image))])
+				.into_any_element()
+		},
+		|runs| {
+			let stops = red_to_green_sent();
+			assert_eq!(runs, [
+				TextRun {
+					brush: Some(wire::Brush::Linear {
+						angle: 90.,
+						gradient: wire::BrushGradient {
+							area: Some(wire::BrushArea {
+								x: 0.,
+								y: 0.,
+								width: 120.,
+								height: 20.,
+							}),
+							..gradient_sent(wire::TileMode::Decal, &stops)
+						},
+					}),
+					..TextRun::new(0, 3)
+				},
+				TextRun {
+					brush: Some(wire::Brush::Image {
+						image: wire::BrushImage {
+							fit: wire::ObjectFit::Contain,
+							tile: wire::TileMode::Clamp,
+							opacity: 0.5,
+						},
+						source: WAVE,
+						area: None,
+					}),
+					..TextRun::new(4, 7)
 				},
 			]);
 		},

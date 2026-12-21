@@ -183,6 +183,40 @@ class CanvasTest {
 		}
 	}
 
+	@Test
+	fun pathsAreFilledWithAnImageTiledEachWayAndWithAGradientAcrossABoxOfItsOwn() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val drawn = waitFor("the brushed canvas's image loaded") {
+				onActivity(scenario) { activity -> canvases(activity).getOrNull(6)?.takeIf { it.width > 0 }?.let(::Drawn) }
+					?.takeIf { isRed(it.at(5f, 10f)) }
+			}
+			// The swatch, a red pixel and a blue one, is stretched over 20 dp squares, so each pixel's middle is 5 dp in
+			// from its square's side.
+			val repeated = listOf(5f to true, 15f to false, 25f to true, 35f to false, 45f to true, 55f to false)
+			val mirrored = listOf(5f to true, 15f to false, 25f to false, 35f to true, 45f to true, 55f to false)
+			for ((row, y, tiles) in listOf(Triple("repeated", 10f, repeated), Triple("mirrored", 30f, mirrored))) {
+				for ((x, red) in tiles) {
+					val color = drawn.at(x, y)
+					assertTrue("the $row swatch at $x dp is ${Integer.toHexString(color)}", if (red) isRed(color) else isBlue(color))
+				}
+			}
+			assertEquals("left of the one square of the decal", Color.TRANSPARENT, drawn.at(10f, 50f))
+			assertEquals("right of it", Color.TRANSPARENT, drawn.at(50f, 50f))
+			for ((x, red) in listOf(25f to true, 35f to false)) {
+				val color = drawn.at(x, 50f)
+				assertTrue(
+					"the decal at half opacity at $x dp is ${Integer.toHexString(color)}",
+					Color.alpha(color) in 0x70..0x90 && if (red) Color.red(color) > Color.blue(color) else Color.blue(color) > Color.red(color),
+				)
+			}
+			// The gradient goes from red at 100 dp to blue at 150 dp, and back to red at 200 dp.
+			assertTrue("near its red start", drawn.at(105f, 30f).let { Color.red(it) > 2 * Color.blue(it) })
+			assertEquals("in the gap between the bars", Color.TRANSPARENT, drawn.at(150f, 30f))
+			assertTrue("mirrored back toward blue", drawn.at(165f, 30f).let { Color.blue(it) > Color.red(it) })
+			assertTrue("mirrored back to red", drawn.at(195f, 30f).let { Color.red(it) > 2 * Color.blue(it) })
+		}
+	}
+
 	private fun labelled(scenario: ActivityScenario<GpuiActivity>): Drawn = waitFor("the images loaded") {
 		onActivity(scenario) { activity -> canvases(activity).getOrNull(4)?.takeIf { it.width > 0 }?.let(::Drawn) }
 			?.takeIf { it.at(5f, 20f) == RED && it.at(93f, 20f) == RED && Color.alpha(it.at(49f, 20f)) == 0xff }
@@ -238,6 +272,10 @@ class CanvasTest {
 			assertEquals("$what is opaque", 0xff, Color.alpha(color))
 			for (channel in listOf(Color.red(color), Color.green(color), Color.blue(color))) assertEquals(what, level.toFloat(), channel.toFloat(), 2f)
 		}
+
+		fun isRed(color: Int): Boolean = Color.alpha(color) == 0xff && Color.red(color) > 0xc0 && Color.blue(color) < 0x40
+
+		fun isBlue(color: Int): Boolean = Color.alpha(color) == 0xff && Color.blue(color) > 0xc0 && Color.red(color) < 0x40
 
 		fun isDark(color: Int): Boolean =
 			Color.alpha(color) > 0xc0 && Color.red(color) < 0x60 && Color.green(color) < 0x60 && Color.blue(color) < 0x60

@@ -160,7 +160,7 @@ pub use binding::{
 };
 pub use box_shadows::{BoxShadow, BoxShadows, BoxShadowsBuf};
 pub use brush::{
-	Brush, BrushArea, BrushCircle, BrushGradient, ColorStop, ColorStops, ColorStopsBuf,
+	Brush, BrushArea, BrushCircle, BrushGradient, BrushImage, ColorStop, ColorStops, ColorStopsBuf,
 	RadialShape, RadialSize,
 };
 pub use click_source::ClickSource;

@@ -15,7 +15,8 @@ use batches::batches;
 use gpui::android::{
 	self, AttachmentId, BatchSeq, Brush, BrushDrawing, ClippedDrawing, ColorFilter, DashPhase,
 	Host, HostCommandDrawing, HostEvent, ImageDrawing, Layer, LayeredDrawing, NodeId, PointerPhase,
-	StrokeTrim, TestApp, TextDrawing, Transform, TransformedDrawing, radial_gradient,
+	StrokeTrim, TestApp, TextDrawing, TileMode as Tile, Transform, TransformedDrawing,
+	radial_gradient,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -26,9 +27,9 @@ use gpui::{
 	linear_gradient, outline, pattern_slash, point, px, quad, rems, rgb, size, uniform_list,
 };
 use gpui_android_wire::{
-	self as wire, Batch, BrushArea, BrushCircle, BrushGradient, ClipRect, ColorStop, ColorStopsBuf,
-	CommandRect, DisplayListBuf, FillRule, ImageRect, Op, Prop, PropChange, Quad, RadialShape,
-	RadialSize, Rgba, Segment, Stroke, TextLine, TileMode,
+	self as wire, Batch, BrushArea, BrushCircle, BrushGradient, BrushImage, ClipRect, ColorStop,
+	ColorStopsBuf, CommandRect, DisplayListBuf, FillRule, ImageRect, Op, Prop, PropChange, Quad,
+	RadialShape, RadialSize, Rgba, Segment, Stroke, TextLine, TileMode,
 };
 use image::{Frame, RgbaImage};
 use serde_json::json;
@@ -377,7 +378,7 @@ fn stops(stops: &[(f32, u32)]) -> ColorStopsBuf {
 }
 
 #[test]
-fn a_brush_spans_the_path_it_paints_unless_it_is_an_image_or_a_number_of_it_is_not_finite() {
+fn a_brush_spans_the_path_it_paints_unless_a_number_of_it_is_not_finite() {
 	let mut app = TestApp::new();
 	let lists = opened(&mut app, || {
 		let painted = canvas(
@@ -442,6 +443,94 @@ fn a_brush_spans_the_path_it_paints_unless_it_is_an_image_or_a_number_of_it_is_n
 		},
 	};
 	list.fill(FillRule::EvenOdd, radial, &path);
+	list.fill(
+		FillRule::EvenOdd,
+		wire::Brush::Solid(Rgba(0x00ff_00ff)),
+		&path,
+	);
+	let image = wire::Brush::Image {
+		image: BrushImage {
+			fit: wire::ObjectFit::Cover,
+			tile: TileMode::Decal,
+			opacity: 1.,
+		},
+		source: "https://example.com/a.png",
+		area,
+	};
+	list.fill(FillRule::EvenOdd, image, &path);
+	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
+}
+
+#[test]
+fn a_brush_of_a_box_of_its_own_fills_it_as_its_fit_its_tile_and_its_opacity_say() {
+	let mut app = TestApp::new();
+	let lists = opened(&mut app, || {
+		let painted = canvas(
+			|_, _, _| (),
+			|bounds, (), window, _| {
+				let plot = gpui::bounds(point(px(-10.), px(5.)), size(px(-30.), px(10.)));
+				let stops = [
+					linear_color_stop(rgb(0xff_0000), 0.),
+					linear_color_stop(rgb(0x00_00ff), 1.),
+				];
+				let path = rectangle(bounds);
+				let linear = Brush::linear_gradient(90., stops)
+					.tile(Tile::Mirror)
+					.relative_to(plot)
+					.opacity(0.5);
+				window.paint_path_brush(path.clone(), &linear);
+				let image = Brush::image("https://example.com/a.png")
+					.fit(ObjectFit::None)
+					.repeating()
+					.in_pixels()
+					.opacity(0.25);
+				window.paint_path_brush(path.clone(), &image);
+				let nowhere = gpui::bounds(point(px(f32::NAN), px(0.)), size(px(1.), px(1.)));
+				window.paint_path_brush(path.clone(), &linear.relative_to(nowhere));
+				window.paint_path_brush(path, &Brush::from(rgb(0x00_ff00)).relative_to(plot));
+			},
+		);
+		painted.w(px(40.)).h(px(20.)).into_any_element()
+	});
+
+	let path = [
+		Segment::MoveTo { x: 0., y: 0. },
+		Segment::LineTo { x: 40., y: 0. },
+		Segment::LineTo { x: 40., y: 20. },
+		Segment::LineTo { x: 0., y: 20. },
+		Segment::Close,
+	];
+	let mut list = DisplayListBuf::new(40., 20.);
+	let faded = stops(&[(0., 0xff00_0080), (1., 0x0000_ff80)]);
+	let linear = wire::Brush::Linear {
+		angle: 90.,
+		gradient: BrushGradient {
+			tile: TileMode::Mirror,
+			stops: faded.as_records(),
+			area: Some(BrushArea {
+				x: -10.,
+				y: 5.,
+				width: -30.,
+				height: 10.,
+			}),
+		},
+	};
+	list.fill(FillRule::EvenOdd, linear, &path);
+	let image = wire::Brush::Image {
+		image: BrushImage {
+			fit: wire::ObjectFit::None,
+			tile: TileMode::Repeat,
+			opacity: 0.25,
+		},
+		source: "https://example.com/a.png",
+		area: Some(BrushArea {
+			x: 0.,
+			y: 0.,
+			width: 1.,
+			height: 1.,
+		}),
+	};
+	list.fill(FillRule::EvenOdd, image, &path);
 	list.fill(
 		FillRule::EvenOdd,
 		wire::Brush::Solid(Rgba(0x00ff_00ff)),
@@ -806,25 +895,46 @@ fn a_command_whose_arguments_are_not_an_object_panics() {
 	});
 }
 
-/// A view that shows a canvas that draws its image until it is rendered again.
-struct DrawnOnce(Option<ImageSource>);
+/// A view that shows a canvas that draws its image, as `drawn` draws it, until it is rendered
+/// again.
+struct DrawnOnce(Option<ImageSource>, fn(ImageSource) -> AnyElement);
 
 impl Render for DrawnOnce {
 	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
 		match self.0.take() {
-			Some(image) => imaged(image),
+			Some(image) => (self.1)(image),
 			None => red(|canvas| canvas.w(px(40.)).h(px(30.))),
 		}
 	}
 }
 
+/// A canvas that fills its bounds with `image`.
+fn brushed(image: ImageSource) -> AnyElement {
+	let painted = canvas(
+		|_, _, _| (),
+		move |bounds, (), window, _| {
+			window.paint_path_brush(rectangle(bounds), &Brush::image(image));
+		},
+	);
+	painted.w(px(40.)).h(px(30.)).into_any_element()
+}
+
 #[test]
 fn an_image_in_memory_is_held_for_the_host_for_as_long_as_a_canvas_draws_it() {
+	held_while_drawn(imaged);
+}
+
+#[test]
+fn an_image_in_memory_that_fills_a_path_is_held_for_the_host_for_as_long_as_a_canvas_draws_it() {
+	held_while_drawn(brushed);
+}
+
+fn held_while_drawn(drawn_with: fn(ImageSource) -> AnyElement) {
 	let image = Arc::new(RenderImage::new(vec![Frame::new(RgbaImage::new(1, 1))]));
 	let held = Arc::downgrade(&image);
 	let mut app = TestApp::new();
 	let view = app.update(|cx| {
-		let view = cx.new(|_| DrawnOnce(Some(image.into())));
+		let view = cx.new(|_| DrawnOnce(Some(image.into()), drawn_with));
 		let root = view.clone();
 		cx.open_window(WindowOptions::default(), |_, _| root)
 			.expect("the app has no window yet");

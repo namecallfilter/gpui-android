@@ -631,7 +631,7 @@ impl Window {
 	///
 	/// Panics outside of a canvas's closures.
 	pub fn paint_path(&mut self, path: Path, color: impl Into<Background>) {
-		path.paint(&Brush::from(color.into()), self.drawing());
+		path.paint(&Brush::from(color.into()), "", self.drawing());
 	}
 
 	/// Invoke the given function with what it paints cut to the given content mask, inside any
