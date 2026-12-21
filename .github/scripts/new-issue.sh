@@ -21,7 +21,7 @@ Body must include:
   - "## Problem" (or "## Scope")
   - "## Acceptance Criteria" (or "## Reproduction")
 
-A feature's body must also include:
+A feature's body must also include, unless tooling and ci are its only areas:
   - "## What stops an app": what stopped an attempt to build it in a crate outside this repo, with
     the public API alone: a few lines of its code or a link, and where it stopped
   - "## Building block": the smallest general building block that lets apps build it
@@ -69,6 +69,7 @@ case "$type" in
 esac
 
 labels=("type:$type")
+framework=false
 
 if [[ -n "$areas" ]]; then
 	IFS=',' read -ra area_list <<<"$areas"
@@ -77,6 +78,7 @@ if [[ -n "$areas" ]]; then
 		case "$a" in
 			android-platform|components|layout|list|text|images|drawing|gestures|animation|input|accessibility|tooling|ci)
 				labels+=("area:$a")
+				[[ "$a" == tooling || "$a" == ci ]] || framework=true
 				;;
 			*)
 				echo "error: invalid --area '$a'" >&2
@@ -124,7 +126,7 @@ section() {
 	awk -v heading="## $1" '{ sub(/[ \t\r]+$/, "") } $0 == heading { on = 1; next } /^## / { on = 0 } on' <<<"$body"
 }
 
-if [[ "$type" == feature ]]; then
+if [[ "$type" == feature && "$framework" == true ]]; then
 	for heading in "What stops an app" "Building block" "Prior art" "Other apps"; do
 		if [[ -z "$(section "$heading" | tr -d '[:space:]')" ]]; then
 			echo "error: a feature needs a non-empty '## $heading' section (see --help)" >&2
