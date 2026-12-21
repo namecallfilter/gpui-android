@@ -6,7 +6,7 @@ import android.view.MotionEvent
 // Android only hovers the innermost clickable view; track full ancestor chains to match GPUI hover semantics.
 internal class Hover(private val host: Host) {
 	interface Host {
-		fun nodesUnder(x: Float, y: Float): List<Int>
+		fun nodesUnder(x: Float, y: Float, reports: (node: Int) -> Boolean): List<Int>
 
 		fun show(node: Int, hovered: Boolean)
 
@@ -47,7 +47,7 @@ internal class Hover(private val host: Host) {
 		if (event.actionMasked == MotionEvent.ACTION_HOVER_EXIT) {
 			end()
 		} else {
-			moveTo(host.nodesUnder(event.x, event.y))
+			moveTo(host.nodesUnder(event.x, event.y) { it in declared })
 			host.move(event.x, event.y)
 		}
 	}

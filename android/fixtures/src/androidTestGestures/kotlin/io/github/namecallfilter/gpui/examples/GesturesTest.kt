@@ -454,6 +454,89 @@ class GesturesTest {
 		}
 	}
 
+	@Test
+	fun aDoubleTapReachesAFilmThroughControlsThatTakeNoTouchThere() {
+		showFilm { scenario, film ->
+			doubleTap(film)
+			madeAndNoMore(scenario, "Film liked")
+		}
+	}
+
+	@Test
+	fun aControlOverAFilmEndsTheWaitForASecondTapOnTheFilmAsAFingerComesDownOnIt() {
+		for ((label, made) in listOf("Play" to "Film opened, Film played", "Shade" to "Film opened")) {
+			showFilm { scenario, film ->
+				val control = middle(scenario, label)
+				val inward = if (label == "Play") 1 else -1
+				tap(control.copy(bounds = Rect(control.bounds).apply { offset((inward * 48 * DP).toInt(), 0) }))
+				SystemClock.sleep(BETWEEN_TAPS)
+				val down = SystemClock.uptimeMillis()
+				touch(control, MotionEvent.ACTION_DOWN, down)
+				made(scenario, "Film opened")
+				touch(control, MotionEvent.ACTION_UP, down)
+				madeAndNoMore(scenario, made)
+			}
+		}
+	}
+
+	@Test
+	fun aLongPressOnAFilmUnderControlsIsWhereItsFingerIsWhileAnotherFingerIsOnAControl() {
+		showFilm { scenario, film ->
+			val shade = middle(scenario, "Shade")
+			val down = SystemClock.uptimeMillis()
+			fingers(MotionEvent.ACTION_DOWN, down, 0 to film)
+			fingers(second(MotionEvent.ACTION_POINTER_DOWN), down, 0 to film, 1 to shade)
+			val (held) = made(scenario, "Film held by Touch")
+			fingers(second(MotionEvent.ACTION_POINTER_UP), down, 0 to film, 1 to shade)
+			fingers(MotionEvent.ACTION_UP, down, 0 to film)
+			assertAt(scenario, film, held.text)
+		}
+	}
+
+	@Test
+	fun aDragAndAPinchReachAFilmThroughControlsThatTakeNoTouchThere() {
+		showFilm { scenario, film ->
+			val (x, y) = film.bounds.exactCenterX() to film.bounds.exactCenterY()
+			val finger = Finger(x, y)
+			repeat(3) { finger.moveBy(SLOP, 0f) }
+			finger.rest()
+			finger.lift()
+			val across = await(scenario, "Film across to ")
+			assertTrue("the film was dragged $across across", across > 0)
+
+			val fingers = Fingers(x, y - 20 * DP, x, y + 20 * DP)
+			fingers.moveBy(firstY = -10, secondY = 10)
+			fingers.moveBy(firstY = -30, secondY = 30)
+			fingers.lift()
+			assertEnded(scenario, "Film across to $across", "Film scaled to 2")
+		}
+	}
+
+	@Test
+	fun aMouseOverControlsThatTakeNoTouchThereIsOnTheFilmUnderThem() {
+		showFilm { scenario, film ->
+			val (x, y) = film.bounds.centerX() to film.bounds.centerY()
+			hover(scenario, MotionEvent.ACTION_HOVER_ENTER, x, y)
+			assertEnded(scenario, "Film hovered", "Film moved over", "Film pointed at")
+			hover(scenario, MotionEvent.ACTION_HOVER_EXIT, x, y)
+		}
+	}
+
+	private fun showFilm(test: (ActivityScenario<GpuiActivity>, Text) -> Unit) {
+		show { scenario, _, _ ->
+			onActivity(scenario) {
+				val film = described(it, "Film")
+				val bounds = Rect(0, 0, film.width, film.height)
+				page(it).offsetDescendantRectToMyCoords(film, bounds)
+				page(it).scrollTo(0, bounds.top)
+			}
+			test(scenario, middle(scenario, "Film"))
+		}
+	}
+
+	private fun middle(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
+		Text(label, Rect().also(drawn(scenario, label)::roundOut))
+
 	private fun pinchTheMap(scenario: ActivityScenario<GpuiActivity>) {
 		val fingers = pinchedMap(scenario)
 		val held = Held(scenario, "Map", fingers::at)

@@ -18,7 +18,13 @@ internal const val NO_DRAG = -1
 
 internal class Drags(context: Context, private val host: Host, private val values: DrivenValues) {
 	interface Host {
-		fun forEachNodeAt(x: Float, y: Float, visit: (node: Int, view: View, x: Float, y: Float) -> Unit)
+		// Visits the nodes that a touch at (x, y) goes through, where one that `wants` holds for takes it.
+		fun forEachNodeAt(
+			x: Float,
+			y: Float,
+			wants: (node: Int, view: View) -> Boolean,
+			visit: (node: Int, view: View, x: Float, y: Float) -> Unit,
+		)
 
 		fun take()
 
@@ -131,7 +137,7 @@ internal class Drags(context: Context, private val host: Host, private val value
 
 	private fun down(event: MotionEvent) {
 		end()
-		host.forEachNodeAt(event.x, event.y) { node, view, x, y ->
+		host.forEachNodeAt(event.x, event.y, { node, view -> dragOf(declared, node, view) != null }) { node, view, x, y ->
 			if (view is NativeSlotView && view.keepsTouches) {
 				horizontal = null
 				vertical = null

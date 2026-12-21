@@ -619,8 +619,14 @@ class GpuiView private constructor(
 	})
 
 	private val touchHost = object : Drags.Host {
-		override fun forEachNodeAt(x: Float, y: Float, visit: (node: Int, view: View, x: Float, y: Float) -> Unit) =
-			forEachViewAt(x, y) { if (it is NodeView) visit(it.node, it, pointIn[0], pointIn[1]) }
+		override fun forEachNodeAt(
+			x: Float,
+			y: Float,
+			wants: (node: Int, view: View) -> Boolean,
+			visit: (node: Int, view: View, x: Float, y: Float) -> Unit,
+		) = forEachViewAt(x, y, { it is NodeView && wants(it.node, it) }) {
+			if (it is NodeView) visit(it.node, it, pointIn[0], pointIn[1])
+		}
 
 		override fun take() {
 			parent?.requestDisallowInterceptTouchEvent(true)
@@ -638,7 +644,7 @@ class GpuiView private constructor(
 	private val taps = Taps(this, object : Taps.Host {
 		override fun isAt(node: Int, x: Float, y: Float): Boolean {
 			var at = false
-			forEachViewAt(x, y) { if (it is NodeView && it.node == node) at = true }
+			forEachViewAt(x, y, { false }) { if (it is NodeView && it.node == node) at = true }
 			return at
 		}
 
@@ -656,9 +662,9 @@ class GpuiView private constructor(
 	})
 
 	private val hover = Hover(object : Hover.Host {
-		override fun nodesUnder(x: Float, y: Float): List<Int> {
+		override fun nodesUnder(x: Float, y: Float, reports: (node: Int) -> Boolean): List<Int> {
 			val under = ArrayList<Int>()
-			forEachViewAt(x, y) {
+			forEachViewAt(x, y, { it is NodeView && (viewStates[it.node] != null || reports(it.node)) }) {
 				if (it !is InteractiveView) return@forEachViewAt
 				if (it.occludes) under.clear()
 				under.add(it.node)
@@ -687,7 +693,7 @@ class GpuiView private constructor(
 	private val rawPointers = RawPointers(object : RawPointers.Host {
 		override fun nodeAt(x: Float, y: Float, wants: (node: Int) -> Boolean): Int {
 			var node = NO_NODE
-			forEachViewAt(x, y) {
+			forEachViewAt(x, y, { it is InteractiveView && wants(it.node) }) {
 				if (it !is InteractiveView) return@forEachViewAt
 				if (it.occludes) node = NO_NODE
 				if (wants(it.node)) node = it.node
@@ -1332,7 +1338,7 @@ class GpuiView private constructor(
 	private fun pointerTarget(x: Float, y: Float, moved: Boolean): Int {
 		val least = if (moved) Wire.PointerEvents.ALL else Wire.PointerEvents.EDGES
 		var node = NO_NODE
-		forEachViewAt(x, y) {
+		forEachViewAt(x, y, { it is InteractiveView && it.pointerEvents >= least }) {
 			if (it !is InteractiveView) return@forEachViewAt
 			if (it.occludes) node = NO_NODE
 			if (it.pointerEvents >= least) node = it.node
@@ -1340,16 +1346,55 @@ class GpuiView private constructor(
 		return node
 	}
 
-	private inline fun forEachViewAt(x: Float, y: Float, visit: (View) -> Unit) {
+	// Visits the views that a touch at (x, y) goes through, from the outermost in. As Android's dispatch does, the walk
+	// passes a view in which nothing takes the touch for one beneath it in which something does. A view that `wants` holds
+	// for counts as one that takes it.
+	private inline fun forEachViewAt(x: Float, y: Float, noinline wants: (View) -> Boolean, visit: (View) -> Unit) {
 		pointIn[0] = x
 		pointIn[1] = y
-		var view = childAt(this, pointIn)
-		while (view != null) {
-			visit(view)
-			if (view !is ViewGroup) break
-			view = if (view === overlays) overlays.childAt(pointIn) else childAt(view, pointIn)
+		var view: View? = this
+		while (view is ViewGroup) {
+			view = if (view === overlays) overlays.childAt(pointIn) else takerAt(view, pointIn, wants) ?: childAt(view, pointIn)
+			if (view != null) visit(view)
 		}
 	}
+
+	// The topmost child at `point` that takes the touch or that a view in it does, into whose coordinates `point` goes.
+	private fun takerAt(parent: ViewGroup, point: FloatArray, wants: (View) -> Boolean): View? {
+		val x = point[0]
+		val y = point[1]
+		for (index in parent.childCount - 1 downTo 0) {
+			val child = parent.getChildAt(index)
+			if (isOn(parent, child, point) && leadsToTaker(child, point, wants)) return child
+			point[0] = x
+			point[1] = y
+		}
+		val boxed = boxAt(parent, point) ?: return null
+		if (leadsToTaker(boxed, point, wants)) return boxed
+		point[0] = x
+		point[1] = y
+		return null
+	}
+
+	private fun leadsToTaker(view: View, point: FloatArray, wants: (View) -> Boolean): Boolean {
+		if (takesTouch(view, point) || wants(view)) return true
+		if (view !is ViewGroup) return false
+		val x = point[0]
+		val y = point[1]
+		val taken = takerAt(view, point, wants) != null
+		point[0] = x
+		point[1] = y
+		return taken
+	}
+
+	// Whether `view` itself keeps a touch at `point` from the views beneath it.
+	private fun takesTouch(view: View, point: FloatArray): Boolean = when (view) {
+		is PassesTouches, is ScrollNode, is ListView -> true
+		// What a native view does with a touch is not known before it has it.
+		is NativeSlotView -> true
+		is TextNodeView -> view.takesTouchAt(point[0], point[1])
+		else -> view.isClickable || view.isLongClickable
+	} || view is InteractiveView && (view.occludes || rawPointers.claims(view.node))
 
 	private val pointIn = FloatArray(2)
 	private val inverse = Matrix()
@@ -1363,18 +1408,18 @@ class GpuiView private constructor(
 		val y = point[1]
 		for (index in parent.childCount - 1 downTo 0) {
 			val child = parent.getChildAt(index)
-			if (child.visibility != VISIBLE) continue
+			if (isOn(parent, child, point)) return child
 			point[0] = x
 			point[1] = y
-			if (!toChild(parent, child, point)) continue
-			if (point[0] < 0 || point[0] >= child.width || point[1] < 0 || point[1] >= child.height) continue
-			if (child is PassesTouches && !child.takes(point[0], point[1])) continue
-			return child
 		}
-		point[0] = x
-		point[1] = y
 		return boxAt(parent, point)
 	}
+
+	// Whether `point` is on `child`, into whose coordinates it goes.
+	private fun isOn(parent: ViewGroup, child: View, point: FloatArray): Boolean =
+		child.visibility == VISIBLE && toChild(parent, child, point) &&
+			point[0] >= 0 && point[0] < child.width && point[1] >= 0 && point[1] < child.height &&
+			(child !is PassesTouches || child.takes(point[0], point[1]))
 
 	// The child whose box, or a box in it, holds `point`, the nearest where several do, and none where `point` is on a
 	// child that takes touches. `point` goes into the child's coordinates, at the nearest point of its bounds if the box
