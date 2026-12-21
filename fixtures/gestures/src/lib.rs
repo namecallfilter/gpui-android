@@ -1,6 +1,7 @@
 //! Touch gesture fixture exercising click, double-tap, long-press, 2D drag with snapping and
-//! coasting, pinch-to-scale/rotate/pan, programmatic `DrivenValue` resets, and a pad that claims
-//! every finger of its touches as raw pointers inside a scrollable page.
+//! coasting, pinch-to-scale/rotate/pan, programmatic `DrivenValue` resets, a pad that claims
+//! every finger of its touches as raw pointers inside a scrollable page, and a film under
+//! controls that cover all of it and take touches on two of them alone.
 
 use gpui::android::{
 	AccessibleElement, Bound, DoubleTapEvent, Drag, DragEnded, DrivenElement, DrivenValue,
@@ -9,8 +10,8 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Axis, Div, Entity, Pixels, Point, Result, SharedString, Stateful, Window,
-	WindowHandle, WindowOptions, div, px, rgb, white,
+	App, Application, Axis, Div, Entity, MouseMoveEvent, Pixels, Point, Result, SharedString,
+	Stateful, Window, WindowHandle, WindowOptions, div, px, rgb, white,
 };
 
 #[gpui::android::main]
@@ -37,6 +38,8 @@ const STRIP: f32 = 400.;
 
 const TILES: usize = 9;
 
+const CONTROL: f32 = 80.;
+
 /// The app's one screen.
 #[derive(Debug)]
 pub struct Gestures {
@@ -50,6 +53,8 @@ pub struct Gestures {
 	locked: bool,
 	strip: Entity<DrivenValue>,
 	pad: Pad,
+	film: Entity<DrivenValue>,
+	film_scale: Entity<DrivenValue>,
 }
 
 /// The fingers of the pad's touch: how many were down at once, and how far up the first moved.
@@ -111,6 +116,8 @@ impl Gestures {
 			locked: false,
 			strip: Self::value(0., "Strip", cx),
 			pad: Pad::default(),
+			film: Self::value(0., "Film across", cx),
+			film_scale: Self::value(1., "Film scaled", cx),
 		}
 	}
 
@@ -244,36 +251,103 @@ impl Gestures {
 	}
 
 	fn show<E: 'static>(
-		what: &'static str, cx: &Context<Self>,
+		what: impl Into<SharedString>, cx: &Context<Self>,
 	) -> impl Fn(&E, &mut Window, &mut App) + 'static {
+		let what = what.into();
 		cx.listener(move |gestures, _: &E, _, cx| {
-			gestures.made.push(what.into());
+			gestures.made.push(what.clone());
 			cx.notify();
 		})
 	}
 
 	fn photo(cx: &Context<Self>) -> Stateful<Div> {
-		let like = cx.listener(|gestures: &mut Self, event: &DoubleTapEvent, _, cx| {
-			let liked = format!("Photo liked{}", at(event.position));
+		Self::tapped(card("Photo"), "Photo", cx).child(
+			div()
+				.id("share")
+				.on_click(Self::show("Photo shared", cx))
+				.child("Share"),
+		)
+	}
+
+	fn tapped(picture: Stateful<Div>, name: &'static str, cx: &Context<Self>) -> Stateful<Div> {
+		let like = cx.listener(move |gestures: &mut Self, event: &DoubleTapEvent, _, cx| {
+			let liked = format!("{name} liked{}", at(event.position));
 			gestures.made.push(liked.into());
 			cx.notify();
 		});
-		let hold = cx.listener(|gestures: &mut Self, event: &LongPressEvent, _, cx| {
+		let hold = cx.listener(move |gestures: &mut Self, event: &LongPressEvent, _, cx| {
 			let at = event.position.map_or_default(at);
-			let held = format!("Photo held by {:?}{at}", event.source);
+			let held = format!("{name} held by {:?}{at}", event.source);
 			gestures.made.push(held.into());
 			cx.notify();
 		});
-		card("Photo")
-			.on_click(Self::show("Photo opened", cx))
+		picture
+			.on_click(Self::show(format!("{name} opened"), cx))
 			.on_double_tap(like)
 			.on_long_press(hold)
-			.child(
-				div()
-					.id("share")
-					.on_click(Self::show("Photo shared", cx))
-					.child("Share"),
+	}
+
+	fn film(&self, cx: &Context<Self>) -> Div {
+		let hovered = cx.listener(|gestures: &mut Self, hovered: &bool, _, cx| {
+			if *hovered {
+				gestures.made.push("Film hovered".into());
+				cx.notify();
+			}
+		});
+		let moved = cx.listener(|gestures: &mut Self, event: &MouseMoveEvent, _, cx| {
+			if event.pressed_button.is_none() {
+				gestures.made.push("Film moved over".into());
+				cx.notify();
+			}
+		});
+		let pointed = cx.listener(|gestures: &mut Self, event: &PointerEvent, _, cx| {
+			if event.action == PointerAction::Hover {
+				gestures.made.push("Film pointed at".into());
+				cx.notify();
+			}
+		});
+		let film = div()
+			.id("film")
+			.absolute()
+			.inset_0()
+			.bg(rgb(0xbf_d8f2))
+			.accessibility(|a| a.label("Film"));
+		let film = Self::tapped(film, "Film", cx)
+			.on_hover(hovered)
+			.on_mouse_move(moved)
+			.on_pointer_event(PointerOptions::default(), pointed)
+			.drag(
+				Drag::new(Axis::Horizontal, &self.film)
+					.bounds(-MOVES..=MOVES)
+					.travel(px(2. * MOVES)),
 			)
+			.pinch(Pinch::new().scale(&self.film_scale, SCALES.0..=SCALES.1));
+		let control = |name: &'static str| {
+			div()
+				.w(px(CONTROL))
+				.h_full()
+				.bg(rgb(0xe0_e0e0))
+				.accessibility(|a| a.label(name))
+		};
+		// The opacity gives the controls a view of their own, where the host would else draw them flat.
+		let controls = div()
+			.absolute()
+			.inset_0()
+			.opacity(0.9)
+			.flex()
+			.justify_between()
+			.child(
+				control("Play")
+					.id("play")
+					.on_click(Self::show("Film played", cx)),
+			)
+			.child(control("Shade").occlude());
+		div()
+			.relative()
+			.flex_none()
+			.h(px(160.))
+			.child(film)
+			.child(controls)
 	}
 }
 
@@ -378,6 +452,7 @@ impl Render for Gestures {
 					)
 					.child(self.track())
 					.child(Self::pad(cx))
+					.child(self.film(cx))
 					.child(div().flex_none().h(px(800.))),
 			)
 	}

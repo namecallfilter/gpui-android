@@ -77,7 +77,7 @@ internal class Pinches(
 		val y = event.getY(index)
 		val under = ArrayList<Target>()
 		if (!taken) {
-			host.forEachNodeAt(x, y) { node, view, _, _ ->
+			host.forEachNodeAt(x, y, { node, view -> pinchOf(node, view) != null }) { node, view, _, _ ->
 				if (view is NativeSlotView && view.keepsTouches) under.clear() else if (pinchOf(node, view) != null) under.add(Target(node, view))
 			}
 			if (under.isEmpty()) return
