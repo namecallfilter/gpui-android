@@ -7,9 +7,9 @@ use gpui_android_wire::{self as wire, Prop, PropChange, PropId};
 use refineable::Refineable;
 
 use crate::android::{
-	Accessibility, Anchor, AnchorOffset, Animated, DrivenValue, Edge, HostView, InlineImage,
+	Accessibility, Anchor, AnchorOffset, Animated, Brush, DrivenValue, Edge, HostView, InlineImage,
 	ListLayout, NamedValues, NodeBinding, NodeDrag, NodePinch, OverlayBehavior, RefreshIndicator,
-	SelectionConfig, TextInput, TextPaint, TileMode, Timing, wire_shadows,
+	SelectionConfig, TextInput, TileMode, Timing, wire_shadows,
 };
 use crate::color::BackgroundTag;
 use crate::elements::{SvgFit, SvgPathData, TextPresses};
@@ -428,8 +428,8 @@ struct TextProps {
 	selection_actions: String,
 	/// Where the host loads the images in `runs` from.
 	images: Vec<ImageLocation>,
-	/// Where the host loads the images that the paints in `runs` fill letters with from.
-	paint_images: Vec<ImageLocation>,
+	/// Where the host loads the images that the brushes in `runs` fill letters with from.
+	brush_images: Vec<ImageLocation>,
 }
 
 impl Default for TextProps {
@@ -459,7 +459,7 @@ impl Default for TextProps {
 			selectable: false,
 			selection_actions: String::new(),
 			images: Vec::new(),
-			paint_images: Vec::new(),
+			brush_images: Vec::new(),
 		}
 	}
 }
@@ -3321,10 +3321,10 @@ impl TextProps {
 				.iter()
 				.map(|(_, image)| image.source.location())
 				.collect(),
-			paint_images: runs
+			brush_images: runs
 				.iter()
 				.flatten()
-				.filter_map(|run| run.paint.as_ref()?.image_source())
+				.filter_map(|run| run.brush.as_ref()?.image_source())
 				.map(ImageSource::location)
 				.collect(),
 		};
@@ -3411,7 +3411,8 @@ impl TextProps {
 	/// The parts of `runs`, which are as long as the text together, that are not in the text's
 	/// own style, each with what it has of another, and `images` in the place of the parts of the
 	/// text they take, each at its location in the props. A part of a run that an image takes is not
-	/// sent. A run's paint image is at its location in the props.
+	/// sent. A run's brush image is at its location in the props, and a solid brush is sent as the
+	/// run's color.
 	fn lower_runs(
 		&self, runs: &[TextRun], images: &[(Range<usize>, InlineImage)],
 	) -> wire::TextRunsBuf {
@@ -3429,25 +3430,24 @@ impl TextProps {
 			*units
 		};
 		let mut images = images.iter().zip(&self.images).peekable();
-		let mut paint_images = self.paint_images.iter();
+		let mut brush_images = self.brush_images.iter();
 		let mut start = 0;
 		for run in runs {
 			let end = start + run.len;
-			let stops = run.paint.as_ref().map(TextPaint::wire_stops);
-			let paint = run
-				.paint
-				.as_ref()
-				.zip(stops.as_ref())
-				.map(|(paint, stops)| {
-					let source = match paint.image_source() {
-						Some(_) => paint_images
-							.next()
-							.expect("the props keep the location of each paint's image")
-							.uri(),
-						None => "",
-					};
-					paint.to_wire(stops, source)
-				});
+			let source = match run.brush.as_ref().and_then(Brush::image_source) {
+				Some(_) => brush_images
+					.next()
+					.expect("the props keep the location of each brush's image")
+					.uri(),
+				None => "",
+			};
+			let (color, brush) = match run.brush.as_ref() {
+				Some(brush) => match brush.solid() {
+					Some(solid) => (solid.opacity(run.color.a), None),
+					None => (run.color, brush.to_wire(source, None)),
+				},
+				None => (run.color, None),
+			};
 			let shadows = wire_shadows(&run.shadows);
 			let features = css_settings(run.font.features.tag_value_list());
 			let size = run.font_size.map_or(self.size, dp);
@@ -3460,7 +3460,7 @@ impl TextProps {
 			};
 			let unstyled = wire::TextRun::new(0, 0);
 			let style = wire::TextRun {
-				text_color: other_than(&self.color, rgba(run.color)),
+				text_color: other_than(&self.color, rgba(color)),
 				text_background: other_than(
 					&self.background,
 					text_background(run.background_color),
@@ -3470,7 +3470,7 @@ impl TextProps {
 				font_family: other_than(&self.family.as_str(), run.font.family.as_str()),
 				underline: other_than(&self.underline, run.underline.is_some()),
 				strikethrough: other_than(&self.strikethrough, run.strikethrough.is_some()),
-				paint,
+				brush,
 				shadows: shadows.as_records(),
 				font_features: other_than(&self.font_features.as_str(), features.as_str()),
 				text_size,
@@ -3642,7 +3642,7 @@ fn overflow(overflow: Overflow) -> wire::Overflow {
 	}
 }
 
-fn tile_mode(mode: TileMode) -> wire::TileMode {
+pub(crate) fn tile_mode(mode: TileMode) -> wire::TileMode {
 	match mode {
 		TileMode::Decal => wire::TileMode::Decal,
 		TileMode::Clamp => wire::TileMode::Clamp,

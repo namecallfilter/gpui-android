@@ -1,10 +1,11 @@
 use std::fmt::{self, Debug, Formatter};
 use std::ops::Range;
 
+use crate::brush::Brush;
 use crate::decode_error::DecodeError;
 use crate::reader::Reader;
 use crate::records::{Records, RecordsBuf, records};
-use crate::text_paint::{TextPaint, TextShadows};
+use crate::text_shadow::TextShadows;
 use crate::value::{InlineAlignment, Rgba, Value, wire_struct};
 
 wire_struct! {
@@ -27,7 +28,9 @@ wire_struct! {
 		/// What is drawn in the place of the run's text, which a run with an image does not
 		/// style.
 		image: Option<InlineImage<'text>>,
-		paint: Option<TextPaint<'text>>,
+		/// What the run's letters are filled with in the place of its color, of which only the
+		/// opacity is kept, over the box that the run takes on its lines.
+		brush: Option<Brush<'text>>,
 		/// The shadows that the run's letters cast, the first over the others, which a text
 		/// does not have of its own.
 		shadows: TextShadows<'text>,
@@ -107,7 +110,7 @@ impl TextRun<'_> {
 			underline: None,
 			strikethrough: None,
 			image: None,
-			paint: None,
+			brush: None,
 			shadows: TextShadows::NONE,
 			font_features: None,
 			text_size: None,

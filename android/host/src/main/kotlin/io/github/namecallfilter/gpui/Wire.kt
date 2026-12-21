@@ -608,10 +608,11 @@ internal object Wire {
 		const val BEVEL = 2
 	}
 
-	object Paint {
+	object BrushKind {
 		const val SOLID = 0
-		const val LINEAR_GRADIENT = 1
-		const val RADIAL_GRADIENT = 2
+		const val LINEAR = 1
+		const val RADIAL = 2
+		const val IMAGE = 3
 	}
 
 	object PathSegment {
@@ -625,12 +626,6 @@ internal object Wire {
 	object GradientKind {
 		const val LINEAR = 0
 		const val RADIAL = 1
-	}
-
-	object TextPaintKind {
-		const val LINEAR = 0
-		const val RADIAL = 1
-		const val IMAGE = 2
 	}
 
 	object RadialShape {
@@ -686,7 +681,7 @@ internal object Wire {
 		val underline: Boolean?,
 		val strikethrough: Boolean?,
 		val image: InlineImage?,
-		val paint: TextPaint?,
+		val brush: Brush?,
 		val shadows: List<TextShadow>,
 		val fontFeatures: String?,
 		val textSize: Float?,
@@ -706,7 +701,7 @@ internal object Wire {
 			if (buffer.get().toInt() != 0) buffer.get().toInt() != 0 else null,
 			if (buffer.get().toInt() != 0) buffer.get().toInt() != 0 else null,
 			if (buffer.get().toInt() != 0) readInlineImage(buffer) else null,
-			if (buffer.get().toInt() != 0) readTextPaint(buffer) else null,
+			if (buffer.get().toInt() != 0) readBrush(buffer) else null,
 			readTextShadows(buffer),
 			if (buffer.get().toInt() != 0) readString(buffer) else null,
 			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
@@ -739,38 +734,6 @@ internal object Wire {
 		)
 
 	/**
-	 * What the letters of a run are filled with in the place of its color, over the box the run
-	 * takes on its lines: a gradient, placed as a [Gradient] is, or the image at [source], which
-	 * covers the box.
-	 */
-	data class TextPaint(
-		val kind: Int,
-		val angle: Float,
-		val centerX: Float,
-		val centerY: Float,
-		val radius: Float,
-		val radialShape: Int,
-		val radialSize: Int,
-		val repeat: Boolean,
-		val stops: List<ColorStop>,
-		val source: String,
-	)
-
-	internal fun readTextPaint(buffer: ByteBuffer) =
-		TextPaint(
-			buffer.get().toInt(),
-			buffer.getFloat(),
-			buffer.getFloat(),
-			buffer.getFloat(),
-			buffer.getFloat(),
-			buffer.get().toInt(),
-			buffer.get().toInt(),
-			buffer.get().toInt() != 0,
-			readColorStops(buffer),
-			readString(buffer),
-		)
-
-	/**
 	 * The color [color] at [at] along a gradient.
 	 */
 	data class ColorStop(
@@ -782,6 +745,23 @@ internal object Wire {
 		ColorStop(
 			buffer.getFloat(),
 			buffer.getInt(),
+		)
+
+	/**
+	 * What a gradient brush goes through, which its [TileMode] [tile] repeats or not, over its own
+	 * [area] or, if that is null, the box of what it is drawn in.
+	 */
+	data class BrushGradient(
+		val tile: Int,
+		val stops: List<ColorStop>,
+		val area: BrushArea?,
+	)
+
+	internal fun readBrushGradient(buffer: ByteBuffer) =
+		BrushGradient(
+			buffer.get().toInt(),
+			readColorStops(buffer),
+			if (buffer.get().toInt() != 0) readBrushArea(buffer) else null,
 		)
 
 	/**
@@ -966,36 +946,39 @@ internal object Wire {
 		)
 
 	/**
-	 * The line, in dp, that a gradient goes along, with its stops as fractions of the way from the
-	 * start to the end.
+	 * Where a radial gradient goes out from, in fractions of its box's width and height, and how far,
+	 * as the [RadialShape] [shape] and the [RadialSize] [size] measure [radius] from the box.
 	 */
-	data class LinearGradient(
-		val startX: Float,
-		val startY: Float,
-		val endX: Float,
-		val endY: Float,
-	)
-
-	internal fun readLinearGradient(buffer: ByteBuffer) =
-		LinearGradient(
-			buffer.getFloat(),
-			buffer.getFloat(),
-			buffer.getFloat(),
-			buffer.getFloat(),
-		)
-
-	/**
-	 * The circle, in dp, that a gradient goes out from the center of, with its stops as fractions
-	 * of [radius].
-	 */
-	data class RadialGradient(
+	data class BrushCircle(
 		val centerX: Float,
 		val centerY: Float,
 		val radius: Float,
+		val shape: Int,
+		val size: Int,
 	)
 
-	internal fun readRadialGradient(buffer: ByteBuffer) =
-		RadialGradient(
+	internal fun readBrushCircle(buffer: ByteBuffer) =
+		BrushCircle(
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.get().toInt(),
+			buffer.get().toInt(),
+		)
+
+	/**
+	 * The box that a brush fills, in dp, in the coordinates of what it is drawn in.
+	 */
+	data class BrushArea(
+		val x: Float,
+		val y: Float,
+		val width: Float,
+		val height: Float,
+	)
+
+	internal fun readBrushArea(buffer: ByteBuffer) =
+		BrushArea(
+			buffer.getFloat(),
 			buffer.getFloat(),
 			buffer.getFloat(),
 			buffer.getFloat(),
@@ -1170,8 +1153,8 @@ internal object Wire {
 	 */
 	object Fields {
 		const val STROKE = "zbbznnn"
-		const val LINEAR_GRADIENT = "nnnn"
-		const val RADIAL_GRADIENT = "nnz"
+		const val BRUSH_CIRCLE = "nnzbb"
+		const val BRUSH_AREA = "nnnn"
 		const val CLIP_RECT = "nnzz"
 		const val TRANSFORM = "nnnnnnn"
 		const val QUAD = "nnzzzzzzczzzzc"

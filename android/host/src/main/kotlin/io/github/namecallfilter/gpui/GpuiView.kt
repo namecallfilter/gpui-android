@@ -4397,7 +4397,7 @@ class GpuiView private constructor(
 		}
 
 		override fun textRuns(value: List<Wire.TextRun>) {
-			if (viewOrNull == null && value.any { it.image != null || it.paint != null || it.shadows.isNotEmpty() }) {
+			if (viewOrNull == null && value.any { it.image != null || it.brush != null || it.shadows.isNotEmpty() }) {
 				keepView(node)
 			}
 			when (val target = viewOrNull) {

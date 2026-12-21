@@ -13,10 +13,9 @@ use std::time::Duration;
 
 use batches::batches;
 use gpui::android::{
-	self, AttachmentId, BatchSeq, ClippedDrawing, ColorFilter, DashPhase, Gradient,
-	GradientDrawing, Host, HostCommandDrawing, HostEvent, ImageDrawing, Layer, LayeredDrawing,
-	NodeId, PointerPhase, StrokeTrim, TestApp, TextDrawing, Transform, TransformedDrawing,
-	radial_gradient,
+	self, AttachmentId, BatchSeq, Brush, BrushDrawing, ClippedDrawing, ColorFilter, DashPhase,
+	Host, HostCommandDrawing, HostEvent, ImageDrawing, Layer, LayeredDrawing, NodeId, PointerPhase,
+	StrokeTrim, TestApp, TextDrawing, Transform, TransformedDrawing, radial_gradient,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -27,14 +26,14 @@ use gpui::{
 	linear_gradient, outline, pattern_slash, point, px, quad, rems, rgb, size, uniform_list,
 };
 use gpui_android_wire::{
-	self as wire, Batch, ClipRect, ColorStop, ColorStopsBuf, CommandRect, DisplayListBuf, FillRule,
-	ImageRect, LinearGradient, Op, Paint, Prop, PropChange, Quad, RadialGradient, Rgba, Segment,
-	Stroke, TextLine,
+	self as wire, Batch, BrushArea, BrushCircle, BrushGradient, ClipRect, ColorStop, ColorStopsBuf,
+	CommandRect, DisplayListBuf, FillRule, ImageRect, Op, Prop, PropChange, Quad, RadialShape,
+	RadialSize, Rgba, Segment, Stroke, TextLine, TileMode,
 };
 use image::{Frame, RgbaImage};
 use serde_json::json;
 
-const RED: Paint = Paint::Solid(Rgba(0xff00_00ff));
+const RED: wire::Brush<'static> = wire::Brush::Solid(Rgba(0xff00_00ff));
 
 /// A canvas that fills its bounds red, sized by `size`.
 fn red(size: fn(gpui::Canvas<()>) -> gpui::Canvas<()>) -> AnyElement {
@@ -297,7 +296,7 @@ fn clips_transforms_and_the_strokes_in_them_are_drawn_in_order() {
 }
 
 #[test]
-fn a_gradient_spans_the_bounds_of_the_path_it_paints_between_its_stops() {
+fn a_gpui_gradient_is_sent_as_a_brush_over_the_bounds_of_the_path_it_paints() {
 	let mut app = TestApp::new();
 	let lists = opened(&mut app, || {
 		let painted = canvas(
@@ -306,8 +305,8 @@ fn a_gradient_spans_the_bounds_of_the_path_it_paints_between_its_stops() {
 				let path = rectangle(bounds(point(px(10.), px(0.)), size(px(40.), px(20.))));
 				let gradient = linear_gradient(
 					90.,
-					linear_color_stop(rgb(0xff_0000), 0.25),
 					linear_color_stop(rgb(0x00_00ff), 0.75),
+					linear_color_stop(rgb(0xff_0000), 0.25),
 				);
 				window.paint_path(path.clone(), gradient);
 				let radial = radial_gradient(
@@ -322,24 +321,35 @@ fn a_gradient_spans_the_bounds_of_the_path_it_paints_between_its_stops() {
 		painted.w(px(60.)).h(px(20.)).into_any_element()
 	});
 
+	let area = Some(BrushArea {
+		x: 10.,
+		y: 0.,
+		width: 40.,
+		height: 20.,
+	});
 	let linear_stops = stops(&[(0.25, 0xff00_00ff), (0.75, 0x0000_ffff)]);
-	let gradient = Paint::LinearGradient {
-		line: LinearGradient {
-			start_x: 10.,
-			start_y: 10.,
-			end_x: 50.,
-			end_y: 10.,
+	let gradient = wire::Brush::Linear {
+		angle: 90.,
+		gradient: BrushGradient {
+			tile: TileMode::Clamp,
+			stops: linear_stops.as_records(),
+			area,
 		},
-		stops: linear_stops.as_records(),
 	};
 	let radial_stops = stops(&[(0.25, 0xff00_00ff), (1., 0x0000_ffff)]);
-	let radial = Paint::RadialGradient {
-		circle: RadialGradient {
-			center_x: 20.,
-			center_y: 10.,
-			radius: 15.,
+	let radial = wire::Brush::Radial {
+		circle: BrushCircle {
+			center_x: 0.25,
+			center_y: 0.5,
+			radius: 0.75,
+			shape: RadialShape::Circle,
+			size: RadialSize::Box,
 		},
-		stops: radial_stops.as_records(),
+		gradient: BrushGradient {
+			tile: TileMode::Clamp,
+			stops: radial_stops.as_records(),
+			area,
+		},
 	};
 	let path = [
 		Segment::MoveTo { x: 10., y: 0. },
@@ -367,70 +377,7 @@ fn stops(stops: &[(f32, u32)]) -> ColorStopsBuf {
 }
 
 #[test]
-fn a_gradient_of_any_number_of_stops_spans_the_path_it_paints_unless_a_number_is_not_finite() {
-	let mut app = TestApp::new();
-	let lists = opened(&mut app, || {
-		let painted = canvas(
-			|_, _, _| (),
-			|bounds, (), window, _| {
-				let stops = [
-					linear_color_stop(rgb(0xff_0000), 0.),
-					linear_color_stop(rgb(0x00_ff00), 0.5),
-					linear_color_stop(rgb(0x00_00ff), 1.),
-				];
-				let path = rectangle(bounds);
-				window.paint_path_gradient(path.clone(), &Gradient::linear(90., stops));
-				window.paint_path_gradient(
-					path.clone(),
-					&Gradient::radial(point(0.5, 0.5), 0.5, stops),
-				);
-				window.paint_path_gradient(path, &Gradient::linear(f32::NAN, stops));
-			},
-		);
-		painted.w(px(40.)).h(px(20.)).into_any_element()
-	});
-
-	let three = stops(&[(0., 0xff00_00ff), (0.5, 0x00ff_00ff), (1., 0x0000_ffff)]);
-	let path = [
-		Segment::MoveTo { x: 0., y: 0. },
-		Segment::LineTo { x: 40., y: 0. },
-		Segment::LineTo { x: 40., y: 20. },
-		Segment::LineTo { x: 0., y: 20. },
-		Segment::Close,
-	];
-	let mut list = DisplayListBuf::new(40., 20.);
-	let line = LinearGradient {
-		start_x: 0.,
-		start_y: 10.,
-		end_x: 40.,
-		end_y: 10.,
-	};
-	list.fill(
-		FillRule::EvenOdd,
-		Paint::LinearGradient {
-			line,
-			stops: three.as_records(),
-		},
-		&path,
-	);
-	let circle = RadialGradient {
-		center_x: 20.,
-		center_y: 10.,
-		radius: 10.,
-	};
-	list.fill(
-		FillRule::EvenOdd,
-		Paint::RadialGradient {
-			circle,
-			stops: three.as_records(),
-		},
-		&path,
-	);
-	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
-}
-
-#[test]
-fn a_linear_gradient_whose_stops_are_off_its_span_is_stretched_to_them() {
+fn a_brush_spans_the_path_it_paints_unless_it_is_an_image_or_a_number_of_it_is_not_finite() {
 	let mut app = TestApp::new();
 	let lists = opened(&mut app, || {
 		let painted = canvas(
@@ -438,15 +385,31 @@ fn a_linear_gradient_whose_stops_are_off_its_span_is_stretched_to_them() {
 			|bounds, (), window, _| {
 				let stops = [
 					linear_color_stop(rgb(0xff_0000), -0.5),
+					linear_color_stop(rgb(0x00_ff00), 0.5),
 					linear_color_stop(rgb(0x00_00ff), 1.5),
 				];
-				window.paint_path_gradient(rectangle(bounds), &Gradient::linear(90., stops));
+				let path = rectangle(bounds);
+				let linear = Brush::linear_gradient(45., stops).repeating();
+				window.paint_path_brush(path.clone(), &linear);
+				let radial = Brush::radial_gradient(point(0.5, 0.5), 0.5, stops)
+					.ellipse()
+					.farthest_corner();
+				window.paint_path_brush(path.clone(), &radial);
+				window.paint_path_brush(path.clone(), &Brush::from(rgb(0x00_ff00)));
+				window.paint_path_brush(path.clone(), &Brush::image("https://example.com/a.png"));
+				window.paint_path_brush(path, &Brush::linear_gradient(f32::NAN, stops));
 			},
 		);
 		painted.w(px(40.)).h(px(20.)).into_any_element()
 	});
 
-	let two = stops(&[(0., 0xff00_00ff), (1., 0x0000_ffff)]);
+	let three = stops(&[(-0.5, 0xff00_00ff), (0.5, 0x00ff_00ff), (1.5, 0x0000_ffff)]);
+	let area = Some(BrushArea {
+		x: 0.,
+		y: 0.,
+		width: 40.,
+		height: 20.,
+	});
 	let path = [
 		Segment::MoveTo { x: 0., y: 0. },
 		Segment::LineTo { x: 40., y: 0. },
@@ -455,18 +418,33 @@ fn a_linear_gradient_whose_stops_are_off_its_span_is_stretched_to_them() {
 		Segment::Close,
 	];
 	let mut list = DisplayListBuf::new(40., 20.);
-	let line = LinearGradient {
-		start_x: -20.,
-		start_y: 10.,
-		end_x: 60.,
-		end_y: 10.,
+	let linear = wire::Brush::Linear {
+		angle: 45.,
+		gradient: BrushGradient {
+			tile: TileMode::Repeat,
+			stops: three.as_records(),
+			area,
+		},
 	};
+	list.fill(FillRule::EvenOdd, linear, &path);
+	let radial = wire::Brush::Radial {
+		circle: BrushCircle {
+			center_x: 0.5,
+			center_y: 0.5,
+			radius: 0.5,
+			shape: RadialShape::Ellipse,
+			size: RadialSize::FarthestCorner,
+		},
+		gradient: BrushGradient {
+			tile: TileMode::Clamp,
+			stops: three.as_records(),
+			area,
+		},
+	};
+	list.fill(FillRule::EvenOdd, radial, &path);
 	list.fill(
 		FillRule::EvenOdd,
-		Paint::LinearGradient {
-			line,
-			stops: two.as_records(),
-		},
+		wire::Brush::Solid(Rgba(0x00ff_00ff)),
 		&path,
 	);
 	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
@@ -493,7 +471,7 @@ fn a_canvas_hears_the_clicks_on_it_as_an_interactive_element_does() {
 #[test]
 #[should_panic(expected = "a gradient has at least two stops, not 1")]
 fn a_gradient_of_one_stop_panics() {
-	let _ = Gradient::linear(0., [linear_color_stop(rgb(0xff_0000), 0.)]);
+	let _ = Brush::linear_gradient(0., [linear_color_stop(rgb(0xff_0000), 0.)]);
 }
 
 #[test]

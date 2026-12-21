@@ -11,8 +11,8 @@ use std::{mem, thread};
 
 use batches::batches;
 use gpui::android::{
-	self, AttachmentId, BatchSeq, Host, HostEvent, ImeAction, InputType, NodeId, PointerPhase,
-	StyledExt, TestApp, TextInput, TextInputEvent, TextInputState, TextPaint, TextShadow,
+	self, AttachmentId, BatchSeq, Brush, Host, HostEvent, ImeAction, InputType, NodeId,
+	PointerPhase, StyledExt, TestApp, TextInput, TextInputEvent, TextInputState, TextShadow,
 	text_input,
 };
 use gpui::prelude::*;
@@ -250,14 +250,14 @@ fn an_input_s_mask_and_its_highlights_reach_the_host_in_utf_16_code_units_of_its
 	assert_eq!(batches(&mut app), [[format!(
 		"SetProps {{ node: {INPUT:?}, props: [Set(TextRuns([TextRun {{ start: 1, end: 4, \
 		 text_color: None, text_background: None, font_weight: Some(700.0), font_italic: None, \
-		 font_family: None, underline: None, strikethrough: None, image: None, paint: None, shadows: \
+		 font_family: None, underline: None, strikethrough: None, image: None, brush: None, shadows: \
 		 [], font_features: None, text_size: None, baseline_shift: None, letter_spacing: None }}])), \
 		 Reset(InputMask)] }}"
 	)]]);
 }
 
 #[test]
-fn an_input_s_highlights_reach_the_host_with_their_paints_and_shadows() {
+fn an_input_s_highlights_reach_the_host_with_their_brushes_and_shadows() {
 	let mut app = TestApp::new();
 	let chat = open(&mut app, input);
 	app.edit_text(INPUT, 1, "ada grace linus");
@@ -267,8 +267,8 @@ fn an_input_s_highlights_reach_the_host_with_their_paints_and_shadows() {
 		chat.update(cx, |chat, cx| {
 			chat.input = |chat| {
 				let stops = [linear_color_stop(red(), 0.), linear_color_stop(blue(), 1.)];
-				let painted = |paint| HighlightStyle {
-					paint: Some(paint),
+				let brushed = |brush| HighlightStyle {
+					brush: Some(brush),
 					..HighlightStyle::default()
 				};
 				let shadowed = HighlightStyle {
@@ -277,17 +277,17 @@ fn an_input_s_highlights_reach_the_host_with_their_paints_and_shadows() {
 						offset: point(px(1.), px(2.)),
 						blur_radius: px(3.),
 					}],
-					..painted(TextPaint::linear_gradient(90., stops))
+					..brushed(Brush::linear_gradient(90., stops))
 				};
 				text_input(&chat.state).highlights([
 					(0..3, shadowed),
 					(
 						4..9,
-						painted(TextPaint::radial_gradient(point(0.25, 0.75), 0.5, stops)),
+						brushed(Brush::radial_gradient(point(0.25, 0.75), 0.5, stops)),
 					),
 					(
 						10..15,
-						painted(TextPaint::image("https://example.com/wave.png")),
+						brushed(Brush::image("https://example.com/wave.png")),
 					),
 				])
 			};
@@ -296,21 +296,17 @@ fn an_input_s_highlights_reach_the_host_with_their_paints_and_shadows() {
 	});
 	let unstyled = "text_color: None, text_background: None, font_weight: None, font_italic: None, \
 	                font_family: None, underline: None, strikethrough: None, image: None";
-	let stops = "stops: [ColorStop { at: 0.0, color: Rgba(0xff0000ff) }, ColorStop { at: 1.0, \
-	             color: Rgba(0x0000ffff) }]";
+	let gradient = "gradient: BrushGradient { tile: Clamp, stops: [ColorStop { at: 0.0, color: \
+	                Rgba(0xff0000ff) }, ColorStop { at: 1.0, color: Rgba(0x0000ffff) }], area: None }";
 	let font = "font_features: None, text_size: None, baseline_shift: None, letter_spacing: None";
 	assert_eq!(batches(&mut app), [[format!(
 		"SetProps {{ node: {INPUT:?}, props: [Set(TextRuns([TextRun {{ start: 0, end: 3, \
-		 {unstyled}, paint: Some(TextPaint {{ kind: Linear, angle: 90.0, center_x: 0.0, center_y: \
-		 0.0, radius: 0.0, radial_shape: Circle, radial_size: Box, repeat: false, {stops}, source: \
-		 \"\" }}), shadows: [TextShadow {{ color: Rgba(0x0000ffff), offset_x: 1.0, offset_y: 2.0, \
-		 blur: 3.0 }}], {font} }}, TextRun {{ start: 4, end: 9, {unstyled}, paint: \
-		 Some(TextPaint {{ kind: Radial, angle: 0.0, center_x: 0.25, center_y: 0.75, radius: 0.5, \
-		 radial_shape: Circle, radial_size: Box, repeat: false, {stops}, source: \"\" }}), shadows: \
-		 [], {font} }}, TextRun {{ start: 10, end: 15, {unstyled}, paint: Some(TextPaint {{ kind: \
-		 Image, angle: 0.0, center_x: 0.0, center_y: 0.0, radius: 0.0, radial_shape: Circle, \
-		 radial_size: Box, repeat: false, stops: [], source: \"https://example.com/wave.png\" }}), \
-		 shadows: [], {font} }}]))] }}"
+		 {unstyled}, brush: Some(Linear {{ angle: 90.0, {gradient} }}), shadows: [TextShadow {{ \
+		 color: Rgba(0x0000ffff), offset_x: 1.0, offset_y: 2.0, blur: 3.0 }}], {font} }}, TextRun \
+		 {{ start: 4, end: 9, {unstyled}, brush: Some(Radial {{ circle: BrushCircle {{ center_x: \
+		 0.25, center_y: 0.75, radius: 0.5, shape: Circle, size: Box }}, {gradient} }}), shadows: \
+		 [], {font} }}, TextRun {{ start: 10, end: 15, {unstyled}, brush: Some(Image {{ source: \
+		 \"https://example.com/wave.png\", area: None }}), shadows: [], {font} }}]))] }}"
 	)]]);
 }
 

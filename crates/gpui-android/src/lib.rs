@@ -113,8 +113,8 @@
 //!   `wasm32-unknown-unknown`, as a guest that a native host runs ([`android::wasm`]),
 //!   [`Application::run`] returns once the app has launched, and the tasks of the
 //!   [`BackgroundExecutor`] run on the app's one thread, between its turns. [`HighlightStyle`]
-//!   and [`TextRun`] also have a `paint` that fills the letters with a gradient or an image, the
-//!   `shadows` that they cast ([`android::TextPaint`] and [`android::TextShadow`]), and a
+//!   and [`TextRun`] also have a `brush` that fills the letters with a gradient or an image, the
+//!   `shadows` that they cast ([`android::Brush`] and [`android::TextShadow`]), and a
 //!   `font_size`, `baseline_shift` and `letter_spacing` of their own, which the highlights of a
 //!   [`StyledText`] and of an [`android::TextInput`] draw, so a [`HighlightStyle`] is `Clone` but
 //!   not `Copy`. [`TextStyle`] also

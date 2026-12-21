@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use gpui::android::{
-	ClippedDrawing, ColorFilter, DashPhase, Gradient, GradientDrawing, ImageDrawing, Layer,
+	Brush, BrushDrawing, ClippedDrawing, ColorFilter, DashPhase, ImageDrawing, Layer,
 	LayeredDrawing, SafeAreaElement, StrokeTrim, TextDrawing, Transform, TransformedDrawing,
 };
 use gpui::prelude::*;
@@ -238,7 +238,7 @@ fn effects(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 			linear_color_stop(rgb(0x00_00ff), 1.),
 		];
 		let left = Bounds::new(bounds.origin, size(px(60.), px(60.)));
-		window.paint_path_gradient(rectangle(left), &Gradient::linear(90., stops));
+		window.paint_path_brush(rectangle(left), &Brush::linear_gradient(90., stops));
 	});
 
 	let layer = Layer {

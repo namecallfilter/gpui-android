@@ -10,7 +10,7 @@ use gpui::prelude::*;
 use gpui::{App, div, px};
 use gpui_android_components::CircularProgressIndicator;
 use gpui_android_wire::{
-	Batch, Command, DisplayList, Easing, LineCap, Mapping, Op, Paint, Prop, Rgba, Segment,
+	Batch, Brush, Command, DisplayList, Easing, LineCap, Mapping, Op, Prop, Rgba, Segment,
 	ValueRange, ValueSource,
 };
 
@@ -41,7 +41,7 @@ fn drawn(list: &DisplayList<'_>) -> Vec<Stroke> {
 	let strokes = list.commands().map(|command| {
 		let Command::Stroke {
 			stroke,
-			paint: Paint::Solid(color),
+			brush: Brush::Solid(color),
 			segments,
 			..
 		} = command

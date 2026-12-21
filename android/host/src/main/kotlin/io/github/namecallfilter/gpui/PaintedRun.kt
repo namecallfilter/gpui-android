@@ -27,14 +27,14 @@ import kotlin.math.roundToInt
 internal class PaintedRun(
 	view: View,
 	animatedImages: AnimatedImages,
-	val paint: Wire.TextPaint?,
+	val brush: Brush?,
 	val shadows: List<Wire.TextShadow>,
 ) : CharacterStyle() {
 	var start = 0
 	var end = 0
 	var background = 0
 
-	// What the run's letters are drawn with but for its paint, which its shadows are drawn in.
+	// What the run's letters are drawn with but for its brush, which its shadows are drawn in.
 	var style: CharacterStyle? = null
 
 	private val density = view.resources.displayMetrics.density
@@ -59,7 +59,7 @@ internal class PaintedRun(
 	private val framing = Canvas()
 	private var framed = false
 
-	val loaded = paint?.takeIf { it.kind == Wire.TextPaintKind.IMAGE && it.source.isNotEmpty() }?.let {
+	val loaded = (brush as? Brush.Image)?.takeIf { it.source.isNotEmpty() }?.let {
 		LoadedImage(view, animatedImages, it.source, Size.ORIGINAL, software = true) { _, drawable ->
 			drawable.callback = view
 			framed = false
@@ -96,7 +96,7 @@ internal class PaintedRun(
 		if (laidBounds == bounds) return
 		bounds.set(laidBounds)
 		frame = null
-		shader = if (paint == null || paint.kind == Wire.TextPaintKind.IMAGE) null else shader(paint, bounds)
+		shader = brush?.let { shader(it, bounds) }
 	}
 
 	fun drawUnder(canvas: Canvas, text: CharSequence, letters: TextPaint) {
@@ -160,7 +160,7 @@ internal class PaintedRun(
 	}
 }
 
-// Takes the paint of `before` that paints as `run` does, so that an animated image goes on playing without loading again.
+// Takes the run of `before` that paints as `run` does, so that an animated image goes on playing without loading again.
 internal fun paintedRun(view: View, animatedImages: AnimatedImages, run: Wire.TextRun, before: MutableList<PaintedRun>?): PaintedRun =
-	before?.find { it.paint == run.paint && it.shadows == run.shadows }?.also(before::remove)
-		?: PaintedRun(view, animatedImages, run.paint, run.shadows).also { if (view.isAttachedToWindow) it.loaded?.attach() }
+	before?.find { it.brush == run.brush && it.shadows == run.shadows }?.also(before::remove)
+		?: PaintedRun(view, animatedImages, run.brush, run.shadows).also { if (view.isAttachedToWindow) it.loaded?.attach() }

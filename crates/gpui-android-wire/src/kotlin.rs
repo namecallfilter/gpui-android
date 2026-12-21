@@ -16,10 +16,13 @@ use crate::animated_prop::AnimatedProp;
 use crate::batch::{NodeKind, OpCode, WIRE_VERSION};
 use crate::binding::Easing;
 use crate::box_shadows::BoxShadow;
+use crate::brush::{
+	BrushArea, BrushCircle, BrushGradient, BrushTag, ColorStop, RadialShape, RadialSize,
+};
 use crate::click_source::ClickSource;
 use crate::display_list::{
-	ClipRect, CommandRect, CommandTag, FillRule, ImageRect, LineCap, LineJoin, LinearGradient,
-	PaintTag, Quad, RadialGradient, SegmentTag, Stroke, TextLine, Transform,
+	ClipRect, CommandRect, CommandTag, FillRule, ImageRect, LineCap, LineJoin, Quad, SegmentTag,
+	Stroke, TextLine, Transform,
 };
 use crate::drag::{ContentScroll, Drag, DragKind, TravelUnit};
 use crate::frame_length::{FrameLength, FrameQuantity};
@@ -33,8 +36,8 @@ use crate::raw_pointer::{HitSlop, PointerAction, PointerTool, RawPointer};
 use crate::source_rect::SourceRect;
 use crate::svg_path::SvgPath;
 use crate::system_bar_icons::SystemBarIcons;
-use crate::text_paint::{ColorStop, RadialShape, RadialSize, TextPaint, TextPaintKind, TextShadow};
 use crate::text_runs::{InlineImage, TextRange, TextRun};
+use crate::text_shadow::TextShadow;
 use crate::timing::{Timing, TimingKind};
 use crate::transition::Transition;
 use crate::value::{
@@ -97,10 +100,9 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("FillRule", FillRule::VARIANTS),
 	("LineCap", LineCap::VARIANTS),
 	("LineJoin", LineJoin::VARIANTS),
-	("Paint", PaintTag::VARIANTS),
+	("BrushKind", BrushTag::VARIANTS),
 	("PathSegment", SegmentTag::VARIANTS),
 	("GradientKind", GradientKind::VARIANTS),
-	("TextPaintKind", TextPaintKind::VARIANTS),
 	("RadialShape", RadialShape::VARIANTS),
 	("RadialSize", RadialSize::VARIANTS),
 	("TimingKind", TimingKind::VARIANTS),
@@ -146,8 +148,10 @@ enum Kind {
 	TextRanges,
 	/// The `InlineImage` class that [`text_runs`] writes.
 	InlineImage,
-	/// The `TextPaint` class that [`text_runs`] writes.
-	TextPaint,
+	/// The host's `Brush` class, which its `readBrush` reads.
+	Brush,
+	/// The `BrushArea` class that [`display_list`] writes.
+	BrushArea,
 	/// A list of the `ColorStop` class that [`text_runs`] writes.
 	ColorStops,
 	/// A list of the `TextShadow` class that [`text_runs`] writes.
@@ -256,8 +260,8 @@ impl One {
 			| "LiveRegion" | "LineCap" | "LineJoin" | "TimingKind" | "AnchorSide"
 			| "AnchorAlign" | "FrameQuantity" | "Axis" | "TravelUnit" | "DragKind"
 			| "ContentScroll" | "Sides" | "ImageCachePolicy" | "GradientKind" | "FillRule"
-			| "TextPaintKind" | "RadialShape" | "RadialSize" | "RawPointer" | "EllipsisPlace"
-			| "InlineAlignment" | "TileMode" | "ListSnap" => Kind::Code,
+			| "RadialShape" | "RadialSize" | "RawPointer" | "EllipsisPlace" | "InlineAlignment"
+			| "TileMode" | "ListSnap" => Kind::Code,
 			"u32" | "i32" | "ValueId" | "FrameId" => Kind::Count,
 			"f32" | "NonNegative" => Kind::Float,
 			"Rgba" => Kind::Rgba,
@@ -265,7 +269,8 @@ impl One {
 			"TextRuns<'text>" => Kind::TextRuns,
 			"TextRanges<'text>" => Kind::TextRanges,
 			"InlineImage<'text>" => Kind::InlineImage,
-			"TextPaint<'text>" => Kind::TextPaint,
+			"Brush<'text>" => Kind::Brush,
+			"BrushArea" => Kind::BrushArea,
 			"ColorStops<'text>" => Kind::ColorStops,
 			"TextShadows<'text>" => Kind::TextShadows,
 			"BoxShadows<'text>" => Kind::BoxShadows,
@@ -305,7 +310,8 @@ impl One {
 			Kind::TextRuns => "List<TextRun>",
 			Kind::TextRanges => "List<TextRange>",
 			Kind::InlineImage => "InlineImage",
-			Kind::TextPaint => "TextPaint",
+			Kind::Brush => "Brush",
+			Kind::BrushArea => "BrushArea",
 			Kind::ColorStops => "List<ColorStop>",
 			Kind::TextShadows => "List<TextShadow>",
 			Kind::BoxShadows => "List<BoxShadow>",
@@ -343,7 +349,8 @@ impl One {
 			Kind::TextRuns => "readTextRuns(buffer)",
 			Kind::TextRanges => "readTextRanges(buffer)",
 			Kind::InlineImage => "readInlineImage(buffer)",
-			Kind::TextPaint => "readTextPaint(buffer)",
+			Kind::Brush => "readBrush(buffer)",
+			Kind::BrushArea => "readBrushArea(buffer)",
 			Kind::ColorStops => "readColorStops(buffer)",
 			Kind::TextShadows => "readTextShadows(buffer)",
 			Kind::BoxShadows => "readBoxShadows(buffer)",
@@ -430,8 +437,11 @@ impl One {
 				);
 				"AnimatedValues.NONE".to_owned()
 			}
-			Kind::InlineImage | Kind::TextPaint | Kind::ColorStops | Kind::TextShadows => {
+			Kind::InlineImage | Kind::ColorStops | Kind::TextShadows => {
 				panic!("write the Kotlin for a part of a run that is a default")
+			}
+			Kind::Brush | Kind::BrushArea => {
+				panic!("write the Kotlin for a brush that is a default")
 			}
 			Kind::ValueRange => panic!("write the Kotlin for a range that is a default"),
 			Kind::Timing => panic!("write the Kotlin for a timing that is a default"),
@@ -624,19 +634,18 @@ fn text_runs() -> String {
 		&["An image that is drawn in the place of a part of a text, [width] by [height] dp."],
 		InlineImage::FIELDS,
 	);
-	let paint = class(
-		"TextPaint",
-		&[
-			"What the letters of a run are filled with in the place of its color, over the box the run",
-			"takes on its lines: a gradient, placed as a [Gradient] is, or the image at [source], which",
-			"covers the box.",
-		],
-		TextPaint::FIELDS,
-	);
 	let stop = class(
 		"ColorStop",
 		&["The color [color] at [at] along a gradient."],
 		ColorStop::FIELDS,
+	);
+	let gradient = class(
+		"BrushGradient",
+		&[
+			"What a gradient brush goes through, which its [TileMode] [tile] repeats or not, over its own",
+			"[area] or, if that is null, the box of what it is drawn in.",
+		],
+		BrushGradient::FIELDS,
 	);
 	let shadow = class(
 		"TextShadow",
@@ -649,7 +658,7 @@ fn text_runs() -> String {
 		TextRange::FIELDS,
 	);
 	format!(
-		"{run}{image}{paint}{stop}{shadow}{range}\n\
+		"{run}{image}{stop}{gradient}{shadow}{range}\n\
 		 \tprivate fun readTextRuns(buffer: ByteBuffer): List<TextRun> =\n\
 		 \t\tList(buffer.getInt()) {{ readTextRun(buffer) }}\n\n\
 		 \tprivate fun readColorStops(buffer: ByteBuffer): List<ColorStop> =\n\
@@ -764,20 +773,17 @@ fn display_list() -> String {
 		Stroke::FIELDS,
 	);
 	add(
-		"LinearGradient",
+		"BrushCircle",
 		&[
-			"The line, in dp, that a gradient goes along, with its stops as fractions of the way from the",
-			"start to the end.",
+			"Where a radial gradient goes out from, in fractions of its box's width and height, and how far,",
+			"as the [RadialShape] [shape] and the [RadialSize] [size] measure [radius] from the box.",
 		],
-		LinearGradient::FIELDS,
+		BrushCircle::FIELDS,
 	);
 	add(
-		"RadialGradient",
-		&[
-			"The circle, in dp, that a gradient goes out from the center of, with its stops as fractions",
-			"of [radius].",
-		],
-		RadialGradient::FIELDS,
+		"BrushArea",
+		&["The box that a brush fills, in dp, in the coordinates of what it is drawn in."],
+		BrushArea::FIELDS,
 	);
 	add(
 		"ClipRect",

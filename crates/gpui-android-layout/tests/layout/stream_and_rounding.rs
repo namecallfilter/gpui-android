@@ -1,10 +1,10 @@
 use gpui_android_layout::{ApplyError, ApplyStreamError, LayoutTree, Size};
 use gpui_android_wire::{
 	AttachmentId, Axis, Batch, BatchReader, BatchSeq, BatchWriter, Binding, BoxShadow,
-	BoxShadowsBuf, DefiniteLength, Display, DisplayListBuf, FillRule, FlexDirection, FrameId,
-	FrameLength, FrameLengthsBuf, FrameQuantity, Header, Length, Mapping, NodeId, NodeKind, Paint,
-	Position, Prop, PropChange, PropId, Rgba, Segment, Sides, StopsBuf, TextRun, TextRunsBuf,
-	ValueId, ValueSource,
+	BoxShadowsBuf, Brush, DefiniteLength, Display, DisplayListBuf, FillRule, FlexDirection,
+	FrameId, FrameLength, FrameLengthsBuf, FrameQuantity, Header, Length, Mapping, NodeId,
+	NodeKind, Position, Prop, PropChange, PropId, Rgba, Segment, Sides, StopsBuf, TextRun,
+	TextRunsBuf, ValueId, ValueSource,
 };
 
 use crate::support::{SCREEN, children, content_sizes, frames, no_text, set, text};
@@ -32,7 +32,7 @@ fn apply_batch(tree: &mut LayoutTree, bytes: &[u8]) {
 
 fn sample_display_list() -> DisplayListBuf {
 	let mut dl = DisplayListBuf::new(120., 40.);
-	dl.fill(FillRule::NonZero, Paint::Solid(Rgba(0x1122_33ff)), &[
+	dl.fill(FillRule::NonZero, Brush::Solid(Rgba(0x1122_33ff)), &[
 		Segment::MoveTo { x: 0., y: 0. },
 		Segment::LineTo { x: 120., y: 0. },
 		Segment::LineTo { x: 120., y: 40. },

@@ -11,7 +11,7 @@ use gpui::prelude::*;
 use gpui::{App, px};
 use gpui_android_components::CircularWavyProgressIndicator;
 use gpui_android_wire::{
-	Batch, Command, DisplayList, DrawingGrid, LineCap, Mapping, Op, Paint, Prop, Rgba, Segment,
+	Batch, Brush, Command, DisplayList, DrawingGrid, LineCap, Mapping, Op, Prop, Rgba, Segment,
 	ValueId, ValueRange, ValueSource,
 };
 
@@ -35,7 +35,7 @@ fn drawn(list: &DisplayList<'_>) -> [Stroke; 2] {
 		.map(|command| {
 			let Command::Stroke {
 				stroke,
-				paint: Paint::Solid(color),
+				brush: Brush::Solid(color),
 				segments,
 				..
 			} = command

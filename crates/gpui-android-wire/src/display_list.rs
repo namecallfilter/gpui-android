@@ -1,8 +1,8 @@
 use std::fmt::{self, Debug, Formatter};
 
+use crate::brush::Brush;
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::reader::Reader;
-use crate::text_paint::ColorStops;
 use crate::value::{ObjectFit, Rgba, Value, wire_enum, wire_struct};
 
 wire_enum! {
@@ -67,14 +67,6 @@ wire_enum! {
 	}
 }
 
-wire_enum! {
-	pub(crate) enum PaintTag {
-		Solid = 0,
-		LinearGradient = 1,
-		RadialGradient = 2,
-	}
-}
-
 /// A number of a drawing that means nothing below 0, such as a width or a radius: a host draws one
 /// that a transition moves below 0 at 0.
 pub type NonNegative = f32;
@@ -94,27 +86,6 @@ wire_struct! {
 		trim_end: f32,
 		/// How far into its dashes the stroke starts: the length of them that it skips.
 		dash_phase: f32,
-	}
-}
-
-wire_struct! {
-	/// The line, in dp, that a gradient goes along: its stops are fractions of the way from the
-	/// start to the end.
-	LinearGradient {
-		start_x: f32,
-		start_y: f32,
-		end_x: f32,
-		end_y: f32,
-	}
-}
-
-wire_struct! {
-	/// The circle, in dp, that a gradient goes out from the center of: its stops are fractions of
-	/// the radius.
-	RadialGradient {
-		center_x: f32,
-		center_y: f32,
-		radius: NonNegative,
 	}
 }
 
@@ -221,24 +192,6 @@ wire_struct! {
 	}
 }
 
-/// What an outline is painted with.
-///
-/// A gradient goes through at least two stops, in the order they are along it: a point has the
-/// color of where it is between the stops around it, mixed in sRGB, and the color of the nearer
-/// end stop past either end. A stop before the one before it is where that one is.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Paint<'list> {
-	Solid(Rgba),
-	LinearGradient {
-		line: LinearGradient,
-		stops: ColorStops<'list>,
-	},
-	RadialGradient {
-		circle: RadialGradient,
-		stops: ColorStops<'list>,
-	},
-}
-
 /// A part of an outline, from the point the part before it ends at. Points are in dp.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Segment {
@@ -277,7 +230,7 @@ pub enum Command<'list> {
 	/// Fills the outline.
 	Fill {
 		rule: FillRule,
-		paint: Paint<'list>,
+		brush: Brush<'list>,
 		segments: Segments<'list>,
 	},
 	/// Strokes the outline, solid or in dashes: lengths in dp that are drawn and left out in
@@ -286,7 +239,7 @@ pub enum Command<'list> {
 	Stroke {
 		stroke: Stroke,
 		dashes: Floats<'list>,
-		paint: Paint<'list>,
+		brush: Brush<'list>,
 		segments: Segments<'list>,
 	},
 	/// Clips what is drawn up to the matching [`End`](Self::End) to the rectangle, in the
@@ -335,10 +288,13 @@ pub enum Command<'list> {
 /// of the size the list was recorded for: dp from its top left corner. A host that lays the
 /// canvas out at another size scales the list to it.
 ///
+/// A brush that fills or strokes an outline and is not solid has its own area, in the
+/// coordinates of the outline's points.
+///
 /// Two lists match when their commands are of the same variants, with the same rules, caps,
-/// joins, fits, flags, kinds of paint, numbers of dashes and stops, numbers in a color matrix and
-/// in a command the host registered, variants of segments and strings: each number and each color
-/// of one is then where a number or a color of the other is.
+/// joins, fits, flags, kinds of brush, tile modes, numbers of dashes and stops, numbers in a color
+/// matrix and in a command the host registered, variants of segments and strings: each number
+/// and each color of one is then where a number or a color of the other is.
 #[derive(Clone, Copy, PartialEq)]
 pub struct DisplayList<'list> {
 	width: f32,
@@ -476,19 +432,19 @@ impl DisplayListBuf {
 		}
 	}
 
-	/// Adds a command that fills the outline `segments`.
-	pub fn fill(&mut self, rule: FillRule, paint: Paint<'_>, segments: &[Segment]) {
+	/// Adds a command that fills the outline `segments` with `brush`.
+	pub fn fill(&mut self, rule: FillRule, brush: Brush<'_>, segments: &[Segment]) {
 		CommandTag::Fill.write(&mut self.encoded);
 		rule.write(&mut self.encoded);
-		paint.write(&mut self.encoded);
+		brush.write(&mut self.encoded);
 		write_segments(segments, &mut self.encoded);
 		self.count += 1;
 	}
 
-	/// Adds a command that strokes the outline `segments`, with `dashes` as
+	/// Adds a command that strokes the outline `segments` with `brush`, with `dashes` as
 	/// [`Command::Stroke`] has them.
 	pub fn stroke(
-		&mut self, stroke: &Stroke, dashes: &[f32], paint: Paint<'_>, segments: &[Segment],
+		&mut self, stroke: &Stroke, dashes: &[f32], brush: Brush<'_>, segments: &[Segment],
 	) {
 		CommandTag::Stroke.write(&mut self.encoded);
 		stroke.write(&mut self.encoded);
@@ -496,7 +452,7 @@ impl DisplayListBuf {
 		for dash in dashes {
 			dash.write(&mut self.encoded);
 		}
-		paint.write(&mut self.encoded);
+		brush.write(&mut self.encoded);
 		write_segments(segments, &mut self.encoded);
 		self.count += 1;
 	}
@@ -733,24 +689,24 @@ impl<'list> Value<'list> for Command<'list> {
 		match self {
 			Self::Fill {
 				rule,
-				paint,
+				brush,
 				segments,
 			} => {
 				CommandTag::Fill.write(out);
 				rule.write(out);
-				paint.write(out);
+				brush.write(out);
 				segments.write(out);
 			}
 			Self::Stroke {
 				stroke,
 				dashes,
-				paint,
+				brush,
 				segments,
 			} => {
 				CommandTag::Stroke.write(out);
 				stroke.write(out);
 				dashes.write(out);
-				paint.write(out);
+				brush.write(out);
 				segments.write(out);
 			}
 			Self::Clip(rect) => {
@@ -809,13 +765,13 @@ impl<'list> Value<'list> for Command<'list> {
 		Ok(match CommandTag::read(reader)? {
 			CommandTag::Fill => Self::Fill {
 				rule: Value::read(reader)?,
-				paint: Value::read(reader)?,
+				brush: placed_brush(reader)?,
 				segments: Value::read(reader)?,
 			},
 			CommandTag::Stroke => Self::Stroke {
 				stroke: Value::read(reader)?,
 				dashes: Value::read(reader)?,
-				paint: Value::read(reader)?,
+				brush: placed_brush(reader)?,
 				segments: Value::read(reader)?,
 			},
 			CommandTag::Clip => Self::Clip(Value::read(reader)?),
@@ -860,13 +816,13 @@ impl<'list> Value<'list> for Command<'list> {
 		match CommandTag::read(reader)? {
 			CommandTag::Fill => {
 				FillRule::skip(reader)?;
-				Paint::skip(reader)?;
+				Brush::skip(reader)?;
 				Segments::skip(reader)
 			}
 			CommandTag::Stroke => {
 				Stroke::skip(reader)?;
 				Floats::skip(reader)?;
-				Paint::skip(reader)?;
+				Brush::skip(reader)?;
 				Segments::skip(reader)
 			}
 			CommandTag::Clip => ClipRect::skip(reader),
@@ -900,61 +856,14 @@ impl<'list> Value<'list> for Command<'list> {
 	}
 }
 
-impl<'list> Value<'list> for Paint<'list> {
-	fn write(&self, out: &mut Vec<u8>) {
-		match self {
-			Self::Solid(color) => {
-				PaintTag::Solid.write(out);
-				color.write(out);
-			}
-			Self::LinearGradient { line, stops } => {
-				PaintTag::LinearGradient.write(out);
-				line.write(out);
-				stops.write(out);
-			}
-			Self::RadialGradient { circle, stops } => {
-				PaintTag::RadialGradient.write(out);
-				circle.write(out);
-				stops.write(out);
-			}
-		}
+/// Reads a brush that has its own area unless it is solid.
+fn placed_brush<'list>(reader: &mut Reader<'list>) -> Result<Brush<'list>, DecodeError> {
+	let offset = reader.position();
+	let brush: Brush<'list> = Value::read(reader)?;
+	if !matches!(brush, Brush::Solid(_)) && brush.area().is_none() {
+		return Err(malformed(offset, "Command"));
 	}
-
-	fn read(reader: &mut Reader<'list>) -> Result<Self, DecodeError> {
-		let stops = |reader: &mut Reader<'list>| {
-			let offset = reader.position();
-			let stops: ColorStops<'list> = Value::read(reader)?;
-			if stops.count < 2 {
-				return Err(malformed(offset, "Paint"));
-			}
-			Ok(stops)
-		};
-		Ok(match PaintTag::read(reader)? {
-			PaintTag::Solid => Self::Solid(Value::read(reader)?),
-			PaintTag::LinearGradient => Self::LinearGradient {
-				line: Value::read(reader)?,
-				stops: stops(reader)?,
-			},
-			PaintTag::RadialGradient => Self::RadialGradient {
-				circle: Value::read(reader)?,
-				stops: stops(reader)?,
-			},
-		})
-	}
-
-	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
-		match PaintTag::read(reader)? {
-			PaintTag::Solid => Rgba::skip(reader),
-			PaintTag::LinearGradient => {
-				LinearGradient::skip(reader)?;
-				ColorStops::skip(reader)
-			}
-			PaintTag::RadialGradient => {
-				RadialGradient::skip(reader)?;
-				ColorStops::skip(reader)
-			}
-		}
-	}
+	Ok(brush)
 }
 
 fn malformed(offset: usize, type_name: &'static str) -> DecodeError {

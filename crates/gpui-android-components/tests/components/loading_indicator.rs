@@ -15,7 +15,7 @@ use gpui::prelude::*;
 use gpui::{App, Bounds, Entity, PathBuilder, black, canvas, div, point, px, size};
 use gpui_android_components::{LoadingIndicator, MaterialShape, Morph, RoundedPolygon};
 use gpui_android_wire::{
-	Batch, Command, DisplayList, Easing, Mapping, NodeKind, Op, Paint, Prop, Rgba, Segment,
+	Batch, Brush, Command, DisplayList, Easing, Mapping, NodeKind, Op, Prop, Rgba, Segment,
 	ValueId, ValueRange, ValueSource,
 };
 
@@ -77,7 +77,7 @@ fn determinate_morph() -> (Morph, f32) {
 fn fills(list: &DisplayList<'_>) -> Vec<(Rgba, Vec<Segment>)> {
 	let fills = list.commands().map(|command| {
 		let Command::Fill {
-			paint: Paint::Solid(color),
+			brush: Brush::Solid(color),
 			segments,
 			..
 		} = command

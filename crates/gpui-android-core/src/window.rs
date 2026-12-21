@@ -14,8 +14,8 @@ use gpui_util::collections::FxHashSet;
 pub use handle::{AnyWindowHandle, WindowHandle};
 
 use crate::android::{
-	ActivityCommands, ActivityState, Base, Environment, NotifySource, SystemBars, TraceSection,
-	Transform, TransformedDrawing,
+	ActivityCommands, ActivityState, Base, Brush, Environment, NotifySource, SystemBars,
+	TraceSection, Transform, TransformedDrawing,
 };
 use crate::app::{RenderState, WindowId};
 use crate::elements::{AnimationState, RenderAnimation};
@@ -631,7 +631,7 @@ impl Window {
 	///
 	/// Panics outside of a canvas's closures.
 	pub fn paint_path(&mut self, path: Path, color: impl Into<Background>) {
-		path.paint(&color.into(), self.drawing());
+		path.paint(&Brush::from(color.into()), self.drawing());
 	}
 
 	/// Invoke the given function with what it paints cut to the given content mask, inside any

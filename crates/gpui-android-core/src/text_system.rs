@@ -21,7 +21,7 @@ pub use font_fallbacks::*;
 pub use font_features::*;
 use serde::{Deserialize, Serialize};
 
-use crate::android::{Fonts, TextPaint, TextShadow};
+use crate::android::{Brush, Fonts, TextShadow};
 use crate::{
 	AbsoluteLength, DefiniteLength, Hsla, SharedString, StrikethroughStyle, UnderlineStyle,
 };
@@ -127,7 +127,7 @@ pub struct TextRun {
 	pub strikethrough: Option<StrikethroughStyle>,
 	/// What the letters are filled with in the place of the color, of which only the opacity is
 	/// kept (if any).
-	pub paint: Option<TextPaint>,
+	pub brush: Option<Brush>,
 	/// The shadows that the letters cast, the first over the others.
 	pub shadows: Vec<TextShadow>,
 	/// The size of the letters, if not the text's (if any).

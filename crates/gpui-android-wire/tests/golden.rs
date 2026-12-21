@@ -3,19 +3,19 @@
 
 use gpui_android_wire::{
 	AccessibilityAction, AlignContent, AlignItems, AnimatedProp, AnimatedValuesBuf, AttachmentId,
-	Axis, Batch, BatchSeq, BatchWriter, Binding, BoxShadow, BoxShadowsBuf, ClickSource, ClipRect,
-	CollectionInfo, CollectionItemInfo, ColorStop, ColorStopsBuf, Command, CommandRect,
-	ContentScroll, DecodeError, DecodeErrorKind, DefiniteLength, Display, DisplayListBuf, Drag,
-	DragKind, DrawingGridBuf, DrawingsBuf, Easing, FillRule, FlexWrap, FrameId, FrameLength,
-	FrameLengthsBuf, FrameQuantity, Gradient, GradientKind, GridPlacement, GridStopsBuf, Header,
-	ImageLoad, ImageRect, InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin,
-	LinearGradient, LiveRegion, Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf,
-	Paint, Pinch, PointerPhase, Position, Prop, PropChange, PropId, Quad, RadialGradient,
-	RadialShape, RadialSize, Repeat, RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment, Sides,
-	SnapPointsBuf, SourceRect, StopsBuf, Stroke, SvgPath, SystemBarIcons, TextLine, TextPaint,
-	TextPaintKind, TextRange, TextRangesBuf, TextRun, TextRunsBuf, TextShadow, TextShadowsBuf,
-	Timing, TimingKind, Toggled, Transform, Transition, TransitionsBuf, TravelUnit, ValueId,
-	ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
+	Axis, Batch, BatchSeq, BatchWriter, Binding, BoxShadow, BoxShadowsBuf, Brush, BrushArea,
+	BrushCircle, BrushGradient, ClickSource, ClipRect, CollectionInfo, CollectionItemInfo,
+	ColorStop, ColorStopsBuf, Command, CommandRect, ContentScroll, DecodeError, DecodeErrorKind,
+	DefiniteLength, Display, DisplayListBuf, Drag, DragKind, DrawingGridBuf, DrawingsBuf, Easing,
+	FillRule, FlexWrap, FrameId, FrameLength, FrameLengthsBuf, FrameQuantity, Gradient,
+	GradientKind, GridPlacement, GridStopsBuf, Header, ImageLoad, ImageRect, InlineAlignment,
+	InlineImage, Interval, Length, LineCap, LineJoin, LiveRegion, Mapping, MappingBuf, NodeId,
+	NodeKind, ObjectFit, Op, OutlineBuf, Pinch, PointerPhase, Position, Prop, PropChange, PropId,
+	Quad, RadialShape, RadialSize, Repeat, RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment,
+	Sides, SnapPointsBuf, SourceRect, StopsBuf, Stroke, SvgPath, SystemBarIcons, TextLine,
+	TextRange, TextRangesBuf, TextRun, TextRunsBuf, TextShadow, TextShadowsBuf, TileMode, Timing,
+	TimingKind, Toggled, Transform, Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf,
+	ValueRange, ValueSource, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -608,7 +608,7 @@ fn a_display_list_is_its_size_its_number_of_commands_their_length_and_each_comma
 		width: 10.,
 		height: 10.,
 	});
-	list.fill(FillRule::EvenOdd, Paint::Solid(Rgba(0xff00_00ff)), &[
+	list.fill(FillRule::EvenOdd, Brush::Solid(Rgba(0xff00_00ff)), &[
 		Segment::MoveTo { x: 0., y: 0. },
 		Segment::LineTo { x: 10., y: 0. },
 		Segment::Close,
@@ -663,6 +663,14 @@ fn color_stops(stops: &[(f32, u32)]) -> ColorStopsBuf {
 	buf
 }
 
+/// The area of a brush in the tests of a display list's brushes.
+const AREA: BrushArea = BrushArea {
+	x: 1.,
+	y: 2.,
+	width: 3.,
+	height: 4.,
+};
+
 #[test]
 fn each_number_and_color_of_a_command_is_read_back() {
 	let stroke = Stroke {
@@ -675,14 +683,13 @@ fn each_number_and_color_of_a_command_is_read_back() {
 		dash_phase: 1.5,
 	};
 	let stops = color_stops(&[(0., 0x1122_33ff), (0.5, 0x4455_66ff), (1., 0x7788_99ff)]);
-	let gradient = Paint::LinearGradient {
-		line: LinearGradient {
-			start_x: 1.,
-			start_y: 2.,
-			end_x: 3.,
-			end_y: 4.,
+	let gradient = Brush::Linear {
+		angle: 30.,
+		gradient: BrushGradient {
+			tile: TileMode::Repeat,
+			stops: stops.as_records(),
+			area: Some(AREA),
 		},
-		stops: stops.as_records(),
 	};
 	let transform = Transform {
 		translate_x: 5.,
@@ -750,7 +757,7 @@ fn each_number_and_color_of_a_command_is_read_back() {
 		Command::Stroke {
 			stroke: read_stroke,
 			dashes,
-			paint,
+			brush,
 			segments: read_segments,
 		},
 		Command::End,
@@ -762,7 +769,7 @@ fn each_number_and_color_of_a_command_is_read_back() {
 	assert_eq!(*read_transform, transform);
 	assert_eq!(*read_stroke, stroke);
 	assert_eq!(dashes.iter().collect::<Vec<_>>(), [3., 1.]);
-	assert_eq!(*paint, gradient);
+	assert_eq!(*brush, gradient);
 	assert_eq!(read_segments.iter().collect::<Vec<_>>(), segments);
 	assert_eq!(*read_quad, quad);
 }
@@ -909,13 +916,19 @@ fn a_command_the_host_registered_is_its_rect_its_numbers_its_name_and_its_argume
 #[test]
 fn a_radial_gradient_in_a_clip_path_and_layers_with_a_color_matrix_and_without_is_read_back() {
 	let stops = color_stops(&[(0.25, 0x1122_33ff), (0.75, 0x4455_66ff)]);
-	let gradient = Paint::RadialGradient {
-		circle: RadialGradient {
-			center_x: 1.,
-			center_y: 2.,
+	let gradient = Brush::Radial {
+		circle: BrushCircle {
+			center_x: 0.25,
+			center_y: 0.75,
 			radius: 3.,
+			shape: RadialShape::Ellipse,
+			size: RadialSize::FarthestCorner,
 		},
-		stops: stops.as_records(),
+		gradient: BrushGradient {
+			tile: TileMode::Clamp,
+			stops: stops.as_records(),
+			area: Some(AREA),
+		},
 	};
 	#[rustfmt::skip]
 	let matrix = [
@@ -951,7 +964,7 @@ fn a_radial_gradient_in_a_clip_path_and_layers_with_a_color_matrix_and_without_i
 			rule: FillRule::NonZero,
 			segments,
 		},
-		Command::Fill { paint, .. },
+		Command::Fill { brush, .. },
 		Command::End,
 		Command::End,
 		Command::End,
@@ -962,26 +975,51 @@ fn a_radial_gradient_in_a_clip_path_and_layers_with_a_color_matrix_and_without_i
 	assert_eq!(filtered.iter().collect::<Vec<_>>(), matrix);
 	assert_eq!(unfiltered.iter().len(), 0);
 	assert_eq!(segments.iter().collect::<Vec<_>>(), outline);
-	assert_eq!(*paint, gradient);
+	assert_eq!(*brush, gradient);
 }
 
 #[test]
-fn a_gradient_of_one_stop_or_a_color_matrix_of_other_than_20_numbers_is_rejected() {
+fn a_gradient_of_one_stop_or_with_no_area_or_a_color_matrix_of_other_than_20_numbers_is_rejected() {
 	#[rustfmt::skip]
 	let one_stop = [
 		3, 0, 0, 0, 0, 0x62, 0x02,
 		0, 0, 0, 0, 0, 0, 0, 0,
 		1, 0, 0, 0,
-		35, 0, 0, 0,
+		41, 0, 0, 0,
 		0, 0, 1,                            // a fill with a linear gradient
-		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 0, 0,
+		1,                                  // clamped
 		1, 0, 0, 0,                         // of one stop
 		0, 0, 0, 0, 0xff, 0, 0, 0xff,
+		1,                                  // over its own area
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 		0, 0, 0, 0,
 	];
 	assert_eq!(parse_error(HEADER_BYTES, &one_stop), DecodeError {
-		offset: 12 + 23 + 19,
-		kind: DecodeErrorKind::Malformed { type_name: "Paint" },
+		offset: 12 + 23 + 7,
+		kind: DecodeErrorKind::Malformed { type_name: "Brush" },
+	});
+
+	#[rustfmt::skip]
+	let no_area = [
+		3, 0, 0, 0, 0, 0x62, 0x02,
+		0, 0, 0, 0, 0, 0, 0, 0,
+		1, 0, 0, 0,
+		33, 0, 0, 0,
+		0, 0, 1,                            // a fill with a linear gradient
+		0, 0, 0, 0,
+		1,                                  // clamped
+		2, 0, 0, 0,                         // of two stops
+		0, 0, 0, 0, 0xff, 0, 0, 0xff,
+		0, 0, 0x80, 0x3f, 0xff, 0, 0, 0xff,
+		0,                                  // over no area of its own
+		0, 0, 0, 0,
+	];
+	assert_eq!(parse_error(HEADER_BYTES, &no_area), DecodeError {
+		offset: 12 + 23 + 2,
+		kind: DecodeErrorKind::Malformed {
+			type_name: "Command"
+		},
 	});
 
 	#[rustfmt::skip]
@@ -1172,8 +1210,7 @@ fn a_run_has_its_font_features_size_baseline_shift_and_letter_spacing() {
 }
 
 #[test]
-fn the_paint_of_a_run_is_its_kind_place_repeat_stops_and_image_and_a_shadow_a_color_offset_and_blur()
- {
+fn the_brush_of_a_run_is_its_kind_place_tile_stops_and_area_and_a_shadow_a_color_offset_and_blur() {
 	let mut stops = ColorStopsBuf::default();
 	stops.push(&ColorStop {
 		at: 0.,
@@ -1191,17 +1228,19 @@ fn the_paint_of_a_run_is_its_kind_place_repeat_stops_and_image_and_a_shadow_a_co
 		blur: 4.,
 	});
 	let written = TextRun {
-		paint: Some(TextPaint {
-			kind: TextPaintKind::Radial,
-			angle: 90.,
-			center_x: 0.5,
-			center_y: 0.25,
-			radius: 2.,
-			radial_shape: RadialShape::Ellipse,
-			radial_size: RadialSize::FarthestCorner,
-			repeat: true,
-			stops: stops.as_records(),
-			source: "i",
+		brush: Some(Brush::Radial {
+			circle: BrushCircle {
+				center_x: 0.5,
+				center_y: 0.25,
+				radius: 2.,
+				shape: RadialShape::Ellipse,
+				size: RadialSize::FarthestCorner,
+			},
+			gradient: BrushGradient {
+				tile: TileMode::Repeat,
+				stops: stops.as_records(),
+				area: None,
+			},
 		}),
 		shadows: shadows.as_records(),
 		..TextRun::new(1, 2)
@@ -1217,17 +1256,16 @@ fn the_paint_of_a_run_is_its_kind_place_repeat_stops_and_image_and_a_shadow_a_co
 		30, 0, 1, 0, 0, 0,
 		1, 0, 0, 0, 2, 0, 0, 0,           // from 1 to 2
 		0, 0, 0, 0, 0, 0, 0, 0,           // no style and no image
-		1, 1,                             // a radial paint
-		0x00, 0x00, 0xb4, 0x42,           // at 90.0 degrees
+		1, 2,                             // a radial brush
 		0x00, 0x00, 0x00, 0x3f,           // from 0.5 across
 		0x00, 0x00, 0x80, 0x3e,           // and 0.25 down
 		0x00, 0x00, 0x00, 0x40,           // out to 2.0
 		1, 1,                             // ellipse, farthest-corner
-		1,                                // repeated
+		2,                                // repeated
 		2, 0, 0, 0,                       // through two stops
 		0x00, 0x00, 0x00, 0x00, 0xff, 0x33, 0x22, 0x11,
 		0x00, 0x00, 0x80, 0x3f, 0xff, 0x66, 0x55, 0x44,
-		1, 0, 0, 0, b'i',                 // with an image from "i"
+		0,                                // over the run's own box
 		1, 0, 0, 0,                       // one shadow
 		0x80, 0x00, 0x00, 0x00,           // of 0x00000080
 		0x00, 0x00, 0x80, 0x3f,           // 1.0 right
@@ -3395,7 +3433,7 @@ fn drawings_are_no_second_value_their_number_of_stops_the_first_one_and_each_int
 fn drawings_read_back_as_they_were_built() {
 	let blank = DisplayListBuf::new(10.0, 10.0);
 	let mut dot = DisplayListBuf::new(10.0, 10.0);
-	dot.fill(FillRule::NonZero, Paint::Solid(Rgba(0x0000_00ff)), &[
+	dot.fill(FillRule::NonZero, Brush::Solid(Rgba(0x0000_00ff)), &[
 		Segment::MoveTo { x: 5.0, y: 5.0 },
 	]);
 	let mut drawings = DrawingsBuf::new(-1.0, interval(&blank, &dot, 0.5));
@@ -3616,7 +3654,7 @@ fn a_drawing_grid_is_its_second_value_its_stops_along_and_across_and_each_cell_s
 fn a_drawing_grid_reads_back_as_it_was_built() {
 	let list = |x: f32| {
 		let mut list = DisplayListBuf::new(10.0, 10.0);
-		list.fill(FillRule::NonZero, Paint::Solid(Rgba(0x0000_00ff)), &[
+		list.fill(FillRule::NonZero, Brush::Solid(Rgba(0x0000_00ff)), &[
 			Segment::MoveTo { x, y: 5.0 },
 		]);
 		list

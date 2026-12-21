@@ -1,16 +1,15 @@
 use gpui_android_wire::{
 	AnimatedProp, AnimatedValuesBuf, AttachmentId, Axis, Batch, BatchReader, BatchSeq, BatchWriter,
-	Binding, BoxShadow, BoxShadowsBuf, ClipRect, ColorStop, ColorStopsBuf, CommandRect,
-	ContentScroll, Display, DisplayListBuf, Drag, DragKind, DrawingGridBuf, DrawingsBuf, Easing,
-	FillRule, FlexDirection, FrameId, FrameLength, FrameLengthsBuf, FrameQuantity, Gradient,
-	GradientKind, GridPlacement, GridStopsBuf, Header, ImageRect, InlineAlignment, InlineImage,
-	Interval, Length, LineCap, LineJoin, LinearGradient, Mapping, NodeId, NodeKind, ObjectFit,
-	OutlineBuf, Paint, Pinch, Prop, PropChange, PropHeader, PropId, Quad, RadialGradient,
+	Binding, BoxShadow, BoxShadowsBuf, Brush, BrushArea, BrushCircle, BrushGradient, ClipRect,
+	ColorStop, ColorStopsBuf, CommandRect, ContentScroll, Display, DisplayListBuf, Drag, DragKind,
+	DrawingGridBuf, DrawingsBuf, Easing, FillRule, FlexDirection, FrameId, FrameLength,
+	FrameLengthsBuf, FrameQuantity, Gradient, GradientKind, GridPlacement, GridStopsBuf, Header,
+	ImageRect, InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin, Mapping, NodeId,
+	NodeKind, ObjectFit, OutlineBuf, Pinch, Prop, PropChange, PropHeader, PropId, Quad,
 	RadialShape, RadialSize, Repeat, RevealAt, Rgba, RowIndicesBuf, Segment, SnapPointsBuf,
-	SourceRect, StopsBuf, StreamOp, Stroke, SystemBarIcons, TextLine, TextPaint, TextPaintKind,
-	TextRange, TextRangesBuf, TextRun, TextRunsBuf, TextShadow, TextShadowsBuf, Timing, TimingKind,
-	Transform, Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange,
-	ValueSource,
+	SourceRect, StopsBuf, StreamOp, Stroke, SystemBarIcons, TextLine, TextRange, TextRangesBuf,
+	TextRun, TextRunsBuf, TextShadow, TextShadowsBuf, TileMode, Timing, TimingKind, Transform,
+	Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource,
 };
 
 fn header() -> Header {
@@ -72,52 +71,7 @@ fn sample_display_list() -> DisplayListBuf {
 	});
 	dl.clip_path(FillRule::NonZero, &segs);
 	dl.layer(0.5, None);
-	let stops = |colors: [u32; 2]| {
-		let mut stops = ColorStopsBuf::default();
-		for (at, color) in [0., 1.].into_iter().zip(colors) {
-			stops.push(&ColorStop {
-				at,
-				color: Rgba(color),
-			});
-		}
-		stops
-	};
-	let linear = stops([0xff00_00ff, 0x00ff_00ff]);
-	dl.fill(
-		FillRule::EvenOdd,
-		Paint::LinearGradient {
-			line: LinearGradient {
-				start_x: 0.,
-				start_y: 0.,
-				end_x: 100.,
-				end_y: 60.,
-			},
-			stops: linear.as_records(),
-		},
-		&segs,
-	);
-	let radial = stops([0x0000_ffff, 0xffff_ffff]);
-	dl.stroke(
-		&Stroke {
-			width: 2.,
-			cap: LineCap::Round,
-			join: LineJoin::Bevel,
-			miter_limit: 4.,
-			trim_start: 0.,
-			trim_end: 1.,
-			dash_phase: 0.,
-		},
-		&[4., 2.],
-		Paint::RadialGradient {
-			circle: RadialGradient {
-				center_x: 50.,
-				center_y: 30.,
-				radius: 40.,
-			},
-			stops: radial.as_records(),
-		},
-		&segs,
-	);
+	add_brushed_fill_and_stroke(&mut dl, &segs);
 	add_quad_text_image(&mut dl);
 	dl.custom(
 		&CommandRect {
@@ -135,6 +89,70 @@ fn sample_display_list() -> DisplayListBuf {
 	dl.end();
 	dl.end();
 	dl
+}
+
+fn add_brushed_fill_and_stroke(dl: &mut DisplayListBuf, segs: &[Segment]) {
+	let stops = |colors: [u32; 2]| {
+		let mut stops = ColorStopsBuf::default();
+		for (at, color) in [0., 1.].into_iter().zip(colors) {
+			stops.push(&ColorStop {
+				at,
+				color: Rgba(color),
+			});
+		}
+		stops
+	};
+	let linear = stops([0xff00_00ff, 0x00ff_00ff]);
+	dl.fill(
+		FillRule::EvenOdd,
+		Brush::Linear {
+			angle: 120.,
+			gradient: BrushGradient {
+				tile: TileMode::Clamp,
+				stops: linear.as_records(),
+				area: Some(BrushArea {
+					x: 0.,
+					y: 0.,
+					width: 100.,
+					height: 60.,
+				}),
+			},
+		},
+		segs,
+	);
+	let radial = stops([0x0000_ffff, 0xffff_ffff]);
+	dl.stroke(
+		&Stroke {
+			width: 2.,
+			cap: LineCap::Round,
+			join: LineJoin::Bevel,
+			miter_limit: 4.,
+			trim_start: 0.,
+			trim_end: 1.,
+			dash_phase: 0.,
+		},
+		&[4., 2.],
+		Brush::Radial {
+			circle: BrushCircle {
+				center_x: 0.5,
+				center_y: 0.5,
+				radius: 0.5,
+				shape: RadialShape::Circle,
+				size: RadialSize::Box,
+			},
+			gradient: BrushGradient {
+				tile: TileMode::Repeat,
+				stops: radial.as_records(),
+				area: Some(BrushArea {
+					x: 10.,
+					y: 0.,
+					width: 80.,
+					height: 60.,
+				}),
+			},
+		},
+		segs,
+	);
 }
 
 fn add_quad_text_image(dl: &mut DisplayListBuf) {
@@ -217,17 +235,13 @@ fn sample_text_runs() -> TextRunsBuf {
 		overlay: false,
 		alignment: InlineAlignment::Center,
 	});
-	run.paint = Some(TextPaint {
-		kind: TextPaintKind::Linear,
+	run.brush = Some(Brush::Linear {
 		angle: 45.,
-		center_x: 0.,
-		center_y: 0.,
-		radius: 0.,
-		radial_shape: RadialShape::Circle,
-		radial_size: RadialSize::Box,
-		repeat: false,
-		stops: color_stops.as_records(),
-		source: "grad",
+		gradient: BrushGradient {
+			tile: TileMode::Clamp,
+			stops: color_stops.as_records(),
+			area: None,
+		},
 	});
 	run.shadows = text_shadows.as_records();
 	runs.push(&run);

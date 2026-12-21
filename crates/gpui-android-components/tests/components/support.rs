@@ -11,7 +11,7 @@ use gpui::{
 use gpui_android_components::{ColorScheme, Colors, Theme};
 use gpui_android_layout::{Constraint, Frame, Insets, LayoutTree, Size};
 use gpui_android_wire::{
-	Batch, Binding, Command, DefiniteLength, DisplayList, Length, Mapping, NodeKind, Op, Paint,
+	Batch, Binding, Brush, Command, DefiniteLength, DisplayList, Length, Mapping, NodeKind, Op,
 	Prop, PropChange, PropId, Rgba, Sides, Timing, TimingKind, ValueId,
 };
 
@@ -223,11 +223,11 @@ pub fn safe_area_paddings(bytes: &[u8]) -> Vec<Sides> {
 pub fn paints(list: &DisplayList<'_>) -> Vec<Rgba> {
 	let paints = list.commands().map(|command| match command {
 		Command::Stroke {
-			paint: Paint::Solid(color),
+			brush: Brush::Solid(color),
 			..
 		}
 		| Command::Fill {
-			paint: Paint::Solid(color),
+			brush: Brush::Solid(color),
 			..
 		} => color,
 		_ => panic!("a solid stroke or fill: {command:?}"),
