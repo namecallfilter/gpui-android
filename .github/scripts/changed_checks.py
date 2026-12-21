@@ -15,6 +15,7 @@ import sys
 RUST_SKIP_RE = re.compile(
     r"^(?:"
     r".*\.md"
+    r"|docs/.*"
     r"|LICENSE"
     r"|android/.*"
     r"|\.github/scripts/host-checks\.sh"
@@ -28,6 +29,7 @@ RUST_SKIP_RE = re.compile(
 HOST_SKIP_RE = re.compile(
     r"^(?:"
     r".*\.md"
+    r"|docs/.*"
     r"|LICENSE"
     r"|crates/.*"
     r"|fixtures/.*"
@@ -138,7 +140,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    if args.event and (args.event != "pull_request" or not _has_second_parent()):
+    if args.event and (args.event not in ("pull_request", "push") or not _has_second_parent()):
         plan = CheckPlan(
             run_rust=True,
             run_host=True,
