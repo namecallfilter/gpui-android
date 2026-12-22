@@ -34,10 +34,19 @@ HOST = "android/host/src/main"
 
 FN_RE = re.compile(r'^pub (?:const )?(?:async )?(?:unsafe )?(?:extern "[^"]+" )?fn (.+)$')
 # A module is named only as a path's segment, `module::`, and the other items as words.
-RUST_ITEM_RE = re.compile(r"\b(?:(?P<module>mod)|struct|enum|union|trait|fn|type|const|static|macro_rules!) (?P<name>\w+)")
+RUST_ITEM_RE = re.compile(
+    r"\b(?:(?P<module>mod)|struct|enum|union|trait|fn|type|const|static(?: mut)?|macro_rules!) (?P<name>(?!fn\b)\w+)"
+)
+RUST_HIDDEN_RE = re.compile(r"#\[doc\(hidden\)\]")
 # The start of an attribute or annotation, and of the brackets that it may open.
-ATTRIBUTE_RE = re.compile(r"#!?\[|@[\w.]+\(?")
-KOTLIN_ITEM_RE = re.compile(r"\b(?:class|interface|object|fun|val|var) (?:<[^>]*> )?(?:\w+\.)?(?P<name>\w+)")
+ATTRIBUTE_RE = re.compile(r"#!?\[|@(?:\w+:)?[\w.]+\(?")
+KOTLIN_ITEM_RE = re.compile(
+    r"\b(?:class|interface|object|fun|val|var) (?:<[^>]*> )?(?:\w+(?:<[^>]*>)?\??\.)?(?P<name>(?!interface\b)\w+)"
+)
+# With a use-site target, such as `@get:`, or the package.
+KOTLIN_HIDDEN_RE = re.compile(r"@(?:\w+:)?(?:[\w.]+\.)?RestrictTo\(")
+# A string or character literal, which is kept, or a comment.
+LITERAL_OR_COMMENT_RE = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\\n])\'|/\*[\s\S]*?\*/|//[^\n]*')
 
 
 def published_libraries(metadata: dict) -> list[tuple[str, str]]:
@@ -87,11 +96,13 @@ def without_impl_methods(lines: Iterable[str]) -> Iterator[str]:
 
 def without_comments(source: str) -> str:
     """`source` without its comments, on the lines that it had."""
-    return re.sub(r"/\*.*?\*/|//[^\n]*", lambda comment: "\n" * comment[0].count("\n"), source, flags=re.DOTALL)
+    return LITERAL_OR_COMMENT_RE.sub(
+        lambda found: found[0] if found[0][0] in "\"'" else "\n" * found[0].count("\n"), source
+    )
 
 
 def hidden_items(
-    files: Iterable[Path], marker: str, item_re: re.Pattern, root: Path
+    files: Iterable[Path], marker: re.Pattern, item_re: re.Pattern, root: Path
 ) -> tuple[dict[re.Pattern, tuple[str, Path]], list[str]]:
     """Match a use of each item that follows `marker`, past the attributes and annotations before it, and name each
     marker that hides what `item_re` cannot name, such as a field."""
@@ -99,8 +110,8 @@ def hidden_items(
     unknown = []
     for path in files:
         source = without_comments(path.read_text(encoding="utf-8"))
-        for found in re.finditer(re.escape(marker), source):
-            index, depth = found.end(), sum(map(marker.count, "([")) - sum(map(marker.count, ")]"))
+        for found in marker.finditer(source):
+            index, depth = found.end(), sum(map(found[0].count, "([")) - sum(map(found[0].count, ")]"))
             while True:
                 while depth and index < len(source):
                     depth += {"(": 1, "[": 1, ")": -1, "]": -1}.get(source[index], 0)
@@ -117,7 +128,7 @@ def hidden_items(
             else:
                 line = source.count("\n", 0, found.start()) + 1
                 unknown.append(
-                    f"{path.relative_to(root).as_posix()}:{line}: `{marker}` hides `{following}`, which this check "
+                    f"{path.relative_to(root).as_posix()}:{line}: `{found[0]}` hides `{following}`, which this check "
                     "cannot name: name it in public_api.py"
                 )
     return hidden, unknown
@@ -126,9 +137,9 @@ def hidden_items(
 def privileged_uses(root: Path) -> list[str]:
     """Each place where a first-party crate or plugin names an item hidden from the API of the layer below it."""
     rust, unknown = hidden_items(
-        (path for directory in ENGINE for path in (root / directory).rglob("*.rs")), "#[doc(hidden)]", RUST_ITEM_RE, root
+        (path for directory in ENGINE for path in (root / directory).rglob("*.rs")), RUST_HIDDEN_RE, RUST_ITEM_RE, root
     )
-    kotlin, unknown_kotlin = hidden_items((root / HOST).rglob("*.kt"), "@RestrictTo(", KOTLIN_ITEM_RE, root)
+    kotlin, unknown_kotlin = hidden_items((root / HOST).rglob("*.kt"), KOTLIN_HIDDEN_RE, KOTLIN_ITEM_RE, root)
     uses = unknown + unknown_kotlin
     for directory in FIRST_PARTY:
         for path in sorted((root / directory).rglob("*")):

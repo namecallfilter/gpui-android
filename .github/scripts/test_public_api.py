@@ -77,18 +77,22 @@ class PrivilegedUsesTest(unittest.TestCase):
             files = {
                 "crates/gpui-android-core/src/lib.rs": (
                     "#[doc(hidden)]\npub mod private {}\n\n/// Not for apps.\n#[doc(hidden)]\n#[derive(\n    Debug,\n    Clone,\n)]\n"
-                    "pub struct ViewElement;\n\npub struct Open {\n    #[doc(hidden)]\n    pub token: u32,\n}\n"
+                    "pub struct ViewElement;\n\npub struct Open {\n    #[doc(hidden)]\n    pub token: u32,\n}\n\n"
+                    "#[doc(hidden)]\npub const fn macro_id() -> u32 {\n    0\n}\n"
                 ),
                 "android/host/src/main/kotlin/GpuiView.kt": (
                     "@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)\nfun inspectNodes(kind: Int): List<Int> = emptyList()\n\n"
-                    "@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) fun peek(): Int = 0\n"
+                    "@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) fun peek(): Int = 0\n\nval types = \"*/*\"\n\n"
+                    "@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)\nfun interface Probe\n\n/** Read by tests. */\n"
+                    "@get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)\nval depth: Int get() = 0\n"
                 ),
                 "crates/gpui-android-components/src/card.rs": (
                     "// A ViewElement is fine to mention.\nlet a = gpui::private::anyhow!(\"private\");\n"
-                    "let b = gpui::ViewElement::new(card);\n"
+                    "let b = gpui::ViewElement::new(card);\nlet id = gpui::macro_id();\n"
                 ),
                 "plugins/video/android/src/main/kotlin/VideoPlugin.kt": (
                     "/** Calls [inspectNodes] once. */\nval nodes = view.inspectNodes()\nval top = view.peek()\n"
+                    "val probe = Probe { }\nval d = view.depth\n"
                 ),
                 "fixtures/blocks/src/lib.rs": 'let c = "private";\n',
             }
@@ -105,9 +109,15 @@ class PrivilegedUsesTest(unittest.TestCase):
                     "crates/gpui-android-core/src/lib.rs hides from its public API",
                     "crates/gpui-android-components/src/card.rs:3: names `ViewElement`, which "
                     "crates/gpui-android-core/src/lib.rs hides from its public API",
+                    "crates/gpui-android-components/src/card.rs:4: names `macro_id`, which "
+                    "crates/gpui-android-core/src/lib.rs hides from its public API",
                     "plugins/video/android/src/main/kotlin/VideoPlugin.kt:2: names `inspectNodes`, which "
                     "android/host/src/main/kotlin/GpuiView.kt hides from its public API",
                     "plugins/video/android/src/main/kotlin/VideoPlugin.kt:3: names `peek`, which "
+                    "android/host/src/main/kotlin/GpuiView.kt hides from its public API",
+                    "plugins/video/android/src/main/kotlin/VideoPlugin.kt:4: names `Probe`, which "
+                    "android/host/src/main/kotlin/GpuiView.kt hides from its public API",
+                    "plugins/video/android/src/main/kotlin/VideoPlugin.kt:5: names `depth`, which "
                     "android/host/src/main/kotlin/GpuiView.kt hides from its public API",
                 ],
             )
