@@ -3,7 +3,7 @@ use std::ops::Range;
 use gpui_android_wire as wire;
 use serde::Serialize;
 
-use super::{DrivenValue, FrameLength};
+use super::{DrivenValue, FrameLength, Timing};
 use crate::element::seal::Sealed;
 use crate::{App, Entity, Hsla, ListOffset, Pixels, ScrollStrategy, SharedString, Window};
 
@@ -223,6 +223,44 @@ pub trait ListElement: Sealed {
 	/// made.
 	#[must_use]
 	fn refresh_pull(self, value: &Entity<DrivenValue>) -> Self;
+
+	/// Have a pull [refresh](Self::on_refresh) the list from `distance` on, where its
+	/// [refresh pull](Self::refresh_pull) is at 1. It is how far the finger goes on the screen, so
+	/// the pull can move the list too, or an indicator as much slower than the finger as the app
+	/// binds it to. The default is 128 dp.
+	///
+	/// # Panics
+	///
+	/// Panics unless `distance` is a finite length above zero.
+	#[must_use]
+	fn refresh_distance(self, distance: Pixels) -> Self;
+
+	/// Have the list's [refresh pull](Self::refresh_pull) go no higher than `limit`, however far
+	/// the user pulls the list. The default is 1.5.
+	///
+	/// # Panics
+	///
+	/// Panics unless `limit` is a finite number of at least 1.
+	#[must_use]
+	fn refresh_limit(self, limit: f32) -> Self;
+
+	/// Have the list's [refresh pull](Self::refresh_pull) move with `timing` once no finger pulls
+	/// the list: to 1 as the list starts to show that it [refreshes](Self::on_refresh), and to 0 as
+	/// it stops, or after a pull that does not refresh it. A finger that pulls the list again
+	/// meanwhile does so from where the refresh pull is. The default takes 200 ms.
+	#[must_use]
+	fn refresh_settle(self, timing: Timing) -> Self;
+
+	/// Have the list press `value`, which [`DrivenValue::pressed`] made, while it shows that it
+	/// [refreshes](Self::on_refresh), whether or not the app's thread is busy: from when the user
+	/// lets go of a pull that refreshes it, for an indicator of the app's own to start to spin
+	/// then. A list presses each value that it is given.
+	///
+	/// # Panics
+	///
+	/// When the list is rendered, panics if `value` is not one that `DrivenValue::pressed` made.
+	#[must_use]
+	fn refresh_presses(self, value: &Entity<DrivenValue>) -> Self;
 
 	/// Have accessibility services told `label`, wherever their focus is, each time the list starts
 	/// to show that it [refreshes](Self::on_refresh). The default is the host's localized "In
@@ -522,6 +560,12 @@ pub(crate) struct ListLayout {
 	pub(crate) refresh_label: SharedString,
 	pub(crate) refresh_indicator: RefreshIndicator,
 	pub(crate) refresh_pulls: Vec<Entity<DrivenValue>>,
+	/// How far a pull that refreshes the list goes, if not the default.
+	pub(crate) refresh_distance: Option<Pixels>,
+	/// The number that the list's refresh pulls go up to, if not the default.
+	pub(crate) refresh_limit: Option<f32>,
+	pub(crate) refresh_settle: Option<Timing>,
+	pub(crate) refresh_presses: Vec<Entity<DrivenValue>>,
 	pub(crate) sticky_headers: wire::RowIndicesBuf,
 	pub(crate) full_span_items: wire::RowIndicesBuf,
 	pub(crate) paged: bool,
@@ -601,6 +645,24 @@ impl ListLayout {
 		self.full_span_items = ascending_rows(items, "full span items");
 	}
 
+	/// See [`ListElement::refresh_distance`].
+	pub(crate) fn refresh_from(&mut self, distance: Pixels) {
+		assert!(
+			distance > Pixels::ZERO && f32::from(distance).is_finite(),
+			"a pull refreshes a list from a finite length above zero on"
+		);
+		self.refresh_distance = Some(distance);
+	}
+
+	/// See [`ListElement::refresh_limit`].
+	pub(crate) fn limit_refresh_pull(&mut self, limit: f32) {
+		assert!(
+			limit >= 1. && limit.is_finite(),
+			"a list's refresh pull goes up to a finite number of at least 1"
+		);
+		self.refresh_limit = Some(limit);
+	}
+
 	/// See [`ListElement::reorderable_items`].
 	pub(crate) fn reorderable(&mut self, items: Range<usize>) {
 		let mut rows = wire::RowIndicesBuf::default();
@@ -633,6 +695,10 @@ impl Default for ListLayout {
 			refresh_label: SharedString::default(),
 			refresh_indicator: RefreshIndicator::Material,
 			refresh_pulls: Vec::new(),
+			refresh_distance: None,
+			refresh_limit: None,
+			refresh_settle: None,
+			refresh_presses: Vec::new(),
 			sticky_headers: wire::RowIndicesBuf::default(),
 			full_span_items: wire::RowIndicesBuf::default(),
 			paged: false,

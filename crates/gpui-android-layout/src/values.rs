@@ -107,7 +107,7 @@ impl Values {
 
 	/// Records what `change` does to the props of `node` that name a value: a binding binds its
 	/// prop to a value that exists, `ScrollValues` names values that exist and are scroll-linked,
-	/// `PressValues` values that exist and are press-linked, `Drag` and `DragAcross` a value that
+	/// `PressValues` and `ListRefreshPresses` values that exist and are press-linked, `Drag` and `DragAcross` a value that
 	/// exists and is free, `Pinch` values that exist and are free, `BackValue` a value that exists
 	/// and is back-linked, and any other set or a reset leaves its prop naming none.
 	pub(crate) fn change(
@@ -115,7 +115,9 @@ impl Values {
 	) -> Result<(), ApplyError> {
 		let (prop, single, linked) = match change {
 			PropChange::Set(Prop::ScrollValues(linked)) => (PropId::ScrollValues, None, linked),
-			PropChange::Set(Prop::PressValues(pressed)) => (PropId::PressValues, None, pressed),
+			PropChange::Set(
+				prop @ (Prop::PressValues(pressed) | Prop::ListRefreshPresses(pressed)),
+			) => (prop.id(), None, pressed),
 			PropChange::Set(prop @ (Prop::Drag(Some(drag)) | Prop::DragAcross(Some(drag)))) => {
 				self.free(drag.value)?;
 				(prop.id(), Some(drag.value), ValueIds::NONE)
@@ -141,7 +143,7 @@ impl Values {
 					| ValueSource::ScrollMovement { .. }
 					| ValueSource::ScrollMovementToFrame { .. },
 				)
-				| (PropId::PressValues, ValueSource::Pressed { .. }) => {}
+				| (PropId::PressValues | PropId::ListRefreshPresses, ValueSource::Pressed { .. }) => {}
 				(PropId::ScrollValues, _) => {
 					return Err(ApplyError::ValueNotScrollLinked { value });
 				}

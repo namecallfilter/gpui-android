@@ -230,6 +230,15 @@ fn a_node_presses_only_press_linked_values_and_its_scrolls_move_none() {
 		Err(ApplyError::ValueNotPressLinked { value: ValueId(2) })
 	);
 	assert_eq!(
+		try_apply(&mut press_linked(), |writer| {
+			let mut values = ValueIdsBuf::default();
+			values.push(&ValueId(1));
+			let presses = Prop::ListRefreshPresses(values.as_records());
+			writer.set_props(NodeId(1), [PropChange::Set(presses)]);
+		}),
+		Err(ApplyError::ValueNotPressLinked { value: ValueId(1) })
+	);
+	assert_eq!(
 		try_apply(&mut press_linked(), |writer| link(writer, 2, &[2])),
 		Err(ApplyError::ValueNotScrollLinked { value: ValueId(2) })
 	);

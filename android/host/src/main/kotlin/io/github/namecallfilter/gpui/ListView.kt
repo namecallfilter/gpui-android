@@ -93,7 +93,12 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	override fun onTouchEvent(e: MotionEvent): Boolean {
 		touch = e
-		return super.onTouchEvent(e).also { touch = null }
+		return refresh.touched(e) { super.onTouchEvent(e) }.also { touch = null }
+	}
+
+	override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+		// RecyclerView drops its edge effects as its size changes, and would never let go of a pull that one of them holds.
+		if (refresh.pulling) super.onSizeChanged(w, h, w, h) else super.onSizeChanged(w, h, oldw, oldh)
 	}
 
 	override fun getLocationInWindow(outLocation: IntArray) {
@@ -170,7 +175,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private var staggered = false
 	private var follows = false
 
-	val refresh = ListRefresh(this, { host.pulledToRefresh(node) }) { values, number -> host.refreshPulled(values, number) }
+	val refresh = ListRefresh(this, { host.pulledToRefresh(node) }, host::refreshPulled, host::refreshPressed)
 	var reportsScrollState = false
 	val reorder = ListReorder(this) { version, from, to -> host.reordered(node, version, from, to) }
 

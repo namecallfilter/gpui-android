@@ -260,10 +260,11 @@ impl DrivenValue {
 	}
 
 	/// A value that the host moves to 1 with `press` while an element that
-	/// [presses](DrivenElement::presses) it is pressed, or a drag that [presses](Drag::presses) it
-	/// holds a finger, and back to 0 with `release` once none does, whether or not the app thread
-	/// is free. A press that comes before the value is back at 0, or a
-	/// release before it gets to 1, moves it on from where it is, and a spring keeps its speed.
+	/// [presses](DrivenElement::presses) it is pressed, a drag that [presses](Drag::presses) it
+	/// holds a finger, or a list that [presses](super::ListElement::refresh_presses) it shows that
+	/// it refreshes, and back to 0 with `release` once none does, whether or not the app thread is
+	/// free. A press that comes before the value is back at 0, or a release before it gets to 1,
+	/// moves it on from where it is, and a spring keeps its speed.
 	/// Each move takes as long as its timing says times Android's animator duration scale, and
 	/// while the scale is 0, as when Android's settings turn animations off, the value jumps. It
 	/// starts at 0, and again at 0 each time the app attaches a host.
@@ -278,9 +279,10 @@ impl DrivenValue {
 	/// A value that the host has at how far a list that it is the
 	/// [refresh pull](super::ListElement::refresh_pull) of is pulled to refresh, whether or not the
 	/// app thread is free: 0 at rest, 1 at the pull that refreshes the list once it is let go, and
-	/// up to 1.5 past it. It moves to 1 while the list shows that it refreshes, and back to 0 as the
-	/// list stops showing it, as the list's own indicator does. It starts at 0, and again at 0 each
-	/// time the app attaches a host.
+	/// up to the list's [limit](super::ListElement::refresh_limit) past it. It moves to 1 while the
+	/// list shows that it refreshes, and back to 0 as the list stops showing it, as the list
+	/// [settles](super::ListElement::refresh_settle) it. It starts at 0, and again at 0 each time
+	/// the app attaches a host.
 	pub fn refresh_pull(cx: &mut Context<Self>) -> Self {
 		Self::new(cx.value_ids.next(), ValueSource::RefreshPull, 0.)
 	}
@@ -553,7 +555,7 @@ pub(super) fn wire_axis(axis: Axis) -> wire::Axis {
 
 /// Driven values that a node names in a prop: those that the scrolls of an element move, as its
 /// scroll handle or list state holds them, those that the element presses, or those that a list
-/// moves as it is pulled to refresh.
+/// moves as it is pulled to refresh or presses as it refreshes.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct NamedValues {
 	values: Vec<Entity<DrivenValue>>,
@@ -561,7 +563,7 @@ pub(crate) struct NamedValues {
 }
 
 impl NamedValues {
-	/// The values that an element or a drag [presses](DrivenElement::presses).
+	/// The values that an element, a drag or a list [presses](DrivenElement::presses).
 	///
 	/// # Panics
 	///
@@ -572,7 +574,7 @@ impl NamedValues {
 			let pressed = cx.read_untracked(&value);
 			assert!(
 				matches!(pressed.source, ValueSource::Pressed { .. }),
-				"an element or a drag presses only a value that `DrivenValue::pressed` made"
+				"an element, a drag or a list presses only a value that `DrivenValue::pressed` made"
 			);
 			let id = pressed.id;
 			named.push(value, id);

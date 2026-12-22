@@ -344,6 +344,53 @@ fn the_list_refresh_offset_and_colors_have_the_pinned_bytes() {
 }
 
 #[test]
+fn the_list_refresh_pull_props_have_the_pinned_bytes() {
+	let mut presses = ValueIdsBuf::default();
+	presses.push(&ValueId(5));
+	let settle = Timing {
+		kind: TimingKind::Spring,
+		duration: 0.,
+		x1: 0.,
+		y1: 0.,
+		x2: 0.,
+		y2: 0.,
+		stiffness: 400.,
+		damping_ratio: 1.,
+		delay: 0.,
+	};
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(
+		NodeId(3),
+		[
+			Prop::ListRefreshDistance(96.),
+			Prop::ListRefreshLimit(2.),
+			Prop::ListRefreshSettle(Some(settle)),
+			Prop::ListRefreshPresses(presses.as_records()),
+		]
+		.map(PropChange::Set),
+	);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		0xe6, 2, 0, 0, 0xc0, 0x42,  // ListRefreshDistance = 96
+		0xe7, 2, 0, 0, 0, 0x40,     // ListRefreshLimit = 2
+		0xe8, 2, 1, 1,              // ListRefreshSettle, a spring
+		0, 0, 0, 0,
+		0, 0, 0, 0,
+		0, 0, 0, 0,
+		0, 0, 0, 0,
+		0, 0, 0, 0,
+		0, 0, 0xc8, 0x43,           // of stiffness 400
+		0, 0, 0x80, 0x3f,           // and damping ratio 1
+		0, 0, 0, 0,
+		0xe9, 2, 1, 0, 0, 0,        // ListRefreshPresses, one
+		5, 0, 0, 0,
+		0, 0,
+	]);
+}
+
+#[test]
 fn the_sticky_headers_prop_is_its_code_the_number_of_rows_and_each_row() {
 	let mut headers = RowIndicesBuf::default();
 	for row in [0, 0x0102] {

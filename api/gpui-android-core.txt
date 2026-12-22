@@ -6643,11 +6643,15 @@ pub fn gpui::android::ListElement::on_scroll_state(self, impl core::ops::functio
 pub fn gpui::android::ListElement::paged(self) -> Self
 pub fn gpui::android::ListElement::refresh_color(self, impl core::convert::Into<gpui::Hsla>) -> Self
 pub fn gpui::android::ListElement::refresh_container_color(self, impl core::convert::Into<gpui::Hsla>) -> Self
+pub fn gpui::android::ListElement::refresh_distance(self, gpui::Pixels) -> Self
 pub fn gpui::android::ListElement::refresh_indicator(self, gpui::android::RefreshIndicator) -> Self
 pub fn gpui::android::ListElement::refresh_label(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui::android::ListElement::refresh_limit(self, f32) -> Self
 pub fn gpui::android::ListElement::refresh_offset(self, gpui::Pixels) -> Self
 pub fn gpui::android::ListElement::refresh_offset_frame(self, gpui::android::FrameLength) -> Self
+pub fn gpui::android::ListElement::refresh_presses(self, &gpui::Entity<gpui::android::DrivenValue>) -> Self
 pub fn gpui::android::ListElement::refresh_pull(self, &gpui::Entity<gpui::android::DrivenValue>) -> Self
+pub fn gpui::android::ListElement::refresh_settle(self, gpui::android::Timing) -> Self
 pub fn gpui::android::ListElement::refreshing(self, bool) -> Self
 pub fn gpui::android::ListElement::reorderable_items(self, core::ops::range::Range<usize>) -> Self
 pub fn gpui::android::ListElement::row_height_estimate(self, gpui::Pixels) -> Self
@@ -7004,11 +7008,15 @@ pub fn gpui::android::prelude::_::pt_frame(self, gpui::android::FrameLength) -> 
 pub fn gpui::android::prelude::_::recommended_timeout(&self, core::time::Duration, gpui::android::TimedContent) -> core::time::Duration
 pub fn gpui::android::prelude::_::refresh_color(self, impl core::convert::Into<gpui::Hsla>) -> Self
 pub fn gpui::android::prelude::_::refresh_container_color(self, impl core::convert::Into<gpui::Hsla>) -> Self
+pub fn gpui::android::prelude::_::refresh_distance(self, gpui::Pixels) -> Self
 pub fn gpui::android::prelude::_::refresh_indicator(self, gpui::android::RefreshIndicator) -> Self
 pub fn gpui::android::prelude::_::refresh_label(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui::android::prelude::_::refresh_limit(self, f32) -> Self
 pub fn gpui::android::prelude::_::refresh_offset(self, gpui::Pixels) -> Self
 pub fn gpui::android::prelude::_::refresh_offset_frame(self, gpui::android::FrameLength) -> Self
+pub fn gpui::android::prelude::_::refresh_presses(self, &gpui::Entity<gpui::android::DrivenValue>) -> Self
 pub fn gpui::android::prelude::_::refresh_pull(self, &gpui::Entity<gpui::android::DrivenValue>) -> Self
+pub fn gpui::android::prelude::_::refresh_settle(self, gpui::android::Timing) -> Self
 pub fn gpui::android::prelude::_::refreshing(self, bool) -> Self
 pub fn gpui::android::prelude::_::register_method<M: gpui::android::AppMethod>(&mut self, impl core::ops::function::Fn(M, &mut gpui::App) -> gpui::Task<anyhow::Result<<M as gpui::android::AppMethod>::Output>> + 'static)
 pub fn gpui::android::prelude::_::render_effect(self, impl core::convert::Into<alloc::string::String>, &impl serde_core::ser::Serialize) -> Self

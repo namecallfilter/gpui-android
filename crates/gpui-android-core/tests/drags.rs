@@ -527,7 +527,7 @@ fn a_drag_names_the_values_it_presses_once_the_host_has_them() {
 
 #[test]
 #[should_panic(
-	expected = "an element or a drag presses only a value that `DrivenValue::pressed` made"
+	expected = "an element, a drag or a list presses only a value that `DrivenValue::pressed` made"
 )]
 fn a_drag_that_presses_a_value_that_presses_do_not_move_panics() {
 	let mut app = TestApp::new();

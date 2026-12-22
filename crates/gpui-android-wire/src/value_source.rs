@@ -67,9 +67,9 @@ pub enum ValueSource {
 		scale: f32,
 		offset: f32,
 	},
-	/// The host moves it to 1 with `press` while a node whose `PressValues` names it is pressed,
-	/// and back to 0 with `release` once none is. It starts at 0, whatever number it is created
-	/// at.
+	/// The host moves it to 1 with `press` while a node whose `PressValues` names it is pressed, or
+	/// a list whose `ListRefreshPresses` names it shows that it refreshes, and back to 0 with
+	/// `release` once none is or does. It starts at 0, whatever number it is created at.
 	Pressed { press: Timing, release: Timing },
 	/// The system's predictive back gesture moves it, while back goes to the node whose
 	/// `BackValue` names it and the gesture starts with the value at 0: toward 1 as the gesture
@@ -78,7 +78,8 @@ pub enum ValueSource {
 	/// cancelled. The engine's commands move it too, as they do a free one.
 	Back { settle: Timing },
 	/// The host has it at how far the list whose `ListRefreshValues` names it is pulled to refresh:
-	/// 0 at rest, 1 at the pull that refreshes the list once it is let go, and up to 1.5 past it. It
+	/// 0 at rest, 1 at the pull that refreshes the list once it is let go, and up to its
+	/// `ListRefreshLimit` past it. It
 	/// moves to 1 while the list shows that it refreshes, and back to 0 as the list stops showing
 	/// it, as the list's own indicator does. It starts at 0, whatever number it is created at.
 	RefreshPull,

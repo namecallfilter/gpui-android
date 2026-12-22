@@ -333,6 +333,10 @@ internal object Wire {
 		const val TEXT_DIRECTION = 725
 		const val TEXT_HYPHENS = 726
 		const val TEXT_LINE_BREAK = 727
+		const val LIST_REFRESH_DISTANCE = 742
+		const val LIST_REFRESH_LIMIT = 743
+		const val LIST_REFRESH_SETTLE = 744
+		const val LIST_REFRESH_PRESSES = 745
 	}
 
 	object LengthTag {
@@ -1829,6 +1833,8 @@ internal object Wire {
 		const val LIST_NESTED_SCROLLING = true
 		const val LIST_REFRESH_INDICATOR = true
 		const val ELLIPSIS_TEXT = "…"
+		const val LIST_REFRESH_DISTANCE = 128.0f
+		const val LIST_REFRESH_LIMIT = 1.5f
 	}
 
 	/**
@@ -2083,6 +2089,10 @@ internal object Wire {
 		abstract fun textDirection(value: Int)
 		abstract fun textHyphens(value: Boolean)
 		abstract fun textLineBreak(value: Int)
+		abstract fun listRefreshDistance(value: Float)
+		abstract fun listRefreshLimit(value: Float)
+		abstract fun listRefreshSettle(value: Timing?)
+		abstract fun listRefreshPresses(value: IntArray)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -2333,6 +2343,10 @@ internal object Wire {
 				PropId.TEXT_DIRECTION -> textDirection(buffer.get().toInt())
 				PropId.TEXT_HYPHENS -> textHyphens(buffer.get().toInt() != 0)
 				PropId.TEXT_LINE_BREAK -> textLineBreak(buffer.get().toInt())
+				PropId.LIST_REFRESH_DISTANCE -> listRefreshDistance(buffer.getFloat())
+				PropId.LIST_REFRESH_LIMIT -> listRefreshLimit(buffer.getFloat())
+				PropId.LIST_REFRESH_SETTLE -> listRefreshSettle(if (buffer.get().toInt() != 0) readTiming(buffer) else null)
+				PropId.LIST_REFRESH_PRESSES -> listRefreshPresses(IntArray(buffer.getInt()) { buffer.getInt() })
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -2586,6 +2600,10 @@ internal object Wire {
 				PropId.TEXT_DIRECTION -> textDirection(0)
 				PropId.TEXT_HYPHENS -> textHyphens(false)
 				PropId.TEXT_LINE_BREAK -> textLineBreak(0)
+				PropId.LIST_REFRESH_DISTANCE -> listRefreshDistance(128.0f)
+				PropId.LIST_REFRESH_LIMIT -> listRefreshLimit(1.5f)
+				PropId.LIST_REFRESH_SETTLE -> listRefreshSettle(null)
+				PropId.LIST_REFRESH_PRESSES -> listRefreshPresses(IntArray(0))
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}

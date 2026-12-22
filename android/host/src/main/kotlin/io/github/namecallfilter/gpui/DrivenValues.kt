@@ -99,7 +99,7 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 
 	fun animate(value: Int, token: Int, target: Float, timing: Wire.Timing) = run(value, values[value]!!, token, target, timing)
 
-	// A drag that outlives its element may let go of values that the app has deleted.
+	// A drag that outlives its element may let go of values that the app has deleted, as a list that animates out may.
 	fun press(ids: IntArray, pressed: Boolean) {
 		for (id in ids) {
 			val value = values[id] ?: continue

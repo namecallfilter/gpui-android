@@ -17,7 +17,7 @@ use serde::Serialize;
 
 use crate::android::{
 	DrivenValue, FrameLength, ListElement, ListLayout, ListScrollState, ListStateExt, NamedValues,
-	RefreshEvent, RefreshIndicator, ReorderEvent, ScrollConfig, ScrollSnap, follow_in,
+	RefreshEvent, RefreshIndicator, ReorderEvent, ScrollConfig, ScrollSnap, Timing, follow_in,
 };
 use crate::element::seal::Sealed;
 use crate::element::{
@@ -160,6 +160,26 @@ impl ListElement for List {
 
 	fn refresh_pull(mut self, value: &Entity<DrivenValue>) -> Self {
 		self.layout.refresh_pulls.push(value.clone());
+		self
+	}
+
+	fn refresh_distance(mut self, distance: Pixels) -> Self {
+		self.layout.refresh_from(distance);
+		self
+	}
+
+	fn refresh_limit(mut self, limit: f32) -> Self {
+		self.layout.limit_refresh_pull(limit);
+		self
+	}
+
+	fn refresh_settle(mut self, timing: Timing) -> Self {
+		self.layout.refresh_settle = Some(timing);
+		self
+	}
+
+	fn refresh_presses(mut self, value: &Entity<DrivenValue>) -> Self {
+		self.layout.refresh_presses.push(value.clone());
 		self
 	}
 
