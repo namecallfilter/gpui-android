@@ -9,17 +9,19 @@ use std::path::Path;
 use std::sync::Arc;
 
 use gpui::android::{
-	Brush, FontVariations, Hyphens, InlineAlignment, InlineImage, LineBreak, RadialShape,
-	RadialSize, SelectionConfig, StyledExt, StyledTextExt, TestApp, TextDirection, TextShadow,
-	TileMode,
+	Brush, FontVariations, Hyphens, ImageLayer, InlineAlignment, InlineImage, LineBreak,
+	RadialShape, RadialSize, SelectionConfig, StyledExt, StyledTextExt, TestApp, TextDirection,
+	TextShadow, TileMode,
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, FontFeatures, FontStyle, FontWeight, HighlightStyle, ObjectFit, StrikethroughStyle,
-	StyledText, TextOverflow, TextStyle, UnderlineStyle, black, div, font, green,
-	linear_color_stop, point, px, red, relative, rems, size,
+	Anchor, AnyElement, FontFeatures, FontStyle, FontWeight, HighlightStyle, ObjectFit,
+	StrikethroughStyle, StyledText, TextOverflow, TextStyle, UnderlineStyle, black, div, font,
+	green, linear_color_stop, point, px, red, relative, rems, size,
 };
-use gpui_android_wire::{self as wire, Batch, Op, Prop, PropChange, Rgba, TextDecoration, TextRun};
+use gpui_android_wire::{
+	self as wire, AnchorAlign, Batch, Op, Prop, PropChange, Rgba, TextDecoration, TextRun,
+};
 
 const RED: Rgba = Rgba(0xff00_00ff);
 const GREEN: Rgba = Rgba(0x0080_00ff);
@@ -815,6 +817,7 @@ fn sent(source: &str, width: f32, height: f32) -> wire::InlineImage<'_> {
 		background: None,
 		overlay: false,
 		alignment: wire::InlineAlignment::Center,
+		stack: None,
 	}
 }
 
@@ -978,6 +981,10 @@ fn an_inline_image_is_sent_with_its_scaling_with_the_font_its_background_overlay
 	check_runs(
 		|| {
 			let badge = wave().scale_with_font().background(red());
+			#[expect(
+				deprecated,
+				reason = "an overlay is drawn as before until it is removed"
+			)]
 			let overlay = wave().overlay().align(InlineAlignment::Baseline);
 			StyledText::new(":wave::zw:")
 				.with_inline_images([(0..6, badge), (6..10, overlay)])
@@ -1007,7 +1014,80 @@ fn an_inline_image_is_sent_with_its_scaling_with_the_font_its_background_overlay
 }
 
 #[test]
-#[should_panic(expected = "invalid inline image height")]
+fn the_layers_of_an_inline_image_are_sent_with_it_each_with_its_size_background_and_place() {
+	const DOT: &str = "https://example.com/dot.png";
+	check_runs(
+		|| {
+			let layered = wave()
+				.layer(ImageLayer::new(DOT, size(px(8.), px(6.))).background(red()))
+				.layer(
+					ImageLayer::with_height(WAVE, px(10.))
+						.anchor(Anchor::TopRight)
+						.offset(point(px(3.), px(-4.))),
+				);
+			let fitted = wave()
+				.layer(ImageLayer::new(DOT, size(px(8.), px(8.))).anchor(Anchor::LeftCenter))
+				.fit_layers();
+			let nothing_to_fit = wave().fit_layers();
+			StyledText::new(":a::b::c:")
+				.with_inline_images([(0..3, layered), (3..6, fitted), (6..9, nothing_to_fit)])
+				.into_any_element()
+		},
+		|runs| {
+			let layer = |source, width, height| wire::ImageLayer {
+				source,
+				width,
+				height,
+				background: None,
+				across: AnchorAlign::Center,
+				down: AnchorAlign::Center,
+				offset_x: 0.,
+				offset_y: 0.,
+			};
+			let mut layered = wire::ImageLayersBuf::default();
+			layered.push(&wire::ImageLayer {
+				background: Some(RED),
+				..layer(DOT, Some(8.), 6.)
+			});
+			layered.push(&wire::ImageLayer {
+				across: AnchorAlign::End,
+				down: AnchorAlign::Start,
+				offset_x: 3.,
+				offset_y: -4.,
+				..layer(WAVE, None, 10.)
+			});
+			let mut fitted = wire::ImageLayersBuf::default();
+			fitted.push(&wire::ImageLayer {
+				across: AnchorAlign::Start,
+				..layer(DOT, Some(8.), 8.)
+			});
+			let stacks: Vec<_> = runs
+				.iter()
+				.map(|run| run.image.expect("each run is an image").stack)
+				.collect();
+			assert_eq!(stacks, [
+				Some(wire::ImageStack {
+					layers: layered.as_records(),
+					fitted: false,
+				}),
+				Some(wire::ImageStack {
+					layers: fitted.as_records(),
+					fitted: true,
+				}),
+				None
+			]);
+		},
+	);
+}
+
+#[test]
+#[should_panic(expected = "invalid image layer offset")]
+fn a_layer_is_not_moved_by_what_is_not_a_number() {
+	let _ = ImageLayer::new(WAVE, size(px(8.), px(8.))).offset(point(px(f32::NAN), px(0.)));
+}
+
+#[test]
+#[should_panic(expected = "invalid inline image size")]
 fn an_inline_image_as_wide_as_its_ratio_makes_it_of_a_negative_height_is_refused() {
 	let _ = InlineImage::with_height(WAVE, px(-1.));
 }

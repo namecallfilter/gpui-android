@@ -3,6 +3,7 @@
 //! engine adds a use of it here.
 
 mod action_sheet;
+mod appointment;
 mod brew_timer;
 mod day_strip;
 mod lit_words;
@@ -15,6 +16,7 @@ use std::ops::RangeInclusive;
 use std::rc::Rc;
 
 pub use action_sheet::ActionSheet;
+pub use appointment::Appointment;
 pub use brew_timer::BrewTimer;
 pub use day_strip::DayStrip;
 use gpui::android::{
@@ -178,6 +180,7 @@ impl Render for Blocks {
 					.child(Headline::new("Your day"))
 					.child(Avatar::new("AL", self.wifi)),
 			)
+			.child(Appointment)
 			.child(labelled("Wi-Fi", wifi))
 			.child(period)
 			.child(labelled("Cups", cups))

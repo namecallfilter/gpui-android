@@ -43,7 +43,7 @@ fn texts(bytes: &[u8]) -> Vec<Vec<Prop<'_>>> {
 			texts.push(style.collect::<Vec<_>>());
 		}
 	}
-	assert_eq!(texts.len(), 84, "the screen has eighty-four texts");
+	assert_eq!(texts.len(), 89, "the screen has eighty-nine texts");
 	texts
 }
 
@@ -294,6 +294,7 @@ fn plain(source: &str, width: Option<f32>, height: f32) -> InlineImage<'_> {
 		background: None,
 		overlay: false,
 		alignment: InlineAlignment::Center,
+		stack: None,
 	}
 }
 
@@ -325,7 +326,7 @@ fn the_button_gives_texts_another_style_other_words_or_other_runs_and_takes_them
 		 { start: 8, end: 15, text_color: None, text_background: None, font_weight: None, \
 		 font_italic: None, font_family: None, underline: None, strikethrough: None, image: \
 		 Some(InlineImage { source: \"file:///android_asset/green.png\", width: Some(16.0), height: \
-		 16.0, font_scaled: false, background: None, overlay: false, alignment: Center }), brush: None, shadows: [], \
+		 16.0, font_scaled: false, background: None, overlay: false, alignment: Center, stack: None }), brush: None, shadows: [], \
 		 font_features: None, text_size: None, baseline_shift: None, letter_spacing: None }]))] }",
 		"SetProps { node: NodeId(88), props: [Set(LetterSpacing(0.125))] }",
 		"SetProps { node: NodeId(96), props: [Reset(Text)] }",
@@ -344,7 +345,7 @@ fn the_button_gives_texts_another_style_other_words_or_other_runs_and_takes_them
 		 start: 5, end: 10, text_color: None, text_background: None, font_weight: None, \
 		 font_italic: None, font_family: None, underline: None, strikethrough: None, image: \
 		 Some(InlineImage { source: \"file:///android_asset/red.png\", width: Some(16.0), height: \
-		 16.0, font_scaled: false, background: None, overlay: false, alignment: Center }), brush: None, shadows: [], \
+		 16.0, font_scaled: false, background: None, overlay: false, alignment: Center, stack: None }), brush: None, shadows: [], \
 		 font_features: None, text_size: None, baseline_shift: None, letter_spacing: None }]))] }",
 		"SetProps { node: NodeId(88), props: [Reset(LetterSpacing)] }",
 		"SetProps { node: NodeId(96), props: [Set(Text(\"Emptied\"))] }",

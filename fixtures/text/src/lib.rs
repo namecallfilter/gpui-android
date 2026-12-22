@@ -7,19 +7,20 @@
 //! highlights are painted and cast shadows as those texts' do, texts cut at their start or their
 //! middle, runs raised or larger than their text, images at the top and the bottom of a high line,
 //! texts, a highlight and an input whose lines are thick, colored or wavy, texts whose own letters
-//! are filled with a brush, and last texts that are cut with an ellipsis of their own.
+//! are filled with a brush, texts that are cut with an ellipsis of their own, and last texts with
+//! images made of layers.
 
 use std::array;
 use std::ops::Range;
 use std::path::Path;
 
 use gpui::android::{
-	Brush, InlineAlignment, InlineImage, SafeAreaElement, StyledExt, StyledTextExt, TextInputState,
-	TextShadow, text_input,
+	Brush, ImageLayer, InlineAlignment, InlineImage, SafeAreaElement, StyledExt, StyledTextExt,
+	TextInputState, TextShadow, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Div, Entity, FontStyle, FontWeight, HighlightStyle, Hsla, Result,
+	Anchor, App, Application, Div, Entity, FontStyle, FontWeight, HighlightStyle, Hsla, Result,
 	SharedString, SharedUri, StrikethroughStyle, StyledText, TextOverflow, TextStyle,
 	UnderlineStyle, Window, WindowHandle, WindowOptions, black, blue, div, font, green,
 	linear_color_stop, point, px, red, relative, rgb, size, white, yellow,
@@ -103,6 +104,7 @@ impl Render for Text {
 			.children(decorated(&self.decorated_input, cx))
 			.children(self.brushed())
 			.children(cut_with_their_own_ellipsis())
+			.children(layered_images())
 	}
 }
 
@@ -465,7 +467,11 @@ fn inline_images() -> [Div; 9] {
 fn drawn_images() -> [Div; 4] {
 	let natural = InlineImage::with_height(SharedUri::from(WIDE_SVG), px(16.));
 	let badge = InlineImage::new(SharedUri::from(RED), size(px(32.), px(16.))).background(yellow());
-	let overlay = InlineImage::new(SharedUri::from(GREEN), size(px(8.), px(8.))).overlay();
+	#[expect(
+		deprecated,
+		reason = "an overlay is drawn as before until it is removed"
+	)]
+	let overlay = image(GREEN, 8.).overlay();
 	[
 		as_wide_as_it_is().child(with_images("Hi :wide: there", [(3..9, natural)])),
 		as_wide_as_it_is().child(with_images("Hi :red: there", [(
@@ -477,6 +483,38 @@ fn drawn_images() -> [Div; 4] {
 			(0..6, image(BLUE, 16.)),
 			(6..10, overlay),
 		])),
+	]
+}
+
+fn layered_images() -> [Div; 5] {
+	let layer =
+		|uri: &'static str, side| ImageLayer::new(SharedUri::from(uri), size(px(side), px(side)));
+	let dot = image(BLUE, 16.)
+		.layer(layer(RED, 6.).anchor(Anchor::BottomRight))
+		.scale_with_font();
+	let badge = layer(RED, 8.)
+		.anchor(Anchor::TopRight)
+		.offset(point(px(4.), px(-3.)));
+	let icon = || image(BLUE, 16.).layer(badge.clone());
+	let flag = ImageLayer::with_height(SharedUri::from(WIDE_SVG), px(12.))
+		.anchor(Anchor::LeftCenter)
+		.offset(point(px(4.), px(0.)));
+	let pin = image(BLUE, 16.).layer(flag).fit_layers();
+	let stack = image(BLUE, 16.)
+		.layer(ImageLayer::new(SharedUri::from(RED), size(px(14.), px(12.))).background(yellow()))
+		.layer(layer(GREEN, 4.));
+	[
+		as_wide_as_it_is().child(with_images("Hi :dot: there", [(3..8, dot)])),
+		as_wide_as_it_is().child(with_images(":badge::green:", [
+			(0..7, icon()),
+			(7..14, image(GREEN, 16.)),
+		])),
+		as_wide_as_it_is().child(with_images(":badge::green:", [
+			(0..7, icon().fit_layers().align(InlineAlignment::Top)),
+			(7..14, image(GREEN, 16.)),
+		])),
+		as_wide_as_it_is().child(with_images("Hi :pin: there", [(3..8, pin)])),
+		as_wide_as_it_is().child(with_images("Hi :stack: there", [(3..10, stack)])),
 	]
 }
 

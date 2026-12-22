@@ -6,7 +6,7 @@ use crate::decode_error::DecodeError;
 use crate::reader::Reader;
 use crate::records::{Records, RecordsBuf, records};
 use crate::text_shadow::TextShadows;
-use crate::value::{InlineAlignment, Rgba, Value, wire_struct};
+use crate::value::{AnchorAlign, InlineAlignment, Rgba, Value, wire_struct};
 
 wire_struct! {
 	/// A part of a text that is drawn in another style than the text's own, or as an image in its
@@ -84,8 +84,52 @@ wire_struct! {
 		overlay: bool,
 		/// Where the image is on its line.
 		alignment: InlineAlignment,
+		/// What is drawn over the image, or `None` if nothing is.
+		stack: Option<ImageStack<'text>>,
 	}
 }
+
+wire_struct! {
+	/// The images that are drawn over an inline image.
+	ImageStack<'text> {
+		/// The layers, each over the ones before it, and all of them over the text.
+		layers: ImageLayers<'text>,
+		/// Whether the inline image takes the room of the box around it and its layers, where they
+		/// are drawn, and not only its own.
+		fitted: bool,
+	}
+}
+
+wire_struct! {
+	/// An image that is drawn over an inline image. Its lengths are in sp if those of the inline
+	/// image are, and in dp if not.
+	ImageLayer<'text> {
+		/// As the inline image's.
+		source: &'text str,
+		/// As the inline image's.
+		width: Option<f32>,
+		height: f32,
+		/// What is drawn behind the layer, as large as its width and height.
+		background: Option<Rgba>,
+		/// How the layer and the inline image line up from side to side, from the start of a line
+		/// to its end.
+		across: AnchorAlign,
+		/// How the layer and the inline image line up from top to bottom.
+		down: AnchorAlign,
+		/// How far the layer is from there toward the end of the line.
+		offset_x: f32,
+		/// How far the layer is below there.
+		offset_y: f32,
+	}
+}
+
+/// The layers of an inline image, first layer first.
+pub type ImageLayers<'text> = Records<'text, ImageLayer<'text>>;
+
+/// [`ImageLayers`] as an engine keeps them, which is as it sends them.
+pub type ImageLayersBuf = RecordsBuf<ImageLayer<'static>>;
+
+records!(ImageLayer<'_>);
 
 wire_struct! {
 	/// A part of a text, from `start` to `end` in UTF-16 code units.

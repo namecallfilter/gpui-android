@@ -8,15 +8,16 @@
 use std::ops::Range;
 
 use gpui::android::{
-	AccessibleElement, Hyphens, InlineImage, LineBreak, SafeAreaElement, SelectionLayout,
-	StyledExt, StyledTextExt, TextDirection, TextInputState, TextShadow, WindowExt, text_input,
+	AccessibleElement, Hyphens, ImageLayer, InlineImage, LineBreak, SafeAreaElement,
+	SelectionLayout, StyledExt, StyledTextExt, TextDirection, TextInputState, TextShadow,
+	WindowExt, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Bounds, Div, Entity, HighlightStyle, MouseButton, MouseUpEvent, Pixels,
-	Result, SharedString, StyledText, TextAlign, TextOverflow, TextStyle, TextStyleRefinement,
-	UnderlineStyle, WhiteSpace, Window, WindowHandle, WindowOptions, div, px, red, relative, size,
-	transparent_black, white,
+	Anchor, App, Application, Bounds, Div, Entity, HighlightStyle, MouseButton, MouseUpEvent,
+	Pixels, Result, SharedString, StyledText, TextAlign, TextOverflow, TextStyle,
+	TextStyleRefinement, UnderlineStyle, WhiteSpace, Window, WindowHandle, WindowOptions, div,
+	point, px, red, relative, size, transparent_black, white,
 };
 
 /// A whole number of pixels on a phone's screen, so that both columns are rounded alike.
@@ -147,8 +148,16 @@ fn samples() -> [Sample; 8] {
 			style.white_space = Some(WhiteSpace::Nowrap);
 			style.text_overflow = Some(TextOverflow::TruncateMiddle("~~~".into()));
 		}),
-		Sample::new(":box: beside the words that it moves", 6..16)
-			.image(0..5, InlineImage::new(SQUARE, size(px(30.), px(40.)))),
+		Sample::new(":box: beside the words that it moves", 6..16).image(
+			0..5,
+			InlineImage::new(SQUARE, size(px(20.), px(30.)))
+				.layer(
+					ImageLayer::new(SQUARE, size(px(15.), px(15.)))
+						.anchor(Anchor::TopRight)
+						.offset(point(px(10.), px(-10.))),
+				)
+				.fit_layers(),
+		),
 		Sample::new("In the middle of lines with room between letters", 7..30).style(|style| {
 			style.text_align = Some(TextAlign::Center);
 			style.letter_spacing = Some(px(2.).into());
@@ -160,8 +169,13 @@ fn samples() -> [Sample; 8] {
 			"e\u{301}\u{1f469}\u{200d}\u{1f469}\u{200d}\u{1f467} are home with their dog",
 			3..21,
 		),
-		// Only on screen does the image have its width.
-		Sample::new(":box: up", 6..7).image(0..5, InlineImage::with_height(SQUARE, px(30.))),
+		// Only on screen do the image and its layer have their widths.
+		Sample::new(":box: up", 6..7).image(
+			0..5,
+			InlineImage::with_height(SQUARE, px(20.))
+				.layer(ImageLayer::with_height(SQUARE, px(30.)))
+				.fit_layers(),
+		),
 	]
 }
 
@@ -224,6 +238,17 @@ fn paragraphs() -> Vec<Sample> {
 		shadowed,
 		underlined,
 	]);
+	let dot = ImageLayer::new(RED_SQUARE, size(px(10.), px(10.)))
+		.anchor(Anchor::TopRight)
+		.offset(point(px(-4.), px(5.)));
+	paragraphs.push(
+		Sample::new(":box:", 0..5)
+			.image(
+				0..5,
+				InlineImage::new(SQUARE, size(px(40.), px(20.))).layer(dot),
+			)
+			.style(|style| style.text_direction = Some(TextDirection::Layout)),
+	);
 	for paragraph in &mut paragraphs {
 		paragraph.style.line_height = Some(LINE.into());
 	}

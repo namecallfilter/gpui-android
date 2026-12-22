@@ -6,13 +6,14 @@
 use std::ops::Range;
 
 use gpui::android::{
-	InlineElement, InlineImage, InteractiveTextExt, SafeAreaElement, SelectionConfig,
+	ImageLayer, InlineElement, InlineImage, InteractiveTextExt, SafeAreaElement, SelectionConfig,
 	StyledTextExt, TextWithElements,
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Div, HighlightStyle, InteractiveText, Result, SharedString, Stateful,
-	StyledText, UnderlineStyle, Window, WindowHandle, WindowOptions, div, px, rgb, size, white,
+	Anchor, App, Application, Div, HighlightStyle, InteractiveText, Result, SharedString, Stateful,
+	StyledText, UnderlineStyle, Window, WindowHandle, WindowOptions, div, point, px, rgb, size,
+	white,
 };
 
 #[gpui::android::main]
@@ -174,7 +175,10 @@ impl Render for Paragraphs {
 			paragraphs.at_right = false;
 			cx.notify();
 		});
-		let square = InlineImage::new(SQUARE, size(px(24.), px(24.)));
+		let dot = ImageLayer::new(SQUARE, size(px(8.), px(8.)))
+			.anchor(Anchor::TopRight)
+			.offset(point(px(2.), px(-2.)));
+		let square = InlineImage::new(SQUARE, size(px(24.), px(24.))).layer(dot);
 		let wave = StyledText::new(WAVE)
 			.with_inline_images([(0..6, square)])
 			.selectable();

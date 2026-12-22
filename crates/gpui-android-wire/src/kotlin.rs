@@ -38,7 +38,7 @@ use crate::source_rect::SourceRect;
 use crate::svg_path::SvgPath;
 use crate::system_bar_icons::SystemBarIcons;
 use crate::text_layout::{LaidCharacter, LaidLine, TextLayout, TextLayoutRequest};
-use crate::text_runs::{InlineImage, TextDecoration, TextRange, TextRun};
+use crate::text_runs::{ImageLayer, ImageStack, InlineImage, TextDecoration, TextRange, TextRun};
 use crate::text_shadow::TextShadow;
 use crate::timing::{Timing, TimingKind};
 use crate::transition::Transition;
@@ -154,6 +154,10 @@ enum Kind {
 	TextRanges,
 	/// The `InlineImage` class that [`text_runs`] writes.
 	InlineImage,
+	/// The `ImageStack` class that [`text_runs`] writes.
+	ImageStack,
+	/// A list of the `ImageLayer` class that [`text_runs`] writes.
+	ImageLayers,
 	/// The `TextDecoration` class that [`text_runs`] writes.
 	TextDecoration,
 	/// The host's `Brush` class, which its `readBrush` reads.
@@ -276,6 +280,8 @@ impl One {
 			"TextRuns<'text>" => Kind::TextRuns,
 			"TextRanges<'text>" => Kind::TextRanges,
 			"InlineImage<'text>" => Kind::InlineImage,
+			"ImageStack<'text>" => Kind::ImageStack,
+			"ImageLayers<'text>" => Kind::ImageLayers,
 			"TextDecoration" => Kind::TextDecoration,
 			"Brush<'text>" => Kind::Brush,
 			"BrushArea" => Kind::BrushArea,
@@ -317,6 +323,8 @@ impl One {
 			Kind::TextRuns => "List<TextRun>",
 			Kind::TextRanges => "List<TextRange>",
 			Kind::InlineImage => "InlineImage",
+			Kind::ImageStack => "ImageStack",
+			Kind::ImageLayers => "List<ImageLayer>",
 			Kind::TextDecoration => "TextDecoration",
 			Kind::Brush => "Brush",
 			Kind::BrushArea => "BrushArea",
@@ -356,6 +364,8 @@ impl One {
 			Kind::TextRuns => "readTextRuns(buffer)",
 			Kind::TextRanges => "readTextRanges(buffer)",
 			Kind::InlineImage => "readInlineImage(buffer)",
+			Kind::ImageStack => "readImageStack(buffer)",
+			Kind::ImageLayers => "readImageLayers(buffer)",
 			Kind::TextDecoration => "readTextDecoration(buffer)",
 			Kind::Brush => "readBrush(buffer)",
 			Kind::BrushArea => "readBrushArea(buffer)",
@@ -444,7 +454,12 @@ impl One {
 				);
 				"AnimatedValues.NONE".to_owned()
 			}
-			Kind::InlineImage | Kind::TextDecoration | Kind::ColorStops | Kind::TextShadows => {
+			Kind::InlineImage
+			| Kind::ImageStack
+			| Kind::ImageLayers
+			| Kind::TextDecoration
+			| Kind::ColorStops
+			| Kind::TextShadows => {
 				panic!("write the Kotlin for a part of a run that is a default")
 			}
 			Kind::Brush | Kind::BrushArea => {
@@ -641,6 +656,21 @@ fn text_runs() -> String {
 		&["An image that is drawn in the place of a part of a text, [width] by [height] dp."],
 		InlineImage::FIELDS,
 	);
+	let stack = class(
+		"ImageStack",
+		&[
+			"The [layers] that are drawn over an inline image, which takes the room of them all if [fitted].",
+		],
+		ImageStack::FIELDS,
+	);
+	let layer = class(
+		"ImageLayer",
+		&[
+			"An image that is drawn over an inline image, whose [AnchorAlign]s [across] and [down] line up",
+			"with its own.",
+		],
+		ImageLayer::FIELDS,
+	);
 	let stop = class(
 		"ColorStop",
 		&["The color [color] at [at] along a gradient."],
@@ -657,9 +687,11 @@ fn text_runs() -> String {
 		TextRange::FIELDS,
 	);
 	format!(
-		"{run}{decoration}{image}{stop}{shadow}{range}\n\
+		"{run}{decoration}{image}{stack}{layer}{stop}{shadow}{range}\n\
 		 \tprivate fun readTextRuns(buffer: ByteBuffer): List<TextRun> =\n\
 		 \t\tList(buffer.getInt()) {{ readTextRun(buffer) }}\n\n\
+		 \tprivate fun readImageLayers(buffer: ByteBuffer): List<ImageLayer> =\n\
+		 \t\tList(buffer.getInt()) {{ readImageLayer(buffer) }}\n\n\
 		 \tprivate fun readColorStops(buffer: ByteBuffer): List<ColorStop> =\n\
 		 \t\tList(buffer.getInt()) {{ readColorStop(buffer) }}\n\n\
 		 \tprivate fun readTextShadows(buffer: ByteBuffer): List<TextShadow> =\n\

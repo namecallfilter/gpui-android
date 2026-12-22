@@ -198,8 +198,8 @@ pub use text_layout::{
 	TextLayout, TextLayoutRequest,
 };
 pub use text_runs::{
-	InlineImage, TextDecoration, TextRange, TextRanges, TextRangesBuf, TextRun, TextRuns,
-	TextRunsBuf,
+	ImageLayer, ImageLayers, ImageLayersBuf, ImageStack, InlineImage, TextDecoration, TextRange,
+	TextRanges, TextRangesBuf, TextRun, TextRuns, TextRunsBuf,
 };
 pub use text_shadow::{TextShadow, TextShadows, TextShadowsBuf};
 pub use timing::{Timing, TimingKind};

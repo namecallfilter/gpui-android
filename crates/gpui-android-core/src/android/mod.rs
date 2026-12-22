@@ -4,9 +4,9 @@
 //!   calls to Kotlin, [`AppMethod`] callbacks from Kotlin, [`NativeView`] embeds, `TestApp`
 //!   (with `test-support`) and the [`wire`] of the batches that it gives, and the [`wasm`] ABI of
 //!   an app built for `wasm32-unknown-unknown`.
-//! - **Elements & styling:** [`text_input`], [`LiveText`], [`overlay`], [`InlineImage`],
-//!   [`InlineElement`], [`Brush`] and [`TextShadow`] (of highlights), [`ClippedElement`], [`DrawnElement`],
-//!   [`StyledExt`] (blur, transforms, scrollbar colors), [`radial_gradient`],
+//! - **Elements & styling:** [`text_input`], [`LiveText`], [`overlay`], [`InlineImage`] and
+//!   [`ImageLayer`], [`InlineElement`], [`Brush`] and [`TextShadow`] (of highlights), [`ClippedElement`],
+//!   [`DrawnElement`], [`StyledExt`] (blur, transforms, scrollbar colors), [`radial_gradient`],
 //!   [`AccessibleElement`], [`RippleElement`], [`HostViewElement`] (decorators and render effects
 //!   that the app's Kotlin code registers) and [`HostCommandDrawing`] (its canvas commands),
 //!   [`TouchTargetElement`], [`FrameElement`] /
@@ -58,6 +58,7 @@ mod host_request;
 mod host_strings;
 mod host_view;
 mod image_element;
+mod image_layer;
 mod inline_element;
 mod inline_image;
 mod intents;
@@ -212,6 +213,7 @@ pub(crate) use host_view::HostView;
 pub use host_view::HostViewElement;
 pub(crate) use image_element::ImageRequest;
 pub use image_element::{ImageElement, ImageLoadEvent};
+pub use image_layer::ImageLayer;
 pub use inline_element::{InlineElement, TextWithElements};
 pub use inline_image::{InlineImage, StyledTextExt};
 pub use intents::{

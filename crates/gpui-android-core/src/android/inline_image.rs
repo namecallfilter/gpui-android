@@ -1,24 +1,51 @@
+use std::iter;
 use std::ops::Range;
 
 use gpui_android_wire::{self as wire, InlineAlignment};
 
-use super::{InlineElement, SelectionConfig, TextMetrics, TextWithElements};
+use super::image_layer::Picture;
+use super::{ImageLayer, InlineElement, SelectionConfig, TextMetrics, TextWithElements};
 use crate::element::seal::Sealed;
 use crate::listeners::ElementListener;
 use crate::node_props::rgba;
 use crate::{App, Hsla, ImageSource, Pixels, SharedUri, Size, StyledText, Window};
 
-/// An image that a text shows in the place of a part of it, as a chat app shows an emote.
+/// An image that a text shows in the place of a part of it, such as an icon, an emoji or an avatar.
+/// That part of the text is what is selected, copied and read out.
+///
+/// Each [`layer`](Self::layer) is an image over it. What changes a layer sends the text's runs again,
+/// lays the text out again and ends a selection in it, so for images that change often in a long
+/// text, or that are to be pressed on their own, an [`InlineElement`] costs less.
+///
+/// # Examples
+///
+/// A status dot on an avatar, and a badge that hangs over the corner of an icon and moves the text
+/// around it out of its way:
+///
+/// ```
+/// use gpui::android::{ImageLayer, InlineImage, StyledTextExt};
+/// use gpui::{Anchor, SharedUri, StyledText, point, px, size};
+///
+/// let asset = |name: &str| SharedUri::from(format!("file:///android_asset/{name}.png"));
+/// let dot = ImageLayer::new(asset("online"), size(px(8.), px(8.))).anchor(Anchor::BottomRight);
+/// let avatar = InlineImage::new(asset("ada"), size(px(24.), px(24.))).layer(dot);
+/// let badge = ImageLayer::new(asset("badge"), size(px(10.), px(10.)))
+/// 	.anchor(Anchor::TopRight)
+/// 	.offset(point(px(3.), px(-3.)));
+/// let bell = InlineImage::new(asset("bell"), size(px(20.), px(20.)))
+/// 	.layer(badge)
+/// 	.fit_layers();
+/// let line =
+/// 	StyledText::new("@ada has 2 alerts").with_inline_images([(0..4, avatar), (9..10, bell)]);
+/// ```
 #[derive(Debug, Clone, PartialEq)]
 pub struct InlineImage {
-	pub(crate) source: ImageSource,
-	/// `None` for the width that the loaded image's ratio gives it at its height.
-	width: Option<Pixels>,
-	height: Pixels,
+	picture: Picture,
 	font_scaled: bool,
-	background: Option<Hsla>,
 	overlay: bool,
 	alignment: InlineAlignment,
+	layers: Vec<ImageLayer>,
+	fits_layers: bool,
 }
 
 impl InlineImage {
@@ -30,18 +57,11 @@ impl InlineImage {
 	/// Panics if a side of `size` is negative or not finite.
 	#[must_use]
 	pub fn new(source: impl Into<ImageSource>, size: Size<Pixels>) -> Self {
-		assert!(
-			drawable(size.width) && drawable(size.height),
-			"invalid inline image size {size:?}"
-		);
-		Self {
-			width: Some(size.width),
-			..Self::with_height(source, size.height)
-		}
+		Self::of(Picture::new(source.into(), Some(size.width), size.height))
 	}
 
 	/// An image that is loaded from `source` and is `height` high on its line, and as wide as the
-	/// ratio of the loaded image makes it there, as a chat app shows emotes of many widths. It
+	/// ratio of the loaded image makes it there, for images whose ratios the app does not know. It
 	/// takes no room until it is loaded, and then its text is laid out again.
 	///
 	/// # Panics
@@ -49,40 +69,68 @@ impl InlineImage {
 	/// Panics if `height` is negative or not finite.
 	#[must_use]
 	pub fn with_height(source: impl Into<ImageSource>, height: Pixels) -> Self {
-		assert!(drawable(height), "invalid inline image height {height:?}");
+		Self::of(Picture::new(source.into(), None, height))
+	}
+
+	fn of(picture: Picture) -> Self {
 		Self {
-			source: source.into(),
-			width: None,
-			height,
+			picture,
 			font_scaled: false,
-			background: None,
 			overlay: false,
 			alignment: InlineAlignment::Center,
+			layers: Vec::new(),
+			fits_layers: false,
 		}
 	}
 
-	/// Has the size of the image follow the system font scale as the size of a text does, which
-	/// makes it a size in Android's scaled pixels, as an `sp` placeholder of Compose's
-	/// `InlineTextContent` is.
+	/// Has the size of the image and of its layers follow the system font scale as the size of a
+	/// text does, which makes it a size in Android's scaled pixels, as an `sp` placeholder of
+	/// Compose's `InlineTextContent` is.
 	#[must_use]
 	pub fn scale_with_font(mut self) -> Self {
 		self.font_scaled = true;
 		self
 	}
 
-	/// Draws `color` behind the image, over all of its size, as a chat app draws a badge on its
-	/// color.
+	/// Draws `color` behind the image, over all of its size.
 	#[must_use]
 	pub fn background(mut self, color: impl Into<Hsla>) -> Self {
-		self.background = Some(color.into());
+		self.picture.background = Some(color.into());
 		self
 	}
 
-	/// Draws the image over the inline image that its range follows, with their middles
-	/// together, and has it take no room on its line, as a chat app draws a zero-width emote over
-	/// the emote before it. Overlays that follow each other are drawn over the same image, the
-	/// last on top. An overlay whose range does not start where another inline image's ends takes
-	/// its room as an image that is not one does.
+	/// Draws `layer` over the image and the layers that it has.
+	///
+	/// A layer that is larger than the image, or hangs over its edge, takes no room of its own unless
+	/// the image [fits its layers](Self::fit_layers): it is drawn over the text beside it. A text that
+	/// is [cut](crate::Styled::truncate) or [clamped](crate::Styled::line_clamp) clips what reaches past
+	/// the text's own edges.
+	///
+	/// The layers of an image that has [no width](Self::with_height) until it is loaded are drawn once
+	/// it is, unless the image fits them.
+	#[must_use]
+	pub fn layer(mut self, layer: ImageLayer) -> Self {
+		self.layers.push(layer);
+		self
+	}
+
+	/// Has the image take the room of the box around it and all of its layers, where they are drawn,
+	/// and not only its own. [`align`](Self::align) puts that box on its line.
+	#[must_use]
+	pub fn fit_layers(mut self) -> Self {
+		self.fits_layers = true;
+		self
+	}
+
+	/// Draws the image over the inline image that its range follows, with their middles together, and
+	/// has it take no room on its line. Overlays that follow each other are drawn over the same image,
+	/// the last on top, and over its layers. An overlay whose range does not start where another inline
+	/// image's ends takes its room as an image that is not one does.
+	///
+	/// Give the image that is under it a [`layer`](Self::layer) in its place, and that image the ranges
+	/// of both: `[(0..5, under), (5..9, over.overlay())]` is `[(0..9, under.layer(over))]`, where `over`
+	/// is an [`ImageLayer`].
+	#[deprecated(note = "give the image under it an `ImageLayer` with `InlineImage::layer`")]
 	#[must_use]
 	pub fn overlay(mut self) -> Self {
 		self.overlay = true;
@@ -90,7 +138,7 @@ impl InlineImage {
 	}
 
 	/// Puts the image at `alignment` on its line, which is in its middle unless this says
-	/// otherwise. An overlay is drawn over the middle of the image it is over wherever that is.
+	/// otherwise.
 	#[must_use]
 	pub fn align(mut self, alignment: InlineAlignment) -> Self {
 		self.alignment = alignment;
@@ -102,22 +150,41 @@ impl InlineImage {
 		Self::new(SharedUri::default(), size).align(alignment)
 	}
 
-	/// The image as a run sends it, loaded from `source`.
-	pub(crate) fn to_wire<'source>(&self, source: &'source str) -> wire::InlineImage<'source> {
+	/// Where the image and then each of its layers is loaded from.
+	pub(crate) fn sources(&self) -> impl Iterator<Item = &ImageSource> {
+		let layers = self.layers.iter().map(|layer| &layer.picture.source);
+		iter::once(&self.picture.source).chain(layers)
+	}
+
+	/// The layers as a run sends them, each loaded from the next of `sources`.
+	pub(crate) fn layers_to_wire<'source>(
+		&self, sources: impl Iterator<Item = &'source str>,
+	) -> wire::ImageLayersBuf {
+		let mut layers = wire::ImageLayersBuf::default();
+		for (layer, source) in self.layers.iter().zip(sources) {
+			layers.push(&layer.to_wire(source));
+		}
+		layers
+	}
+
+	/// The image as a run sends it, loaded from `source`, under `layers`.
+	pub(crate) fn to_wire<'text>(
+		&self, source: &'text str, layers: &'text wire::ImageLayersBuf,
+	) -> wire::InlineImage<'text> {
 		wire::InlineImage {
 			source,
-			width: self.width.map(f32::from),
-			height: self.height.into(),
+			width: self.picture.width.map(f32::from),
+			height: self.picture.height.into(),
 			font_scaled: self.font_scaled,
-			background: self.background.map(rgba),
+			background: self.picture.background.map(rgba),
 			overlay: self.overlay,
 			alignment: self.alignment,
+			stack: (!self.layers.is_empty()).then(|| wire::ImageStack {
+				layers: layers.as_records(),
+				fitted: self.fits_layers,
+			}),
 		}
 	}
-}
-
-fn drawable(side: Pixels) -> bool {
-	f32::from(side).is_finite() && side >= Pixels::ZERO
 }
 
 /// What this engine adds to [`StyledText`].

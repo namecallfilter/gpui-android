@@ -28,7 +28,6 @@ import android.text.style.CharacterStyle
 import android.text.style.ClickableSpan
 import android.text.style.LineHeightSpan
 import android.text.style.MetricAffectingSpan
-import android.text.style.ReplacementSpan
 import android.util.DisplayMetrics
 import android.util.TypedValue
 import android.view.ActionMode
@@ -146,7 +145,7 @@ internal class TextRenderer(
 
 	private var hasImages = false
 
-	// Calls build() with the boxes of the text's inline images, for a text that can have them.
+	// Calls build() with the pictures of the text's inline images, for a text that can have them.
 	var contentBuilder: (() -> SpannableString)? = null
 	var onLayoutBuilt: ((StaticLayout) -> Unit)? = null
 
@@ -460,11 +459,13 @@ internal class TextRenderer(
 		return height
 	}
 
-	// The width in px of each inline image that its image gives one.
+	// The width in px of each inline image, and each layer of one, that its image gives one.
 	fun imageWidths(): IntArray {
 		if (!hasImages) return IntArray(0)
 		val content = content()
-		return content.getSpans(0, content.length, InlineBox::class.java).filter { it.image.width == null }.map { it.width }.toIntArray()
+		val widths = ArrayList<Int>()
+		for (box in content.getSpans(0, content.length, InlineBox::class.java)) box.addLoadedWidths(widths)
+		return widths.toIntArray()
 	}
 
 	fun metrics(layout: Layout): TextMetrics {
@@ -519,12 +520,12 @@ internal class TextRenderer(
 		return ownEllipsis?.hiddenIn(layout.text as Spanned)
 	}
 
-	fun content(): SpannableString = content ?: (contentBuilder?.invoke() ?: build(box = { InlineBox(it, setting.metrics) })).also { content = it }
+	fun content(): SpannableString = content ?: (contentBuilder?.invoke() ?: build(picture = ::Picture)).also { content = it }
 
-	// The text with the spans of its runs. `box` makes the span of an inline image, and `placed` is told the span of each
-	// run and where it is.
+	// The text with the spans of its runs. `picture` makes each inline image and layer of one, and `placed` is told the span
+	// of each run and where it is.
 	inline fun build(
-		box: (Wire.InlineImage) -> InlineBox,
+		noinline picture: (source: String, width: Int?, height: Int) -> Picture,
 		placed: (run: Wire.TextRun, style: CharacterStyle, start: Int, end: Int) -> Unit = { _, _, _, _ -> },
 	): SpannableString {
 		hasImages = runs.any { it.image != null }
@@ -542,9 +543,8 @@ internal class TextRenderer(
 		var imageEnd = -1
 		for (run in runs) {
 			val start = run.start - taken
-			val image = run.image?.let(box)
+			val image = run.image?.let { InlineBox(it, rtl, setting.metrics, picture) }
 			if (image != null) {
-				image.overlays.clear()
 				val under = base.takeIf { image.image.overlay && run.start == imageEnd }
 				image.under = under
 				if (under == null) base = image else under.overlays.add(image)
@@ -724,7 +724,8 @@ internal class TextNodeView(
 
 	private val longPress = Runnable(::pressedLong)
 
-	private var images = emptyList<InlineImage>()
+	private var pictures = emptyList<LoadedPicture>()
+	private var layered = emptyList<InlineBox>()
 	private var painted = emptyList<PaintedRun>()
 	private var fill: BrushFill? = null
 		set(value) {
@@ -732,8 +733,7 @@ internal class TextNodeView(
 			renderer.brushed = value != null
 		}
 	private val textBox = RectF()
-	private var building = false
-	private var imageBackground: Paint? = null
+	private var pictureBackground: Paint? = null
 
 	override val weight: Float get() = renderer.weight
 	override val italic: Boolean get() = renderer.italic
@@ -764,9 +764,10 @@ internal class TextNodeView(
 		pressed = emptyList()
 		held = emptyList()
 		accessibleText = null
-		if (images.isNotEmpty()) {
-			for (image in images) image.loaded?.detach()
-			images = emptyList()
+		if (pictures.isNotEmpty()) {
+			for (picture in pictures) picture.loaded?.detach()
+			pictures = emptyList()
+			layered = emptyList()
 			renderer.content = null
 		}
 		if (painted.isNotEmpty()) {
@@ -989,11 +990,12 @@ internal class TextNodeView(
 		if (selection == null) layout.draw(canvas) else layout.draw(canvas, selection.path(layout), host.textHighlightPaint, 0)
 		renderer.paint.shader = null
 		decorations?.drawOver(canvas, renderer.color, 1f, shader)
+		for (box in layered) box.drawLayers(canvas)
 	}
 
 	override fun onAttachedToWindow() {
 		super.onAttachedToWindow()
-		for (image in images) image.loaded?.attach()
+		for (picture in pictures) picture.loaded?.attach()
 		for (run in painted) run.fill?.loaded?.attach()
 		fill?.loaded?.attach()
 	}
@@ -1001,14 +1003,14 @@ internal class TextNodeView(
 	override fun onDetachedFromWindow() {
 		removeCallbacks(longPress)
 		selection?.close()
-		for (image in images) image.loaded?.detach()
+		for (picture in pictures) picture.loaded?.detach()
 		for (run in painted) run.fill?.loaded?.detach()
 		fill?.loaded?.detach()
 		super.onDetachedFromWindow()
 	}
 
 	override fun verifyDrawable(who: Drawable): Boolean =
-		super.verifyDrawable(who) || images.any { it.loaded?.drawable === who } || painted.any { it.fill?.loaded?.drawable === who } ||
+		super.verifyDrawable(who) || pictures.any { it.loaded?.drawable === who } || painted.any { it.fill?.loaded?.drawable === who } ||
 			fill?.loaded?.drawable === who
 
 	// DroidSim's dump-views reads this off the view and never asks for its node. Set rather than overridden, it would
@@ -1106,7 +1108,7 @@ internal class TextNodeView(
 		val layout = renderer.layoutFor(width)
 		val shown = shownOffset(renderer.runs, offset, atStart = true)
 		if (shown >= renderer.shownEnd(layout)) return null
-		val image = renderer.content().getSpans(shown, shown + 1, InlineImage::class.java).firstOrNull() ?: return null
+		val image = renderer.content().getSpans(shown, shown + 1, InlineBox::class.java).firstOrNull() ?: return null
 		val line = layout.getLineForOffset(shown)
 		val edge = renderer.drawnFrom(layout, width) + layout.getPrimaryHorizontal(shown)
 		val left = if (layout.isRtlCharAt(shown)) edge - image.width else edge
@@ -1335,13 +1337,13 @@ internal class TextNodeView(
 	fun fontsAdded(families: Set<String>): Boolean = renderer.fontsAdded(families)
 
 	private fun buildContent(): SpannableString {
-		building = true
 		val background = if (renderer.brushed) 0 else renderer.background
 		val paintedBackground = if (renderer.brushed) renderer.background else 0
-		// Reuse unchanged inline images and paints so animated drawables keep playing without reloading.
-		val imagesBefore = images.toMutableList()
+		// Reuse unchanged pictures and paints so animated drawables keep playing without reloading.
+		val picturesBefore = pictures.toMutableList()
 		val paintedBefore = painted.toMutableList()
-		val images = ArrayList<InlineImage>()
+		val pictures = ArrayList<LoadedPicture>()
+		val layered = ArrayList<InlineBox>()
 		val painted = ArrayList<PaintedRun>()
 		var backgroundStart = 0
 		fun paintBackground(end: Int) {
@@ -1354,12 +1356,14 @@ internal class TextNodeView(
 			painted.add(0, paint)
 		}
 		val content = renderer.build(
-			box = { shown ->
-				val image = imagesBefore.find { it.image == shown }?.also(imagesBefore::remove)
-					?: InlineImage(shown).also { if (isAttachedToWindow) it.loaded?.attach() }
-				image.also(images::add)
+			picture = { source, ownWidth, height ->
+				val picture = picturesBefore.find { it.source == source && it.ownWidth == ownWidth && it.height == height }
+					?.also(picturesBefore::remove)
+					?: LoadedPicture(source, ownWidth, height).also { if (isAttachedToWindow) it.loaded?.attach() }
+				picture.also(pictures::add)
 			},
 			placed = { run, style, start, end ->
+				if (style is InlineBox && style.hasLayers) layered.add(style)
 				if (run.image != null || run.textBackground != null) {
 					paintBackground(start)
 					backgroundStart = end
@@ -1376,93 +1380,52 @@ internal class TextNodeView(
 		)
 		paintBackground(content.length)
 		for (run in painted) if (run.style != null) content.setSpan(run, run.start, run.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-		for (image in imagesBefore) image.loaded?.detach()
+		for (picture in picturesBefore) picture.loaded?.detach()
 		for (run in paintedBefore) run.fill?.loaded?.detach()
-		this.images = images
+		this.pictures = pictures
+		this.layered = layered
 		this.painted = painted
-		building = false
 		return content
 	}
 
 	private fun imageSized() {
 		renderer.contentChanged()
-		// A load that ends while content() builds the spans is measured with them.
-		if (building) return
 		host.measureAgain(node)
 		requestLayout()
 	}
 
-	private inner class InlineImage(image: Wire.InlineImage) : InlineBox(image, resources.displayMetrics) {
+	private inner class LoadedPicture(source: String, ownWidth: Int?, height: Int) : Picture(source, ownWidth, height) {
 		// Coil rejects zero-area target sizes.
-		val loaded = if (image.source.isEmpty() || height <= 0 || image.width != null && width <= 0) {
+		val loaded = if (source.isEmpty() || height <= 0 || ownWidth != null && ownWidth <= 0) {
 			null
 		} else {
-			val size = Size(if (image.width == null) Dimension.Undefined else Dimension(width), Dimension(height))
-			LoadedImage(this@TextNodeView, host.animatedImages, image.source, size) { _, drawable ->
+			val size = Size(if (ownWidth == null) Dimension.Undefined else Dimension(ownWidth), Dimension(height))
+			LoadedImage(this@TextNodeView, host.animatedImages, source, size) { _, drawable ->
 				drawable.callback = this@TextNodeView
-				if (image.width == null) {
+				if (ownWidth == null) {
 					width = (height.toFloat() * drawable.intrinsicWidth / drawable.intrinsicHeight).roundToInt()
-					imageSized()
+					if (box?.fit() == true) imageSized()
 				}
 				invalidate()
 			}
 		}
 
-		override fun drawIn(canvas: Canvas, left: Int, above: Int) {
-			image.background?.let { color ->
-				val bg = imageBackground ?: Paint().also { imageBackground = it }
-				bg.color = argb(color)
-				canvas.drawRect(left.toFloat(), above.toFloat(), (left + width).toFloat(), (above + height).toFloat(), bg)
+		override fun draw(canvas: Canvas, left: Int, top: Int, background: Int?) {
+			background?.let { color ->
+				val paint = pictureBackground ?: Paint().also { pictureBackground = it }
+				paint.color = argb(color)
+				canvas.drawRect(left.toFloat(), top.toFloat(), (left + width).toFloat(), (top + height).toFloat(), paint)
 			}
 			val drawable = loaded?.drawable ?: return
 			val scale = min(width.toFloat() / drawable.intrinsicWidth, height.toFloat() / drawable.intrinsicHeight)
 			val drawnWidth = (drawable.intrinsicWidth * scale).roundToInt()
 			val drawnHeight = (drawable.intrinsicHeight * scale).roundToInt()
 			val drawnLeft = left + (width - drawnWidth) / 2
-			val drawnTop = above + (height - drawnHeight) / 2
+			val drawnTop = top + (height - drawnHeight) / 2
 			drawable.setBounds(drawnLeft, drawnTop, drawnLeft + drawnWidth, drawnTop + drawnHeight)
 			drawable.draw(canvas)
 		}
 	}
-}
-
-// The room that an inline image takes in a line of text.
-internal open class InlineBox(val image: Wire.InlineImage, private val metrics: DisplayMetrics) : ReplacementSpan() {
-	val height = pixels(image.height)
-
-	// An image without a width of its own has none until it is loaded.
-	var width = image.width?.let(::pixels) ?: 0
-
-	// The image that this overlay is drawn over, which draws it.
-	var under: InlineBox? = null
-	val overlays = ArrayList<InlineBox>()
-
-	private fun pixels(value: Float): Int {
-		val unit = if (image.fontScaled) TypedValue.COMPLEX_UNIT_SP else TypedValue.COMPLEX_UNIT_DIP
-		return TypedValue.applyDimension(unit, value, metrics).roundToInt()
-	}
-
-	override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, metrics: Paint.FontMetricsInt?): Int =
-		if (under == null) width else 0
-
-	override fun draw(canvas: Canvas, text: CharSequence?, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
-		if (under != null) return
-		val left = x.roundToInt()
-		val above = above(top, y, bottom)
-		drawIn(canvas, left, above)
-		for (overlay in overlays) overlay.drawIn(canvas, left + (width - overlay.width) / 2, above + (height - overlay.height) / 2)
-	}
-
-	// The top of the image on a line from top to bottom whose baseline is at y.
-	fun above(top: Int, y: Int, bottom: Int): Int = when (image.alignment) {
-		Wire.InlineAlignment.TOP -> top
-		Wire.InlineAlignment.BOTTOM -> bottom - height
-		Wire.InlineAlignment.BASELINE -> max(top, y - height)
-		else -> (top + bottom - height) / 2
-	}
-
-	// Draws the image, which a text that is only measured has no need of.
-	protected open fun drawIn(canvas: Canvas, left: Int, above: Int) = Unit
 }
 
 private const val OBJECT_REPLACEMENT = "\uFFFC"

@@ -225,6 +225,7 @@ impl core::clone::Clone for gpui::android::HostEvent
 impl core::clone::Clone for gpui::android::HostRequest
 impl core::clone::Clone for gpui::android::HostStrings
 impl core::clone::Clone for gpui::android::Hyphens
+impl core::clone::Clone for gpui::android::ImageLayer
 impl core::clone::Clone for gpui::android::ImageLoadEvent
 impl core::clone::Clone for gpui::android::InlineImage
 impl core::clone::Clone for gpui::android::InputFilter
@@ -598,6 +599,7 @@ impl core::cmp::PartialEq for gpui::android::HostEvent
 impl core::cmp::PartialEq for gpui::android::HostRequest
 impl core::cmp::PartialEq for gpui::android::HostStrings
 impl core::cmp::PartialEq for gpui::android::Hyphens
+impl core::cmp::PartialEq for gpui::android::ImageLayer
 impl core::cmp::PartialEq for gpui::android::ImageLoadEvent
 impl core::cmp::PartialEq for gpui::android::InlineImage
 impl core::cmp::PartialEq for gpui::android::InputFilter
@@ -1084,6 +1086,7 @@ impl core::fmt::Debug for gpui::android::HostEvent
 impl core::fmt::Debug for gpui::android::HostRequest
 impl core::fmt::Debug for gpui::android::HostStrings
 impl core::fmt::Debug for gpui::android::Hyphens
+impl core::fmt::Debug for gpui::android::ImageLayer
 impl core::fmt::Debug for gpui::android::ImageLoadEvent
 impl core::fmt::Debug for gpui::android::InlineElement
 impl core::fmt::Debug for gpui::android::InlineImage
@@ -1540,6 +1543,7 @@ impl core::marker::StructuralPartialEq for gpui::android::HostEvent
 impl core::marker::StructuralPartialEq for gpui::android::HostRequest
 impl core::marker::StructuralPartialEq for gpui::android::HostStrings
 impl core::marker::StructuralPartialEq for gpui::android::Hyphens
+impl core::marker::StructuralPartialEq for gpui::android::ImageLayer
 impl core::marker::StructuralPartialEq for gpui::android::ImageLoadEvent
 impl core::marker::StructuralPartialEq for gpui::android::InlineImage
 impl core::marker::StructuralPartialEq for gpui::android::InputFilter
@@ -1880,6 +1884,7 @@ impl gpui::android::HostStream for gpui::android::Intents
 impl gpui::android::HostStream for gpui::android::MemoryTrims
 impl gpui::android::HostStrings
 impl gpui::android::ImageDrawing for gpui::Window
+impl gpui::android::ImageLayer
 impl gpui::android::InlineElement
 impl gpui::android::InlineImage
 impl gpui::android::InteractiveTextExt for gpui::InteractiveText
@@ -6613,10 +6618,17 @@ pub fn gpui::android::ImageElement::on_load(self, impl core::ops::function::Fn(&
 pub fn gpui::android::ImageElement::request_options(self, impl core::convert::Into<alloc::string::String>, &impl serde_core::ser::Serialize) -> Self
 pub fn gpui::android::ImageElement::retry_key(self, u64) -> Self
 pub fn gpui::android::ImageElement::source_rect(self, gpui::Bounds<gpui::DevicePixels>) -> Self
+pub fn gpui::android::ImageLayer::anchor(self, gpui::Anchor) -> Self
+pub fn gpui::android::ImageLayer::background(self, impl core::convert::Into<gpui::Hsla>) -> Self
+pub fn gpui::android::ImageLayer::new(impl core::convert::Into<gpui::ImageSource>, gpui::Size<gpui::Pixels>) -> Self
+pub fn gpui::android::ImageLayer::offset(self, gpui::Point<gpui::Pixels>) -> Self
+pub fn gpui::android::ImageLayer::with_height(impl core::convert::Into<gpui::ImageSource>, gpui::Pixels) -> Self
 pub fn gpui::android::InlineElement::align(self, gpui_android_wire::value::InlineAlignment) -> Self
 pub fn gpui::android::InlineElement::new(impl gpui::IntoElement, gpui::Size<gpui::Pixels>) -> Self
 pub fn gpui::android::InlineImage::align(self, gpui_android_wire::value::InlineAlignment) -> Self
 pub fn gpui::android::InlineImage::background(self, impl core::convert::Into<gpui::Hsla>) -> Self
+pub fn gpui::android::InlineImage::fit_layers(self) -> Self
+pub fn gpui::android::InlineImage::layer(self, gpui::android::ImageLayer) -> Self
 pub fn gpui::android::InlineImage::new(impl core::convert::Into<gpui::ImageSource>, gpui::Size<gpui::Pixels>) -> Self
 pub fn gpui::android::InlineImage::overlay(self) -> Self
 pub fn gpui::android::InlineImage::scale_with_font(self) -> Self
@@ -11756,6 +11768,7 @@ pub struct gpui::android::FrameLength
 pub struct gpui::android::HostBytes(pub alloc::vec::Vec<u8>)
 pub struct gpui::android::HostCall<T>(_)
 pub struct gpui::android::HostItems<T>
+pub struct gpui::android::ImageLayer
 pub struct gpui::android::InlineElement
 pub struct gpui::android::InlineImage
 pub struct gpui::android::Intents

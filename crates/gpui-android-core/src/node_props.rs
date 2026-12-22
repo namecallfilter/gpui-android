@@ -3608,7 +3608,8 @@ impl TextProps {
 			reports_layout,
 			images: images
 				.iter()
-				.map(|(_, image)| locate(&image.source))
+				.flat_map(|(_, image)| image.sources())
+				.map(locate)
 				.collect(),
 			brush_images: runs
 				.iter()
@@ -3738,7 +3739,11 @@ impl TextProps {
 			*from = byte;
 			*units
 		};
-		let mut images = images.iter().zip(&self.images).peekable();
+		let mut images = images.iter().peekable();
+		let mut sources = self
+			.images
+			.iter()
+			.map(|location| -> &str { location.uri() });
 		let mut brush_images = self.brush_images.iter();
 		let mut start = 0;
 		for run in runs {
@@ -3750,16 +3755,7 @@ impl TextProps {
 					.uri(),
 				None => "",
 			};
-			let (color, own) = letters(run.color, run.brush.as_ref());
-			let brush = if own == self.brush.as_ref().map(|text| &text.brush) {
-				None
-			} else {
-				let solid = self
-					.brush
-					.is_some()
-					.then(|| wire::Brush::Solid(rgba(color)));
-				own.and_then(|own| own.to_wire(source, None)).or(solid)
-			};
+			let (color, brush) = self.lower_letters(run, source);
 			let shadows = wire_shadows(&run.shadows);
 			let features = css_settings(run.font.features.tag_value_list());
 			let size = run.font_size.map_or(self.size, |size| dp(size, rem_size));
@@ -3797,10 +3793,14 @@ impl TextProps {
 			let mut from = start;
 			while from < end {
 				match images.peek() {
-					Some(((range, image), location)) if range.start <= from => {
+					Some((range, image)) if range.start <= from => {
 						if range.start == from {
+							let source = sources
+								.next()
+								.expect("the props keep the location of each image and layer");
+							let layers = image.layers_to_wire(&mut sources);
 							lowered.push(&wire::TextRun {
-								image: Some(image.to_wire(location.uri())),
+								image: Some(image.to_wire(source, &layers)),
 								..wire::TextRun::new(units(range.start), units(range.end))
 							});
 						}
@@ -3811,7 +3811,7 @@ impl TextProps {
 						images.next();
 					}
 					next => {
-						let to = next.map_or(end, |((range, _), _)| range.start.min(end));
+						let to = next.map_or(end, |(range, _)| range.start.min(end));
 						if style != unstyled {
 							lowered.push(&wire::TextRun {
 								start: units(from),
@@ -3826,6 +3826,25 @@ impl TextProps {
 			start = end;
 		}
 		lowered
+	}
+
+	/// The color of the letters of `run`, whose brush image is at `source`, and what fills them if it
+	/// is not what fills the text's.
+	fn lower_letters<'a>(
+		&self, run: &'a TextRun, source: &'a str,
+	) -> (Hsla, Option<wire::Brush<'a>>) {
+		let (color, own) = letters(run.color, run.brush.as_ref());
+		if own == self.brush.as_ref().map(|text| &text.brush) {
+			return (color, None);
+		}
+		let solid = self
+			.brush
+			.is_some()
+			.then(|| wire::Brush::Solid(rgba(color)));
+		(
+			color,
+			own.and_then(|own| own.to_wire(source, None)).or(solid),
+		)
 	}
 }
 
