@@ -56,13 +56,14 @@ use crate::listeners::{ElementListener, LayoutSpace};
 use crate::subscription::SubscriberSet;
 use crate::svg_renderer::SvgRenderer;
 use crate::tree::{ListScrolled, Tree};
-use crate::window::{FlushDeletes, Presentation, Rendered};
+use crate::window::{FlushDeletes, Presentation, PromptBuilder, Rendered};
 use crate::{
 	Action, ActionBuildError, AnyView, AnyWindowHandle, AssetSource, BackgroundExecutor, Bounds,
 	ClickEvent, ClipboardItem, FocusHandle, ForegroundExecutor, Global, KeyBinding, KeyUpEvent,
 	Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, OperatingSystem, Pixels,
-	PlatformInfo, PlatformTarget, Point, Render, Result, SharedString, Subscription, Task,
-	TaskExt as _, TextSystem, WeakFocusHandle, Window, WindowHandle, WindowOptions, action,
+	PlatformInfo, PlatformTarget, Point, PromptButton, PromptHandle, PromptLevel, Render,
+	RenderablePromptHandle, Result, SharedString, Subscription, Task, TaskExt as _, TextSystem,
+	WeakFocusHandle, Window, WindowHandle, WindowOptions, action,
 };
 
 /// The effects one turn flushes before it leaves the rest to the next turn, so that effects that
@@ -207,6 +208,8 @@ pub struct App {
 	window_by_entity: SecondaryMap<EntityId, AnyWindowHandle>,
 	/// The window that the code that runs now was given, the innermost if it was given several.
 	updating_window: Option<AnyWindowHandle>,
+	/// What builds the prompts of the app, or `None` while Android shows them.
+	pub(crate) prompt_builder: Option<PromptBuilder>,
 	/// Whether the host was last told to hide the system bars.
 	told_fullscreen: bool,
 	/// The effect whose handlers are running.
@@ -282,6 +285,7 @@ impl App {
 			windows: Windows::default(),
 			window_by_entity: SecondaryMap::new(),
 			updating_window: None,
+			prompt_builder: None,
 			told_fullscreen: false,
 			notifier: Notifier::default(),
 			renders: Vec::new(),
@@ -573,6 +577,32 @@ impl App {
 	#[must_use]
 	pub fn read_from_clipboard(&self) -> Option<ClipboardItem> {
 		self.clipboard.read()
+	}
+
+	/// Set the prompt renderer for GPUI. This will replace the default or platform specific
+	/// prompts with this custom implementation.
+	///
+	/// The view that `renderer` returns is shown as large as the window and over everything else in
+	/// it, which takes no input meanwhile.
+	pub fn set_prompt_builder(
+		&mut self,
+		renderer: impl Fn(
+			PromptLevel,
+			&str,
+			Option<&str>,
+			&[PromptButton],
+			PromptHandle,
+			&mut Window,
+			&mut Self,
+		) -> RenderablePromptHandle
+		+ 'static,
+	) {
+		self.prompt_builder = Some(Rc::new(renderer));
+	}
+
+	/// Reset the prompt builder to the default implementation, which shows a dialog of Android's.
+	pub fn reset_prompt_builder(&mut self) {
+		self.prompt_builder = None;
 	}
 
 	/// Directs the platform's default browser to open the given URL.
@@ -1703,7 +1733,7 @@ impl App {
 		}
 		self.with_presentation(window, |presentation, cx| {
 			let rendered = presentation.batch(cx, header, base, flush_deletes);
-			presentation.render_again_for_rem_size(cx);
+			presentation.render_again_if_changed(cx);
 			rendered
 		})
 		.flatten()

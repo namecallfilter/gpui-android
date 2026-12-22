@@ -133,6 +133,7 @@ wire_enum! {
 		SetValue = 72,
 		ObserveValue = 73,
 		AnimateValue = 74,
+		ShowOverlay = 100,
 		RequestDrawn = 101,
 	}
 }
@@ -158,6 +159,11 @@ pub enum Op<'batch> {
 	},
 	/// Makes the node the root of the window.
 	SetRoot {
+		node: NodeId,
+	},
+	/// Shows the node, an overlay that no node is the parent of, over the whole window until it is
+	/// deleted.
+	ShowOverlay {
 		node: NodeId,
 	},
 	/// Moves input focus to the node. A command: it runs once and is not part of the tree's state.
@@ -441,6 +447,7 @@ impl<'batch> Op<'batch> {
 				children: NodeIds::read(reader)?,
 			},
 			OpCode::SetRoot => Self::SetRoot { node },
+			OpCode::ShowOverlay => Self::ShowOverlay { node },
 			OpCode::Focus => Self::Focus { node },
 			OpCode::Blur => Self::Blur { node },
 			OpCode::FinishActivity => Self::FinishActivity { node },

@@ -1,5 +1,6 @@
 mod element_states;
 mod handle;
+mod prompts;
 mod rem_size;
 
 use std::cell::RefCell;
@@ -13,14 +14,21 @@ use std::time::Duration;
 
 pub(crate) use element_states::ElementStates;
 use element_states::RenderingView;
+use futures_channel::oneshot;
 use gpui_android_wire::{self as wire, BatchWriter, DisplayListBuf, Header, NodeId};
 use gpui_util::collections::FxHashSet;
 pub use handle::{AnyWindowHandle, WindowHandle};
+pub(crate) use prompts::PromptBuilder;
+use prompts::Prompts;
+pub use prompts::{
+	FallbackPromptRenderer, Prompt, PromptHandle, PromptResponse, RenderablePromptHandle,
+	fallback_prompt_renderer,
+};
 use rem_size::RemSize;
 
 use crate::android::{
-	ActivityCommands, ActivityState, Base, Brush, Environment, NotifySource, SystemBars,
-	TextLayouts, TraceSection, Transform, TransformedDrawing,
+	ActivityCommands, ActivityState, AppExt, Base, Brush, Environment, NotifySource, ShowPrompt,
+	SystemBars, TextLayouts, TraceSection, Transform, TransformedDrawing,
 };
 use crate::app::{RenderState, WindowId};
 use crate::elements::{AnimationState, RenderAnimation};
@@ -33,7 +41,8 @@ use crate::tree::{ListScrolled, Tree};
 use crate::{
 	Action, AnyElement, AnyView, App, AsyncWindowContext, Background, BorderStyle, Bounds, Context,
 	Corners, Edges, ElementId, Entity, EntityId, FocusHandle, Hsla, ImageSource, Path, Pixels,
-	Point, SharedString, Size, Task, TextSystem, WeakFocusHandle, transparent_black,
+	Point, PromptButton, PromptLevel, SharedString, Size, Task, TextSystem, WeakFocusHandle,
+	transparent_black,
 };
 
 /// The variables that can be configured when creating a new window.
@@ -95,6 +104,7 @@ pub struct Window {
 	embedded_images: Rc<EmbeddedImages>,
 	frames: AnimationFrames,
 	rem_size: RemSize,
+	prompts: Prompts,
 	/// The views being rendered, the innermost last.
 	rendering: Vec<RenderingView>,
 	/// The ids of the elements whose nodes are being placed and those that `with_id` gives, the
@@ -267,6 +277,7 @@ impl Window {
 			fullscreen_toggled: false,
 			frames: AnimationFrames::default(),
 			rem_size: RemSize::default(),
+			prompts: Prompts::default(),
 			rendering: Vec::new(),
 			element_ids: Vec::new(),
 		}
@@ -344,6 +355,64 @@ impl Window {
 			.0
 			.borrow_mut()
 			.push(Box::new(callback));
+	}
+
+	/// Present a platform dialog.
+	/// The provided message will be presented, along with buttons for each answer.
+	/// When a button is clicked, the returned Receiver will receive the index of the clicked button.
+	///
+	/// The dialog is an `AlertDialog` over the Activity that shows the window, with an alert icon if
+	/// `level` is not [`PromptLevel::Info`]. It waits for an Activity that shows the window if none
+	/// does, and is shown again in the one that Android makes in place of another. Android's back
+	/// and a touch outside the dialog select the first cancel button, and do nothing if there is
+	/// none. The dialog goes with the window if the app removes that, and the receiver is then
+	/// cancelled.
+	///
+	/// An app shows views of its own instead with [`App::set_prompt_builder`].
+	pub fn prompt<T>(
+		&mut self, level: PromptLevel, message: &str, detail: Option<&str>, answers: &[T],
+		cx: &mut App,
+	) -> oneshot::Receiver<usize>
+	where
+		T: Clone + Into<PromptButton>,
+	{
+		let answers: Vec<PromptButton> = answers.iter().cloned().map(Into::into).collect();
+		let (sender, receiver) = oneshot::channel();
+		if let Some(build) = cx.prompt_builder.clone() {
+			let handle = PromptHandle::new(sender);
+			let prompt = build(level, message, detail, &answers, handle, self, cx);
+			self.prompts.show(Some(prompt));
+			return receiver;
+		}
+		let answer = cx.call_host(&ShowPrompt {
+			window: cx.windows[self.id()].name.as_deref(),
+			warns: level != PromptLevel::Info,
+			message,
+			detail,
+			answers: answers.iter().map(|answer| &**answer.label()).collect(),
+			cancel: answers.iter().position(PromptButton::is_cancel),
+		});
+		self.prompts
+			.wait_for(cx.spawn(async move |_| match answer.await {
+				// The app can have dropped the receiver.
+				Ok(Some(answer)) => _ = sender.send(answer),
+				Ok(None) => {}
+				Err(error) => log::error!("a prompt was not shown: {error}"),
+			}));
+		receiver
+	}
+
+	/// Returns whether a prompt rendered by GPUI is currently active in this window.
+	///
+	/// This is only true for prompts rendered in the window (see
+	/// [`App::set_prompt_builder`]), not for platform-native prompt dialogs.
+	#[must_use]
+	pub fn has_active_prompt(&self) -> bool {
+		self.prompts.is_rendered()
+	}
+
+	pub(crate) fn prompts(&self) -> &Prompts {
+		&self.prompts
 	}
 
 	/// Schedule a frame to be drawn on the next animation frame.
@@ -1102,16 +1171,23 @@ impl Presentation {
 	}
 
 	/// Has the app take another turn, which renders the window again, if a view gave it another rem
-	/// size as it was rendered.
-	pub(crate) fn render_again_for_rem_size(&self, cx: &mut App) {
-		if self.window.rem_size.has_changed() {
+	/// size or prompt as it was rendered.
+	pub(crate) fn render_again_if_changed(&self, cx: &mut App) {
+		if self.window.rem_size.has_changed() || self.window.prompts.has_changed() {
 			cx.defer(|_| {});
 		}
 	}
 
-	/// Whether focus, window activation or the rem size changed since the last render.
+	/// Whether focus, window activation, the rem size or the prompt that the app renders changed
+	/// since the last render.
 	pub(crate) fn window_changed(&self) -> bool {
-		self.window.focus.has_changed() || self.window.rem_size.has_changed()
+		let Window {
+			focus,
+			rem_size,
+			prompts,
+			..
+		} = &self.window;
+		focus.has_changed() || rem_size.has_changed() || prompts.has_changed()
 	}
 
 	/// Whether an element of the window has focus, as far as the app knows.
@@ -1236,7 +1312,7 @@ impl Presentation {
 			state.render_state = RenderState::Invalidated;
 		}
 		let focus_changed = window.focus.take_changed();
-		if focus_changed {
+		if window.prompts.take_changed() || focus_changed {
 			state.render_state = RenderState::Invalidated;
 		}
 		let render_state = state.render_state;

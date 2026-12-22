@@ -20,7 +20,7 @@ pub struct WindowId(usize);
 /// before the app opened it, which it then starts with, and what puts it out of date, which a
 /// `notify` reaches while the window is with an event listener.
 pub(crate) struct AppWindow {
-	name: Option<SharedString>,
+	pub(crate) name: Option<SharedString>,
 	pub(super) slot: WindowSlot,
 	/// The handle of the window as the app last opened it, or `None` while it is closed.
 	pub(super) handle: Option<AnyWindowHandle>,

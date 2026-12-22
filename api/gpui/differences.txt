@@ -829,21 +829,6 @@ not ported: #885
 	gpui::Window::on_focus_in
 	gpui::Window::on_focus_out
 
-not ported: #886
-	gpui::App::reset_prompt_builder
-	gpui::App::set_prompt_builder
-	gpui::AsyncWindowContext::prompt
-	gpui::FallbackPromptRenderer
-	gpui::Prompt
-	gpui::PromptButton
-	gpui::PromptHandle
-	gpui::PromptLevel
-	gpui::PromptResponse
-	gpui::RenderablePromptHandle
-	gpui::Window::has_active_prompt
-	gpui::Window::prompt
-	gpui::fallback_prompt_renderer
-
 not ported: #889
 	gpui::AnyImageCache
 	gpui::App::drop_image
@@ -1055,7 +1040,6 @@ not ported: #907
 	gpui::Task::downcast
 	gpui::Task::fallible
 	gpui::Task::from_async_task
-	gpui::Task::is_ready
 	gpui::Timeout
 	gpui::View
 	gpui::VisualContext

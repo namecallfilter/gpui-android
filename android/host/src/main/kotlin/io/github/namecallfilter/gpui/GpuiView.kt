@@ -850,6 +850,7 @@ class GpuiView private constructor(
 		activity()?.let {
 			GpuiHost.shows(it)
 			PictureInPicture.shown.value = it.isInPictureInPictureMode
+			Prompts.shownIn(windowName, it)
 		}
 		// Views created after Activity.onCreate never receive savedInstanceState.
 		SavedState.app.restore(null)
@@ -1114,6 +1115,7 @@ class GpuiView private constructor(
 	internal fun detach() {
 		if (attachment == null) return
 		attachment = null
+		Prompts.shownIn(windowName, null)
 		if (batchFramePosted) {
 			Choreographer.getInstance().removeFrameCallback(applyPendingOnFrame)
 			batchFramePosted = false
@@ -1775,6 +1777,7 @@ class GpuiView private constructor(
 						root = node
 						mainDirty = true
 					}
+					Wire.OpCode.SHOW_OVERLAY -> (nodes[node] as OverlayView).declaredIn = this
 					Wire.OpCode.FOCUS -> {
 						focus = node
 						commandsFocus = true
@@ -2263,7 +2266,7 @@ class GpuiView private constructor(
 		}
 		val exit = exits[node]
 		if (view is OverlayView) {
-			val declaredIn = view.declaredIn as NodeView?
+			val declaredIn = view.declaredIn as? NodeView
 			if (exit != null && view.parent === overlays && declaredIn != null && nodes[declaredIn.node] === declaredIn) {
 				overlays.startViewTransition(view)
 				leaving.add(view)

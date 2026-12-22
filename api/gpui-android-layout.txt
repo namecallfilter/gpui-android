@@ -112,6 +112,9 @@ pub gpui_android_layout::ApplyError::NotAScroll::node: gpui_android_wire::batch:
 pub gpui_android_layout::ApplyError::NotATextInput
 pub gpui_android_layout::ApplyError::NotATextInput::kind: gpui_android_wire::batch::NodeKind
 pub gpui_android_layout::ApplyError::NotATextInput::node: gpui_android_wire::batch::NodeId
+pub gpui_android_layout::ApplyError::NotAnOverlay
+pub gpui_android_layout::ApplyError::NotAnOverlay::kind: gpui_android_wire::batch::NodeKind
+pub gpui_android_layout::ApplyError::NotAnOverlay::node: gpui_android_wire::batch::NodeId
 pub gpui_android_layout::ApplyError::NotInScroll
 pub gpui_android_layout::ApplyError::NotInScroll::node: gpui_android_wire::batch::NodeId
 pub gpui_android_layout::ApplyError::NotInScroll::target: gpui_android_wire::batch::NodeId
@@ -119,6 +122,8 @@ pub gpui_android_layout::ApplyError::RootHasParent
 pub gpui_android_layout::ApplyError::RootHasParent::node: gpui_android_wire::batch::NodeId
 pub gpui_android_layout::ApplyError::RowsOutOfRange
 pub gpui_android_layout::ApplyError::RowsOutOfRange::node: gpui_android_wire::batch::NodeId
+pub gpui_android_layout::ApplyError::ShownOverlayInUse
+pub gpui_android_layout::ApplyError::ShownOverlayInUse::node: gpui_android_wire::batch::NodeId
 pub gpui_android_layout::ApplyError::SizeFromFrameLeft
 pub gpui_android_layout::ApplyError::SizeFromFrameLeft::node: gpui_android_wire::batch::NodeId
 pub gpui_android_layout::ApplyError::SizeFromFrameLeft::prop: gpui_android_wire::prop::PropId

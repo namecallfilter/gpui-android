@@ -2,7 +2,8 @@ use std::collections::BTreeSet;
 use std::time::Duration;
 
 use gpui::android::{
-	DragReleased, NodeId, Pointer, PointerAction, PointerEvent, PointerSample, TestApp,
+	DragReleased, HostEvent, HostRequest, NodeId, Pointer, PointerAction, PointerEvent,
+	PointerSample, TestApp,
 };
 use gpui::{Bounds, point, px, size};
 use gpui_android_wire::{Batch, Op, Prop, PropChange, PropId, Toggled, ValueId};
@@ -377,4 +378,74 @@ fn a_timer_counts_the_seconds_that_the_user_has_the_window_in_front() {
 		"Brewing for 1 s",
 		"Brewed for 1 s"
 	]);
+}
+
+/// Signs with one touch.
+fn sign(app: &mut TestApp) {
+	let pad = app.find_tag("signature").expect("the pad is tagged");
+	let finger = Pointer::finger(0, point(px(10.), px(10.)));
+	app.pointer_event(pad, PointerEvent::new(PointerAction::Down, 0, vec![finger]));
+}
+
+#[test]
+fn a_signature_is_cleared_once_the_user_says_so() {
+	let mut app = TestApp::new();
+	app.update(fixture_blocks::open)
+		.expect("the app has no window yet");
+	sign(&mut app);
+	assert_eq!(
+		texts(&mut app, "Sign").last().map(String::as_str),
+		Some("Signed in 1 points")
+	);
+
+	for (answer, shown) in [("1", None), ("0", Some("Sign here"))] {
+		app.take_host_requests();
+		app.click(
+			app.find_tag("clear")
+				.expect("what is signed can be cleared"),
+		);
+		let requests = app.take_host_requests();
+		let [
+			HostRequest::Call {
+				request,
+				name: "gpui.show_prompt",
+				..
+			},
+		] = requests[..]
+		else {
+			panic!("the host is asked to show one prompt, and not {requests:?}");
+		};
+		app.send(HostEvent::Reply {
+			request,
+			value: answer.to_owned(),
+		});
+		assert_eq!(texts(&mut app, "Sign").last().map(String::as_str), shown);
+	}
+	assert_eq!(app.find_tag("clear"), None);
+}
+
+#[test]
+fn a_prompt_of_the_app_s_own_is_a_sheet_whose_answers_are_tapped() {
+	let mut app = TestApp::new();
+	app.update(fixture_blocks::open)
+		.expect("the app has no window yet");
+	app.click(app.find_tag("own-prompts").expect("the switch is tagged"));
+	sign(&mut app);
+	app.take_host_requests();
+
+	app.click(
+		app.find_tag("clear")
+			.expect("what is signed can be cleared"),
+	);
+	assert_eq!(app.take_host_requests(), []);
+	app.click(app.find_tag("answer-1").expect("each answer is tagged"));
+	assert_eq!(app.find_tag("answer-1"), None);
+	assert!(app.find_tag("clear").is_some(), "the signature is kept");
+
+	app.click(
+		app.find_tag("clear")
+			.expect("what is signed can be cleared"),
+	);
+	app.click(app.find_tag("answer-0").expect("each answer is tagged"));
+	assert_eq!(app.find_tag("clear"), None);
 }

@@ -1035,6 +1035,7 @@ pub fn gpui_android_wire::BatchWriter::set_root(&mut self, gpui_android_wire::No
 pub fn gpui_android_wire::BatchWriter::set_system_bar_icons(&mut self, gpui_android_wire::NodeId, core::option::Option<gpui_android_wire::SystemBarIcons>, core::option::Option<gpui_android_wire::SystemBarIcons>)
 pub fn gpui_android_wire::BatchWriter::set_text(&mut self, gpui_android_wire::NodeId, u32, bool, &str, gpui_android_wire::TextRange)
 pub fn gpui_android_wire::BatchWriter::set_value(&mut self, gpui_android_wire::ValueId, f32)
+pub fn gpui_android_wire::BatchWriter::show_overlay(&mut self, gpui_android_wire::NodeId)
 pub fn gpui_android_wire::Binding<'_>::prop(&self) -> gpui_android_wire::PropId
 pub fn gpui_android_wire::Brush<'_>::area(&self) -> core::option::Option<gpui_android_wire::BrushArea>
 pub fn gpui_android_wire::ClickSource::from_code(u8) -> core::option::Option<Self>
@@ -1611,6 +1612,8 @@ pub gpui_android_wire::Op::SetText::text: &'batch str
 pub gpui_android_wire::Op::SetValue
 pub gpui_android_wire::Op::SetValue::number: f32
 pub gpui_android_wire::Op::SetValue::value: gpui_android_wire::ValueId
+pub gpui_android_wire::Op::ShowOverlay
+pub gpui_android_wire::Op::ShowOverlay::node: gpui_android_wire::NodeId
 pub gpui_android_wire::Outline::height: f32
 pub gpui_android_wire::Outline::rule: gpui_android_wire::FillRule
 pub gpui_android_wire::Outline::segments: gpui_android_wire::Segments<'text>
@@ -2289,6 +2292,8 @@ pub gpui_android_wire::StreamOp::SetText
 pub gpui_android_wire::StreamOp::SetText::node: gpui_android_wire::NodeId
 pub gpui_android_wire::StreamOp::SetValue
 pub gpui_android_wire::StreamOp::SetValue::value: gpui_android_wire::ValueId
+pub gpui_android_wire::StreamOp::ShowOverlay
+pub gpui_android_wire::StreamOp::ShowOverlay::node: gpui_android_wire::NodeId
 pub gpui_android_wire::Stroke::cap: gpui_android_wire::LineCap
 pub gpui_android_wire::Stroke::dash_phase: f32
 pub gpui_android_wire::Stroke::join: gpui_android_wire::LineJoin

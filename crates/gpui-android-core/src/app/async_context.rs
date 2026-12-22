@@ -5,13 +5,14 @@ use std::rc::{Rc, Weak};
 
 use anyhow::Context as _;
 use derive_more::{Deref, DerefMut};
+use futures_channel::oneshot;
 use gpui_util::{Deferred, defer};
 
 use super::{Context, WeakEntity};
 use crate::{
 	AnyView, AnyWindowHandle, App, AppContext, BackgroundExecutor, BorrowAppContext, Entity,
-	EntityId, EventEmitter, Focusable, ForegroundExecutor, Global, Result, Subscription, Task,
-	VisualContext, Window,
+	EntityId, EventEmitter, Focusable, ForegroundExecutor, Global, PromptButton, PromptLevel,
+	Result, Subscription, Task, VisualContext, Window,
 };
 
 const APP_IN_USE: &str =
@@ -367,6 +368,19 @@ impl AsyncWindowContext {
 		let mut cx = self.clone();
 		self.foreground_executor
 			.spawn(async move { f(&mut cx).await })
+	}
+
+	/// A convenience method for [`Window::prompt`]. The receiver is cancelled at once if the app has
+	/// removed the window.
+	#[track_caller]
+	pub fn prompt<T>(
+		&mut self, level: PromptLevel, message: &str, detail: Option<&str>, answers: &[T],
+	) -> oneshot::Receiver<usize>
+	where
+		T: Clone + Into<PromptButton>,
+	{
+		self.update(|window, cx| window.prompt(level, message, detail, answers, cx))
+			.unwrap_or_else(|_| oneshot::channel().1)
 	}
 }
 

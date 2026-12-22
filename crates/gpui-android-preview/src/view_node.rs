@@ -52,7 +52,7 @@ pub struct ViewNode {
 	pub clickable: bool,
 	pub focusable: bool,
 	/// The nodes shown in this one, in the order they are drawn, with each overlay where it is
-	/// declared.
+	/// declared, and that of a prompt after the others in the root.
 	pub children: Vec<ViewNode>,
 }
 

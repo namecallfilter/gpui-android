@@ -16,6 +16,8 @@ pub(crate) struct Scene {
 	nodes: HashMap<NodeId, Node>,
 	lists: HashMap<NodeId, List>,
 	root: Option<NodeId>,
+	/// The overlays that are in no node.
+	over_tree: Vec<NodeId>,
 }
 
 struct Node {
@@ -35,6 +37,7 @@ impl Default for Scene {
 			nodes: HashMap::new(),
 			lists: HashMap::new(),
 			root: None,
+			over_tree: Vec::new(),
 		}
 	}
 }
@@ -62,6 +65,7 @@ impl Scene {
 				Op::Delete { node } => {
 					self.nodes.remove(&node);
 					self.lists.remove(&node);
+					self.over_tree.retain(|&overlay| overlay != node);
 				}
 				Op::SetProps { node, props } => {
 					let Node {
@@ -88,6 +92,7 @@ impl Scene {
 					self.node_mut(node).children = children.collect();
 				}
 				Op::SetRoot { node } => self.root = Some(node),
+				Op::ShowOverlay { node } => self.over_tree.push(node),
 				Op::SetText {
 					node,
 					base,
@@ -175,7 +180,10 @@ impl Scene {
 			back_handlers: Vec::new(),
 			takes: HashMap::new(),
 		};
-		let tree = shown.view(self.root?, (0., 0.), None)?;
+		let mut tree = shown.view(self.root?, (0., 0.), None)?;
+		for &overlay in &self.over_tree {
+			tree.children.extend(shown.view(overlay, (0., 0.), None));
+		}
 		let Shown {
 			back_handlers,
 			takes,
@@ -227,7 +235,7 @@ impl Scene {
 	/// rows of lists.
 	fn overlays(&self) -> Vec<NodeId> {
 		let mut overlays = Vec::new();
-		let mut pending = Vec::from_iter(self.root);
+		let mut pending = Vec::from_iter(self.root.iter().chain(&self.over_tree).copied());
 		while let Some(id) = pending.pop() {
 			let node = &self.nodes[&id];
 			if node.look.is_drawn() {

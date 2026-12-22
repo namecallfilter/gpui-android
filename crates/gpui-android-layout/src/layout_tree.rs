@@ -139,6 +139,9 @@ enum Place {
 	/// The node is an overlay that is a child of the node, which the node's layout does not hold:
 	/// it is laid out on its own, in the space the root is.
 	OverlayOf(NodeId),
+	/// The node is an overlay that is shown over the whole tree, in no node of it, and is laid out
+	/// as any overlay is.
+	OverTree,
 }
 
 /// What the tree keeps of a list.
@@ -256,6 +259,8 @@ impl LayoutTree {
 	///   text input. Each child has no parent and shows no row at that moment (the node's old children
 	///   are let go first), is not the root, and is not above the node.
 	/// - `SetRoot` names a node that has no parent and shows no row.
+	/// - `ShowOverlay` names an overlay that has no parent, shows no row and is not the root. No
+	///   later op gives it one.
 	/// - `Delete` names a node that has no parent, shows no row and is not the root. Its children
 	///   and the nodes of its rows are let go, so a host detaches them from the view it drops.
 	/// - `ScrollTo` and `AnimateScrollTo` name a node that scrolls, and `SetText` a text input.
@@ -274,8 +279,8 @@ impl LayoutTree {
 	///   `DeleteValue` names a value that no prop names. A prop names no value once it is set to
 	///   another or reset, or its node is deleted.
 	///
-	/// And at the end of the batch every node is the root, has a parent or shows a row, apart
-	/// from the nodes that the host [let go of](Self::release_row).
+	/// And at the end of the batch every node is the root, has a parent, shows a row or is an
+	/// overlay that `ShowOverlay` named, apart from the nodes that the host [let go of](Self::release_row).
 	///
 	/// It then decides which frame each prop that follows one takes its length from, as
 	/// [`resolve_frame_lengths`](Self::resolve_frame_lengths) says, and keeps each prop that
@@ -298,6 +303,7 @@ impl LayoutTree {
 				Op::SetProps { node, props } => self.set_props(node, props)?,
 				Op::SetChildren { node, children } => self.set_children(node, children)?,
 				Op::SetRoot { node } => self.set_root(node)?,
+				Op::ShowOverlay { node } => self.show_overlay(node)?,
 				Op::Focus { node }
 				| Op::Blur { node }
 				| Op::FinishActivity { node }
@@ -370,6 +376,7 @@ impl LayoutTree {
 				}
 				StreamOp::SetChildren { node, children } => self.set_children(node, children)?,
 				StreamOp::SetRoot { node } => self.set_root(node)?,
+				StreamOp::ShowOverlay { node } => self.show_overlay(node)?,
 				StreamOp::Focus { node }
 				| StreamOp::Blur { node }
 				| StreamOp::FinishActivity { node }
@@ -698,7 +705,7 @@ impl LayoutTree {
 		};
 		lay_out(nodes, laid_out, root, available, &mut measure);
 		for &overlay in &*overlays {
-			if let Place::OverlayOf(_) = nodes.live(overlay).place {
+			if let Place::OverlayOf(_) | Place::OverTree = nodes.live(overlay).place {
 				lay_out(nodes, laid_out, overlay, available, &mut measure);
 			}
 		}
@@ -1092,7 +1099,7 @@ impl LayoutTree {
 		let node = slot
 			.and_then(Option::take)
 			.ok_or(ApplyError::Missing { node: id })?;
-		if node.place != Place::Nowhere || self.root == Some(id) {
+		if !matches!(node.place, Place::Nowhere | Place::OverTree) || self.root == Some(id) {
 			return Err(ApplyError::DeletedInUse { node: id });
 		}
 		if self.nodes.layouts[index].has_hoisted {
@@ -1481,6 +1488,21 @@ impl LayoutTree {
 		Ok(())
 	}
 
+	fn show_overlay(&mut self, id: NodeId) -> Result<(), ApplyError> {
+		let node = self.nodes.get_mut(id)?;
+		if node.kind != NodeKind::Overlay {
+			return Err(ApplyError::NotAnOverlay {
+				node: id,
+				kind: node.kind,
+			});
+		}
+		if node.place != Place::Nowhere || self.root == Some(id) {
+			return Err(ApplyError::ShownOverlayInUse { node: id });
+		}
+		node.place = Place::OverTree;
+		Ok(())
+	}
+
 	fn list_splice(
 		&mut self, id: NodeId, start: u32, removed: u32, inserted: u32,
 	) -> Result<(), ApplyError> {
@@ -1628,7 +1650,7 @@ impl Nodes {
 			}
 			match self.live(id).place {
 				Place::ChildOf(parent) => id = parent,
-				Place::Nowhere | Place::RowOf(_) | Place::OverlayOf(_) => break,
+				Place::Nowhere | Place::RowOf(_) | Place::OverlayOf(_) | Place::OverTree => break,
 			}
 		}
 	}
@@ -1638,7 +1660,7 @@ impl Nodes {
 			Place::ChildOf(parent) | Place::RowOf(parent) | Place::OverlayOf(parent) => {
 				Some(parent)
 			}
-			Place::Nowhere => None,
+			Place::Nowhere | Place::OverTree => None,
 		}
 	}
 
@@ -1647,7 +1669,7 @@ impl Nodes {
 	fn laid_out_with(&self, id: NodeId) -> impl Iterator<Item = NodeId> {
 		iter::successors(Some(id), |&id| match self.live(id).place {
 			Place::ChildOf(parent) => Some(parent),
-			Place::Nowhere | Place::RowOf(_) | Place::OverlayOf(_) => None,
+			Place::Nowhere | Place::RowOf(_) | Place::OverlayOf(_) | Place::OverTree => None,
 		})
 	}
 

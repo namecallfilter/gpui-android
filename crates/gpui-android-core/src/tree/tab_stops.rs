@@ -17,9 +17,11 @@ struct Walk<'tree> {
 	around: TabPath,
 }
 
-/// The tab order of the tree under `root`, which is walked only while it has a tab stop. What is
+/// The tab order of the trees under `roots`, which are walked only while they have a tab stop. What is
 /// hidden is not in it, nor what is beneath an overlay that traps focus.
-pub(super) fn tab_order(nodes: &Nodes, root: NodeId, targets: &EventTargets) -> TabOrder {
+pub(super) fn tab_order(
+	nodes: &Nodes, roots: impl Iterator<Item = NodeId>, targets: &EventTargets,
+) -> TabOrder {
 	if nodes.tab_stops == 0 {
 		return TabOrder::default();
 	}
@@ -30,7 +32,9 @@ pub(super) fn tab_order(nodes: &Nodes, root: NodeId, targets: &EventTargets) -> 
 		trap: None,
 		around: TabPath::default(),
 	};
-	walk.add(root);
+	for root in roots {
+		walk.add(root);
+	}
 	let trap = walk.trap;
 	walk.found.retain(|node| node.path.overlay >= trap);
 	TabOrder::new(walk.found)
