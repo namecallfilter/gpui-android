@@ -82,7 +82,7 @@ class LayersTest {
 	fun theEdgesOfAListFadeOverThePictureBehindItWhereverItIsScrolled() {
 		show { scenario ->
 			awaitFadedEdges(scenario)
-			onActivity(scenario) { list(it).scrollBy(0, 100) }
+			onActivity(scenario) { activity -> list(activity).run { getChildAt(childCount - 1) }.scrollBy(0, 100) }
 			awaitFadedEdges(scenario)
 		}
 	}
@@ -119,6 +119,18 @@ class LayersTest {
 		show { scenario ->
 			awaitShownNode(scenario, GREEN, 60, 30) { box(it, "Circle") }
 			awaitShownNode(scenario, Color.WHITE, 30, 30) { box(it, "Circle") }
+		}
+	}
+
+	@Test
+	fun aDrawingAroundAListThatIsShownAlreadyIsDrawnAndIsGoneOnceItIsTakenAway() {
+		show { scenario ->
+			awaitShownNode(scenario, GREEN, 10, 60) { box(it, "List") }
+			onActivity(scenario) { click(it, "List") }
+			awaitShownNode(scenario, Color.BLUE, 10, 60) { box(it, "List") }
+			awaitShownNode(scenario, GREEN, 60, 60) { box(it, "List") }
+			onActivity(scenario) { click(it, "List") }
+			awaitShownNode(scenario, GREEN, 10, 60) { box(it, "List") }
 		}
 	}
 

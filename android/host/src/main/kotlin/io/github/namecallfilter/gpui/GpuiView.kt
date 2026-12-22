@@ -2916,7 +2916,7 @@ class GpuiView private constructor(
 		textSetting.update()
 		textPool.clear()
 		for ((node, view) in nodes.withIndex()) {
-			if (view is CanvasNodeView) view.invalidate()
+			if (view is CanvasNodeView || (view?.background as? Box)?.around != null) view?.invalidate()
 			if (view is TextNodeView && view.fontsAdded(families) || view is TextInputView && view.fontsAdded(families)) {
 				measureAgain(node)
 				markNodeLayoutDirty(node)
@@ -3122,6 +3122,7 @@ class GpuiView private constructor(
 				val list = layoutListsScratch[index]
 				clearContainerForceLayout(list)
 				list.layoutRows(list.left, list.top, list.width, list.height)
+				(list.background as? Box)?.around?.place(list.width, list.height)
 			}
 			layoutListsScratch.clear()
 			if (dirtyLists.isEmpty()) break

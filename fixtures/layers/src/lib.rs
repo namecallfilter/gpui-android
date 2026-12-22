@@ -15,8 +15,8 @@ use gpui::android::{
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Bounds, ClickEvent, Div, Edges, ObjectFit, Pixels, RenderImage, Result,
-	Window, WindowHandle, WindowOptions, black, canvas, div, fill, img, point, px, rgb, size,
-	transparent_black, uniform_list, white,
+	Stateful, Window, WindowHandle, WindowOptions, black, canvas, div, fill, img, point, px, rgb,
+	size, transparent_black, uniform_list, white,
 };
 use image::{Frame, RgbaImage};
 
@@ -35,6 +35,7 @@ fn main() {
 #[derive(Debug)]
 pub struct Layers {
 	plain: bool,
+	circled: bool,
 	blue: Arc<RenderImage>,
 	left: Arc<RenderImage>,
 }
@@ -76,9 +77,15 @@ impl Layers {
 			)
 	}
 
-	/// A list over a picture, whose edges fade.
-	fn faded_list(&self) -> Div {
+	/// A list over a picture, whose edges fade, and which is drawn only in a circle once it is
+	/// clicked.
+	fn faded_list(&self, cx: &mut Context<Self>) -> Stateful<Div> {
 		boxed("List")
+			.id("list")
+			.on_click(cx.listener(|layers: &mut Self, _: &ClickEvent, _, cx| {
+				layers.circled = !layers.circled;
+				cx.notify();
+			}))
 			.h(px(120.))
 			.child(
 				img(Arc::clone(&self.blue))
@@ -93,7 +100,8 @@ impl Layers {
 				})
 				.absolute()
 				.inset_0()
-				.mask_brush(faded_edges()),
+				.mask_brush(faded_edges())
+				.when(self.circled, |list| list.draw_with_content(in_a_circle)),
 			)
 	}
 }
@@ -168,7 +176,7 @@ impl Render for Layers {
 			)
 			.child(self.masked())
 			.children(drawn_around())
-			.child(self.faded_list())
+			.child(self.faded_list(cx))
 	}
 }
 
@@ -342,6 +350,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Layers>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
 		cx.new(|_| Layers {
 			plain: false,
+			circled: false,
 			// The pixels are blue, green, red and alpha, whatever their type calls them.
 			blue: picture(&[[0xff, 0, 0, 0xff]]),
 			left: picture(&[[0, 0, 0, 0xff], [0, 0, 0, 0]]),
