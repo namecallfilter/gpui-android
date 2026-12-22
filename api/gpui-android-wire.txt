@@ -29,6 +29,7 @@
 #[repr(u8)] pub enum gpui_android_wire::ListAlignment
 #[repr(u8)] pub enum gpui_android_wire::ListSnap
 #[repr(u8)] pub enum gpui_android_wire::LiveRegion
+#[repr(u8)] pub enum gpui_android_wire::LongPress
 #[repr(u8)] pub enum gpui_android_wire::NodeKind
 #[repr(u8)] pub enum gpui_android_wire::ObjectFit
 #[repr(u8)] pub enum gpui_android_wire::Overflow
@@ -105,6 +106,7 @@ impl core::clone::Clone for gpui_android_wire::LineJoin
 impl core::clone::Clone for gpui_android_wire::ListAlignment
 impl core::clone::Clone for gpui_android_wire::ListSnap
 impl core::clone::Clone for gpui_android_wire::LiveRegion
+impl core::clone::Clone for gpui_android_wire::LongPress
 impl core::clone::Clone for gpui_android_wire::MappingBuf
 impl core::clone::Clone for gpui_android_wire::NodeId
 impl core::clone::Clone for gpui_android_wire::NodeKind
@@ -185,6 +187,7 @@ impl core::cmp::Eq for gpui_android_wire::LineJoin
 impl core::cmp::Eq for gpui_android_wire::ListAlignment
 impl core::cmp::Eq for gpui_android_wire::ListSnap
 impl core::cmp::Eq for gpui_android_wire::LiveRegion
+impl core::cmp::Eq for gpui_android_wire::LongPress
 impl core::cmp::Eq for gpui_android_wire::NodeId
 impl core::cmp::Eq for gpui_android_wire::NodeKind
 impl core::cmp::Eq for gpui_android_wire::ObjectFit
@@ -272,6 +275,7 @@ impl core::cmp::PartialEq for gpui_android_wire::LineJoin
 impl core::cmp::PartialEq for gpui_android_wire::ListAlignment
 impl core::cmp::PartialEq for gpui_android_wire::ListSnap
 impl core::cmp::PartialEq for gpui_android_wire::LiveRegion
+impl core::cmp::PartialEq for gpui_android_wire::LongPress
 impl core::cmp::PartialEq for gpui_android_wire::MappingBuf
 impl core::cmp::PartialEq for gpui_android_wire::NodeId
 impl core::cmp::PartialEq for gpui_android_wire::NodeKind
@@ -394,6 +398,7 @@ impl core::fmt::Debug for gpui_android_wire::LineJoin
 impl core::fmt::Debug for gpui_android_wire::ListAlignment
 impl core::fmt::Debug for gpui_android_wire::ListSnap
 impl core::fmt::Debug for gpui_android_wire::LiveRegion
+impl core::fmt::Debug for gpui_android_wire::LongPress
 impl core::fmt::Debug for gpui_android_wire::MappingBuf
 impl core::fmt::Debug for gpui_android_wire::NodeId
 impl core::fmt::Debug for gpui_android_wire::NodeIds<'_>
@@ -499,6 +504,7 @@ impl core::hash::Hash for gpui_android_wire::LineJoin
 impl core::hash::Hash for gpui_android_wire::ListAlignment
 impl core::hash::Hash for gpui_android_wire::ListSnap
 impl core::hash::Hash for gpui_android_wire::LiveRegion
+impl core::hash::Hash for gpui_android_wire::LongPress
 impl core::hash::Hash for gpui_android_wire::NodeId
 impl core::hash::Hash for gpui_android_wire::NodeKind
 impl core::hash::Hash for gpui_android_wire::ObjectFit
@@ -579,6 +585,7 @@ impl core::marker::Copy for gpui_android_wire::LineJoin
 impl core::marker::Copy for gpui_android_wire::ListAlignment
 impl core::marker::Copy for gpui_android_wire::ListSnap
 impl core::marker::Copy for gpui_android_wire::LiveRegion
+impl core::marker::Copy for gpui_android_wire::LongPress
 impl core::marker::Copy for gpui_android_wire::NodeId
 impl core::marker::Copy for gpui_android_wire::NodeKind
 impl core::marker::Copy for gpui_android_wire::ObjectFit
@@ -676,6 +683,7 @@ impl core::marker::StructuralPartialEq for gpui_android_wire::LineJoin
 impl core::marker::StructuralPartialEq for gpui_android_wire::ListAlignment
 impl core::marker::StructuralPartialEq for gpui_android_wire::ListSnap
 impl core::marker::StructuralPartialEq for gpui_android_wire::LiveRegion
+impl core::marker::StructuralPartialEq for gpui_android_wire::LongPress
 impl core::marker::StructuralPartialEq for gpui_android_wire::MappingBuf
 impl core::marker::StructuralPartialEq for gpui_android_wire::NodeId
 impl core::marker::StructuralPartialEq for gpui_android_wire::NodeKind
@@ -1366,6 +1374,9 @@ pub gpui_android_wire::ListSnap::Start = 1
 pub gpui_android_wire::LiveRegion::Assertive = 2
 pub gpui_android_wire::LiveRegion::Off = 0
 pub gpui_android_wire::LiveRegion::Polite = 1
+pub gpui_android_wire::LongPress::Around = 2
+pub gpui_android_wire::LongPress::Off = 0
+pub gpui_android_wire::LongPress::Own = 1
 pub gpui_android_wire::Mapping::DrawingGrid(gpui_android_wire::DrawingGrid<'text>)
 pub gpui_android_wire::Mapping::Drawings(gpui_android_wire::Drawings<'text>)
 pub gpui_android_wire::Mapping::HiddenAt(f32)
@@ -1682,7 +1693,7 @@ pub gpui_android_wire::Prop::ListStickyHeaders(gpui_android_wire::RowIndices<'te
 pub gpui_android_wire::Prop::LiveRegion(gpui_android_wire::LiveRegion)
 pub gpui_android_wire::Prop::LongPressLabel(&'text str)
 pub gpui_android_wire::Prop::LongPressRanges(gpui_android_wire::TextRanges<'text>)
-pub gpui_android_wire::Prop::LongPressable(bool)
+pub gpui_android_wire::Prop::LongPressable(gpui_android_wire::LongPress)
 pub gpui_android_wire::Prop::MarginBottom(gpui_android_wire::Length)
 pub gpui_android_wire::Prop::MarginLeft(gpui_android_wire::Length)
 pub gpui_android_wire::Prop::MarginRight(gpui_android_wire::Length)

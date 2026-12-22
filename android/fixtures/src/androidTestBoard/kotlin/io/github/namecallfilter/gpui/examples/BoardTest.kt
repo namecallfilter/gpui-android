@@ -106,13 +106,28 @@ class BoardTest {
 		show { scenario ->
 			val down = SystemClock.uptimeMillis()
 			val card = Text("", card(scenario, 1))
-			val other = Text("", card(scenario, CARDS + 1))
+			// Its long press is the other card's.
+			val other = Text("", shown(scenario, "\u2606${CARDS + 1}"))
 			fingers(MotionEvent.ACTION_DOWN, down, 0 to card)
 			fingers(second(MotionEvent.ACTION_POINTER_DOWN), down, 0 to card, 1 to other)
 			SystemClock.sleep(2L * ViewConfiguration.getLongPressTimeout())
 			said(scenario, "Nothing yet")
 			fingers(second(MotionEvent.ACTION_POINTER_UP), down, 0 to card, 1 to other)
 			fingers(MotionEvent.ACTION_UP, down, 0 to card)
+		}
+	}
+
+	@Test
+	fun aHoldOnAButtonThatTakesNoLongPressPicksUpTheCardItIsIn() {
+		show { scenario ->
+			val star = shown(scenario, "\u26062")
+			tap(Text("", star))
+			said(scenario, "Starred Card 2")
+			val finger = Finger(star)
+			said(scenario, "Holding Card 2")
+			finger.moveBy(0f, 2 * CARD_HEIGHT * DP)
+			finger.lift()
+			saysNoMore(scenario, "Moved Card 2 to To do at 4")
 		}
 	}
 

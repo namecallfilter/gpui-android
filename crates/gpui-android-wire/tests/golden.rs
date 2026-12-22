@@ -10,7 +10,7 @@ use gpui_android_wire::{
 	DragKind, DrawingGridBuf, DrawingsBuf, Easing, FillRule, FlexWrap, FrameId, FrameLength,
 	FrameLengthsBuf, FrameQuantity, Gradient, GradientKind, GridPlacement, GridStopsBuf, Header,
 	ImageLoad, ImageRect, InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin,
-	LiveRegion, Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, Pinch,
+	LiveRegion, LongPress, Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, Pinch,
 	PointerPhase, Position, Prop, PropChange, PropId, Quad, RadialShape, RadialSize, Repeat,
 	RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment, Sides, SnapPointsBuf, SourceRect, StopsBuf,
 	Stroke, SvgPath, SystemBarIcons, TextDecoration, TextLine, TextRange, TextRangesBuf, TextRun,
@@ -1708,13 +1708,17 @@ fn the_long_press_and_double_tap_props_have_the_pinned_bytes() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(
 		NodeId(3),
-		[Prop::LongPressable(true), Prop::DoubleTappable(true)].map(PropChange::Set),
+		[
+			Prop::LongPressable(LongPress::Around),
+			Prop::DoubleTappable(true),
+		]
+		.map(PropChange::Set),
 	);
 	let bytes = writer.finish();
 	#[rustfmt::skip]
 	assert_eq!(bytes[HEADER_BYTES.len()..], [
 		3, 3, 0, 0, 0,
-		91, 0, 1, // LongPressable = true
+		91, 0, 2, // LongPressable = Around
 		92, 0, 1, // DoubleTappable = true
 		0, 0,
 	]);

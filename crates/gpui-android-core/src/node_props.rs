@@ -117,7 +117,7 @@ pub(crate) struct NodeProps {
 	bound: PropMask,
 	style: StyleProps,
 	clickable: bool,
-	long_pressable: bool,
+	long_pressable: wire::LongPress,
 	double_tappable: bool,
 	pointer_events: wire::PointerEvents,
 	focusable: bool,
@@ -1662,8 +1662,12 @@ impl NodeProps {
 	) -> Self {
 		let own = !listeners.long_press.is_empty();
 		let around = long_pressed_around.filter(|_| self.clickable && !own);
-		self.long_pressable = own || around.is_some();
-		if self.long_pressable {
+		if own || around.is_some() {
+			self.long_pressable = if own {
+				wire::LongPress::Own
+			} else {
+				wire::LongPress::Around
+			};
 			self.non_default.set(PropId::LongPressable);
 		}
 		if let Some(label) = around
@@ -2062,12 +2066,12 @@ impl NodeProps {
 	/// Whether Android presses the node's view itself, as it does one that is clickable or that it
 	/// reports long presses on.
 	pub(crate) fn pressed_itself(&self) -> bool {
-		self.clickable || self.long_pressable
+		self.clickable || self.long_pressable != wire::LongPress::Off
 	}
 
 	/// The label of the node's long presses, if the host reports them.
 	pub(crate) fn long_pressed_with(&self) -> Option<SharedString> {
-		self.long_pressable.then(|| {
+		(self.long_pressable != wire::LongPress::Off).then(|| {
 			self.cold
 				.as_deref()
 				.map_or_else(SharedString::default, |cold| {
@@ -2640,7 +2644,7 @@ impl Default for NodeProps {
 			bound: PropMask::EMPTY,
 			style: StyleProps::default(),
 			clickable: false,
-			long_pressable: false,
+			long_pressable: wire::LongPress::Off,
 			double_tappable: false,
 			pointer_events: wire::PointerEvents::None,
 			focusable: false,

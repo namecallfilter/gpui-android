@@ -398,10 +398,10 @@ impl Drag {
 	/// Has the finger that runs this drag run `drag` too, along the other axis, so that the element
 	/// moves both ways at once, as a card that is dragged freely or the handle of a color picker
 	/// does. A touch that moves past touch slop along either axis starts both, or a hold does if this
-	/// drag starts [after a long press](Self::after_long_press). Each moves its own
-	/// value, within its own bounds, presses its own values, and settles on its own snap points at
-	/// the finger's speed along its axis, and each value emits its own [`DragEnded`]. A value that
-	/// something else takes over leaves the other with the finger.
+	/// drag starts [after a long press](Self::after_long_press). Each moves its own value, within its
+	/// own bounds, presses its own values, and settles on its own snap points at the finger's speed
+	/// along its axis, and each value emits its own [`DragEnded`]. A value that something else takes
+	/// over leaves the other with the finger.
 	///
 	/// # Examples
 	///
@@ -672,10 +672,10 @@ impl EventEmitter<DragReleased> for DrivenValue {}
 /// That a finger took a [`DrivenValue`] to move it with a [`Drag`] or a
 /// [`Pinch`](super::Pinch), which the value emits once for each, before the [`DragReleased`] and
 /// the [`DragEnded`] that end it. A drag takes the value once the finger moves past touch slop, or
-/// has held still for a [long press](Drag::after_long_press),
-/// content that [scrolls](Drag::scrolls_content_at) takes it once its scroll first moves it, and a
-/// tap that sets a [position](Drag::position) drag's value takes it and ends at once. App code
-/// hears of it with [`subscribe`](crate::Context::subscribe) on the value, as of [`DragEnded`], and
+/// has held still for a [long press](Drag::after_long_press), content that
+/// [scrolls](Drag::scrolls_content_at) takes it once its scroll first moves it, and a tap that sets
+/// a [position](Drag::position) drag's value takes it and ends at once. App code hears of it with
+/// [`subscribe`](crate::Context::subscribe) on the value, as of [`DragEnded`], and
 /// [`DrivenValue::is_dragging`] says whether a drag that started has yet to end.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DragStarted;

@@ -166,9 +166,7 @@ class GpuiView private constructor(
 
 	private val onNodeLongClick = OnLongClickListener {
 		val node = (it as NodeView).node
-		// `holds` makes a finger's long press of such a node. The view would make one for a second finger too, or for one
-		// that moved within it.
-		if (clickSource == Wire.ClickSource.TOUCH && taps.touched && waitsForHold(node, it)) return@OnLongClickListener false
+		if (clickSource == Wire.ClickSource.TOUCH && taps.touched && leavesLongPressToHolds(it)) return@OnLongClickListener false
 		taps.longPress(node, clickSource)
 		true
 	}
@@ -666,7 +664,7 @@ class GpuiView private constructor(
 		override fun waits(hold: Hold) = waitsForHold(hold.node, hold.view)
 
 		override fun held(hold: Hold, pointer: Int, downX: Float, downY: Float, x: Float, y: Float) {
-			if (hold.view.isLongClickable) {
+			if (taps.takesLongPress(hold.node)) {
 				hold.view.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_LONG_CLICKED)
 				taps.longPress(hold.node, Wire.ClickSource.TOUCH)
 			}
@@ -683,13 +681,23 @@ class GpuiView private constructor(
 	private fun waitsForHold(node: Int, view: View) =
 		touchHost.isViewOf(node, view) && (drags.waitsForHold(node, view) || rawPointers.waitsForHold(node))
 
+	// Whether a finger's long press of `view` is of a node that waits for a hold, `view`'s or one around it, so that
+	// `holds` makes it. The view would make one for a second finger too, or for one that moved within it.
+	private fun leavesLongPressToHolds(view: View): Boolean {
+		val pressed = generateSequence(view) { it.parent as? View }
+			.filterIsInstance<NodeView>()
+			.firstOrNull { taps.takesLongPress(it.node) || waitsForHold(it.node, it as View) }
+		return pressed != null && waitsForHold(pressed.node, pressed as View)
+	}
+
 	// Whether `view` itself does something with a long press at (x, y), or keeps one from the views around it.
 	private fun usesLongPress(view: View, x: Float, y: Float) = when (view) {
 		is ListView -> view.liftsRowAt(x, y)
 		is NativeSlotView -> view.keepsTouches
 		is TextNodeView -> view.usesLongPressAt(x, y)
+		is TextInputView -> true
 		else -> false
-	} || view.isLongClickable || view is InteractiveView && view.occludes
+	} || view is NodeView && taps.takesLongPress(view.node) || view is InteractiveView && view.occludes
 
 	private fun cancelTouchOfViews() {
 		val now = SystemClock.uptimeMillis()
@@ -4506,8 +4514,9 @@ class GpuiView private constructor(
 			described { it.clickable = value }
 		}
 
-		override fun longPressable(value: Boolean) {
-			if (value) {
+		override fun longPressable(value: Int) {
+			taps.declareLongPress(node, own = value == Wire.LongPress.OWN)
+			if (value != Wire.LongPress.OFF) {
 				markApplied(view, AppliedProps.LONG_PRESSABLE)
 				view.setOnLongClickListener(onNodeLongClick)
 			} else if (view.isLongClickable) {

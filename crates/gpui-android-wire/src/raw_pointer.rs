@@ -19,6 +19,19 @@ wire_enum! {
 }
 
 wire_enum! {
+	/// Whose long presses the host reports on a node.
+	pub enum LongPress {
+		/// Nobody's: it reports none.
+		Off = 0,
+		/// The node's own.
+		Own = 1,
+		/// Those of an element around the node, which gets them from it, as a card does from a button
+		/// in it that takes none itself.
+		Around = 2,
+	}
+}
+
+wire_enum! {
 	/// What a pointer did. The host sends it with the raw pointer's event as its code.
 	#[non_exhaustive]
 	pub enum PointerAction {

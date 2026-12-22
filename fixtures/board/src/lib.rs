@@ -1,7 +1,7 @@
 //! A board of two columns that scroll, one a list that draws only the cards in view and one a scroll
 //! container, between which a finger that holds a card moves it. A column scrolls while the held
-//! card is near its top or bottom. A tap opens a card, a hold on a card's menu opens the menu, and a
-//! card of the list that is held by its number moves within the list alone. A tap on the first line,
+//! card is near its top or bottom. A tap opens a card, or stars it on its star, a hold on a card's
+//! menu opens the menu, and a card of the list that is held by its number moves within the list alone. A tap on the first line,
 //! which says what was last done, puts every card back.
 
 use std::time::Duration;
@@ -265,6 +265,14 @@ impl Board {
 				cx.notify();
 			}))
 			.child(format!("Menu {card}"));
+		let star = div()
+			.id(("star", card))
+			.on_click(cx.listener(move |board: &mut Self, _, _, cx| {
+				board.last = format!("Starred Card {card}");
+				cx.stop_propagation();
+				cx.notify();
+			}))
+			.child(format!("\u{2606}{card}"));
 		let held = self.held.as_ref().is_some_and(|held| held.card == card);
 		face(card)
 			.id(("card", card))
@@ -279,6 +287,7 @@ impl Board {
 				cx.listener(move |board: &mut Self, event, _, cx| board.pick_up(card, event, cx)),
 			)
 			.drag(drag)
+			.child(star)
 			.child(menu)
 	}
 

@@ -4,7 +4,7 @@ use std::iter;
 use std::ops::Range;
 
 use gpui::android::{HostEvent, HostRequest, NodeId, RequestId, TestApp};
-use gpui_android_wire::{Batch, Op, Prop, PropChange};
+use gpui_android_wire::{Batch, LongPress, Op, Prop, PropChange};
 
 struct Chat {
 	app: TestApp,
@@ -72,7 +72,7 @@ impl Chat {
 								Prop::Clickable(true) => {
 									self.clickable.insert(node);
 								}
-								Prop::LongPressable(true) => {
+								Prop::LongPressable(LongPress::Own | LongPress::Around) => {
 									self.long_pressable.insert(node);
 								}
 								Prop::TextRuns(runs) => {

@@ -179,7 +179,7 @@ pub use outline::{Outline, OutlineBuf};
 pub use pinch::Pinch;
 pub use pointer_phase::PointerPhase;
 pub use prop::{Prop, PropChange, PropId, Props};
-pub use raw_pointer::{HitSlop, PointerAction, PointerTool, RawPointer};
+pub use raw_pointer::{HitSlop, LongPress, PointerAction, PointerTool, RawPointer};
 pub use records::{Records, RecordsBuf};
 pub use rows::{RowIndices, RowIndicesBuf, Rows};
 pub use sides::Sides;

@@ -23,6 +23,9 @@ internal class Taps(private val view: View, private val host: Host) {
 
 	private val declared = SparseBooleanArray()
 
+	// The nodes whose long presses are their own, and not those of an element around them.
+	private val longPressed = SparseBooleanArray()
+
 	private val down = ArrayList<Finger>()
 
 	val touched get() = down.isNotEmpty()
@@ -36,17 +39,23 @@ internal class Taps(private val view: View, private val host: Host) {
 
 	fun declare(node: Int, takes: Boolean) = if (takes) declared.put(node, true) else declared.delete(node)
 
+	fun declareLongPress(node: Int, own: Boolean) = if (own) longPressed.put(node, true) else longPressed.delete(node)
+
+	fun takesLongPress(node: Int) = longPressed[node]
+
 	fun drop(node: Int) {
 		if (first?.node == node) forgetFirst()
 	}
 
 	fun forget(node: Int) {
 		declared.delete(node)
+		longPressed.delete(node)
 		drop(node)
 	}
 
 	fun clear() {
 		declared.clear()
+		longPressed.clear()
 		down.clear()
 		lifted.clear()
 		forgetFirst()
