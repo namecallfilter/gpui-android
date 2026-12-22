@@ -381,7 +381,7 @@ fn a_host_that_attaches_before_the_last_one_glided_the_element_starts_it_where_t
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(0), kind: Container }",
 		"Create { node: NodeId(1), kind: ScrollY }",
-		"SetProps { node: NodeId(1), props: [Set(OverflowY(Hidden))] }",
+		"SetProps { node: NodeId(1), props: [Set(OverflowY(Hidden)), Set(ReportsScrollLayout(true))] }",
 		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
 		"SetRoot { node: NodeId(0) }",
 	]]);
@@ -429,7 +429,7 @@ fn an_offset_set_before_the_element_is_shown_goes_with_the_batch_that_shows_it()
 	show(&mut app, &scroller, tracked_list);
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(1), kind: ScrollY }",
-		"SetProps { node: NodeId(1), props: [Set(OverflowY(Hidden))] }",
+		"SetProps { node: NodeId(1), props: [Set(OverflowY(Hidden)), Set(ReportsScrollLayout(true))] }",
 		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
 		"ScrollTo { node: NodeId(1), x: 0.0, y: 300.0 }",
 	]]);
@@ -449,7 +449,7 @@ fn an_element_that_is_shown_later_is_scrolled_to_what_its_handle_was_asked_for_l
 	show(&mut app, &scroller, tracked_list);
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(1), kind: ScrollY }",
-		"SetProps { node: NodeId(1), props: [Set(OverflowY(Hidden))] }",
+		"SetProps { node: NodeId(1), props: [Set(OverflowY(Hidden)), Set(ReportsScrollLayout(true))] }",
 		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
 		"ScrollTo { node: NodeId(1), x: 0.0, y: inf }",
 	]]);
@@ -489,7 +489,7 @@ fn an_element_that_is_given_a_handle_is_scrolled_to_the_offset_of_the_handle() {
 		batches(&mut app),
 		[[
 			"Create { node: NodeId(2), kind: ScrollY }",
-			"SetProps { node: NodeId(2), props: [Set(OverflowY(Hidden))] }",
+			"SetProps { node: NodeId(2), props: [Set(OverflowY(Hidden)), Set(ReportsScrollLayout(true))] }",
 			"SetChildren { node: NodeId(0), children: [NodeId(2)] }",
 			"Delete { node: NodeId(1) }",
 			"ScrollTo { node: NodeId(2), x: 0.0, y: 120.0 }",
@@ -568,7 +568,7 @@ fn a_host_that_attaches_before_the_last_one_reported_an_offset_is_asked_for_it()
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(0), kind: Container }",
 		"Create { node: NodeId(1), kind: ScrollY }",
-		"SetProps { node: NodeId(1), props: [Set(OverflowY(Hidden))] }",
+		"SetProps { node: NodeId(1), props: [Set(OverflowY(Hidden)), Set(ReportsScrollLayout(true))] }",
 		"ScrollTo { node: NodeId(1), x: 0.0, y: 300.0 }",
 		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
 		"SetRoot { node: NodeId(0) }",

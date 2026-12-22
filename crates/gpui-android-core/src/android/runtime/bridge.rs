@@ -27,8 +27,8 @@ use crate::android::{
 	RangeAction, RequestId, Settled, SystemPalette, WindowInsets,
 };
 use crate::{
-	Bounds, Corners, Edges, KeyDownEvent, KeyUpEvent, WindowAppearance, image_location, point, px,
-	size,
+	Bounds, Corners, Edges, KeyDownEvent, KeyUpEvent, Pixels, WindowAppearance, image_location,
+	point, px, size,
 };
 
 thread_local! {
@@ -1069,6 +1069,49 @@ pub fn native_scroll<'local>(
 	});
 }
 
+/// Tells the app where the view of `node`, which scrolls, is laid out in the window, how far it
+/// scrolls and where its children are while it is at its start.
+///
+/// `numbers` holds the left, top, width and height in dp of the view, how far it scrolls left and
+/// up, and then the left, top, width and height of each child, NaN for an overlay. The left is from
+/// the right of the window in a right-to-left layout.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_scroll_layout<'local>(
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, node: jint,
+	numbers: JFloatArray<'local>,
+) {
+	env.with_env_no_catch(|env| -> Result<()> {
+		let mut read = vec![0.; numbers.len(env)?];
+		numbers.get_region(env, 0, &mut read)?;
+		let (&[x, y, width, height, max_x, max_y], children) = read
+			.split_first_chunk()
+			.expect("the numbers start with the view's bounds and how far it scrolls");
+		let (children, _) = children.as_chunks::<4>();
+		MAIN_THREAD.with_borrow_mut(|main| {
+			let attachment = main.attached(attachment).id;
+			main.send(HostEvent::ScrollLayout {
+				attachment,
+				node: NodeId(node.cast_unsigned()),
+				bounds: bounds([x, y, width, height]),
+				max_offset: point(px(max_x), px(max_y)),
+				children: children.iter().map(|&frame| laid_out(frame)).collect(),
+			});
+		});
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// The bounds at the left, top, width and height in dp.
+fn bounds([x, y, width, height]: [f32; 4]) -> Bounds<Pixels> {
+	Bounds::new(point(px(x), px(y)), size(px(width), px(height)))
+}
+
+/// The bounds that the host gives as `frame`, NaN for something that it has not laid out.
+fn laid_out(frame: [f32; 4]) -> Option<Bounds<Pixels>> {
+	(!frame[0].is_nan()).then(|| bounds(frame))
+}
+
 /// Tells the app that the view of the canvas `node` is laid out `width` by `height` dp.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_canvas_size<'local>(
@@ -1170,9 +1213,6 @@ pub fn native_list_scroll<'local>(
 		let (&list, rows) = frames
 			.split_first()
 			.expect("the numbers hold the list's bounds");
-		let laid_out = |&[x, y, width, height]: &[f32; 4]| {
-			(!x.is_nan()).then(|| Bounds::new(point(px(x), px(y)), size(px(width), px(height))))
-		};
 		MAIN_THREAD.with_borrow_mut(|main| {
 			let attachment = main.attached(attachment).id;
 			main.send(HostEvent::ListScroll {
@@ -1185,8 +1225,8 @@ pub fn native_list_scroll<'local>(
 				at_start,
 				at_end: scrollable.then_some(at_end),
 				following,
-				bounds: laid_out(&list).expect("the host has laid the list out"),
-				rows: rows.iter().map(laid_out).collect(),
+				bounds: bounds(list),
+				rows: rows.iter().map(|&row| laid_out(row)).collect(),
 			});
 		});
 		Ok(())

@@ -3357,6 +3357,7 @@ class GpuiView private constructor(
 			val contentWidth = if (view is ScrollNode) content.width else width
 			placeOwnerChildren(content, node, 0, 0, contentWidth)
 		}
+		if (view is ScrollNode) view.layoutReport.laidOut()
 	}
 
 	private fun placeOwnerChildren(owner: ChildrenView, node: Int, left: Int, top: Int, within: Int) {
@@ -3590,6 +3591,15 @@ class GpuiView private constructor(
 			at = parents[at]
 		}
 		return Rect(start, top, start + frames.get(4 * inside + 2).toInt(), top + frames.get(4 * inside + 3).toInt())
+	}
+
+	internal fun childrenOf(node: Int): IntArray = children[node] ?: IntArray(0)
+
+	// Puts the left, top, width and height of `node` in its parent, in dp, into `out` at `at`, or NaN for an overlay, which
+	// is not laid out in it.
+	internal fun frameOf(node: Int, out: FloatArray, at: Int) {
+		val density = if (nodes[node] is OverlayView) Float.NaN else resources.displayMetrics.density
+		for (side in 0 until 4) out[at + side] = frames.get(4 * node + side) / density
 	}
 
 	private fun leftOf(node: Int, within: Int): Int {
@@ -4740,6 +4750,11 @@ class GpuiView private constructor(
 			} else {
 				reportedTexts.remove(node)
 			}
+		}
+
+		override fun reportsScrollLayout(value: Boolean) {
+			(view as ScrollNode).layoutReport.reported = value
+			if (value) dirtyInBatch.put(node, true)
 		}
 
 		override fun liveRegion(value: Int) {

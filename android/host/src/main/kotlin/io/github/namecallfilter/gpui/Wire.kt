@@ -323,6 +323,7 @@ internal object Wire {
 		const val ANCHOR_OFFSET_AWAY = 657
 		const val OVERLAY_Z_INDEX = 658
 		const val LIST_FOLLOWS_END = 659
+		const val REPORTS_SCROLL_LAYOUT = 741
 		const val UNDERLINE = 720
 		const val STRIKETHROUGH = 721
 		const val ELLIPSIS_TEXT = 722
@@ -2048,6 +2049,7 @@ internal object Wire {
 		abstract fun anchorOffsetAway(value: Float)
 		abstract fun overlayZIndex(value: Int)
 		abstract fun listFollowsEnd(value: Boolean)
+		abstract fun reportsScrollLayout(value: Boolean)
 		abstract fun underline(value: TextDecoration?)
 		abstract fun strikethrough(value: TextDecoration?)
 		abstract fun ellipsisText(value: String)
@@ -2293,6 +2295,7 @@ internal object Wire {
 				PropId.ANCHOR_OFFSET_AWAY -> anchorOffsetAway(buffer.getFloat())
 				PropId.OVERLAY_Z_INDEX -> overlayZIndex(buffer.getInt())
 				PropId.LIST_FOLLOWS_END -> listFollowsEnd(buffer.get().toInt() != 0)
+				PropId.REPORTS_SCROLL_LAYOUT -> reportsScrollLayout(buffer.get().toInt() != 0)
 				PropId.UNDERLINE -> underline(if (buffer.get().toInt() != 0) readTextDecoration(buffer) else null)
 				PropId.STRIKETHROUGH -> strikethrough(if (buffer.get().toInt() != 0) readTextDecoration(buffer) else null)
 				PropId.ELLIPSIS_TEXT -> ellipsisText(readString(buffer))
@@ -2541,6 +2544,7 @@ internal object Wire {
 				PropId.ANCHOR_OFFSET_AWAY -> anchorOffsetAway(0.0f)
 				PropId.OVERLAY_Z_INDEX -> overlayZIndex(0)
 				PropId.LIST_FOLLOWS_END -> listFollowsEnd(false)
+				PropId.REPORTS_SCROLL_LAYOUT -> reportsScrollLayout(false)
 				PropId.UNDERLINE -> underline(null)
 				PropId.STRIKETHROUGH -> strikethrough(null)
 				PropId.ELLIPSIS_TEXT -> ellipsisText("…")

@@ -793,16 +793,6 @@ not ported: #880
 	gpui::UniformList::with_sizing_behavior
 	gpui::UniformList::with_width_from_item
 
-not ported: #881
-	gpui::ScrollHandle::bottom_item
-	gpui::ScrollHandle::bounds
-	gpui::ScrollHandle::bounds_for_item
-	gpui::ScrollHandle::children_count
-	gpui::ScrollHandle::logical_scroll_bottom
-	gpui::ScrollHandle::logical_scroll_top
-	gpui::ScrollHandle::max_offset
-	gpui::ScrollHandle::top_item
-
 not ported: #885
 	gpui::ClickEvent::click_count
 	gpui::ClickEvent::first_focus

@@ -35,7 +35,9 @@ use crate::element::{
 	CanvasNodeElement, ElementKind, ImgNodeElement, ListNodeElement, NativeViewNodeElement,
 	NodeElement, PaintCanvas, RenderRows, RowCount, SvgNodeElement, index,
 };
-use crate::elements::{InteractivityExtras, PressedRanges, ScrollItem, SvgSource, TextPresses};
+use crate::elements::{
+	InteractivityExtras, PressedRanges, ScrollItem, ScrollLayout, SvgSource, TextPresses,
+};
 use crate::event_targets::{AddedFocus, EventTarget, EventTargets};
 use crate::listeners::{ElementListener, Listeners};
 use crate::node_props::{NodeProps, SvgContent};
@@ -224,8 +226,14 @@ struct Scroll {
 	/// The offset the host last reported, or was asked for since, which is where a host that
 	/// attaches later is told to scroll the node.
 	offset: Point<Pixels>,
+	/// Where the host last said that it laid out the node's element, if it has.
+	layout: Option<Rc<ScrollLayout>>,
 	/// The handle that the node's element was given to track it.
 	handle: Option<ScrollHandle>,
+	/// Whether the last render asked its new handle for a layout that it only had once it tracked
+	/// the node, which has the view rendered again. The render after that does not ask for another,
+	/// or a view that makes a handle in each render would never stop.
+	outdated: bool,
 }
 
 /// One update's borrows of the tree and of the batch it writes.
@@ -861,6 +869,24 @@ impl Tree {
 		scroll.offset = flipped(scrolled);
 		let moved = scroll.handle.as_ref()?.observe(scroll.offset);
 		if moved { self.rendered_by(node) } else { None }
+	}
+
+	/// Records where the host has laid out the scrolled element of `node` and its children. If that
+	/// changes what a handle was asked for, returns the view that gave the node its element.
+	///
+	/// The node can be gone, as in [`scrolled`](Self::scrolled).
+	pub(crate) fn scroll_laid_out(
+		&mut self, node: NodeId, layout: ScrollLayout,
+	) -> Option<EntityId> {
+		let slot = self.nodes.slots.get_mut(slot_index(node));
+		let scroll = slot.and_then(Option::as_mut)?.scroll.as_mut()?;
+		let layout = Rc::new(layout);
+		scroll.layout = Some(Rc::clone(&layout));
+		if scroll.handle.as_ref()?.lay_out(layout) {
+			self.rendered_by(node)
+		} else {
+			None
+		}
 	}
 
 	/// Records that the host wants the rows `wanted` of the list `node`, which it has as of
@@ -2250,7 +2276,9 @@ impl Commit<'_> {
 			press.settle(listeners.make_click_target(), around.pressed_with.group());
 		let props = props.with_press(feedback, style.as_ref(), rem_size, self.cx);
 		let props = match &tracked_scroll_handle {
-			Some(handle) if kind.scrolls() => props.with_scroll_link(handle.scroll_link()),
+			Some(handle) if kind.scrolls() => props
+				.with_scroll_link(handle.scroll_link())
+				.with_reports_scroll_layout(),
 			_ => props,
 		};
 		assert!(
@@ -2311,8 +2339,10 @@ impl Commit<'_> {
 		{
 			self.writer.enter(id, entrance.as_records());
 		}
-		if let Some(scroll) = &mut self.nodes.get_mut(id).scroll {
-			scroll.track(tracked_scroll_handle);
+		if let Some(scroll) = &mut self.nodes.get_mut(id).scroll
+			&& scroll.track(tracked_scroll_handle)
+		{
+			self.window.request_animation_frame();
 		}
 		let target = EventTarget {
 			listeners,
@@ -2836,18 +2866,23 @@ impl Renumber<'_> {
 }
 
 impl Scroll {
-	/// Makes `handle` the one that tracks the node. A handle that did not track it before
-	/// brings the node to its own offset.
-	fn track(&mut self, handle: Option<ScrollHandle>) {
+	/// Makes `handle` the one that tracks the node, and returns whether the view that gave the
+	/// node its element is to be rendered again. A handle that did not track the node before
+	/// brings it to its own offset, and has the node's layout from then on.
+	fn track(&mut self, handle: Option<ScrollHandle>) -> bool {
+		let tracking = self.handle.as_ref();
+		let mut outdated = false;
 		if let Some(handle) = &handle
-			&& !self
-				.handle
-				.as_ref()
-				.is_some_and(|tracking| tracking.is(handle))
+			&& !tracking.is_some_and(|tracking| tracking.is(handle))
 		{
 			handle.track(self.offset);
+			let layout = self.layout.as_ref().map(Rc::clone);
+			outdated = layout.is_some_and(|layout| handle.lay_out(layout));
 		}
 		self.handle = handle;
+		let renders_again = outdated && !self.outdated;
+		self.outdated = outdated;
+		renders_again
 	}
 }
 

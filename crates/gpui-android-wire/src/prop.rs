@@ -894,6 +894,9 @@ props! {
 	/// stops following it, and keeps the rows in sight where they are, until it is at its end
 	/// again. Only a list in one lane reads it.
 	ListFollowsEnd = 659 => bool = false,
+	/// Whether the host reports where a node that scrolls and its children are laid out in the
+	/// window, and how far the node scrolls, once it lays the node out and again as that changes.
+	ReportsScrollLayout = 741 => bool = false,
 	/// The line under the letters of a text of no runs. A text that has runs has its line in
 	/// them.
 	Underline = 720 => Option<TextDecoration> = None,

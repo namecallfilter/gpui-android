@@ -33,6 +33,8 @@ internal interface ScrollNode : ParentView {
 
 	val glide: Glide<*>
 
+	val layoutReport: ScrollLayoutReport<*>
+
 	// Suppresses movement values while the host repositions or glides the view.
 	var placing: Boolean
 
@@ -87,6 +89,7 @@ internal class ScrollYView(context: Context, override val node: Int, override va
 	override var target: ScrollTarget? = null
 	override var reveal: Reveal? = null
 	override val glide = Glide(this)
+	override val layoutReport = ScrollLayoutReport(this)
 	override var placing = false
 	override val offsetX get() = scrollX
 
@@ -219,6 +222,7 @@ internal class ScrollXView(context: Context, override val node: Int, override va
 	override var target: ScrollTarget? = null
 	override var reveal: Reveal? = null
 	override val glide = Glide(this)
+	override val layoutReport = ScrollLayoutReport(this)
 	override var placing = false
 	override var offsetX = 0
 		private set
@@ -377,6 +381,72 @@ internal class ScrollXView(context: Context, override val node: Int, override va
 	}
 }
 
+/** Tells the app where a scroll view and its children are laid out, which is what a `ScrollHandle` knows of them. */
+internal class ScrollLayoutReport<V>(private val view: V) where V : View, V : ScrollNode {
+	// What `Bridge.nativeScrollLayout` takes: that last told and that to tell, swapped as it is told.
+	private var told = NOTHING
+	private var numbers = NOTHING
+	private val laidOut = RectF()
+
+	// Between a batch and its layout the children have changed and their frames have not, so this tells what was read last.
+	private val atRest = AtRest(view) { if (reported && view.host.shows(view) && !numbers.contentEquals(told)) tell() }
+
+	var reported = false
+		set(reported) {
+			field = reported
+			told = NOTHING
+			numbers = NOTHING
+		}
+
+	fun laidOut() {
+		if (reads() && atRest.tellsOfMove()) tell()
+	}
+
+	// Reads the numbers, and returns whether they are not those last told. A view laid out with no size, as a hidden one is,
+	// is still where it was.
+	private fun reads(): Boolean {
+		val host = view.host
+		if (!reported || !host.shows(view) || view.width == 0 && view.height == 0) return false
+		val children = host.childrenOf(view.node)
+		val size = OF_VIEW + 4 * children.size
+		if (numbers.size != size) numbers = FloatArray(size)
+		drawnBounds(view, host, laidOut, transformed = false)
+		val density = view.resources.displayMetrics.density
+		val left = (if (host.rtl) host.width - laidOut.right else laidOut.left) / density
+		val top = laidOut.top / density
+		numbers[0] = left
+		numbers[1] = top
+		numbers[2] = laidOut.width() / density
+		numbers[3] = laidOut.height() / density
+		numbers[4] = if (view is ScrollXView) view.farthestX / density else 0f
+		numbers[5] = if (view is ScrollXView) 0f else view.farthestY / density
+		for ((index, child) in children.withIndex()) {
+			val at = OF_VIEW + 4 * index
+			host.frameOf(child, numbers, at)
+			numbers[at] += left
+			numbers[at + 1] += top
+		}
+		return !numbers.contentEquals(told)
+	}
+
+	private fun tell() {
+		Bridge.nativeScrollLayout(view.host.attachmentId, view.node, numbers)
+		numbers = told.also { told = numbers }
+	}
+
+	private companion object {
+		const val OF_VIEW = 6
+
+		val NOTHING = FloatArray(0)
+	}
+}
+
+private val <V> V.farthestX: Int where V : View, V : ScrollNode
+	get() = max(0, content.contentWidth - width + paddingLeft + paddingRight)
+
+private val <V> V.farthestY: Int where V : View, V : ScrollNode
+	get() = max(0, content.contentHeight - height + paddingTop + paddingBottom)
+
 internal class ScrollTarget(val x: Float, val y: Float, val timing: Wire.Timing?)
 
 internal class Reveal(val node: Int, val x: Int, val y: Int)
@@ -494,9 +564,7 @@ private fun <V> scrollTo(view: V, target: ScrollTarget) where V : View, V : Scro
 	if (timing != null && Motion.moves(timing)) {
 		// A fling that is under way would scroll on from where it was.
 		view.stopFling()
-		val endX = max(0, view.content.contentWidth - view.width + view.paddingLeft + view.paddingRight)
-		val endY = max(0, view.content.contentHeight - view.height + view.paddingTop + view.paddingBottom)
-		view.glide.start(target.x.coerceIn(0f, endX.toFloat()), target.y.coerceIn(0f, endY.toFloat()), timing)
+		view.glide.start(target.x.coerceIn(0f, view.farthestX.toFloat()), target.y.coerceIn(0f, view.farthestY.toFloat()), timing)
 		return
 	}
 	view.glide.stop()

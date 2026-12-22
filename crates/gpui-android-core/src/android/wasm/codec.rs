@@ -825,6 +825,7 @@ variants!(HostEvent {
 		attachment, seq, node, width, height, lines, visible_end, truncated, node_width, image_widths
 	},
 	56 => Drawn { attachment },
+	57 => ScrollLayout { attachment, node, bounds, max_offset, children },
 });
 
 #[cfg(test)]

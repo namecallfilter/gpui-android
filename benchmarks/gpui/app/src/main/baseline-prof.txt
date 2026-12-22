@@ -4401,6 +4401,7 @@ HSPLio/github/namecallfilter/gpui/Bridge;->nativeReply(JLjava/lang/String;)V
 HSPLio/github/namecallfilter/gpui/Bridge;->nativeRequestFailed(JLjava/lang/String;)V
 HSPLio/github/namecallfilter/gpui/Bridge;->nativeRowReleased(III)V
 HSPLio/github/namecallfilter/gpui/Bridge;->nativeScroll(IIFF)V
+HSPLio/github/namecallfilter/gpui/Bridge;->nativeScrollLayout(II[F)V
 HSPLio/github/namecallfilter/gpui/Bridge;->nativeSelectionChanged(IIIIII)V
 HSPLio/github/namecallfilter/gpui/Bridge;->nativeSetFramesBuffer(ILjava/nio/ByteBuffer;)V
 HSPLio/github/namecallfilter/gpui/Bridge;->nativeSetResultsBuffer(ILjava/nio/ByteBuffer;)V

@@ -163,6 +163,7 @@ struct ColdNodeProps {
 	dismissable: bool,
 	reports_layout: bool,
 	reports_layout_in_window: bool,
+	reports_scroll_layout: bool,
 	/// Where in the text of its parent's first child the node is drawn, as the `InlineAt` prop says.
 	inline_at: Option<u32>,
 	/// What the host draws on a canvas node, which is no commands on a node of another kind and
@@ -240,6 +241,7 @@ impl Default for ColdNodeProps {
 			dismissable: false,
 			reports_layout: false,
 			reports_layout_in_window: false,
+			reports_scroll_layout: false,
 			inline_at: None,
 			display_list: wire::DisplayListBuf::default(),
 			back_handler: None,
@@ -1430,6 +1432,14 @@ impl NodeProps {
 		self
 	}
 
+	/// These props for a node that scrolls, whose layout and that of its children the host
+	/// reports.
+	pub(crate) fn with_reports_scroll_layout(mut self) -> Self {
+		self.cold_mut().reports_scroll_layout = true;
+		self.non_default.set(PropId::ReportsScrollLayout);
+		self
+	}
+
 	/// These props for a node that the host draws in the place of the inline image whose run
 	/// starts at `at`, if any, in UTF-16 code units of the text of its parent's first child.
 	pub(crate) fn with_inline_at(mut self, at: Option<u32>) -> Self {
@@ -2602,6 +2612,9 @@ impl NodeProps {
 			PropId::ReportsLayout => Prop::ReportsLayout(cold.is_some_and(|c| c.reports_layout)),
 			PropId::ReportsLayoutInWindow => {
 				Prop::ReportsLayoutInWindow(cold.is_some_and(|c| c.reports_layout_in_window))
+			}
+			PropId::ReportsScrollLayout => {
+				Prop::ReportsScrollLayout(cold.is_some_and(|c| c.reports_scroll_layout))
 			}
 			PropId::DisplayList => Prop::DisplayList(
 				cold.map_or(wire::DisplayList::NONE, |c| c.display_list.as_list()),
@@ -4487,6 +4500,7 @@ mod tests {
 			.with_dismissable(true)
 			.with_reports_layout(true)
 			.with_reports_layout_in_window(true)
+			.with_reports_scroll_layout()
 			.with_inline_at(Some(2))
 			.with_back_handler(Some(1))
 			.with_safe_area_padding(wire::Sides::TOP)
