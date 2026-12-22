@@ -5,6 +5,7 @@ use std::fmt::{self, Debug, Formatter};
 use std::mem;
 use std::ops::Range;
 use std::panic::Location;
+use std::rc::Rc;
 use std::time::Duration;
 
 pub(crate) use element_states::ElementStates;
@@ -21,14 +22,14 @@ use crate::app::{RenderState, WindowId};
 use crate::elements::{AnimationState, RenderAnimation};
 use crate::event_targets::EventTargets;
 use crate::focus::{ActivationObserver, WindowFocus};
-use crate::image_location::ImageLocation;
+use crate::image_location::{EmbeddedImages, ImageLocation};
 use crate::node_props::{REM_SIZE, rgba, solid};
 use crate::subscription::SubscriberSet;
 use crate::tree::{ListScrolled, Tree};
 use crate::{
 	Action, AnyElement, AnyView, App, Background, BorderStyle, Bounds, Context, Corners, Edges,
-	ElementId, Entity, EntityId, FocusHandle, Hsla, Path, Pixels, Point, SharedString, Size,
-	WeakFocusHandle, transparent_black,
+	ElementId, Entity, EntityId, FocusHandle, Hsla, ImageSource, Path, Pixels, Point, SharedString,
+	Size, WeakFocusHandle, transparent_black,
 };
 
 /// The variables that can be configured when creating a new window.
@@ -86,6 +87,7 @@ pub struct Window {
 	/// Where the host loads the images from that the canvas being drawn draws, until the tree
 	/// holds them with the canvas.
 	canvas_images: Vec<ImageLocation>,
+	embedded_images: Rc<EmbeddedImages>,
 	frames: AnimationFrames,
 	/// The views being rendered, the innermost last.
 	rendering: Vec<RenderingView>,
@@ -192,7 +194,10 @@ impl Debug for Window {
 
 impl Window {
 	/// The window that `handle` is of, which has input focus if `active`, in `environment`.
-	pub(crate) fn new(handle: AnyWindowHandle, active: bool, environment: Environment) -> Self {
+	pub(crate) fn new(
+		handle: AnyWindowHandle, active: bool, environment: Environment,
+		embedded_images: Rc<EmbeddedImages>,
+	) -> Self {
 		Self {
 			handle,
 			root: None,
@@ -205,6 +210,7 @@ impl Window {
 			locale_observers: SubscriberSet::new(),
 			drawing: None,
 			canvas_images: Vec::new(),
+			embedded_images,
 			activity_commands: ActivityCommands::default(),
 			removed: false,
 			system_bars: SystemBars::default(),
@@ -674,6 +680,11 @@ impl Window {
 		self.drawing
 			.take()
 			.expect("what a canvas draws is taken only once it is done")
+	}
+
+	/// Where the host loads the image of `source` from, for a canvas that draws it.
+	pub(crate) fn locate_image(&self, source: &ImageSource) -> ImageLocation {
+		self.embedded_images.location(source)
 	}
 
 	/// Holds `location` for the canvas being drawn, which draws an image from it.

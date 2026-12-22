@@ -43,8 +43,8 @@ use crate::tab_order::{Stacking, TabOrder};
 use crate::window::ElementStates;
 use crate::{
 	AnyElement, AnyView, App, ElementId, Entity, EntityId, FocusHandle, ImageSource, ImageStyle,
-	Interactivity, ListScrollEvent, ListState, Pixels, Point, Resource, ScrollHandle, SharedString,
-	Size, Style, StyleRefinement, StyledText, Window,
+	Interactivity, ListScrollEvent, ListState, Pixels, Point, ScrollHandle, SharedString, Size,
+	Style, StyleRefinement, StyledText, Window,
 };
 
 /// Pending row-release deletes accumulate until the next batch, or flush once this many nodes
@@ -1726,8 +1726,11 @@ impl Commit<'_> {
 					.get_or_insert_with(|| state.focus_handle().clone());
 				let highlighted = StyledText::new(state.text().clone())
 					.with_highlights(mem::take(&mut input.highlights));
+				let images = Rc::clone(&self.cx.embedded_images);
 				let shown = |props: NodeProps, text: &InheritedText| {
-					props.with_text_input(&input, highlighted, &text.style)
+					props.with_text_input(&input, highlighted, &text.style, &|source| {
+						images.location(source)
+					})
 				};
 				let made = self.interactive(existing, kind, interactivity, shown, text, around);
 				Made {
@@ -1763,7 +1766,7 @@ impl Commit<'_> {
 		presses: TextPresses, text: Cow<'update, InheritedText>, mut around: Around<'update>,
 	) -> Made<'update> {
 		let selection_action = styled.selection_listener();
-		let props = Self::text_props(styled, &presses, &text);
+		let props = self.text_props(styled, &presses, &text);
 		let id = self.node(existing, NodeKind::Text, element_id, props);
 		let TextPresses {
 			clicks,
@@ -1801,7 +1804,8 @@ impl Commit<'_> {
 		around: Around<'update>,
 	) -> Made<'update> {
 		let (binding, shown) = TextBinding::new(live, self.cx);
-		let props = Self::text_props(StyledText::new(shown.text), &TextPresses::default(), &text)
+		let props = self
+			.text_props(StyledText::new(shown.text), &TextPresses::default(), &text)
 			.with_accessibility_label(shown.accessibility_label);
 		let id = self.node(existing, NodeKind::Text, None, props);
 		Made {
@@ -1815,11 +1819,16 @@ impl Commit<'_> {
 
 	/// The props of a text node that shows `styled`, whose ranges `presses` presses, in what
 	/// `text` has it inherit.
-	fn text_props(styled: StyledText, presses: &TextPresses, text: &InheritedText) -> NodeProps {
+	fn text_props(
+		&self, styled: StyledText, presses: &TextPresses, text: &InheritedText,
+	) -> NodeProps {
 		let mut transitions = Vec::new();
 		let mut bindings = Vec::new();
 		text.move_node(NodeKind::Text, &mut transitions, &mut bindings);
-		let mut props = NodeProps::for_text(styled, presses, &text.style);
+		let images = &self.cx.embedded_images;
+		let mut props = NodeProps::for_text(styled, presses, &text.style, &|source| {
+			images.location(source)
+		});
 		if !transitions.is_empty() {
 			props = props.with_transitions(&transitions);
 		}
@@ -1840,10 +1849,7 @@ impl Commit<'_> {
 		if let Some(listener) = style.on_load.take() {
 			interactivity.listeners_mut().image_load = Some(listener);
 		}
-		let source = match source {
-			ImageSource::Resource(Resource::Embedded(path)) => self.cx.embedded_image(path),
-			source => source.location(),
-		};
+		let source = self.cx.embedded_images.location(source);
 		let load = if source.uri().is_empty() {
 			Some(ImageLoad::Failed)
 		} else {
@@ -2153,15 +2159,18 @@ impl Commit<'_> {
 			|| entrance_style.is_some()
 			|| exit_style.is_some();
 		let pointer_events = listeners.pointer_events();
+		let images = &self.cx.embedded_images;
+		let locate = |source: &ImageSource| images.location(source);
 		let (style, props) = if needs_style {
 			let style = match base_style {
 				Some(base) => Style::default().refined(*base),
 				None => Style::default(),
 			};
-			let props = NodeProps::for_container(&style, pointer_events);
+			let props = NodeProps::for_container(&style, pointer_events, &locate);
 			(Some(style), props)
 		} else {
-			let props = NodeProps::for_container_refinement(base_style.as_deref(), pointer_events);
+			let props =
+				NodeProps::for_container_refinement(base_style.as_deref(), pointer_events, &locate);
 			(None, props)
 		};
 		let entrance_style = entrance_style.map(|entrance| {
@@ -2277,7 +2286,9 @@ impl Commit<'_> {
 		let refined = base_style.and_then(|style| text.refined(Some(style), &[], &[]));
 		let text = refined.map_or(text, Cow::Owned);
 		let mut around = around.at(kind);
-		let props = NodeProps::for_container_refinement(base_style, PointerEvents::None);
+		let images = &self.cx.embedded_images;
+		let locate = |source: &ImageSource| images.location(source);
+		let props = NodeProps::for_container_refinement(base_style, PointerEvents::None, &locate);
 		let mut props = of_kind(props, &text);
 		if matches!(kind, NodeKind::Text | NodeKind::TextInput | NodeKind::Svg) {
 			let mut transitions = Vec::new();

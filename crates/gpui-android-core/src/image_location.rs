@@ -1,6 +1,7 @@
 //! Where the host loads an image from. An image that the app has in memory is at a URI of its own too,
 //! where the host reads it on the thread it loads images on.
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Weak};
 #[cfg(any(target_os = "android", test))]
@@ -11,7 +12,7 @@ use parking_lot::Mutex;
 
 #[cfg(target_arch = "wasm32")]
 use crate::android::wasm;
-use crate::{AssetSource, Image, ImageFormat, RenderImage, SharedString};
+use crate::{AssetSource, Image, ImageFormat, ImageSource, RenderImage, Resource, SharedString};
 
 /// The images in memory that a location is held of, by their URIs. The host's threads have nothing
 /// else of the app to look in.
@@ -67,22 +68,37 @@ impl Default for ImageLocation {
 	}
 }
 
-/// The images of an app's assets that elements showed, in the app's memory for the host to read,
-/// by path. None is dropped, as [`SvgRenderer`](crate::svg_renderer::SvgRenderer) drops no SVG.
-#[derive(Default)]
-pub(crate) struct EmbeddedImages(FxHashMap<SharedString, ImageLocation>);
+/// Where the host loads the image of a source from.
+pub(crate) type LocateImage<'a> = &'a dyn Fn(&ImageSource) -> ImageLocation;
+
+/// The images of an app's assets that the app showed, in its memory for the host to read, by path.
+/// The app shares them with its windows, whose canvases draw images too. None is dropped, as
+/// [`SvgRenderer`](crate::svg_renderer::SvgRenderer) drops no SVG.
+pub(crate) struct EmbeddedImages {
+	assets: Arc<dyn AssetSource>,
+	held: RefCell<FxHashMap<SharedString, ImageLocation>>,
+}
 
 impl EmbeddedImages {
-	/// Where the host loads the image of the asset at `path` from: the app's memory once `assets`
-	/// has loaded it, or nowhere if `assets` has no asset there or fails to load it. A failure is
-	/// logged, and the asset is asked for again the next time.
-	pub(crate) fn location(
-		&mut self, assets: &dyn AssetSource, path: &SharedString,
-	) -> ImageLocation {
-		if let Some(location) = self.0.get(path) {
+	pub(crate) fn new(assets: Arc<dyn AssetSource>) -> Self {
+		Self {
+			assets,
+			held: RefCell::default(),
+		}
+	}
+
+	/// Where the host loads the image of `source` from, which [`ImageSource::location`] does not
+	/// know for an asset: the app's memory once the asset is loaded, or nowhere if there is no such
+	/// asset or it fails to load. A failure is logged, and the asset is asked for again the next
+	/// time.
+	pub(crate) fn location(&self, source: &ImageSource) -> ImageLocation {
+		let ImageSource::Resource(Resource::Embedded(path)) = source else {
+			return source.location();
+		};
+		if let Some(location) = self.held.borrow().get(path) {
 			return location.clone();
 		}
-		let bytes = match assets.load(path) {
+		let bytes = match self.assets.load(path) {
 			Ok(Some(bytes)) => bytes,
 			Ok(None) => return ImageLocation::default(),
 			Err(error) => {
@@ -93,7 +109,9 @@ impl EmbeddedImages {
 		// The host goes by the bytes for the format that they are in.
 		let image = Image::from_bytes(ImageFormat::Png, bytes.into_owned());
 		let location = ImageLocation::in_memory(ImageData::Encoded(Arc::new(image)));
-		self.0.insert(path.clone(), location.clone());
+		self.held
+			.borrow_mut()
+			.insert(path.clone(), location.clone());
 		location
 	}
 }

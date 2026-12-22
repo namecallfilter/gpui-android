@@ -13,7 +13,7 @@ use crate::android::{
 };
 use crate::color::BackgroundTag;
 use crate::elements::{SvgFit, SvgPathData, TextPresses};
-use crate::image_location::ImageLocation;
+use crate::image_location::{ImageLocation, LocateImage};
 use crate::listeners::Listeners;
 use crate::styled::ELLIPSIS;
 use crate::tab_order::{Stacking, TabPlace};
@@ -448,10 +448,10 @@ struct ShownBrush {
 
 impl ShownBrush {
 	/// `brush`, if every number of it is finite, as the host takes only those.
-	fn new(brush: &Brush) -> Option<Self> {
+	fn new(brush: &Brush, locate: LocateImage<'_>) -> Option<Self> {
 		let shown = Self {
 			brush: brush.clone(),
-			image: brush.image_source().map_or_default(ImageSource::location),
+			image: brush.image_source().map_or_default(locate),
 		};
 		shown.to_wire().is_some().then_some(shown)
 	}
@@ -857,10 +857,11 @@ impl NodeProps {
 	/// full `Style`.
 	pub(crate) fn for_container_refinement(
 		base_style: Option<&StyleRefinement>, pointer_events: wire::PointerEvents,
+		locate: LocateImage<'_>,
 	) -> Self {
 		let mut props = Self::default();
 		if let Some(refinement) = base_style {
-			props.style = StyleProps::lower_refinement(refinement, &mut props.non_default);
+			props.style = StyleProps::lower_refinement(refinement, &mut props.non_default, locate);
 		}
 		if pointer_events != wire::PointerEvents::None {
 			props.pointer_events = pointer_events;
@@ -871,9 +872,11 @@ impl NodeProps {
 
 	/// Container props lowered from a materialized `Style`, used when state styles (pressed, hover,
 	/// focus, entrance, exit) refine on top of it.
-	pub(crate) fn for_container(style: &Style, pointer_events: wire::PointerEvents) -> Self {
+	pub(crate) fn for_container(
+		style: &Style, pointer_events: wire::PointerEvents, locate: LocateImage<'_>,
+	) -> Self {
 		let mut props = Self::default();
-		props.style = StyleProps::lower_with_mask(style, &mut props.non_default);
+		props.style = StyleProps::lower_with_mask(style, &mut props.non_default, locate);
 		if pointer_events != wire::PointerEvents::None {
 			props.pointer_events = pointer_events;
 			props.non_default.set(PropId::PointerEvents);
@@ -956,11 +959,12 @@ impl NodeProps {
 	/// moves a brush, so where `style` has one, the node keeps the background or the border it has.
 	fn lower_shown(&self, style: &Style) -> (StyleProps, PropMask) {
 		let mut mask = PropMask::EMPTY;
-		let mut shown = StyleProps::lower_with_mask(style, &mut mask);
+		let mut shown = StyleProps::lower_with_mask(style, &mut mask, &ImageSource::location);
 		if shown.background_brush.is_some() {
 			shown.background = self.style.background;
 		}
-		if shown.border_brush != self.style.border_brush {
+		let brush = shown.border_brush.as_ref().map(|shown| &shown.brush);
+		if brush != self.style.border_brush.as_ref().map(|own| &own.brush) {
 			shown.border_color = self.style.border_color;
 		}
 		(shown, mask)
@@ -1879,7 +1883,7 @@ impl NodeProps {
 	/// these props, so it has no underline or strikethrough but those of its highlights: the user
 	/// types text that is in no run yet.
 	pub(crate) fn with_text_input(
-		mut self, input: &TextInput, text: StyledText, style: &TextStyle,
+		mut self, input: &TextInput, text: StyledText, style: &TextStyle, locate: LocateImage<'_>,
 	) -> Self {
 		let plain = TextStyle {
 			color: letters(style.color, style.brush.as_ref()).0,
@@ -1893,6 +1897,7 @@ impl NodeProps {
 			&TextPresses::default(),
 			&plain,
 			&mut self.non_default,
+			locate,
 		);
 		lowered.text = SharedString::default();
 		lowered.line_clamp = input.max_lines.map(host_lines);
@@ -2097,9 +2102,12 @@ impl NodeProps {
 	}
 
 	/// Props for a text node's content and resolved `style`.
-	pub(crate) fn for_text(text: StyledText, presses: &TextPresses, style: &TextStyle) -> Self {
+	pub(crate) fn for_text(
+		text: StyledText, presses: &TextPresses, style: &TextStyle, locate: LocateImage<'_>,
+	) -> Self {
 		let mut props = Self::default();
-		let lowered = TextProps::lower_with_mask(text, presses, style, &mut props.non_default);
+		let lowered =
+			TextProps::lower_with_mask(text, presses, style, &mut props.non_default, locate);
 		props.text = Some(Box::new(lowered));
 		props
 	}
@@ -2754,7 +2762,7 @@ impl StyleProps {
 		clippy::too_many_lines,
 		reason = "lowers each optional field of StyleRefinement directly into its wire prop"
 	)]
-	fn lower_refinement(r: &StyleRefinement, mask: &mut PropMask) -> Self {
+	fn lower_refinement(r: &StyleRefinement, mask: &mut PropMask, locate: LocateImage<'_>) -> Self {
 		let mut s = Self::default();
 		if let Some(display) = r.display {
 			s.display = match display {
@@ -2807,7 +2815,7 @@ impl StyleProps {
 			mask.set(PropId::PaddingLeft);
 		}
 		if let Some(fill) = &r.background {
-			(s.background, s.background_brush) = background(fill);
+			(s.background, s.background_brush) = background(fill, locate);
 			mask.set(PropId::Background);
 			if s.background_brush.is_some() {
 				mask.set(PropId::BackgroundBrush);
@@ -2944,7 +2952,11 @@ impl StyleProps {
 			s.border_color = rgba(color);
 			mask.set(PropId::BorderColor);
 		}
-		if let Some(brush) = r.border_brush.as_ref().and_then(ShownBrush::new) {
+		if let Some(brush) = r
+			.border_brush
+			.as_ref()
+			.and_then(|b| ShownBrush::new(b, locate))
+		{
 			s.border_brush = Some(Box::new(brush));
 			mask.set(PropId::BorderBrush);
 		}
@@ -3049,8 +3061,8 @@ impl StyleProps {
 		clippy::too_many_lines,
 		reason = "lowers each field of Style and sets its PropMask bit when non-default"
 	)]
-	fn lower_with_mask(style: &Style, mask: &mut PropMask) -> Self {
-		let s = Self::lower(style);
+	fn lower_with_mask(style: &Style, mask: &mut PropMask, locate: LocateImage<'_>) -> Self {
+		let s = Self::lower(style, locate);
 		if s.display != wire::Display::Block {
 			mask.set(PropId::Display);
 		}
@@ -3261,11 +3273,11 @@ impl StyleProps {
 		s
 	}
 
-	fn lower(style: &Style) -> Self {
-		let (background, background_brush) = style
-			.background
-			.as_ref()
-			.map_or_else(|| (rgba(transparent_black()), None), background);
+	fn lower(style: &Style, locate: LocateImage<'_>) -> Self {
+		let (background, background_brush) = style.background.as_ref().map_or_else(
+			|| (rgba(transparent_black()), None),
+			|fill| background(fill, locate),
+		);
 		Self {
 			display: match style.display {
 				Display::Block => wire::Display::Block,
@@ -3330,7 +3342,7 @@ impl StyleProps {
 			border_brush: style
 				.border_brush
 				.as_ref()
-				.and_then(ShownBrush::new)
+				.and_then(|brush| ShownBrush::new(brush, locate))
 				.map(Box::new),
 			opacity: style.opacity.map_or(1., opacity),
 			box_shadows: box_shadows(&style.box_shadow),
@@ -3362,6 +3374,7 @@ impl StyleProps {
 impl TextProps {
 	fn lower_with_mask(
 		text: StyledText, presses: &TextPresses, style: &TextStyle, mask: &mut PropMask,
+		locate: LocateImage<'_>,
 	) -> Self {
 		let selectable = text.selectable;
 		let selection_actions = text
@@ -3372,7 +3385,7 @@ impl TextProps {
 		let long_pressable = ranges_to_utf16(&text, presses.long_pressable());
 		let size = dp(style.font_size);
 		let (color, brush) = letters(style.color, style.brush.as_ref());
-		let brush = brush.and_then(ShownBrush::new);
+		let brush = brush.and_then(|brush| ShownBrush::new(brush, locate));
 		let runs = runs.or_else(|| (!images.is_empty()).then(|| vec![style.to_run(text.len())]));
 		let mut props = Self {
 			text,
@@ -3416,13 +3429,13 @@ impl TextProps {
 			selection_actions,
 			images: images
 				.iter()
-				.map(|(_, image)| image.source.location())
+				.map(|(_, image)| locate(&image.source))
 				.collect(),
 			brush_images: runs
 				.iter()
 				.flatten()
 				.filter_map(|run| run.brush.as_ref()?.image_source())
-				.map(ImageSource::location)
+				.map(locate)
 				.collect(),
 			brush,
 		};
@@ -3905,7 +3918,7 @@ pub(crate) fn channel(value: f32) -> u8 {
 }
 
 /// The color of `fill`, and the brush that fills the box if it is not solid, which has no color.
-fn background(fill: &Fill) -> (wire::Rgba, Option<Box<ShownBrush>>) {
+fn background(fill: &Fill, locate: LocateImage<'_>) -> (wire::Rgba, Option<Box<ShownBrush>>) {
 	let brush = match fill {
 		Fill::Color(background) => &Brush::from(*background),
 		Fill::Brush(brush) => brush,
@@ -3914,7 +3927,7 @@ fn background(fill: &Fill) -> (wire::Rgba, Option<Box<ShownBrush>>) {
 		Some(color) => (rgba(color), None),
 		None => (
 			rgba(transparent_black()),
-			ShownBrush::new(brush).map(Box::new),
+			ShownBrush::new(brush, locate).map(Box::new),
 		),
 	}
 }
@@ -4179,10 +4192,15 @@ mod tests {
 	fn lower_refinement_matches_materialized_style_for_every_style_field() {
 		let refinement = full_style_refinement();
 		let mut direct_mask = PropMask::EMPTY;
-		let direct = StyleProps::lower_refinement(&refinement, &mut direct_mask);
+		let direct =
+			StyleProps::lower_refinement(&refinement, &mut direct_mask, &ImageSource::location);
 		let materialized_style = Style::default().refined(refinement);
 		let mut materialized_mask = PropMask::EMPTY;
-		let materialized = StyleProps::lower_with_mask(&materialized_style, &mut materialized_mask);
+		let materialized = StyleProps::lower_with_mask(
+			&materialized_style,
+			&mut materialized_mask,
+			&ImageSource::location,
+		);
 		assert_eq!(direct, materialized);
 		// Every bit set by lower_with_mask must also be set by lower_refinement.
 		assert_eq!(direct_mask.union(materialized_mask), direct_mask);
@@ -4196,16 +4214,22 @@ mod tests {
 
 		// 1. Style refinement: default -> full -> solid bg -> default.
 		let full_ref = full_style_refinement();
-		let full_container =
-			NodeProps::for_container_refinement(Some(&full_ref), wire::PointerEvents::All);
+		let full_container = NodeProps::for_container_refinement(
+			Some(&full_ref),
+			wire::PointerEvents::All,
+			&ImageSource::location,
+		);
 		let partial_ref = StyleRefinement {
 			display: Some(Display::Grid),
 			background: Some(Fill::Color(red().into())),
 			opacity: Some(1.0), // explicitly equal to default
 			..StyleRefinement::default()
 		};
-		let partial_container =
-			NodeProps::for_container_refinement(Some(&partial_ref), wire::PointerEvents::Edges);
+		let partial_container = NodeProps::for_container_refinement(
+			Some(&partial_ref),
+			wire::PointerEvents::Edges,
+			&ImageSource::location,
+		);
 
 		assert_diff_matches_linear(&default, &default, &default);
 		assert_diff_matches_linear(&full_container, &default, &default);
@@ -4232,8 +4256,13 @@ mod tests {
 			..TextStyle::default()
 		};
 		let styled = StyledText::new("hello world");
-		let mut text_props = NodeProps::for_text(styled, &TextPresses::default(), &text_style)
-			.with_accessibility_label("greeting".into());
+		let mut text_props = NodeProps::for_text(
+			styled,
+			&TextPresses::default(),
+			&text_style,
+			&ImageSource::location,
+		)
+		.with_accessibility_label("greeting".into());
 		assert_diff_matches_linear(&text_props, &default, &default);
 
 		let before_live = text_props.clone();
@@ -4404,8 +4433,11 @@ mod tests {
 	fn bitmask_changes_from_matches_linear_scan_for_cold_props() {
 		let default = NodeProps::default();
 		let full_ref = full_style_refinement();
-		let full_container =
-			NodeProps::for_container_refinement(Some(&full_ref), wire::PointerEvents::All);
+		let full_container = NodeProps::for_container_refinement(
+			Some(&full_ref),
+			wire::PointerEvents::All,
+			&ImageSource::location,
+		);
 		let cold_props = full_cold_props();
 
 		assert_diff_matches_linear(&cold_props, &default, &default);
@@ -4456,6 +4488,7 @@ mod tests {
 				..StyleRefinement::default()
 			}),
 			wire::PointerEvents::None,
+			&ImageSource::location,
 		);
 		let bound_a = NodeProps::default().with_bindings(vec![binding_a]);
 		let bound_b = NodeProps::default().with_bindings(vec![binding_b]);
