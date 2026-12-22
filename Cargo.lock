@@ -861,6 +861,7 @@ dependencies = [
  "gpui-android-components",
  "gpui-android-core",
  "gpui-android-material-symbols",
+ "gpui-android-wire",
 ]
 
 [[package]]

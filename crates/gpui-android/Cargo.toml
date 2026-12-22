@@ -20,6 +20,13 @@ gpui.workspace = true
 gpui-android-components = { workspace = true, optional = true }
 gpui-android-material-symbols = { workspace = true, optional = true }
 
+[dev-dependencies]
+gpui-android-wire.workspace = true
+
+[[test]]
+name = "styles"
+required-features = ["test-support"]
+
 [package.metadata.docs.rs]
 all-features = true
 

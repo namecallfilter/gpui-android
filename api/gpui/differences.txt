@@ -1,0 +1,1172 @@
+desktop: windows that the user moves, resizes, decorates and groups in tabs, their title bars, and the displays they are on
+	gpui::App::active_display
+	gpui::App::button_layout
+	gpui::App::displays
+	gpui::App::find_display
+	gpui::App::observe_displays
+	gpui::App::primary_display
+	gpui::App::request_windowing
+	gpui::App::window_stack
+	gpui::Application::with_windowing
+	gpui::Bounds::centered
+	gpui::Bounds::maximized
+	gpui::Context::observe_button_layout_changed
+	gpui::Context::observe_window_bounds
+	gpui::Context::observe_window_display
+	gpui::DEFAULT_ADDITIONAL_WINDOW_SIZE
+	gpui::DEFAULT_WINDOW_SIZE
+	gpui::Decorations
+	gpui::DisplayChanges
+	gpui::DisplayEvent
+	gpui::DisplayId
+	gpui::InteractiveElement::window_control_area
+	gpui::Interactivity::window_control_area
+	gpui::MAX_BUTTONS_PER_SIDE
+	gpui::PlatformDisplay
+	gpui::ResizeEdge
+	gpui::SystemWindowTabController
+	gpui::Tiling
+	gpui::TitlebarOptions
+	gpui::Window::activate_window
+	gpui::Window::bounds
+	gpui::Window::bounds_changed
+	gpui::Window::client_inset
+	gpui::Window::display
+	gpui::Window::inner_window_bounds
+	gpui::Window::insert_window_control_hitbox
+	gpui::Window::is_maximized
+	gpui::Window::is_minimizable
+	gpui::Window::is_resizable
+	gpui::Window::is_simple_fullscreen
+	gpui::Window::is_window_hovered
+	gpui::Window::merge_all_windows
+	gpui::Window::minimize_window
+	gpui::Window::move_tab_to_new_window
+	gpui::Window::native_window_state
+	gpui::Window::observe_button_layout_changed
+	gpui::Window::observe_window_display
+	gpui::Window::on_window_should_close
+	gpui::Window::request_attention
+	gpui::Window::request_decorations
+	gpui::Window::resize
+	gpui::Window::restore_native_window_state
+	gpui::Window::set_background_appearance
+	gpui::Window::set_client_corner_radii
+	gpui::Window::set_client_inset
+	gpui::Window::set_document_path
+	gpui::Window::set_tabbing_identifier
+	gpui::Window::set_window_edited
+	gpui::Window::set_window_title
+	gpui::Window::show_window_menu
+	gpui::Window::start_window_move
+	gpui::Window::start_window_resize
+	gpui::Window::tab_bar_visible
+	gpui::Window::tabbed_windows
+	gpui::Window::titlebar_double_click
+	gpui::Window::toggle_fullscreen
+	gpui::Window::toggle_simple_fullscreen
+	gpui::Window::toggle_window_tab_overview
+	gpui::Window::window_bounds
+	gpui::Window::window_controls
+	gpui::Window::window_decorations
+	gpui::Window::window_title
+	gpui::Window::zoom_window
+	gpui::WindowBackgroundAppearance
+	gpui::WindowBounds
+	gpui::WindowButton
+	gpui::WindowButtonLayout
+	gpui::WindowControlArea
+	gpui::WindowControls
+	gpui::WindowDecorations
+	gpui::WindowKind
+	gpui::WindowOptions::app_id
+	gpui::WindowOptions::app_owns_titlebar_drag
+	gpui::WindowOptions::display_id
+	gpui::WindowOptions::focus
+	gpui::WindowOptions::icon
+	gpui::WindowOptions::is_minimizable
+	gpui::WindowOptions::is_movable
+	gpui::WindowOptions::is_resizable
+	gpui::WindowOptions::kind
+	gpui::WindowOptions::show
+	gpui::WindowOptions::tabbing_identifier
+	gpui::WindowOptions::titlebar
+	gpui::WindowOptions::use_display_p3
+	gpui::WindowOptions::window_background
+	gpui::WindowOptions::window_bounds
+	gpui::WindowOptions::window_decorations
+	gpui::WindowOptions::window_min_size
+	gpui::WindowingModes
+	gpui::WindowingRequest
+	gpui::popup
+
+desktop: the menus of the app, its dock icon and its jump list
+	gpui::App::add_recent_document
+	gpui::App::get_menus
+	gpui::App::perform_dock_menu_action
+	gpui::App::set_dock_menu
+	gpui::App::set_menus
+	gpui::App::update_jump_list
+	gpui::Application::on_reopen
+	gpui::Menu
+	gpui::MenuItem
+	gpui::OsAction
+	gpui::OsMenu
+	gpui::OwnedMenu
+	gpui::OwnedMenuItem
+	gpui::OwnedOsMenu
+	gpui::SystemMenuType
+
+desktop: activating, hiding, quitting and restarting the app, which Android does for it
+	gpui::ActivationPolicy
+	gpui::App::activate
+	gpui::App::app_path
+	gpui::App::hide
+	gpui::App::hide_other_apps
+	gpui::App::on_app_quit
+	gpui::App::on_app_restart
+	gpui::App::path_for_auxiliary_executable
+	gpui::App::quit
+	gpui::App::restart
+	gpui::App::set_activation_policy
+	gpui::App::set_app_identity
+	gpui::App::set_quit_mode
+	gpui::App::set_restart_arguments
+	gpui::App::set_restart_path
+	gpui::App::shutdown
+	gpui::App::unhide_other_apps
+	gpui::Application::path_for_auxiliary_executable
+	gpui::Application::with_quit_mode
+	gpui::Application::with_restart_arguments
+	gpui::BackgroundExecutor::prevent_app_nap
+	gpui::Context::on_app_quit
+	gpui::Context::on_app_restart
+	gpui::QuitMode
+	gpui::SHUTDOWN_TIMEOUT
+
+desktop: the mouse cursor's visibility and the scroll bars that a desktop hides
+	gpui::App::cursor_hide_mode
+	gpui::App::is_cursor_visible
+	gpui::App::set_cursor_hide_mode
+	gpui::App::should_auto_hide_scrollbars
+	gpui::CursorHideMode
+
+desktop: the compositor, the graphical session and the keyboard layouts of Linux, macOS and Windows
+	gpui::App::compositor_name
+	gpui::App::graphical_environment
+	gpui::App::keyboard_layout
+	gpui::App::keyboard_mapper
+	gpui::App::on_keyboard_layout_change
+	gpui::App::read_from_primary
+	gpui::App::write_to_primary
+	gpui::DummyKeyboardMapper
+	gpui::GraphicalEnvironment
+	gpui::PlatformKeyboardLayout
+	gpui::PlatformKeyboardMapper
+	gpui::Window::set_app_id
+	gpui::Window::set_exclusive_edge
+	gpui::Window::set_exclusive_zone
+	gpui::Window::set_input_region
+	gpui::guess_compositor
+	gpui::layer_shell
+
+desktop: screen capture, file previews, revealing a file, the character palette and the system bell
+	gpui::App::is_screen_capture_supported
+	gpui::App::reveal_path
+	gpui::App::screen_capture_sources
+	gpui::ScreenCaptureFrame
+	gpui::ScreenCaptureSource
+	gpui::ScreenCaptureStream
+	gpui::SourceMetadata
+	gpui::TestScreenCaptureSource
+	gpui::TestScreenCaptureStream
+	gpui::Window::can_preview_files
+	gpui::Window::play_system_bell
+	gpui::Window::preview_file
+	gpui::Window::show_character_palette
+
+desktop: the pressure of a force-sensitive trackpad
+	gpui::InteractiveElement::capture_mouse_pressure
+	gpui::InteractiveElement::on_mouse_pressure
+	gpui::Interactivity::capture_mouse_pressure
+	gpui::Interactivity::on_mouse_pressure
+	gpui::MousePressureEvent
+	gpui::PressureStage
+
+different: an element is an Android view that the host lays out and draws, so there is no scene, painting, hitbox or Taffy layout
+	gpui::ArenaClearNeeded
+	gpui::AtlasKey
+	gpui::AtlasTextureId
+	gpui::AtlasTextureKind
+	gpui::AtlasTile
+	gpui::AvailableSpace
+	gpui::ContentMask::intersect
+	gpui::ContentMask::scale
+	gpui::DebugBelow
+	gpui::Div::on_children_prepainted
+	gpui::Div::with_dynamic_prepaint_order
+	gpui::DrawOrder
+	gpui::GpuSpecs
+	gpui::HeadlessAtlas
+	gpui::Hitbox
+	gpui::HitboxBehavior
+	gpui::HitboxId
+	gpui::LayoutId
+	gpui::MonochromeSprite
+	gpui::PaddedBool32
+	gpui::PaintNativeView
+	gpui::PaintSurface
+	gpui::PaintedPath
+	gpui::PathCurve
+	gpui::PathPaint
+	gpui::PathTile
+	gpui::PlatformAtlas
+	gpui::PlatformHeadlessRenderer
+	gpui::PolychromeSprite
+	gpui::Primitive
+	gpui::PrimitiveBatch
+	gpui::Quad
+	gpui::RenderImageParams
+	gpui::Scene
+	gpui::Shadow
+	gpui::SpriteAnimationId
+	gpui::Style::debug
+	gpui::Style::debug_below
+	gpui::Style::overflow_mask
+	gpui::Style::paint
+	gpui::StyleRefinement::debug
+	gpui::StyleRefinement::debug_below
+	gpui::Styled::debug
+	gpui::Styled::debug_below
+	gpui::SubpixelSprite
+	gpui::TileId
+	gpui::TransformationMatrix
+	gpui::Underline
+	gpui::UniformList::with_decoration
+	gpui::UniformListDecoration
+	gpui::Window::captured_hitbox
+	gpui::Window::compute_layout
+	gpui::Window::content_mask
+	gpui::Window::defer_draw
+	gpui::Window::draw
+	gpui::Window::element_offset
+	gpui::Window::gpu_specs
+	gpui::Window::has_image_atlas_entry
+	gpui::Window::has_image_frame_atlas_entry
+	gpui::Window::insert_hitbox
+	gpui::Window::layout_bounds
+	gpui::Window::paint_drop_shadows
+	gpui::Window::paint_emoji
+	gpui::Window::paint_glyph
+	gpui::Window::paint_image
+	gpui::Window::paint_inset_shadows
+	gpui::Window::paint_layer
+	gpui::Window::paint_strikethrough
+	gpui::Window::paint_svg
+	gpui::Window::paint_underline
+	gpui::Window::paint_underline_with_exclusions
+	gpui::Window::painted_quads
+	gpui::Window::painted_underlines
+	gpui::Window::pixel_snap
+	gpui::Window::pixel_snap_bounds
+	gpui::Window::pixel_snap_f64
+	gpui::Window::pixel_snap_point
+	gpui::Window::render_to_image
+	gpui::Window::request_keyed_measured_layout
+	gpui::Window::request_layout
+	gpui::Window::request_measured_layout
+	gpui::Window::underline_bounds
+	gpui::Window::with_absolute_element_offset
+	gpui::Window::with_element_offset
+	gpui::get_gamma_correction_ratios
+	gpui::quad_depth
+	gpui::quad_depth_scale
+	gpui::swap_rgba_pa_to_bgra
+
+different: Android shapes, wraps and draws text, so its fonts, glyphs and runs are the host's
+	gpui::App::on_missing_glyphs
+	gpui::App::set_text_rendering_mode
+	gpui::App::text_rendering_mode
+	gpui::Boundary
+	gpui::DecorationRun
+	gpui::FallbackFontClass
+	gpui::FontRun
+	gpui::GlyphId
+	gpui::GlyphRasterData
+	gpui::IndentAdjustment
+	gpui::LineFragment
+	gpui::LineWrapper
+	gpui::LineWrapperHandle
+	gpui::MissingGlyph
+	gpui::MissingGlyphSink
+	gpui::NoopTextSystem
+	gpui::PlatformTextSystem
+	gpui::RenderGlyphParams
+	gpui::SUBPIXEL_VARIANTS_X
+	gpui::SUBPIXEL_VARIANTS_Y
+	gpui::ShapedGlyph
+	gpui::ShapedGlyphs
+	gpui::ShapedLineCursor
+	gpui::ShapedRun
+	gpui::TextRenderingMode
+	gpui::TextSystem::line_wrapper
+	gpui::TextSystem::prewarm_fonts
+	gpui::TruncateFrom
+	gpui::WrapBoundary
+	gpui::font_name_with_fallbacks
+	gpui::font_name_with_fallbacks_shared
+	gpui::underline_y_offset
+
+different: Android draws SVGs
+	gpui::App::svg_renderer
+	gpui::ParsedSvg
+	gpui::RenderSvgParams
+	gpui::SMOOTH_SVG_SCALE_FACTOR
+	gpui::SvgRenderer
+	gpui::SvgSize
+	gpui::SvgTextFont
+
+different: GPUI's platform layer is the host's Kotlin, which starts the app and drives its frames
+	gpui::Application::new_inaccessible
+	gpui::Application::run_embedded
+	gpui::Application::with_platform
+	gpui::ApplicationHandle
+	gpui::BackgroundExecutor::new
+	gpui::BackgroundExecutor::scheduler_executor
+	gpui::ForegroundExecutor::new
+	gpui::FrameRequestSource
+	gpui::Platform
+	gpui::PlatformFrameSignal
+	gpui::PlatformInputHandler
+	gpui::PlatformWindow
+	gpui::RequestFrameOptions
+	gpui::TextSystem::new
+	gpui::ThreadedDispatcher
+	gpui::WindowParams
+
+different: the host's RecyclerView measures a list's rows and draws its scroll bar
+	gpui::ListMeasuringBehavior
+	gpui::ListState::is_scrollbar_dragging
+	gpui::ListState::max_offset_for_scrollbar
+	gpui::ListState::measure_all
+	gpui::ListState::remeasure
+	gpui::ListState::remeasure_items
+	gpui::ListState::reset_with_uniform_height
+	gpui::ListState::scroll_px_offset_for_scrollbar
+	gpui::ListState::scrollbar_drag_ended
+	gpui::ListState::scrollbar_drag_started
+	gpui::ListState::set_item_measurement_readiness
+	gpui::ListState::set_offset_from_scrollbar
+	gpui::ListState::with_uniform_item_height
+
+different: a click is one struct for a tap, a mouse click and a key, and `ClickEvent::source` tells which
+	gpui::ClickEvent
+	gpui::ClickEvent::Keyboard
+	gpui::ClickEvent::Mouse
+	gpui::ClickEvent::Touch
+	gpui::KeyboardButton
+	gpui::KeyboardClickEvent
+	gpui::MouseClickEvent
+	gpui::TouchClickEvent
+
+different: `App::open_window` gives the window at once, as the host shows it in a view that already exists
+	gpui::App::open_window
+
+different: tests are plain #[test] functions, and benchmarks/ measures an app against Compose on a phone, so GPUI's property tests and benchmark harness are absent
+	gpui::Hsla::opaque_strategy
+	gpui::apply_seed_to_proptest_config
+	gpui::bench
+	gpui::bench_group
+	gpui::bench_main
+	gpui::property_test
+	gpui::proptest
+	gpui::seed_strategy
+
+different: Android's Paint.Join has no clipped miter, so a stroke's joins are Miter, Round or Bevel
+	gpui::LineJoin::MiterClip
+
+different: the host fills a path with Android's Path.FillType, so the core has no tessellator whose winding numbers these test
+	gpui::FillRule::is_in
+	gpui::FillRule::is_out
+
+replaced by gpui::RenderOnce: `Element` is sealed, as an app composes elements rather than writing one, so what writing an element takes is not public
+	gpui::AnyElement::downcast_mut
+	gpui::AnyElement::layout_as_root
+	gpui::AnyElement::paint
+	gpui::AnyElement::prepaint
+	gpui::AnyElement::prepaint_as_root
+	gpui::AnyElement::prepaint_at
+	gpui::AnyElement::request_layout
+	gpui::DeferredScrollToItem
+	gpui::DispatchEventResult
+	gpui::DispatchPhase
+	gpui::DivFrameState
+	gpui::Drawable
+	gpui::Element
+	gpui::Element::PrepaintState
+	gpui::Element::RequestLayoutState
+	gpui::Element::a11y_role
+	gpui::Element::a11y_synthetic_children
+	gpui::Element::id
+	gpui::Element::paint
+	gpui::Element::prepaint
+	gpui::Element::request_layout
+	gpui::Element::source_location
+	gpui::Element::write_a11y_info
+	gpui::ElementClickedState
+	gpui::ElementHoverState
+	gpui::GlobalElementId
+	gpui::GroupStyle
+	gpui::ImgLayoutState
+	gpui::InputEvent
+	gpui::InteractiveElementState
+	gpui::Interactivity::active
+	gpui::Interactivity::base_style
+	gpui::Interactivity::block_mouse_except_scroll
+	gpui::Interactivity::can_drop
+	gpui::Interactivity::capture_action
+	gpui::Interactivity::capture_any_mouse_down
+	gpui::Interactivity::capture_any_mouse_up
+	gpui::Interactivity::capture_key_down
+	gpui::Interactivity::capture_key_up
+	gpui::Interactivity::capture_pinch
+	gpui::Interactivity::compute_style
+	gpui::Interactivity::element_id
+	gpui::Interactivity::external_drag_payload
+	gpui::Interactivity::hover_listener_mode
+	gpui::Interactivity::hoverable_tooltip
+	gpui::Interactivity::hovered
+	gpui::Interactivity::new
+	gpui::Interactivity::occlude_mouse
+	gpui::Interactivity::on_action
+	gpui::Interactivity::on_any_mouse_down
+	gpui::Interactivity::on_any_mouse_up
+	gpui::Interactivity::on_aux_click
+	gpui::Interactivity::on_back_gesture
+	gpui::Interactivity::on_boxed_action
+	gpui::Interactivity::on_click
+	gpui::Interactivity::on_drag
+	gpui::Interactivity::on_drag_move
+	gpui::Interactivity::on_drop
+	gpui::Interactivity::on_file_drop_exit
+	gpui::Interactivity::on_hover
+	gpui::Interactivity::on_key_down
+	gpui::Interactivity::on_key_up
+	gpui::Interactivity::on_modifiers_changed
+	gpui::Interactivity::on_mouse_down
+	gpui::Interactivity::on_mouse_down_out
+	gpui::Interactivity::on_mouse_exit
+	gpui::Interactivity::on_mouse_move
+	gpui::Interactivity::on_mouse_up
+	gpui::Interactivity::on_mouse_up_out
+	gpui::Interactivity::on_pinch
+	gpui::Interactivity::on_scroll
+	gpui::Interactivity::on_scroll_wheel
+	gpui::Interactivity::paint
+	gpui::Interactivity::prepaint
+	gpui::Interactivity::request_layout
+	gpui::Interactivity::source_location
+	gpui::Interactivity::tooltip
+	gpui::Interactivity::tooltip_show_delay
+	gpui::ItemSize
+	gpui::ListPrepaintState
+	gpui::PlatformInput
+	gpui::UniformListFrameState
+	gpui::UniformListScrollState
+	gpui::Window::context_stack
+	gpui::Window::dispatch_event
+	gpui::Window::handle_input
+	gpui::Window::invalidate_character_coordinates
+	gpui::Window::line_height
+	gpui::Window::request_autoscroll
+	gpui::Window::set_focus_handle
+	gpui::Window::set_key_context
+	gpui::Window::set_view_id
+	gpui::Window::take_autoscroll
+	gpui::Window::text_style
+	gpui::Window::transact
+	gpui::Window::with_element_namespace
+	gpui::Window::with_element_state
+	gpui::Window::with_global_id
+	gpui::Window::with_optional_element_state
+	gpui::Window::with_tab_group
+	gpui::Window::with_text_style
+
+replaced by Android Studio's Layout Inspector: GPUI's inspector draws over GPUI's own scene
+	gpui::App::register_inspector_element
+	gpui::App::set_inspector_renderer
+	gpui::DivInspectorState
+	gpui::Inspector
+	gpui::InspectorElementId
+	gpui::InspectorElementPath
+	gpui::InspectorRenderer
+	gpui::Window::insert_inspector_hitbox
+	gpui::Window::is_inspector_picking
+	gpui::Window::toggle_inspector
+	gpui::Window::with_inspector_state
+
+replaced by gpui::android::overlay: an overlay is placed beside the element it is anchored to and drawn above the rest
+	gpui::Anchored
+	gpui::AnchoredFitMode
+	gpui::AnchoredPositionMode
+	gpui::AnchoredState
+	gpui::Deferred
+	gpui::anchored
+	gpui::deferred
+
+replaced by gpui::android::AccessibleElement: Android's accessibility nodes
+	gpui::A11yCallbacks
+	gpui::A11ySubtreeBuilder
+	gpui::AccessibleAction
+	gpui::InteractiveElement::debug_selector
+	gpui::Orientation
+	gpui::Role
+	gpui::StatefulInteractiveElement::a11y_synthetic_children
+	gpui::StatefulInteractiveElement::accessibility_id
+	gpui::StatefulInteractiveElement::aria_active_descendant
+	gpui::StatefulInteractiveElement::aria_column_count
+	gpui::StatefulInteractiveElement::aria_column_index
+	gpui::StatefulInteractiveElement::aria_description
+	gpui::StatefulInteractiveElement::aria_expanded
+	gpui::StatefulInteractiveElement::aria_keyshortcuts
+	gpui::StatefulInteractiveElement::aria_label
+	gpui::StatefulInteractiveElement::aria_level
+	gpui::StatefulInteractiveElement::aria_max_numeric_value
+	gpui::StatefulInteractiveElement::aria_min_numeric_value
+	gpui::StatefulInteractiveElement::aria_numeric_value
+	gpui::StatefulInteractiveElement::aria_numeric_value_step
+	gpui::StatefulInteractiveElement::aria_orientation
+	gpui::StatefulInteractiveElement::aria_placeholder
+	gpui::StatefulInteractiveElement::aria_position_in_set
+	gpui::StatefulInteractiveElement::aria_row_count
+	gpui::StatefulInteractiveElement::aria_row_index
+	gpui::StatefulInteractiveElement::aria_selected
+	gpui::StatefulInteractiveElement::aria_size_of_set
+	gpui::StatefulInteractiveElement::aria_toggled
+	gpui::StatefulInteractiveElement::aria_value
+	gpui::StatefulInteractiveElement::on_a11y_action
+	gpui::StatefulInteractiveElement::role
+	gpui::Toggled
+	gpui::Window::debug_a11y_tree_json
+	gpui::Window::on_a11y_action
+	gpui::accesskit
+
+replaced by gpui::android::WindowExt::is_touch_exploration_enabled
+	gpui::Window::is_a11y_active
+	gpui::Window::is_a11y_enabled
+
+replaced by gpui::android::Timing::spring: a spring is a timing of a transition or a driven value
+	gpui::AnimationExt::with_spring
+	gpui::AnimationPhase
+	gpui::Interpolate
+	gpui::SpringAnimation
+	gpui::SpringAnimationElement
+	gpui::SpringConfig
+	gpui::SpringPlayback
+	gpui::SpringState
+	gpui::SpringTarget
+	gpui::sampled_easing
+
+replaced by gpui::android::PointerEventElement: the raw pointers of a touch screen, a stylus and a mouse, its wheel included
+	gpui::InteractiveElement::block_mouse_except_scroll
+	gpui::InteractiveElement::capture_any_mouse_down
+	gpui::InteractiveElement::capture_any_mouse_up
+	gpui::InteractiveElement::on_any_mouse_down
+	gpui::InteractiveElement::on_mouse_exit
+	gpui::InteractiveElement::on_scroll
+	gpui::InteractiveElement::on_scroll_wheel
+	gpui::MouseEvent
+	gpui::MouseExitEvent
+	gpui::OngoingScroll
+	gpui::ScrollDelta
+	gpui::ScrollEvent
+	gpui::ScrollSource
+	gpui::ScrollWheelEvent
+	gpui::StatefulInteractiveElement::on_aux_click
+	gpui::TouchEvent
+	gpui::TouchId
+	gpui::TouchPhase
+	gpui::Window::capture_pointer
+	gpui::Window::mouse_position
+	gpui::Window::on_mouse_event
+	gpui::Window::release_pointer
+
+replaced by gpui::android::GestureElement: Android recognizes the gestures, and `gpui::android::Drag` drives an element that follows a finger
+	gpui::GestureEvent
+	gpui::GestureKinds
+	gpui::GestureTuning
+	gpui::LongPressEvent
+	gpui::NullPlatformGestures
+	gpui::PlatformGestures
+	gpui::ScrollPhysics
+	gpui::TouchDragEvent
+	gpui::Window::capture_long_press
+	gpui::Window::has_long_press_capture
+
+replaced by gpui::android::Pinch
+	gpui::InteractiveElement::capture_pinch
+	gpui::InteractiveElement::on_pinch
+	gpui::PinchEvent
+
+replaced by gpui::android::BackHandlingElement: Android's back gesture and button
+	gpui::BackGestureEvent
+	gpui::BackGesturePhase
+	gpui::InteractiveElement::on_back_gesture
+
+replaced by gpui::android::TextInput: an Android text field, which shows the keyboard while it has focus and talks to the input method
+	gpui::Autocapitalize
+	gpui::ElementInputHandler
+	gpui::EntityInputHandler
+	gpui::InputHandler
+	gpui::Keystroke::is_ime_in_progress
+	gpui::Keystroke::with_simulated_ime
+	gpui::TextInputAction
+	gpui::TextInputConfiguration
+	gpui::TextInputStateChange
+	gpui::UTF16Selection
+	gpui::Window::dismiss_virtual_keyboard
+	gpui::Window::notify_text_input_changed
+	gpui::Window::notify_text_selection_changed
+	gpui::Window::request_virtual_keyboard
+
+replaced by gpui::android::native_view: an Android view of the app's own, such as a video's surface
+	gpui::NativeView
+	gpui::NativeViewId
+	gpui::Surface
+	gpui::SurfaceSource
+
+replaced by gpui::android::WindowExt::window_insets: the bars, cutouts and keyboard that cover the window
+	gpui::Window::fully_visible_bounds
+	gpui::Window::insets
+	gpui::Window::visual_viewport_bounds
+	gpui::WindowInsets
+
+replaced by gpui::android::WindowExt::is_activity_started: a window shows while its activity is started
+	gpui::Context::observe_window_visibility
+	gpui::Window::is_visible
+	gpui::Window::observe_window_visibility
+	gpui::Window::visibility
+	gpui::WindowVisibility
+
+replaced by gpui::android::ContextExt::observe_activity_resumption: the activity's lifecycle
+	gpui::App::on_app_lifecycle
+	gpui::AppLifecyclePhase
+
+replaced by gpui::android::PostNotification: Android's notifications
+	gpui::App::dismiss_system_notification
+	gpui::App::on_system_notification_response
+	gpui::App::show_system_notification
+	gpui::SystemNotification
+	gpui::SystemNotificationAction
+	gpui::SystemNotificationResponse
+
+replaced by gpui::android::Clipboard: Android's clipboard, whose items have MIME types
+	gpui::App::read_from_clipboard_async
+	gpui::ClipboardEntry::ExternalPaths
+	gpui::ClipboardEntry::Image
+	gpui::ClipboardItem::new_image
+	gpui::ClipboardReadError
+
+replaced by gpui::android::ReadSecret: secrets that Android's keystore encrypts
+	gpui::App::delete_credentials
+	gpui::App::read_credentials
+	gpui::App::write_credentials
+
+replaced by gpui::android::PickFiles: Android's file picker
+	gpui::App::can_select_mixed_files_and_dirs
+	gpui::App::prompt_for_paths
+	gpui::PathPromptOptions
+
+replaced by gpui::android::Intents: the links and intents that open the app
+	gpui::App::register_url_scheme
+	gpui::Application::on_open_urls
+
+replaced by gpui::android::MemoryTrims: Android's requests to trim memory
+	gpui::App::on_memory_warning
+
+replaced by gpui::android::AppExt::set_keep_screen_on
+	gpui::ActivityGuard
+	gpui::App::prevent_idle_sleep
+
+replaced by gpui::android::WindowExt::font_scale: the system's font scale
+	gpui::App::on_text_scale_factor_change
+	gpui::App::text_scale_factor
+
+replaced by gpui::android::WindowExt::animator_duration_scale: the system's animation scale, which is 0 to remove animations
+	gpui::App::reduce_motion
+	gpui::App::set_reduce_motion
+
+replaced by gpui::Window::appearance
+	gpui::App::window_appearance
+
+replaced by gpui::Context::observe_window_appearance
+	gpui::Window::observe_window_appearance
+
+replaced by gpui::android::TestApp: a headless app for tests
+	gpui::AnyWindowHandle::build_entity
+	gpui::App::clear_globals
+	gpui::App::has_asset
+	gpui::App::is_test
+	gpui::AsyncApp::is_test
+	gpui::BackgroundExecutor::is_test
+	gpui::BackgroundExecutor::run_until_parked
+	gpui::BackgroundExecutor::tick
+	gpui::Entity::condition
+	gpui::Entity::next_event
+	gpui::Entity::next_notification
+	gpui::ForegroundExecutor::block_test
+	gpui::HeadlessAppContext
+	gpui::Image::is_asset_cached
+	gpui::ImageSource::is_asset_cached
+	gpui::Observation
+	gpui::TestApp
+	gpui::TestAppContext
+	gpui::TestAppWindow
+	gpui::UniformListScrollHandle::logical_scroll_top_index
+	gpui::VisualTestContext
+	gpui::Window::set_modifiers
+	gpui::Window::set_scale_factor
+	gpui::Window::simulate_mouse_move
+	gpui::Window::simulate_next_frame
+	gpui::WindowHandle::root
+	gpui::observe
+	gpui::run_test
+	gpui::run_test_once
+	gpui::test
+
+replaced by gpui::android::StyledExt::rotate: transforms of any element
+	gpui::Svg::with_transformation
+	gpui::Transformation
+
+replaced by gpui::android::DrivenValue: a value that the host animates, such as a spinner's turn
+	gpui::Easing
+	gpui::Svg::with_timed_transformation
+	gpui::TimedTransformation
+
+replaced by gpui::Keystroke: Android maps keys to characters itself
+	gpui::KeyBinding::keystrokes
+	gpui::KeybindingKeystroke
+	gpui::Keystroke::should_match
+
+replaced by gpui::PathError: lyon's error is not part of the API
+	gpui::PathBuilder::build
+
+replaced by gpui::SharedString: the one item of the crate that GPUI re-exports whole
+	gpui::<<gpui_shared_string::*>>
+
+not ported: #880
+	gpui::List::with_sizing_behavior
+	gpui::ListHorizontalSizingBehavior
+	gpui::ListSizingBehavior
+	gpui::ListState::bounds_for_item
+	gpui::ListState::is_scrolled_to_end
+	gpui::ListState::item_is_above_viewport
+	gpui::ListState::item_is_below_viewport
+	gpui::ListState::scroll_by
+	gpui::ListState::viewport_bounds
+	gpui::UniformList::with_horizontal_sizing_behavior
+	gpui::UniformList::with_sizing_behavior
+	gpui::UniformList::with_width_from_item
+	gpui::UniformListScrollHandle::is_scrollable
+	gpui::UniformListScrollHandle::is_scrolled_to_end
+
+not ported: #881
+	gpui::ScrollAnchor
+	gpui::ScrollHandle::bottom_item
+	gpui::ScrollHandle::bounds
+	gpui::ScrollHandle::bounds_for_item
+	gpui::ScrollHandle::children_count
+	gpui::ScrollHandle::logical_scroll_bottom
+	gpui::ScrollHandle::logical_scroll_top
+	gpui::ScrollHandle::max_offset
+	gpui::ScrollHandle::scroll_to_item
+	gpui::ScrollHandle::scroll_to_top_of_item
+	gpui::ScrollHandle::top_item
+	gpui::StatefulInteractiveElement::anchor_scroll
+
+not ported: #882
+	gpui::FontFamilyId
+	gpui::FontId
+	gpui::FontMetrics
+	gpui::LineLayout
+	gpui::ShapedLine
+	gpui::StyledText::layout
+	gpui::TextLayout
+	gpui::TextSystem::advance
+	gpui::TextSystem::ascent
+	gpui::TextSystem::baseline_offset
+	gpui::TextSystem::bounding_box
+	gpui::TextSystem::cap_height
+	gpui::TextSystem::ch_advance
+	gpui::TextSystem::ch_width
+	gpui::TextSystem::descent
+	gpui::TextSystem::em_advance
+	gpui::TextSystem::em_width
+	gpui::TextSystem::get_font_for_id
+	gpui::TextSystem::layout_width
+	gpui::TextSystem::resolve_font
+	gpui::TextSystem::typographic_bounds
+	gpui::TextSystem::units_per_em
+	gpui::TextSystem::x_height
+	gpui::Window::text_system
+	gpui::WindowTextSystem
+	gpui::WrappedLine
+	gpui::WrappedLineLayout
+
+not ported: #885
+	gpui::ClickEvent::click_count
+	gpui::ClickEvent::first_focus
+	gpui::ClickEvent::is_middle_click
+	gpui::ClickEvent::is_right_click
+	gpui::ClickEvent::is_secondary
+	gpui::ClickEvent::modifiers
+	gpui::ClickEvent::mouse_position
+	gpui::ClickEvent::position
+	gpui::ClickEvent::standard_click
+	gpui::Context::focus_self
+	gpui::Context::focus_view
+	gpui::Context::on_focus_in
+	gpui::Context::on_focus_lost
+	gpui::Context::on_focus_out
+	gpui::FocusId
+	gpui::FocusOutEvent
+	gpui::Focusable
+	gpui::InteractiveElement::focus
+	gpui::InteractiveElement::in_focus
+	gpui::InteractiveElement::on_mouse_down_out
+	gpui::ListState::splice_focusable
+	gpui::Window::disable_focus
+	gpui::Window::focus_lost_restore_target
+	gpui::Window::on_focus_in
+	gpui::Window::on_focus_out
+
+not ported: #886
+	gpui::App::observe_release_in
+	gpui::App::reset_prompt_builder
+	gpui::App::set_prompt_builder
+	gpui::AsyncWindowContext
+	gpui::Context::defer_in
+	gpui::Context::observe_global_in
+	gpui::Context::observe_release_in
+	gpui::Context::on_next_frame
+	gpui::Context::on_release_in
+	gpui::Context::spawn_in
+	gpui::Context::spawn_in_with_priority
+	gpui::Entity::update_in
+	gpui::FallbackPromptRenderer
+	gpui::Prompt
+	gpui::PromptButton
+	gpui::PromptHandle
+	gpui::PromptLevel
+	gpui::PromptResponse
+	gpui::RenderablePromptHandle
+	gpui::WeakEntity::update_in
+	gpui::Window::defer
+	gpui::Window::has_active_prompt
+	gpui::Window::on_next_frame
+	gpui::Window::prompt
+	gpui::Window::set_rem_size
+	gpui::Window::spawn
+	gpui::Window::to_async
+	gpui::Window::with_rem_size
+	gpui::fallback_prompt_renderer
+
+not ported: #889
+	gpui::AnyImageCache
+	gpui::App::drop_image
+	gpui::App::fetch_asset
+	gpui::App::remove_asset
+	gpui::Asset
+	gpui::AssetLogger
+	gpui::Div::image_cache
+	gpui::Image::claim_asset
+	gpui::Image::get_render_image
+	gpui::Image::release_asset
+	gpui::Image::remove_asset
+	gpui::Image::to_image_data
+	gpui::Image::use_render_image
+	gpui::ImageAssetLoader
+	gpui::ImageCache
+	gpui::ImageCacheElement
+	gpui::ImageCacheError
+	gpui::ImageCacheItem
+	gpui::ImageCacheProvider
+	gpui::ImageSource::Custom
+	gpui::ImageSource::remove_asset
+	gpui::Img::image_cache
+	gpui::ImgResourceLoader
+	gpui::LOADING_DELAY
+	gpui::RetainAllImageCache
+	gpui::RetainAllImageCacheProvider
+	gpui::Window::drop_image
+	gpui::Window::get_asset
+	gpui::Window::use_asset
+	gpui::Window::with_image_cache
+	gpui::hash
+	gpui::image_cache
+	gpui::retain_all
+
+not ported: #892
+	gpui::ContainerQuery
+	gpui::container_query
+
+not ported: #899
+	gpui::Window::set_cursor_style
+	gpui::Window::set_window_cursor_style
+
+not ported: #900
+	gpui::StatefulInteractiveElement::restrict_scroll_to_axis
+
+not ported: #904
+	gpui::AnyDrag
+	gpui::App::active_drag_cursor_style
+	gpui::App::has_active_drag
+	gpui::App::set_active_drag_cursor_style
+	gpui::App::stop_active_drag
+	gpui::DragMoveEvent
+	gpui::ExternalDragPayload
+	gpui::ExternalDragPayloadSource
+	gpui::ExternalPaths
+	gpui::FileDragPaths
+	gpui::FileDropEvent
+	gpui::InteractiveElement::can_drop
+	gpui::InteractiveElement::drag_over
+	gpui::InteractiveElement::group_drag_over
+	gpui::InteractiveElement::on_drag_move
+	gpui::InteractiveElement::on_drop
+	gpui::InteractiveElement::on_file_drop_exit
+	gpui::StatefulInteractiveElement::external_drag_payload
+	gpui::StatefulInteractiveElement::on_drag
+
+not ported: #905
+	gpui::AnyTooltip
+	gpui::HoverListenerMode
+	gpui::InteractiveElement::group_hover
+	gpui::InteractiveText::on_hover
+	gpui::InteractiveText::tooltip
+	gpui::StatefulInteractiveElement::hover_listener_mode
+	gpui::StatefulInteractiveElement::hoverable_tooltip
+	gpui::StatefulInteractiveElement::tooltip
+	gpui::StatefulInteractiveElement::tooltip_show_delay
+	gpui::TooltipId
+	gpui::Window::set_tooltip
+
+not ported: #906
+	gpui::App::action_deprecation_messages
+	gpui::App::action_documentation
+	gpui::App::action_schema_by_name
+	gpui::App::action_schemas
+	gpui::App::all_action_names
+	gpui::App::all_bindings_for_input
+	gpui::App::deprecated_actions_to_preferred_actions
+	gpui::App::intercept_keystrokes
+	gpui::App::is_action_available
+	gpui::App::key_bindings
+	gpui::App::observe_keystrokes
+	gpui::BindingIndex
+	gpui::Capslock
+	gpui::Context::observe_keystrokes
+	gpui::Context::observe_pending_input
+	gpui::Context::on_action
+	gpui::FocusHandle::dispatch_action
+	gpui::InputPreference
+	gpui::InteractiveElement::on_modifiers_changed
+	gpui::KeyBinding::meta
+	gpui::KeyBinding::set_meta
+	gpui::KeyBinding::with_meta
+	gpui::KeyBindingContextPredicate::is_superset
+	gpui::KeyBindingMetaIndex
+	gpui::KeyDownEvent::prefer_character_input
+	gpui::KeyEvent
+	gpui::Keymap
+	gpui::KeymapVersion
+	gpui::KeystrokeEvent
+	gpui::ModifiersChangedEvent
+	gpui::PendingInputStatus
+	gpui::PendingInputTimeoutStatus
+	gpui::Window::available_actions
+	gpui::Window::bindings_for_action
+	gpui::Window::bindings_for_action_in
+	gpui::Window::bindings_for_action_in_context
+	gpui::Window::capslock
+	gpui::Window::default_prevented
+	gpui::Window::dispatch_keystroke
+	gpui::Window::has_pending_keystrokes
+	gpui::Window::highest_precedence_binding_for_action
+	gpui::Window::highest_precedence_binding_for_action_in
+	gpui::Window::highest_precedence_binding_for_action_in_context
+	gpui::Window::is_action_available
+	gpui::Window::is_action_available_in
+	gpui::Window::keystroke_text_for
+	gpui::Window::last_input_was_keyboard
+	gpui::Window::last_input_was_touch
+	gpui::Window::modifiers
+	gpui::Window::on_action
+	gpui::Window::on_action_when
+	gpui::Window::on_key_event
+	gpui::Window::on_modifiers_changed
+	gpui::Window::pending_input
+	gpui::Window::pending_input_keystrokes
+	gpui::Window::possible_bindings_for_input
+	gpui::Window::prevent_default
+	gpui::Window::set_pending_input_timeout_paused
+	gpui::generate_list_of_all_registered_actions
+
+not ported: #907
+	gpui::AnyView::cached
+	gpui::AnyView::downgrade
+	gpui::AnyWeakEntity::assert_released
+	gpui::AnyWeakView
+	gpui::AnyWindowHandle::read
+	gpui::AnyWindowHandle::root_entity_type_name
+	gpui::App::assert_no_new_leaks
+	gpui::App::debug_state
+	gpui::App::http_client
+	gpui::App::is_read_without_view
+	gpui::App::leak_detector_snapshot
+	gpui::App::observe_new
+	gpui::App::on_window_closed
+	gpui::App::set_http_client
+	gpui::App::spawn_with_priority
+	gpui::App::with_window
+	gpui::AppContext
+	gpui::AppContext::as_mut
+	gpui::AppContext::insert_entity
+	gpui::AppContext::read_global
+	gpui::AppContext::read_window
+	gpui::AppContext::reserve_entity
+	gpui::AppContext::with_window
+	gpui::Application::background_executor
+	gpui::Application::foreground_executor
+	gpui::Application::text_system
+	gpui::Application::with_http_client
+	gpui::AsyncApp::open_window
+	gpui::BackgroundExecutor::advance_clock
+	gpui::BackgroundExecutor::allow_parking
+	gpui::BackgroundExecutor::forbid_parking
+	gpui::BackgroundExecutor::is_main_thread
+	gpui::BackgroundExecutor::now
+	gpui::BackgroundExecutor::num_cpus
+	gpui::BackgroundExecutor::rng
+	gpui::BackgroundExecutor::scoped
+	gpui::BackgroundExecutor::scoped_priority
+	gpui::BackgroundExecutor::set_block_on_ticks
+	gpui::BackgroundExecutor::set_num_cpus
+	gpui::BackgroundExecutor::simulate_random_delay
+	gpui::BackgroundExecutor::spawn_with_priority
+	gpui::Context::on_drop
+	gpui::DedicatedExecutor
+	gpui::DismissEvent
+	gpui::EmptyView
+	gpui::Entity::as_mut
+	gpui::Entity::cached
+	gpui::FallibleTask
+	gpui::ForegroundExecutor::block_on
+	gpui::ForegroundExecutor::block_with_timeout
+	gpui::ForegroundExecutor::idle_time_remaining
+	gpui::ForegroundExecutor::spawn_when_idle
+	gpui::ForegroundExecutor::spawn_with_priority
+	gpui::ForegroundExecutor::to_send
+	gpui::FutureExt
+	gpui::GpuiBorrow
+	gpui::LeakDetectorSnapshot
+	gpui::ManagedView
+	gpui::Priority
+	gpui::Reservation
+	gpui::RunnableMeta
+	gpui::SchedulerLocalExecutor
+	gpui::Scope
+	gpui::SendForegroundExecutor
+	gpui::SerializedLocation
+	gpui::SerializedTaskTiming
+	gpui::SerializedThreadTaskTimings
+	gpui::Task::downcast
+	gpui::Task::fallible
+	gpui::Task::from_async_task
+	gpui::Task::is_ready
+	gpui::Timeout
+	gpui::View
+	gpui::VisualContext
+	gpui::Window::current_view
+	gpui::Window::handler_for
+	gpui::Window::listener_for
+	gpui::Window::observe
+	gpui::Window::observe_global
+	gpui::Window::observe_release
+	gpui::Window::refresh
+	gpui::Window::replace_root
+	gpui::Window::root
+	gpui::Window::spawn_with_priority
+	gpui::Window::subscribe
+	gpui::WindowHandle::entity
+	gpui::WindowHandle::is_active
+	gpui::WindowHandle::new
+	gpui::WindowHandle::read
+	gpui::WindowHandle::read_with
+	gpui::block_on
+	gpui::http_client
+	gpui::profiler
+	gpui::queue
+	gpui::set_trace_enabled
+	gpui::trace_enabled
+
+not ported: #908
+	gpui::App::on_system_sleep
+	gpui::App::on_system_wake
+	gpui::App::on_thermal_state_change
+	gpui::App::open_with_system
+	gpui::App::power_mode
+	gpui::App::prompt_for_new_path
+	gpui::App::set_window_appearance
+	gpui::App::thermal_state
+	gpui::PowerMode
+	gpui::TextSystem::all_font_names
+	gpui::ThermalState
+	gpui::Window::refresh_interval
+	gpui::Window::set_touch_prediction_enabled
+	gpui::Window::touch_prediction_enabled
+	gpui::WindowOptions::inactive_frame_interval
+	gpui::WindowOptions::low_power_frame_interval
+	gpui::WindowOptions::thermal_frame_interval
+	gpui::refresh_interval_from_hz
+
+not ported: #909
+	gpui::Animation::max_fps
+	gpui::Animation::steps
+	gpui::Animation::with_max_fps
+	gpui::Animation::with_steps
+	gpui::App::get_name
+	gpui::App::init_colors
+	gpui::AppContext::update_window
+	gpui::ClipboardEntry
+	gpui::ClipboardString::text_hash
+	gpui::CursorStyleIter
+	gpui::ElementId
+	gpui::ElementId::FocusHandle
+	gpui::ElementId::NamedChild
+	gpui::ElementId::OpaqueId
+	gpui::ElementId::Path
+	gpui::ElementId::Uuid
+	gpui::ElementId::View
+	gpui::EntityId::as_non_zero_u64
+	gpui::FocusHandle::tab_index
+	gpui::FocusHandle::tab_stop
+	gpui::Image::bytes
+	gpui::Image::format
+	gpui::ImageFormatIter
+	gpui::ImageSource
+	gpui::Img::extensions
+	gpui::PathBuilder::relative_arc_to
+	gpui::PathBuilder::transform
+	gpui::Svg::external_path
+	gpui::Text
+	gpui::Transform
+	gpui::UniformList::y_flipped
+	gpui::UniformListScrollHandle::scroll_to_item_strict
+	gpui::UniformListScrollHandle::scroll_to_item_strict_with_offset
+	gpui::UniformListScrollHandle::scroll_to_item_with_offset
+	gpui::UniformListScrollHandle::y_flipped
+	gpui::Window::request_animation_frame
+	gpui::WindowId::as_u64
+	gpui::colors
+	gpui::text
