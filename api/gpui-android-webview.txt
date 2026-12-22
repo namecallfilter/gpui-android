@@ -1,0 +1,203 @@
+#[non_exhaustive] pub enum gpui_android_webview::ConsoleLevel
+#[non_exhaustive] pub enum gpui_android_webview::LoadRequest<'a>
+#[non_exhaustive] pub enum gpui_android_webview::PageEvent
+#[non_exhaustive] pub enum gpui_android_webview::UrlRule<'a>
+impl core::clone::Clone for gpui_android_webview::BrowsingData
+impl core::clone::Clone for gpui_android_webview::ConsoleLevel
+impl core::clone::Clone for gpui_android_webview::Cookies
+impl core::clone::Clone for gpui_android_webview::HeadlessOptions
+impl core::clone::Clone for gpui_android_webview::PageEvent
+impl core::clone::Clone for gpui_android_webview::PageTheme
+impl core::clone::Clone for gpui_android_webview::WebPage
+impl core::cmp::Eq for gpui_android_webview::BrowsingData
+impl core::cmp::Eq for gpui_android_webview::ConsoleLevel
+impl core::cmp::Eq for gpui_android_webview::Cookies
+impl core::cmp::Eq for gpui_android_webview::PageEvent
+impl core::cmp::Eq for gpui_android_webview::PageTheme
+impl core::cmp::Eq for gpui_android_webview::WebPage
+impl core::cmp::PartialEq for gpui_android_webview::BrowsingData
+impl core::cmp::PartialEq for gpui_android_webview::ConsoleLevel
+impl core::cmp::PartialEq for gpui_android_webview::Cookies
+impl core::cmp::PartialEq for gpui_android_webview::HeadlessOptions
+impl core::cmp::PartialEq for gpui_android_webview::PageEvent
+impl core::cmp::PartialEq for gpui_android_webview::PageTheme
+impl core::cmp::PartialEq for gpui_android_webview::WebPage
+impl core::convert::From<core::option::Option<alloc::string::String>> for gpui_android_webview::Cookies
+impl core::default::Default for gpui_android_webview::BrowsingData
+impl core::default::Default for gpui_android_webview::Cookies
+impl core::default::Default for gpui_android_webview::HeadlessOptions
+impl core::default::Default for gpui_android_webview::PageTheme
+impl core::fmt::Debug for gpui_android_webview::BrowsingData
+impl core::fmt::Debug for gpui_android_webview::ConsoleLevel
+impl core::fmt::Debug for gpui_android_webview::Cookies
+impl core::fmt::Debug for gpui_android_webview::HeadlessOptions
+impl core::fmt::Debug for gpui_android_webview::LoadRequest<'_>
+impl core::fmt::Debug for gpui_android_webview::PageEvent
+impl core::fmt::Debug for gpui_android_webview::PageTheme
+impl core::fmt::Debug for gpui_android_webview::UrlRule<'_>
+impl core::fmt::Debug for gpui_android_webview::WebPage
+impl core::fmt::Debug for gpui_android_webview::WebPageConfig<'_>
+impl core::fmt::Debug for gpui_android_webview::WebPageOptions<'_>
+impl core::hash::Hash for gpui_android_webview::BrowsingData
+impl core::hash::Hash for gpui_android_webview::ConsoleLevel
+impl core::hash::Hash for gpui_android_webview::PageTheme
+impl core::hash::Hash for gpui_android_webview::WebPage
+impl core::marker::Copy for gpui_android_webview::BrowsingData
+impl core::marker::Copy for gpui_android_webview::ConsoleLevel
+impl core::marker::Copy for gpui_android_webview::HeadlessOptions
+impl core::marker::Copy for gpui_android_webview::PageTheme
+impl core::marker::Copy for gpui_android_webview::WebPage
+impl core::marker::StructuralPartialEq for gpui_android_webview::BrowsingData
+impl core::marker::StructuralPartialEq for gpui_android_webview::ConsoleLevel
+impl core::marker::StructuralPartialEq for gpui_android_webview::Cookies
+impl core::marker::StructuralPartialEq for gpui_android_webview::HeadlessOptions
+impl core::marker::StructuralPartialEq for gpui_android_webview::PageEvent
+impl core::marker::StructuralPartialEq for gpui_android_webview::PageTheme
+impl core::marker::StructuralPartialEq for gpui_android_webview::WebPage
+impl gpui_android_webview::BrowsingData
+impl gpui_android_webview::Cookies
+impl gpui_android_webview::WebPage
+impl serde_core::ser::Serialize for gpui_android_webview::BrowsingData
+impl serde_core::ser::Serialize for gpui_android_webview::HeadlessOptions
+impl serde_core::ser::Serialize for gpui_android_webview::PageTheme
+impl<'a> core::clone::Clone for gpui_android_webview::LoadRequest<'a>
+impl<'a> core::clone::Clone for gpui_android_webview::UrlRule<'a>
+impl<'a> core::clone::Clone for gpui_android_webview::WebPageConfig<'a>
+impl<'a> core::clone::Clone for gpui_android_webview::WebPageOptions<'a>
+impl<'a> core::cmp::Eq for gpui_android_webview::LoadRequest<'a>
+impl<'a> core::cmp::Eq for gpui_android_webview::UrlRule<'a>
+impl<'a> core::cmp::PartialEq for gpui_android_webview::LoadRequest<'a>
+impl<'a> core::cmp::PartialEq for gpui_android_webview::UrlRule<'a>
+impl<'a> core::cmp::PartialEq for gpui_android_webview::WebPageConfig<'a>
+impl<'a> core::convert::From<&'a str> for gpui_android_webview::LoadRequest<'a>
+impl<'a> core::default::Default for gpui_android_webview::WebPageConfig<'a>
+impl<'a> core::default::Default for gpui_android_webview::WebPageOptions<'a>
+impl<'a> core::hash::Hash for gpui_android_webview::LoadRequest<'a>
+impl<'a> core::hash::Hash for gpui_android_webview::UrlRule<'a>
+impl<'a> core::marker::Copy for gpui_android_webview::LoadRequest<'a>
+impl<'a> core::marker::Copy for gpui_android_webview::UrlRule<'a>
+impl<'a> core::marker::Copy for gpui_android_webview::WebPageConfig<'a>
+impl<'a> core::marker::Copy for gpui_android_webview::WebPageOptions<'a>
+impl<'a> core::marker::StructuralPartialEq for gpui_android_webview::LoadRequest<'a>
+impl<'a> core::marker::StructuralPartialEq for gpui_android_webview::UrlRule<'a>
+impl<'a> core::marker::StructuralPartialEq for gpui_android_webview::WebPageConfig<'a>
+impl<'a> serde_core::ser::Serialize for gpui_android_webview::LoadRequest<'a>
+impl<'a> serde_core::ser::Serialize for gpui_android_webview::UrlRule<'a>
+impl<'a> serde_core::ser::Serialize for gpui_android_webview::WebPageConfig<'a>
+impl<'a> serde_core::ser::Serialize for gpui_android_webview::WebPageOptions<'a>
+impl<'de> serde_core::de::Deserialize<'de> for gpui_android_webview::ConsoleLevel
+impl<'de> serde_core::de::Deserialize<'de> for gpui_android_webview::Cookies
+impl<'de> serde_core::de::Deserialize<'de> for gpui_android_webview::PageEvent
+pub const gpui_android_webview::BrowsingData::ALL: Self
+pub const gpui_android_webview::NATIVE_VIEW: &str
+pub enum gpui_android_webview::PageTheme
+pub fn gpui_android_webview::Cookies::get(&self, &str) -> core::option::Option<&str>
+pub fn gpui_android_webview::Cookies::header(&self) -> &str
+pub fn gpui_android_webview::Cookies::iter(&self) -> impl core::iter::traits::iterator::Iterator<Item = (&str, &str)>
+pub fn gpui_android_webview::WebPage::can_go_back(self, &gpui::app::App) -> gpui::android::host_request::HostCall<bool>
+pub fn gpui_android_webview::WebPage::can_go_forward(self, &gpui::app::App) -> gpui::android::host_request::HostCall<bool>
+pub fn gpui_android_webview::WebPage::configure(self, &gpui::app::App, &gpui_android_webview::WebPageConfig<'_>) -> gpui::android::host_request::HostCall<()>
+pub fn gpui_android_webview::WebPage::evaluate_javascript(self, &gpui::app::App, &str) -> impl core::future::future::Future<Output = core::result::Result<serde_json::value::Value, gpui::android::host_request::HostError>> + use<>
+pub fn gpui_android_webview::WebPage::go_back(self, &gpui::app::App) -> gpui::android::host_request::HostCall<()>
+pub fn gpui_android_webview::WebPage::go_forward(self, &gpui::app::App) -> gpui::android::host_request::HostCall<()>
+pub fn gpui_android_webview::WebPage::id(self) -> u64
+pub fn gpui_android_webview::WebPage::load<'a>(self, &gpui::app::App, impl core::convert::Into<gpui_android_webview::LoadRequest<'a>>) -> gpui::android::host_request::HostCall<()>
+pub fn gpui_android_webview::WebPage::open(&mut gpui::app::App, &gpui_android_webview::WebPageOptions<'_>) -> (Self, gpui::android::host_request::HostItems<gpui_android_webview::PageEvent>)
+pub fn gpui_android_webview::WebPage::post_message(self, &gpui::app::App, &str) -> gpui::android::host_request::HostCall<()>
+pub fn gpui_android_webview::WebPage::reload(self, &gpui::app::App) -> gpui::android::host_request::HostCall<()>
+pub fn gpui_android_webview::WebPage::set_background_color(self, &gpui::app::App, impl core::convert::Into<gpui::color::Hsla>) -> gpui::android::host_request::HostCall<()>
+pub fn gpui_android_webview::WebPage::set_theme(self, &gpui::app::App, gpui_android_webview::PageTheme) -> gpui::android::host_request::HostCall<()>
+pub fn gpui_android_webview::WebPage::stop(self, &gpui::app::App) -> gpui::android::host_request::HostCall<()>
+pub fn gpui_android_webview::WebPage::view(self) -> gpui::android::native_view::NativeView
+pub fn gpui_android_webview::clear_browsing_data(&gpui::app::App, gpui_android_webview::BrowsingData) -> gpui::android::host_request::HostCall<()>
+pub fn gpui_android_webview::cookies(&gpui::app::App, &str) -> gpui::android::host_request::HostCall<gpui_android_webview::Cookies>
+pub fn gpui_android_webview::set_cookie(&gpui::app::App, &str, &str) -> gpui::android::host_request::HostCall<()>
+pub fn gpui_android_webview::web_view(&str) -> gpui::android::native_view::NativeView
+pub gpui_android_webview::BrowsingData::cache: bool
+pub gpui_android_webview::BrowsingData::cookies: bool
+pub gpui_android_webview::BrowsingData::dom_storage: bool
+pub gpui_android_webview::ConsoleLevel::Debug
+pub gpui_android_webview::ConsoleLevel::Error
+pub gpui_android_webview::ConsoleLevel::Log
+pub gpui_android_webview::ConsoleLevel::Tip
+pub gpui_android_webview::ConsoleLevel::Warning
+pub gpui_android_webview::HeadlessOptions::size: core::option::Option<gpui::geometry::Size<gpui::geometry::Pixels>>
+pub gpui_android_webview::LoadRequest::Html
+pub gpui_android_webview::LoadRequest::Html::base_url: core::option::Option<&'a str>
+pub gpui_android_webview::LoadRequest::Html::html: &'a str
+pub gpui_android_webview::LoadRequest::Html::mime_type: core::option::Option<&'a str>
+pub gpui_android_webview::LoadRequest::Url
+pub gpui_android_webview::LoadRequest::Url::headers: &'a [(&'a str, &'a str)]
+pub gpui_android_webview::LoadRequest::Url::url: &'a str
+pub gpui_android_webview::PageEvent::ConsoleMessage
+pub gpui_android_webview::PageEvent::ConsoleMessage::level: gpui_android_webview::ConsoleLevel
+pub gpui_android_webview::PageEvent::ConsoleMessage::line: u32
+pub gpui_android_webview::PageEvent::ConsoleMessage::message: alloc::string::String
+pub gpui_android_webview::PageEvent::ConsoleMessage::source: alloc::string::String
+pub gpui_android_webview::PageEvent::Failed
+pub gpui_android_webview::PageEvent::Failed::code: i32
+pub gpui_android_webview::PageEvent::Failed::description: alloc::string::String
+pub gpui_android_webview::PageEvent::Failed::url: alloc::string::String
+pub gpui_android_webview::PageEvent::Finished
+pub gpui_android_webview::PageEvent::Finished::url: alloc::string::String
+pub gpui_android_webview::PageEvent::HttpError
+pub gpui_android_webview::PageEvent::HttpError::status: u16
+pub gpui_android_webview::PageEvent::HttpError::url: alloc::string::String
+pub gpui_android_webview::PageEvent::Message
+pub gpui_android_webview::PageEvent::Message::data: alloc::string::String
+pub gpui_android_webview::PageEvent::Message::main_frame: bool
+pub gpui_android_webview::PageEvent::Message::origin: alloc::string::String
+pub gpui_android_webview::PageEvent::Navigating
+pub gpui_android_webview::PageEvent::Navigating::url: alloc::string::String
+pub gpui_android_webview::PageEvent::NavigationBlocked
+pub gpui_android_webview::PageEvent::NavigationBlocked::main_frame: bool
+pub gpui_android_webview::PageEvent::NavigationBlocked::url: alloc::string::String
+pub gpui_android_webview::PageEvent::ProgressChanged
+pub gpui_android_webview::PageEvent::ProgressChanged::progress: u8
+pub gpui_android_webview::PageEvent::RendererGone
+pub gpui_android_webview::PageEvent::RendererGone::crashed: bool
+pub gpui_android_webview::PageEvent::Requested
+pub gpui_android_webview::PageEvent::Requested::headers: alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::string::String>
+pub gpui_android_webview::PageEvent::Requested::method: alloc::string::String
+pub gpui_android_webview::PageEvent::Requested::url: alloc::string::String
+pub gpui_android_webview::PageEvent::Started
+pub gpui_android_webview::PageEvent::Started::url: alloc::string::String
+pub gpui_android_webview::PageEvent::TitleChanged
+pub gpui_android_webview::PageEvent::TitleChanged::title: alloc::string::String
+pub gpui_android_webview::PageEvent::Visited
+pub gpui_android_webview::PageEvent::Visited::can_go_back: bool
+pub gpui_android_webview::PageEvent::Visited::url: alloc::string::String
+pub gpui_android_webview::PageTheme::Dark
+pub gpui_android_webview::PageTheme::Light
+pub gpui_android_webview::PageTheme::System
+pub gpui_android_webview::UrlRule::Contains(&'a str)
+pub gpui_android_webview::UrlRule::Endpoint(&'a str)
+pub gpui_android_webview::UrlRule::Prefix(&'a str)
+pub gpui_android_webview::WebPageConfig::audio_muted: core::option::Option<bool>
+pub gpui_android_webview::WebPageConfig::background_color: core::option::Option<gpui::color::Hsla>
+pub gpui_android_webview::WebPageConfig::dom_storage: core::option::Option<bool>
+pub gpui_android_webview::WebPageConfig::media_playback_requires_gesture: core::option::Option<bool>
+pub gpui_android_webview::WebPageConfig::text_zoom: core::option::Option<u16>
+pub gpui_android_webview::WebPageConfig::theme: core::option::Option<gpui_android_webview::PageTheme>
+pub gpui_android_webview::WebPageConfig::third_party_cookies: core::option::Option<bool>
+pub gpui_android_webview::WebPageConfig::user_agent: core::option::Option<&'a str>
+pub gpui_android_webview::WebPageOptions::background_color: core::option::Option<gpui::color::Hsla>
+pub gpui_android_webview::WebPageOptions::block_urls: &'a [gpui_android_webview::UrlRule<'a>]
+pub gpui_android_webview::WebPageOptions::console_messages: bool
+pub gpui_android_webview::WebPageOptions::dom_storage: bool
+pub gpui_android_webview::WebPageOptions::extras: core::option::Option<&'a serde_json::value::Value>
+pub gpui_android_webview::WebPageOptions::headless: core::option::Option<gpui_android_webview::HeadlessOptions>
+pub gpui_android_webview::WebPageOptions::init_scripts: &'a [&'a str]
+pub gpui_android_webview::WebPageOptions::observe_requests: &'a [gpui_android_webview::UrlRule<'a>]
+pub gpui_android_webview::WebPageOptions::script_origins: &'a [&'a str]
+pub gpui_android_webview::WebPageOptions::tag: core::option::Option<&'a str>
+pub gpui_android_webview::WebPageOptions::theme: gpui_android_webview::PageTheme
+pub gpui_android_webview::WebPageOptions::url: &'a str
+pub gpui_android_webview::WebPageOptions::user_agent: core::option::Option<&'a str>
+pub mod gpui_android_webview
+pub struct gpui_android_webview::BrowsingData
+pub struct gpui_android_webview::Cookies
+pub struct gpui_android_webview::HeadlessOptions
+pub struct gpui_android_webview::WebPage
+pub struct gpui_android_webview::WebPageConfig<'a>
+pub struct gpui_android_webview::WebPageOptions<'a>

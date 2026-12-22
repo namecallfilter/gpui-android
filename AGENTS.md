@@ -14,10 +14,11 @@
 - `crates/gpui-android-cli` — `gpui-android new`, which makes an app outside this repo from `crates/gpui-android-cli/template`, and `gpui-android dev`, which builds an app in WASM mode for `wasm32-unknown-unknown` on each change and pushes the build into the running debug app over `adb`
 - `android/host` — Kotlin Android view host and runtime
 - `android/wasm` — the Android library `io.github.namecallfilter.gpui:wasm`, the library of `gpui-android-wasm` that the Gradle plugin (`android/gradle-plugin`) adds to an app in WASM mode
-- `android/fixtures` & `fixtures/*` — test apps (Cargo packages `fixture_<name>`) and their instrumented Android tests
+- `android/fixtures` & `fixtures/*` — test apps (Cargo packages `fixture_<name>`) and their instrumented Android tests; `fixtures/blocks` builds controls that aren't Material's from the public API alone
 - `examples/` — six standalone apps, indexed in `examples/README.md`
 - `plugins/` — first-party plugins (`webview`, `video`); `plugins/README.md` has how to write and use one
 - `benchmarks/` — the Jetpack Macrobenchmark suite against Compose: the same screens as a gpui-android app (Cargo package `bench_gpui`) and a Compose app, the benchmarks, the baseline-profile generator, `footprint.py` and `analyze.py`; `benchmarks/README.md` has how to run it
+- `api/` — the public API of each published crate, which `.github/scripts/public_api.py` writes; `api/README.md` has where each area of the API stands
 - `SPEC.md` — local design spec (gitignored)
 - `.github/REVIEW.md` — code review policy (always read from `master`)
 
@@ -29,7 +30,7 @@ Each layer builds on the public API of the one below it alone, as an app or an o
 - **Components** (`gpui-android-components`, `gpui-android-material-symbols`): Material 3, built from the engine's blocks. **Plugins** (`plugins/`): Android libraries that the host does not bring.
 - **Apps**: their own features, such as the ones of the app that asked for a block.
 
-When an app asks for a feature, first try to build it in a crate outside this repo with the public API alone. If something stops it, add the smallest general building block that removes it, not the finished feature. Unrelated apps should be able to use the block as it is. A convenience on top of a block goes in the layer above it.
+When an app asks for a feature, first try to build it in a crate outside this repo with the public API alone. If something stops it, add the smallest general building block that removes it, not the finished feature. Unrelated apps should be able to use the block as it is, and `fixtures/blocks` gets a use of it. A convenience on top of a block goes in the layer above it.
 
 ## Local Verification Commands
 
@@ -46,6 +47,11 @@ bash .github/scripts/rust-checks.sh
 # cargo clippy -p gpui-android -p gpui-android-core -p gpui-android-components -p hello --target wasm32-unknown-unknown -- -D warnings
 # RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace
 # cargo test --workspace --all-features
+
+# The public API files in api/ (CI's step after rust-checks.sh); without --check, it writes them again
+python .github/scripts/public_api.py --check
+# First-party code that names what the engine or host hides from its public API
+python .github/scripts/public_api.py --uses
 
 # Android host checks (matches .github/scripts/host-checks.sh)
 bash .github/scripts/host-checks.sh
@@ -80,6 +86,7 @@ cd android && ./gradlew :fixtures:connectedAndroidTest -Pabis=x86_64
 
 ## Releasing
 
+- Before a minor release, check the API's breadth: read `git diff v<previous minor>.. -- api/` for finished features where a building block belonged, and bring `api/README.md`'s table up to date with the open issues.
 - Bump the version in `Cargo.toml` (`[workspace.package]` and the workspace's own crates in `[workspace.dependencies]`) and in `android/publishing.gradle.kts`.
 - Rehearse it with `gh workflow run release.yml -f tag=vX.Y.Z`, a dry run by default.
 - Push the tag `vX.Y.Z` only when the user says to release. `.github/workflows/release.yml` then publishes the crates, the Maven artifacts if their secrets are set, and the GitHub Release; its header lists the secrets. Rerun it after a failure: it skips what is already published.

@@ -40,6 +40,10 @@ class ChangedChecksTest(unittest.TestCase):
     def test_publish_script_runs_script_tests(self) -> None:
         self.assertTrue(classify_paths([".github/scripts/publish_crates.py"]).run_script_tests)
 
+    def test_public_api_runs_rust_and_script_tests(self) -> None:
+        plan = classify_paths(["api/gpui-android-core.txt", ".github/scripts/public_api.py"])
+        self.assertEqual(plan, CheckPlan(True, False, True))
+
     def test_upstream_watch_only_runs_script_tests(self) -> None:
         plan = classify_paths([".github/scripts/upstream_gpui_watch.py", ".github/workflows/upstream-gpui-watch.yml"])
         self.assertEqual(plan, CheckPlan(False, False, True))

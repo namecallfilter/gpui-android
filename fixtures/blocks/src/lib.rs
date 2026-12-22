@@ -1,0 +1,268 @@
+//! Controls that aren't Material's, built as an app or an outside crate builds them: from the
+//! public API of `gpui-android` alone, without its components. Each new building block of the
+//! engine adds a use of it here.
+
+use std::ops::RangeInclusive;
+use std::rc::Rc;
+
+use gpui::android::{Accessibility, AccessibleElement, Role, SafeAreaElement};
+use gpui::prelude::*;
+use gpui::{
+	App, Application, Result, SharedString, Window, WindowHandle, WindowOptions, div, px, rgb,
+	white,
+};
+
+const GREEN: u32 = 0x34_c759;
+const TRACK: u32 = 0xe9_e9ea;
+const PERIODS: [&str; 3] = ["Day", "Week", "Month"];
+
+/// What a control calls with the value that a tap asks for.
+type Handler<T> = Rc<dyn Fn(&T, &mut Window, &mut App)>;
+
+#[gpui::android::main]
+fn main() {
+	Application::new().run(|cx| {
+		open(cx).expect("the app has no window yet");
+	});
+}
+
+/// The app's one screen: a switch, a segmented control and a stepper, and what they are set to.
+#[derive(Debug)]
+pub struct Blocks {
+	wifi: bool,
+	period: usize,
+	cups: u32,
+}
+
+impl Render for Blocks {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let wifi = Switch::new(
+			"wifi",
+			self.wifi,
+			cx.listener(|blocks: &mut Self, on: &bool, _, cx| {
+				blocks.wifi = *on;
+				cx.notify();
+			}),
+		);
+		let period = Segmented::new(
+			"period",
+			PERIODS,
+			self.period,
+			cx.listener(|blocks: &mut Self, index: &usize, _, cx| {
+				blocks.period = *index;
+				cx.notify();
+			}),
+		);
+		let cups = Stepper::new(
+			"cups",
+			self.cups,
+			0..=3,
+			cx.listener(|blocks: &mut Self, cups: &u32, _, cx| {
+				blocks.cups = *cups;
+				cx.notify();
+			}),
+		);
+		let wifi_state = if self.wifi { "on" } else { "off" };
+		div()
+			.flex()
+			.flex_col()
+			.gap_4()
+			.size_full()
+			.safe_area_padding()
+			.p_4()
+			.bg(white())
+			.child(labelled("Wi-Fi", wifi))
+			.child(period)
+			.child(labelled("Cups", cups))
+			.child(div().child(format!(
+				"Wi-Fi {wifi_state}, {}, {} cups",
+				PERIODS[self.period], self.cups
+			)))
+	}
+}
+
+fn labelled(label: &'static str, control: impl IntoElement) -> impl IntoElement {
+	div()
+		.flex()
+		.items_center()
+		.justify_between()
+		.child(label)
+		.child(control)
+}
+
+/// A switch in the style of iOS: a green track when it is on, with its knob at the end.
+#[derive(IntoElement)]
+pub struct Switch {
+	id: SharedString,
+	on: bool,
+	on_toggle: Handler<bool>,
+}
+
+impl Switch {
+	/// A switch that calls `on_toggle` with the state that a tap asks for. Its test tag is `id`.
+	#[must_use]
+	pub fn new(
+		id: impl Into<SharedString>, on: bool,
+		on_toggle: impl Fn(&bool, &mut Window, &mut App) + 'static,
+	) -> Self {
+		Self {
+			id: id.into(),
+			on,
+			on_toggle: Rc::new(on_toggle),
+		}
+	}
+}
+
+impl RenderOnce for Switch {
+	fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+		let Self { id, on, on_toggle } = self;
+		div()
+			.id(id.clone())
+			.test_tag(id)
+			.flex()
+			.items_center()
+			.when(on, Styled::justify_end)
+			.w(px(51.))
+			.h(px(31.))
+			.p(px(2.))
+			.rounded_full()
+			.bg(rgb(if on { GREEN } else { TRACK }))
+			.accessibility(|a| a.role(Role::Switch).checked(on))
+			.on_click(move |_, window, cx| on_toggle(&!on, window, cx))
+			.child(div().size(px(27.)).rounded_full().bg(white()).shadow_sm())
+	}
+}
+
+/// A segmented control in the style of iOS: its options side by side in a grey track, the chosen
+/// one on a white thumb.
+#[derive(IntoElement)]
+pub struct Segmented {
+	id: SharedString,
+	options: Vec<SharedString>,
+	selected: usize,
+	on_select: Handler<usize>,
+}
+
+impl Segmented {
+	/// A control that calls `on_select` with the index of the option that is tapped. The test tag
+	/// of each option is `id`, a dash and its index.
+	#[must_use]
+	pub fn new(
+		id: impl Into<SharedString>, options: impl IntoIterator<Item = impl Into<SharedString>>,
+		selected: usize, on_select: impl Fn(&usize, &mut Window, &mut App) + 'static,
+	) -> Self {
+		Self {
+			id: id.into(),
+			options: options.into_iter().map(Into::into).collect(),
+			selected,
+			on_select: Rc::new(on_select),
+		}
+	}
+}
+
+impl RenderOnce for Segmented {
+	fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+		let Self {
+			id,
+			options,
+			selected,
+			on_select,
+		} = self;
+		div()
+			.flex()
+			.p(px(2.))
+			.rounded(px(9.))
+			.bg(rgb(TRACK))
+			.accessibility(Accessibility::selectable_group)
+			.children(options.into_iter().enumerate().map(|(index, option)| {
+				let on_select = Rc::clone(&on_select);
+				let chosen = index == selected;
+				div()
+					.id(index)
+					.test_tag(format!("{id}-{index}"))
+					.flex_1()
+					.py(px(6.))
+					.rounded(px(7.))
+					.text_center()
+					.when(chosen, |segment| segment.bg(white()).shadow_sm())
+					.accessibility(|a| a.role(Role::RadioButton).checked(chosen))
+					.on_click(move |_, window, cx| on_select(&index, window, cx))
+					.child(option)
+			}))
+	}
+}
+
+/// A stepper in the style of iOS: a minus and a plus that move a count within its bounds, each
+/// dimmed and inert at its bound.
+#[derive(IntoElement)]
+pub struct Stepper {
+	id: SharedString,
+	value: u32,
+	bounds: RangeInclusive<u32>,
+	on_change: Handler<u32>,
+}
+
+impl Stepper {
+	/// A stepper that calls `on_change` with the count that a tap asks for. The test tags of its
+	/// buttons are `id` followed by `-decrease` and `-increase`.
+	#[must_use]
+	pub fn new(
+		id: impl Into<SharedString>, value: u32, bounds: RangeInclusive<u32>,
+		on_change: impl Fn(&u32, &mut Window, &mut App) + 'static,
+	) -> Self {
+		Self {
+			id: id.into(),
+			value,
+			bounds,
+			on_change: Rc::new(on_change),
+		}
+	}
+}
+
+impl RenderOnce for Stepper {
+	fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+		let Self {
+			id,
+			value,
+			bounds,
+			on_change,
+		} = self;
+		let step = |name: &str, label: &'static str, sign: &'static str, to: Option<u32>| {
+			let on_change = Rc::clone(&on_change);
+			let to = to.filter(|to| bounds.contains(to));
+			div()
+				.id(SharedString::from(format!("{id}-{name}")))
+				.test_tag(format!("{id}-{name}"))
+				.w(px(47.))
+				.py(px(4.))
+				.text_center()
+				.when(to.is_none(), |button| button.opacity(0.3))
+				.accessibility(|a| a.role(Role::Button).label(label).disabled(to.is_none()))
+				.when_some(to, |button, to| {
+					button.on_click(move |_, window, cx| on_change(&to, window, cx))
+				})
+				.child(sign)
+		};
+		div()
+			.flex()
+			.rounded(px(8.))
+			.bg(rgb(TRACK))
+			.child(step("decrease", "Decrease", "−", value.checked_sub(1)))
+			.child(step("increase", "Increase", "+", value.checked_add(1)))
+	}
+}
+
+/// Opens the app's window, with Wi-Fi off, a week chosen and two cups.
+///
+/// # Errors
+///
+/// Returns an error if the app already has a window.
+pub fn open(cx: &mut App) -> Result<WindowHandle<Blocks>> {
+	cx.open_window(WindowOptions::default(), |_, cx| {
+		cx.new(|_| Blocks {
+			wifi: false,
+			period: 1,
+			cups: 2,
+		})
+	})
+}

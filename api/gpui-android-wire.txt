@@ -1,0 +1,2319 @@
+#[non_exhaustive] #[repr(u8)] pub enum gpui_android_wire::Role
+#[repr(u16)] pub enum gpui_android_wire::PropId
+#[repr(u8)] pub enum gpui_android_wire::AccessibilityAction
+#[repr(u8)] pub enum gpui_android_wire::AlignContent
+#[repr(u8)] pub enum gpui_android_wire::AlignItems
+#[repr(u8)] pub enum gpui_android_wire::AnchorAlign
+#[repr(u8)] pub enum gpui_android_wire::AnchorSide
+#[repr(u8)] pub enum gpui_android_wire::Axis
+#[repr(u8)] pub enum gpui_android_wire::ClickSource
+#[repr(u8)] pub enum gpui_android_wire::ContentScroll
+#[repr(u8)] pub enum gpui_android_wire::Display
+#[repr(u8)] pub enum gpui_android_wire::DragKind
+#[repr(u8)] pub enum gpui_android_wire::Edge
+#[repr(u8)] pub enum gpui_android_wire::EllipsisPlace
+#[repr(u8)] pub enum gpui_android_wire::FillRule
+#[repr(u8)] pub enum gpui_android_wire::FlexDirection
+#[repr(u8)] pub enum gpui_android_wire::FlexWrap
+#[repr(u8)] pub enum gpui_android_wire::FrameQuantity
+#[repr(u8)] pub enum gpui_android_wire::GradientKind
+#[repr(u8)] pub enum gpui_android_wire::ImageCachePolicy
+#[repr(u8)] pub enum gpui_android_wire::ImageLoad
+#[repr(u8)] pub enum gpui_android_wire::ImeAction
+#[repr(u8)] pub enum gpui_android_wire::InlineAlignment
+#[repr(u8)] pub enum gpui_android_wire::InputType
+#[repr(u8)] pub enum gpui_android_wire::KeyboardFlag
+#[repr(u8)] pub enum gpui_android_wire::LineCap
+#[repr(u8)] pub enum gpui_android_wire::LineJoin
+#[repr(u8)] pub enum gpui_android_wire::ListAlignment
+#[repr(u8)] pub enum gpui_android_wire::ListSnap
+#[repr(u8)] pub enum gpui_android_wire::LiveRegion
+#[repr(u8)] pub enum gpui_android_wire::NodeKind
+#[repr(u8)] pub enum gpui_android_wire::ObjectFit
+#[repr(u8)] pub enum gpui_android_wire::Overflow
+#[repr(u8)] pub enum gpui_android_wire::PointerAction
+#[repr(u8)] pub enum gpui_android_wire::PointerEvents
+#[repr(u8)] pub enum gpui_android_wire::PointerPhase
+#[repr(u8)] pub enum gpui_android_wire::PointerTool
+#[repr(u8)] pub enum gpui_android_wire::Position
+#[repr(u8)] pub enum gpui_android_wire::RadialShape
+#[repr(u8)] pub enum gpui_android_wire::RadialSize
+#[repr(u8)] pub enum gpui_android_wire::RawPointer
+#[repr(u8)] pub enum gpui_android_wire::Repeat
+#[repr(u8)] pub enum gpui_android_wire::RevealAt
+#[repr(u8)] pub enum gpui_android_wire::SystemBarIcons
+#[repr(u8)] pub enum gpui_android_wire::TextAlign
+#[repr(u8)] pub enum gpui_android_wire::TileMode
+#[repr(u8)] pub enum gpui_android_wire::TimingKind
+#[repr(u8)] pub enum gpui_android_wire::Toggled
+#[repr(u8)] pub enum gpui_android_wire::TravelUnit
+impl core::clone::Clone for gpui_android_wire::AccessibilityAction
+impl core::clone::Clone for gpui_android_wire::AlignContent
+impl core::clone::Clone for gpui_android_wire::AlignItems
+impl core::clone::Clone for gpui_android_wire::AnchorAlign
+impl core::clone::Clone for gpui_android_wire::AnchorSide
+impl core::clone::Clone for gpui_android_wire::AttachmentId
+impl core::clone::Clone for gpui_android_wire::Axis
+impl core::clone::Clone for gpui_android_wire::BatchSeq
+impl core::clone::Clone for gpui_android_wire::BatchWriter
+impl core::clone::Clone for gpui_android_wire::BoxShadow
+impl core::clone::Clone for gpui_android_wire::BrushArea
+impl core::clone::Clone for gpui_android_wire::BrushCircle
+impl core::clone::Clone for gpui_android_wire::ClickSource
+impl core::clone::Clone for gpui_android_wire::ClipRect
+impl core::clone::Clone for gpui_android_wire::CollectionInfo
+impl core::clone::Clone for gpui_android_wire::CollectionItemInfo
+impl core::clone::Clone for gpui_android_wire::ColorStop
+impl core::clone::Clone for gpui_android_wire::CommandRect
+impl core::clone::Clone for gpui_android_wire::ContentScroll
+impl core::clone::Clone for gpui_android_wire::DecodeError
+impl core::clone::Clone for gpui_android_wire::DecodeErrorKind
+impl core::clone::Clone for gpui_android_wire::DefiniteLength
+impl core::clone::Clone for gpui_android_wire::Display
+impl core::clone::Clone for gpui_android_wire::DisplayListBuf
+impl core::clone::Clone for gpui_android_wire::DragKind
+impl core::clone::Clone for gpui_android_wire::DrawingGridBuf
+impl core::clone::Clone for gpui_android_wire::DrawingsBuf
+impl core::clone::Clone for gpui_android_wire::Easing
+impl core::clone::Clone for gpui_android_wire::Edge
+impl core::clone::Clone for gpui_android_wire::EllipsisPlace
+impl core::clone::Clone for gpui_android_wire::FillRule
+impl core::clone::Clone for gpui_android_wire::FlexDirection
+impl core::clone::Clone for gpui_android_wire::FlexWrap
+impl core::clone::Clone for gpui_android_wire::FrameId
+impl core::clone::Clone for gpui_android_wire::FrameLength
+impl core::clone::Clone for gpui_android_wire::FrameQuantity
+impl core::clone::Clone for gpui_android_wire::Gradient
+impl core::clone::Clone for gpui_android_wire::GradientKind
+impl core::clone::Clone for gpui_android_wire::GridPlacement
+impl core::clone::Clone for gpui_android_wire::GridStopsBuf
+impl core::clone::Clone for gpui_android_wire::Header
+impl core::clone::Clone for gpui_android_wire::HitSlop
+impl core::clone::Clone for gpui_android_wire::ImageCachePolicy
+impl core::clone::Clone for gpui_android_wire::ImageLoad
+impl core::clone::Clone for gpui_android_wire::ImageRect
+impl core::clone::Clone for gpui_android_wire::ImeAction
+impl core::clone::Clone for gpui_android_wire::InlineAlignment
+impl core::clone::Clone for gpui_android_wire::InputType
+impl core::clone::Clone for gpui_android_wire::KeyboardFlag
+impl core::clone::Clone for gpui_android_wire::Length
+impl core::clone::Clone for gpui_android_wire::LineCap
+impl core::clone::Clone for gpui_android_wire::LineJoin
+impl core::clone::Clone for gpui_android_wire::ListAlignment
+impl core::clone::Clone for gpui_android_wire::ListSnap
+impl core::clone::Clone for gpui_android_wire::LiveRegion
+impl core::clone::Clone for gpui_android_wire::MappingBuf
+impl core::clone::Clone for gpui_android_wire::NodeId
+impl core::clone::Clone for gpui_android_wire::NodeKind
+impl core::clone::Clone for gpui_android_wire::ObjectFit
+impl core::clone::Clone for gpui_android_wire::OutlineBuf
+impl core::clone::Clone for gpui_android_wire::Overflow
+impl core::clone::Clone for gpui_android_wire::Pinch
+impl core::clone::Clone for gpui_android_wire::PointerAction
+impl core::clone::Clone for gpui_android_wire::PointerEvents
+impl core::clone::Clone for gpui_android_wire::PointerPhase
+impl core::clone::Clone for gpui_android_wire::PointerTool
+impl core::clone::Clone for gpui_android_wire::Position
+impl core::clone::Clone for gpui_android_wire::PropHeader
+impl core::clone::Clone for gpui_android_wire::PropId
+impl core::clone::Clone for gpui_android_wire::Quad
+impl core::clone::Clone for gpui_android_wire::RadialShape
+impl core::clone::Clone for gpui_android_wire::RadialSize
+impl core::clone::Clone for gpui_android_wire::RawPointer
+impl core::clone::Clone for gpui_android_wire::Repeat
+impl core::clone::Clone for gpui_android_wire::RevealAt
+impl core::clone::Clone for gpui_android_wire::Rgba
+impl core::clone::Clone for gpui_android_wire::Role
+impl core::clone::Clone for gpui_android_wire::Rows
+impl core::clone::Clone for gpui_android_wire::Segment
+impl core::clone::Clone for gpui_android_wire::Sides
+impl core::clone::Clone for gpui_android_wire::SourceRect
+impl core::clone::Clone for gpui_android_wire::StopsBuf
+impl core::clone::Clone for gpui_android_wire::Stroke
+impl core::clone::Clone for gpui_android_wire::SystemBarIcons
+impl core::clone::Clone for gpui_android_wire::TextAlign
+impl core::clone::Clone for gpui_android_wire::TextLine
+impl core::clone::Clone for gpui_android_wire::TextRange
+impl core::clone::Clone for gpui_android_wire::TextRunsBuf
+impl core::clone::Clone for gpui_android_wire::TextShadow
+impl core::clone::Clone for gpui_android_wire::TileMode
+impl core::clone::Clone for gpui_android_wire::Timing
+impl core::clone::Clone for gpui_android_wire::TimingKind
+impl core::clone::Clone for gpui_android_wire::Toggled
+impl core::clone::Clone for gpui_android_wire::Transform
+impl core::clone::Clone for gpui_android_wire::Transition
+impl core::clone::Clone for gpui_android_wire::TravelUnit
+impl core::clone::Clone for gpui_android_wire::ValueId
+impl core::clone::Clone for gpui_android_wire::ValueRange
+impl core::clone::Clone for gpui_android_wire::ValueSource
+impl core::cmp::Eq for gpui_android_wire::AccessibilityAction
+impl core::cmp::Eq for gpui_android_wire::AlignContent
+impl core::cmp::Eq for gpui_android_wire::AlignItems
+impl core::cmp::Eq for gpui_android_wire::AnchorAlign
+impl core::cmp::Eq for gpui_android_wire::AnchorSide
+impl core::cmp::Eq for gpui_android_wire::AttachmentId
+impl core::cmp::Eq for gpui_android_wire::Axis
+impl core::cmp::Eq for gpui_android_wire::BatchSeq
+impl core::cmp::Eq for gpui_android_wire::ClickSource
+impl core::cmp::Eq for gpui_android_wire::ContentScroll
+impl core::cmp::Eq for gpui_android_wire::DecodeError
+impl core::cmp::Eq for gpui_android_wire::DecodeErrorKind
+impl core::cmp::Eq for gpui_android_wire::Display
+impl core::cmp::Eq for gpui_android_wire::DragKind
+impl core::cmp::Eq for gpui_android_wire::Edge
+impl core::cmp::Eq for gpui_android_wire::EllipsisPlace
+impl core::cmp::Eq for gpui_android_wire::FillRule
+impl core::cmp::Eq for gpui_android_wire::FlexDirection
+impl core::cmp::Eq for gpui_android_wire::FlexWrap
+impl core::cmp::Eq for gpui_android_wire::FrameId
+impl core::cmp::Eq for gpui_android_wire::FrameQuantity
+impl core::cmp::Eq for gpui_android_wire::GradientKind
+impl core::cmp::Eq for gpui_android_wire::GridPlacement
+impl core::cmp::Eq for gpui_android_wire::Header
+impl core::cmp::Eq for gpui_android_wire::ImageCachePolicy
+impl core::cmp::Eq for gpui_android_wire::ImageLoad
+impl core::cmp::Eq for gpui_android_wire::ImeAction
+impl core::cmp::Eq for gpui_android_wire::InlineAlignment
+impl core::cmp::Eq for gpui_android_wire::InputType
+impl core::cmp::Eq for gpui_android_wire::KeyboardFlag
+impl core::cmp::Eq for gpui_android_wire::LineCap
+impl core::cmp::Eq for gpui_android_wire::LineJoin
+impl core::cmp::Eq for gpui_android_wire::ListAlignment
+impl core::cmp::Eq for gpui_android_wire::ListSnap
+impl core::cmp::Eq for gpui_android_wire::LiveRegion
+impl core::cmp::Eq for gpui_android_wire::NodeId
+impl core::cmp::Eq for gpui_android_wire::NodeKind
+impl core::cmp::Eq for gpui_android_wire::ObjectFit
+impl core::cmp::Eq for gpui_android_wire::Overflow
+impl core::cmp::Eq for gpui_android_wire::PointerAction
+impl core::cmp::Eq for gpui_android_wire::PointerEvents
+impl core::cmp::Eq for gpui_android_wire::PointerPhase
+impl core::cmp::Eq for gpui_android_wire::PointerTool
+impl core::cmp::Eq for gpui_android_wire::Position
+impl core::cmp::Eq for gpui_android_wire::PropHeader
+impl core::cmp::Eq for gpui_android_wire::PropId
+impl core::cmp::Eq for gpui_android_wire::RadialShape
+impl core::cmp::Eq for gpui_android_wire::RadialSize
+impl core::cmp::Eq for gpui_android_wire::RawPointer
+impl core::cmp::Eq for gpui_android_wire::Repeat
+impl core::cmp::Eq for gpui_android_wire::RevealAt
+impl core::cmp::Eq for gpui_android_wire::Rgba
+impl core::cmp::Eq for gpui_android_wire::Role
+impl core::cmp::Eq for gpui_android_wire::Rows
+impl core::cmp::Eq for gpui_android_wire::Sides
+impl core::cmp::Eq for gpui_android_wire::SystemBarIcons
+impl core::cmp::Eq for gpui_android_wire::TextAlign
+impl core::cmp::Eq for gpui_android_wire::TileMode
+impl core::cmp::Eq for gpui_android_wire::TimingKind
+impl core::cmp::Eq for gpui_android_wire::Toggled
+impl core::cmp::Eq for gpui_android_wire::TravelUnit
+impl core::cmp::Eq for gpui_android_wire::ValueId
+impl core::cmp::Ord for gpui_android_wire::BatchSeq
+impl core::cmp::Ord for gpui_android_wire::NodeId
+impl core::cmp::Ord for gpui_android_wire::ValueId
+impl core::cmp::PartialEq for gpui_android_wire::AccessibilityAction
+impl core::cmp::PartialEq for gpui_android_wire::AlignContent
+impl core::cmp::PartialEq for gpui_android_wire::AlignItems
+impl core::cmp::PartialEq for gpui_android_wire::AnchorAlign
+impl core::cmp::PartialEq for gpui_android_wire::AnchorSide
+impl core::cmp::PartialEq for gpui_android_wire::AttachmentId
+impl core::cmp::PartialEq for gpui_android_wire::Axis
+impl core::cmp::PartialEq for gpui_android_wire::BatchSeq
+impl core::cmp::PartialEq for gpui_android_wire::BoxShadow
+impl core::cmp::PartialEq for gpui_android_wire::BrushArea
+impl core::cmp::PartialEq for gpui_android_wire::BrushCircle
+impl core::cmp::PartialEq for gpui_android_wire::ClickSource
+impl core::cmp::PartialEq for gpui_android_wire::ClipRect
+impl core::cmp::PartialEq for gpui_android_wire::CollectionInfo
+impl core::cmp::PartialEq for gpui_android_wire::CollectionItemInfo
+impl core::cmp::PartialEq for gpui_android_wire::ColorStop
+impl core::cmp::PartialEq for gpui_android_wire::CommandRect
+impl core::cmp::PartialEq for gpui_android_wire::ContentScroll
+impl core::cmp::PartialEq for gpui_android_wire::DecodeError
+impl core::cmp::PartialEq for gpui_android_wire::DecodeErrorKind
+impl core::cmp::PartialEq for gpui_android_wire::DefiniteLength
+impl core::cmp::PartialEq for gpui_android_wire::Display
+impl core::cmp::PartialEq for gpui_android_wire::DisplayListBuf
+impl core::cmp::PartialEq for gpui_android_wire::DragKind
+impl core::cmp::PartialEq for gpui_android_wire::DrawingGridBuf
+impl core::cmp::PartialEq for gpui_android_wire::DrawingsBuf
+impl core::cmp::PartialEq for gpui_android_wire::Easing
+impl core::cmp::PartialEq for gpui_android_wire::Edge
+impl core::cmp::PartialEq for gpui_android_wire::EllipsisPlace
+impl core::cmp::PartialEq for gpui_android_wire::FillRule
+impl core::cmp::PartialEq for gpui_android_wire::FlexDirection
+impl core::cmp::PartialEq for gpui_android_wire::FlexWrap
+impl core::cmp::PartialEq for gpui_android_wire::FrameId
+impl core::cmp::PartialEq for gpui_android_wire::FrameLength
+impl core::cmp::PartialEq for gpui_android_wire::FrameQuantity
+impl core::cmp::PartialEq for gpui_android_wire::Gradient
+impl core::cmp::PartialEq for gpui_android_wire::GradientKind
+impl core::cmp::PartialEq for gpui_android_wire::GridPlacement
+impl core::cmp::PartialEq for gpui_android_wire::GridStopsBuf
+impl core::cmp::PartialEq for gpui_android_wire::Header
+impl core::cmp::PartialEq for gpui_android_wire::HitSlop
+impl core::cmp::PartialEq for gpui_android_wire::ImageCachePolicy
+impl core::cmp::PartialEq for gpui_android_wire::ImageLoad
+impl core::cmp::PartialEq for gpui_android_wire::ImageRect
+impl core::cmp::PartialEq for gpui_android_wire::ImeAction
+impl core::cmp::PartialEq for gpui_android_wire::InlineAlignment
+impl core::cmp::PartialEq for gpui_android_wire::InputType
+impl core::cmp::PartialEq for gpui_android_wire::KeyboardFlag
+impl core::cmp::PartialEq for gpui_android_wire::Length
+impl core::cmp::PartialEq for gpui_android_wire::LineCap
+impl core::cmp::PartialEq for gpui_android_wire::LineJoin
+impl core::cmp::PartialEq for gpui_android_wire::ListAlignment
+impl core::cmp::PartialEq for gpui_android_wire::ListSnap
+impl core::cmp::PartialEq for gpui_android_wire::LiveRegion
+impl core::cmp::PartialEq for gpui_android_wire::MappingBuf
+impl core::cmp::PartialEq for gpui_android_wire::NodeId
+impl core::cmp::PartialEq for gpui_android_wire::NodeKind
+impl core::cmp::PartialEq for gpui_android_wire::ObjectFit
+impl core::cmp::PartialEq for gpui_android_wire::OutlineBuf
+impl core::cmp::PartialEq for gpui_android_wire::Overflow
+impl core::cmp::PartialEq for gpui_android_wire::Pinch
+impl core::cmp::PartialEq for gpui_android_wire::PointerAction
+impl core::cmp::PartialEq for gpui_android_wire::PointerEvents
+impl core::cmp::PartialEq for gpui_android_wire::PointerPhase
+impl core::cmp::PartialEq for gpui_android_wire::PointerTool
+impl core::cmp::PartialEq for gpui_android_wire::Position
+impl core::cmp::PartialEq for gpui_android_wire::PropHeader
+impl core::cmp::PartialEq for gpui_android_wire::PropId
+impl core::cmp::PartialEq for gpui_android_wire::Props<'_>
+impl core::cmp::PartialEq for gpui_android_wire::Quad
+impl core::cmp::PartialEq for gpui_android_wire::RadialShape
+impl core::cmp::PartialEq for gpui_android_wire::RadialSize
+impl core::cmp::PartialEq for gpui_android_wire::RawPointer
+impl core::cmp::PartialEq for gpui_android_wire::Repeat
+impl core::cmp::PartialEq for gpui_android_wire::RevealAt
+impl core::cmp::PartialEq for gpui_android_wire::Rgba
+impl core::cmp::PartialEq for gpui_android_wire::Role
+impl core::cmp::PartialEq for gpui_android_wire::Rows
+impl core::cmp::PartialEq for gpui_android_wire::Segment
+impl core::cmp::PartialEq for gpui_android_wire::Sides
+impl core::cmp::PartialEq for gpui_android_wire::SourceRect
+impl core::cmp::PartialEq for gpui_android_wire::StopsBuf
+impl core::cmp::PartialEq for gpui_android_wire::Stroke
+impl core::cmp::PartialEq for gpui_android_wire::SystemBarIcons
+impl core::cmp::PartialEq for gpui_android_wire::TextAlign
+impl core::cmp::PartialEq for gpui_android_wire::TextLine
+impl core::cmp::PartialEq for gpui_android_wire::TextRange
+impl core::cmp::PartialEq for gpui_android_wire::TextRunsBuf
+impl core::cmp::PartialEq for gpui_android_wire::TextShadow
+impl core::cmp::PartialEq for gpui_android_wire::TileMode
+impl core::cmp::PartialEq for gpui_android_wire::Timing
+impl core::cmp::PartialEq for gpui_android_wire::TimingKind
+impl core::cmp::PartialEq for gpui_android_wire::Toggled
+impl core::cmp::PartialEq for gpui_android_wire::Transform
+impl core::cmp::PartialEq for gpui_android_wire::Transition
+impl core::cmp::PartialEq for gpui_android_wire::TravelUnit
+impl core::cmp::PartialEq for gpui_android_wire::ValueId
+impl core::cmp::PartialEq for gpui_android_wire::ValueRange
+impl core::cmp::PartialEq for gpui_android_wire::ValueSource
+impl core::cmp::PartialOrd for gpui_android_wire::BatchSeq
+impl core::cmp::PartialOrd for gpui_android_wire::NodeId
+impl core::cmp::PartialOrd for gpui_android_wire::ValueId
+impl core::convert::From<bool> for gpui_android_wire::Toggled
+impl core::convert::From<core::ops::range::Range<u32>> for gpui_android_wire::TextRange
+impl core::convert::From<gpui_android_wire::DefiniteLength> for gpui_android_wire::Length
+impl core::default::Default for gpui_android_wire::DisplayListBuf
+impl core::default::Default for gpui_android_wire::Rows
+impl core::default::Default for gpui_android_wire::Sides
+impl core::default::Default for gpui_android_wire::TextRunsBuf
+impl core::error::Error for gpui_android_wire::DecodeError
+impl core::fmt::Debug for gpui_android_wire::AccessibilityAction
+impl core::fmt::Debug for gpui_android_wire::AlignContent
+impl core::fmt::Debug for gpui_android_wire::AlignItems
+impl core::fmt::Debug for gpui_android_wire::AnchorAlign
+impl core::fmt::Debug for gpui_android_wire::AnchorSide
+impl core::fmt::Debug for gpui_android_wire::AnimatedProp<'_>
+impl core::fmt::Debug for gpui_android_wire::AttachmentId
+impl core::fmt::Debug for gpui_android_wire::Axis
+impl core::fmt::Debug for gpui_android_wire::Batch<'_>
+impl core::fmt::Debug for gpui_android_wire::BatchSeq
+impl core::fmt::Debug for gpui_android_wire::BatchWriter
+impl core::fmt::Debug for gpui_android_wire::BoxShadow
+impl core::fmt::Debug for gpui_android_wire::BrushArea
+impl core::fmt::Debug for gpui_android_wire::BrushCircle
+impl core::fmt::Debug for gpui_android_wire::ClickSource
+impl core::fmt::Debug for gpui_android_wire::ClipRect
+impl core::fmt::Debug for gpui_android_wire::CollectionInfo
+impl core::fmt::Debug for gpui_android_wire::CollectionItemInfo
+impl core::fmt::Debug for gpui_android_wire::ColorStop
+impl core::fmt::Debug for gpui_android_wire::CommandRect
+impl core::fmt::Debug for gpui_android_wire::ContentScroll
+impl core::fmt::Debug for gpui_android_wire::DecodeError
+impl core::fmt::Debug for gpui_android_wire::DecodeErrorKind
+impl core::fmt::Debug for gpui_android_wire::DefiniteLength
+impl core::fmt::Debug for gpui_android_wire::Display
+impl core::fmt::Debug for gpui_android_wire::DisplayList<'_>
+impl core::fmt::Debug for gpui_android_wire::DisplayListBuf
+impl core::fmt::Debug for gpui_android_wire::DragKind
+impl core::fmt::Debug for gpui_android_wire::DrawingGrid<'_>
+impl core::fmt::Debug for gpui_android_wire::DrawingGridBuf
+impl core::fmt::Debug for gpui_android_wire::Drawings<'_>
+impl core::fmt::Debug for gpui_android_wire::DrawingsBuf
+impl core::fmt::Debug for gpui_android_wire::Easing
+impl core::fmt::Debug for gpui_android_wire::Edge
+impl core::fmt::Debug for gpui_android_wire::EllipsisPlace
+impl core::fmt::Debug for gpui_android_wire::FillRule
+impl core::fmt::Debug for gpui_android_wire::FlexDirection
+impl core::fmt::Debug for gpui_android_wire::FlexWrap
+impl core::fmt::Debug for gpui_android_wire::Floats<'_>
+impl core::fmt::Debug for gpui_android_wire::FrameId
+impl core::fmt::Debug for gpui_android_wire::FrameLength
+impl core::fmt::Debug for gpui_android_wire::FrameQuantity
+impl core::fmt::Debug for gpui_android_wire::Gradient
+impl core::fmt::Debug for gpui_android_wire::GradientKind
+impl core::fmt::Debug for gpui_android_wire::GridPlacement
+impl core::fmt::Debug for gpui_android_wire::GridStops<'_>
+impl core::fmt::Debug for gpui_android_wire::GridStopsBuf
+impl core::fmt::Debug for gpui_android_wire::Header
+impl core::fmt::Debug for gpui_android_wire::HitSlop
+impl core::fmt::Debug for gpui_android_wire::ImageCachePolicy
+impl core::fmt::Debug for gpui_android_wire::ImageLoad
+impl core::fmt::Debug for gpui_android_wire::ImageRect
+impl core::fmt::Debug for gpui_android_wire::ImeAction
+impl core::fmt::Debug for gpui_android_wire::InlineAlignment
+impl core::fmt::Debug for gpui_android_wire::InputType
+impl core::fmt::Debug for gpui_android_wire::KeyboardFlag
+impl core::fmt::Debug for gpui_android_wire::Length
+impl core::fmt::Debug for gpui_android_wire::LineCap
+impl core::fmt::Debug for gpui_android_wire::LineJoin
+impl core::fmt::Debug for gpui_android_wire::ListAlignment
+impl core::fmt::Debug for gpui_android_wire::ListSnap
+impl core::fmt::Debug for gpui_android_wire::LiveRegion
+impl core::fmt::Debug for gpui_android_wire::MappingBuf
+impl core::fmt::Debug for gpui_android_wire::NodeId
+impl core::fmt::Debug for gpui_android_wire::NodeIds<'_>
+impl core::fmt::Debug for gpui_android_wire::NodeKind
+impl core::fmt::Debug for gpui_android_wire::ObjectFit
+impl core::fmt::Debug for gpui_android_wire::Ops<'_>
+impl core::fmt::Debug for gpui_android_wire::OutlineBuf
+impl core::fmt::Debug for gpui_android_wire::Overflow
+impl core::fmt::Debug for gpui_android_wire::Pinch
+impl core::fmt::Debug for gpui_android_wire::PointerAction
+impl core::fmt::Debug for gpui_android_wire::PointerEvents
+impl core::fmt::Debug for gpui_android_wire::PointerPhase
+impl core::fmt::Debug for gpui_android_wire::PointerTool
+impl core::fmt::Debug for gpui_android_wire::Position
+impl core::fmt::Debug for gpui_android_wire::PropHeader
+impl core::fmt::Debug for gpui_android_wire::PropId
+impl core::fmt::Debug for gpui_android_wire::Props<'_>
+impl core::fmt::Debug for gpui_android_wire::Quad
+impl core::fmt::Debug for gpui_android_wire::RadialShape
+impl core::fmt::Debug for gpui_android_wire::RadialSize
+impl core::fmt::Debug for gpui_android_wire::RawPointer
+impl core::fmt::Debug for gpui_android_wire::Records<'_, f32>
+impl core::fmt::Debug for gpui_android_wire::Records<'_, gpui_android_wire::AnimatedProp<'_>>
+impl core::fmt::Debug for gpui_android_wire::Records<'_, gpui_android_wire::BoxShadow>
+impl core::fmt::Debug for gpui_android_wire::Records<'_, gpui_android_wire::ColorStop>
+impl core::fmt::Debug for gpui_android_wire::Records<'_, gpui_android_wire::FrameLength>
+impl core::fmt::Debug for gpui_android_wire::Records<'_, gpui_android_wire::TextRange>
+impl core::fmt::Debug for gpui_android_wire::Records<'_, gpui_android_wire::TextShadow>
+impl core::fmt::Debug for gpui_android_wire::Records<'_, gpui_android_wire::Transition>
+impl core::fmt::Debug for gpui_android_wire::Records<'_, gpui_android_wire::ValueId>
+impl core::fmt::Debug for gpui_android_wire::Records<'_, u32>
+impl core::fmt::Debug for gpui_android_wire::RecordsBuf<f32>
+impl core::fmt::Debug for gpui_android_wire::RecordsBuf<gpui_android_wire::AnimatedProp<'_>>
+impl core::fmt::Debug for gpui_android_wire::RecordsBuf<gpui_android_wire::BoxShadow>
+impl core::fmt::Debug for gpui_android_wire::RecordsBuf<gpui_android_wire::ColorStop>
+impl core::fmt::Debug for gpui_android_wire::RecordsBuf<gpui_android_wire::FrameLength>
+impl core::fmt::Debug for gpui_android_wire::RecordsBuf<gpui_android_wire::TextRange>
+impl core::fmt::Debug for gpui_android_wire::RecordsBuf<gpui_android_wire::TextShadow>
+impl core::fmt::Debug for gpui_android_wire::RecordsBuf<gpui_android_wire::Transition>
+impl core::fmt::Debug for gpui_android_wire::RecordsBuf<gpui_android_wire::ValueId>
+impl core::fmt::Debug for gpui_android_wire::RecordsBuf<u32>
+impl core::fmt::Debug for gpui_android_wire::Repeat
+impl core::fmt::Debug for gpui_android_wire::RevealAt
+impl core::fmt::Debug for gpui_android_wire::Rgba
+impl core::fmt::Debug for gpui_android_wire::Role
+impl core::fmt::Debug for gpui_android_wire::Rows
+impl core::fmt::Debug for gpui_android_wire::Segment
+impl core::fmt::Debug for gpui_android_wire::Segments<'_>
+impl core::fmt::Debug for gpui_android_wire::Sides
+impl core::fmt::Debug for gpui_android_wire::SourceRect
+impl core::fmt::Debug for gpui_android_wire::Stops<'_>
+impl core::fmt::Debug for gpui_android_wire::StopsBuf
+impl core::fmt::Debug for gpui_android_wire::Stroke
+impl core::fmt::Debug for gpui_android_wire::SystemBarIcons
+impl core::fmt::Debug for gpui_android_wire::TextAlign
+impl core::fmt::Debug for gpui_android_wire::TextLine
+impl core::fmt::Debug for gpui_android_wire::TextRange
+impl core::fmt::Debug for gpui_android_wire::TextRuns<'_>
+impl core::fmt::Debug for gpui_android_wire::TextRunsBuf
+impl core::fmt::Debug for gpui_android_wire::TextShadow
+impl core::fmt::Debug for gpui_android_wire::TileMode
+impl core::fmt::Debug for gpui_android_wire::Timing
+impl core::fmt::Debug for gpui_android_wire::TimingKind
+impl core::fmt::Debug for gpui_android_wire::Toggled
+impl core::fmt::Debug for gpui_android_wire::Transform
+impl core::fmt::Debug for gpui_android_wire::Transition
+impl core::fmt::Debug for gpui_android_wire::TravelUnit
+impl core::fmt::Debug for gpui_android_wire::ValueId
+impl core::fmt::Debug for gpui_android_wire::ValueRange
+impl core::fmt::Debug for gpui_android_wire::ValueSource
+impl core::fmt::Display for gpui_android_wire::DecodeError
+impl core::hash::Hash for gpui_android_wire::AccessibilityAction
+impl core::hash::Hash for gpui_android_wire::AlignContent
+impl core::hash::Hash for gpui_android_wire::AlignItems
+impl core::hash::Hash for gpui_android_wire::AnchorAlign
+impl core::hash::Hash for gpui_android_wire::AnchorSide
+impl core::hash::Hash for gpui_android_wire::AttachmentId
+impl core::hash::Hash for gpui_android_wire::Axis
+impl core::hash::Hash for gpui_android_wire::BatchSeq
+impl core::hash::Hash for gpui_android_wire::ClickSource
+impl core::hash::Hash for gpui_android_wire::ContentScroll
+impl core::hash::Hash for gpui_android_wire::Display
+impl core::hash::Hash for gpui_android_wire::DragKind
+impl core::hash::Hash for gpui_android_wire::Edge
+impl core::hash::Hash for gpui_android_wire::EllipsisPlace
+impl core::hash::Hash for gpui_android_wire::FillRule
+impl core::hash::Hash for gpui_android_wire::FlexDirection
+impl core::hash::Hash for gpui_android_wire::FlexWrap
+impl core::hash::Hash for gpui_android_wire::FrameId
+impl core::hash::Hash for gpui_android_wire::FrameQuantity
+impl core::hash::Hash for gpui_android_wire::GradientKind
+impl core::hash::Hash for gpui_android_wire::GridPlacement
+impl core::hash::Hash for gpui_android_wire::Header
+impl core::hash::Hash for gpui_android_wire::ImageCachePolicy
+impl core::hash::Hash for gpui_android_wire::ImageLoad
+impl core::hash::Hash for gpui_android_wire::ImeAction
+impl core::hash::Hash for gpui_android_wire::InlineAlignment
+impl core::hash::Hash for gpui_android_wire::InputType
+impl core::hash::Hash for gpui_android_wire::KeyboardFlag
+impl core::hash::Hash for gpui_android_wire::LineCap
+impl core::hash::Hash for gpui_android_wire::LineJoin
+impl core::hash::Hash for gpui_android_wire::ListAlignment
+impl core::hash::Hash for gpui_android_wire::ListSnap
+impl core::hash::Hash for gpui_android_wire::LiveRegion
+impl core::hash::Hash for gpui_android_wire::NodeId
+impl core::hash::Hash for gpui_android_wire::NodeKind
+impl core::hash::Hash for gpui_android_wire::ObjectFit
+impl core::hash::Hash for gpui_android_wire::Overflow
+impl core::hash::Hash for gpui_android_wire::PointerAction
+impl core::hash::Hash for gpui_android_wire::PointerEvents
+impl core::hash::Hash for gpui_android_wire::PointerPhase
+impl core::hash::Hash for gpui_android_wire::PointerTool
+impl core::hash::Hash for gpui_android_wire::Position
+impl core::hash::Hash for gpui_android_wire::PropId
+impl core::hash::Hash for gpui_android_wire::RadialShape
+impl core::hash::Hash for gpui_android_wire::RadialSize
+impl core::hash::Hash for gpui_android_wire::RawPointer
+impl core::hash::Hash for gpui_android_wire::Repeat
+impl core::hash::Hash for gpui_android_wire::RevealAt
+impl core::hash::Hash for gpui_android_wire::Rgba
+impl core::hash::Hash for gpui_android_wire::Role
+impl core::hash::Hash for gpui_android_wire::Sides
+impl core::hash::Hash for gpui_android_wire::SystemBarIcons
+impl core::hash::Hash for gpui_android_wire::TextAlign
+impl core::hash::Hash for gpui_android_wire::TileMode
+impl core::hash::Hash for gpui_android_wire::TimingKind
+impl core::hash::Hash for gpui_android_wire::Toggled
+impl core::hash::Hash for gpui_android_wire::TravelUnit
+impl core::hash::Hash for gpui_android_wire::ValueId
+impl core::iter::traits::exact_size::ExactSizeIterator for gpui_android_wire::NodeIds<'_>
+impl core::iter::traits::iterator::Iterator for gpui_android_wire::NodeIds<'_>
+impl core::marker::Copy for gpui_android_wire::AccessibilityAction
+impl core::marker::Copy for gpui_android_wire::AlignContent
+impl core::marker::Copy for gpui_android_wire::AlignItems
+impl core::marker::Copy for gpui_android_wire::AnchorAlign
+impl core::marker::Copy for gpui_android_wire::AnchorSide
+impl core::marker::Copy for gpui_android_wire::AttachmentId
+impl core::marker::Copy for gpui_android_wire::Axis
+impl core::marker::Copy for gpui_android_wire::BatchSeq
+impl core::marker::Copy for gpui_android_wire::BoxShadow
+impl core::marker::Copy for gpui_android_wire::BrushArea
+impl core::marker::Copy for gpui_android_wire::BrushCircle
+impl core::marker::Copy for gpui_android_wire::ClickSource
+impl core::marker::Copy for gpui_android_wire::ClipRect
+impl core::marker::Copy for gpui_android_wire::CollectionInfo
+impl core::marker::Copy for gpui_android_wire::CollectionItemInfo
+impl core::marker::Copy for gpui_android_wire::ColorStop
+impl core::marker::Copy for gpui_android_wire::CommandRect
+impl core::marker::Copy for gpui_android_wire::ContentScroll
+impl core::marker::Copy for gpui_android_wire::DecodeError
+impl core::marker::Copy for gpui_android_wire::DecodeErrorKind
+impl core::marker::Copy for gpui_android_wire::DefiniteLength
+impl core::marker::Copy for gpui_android_wire::Display
+impl core::marker::Copy for gpui_android_wire::DragKind
+impl core::marker::Copy for gpui_android_wire::Easing
+impl core::marker::Copy for gpui_android_wire::Edge
+impl core::marker::Copy for gpui_android_wire::EllipsisPlace
+impl core::marker::Copy for gpui_android_wire::FillRule
+impl core::marker::Copy for gpui_android_wire::FlexDirection
+impl core::marker::Copy for gpui_android_wire::FlexWrap
+impl core::marker::Copy for gpui_android_wire::FrameId
+impl core::marker::Copy for gpui_android_wire::FrameLength
+impl core::marker::Copy for gpui_android_wire::FrameQuantity
+impl core::marker::Copy for gpui_android_wire::Gradient
+impl core::marker::Copy for gpui_android_wire::GradientKind
+impl core::marker::Copy for gpui_android_wire::GridPlacement
+impl core::marker::Copy for gpui_android_wire::Header
+impl core::marker::Copy for gpui_android_wire::HitSlop
+impl core::marker::Copy for gpui_android_wire::ImageCachePolicy
+impl core::marker::Copy for gpui_android_wire::ImageLoad
+impl core::marker::Copy for gpui_android_wire::ImageRect
+impl core::marker::Copy for gpui_android_wire::ImeAction
+impl core::marker::Copy for gpui_android_wire::InlineAlignment
+impl core::marker::Copy for gpui_android_wire::InputType
+impl core::marker::Copy for gpui_android_wire::KeyboardFlag
+impl core::marker::Copy for gpui_android_wire::Length
+impl core::marker::Copy for gpui_android_wire::LineCap
+impl core::marker::Copy for gpui_android_wire::LineJoin
+impl core::marker::Copy for gpui_android_wire::ListAlignment
+impl core::marker::Copy for gpui_android_wire::ListSnap
+impl core::marker::Copy for gpui_android_wire::LiveRegion
+impl core::marker::Copy for gpui_android_wire::NodeId
+impl core::marker::Copy for gpui_android_wire::NodeKind
+impl core::marker::Copy for gpui_android_wire::ObjectFit
+impl core::marker::Copy for gpui_android_wire::Overflow
+impl core::marker::Copy for gpui_android_wire::Pinch
+impl core::marker::Copy for gpui_android_wire::PointerAction
+impl core::marker::Copy for gpui_android_wire::PointerEvents
+impl core::marker::Copy for gpui_android_wire::PointerPhase
+impl core::marker::Copy for gpui_android_wire::PointerTool
+impl core::marker::Copy for gpui_android_wire::Position
+impl core::marker::Copy for gpui_android_wire::PropHeader
+impl core::marker::Copy for gpui_android_wire::PropId
+impl core::marker::Copy for gpui_android_wire::Quad
+impl core::marker::Copy for gpui_android_wire::RadialShape
+impl core::marker::Copy for gpui_android_wire::RadialSize
+impl core::marker::Copy for gpui_android_wire::RawPointer
+impl core::marker::Copy for gpui_android_wire::Repeat
+impl core::marker::Copy for gpui_android_wire::RevealAt
+impl core::marker::Copy for gpui_android_wire::Rgba
+impl core::marker::Copy for gpui_android_wire::Role
+impl core::marker::Copy for gpui_android_wire::Segment
+impl core::marker::Copy for gpui_android_wire::Sides
+impl core::marker::Copy for gpui_android_wire::SourceRect
+impl core::marker::Copy for gpui_android_wire::Stroke
+impl core::marker::Copy for gpui_android_wire::SystemBarIcons
+impl core::marker::Copy for gpui_android_wire::TextAlign
+impl core::marker::Copy for gpui_android_wire::TextLine
+impl core::marker::Copy for gpui_android_wire::TextRange
+impl core::marker::Copy for gpui_android_wire::TextShadow
+impl core::marker::Copy for gpui_android_wire::TileMode
+impl core::marker::Copy for gpui_android_wire::Timing
+impl core::marker::Copy for gpui_android_wire::TimingKind
+impl core::marker::Copy for gpui_android_wire::Toggled
+impl core::marker::Copy for gpui_android_wire::Transform
+impl core::marker::Copy for gpui_android_wire::Transition
+impl core::marker::Copy for gpui_android_wire::TravelUnit
+impl core::marker::Copy for gpui_android_wire::ValueId
+impl core::marker::Copy for gpui_android_wire::ValueRange
+impl core::marker::Copy for gpui_android_wire::ValueSource
+impl core::marker::StructuralPartialEq for gpui_android_wire::AccessibilityAction
+impl core::marker::StructuralPartialEq for gpui_android_wire::AlignContent
+impl core::marker::StructuralPartialEq for gpui_android_wire::AlignItems
+impl core::marker::StructuralPartialEq for gpui_android_wire::AnchorAlign
+impl core::marker::StructuralPartialEq for gpui_android_wire::AnchorSide
+impl core::marker::StructuralPartialEq for gpui_android_wire::AttachmentId
+impl core::marker::StructuralPartialEq for gpui_android_wire::Axis
+impl core::marker::StructuralPartialEq for gpui_android_wire::BatchSeq
+impl core::marker::StructuralPartialEq for gpui_android_wire::BoxShadow
+impl core::marker::StructuralPartialEq for gpui_android_wire::BrushArea
+impl core::marker::StructuralPartialEq for gpui_android_wire::BrushCircle
+impl core::marker::StructuralPartialEq for gpui_android_wire::ClickSource
+impl core::marker::StructuralPartialEq for gpui_android_wire::ClipRect
+impl core::marker::StructuralPartialEq for gpui_android_wire::CollectionInfo
+impl core::marker::StructuralPartialEq for gpui_android_wire::CollectionItemInfo
+impl core::marker::StructuralPartialEq for gpui_android_wire::ColorStop
+impl core::marker::StructuralPartialEq for gpui_android_wire::CommandRect
+impl core::marker::StructuralPartialEq for gpui_android_wire::ContentScroll
+impl core::marker::StructuralPartialEq for gpui_android_wire::DecodeError
+impl core::marker::StructuralPartialEq for gpui_android_wire::DecodeErrorKind
+impl core::marker::StructuralPartialEq for gpui_android_wire::DefiniteLength
+impl core::marker::StructuralPartialEq for gpui_android_wire::Display
+impl core::marker::StructuralPartialEq for gpui_android_wire::DisplayListBuf
+impl core::marker::StructuralPartialEq for gpui_android_wire::DragKind
+impl core::marker::StructuralPartialEq for gpui_android_wire::DrawingGridBuf
+impl core::marker::StructuralPartialEq for gpui_android_wire::DrawingsBuf
+impl core::marker::StructuralPartialEq for gpui_android_wire::Easing
+impl core::marker::StructuralPartialEq for gpui_android_wire::Edge
+impl core::marker::StructuralPartialEq for gpui_android_wire::EllipsisPlace
+impl core::marker::StructuralPartialEq for gpui_android_wire::FillRule
+impl core::marker::StructuralPartialEq for gpui_android_wire::FlexDirection
+impl core::marker::StructuralPartialEq for gpui_android_wire::FlexWrap
+impl core::marker::StructuralPartialEq for gpui_android_wire::FrameId
+impl core::marker::StructuralPartialEq for gpui_android_wire::FrameLength
+impl core::marker::StructuralPartialEq for gpui_android_wire::FrameQuantity
+impl core::marker::StructuralPartialEq for gpui_android_wire::Gradient
+impl core::marker::StructuralPartialEq for gpui_android_wire::GradientKind
+impl core::marker::StructuralPartialEq for gpui_android_wire::GridPlacement
+impl core::marker::StructuralPartialEq for gpui_android_wire::GridStopsBuf
+impl core::marker::StructuralPartialEq for gpui_android_wire::Header
+impl core::marker::StructuralPartialEq for gpui_android_wire::HitSlop
+impl core::marker::StructuralPartialEq for gpui_android_wire::ImageCachePolicy
+impl core::marker::StructuralPartialEq for gpui_android_wire::ImageLoad
+impl core::marker::StructuralPartialEq for gpui_android_wire::ImageRect
+impl core::marker::StructuralPartialEq for gpui_android_wire::ImeAction
+impl core::marker::StructuralPartialEq for gpui_android_wire::InlineAlignment
+impl core::marker::StructuralPartialEq for gpui_android_wire::InputType
+impl core::marker::StructuralPartialEq for gpui_android_wire::KeyboardFlag
+impl core::marker::StructuralPartialEq for gpui_android_wire::Length
+impl core::marker::StructuralPartialEq for gpui_android_wire::LineCap
+impl core::marker::StructuralPartialEq for gpui_android_wire::LineJoin
+impl core::marker::StructuralPartialEq for gpui_android_wire::ListAlignment
+impl core::marker::StructuralPartialEq for gpui_android_wire::ListSnap
+impl core::marker::StructuralPartialEq for gpui_android_wire::LiveRegion
+impl core::marker::StructuralPartialEq for gpui_android_wire::MappingBuf
+impl core::marker::StructuralPartialEq for gpui_android_wire::NodeId
+impl core::marker::StructuralPartialEq for gpui_android_wire::NodeKind
+impl core::marker::StructuralPartialEq for gpui_android_wire::ObjectFit
+impl core::marker::StructuralPartialEq for gpui_android_wire::OutlineBuf
+impl core::marker::StructuralPartialEq for gpui_android_wire::Overflow
+impl core::marker::StructuralPartialEq for gpui_android_wire::Pinch
+impl core::marker::StructuralPartialEq for gpui_android_wire::PointerAction
+impl core::marker::StructuralPartialEq for gpui_android_wire::PointerEvents
+impl core::marker::StructuralPartialEq for gpui_android_wire::PointerPhase
+impl core::marker::StructuralPartialEq for gpui_android_wire::PointerTool
+impl core::marker::StructuralPartialEq for gpui_android_wire::Position
+impl core::marker::StructuralPartialEq for gpui_android_wire::PropHeader
+impl core::marker::StructuralPartialEq for gpui_android_wire::PropId
+impl core::marker::StructuralPartialEq for gpui_android_wire::Quad
+impl core::marker::StructuralPartialEq for gpui_android_wire::RadialShape
+impl core::marker::StructuralPartialEq for gpui_android_wire::RadialSize
+impl core::marker::StructuralPartialEq for gpui_android_wire::RawPointer
+impl core::marker::StructuralPartialEq for gpui_android_wire::Repeat
+impl core::marker::StructuralPartialEq for gpui_android_wire::RevealAt
+impl core::marker::StructuralPartialEq for gpui_android_wire::Rgba
+impl core::marker::StructuralPartialEq for gpui_android_wire::Role
+impl core::marker::StructuralPartialEq for gpui_android_wire::Rows
+impl core::marker::StructuralPartialEq for gpui_android_wire::Segment
+impl core::marker::StructuralPartialEq for gpui_android_wire::Sides
+impl core::marker::StructuralPartialEq for gpui_android_wire::SourceRect
+impl core::marker::StructuralPartialEq for gpui_android_wire::StopsBuf
+impl core::marker::StructuralPartialEq for gpui_android_wire::Stroke
+impl core::marker::StructuralPartialEq for gpui_android_wire::SystemBarIcons
+impl core::marker::StructuralPartialEq for gpui_android_wire::TextAlign
+impl core::marker::StructuralPartialEq for gpui_android_wire::TextLine
+impl core::marker::StructuralPartialEq for gpui_android_wire::TextRange
+impl core::marker::StructuralPartialEq for gpui_android_wire::TextRunsBuf
+impl core::marker::StructuralPartialEq for gpui_android_wire::TextShadow
+impl core::marker::StructuralPartialEq for gpui_android_wire::TileMode
+impl core::marker::StructuralPartialEq for gpui_android_wire::Timing
+impl core::marker::StructuralPartialEq for gpui_android_wire::TimingKind
+impl core::marker::StructuralPartialEq for gpui_android_wire::Toggled
+impl core::marker::StructuralPartialEq for gpui_android_wire::Transform
+impl core::marker::StructuralPartialEq for gpui_android_wire::Transition
+impl core::marker::StructuralPartialEq for gpui_android_wire::TravelUnit
+impl core::marker::StructuralPartialEq for gpui_android_wire::ValueId
+impl core::marker::StructuralPartialEq for gpui_android_wire::ValueRange
+impl core::marker::StructuralPartialEq for gpui_android_wire::ValueSource
+impl core::ops::bit::BitOr for gpui_android_wire::Sides
+impl gpui_android_wire::AccessibilityAction
+impl gpui_android_wire::BatchWriter
+impl gpui_android_wire::Binding<'_>
+impl gpui_android_wire::Brush<'_>
+impl gpui_android_wire::ClickSource
+impl gpui_android_wire::ContentScroll
+impl gpui_android_wire::DisplayListBuf
+impl gpui_android_wire::DrawingGridBuf
+impl gpui_android_wire::DrawingsBuf
+impl gpui_android_wire::Floats<'_>
+impl gpui_android_wire::GridStopsBuf
+impl gpui_android_wire::HitSlop
+impl gpui_android_wire::ImageLoad
+impl gpui_android_wire::Length
+impl gpui_android_wire::MappingBuf
+impl gpui_android_wire::NodeKind
+impl gpui_android_wire::OutlineBuf
+impl gpui_android_wire::Pinch
+impl gpui_android_wire::PointerAction
+impl gpui_android_wire::PointerPhase
+impl gpui_android_wire::PointerTool
+impl gpui_android_wire::Prop<'_>
+impl gpui_android_wire::PropId
+impl gpui_android_wire::Records<'_, f32>
+impl gpui_android_wire::Records<'_, gpui_android_wire::AnimatedProp<'_>>
+impl gpui_android_wire::Records<'_, gpui_android_wire::BoxShadow>
+impl gpui_android_wire::Records<'_, gpui_android_wire::ColorStop>
+impl gpui_android_wire::Records<'_, gpui_android_wire::FrameLength>
+impl gpui_android_wire::Records<'_, gpui_android_wire::TextRange>
+impl gpui_android_wire::Records<'_, gpui_android_wire::TextShadow>
+impl gpui_android_wire::Records<'_, gpui_android_wire::Transition>
+impl gpui_android_wire::Records<'_, gpui_android_wire::ValueId>
+impl gpui_android_wire::Records<'_, u32>
+impl gpui_android_wire::RecordsBuf<f32>
+impl gpui_android_wire::RecordsBuf<gpui_android_wire::AnimatedProp<'_>>
+impl gpui_android_wire::RecordsBuf<gpui_android_wire::BoxShadow>
+impl gpui_android_wire::RecordsBuf<gpui_android_wire::ColorStop>
+impl gpui_android_wire::RecordsBuf<gpui_android_wire::FrameLength>
+impl gpui_android_wire::RecordsBuf<gpui_android_wire::TextRange>
+impl gpui_android_wire::RecordsBuf<gpui_android_wire::TextShadow>
+impl gpui_android_wire::RecordsBuf<gpui_android_wire::Transition>
+impl gpui_android_wire::RecordsBuf<gpui_android_wire::ValueId>
+impl gpui_android_wire::RecordsBuf<u32>
+impl gpui_android_wire::Rows
+impl gpui_android_wire::Segments<'_>
+impl gpui_android_wire::Sides
+impl gpui_android_wire::StopsBuf
+impl gpui_android_wire::TextRun<'_>
+impl gpui_android_wire::TextRunsBuf
+impl<'batch> core::clone::Clone for gpui_android_wire::Batch<'batch>
+impl<'batch> core::clone::Clone for gpui_android_wire::NodeIds<'batch>
+impl<'batch> core::clone::Clone for gpui_android_wire::Op<'batch>
+impl<'batch> core::clone::Clone for gpui_android_wire::Ops<'batch>
+impl<'batch> core::clone::Clone for gpui_android_wire::Props<'batch>
+impl<'batch> core::cmp::PartialEq for gpui_android_wire::Batch<'batch>
+impl<'batch> core::cmp::PartialEq for gpui_android_wire::NodeIds<'batch>
+impl<'batch> core::cmp::PartialEq for gpui_android_wire::Op<'batch>
+impl<'batch> core::fmt::Debug for gpui_android_wire::Op<'batch>
+impl<'batch> core::iter::traits::iterator::Iterator for gpui_android_wire::Ops<'batch>
+impl<'batch> core::iter::traits::iterator::Iterator for gpui_android_wire::Props<'batch>
+impl<'batch> core::marker::StructuralPartialEq for gpui_android_wire::Batch<'batch>
+impl<'batch> core::marker::StructuralPartialEq for gpui_android_wire::NodeIds<'batch>
+impl<'batch> core::marker::StructuralPartialEq for gpui_android_wire::Op<'batch>
+impl<'batch> gpui_android_wire::Batch<'batch>
+impl<'batch> gpui_android_wire::BatchReader<'batch>
+impl<'batch> gpui_android_wire::PropReader<'_, 'batch>
+impl<'list> core::clone::Clone for gpui_android_wire::Command<'list>
+impl<'list> core::clone::Clone for gpui_android_wire::DisplayList<'list>
+impl<'list> core::clone::Clone for gpui_android_wire::Floats<'list>
+impl<'list> core::clone::Clone for gpui_android_wire::Segments<'list>
+impl<'list> core::cmp::PartialEq for gpui_android_wire::Command<'list>
+impl<'list> core::cmp::PartialEq for gpui_android_wire::DisplayList<'list>
+impl<'list> core::cmp::PartialEq for gpui_android_wire::Floats<'list>
+impl<'list> core::cmp::PartialEq for gpui_android_wire::Segments<'list>
+impl<'list> core::fmt::Debug for gpui_android_wire::Command<'list>
+impl<'list> core::marker::Copy for gpui_android_wire::Command<'list>
+impl<'list> core::marker::Copy for gpui_android_wire::DisplayList<'list>
+impl<'list> core::marker::Copy for gpui_android_wire::Floats<'list>
+impl<'list> core::marker::Copy for gpui_android_wire::Segments<'list>
+impl<'list> core::marker::StructuralPartialEq for gpui_android_wire::Command<'list>
+impl<'list> core::marker::StructuralPartialEq for gpui_android_wire::DisplayList<'list>
+impl<'list> core::marker::StructuralPartialEq for gpui_android_wire::Floats<'list>
+impl<'list> core::marker::StructuralPartialEq for gpui_android_wire::Segments<'list>
+impl<'list> gpui_android_wire::DisplayList<'list>
+impl<'text, T: core::clone::Clone> core::clone::Clone for gpui_android_wire::Records<'text, T>
+impl<'text, T: core::cmp::PartialEq> core::cmp::PartialEq for gpui_android_wire::Records<'text, T>
+impl<'text, T: core::cmp::PartialEq> core::marker::StructuralPartialEq for gpui_android_wire::Records<'text, T>
+impl<'text, T: core::marker::Copy> core::marker::Copy for gpui_android_wire::Records<'text, T>
+impl<'text> core::clone::Clone for gpui_android_wire::AnimatedProp<'text>
+impl<'text> core::clone::Clone for gpui_android_wire::Binding<'text>
+impl<'text> core::clone::Clone for gpui_android_wire::Brush<'text>
+impl<'text> core::clone::Clone for gpui_android_wire::BrushGradient<'text>
+impl<'text> core::clone::Clone for gpui_android_wire::Drag<'text>
+impl<'text> core::clone::Clone for gpui_android_wire::DrawingGrid<'text>
+impl<'text> core::clone::Clone for gpui_android_wire::Drawings<'text>
+impl<'text> core::clone::Clone for gpui_android_wire::GridStops<'text>
+impl<'text> core::clone::Clone for gpui_android_wire::InlineImage<'text>
+impl<'text> core::clone::Clone for gpui_android_wire::Interval<'text>
+impl<'text> core::clone::Clone for gpui_android_wire::Mapping<'text>
+impl<'text> core::clone::Clone for gpui_android_wire::Outline<'text>
+impl<'text> core::clone::Clone for gpui_android_wire::Prop<'text>
+impl<'text> core::clone::Clone for gpui_android_wire::PropChange<'text>
+impl<'text> core::clone::Clone for gpui_android_wire::Stops<'text>
+impl<'text> core::clone::Clone for gpui_android_wire::SvgPath<'text>
+impl<'text> core::clone::Clone for gpui_android_wire::TextRun<'text>
+impl<'text> core::clone::Clone for gpui_android_wire::TextRuns<'text>
+impl<'text> core::cmp::PartialEq for gpui_android_wire::AnimatedProp<'text>
+impl<'text> core::cmp::PartialEq for gpui_android_wire::Binding<'text>
+impl<'text> core::cmp::PartialEq for gpui_android_wire::Brush<'text>
+impl<'text> core::cmp::PartialEq for gpui_android_wire::BrushGradient<'text>
+impl<'text> core::cmp::PartialEq for gpui_android_wire::Drag<'text>
+impl<'text> core::cmp::PartialEq for gpui_android_wire::DrawingGrid<'text>
+impl<'text> core::cmp::PartialEq for gpui_android_wire::Drawings<'text>
+impl<'text> core::cmp::PartialEq for gpui_android_wire::GridStops<'text>
+impl<'text> core::cmp::PartialEq for gpui_android_wire::InlineImage<'text>
+impl<'text> core::cmp::PartialEq for gpui_android_wire::Interval<'text>
+impl<'text> core::cmp::PartialEq for gpui_android_wire::Mapping<'text>
+impl<'text> core::cmp::PartialEq for gpui_android_wire::Outline<'text>
+impl<'text> core::cmp::PartialEq for gpui_android_wire::Prop<'text>
+impl<'text> core::cmp::PartialEq for gpui_android_wire::PropChange<'text>
+impl<'text> core::cmp::PartialEq for gpui_android_wire::Stops<'text>
+impl<'text> core::cmp::PartialEq for gpui_android_wire::SvgPath<'text>
+impl<'text> core::cmp::PartialEq for gpui_android_wire::TextRun<'text>
+impl<'text> core::cmp::PartialEq for gpui_android_wire::TextRuns<'text>
+impl<'text> core::fmt::Debug for gpui_android_wire::Binding<'text>
+impl<'text> core::fmt::Debug for gpui_android_wire::Brush<'text>
+impl<'text> core::fmt::Debug for gpui_android_wire::BrushGradient<'text>
+impl<'text> core::fmt::Debug for gpui_android_wire::Drag<'text>
+impl<'text> core::fmt::Debug for gpui_android_wire::InlineImage<'text>
+impl<'text> core::fmt::Debug for gpui_android_wire::Interval<'text>
+impl<'text> core::fmt::Debug for gpui_android_wire::Mapping<'text>
+impl<'text> core::fmt::Debug for gpui_android_wire::Outline<'text>
+impl<'text> core::fmt::Debug for gpui_android_wire::Prop<'text>
+impl<'text> core::fmt::Debug for gpui_android_wire::PropChange<'text>
+impl<'text> core::fmt::Debug for gpui_android_wire::SvgPath<'text>
+impl<'text> core::fmt::Debug for gpui_android_wire::TextRun<'text>
+impl<'text> core::marker::Copy for gpui_android_wire::AnimatedProp<'text>
+impl<'text> core::marker::Copy for gpui_android_wire::Binding<'text>
+impl<'text> core::marker::Copy for gpui_android_wire::Brush<'text>
+impl<'text> core::marker::Copy for gpui_android_wire::BrushGradient<'text>
+impl<'text> core::marker::Copy for gpui_android_wire::Drag<'text>
+impl<'text> core::marker::Copy for gpui_android_wire::DrawingGrid<'text>
+impl<'text> core::marker::Copy for gpui_android_wire::Drawings<'text>
+impl<'text> core::marker::Copy for gpui_android_wire::GridStops<'text>
+impl<'text> core::marker::Copy for gpui_android_wire::InlineImage<'text>
+impl<'text> core::marker::Copy for gpui_android_wire::Interval<'text>
+impl<'text> core::marker::Copy for gpui_android_wire::Mapping<'text>
+impl<'text> core::marker::Copy for gpui_android_wire::Outline<'text>
+impl<'text> core::marker::Copy for gpui_android_wire::Prop<'text>
+impl<'text> core::marker::Copy for gpui_android_wire::PropChange<'text>
+impl<'text> core::marker::Copy for gpui_android_wire::Stops<'text>
+impl<'text> core::marker::Copy for gpui_android_wire::SvgPath<'text>
+impl<'text> core::marker::Copy for gpui_android_wire::TextRun<'text>
+impl<'text> core::marker::Copy for gpui_android_wire::TextRuns<'text>
+impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::AnimatedProp<'text>
+impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::Binding<'text>
+impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::Brush<'text>
+impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::BrushGradient<'text>
+impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::Drag<'text>
+impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::DrawingGrid<'text>
+impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::Drawings<'text>
+impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::GridStops<'text>
+impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::InlineImage<'text>
+impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::Interval<'text>
+impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::Mapping<'text>
+impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::Outline<'text>
+impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::Prop<'text>
+impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::PropChange<'text>
+impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::Stops<'text>
+impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::SvgPath<'text>
+impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::TextRun<'text>
+impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::TextRuns<'text>
+impl<'text> gpui_android_wire::AnimatedProp<'text>
+impl<'text> gpui_android_wire::DrawingGrid<'text>
+impl<'text> gpui_android_wire::Drawings<'text>
+impl<'text> gpui_android_wire::GridStops<'text>
+impl<'text> gpui_android_wire::Prop<'text>
+impl<'text> gpui_android_wire::Stops<'text>
+impl<'text> gpui_android_wire::TextRuns<'text>
+impl<T: core::clone::Clone> core::clone::Clone for gpui_android_wire::RecordsBuf<T>
+impl<T: core::cmp::PartialEq> core::cmp::PartialEq for gpui_android_wire::RecordsBuf<T>
+impl<T: core::cmp::PartialEq> core::marker::StructuralPartialEq for gpui_android_wire::RecordsBuf<T>
+impl<T> core::default::Default for gpui_android_wire::RecordsBuf<T>
+impl<T> gpui_android_wire::Records<'_, T>
+pub const fn gpui_android_wire::PropId::index(self) -> usize
+pub const fn gpui_android_wire::Sides::contains(self, Self) -> bool
+pub const fn gpui_android_wire::Sides::is_empty(self) -> bool
+pub const gpui_android_wire::AnimatedProp<'text>::DRAWN: &[gpui_android_wire::PropId]
+pub const gpui_android_wire::AnimatedProp<'text>::IDS: &[gpui_android_wire::PropId]
+pub const gpui_android_wire::CUSTOM_ACTION_SEPARATOR: char
+pub const gpui_android_wire::DisplayList<'list>::NONE: Self
+pub const gpui_android_wire::HitSlop::NONE: Self
+pub const gpui_android_wire::PropId::ALL: &[Self]
+pub const gpui_android_wire::Records<'_, T>::NONE: Self
+pub const gpui_android_wire::Sides::ALL: Self
+pub const gpui_android_wire::Sides::BOTTOM: Self
+pub const gpui_android_wire::Sides::LEFT: Self
+pub const gpui_android_wire::Sides::NONE: Self
+pub const gpui_android_wire::Sides::RIGHT: Self
+pub const gpui_android_wire::Sides::TOP: Self
+pub const gpui_android_wire::TextRuns<'text>::NONE: Self
+pub const gpui_android_wire::WIRE_VERSION: u32
+pub enum gpui_android_wire::Brush<'text>
+pub enum gpui_android_wire::Command<'list>
+pub enum gpui_android_wire::DecodeErrorKind
+pub enum gpui_android_wire::DefiniteLength
+pub enum gpui_android_wire::GridPlacement
+pub enum gpui_android_wire::Length
+pub enum gpui_android_wire::Mapping<'text>
+pub enum gpui_android_wire::MappingBuf
+pub enum gpui_android_wire::Op<'batch>
+pub enum gpui_android_wire::Prop<'text>
+pub enum gpui_android_wire::PropChange<'text>
+pub enum gpui_android_wire::PropHeader
+pub enum gpui_android_wire::Segment
+pub enum gpui_android_wire::StreamOp<'a, 'batch>
+pub enum gpui_android_wire::ValueSource
+pub fn gpui_android_wire::AccessibilityAction::from_code(u8) -> core::option::Option<Self>
+pub fn gpui_android_wire::AnimatedProp<'text>::new(gpui_android_wire::Prop<'text>) -> core::option::Option<Self>
+pub fn gpui_android_wire::AnimatedProp<'text>::prop(self) -> gpui_android_wire::Prop<'text>
+pub fn gpui_android_wire::Batch<'batch>::header(&self) -> gpui_android_wire::Header
+pub fn gpui_android_wire::Batch<'batch>::ops(&self) -> gpui_android_wire::Ops<'batch>
+pub fn gpui_android_wire::Batch<'batch>::parse(&'batch [u8]) -> core::result::Result<Self, gpui_android_wire::DecodeError>
+pub fn gpui_android_wire::BatchReader<'batch>::header(&self) -> gpui_android_wire::Header
+pub fn gpui_android_wire::BatchReader<'batch>::new(&'batch [u8]) -> core::result::Result<Self, gpui_android_wire::DecodeError>
+pub fn gpui_android_wire::BatchReader<'batch>::next_op(&mut self) -> core::result::Result<core::option::Option<gpui_android_wire::StreamOp<'_, 'batch>>, gpui_android_wire::DecodeError>
+pub fn gpui_android_wire::BatchWriter::animate_scroll_to(&mut self, gpui_android_wire::NodeId, f32, f32, gpui_android_wire::Timing)
+pub fn gpui_android_wire::BatchWriter::animate_value(&mut self, gpui_android_wire::ValueId, u32, f32, gpui_android_wire::Timing)
+pub fn gpui_android_wire::BatchWriter::announce(&mut self, gpui_android_wire::NodeId, &str)
+pub fn gpui_android_wire::BatchWriter::attach_again(&mut self, gpui_android_wire::NodeId)
+pub fn gpui_android_wire::BatchWriter::blur(&mut self, gpui_android_wire::NodeId)
+pub fn gpui_android_wire::BatchWriter::create(&mut self, gpui_android_wire::NodeId, gpui_android_wire::NodeKind)
+pub fn gpui_android_wire::BatchWriter::create_value(&mut self, gpui_android_wire::ValueId, f32, gpui_android_wire::ValueSource)
+pub fn gpui_android_wire::BatchWriter::delete(&mut self, gpui_android_wire::NodeId)
+pub fn gpui_android_wire::BatchWriter::delete_value(&mut self, gpui_android_wire::ValueId)
+pub fn gpui_android_wire::BatchWriter::enter(&mut self, gpui_android_wire::NodeId, gpui_android_wire::AnimatedValues<'_>)
+pub fn gpui_android_wire::BatchWriter::finish(self) -> alloc::vec::Vec<u8>
+pub fn gpui_android_wire::BatchWriter::finish_activity(&mut self, gpui_android_wire::NodeId)
+pub fn gpui_android_wire::BatchWriter::focus(&mut self, gpui_android_wire::NodeId)
+pub fn gpui_android_wire::BatchWriter::header(&self) -> gpui_android_wire::Header
+pub fn gpui_android_wire::BatchWriter::hide_keyboard(&mut self, gpui_android_wire::NodeId)
+pub fn gpui_android_wire::BatchWriter::is_empty(&self) -> bool
+pub fn gpui_android_wire::BatchWriter::list_animate_reveal(&mut self, gpui_android_wire::NodeId, u32, u32, gpui_android_wire::RevealAt)
+pub fn gpui_android_wire::BatchWriter::list_animate_scroll_to(&mut self, gpui_android_wire::NodeId, u32, u32, f32)
+pub fn gpui_android_wire::BatchWriter::list_move(&mut self, gpui_android_wire::NodeId, u32, u32, u32)
+pub fn gpui_android_wire::BatchWriter::list_pause_following(&mut self, gpui_android_wire::NodeId, u32)
+pub fn gpui_android_wire::BatchWriter::list_refreshed(&mut self, gpui_android_wire::NodeId)
+pub fn gpui_android_wire::BatchWriter::list_reveal(&mut self, gpui_android_wire::NodeId, u32, u32, gpui_android_wire::RevealAt)
+pub fn gpui_android_wire::BatchWriter::list_rows(&mut self, gpui_android_wire::NodeId, u32, &[gpui_android_wire::NodeId])
+pub fn gpui_android_wire::BatchWriter::list_scroll_to(&mut self, gpui_android_wire::NodeId, u32, u32, f32)
+pub fn gpui_android_wire::BatchWriter::list_scroll_to_start(&mut self, gpui_android_wire::NodeId, u32)
+pub fn gpui_android_wire::BatchWriter::list_splice(&mut self, gpui_android_wire::NodeId, u32, u32, u32, u32)
+pub fn gpui_android_wire::BatchWriter::list_wanted(&mut self, gpui_android_wire::NodeId, u32, u32)
+pub fn gpui_android_wire::BatchWriter::new(alloc::vec::Vec<u8>, gpui_android_wire::Header) -> Self
+pub fn gpui_android_wire::BatchWriter::observe_value(&mut self, gpui_android_wire::ValueId, bool)
+pub fn gpui_android_wire::BatchWriter::request_frame(&mut self, gpui_android_wire::NodeId)
+pub fn gpui_android_wire::BatchWriter::scroll_to(&mut self, gpui_android_wire::NodeId, f32, f32)
+pub fn gpui_android_wire::BatchWriter::set_children(&mut self, gpui_android_wire::NodeId, &[gpui_android_wire::NodeId])
+pub fn gpui_android_wire::BatchWriter::set_props<'text>(&mut self, gpui_android_wire::NodeId, impl core::iter::traits::collect::IntoIterator<Item = gpui_android_wire::PropChange<'text>>)
+pub fn gpui_android_wire::BatchWriter::set_root(&mut self, gpui_android_wire::NodeId)
+pub fn gpui_android_wire::BatchWriter::set_system_bar_icons(&mut self, gpui_android_wire::NodeId, core::option::Option<gpui_android_wire::SystemBarIcons>, core::option::Option<gpui_android_wire::SystemBarIcons>)
+pub fn gpui_android_wire::BatchWriter::set_text(&mut self, gpui_android_wire::NodeId, u32, bool, &str, gpui_android_wire::TextRange)
+pub fn gpui_android_wire::BatchWriter::set_value(&mut self, gpui_android_wire::ValueId, f32)
+pub fn gpui_android_wire::Binding<'_>::prop(&self) -> gpui_android_wire::PropId
+pub fn gpui_android_wire::Brush<'_>::area(&self) -> core::option::Option<gpui_android_wire::BrushArea>
+pub fn gpui_android_wire::ClickSource::from_code(u8) -> core::option::Option<Self>
+pub fn gpui_android_wire::ContentScroll::allowed_on(self, gpui_android_wire::NodeKind) -> bool
+pub fn gpui_android_wire::DisplayList<'list>::commands(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = gpui_android_wire::Command<'list>>
+pub fn gpui_android_wire::DisplayList<'list>::height(&self) -> f32
+pub fn gpui_android_wire::DisplayList<'list>::width(&self) -> f32
+pub fn gpui_android_wire::DisplayListBuf::as_list(&self) -> gpui_android_wire::DisplayList<'_>
+pub fn gpui_android_wire::DisplayListBuf::clip(&mut self, &gpui_android_wire::ClipRect)
+pub fn gpui_android_wire::DisplayListBuf::clip_path(&mut self, gpui_android_wire::FillRule, &[gpui_android_wire::Segment])
+pub fn gpui_android_wire::DisplayListBuf::custom(&mut self, &gpui_android_wire::CommandRect, &[f32], &str, &str)
+pub fn gpui_android_wire::DisplayListBuf::end(&mut self)
+pub fn gpui_android_wire::DisplayListBuf::fill(&mut self, gpui_android_wire::FillRule, gpui_android_wire::Brush<'_>, &[gpui_android_wire::Segment])
+pub fn gpui_android_wire::DisplayListBuf::image(&mut self, &gpui_android_wire::ImageRect, &str)
+pub fn gpui_android_wire::DisplayListBuf::layer(&mut self, f32, core::option::Option<&[f32; 20]>)
+pub fn gpui_android_wire::DisplayListBuf::new(f32, f32) -> Self
+pub fn gpui_android_wire::DisplayListBuf::quad(&mut self, &gpui_android_wire::Quad)
+pub fn gpui_android_wire::DisplayListBuf::stroke(&mut self, &gpui_android_wire::Stroke, &[f32], gpui_android_wire::Brush<'_>, &[gpui_android_wire::Segment])
+pub fn gpui_android_wire::DisplayListBuf::text(&mut self, &gpui_android_wire::TextLine, &str, &str)
+pub fn gpui_android_wire::DisplayListBuf::transform(&mut self, &gpui_android_wire::Transform)
+pub fn gpui_android_wire::DrawingGrid<'text>::across_stops(&self) -> gpui_android_wire::GridStops<'text>
+pub fn gpui_android_wire::DrawingGrid<'text>::along_stops(&self) -> gpui_android_wire::GridStops<'text>
+pub fn gpui_android_wire::DrawingGrid<'text>::cells(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = [gpui_android_wire::DisplayList<'text>; 4]>
+pub fn gpui_android_wire::DrawingGridBuf::as_grid(&self) -> gpui_android_wire::DrawingGrid<'_>
+pub fn gpui_android_wire::DrawingGridBuf::new(gpui_android_wire::ValueId, &gpui_android_wire::GridStopsBuf, &gpui_android_wire::GridStopsBuf, impl core::iter::traits::collect::IntoIterator<Item = [gpui_android_wire::DisplayListBuf; 4]>) -> Self
+pub fn gpui_android_wire::Drawings<'text>::intervals(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = gpui_android_wire::Interval<'text>>
+pub fn gpui_android_wire::Drawings<'text>::start(&self) -> f32
+pub fn gpui_android_wire::DrawingsBuf::as_drawings(&self) -> gpui_android_wire::Drawings<'_>
+pub fn gpui_android_wire::DrawingsBuf::new(f32, gpui_android_wire::Interval<'_>) -> Self
+pub fn gpui_android_wire::DrawingsBuf::push(&mut self, gpui_android_wire::Interval<'_>)
+pub fn gpui_android_wire::Floats<'_>::iter(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = f32>
+pub fn gpui_android_wire::GridStops<'text>::easings(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = gpui_android_wire::Easing> + use<'text>
+pub fn gpui_android_wire::GridStops<'text>::numbers(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = f32> + use<'text>
+pub fn gpui_android_wire::GridStopsBuf::new(f32) -> Self
+pub fn gpui_android_wire::GridStopsBuf::push(&mut self, gpui_android_wire::Easing, f32)
+pub fn gpui_android_wire::ImageLoad::from_code(u8) -> core::option::Option<Self>
+pub fn gpui_android_wire::Length::from_code(u8, f32) -> core::option::Option<Self>
+pub fn gpui_android_wire::MappingBuf::as_mapping(&self) -> gpui_android_wire::Mapping<'_>
+pub fn gpui_android_wire::NodeKind::scrolls(self) -> bool
+pub fn gpui_android_wire::OutlineBuf::as_outline(&self) -> gpui_android_wire::Outline<'_>
+pub fn gpui_android_wire::OutlineBuf::new(f32, f32, gpui_android_wire::FillRule, &[gpui_android_wire::Segment]) -> Self
+pub fn gpui_android_wire::Pinch::values(self) -> impl core::iter::traits::iterator::Iterator<Item = gpui_android_wire::ValueId> + core::clone::Clone
+pub fn gpui_android_wire::PointerAction::from_code(u8) -> core::option::Option<Self>
+pub fn gpui_android_wire::PointerPhase::from_code(u8) -> core::option::Option<Self>
+pub fn gpui_android_wire::PointerTool::from_code(u8) -> core::option::Option<Self>
+pub fn gpui_android_wire::Prop<'_>::write_entry(self, &mut alloc::vec::Vec<u8>)
+pub fn gpui_android_wire::Prop<'text>::id(&self) -> gpui_android_wire::PropId
+pub fn gpui_android_wire::PropId::default_value(self) -> gpui_android_wire::Prop<'static>
+pub fn gpui_android_wire::PropId::from_code(u16) -> core::option::Option<Self>
+pub fn gpui_android_wire::PropReader<'_, 'batch>::next_header(&mut self) -> core::result::Result<core::option::Option<gpui_android_wire::PropHeader>, gpui_android_wire::DecodeError>
+pub fn gpui_android_wire::PropReader<'_, 'batch>::read_value(&mut self) -> core::result::Result<gpui_android_wire::Prop<'batch>, gpui_android_wire::DecodeError>
+pub fn gpui_android_wire::Records<'_, f32>::iter(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = f32>
+pub fn gpui_android_wire::Records<'_, gpui_android_wire::AnimatedProp<'_>>::iter(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = gpui_android_wire::AnimatedProp<'_>>
+pub fn gpui_android_wire::Records<'_, gpui_android_wire::BoxShadow>::iter(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = gpui_android_wire::BoxShadow>
+pub fn gpui_android_wire::Records<'_, gpui_android_wire::ColorStop>::iter(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = gpui_android_wire::ColorStop>
+pub fn gpui_android_wire::Records<'_, gpui_android_wire::FrameLength>::iter(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = gpui_android_wire::FrameLength>
+pub fn gpui_android_wire::Records<'_, gpui_android_wire::TextRange>::iter(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = gpui_android_wire::TextRange>
+pub fn gpui_android_wire::Records<'_, gpui_android_wire::TextShadow>::iter(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = gpui_android_wire::TextShadow>
+pub fn gpui_android_wire::Records<'_, gpui_android_wire::Transition>::iter(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = gpui_android_wire::Transition>
+pub fn gpui_android_wire::Records<'_, gpui_android_wire::ValueId>::iter(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = gpui_android_wire::ValueId>
+pub fn gpui_android_wire::Records<'_, u32>::iter(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = u32>
+pub fn gpui_android_wire::RecordsBuf<f32>::as_records(&self) -> gpui_android_wire::Records<'_, f32>
+pub fn gpui_android_wire::RecordsBuf<f32>::push(&mut self, &f32)
+pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::AnimatedProp<'_>>::as_records(&self) -> gpui_android_wire::Records<'_, gpui_android_wire::AnimatedProp<'_>>
+pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::AnimatedProp<'_>>::push(&mut self, &gpui_android_wire::AnimatedProp<'_>)
+pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::BoxShadow>::as_records(&self) -> gpui_android_wire::Records<'_, gpui_android_wire::BoxShadow>
+pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::BoxShadow>::push(&mut self, &gpui_android_wire::BoxShadow)
+pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::ColorStop>::as_records(&self) -> gpui_android_wire::Records<'_, gpui_android_wire::ColorStop>
+pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::ColorStop>::push(&mut self, &gpui_android_wire::ColorStop)
+pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::FrameLength>::as_records(&self) -> gpui_android_wire::Records<'_, gpui_android_wire::FrameLength>
+pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::FrameLength>::push(&mut self, &gpui_android_wire::FrameLength)
+pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::TextRange>::as_records(&self) -> gpui_android_wire::Records<'_, gpui_android_wire::TextRange>
+pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::TextRange>::push(&mut self, &gpui_android_wire::TextRange)
+pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::TextShadow>::as_records(&self) -> gpui_android_wire::Records<'_, gpui_android_wire::TextShadow>
+pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::TextShadow>::push(&mut self, &gpui_android_wire::TextShadow)
+pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::Transition>::as_records(&self) -> gpui_android_wire::Records<'_, gpui_android_wire::Transition>
+pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::Transition>::push(&mut self, &gpui_android_wire::Transition)
+pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::ValueId>::as_records(&self) -> gpui_android_wire::Records<'_, gpui_android_wire::ValueId>
+pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::ValueId>::push(&mut self, &gpui_android_wire::ValueId)
+pub fn gpui_android_wire::RecordsBuf<u32>::as_records(&self) -> gpui_android_wire::Records<'_, u32>
+pub fn gpui_android_wire::RecordsBuf<u32>::push(&mut self, &u32)
+pub fn gpui_android_wire::Rows::get(&self, u32) -> core::option::Option<gpui_android_wire::NodeId>
+pub fn gpui_android_wire::Rows::iter(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = (u32, gpui_android_wire::NodeId)>
+pub fn gpui_android_wire::Rows::move_row(&mut self, u32, u32)
+pub fn gpui_android_wire::Rows::remove(&mut self, gpui_android_wire::NodeId) -> core::option::Option<u32>
+pub fn gpui_android_wire::Rows::set(&mut self, u32, gpui_android_wire::NodeId) -> core::option::Option<gpui_android_wire::NodeId>
+pub fn gpui_android_wire::Rows::splice(&mut self, u32, u32, u32) -> impl core::iter::traits::iterator::Iterator<Item = gpui_android_wire::NodeId>
+pub fn gpui_android_wire::Segments<'_>::iter(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = gpui_android_wire::Segment>
+pub fn gpui_android_wire::Stops<'text>::iter(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = (f32, gpui_android_wire::Prop<'text>)>
+pub fn gpui_android_wire::Stops<'text>::prop(&self) -> gpui_android_wire::PropId
+pub fn gpui_android_wire::StopsBuf::as_stops(&self) -> gpui_android_wire::Stops<'_>
+pub fn gpui_android_wire::StopsBuf::new(f32, gpui_android_wire::Prop<'_>) -> Self
+pub fn gpui_android_wire::StopsBuf::push(&mut self, f32, gpui_android_wire::Prop<'_>)
+pub fn gpui_android_wire::TextRun<'_>::new(u32, u32) -> Self
+pub fn gpui_android_wire::TextRuns<'text>::iter(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = gpui_android_wire::TextRun<'text>>
+pub fn gpui_android_wire::TextRunsBuf::as_runs(&self) -> gpui_android_wire::TextRuns<'_>
+pub fn gpui_android_wire::TextRunsBuf::push(&mut self, &gpui_android_wire::TextRun<'_>)
+pub gpui_android_wire::AccessibilityAction::Decrement = 2
+pub gpui_android_wire::AccessibilityAction::Dismiss = 3
+pub gpui_android_wire::AccessibilityAction::Increment = 1
+pub gpui_android_wire::AccessibilityAction::SetValue = 0
+pub gpui_android_wire::AlignContent::Center = 4
+pub gpui_android_wire::AlignContent::End = 1
+pub gpui_android_wire::AlignContent::FlexEnd = 3
+pub gpui_android_wire::AlignContent::FlexStart = 2
+pub gpui_android_wire::AlignContent::SpaceAround = 8
+pub gpui_android_wire::AlignContent::SpaceBetween = 6
+pub gpui_android_wire::AlignContent::SpaceEvenly = 7
+pub gpui_android_wire::AlignContent::Start = 0
+pub gpui_android_wire::AlignContent::Stretch = 5
+pub gpui_android_wire::AlignItems::Baseline = 5
+pub gpui_android_wire::AlignItems::Center = 4
+pub gpui_android_wire::AlignItems::End = 1
+pub gpui_android_wire::AlignItems::FlexEnd = 3
+pub gpui_android_wire::AlignItems::FlexStart = 2
+pub gpui_android_wire::AlignItems::Start = 0
+pub gpui_android_wire::AlignItems::Stretch = 6
+pub gpui_android_wire::AnchorAlign::Center = 1
+pub gpui_android_wire::AnchorAlign::End = 2
+pub gpui_android_wire::AnchorAlign::Start = 0
+pub gpui_android_wire::AnchorSide::Bottom = 2
+pub gpui_android_wire::AnchorSide::Left = 3
+pub gpui_android_wire::AnchorSide::Right = 1
+pub gpui_android_wire::AnchorSide::Top = 0
+pub gpui_android_wire::Axis::Horizontal = 0
+pub gpui_android_wire::Axis::Vertical = 1
+pub gpui_android_wire::Binding::mapping: gpui_android_wire::Mapping<'text>
+pub gpui_android_wire::Binding::value: gpui_android_wire::ValueId
+pub gpui_android_wire::BoxShadow::blur: f32
+pub gpui_android_wire::BoxShadow::color: gpui_android_wire::Rgba
+pub gpui_android_wire::BoxShadow::offset_x: f32
+pub gpui_android_wire::BoxShadow::offset_y: f32
+pub gpui_android_wire::BoxShadow::spread: f32
+pub gpui_android_wire::Brush::Image
+pub gpui_android_wire::Brush::Image::area: core::option::Option<gpui_android_wire::BrushArea>
+pub gpui_android_wire::Brush::Image::source: &'text str
+pub gpui_android_wire::Brush::Linear
+pub gpui_android_wire::Brush::Linear::angle: f32
+pub gpui_android_wire::Brush::Linear::gradient: gpui_android_wire::BrushGradient<'text>
+pub gpui_android_wire::Brush::Radial
+pub gpui_android_wire::Brush::Radial::circle: gpui_android_wire::BrushCircle
+pub gpui_android_wire::Brush::Radial::gradient: gpui_android_wire::BrushGradient<'text>
+pub gpui_android_wire::Brush::Solid(gpui_android_wire::Rgba)
+pub gpui_android_wire::BrushArea::height: f32
+pub gpui_android_wire::BrushArea::width: f32
+pub gpui_android_wire::BrushArea::x: f32
+pub gpui_android_wire::BrushArea::y: f32
+pub gpui_android_wire::BrushCircle::center_x: f32
+pub gpui_android_wire::BrushCircle::center_y: f32
+pub gpui_android_wire::BrushCircle::radius: gpui_android_wire::NonNegative
+pub gpui_android_wire::BrushCircle::shape: gpui_android_wire::RadialShape
+pub gpui_android_wire::BrushCircle::size: gpui_android_wire::RadialSize
+pub gpui_android_wire::BrushGradient::area: core::option::Option<gpui_android_wire::BrushArea>
+pub gpui_android_wire::BrushGradient::stops: gpui_android_wire::ColorStops<'text>
+pub gpui_android_wire::BrushGradient::tile: gpui_android_wire::TileMode
+pub gpui_android_wire::ClickSource::Accessibility = 2
+pub gpui_android_wire::ClickSource::Keyboard = 1
+pub gpui_android_wire::ClickSource::Touch = 0
+pub gpui_android_wire::ClipRect::height: gpui_android_wire::NonNegative
+pub gpui_android_wire::ClipRect::width: gpui_android_wire::NonNegative
+pub gpui_android_wire::ClipRect::x: f32
+pub gpui_android_wire::ClipRect::y: f32
+pub gpui_android_wire::CollectionInfo::columns: u32
+pub gpui_android_wire::CollectionInfo::rows: u32
+pub gpui_android_wire::CollectionItemInfo::column: u32
+pub gpui_android_wire::CollectionItemInfo::column_span: u32
+pub gpui_android_wire::CollectionItemInfo::heading: bool
+pub gpui_android_wire::CollectionItemInfo::row: u32
+pub gpui_android_wire::CollectionItemInfo::row_span: u32
+pub gpui_android_wire::ColorStop::at: f32
+pub gpui_android_wire::ColorStop::color: gpui_android_wire::Rgba
+pub gpui_android_wire::Command::Clip(gpui_android_wire::ClipRect)
+pub gpui_android_wire::Command::ClipPath
+pub gpui_android_wire::Command::ClipPath::rule: gpui_android_wire::FillRule
+pub gpui_android_wire::Command::ClipPath::segments: gpui_android_wire::Segments<'list>
+pub gpui_android_wire::Command::Custom
+pub gpui_android_wire::Command::Custom::arguments: &'list str
+pub gpui_android_wire::Command::Custom::name: &'list str
+pub gpui_android_wire::Command::Custom::numbers: gpui_android_wire::Floats<'list>
+pub gpui_android_wire::Command::Custom::rect: gpui_android_wire::CommandRect
+pub gpui_android_wire::Command::End
+pub gpui_android_wire::Command::Fill
+pub gpui_android_wire::Command::Fill::brush: gpui_android_wire::Brush<'list>
+pub gpui_android_wire::Command::Fill::rule: gpui_android_wire::FillRule
+pub gpui_android_wire::Command::Fill::segments: gpui_android_wire::Segments<'list>
+pub gpui_android_wire::Command::Image
+pub gpui_android_wire::Command::Image::rect: gpui_android_wire::ImageRect
+pub gpui_android_wire::Command::Image::source: &'list str
+pub gpui_android_wire::Command::Layer
+pub gpui_android_wire::Command::Layer::color_matrix: gpui_android_wire::Floats<'list>
+pub gpui_android_wire::Command::Layer::opacity: f32
+pub gpui_android_wire::Command::Quad(gpui_android_wire::Quad)
+pub gpui_android_wire::Command::Stroke
+pub gpui_android_wire::Command::Stroke::brush: gpui_android_wire::Brush<'list>
+pub gpui_android_wire::Command::Stroke::dashes: gpui_android_wire::Floats<'list>
+pub gpui_android_wire::Command::Stroke::segments: gpui_android_wire::Segments<'list>
+pub gpui_android_wire::Command::Stroke::stroke: gpui_android_wire::Stroke
+pub gpui_android_wire::Command::Text
+pub gpui_android_wire::Command::Text::family: &'list str
+pub gpui_android_wire::Command::Text::line: gpui_android_wire::TextLine
+pub gpui_android_wire::Command::Text::text: &'list str
+pub gpui_android_wire::Command::Transform(gpui_android_wire::Transform)
+pub gpui_android_wire::CommandRect::height: gpui_android_wire::NonNegative
+pub gpui_android_wire::CommandRect::width: gpui_android_wire::NonNegative
+pub gpui_android_wire::CommandRect::x: f32
+pub gpui_android_wire::CommandRect::y: f32
+pub gpui_android_wire::ContentScroll::End = 2
+pub gpui_android_wire::ContentScroll::Never = 0
+pub gpui_android_wire::ContentScroll::Start = 1
+pub gpui_android_wire::DecodeError::kind: gpui_android_wire::DecodeErrorKind
+pub gpui_android_wire::DecodeError::offset: usize
+pub gpui_android_wire::DecodeErrorKind::InvalidUtf8
+pub gpui_android_wire::DecodeErrorKind::Malformed
+pub gpui_android_wire::DecodeErrorKind::Malformed::type_name: &'static str
+pub gpui_android_wire::DecodeErrorKind::Truncated
+pub gpui_android_wire::DecodeErrorKind::UnknownCode
+pub gpui_android_wire::DecodeErrorKind::UnknownCode::code: u16
+pub gpui_android_wire::DecodeErrorKind::UnknownCode::type_name: &'static str
+pub gpui_android_wire::DecodeErrorKind::UnsupportedVersion
+pub gpui_android_wire::DecodeErrorKind::UnsupportedVersion::found: u32
+pub gpui_android_wire::DefiniteLength::Dp(f32)
+pub gpui_android_wire::DefiniteLength::Fraction(f32)
+pub gpui_android_wire::Display::Block = 0
+pub gpui_android_wire::Display::Flex = 1
+pub gpui_android_wire::Display::Grid = 3
+pub gpui_android_wire::Display::None = 2
+pub gpui_android_wire::Drag::axis: gpui_android_wire::Axis
+pub gpui_android_wire::Drag::coast: core::option::Option<f32>
+pub gpui_android_wire::Drag::kind: gpui_android_wire::DragKind
+pub gpui_android_wire::Drag::max: f32
+pub gpui_android_wire::Drag::min: f32
+pub gpui_android_wire::Drag::positional_threshold: core::option::Option<f32>
+pub gpui_android_wire::Drag::presses: gpui_android_wire::ValueIds<'text>
+pub gpui_android_wire::Drag::scrolls_content_at: gpui_android_wire::ContentScroll
+pub gpui_android_wire::Drag::settle: gpui_android_wire::Timing
+pub gpui_android_wire::Drag::snap_points: gpui_android_wire::SnapPoints<'text>
+pub gpui_android_wire::Drag::travel: f32
+pub gpui_android_wire::Drag::travel_unit: gpui_android_wire::TravelUnit
+pub gpui_android_wire::Drag::value: gpui_android_wire::ValueId
+pub gpui_android_wire::Drag::velocity_threshold: core::option::Option<f32>
+pub gpui_android_wire::DragKind::Movement = 0
+pub gpui_android_wire::DragKind::Position = 1
+pub gpui_android_wire::DragKind::Steps = 2
+pub gpui_android_wire::DrawingGrid::across: gpui_android_wire::ValueId
+pub gpui_android_wire::Easing::x1: f32
+pub gpui_android_wire::Easing::x2: f32
+pub gpui_android_wire::Easing::y1: f32
+pub gpui_android_wire::Easing::y2: f32
+pub gpui_android_wire::Edge::Bottom = 2
+pub gpui_android_wire::Edge::Left = 3
+pub gpui_android_wire::Edge::Right = 1
+pub gpui_android_wire::Edge::Top = 0
+pub gpui_android_wire::EllipsisPlace::End = 0
+pub gpui_android_wire::EllipsisPlace::Middle = 2
+pub gpui_android_wire::EllipsisPlace::Start = 1
+pub gpui_android_wire::FillRule::EvenOdd = 0
+pub gpui_android_wire::FillRule::NonZero = 1
+pub gpui_android_wire::FlexDirection::Column = 1
+pub gpui_android_wire::FlexDirection::ColumnReverse = 3
+pub gpui_android_wire::FlexDirection::Row = 0
+pub gpui_android_wire::FlexDirection::RowReverse = 2
+pub gpui_android_wire::FlexWrap::NoWrap = 0
+pub gpui_android_wire::FlexWrap::Wrap = 1
+pub gpui_android_wire::FlexWrap::WrapReverse = 2
+pub gpui_android_wire::FrameLength::frame: gpui_android_wire::FrameId
+pub gpui_android_wire::FrameLength::offset: f32
+pub gpui_android_wire::FrameLength::prop: gpui_android_wire::PropId
+pub gpui_android_wire::FrameLength::quantity: gpui_android_wire::FrameQuantity
+pub gpui_android_wire::FrameLength::scale: f32
+pub gpui_android_wire::FrameQuantity::Height = 2
+pub gpui_android_wire::FrameQuantity::Left = 0
+pub gpui_android_wire::FrameQuantity::Width = 1
+pub gpui_android_wire::Gradient::angle: f32
+pub gpui_android_wire::Gradient::center_x: f32
+pub gpui_android_wire::Gradient::center_y: f32
+pub gpui_android_wire::Gradient::end: f32
+pub gpui_android_wire::Gradient::end_color: gpui_android_wire::Rgba
+pub gpui_android_wire::Gradient::kind: gpui_android_wire::GradientKind
+pub gpui_android_wire::Gradient::radius: f32
+pub gpui_android_wire::Gradient::start: f32
+pub gpui_android_wire::Gradient::start_color: gpui_android_wire::Rgba
+pub gpui_android_wire::GradientKind::Linear = 0
+pub gpui_android_wire::GradientKind::Radial = 1
+pub gpui_android_wire::GridPlacement::Auto
+pub gpui_android_wire::GridPlacement::Line(i16)
+pub gpui_android_wire::GridPlacement::Span(u16)
+pub gpui_android_wire::Header::attachment: gpui_android_wire::AttachmentId
+pub gpui_android_wire::Header::seq: gpui_android_wire::BatchSeq
+pub gpui_android_wire::HitSlop::bottom: f32
+pub gpui_android_wire::HitSlop::left: f32
+pub gpui_android_wire::HitSlop::right: f32
+pub gpui_android_wire::HitSlop::top: f32
+pub gpui_android_wire::ImageCachePolicy::Disk = 2
+pub gpui_android_wire::ImageCachePolicy::Memory = 1
+pub gpui_android_wire::ImageCachePolicy::MemoryAndDisk = 0
+pub gpui_android_wire::ImageCachePolicy::None = 3
+pub gpui_android_wire::ImageLoad::Failed = 2
+pub gpui_android_wire::ImageLoad::Loaded = 1
+pub gpui_android_wire::ImageLoad::Loading = 0
+pub gpui_android_wire::ImageRect::bottom_left_radius: gpui_android_wire::NonNegative
+pub gpui_android_wire::ImageRect::bottom_right_radius: gpui_android_wire::NonNegative
+pub gpui_android_wire::ImageRect::fit: gpui_android_wire::ObjectFit
+pub gpui_android_wire::ImageRect::grayscale: bool
+pub gpui_android_wire::ImageRect::height: gpui_android_wire::NonNegative
+pub gpui_android_wire::ImageRect::top_left_radius: gpui_android_wire::NonNegative
+pub gpui_android_wire::ImageRect::top_right_radius: gpui_android_wire::NonNegative
+pub gpui_android_wire::ImageRect::width: gpui_android_wire::NonNegative
+pub gpui_android_wire::ImageRect::x: f32
+pub gpui_android_wire::ImageRect::y: f32
+pub gpui_android_wire::ImeAction::Done = 0
+pub gpui_android_wire::ImeAction::Go = 1
+pub gpui_android_wire::ImeAction::Next = 2
+pub gpui_android_wire::ImeAction::Previous = 3
+pub gpui_android_wire::ImeAction::Search = 4
+pub gpui_android_wire::ImeAction::Send = 5
+pub gpui_android_wire::InlineAlignment::Baseline = 1
+pub gpui_android_wire::InlineAlignment::Bottom = 3
+pub gpui_android_wire::InlineAlignment::Center = 0
+pub gpui_android_wire::InlineAlignment::Top = 2
+pub gpui_android_wire::InlineImage::alignment: gpui_android_wire::InlineAlignment
+pub gpui_android_wire::InlineImage::background: core::option::Option<gpui_android_wire::Rgba>
+pub gpui_android_wire::InlineImage::font_scaled: bool
+pub gpui_android_wire::InlineImage::height: f32
+pub gpui_android_wire::InlineImage::overlay: bool
+pub gpui_android_wire::InlineImage::source: &'text str
+pub gpui_android_wire::InlineImage::width: core::option::Option<f32>
+pub gpui_android_wire::InputType::Email = 2
+pub gpui_android_wire::InputType::Number = 3
+pub gpui_android_wire::InputType::Password = 1
+pub gpui_android_wire::InputType::Phone = 4
+pub gpui_android_wire::InputType::Text = 0
+pub gpui_android_wire::InputType::Uri = 5
+pub gpui_android_wire::Interval::easing: gpui_android_wire::Easing
+pub gpui_android_wire::Interval::end: f32
+pub gpui_android_wire::Interval::from: gpui_android_wire::DisplayList<'text>
+pub gpui_android_wire::Interval::to: gpui_android_wire::DisplayList<'text>
+pub gpui_android_wire::KeyboardFlag::Autocorrect = 5
+pub gpui_android_wire::KeyboardFlag::CapitalizeCharacters = 2
+pub gpui_android_wire::KeyboardFlag::CapitalizeSentences = 4
+pub gpui_android_wire::KeyboardFlag::CapitalizeWords = 3
+pub gpui_android_wire::KeyboardFlag::DecimalNumbers = 0
+pub gpui_android_wire::KeyboardFlag::NoPersonalizedLearning = 8
+pub gpui_android_wire::KeyboardFlag::NoSuggestions = 6
+pub gpui_android_wire::KeyboardFlag::SignedNumbers = 1
+pub gpui_android_wire::KeyboardFlag::VisiblePassword = 7
+pub gpui_android_wire::Length::Auto
+pub gpui_android_wire::Length::Dp(f32)
+pub gpui_android_wire::Length::Fraction(f32)
+pub gpui_android_wire::LineCap::Butt = 0
+pub gpui_android_wire::LineCap::Round = 2
+pub gpui_android_wire::LineCap::Square = 1
+pub gpui_android_wire::LineJoin::Bevel = 2
+pub gpui_android_wire::LineJoin::Miter = 0
+pub gpui_android_wire::LineJoin::Round = 1
+pub gpui_android_wire::ListAlignment::Bottom = 1
+pub gpui_android_wire::ListAlignment::Top = 0
+pub gpui_android_wire::ListSnap::Center = 2
+pub gpui_android_wire::ListSnap::End = 3
+pub gpui_android_wire::ListSnap::None = 0
+pub gpui_android_wire::ListSnap::Start = 1
+pub gpui_android_wire::LiveRegion::Assertive = 2
+pub gpui_android_wire::LiveRegion::Off = 0
+pub gpui_android_wire::LiveRegion::Polite = 1
+pub gpui_android_wire::Mapping::DrawingGrid(gpui_android_wire::DrawingGrid<'text>)
+pub gpui_android_wire::Mapping::Drawings(gpui_android_wire::Drawings<'text>)
+pub gpui_android_wire::Mapping::HiddenAt(f32)
+pub gpui_android_wire::Mapping::Stops(gpui_android_wire::Stops<'text>)
+pub gpui_android_wire::MappingBuf::DrawingGrid(gpui_android_wire::DrawingGridBuf)
+pub gpui_android_wire::MappingBuf::Drawings(gpui_android_wire::DrawingsBuf)
+pub gpui_android_wire::MappingBuf::HiddenAt(f32)
+pub gpui_android_wire::MappingBuf::Stops(gpui_android_wire::StopsBuf)
+pub gpui_android_wire::NodeKind::Canvas = 30
+pub gpui_android_wire::NodeKind::Container = 0
+pub gpui_android_wire::NodeKind::Image = 5
+pub gpui_android_wire::NodeKind::List = 4
+pub gpui_android_wire::NodeKind::NativeView = 8
+pub gpui_android_wire::NodeKind::Overlay = 9
+pub gpui_android_wire::NodeKind::ScrollX = 2
+pub gpui_android_wire::NodeKind::ScrollY = 3
+pub gpui_android_wire::NodeKind::Svg = 6
+pub gpui_android_wire::NodeKind::Text = 1
+pub gpui_android_wire::NodeKind::TextInput = 7
+pub gpui_android_wire::ObjectFit::Contain = 1
+pub gpui_android_wire::ObjectFit::Cover = 2
+pub gpui_android_wire::ObjectFit::Fill = 0
+pub gpui_android_wire::ObjectFit::None = 4
+pub gpui_android_wire::ObjectFit::ScaleDown = 3
+pub gpui_android_wire::Op::AnimateScrollTo
+pub gpui_android_wire::Op::AnimateScrollTo::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::AnimateScrollTo::timing: gpui_android_wire::Timing
+pub gpui_android_wire::Op::AnimateScrollTo::x: f32
+pub gpui_android_wire::Op::AnimateScrollTo::y: f32
+pub gpui_android_wire::Op::AnimateValue
+pub gpui_android_wire::Op::AnimateValue::target: f32
+pub gpui_android_wire::Op::AnimateValue::timing: gpui_android_wire::Timing
+pub gpui_android_wire::Op::AnimateValue::token: u32
+pub gpui_android_wire::Op::AnimateValue::value: gpui_android_wire::ValueId
+pub gpui_android_wire::Op::Announce
+pub gpui_android_wire::Op::Announce::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::Announce::text: &'batch str
+pub gpui_android_wire::Op::AttachAgain
+pub gpui_android_wire::Op::AttachAgain::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::Blur
+pub gpui_android_wire::Op::Blur::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::Create
+pub gpui_android_wire::Op::Create::kind: gpui_android_wire::NodeKind
+pub gpui_android_wire::Op::Create::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::CreateValue
+pub gpui_android_wire::Op::CreateValue::number: f32
+pub gpui_android_wire::Op::CreateValue::source: gpui_android_wire::ValueSource
+pub gpui_android_wire::Op::CreateValue::value: gpui_android_wire::ValueId
+pub gpui_android_wire::Op::Delete
+pub gpui_android_wire::Op::Delete::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::DeleteValue
+pub gpui_android_wire::Op::DeleteValue::value: gpui_android_wire::ValueId
+pub gpui_android_wire::Op::Enter
+pub gpui_android_wire::Op::Enter::from: gpui_android_wire::AnimatedValues<'batch>
+pub gpui_android_wire::Op::Enter::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::FinishActivity
+pub gpui_android_wire::Op::FinishActivity::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::Focus
+pub gpui_android_wire::Op::Focus::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::HideKeyboard
+pub gpui_android_wire::Op::HideKeyboard::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::ListAnimateReveal
+pub gpui_android_wire::Op::ListAnimateReveal::at: gpui_android_wire::RevealAt
+pub gpui_android_wire::Op::ListAnimateReveal::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::ListAnimateReveal::row: u32
+pub gpui_android_wire::Op::ListAnimateReveal::version: u32
+pub gpui_android_wire::Op::ListAnimateScrollTo
+pub gpui_android_wire::Op::ListAnimateScrollTo::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::ListAnimateScrollTo::offset: f32
+pub gpui_android_wire::Op::ListAnimateScrollTo::row: u32
+pub gpui_android_wire::Op::ListAnimateScrollTo::version: u32
+pub gpui_android_wire::Op::ListMove
+pub gpui_android_wire::Op::ListMove::from: u32
+pub gpui_android_wire::Op::ListMove::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::ListMove::to: u32
+pub gpui_android_wire::Op::ListMove::version: u32
+pub gpui_android_wire::Op::ListPauseFollowing
+pub gpui_android_wire::Op::ListPauseFollowing::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::ListPauseFollowing::version: u32
+pub gpui_android_wire::Op::ListRefreshed
+pub gpui_android_wire::Op::ListRefreshed::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::ListReveal
+pub gpui_android_wire::Op::ListReveal::at: gpui_android_wire::RevealAt
+pub gpui_android_wire::Op::ListReveal::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::ListReveal::row: u32
+pub gpui_android_wire::Op::ListReveal::version: u32
+pub gpui_android_wire::Op::ListRows
+pub gpui_android_wire::Op::ListRows::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::ListRows::rows: gpui_android_wire::NodeIds<'batch>
+pub gpui_android_wire::Op::ListRows::start: u32
+pub gpui_android_wire::Op::ListScrollTo
+pub gpui_android_wire::Op::ListScrollTo::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::ListScrollTo::offset: f32
+pub gpui_android_wire::Op::ListScrollTo::row: u32
+pub gpui_android_wire::Op::ListScrollTo::version: u32
+pub gpui_android_wire::Op::ListScrollToStart
+pub gpui_android_wire::Op::ListScrollToStart::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::ListScrollToStart::version: u32
+pub gpui_android_wire::Op::ListSplice
+pub gpui_android_wire::Op::ListSplice::inserted: u32
+pub gpui_android_wire::Op::ListSplice::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::ListSplice::removed: u32
+pub gpui_android_wire::Op::ListSplice::start: u32
+pub gpui_android_wire::Op::ListSplice::version: u32
+pub gpui_android_wire::Op::ListWanted
+pub gpui_android_wire::Op::ListWanted::end: u32
+pub gpui_android_wire::Op::ListWanted::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::ListWanted::start: u32
+pub gpui_android_wire::Op::ObserveValue
+pub gpui_android_wire::Op::ObserveValue::observed: bool
+pub gpui_android_wire::Op::ObserveValue::value: gpui_android_wire::ValueId
+pub gpui_android_wire::Op::RequestFrame
+pub gpui_android_wire::Op::RequestFrame::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::ScrollTo
+pub gpui_android_wire::Op::ScrollTo::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::ScrollTo::x: f32
+pub gpui_android_wire::Op::ScrollTo::y: f32
+pub gpui_android_wire::Op::SetChildren
+pub gpui_android_wire::Op::SetChildren::children: gpui_android_wire::NodeIds<'batch>
+pub gpui_android_wire::Op::SetChildren::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::SetProps
+pub gpui_android_wire::Op::SetProps::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::SetProps::props: gpui_android_wire::Props<'batch>
+pub gpui_android_wire::Op::SetRoot
+pub gpui_android_wire::Op::SetRoot::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::SetSystemBarIcons
+pub gpui_android_wire::Op::SetSystemBarIcons::navigation: core::option::Option<gpui_android_wire::SystemBarIcons>
+pub gpui_android_wire::Op::SetSystemBarIcons::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::SetSystemBarIcons::status: core::option::Option<gpui_android_wire::SystemBarIcons>
+pub gpui_android_wire::Op::SetText
+pub gpui_android_wire::Op::SetText::base: u32
+pub gpui_android_wire::Op::SetText::forced: bool
+pub gpui_android_wire::Op::SetText::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::SetText::selection: gpui_android_wire::TextRange
+pub gpui_android_wire::Op::SetText::text: &'batch str
+pub gpui_android_wire::Op::SetValue
+pub gpui_android_wire::Op::SetValue::number: f32
+pub gpui_android_wire::Op::SetValue::value: gpui_android_wire::ValueId
+pub gpui_android_wire::Outline::height: f32
+pub gpui_android_wire::Outline::rule: gpui_android_wire::FillRule
+pub gpui_android_wire::Outline::segments: gpui_android_wire::Segments<'text>
+pub gpui_android_wire::Outline::width: f32
+pub gpui_android_wire::Overflow::Clip = 1
+pub gpui_android_wire::Overflow::Hidden = 2
+pub gpui_android_wire::Overflow::Visible = 0
+pub gpui_android_wire::Pinch::coast: core::option::Option<f32>
+pub gpui_android_wire::Pinch::max_pan_x: f32
+pub gpui_android_wire::Pinch::max_pan_y: f32
+pub gpui_android_wire::Pinch::max_scale: f32
+pub gpui_android_wire::Pinch::min_pan_x: f32
+pub gpui_android_wire::Pinch::min_pan_y: f32
+pub gpui_android_wire::Pinch::min_scale: f32
+pub gpui_android_wire::Pinch::pan_x: core::option::Option<gpui_android_wire::ValueId>
+pub gpui_android_wire::Pinch::pan_y: core::option::Option<gpui_android_wire::ValueId>
+pub gpui_android_wire::Pinch::rotation: core::option::Option<gpui_android_wire::ValueId>
+pub gpui_android_wire::Pinch::scale: core::option::Option<gpui_android_wire::ValueId>
+pub gpui_android_wire::PointerAction::Cancel = 3
+pub gpui_android_wire::PointerAction::Down = 0
+pub gpui_android_wire::PointerAction::Hover = 4
+pub gpui_android_wire::PointerAction::Move = 1
+pub gpui_android_wire::PointerAction::Scroll = 5
+pub gpui_android_wire::PointerAction::Up = 2
+pub gpui_android_wire::PointerEvents::All = 2
+pub gpui_android_wire::PointerEvents::Edges = 1
+pub gpui_android_wire::PointerEvents::None = 0
+pub gpui_android_wire::PointerPhase::Cancel = 3
+pub gpui_android_wire::PointerPhase::Down = 0
+pub gpui_android_wire::PointerPhase::Hover = 4
+pub gpui_android_wire::PointerPhase::Move = 1
+pub gpui_android_wire::PointerPhase::Up = 2
+pub gpui_android_wire::PointerTool::Eraser = 4
+pub gpui_android_wire::PointerTool::Finger = 1
+pub gpui_android_wire::PointerTool::Mouse = 3
+pub gpui_android_wire::PointerTool::Stylus = 2
+pub gpui_android_wire::PointerTool::Unknown = 0
+pub gpui_android_wire::Position::Absolute = 1
+pub gpui_android_wire::Position::Relative = 0
+pub gpui_android_wire::Prop::AccessibilityError(core::option::Option<&'text str>)
+pub gpui_android_wire::Prop::AccessibilityHidden(bool)
+pub gpui_android_wire::Prop::AccessibilityLabel(&'text str)
+pub gpui_android_wire::Prop::AccessibilityRole(core::option::Option<gpui_android_wire::Role>)
+pub gpui_android_wire::Prop::Adjustable(bool)
+pub gpui_android_wire::Prop::AlignContent(core::option::Option<gpui_android_wire::AlignContent>)
+pub gpui_android_wire::Prop::AlignItems(core::option::Option<gpui_android_wire::AlignItems>)
+pub gpui_android_wire::Prop::AlignSelf(core::option::Option<gpui_android_wire::AlignItems>)
+pub gpui_android_wire::Prop::AllowedCharacters(&'text str)
+pub gpui_android_wire::Prop::AnchorAlign(gpui_android_wire::AnchorAlign)
+pub gpui_android_wire::Prop::AnchorOffsetAlong(f32)
+pub gpui_android_wire::Prop::AnchorOffsetAway(f32)
+pub gpui_android_wire::Prop::AnchorSide(core::option::Option<gpui_android_wire::AnchorSide>)
+pub gpui_android_wire::Prop::AndroidImeFlags(u32)
+pub gpui_android_wire::Prop::AndroidInputTypeFlags(u32)
+pub gpui_android_wire::Prop::AspectRatio(core::option::Option<f32>)
+pub gpui_android_wire::Prop::AutoMirrored(bool)
+pub gpui_android_wire::Prop::AutofillHints(&'text str)
+pub gpui_android_wire::Prop::AvoidKeyboard(bool)
+pub gpui_android_wire::Prop::BackHandler(core::option::Option<u32>)
+pub gpui_android_wire::Prop::BackValue(core::option::Option<gpui_android_wire::ValueId>)
+pub gpui_android_wire::Prop::Background(gpui_android_wire::Rgba)
+pub gpui_android_wire::Prop::BackgroundGradient(core::option::Option<gpui_android_wire::Gradient>)
+pub gpui_android_wire::Prop::Blur(f32)
+pub gpui_android_wire::Prop::BlurTileMode(gpui_android_wire::TileMode)
+pub gpui_android_wire::Prop::BorderBottomWidth(f32)
+pub gpui_android_wire::Prop::BorderColor(gpui_android_wire::Rgba)
+pub gpui_android_wire::Prop::BorderGapEdge(gpui_android_wire::Edge)
+pub gpui_android_wire::Prop::BorderGapLength(f32)
+pub gpui_android_wire::Prop::BorderGapStart(f32)
+pub gpui_android_wire::Prop::BorderLeftWidth(f32)
+pub gpui_android_wire::Prop::BorderOverlay(bool)
+pub gpui_android_wire::Prop::BorderRightWidth(f32)
+pub gpui_android_wire::Prop::BorderTopWidth(f32)
+pub gpui_android_wire::Prop::BottomLeftRadius(f32)
+pub gpui_android_wire::Prop::BottomRightRadius(f32)
+pub gpui_android_wire::Prop::BoxShadows(gpui_android_wire::BoxShadows<'text>)
+pub gpui_android_wire::Prop::Checked(core::option::Option<gpui_android_wire::Toggled>)
+pub gpui_android_wire::Prop::ClickLabel(&'text str)
+pub gpui_android_wire::Prop::Clickable(bool)
+pub gpui_android_wire::Prop::ClickableRanges(gpui_android_wire::TextRanges<'text>)
+pub gpui_android_wire::Prop::ClipShape(core::option::Option<gpui_android_wire::Outline<'text>>)
+pub gpui_android_wire::Prop::CollectionInfo(core::option::Option<gpui_android_wire::CollectionInfo>)
+pub gpui_android_wire::Prop::CollectionItemInfo(core::option::Option<gpui_android_wire::CollectionItemInfo>)
+pub gpui_android_wire::Prop::ColumnGap(gpui_android_wire::DefiniteLength)
+pub gpui_android_wire::Prop::CursorColor(core::option::Option<gpui_android_wire::Rgba>)
+pub gpui_android_wire::Prop::CustomActions(&'text str)
+pub gpui_android_wire::Prop::DebugName(&'text str)
+pub gpui_android_wire::Prop::DefaultFocusHighlight(bool)
+pub gpui_android_wire::Prop::Disabled(bool)
+pub gpui_android_wire::Prop::Dismissable(bool)
+pub gpui_android_wire::Prop::Display(gpui_android_wire::Display)
+pub gpui_android_wire::Prop::DisplayList(gpui_android_wire::DisplayList<'text>)
+pub gpui_android_wire::Prop::DoubleTappable(bool)
+pub gpui_android_wire::Prop::Drag(core::option::Option<gpui_android_wire::Drag<'text>>)
+pub gpui_android_wire::Prop::DragAcross(core::option::Option<gpui_android_wire::Drag<'text>>)
+pub gpui_android_wire::Prop::DragHandle(bool)
+pub gpui_android_wire::Prop::DuplicatesParentState(bool)
+pub gpui_android_wire::Prop::Elevation(f32)
+pub gpui_android_wire::Prop::EllipsisPlace(gpui_android_wire::EllipsisPlace)
+pub gpui_android_wire::Prop::Exit(gpui_android_wire::AnimatedValues<'text>)
+pub gpui_android_wire::Prop::Expanded(core::option::Option<bool>)
+pub gpui_android_wire::Prop::FlexBasis(gpui_android_wire::Length)
+pub gpui_android_wire::Prop::FlexDirection(gpui_android_wire::FlexDirection)
+pub gpui_android_wire::Prop::FlexGrow(f32)
+pub gpui_android_wire::Prop::FlexShrink(f32)
+pub gpui_android_wire::Prop::FlexWrap(gpui_android_wire::FlexWrap)
+pub gpui_android_wire::Prop::Focusable(bool)
+pub gpui_android_wire::Prop::Focused(gpui_android_wire::AnimatedValues<'text>)
+pub gpui_android_wire::Prop::FontFamily(&'text str)
+pub gpui_android_wire::Prop::FontFeatureSettings(&'text str)
+pub gpui_android_wire::Prop::FontItalic(bool)
+pub gpui_android_wire::Prop::FontVariationSettings(&'text str)
+pub gpui_android_wire::Prop::FontWeight(f32)
+pub gpui_android_wire::Prop::FrameLengths(gpui_android_wire::FrameLengths<'text>)
+pub gpui_android_wire::Prop::Grayscale(bool)
+pub gpui_android_wire::Prop::GridColumnEnd(gpui_android_wire::GridPlacement)
+pub gpui_android_wire::Prop::GridColumnStart(gpui_android_wire::GridPlacement)
+pub gpui_android_wire::Prop::GridColumns(core::option::Option<u16>)
+pub gpui_android_wire::Prop::GridRowEnd(gpui_android_wire::GridPlacement)
+pub gpui_android_wire::Prop::GridRowStart(gpui_android_wire::GridPlacement)
+pub gpui_android_wire::Prop::GridRows(core::option::Option<u16>)
+pub gpui_android_wire::Prop::Height(gpui_android_wire::Length)
+pub gpui_android_wire::Prop::Hidden(bool)
+pub gpui_android_wire::Prop::Hint(&'text str)
+pub gpui_android_wire::Prop::HintColor(core::option::Option<gpui_android_wire::Rgba>)
+pub gpui_android_wire::Prop::HitSlop(gpui_android_wire::HitSlop)
+pub gpui_android_wire::Prop::Hovered(gpui_android_wire::AnimatedValues<'text>)
+pub gpui_android_wire::Prop::ImageCachePolicy(gpui_android_wire::ImageCachePolicy)
+pub gpui_android_wire::Prop::ImageRequest(&'text str)
+pub gpui_android_wire::Prop::ImageSource(&'text str)
+pub gpui_android_wire::Prop::ImageSourceRect(core::option::Option<gpui_android_wire::SourceRect>)
+pub gpui_android_wire::Prop::ImeAction(gpui_android_wire::ImeAction)
+pub gpui_android_wire::Prop::InlineAt(core::option::Option<u32>)
+pub gpui_android_wire::Prop::InputDisabled(bool)
+pub gpui_android_wire::Prop::InputMask(&'text str)
+pub gpui_android_wire::Prop::InputType(gpui_android_wire::InputType)
+pub gpui_android_wire::Prop::InsetBottom(gpui_android_wire::Length)
+pub gpui_android_wire::Prop::InsetLeft(gpui_android_wire::Length)
+pub gpui_android_wire::Prop::InsetRight(gpui_android_wire::Length)
+pub gpui_android_wire::Prop::InsetTop(gpui_android_wire::Length)
+pub gpui_android_wire::Prop::JustifyContent(core::option::Option<gpui_android_wire::AlignContent>)
+pub gpui_android_wire::Prop::KeyboardFlags(u32)
+pub gpui_android_wire::Prop::LetterSpacing(f32)
+pub gpui_android_wire::Prop::LineClamp(core::option::Option<u32>)
+pub gpui_android_wire::Prop::LineHeight(f32)
+pub gpui_android_wire::Prop::ListAlignment(gpui_android_wire::ListAlignment)
+pub gpui_android_wire::Prop::ListAnimated(bool)
+pub gpui_android_wire::Prop::ListAxis(gpui_android_wire::Axis)
+pub gpui_android_wire::Prop::ListContentPaddingAlongEnd(f32)
+pub gpui_android_wire::Prop::ListContentPaddingAlongStart(f32)
+pub gpui_android_wire::Prop::ListContentPaddingEnd(f32)
+pub gpui_android_wire::Prop::ListContentPaddingStart(f32)
+pub gpui_android_wire::Prop::ListFollowsEnd(bool)
+pub gpui_android_wire::Prop::ListFullSpanRows(gpui_android_wire::RowIndices<'text>)
+pub gpui_android_wire::Prop::ListItemGap(f32)
+pub gpui_android_wire::Prop::ListLaneGap(f32)
+pub gpui_android_wire::Prop::ListLanes(u16)
+pub gpui_android_wire::Prop::ListNestedScrolling(bool)
+pub gpui_android_wire::Prop::ListOverscroll(bool)
+pub gpui_android_wire::Prop::ListPaged(bool)
+pub gpui_android_wire::Prop::ListRefreshColor(core::option::Option<gpui_android_wire::Rgba>)
+pub gpui_android_wire::Prop::ListRefreshContainerColor(core::option::Option<gpui_android_wire::Rgba>)
+pub gpui_android_wire::Prop::ListRefreshIndicator(bool)
+pub gpui_android_wire::Prop::ListRefreshLabel(&'text str)
+pub gpui_android_wire::Prop::ListRefreshOffset(f32)
+pub gpui_android_wire::Prop::ListRefreshValues(gpui_android_wire::ValueIds<'text>)
+pub gpui_android_wire::Prop::ListRefreshable(bool)
+pub gpui_android_wire::Prop::ListRefreshing(bool)
+pub gpui_android_wire::Prop::ListReorderable(bool)
+pub gpui_android_wire::Prop::ListReorderableRows(gpui_android_wire::RowIndices<'text>)
+pub gpui_android_wire::Prop::ListScrollStateReported(bool)
+pub gpui_android_wire::Prop::ListSnap(gpui_android_wire::ListSnap)
+pub gpui_android_wire::Prop::ListStaggered(bool)
+pub gpui_android_wire::Prop::ListStickyHeaders(gpui_android_wire::RowIndices<'text>)
+pub gpui_android_wire::Prop::LiveRegion(gpui_android_wire::LiveRegion)
+pub gpui_android_wire::Prop::LongPressLabel(&'text str)
+pub gpui_android_wire::Prop::LongPressRanges(gpui_android_wire::TextRanges<'text>)
+pub gpui_android_wire::Prop::LongPressable(bool)
+pub gpui_android_wire::Prop::MarginBottom(gpui_android_wire::Length)
+pub gpui_android_wire::Prop::MarginLeft(gpui_android_wire::Length)
+pub gpui_android_wire::Prop::MarginRight(gpui_android_wire::Length)
+pub gpui_android_wire::Prop::MarginTop(gpui_android_wire::Length)
+pub gpui_android_wire::Prop::MaxHeight(gpui_android_wire::Length)
+pub gpui_android_wire::Prop::MaxLength(core::option::Option<u32>)
+pub gpui_android_wire::Prop::MaxWidth(gpui_android_wire::Length)
+pub gpui_android_wire::Prop::MergeDescendants(bool)
+pub gpui_android_wire::Prop::MinHeight(gpui_android_wire::Length)
+pub gpui_android_wire::Prop::MinWidth(gpui_android_wire::Length)
+pub gpui_android_wire::Prop::MultiLine(bool)
+pub gpui_android_wire::Prop::NativeViewArguments(&'text str)
+pub gpui_android_wire::Prop::NativeViewKey(&'text str)
+pub gpui_android_wire::Prop::NativeViewName(&'text str)
+pub gpui_android_wire::Prop::ObjectFit(gpui_android_wire::ObjectFit)
+pub gpui_android_wire::Prop::Occlude(bool)
+pub gpui_android_wire::Prop::Opacity(f32)
+pub gpui_android_wire::Prop::OverflowX(gpui_android_wire::Overflow)
+pub gpui_android_wire::Prop::OverflowY(gpui_android_wire::Overflow)
+pub gpui_android_wire::Prop::OverlayEdgeMarginX(f32)
+pub gpui_android_wire::Prop::OverlayEdgeMarginY(f32)
+pub gpui_android_wire::Prop::OverlayModal(bool)
+pub gpui_android_wire::Prop::OverlayOrder(u32)
+pub gpui_android_wire::Prop::OverlayTrapsFocus(bool)
+pub gpui_android_wire::Prop::OverlayZIndex(i32)
+pub gpui_android_wire::Prop::PaddingBottom(gpui_android_wire::DefiniteLength)
+pub gpui_android_wire::Prop::PaddingLeft(gpui_android_wire::DefiniteLength)
+pub gpui_android_wire::Prop::PaddingRight(gpui_android_wire::DefiniteLength)
+pub gpui_android_wire::Prop::PaddingTop(gpui_android_wire::DefiniteLength)
+pub gpui_android_wire::Prop::PaneTitle(&'text str)
+pub gpui_android_wire::Prop::Pinch(core::option::Option<gpui_android_wire::Pinch>)
+pub gpui_android_wire::Prop::PointerEvents(gpui_android_wire::PointerEvents)
+pub gpui_android_wire::Prop::Position(gpui_android_wire::Position)
+pub gpui_android_wire::Prop::PressValues(gpui_android_wire::ValueIds<'text>)
+pub gpui_android_wire::Prop::Pressed(gpui_android_wire::AnimatedValues<'text>)
+pub gpui_android_wire::Prop::RawPointer(gpui_android_wire::RawPointer)
+pub gpui_android_wire::Prop::ReadOnly(bool)
+pub gpui_android_wire::Prop::ReceivedContentTypes(&'text str)
+pub gpui_android_wire::Prop::RenderEffect(&'text str)
+pub gpui_android_wire::Prop::ReportsHover(bool)
+pub gpui_android_wire::Prop::ReportsImageLoad(bool)
+pub gpui_android_wire::Prop::ReportsLayout(bool)
+pub gpui_android_wire::Prop::ReportsLayoutInWindow(bool)
+pub gpui_android_wire::Prop::Ripple(core::option::Option<gpui_android_wire::Rgba>)
+pub gpui_android_wire::Prop::RippleUnbounded(bool)
+pub gpui_android_wire::Prop::RoleDescription(&'text str)
+pub gpui_android_wire::Prop::Rotation(f32)
+pub gpui_android_wire::Prop::RowGap(gpui_android_wire::DefiniteLength)
+pub gpui_android_wire::Prop::RowHeightEstimate(f32)
+pub gpui_android_wire::Prop::SafeAreaPadding(gpui_android_wire::Sides)
+pub gpui_android_wire::Prop::ScaleX(f32)
+pub gpui_android_wire::Prop::ScaleY(f32)
+pub gpui_android_wire::Prop::ScrollSnapOffsets(gpui_android_wire::SnapPoints<'text>)
+pub gpui_android_wire::Prop::ScrollValues(gpui_android_wire::ValueIds<'text>)
+pub gpui_android_wire::Prop::ScrollbarColor(core::option::Option<gpui_android_wire::Rgba>)
+pub gpui_android_wire::Prop::Selectable(bool)
+pub gpui_android_wire::Prop::SelectableGroup(bool)
+pub gpui_android_wire::Prop::Selected(core::option::Option<bool>)
+pub gpui_android_wire::Prop::SelectionActions(&'text str)
+pub gpui_android_wire::Prop::SelectionColor(core::option::Option<gpui_android_wire::Rgba>)
+pub gpui_android_wire::Prop::StateDescription(&'text str)
+pub gpui_android_wire::Prop::Strikethrough(bool)
+pub gpui_android_wire::Prop::SvgDocument(&'text str)
+pub gpui_android_wire::Prop::SvgObjectFit(core::option::Option<gpui_android_wire::ObjectFit>)
+pub gpui_android_wire::Prop::SvgPath(core::option::Option<gpui_android_wire::SvgPath<'text>>)
+pub gpui_android_wire::Prop::SvgPreservesColors(bool)
+pub gpui_android_wire::Prop::TabGroup(bool)
+pub gpui_android_wire::Prop::TabIndex(i32)
+pub gpui_android_wire::Prop::TabStop(bool)
+pub gpui_android_wire::Prop::TestTag(&'text str)
+pub gpui_android_wire::Prop::Text(&'text str)
+pub gpui_android_wire::Prop::TextAlign(gpui_android_wire::TextAlign)
+pub gpui_android_wire::Prop::TextBackground(gpui_android_wire::Rgba)
+pub gpui_android_wire::Prop::TextColor(gpui_android_wire::Rgba)
+pub gpui_android_wire::Prop::TextEllipsis(bool)
+pub gpui_android_wire::Prop::TextInputCustomizers(&'text str)
+pub gpui_android_wire::Prop::TextRuns(gpui_android_wire::TextRuns<'text>)
+pub gpui_android_wire::Prop::TextSize(f32)
+pub gpui_android_wire::Prop::TextWrap(bool)
+pub gpui_android_wire::Prop::TopLeftRadius(f32)
+pub gpui_android_wire::Prop::TopRightRadius(f32)
+pub gpui_android_wire::Prop::TouchTarget(f32)
+pub gpui_android_wire::Prop::TrackedFrame(core::option::Option<gpui_android_wire::FrameId>)
+pub gpui_android_wire::Prop::Transitions(gpui_android_wire::Transitions<'text>)
+pub gpui_android_wire::Prop::TranslateX(gpui_android_wire::DefiniteLength)
+pub gpui_android_wire::Prop::TranslateXRelativeTo(core::option::Option<f32>)
+pub gpui_android_wire::Prop::TranslateY(gpui_android_wire::DefiniteLength)
+pub gpui_android_wire::Prop::TranslateYRelativeTo(core::option::Option<f32>)
+pub gpui_android_wire::Prop::TraversalAfter(&'text str)
+pub gpui_android_wire::Prop::TraversalBefore(&'text str)
+pub gpui_android_wire::Prop::Underline(bool)
+pub gpui_android_wire::Prop::ValueRange(core::option::Option<gpui_android_wire::ValueRange>)
+pub gpui_android_wire::Prop::ViewDecorators(&'text str)
+pub gpui_android_wire::Prop::Width(gpui_android_wire::Length)
+pub gpui_android_wire::PropChange::Bind(gpui_android_wire::Binding<'text>)
+pub gpui_android_wire::PropChange::Reset(gpui_android_wire::PropId)
+pub gpui_android_wire::PropChange::Set(gpui_android_wire::Prop<'text>)
+pub gpui_android_wire::PropHeader::Bind
+pub gpui_android_wire::PropHeader::Bind::prop: gpui_android_wire::PropId
+pub gpui_android_wire::PropHeader::Bind::value: gpui_android_wire::ValueId
+pub gpui_android_wire::PropHeader::Reset(gpui_android_wire::PropId)
+pub gpui_android_wire::PropHeader::Set(gpui_android_wire::PropId)
+pub gpui_android_wire::PropId::AccessibilityError = 218
+pub gpui_android_wire::PropId::AccessibilityHidden = 219
+pub gpui_android_wire::PropId::AccessibilityLabel = 600
+pub gpui_android_wire::PropId::AccessibilityRole = 601
+pub gpui_android_wire::PropId::Adjustable = 607
+pub gpui_android_wire::PropId::AlignContent = 48
+pub gpui_android_wire::PropId::AlignItems = 46
+pub gpui_android_wire::PropId::AlignSelf = 47
+pub gpui_android_wire::PropId::AllowedCharacters = 266
+pub gpui_android_wire::PropId::AnchorAlign = 504
+pub gpui_android_wire::PropId::AnchorOffsetAlong = 656
+pub gpui_android_wire::PropId::AnchorOffsetAway = 657
+pub gpui_android_wire::PropId::AnchorSide = 503
+pub gpui_android_wire::PropId::AndroidImeFlags = 264
+pub gpui_android_wire::PropId::AndroidInputTypeFlags = 263
+pub gpui_android_wire::PropId::AspectRatio = 56
+pub gpui_android_wire::PropId::AutoMirrored = 226
+pub gpui_android_wire::PropId::AutofillHints = 233
+pub gpui_android_wire::PropId::AvoidKeyboard = 80
+pub gpui_android_wire::PropId::BackHandler = 75
+pub gpui_android_wire::PropId::BackValue = 84
+pub gpui_android_wire::PropId::Background = 10
+pub gpui_android_wire::PropId::BackgroundGradient = 230
+pub gpui_android_wire::PropId::Blur = 232
+pub gpui_android_wire::PropId::BlurTileMode = 247
+pub gpui_android_wire::PropId::BorderBottomWidth = 64
+pub gpui_android_wire::PropId::BorderColor = 66
+pub gpui_android_wire::PropId::BorderGapEdge = 221
+pub gpui_android_wire::PropId::BorderGapLength = 223
+pub gpui_android_wire::PropId::BorderGapStart = 222
+pub gpui_android_wire::PropId::BorderLeftWidth = 65
+pub gpui_android_wire::PropId::BorderOverlay = 217
+pub gpui_android_wire::PropId::BorderRightWidth = 63
+pub gpui_android_wire::PropId::BorderTopWidth = 62
+pub gpui_android_wire::PropId::BottomLeftRadius = 203
+pub gpui_android_wire::PropId::BottomRightRadius = 202
+pub gpui_android_wire::PropId::BoxShadows = 68
+pub gpui_android_wire::PropId::Checked = 602
+pub gpui_android_wire::PropId::ClickLabel = 260
+pub gpui_android_wire::PropId::Clickable = 14
+pub gpui_android_wire::PropId::ClickableRanges = 234
+pub gpui_android_wire::PropId::ClipShape = 231
+pub gpui_android_wire::PropId::CollectionInfo = 644
+pub gpui_android_wire::PropId::CollectionItemInfo = 645
+pub gpui_android_wire::PropId::ColumnGap = 44
+pub gpui_android_wire::PropId::CursorColor = 76
+pub gpui_android_wire::PropId::CustomActions = 639
+pub gpui_android_wire::PropId::DebugName = 250
+pub gpui_android_wire::PropId::DefaultFocusHighlight = 89
+pub gpui_android_wire::PropId::Disabled = 605
+pub gpui_android_wire::PropId::Dismissable = 613
+pub gpui_android_wire::PropId::Display = 1
+pub gpui_android_wire::PropId::DisplayList = 610
+pub gpui_android_wire::PropId::DoubleTappable = 92
+pub gpui_android_wire::PropId::Drag = 83
+pub gpui_android_wire::PropId::DragAcross = 93
+pub gpui_android_wire::PropId::DragHandle = 632
+pub gpui_android_wire::PropId::DuplicatesParentState = 88
+pub gpui_android_wire::PropId::Elevation = 214
+pub gpui_android_wire::PropId::EllipsisPlace = 243
+pub gpui_android_wire::PropId::Exit = 212
+pub gpui_android_wire::PropId::Expanded = 604
+pub gpui_android_wire::PropId::FlexBasis = 51
+pub gpui_android_wire::PropId::FlexDirection = 2
+pub gpui_android_wire::PropId::FlexGrow = 3
+pub gpui_android_wire::PropId::FlexShrink = 17
+pub gpui_android_wire::PropId::FlexWrap = 50
+pub gpui_android_wire::PropId::Focusable = 70
+pub gpui_android_wire::PropId::Focused = 87
+pub gpui_android_wire::PropId::FontFamily = 21
+pub gpui_android_wire::PropId::FontFeatureSettings = 244
+pub gpui_android_wire::PropId::FontItalic = 20
+pub gpui_android_wire::PropId::FontVariationSettings = 245
+pub gpui_android_wire::PropId::FontWeight = 19
+pub gpui_android_wire::PropId::FrameLengths = 615
+pub gpui_android_wire::PropId::Grayscale = 33
+pub gpui_android_wire::PropId::GridColumnEnd = 103
+pub gpui_android_wire::PropId::GridColumnStart = 102
+pub gpui_android_wire::PropId::GridColumns = 100
+pub gpui_android_wire::PropId::GridRowEnd = 105
+pub gpui_android_wire::PropId::GridRowStart = 104
+pub gpui_android_wire::PropId::GridRows = 101
+pub gpui_android_wire::PropId::Height = 5
+pub gpui_android_wire::PropId::Hidden = 69
+pub gpui_android_wire::PropId::Hint = 71
+pub gpui_android_wire::PropId::HintColor = 220
+pub gpui_android_wire::PropId::HitSlop = 107
+pub gpui_android_wire::PropId::Hovered = 98
+pub gpui_android_wire::PropId::ImageCachePolicy = 225
+pub gpui_android_wire::PropId::ImageRequest = 240
+pub gpui_android_wire::PropId::ImageSource = 31
+pub gpui_android_wire::PropId::ImageSourceRect = 229
+pub gpui_android_wire::PropId::ImeAction = 74
+pub gpui_android_wire::PropId::InlineAt = 238
+pub gpui_android_wire::PropId::InputDisabled = 79
+pub gpui_android_wire::PropId::InputMask = 237
+pub gpui_android_wire::PropId::InputType = 73
+pub gpui_android_wire::PropId::InsetBottom = 60
+pub gpui_android_wire::PropId::InsetLeft = 61
+pub gpui_android_wire::PropId::InsetRight = 59
+pub gpui_android_wire::PropId::InsetTop = 58
+pub gpui_android_wire::PropId::JustifyContent = 49
+pub gpui_android_wire::PropId::KeyboardFlags = 262
+pub gpui_android_wire::PropId::LetterSpacing = 611
+pub gpui_android_wire::PropId::LineClamp = 26
+pub gpui_android_wire::PropId::LineHeight = 22
+pub gpui_android_wire::PropId::ListAlignment = 18
+pub gpui_android_wire::PropId::ListAnimated = 624
+pub gpui_android_wire::PropId::ListAxis = 617
+pub gpui_android_wire::PropId::ListContentPaddingAlongEnd = 647
+pub gpui_android_wire::PropId::ListContentPaddingAlongStart = 646
+pub gpui_android_wire::PropId::ListContentPaddingEnd = 638
+pub gpui_android_wire::PropId::ListContentPaddingStart = 637
+pub gpui_android_wire::PropId::ListFollowsEnd = 659
+pub gpui_android_wire::PropId::ListFullSpanRows = 634
+pub gpui_android_wire::PropId::ListItemGap = 648
+pub gpui_android_wire::PropId::ListLaneGap = 636
+pub gpui_android_wire::PropId::ListLanes = 618
+pub gpui_android_wire::PropId::ListNestedScrolling = 650
+pub gpui_android_wire::PropId::ListOverscroll = 649
+pub gpui_android_wire::PropId::ListPaged = 623
+pub gpui_android_wire::PropId::ListRefreshColor = 629
+pub gpui_android_wire::PropId::ListRefreshContainerColor = 630
+pub gpui_android_wire::PropId::ListRefreshIndicator = 654
+pub gpui_android_wire::PropId::ListRefreshLabel = 633
+pub gpui_android_wire::PropId::ListRefreshOffset = 628
+pub gpui_android_wire::PropId::ListRefreshValues = 653
+pub gpui_android_wire::PropId::ListRefreshable = 620
+pub gpui_android_wire::PropId::ListRefreshing = 621
+pub gpui_android_wire::PropId::ListReorderable = 625
+pub gpui_android_wire::PropId::ListReorderableRows = 631
+pub gpui_android_wire::PropId::ListScrollStateReported = 652
+pub gpui_android_wire::PropId::ListSnap = 651
+pub gpui_android_wire::PropId::ListStaggered = 619
+pub gpui_android_wire::PropId::ListStickyHeaders = 622
+pub gpui_android_wire::PropId::LiveRegion = 608
+pub gpui_android_wire::PropId::LongPressLabel = 261
+pub gpui_android_wire::PropId::LongPressRanges = 239
+pub gpui_android_wire::PropId::LongPressable = 91
+pub gpui_android_wire::PropId::MarginBottom = 42
+pub gpui_android_wire::PropId::MarginLeft = 43
+pub gpui_android_wire::PropId::MarginRight = 41
+pub gpui_android_wire::PropId::MarginTop = 40
+pub gpui_android_wire::PropId::MaxHeight = 55
+pub gpui_android_wire::PropId::MaxLength = 265
+pub gpui_android_wire::PropId::MaxWidth = 54
+pub gpui_android_wire::PropId::MergeDescendants = 641
+pub gpui_android_wire::PropId::MinHeight = 53
+pub gpui_android_wire::PropId::MinWidth = 52
+pub gpui_android_wire::PropId::MultiLine = 72
+pub gpui_android_wire::PropId::NativeViewArguments = 508
+pub gpui_android_wire::PropId::NativeViewKey = 635
+pub gpui_android_wire::PropId::NativeViewName = 500
+pub gpui_android_wire::PropId::ObjectFit = 32
+pub gpui_android_wire::PropId::Occlude = 90
+pub gpui_android_wire::PropId::Opacity = 67
+pub gpui_android_wire::PropId::OverflowX = 215
+pub gpui_android_wire::PropId::OverflowY = 216
+pub gpui_android_wire::PropId::OverlayEdgeMarginX = 506
+pub gpui_android_wire::PropId::OverlayEdgeMarginY = 507
+pub gpui_android_wire::PropId::OverlayModal = 502
+pub gpui_android_wire::PropId::OverlayOrder = 505
+pub gpui_android_wire::PropId::OverlayTrapsFocus = 655
+pub gpui_android_wire::PropId::OverlayZIndex = 658
+pub gpui_android_wire::PropId::PaddingBottom = 8
+pub gpui_android_wire::PropId::PaddingLeft = 9
+pub gpui_android_wire::PropId::PaddingRight = 7
+pub gpui_android_wire::PropId::PaddingTop = 6
+pub gpui_android_wire::PropId::PaneTitle = 612
+pub gpui_android_wire::PropId::Pinch = 97
+pub gpui_android_wire::PropId::PointerEvents = 16
+pub gpui_android_wire::PropId::Position = 57
+pub gpui_android_wire::PropId::PressValues = 82
+pub gpui_android_wire::PropId::Pressed = 211
+pub gpui_android_wire::PropId::RawPointer = 106
+pub gpui_android_wire::PropId::ReadOnly = 78
+pub gpui_android_wire::PropId::ReceivedContentTypes = 267
+pub gpui_android_wire::PropId::RenderEffect = 511
+pub gpui_android_wire::PropId::ReportsHover = 99
+pub gpui_android_wire::PropId::ReportsImageLoad = 224
+pub gpui_android_wire::PropId::ReportsLayout = 609
+pub gpui_android_wire::PropId::ReportsLayoutInWindow = 627
+pub gpui_android_wire::PropId::Ripple = 501
+pub gpui_android_wire::PropId::RippleUnbounded = 509
+pub gpui_android_wire::PropId::RoleDescription = 640
+pub gpui_android_wire::PropId::Rotation = 209
+pub gpui_android_wire::PropId::RowGap = 45
+pub gpui_android_wire::PropId::RowHeightEstimate = 616
+pub gpui_android_wire::PropId::SafeAreaPadding = 204
+pub gpui_android_wire::PropId::ScaleX = 207
+pub gpui_android_wire::PropId::ScaleY = 208
+pub gpui_android_wire::PropId::ScrollSnapOffsets = 626
+pub gpui_android_wire::PropId::ScrollValues = 81
+pub gpui_android_wire::PropId::ScrollbarColor = 255
+pub gpui_android_wire::PropId::Selectable = 235
+pub gpui_android_wire::PropId::SelectableGroup = 86
+pub gpui_android_wire::PropId::Selected = 603
+pub gpui_android_wire::PropId::SelectionActions = 246
+pub gpui_android_wire::PropId::SelectionColor = 77
+pub gpui_android_wire::PropId::StateDescription = 85
+pub gpui_android_wire::PropId::Strikethrough = 28
+pub gpui_android_wire::PropId::SvgDocument = 34
+pub gpui_android_wire::PropId::SvgObjectFit = 242
+pub gpui_android_wire::PropId::SvgPath = 35
+pub gpui_android_wire::PropId::SvgPreservesColors = 241
+pub gpui_android_wire::PropId::TabGroup = 95
+pub gpui_android_wire::PropId::TabIndex = 94
+pub gpui_android_wire::PropId::TabStop = 96
+pub gpui_android_wire::PropId::TestTag = 236
+pub gpui_android_wire::PropId::Text = 11
+pub gpui_android_wire::PropId::TextAlign = 23
+pub gpui_android_wire::PropId::TextBackground = 29
+pub gpui_android_wire::PropId::TextColor = 12
+pub gpui_android_wire::PropId::TextEllipsis = 25
+pub gpui_android_wire::PropId::TextInputCustomizers = 268
+pub gpui_android_wire::PropId::TextRuns = 30
+pub gpui_android_wire::PropId::TextSize = 13
+pub gpui_android_wire::PropId::TextWrap = 24
+pub gpui_android_wire::PropId::TopLeftRadius = 200
+pub gpui_android_wire::PropId::TopRightRadius = 201
+pub gpui_android_wire::PropId::TouchTarget = 213
+pub gpui_android_wire::PropId::TrackedFrame = 614
+pub gpui_android_wire::PropId::Transitions = 210
+pub gpui_android_wire::PropId::TranslateX = 205
+pub gpui_android_wire::PropId::TranslateXRelativeTo = 227
+pub gpui_android_wire::PropId::TranslateY = 206
+pub gpui_android_wire::PropId::TranslateYRelativeTo = 228
+pub gpui_android_wire::PropId::TraversalAfter = 643
+pub gpui_android_wire::PropId::TraversalBefore = 642
+pub gpui_android_wire::PropId::Underline = 27
+pub gpui_android_wire::PropId::ValueRange = 606
+pub gpui_android_wire::PropId::ViewDecorators = 510
+pub gpui_android_wire::PropId::Width = 4
+pub gpui_android_wire::Quad::background: gpui_android_wire::Rgba
+pub gpui_android_wire::Quad::border_bottom_width: gpui_android_wire::NonNegative
+pub gpui_android_wire::Quad::border_color: gpui_android_wire::Rgba
+pub gpui_android_wire::Quad::border_left_width: gpui_android_wire::NonNegative
+pub gpui_android_wire::Quad::border_right_width: gpui_android_wire::NonNegative
+pub gpui_android_wire::Quad::border_top_width: gpui_android_wire::NonNegative
+pub gpui_android_wire::Quad::bottom_left_radius: gpui_android_wire::NonNegative
+pub gpui_android_wire::Quad::bottom_right_radius: gpui_android_wire::NonNegative
+pub gpui_android_wire::Quad::height: gpui_android_wire::NonNegative
+pub gpui_android_wire::Quad::top_left_radius: gpui_android_wire::NonNegative
+pub gpui_android_wire::Quad::top_right_radius: gpui_android_wire::NonNegative
+pub gpui_android_wire::Quad::width: gpui_android_wire::NonNegative
+pub gpui_android_wire::Quad::x: f32
+pub gpui_android_wire::Quad::y: f32
+pub gpui_android_wire::RadialShape::Circle = 0
+pub gpui_android_wire::RadialShape::Ellipse = 1
+pub gpui_android_wire::RadialSize::Box = 0
+pub gpui_android_wire::RadialSize::FarthestCorner = 1
+pub gpui_android_wire::RawPointer::Claim = 2
+pub gpui_android_wire::RawPointer::Observe = 1
+pub gpui_android_wire::RawPointer::Off = 0
+pub gpui_android_wire::Repeat::Restart = 0
+pub gpui_android_wire::Repeat::Reverse = 1
+pub gpui_android_wire::RevealAt::Center = 2
+pub gpui_android_wire::RevealAt::End = 3
+pub gpui_android_wire::RevealAt::Nearest = 0
+pub gpui_android_wire::RevealAt::Start = 1
+pub gpui_android_wire::Role::Button = 0
+pub gpui_android_wire::Role::Checkbox = 1
+pub gpui_android_wire::Role::Heading = 7
+pub gpui_android_wire::Role::Image = 6
+pub gpui_android_wire::Role::ProgressIndicator = 5
+pub gpui_android_wire::Role::RadioButton = 3
+pub gpui_android_wire::Role::Slider = 4
+pub gpui_android_wire::Role::Switch = 2
+pub gpui_android_wire::Role::Tab = 8
+pub gpui_android_wire::Segment::Close
+pub gpui_android_wire::Segment::CubicTo
+pub gpui_android_wire::Segment::CubicTo::control_a_x: f32
+pub gpui_android_wire::Segment::CubicTo::control_a_y: f32
+pub gpui_android_wire::Segment::CubicTo::control_b_x: f32
+pub gpui_android_wire::Segment::CubicTo::control_b_y: f32
+pub gpui_android_wire::Segment::CubicTo::x: f32
+pub gpui_android_wire::Segment::CubicTo::y: f32
+pub gpui_android_wire::Segment::LineTo
+pub gpui_android_wire::Segment::LineTo::x: f32
+pub gpui_android_wire::Segment::LineTo::y: f32
+pub gpui_android_wire::Segment::MoveTo
+pub gpui_android_wire::Segment::MoveTo::x: f32
+pub gpui_android_wire::Segment::MoveTo::y: f32
+pub gpui_android_wire::Segment::QuadTo
+pub gpui_android_wire::Segment::QuadTo::control_x: f32
+pub gpui_android_wire::Segment::QuadTo::control_y: f32
+pub gpui_android_wire::Segment::QuadTo::x: f32
+pub gpui_android_wire::Segment::QuadTo::y: f32
+pub gpui_android_wire::SourceRect::height: i32
+pub gpui_android_wire::SourceRect::width: i32
+pub gpui_android_wire::SourceRect::x: i32
+pub gpui_android_wire::SourceRect::y: i32
+pub gpui_android_wire::StreamOp::AnimateScrollTo
+pub gpui_android_wire::StreamOp::AnimateScrollTo::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::AnimateValue
+pub gpui_android_wire::StreamOp::AnimateValue::value: gpui_android_wire::ValueId
+pub gpui_android_wire::StreamOp::Announce
+pub gpui_android_wire::StreamOp::Announce::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::AttachAgain
+pub gpui_android_wire::StreamOp::AttachAgain::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::Blur
+pub gpui_android_wire::StreamOp::Blur::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::Create
+pub gpui_android_wire::StreamOp::Create::kind: gpui_android_wire::NodeKind
+pub gpui_android_wire::StreamOp::Create::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::CreateValue
+pub gpui_android_wire::StreamOp::CreateValue::source: gpui_android_wire::ValueSource
+pub gpui_android_wire::StreamOp::CreateValue::value: gpui_android_wire::ValueId
+pub gpui_android_wire::StreamOp::Delete
+pub gpui_android_wire::StreamOp::Delete::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::DeleteValue
+pub gpui_android_wire::StreamOp::DeleteValue::value: gpui_android_wire::ValueId
+pub gpui_android_wire::StreamOp::Enter
+pub gpui_android_wire::StreamOp::Enter::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::FinishActivity
+pub gpui_android_wire::StreamOp::FinishActivity::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::Focus
+pub gpui_android_wire::StreamOp::Focus::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::HideKeyboard
+pub gpui_android_wire::StreamOp::HideKeyboard::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::ListAnimateReveal
+pub gpui_android_wire::StreamOp::ListAnimateReveal::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::ListAnimateReveal::row: u32
+pub gpui_android_wire::StreamOp::ListAnimateScrollTo
+pub gpui_android_wire::StreamOp::ListAnimateScrollTo::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::ListAnimateScrollTo::row: u32
+pub gpui_android_wire::StreamOp::ListMove
+pub gpui_android_wire::StreamOp::ListMove::from: u32
+pub gpui_android_wire::StreamOp::ListMove::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::ListMove::to: u32
+pub gpui_android_wire::StreamOp::ListPauseFollowing
+pub gpui_android_wire::StreamOp::ListPauseFollowing::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::ListRefreshed
+pub gpui_android_wire::StreamOp::ListRefreshed::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::ListReveal
+pub gpui_android_wire::StreamOp::ListReveal::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::ListReveal::row: u32
+pub gpui_android_wire::StreamOp::ListRows
+pub gpui_android_wire::StreamOp::ListRows::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::ListRows::rows: gpui_android_wire::NodeIds<'batch>
+pub gpui_android_wire::StreamOp::ListRows::start: u32
+pub gpui_android_wire::StreamOp::ListScrollTo
+pub gpui_android_wire::StreamOp::ListScrollTo::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::ListScrollTo::row: u32
+pub gpui_android_wire::StreamOp::ListScrollToStart
+pub gpui_android_wire::StreamOp::ListScrollToStart::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::ListSplice
+pub gpui_android_wire::StreamOp::ListSplice::inserted: u32
+pub gpui_android_wire::StreamOp::ListSplice::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::ListSplice::removed: u32
+pub gpui_android_wire::StreamOp::ListSplice::start: u32
+pub gpui_android_wire::StreamOp::ListWanted
+pub gpui_android_wire::StreamOp::ListWanted::end: u32
+pub gpui_android_wire::StreamOp::ListWanted::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::ListWanted::start: u32
+pub gpui_android_wire::StreamOp::ObserveValue
+pub gpui_android_wire::StreamOp::ObserveValue::value: gpui_android_wire::ValueId
+pub gpui_android_wire::StreamOp::RequestFrame
+pub gpui_android_wire::StreamOp::RequestFrame::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::ScrollTo
+pub gpui_android_wire::StreamOp::ScrollTo::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::SetChildren
+pub gpui_android_wire::StreamOp::SetChildren::children: gpui_android_wire::NodeIds<'batch>
+pub gpui_android_wire::StreamOp::SetChildren::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::SetProps
+pub gpui_android_wire::StreamOp::SetProps::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::SetProps::props: gpui_android_wire::PropReader<'a, 'batch>
+pub gpui_android_wire::StreamOp::SetRoot
+pub gpui_android_wire::StreamOp::SetRoot::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::SetSystemBarIcons
+pub gpui_android_wire::StreamOp::SetSystemBarIcons::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::SetText
+pub gpui_android_wire::StreamOp::SetText::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::SetValue
+pub gpui_android_wire::StreamOp::SetValue::value: gpui_android_wire::ValueId
+pub gpui_android_wire::Stroke::cap: gpui_android_wire::LineCap
+pub gpui_android_wire::Stroke::dash_phase: f32
+pub gpui_android_wire::Stroke::join: gpui_android_wire::LineJoin
+pub gpui_android_wire::Stroke::miter_limit: gpui_android_wire::NonNegative
+pub gpui_android_wire::Stroke::trim_end: f32
+pub gpui_android_wire::Stroke::trim_start: f32
+pub gpui_android_wire::Stroke::width: gpui_android_wire::NonNegative
+pub gpui_android_wire::SvgPath::data: &'text str
+pub gpui_android_wire::SvgPath::height: f32
+pub gpui_android_wire::SvgPath::min_x: f32
+pub gpui_android_wire::SvgPath::min_y: f32
+pub gpui_android_wire::SvgPath::width: f32
+pub gpui_android_wire::SystemBarIcons::Dark = 0
+pub gpui_android_wire::SystemBarIcons::Light = 1
+pub gpui_android_wire::TextAlign::Center = 1
+pub gpui_android_wire::TextAlign::End = 2
+pub gpui_android_wire::TextAlign::Start = 0
+pub gpui_android_wire::TextLine::anchor: f32
+pub gpui_android_wire::TextLine::color: gpui_android_wire::Rgba
+pub gpui_android_wire::TextLine::italic: bool
+pub gpui_android_wire::TextLine::letter_spacing: f32
+pub gpui_android_wire::TextLine::size: gpui_android_wire::NonNegative
+pub gpui_android_wire::TextLine::strikethrough: bool
+pub gpui_android_wire::TextLine::underline: bool
+pub gpui_android_wire::TextLine::weight: f32
+pub gpui_android_wire::TextLine::x: f32
+pub gpui_android_wire::TextLine::y: f32
+pub gpui_android_wire::TextRange::end: u32
+pub gpui_android_wire::TextRange::start: u32
+pub gpui_android_wire::TextRun::baseline_shift: core::option::Option<f32>
+pub gpui_android_wire::TextRun::brush: core::option::Option<gpui_android_wire::Brush<'text>>
+pub gpui_android_wire::TextRun::end: u32
+pub gpui_android_wire::TextRun::font_family: core::option::Option<&'text str>
+pub gpui_android_wire::TextRun::font_features: core::option::Option<&'text str>
+pub gpui_android_wire::TextRun::font_italic: core::option::Option<bool>
+pub gpui_android_wire::TextRun::font_weight: core::option::Option<f32>
+pub gpui_android_wire::TextRun::image: core::option::Option<gpui_android_wire::InlineImage<'text>>
+pub gpui_android_wire::TextRun::letter_spacing: core::option::Option<f32>
+pub gpui_android_wire::TextRun::shadows: gpui_android_wire::TextShadows<'text>
+pub gpui_android_wire::TextRun::start: u32
+pub gpui_android_wire::TextRun::strikethrough: core::option::Option<bool>
+pub gpui_android_wire::TextRun::text_background: core::option::Option<gpui_android_wire::Rgba>
+pub gpui_android_wire::TextRun::text_color: core::option::Option<gpui_android_wire::Rgba>
+pub gpui_android_wire::TextRun::text_size: core::option::Option<f32>
+pub gpui_android_wire::TextRun::underline: core::option::Option<bool>
+pub gpui_android_wire::TextShadow::blur: f32
+pub gpui_android_wire::TextShadow::color: gpui_android_wire::Rgba
+pub gpui_android_wire::TextShadow::offset_x: f32
+pub gpui_android_wire::TextShadow::offset_y: f32
+pub gpui_android_wire::TileMode::Clamp = 1
+pub gpui_android_wire::TileMode::Decal = 0
+pub gpui_android_wire::TileMode::Mirror = 3
+pub gpui_android_wire::TileMode::Repeat = 2
+pub gpui_android_wire::Timing::damping_ratio: f32
+pub gpui_android_wire::Timing::delay: f32
+pub gpui_android_wire::Timing::duration: f32
+pub gpui_android_wire::Timing::kind: gpui_android_wire::TimingKind
+pub gpui_android_wire::Timing::stiffness: f32
+pub gpui_android_wire::Timing::x1: f32
+pub gpui_android_wire::Timing::x2: f32
+pub gpui_android_wire::Timing::y1: f32
+pub gpui_android_wire::Timing::y2: f32
+pub gpui_android_wire::TimingKind::Spring = 1
+pub gpui_android_wire::TimingKind::Tween = 0
+pub gpui_android_wire::Toggled::False = 0
+pub gpui_android_wire::Toggled::Mixed = 2
+pub gpui_android_wire::Toggled::True = 1
+pub gpui_android_wire::Transform::origin_x: f32
+pub gpui_android_wire::Transform::origin_y: f32
+pub gpui_android_wire::Transform::rotation: f32
+pub gpui_android_wire::Transform::scale_x: f32
+pub gpui_android_wire::Transform::scale_y: f32
+pub gpui_android_wire::Transform::translate_x: f32
+pub gpui_android_wire::Transform::translate_y: f32
+pub gpui_android_wire::Transition::prop: gpui_android_wire::PropId
+pub gpui_android_wire::Transition::timing: gpui_android_wire::Timing
+pub gpui_android_wire::TravelUnit::Dp = 0
+pub gpui_android_wire::TravelUnit::OwnSize = 1
+pub gpui_android_wire::ValueRange::max: f32
+pub gpui_android_wire::ValueRange::min: f32
+pub gpui_android_wire::ValueRange::value: f32
+pub gpui_android_wire::ValueSource::Back
+pub gpui_android_wire::ValueSource::Back::settle: gpui_android_wire::Timing
+pub gpui_android_wire::ValueSource::Free
+pub gpui_android_wire::ValueSource::Looping
+pub gpui_android_wire::ValueSource::Looping::period: f32
+pub gpui_android_wire::ValueSource::Looping::repeat: gpui_android_wire::Repeat
+pub gpui_android_wire::ValueSource::Pressed
+pub gpui_android_wire::ValueSource::Pressed::press: gpui_android_wire::Timing
+pub gpui_android_wire::ValueSource::Pressed::release: gpui_android_wire::Timing
+pub gpui_android_wire::ValueSource::RefreshPull
+pub gpui_android_wire::ValueSource::ScrollMovement
+pub gpui_android_wire::ValueSource::ScrollMovement::axis: gpui_android_wire::Axis
+pub gpui_android_wire::ValueSource::ScrollMovement::max: f32
+pub gpui_android_wire::ValueSource::ScrollMovement::min: f32
+pub gpui_android_wire::ValueSource::ScrollMovementToFrame
+pub gpui_android_wire::ValueSource::ScrollMovementToFrame::axis: gpui_android_wire::Axis
+pub gpui_android_wire::ValueSource::ScrollMovementToFrame::frame: gpui_android_wire::FrameId
+pub gpui_android_wire::ValueSource::ScrollMovementToFrame::offset: f32
+pub gpui_android_wire::ValueSource::ScrollMovementToFrame::quantity: gpui_android_wire::FrameQuantity
+pub gpui_android_wire::ValueSource::ScrollMovementToFrame::scale: f32
+pub gpui_android_wire::ValueSource::ScrollOffset
+pub gpui_android_wire::ValueSource::ScrollOffset::axis: gpui_android_wire::Axis
+pub mod gpui_android_wire
+pub struct gpui_android_wire::AnimatedProp<'text>(_)
+pub struct gpui_android_wire::AttachmentId(pub u32)
+pub struct gpui_android_wire::Batch<'batch>
+pub struct gpui_android_wire::BatchReader<'batch>
+pub struct gpui_android_wire::BatchSeq(pub u32)
+pub struct gpui_android_wire::BatchWriter
+pub struct gpui_android_wire::Binding<'text>
+pub struct gpui_android_wire::BoxShadow
+pub struct gpui_android_wire::BrushArea
+pub struct gpui_android_wire::BrushCircle
+pub struct gpui_android_wire::BrushGradient<'text>
+pub struct gpui_android_wire::ClipRect
+pub struct gpui_android_wire::CollectionInfo
+pub struct gpui_android_wire::CollectionItemInfo
+pub struct gpui_android_wire::ColorStop
+pub struct gpui_android_wire::CommandRect
+pub struct gpui_android_wire::DecodeError
+pub struct gpui_android_wire::DisplayList<'list>
+pub struct gpui_android_wire::DisplayListBuf
+pub struct gpui_android_wire::Drag<'text>
+pub struct gpui_android_wire::DrawingGrid<'text>
+pub struct gpui_android_wire::DrawingGridBuf
+pub struct gpui_android_wire::Drawings<'text>
+pub struct gpui_android_wire::DrawingsBuf
+pub struct gpui_android_wire::Easing
+pub struct gpui_android_wire::Floats<'list>
+pub struct gpui_android_wire::FrameId(pub u32)
+pub struct gpui_android_wire::FrameLength
+pub struct gpui_android_wire::Gradient
+pub struct gpui_android_wire::GridStops<'text>
+pub struct gpui_android_wire::GridStopsBuf
+pub struct gpui_android_wire::Header
+pub struct gpui_android_wire::HitSlop
+pub struct gpui_android_wire::ImageRect
+pub struct gpui_android_wire::InlineImage<'text>
+pub struct gpui_android_wire::Interval<'text>
+pub struct gpui_android_wire::NodeId(pub u32)
+pub struct gpui_android_wire::NodeIds<'batch>
+pub struct gpui_android_wire::Ops<'batch>
+pub struct gpui_android_wire::Outline<'text>
+pub struct gpui_android_wire::OutlineBuf
+pub struct gpui_android_wire::Pinch
+pub struct gpui_android_wire::PropReader<'a, 'batch>
+pub struct gpui_android_wire::Props<'batch>
+pub struct gpui_android_wire::Quad
+pub struct gpui_android_wire::Records<'text, T>
+pub struct gpui_android_wire::RecordsBuf<T>
+pub struct gpui_android_wire::Rgba(pub u32)
+pub struct gpui_android_wire::Rows
+pub struct gpui_android_wire::Segments<'list>
+pub struct gpui_android_wire::Sides(_)
+pub struct gpui_android_wire::SourceRect
+pub struct gpui_android_wire::Stops<'text>
+pub struct gpui_android_wire::StopsBuf
+pub struct gpui_android_wire::Stroke
+pub struct gpui_android_wire::SvgPath<'text>
+pub struct gpui_android_wire::TextLine
+pub struct gpui_android_wire::TextRange
+pub struct gpui_android_wire::TextRun<'text>
+pub struct gpui_android_wire::TextRuns<'text>
+pub struct gpui_android_wire::TextRunsBuf
+pub struct gpui_android_wire::TextShadow
+pub struct gpui_android_wire::Timing
+pub struct gpui_android_wire::Transform
+pub struct gpui_android_wire::Transition
+pub struct gpui_android_wire::ValueId(pub u32)
+pub struct gpui_android_wire::ValueRange
+pub type gpui_android_wire::AnimatedValues<'text> = gpui_android_wire::Records<'text, gpui_android_wire::AnimatedProp<'text>>
+pub type gpui_android_wire::AnimatedValuesBuf = gpui_android_wire::RecordsBuf<gpui_android_wire::AnimatedProp<'static>>
+pub type gpui_android_wire::BoxShadows<'text> = gpui_android_wire::Records<'text, gpui_android_wire::BoxShadow>
+pub type gpui_android_wire::BoxShadowsBuf = gpui_android_wire::RecordsBuf<gpui_android_wire::BoxShadow>
+pub type gpui_android_wire::ColorStops<'text> = gpui_android_wire::Records<'text, gpui_android_wire::ColorStop>
+pub type gpui_android_wire::ColorStopsBuf = gpui_android_wire::RecordsBuf<gpui_android_wire::ColorStop>
+pub type gpui_android_wire::FrameLengths<'text> = gpui_android_wire::Records<'text, gpui_android_wire::FrameLength>
+pub type gpui_android_wire::FrameLengthsBuf = gpui_android_wire::RecordsBuf<gpui_android_wire::FrameLength>
+pub type gpui_android_wire::NodeIds<'_>::Item = gpui_android_wire::NodeId
+pub type gpui_android_wire::NonNegative = f32
+pub type gpui_android_wire::Ops<'batch>::Item = gpui_android_wire::Op<'batch>
+pub type gpui_android_wire::Props<'batch>::Item = gpui_android_wire::PropChange<'batch>
+pub type gpui_android_wire::RowIndices<'text> = gpui_android_wire::Records<'text, u32>
+pub type gpui_android_wire::RowIndicesBuf = gpui_android_wire::RecordsBuf<u32>
+pub type gpui_android_wire::Sides::Output = gpui_android_wire::Sides
+pub type gpui_android_wire::SnapPoints<'text> = gpui_android_wire::Records<'text, f32>
+pub type gpui_android_wire::SnapPointsBuf = gpui_android_wire::RecordsBuf<f32>
+pub type gpui_android_wire::TextRanges<'text> = gpui_android_wire::Records<'text, gpui_android_wire::TextRange>
+pub type gpui_android_wire::TextRangesBuf = gpui_android_wire::RecordsBuf<gpui_android_wire::TextRange>
+pub type gpui_android_wire::TextShadows<'text> = gpui_android_wire::Records<'text, gpui_android_wire::TextShadow>
+pub type gpui_android_wire::TextShadowsBuf = gpui_android_wire::RecordsBuf<gpui_android_wire::TextShadow>
+pub type gpui_android_wire::Transitions<'text> = gpui_android_wire::Records<'text, gpui_android_wire::Transition>
+pub type gpui_android_wire::TransitionsBuf = gpui_android_wire::RecordsBuf<gpui_android_wire::Transition>
+pub type gpui_android_wire::ValueIds<'text> = gpui_android_wire::Records<'text, gpui_android_wire::ValueId>
+pub type gpui_android_wire::ValueIdsBuf = gpui_android_wire::RecordsBuf<gpui_android_wire::ValueId>

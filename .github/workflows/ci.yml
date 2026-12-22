@@ -41,6 +41,8 @@ jobs:
         run: python3 .github/scripts/changed_checks.py --event "${{ github.event_name }}"
       - if: steps.changes.outputs.run_script_tests == 'true'
         run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
+      # On every pull request, as a change to the host's Kotlin alone can hide what a plugin calls.
+      - run: python3 .github/scripts/public_api.py --uses
       - if: steps.changes.outputs.run_rust == 'true'
         run: rustup toolchain install stable --profile minimal --component clippy --no-self-update --target aarch64-linux-android --target wasm32-unknown-unknown
       - if: steps.changes.outputs.run_rust == 'true'
@@ -56,6 +58,9 @@ jobs:
         run: rustup toolchain install nightly --profile minimal --component rustfmt --no-self-update
       - if: steps.changes.outputs.run_rust == 'true'
         run: bash .github/scripts/rust-checks.sh
+      # Installs its own nightly and cargo-public-api, whose binary the cache keeps.
+      - if: steps.changes.outputs.run_rust == 'true'
+        run: python3 .github/scripts/public_api.py --check
 
   host:
     runs-on: ubuntu-latest
