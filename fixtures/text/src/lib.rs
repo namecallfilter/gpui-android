@@ -106,7 +106,7 @@ impl Render for Text {
 	}
 }
 
-fn cut_with_their_own_ellipsis() -> [Div; 6] {
+fn cut_with_their_own_ellipsis() -> [Div; 7] {
 	let cut = |overflow: TextOverflow| div().text_overflow(overflow).child(LONG);
 	// The image is among the words that are cut, and must not make a line higher.
 	let last_word = LONG.len() - 4..LONG.len();
@@ -128,6 +128,10 @@ fn cut_with_their_own_ellipsis() -> [Div; 6] {
 			.text_overflow(TextOverflow::Truncate(OWN_ELLIPSIS))
 			.line_clamp(2)
 			.child(format!("To {}", "w".repeat(200))),
+		cut(TextOverflow::Truncate(OWN_ELLIPSIS))
+			.whitespace_nowrap()
+			.text_bg(yellow())
+			.text_brush(Brush::from(blue())),
 	]
 }
 

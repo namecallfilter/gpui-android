@@ -62,7 +62,7 @@ internal class PaintedRun(
 			val lineEnd = min(end, layout.getLineVisibleEnd(index))
 			val to = min(lineEnd, shownEnd)
 			// The letters that an ellipsis stands for have no width beside it, and it has their background.
-			if (measured(layout, index, from, if (layout.getEllipsisCount(index) > 0) lineEnd else to)) area.addPath(part)
+			if (measured(layout, index, from, lineEnd)) area.addPath(part)
 			if (!measured(layout, index, from, to)) continue
 			bounds.union(partBounds)
 			val baseline = layout.getLineBaseline(index).toFloat()

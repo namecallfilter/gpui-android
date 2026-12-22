@@ -175,6 +175,16 @@ class TextTest {
 	}
 
 	@Test
+	fun theBackgroundOfABrushedTextIsBehindItsOwnEllipsisToo() {
+		val (background, letters) = read { views ->
+			val ink = Ink(views[OWN_ELLIPSIS_BRUSHED])
+			val columns = 0 until ink.width
+			columns.last { ink.pixel(it, 0) == Color.YELLOW } to columns.last { x -> (0 until ink.height).any { ink.pixel(x, it) == Color.BLUE } }
+		}
+		assertTrue("the background goes to $background and the ellipsis to $letters", background >= letters)
+	}
+
+	@Test
 	fun theStartOfACutWordStaysOnTheLineOfItsEllipsis() {
 		val (width, first, ellipsis) = read { views ->
 			val text = views[OWN_ELLIPSIS_IN_LONG_WORD]
@@ -1340,7 +1350,7 @@ class TextTest {
 	}
 
 	private companion object {
-		const val TEXTS = 83
+		const val TEXTS = 84
 
 		const val RESTYLE = 0
 		const val REGULAR = 1
@@ -1413,12 +1423,19 @@ class TextTest {
 		const val UNDERLINED_ON_YELLOW = 68
 		const val RUN_UNDERLINED_ON_YELLOW = 69
 		const val UNDERLINED_PAINT = 70
+		const val BRUSHED = 71
+		const val BRUSHED_PARTS = 72
+		const val IMAGE_BRUSHED = 73
+		const val BRUSHED_WHEN_RESTYLED = 74
+		const val BRUSHED_AND_CUT = 75
+		const val BRUSHED_AND_UNDERLINED = 76
 		const val OWN_ELLIPSIS_AT_END = 77
 		const val OWN_ELLIPSIS_AT_START = 78
 		const val OWN_ELLIPSIS_IN_MIDDLE = 79
 		const val OWN_ELLIPSIS_ON_LAST_LINE = 80
 		const val OWN_ELLIPSIS_BEFORE_A_LINE = 81
 		const val OWN_ELLIPSIS_IN_LONG_WORD = 82
+		const val OWN_ELLIPSIS_BRUSHED = 83
 
 		const val INPUTS = 5
 		const val LINEAR_INPUT = 0

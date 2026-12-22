@@ -112,7 +112,7 @@ internal class Ellipsis(private val letters: String) : ReplacementSpan() {
 		val shownEnd = if (place == TruncateAt.END) text.length else until
 		while (true) {
 			val built = build(inPlaceOf(content, text, start, end), shownEnd)
-			val last = if (place == TruncateAt.END) start else until - 1
+			val last = if (place == TruncateAt.END) (built.text as Spanned).getSpanStart(this) else until - 1
 			// A line can be measured a rounding error wider than its letters.
 			if (built.getLineForOffset(last) < maxLines || !shorten()) return built
 		}
