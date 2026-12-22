@@ -1,16 +1,16 @@
 use gpui_android_wire::{
-	AnimatedProp, AnimatedValuesBuf, AttachmentId, Axis, Batch, BatchReader, BatchSeq, BatchWriter,
-	Binding, BlendMode, BoxShadow, BoxShadowsBuf, Brush, BrushArea, BrushCircle, BrushGradient,
-	ClipRect, ColorMatrix, ColorStop, ColorStopsBuf, CommandRect, ContentScroll, Display,
-	DisplayListBuf, Drag, DragKind, DrawingGridBuf, DrawingsBuf, Easing, FillRule, FlexDirection,
-	FrameId, FrameLength, FrameLengthsBuf, FrameQuantity, GridPlacement, GridStopsBuf, Header,
-	ImageRect, InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin, Mapping, NodeId,
-	NodeKind, ObjectFit, OutlineBuf, Pinch, Prop, PropChange, PropHeader, PropId, Quad,
-	RadialShape, RadialSize, Repeat, RevealAt, Rgba, RowIndicesBuf, Segment, SnapPointsBuf,
-	SourceRect, StopOffsets, StopsBuf, StreamOp, Stroke, SystemBarIcons, TextLine, TextRange,
-	TextRangesBuf, TextRun, TextRunsBuf, TextShadow, TextShadowsBuf, TileMode, Timing, TimingKind,
-	Transform, Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange,
-	ValueSource,
+	AnchorAlign, AnimatedProp, AnimatedValuesBuf, AttachmentId, Axis, Batch, BatchReader, BatchSeq,
+	BatchWriter, Binding, BlendMode, BoxShadow, BoxShadowsBuf, Brush, BrushArea, BrushCircle,
+	BrushGradient, ClipRect, ColorMatrix, ColorStop, ColorStopsBuf, CommandRect, ContentScroll,
+	Display, DisplayListBuf, Drag, DragKind, DrawingGridBuf, DrawingsBuf, Easing, FillRule,
+	FlexDirection, FrameId, FrameLength, FrameLengthsBuf, FrameQuantity, GridPlacement,
+	GridStopsBuf, Header, ImageLayer, ImageLayersBuf, ImageRect, ImageStack, InlineAlignment,
+	InlineImage, Interval, Length, LineCap, LineJoin, Mapping, NodeId, NodeKind, ObjectFit,
+	OutlineBuf, Pinch, Prop, PropChange, PropHeader, PropId, Quad, RadialShape, RadialSize, Repeat,
+	RevealAt, Rgba, RowIndicesBuf, Segment, SnapPointsBuf, SourceRect, StopOffsets, StopsBuf,
+	StreamOp, Stroke, SystemBarIcons, TextLine, TextRange, TextRangesBuf, TextRun, TextRunsBuf,
+	TextShadow, TextShadowsBuf, TileMode, Timing, TimingKind, Transform, Transition,
+	TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource,
 };
 
 fn header() -> Header {
@@ -228,6 +228,17 @@ fn sample_text_runs() -> TextRunsBuf {
 		blur: 3.,
 	});
 	let mut runs = TextRunsBuf::default();
+	let mut layers = ImageLayersBuf::default();
+	layers.push(&ImageLayer {
+		source: "badge.png",
+		width: Some(8.),
+		height: 8.,
+		background: Some(Rgba(0x1122_33ff)),
+		across: AnchorAlign::End,
+		down: AnchorAlign::Start,
+		offset_x: 2.,
+		offset_y: -2.,
+	});
 	let mut run = TextRun::new(0, 5);
 	run.text_color = Some(Rgba(0x1122_33ff));
 	run.font_family = Some("Inter");
@@ -239,6 +250,10 @@ fn sample_text_runs() -> TextRunsBuf {
 		background: Some(Rgba(0xffff_ffff)),
 		overlay: false,
 		alignment: InlineAlignment::Center,
+		stack: Some(ImageStack {
+			layers: layers.as_records(),
+			fitted: true,
+		}),
 	});
 	run.brush = Some(Brush::Linear {
 		angle: 45.,

@@ -100,6 +100,22 @@ class LettersTest {
 		}
 	}
 
+	@Test
+	fun aLayerIsAsFarFromTheEndOfItsImageInEitherDirection() {
+		for (rtl in listOf(false, true)) show(rtl) { scenario ->
+			await("the layer to load") { onActivity(scenario) { Red(described(it, "Text $LAYERED")).pixels().isNotEmpty() } }
+			val (fromStart, below, dp) = onActivity(scenario) { activity ->
+				val text = described(activity, "Text $LAYERED")
+				val red = Red(text)
+				val columns = red.pixels().map { it.x }
+				val start = if (rtl) red.width - 1 - columns.max() else columns.min()
+				Triple(start, red.pixels().minOf { it.y } - text.height / 2, text.resources.displayMetrics.density)
+			}
+			assertEquals("how far the layer is from the start of the text", 26 * dp, fromStart.toFloat(), 1f)
+			assertEquals("how far the layer is below the middle of the text", -5 * dp, below.toFloat(), 1f)
+		}
+	}
+
 	private fun assertDirections(layout: Side, rtl: Boolean = false) = show(rtl) { scenario ->
 		// The sides of a text that starts with a Latin letter and of one that starts with a Hebrew one, in each direction.
 		val expected = listOf(Side.LEFT, Side.RIGHT, Side.LEFT, Side.LEFT, Side.RIGHT, Side.RIGHT, layout, layout)
@@ -210,6 +226,7 @@ class LettersTest {
 		const val HYPHENATED = 21
 		const val SHADOWED = 22
 		const val UNDERLINED = 23
+		const val LAYERED = 24
 
 		// The texts that have one letter on red, and the byte that it starts at.
 		val ONE_LETTER = listOf(6 to 3, 7 to 6)

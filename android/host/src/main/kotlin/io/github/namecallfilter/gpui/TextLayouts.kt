@@ -24,8 +24,8 @@ internal object TextLayouts {
 		renderer.contentBuilder = {
 			val widths = request.imageWidths.iterator()
 			renderer.build(
-				box = { image ->
-					InlineBox(image, setting.metrics).also { if (image.width == null && widths.hasNext()) it.width = widths.nextInt() }
+				picture = { source, width, height ->
+					Picture(source, width, height).also { if (width == null && widths.hasNext()) it.width = widths.nextInt() }
 				},
 			)
 		}

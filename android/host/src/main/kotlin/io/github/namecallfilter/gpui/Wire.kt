@@ -818,6 +818,7 @@ internal object Wire {
 		val background: Int?,
 		val overlay: Boolean,
 		val alignment: Int,
+		val stack: ImageStack?,
 	)
 
 	internal fun readInlineImage(buffer: ByteBuffer) =
@@ -829,6 +830,48 @@ internal object Wire {
 			if (buffer.get().toInt() != 0) buffer.getInt() else null,
 			buffer.get().toInt() != 0,
 			buffer.get().toInt(),
+			if (buffer.get().toInt() != 0) readImageStack(buffer) else null,
+		)
+
+	/**
+	 * The [layers] that are drawn over an inline image, which takes the room of them all if [fitted].
+	 */
+	data class ImageStack(
+		val layers: List<ImageLayer>,
+		val fitted: Boolean,
+	)
+
+	internal fun readImageStack(buffer: ByteBuffer) =
+		ImageStack(
+			readImageLayers(buffer),
+			buffer.get().toInt() != 0,
+		)
+
+	/**
+	 * An image that is drawn over an inline image, whose [AnchorAlign]s [across] and [down] line up
+	 * with its own.
+	 */
+	data class ImageLayer(
+		val source: String,
+		val width: Float?,
+		val height: Float,
+		val background: Int?,
+		val across: Int,
+		val down: Int,
+		val offsetX: Float,
+		val offsetY: Float,
+	)
+
+	internal fun readImageLayer(buffer: ByteBuffer) =
+		ImageLayer(
+			readString(buffer),
+			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
+			buffer.getFloat(),
+			if (buffer.get().toInt() != 0) buffer.getInt() else null,
+			buffer.get().toInt(),
+			buffer.get().toInt(),
+			buffer.getFloat(),
+			buffer.getFloat(),
 		)
 
 	/**
@@ -879,6 +922,9 @@ internal object Wire {
 
 	private fun readTextRuns(buffer: ByteBuffer): List<TextRun> =
 		List(buffer.getInt()) { readTextRun(buffer) }
+
+	private fun readImageLayers(buffer: ByteBuffer): List<ImageLayer> =
+		List(buffer.getInt()) { readImageLayer(buffer) }
 
 	private fun readColorStops(buffer: ByteBuffer): List<ColorStop> =
 		List(buffer.getInt()) { readColorStop(buffer) }

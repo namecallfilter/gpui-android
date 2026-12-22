@@ -747,6 +747,97 @@ class TextTest {
 	}
 
 	@Test
+	fun aLayerIsDrawnOverItsImageAtItsAnchorAndTakesNoRoom() {
+		val (image, dot, widths) = read(::imagesDrawn) { views ->
+			val view = views[DOTTED]
+			val ink = Ink(view)
+			Triple(ink.box(Color.BLUE)!!, ink.box(Color.RED)!!, advance(view, "Hi ") + dp(16) + advance(view, " there") to view.width)
+		}
+		assertSquare(16, image)
+		assertSquare(6, dot)
+		assertEquals("the dot is in the corner of the image", image.right to image.bottom, dot.right to dot.bottom)
+		assertNear("the text is as wide as its words and the image", widths.first, widths.second)
+	}
+
+	@Test
+	fun aLayerThatHangsOverTheEdgeOfItsImageIsDrawnOverWhatIsBesideIt() {
+		val (icon, badge, next, width) = read(::imagesDrawn) { views ->
+			val ink = Ink(views[BADGED])
+			listOf(ink.box(Color.BLUE)!!, ink.box(Color.RED)!!, ink.box(Color.GREEN)!!, Rect(0, 0, ink.width, 0))
+		}
+		assertSquare(8, badge)
+		assertNear("the badge hangs 4 dp over the end of the icon", icon.right + dp(4).toFloat(), badge.right)
+		assertNear("the badge hangs 3 dp over the top of the icon", icon.top - dp(3).toFloat(), badge.top)
+		assertNear("the next image is right after the icon", icon.right.toFloat(), next.left)
+		assertNear("the text is as wide as its two images", dp(32).toFloat(), width.right)
+	}
+
+	@Test
+	fun anImageThatFitsItsLayersTakesTheRoomAroundThem() {
+		val (icon, badge, next, size) = read(::imagesDrawn) { views ->
+			val ink = Ink(views[BADGE_FITTED])
+			listOf(ink.box(Color.BLUE)!!, ink.box(Color.RED)!!, ink.box(Color.GREEN)!!, Rect(0, 0, ink.width, ink.height))
+		}
+		assertSquare(16, icon)
+		assertSquare(8, badge)
+		assertEquals("the badge is at the top of the line", 0, badge.top)
+		assertNear("the icon is 3 dp under it", dp(3).toFloat(), icon.top)
+		assertNear("the badge ends 4 dp after the icon", icon.right + dp(4).toFloat(), badge.right)
+		assertNear("the next image is right after the badge", badge.right.toFloat(), next.left)
+		assertNear("the text is as wide as its two images and what hangs over", dp(36).toFloat(), size.right)
+	}
+
+	@Test
+	fun anImageThatFitsALayerWithNoWidthOfItsOwnIsAsWideAsItOnceItIsLoaded() {
+		val settled = { activity: GpuiActivity ->
+			imagesDrawn(activity) && views(activity)[FLAGGED].let { it.view?.isLayoutRequested != true && Ink(it).box(Color.MAGENTA) != null }
+		}
+		val (pin, flag, widths) = read(settled) { views ->
+			val view = views[FLAGGED]
+			val ink = Ink(view)
+			Triple(ink.box(Color.BLUE)!!, ink.box(Color.MAGENTA)!!, advance(view, "Hi ") + dp(28) + advance(view, " there") to view.width)
+		}
+		assertNear("the flag is twice as wide as it is high", dp(24).toFloat(), flag.width())
+		assertNear("the flag starts 4 dp after the pin does", pin.left + dp(4).toFloat(), flag.left)
+		assertNear("the flag is in the middle of the pin down", pin.exactCenterY(), flag.exactCenterY())
+		assertNear("the text is as wide as its words and the pin and the flag", widths.first, widths.second)
+	}
+
+	@Test
+	fun theLayersOfAnImageAreEachDrawnOverTheOnesBeforeInTheMiddleOfIt() {
+		val boxes = read(::imagesDrawn) { views -> Ink(views[STACKED]).let { ink -> STACK.map { ink.box(it)!! } } }
+		val (image, background, over, last) = boxes
+		assertSquare(16, image)
+		assertEquals("the background is as large as the layer's size", dp(14) to dp(12), background.width() to background.height())
+		assertSquare(12, over)
+		assertSquare(4, last)
+		for (layer in boxes) {
+			assertNear("$layer is in the middle of the image across", image.exactCenterX(), layer.exactCenterX())
+			assertNear("$layer is in the middle of the image down", image.exactCenterY(), layer.exactCenterY())
+		}
+	}
+
+	@EmulatorOnly(Needs.DEVICE_SETTINGS)
+	@Test
+	fun theLayersOfAnImageThatScalesWithTheFontFollowTheFontScaleWithIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario, ::imagesDrawn) { true }
+			try {
+				fontScale(scenario, 1.5f)
+				texts(scenario, ::imagesDrawn) { true }
+				val (image, dot) = onActivity(scenario) { activity -> Ink(views(activity)[DOTTED]).let { it.box(Color.BLUE)!! to it.box(Color.RED)!! } }
+				val side = sp(16f).roundToInt()
+				assertEquals("the image is 16 sp square", side to side, image.width() to image.height())
+				val dotSide = (sp(16f) * 6 / 16).roundToInt()
+				assertEquals("the dot is as large beside it as ever", dotSide to dotSide, dot.width() to dot.height())
+				assertEquals("the dot is in the corner of the image", image.right to image.bottom, dot.right to dot.bottom)
+			} finally {
+				fontScale(scenario, 1f)
+			}
+		}
+	}
+
+	@Test
 	fun aGradientFillsTheLettersOfItsRunFromItsStartToItsEnd() {
 		val (first, last) = read { views ->
 			val ink = Ink(views[LINEAR_PAINT])
@@ -1095,7 +1186,7 @@ class TextTest {
 				}
 				val (image, scaled) = images
 				assertSquare(16, image)
-				val side = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f, InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics).roundToInt()
+				val side = sp(16f).roundToInt()
 				assertEquals("the image that scales with the font is 16 sp square", side to side, scaled.width() to scaled.height())
 				assertEquals("a line of the text is as high as the font makes it", heights.second, heights.first)
 				assertEquals("a line with the tall image is as high as it", dp(40), heights.third)
@@ -1104,6 +1195,9 @@ class TextTest {
 			}
 		}
 	}
+
+	private fun sp(value: Float): Float =
+		TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, value, InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics)
 
 	private fun fontScale(scenario: ActivityScenario<GpuiActivity>, scale: Float) {
 		InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("settings put system font_scale $scale").close()
@@ -1337,7 +1431,7 @@ class TextTest {
 	}
 
 	private companion object {
-		const val TEXTS = 84
+		const val TEXTS = 89
 
 		const val RESTYLE = 0
 		const val REGULAR = 1
@@ -1423,6 +1517,11 @@ class TextTest {
 		const val OWN_ELLIPSIS_BEFORE_A_LINE = 81
 		const val OWN_ELLIPSIS_IN_LONG_WORD = 82
 		const val OWN_ELLIPSIS_BRUSHED = 83
+		const val DOTTED = 84
+		const val BADGED = 85
+		const val BADGE_FITTED = 86
+		const val FLAGGED = 87
+		const val STACKED = 88
 
 		const val INPUTS = 5
 		const val LINEAR_INPUT = 0
@@ -1430,6 +1529,9 @@ class TextTest {
 		const val IMAGE_INPUT = 2
 		const val SHADOWED_INPUT = 3
 		const val DECORATED_INPUT = 4
+
+		// The colors of the stacked image, of its first layer's background and of its layers.
+		val STACK = listOf(Color.BLUE, Color.YELLOW, Color.RED, Color.GREEN)
 
 		val IMAGES = listOf(
 			IMAGE_IN_LINE to Color.RED,
@@ -1446,7 +1548,16 @@ class TextTest {
 			OVERLAID to Color.GREEN,
 			IMAGE_PAINT to Color.GREEN,
 			IMAGE_BRUSHED to Color.GREEN,
-		)
+			DOTTED to Color.BLUE,
+			DOTTED to Color.RED,
+			BADGED to Color.BLUE,
+			BADGED to Color.RED,
+			BADGED to Color.GREEN,
+			BADGE_FITTED to Color.BLUE,
+			BADGE_FITTED to Color.RED,
+			BADGE_FITTED to Color.GREEN,
+			FLAGGED to Color.BLUE,
+		) + STACK.map { STACKED to it }
 
 		const val RED = "file:///android_asset/red.png"
 		const val GREEN = "file:///android_asset/green.png"

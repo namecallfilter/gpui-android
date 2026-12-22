@@ -499,7 +499,7 @@ class ImagesTest {
 		const val ASKED = 31
 		const val IMAGES = 32
 
-		const val ANIMATED = 5
+		const val ANIMATED = 6
 
 		// Where the painted word starts in the pressed text, past its image and the space after it.
 		const val PAINTED_FROM = 44

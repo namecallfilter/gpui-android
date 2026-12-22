@@ -2,21 +2,22 @@
 //! next release needs a new `WIRE_VERSION`.
 
 use gpui_android_wire::{
-	AccessibilityAction, AlignContent, AlignItems, AnimatedProp, AnimatedValuesBuf, AttachmentId,
-	Axis, Batch, BatchSeq, BatchWriter, Binding, BlendMode, BoxShadow, BoxShadowsBuf, Brush,
-	BrushArea, BrushCircle, BrushGradient, BrushImage, BrushLine, BrushPattern, BrushSweep,
+	AccessibilityAction, AlignContent, AlignItems, AnchorAlign, AnimatedProp, AnimatedValuesBuf,
+	AttachmentId, Axis, Batch, BatchSeq, BatchWriter, Binding, BlendMode, BoxShadow, BoxShadowsBuf,
+	Brush, BrushArea, BrushCircle, BrushGradient, BrushImage, BrushLine, BrushPattern, BrushSweep,
 	ClickSource, ClipRect, CollectionInfo, CollectionItemInfo, ColorMatrixBuf, ColorStop,
 	ColorStopsBuf, Command, CommandRect, ContentScroll, DecodeError, DecodeErrorKind,
 	DefiniteLength, Display, DisplayListBuf, Drag, DragKind, DrawingGridBuf, DrawingsBuf, Easing,
 	FillRule, FlexWrap, FrameId, FrameLength, FrameLengthsBuf, FrameQuantity, GridPlacement,
-	GridStopsBuf, Header, ImageLoad, ImageRect, InlineAlignment, InlineImage, Interval, Length,
-	LineCap, LineJoin, LiveRegion, LongPress, Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op,
-	OutlineBuf, PatternShape, Pinch, PointerPhase, Position, Prop, PropChange, PropId, Quad,
-	RadialShape, RadialSize, Repeat, RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment, Sides,
-	SnapPointsBuf, SourceRect, StopOffsets, StopOffsetsBuf, StopsBuf, Stroke, SvgPath,
-	SystemBarIcons, TextDecoration, TextLine, TextRange, TextRangesBuf, TextRun, TextRunsBuf,
-	TextShadow, TextShadowsBuf, TileMode, Timing, TimingKind, Toggled, Transform, Transition,
-	TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
+	GridStopsBuf, Header, ImageLayer, ImageLayersBuf, ImageLoad, ImageRect, ImageStack,
+	InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin, LiveRegion, LongPress,
+	Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, PatternShape, Pinch,
+	PointerPhase, Position, Prop, PropChange, PropId, Quad, RadialShape, RadialSize, Repeat,
+	RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment, Sides, SnapPointsBuf, SourceRect,
+	StopOffsets, StopOffsetsBuf, StopsBuf, Stroke, SvgPath, SystemBarIcons, TextDecoration,
+	TextLine, TextRange, TextRangesBuf, TextRun, TextRunsBuf, TextShadow, TextShadowsBuf, TileMode,
+	Timing, TimingKind, Toggled, Transform, Transition, TransitionsBuf, TravelUnit, ValueId,
+	ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -1411,6 +1412,7 @@ fn the_image_of_a_run_is_its_source_size_scaling_background_whether_it_is_an_ove
 			background: Some(Rgba(0x1122_33ff)),
 			overlay: true,
 			alignment: InlineAlignment::Top,
+			stack: None,
 		}),
 		..TextRun::new(1, 2)
 	};
@@ -1432,6 +1434,70 @@ fn the_image_of_a_run_is_its_source_size_scaling_background_whether_it_is_an_ove
 		1, 0xff, 0x33, 0x22, 0x11,        // on 0x112233ff
 		1,                                // an overlay
 		2,                                // at the top of its line
+		0,                                // under no layers
+		0, 0, 0, 0, 0,                    // no paint or shadows
+		0, 0, 0, 0,                       // no features or metrics
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [format!(
+		"SetProps {{ node: NodeId(3), props: [Set(TextRuns([{written:?}]))] }}"
+	)]);
+}
+
+#[test]
+fn the_layers_of_an_image_are_their_sources_sizes_backgrounds_and_places_and_whether_they_are_fitted()
+ {
+	let mut layers = ImageLayersBuf::default();
+	layers.push(&ImageLayer {
+		source: "l",
+		width: None,
+		height: 0.5,
+		background: Some(Rgba(0x1122_33ff)),
+		across: AnchorAlign::End,
+		down: AnchorAlign::Start,
+		offset_x: 2.,
+		offset_y: -2.,
+	});
+	let written = TextRun {
+		image: Some(InlineImage {
+			source: "i",
+			width: None,
+			height: 0.5,
+			font_scaled: false,
+			background: None,
+			overlay: false,
+			alignment: InlineAlignment::Center,
+			stack: Some(ImageStack {
+				layers: layers.as_records(),
+				fitted: true,
+			}),
+		}),
+		..TextRun::new(1, 2)
+	};
+	let mut runs = TextRunsBuf::default();
+	runs.push(&written);
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::TextRuns(runs.as_runs()))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		30, 0, 1, 0, 0, 0,
+		1, 0, 0, 0, 2, 0, 0, 0,           // from 1 to 2
+		0, 0, 0, 0, 0, 0, 0,              // no style
+		1, 1, 0, 0, 0, b'i',              // an image from "i"
+		0,                                // as wide as its ratio makes it
+		0x00, 0x00, 0x00, 0x3f,           // 0.5 high
+		0, 0, 0, 0,                       // in dp, on nothing, no overlay and in the middle
+		1, 1, 0, 0, 0,                    // under one layer
+		1, 0, 0, 0, b'l',                 // from "l"
+		0,                                // as wide as its ratio makes it
+		0x00, 0x00, 0x00, 0x3f,           // 0.5 high
+		1, 0xff, 0x33, 0x22, 0x11,        // on 0x112233ff
+		2, 0,                             // at the end and the top
+		0x00, 0x00, 0x00, 0x40,           // 2.0 past the end
+		0x00, 0x00, 0x00, 0xc0,           // 2.0 above the top
+		1,                                // which the image makes room for
 		0, 0, 0, 0, 0,                    // no paint or shadows
 		0, 0, 0, 0,                       // no features or metrics
 		0, 0,

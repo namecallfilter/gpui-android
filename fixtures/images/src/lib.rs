@@ -9,13 +9,13 @@ use std::path::Path;
 use std::sync::Arc;
 
 use gpui::android::{
-	AppExt, Brush, ImageCachePolicy, ImageElement, ImageLoadEvent, InlineImage, SafeAreaElement,
-	StyledTextExt,
+	AppExt, Brush, ImageCachePolicy, ImageElement, ImageLayer, ImageLoadEvent, InlineImage,
+	SafeAreaElement, StyledTextExt,
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, AssetSource, Bounds, DevicePixels, Div, FontWeight, HighlightStyle, Image,
-	ImageFormat, Img, MouseButton, ObjectFit, RenderImage, Result, SharedString, SharedUri,
+	Anchor, App, Application, AssetSource, Bounds, DevicePixels, Div, FontWeight, HighlightStyle,
+	Image, ImageFormat, Img, MouseButton, ObjectFit, RenderImage, Result, SharedString, SharedUri,
 	StyledText, Window, WindowHandle, WindowOptions, blue, div, green, img, point, px, size,
 	uniform_list, white,
 };
@@ -263,7 +263,15 @@ fn blink() -> RenderImage {
 
 fn presses(presses: u32) -> StyledText {
 	const BLINK: &str = ":blink:";
-	let blink = InlineImage::new(SharedUri::from(BLINK_GIF), size(px(40.), px(20.)));
+	let still = if presses.is_multiple_of(2) {
+		FLAG
+	} else {
+		TALL
+	};
+	let layer = |uri: &'static str| ImageLayer::new(SharedUri::from(uri), size(px(8.), px(4.)));
+	let blink = InlineImage::new(SharedUri::from(BLINK_GIF), size(px(40.), px(20.)))
+		.layer(layer(BLINK_WEBP).anchor(Anchor::TopRight))
+		.layer(layer(still).anchor(Anchor::BottomLeft));
 	let blinking = HighlightStyle {
 		font_weight: Some(FontWeight::BLACK),
 		brush: Some(Brush::image(SharedUri::from(BLINK_WEBP))),
