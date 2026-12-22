@@ -11,8 +11,6 @@ import android.text.Layout
 import android.text.Spanned
 import android.text.TextPaint
 import android.text.style.MetricAffectingSpan
-import kotlin.math.ceil
-import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -167,17 +165,17 @@ internal class Decorations(private val density: Float) {
 
 // The parts of a line that letters on it are in, which are apart where letters that are read in both directions meet.
 internal class LineParts {
-	private val selection = Path()
-	private val lineBounds = Region()
+	private val within = Region()
 	private val covered = Region()
 	private val part = Rect()
 
 	// Gives `take` the box of each part that the letters from `start` to `end` of `line` are in, which is good for that call.
 	inline fun forEach(layout: Layout, line: Int, start: Int, end: Int, take: (Rect) -> Unit) {
-		layout.getSelectionPath(start, end, selection)
-		// A selection that ends where the next line starts reaches past its line to the layout's edges.
-		lineBounds.set(floor(layout.getLineLeft(line)).toInt(), layout.getLineTop(line), ceil(layout.getLineRight(line)).toInt(), layout.getLineBottom(line))
-		if (!covered.setPath(selection, lineBounds)) return
+		val letters = LettersOfLine(layout, line)
+		if (!letters.select(start, end)) return
+		letters.bounds.roundOut(part)
+		within.set(part)
+		if (!covered.setPath(letters.area, within)) return
 		val parts = RegionIterator(covered)
 		while (parts.next(part)) take(part)
 	}

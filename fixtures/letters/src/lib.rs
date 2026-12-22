@@ -15,7 +15,7 @@ use gpui::prelude::*;
 use gpui::{
 	App, Application, Bounds, Div, Entity, HighlightStyle, MouseButton, MouseUpEvent, Pixels,
 	Result, SharedString, StyledText, TextAlign, TextOverflow, TextStyle, TextStyleRefinement,
-	WhiteSpace, Window, WindowHandle, WindowOptions, div, px, red, relative, size,
+	UnderlineStyle, WhiteSpace, Window, WindowHandle, WindowOptions, div, px, red, relative, size,
 	transparent_black, white,
 };
 
@@ -171,8 +171,11 @@ fn paragraphs() -> Vec<Sample> {
 		Sample::new("Tea or milk :box: or some juice for everyone", 12..17)
 			.image(12..17, InlineImage::new(RED_SQUARE, size(LINE, LINE)))
 			.style(|style| style.text_align = Some(TextAlign::Justify)),
-		Sample::new("One two three four five six seven eight nine ten", 0..48)
-			.style(|style| style.text_align = Some(TextAlign::Justify)),
+		Sample::new(
+			"One two\u{a0}three four five six seven eight nine ten",
+			0..49,
+		)
+		.style(|style| style.text_align = Some(TextAlign::Justify)),
 	];
 	for direction in DIRECTIONS {
 		for (text, first_word) in [(LATIN_FIRST, 0..3), (HEBREW_FIRST, 0..8)] {
@@ -206,7 +209,21 @@ fn paragraphs() -> Vec<Sample> {
 		}],
 		..HighlightStyle::default()
 	};
-	paragraphs.extend([divided(Hyphens::None), divided(Hyphens::Auto), shadowed]);
+	let mut underlined = divided(Hyphens::Auto);
+	underlined.mark = HighlightStyle {
+		underline: Some(UnderlineStyle {
+			color: Some(red()),
+			thickness: px(1.),
+			wavy: false,
+		}),
+		..HighlightStyle::default()
+	};
+	paragraphs.extend([
+		divided(Hyphens::None),
+		divided(Hyphens::Auto),
+		shadowed,
+		underlined,
+	]);
 	for paragraph in &mut paragraphs {
 		paragraph.style.line_height = Some(LINE.into());
 	}

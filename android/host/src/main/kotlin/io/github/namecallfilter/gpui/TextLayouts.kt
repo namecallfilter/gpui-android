@@ -138,7 +138,7 @@ private class LaidText(private val renderer: TextRenderer, private val request: 
 		val start = layout.getLineStart(line)
 		val text = renderer.content().substring(start, shownEndOf(line))
 		val cutOut = renderer.cutOut(layout)
-		val letters = LettersOfLine()
+		val letters = LettersOfLine(layout, line)
 		val box = letters.bounds
 		var edge = if (layout.getParagraphDirection(line) == Layout.DIR_RIGHT_TO_LEFT) layout.getLineRight(line) else layout.getLineLeft(line)
 		val characters = ArrayList<Wire.LaidCharacter>()
@@ -148,7 +148,7 @@ private class LaidText(private val renderer: TextRenderer, private val request: 
 		while (boundaries.next() != BreakIterator.DONE) {
 			val to = start + boundaries.current()
 			if (cutOut == null || from !in cutOut) {
-				val takesRoom = letters.select(layout, line, from, to)
+				val takesRoom = letters.select(from, to)
 				val backwards = layout.isRtlCharAt(from)
 				// A line break and the spaces that a line ends in take no room, and are where the letter before them ends.
 				val first = if (!takesRoom) edge else if (backwards) box.right else box.left

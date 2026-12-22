@@ -4589,9 +4589,12 @@ class GpuiView private constructor(
 			lettersMoved()
 		}
 
-		// The place of a text's letters is all that changed, which no node is laid out again for but one that reports it.
+		// The place of a text's letters is all that changed, which no node is laid out again for but one that reports it, and
+		// the elements among the letters.
 		private fun lettersMoved() {
-			if (reportedTexts.indexOfKey(node) >= 0) dirtyInBatch.put(node, true)
+			val beside = childrenOf(parents[node]).getOrNull(1)
+			val hasElements = beside != null && inlineAt.indexOfKey(beside) >= 0
+			if (hasElements || reportedTexts.indexOfKey(node) >= 0) dirtyInBatch.put(node, true)
 		}
 
 		override fun textHyphens(value: Boolean) {

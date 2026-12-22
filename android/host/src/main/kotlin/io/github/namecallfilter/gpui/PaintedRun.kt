@@ -34,7 +34,6 @@ internal class PaintedRun(
 
 	private val density = view.resources.displayMetrics.density
 	private val area = Path()
-	private val part = LettersOfLine()
 	private val bounds = RectF()
 	private val parts = ArrayList<Part>()
 	private val backgroundPaint = Paint()
@@ -69,13 +68,14 @@ internal class PaintedRun(
 			val from = max(start, layout.getLineStart(index))
 			val lineEnd = min(end, layout.getLineVisibleEnd(index))
 			val to = min(lineEnd, shownEnd)
+			val letters = LettersOfLine(layout, index)
 			// The letters that an ellipsis stands for have no width beside it, and it has their background.
-			if (part.select(layout, index, from, lineEnd)) area.addPath(part.area)
-			if (!part.select(layout, index, from, to)) continue
-			bounds.union(part.bounds)
+			if (letters.select(from, lineEnd)) area.addPath(letters.area)
+			if (!letters.select(from, to)) continue
+			bounds.union(letters.bounds)
 			val baseline = layout.getLineBaseline(index).toFloat()
 			val wide = (layout.text as? Spanned)?.getSpans(from, to, WideSpaces::class.java)?.firstOrNull()
-			parts.add(Part(from, to, layout.getLineStart(index), layout.getLineEnd(index), part.bounds.left, baseline, layout.isRtlCharAt(from), wide?.by ?: 0f, part.hyphen))
+			parts.add(Part(from, to, layout.getLineStart(index), layout.getLineEnd(index), letters.bounds.left, baseline, layout.isRtlCharAt(from), wide?.by ?: 0f, letters.hyphen))
 		}
 	}
 
@@ -115,28 +115,26 @@ internal class PaintedRun(
 	}
 }
 
-// Where some of the letters of a line are.
-internal class LettersOfLine {
+// Where some of the letters of the line `index` of `layout` are.
+internal class LettersOfLine(private val layout: Layout, private val index: Int) {
 	val area = Path()
 	val bounds = RectF()
 
 	// Whether the line has a hyphen after the last of the letters, which is then a part of `area` and `bounds`.
 	var hyphen = false
 		private set
-	private val line = Path()
+	private val left = layout.getLineLeft(index)
+	private val top = layout.getLineTop(index).toFloat()
+	private val right = layout.getLineRight(index)
+	private val bottom = layout.getLineBottom(index).toFloat()
+	private val line = Path().apply { addRect(left, top, right, bottom, Path.Direction.CW) }
 
 	// Whether the letters from `from` to `to` take any room.
-	fun select(layout: Layout, index: Int, from: Int, to: Int): Boolean {
+	fun select(from: Int, to: Int): Boolean {
 		hyphen = false
 		if (from >= to) return false
-		val left = layout.getLineLeft(index)
-		val top = layout.getLineTop(index).toFloat()
-		val right = layout.getLineRight(index)
-		val bottom = layout.getLineBottom(index).toFloat()
 		layout.getSelectionPath(from, to, area)
 		// A selection that ends where the next line starts reaches past its line to the layout's edges.
-		line.rewind()
-		line.addRect(left, top, right, bottom, Path.Direction.CW)
 		area.op(line, Path.Op.INTERSECT)
 		area.computeBounds(bounds, true)
 		val text = layout.text

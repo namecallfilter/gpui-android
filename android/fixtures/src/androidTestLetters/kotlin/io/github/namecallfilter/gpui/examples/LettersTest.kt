@@ -89,13 +89,15 @@ class LettersTest {
 	}
 
 	@Test
-	fun theHyphenAfterALineHasTheShadowOfTheLettersBeforeIt() = show(rtl = false) { scenario ->
-		val (shadow, boxes) = onActivity(scenario) { activity ->
-			listOf("Text", "Boxes").map { Red(described(activity, "$it $SHADOWED")).lines().first().last }
-		}
+	fun theHyphenAfterALineHasTheShadowAndTheUnderlineOfTheLettersBeforeIt() = show(rtl = false) { scenario ->
 		// A hyphen is 4 dp wide, with some room around it.
 		val room = onActivity(scenario) { 2 * it.resources.displayMetrics.density }
-		assertTrue("the shadow ends at $shadow, and the line's box at $boxes", boxes - shadow in 0..room.toInt())
+		for (index in listOf(SHADOWED, UNDERLINED)) {
+			val (drawn, boxes) = onActivity(scenario) { activity ->
+				listOf("Text", "Boxes").map { Red(described(activity, "$it $index")).lines().first().last }
+			}
+			assertTrue("what is red of text $index ends at $drawn, and the line's box at $boxes", boxes - drawn in 0..room.toInt())
+		}
 	}
 
 	private fun assertDirections(layout: Side, rtl: Boolean = false) = show(rtl) { scenario ->
@@ -207,6 +209,7 @@ class LettersTest {
 		const val UNHYPHENATED = 20
 		const val HYPHENATED = 21
 		const val SHADOWED = 22
+		const val UNDERLINED = 23
 
 		// The texts that have one letter on red, and the byte that it starts at.
 		val ONE_LETTER = listOf(6 to 3, 7 to 6)

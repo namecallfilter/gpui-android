@@ -639,8 +639,9 @@ internal class TextRenderer(
 			// A wider space before a tab would move the tab's stop.
 			val afterTab = if (layout.getLineContainsTab(line)) text.lastIndexOf('\t', shownEnd - 1) + 1 else 0
 			val start = max(layout.getLineStart(line), afterTab)
-			val spaces = (start until shownEnd).count { text[it] == ' ' || text[it] == '\u00A0' }
-			val room = layout.width - layout.getLineMax(line)
+			val spaces = (start until shownEnd).count { text[it] == ' ' }
+			// Sums of widths are not exact, and a line that is any wider than the layout is measured a whole pixel wider.
+			val room = layout.width - layout.getLineMax(line) - 0.5f
 			if (spaces > 0 && room > 0f) text.setSpan(WideSpaces(room / spaces), start, shownEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 		}
 	}
