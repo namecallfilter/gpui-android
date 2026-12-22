@@ -123,14 +123,16 @@ class LayersTest {
 	}
 
 	@Test
-	fun aDrawingAroundAListThatIsShownAlreadyIsDrawnAndIsGoneOnceItIsTakenAway() {
+	fun drawingsAroundAListAndAnElementAfterItThatAreShownAlreadyAreDrawnAndAreGoneOnceTheyAreTakenAway() {
 		show { scenario ->
 			awaitShownNode(scenario, GREEN, 10, 60) { box(it, "List") }
 			onActivity(scenario) { click(it, "List") }
 			awaitShownNode(scenario, Color.BLUE, 10, 60) { box(it, "List") }
 			awaitShownNode(scenario, GREEN, 60, 60) { box(it, "List") }
+			awaitShownNode(scenario, Color.RED, 98, 60) { box(it, "List") }
 			onActivity(scenario) { click(it, "List") }
 			awaitShownNode(scenario, GREEN, 10, 60) { box(it, "List") }
+			awaitShownNode(scenario, GREEN, 98, 60) { box(it, "List") }
 		}
 	}
 

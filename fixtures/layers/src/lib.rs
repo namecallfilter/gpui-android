@@ -77,8 +77,8 @@ impl Layers {
 			)
 	}
 
-	/// A list over a picture, whose edges fade, and which is drawn only in a circle once it is
-	/// clicked.
+	/// A list over a picture, whose edges fade. Once it is clicked, it is drawn only in a circle,
+	/// and an element beside the circle draws behind itself.
 	fn faded_list(&self, cx: &mut Context<Self>) -> Stateful<Div> {
 		boxed("List")
 			.id("list")
@@ -102,6 +102,16 @@ impl Layers {
 				.inset_0()
 				.mask_brush(faded_edges())
 				.when(self.circled, |list| list.draw_with_content(in_a_circle)),
+			)
+			.child(
+				div()
+					.id("beside")
+					.on_click(|_, _, _| ())
+					.absolute()
+					.top(px(56.))
+					.right(px(8.))
+					.size(px(8.))
+					.when(self.circled, |beside| beside.draw_behind(behind)),
 			)
 	}
 }

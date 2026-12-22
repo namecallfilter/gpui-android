@@ -68,7 +68,12 @@ internal class NodeDrawing(
 		reportedWidth = Float.NaN
 		reportedHeight = Float.NaN
 		// Only trigger place() when not yet placed or the recorded size differs from current bounds.
-		if (!(view as NodeView).placed || !isFor(view.width, view.height)) view.requestLayout()
+		val placed = (view as NodeView).placed
+		if (!placed || !isFor(view.width, view.height)) {
+			view.requestLayout()
+			// The view's own request stops at a parent that a list has asked already, and the host then lays out its lists alone.
+			if (placed) host.requestLayout()
+		}
 		view.invalidate()
 	}
 

@@ -3122,7 +3122,6 @@ class GpuiView private constructor(
 				val list = layoutListsScratch[index]
 				clearContainerForceLayout(list)
 				list.layoutRows(list.left, list.top, list.width, list.height)
-				(list.background as? Box)?.around?.place(list.width, list.height)
 			}
 			layoutListsScratch.clear()
 			if (dirtyLists.isEmpty()) break
