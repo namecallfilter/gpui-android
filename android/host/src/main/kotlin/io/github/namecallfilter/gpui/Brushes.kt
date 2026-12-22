@@ -294,7 +294,12 @@ private fun tileMode(tile: Int, span: Float) = when {
 
 // What a brush fills the letters of a text or of a part of one with, or a node's box or its border. `redraw` is told when
 // its image has another frame.
-internal class BrushFill(val brush: Brush, view: View, animatedImages: AnimatedImages, redraw: Drawable.Callback = view) {
+internal class BrushFill(
+	val brush: Brush,
+	private val view: View,
+	animatedImages: AnimatedImages,
+	redraw: Drawable.Callback = view,
+) : View.OnAttachStateChangeListener {
 	private val density = view.resources.displayMetrics.density
 	private val shading = (brush as? Brush.Image)?.let { ImageShading(it.image) }
 	private val own = brush.area?.let { RectF(it.x * density, it.y * density, (it.x + it.width) * density, (it.y + it.height) * density) }
@@ -306,8 +311,30 @@ internal class BrushFill(val brush: Brush, view: View, animatedImages: AnimatedI
 			drawable.callback = redraw
 			// A paint's alpha is the opacity of the text's color, which its parts have others of.
 			drawable.alpha = (255 * it.image.opacity.coerceIn(0f, 1f)).roundToInt()
-			redraw.invalidateDrawable(drawable)
+			// The drawable has no bounds to invalidate until it is drawn.
+			view.invalidate()
 		}
+	}
+
+	// Loads the image whenever the view is attached until `unload`, for a box: a list that drops a row's view hides no
+	// drawable of it.
+	fun load() {
+		val loaded = loaded ?: return
+		view.addOnAttachStateChangeListener(this)
+		if (view.isAttachedToWindow) loaded.attach()
+	}
+
+	fun unload() {
+		view.removeOnAttachStateChangeListener(this)
+		loaded?.detach()
+	}
+
+	override fun onViewAttachedToWindow(view: View) {
+		loaded?.attach()
+	}
+
+	override fun onViewDetachedFromWindow(view: View) {
+		loaded?.detach()
 	}
 
 	// What fills the brush's own box, in px from the top left of what it is in, or `box` if it has none, or null while its

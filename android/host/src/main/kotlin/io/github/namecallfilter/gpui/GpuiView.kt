@@ -2684,6 +2684,10 @@ class GpuiView private constructor(
 		withoutVisualLayout {
 			if (mask and AppliedProps.VISIBILITY != 0L && view.visibility != VISIBLE) view.visibility = VISIBLE
 			if (mask and AppliedProps.BOX != 0L) {
+				(view.background as? Box)?.let {
+					it.background = null
+					it.borderBrush = null
+				}
 				if (view.background != null) view.background = null
 				if (view.clipToOutline) view.clipToOutline = false
 				view.invalidateOutline()

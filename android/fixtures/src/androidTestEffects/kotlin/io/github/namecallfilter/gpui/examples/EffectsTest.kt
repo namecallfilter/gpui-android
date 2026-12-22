@@ -106,6 +106,14 @@ class EffectsTest {
 	}
 
 	@Test
+	fun aTextOnAStillScreenIsFilledWithAnImageOnceItIsLoaded() {
+		show { scenario ->
+			swap(scenario, "Shaped", "Whole")
+			awaitShownNode(scenario, GREEN, 20, 10, tolerance = 2) { box(it, "Pictured") }
+		}
+	}
+
+	@Test
 	fun aShapeStretchedToABoxCutsItsBorderAndWhatIsInIt() {
 		show { scenario ->
 			awaitShownNode(scenario, Color.WHITE, 20, 10) { box(it, "Cut") }

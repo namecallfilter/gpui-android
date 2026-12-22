@@ -143,11 +143,6 @@ internal class Box : Drawable(), Drawable.Callback {
 	private var changed = true
 	private var borderShaped = false
 
-	init {
-		// A view shows its background from when it can be seen, and only then are the images of the brushes loaded.
-		setVisible(false, false)
-	}
-
 	fun radius(corner: Int): Float = radii[corner]
 
 	fun setRadius(corner: Int, radius: Float) {
@@ -213,17 +208,9 @@ internal class Box : Drawable(), Drawable.Callback {
 	}
 
 	private fun replaceFill(before: BrushFill?, after: BrushFill?) {
-		before?.loaded?.detach()
-		if (isVisible) after?.loaded?.attach()
+		before?.unload()
+		after?.load()
 		invalidateSelf()
-	}
-
-	override fun setVisible(visible: Boolean, restart: Boolean): Boolean {
-		val changed = super.setVisible(visible, restart)
-		if (changed) {
-			for (image in arrayOf(background?.loaded, borderBrush?.loaded)) if (visible) image?.attach() else image?.detach()
-		}
-		return changed
 	}
 
 	override fun invalidateDrawable(who: Drawable) = invalidateSelf()
