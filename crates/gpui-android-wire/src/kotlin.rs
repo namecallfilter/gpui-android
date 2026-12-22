@@ -17,7 +17,8 @@ use crate::batch::{NodeKind, OpCode, WIRE_VERSION};
 use crate::binding::Easing;
 use crate::box_shadows::BoxShadow;
 use crate::brush::{
-	BrushArea, BrushCircle, BrushGradient, BrushImage, BrushTag, ColorStop, RadialShape, RadialSize,
+	BrushArea, BrushCircle, BrushGradient, BrushImage, BrushLine, BrushSweep, BrushTag, ColorStop,
+	RadialShape, RadialSize,
 };
 use crate::click_source::ClickSource;
 use crate::display_list::{
@@ -748,11 +749,17 @@ const DISPLAY_LIST: &str = "\n\t/**\n\
 	 \t\treturn DisplayList(width, height, count, commands)\n\
 	 \t}\n";
 
-fn display_list() -> String {
-	let mut classes = String::new();
-	let mut kinds = String::new();
-	let mut add = |name: &str, doc: &[&str], fields: &[(&str, &str)]| {
-		classes.push_str(&class(name, doc, fields));
+/// The Kotlin classes of the structs of a display list's commands, and the codes of their fields'
+/// kinds for `Fields`.
+#[derive(Default)]
+struct Listed {
+	classes: String,
+	kinds: String,
+}
+
+impl Listed {
+	fn add(&mut self, name: &str, doc: &[&str], fields: &[(&str, &str)]) {
+		self.classes.push_str(&class(name, doc, fields));
 		let codes: String = fields
 			.iter()
 			.map(|(_, value_type)| match One::of(value_type).kind {
@@ -764,41 +771,25 @@ fn display_list() -> String {
 			})
 			.collect();
 		let name = screaming_snake_case(name);
-		writeln!(kinds, "\t\tconst val {name} = \"{codes}\"")
+		writeln!(self.kinds, "\t\tconst val {name} = \"{codes}\"")
 			.expect("writing to a String cannot fail");
-	};
-	add(
+	}
+}
+
+fn display_list() -> String {
+	let mut list = Listed::default();
+	list.add(
 		"Stroke",
 		&["How an outline is stroked, apart from its dash lengths, with its lengths in dp."],
 		Stroke::FIELDS,
 	);
-	add(
-		"BrushCircle",
-		&[
-			"Where a radial gradient goes out from, in fractions of its box's width and height, and how far,",
-			"as the [RadialShape] [shape] and the [RadialSize] [size] measure [radius] from the box.",
-		],
-		BrushCircle::FIELDS,
-	);
-	add(
-		"BrushArea",
-		&["The box that a brush fills, in dp, in the coordinates of what it is drawn in."],
-		BrushArea::FIELDS,
-	);
-	add(
-		"BrushImage",
-		&[
-			"How an image brush draws its image in its box: fitted as the [ObjectFit] [fit] says, with what",
-			"the [TileMode] [tile] says past its edges, at [opacity] from 0 to 1.",
-		],
-		BrushImage::FIELDS,
-	);
-	add(
+	brushes(&mut list);
+	list.add(
 		"ClipRect",
 		&["A rectangle that what is drawn is clipped to, in dp."],
 		ClipRect::FIELDS,
 	);
-	add(
+	list.add(
 		"Transform",
 		&[
 			"A change of coordinates: a point is scaled, then rotated [rotation] degrees clockwise, about",
@@ -806,7 +797,7 @@ fn display_list() -> String {
 		],
 		Transform::FIELDS,
 	);
-	add(
+	list.add(
 		"Quad",
 		&[
 			"A rectangle with rounded corners and a border, in dp, drawn as a node's box is, with its",
@@ -814,7 +805,7 @@ fn display_list() -> String {
 		],
 		Quad::FIELDS,
 	);
-	add(
+	list.add(
 		"TextLine",
 		&[
 			"How a line of text is drawn: [anchor] of its width left of [x] dp, the middle of its font's height at",
@@ -822,7 +813,7 @@ fn display_list() -> String {
 		],
 		TextLine::FIELDS,
 	);
-	add(
+	list.add(
 		"ImageRect",
 		&[
 			"A rectangle, in dp, that an image is fitted to as the [ObjectFit] [fit] says and cut to the rounded",
@@ -830,11 +821,12 @@ fn display_list() -> String {
 		],
 		ImageRect::FIELDS,
 	);
-	add(
+	list.add(
 		"CommandRect",
 		&["A rectangle, in dp, that a command the app's own code on the host registered draws in."],
 		CommandRect::FIELDS,
 	);
+	let Listed { classes, kinds } = list;
 	format!(
 		"{DISPLAY_LIST}{classes}\n\
 		 \t/**\n\
@@ -846,6 +838,47 @@ fn display_list() -> String {
 		 {kinds}\
 		 \t}}\n"
 	)
+}
+
+/// The structs of a brush, apart from its gradient's stops, which a text run's brush shares.
+fn brushes(list: &mut Listed) {
+	list.add(
+		"BrushCircle",
+		&[
+			"Where a radial gradient goes out from, in fractions of its box's width and height, and how far,",
+			"as the [RadialShape] [shape] and the [RadialSize] [size] measure [radius] from the box.",
+		],
+		BrushCircle::FIELDS,
+	);
+	list.add(
+		"BrushLine",
+		&[
+			"The line a gradient goes along, from ([startX], [startY]) at 0 to ([endX], [endY]) at 1, in fractions",
+			"of its box's width and height.",
+		],
+		BrushLine::FIELDS,
+	);
+	list.add(
+		"BrushSweep",
+		&[
+			"Where a sweep gradient turns about, in fractions of its box's width and height, and the angle it",
+			"starts at, [startAngle] degrees clockwise from up.",
+		],
+		BrushSweep::FIELDS,
+	);
+	list.add(
+		"BrushArea",
+		&["The box that a brush fills, in dp, in the coordinates of what it is drawn in."],
+		BrushArea::FIELDS,
+	);
+	list.add(
+		"BrushImage",
+		&[
+			"How an image brush draws its image in its box: fitted as the [ObjectFit] [fit] says, with what",
+			"the [TileMode] [tile] says past its edges, at [opacity] from 0 to 1.",
+		],
+		BrushImage::FIELDS,
+	);
 }
 
 /// The Kotlin class `name` of a struct with `fields`, documented with the lines of `doc`, and the

@@ -92,8 +92,15 @@ internal fun phased(positions: FloatArray, colors: IntArray, phase: Float): Pair
 	return at to (intArrayOf(edge) + order.map { colors[it] } + edge)
 }
 
-private fun mix(from: Int, to: Int, fraction: Float): Int = (0 until 32 step 8).fold(0) { mixed, shift ->
-	val start = from ushr shift and 0xff
-	val end = to ushr shift and 0xff
-	mixed or ((start + (end - start) * fraction).roundToInt() shl shift)
+// Mixes the colors multiplied by their alphas, as Android's gradients mix theirs.
+internal fun mix(from: Int, to: Int, fraction: Float): Int {
+	val fromAlpha = (from ushr 24) * (1 - fraction)
+	val toAlpha = (to ushr 24) * fraction
+	val alpha = fromAlpha + toAlpha
+	if (alpha == 0f) return 0
+	return (0 until 24 step 8).fold(alpha.roundToInt() shl 24) { mixed, shift ->
+		val start = from ushr shift and 0xff
+		val end = to ushr shift and 0xff
+		mixed or (((start * fromAlpha + end * toAlpha) / alpha).roundToInt() shl shift)
+	}
 }

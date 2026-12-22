@@ -24,10 +24,18 @@ class GradientsTest {
 
 	@Test
 	fun aRepeatThatStartsPartWayThroughItsStopsHasTheColorThereAtBothEndsAndBreaksWhereTheStopsStartAgain() {
-		val (positions, colors) = phased(floatArrayOf(0f, 0.5f, 1f), intArrayOf(0, 100, 200), 0.25f)
+		val (positions, colors) = phased(floatArrayOf(0f, 0.5f, 1f), intArrayOf(gray(0), gray(100), gray(200)), 0.25f)
 		assertArrayEquals(floatArrayOf(0f, 0.25f, 0.75f, 0.75f, 1f), positions, 0.0001f)
-		assertArrayEquals(intArrayOf(50, 100, 200, 0, 50), colors)
+		assertArrayEquals(intArrayOf(gray(50), gray(100), gray(200), gray(0), gray(50)), colors)
 	}
+
+	@Test
+	fun aColorHalfwayFromClearToBlueIsBlueAtHalfItsAlpha() {
+		assertEquals(0x800000ff.toInt(), mix(0, 0xff0000ff.toInt(), 0.5f))
+		assertEquals(0, mix(0, 0x000000ff, 0.5f))
+	}
+
+	private fun gray(level: Int) = 0xff000000.toInt() or level * 0x010101
 
 	@Test
 	fun radialRadiiScaleBoxCircleAndEllipseOnWideRuns() {

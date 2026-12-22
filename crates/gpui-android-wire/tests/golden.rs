@@ -4,18 +4,18 @@
 use gpui_android_wire::{
 	AccessibilityAction, AlignContent, AlignItems, AnimatedProp, AnimatedValuesBuf, AttachmentId,
 	Axis, Batch, BatchSeq, BatchWriter, Binding, BoxShadow, BoxShadowsBuf, Brush, BrushArea,
-	BrushCircle, BrushGradient, BrushImage, ClickSource, ClipRect, CollectionInfo,
-	CollectionItemInfo, ColorStop, ColorStopsBuf, Command, CommandRect, ContentScroll, DecodeError,
-	DecodeErrorKind, DefiniteLength, Display, DisplayListBuf, Drag, DragKind, DrawingGridBuf,
-	DrawingsBuf, Easing, FillRule, FlexWrap, FrameId, FrameLength, FrameLengthsBuf, FrameQuantity,
-	Gradient, GradientKind, GridPlacement, GridStopsBuf, Header, ImageLoad, ImageRect,
-	InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin, LiveRegion, Mapping,
-	MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, Pinch, PointerPhase, Position, Prop,
-	PropChange, PropId, Quad, RadialShape, RadialSize, Repeat, RevealAt, Rgba, Role, RowIndicesBuf,
-	Rows, Segment, Sides, SnapPointsBuf, SourceRect, StopsBuf, Stroke, SvgPath, SystemBarIcons,
-	TextLine, TextRange, TextRangesBuf, TextRun, TextRunsBuf, TextShadow, TextShadowsBuf, TileMode,
-	Timing, TimingKind, Toggled, Transform, Transition, TransitionsBuf, TravelUnit, ValueId,
-	ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
+	BrushCircle, BrushGradient, BrushImage, BrushLine, BrushSweep, ClickSource, ClipRect,
+	CollectionInfo, CollectionItemInfo, ColorStop, ColorStopsBuf, Command, CommandRect,
+	ContentScroll, DecodeError, DecodeErrorKind, DefiniteLength, Display, DisplayListBuf, Drag,
+	DragKind, DrawingGridBuf, DrawingsBuf, Easing, FillRule, FlexWrap, FrameId, FrameLength,
+	FrameLengthsBuf, FrameQuantity, Gradient, GradientKind, GridPlacement, GridStopsBuf, Header,
+	ImageLoad, ImageRect, InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin,
+	LiveRegion, Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, Pinch,
+	PointerPhase, Position, Prop, PropChange, PropId, Quad, RadialShape, RadialSize, Repeat,
+	RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment, Sides, SnapPointsBuf, SourceRect, StopsBuf,
+	Stroke, SvgPath, SystemBarIcons, TextLine, TextRange, TextRangesBuf, TextRun, TextRunsBuf,
+	TextShadow, TextShadowsBuf, TileMode, Timing, TimingKind, Toggled, Transform, Transition,
+	TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -775,27 +775,54 @@ fn each_number_and_color_of_a_command_is_read_back() {
 }
 
 #[test]
-fn an_image_brush_is_read_back_with_its_fit_its_tile_its_opacity_and_its_area() {
-	let image = Brush::Image {
-		image: BrushImage {
-			fit: ObjectFit::None,
-			tile: TileMode::Mirror,
-			opacity: 0.5,
-		},
-		source: "hatch",
+fn an_image_a_gradient_between_two_points_and_a_sweep_are_each_read_back_as_they_were_written() {
+	let stops = color_stops(&[(0., 0x1122_33ff), (0.5, 0x4455_66ff)]);
+	let gradient = BrushGradient {
+		tile: TileMode::Decal,
+		stops: stops.as_records(),
 		area: Some(AREA),
 	};
-	let mut list = DisplayListBuf::new(20., 30.);
-	list.fill(FillRule::EvenOdd, image, &[Segment::MoveTo {
-		x: 1.,
-		y: 1.,
-	}]);
-	let read = list.as_list();
-	let commands: Vec<Command<'_>> = read.commands().collect();
-	let [Command::Fill { brush, .. }] = commands.as_slice() else {
-		panic!("the list is a fill, and not {commands:?}");
-	};
-	assert_eq!(*brush, image);
+	let brushes = [
+		Brush::Image {
+			image: BrushImage {
+				fit: ObjectFit::None,
+				tile: TileMode::Mirror,
+				opacity: 0.5,
+			},
+			source: "hatch",
+			area: Some(AREA),
+		},
+		Brush::LinearBetween {
+			line: BrushLine {
+				start_x: 0.25,
+				start_y: 0.5,
+				end_x: 1.5,
+				end_y: -2.,
+			},
+			gradient,
+		},
+		Brush::Sweep {
+			sweep: BrushSweep {
+				center_x: 0.5,
+				center_y: 0.25,
+				start_angle: 45.,
+			},
+			gradient,
+		},
+	];
+	for brush in brushes {
+		let mut list = DisplayListBuf::new(20., 30.);
+		list.fill(FillRule::EvenOdd, brush, &[Segment::MoveTo {
+			x: 1.,
+			y: 1.,
+		}]);
+		let read = list.as_list();
+		let commands: Vec<Command<'_>> = read.commands().collect();
+		let [Command::Fill { brush: read, .. }] = commands.as_slice() else {
+			panic!("the list is a fill, and not {commands:?}");
+		};
+		assert_eq!(*read, brush);
+	}
 }
 
 #[test]

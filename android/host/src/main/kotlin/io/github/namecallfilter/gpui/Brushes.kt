@@ -8,6 +8,7 @@ import android.graphics.Matrix
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.SweepGradient
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.Drawable
 import java.nio.ByteBuffer
@@ -26,6 +27,10 @@ internal sealed interface Brush {
 
 	data class Radial(val circle: Wire.BrushCircle, val gradient: Wire.BrushGradient) : Brush
 
+	data class LinearBetween(val line: Wire.BrushLine, val gradient: Wire.BrushGradient) : Brush
+
+	data class Sweep(val sweep: Wire.BrushSweep, val gradient: Wire.BrushGradient) : Brush
+
 	data class Image(val image: Wire.BrushImage, val source: String, val area: Wire.BrushArea?) : Brush
 }
 
@@ -35,6 +40,8 @@ internal val Brush.area: Wire.BrushArea?
 		is Brush.Solid -> null
 		is Brush.Linear -> gradient.area
 		is Brush.Radial -> gradient.area
+		is Brush.LinearBetween -> gradient.area
+		is Brush.Sweep -> gradient.area
 		is Brush.Image -> area
 	}
 
@@ -69,6 +76,14 @@ internal fun readBrush(buffer: ByteBuffer, places: Places? = null): Brush {
 			places?.struct(buffer.position(), Wire.Fields.BRUSH_CIRCLE)
 			Brush.Radial(Wire.readBrushCircle(buffer), gradient())
 		}
+		Wire.BrushKind.LINEAR_BETWEEN -> {
+			places?.struct(buffer.position(), Wire.Fields.BRUSH_LINE)
+			Brush.LinearBetween(Wire.readBrushLine(buffer), gradient())
+		}
+		Wire.BrushKind.SWEEP -> {
+			places?.struct(buffer.position(), Wire.Fields.BRUSH_SWEEP)
+			Brush.Sweep(Wire.readBrushSweep(buffer), gradient())
+		}
 		Wire.BrushKind.IMAGE -> {
 			places?.struct(buffer.position(), Wire.Fields.BRUSH_IMAGE)
 			val image = Wire.readBrushImage(buffer)
@@ -89,6 +104,16 @@ internal fun shader(brush: Brush, left: Float, top: Float, width: Float, height:
 		val circle = brush.circle
 		val stops = brush.gradient.stops
 		radialShader(circle.centerX, circle.centerY, circle.radius, circle.shape, circle.size, brush.gradient.tile, positions(stops), colors(stops), w, h)
+	}
+	is Brush.LinearBetween -> boxed(left, top, width, height) { w, h ->
+		val line = brush.line
+		val stops = brush.gradient.stops
+		lineShader(line.startX * w, line.startY * h, line.endX * w, line.endY * h, brush.gradient.tile, positions(stops), colors(stops))
+	}
+	is Brush.Sweep -> boxed(left, top, width, height) { w, h ->
+		val sweep = brush.sweep
+		val stops = brush.gradient.stops
+		sweepShader(sweep.centerX * w, sweep.centerY * h, sweep.startAngle, brush.gradient.tile, positions(stops), colors(stops))
 	}
 	is Brush.Solid, is Brush.Image -> null
 }
@@ -111,22 +136,29 @@ internal fun positions(stops: List<Wire.ColorStop>) = FloatArray(stops.size) { s
 
 internal fun colors(stops: List<Wire.ColorStop>) = IntArray(stops.size) { argb(stops[it].color) }
 
-// Skia pins stops to 0..1 and starts a repeat at the line's start or the circle's center, so a line is cut to the
-// first and last stops, and the stops of a radial gradient are turned to start a repeat at its center.
 internal fun linearShader(angle: Float, tile: Int, stops: FloatArray, colors: IntArray, width: Float, height: Float): Shader {
+	val (startX, startY, endX, endY) = gradientLine(angle, width, height)
+	return lineShader(startX, startY, endX, endY, tile, stops, colors)
+}
+
+// The gradient along the line from (`startX`, `startY`) at 0 to (`endX`, `endY`) at 1, or its last stop's color if the
+// line has no length. Skia pins stops to 0..1 and starts a repeat at the line's start, so the line is cut to the first
+// and last stops.
+internal fun lineShader(startX: Float, startY: Float, endX: Float, endY: Float, tile: Int, stops: FloatArray, colors: IntArray): Shader {
+	val dx = endX - startX
+	val dy = endY - startY
+	if (dx == 0f && dy == 0f) return LinearGradient(0f, 0f, 1f, 0f, colors.last(), colors.last(), Shader.TileMode.CLAMP)
 	val positions = inOrder(stops)
 	val first = positions.first()
 	val last = positions.last()
 	val span = last - first
-	val (startX, startY, endX, endY) = gradientLine(angle, width, height)
 	val (from, to) = if (span > 0f) first to last else 0f to 1f
-	val dx = endX - startX
-	val dy = endY - startY
 	val (along, shown) = clearPast(tile, along(positions, first, span), colors)
 	return LinearGradient(startX + dx * from, startY + dy * from, startX + dx * to, startY + dy * to, shown, along, tileMode(tile, span))
 }
 
-// A circle or an ellipse of no radius has its last stop's color, as CSS's radial gradients do.
+// A circle or an ellipse of no radius has its last stop's color, as CSS's radial gradients do. Skia starts a repeat at
+// the circle's center, so the stops are turned to start a repeat there.
 internal fun radialShader(
 	centerX: Float,
 	centerY: Float,
@@ -169,6 +201,65 @@ internal fun radialShader(
 		},
 	)
 	return shader
+}
+
+// The gradient round (`centerX`, `centerY`), clockwise from `startAngle` degrees clockwise from up.
+internal fun sweepShader(centerX: Float, centerY: Float, startAngle: Float, tile: Int, stops: FloatArray, colors: IntArray): Shader {
+	val (at, shown) = sweepStops(tile, stops, colors)
+	return SweepGradient(centerX, centerY, shown, at).apply {
+		// A SweepGradient starts at 3 o'clock.
+		setLocalMatrix(Matrix().apply { setRotate(startAngle - 90f, centerX, centerY) })
+	}
+}
+
+// The stops of a sweep from 0 to 1 round its turn, which a SweepGradient has no tile mode for: the stops from the first
+// to the last repeated or mirrored as many times as the turn takes, or once with the end colors held or clear past them.
+internal fun sweepStops(tile: Int, stops: FloatArray, colors: IntArray): Pair<FloatArray, IntArray> {
+	val positions = inOrder(stops)
+	val first = positions.first()
+	val span = positions.last() - first
+	if (span <= 0f || (tile != Wire.TileMode.REPEAT && tile != Wire.TileMode.MIRROR)) {
+		val (at, shown) = clearPast(tile, positions, colors)
+		return cutToTurn(at.asList(), shown.asList())
+	}
+	val at = ArrayList<Float>()
+	val shown = ArrayList<Int>()
+	val period = maxOf(span, 1f / MAX_SWEEP_REPEATS)
+	for (repeat in floor(-first / period).toInt()..floor((1 - first) / period).toInt()) {
+		val start = first + repeat * period
+		val back = tile == Wire.TileMode.MIRROR && repeat % 2 != 0
+		for (index in positions.indices) {
+			val stop = if (back) positions.size - 1 - index else index
+			val along = (positions[stop] - first) / span * period
+			at.add(start + if (back) period - along else along)
+			shown.add(colors[stop])
+		}
+	}
+	// A repeat's first stop can be rounded to before the last stop of the repeat before it.
+	return cutToTurn(inOrder(at.toFloatArray()).asList(), shown)
+}
+
+// Past this many repeats in a turn, a repeat is drawn longer.
+private const val MAX_SWEEP_REPEATS = 256
+
+// The stops `at` and `colors` between 0 and 1, with the colors that they have at 0 and at 1.
+private fun cutToTurn(at: List<Float>, colors: List<Int>): Pair<FloatArray, IntArray> {
+	fun between(from: Int, to: Int, place: Float) = mix(colors[from], colors[to], (place - at[from]) / (at[to] - at[from]))
+	val after = at.indexOfFirst { it > 0f }
+	val start = when (after) {
+		-1 -> colors.last()
+		0 -> colors.first()
+		else -> between(after - 1, after, 0f)
+	}
+	val before = at.indexOfLast { it < 1f }
+	val end = when (before) {
+		-1 -> colors.first()
+		at.size - 1 -> colors.last()
+		else -> between(before, before + 1, 1f)
+	}
+	val inside = at.indices.filter { at[it] > 0f && at[it] < 1f }
+	val positions = floatArrayOf(0f) + FloatArray(inside.size) { at[inside[it]] } + 1f
+	return positions to (intArrayOf(start) + IntArray(inside.size) { colors[inside[it]] } + end)
 }
 
 // A radial gradient that repeats `positions`, from 0 to 1 along a repeat `span` long that starts `first` out from its

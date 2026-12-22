@@ -11,6 +11,8 @@ wire_enum! {
 		Linear = 1,
 		Radial = 2,
 		Image = 3,
+		LinearBetween = 4,
+		Sweep = 5,
 	}
 }
 
@@ -78,6 +80,27 @@ wire_struct! {
 }
 
 wire_struct! {
+	/// The line that a gradient goes along, from its start at 0 to its end at 1, in fractions of
+	/// its box's width and height.
+	BrushLine {
+		start_x: f32,
+		start_y: f32,
+		end_x: f32,
+		end_y: f32,
+	}
+}
+
+wire_struct! {
+	/// Where a sweep gradient turns about, in fractions of its box's width and height, and the
+	/// angle it starts at, in degrees as in CSS: 0 is up, and it turns clockwise.
+	BrushSweep {
+		center_x: f32,
+		center_y: f32,
+		start_angle: f32,
+	}
+}
+
+wire_struct! {
 	/// What a gradient goes through, and what it has before its first stop and past its last.
 	BrushGradient<'text> {
 		/// Before its first stop and past its last: `Clamp` has the nearer end stop's color
@@ -124,6 +147,17 @@ pub enum Brush<'text> {
 		circle: BrushCircle,
 		gradient: BrushGradient<'text>,
 	},
+	/// A gradient along a line between two points.
+	LinearBetween {
+		line: BrushLine,
+		gradient: BrushGradient<'text>,
+	},
+	/// A gradient around a point, as CSS's `conic-gradient`, where a stop's place is a fraction
+	/// of a turn from where it starts.
+	Sweep {
+		sweep: BrushSweep,
+		gradient: BrushGradient<'text>,
+	},
 	/// The image that a host loads from the URI `source`, as an image node's `ImageSource`, or
 	/// nothing if that is empty or the host cannot load it, drawn in the box as `image` says.
 	Image {
@@ -140,7 +174,10 @@ impl Brush<'_> {
 	pub fn area(&self) -> Option<BrushArea> {
 		match self {
 			Self::Solid(_) => None,
-			Self::Linear { gradient, .. } | Self::Radial { gradient, .. } => gradient.area,
+			Self::Linear { gradient, .. }
+			| Self::Radial { gradient, .. }
+			| Self::LinearBetween { gradient, .. }
+			| Self::Sweep { gradient, .. } => gradient.area,
 			Self::Image { area, .. } => *area,
 		}
 	}
@@ -161,6 +198,16 @@ impl<'text> Value<'text> for Brush<'text> {
 			Self::Radial { circle, gradient } => {
 				BrushTag::Radial.write(out);
 				circle.write(out);
+				gradient.write(out);
+			}
+			Self::LinearBetween { line, gradient } => {
+				BrushTag::LinearBetween.write(out);
+				line.write(out);
+				gradient.write(out);
+			}
+			Self::Sweep { sweep, gradient } => {
+				BrushTag::Sweep.write(out);
+				sweep.write(out);
 				gradient.write(out);
 			}
 			Self::Image {
@@ -198,6 +245,14 @@ impl<'text> Value<'text> for Brush<'text> {
 				circle: Value::read(reader)?,
 				gradient: gradient(reader)?,
 			},
+			BrushTag::LinearBetween => Self::LinearBetween {
+				line: Value::read(reader)?,
+				gradient: gradient(reader)?,
+			},
+			BrushTag::Sweep => Self::Sweep {
+				sweep: Value::read(reader)?,
+				gradient: gradient(reader)?,
+			},
 			BrushTag::Image => Self::Image {
 				image: Value::read(reader)?,
 				source: Value::read(reader)?,
@@ -215,6 +270,14 @@ impl<'text> Value<'text> for Brush<'text> {
 			}
 			BrushTag::Radial => {
 				BrushCircle::skip(reader)?;
+				BrushGradient::skip(reader)
+			}
+			BrushTag::LinearBetween => {
+				BrushLine::skip(reader)?;
+				BrushGradient::skip(reader)
+			}
+			BrushTag::Sweep => {
+				BrushSweep::skip(reader)?;
 				BrushGradient::skip(reader)
 			}
 			BrushTag::Image => {

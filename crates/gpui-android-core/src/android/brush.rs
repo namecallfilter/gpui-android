@@ -112,6 +112,14 @@ enum GradientShape {
 		shape: RadialShape,
 		size: RadialSize,
 	},
+	LinearBetween {
+		start: Point<f32>,
+		end: Point<f32>,
+	},
+	Sweep {
+		center: Point<f32>,
+		start_angle: f32,
+	},
 }
 
 impl Brush {
@@ -130,6 +138,48 @@ impl Brush {
 	#[must_use]
 	pub fn linear_gradient(angle: f32, stops: impl IntoIterator<Item = LinearColorStop>) -> Self {
 		Self::gradient(GradientShape::Linear { angle }, stops)
+	}
+
+	/// A gradient along the line from `start`, at 0, to `end`, at 1, which are in fractions of the
+	/// width and the height of the box it fills, as `center` is in
+	/// [`radial_gradient`](Self::radial_gradient), or in pixels after
+	/// [`in_pixels`](Self::in_pixels). Its stops are as
+	/// [`linear_gradient`](Self::linear_gradient)'s are along its line. A line of no length has its
+	/// last stop's color.
+	///
+	/// # Panics
+	///
+	/// Panics if there are fewer than two stops.
+	#[must_use]
+	pub fn linear_gradient_between(
+		start: Point<f32>, end: Point<f32>, stops: impl IntoIterator<Item = LinearColorStop>,
+	) -> Self {
+		Self::gradient(GradientShape::LinearBetween { start, end }, stops)
+	}
+
+	/// A gradient around `center`, as CSS's `conic-gradient`: it starts at `start_angle`, in
+	/// degrees as in [`linear_gradient`](Self::linear_gradient), and turns clockwise, and a stop's
+	/// percentage is how far round the turn it is, where 1 is a whole turn. `center` is in
+	/// fractions of the width and the height of the box it fills, and the turn is in the box as it
+	/// is, not stretched to a square.
+	///
+	/// [`tile`](Self::tile) says what it has before its first stop and past its last within the
+	/// turn. A repeat shorter than a 256th of a turn is drawn that long.
+	///
+	/// # Panics
+	///
+	/// Panics if there are fewer than two stops.
+	#[must_use]
+	pub fn sweep_gradient(
+		center: Point<f32>, start_angle: f32, stops: impl IntoIterator<Item = LinearColorStop>,
+	) -> Self {
+		Self::gradient(
+			GradientShape::Sweep {
+				center,
+				start_angle,
+			},
+			stops,
+		)
 	}
 
 	/// A gradient out from `center` in a circle by default, as
@@ -375,6 +425,38 @@ impl Brush {
 						gradient: sent,
 					})
 			}
+			GradientShape::LinearBetween { start, end } => {
+				let line = wire::BrushLine {
+					start_x: start.x,
+					start_y: start.y,
+					end_x: end.x,
+					end_y: end.y,
+				};
+				[start.x, start.y, end.x, end.y]
+					.into_iter()
+					.all(f32::is_finite)
+					.then_some(wire::Brush::LinearBetween {
+						line,
+						gradient: sent,
+					})
+			}
+			GradientShape::Sweep {
+				center,
+				start_angle,
+			} => {
+				let sweep = wire::BrushSweep {
+					center_x: center.x,
+					center_y: center.y,
+					start_angle,
+				};
+				[center.x, center.y, start_angle]
+					.into_iter()
+					.all(f32::is_finite)
+					.then_some(wire::Brush::Sweep {
+						sweep,
+						gradient: sent,
+					})
+			}
 		}
 	}
 
@@ -480,6 +562,19 @@ impl Hash for Brush {
 						radius.to_bits().hash(state);
 						shape.hash(state);
 						size.hash(state);
+					}
+					GradientShape::LinearBetween { start, end } => {
+						for number in [start.x, start.y, end.x, end.y] {
+							number.to_bits().hash(state);
+						}
+					}
+					GradientShape::Sweep {
+						center,
+						start_angle,
+					} => {
+						for number in [center.x, center.y, start_angle] {
+							number.to_bits().hash(state);
+						}
 					}
 				}
 				gradient.tile.hash(state);

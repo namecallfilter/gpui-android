@@ -226,6 +226,30 @@ class CanvasTest {
 		}
 	}
 
+	@Test
+	fun sweepsTurnClockwiseFromTheirStartAngleAndAGradientBetweenTwoPointsRunsFromOneToTheOther() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val drawn = waitFor("the kinds of gradient laid out") {
+				onActivity(scenario) { activity -> canvases(activity).getOrNull(7)?.takeIf { it.width > 0 }?.let(::Drawn) }
+			}
+			// The left sweep starts at 3 o'clock, so its red half turn is the bottom of its square.
+			assertTrue("below the left sweep's middle", isRed(drawn.at(30f, 50f)))
+			assertTrue("above it", isBlue(drawn.at(30f, 10f)))
+			// The middle one starts at 12 o'clock and is red, then blue, every eighth of a turn, 20 dp from its middle at
+			// (100, 30) dp.
+			val eighths = listOf(22.5f to true, 67.5f to false, 112.5f to true, 337.5f to false)
+			for ((degrees, red) in eighths) {
+				val angle = Math.toRadians(degrees.toDouble())
+				val color = drawn.at(100f + 20f * kotlin.math.sin(angle).toFloat(), 30f - 20f * kotlin.math.cos(angle).toFloat())
+				assertTrue("the middle sweep at $degrees° is ${Integer.toHexString(color)}", if (red) isRed(color) else isBlue(color))
+			}
+			// The gradient runs from red at 150 dp to blue at 190 dp, and holds its ends past them.
+			assertTrue("before its start", isRed(drawn.at(145f, 30f)))
+			assertTrue("halfway", drawn.at(170f, 30f).let { Color.red(it) in 0x60..0xa0 && Color.blue(it) in 0x60..0xa0 })
+			assertTrue("past its end", isBlue(drawn.at(195f, 30f)))
+		}
+	}
+
 	private fun labelled(scenario: ActivityScenario<GpuiActivity>): Drawn = waitFor("the images loaded") {
 		onActivity(scenario) { activity -> canvases(activity).getOrNull(4)?.takeIf { it.width > 0 }?.let(::Drawn) }
 			?.takeIf { it.at(5f, 20f) == RED && it.at(93f, 20f) == RED && Color.alpha(it.at(49f, 20f)) == 0xff }

@@ -2,8 +2,9 @@
 //! transforms, dashed and trimmed strokes, even-odd and non-zero fill rules, quads with per-corner
 //! radii and per-edge borders, images (`ObjectFit`, grayscale, rounded clip), aligned text, clip
 //! paths, layers with a color filter, gradients of three stops out of order, a transform about an
-//! origin, dashes that start part of the way into their lengths, and paths filled with an image
-//! tiled each way and with a gradient that spans a box of its own.
+//! origin, dashes that start part of the way into their lengths, paths filled with an image tiled
+//! each way and with a gradient that spans a box of its own, and sweeps and a gradient between two
+//! points.
 
 use std::sync::Arc;
 
@@ -95,6 +96,7 @@ impl Render for Drawing {
 				.w(px(200.))
 				.h(px(80.)),
 			)
+			.child(canvas(|_, _, _| (), kinds).w(px(200.)).h(px(60.)))
 	}
 }
 
@@ -317,6 +319,36 @@ fn brushed(swatch: &Arc<RenderImage>, window: &mut Window) {
 		let bar = Bounds::new(point(px(left), px(0.)), size(px(40.), px(60.)));
 		window.paint_path_brush(rectangle(bar), &heat);
 	}
+}
+
+/// Two 60 px squares and a 60 px bar. The left square has a sweep from 3 o'clock, red round its
+/// first half turn and blue round the other. The middle one has a sweep from 12 o'clock, red and
+/// blue by turns every eighth of a turn. The bar has a gradient from red 10 px into it to blue
+/// 10 px from its end.
+fn kinds(_: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
+	let halves = |turn: f32| {
+		[
+			linear_color_stop(rgb(0xff_0000), 0.),
+			linear_color_stop(rgb(0xff_0000), turn / 2.),
+			linear_color_stop(rgb(0x00_00ff), turn / 2.),
+			linear_color_stop(rgb(0x00_00ff), turn),
+		]
+	};
+	let square = |left: f32| Bounds::new(point(px(left), px(0.)), size(px(60.), px(60.)));
+	let middle = point(0.5, 0.5);
+	let from_right = Brush::sweep_gradient(middle, 90., halves(1.));
+	window.paint_path_brush(rectangle(square(0.)), &from_right);
+	let eighths = Brush::sweep_gradient(middle, 0., halves(0.25)).repeating();
+	window.paint_path_brush(rectangle(square(70.)), &eighths);
+
+	let stops = [
+		linear_color_stop(rgb(0xff_0000), 0.),
+		linear_color_stop(rgb(0x00_00ff), 1.),
+	];
+	let across =
+		Brush::linear_gradient_between(point(150., 0.), point(190., 0.), stops).in_pixels();
+	let bar = Bounds::new(point(px(140.), px(0.)), size(px(60.), px(60.)));
+	window.paint_path_brush(rectangle(bar), &across);
 }
 
 fn swatch() -> RenderImage {

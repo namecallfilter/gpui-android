@@ -7,13 +7,13 @@ use std::rc::Rc;
 
 use gpui::android::{
 	Accessibility, AccessibleElement, Bound, Brush, BrushDrawing, Drag, DragReleased,
-	DrivenElement, DrivenValue, Role, SafeAreaElement,
+	DrivenElement, DrivenValue, Role, SafeAreaElement, StrokeTrim,
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Axis, Bounds, Entity, Path, PathBuilder, Pixels, Result, SharedString,
-	Subscription, Window, WindowHandle, WindowOptions, canvas, div, linear_color_stop, px, rgb,
-	size, white,
+	App, Application, Axis, Bounds, Entity, LinearColorStop, Path, PathBuilder, Pixels, Result,
+	SharedString, Subscription, Window, WindowHandle, WindowOptions, canvas, div,
+	linear_color_stop, point, px, rgb, size, white,
 };
 
 const GREEN: u32 = 0x34_c759;
@@ -34,8 +34,8 @@ fn main() {
 	});
 }
 
-/// The app's one screen: a switch, a segmented control, a stepper and a meter of what it counts,
-/// and what they are set to, and a slide to confirm.
+/// The app's one screen: a switch, a segmented control, a stepper and a meter and a ring of what it
+/// counts, and what they are set to, and a slide to confirm.
 #[derive(Debug)]
 pub struct Blocks {
 	wifi: bool,
@@ -86,6 +86,7 @@ impl Render for Blocks {
 			.child(period)
 			.child(labelled("Cups", cups))
 			.child(labelled("Level", Meter::new(level)))
+			.child(labelled("Round", Ring::new(level)))
 			.child(div().child(format!(
 				"Wi-Fi {wifi_state}, {}, {} cups",
 				PERIODS[self.period], self.cups
@@ -289,11 +290,9 @@ impl RenderOnce for Meter {
 		canvas(
 			|_, _, _| (),
 			move |track, (), window, _| {
-				let stops = [
-					linear_color_stop(rgb(RED), 0.),
-					linear_color_stop(rgb(GREEN), 1.),
-				];
-				let level = Brush::linear_gradient(90., stops).relative_to(track);
+				let level =
+					Brush::linear_gradient_between(point(0., 0.5), point(1., 0.5), red_to_green())
+						.relative_to(track);
 				window.paint_path_brush(bar(track), &level.opacity(0.25));
 				let filled = size(track.size.width * full, track.size.height);
 				window.paint_path_brush(bar(Bounds::new(track.origin, filled)), &level);
@@ -303,6 +302,62 @@ impl RenderOnce for Meter {
 		.h(px(6.))
 		.accessibility(move |a| a.role(Role::ProgressIndicator).range(0.0..=1.0, full))
 	}
+}
+
+/// A ring in the style of an activity ring: a faint circle, and an arc over it clockwise from its
+/// top to the fraction that is full, colored round the turn from red to green.
+#[derive(IntoElement)]
+pub struct Ring {
+	full: f32,
+}
+
+impl Ring {
+	/// A ring `full` of the way round, from 0 to 1.
+	#[must_use]
+	pub fn new(full: f32) -> Self {
+		Self {
+			full: full.clamp(0., 1.),
+		}
+	}
+}
+
+impl RenderOnce for Ring {
+	fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+		let Self { full } = self;
+		canvas(
+			|_, _, _| (),
+			move |bounds, (), window, _| {
+				window.paint_path(circle(bounds, 1.), rgb(TRACK));
+				let round =
+					Brush::sweep_gradient(point(0.5, 0.5), 0., red_to_green()).relative_to(bounds);
+				window.paint_path_brush(circle(bounds, full), &round);
+			},
+		)
+		.size(px(28.))
+		.accessibility(move |a| a.role(Role::ProgressIndicator).range(0.0..=1.0, full))
+	}
+}
+
+fn red_to_green() -> [LinearColorStop; 2] {
+	[
+		linear_color_stop(rgb(RED), 0.),
+		linear_color_stop(rgb(GREEN), 1.),
+	]
+}
+
+/// A stroke round the circle in the square `bounds`, clockwise from its top, `round` of the way.
+fn circle(bounds: Bounds<Pixels>, round: f32) -> Path {
+	let width = px(4.);
+	let radius = (bounds.size.width - width) / 2.;
+	let radii = point(radius, radius);
+	let center = bounds.center();
+	let top = point(center.x, center.y - radius);
+	let bottom = point(center.x, center.y + radius);
+	let mut builder = PathBuilder::stroke(width).trim(0., round);
+	builder.move_to(top);
+	builder.arc_to(radii, px(0.), false, true, bottom);
+	builder.arc_to(radii, px(0.), false, true, top);
+	builder.build().expect("a ring's bounds are finite")
 }
 
 fn bar(bounds: Bounds<Pixels>) -> Path {

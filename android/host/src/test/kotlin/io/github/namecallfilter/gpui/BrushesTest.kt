@@ -2,10 +2,14 @@ package io.github.namecallfilter.gpui
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class BrushesTest {
+	private val red = argb(RED)
+	private val green = argb(GREEN)
+
 	@Test
 	fun aRadialGradientIsReadWithItsCircleStopsAndAreaAndEachOfItsNumbersAndColorsIsAChannel() {
 		val buffer = ByteBuffer.allocate(64).order(ByteOrder.LITTLE_ENDIAN)
@@ -46,6 +50,50 @@ class BrushesTest {
 		assertEquals(Brush.Image(image, "https://example.com/a.png", null), brush)
 		assertEquals(0, buffer.remaining())
 		assertEquals(1, places.channelCount)
+	}
+
+	@Test
+	fun aRepeatedSweepRepeatsItsStopsRoundTheTurn() {
+		val (at, colors) = sweepStops(Wire.TileMode.REPEAT, floatArrayOf(0f, 0.5f), intArrayOf(red, green))
+
+		assertArrayEquals(floatArrayOf(0f, 0.5f, 0.5f, 1f), at, 0f)
+		assertArrayEquals(intArrayOf(red, green, red, green), colors)
+	}
+
+	@Test
+	fun aMirroredSweepGoesBackAndForthFromItsFirstStopAndHasTheSameColorAtBothEndsOfItsTurn() {
+		val (at, colors) = sweepStops(Wire.TileMode.MIRROR, floatArrayOf(0.25f, 0.75f), intArrayOf(red, green))
+
+		assertArrayEquals(floatArrayOf(0f, 0.25f, 0.25f, 0.75f, 0.75f, 1f), at, 0f)
+		val between = 0xff808000.toInt()
+		assertArrayEquals(intArrayOf(between, red, red, green, green, between), colors)
+	}
+
+	@Test
+	fun aRepeatThatEndsWhereTheTurnDoesGoesToItsLastStopThoughTheNextOneIsRoundedToBeforeIt() {
+		val (at, colors) = sweepStops(Wire.TileMode.REPEAT, floatArrayOf(0.3f, 0.4f), intArrayOf(red, green))
+
+		assertEquals(0.9f, at[at.size - 2], 0.0001f)
+		assertEquals(red, colors[colors.size - 2])
+		assertEquals(1f, at.last(), 0f)
+		assertEquals(green, colors.last())
+	}
+
+	@Test
+	fun aDecalSweepIsClearBeforeItsFirstStopAndPastItsLast() {
+		val (at, colors) = sweepStops(Wire.TileMode.DECAL, floatArrayOf(0.25f, 0.75f), intArrayOf(red, green))
+
+		assertArrayEquals(floatArrayOf(0f, 0.25f, 0.25f, 0.75f, 0.75f, 1f), at, 0f)
+		assertArrayEquals(intArrayOf(0, 0, red, green, 0, 0), colors)
+	}
+
+	@Test
+	fun aRepeatShorterThanA256thOfATurnIsDrawnThatLong() {
+		val (at, _) = sweepStops(Wire.TileMode.REPEAT, floatArrayOf(0f, 0.001f), intArrayOf(red, green))
+
+		assertEquals(1f / 256, at[1], 0f)
+		assertEquals(1f / 256, at[2], 0f)
+		assertEquals(2f / 256, at[3], 0f)
 	}
 
 	private companion object {
