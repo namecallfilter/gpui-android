@@ -18,7 +18,8 @@
 //! it in the [fonts added](Preview::add_font) or else Roboto Regular, at any weight, and leaves out
 //! a character that the font has no glyph for, such as an emoji. Images, canvases, native views,
 //! shadows, gradients, transforms, the hint of a text input and the runs of a text are not drawn,
-//! nothing is scrolled, and a prop that a driven value moves keeps the value it was set to.
+//! nothing is blended, so what would only cut a hole is left out, nothing is scrolled, and a prop
+//! that a driven value moves keeps the value it was set to.
 //!
 //! A tap reaches the node that it would on a device that showed the screen as it is drawn, and has
 //! the host report the click, input focus or touch outside an overlay that a device's would.

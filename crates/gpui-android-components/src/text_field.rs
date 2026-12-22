@@ -637,8 +637,8 @@ fn with_notch(outline: Div, label: FrameHandle, minimized: bool, theme: &Theme) 
 		.top_0()
 		.left(px(TEXT_FIELD_PADDING - OUTLINED_LABEL_PADDING))
 		.w(px(0.))
-		// The outline is thicker than this for a moment as its spring overshoots.
-		.h(px(2. * FOCUSED_INDICATOR_THICKNESS))
+		// The outline is this deep here if the theme rounds a field to half of its height.
+		.h(px(8.))
 		.bg(black())
 		.blend_mode(BlendMode::DestinationOut)
 		.when(minimized, |hole| hole.w_frame(width))
