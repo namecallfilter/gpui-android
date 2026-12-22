@@ -966,6 +966,7 @@ pub fn gpui_android_wire::BatchWriter::list_pause_following(&mut self, gpui_andr
 pub fn gpui_android_wire::BatchWriter::list_refreshed(&mut self, gpui_android_wire::NodeId)
 pub fn gpui_android_wire::BatchWriter::list_reveal(&mut self, gpui_android_wire::NodeId, u32, u32, gpui_android_wire::RevealAt)
 pub fn gpui_android_wire::BatchWriter::list_rows(&mut self, gpui_android_wire::NodeId, u32, &[gpui_android_wire::NodeId])
+pub fn gpui_android_wire::BatchWriter::list_scroll_by(&mut self, gpui_android_wire::NodeId, f32)
 pub fn gpui_android_wire::BatchWriter::list_scroll_to(&mut self, gpui_android_wire::NodeId, u32, u32, f32)
 pub fn gpui_android_wire::BatchWriter::list_scroll_to_start(&mut self, gpui_android_wire::NodeId, u32)
 pub fn gpui_android_wire::BatchWriter::list_splice(&mut self, gpui_android_wire::NodeId, u32, u32, u32, u32)
@@ -1444,6 +1445,9 @@ pub gpui_android_wire::Op::ListRows
 pub gpui_android_wire::Op::ListRows::node: gpui_android_wire::NodeId
 pub gpui_android_wire::Op::ListRows::rows: gpui_android_wire::NodeIds<'batch>
 pub gpui_android_wire::Op::ListRows::start: u32
+pub gpui_android_wire::Op::ListScrollBy
+pub gpui_android_wire::Op::ListScrollBy::distance: f32
+pub gpui_android_wire::Op::ListScrollBy::node: gpui_android_wire::NodeId
 pub gpui_android_wire::Op::ListScrollTo
 pub gpui_android_wire::Op::ListScrollTo::node: gpui_android_wire::NodeId
 pub gpui_android_wire::Op::ListScrollTo::offset: f32
@@ -2128,6 +2132,8 @@ pub gpui_android_wire::StreamOp::ListRows
 pub gpui_android_wire::StreamOp::ListRows::node: gpui_android_wire::NodeId
 pub gpui_android_wire::StreamOp::ListRows::rows: gpui_android_wire::NodeIds<'batch>
 pub gpui_android_wire::StreamOp::ListRows::start: u32
+pub gpui_android_wire::StreamOp::ListScrollBy
+pub gpui_android_wire::StreamOp::ListScrollBy::node: gpui_android_wire::NodeId
 pub gpui_android_wire::StreamOp::ListScrollTo
 pub gpui_android_wire::StreamOp::ListScrollTo::node: gpui_android_wire::NodeId
 pub gpui_android_wire::StreamOp::ListScrollTo::row: u32

@@ -517,14 +517,20 @@ impl Engine {
 				end,
 				offset,
 				at_start,
+				at_end,
 				following,
+				bounds,
+				rows,
 			} => {
 				let scrolled = ListScrolled {
 					version,
 					in_sight: first..end,
 					offset: px(offset),
 					at_start,
+					at_end,
 					following,
+					viewport: bounds,
+					row_bounds: rows,
 				};
 				self.told_by(attachment, |app, window| {
 					app.list_scrolled(window, node, scrolled);

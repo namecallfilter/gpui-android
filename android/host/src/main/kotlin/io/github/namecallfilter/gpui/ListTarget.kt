@@ -41,6 +41,16 @@ internal class ListTarget {
 		following = false
 	}
 
+	// Moves where the list was asked to scroll to `by` px toward its end, unless it was asked for no place among its rows.
+	// A glide that has yet to start is where it would have ended.
+	fun jump(by: Int, count: Int): Boolean {
+		glide?.let { asked = it }
+		glide = null
+		val row = (asked as? Row)?.takeIf { it.row < count } ?: return false
+		asked = row.copy(offset = row.offset + by)
+		return true
+	}
+
 	fun glideTo(place: Asked) {
 		asked = null
 		glide = place

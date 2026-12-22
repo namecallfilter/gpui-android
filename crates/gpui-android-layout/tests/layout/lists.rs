@@ -229,7 +229,7 @@ fn a_batch_that_would_break_a_list_is_refused() {
 		node: node(1),
 		kind: NodeKind::Container,
 	};
-	let cases: [(Write, ApplyError); 18] = [
+	let cases: [(Write, ApplyError); 19] = [
 		(|writer| writer.list_rows(NodeId(1), 0, &[]), not_a_list),
 		(
 			|writer| writer.list_splice(NodeId(1), 2, 0, 0, 1),
@@ -269,6 +269,7 @@ fn a_batch_that_would_break_a_list_is_refused() {
 			|writer| writer.list_scroll_to_start(NodeId(1), 1),
 			not_a_list,
 		),
+		(|writer| writer.list_scroll_by(NodeId(1), 5.), not_a_list),
 		(
 			|writer| writer.list_scroll_to(NodeId(0), 1, 11, 0.),
 			out_of_range,

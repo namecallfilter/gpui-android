@@ -115,7 +115,14 @@
 //!   [`android::ListStateExt`] or [`android::UniformListScrollHandleExt`] asks it to. A list in
 //!   [`FollowMode::Tail`] is kept at its end by the host as it lays the list out, so
 //!   [`ListState::is_following_tail`] is what the host last told of the list, or what the app did
-//!   since, and the list has one lane. An [`svg`]
+//!   since, and the list has one lane. Where a list and its items are,
+//!   [`ListState::bounds_for_item`], [`ListState::viewport_bounds`] and
+//!   [`ListState::is_scrolled_to_end`], is likewise what the host last told, as it scrolled or
+//!   laid out the list, and not as an element that the list is in was scrolled or in the middle
+//!   of an animation of an item's size: telling of those would make each frame of a parent's
+//!   scroll or of the animation a turn of the app. An item that the
+//!   host has yet to lay out has no bounds, as one that GPUI has yet to measure has none, and
+//!   [`ListState::scroll_by`] scrolls from where the host has the list once it hears of that. An [`svg`]
 //!   that is given no text color of its own takes the one that an element around it gives, where
 //!   GPUI's shows nothing. Built for
 //!   `wasm32-unknown-unknown`, as a guest that a native host runs ([`android::wasm`]),

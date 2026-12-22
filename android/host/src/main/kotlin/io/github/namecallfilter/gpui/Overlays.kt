@@ -486,14 +486,15 @@ internal object AnchorPlacement {
 
 /**
  * Writes the rect that [view] is drawn in to [out], in the pixels of [within], one of the views it is in, after every
- * view between them scrolls it and is transformed. Returns `false` if [view] is not in [within].
+ * view between them scrolls it and is transformed, or, if not [transformed], the rect that the layout and the scrolls give
+ * it. Returns `false` if [view] is not in [within].
  */
-internal fun drawnBounds(view: View, within: View, out: RectF): Boolean {
+internal fun drawnBounds(view: View, within: View, out: RectF, transformed: Boolean = true): Boolean {
 	out.set(0f, 0f, view.width.toFloat(), view.height.toFloat())
 	var child = view
 	while (child !== within) {
 		val matrix = child.matrix
-		if (!matrix.isIdentity) matrix.mapRect(out)
+		if (transformed && !matrix.isIdentity) matrix.mapRect(out)
 		val parent = child.parent as? View ?: return false
 		out.offset((child.left - parent.scrollX).toFloat(), (child.top - parent.scrollY).toFloat())
 		child = parent

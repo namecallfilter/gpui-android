@@ -265,7 +265,8 @@ impl LayoutTree {
 	///   Each node that `ListRows` gives a row to is one that could be made a child of the list.
 	/// - `ListScrollTo` and `ListReveal` name a list, and a row that the list has or the one after
 	///   its last.
-	///   `ListScrollToStart` names a list, and so do `ListPauseFollowing` and `ListRefreshed`.
+	///   `ListScrollToStart` names a list, and so do `ListScrollBy`, `ListPauseFollowing` and
+	///   `ListRefreshed`.
 	/// - `CreateValue` names a value that does not exist, and the other value ops, each binding,
 	///   `ScrollValues`, `PressValues`, `Drag`, `DragAcross` and `Pinch` values that do.
 	///   `ScrollValues` names only scroll-linked values, `PressValues` only press-linked ones, and
@@ -328,6 +329,7 @@ impl LayoutTree {
 				| Op::ListAnimateReveal { node, row, .. } => self.check_list_row(node, row)?,
 				Op::ListScrollToStart { node, .. }
 				| Op::ListPauseFollowing { node, .. }
+				| Op::ListScrollBy { node, .. }
 				| Op::ListRefreshed { node } => {
 					self.nodes.list_mut(node)?;
 				}
@@ -399,6 +401,7 @@ impl LayoutTree {
 				| StreamOp::ListAnimateReveal { node, row } => self.check_list_row(node, row)?,
 				StreamOp::ListScrollToStart { node }
 				| StreamOp::ListPauseFollowing { node }
+				| StreamOp::ListScrollBy { node }
 				| StreamOp::ListRefreshed { node } => {
 					self.nodes.list_mut(node)?;
 				}

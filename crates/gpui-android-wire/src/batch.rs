@@ -127,6 +127,7 @@ wire_enum! {
 		ListAnimateReveal = 56,
 		ListPauseFollowing = 57,
 		ScrollToNode = 85,
+		ListScrollBy = 86,
 		CreateValue = 70,
 		DeleteValue = 71,
 		SetValue = 72,
@@ -319,6 +320,17 @@ pub enum Op<'batch> {
 		node: NodeId,
 		version: u32,
 	},
+	/// Scrolls the list `distance` toward its end, or toward its start if that is less than zero,
+	/// from where the host has it, as far as the rows go. A command, which the host runs once it
+	/// has laid the batch out, and the list with length, and answers by telling where the list is.
+	/// The list keeps its version: until then a host may tell where the list was before it. The
+	/// `ListScrollBy`s that a host has yet to run add up, and an op that asks it to scroll the
+	/// list elsewhere takes their place. One stops a [`ListAnimateScrollTo`](Self::ListAnimateScrollTo)
+	/// that is under way, and one in the same batch as that scrolls from where it asks for.
+	ListScrollBy {
+		node: NodeId,
+		distance: f32,
+	},
 	/// Makes the rows of the list from `start` up to `end` the ones that the host wants, as if it
 	/// had asked for them: the batch gives it their nodes, and it asks for rows again only once it
 	/// wants others. The engine sends it where it gives a list rows ahead of the host's asking:
@@ -485,6 +497,10 @@ impl<'batch> Op<'batch> {
 			OpCode::ListPauseFollowing => Self::ListPauseFollowing {
 				node,
 				version: reader.u32()?,
+			},
+			OpCode::ListScrollBy => Self::ListScrollBy {
+				node,
+				distance: reader.f32()?,
 			},
 			OpCode::ListWanted => Self::ListWanted {
 				node,

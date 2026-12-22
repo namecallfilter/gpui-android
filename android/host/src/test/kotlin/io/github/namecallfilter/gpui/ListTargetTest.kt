@@ -38,6 +38,17 @@ class ListTargetTest {
 	}
 
 	@Test
+	fun aDistanceIsAddedToWhereAGlideThatHasYetToStartWouldEnd() {
+		val target = ListTarget()
+		target.glideTo(ListTarget.Row(40, 12))
+
+		assertTrue(target.jump(30, 100))
+
+		assertNull(target.startGlide())
+		assertEquals(ListTarget.Row(40, 42), target.next(100))
+	}
+
+	@Test
 	fun aRowThatIsAskedForAndGoesTakesTheListToTheTopOfTheRowsThatTakeItsPlace() {
 		val target = ListTarget()
 		target.scrollTo(40, 12)

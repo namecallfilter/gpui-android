@@ -4389,7 +4389,7 @@ HSPLio/github/namecallfilter/gpui/Bridge;->nativeLayoutRow(IIFLio/github/namecal
 HSPLio/github/namecallfilter/gpui/Bridge;->nativeListRange(IIIII)V
 HSPLio/github/namecallfilter/gpui/Bridge;->nativeListRefresh(III)V
 HSPLio/github/namecallfilter/gpui/Bridge;->nativeListReorder(IIIIII)V
-HSPLio/github/namecallfilter/gpui/Bridge;->nativeListScroll(IIIIIFZZ)V
+HSPLio/github/namecallfilter/gpui/Bridge;->nativeListScroll(IIIIIFZZZZ[F)V
 HSPLio/github/namecallfilter/gpui/Bridge;->nativeLongPress(IIIIFF)V
 HSPLio/github/namecallfilter/gpui/Bridge;->nativeMeasureAgain(II)V
 HSPLio/github/namecallfilter/gpui/Bridge;->nativeNoActivity(J)V

@@ -143,6 +143,19 @@ internal class ScrollYView(context: Context, override val node: Int, override va
 
 	override fun startNestedScroll(axes: Int, type: Int) = !fitsOnDown && super.startNestedScroll(axes, type)
 
+	override fun onNestedScroll(
+		target: View,
+		dxConsumed: Int,
+		dyConsumed: Int,
+		dxUnconsumed: Int,
+		dyUnconsumed: Int,
+		type: Int,
+		consumed: IntArray,
+	) {
+		if ((target as? ListView)?.jumping == true) return
+		super.onNestedScroll(target, dxConsumed, dyConsumed, dxUnconsumed, dyUnconsumed, type, consumed)
+	}
+
 	private var touch: MotionEvent? = null
 
 	override fun onTouchEvent(ev: MotionEvent): Boolean {

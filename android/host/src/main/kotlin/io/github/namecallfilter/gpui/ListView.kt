@@ -122,12 +122,35 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private val target = ListTarget()
 	private var glide: Glide? = null
 
+	// How far toward its end the app asked the list to scroll from where it is, in px, and has yet to be scrolled.
+	private var jump = 0f
+
+	// Whether the list is scrolled by a jump and not by the finger that can be on it meanwhile, so what is left of the jump
+	// at the list's end is not for the views around the list to scroll by.
+	var jumping = false
+		private set
+
 	private var toldVersion = 0
 	private var toldFirst = 0
 	private var toldEnd = 0
 	private var toldOffset = 0
 	private var toldAtStart = true
+	private var toldScrollable = false
+	private var toldAtEnd = false
 	private var toldFollowing = false
+
+	// Whether the app is yet to be told where a jump took the list, even if that is where it was.
+	private var jumped = false
+
+	// The left, top, width and height in dp of the list in the window, then of each row told of: those last told and those to
+	// tell, swapped as they are told so that a scroll allocates none.
+	private var toldFrames = FloatArray(0)
+	private var frames = FloatArray(0)
+	private val laidOut = RectF()
+
+	// Between a batch and the layout that it asks for, the rows are not yet where the batch has them, and that layout tells
+	// of them.
+	private val framesAtRest = AtRest(this) { if (host.shows(this) && !isLayoutRequested) rowsMoved() }
 
 	private var estimate = 1
 	private var measured = 0
@@ -871,9 +894,21 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		this.version = version
 	}
 
+	fun jump(dp: Float) {
+		if (glide != null) stopScroll()
+		jump += dp * resources.displayMetrics.density
+		jumped = true
+		// What is less than a pixel waits for the next jump, so that small ones add up.
+		val px = jump.toInt()
+		if (target.jump(px, count)) jump -= px
+		needsRowsLayout = true
+		requestLayout()
+	}
+
 	fun scrollTo(version: Int, row: Int, offset: Float, animated: Boolean) {
 		versioned(version)
 		stopScroll()
+		jump = 0f
 		val px = (offset * resources.displayMetrics.density).roundToInt()
 		if (animated && DurationScale.current() != 0f) target.glideTo(ListTarget.Row(row, px)) else target.scrollTo(row, px)
 		needsRowsLayout = true
@@ -883,6 +918,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	fun reveal(version: Int, row: Int, at: Int, animated: Boolean) {
 		versioned(version)
 		stopScroll()
+		jump = 0f
 		if (animated && DurationScale.current() != 0f) target.glideTo(ListTarget.Reveal(row, at, moving = false)) else target.reveal(row, at)
 		needsRowsLayout = true
 		requestLayout()
@@ -891,6 +927,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	fun scrollToStart(version: Int) {
 		versioned(version)
 		stopScroll()
+		jump = 0f
 		target.scrollToStart()
 		needsRowsLayout = true
 		requestLayout()
@@ -1206,6 +1243,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 			val dy = top - this.top
 			if (dx != 0) offsetLeftAndRight(dx)
 			if (dy != 0) offsetTopAndBottom(dy)
+			rowsMoved()
 			return
 		}
 		needsRowsLayout = false
@@ -1259,9 +1297,23 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
 		super.onLayout(changed, left, top, right, bottom)
+		runJump()
 		rowsMoved()
 		// Layout can shift row 0 without changing the visible range, which does not invoke onScrolled.
 		host.scrolled(node, 0, 0)
+	}
+
+	private fun runJump() {
+		val px = jump.toInt()
+		if (px == 0 || length == 0) return
+		jump -= px
+		jumping = true
+		when {
+			!horizontal -> scrollBy(0, px)
+			host.rtl -> scrollBy(-px, 0)
+			else -> scrollBy(px, 0)
+		}
+		jumping = false
 	}
 
 	// Returns Float.MAX_VALUE when row 0 is scrolled out of the laid-out window so scroll bindings clamp to their top stop.
@@ -1319,7 +1371,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		rowsMoved()
 		// Scroll-linked values on lists always bind along the vertical channel regardless of list orientation. Like a jump,
 		// a glide moves no movement value.
-		host.scrolled(node, 0, if (glide != null && scrollState == SCROLL_STATE_SETTLING) 0 else along)
+		host.scrolled(node, 0, if (jumping || glide != null && scrollState == SCROLL_STATE_SETTLING) 0 else along)
 	}
 
 	private fun rowsMoved() {
@@ -1387,27 +1439,62 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		target.atStart = atStart
 		// The rows end at the end of the list, or before it if they do not fill it. Measured from the padding at the start, as
 		// holdEnd places the last row, a list shorter than its padding is at its end too.
+		// In staggered lanes, a row before the last can end past it.
 		val last = rowLayout.findViewByPosition(count - 1)
-		val following = follows && if (last == null) count == 0 else endOf(last) - alongStartPx <= contentLength
+		val atEnd = if (last == null) {
+			count == 0
+		} else {
+			(0 until rowLayout.childCount).all { endOf(rowLayout.getChildAt(it)!!) - alongStartPx <= contentLength }
+		}
+		val following = follows && atEnd
 		target.following = following
 		if (target.asking) return
 		val offset = rowLayout.findViewByPosition(first)?.let { -placeOf(it) } ?: 0
-		if (version == toldVersion && first == toldFirst && end == toldEnd && offset == toldOffset && atStart == toldAtStart &&
-			following == toldFollowing
+		val zero = rowLayout.findViewByPosition(0)
+		val scrollable = count > 0 && (!atEnd || zero == null || placeOf(zero) < 0)
+		val drag = reorder.drag
+		val firstOfApp = drag?.ofApp(first) ?: first
+		val endOfApp = drag?.coverEnd(first, end) ?: end
+		val size = 4 * (1 + endOfApp - firstOfApp)
+		if (frames.size < size) frames = FloatArray(size)
+		frameOf(this, 0)
+		for (row in firstOfApp until endOfApp) frameOf(rowLayout.findViewByPosition(drag?.shown(row) ?: row), 4 * (1 + row - firstOfApp))
+		val tellsOfMove = (toldFrames.size < size || !frames.sameAs(toldFrames, size)) && framesAtRest.tellsOfMove()
+		if (!tellsOfMove && !jumped && version == toldVersion && first == toldFirst && end == toldEnd && offset == toldOffset &&
+			atStart == toldAtStart && scrollable == toldScrollable && atEnd == toldAtEnd && following == toldFollowing
 		) {
 			return
 		}
+		jumped = false
 		toldVersion = version
 		toldFirst = first
 		toldEnd = end
 		toldOffset = offset
 		toldAtStart = atStart
+		toldScrollable = scrollable
+		toldAtEnd = atEnd
 		toldFollowing = following
-		val drag = reorder.drag
-		val firstOfApp = drag?.ofApp(first) ?: first
-		val endOfApp = drag?.coverEnd(first, end) ?: end
 		val dp = offset / resources.displayMetrics.density
-		Bridge.nativeListScroll(host.attachmentId, node, version, firstOfApp, endOfApp, dp, atStart, following)
+		Bridge.nativeListScroll(host.attachmentId, node, version, firstOfApp, endOfApp, dp, atStart, scrollable, atEnd, following, frames)
+		frames = toldFrames.also { toldFrames = frames }
+	}
+
+	private fun FloatArray.sameAs(other: FloatArray, size: Int): Boolean {
+		for (index in 0 until size) if (this[index].toRawBits() != other[index].toRawBits()) return false
+		return true
+	}
+
+	// Puts where `view` is in the window, in dp, into `frames` at `at`, or NaN if it is not laid out there.
+	private fun frameOf(view: View?, at: Int) {
+		if (view == null || !drawnBounds(view, host, laidOut, transformed = false)) {
+			frames.fill(Float.NaN, at, at + 4)
+			return
+		}
+		val density = resources.displayMetrics.density
+		frames[at] = (if (host.rtl) host.width - laidOut.right else laidOut.left) / density
+		frames[at + 1] = laidOut.top / density
+		frames[at + 2] = laidOut.width() / density
+		frames[at + 3] = laidOut.height() / density
 	}
 
 	// Must match header_before in crates/gpui-android-core/src/tree/list.rs.
