@@ -316,6 +316,8 @@ enum State {
 	LayoutInWindow(AttachmentId, NodeId),
 	/// How a text is laid out.
 	TextLayout(AttachmentId, NodeId),
+	/// Where the cursor and the selection of a text input are.
+	SelectionLayout(AttachmentId, NodeId),
 	/// The size a canvas is laid out at.
 	CanvasSize(AttachmentId, NodeId),
 	/// What the host's view is and the screen it is on.
@@ -350,6 +352,9 @@ impl State {
 			Message::Host(HostEvent::TextLayout {
 				attachment, node, ..
 			}) => Some(Self::TextLayout(attachment, node)),
+			Message::Host(HostEvent::SelectionLayout {
+				attachment, node, ..
+			}) => Some(Self::SelectionLayout(attachment, node)),
 			Message::Host(HostEvent::CanvasSize {
 				attachment, node, ..
 			}) => Some(Self::CanvasSize(attachment, node)),

@@ -17,7 +17,7 @@ use gpui_android_wire::{
 use crate::android::{
 	AppExt as _, BackEvent, CustomAction, DragEnded, DragReleased, Engine, Environment, Host,
 	HostEvent, HostRequest, ImageLoadEvent, KeyClaims, KeyId, ListScrollState, PointerEvent,
-	RangeAction, Settled,
+	RangeAction, SelectionLayout, Settled,
 };
 use crate::executor::send_task;
 use crate::text_layout::whole_device_pixels;
@@ -568,6 +568,32 @@ impl TestApp {
 			truncated,
 			node_width: whole_device_pixels(size.width.as_f32() * attached.scale_factor),
 			image_widths: Vec::new(),
+		});
+	}
+
+	/// Reports the cursor of the text input `node`, as the host has it, which is as the last batch
+	/// reported applied left it, drawn in `cursor`, or out of sight if that is `None`, and the letters
+	/// that are selected in the boxes of `selection`.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, or the input has no listener for them in that batch.
+	pub fn selection_laid_out(
+		&mut self, node: NodeId, cursor: Option<Bounds<Pixels>>,
+		selection: impl IntoIterator<Item = Bounds<Pixels>>,
+	) {
+		let attached = self
+			.attached
+			.last()
+			.expect("a cursor is of a text input of the host that is attached");
+		self.send(HostEvent::SelectionLayout {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+			layout: SelectionLayout {
+				cursor,
+				selection: selection.into_iter().collect(),
+			},
 		});
 	}
 
@@ -1399,6 +1425,7 @@ impl TestApp {
 			| HostEvent::Layout { .. }
 			| HostEvent::LayoutInWindow { .. }
 			| HostEvent::TextLayout { .. }
+			| HostEvent::SelectionLayout { .. }
 			| HostEvent::Back { .. }
 			| HostEvent::Pointer { .. }
 			| HostEvent::RawPointer { .. }

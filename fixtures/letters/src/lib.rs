@@ -1,19 +1,33 @@
 //! Texts whose letters can't be seen, but for the red that is behind some of each. Beside each text
 //! are red boxes where `measure_text` says that those letters are, which are to look the same. A tap
-//! on a text says which of its bytes is under it.
+//! on a text says which of its bytes is under it. The letters on red of an input are selected, and it
+//! has its boxes from the host. After it are inputs that end in more spaces than fit on a line, each
+//! beside a red line where the host says that its cursor is.
 
 use std::ops::Range;
 
-use gpui::android::{AccessibleElement, InlineImage, SafeAreaElement, StyledTextExt, WindowExt};
+use gpui::android::{
+	AccessibleElement, InlineImage, SafeAreaElement, SelectionLayout, StyledTextExt,
+	TextInputState, WindowExt, text_input,
+};
 use gpui::prelude::*;
 use gpui::{
-	App, Application, HighlightStyle, MouseButton, MouseUpEvent, Pixels, Result, SharedString,
-	StyledText, TextAlign, TextOverflow, TextStyle, TextStyleRefinement, WhiteSpace, Window,
-	WindowHandle, WindowOptions, div, px, red, size, transparent_black, white,
+	App, Application, Bounds, Div, Entity, HighlightStyle, MouseButton, MouseUpEvent, Pixels,
+	Result, SharedString, StyledText, TextAlign, TextOverflow, TextStyle, TextStyleRefinement,
+	WhiteSpace, Window, WindowHandle, WindowOptions, div, px, red, relative, size,
+	transparent_black, white,
 };
 
 /// A whole number of pixels on a phone's screen, so that both columns are rounded alike.
 const ROOM: Pixels = px(152.);
+
+// "Hello world" in Hebrew, among words that are read the other way.
+const INPUT: &str = "One two \u{5e9}\u{5dc}\u{5d5}\u{5dd} 42 \u{5e2}\u{5d5}\u{5dc}\u{5dd} three four five six \
+                     seven eight nine ten";
+const SELECTED: Range<usize> = 4..60;
+
+/// "One" and the Hebrew for it, which the inputs that end in spaces start with.
+const SPACED: [&str; 2] = ["One", "\u{5d0}\u{5d7}\u{5d3}"];
 
 const SQUARE: &str = "data:image/png;base64,\
                       iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOISP0EAALIAbDfJSJbAAAAAElFTkSuQmCC";
@@ -29,6 +43,10 @@ fn main() {
 #[derive(Debug)]
 pub struct Letters {
 	tapped: SharedString,
+	input: Entity<TextInputState>,
+	selected: Vec<Bounds<Pixels>>,
+	spaced: [Entity<TextInputState>; 2],
+	cursors: [Option<Bounds<Pixels>>; 2],
 }
 
 /// A text of which the letters in `marked` are on red.
@@ -63,14 +81,33 @@ impl Sample {
 	}
 
 	fn text(&self) -> StyledText {
-		let on_red = HighlightStyle {
-			background_color: Some(red()),
-			..HighlightStyle::default()
-		};
 		StyledText::new(self.text)
-			.with_highlights([(self.marked.clone(), on_red)])
+			.with_highlights([(self.marked.clone(), on_red())])
 			.with_inline_images(self.image.clone())
 	}
+}
+
+fn on_red() -> HighlightStyle {
+	HighlightStyle {
+		background_color: Some(red()),
+		..HighlightStyle::default()
+	}
+}
+
+fn boxes(label: String, boxes: Vec<Bounds<Pixels>>) -> Div {
+	div()
+		.relative()
+		.w(ROOM)
+		.accessibility(|a| a.label(label))
+		.children(boxes.into_iter().map(|bounds| {
+			div()
+				.absolute()
+				.left(bounds.left())
+				.top(bounds.top())
+				.w(bounds.size.width)
+				.h(bounds.size.height)
+				.bg(red())
+		}))
 }
 
 fn samples() -> [Sample; 8] {
@@ -109,46 +146,65 @@ fn samples() -> [Sample; 8] {
 
 impl Render for Letters {
 	fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-		let rows = samples().into_iter().enumerate().map(|(index, sample)| {
-			let measured = window.measure_text(
-				sample.text(),
-				&TextStyle::default().refined(sample.style.clone()),
-				Some(ROOM),
-			);
-			let text = sample.text();
-			let layout = text.layout().clone();
-			let mut shown = div()
-				.w(ROOM)
-				.accessibility(|a| a.label(format!("Text {index}")))
-				.on_mouse_up(
-					MouseButton::Left,
-					cx.listener(move |letters, up: &MouseUpEvent, _, cx| {
-						let under = layout.index_for_position(up.position);
-						letters.tapped = format!("Text {index}: {under:?}").into();
-						cx.notify();
-					}),
-				)
-				.child(text);
-			*shown.text_style() = sample.style;
-			let boxes = measured.bounds_for_range(sample.marked);
-			div().flex().gap_x(px(16.)).child(shown).child(
-				div()
-					.relative()
+		let rows =
+			samples().into_iter().enumerate().map(|(index, sample)| {
+				let measured = window.measure_text(
+					sample.text(),
+					&TextStyle::default().refined(sample.style.clone()),
+					Some(ROOM),
+				);
+				let text = sample.text();
+				let layout = text.layout().clone();
+				let mut shown = div()
 					.w(ROOM)
-					.h(measured.metrics().size.height)
-					.accessibility(|a| a.label(format!("Boxes {index}")))
-					.children(boxes.into_iter().map(|bounds| {
-						div()
-							.absolute()
-							.left(bounds.left())
-							.top(bounds.top())
-							.w(bounds.size.width)
-							.h(bounds.size.height)
-							.bg(red())
-					})),
-			)
-		});
+					.accessibility(|a| a.label(format!("Text {index}")))
+					.on_mouse_up(
+						MouseButton::Left,
+						cx.listener(move |letters, up: &MouseUpEvent, _, cx| {
+							let under = layout.index_for_position(up.position);
+							letters.tapped = format!("Text {index}: {under:?}").into();
+							cx.notify();
+						}),
+					)
+					.child(text);
+				*shown.text_style() = sample.style;
+				let marked = measured.bounds_for_range(sample.marked);
+				div().flex().gap_x(px(16.)).child(shown).child(
+					boxes(format!("Boxes {index}"), marked).h(measured.metrics().size.height),
+				)
+			});
 		let rows: Vec<_> = rows.collect();
+		let selected = cx.listener(|letters: &mut Self, layout: &SelectionLayout, _, cx| {
+			letters.selected.clone_from(&layout.selection);
+			cx.notify();
+		});
+		let input = text_input(&self.input)
+			.highlights([(SELECTED, on_red())])
+			.on_selection_layout(selected)
+			.multi_line()
+			.max_lines(2)
+			.w(ROOM)
+			.p(px(4.))
+			// As high as the letters' background, which is only the height of the font.
+			.line_height(relative(1.171_875))
+			.text_color(transparent_black());
+		let spaced = self.spaced.iter().zip(self.cursors).enumerate();
+		let spaced = spaced.map(|(index, (state, cursor))| {
+			let moved = cx.listener(move |letters: &mut Self, layout: &SelectionLayout, _, cx| {
+				letters.cursors[index] = layout.cursor;
+				cx.notify();
+			});
+			let input = text_input(state)
+				.on_selection_layout(moved)
+				.multi_line()
+				.w(ROOM)
+				.p(px(4.));
+			let line = cursor
+				.map(|at| Bounds::new(at.origin, size(at.size.width + px(1.), at.size.height)));
+			let cursor = boxes(format!("Cursor {index}"), Vec::from_iter(line));
+			div().flex().gap_x(px(16.)).child(input).child(cursor)
+		});
+		let spaced: Vec<_> = spaced.collect();
 		div()
 			.flex()
 			.flex_col()
@@ -160,6 +216,14 @@ impl Render for Letters {
 			.bg(white())
 			.child(self.tapped.clone())
 			.children(rows)
+			.child(
+				div()
+					.flex()
+					.gap_x(px(16.))
+					.child(input)
+					.child(boxes("Selected".into(), self.selected.clone())),
+			)
+			.children(spaced)
 	}
 }
 
@@ -170,8 +234,25 @@ impl Render for Letters {
 /// Returns an error if the app already has a window.
 pub fn open(cx: &mut App) -> Result<WindowHandle<Letters>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
-		cx.new(|_| Letters {
+		cx.new(|cx| Letters {
 			tapped: "Tap a letter".into(),
+			input: cx.new(|cx| {
+				let mut input = TextInputState::new(cx);
+				input.set_text(INPUT, cx);
+				input.set_selection(SELECTED, cx);
+				input
+			}),
+			selected: Vec::new(),
+			spaced: SPACED.map(|word| {
+				cx.new(|cx| {
+					let mut spaced = TextInputState::new(cx);
+					spaced.set_text(format!("{word}{:60}", ""), cx);
+					let end = spaced.text().len();
+					spaced.set_selection(end..end, cx);
+					spaced
+				})
+			}),
+			cursors: [None; 2],
 		})
 	})
 }

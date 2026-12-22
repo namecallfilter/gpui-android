@@ -6,7 +6,7 @@ use gpui_android_wire::{PointerEvents, RawPointer};
 use crate::android::{
 	BackEvent, ChosenAction, CustomAction, DismissAction, DoubleTapEvent, ImageLoadEvent,
 	ListScrollState, LongPressEvent, PointerClaim, PointerEvent, PointerOptions, RangeAction,
-	ReceivedContent, RefreshEvent, ReorderEvent, ReportedMetrics,
+	ReceivedContent, RefreshEvent, ReorderEvent, ReportedMetrics, SelectionLayout,
 };
 use crate::{
 	Action, App, Bounds, ClickEvent, KeyDownEvent, KeyUpEvent, MouseDownEvent, MouseMoveEvent,
@@ -128,6 +128,8 @@ pub(crate) struct Listeners {
 	pub(crate) image_load: Option<ElementListener<ImageLoadEvent>>,
 	/// The one of a text input for an item of content that the user gives it.
 	pub(crate) receive_content: Option<ElementListener<ReceivedContent>>,
+	/// The one of a text input for where its cursor and its selection are drawn.
+	pub(crate) selection_layout: Option<ElementListener<SelectionLayout>>,
 	/// Those of a list, boxed as only a list has them.
 	pub(crate) list: Option<Box<ListListeners>>,
 	pub(crate) mouse_down: Vec<ElementListener<MouseDownEvent>>,
@@ -167,6 +169,7 @@ impl Listeners {
 			text_layout,
 			image_load,
 			receive_content,
+			selection_layout,
 			list,
 			mouse_down,
 			mouse_move,
@@ -193,6 +196,7 @@ impl Listeners {
 			&& text_layout.is_none()
 			&& image_load.is_none()
 			&& receive_content.is_none()
+			&& selection_layout.is_none()
 			&& list.is_none()
 			&& mouse_down.is_empty()
 			&& mouse_move.is_empty()
@@ -224,6 +228,7 @@ impl Listeners {
 			text_layout,
 			image_load,
 			receive_content,
+			selection_layout,
 			list,
 			mouse_down,
 			mouse_move,
@@ -250,6 +255,7 @@ impl Listeners {
 		self.text_layout = text_layout.or(self.text_layout.take());
 		self.image_load = image_load.or(self.image_load.take());
 		self.receive_content = receive_content.or(self.receive_content.take());
+		self.selection_layout = selection_layout.or(self.selection_layout.take());
 		if let Some(list) = list {
 			let ListListeners {
 				refresh,

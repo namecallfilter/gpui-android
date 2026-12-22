@@ -20,6 +20,7 @@ import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
+import android.widget.EditText
 import androidx.annotation.RequiresApi
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
@@ -399,6 +400,19 @@ internal fun element(activity: GpuiActivity, label: String): View =
 
 internal fun described(activity: GpuiActivity, label: String): View =
 	checkNotNull(describedOrNull(activity, label)) { "nothing is labelled $label" }
+
+internal fun inputs(activity: GpuiActivity): List<EditText> {
+	val inputs = ArrayList<EditText>()
+	collectInputs(activity.findViewById(android.R.id.content), inputs)
+	return inputs
+}
+
+private fun collectInputs(view: View, inputs: MutableList<EditText>) {
+	when (view) {
+		is EditText -> inputs.add(view)
+		is ViewGroup -> for (index in 0 until view.childCount) collectInputs(view.getChildAt(index), inputs)
+	}
+}
 
 internal fun describedOrNull(activity: GpuiActivity, label: String): View? {
 	val found = ArrayList<View>()

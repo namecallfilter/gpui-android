@@ -24,7 +24,7 @@ use crate::android::runtime::buffers::DirectBuffer;
 use crate::android::{
 	AppCallId, CustomAction, DragEnded, DragReleased, Environment, HostError, HostEvent, KeyClaims,
 	KeyId, LayoutDirection, ListScrollState, Pointer, PointerButtons, PointerEvent, PointerSample,
-	RangeAction, RequestId, Settled, SystemPalette, WindowInsets,
+	RangeAction, RequestId, SelectionLayout, Settled, SystemPalette, WindowInsets,
 };
 use crate::{
 	Bounds, Corners, Edges, KeyDownEvent, KeyUpEvent, Pixels, WindowAppearance, image_location,
@@ -927,6 +927,44 @@ pub fn native_text_laid_out<'local>(
 			truncated,
 			node_width: node_width.cast_unsigned(),
 			image_widths: image_widths.into_iter().map(jint::cast_unsigned).collect(),
+		});
+	});
+}
+
+/// Tells the app that the host drew the cursor and the selected letters of the text input `node` in
+/// `boxes` when `seq` was the last batch applied. Each box is four numbers in dp: its place from the
+/// top of the input and the edge that the layout direction starts at, and its size. The first is the
+/// cursor's if `has_cursor`.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_selection_laid_out<'local>(
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
+	has_cursor: jboolean, boxes: JFloatArray<'local>,
+) {
+	let numbers = env
+		.with_env_no_catch(|env| -> Result<Vec<jfloat>> {
+			let mut numbers = vec![0.; boxes.len(env)?];
+			boxes.get_region(env, 0, &mut numbers)?;
+			Ok(numbers)
+		})
+		.resolve::<ThrowRuntimeExAndDefault>();
+	let mut boxes = numbers
+		.as_chunks::<4>()
+		.0
+		.iter()
+		.map(|&[x, y, width, height]| {
+			Bounds::new(point(px(x), px(y)), size(px(width), px(height)))
+		});
+	let layout = SelectionLayout {
+		cursor: has_cursor.then(|| boxes.next()).flatten(),
+		selection: boxes.collect(),
+	};
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached(attachment).id;
+		main.send(HostEvent::SelectionLayout {
+			attachment,
+			seq: BatchSeq(seq.cast_unsigned()),
+			node: NodeId(node.cast_unsigned()),
+			layout,
 		});
 	});
 }

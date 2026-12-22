@@ -263,8 +263,8 @@ pub use system_palette::{SystemPalette, TonalPalette};
 #[cfg(feature = "test-support")]
 pub use test_app::TestApp;
 pub use text_input::{
-	AutofillHint, ImeAction, InputFilter, InputType, ReceivedContent, TextInput, TextInputEvent,
-	TextInputState, text_input,
+	AutofillHint, ImeAction, InputFilter, InputType, ReceivedContent, SelectionLayout, TextInput,
+	TextInputEvent, TextInputState, text_input,
 };
 pub(crate) use text_input::{InputNode, TextChange, TextReport, byte_at};
 pub(crate) use text_metrics::ReportedMetrics;

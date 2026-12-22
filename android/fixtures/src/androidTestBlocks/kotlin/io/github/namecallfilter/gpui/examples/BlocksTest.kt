@@ -15,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.abs
 
 @RunWith(AndroidJUnit4::class)
 class BlocksTest {
@@ -109,6 +110,39 @@ class BlocksTest {
 		}
 	}
 
+	@Test
+	fun theNamesThatCompleteOneAreUnderTheCursorAndATapWritesOne() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario) { texts -> texts.any { it.text == MOTTO } }
+			scenario.onActivity { commit(inputs(it).single(), "Tea with @al") }
+
+			fun underTheCursor(name: Text): Boolean = onActivity(scenario) { activity ->
+				val input = inputs(activity).single()
+				val (left, top) = IntArray(2).also(input::getLocationOnScreen)
+				val layout = input.layout
+				val cursor = left + input.totalPaddingLeft - input.scrollX + layout.getPrimaryHorizontal(input.selectionEnd)
+				val below = top + input.totalPaddingTop + layout.getLineBottom(0)
+				abs(name.bounds.left - cursor) <= 1 && abs(name.bounds.top - below) <= 1
+			}
+			val names = texts(scenario) { texts -> texts.any { it.text == NAME && underTheCursor(it) } }
+			assertTrue("only the name that starts so is in $names", names.none { it.text == "Ada" || it.text == "Grace" })
+
+			tap(names.first { it.text == NAME })
+			await("the name in the message") { onActivity(scenario) { inputs(it).single().text.toString() } == "Tea with @$NAME " }
+			texts(scenario) { texts -> texts.none { it.text == NAME } }
+
+			scenario.onActivity { commit(inputs(it).single(), "and with everyone else who is at home today and @al") }
+			texts(scenario) { texts -> texts.any { it.text == NAME && underTheCursor(it) } }
+			scenario.onActivity { inputs(it).single().scrollTo(0, 0) }
+			texts(scenario) { texts -> texts.none { it.text == NAME } }
+			scenario.onActivity { activity ->
+				val input = inputs(activity).single()
+				input.selectAll()
+				commit(input, "")
+			}
+		}
+	}
+
 	private companion object {
 		const val WORDS = "The early bird catches the worm"
 
@@ -117,6 +151,9 @@ class BlocksTest {
 		const val LINE_HEIGHT = 1.618034f
 		val SIZES = listOf(57f, 45f, 36f, 28f)
 		val PAGE_HEIGHT = Regex("The page is (\\d+) high")
+
+		const val NAME = "Alan"
+
 		const val MORE = "Show more"
 		const val NOTE = "Coffee keeps"
 	}

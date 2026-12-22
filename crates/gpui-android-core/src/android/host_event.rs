@@ -7,7 +7,7 @@ use gpui_android_wire::{
 
 use crate::android::{
 	AppCallId, CustomAction, DragEnded, DragReleased, Environment, HostError, KeyId,
-	ListScrollState, PointerEvent, RangeAction, RequestId, Settled,
+	ListScrollState, PointerEvent, RangeAction, RequestId, SelectionLayout, Settled,
 };
 use crate::{Bounds, KeyDownEvent, KeyUpEvent, Pixels, Point, SharedString};
 
@@ -247,6 +247,18 @@ pub enum HostEvent {
 		truncated: bool,
 		node_width: u32,
 		image_widths: Vec<u32>,
+	},
+	/// The host drew the cursor and the selection of the text input `node` where `layout` says when
+	/// `seq` was the last batch the host had applied, or 0 if it had applied none.
+	///
+	/// A host reports them for an input whose `ReportsSelectionLayout` prop is set once it draws the
+	/// input, and again whenever they move. The app is not told of a report that another for the same
+	/// node follows at once, before it has handled the first.
+	SelectionLayout {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		node: NodeId,
+		layout: SelectionLayout,
 	},
 	/// The host took back for `node` when `seq` was the last batch the host had applied, or 0 if
 	/// it had applied none: of the nodes whose `BackHandler` prop is set and that are not hidden

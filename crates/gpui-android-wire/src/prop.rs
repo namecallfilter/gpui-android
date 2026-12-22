@@ -908,6 +908,9 @@ props! {
 	/// Whether the host reports how it laid a text out: once it lays the text out after a batch that
 	/// changes the text or how it is laid out, and again whenever that changes.
 	ReportsTextLayout = 723 => bool = false,
+	/// Whether the host reports where the cursor and the selection of a text input are drawn: once
+	/// it draws the input, and again whenever that changes.
+	ReportsSelectionLayout = 724 => bool = false,
 }
 
 pub(crate) const END: u16 = 0;

@@ -37,6 +37,10 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import org.json.JSONObject
 
+// Where an input draws its cursor, if that is in sight, and then the letters that are selected: the place and the size of
+// each box in dp.
+internal data class SelectionLayout(val hasCursor: Boolean, val boxes: List<Float>)
+
 internal class TextInputView(context: Context, override val node: Int, private val host: GpuiView) :
 	EditText(context),
 	InteractiveView,
@@ -473,6 +477,52 @@ internal class TextInputView(context: Context, override val node: Int, private v
 		canvas.translate(totalPaddingLeft.toFloat(), totalPaddingTop.toFloat())
 		draw()
 		canvas.restoreToCount(saved)
+	}
+
+	// Places are from the top of the input and the edge that the layout direction starts at.
+	fun selectionLayout(density: Float, parts: LineParts): SelectionLayout {
+		val boxes = ArrayList<Float>()
+		val layout = layout
+		val start = min(selectionStart, selectionEnd)
+		if (layout == null || start < 0) return SelectionLayout(false, boxes)
+		val end = max(selectionStart, selectionEnd)
+		val originX = totalPaddingLeft - scrollX
+		val originY = totalPaddingTop - scrollY
+		val top = extendedPaddingTop
+		val bottom = height - extendedPaddingBottom
+
+		// Adds the part of a box on `line` that is in sight, if there is any.
+		fun add(line: Int, left: Float, right: Float): Boolean {
+			val from = max(originX + left, totalPaddingLeft.toFloat())
+			val to = min(originX + right, (width - totalPaddingRight).toFloat())
+			val above = max(originY + layout.getLineTop(line), top)
+			// The spacing between lines is under each but the last, and the cursor does not reach into it.
+			val lineSpacing = if (line < layout.lineCount - 1) spacing else 0
+			val below = min(originY + layout.getLineBottom(line) - lineSpacing, bottom)
+			if (from > to || above >= below) return false
+			boxes.add((if (host.rtl) width - to else from) / density)
+			boxes.add(above / density)
+			boxes.add((to - from) / density)
+			boxes.add((below - above) / density)
+			return true
+		}
+
+		// Android draws the cursor within the lines, where it can be past them after spaces that hang over the end of one. It
+		// always shows the cursor of an empty input, which can be scrolled to a hint that is read the other way.
+		val x = layout.getPrimaryHorizontal(selectionEnd)
+		var cursor = max(x, 0f)
+		if (length() == 0 || cursor >= scrollX - 1) cursor = max(cursor, scrollX.toFloat())
+		if (length() == 0 || x < 0 || x > layout.width) cursor = min(cursor, (width - totalPaddingRight - originX).toFloat())
+		val hasCursor = add(layout.getLineForOffset(selectionEnd), cursor, cursor)
+		if (start == end) return SelectionLayout(hasCursor, boxes)
+		val lines = max(layout.getLineForOffset(start), layout.getLineForVertical(top - originY))..
+			min(layout.getLineForOffset(end), layout.getLineForVertical(bottom - originY))
+		for (line in lines) {
+			val from = max(start, layout.getLineStart(line))
+			val to = min(end, layout.getLineVisibleEnd(line))
+			if (from < to) parts.forEach(layout, line, from, to) { add(line, it.left.toFloat(), it.right.toFloat()) }
+		}
+		return SelectionLayout(hasCursor, boxes)
 	}
 
 	// An EditText keeps what it drew of each block of lines until a span on them changes, so a run whose shader changes
