@@ -524,6 +524,7 @@ internal object Wire {
 		const val OFF = 0
 		const val OBSERVE = 1
 		const val CLAIM = 2
+		const val CLAIM_AFTER_LONG_PRESS = 3
 	}
 
 	object PointerAction {
@@ -533,6 +534,7 @@ internal object Wire {
 		const val CANCEL = 3
 		const val HOVER = 4
 		const val SCROLL = 5
+		const val LONG_PRESS = 6
 	}
 
 	object PointerTool {
@@ -1384,6 +1386,7 @@ internal object Wire {
 		val velocityThreshold: Float?,
 		val positionalThreshold: Float?,
 		val coast: Float?,
+		val afterLongPress: Boolean,
 	)
 
 	internal fun readDrag(buffer: ByteBuffer) =
@@ -1402,6 +1405,7 @@ internal object Wire {
 			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
 			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
 			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
+			buffer.get().toInt() != 0,
 		)
 
 	/**

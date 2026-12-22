@@ -300,6 +300,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "fixture_board"
+version = "0.0.0"
+dependencies = [
+ "gpui-android",
+ "gpui-android-wire",
+]
+
+[[package]]
 name = "fixture_bridge"
 version = "0.0.0"
 dependencies = [

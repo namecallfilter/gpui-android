@@ -455,6 +455,33 @@ class GesturesTest {
 	}
 
 	@Test
+	fun aPadThatClaimsATouchOnceItIsHeldThenHasItAndThePageKeepsStill() {
+		showHeldPad { scenario, pad ->
+			val finger = Finger(pad.centerX(), pad.bottom - 20 * DP)
+			made(scenario, "Held pad has the touch")
+			val scrolled = onActivity(scenario) { page(it).scrollY }
+			repeat(5) { finger.moveBy(0f, -20 * DP) }
+			assertEquals("the page keeps still", scrolled, onActivity(scenario) { page(it).scrollY })
+			finger.lift()
+			madeAndNoMore(scenario, "Held pad has the touch, Held pad held 1 fingers and moved 100 up")
+		}
+	}
+
+	@Test
+	fun aFingerThatMovesOnAPadBeforeItsHoldScrollsThePage() {
+		showHeldPad { scenario, pad ->
+			val scrolled = onActivity(scenario) { page(it).scrollY }
+			val finger = Finger(pad.centerX(), pad.bottom - 20 * DP)
+			repeat(5) { finger.moveBy(0f, -20 * DP) }
+			made(scenario, "Held pad lost the touch")
+			SystemClock.sleep(ViewConfiguration.getLongPressTimeout().toLong())
+			finger.lift()
+			madeAndNoMore(scenario, "Held pad lost the touch")
+			assertTrue("the page did not scroll", onActivity(scenario) { page(it).scrollY } > scrolled)
+		}
+	}
+
+	@Test
 	fun aDoubleTapReachesAFilmThroughControlsThatTakeNoTouchThere() {
 		showFilm { scenario, film ->
 			doubleTap(film)
@@ -519,6 +546,13 @@ class GesturesTest {
 			hover(scenario, MotionEvent.ACTION_HOVER_ENTER, x, y)
 			assertEnded(scenario, "Film hovered", "Film moved over", "Film pointed at")
 			hover(scenario, MotionEvent.ACTION_HOVER_EXIT, x, y)
+		}
+	}
+
+	private fun showHeldPad(test: (ActivityScenario<GpuiActivity>, RectF) -> Unit) {
+		show { scenario, _, _ ->
+			onActivity(scenario) { page(it).scrollTo(0, described(it, "Held pad").top) }
+			test(scenario, drawn(scenario, "Held pad"))
 		}
 	}
 

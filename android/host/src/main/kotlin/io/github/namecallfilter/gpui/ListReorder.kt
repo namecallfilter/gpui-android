@@ -43,6 +43,8 @@ internal class ListReorder(private val list: ListView, private val report: (vers
 
 	private var helper: ItemTouchHelper? = null
 
+	val enabled get() = helper != null
+
 	private val callback = object : ItemTouchHelper.Callback() {
 		override fun getMovementFlags(list: RecyclerView, slot: RecyclerView.ViewHolder): Int {
 			val directions = if (drag != null && !dragging) 0 else this@ListReorder.list.dragDirections(slot)

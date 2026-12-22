@@ -1,0 +1,20 @@
+[package]
+name = "fixture_board"
+version = "0.0.0"
+description = "A board whose cards a finger that holds them moves between two columns that scroll."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-android", path = "../../crates/gpui-android" }
+
+[dev-dependencies]
+gpui = { package = "gpui-android", path = "../../crates/gpui-android", features = ["test-support"] }
+gpui-android-wire.workspace = true
+
+[lints]
+workspace = true

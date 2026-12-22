@@ -34,6 +34,7 @@ import android.util.SparseBooleanArray
 import android.util.SparseIntArray
 import android.util.TypedValue
 import android.view.Choreographer
+import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.RoundedCorner
@@ -164,7 +165,11 @@ class GpuiView private constructor(
 	private val onNodeClick = OnClickListener { taps.click((it as NodeView).node, clickSource) }
 
 	private val onNodeLongClick = OnLongClickListener {
-		taps.longPress((it as NodeView).node, clickSource)
+		val node = (it as NodeView).node
+		// `holds` makes a finger's long press of such a node. The view would make one for a second finger too, or for one
+		// that moved within it.
+		if (clickSource == Wire.ClickSource.TOUCH && taps.touched && waitsForHold(node, it)) return@OnLongClickListener false
+		taps.longPress(node, clickSource)
 		true
 	}
 
@@ -621,7 +626,7 @@ class GpuiView private constructor(
 			Bridge.nativeDragEnded(attachmentId, applied, value, cancelled, snap, number)
 	})
 
-	private val touchHost = object : Drags.Host {
+	private val touchHost: Drags.Host = object : Drags.Host {
 		override fun forEachNodeAt(
 			x: Float,
 			y: Float,
@@ -633,6 +638,7 @@ class GpuiView private constructor(
 
 		override fun take() {
 			parent?.requestDisallowInterceptTouchEvent(true)
+			holds.letGo()
 			cancelPointer()
 		}
 
@@ -643,6 +649,54 @@ class GpuiView private constructor(
 
 	private val drags = Drags(context, touchHost, drivenValues)
 	private val pinches = Pinches(this, touchHost, drivenValues, drags)
+
+	private val holds: Holds = Holds(this, object : Holds.Host {
+		override fun holdAt(x: Float, y: Float): Hold? {
+			var hold: Hold? = null
+			forEachViewAt(x, y, { it is NodeView && waitsForHold(it.node, it) }) {
+				if (it is NodeView && waitsForHold(it.node, it)) {
+					hold = Hold(it.node, it, pointIn[0], pointIn[1])
+				} else if (usesLongPress(it, pointIn[0], pointIn[1])) {
+					hold = null
+				}
+			}
+			return hold
+		}
+
+		override fun waits(hold: Hold) = waitsForHold(hold.node, hold.view)
+
+		override fun held(hold: Hold, pointer: Int, downX: Float, downY: Float, x: Float, y: Float) {
+			if (hold.view.isLongClickable) {
+				hold.view.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_LONG_CLICKED)
+				taps.longPress(hold.node, Wire.ClickSource.TOUCH)
+			}
+			performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+			rawPointers.held(hold.node)
+			drags.letGo()
+			drags.held(hold, pointer, downX, downY, x, y)
+			pinches.letGo()
+			touchHost.take()
+			cancelTouchOfViews()
+		}
+	})
+
+	private fun waitsForHold(node: Int, view: View) =
+		touchHost.isViewOf(node, view) && (drags.waitsForHold(node, view) || rawPointers.waitsForHold(node))
+
+	// Whether `view` itself does something with a long press at (x, y), or keeps one from the views around it.
+	private fun usesLongPress(view: View, x: Float, y: Float) = when (view) {
+		is ListView -> view.liftsRowAt(x, y)
+		is NativeSlotView -> view.keepsTouches
+		is TextNodeView -> view.usesLongPressAt(x, y)
+		else -> false
+	} || view.isLongClickable || view is InteractiveView && view.occludes
+
+	private fun cancelTouchOfViews() {
+		val now = SystemClock.uptimeMillis()
+		val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+		super.dispatchTouchEvent(cancel)
+		cancel.recycle()
+	}
 
 	private val taps = Taps(this, object : Taps.Host {
 		override fun isAt(node: Int, x: Float, y: Float): Boolean {
@@ -1060,6 +1114,7 @@ class GpuiView private constructor(
 		backStart = null
 		taps.settle()
 		hover.end()
+		holds.letGo()
 		drags.finish()
 		pinches.finish()
 		drivenValues.finish()
@@ -1207,6 +1262,7 @@ class GpuiView private constructor(
 		if (event.actionMasked == MotionEvent.ACTION_DOWN) overlays.wentDown(event.x, event.y)
 		taps.follow(event)
 		pinches.follow(event)
+		holds.follow(event)
 		val action = event.actionMasked
 		val lifting = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP
 		val handled: Boolean
@@ -1324,6 +1380,7 @@ class GpuiView private constructor(
 	override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
 		super.requestDisallowInterceptTouchEvent(disallowIntercept)
 		if (!disallowIntercept) return
+		holds.letGo()
 		drags.letGo()
 		pinches.letGo()
 		// A node that claims the touch keeps its mouse listeners and its raw pointers.

@@ -26,9 +26,11 @@ use crate::{App, Axis, DefiniteLength, Entity, EventEmitter, Pixels, relative};
 ///
 /// The value follows the finger that started the drag, measured in the window, so an element
 /// that the value moves still moves with the finger one to one. Moving right or down raises the
-/// value, in a right-to-left layout too, unless the travel is negative. Content that a drag lets
-/// scroll moves the value with its scroll instead, which follows the last finger to come down, as
-/// [`scrolls_content_at`](Self::scrolls_content_at) says.
+/// value, or left in a right-to-left layout, unless the travel is negative. Content that a drag
+/// lets scroll moves the value with its scroll instead, which follows the last finger to come
+/// down, as [`scrolls_content_at`](Self::scrolls_content_at) says. A drag that starts
+/// [`after_long_press`](Self::after_long_press) leaves a finger that moves before then to whatever
+/// scrolls or drags under it.
 #[derive(Debug, Clone)]
 #[must_use]
 pub struct Drag {
@@ -44,6 +46,7 @@ pub struct Drag {
 	velocity_threshold: Option<f32>,
 	positional_threshold: Option<Pixels>,
 	coast: Option<f32>,
+	after_long_press: bool,
 	across: Option<Box<Drag>>,
 }
 
@@ -73,6 +76,7 @@ impl Drag {
 			velocity_threshold: None,
 			positional_threshold: None,
 			coast: None,
+			after_long_press: false,
 			across: None,
 		}
 	}
@@ -317,9 +321,84 @@ impl Drag {
 		self
 	}
 
+	/// Has the drag start once a finger has held still on the element for a long press, instead of
+	/// as it moves, as a card of a board that scrolls or an event on a calendar's day needs. The time
+	/// is the one the user has set for the phone, and still is within Android's touch slop.
+	///
+	/// Until then the touch is that of whatever would have it without the drag: a tap clicks, and a
+	/// finger that moves scrolls the content or starts another drag, and does not start this one. A
+	/// second finger ends the hold too, and so does a touch that stops a fling. A tap does not set
+	/// the value of a [position](Self::position) drag with a hold.
+	///
+	/// From the hold on, the host takes the touch from everything else, the element's own scrolling
+	/// too, so nothing scrolls or is clicked under the finger, and it gives the phone's haptic
+	/// feedback for a long press. The value emits [`DragStarted`] at once, before the finger moves,
+	/// and what the drag [`presses`](Self::presses) is pressed, so that the host can lift the
+	/// element without waiting for the app. The value then follows the finger from where it was
+	/// held, and is let go as it is after any drag.
+	///
+	/// A drag that a hold started goes on until the finger lifts, whatever the app shows by then: the
+	/// element may stop declaring the drag or go away, as a row does that a list scrolls out of view.
+	/// The app ends it early by moving the value itself.
+	///
+	/// # With other gestures
+	///
+	/// The hold is that of the innermost element under the finger that uses a long press, and the
+	/// drag of an element around that one does not start. An element uses one if it has a drag like
+	/// this, an [`on_long_press`] listener or raw pointers that claim the touch
+	/// [after one](super::PointerClaim::AfterLongPress), if it is text that can be selected or has a
+	/// long press of its own, or if it is a row that a list lets the user reorder. All that one
+	/// element declares for a long press runs together: its listener first, which tells the app what
+	/// was picked up, and then the drag.
+	///
+	/// That listener also runs for a long press that no finger makes, such as an accessibility
+	/// service's or a key's, which starts no drag. Its event then has no
+	/// [`position`](super::LongPressEvent::position).
+	///
+	/// # Examples
+	///
+	/// A card that lifts and follows the finger once it is held, in a column that scrolls:
+	///
+	/// ```
+	/// use gpui::android::{Bound, Drag, DrivenElement, DrivenValue};
+	/// use gpui::prelude::*;
+	/// use gpui::{Axis, Div, Entity, div, px};
+	///
+	/// fn card(y: &Entity<DrivenValue>, lifted: &Entity<DrivenValue>) -> Div {
+	/// 	let drag = Drag::new(Axis::Vertical, y)
+	/// 		.bounds(-1000.0..=1000.)
+	/// 		.travel(px(2000.))
+	/// 		.snap_points([0.])
+	/// 		.presses(lifted)
+	/// 		.after_long_press();
+	/// 	div()
+	/// 		.h(px(80.))
+	/// 		.bind(
+	/// 			y,
+	/// 			Bound::translate_y([(-1000., px(-1000.)), (1000., px(1000.))]),
+	/// 		)
+	/// 		.bind(lifted, Bound::scale_x([(0., 1.), (1., 1.05)]))
+	/// 		.bind(lifted, Bound::scale_y([(0., 1.), (1., 1.05)]))
+	/// 		.drag(drag)
+	/// }
+	/// ```
+	///
+	/// # Panics
+	///
+	/// Panics, once an element shows the drag, if it lets
+	/// [content scroll](Self::scrolls_content_at) at a bound, which moves the value with no hold, or
+	/// if it is the drag [across](Self::across) another: the hold is the other's, and starts both.
+	///
+	/// [`on_long_press`]: super::GestureElement::on_long_press
+	pub fn after_long_press(mut self) -> Self {
+		self.after_long_press = true;
+		self
+	}
+
 	/// Has the finger that runs this drag run `drag` too, along the other axis, so that the element
 	/// moves both ways at once, as a card that is dragged freely or the handle of a color picker
-	/// does. A touch that moves past touch slop along either axis starts both. Each moves its own
+	/// does. A touch that moves past touch slop along either axis starts both, or a hold does if this
+	/// drag starts [after a long press](Self::after_long_press). Each moves its own
 	/// value, within its own bounds, presses its own values, and settles on its own snap points at
 	/// the finger's speed along its axis, and each value emits its own [`DragEnded`]. A value that
 	/// something else takes over leaves the other with the finger.
@@ -377,15 +456,25 @@ impl Drag {
 	/// the drag moves in steps and has none, the drag coasts and has snap points, the drag has
 	/// content scroll at a bound and is
 	/// horizontal or the element scrolls itself, a value it presses is not
-	/// [`pressed`](DrivenValue::pressed), or the drag across it is any of these or either of the
-	/// two has content scroll at a bound.
-	pub(crate) fn lower(self, kind: NodeKind, cx: &App) -> NodeDrag {
-		if let Some(across) = &self.across {
+	/// [`pressed`](DrivenValue::pressed), the drag starts after a long press and has content scroll
+	/// at a bound, or the drag across it is any of these or starts after a long press itself, or
+	/// either of the two has content scroll at a bound.
+	pub(crate) fn lower(mut self, kind: NodeKind, cx: &App) -> NodeDrag {
+		if let Some(across) = &mut self.across {
 			assert!(
 				self.scrolls_content_at.is_none() && across.scrolls_content_at.is_none(),
 				"a drag with one across it has no content scroll at a bound"
 			);
+			assert!(
+				!across.after_long_press,
+				"the drag across another starts with it: the other has `after_long_press`"
+			);
+			across.after_long_press = self.after_long_press;
 		}
+		assert!(
+			!self.after_long_press || self.scrolls_content_at.is_none(),
+			"a drag that starts after a long press has no content scroll at a bound"
+		);
 		let value = cx.read_untracked(&self.value);
 		assert!(
 			value.source() == ValueSource::Free,
@@ -435,6 +524,7 @@ impl Drag {
 			velocity_threshold: self.velocity_threshold,
 			positional_threshold: self.positional_threshold.map(f32::from),
 			coast: self.coast,
+			after_long_press: self.after_long_press,
 			value: self.value,
 			across: self.across.map(|across| Box::new(across.lower(kind, cx))),
 		}
@@ -471,6 +561,7 @@ pub(crate) struct NodeDrag {
 	velocity_threshold: Option<f32>,
 	positional_threshold: Option<f32>,
 	coast: Option<f32>,
+	after_long_press: bool,
 	across: Option<Box<NodeDrag>>,
 }
 
@@ -504,6 +595,7 @@ impl NodeDrag {
 			velocity_threshold: self.velocity_threshold,
 			positional_threshold: self.positional_threshold,
 			coast: self.coast,
+			after_long_press: self.after_long_press,
 		}
 	}
 }
@@ -579,7 +671,8 @@ impl EventEmitter<DragReleased> for DrivenValue {}
 
 /// That a finger took a [`DrivenValue`] to move it with a [`Drag`] or a
 /// [`Pinch`](super::Pinch), which the value emits once for each, before the [`DragReleased`] and
-/// the [`DragEnded`] that end it. A drag takes the value once the finger moves past touch slop,
+/// the [`DragEnded`] that end it. A drag takes the value once the finger moves past touch slop, or
+/// has held still for a [long press](Drag::after_long_press),
 /// content that [scrolls](Drag::scrolls_content_at) takes it once its scroll first moves it, and a
 /// tap that sets a [position](Drag::position) drag's value takes it and ends at once. App code
 /// hears of it with [`subscribe`](crate::Context::subscribe) on the value, as of [`DragEnded`], and

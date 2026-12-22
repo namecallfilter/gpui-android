@@ -22,9 +22,13 @@ internal class RawPointers(private val host: Host) {
 	private val declared = SparseIntArray()
 	private var touched = NO_NODE
 
-	// Where the touch's pointers were last reported, for a cancel.
+	// Whether the touch is `touched`'s since a finger held still on it.
+	private var held = false
+
+	// Where the touch's pointers were last reported, for a cancel and a long press.
 	private var lastIds = IntArray(0)
 	private var lastValues = FloatArray(0)
+	private var lastButtons = 0
 
 	fun declare(node: Int, mode: Int) {
 		if (mode == Wire.RawPointer.OFF) declared.delete(node) else declared.put(node, mode)
@@ -40,7 +44,10 @@ internal class RawPointers(private val host: Host) {
 
 	fun touch(event: MotionEvent) {
 		val masked = event.actionMasked
-		if (masked == MotionEvent.ACTION_DOWN) touched = host.nodeAt(event.x, event.y, ::wants)
+		if (masked == MotionEvent.ACTION_DOWN) {
+			touched = host.nodeAt(event.x, event.y, ::wants)
+			held = false
+		}
 		val node = touched
 		if (node == NO_NODE) return
 		val action = when (masked) {
@@ -60,10 +67,18 @@ internal class RawPointers(private val host: Host) {
 		if (event.actionMasked == MotionEvent.ACTION_DOWN && touched != NO_NODE && claims(touched)) host.claim(touched)
 	}
 
+	fun waitsForHold(node: Int) = touched == node && declared[node] == Wire.RawPointer.CLAIM_AFTER_LONG_PRESS
+
+	fun held(node: Int) {
+		if (!waitsForHold(node)) return
+		held = true
+		host.report(node, Wire.PointerAction.LONG_PRESS, lastIds[0], lastButtons, 0f, 0f, lastIds, lastValues)
+	}
+
 	// A view around the touch's node took the touch from it.
 	fun cancel() {
 		val node = touched
-		if (node != NO_NODE && !claims(node)) cancelled(node)
+		if (node != NO_NODE && !held && !claims(node)) cancelled(node)
 	}
 
 	private fun cancelled(node: Int) {
@@ -104,6 +119,7 @@ internal class RawPointers(private val host: Host) {
 		if (touches) {
 			lastIds = ids
 			lastValues = values
+			lastButtons = event.buttonState
 		}
 		host.report(node, action, pointer, event.buttonState, scrollX, scrollY, ids, values)
 	}

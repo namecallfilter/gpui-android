@@ -16,6 +16,7 @@
 #[non_exhaustive] pub enum gpui::android::NotificationImportance
 #[non_exhaustive] pub enum gpui::android::NotifySource
 #[non_exhaustive] pub enum gpui::android::PasskeySignIn
+#[non_exhaustive] pub enum gpui::android::PointerClaim
 #[non_exhaustive] pub enum gpui::android::RangeAction
 #[non_exhaustive] pub enum gpui::android::RenderCause
 #[non_exhaustive] pub enum gpui::android::ScreenOrientation
@@ -244,6 +245,7 @@ impl core::clone::Clone for gpui::android::Pinch
 impl core::clone::Clone for gpui::android::PlaybackState
 impl core::clone::Clone for gpui::android::Pointer
 impl core::clone::Clone for gpui::android::PointerButtons
+impl core::clone::Clone for gpui::android::PointerClaim
 impl core::clone::Clone for gpui::android::PointerEvent
 impl core::clone::Clone for gpui::android::PointerOptions
 impl core::clone::Clone for gpui::android::RadialShape
@@ -399,6 +401,7 @@ impl core::cmp::Eq for gpui::android::PermissionStatus
 impl core::cmp::Eq for gpui::android::PickMedia
 impl core::cmp::Eq for gpui::android::PlaybackState
 impl core::cmp::Eq for gpui::android::PointerButtons
+impl core::cmp::Eq for gpui::android::PointerClaim
 impl core::cmp::Eq for gpui::android::PointerOptions
 impl core::cmp::Eq for gpui::android::RadialShape
 impl core::cmp::Eq for gpui::android::RadialSize
@@ -597,6 +600,7 @@ impl core::cmp::PartialEq for gpui::android::PictureInPicture
 impl core::cmp::PartialEq for gpui::android::PlaybackState
 impl core::cmp::PartialEq for gpui::android::Pointer
 impl core::cmp::PartialEq for gpui::android::PointerButtons
+impl core::cmp::PartialEq for gpui::android::PointerClaim
 impl core::cmp::PartialEq for gpui::android::PointerEvent
 impl core::cmp::PartialEq for gpui::android::PointerOptions
 impl core::cmp::PartialEq for gpui::android::RadialShape
@@ -830,6 +834,7 @@ impl core::default::Default for gpui::android::MediaSession
 impl core::default::Default for gpui::android::OverlayBehavior
 impl core::default::Default for gpui::android::Pinch
 impl core::default::Default for gpui::android::PointerButtons
+impl core::default::Default for gpui::android::PointerClaim
 impl core::default::Default for gpui::android::PointerOptions
 impl core::default::Default for gpui::android::RadialShape
 impl core::default::Default for gpui::android::RadialSize
@@ -1054,6 +1059,7 @@ impl core::fmt::Debug for gpui::android::Pinch
 impl core::fmt::Debug for gpui::android::PlaybackState
 impl core::fmt::Debug for gpui::android::Pointer
 impl core::fmt::Debug for gpui::android::PointerButtons
+impl core::fmt::Debug for gpui::android::PointerClaim
 impl core::fmt::Debug for gpui::android::PointerEvent
 impl core::fmt::Debug for gpui::android::PointerOptions
 impl core::fmt::Debug for gpui::android::RadialShape
@@ -1182,6 +1188,7 @@ impl core::hash::Hash for gpui::android::OverlayBehavior
 impl core::hash::Hash for gpui::android::PermissionStatus
 impl core::hash::Hash for gpui::android::PlaybackState
 impl core::hash::Hash for gpui::android::PointerButtons
+impl core::hash::Hash for gpui::android::PointerClaim
 impl core::hash::Hash for gpui::android::PointerOptions
 impl core::hash::Hash for gpui::android::RadialShape
 impl core::hash::Hash for gpui::android::RadialSize
@@ -1301,6 +1308,7 @@ impl core::marker::Copy for gpui::android::PictureInPicture
 impl core::marker::Copy for gpui::android::PlaybackState
 impl core::marker::Copy for gpui::android::Pointer
 impl core::marker::Copy for gpui::android::PointerButtons
+impl core::marker::Copy for gpui::android::PointerClaim
 impl core::marker::Copy for gpui::android::PointerOptions
 impl core::marker::Copy for gpui::android::RadialShape
 impl core::marker::Copy for gpui::android::RadialSize
@@ -1481,6 +1489,7 @@ impl core::marker::StructuralPartialEq for gpui::android::PictureInPicture
 impl core::marker::StructuralPartialEq for gpui::android::PlaybackState
 impl core::marker::StructuralPartialEq for gpui::android::Pointer
 impl core::marker::StructuralPartialEq for gpui::android::PointerButtons
+impl core::marker::StructuralPartialEq for gpui::android::PointerClaim
 impl core::marker::StructuralPartialEq for gpui::android::PointerEvent
 impl core::marker::StructuralPartialEq for gpui::android::PointerOptions
 impl core::marker::StructuralPartialEq for gpui::android::RadialShape
@@ -6320,6 +6329,7 @@ pub fn gpui::android::ContextExt::observe_selected_in<W: 'static, S: core::cmp::
 pub fn gpui::android::CreateNotificationChannel<'a>::with_description(self, impl core::convert::Into<core::option::Option<&'a str>>) -> Self
 pub fn gpui::android::DashPhase::dash_phase(self, gpui::Pixels) -> Self
 pub fn gpui::android::Drag::across(self, Self) -> Self
+pub fn gpui::android::Drag::after_long_press(self) -> Self
 pub fn gpui::android::Drag::bounds(self, core::ops::range::RangeInclusive<f32>) -> Self
 pub fn gpui::android::Drag::coast(self, f32) -> Self
 pub fn gpui::android::Drag::new(gpui::Axis, &gpui::Entity<gpui::android::DrivenValue>) -> Self
@@ -11151,12 +11161,15 @@ pub gpui::android::Pointer::position: gpui::Point<gpui::Pixels>
 pub gpui::android::Pointer::pressure: f32
 pub gpui::android::Pointer::tilt: f32
 pub gpui::android::Pointer::tool: gpui_android_wire::raw_pointer::PointerTool
+pub gpui::android::PointerClaim::AfterLongPress
+pub gpui::android::PointerClaim::Never
+pub gpui::android::PointerClaim::OnDown
 pub gpui::android::PointerEvent::action: gpui_android_wire::raw_pointer::PointerAction
 pub gpui::android::PointerEvent::buttons: gpui::android::PointerButtons
 pub gpui::android::PointerEvent::pointer_id: u32
 pub gpui::android::PointerEvent::pointers: alloc::vec::Vec<gpui::android::Pointer>
 pub gpui::android::PointerEvent::scroll_delta: gpui::Point<f32>
-pub gpui::android::PointerOptions::disallow_parent_scroll: bool
+pub gpui::android::PointerOptions::claim: gpui::android::PointerClaim
 pub gpui::android::PostNotification::channel: &'a str
 pub gpui::android::PostNotification::id: i32
 pub gpui::android::PostNotification::link: core::option::Option<&'a str>

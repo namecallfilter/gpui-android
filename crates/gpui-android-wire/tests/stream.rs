@@ -416,6 +416,7 @@ fn write_bindings(writer: &mut BatchWriter, dl: &DisplayListBuf) {
 			velocity_threshold: Some(500.),
 			positional_threshold: Some(0.5),
 			coast: None,
+			after_long_press: true,
 		}))),
 		PropChange::Set(Prop::Pinch(Some(Pinch {
 			scale: Some(ValueId(1)),

@@ -1,3 +1,4 @@
+#[non_exhaustive] #[repr(u8)] pub enum gpui_android_wire::PointerAction
 #[non_exhaustive] #[repr(u8)] pub enum gpui_android_wire::Role
 #[repr(u16)] pub enum gpui_android_wire::PropId
 #[repr(u8)] pub enum gpui_android_wire::AccessibilityAction
@@ -31,7 +32,6 @@
 #[repr(u8)] pub enum gpui_android_wire::NodeKind
 #[repr(u8)] pub enum gpui_android_wire::ObjectFit
 #[repr(u8)] pub enum gpui_android_wire::Overflow
-#[repr(u8)] pub enum gpui_android_wire::PointerAction
 #[repr(u8)] pub enum gpui_android_wire::PointerEvents
 #[repr(u8)] pub enum gpui_android_wire::PointerPhase
 #[repr(u8)] pub enum gpui_android_wire::PointerTool
@@ -1228,6 +1228,7 @@ pub gpui_android_wire::Display::Block = 0
 pub gpui_android_wire::Display::Flex = 1
 pub gpui_android_wire::Display::Grid = 3
 pub gpui_android_wire::Display::None = 2
+pub gpui_android_wire::Drag::after_long_press: bool
 pub gpui_android_wire::Drag::axis: gpui_android_wire::Axis
 pub gpui_android_wire::Drag::coast: core::option::Option<f32>
 pub gpui_android_wire::Drag::kind: gpui_android_wire::DragKind
@@ -1524,6 +1525,7 @@ pub gpui_android_wire::Pinch::scale: core::option::Option<gpui_android_wire::Val
 pub gpui_android_wire::PointerAction::Cancel = 3
 pub gpui_android_wire::PointerAction::Down = 0
 pub gpui_android_wire::PointerAction::Hover = 4
+pub gpui_android_wire::PointerAction::LongPress = 6
 pub gpui_android_wire::PointerAction::Move = 1
 pub gpui_android_wire::PointerAction::Scroll = 5
 pub gpui_android_wire::PointerAction::Up = 2
@@ -2037,6 +2039,7 @@ pub gpui_android_wire::RadialShape::Ellipse = 1
 pub gpui_android_wire::RadialSize::Box = 0
 pub gpui_android_wire::RadialSize::FarthestCorner = 1
 pub gpui_android_wire::RawPointer::Claim = 2
+pub gpui_android_wire::RawPointer::ClaimAfterLongPress = 3
 pub gpui_android_wire::RawPointer::Observe = 1
 pub gpui_android_wire::RawPointer::Off = 0
 pub gpui_android_wire::Repeat::Restart = 0

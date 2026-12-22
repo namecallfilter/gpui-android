@@ -3038,6 +3038,7 @@ fn a_drag_is_its_kind_axis_value_bounds_travel_snap_points_settle_content_bound_
 		velocity_threshold: Some(125.),
 		positional_threshold: None,
 		coast: Some(2.),
+		after_long_press: true,
 	})))]);
 	let bytes = writer.finish();
 	#[rustfmt::skip]
@@ -3071,6 +3072,7 @@ fn a_drag_is_its_kind_axis_value_bounds_travel_snap_points_settle_content_bound_
 		0,                      // no positional threshold
 		1,                      // and a coast
 		0x00, 0x00, 0x00, 0x40, // with friction 2.0
+		1,                      // that starts after a long press
 		0, 0,
 	]);
 	assert_eq!(debug_ops(&bytes), [
@@ -3079,7 +3081,7 @@ fn a_drag_is_its_kind_axis_value_bounds_travel_snap_points_settle_content_bound_
 		 [0.0, 1.0], settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: \
 		 0.0, stiffness: 400.0, damping_ratio: 0.5, delay: 0.0 }, scrolls_content_at: End, presses: \
 		 [ValueId(6)], velocity_threshold: Some(125.0), positional_threshold: None, coast: \
-		 Some(2.0) })))] }"
+		 Some(2.0), after_long_press: true })))] }"
 	]);
 }
 

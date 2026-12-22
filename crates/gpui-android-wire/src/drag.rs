@@ -71,7 +71,8 @@ wire_struct! {
 	/// value settles on the nearer if the finger lifts at rest, on the one ahead the way it moves
 	/// if the finger flings it at `velocity_threshold` or faster, and otherwise on the one ahead
 	/// once the finger has moved it `positional_threshold` past the one behind, and else on the one
-	/// behind, as Compose's anchored drags choose.
+	/// behind, as Compose's anchored drags choose. One that starts `after_long_press` takes the touch
+	/// once the finger has held still for a long press, and not as it moves.
 	Drag<'text> {
 		kind: DragKind,
 		axis: Axis,
@@ -117,5 +118,9 @@ wire_struct! {
 		/// or `max`, where it stops. `None` leaves the value where the finger left it. Only a drag
 		/// that follows movement and has no snap points has one.
 		coast: Option<f32>,
+		/// Whether the drag starts once the finger has held still on the node for a long press. Until
+		/// then the touch is that of the nodes under the finger and around it, and a finger that moves
+		/// past touch slop first starts no such drag. A drag across one has the same.
+		after_long_press: bool,
 	}
 }

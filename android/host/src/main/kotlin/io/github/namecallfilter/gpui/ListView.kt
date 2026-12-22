@@ -600,6 +600,12 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		return null
 	}
 
+	// Whether a long press at (x, y) lifts the row there to reorder it.
+	fun liftsRowAt(x: Float, y: Float): Boolean {
+		val slot = host.childAt(this, floatArrayOf(x, y)) as? RowView ?: return false
+		return reorder.enabled && dragDirections(getChildViewHolder(slot)) != 0
+	}
+
 	fun dropsOver(from: Int, target: ViewHolder) =
 		dragDirections(target) != 0 && headerOf(from) == headerOf(target.bindingAdapterPosition)
 
