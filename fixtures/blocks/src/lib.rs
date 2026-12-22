@@ -28,10 +28,10 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Axis, Bounds, BoxShadow, ClickEvent, Entity, FontWeight, LinearColorStop,
-	Path, PathBuilder, Pixels, Point, PromptLevel, Result, SharedString, StyledText, Subscription,
-	TextStyle, Window, WindowHandle, WindowOptions, black, canvas, div, fill, linear_color_stop,
-	pattern_slash, point, px, rgb, size, white,
+	App, Application, Axis, Bounds, BoxShadow, ClickEvent, Corners, Entity, FontWeight,
+	LinearColorStop, Path, PathBuilder, Pixels, Point, PromptLevel, Result, SharedString,
+	StyledText, Subscription, TextStyle, Window, WindowHandle, WindowOptions, black, canvas, div,
+	fill, linear_color_stop, pattern_slash, point, px, rgb, size, white,
 };
 pub use lit_words::LitWords;
 pub use mentions::Mentions;
@@ -503,10 +503,10 @@ impl RenderOnce for Stepper {
 	}
 }
 
-/// A meter in the style of a battery's level: a faint track, and a bar along it to the fraction
-/// that is full. One gradient spans the whole track, from red at its start to green at its end, so
-/// a bar part of the way along has only the colors up to there. Stripes go on from the bar to the
-/// fraction that is expected.
+/// A meter in the style of a battery's level: a faint, sunken track, and a bar along it to the
+/// fraction that is full. One gradient spans the whole track, from red at its start to green at its
+/// end, so a bar part of the way along has only the colors up to there. Stripes go on from the bar
+/// to the fraction that is expected.
 #[derive(IntoElement)]
 pub struct Meter {
 	full: f32,
@@ -534,6 +534,8 @@ impl RenderOnce for Meter {
 					Brush::linear_gradient_between(point(0., 0.5), point(1., 0.5), red_to_green())
 						.relative_to(track);
 				window.paint_path_brush(bar(track), &level.opacity(0.25));
+				let sunken = BoxShadow::new(px(0.), px(1.), black().opacity(0.25)).inset();
+				window.paint_inset_shadows(track, Corners::default(), &[sunken]);
 				let reached = |fraction| Bounds {
 					size: size(track.size.width * fraction, track.size.height),
 					..track

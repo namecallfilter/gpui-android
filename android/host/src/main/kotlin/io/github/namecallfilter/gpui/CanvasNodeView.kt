@@ -629,6 +629,7 @@ private sealed interface Step {
 		private var y = shadow.y
 		private var width = shadow.width
 		private var height = shadow.height
+		private var shown = Shadow(argb(shadow.color), shadow.offsetX, shadow.offsetY, shadow.blur, shadow.spread, blend)
 		private val box = Box()
 
 		init {
@@ -636,7 +637,7 @@ private sealed interface Step {
 			box.setRadius(Box.TOP_RIGHT, shadow.topRightRadius)
 			box.setRadius(Box.BOTTOM_RIGHT, shadow.bottomRightRadius)
 			box.setRadius(Box.BOTTOM_LEFT, shadow.bottomLeftRadius)
-			show(argb(shadow.color), shadow.offsetX, shadow.offsetY, shadow.blur, shadow.spread)
+			show(shown)
 		}
 
 		override fun update(cursor: ChannelCursor) {
@@ -648,12 +649,19 @@ private sealed interface Step {
 			box.setRadius(Box.TOP_RIGHT, cursor.atLeastZero())
 			box.setRadius(Box.BOTTOM_RIGHT, cursor.atLeastZero())
 			box.setRadius(Box.BOTTOM_LEFT, cursor.atLeastZero())
-			show(cursor.color(), cursor.number(), cursor.number(), cursor.atLeastZero(), cursor.number())
+			val color = cursor.color()
+			val dx = cursor.number()
+			val dy = cursor.number()
+			val blur = cursor.atLeastZero()
+			val spread = cursor.number()
+			if (color != shown.color || dx != shown.dx || dy != shown.dy || blur != shown.blur || spread != shown.spread) {
+				show(Shadow(color, dx, dy, blur, spread, blend))
+			}
 		}
 
-		private fun show(color: Int, dx: Float, dy: Float, blur: Float, spread: Float) {
-			val shadows = listOf(Shadow(color, dx, dy, blur, spread, blend))
-			if (inset) box.insetShadows = shadows else box.shadows = shadows
+		private fun show(shadow: io.github.namecallfilter.gpui.Shadow) {
+			shown = shadow
+			if (inset) box.insetShadows = listOf(shadow) else box.shadows = listOf(shadow)
 		}
 
 		fun draw(canvas: Canvas) {
