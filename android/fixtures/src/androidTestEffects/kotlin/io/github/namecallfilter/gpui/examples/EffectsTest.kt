@@ -64,6 +64,56 @@ class EffectsTest {
 	}
 
 	@Test
+	fun aBrushFillsABorderOverTheWholeBoxAndAPressedColorCoversIt() {
+		show { scenario ->
+			awaitMix(scenario, 3.5f / 120, 3, 30, "Bordered")
+			awaitMix(scenario, 60.5f / 120, 60, 3, "Bordered")
+			awaitMix(scenario, 117.5f / 120, 117, 30, "Bordered")
+			awaitShownNode(scenario, Color.WHITE, 60, 30) { box(it, "Bordered") }
+
+			val text = texts(scenario) { true }.single { it.text == "Bordered" }
+			val down = SystemClock.uptimeMillis()
+			touch(text, MotionEvent.ACTION_DOWN, down)
+			try {
+				awaitShownNode(scenario, GREEN, 60, 3) { box(it, "Bordered") }
+			} finally {
+				touch(text, MotionEvent.ACTION_UP, down)
+			}
+			awaitMix(scenario, 60.5f / 120, 60, 3, "Bordered")
+		}
+	}
+
+	@Test
+	fun aSweepAndAnImageFillABoxAndAnImageItsBorderUntilTheBorderGoes() {
+		show { scenario ->
+			awaitShownNode(scenario, Color.RED, 45, 30) { box(it, "Swept") }
+			awaitShownNode(scenario, Color.BLUE, 15, 30) { box(it, "Swept") }
+
+			val halfRed = Color.rgb(255, 128, 128)
+			val halfBlue = Color.rgb(128, 128, 255)
+			awaitShownNode(scenario, Color.RED, 3, 30) { box(it, "Pictured") }
+			awaitShownNode(scenario, halfRed, 20, 30, tolerance = 2) { box(it, "Pictured") }
+			awaitShownNode(scenario, halfBlue, 100, 30, tolerance = 2) { box(it, "Pictured") }
+			awaitShownNode(scenario, Color.BLUE, 117, 30) { box(it, "Pictured") }
+
+			swap(scenario, "Shaped", "Whole")
+			awaitShownNode(scenario, halfRed, 3, 30, tolerance = 2) { box(it, "Pictured") }
+			awaitShownNode(scenario, halfBlue, 117, 30, tolerance = 2) { box(it, "Pictured") }
+
+			swap(scenario, "Whole", "Shaped")
+			awaitShownNode(scenario, Color.RED, 3, 30) { box(it, "Pictured") }
+		}
+	}
+
+	@Test
+	fun aTextOnAStillScreenIsFilledWithAnImageOnceItIsLoaded() {
+		show { scenario ->
+			swap(scenario, "Shaped", "Whole")
+			awaitShownNode(scenario, GREEN, 20, 10, tolerance = 2) { box(it, "Pictured") }
+		}
+	}
+
+	@Test
 	fun aShapeStretchedToABoxCutsItsBorderAndWhatIsInIt() {
 		show { scenario ->
 			awaitShownNode(scenario, Color.WHITE, 20, 10) { box(it, "Cut") }
@@ -236,7 +286,7 @@ class EffectsTest {
 	}
 
 	private companion object {
-		const val TEXTS = 14
+		const val TEXTS = 17
 		val BLUE = Color.BLUE
 		val GREEN = 0xff30a050.toInt()
 	}

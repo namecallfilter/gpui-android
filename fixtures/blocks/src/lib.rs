@@ -40,9 +40,9 @@ fn main() {
 	});
 }
 
-/// The app's one screen: a headline, a switch, a segmented control, a stepper and a meter and a ring
-/// of what it counts, and what they are set to, a slide to confirm, photos to pick from and a sticker
-/// to move.
+/// The app's one screen: a headline beside an avatar, a switch, a segmented control, a stepper and a
+/// meter and a ring of what it counts, and what they are set to, a slide to confirm, photos to pick
+/// from and a sticker to move.
 #[derive(Debug)]
 pub struct Blocks {
 	wifi: bool,
@@ -91,7 +91,14 @@ impl Render for Blocks {
 			.safe_area_padding()
 			.p_4()
 			.bg(white())
-			.child(Headline::new("Your day"))
+			.child(
+				div()
+					.flex()
+					.items_center()
+					.justify_between()
+					.child(Headline::new("Your day"))
+					.child(Avatar::new("AL")),
+			)
 			.child(labelled("Wi-Fi", wifi))
 			.child(period)
 			.child(labelled("Cups", cups))
@@ -141,6 +148,46 @@ impl RenderOnce for Headline {
 			.font_weight(FontWeight::BOLD)
 			.text_brush(Brush::linear_gradient(90., red_to_green()))
 			.child(self.words)
+	}
+}
+
+/// Initials on a gradient, in a ring that another goes round, as apps mark who has a new story.
+#[derive(IntoElement)]
+pub struct Avatar {
+	initials: SharedString,
+}
+
+impl Avatar {
+	/// The avatar of who has the `initials`.
+	#[must_use]
+	pub fn new(initials: impl Into<SharedString>) -> Self {
+		Self {
+			initials: initials.into(),
+		}
+	}
+}
+
+impl RenderOnce for Avatar {
+	fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+		let [red, green] = red_to_green();
+		let round = [
+			red,
+			LinearColorStop {
+				percentage: 0.5,
+				..green
+			},
+			linear_color_stop(rgb(RED), 1.),
+		];
+		div()
+			.flex()
+			.items_center()
+			.justify_center()
+			.size(px(56.))
+			.rounded_full()
+			.bg(Brush::linear_gradient(180., [green, red]).opacity(0.25))
+			.border(px(3.))
+			.border_brush(Brush::sweep_gradient(point(0.5, 0.5), 0., round))
+			.child(self.initials)
 	}
 }
 

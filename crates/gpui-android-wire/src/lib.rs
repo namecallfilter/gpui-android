@@ -57,7 +57,6 @@
 //! text_shadow = color:u32 x:f32 y:f32 blur:f32   one of a run's `shadows`
 //! shadows     = count:u32 shadow*
 //! shadow      = color:u32 x:f32 y:f32 blur:f32 spread:f32
-//! gradient    = kind:u8 angle:f32 center_x:f32 center_y:f32 radius:f32 start:f32 color:u32 end:f32 color:u32
 //! outline     = width:f32 height:f32 rule:u8 count:u32 segment*
 //! animated    = count:u32 (id:u16 value)*   each a prop that a transition can move
 //! range       = min:f32 max:f32 value:f32
@@ -121,7 +120,6 @@ mod decode_error;
 mod display_list;
 mod drag;
 mod frame_length;
-mod gradient;
 mod image_load;
 #[cfg(test)]
 mod kotlin;
@@ -173,7 +171,6 @@ pub use display_list::{
 };
 pub use drag::{ContentScroll, Drag, DragKind, SnapPoints, SnapPointsBuf, TravelUnit};
 pub use frame_length::{FrameId, FrameLength, FrameLengths, FrameLengthsBuf, FrameQuantity};
-pub use gradient::{Gradient, GradientKind};
 pub use image_load::ImageLoad;
 pub use outline::{Outline, OutlineBuf};
 pub use pinch::Pinch;

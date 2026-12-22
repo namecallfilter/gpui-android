@@ -13,10 +13,14 @@ use crate::{
 	size, transparent_black,
 };
 
-/// What a text or a path is filled with: a color, a gradient or an image, as Compose's `Brush` is.
+/// What a background, a border, a text or a path is filled with: a color, a gradient or an image, as
+/// Compose's `Brush` is.
 ///
 /// A gradient or an image fills a box that the place it is drawn in gives it:
 ///
+/// - [`bg`](crate::Styled::bg) fills an element, and
+///   [`StyledExt::border_brush`](super::StyledExt::border_brush) its border, each over the
+///   element's box with its border.
 /// - [`HighlightStyle::brush`](crate::HighlightStyle::brush) and
 ///   [`TextRun::brush`](crate::TextRun::brush) fill the letters of a part of a text, as CSS's
 ///   `background-clip: text` fills them, over the box that the part takes on its lines, which is

@@ -3,13 +3,13 @@ use gpui_android_wire::{
 	Binding, BoxShadow, BoxShadowsBuf, Brush, BrushArea, BrushCircle, BrushGradient, ClipRect,
 	ColorStop, ColorStopsBuf, CommandRect, ContentScroll, Display, DisplayListBuf, Drag, DragKind,
 	DrawingGridBuf, DrawingsBuf, Easing, FillRule, FlexDirection, FrameId, FrameLength,
-	FrameLengthsBuf, FrameQuantity, Gradient, GradientKind, GridPlacement, GridStopsBuf, Header,
-	ImageRect, InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin, Mapping, NodeId,
-	NodeKind, ObjectFit, OutlineBuf, Pinch, Prop, PropChange, PropHeader, PropId, Quad,
-	RadialShape, RadialSize, Repeat, RevealAt, Rgba, RowIndicesBuf, Segment, SnapPointsBuf,
-	SourceRect, StopsBuf, StreamOp, Stroke, SystemBarIcons, TextLine, TextRange, TextRangesBuf,
-	TextRun, TextRunsBuf, TextShadow, TextShadowsBuf, TileMode, Timing, TimingKind, Transform,
-	Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource,
+	FrameLengthsBuf, FrameQuantity, GridPlacement, GridStopsBuf, Header, ImageRect,
+	InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin, Mapping, NodeId, NodeKind,
+	ObjectFit, OutlineBuf, Pinch, Prop, PropChange, PropHeader, PropId, Quad, RadialShape,
+	RadialSize, Repeat, RevealAt, Rgba, RowIndicesBuf, Segment, SnapPointsBuf, SourceRect,
+	StopsBuf, StreamOp, Stroke, SystemBarIcons, TextLine, TextRange, TextRangesBuf, TextRun,
+	TextRunsBuf, TextShadow, TextShadowsBuf, TileMode, Timing, TimingKind, Transform, Transition,
+	TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource,
 };
 
 fn header() -> Header {
@@ -305,6 +305,13 @@ fn write_complex_props(
 	writer: &mut BatchWriter, dl: &DisplayListBuf, animated: &AnimatedValuesBuf,
 ) {
 	let runs = sample_text_runs();
+	let mut stops = ColorStopsBuf::default();
+	for (at, color) in [(0., 0xff00_00ff), (1., 0x00ff_00ff)] {
+		stops.push(&ColorStop {
+			at,
+			color: Rgba(color),
+		});
+	}
 	let mut shadows = BoxShadowsBuf::default();
 	shadows.push(&BoxShadow {
 		color: Rgba(0x0000_0044),
@@ -348,17 +355,15 @@ fn write_complex_props(
 		PropChange::Set(Prop::BoxShadows(shadows.as_records())),
 		PropChange::Set(Prop::Transitions(transitions.as_records())),
 		PropChange::Set(Prop::ClipShape(Some(outline.as_outline()))),
-		PropChange::Set(Prop::BackgroundGradient(Some(Gradient {
-			kind: GradientKind::Linear,
+		PropChange::Set(Prop::BackgroundBrush(Some(Brush::Linear {
 			angle: 90.,
-			center_x: 0.,
-			center_y: 0.,
-			radius: 0.,
-			start: 0.,
-			start_color: Rgba(0xff00_00ff),
-			end: 1.,
-			end_color: Rgba(0x00ff_00ff),
+			gradient: BrushGradient {
+				tile: TileMode::Clamp,
+				stops: stops.as_records(),
+				area: None,
+			},
 		}))),
+		PropChange::Set(Prop::BorderBrush(Some(Brush::Solid(Rgba(0x00ff_00ff))))),
 		PropChange::Set(Prop::ListStickyHeaders(rows.as_records())),
 		PropChange::Set(Prop::ClickableRanges(ranges.as_records())),
 		PropChange::Set(Prop::Pressed(animated.as_records())),

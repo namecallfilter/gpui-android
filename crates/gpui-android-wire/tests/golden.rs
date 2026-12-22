@@ -8,12 +8,12 @@ use gpui_android_wire::{
 	CollectionInfo, CollectionItemInfo, ColorStop, ColorStopsBuf, Command, CommandRect,
 	ContentScroll, DecodeError, DecodeErrorKind, DefiniteLength, Display, DisplayListBuf, Drag,
 	DragKind, DrawingGridBuf, DrawingsBuf, Easing, FillRule, FlexWrap, FrameId, FrameLength,
-	FrameLengthsBuf, FrameQuantity, Gradient, GradientKind, GridPlacement, GridStopsBuf, Header,
-	ImageLoad, ImageRect, InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin,
-	LiveRegion, LongPress, Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, Pinch,
-	PointerPhase, Position, Prop, PropChange, PropId, Quad, RadialShape, RadialSize, Repeat,
-	RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment, Sides, SnapPointsBuf, SourceRect, StopsBuf,
-	Stroke, SvgPath, SystemBarIcons, TextDecoration, TextLine, TextRange, TextRangesBuf, TextRun,
+	FrameLengthsBuf, FrameQuantity, GridPlacement, GridStopsBuf, Header, ImageLoad, ImageRect,
+	InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin, LiveRegion, LongPress,
+	Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, Pinch, PointerPhase,
+	Position, Prop, PropChange, PropId, Quad, RadialShape, RadialSize, Repeat, RevealAt, Rgba,
+	Role, RowIndicesBuf, Rows, Segment, Sides, SnapPointsBuf, SourceRect, StopsBuf, Stroke,
+	SvgPath, SystemBarIcons, TextDecoration, TextLine, TextRange, TextRangesBuf, TextRun,
 	TextRunsBuf, TextShadow, TextShadowsBuf, TileMode, Timing, TimingKind, Toggled, Transform,
 	Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource,
 	WIRE_VERSION,
@@ -492,17 +492,24 @@ fn the_shadows_of_a_box_are_their_number_and_then_each_shadow_field_by_field() {
 }
 
 #[test]
-fn a_gradient_a_clip_shape_and_a_blur_have_the_pinned_bytes() {
-	let gradient = Gradient {
-		kind: GradientKind::Radial,
-		angle: 0.,
-		center_x: 0.5,
-		center_y: 1.,
-		radius: 2.,
-		start: 0.25,
-		start_color: Rgba(0x1122_33ff),
-		end: 0.75,
-		end_color: Rgba(0x4455_6680),
+fn the_brushes_of_a_box_its_clip_shape_and_its_blur_have_the_pinned_bytes() {
+	let stops = color_stops(&[(0.25, 0x1122_33ff), (0.75, 0x4455_6680)]);
+	let background = Brush::Linear {
+		angle: 2.,
+		gradient: BrushGradient {
+			tile: TileMode::Clamp,
+			stops: stops.as_records(),
+			area: None,
+		},
+	};
+	let border = Brush::Image {
+		image: BrushImage {
+			fit: ObjectFit::Cover,
+			tile: TileMode::Clamp,
+			opacity: 0.5,
+		},
+		source: "a",
+		area: None,
 	};
 	let shape = OutlineBuf::new(10., 4., FillRule::NonZero, &[
 		Segment::MoveTo { x: 1., y: 2. },
@@ -510,7 +517,8 @@ fn a_gradient_a_clip_shape_and_a_blur_have_the_pinned_bytes() {
 	]);
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	let props = [
-		Prop::BackgroundGradient(Some(gradient)),
+		Prop::BackgroundBrush(Some(background)),
+		Prop::BorderBrush(Some(border)),
 		Prop::ClipShape(Some(shape.as_outline())),
 		Prop::Blur(4.),
 	];
@@ -519,16 +527,22 @@ fn a_gradient_a_clip_shape_and_a_blur_have_the_pinned_bytes() {
 	#[rustfmt::skip]
 	assert_eq!(bytes[HEADER_BYTES.len()..], [
 		3, 3, 0, 0, 0,
-		230, 0, 1,
-		1,                                  // radial
-		0x00, 0x00, 0x00, 0x00,             // at no angle
-		0x00, 0x00, 0x00, 0x3f,             // out from 0.5 of the width
-		0x00, 0x00, 0x80, 0x3f,             // and 1.0 of the height
-		0x00, 0x00, 0x00, 0x40,             // to 2.0 of the shorter side
-		0x00, 0x00, 0x80, 0x3e,             // from 0.25 of that
+		0xbd, 0x02, 1,
+		1,                                  // linear
+		0x00, 0x00, 0x00, 0x40,             // at 2.0 degrees
+		1,                                  // held past its ends
+		2, 0, 0, 0,                         // two stops
+		0x00, 0x00, 0x80, 0x3e,             // from 0.25
 		0xff, 0x33, 0x22, 0x11,
-		0x00, 0x00, 0x40, 0x3f,             // to 0.75 of it
+		0x00, 0x00, 0x40, 0x3f,             // to 0.75
 		0x80, 0x66, 0x55, 0x44,
+		0,                                  // over the node's box
+		0xbe, 0x02, 1,
+		3,                                  // an image
+		2, 1,                               // that covers the box, held past its edges
+		0x00, 0x00, 0x00, 0x3f,             // at half its opacity
+		1, 0, 0, 0, b'a',
+		0,                                  // over the node's box
 		231, 0, 1,
 		0x00, 0x00, 0x20, 0x41,             // 10.0 wide
 		0x00, 0x00, 0x80, 0x40,             // 4.0 high

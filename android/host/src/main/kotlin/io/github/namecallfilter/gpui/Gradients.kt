@@ -1,8 +1,5 @@
 package io.github.namecallfilter.gpui
 
-import android.graphics.LinearGradient
-import android.graphics.RadialGradient
-import android.graphics.Shader
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -12,25 +9,6 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private const val SQRT_2 = 1.4142135f
-
-internal fun shader(gradient: Wire.Gradient, width: Float, height: Float): Shader {
-	val startColor = argb(gradient.startColor)
-	val endColor = argb(gradient.endColor)
-	if (gradient.kind == Wire.GradientKind.RADIAL) {
-		val radius = min(width, height) * gradient.radius
-		val colors = intArrayOf(startColor, endColor)
-		return radialGradient(width * gradient.centerX, height * gradient.centerY, radius, colors, floatArrayOf(gradient.start, gradient.end))
-	}
-	val (startX, startY, endX, endY) = gradientLine(gradient.angle, width, height)
-	val colors = intArrayOf(startColor, endColor)
-	return LinearGradient(startX, startY, endX, endY, colors, floatArrayOf(gradient.start, gradient.end), Shader.TileMode.CLAMP)
-}
-
-// RadialGradient throws on radius <= 0; substitute a constant shader of the last color.
-private fun radialGradient(x: Float, y: Float, radius: Float, colors: IntArray, positions: FloatArray): Shader {
-	val shown = if (radius > 0f) colors else IntArray(colors.size) { colors.last() }
-	return RadialGradient(x, y, if (radius > 0f) radius else 1f, shown, positions, Shader.TileMode.CLAMP)
-}
 
 internal fun gradientLine(angle: Float, width: Float, height: Float): FloatArray {
 	// CSS/GPUI angles: 0 deg points up, increasing clockwise.

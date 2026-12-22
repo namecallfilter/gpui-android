@@ -1,20 +1,24 @@
 //! Exercises visual effects: linear and radial gradients (including rounded, active-state, and
-//! zero-width boxes), custom `clip_path` shapes (with borders, dynamic swaps, and `text_input`),
-//! static and toggled `blur` and a blur that reads its edges past them, and what the fixture's host
-//! registers: a view decorator, render effects, alone and after a blur, and a canvas command.
+//! zero-width boxes), sweep and image backgrounds, borders of a gradient and an image, custom
+//! `clip_path` shapes (with borders, dynamic swaps, and `text_input`), static and toggled `blur`
+//! and a blur that reads its edges past them, and what the fixture's host registers: a view
+//! decorator, render effects, alone and after a blur, and a canvas command.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use gpui::android::{
-	ClippedElement, HostCommandDrawing, HostViewElement, SafeAreaElement, StyledExt,
+	Brush, ClippedElement, HostCommandDrawing, HostViewElement, SafeAreaElement, StyledExt,
 	TextInputState, TileMode, radial_gradient, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Bounds, ClickEvent, Div, Entity, LinearColorStop, Path, PathBuilder, Pixels,
-	Result, Size, Window, WindowHandle, WindowOptions, black, canvas, div, linear_color_stop,
-	linear_gradient, point, px, rgb, size, transparent_black, white,
+	App, Application, Bounds, ClickEvent, Div, Entity, LinearColorStop, ObjectFit, Path,
+	PathBuilder, Pixels, RenderImage, Result, Size, StrikethroughStyle, Window, WindowHandle,
+	WindowOptions, black, canvas, div, linear_color_stop, linear_gradient, point, px, rgb, size,
+	transparent_black, white,
 };
+use image::{Frame, RgbaImage};
 
 const RED: u32 = 0xff_0000;
 const BLUE: u32 = 0x00_00ff;
@@ -50,6 +54,49 @@ fn main() {
 pub struct Effects {
 	whole: bool,
 	typed: Entity<TextInputState>,
+	halves: Arc<RenderImage>,
+	green: Arc<RenderImage>,
+}
+
+impl Effects {
+	/// A box with a border from red to blue, which is green while the box is pressed, one that a
+	/// sweep fills red right of its middle and blue left of it, and one that an image fills and
+	/// rings. Once it is whole, the image only fills the last, and another its text and the thick
+	/// line through that, which is not loaded until then.
+	fn brushed(&self) -> Div {
+		let image = Brush::image(Arc::clone(&self.halves)).fit(ObjectFit::Fill);
+		let pictured = boxed("Pictured").bg(image.opacity(0.5));
+		row()
+			.child(
+				boxed("Bordered")
+					.id("bordered")
+					.border(px(6.))
+					.border_brush(Brush::linear_gradient(90., [red(0.), blue(1.)]))
+					.active(|style| style.border_color(rgb(GREEN))),
+			)
+			.child(
+				boxed("Swept")
+					.w(px(60.))
+					.bg(Brush::sweep_gradient(point(0.5, 0.5), 0., [
+						red(0.),
+						red(0.5),
+						blue(0.5),
+						blue(1.),
+					])),
+			)
+			.child(if self.whole {
+				let mut struck = pictured
+					.text_color(black())
+					.text_brush(Brush::image(Arc::clone(&self.green)));
+				struck.text_style().strikethrough = Some(StrikethroughStyle {
+					thickness: px(8.),
+					color: None,
+				});
+				struck
+			} else {
+				pictured.border(px(6.)).border_brush(image)
+			})
+	}
 }
 
 impl Render for Effects {
@@ -119,6 +166,7 @@ impl Render for Effects {
 							.when(self.whole, |round| round.blur(BLUR)),
 					),
 			)
+			.child(self.brushed())
 			.children(hosted())
 			.child(
 				text_input(&self.typed)
@@ -130,6 +178,13 @@ impl Render for Effects {
 					.clip_path(&diamond(), VIEW_BOX),
 			)
 	}
+}
+
+/// An image 1 px high of `pixels`.
+fn picture(pixels: &[[u8; 4]]) -> Arc<RenderImage> {
+	let width = u32::try_from(pixels.len()).expect("the images are a few pixels wide");
+	let image = RgbaImage::from_raw(width, 1, pixels.concat()).expect("each pixel is four bytes");
+	Arc::new(RenderImage::new(vec![Frame::new(image)]))
 }
 
 /// The boxes that what the fixture's host registered decorates, draws through or draws in, with a
@@ -219,6 +274,9 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Effects>> {
 		cx.new(|cx| Effects {
 			whole: false,
 			typed: cx.new(TextInputState::new),
+			// The pixels are blue, green, red and alpha, whatever their type calls them.
+			halves: picture(&[[0, 0, 0xff, 0xff], [0xff, 0, 0, 0xff]]),
+			green: picture(&[[0x50, 0xa0, 0x30, 0xff]]),
 		})
 	})
 }

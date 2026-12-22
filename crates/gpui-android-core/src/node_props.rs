@@ -336,7 +336,7 @@ struct StyleProps {
 	padding_bottom: wire::DefiniteLength,
 	padding_left: wire::DefiniteLength,
 	background: wire::Rgba,
-	background_gradient: Option<wire::Gradient>,
+	background_brush: Option<Box<ShownBrush>>,
 	margin_top: wire::Length,
 	margin_right: wire::Length,
 	margin_bottom: wire::Length,
@@ -368,6 +368,7 @@ struct StyleProps {
 	border_bottom_width: f32,
 	border_left_width: f32,
 	border_color: wire::Rgba,
+	border_brush: Option<Box<ShownBrush>>,
 	opacity: f32,
 	box_shadows: wire::BoxShadowsBuf,
 	hidden: bool,
@@ -952,12 +953,15 @@ impl NodeProps {
 	}
 
 	/// The props of `style`, which the node shows for a while in place of its own. No transition
-	/// moves a gradient, so where `style` has one, the node keeps the background it has.
+	/// moves a brush, so where `style` has one, the node keeps the background or the border it has.
 	fn lower_shown(&self, style: &Style) -> (StyleProps, PropMask) {
 		let mut mask = PropMask::EMPTY;
 		let mut shown = StyleProps::lower_with_mask(style, &mut mask);
-		if shown.background_gradient.is_some() {
+		if shown.background_brush.is_some() {
 			shown.background = self.style.background;
+		}
+		if shown.border_brush != self.style.border_brush {
+			shown.border_color = self.style.border_color;
 		}
 		(shown, mask)
 	}
@@ -2306,6 +2310,9 @@ impl NodeProps {
 			PropId::BorderBottomWidth => Prop::BorderBottomWidth(style.border_bottom_width),
 			PropId::BorderLeftWidth => Prop::BorderLeftWidth(style.border_left_width),
 			PropId::BorderColor => Prop::BorderColor(style.border_color),
+			PropId::BorderBrush => {
+				Prop::BorderBrush(style.border_brush.as_ref().and_then(|b| b.to_wire()))
+			}
 			PropId::Opacity => Prop::Opacity(style.opacity),
 			PropId::BoxShadows => Prop::BoxShadows(style.box_shadows.as_records()),
 			PropId::Hidden => Prop::Hidden(style.hidden),
@@ -2422,7 +2429,9 @@ impl NodeProps {
 				Prop::ReportsImageLoad(cold.is_some_and(|c| c.image.reports_load))
 			}
 			PropId::AutoMirrored => Prop::AutoMirrored(style.auto_mirrored),
-			PropId::BackgroundGradient => Prop::BackgroundGradient(style.background_gradient),
+			PropId::BackgroundBrush => {
+				Prop::BackgroundBrush(style.background_brush.as_ref().and_then(|b| b.to_wire()))
+			}
 			PropId::ClipShape => Prop::ClipShape(
 				cold.and_then(|c| c.clip_shape.as_ref().map(wire::OutlineBuf::as_outline)),
 			),
@@ -2678,7 +2687,7 @@ impl Default for StyleProps {
 			padding_bottom: wire::DefiniteLength::Dp(0.),
 			padding_left: wire::DefiniteLength::Dp(0.),
 			background: wire::Rgba(0),
-			background_gradient: None,
+			background_brush: None,
 			margin_top: wire::Length::Dp(0.),
 			margin_right: wire::Length::Dp(0.),
 			margin_bottom: wire::Length::Dp(0.),
@@ -2710,6 +2719,7 @@ impl Default for StyleProps {
 			border_bottom_width: 0.,
 			border_left_width: 0.,
 			border_color: wire::Rgba(0),
+			border_brush: None,
 			opacity: 1.,
 			box_shadows: wire::BoxShadowsBuf::default(),
 			hidden: false,
@@ -2796,12 +2806,11 @@ impl StyleProps {
 			s.padding_left = definite_length(left);
 			mask.set(PropId::PaddingLeft);
 		}
-		if let Some(Fill::Color(bg)) = &r.background {
-			s.background = solid(bg);
+		if let Some(fill) = &r.background {
+			(s.background, s.background_brush) = background(fill);
 			mask.set(PropId::Background);
-			if let Some(grad) = gradient(bg) {
-				s.background_gradient = Some(grad);
-				mask.set(PropId::BackgroundGradient);
+			if s.background_brush.is_some() {
+				mask.set(PropId::BackgroundBrush);
 			}
 		}
 		if let Some(top) = r.margin.top {
@@ -2934,6 +2943,10 @@ impl StyleProps {
 		if let Some(color) = r.border_color {
 			s.border_color = rgba(color);
 			mask.set(PropId::BorderColor);
+		}
+		if let Some(brush) = r.border_brush.as_ref().and_then(ShownBrush::new) {
+			s.border_brush = Some(Box::new(brush));
+			mask.set(PropId::BorderBrush);
 		}
 		if let Some(value) = r.opacity {
 			s.opacity = opacity(value);
@@ -3071,8 +3084,8 @@ impl StyleProps {
 		if s.background != wire::Rgba(0) {
 			mask.set(PropId::Background);
 		}
-		if s.background_gradient.is_some() {
-			mask.set(PropId::BackgroundGradient);
+		if s.background_brush.is_some() {
+			mask.set(PropId::BackgroundBrush);
 		}
 		if s.margin_top != wire::Length::Dp(0.) {
 			mask.set(PropId::MarginTop);
@@ -3173,6 +3186,9 @@ impl StyleProps {
 		if s.border_color != wire::Rgba(0) {
 			mask.set(PropId::BorderColor);
 		}
+		if s.border_brush.is_some() {
+			mask.set(PropId::BorderBrush);
+		}
 		if !is_default_f32(s.opacity, 1.) {
 			mask.set(PropId::Opacity);
 		}
@@ -3246,6 +3262,10 @@ impl StyleProps {
 	}
 
 	fn lower(style: &Style) -> Self {
+		let (background, background_brush) = style
+			.background
+			.as_ref()
+			.map_or_else(|| (rgba(transparent_black()), None), background);
 		Self {
 			display: match style.display {
 				Display::Block => wire::Display::Block,
@@ -3267,11 +3287,8 @@ impl StyleProps {
 			padding_right: definite_length(style.padding.right),
 			padding_bottom: definite_length(style.padding.bottom),
 			padding_left: definite_length(style.padding.left),
-			background: background(style.background.as_ref()),
-			background_gradient: style
-				.background
-				.as_ref()
-				.and_then(|Fill::Color(background)| gradient(background)),
+			background,
+			background_brush,
 			margin_top: length(style.margin.top),
 			margin_right: length(style.margin.right),
 			margin_bottom: length(style.margin.bottom),
@@ -3310,6 +3327,11 @@ impl StyleProps {
 			border_bottom_width: dp(style.border_widths.bottom),
 			border_left_width: dp(style.border_widths.left),
 			border_color: rgba(style.border_color.unwrap_or_else(transparent_black)),
+			border_brush: style
+				.border_brush
+				.as_ref()
+				.and_then(ShownBrush::new)
+				.map(Box::new),
 			opacity: style.opacity.map_or(1., opacity),
 			box_shadows: box_shadows(&style.box_shadow),
 			hidden: style.visibility == Visibility::Hidden,
@@ -3882,10 +3904,19 @@ pub(crate) fn channel(value: f32) -> u8 {
 	step
 }
 
-fn background(fill: Option<&Fill>) -> wire::Rgba {
-	fill.map_or(rgba(transparent_black()), |Fill::Color(background)| {
-		solid(background)
-	})
+/// The color of `fill`, and the brush that fills the box if it is not solid, which has no color.
+fn background(fill: &Fill) -> (wire::Rgba, Option<Box<ShownBrush>>) {
+	let brush = match fill {
+		Fill::Color(background) => &Brush::from(*background),
+		Fill::Brush(brush) => brush,
+	};
+	match brush.solid() {
+		Some(color) => (rgba(color), None),
+		None => (
+			rgba(transparent_black()),
+			ShownBrush::new(brush).map(Box::new),
+		),
+	}
 }
 
 /// The color of `background`. One that is not solid has no color, which is the same on the wire as
@@ -3896,47 +3927,6 @@ pub(crate) fn solid(background: &Background) -> wire::Rgba {
 	} else {
 		rgba(transparent_black())
 	}
-}
-
-/// The gradient that `background` is, if it is one, with the stop nearer its start first. One that
-/// a number of is not finite, which Android throws on, fills nothing.
-pub(crate) fn gradient(background: &Background) -> Option<wire::Gradient> {
-	let angle_or_radius = background.gradient_angle_or_pattern_height;
-	let (kind, angle, radius) = match background.tag {
-		BackgroundTag::Solid | BackgroundTag::PatternSlash | BackgroundTag::Checkerboard => {
-			return None;
-		}
-		BackgroundTag::LinearGradient => (wire::GradientKind::Linear, angle_or_radius, 0.),
-		BackgroundTag::RadialGradient => (wire::GradientKind::Radial, 0., angle_or_radius),
-	};
-	let center = background.gradient_center;
-	let [from, to] = background.colors;
-	let (start, end) = if from.percentage <= to.percentage {
-		(from, to)
-	} else {
-		(to, from)
-	};
-	let numbers = [
-		angle_or_radius,
-		center.x,
-		center.y,
-		start.percentage,
-		end.percentage,
-	];
-	numbers
-		.into_iter()
-		.all(f32::is_finite)
-		.then(|| wire::Gradient {
-			kind,
-			angle,
-			center_x: center.x,
-			center_y: center.y,
-			radius,
-			start: start.percentage,
-			start_color: rgba(start.color),
-			end: end.percentage,
-			end_color: rgba(end.color),
-		})
 }
 
 #[cfg(test)]
@@ -4150,6 +4140,11 @@ mod tests {
 				spread_radius: px(4.),
 				inset: false,
 			}]);
+		r.border_brush = Some(Brush::from(linear_gradient(
+			45.,
+			linear_color_stop(rgb(0x11_2233), 0.),
+			linear_color_stop(rgb(0x44_5566), 1.),
+		)));
 		r.grid_cols = Some(GridTemplate {
 			repeat: 3,
 			min_size: GridTemplateMinSize::Zero,

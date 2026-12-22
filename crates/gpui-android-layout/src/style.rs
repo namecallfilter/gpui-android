@@ -520,7 +520,8 @@ pub(crate) fn classify(id: PropId) -> StreamProp {
 		| PropId::NativeViewArguments => StreamProp::SkipContent,
 		PropId::ImageSource => StreamProp::SkipImage,
 		PropId::Background
-		| PropId::BackgroundGradient
+		| PropId::BackgroundBrush
+		| PropId::BorderBrush
 		| PropId::ClipShape
 		| PropId::TextColor
 		| PropId::Clickable
@@ -785,7 +786,8 @@ pub(crate) fn apply(style: &mut LayoutStyle, prop: Prop<'_>, density: f32) -> Ef
 macro_rules! non_layout_props {
 	() => {
 		Prop::Background(_)
-			| Prop::BackgroundGradient(_)
+			| Prop::BackgroundBrush(_)
+			| Prop::BorderBrush(_)
 			| Prop::ClipShape(_)
 			| Prop::TextColor(_)
 			| Prop::Clickable(_)

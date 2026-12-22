@@ -17,7 +17,6 @@
 #[repr(u8)] pub enum gpui_android_wire::FlexDirection
 #[repr(u8)] pub enum gpui_android_wire::FlexWrap
 #[repr(u8)] pub enum gpui_android_wire::FrameQuantity
-#[repr(u8)] pub enum gpui_android_wire::GradientKind
 #[repr(u8)] pub enum gpui_android_wire::ImageCachePolicy
 #[repr(u8)] pub enum gpui_android_wire::ImageLoad
 #[repr(u8)] pub enum gpui_android_wire::ImeAction
@@ -87,8 +86,6 @@ impl core::clone::Clone for gpui_android_wire::FlexWrap
 impl core::clone::Clone for gpui_android_wire::FrameId
 impl core::clone::Clone for gpui_android_wire::FrameLength
 impl core::clone::Clone for gpui_android_wire::FrameQuantity
-impl core::clone::Clone for gpui_android_wire::Gradient
-impl core::clone::Clone for gpui_android_wire::GradientKind
 impl core::clone::Clone for gpui_android_wire::GridPlacement
 impl core::clone::Clone for gpui_android_wire::GridStopsBuf
 impl core::clone::Clone for gpui_android_wire::Header
@@ -173,7 +170,6 @@ impl core::cmp::Eq for gpui_android_wire::FlexDirection
 impl core::cmp::Eq for gpui_android_wire::FlexWrap
 impl core::cmp::Eq for gpui_android_wire::FrameId
 impl core::cmp::Eq for gpui_android_wire::FrameQuantity
-impl core::cmp::Eq for gpui_android_wire::GradientKind
 impl core::cmp::Eq for gpui_android_wire::GridPlacement
 impl core::cmp::Eq for gpui_android_wire::Header
 impl core::cmp::Eq for gpui_android_wire::ImageCachePolicy
@@ -256,8 +252,6 @@ impl core::cmp::PartialEq for gpui_android_wire::FlexWrap
 impl core::cmp::PartialEq for gpui_android_wire::FrameId
 impl core::cmp::PartialEq for gpui_android_wire::FrameLength
 impl core::cmp::PartialEq for gpui_android_wire::FrameQuantity
-impl core::cmp::PartialEq for gpui_android_wire::Gradient
-impl core::cmp::PartialEq for gpui_android_wire::GradientKind
 impl core::cmp::PartialEq for gpui_android_wire::GridPlacement
 impl core::cmp::PartialEq for gpui_android_wire::GridStopsBuf
 impl core::cmp::PartialEq for gpui_android_wire::Header
@@ -378,8 +372,6 @@ impl core::fmt::Debug for gpui_android_wire::Floats<'_>
 impl core::fmt::Debug for gpui_android_wire::FrameId
 impl core::fmt::Debug for gpui_android_wire::FrameLength
 impl core::fmt::Debug for gpui_android_wire::FrameQuantity
-impl core::fmt::Debug for gpui_android_wire::Gradient
-impl core::fmt::Debug for gpui_android_wire::GradientKind
 impl core::fmt::Debug for gpui_android_wire::GridPlacement
 impl core::fmt::Debug for gpui_android_wire::GridStops<'_>
 impl core::fmt::Debug for gpui_android_wire::GridStopsBuf
@@ -490,7 +482,6 @@ impl core::hash::Hash for gpui_android_wire::FlexDirection
 impl core::hash::Hash for gpui_android_wire::FlexWrap
 impl core::hash::Hash for gpui_android_wire::FrameId
 impl core::hash::Hash for gpui_android_wire::FrameQuantity
-impl core::hash::Hash for gpui_android_wire::GradientKind
 impl core::hash::Hash for gpui_android_wire::GridPlacement
 impl core::hash::Hash for gpui_android_wire::Header
 impl core::hash::Hash for gpui_android_wire::ImageCachePolicy
@@ -567,8 +558,6 @@ impl core::marker::Copy for gpui_android_wire::FlexWrap
 impl core::marker::Copy for gpui_android_wire::FrameId
 impl core::marker::Copy for gpui_android_wire::FrameLength
 impl core::marker::Copy for gpui_android_wire::FrameQuantity
-impl core::marker::Copy for gpui_android_wire::Gradient
-impl core::marker::Copy for gpui_android_wire::GradientKind
 impl core::marker::Copy for gpui_android_wire::GridPlacement
 impl core::marker::Copy for gpui_android_wire::Header
 impl core::marker::Copy for gpui_android_wire::HitSlop
@@ -664,8 +653,6 @@ impl core::marker::StructuralPartialEq for gpui_android_wire::FlexWrap
 impl core::marker::StructuralPartialEq for gpui_android_wire::FrameId
 impl core::marker::StructuralPartialEq for gpui_android_wire::FrameLength
 impl core::marker::StructuralPartialEq for gpui_android_wire::FrameQuantity
-impl core::marker::StructuralPartialEq for gpui_android_wire::Gradient
-impl core::marker::StructuralPartialEq for gpui_android_wire::GradientKind
 impl core::marker::StructuralPartialEq for gpui_android_wire::GridPlacement
 impl core::marker::StructuralPartialEq for gpui_android_wire::GridStopsBuf
 impl core::marker::StructuralPartialEq for gpui_android_wire::Header
@@ -1283,17 +1270,6 @@ pub gpui_android_wire::FrameLength::scale: f32
 pub gpui_android_wire::FrameQuantity::Height = 2
 pub gpui_android_wire::FrameQuantity::Left = 0
 pub gpui_android_wire::FrameQuantity::Width = 1
-pub gpui_android_wire::Gradient::angle: f32
-pub gpui_android_wire::Gradient::center_x: f32
-pub gpui_android_wire::Gradient::center_y: f32
-pub gpui_android_wire::Gradient::end: f32
-pub gpui_android_wire::Gradient::end_color: gpui_android_wire::Rgba
-pub gpui_android_wire::Gradient::kind: gpui_android_wire::GradientKind
-pub gpui_android_wire::Gradient::radius: f32
-pub gpui_android_wire::Gradient::start: f32
-pub gpui_android_wire::Gradient::start_color: gpui_android_wire::Rgba
-pub gpui_android_wire::GradientKind::Linear = 0
-pub gpui_android_wire::GradientKind::Radial = 1
 pub gpui_android_wire::GridPlacement::Auto
 pub gpui_android_wire::GridPlacement::Line(i16)
 pub gpui_android_wire::GridPlacement::Span(u16)
@@ -1577,10 +1553,11 @@ pub gpui_android_wire::Prop::AvoidKeyboard(bool)
 pub gpui_android_wire::Prop::BackHandler(core::option::Option<u32>)
 pub gpui_android_wire::Prop::BackValue(core::option::Option<gpui_android_wire::ValueId>)
 pub gpui_android_wire::Prop::Background(gpui_android_wire::Rgba)
-pub gpui_android_wire::Prop::BackgroundGradient(core::option::Option<gpui_android_wire::Gradient>)
+pub gpui_android_wire::Prop::BackgroundBrush(core::option::Option<gpui_android_wire::Brush<'text>>)
 pub gpui_android_wire::Prop::Blur(f32)
 pub gpui_android_wire::Prop::BlurTileMode(gpui_android_wire::TileMode)
 pub gpui_android_wire::Prop::BorderBottomWidth(f32)
+pub gpui_android_wire::Prop::BorderBrush(core::option::Option<gpui_android_wire::Brush<'text>>)
 pub gpui_android_wire::Prop::BorderColor(gpui_android_wire::Rgba)
 pub gpui_android_wire::Prop::BorderGapEdge(gpui_android_wire::Edge)
 pub gpui_android_wire::Prop::BorderGapLength(f32)
@@ -1820,10 +1797,11 @@ pub gpui_android_wire::PropId::AvoidKeyboard = 80
 pub gpui_android_wire::PropId::BackHandler = 75
 pub gpui_android_wire::PropId::BackValue = 84
 pub gpui_android_wire::PropId::Background = 10
-pub gpui_android_wire::PropId::BackgroundGradient = 230
+pub gpui_android_wire::PropId::BackgroundBrush = 701
 pub gpui_android_wire::PropId::Blur = 232
 pub gpui_android_wire::PropId::BlurTileMode = 247
 pub gpui_android_wire::PropId::BorderBottomWidth = 64
+pub gpui_android_wire::PropId::BorderBrush = 702
 pub gpui_android_wire::PropId::BorderColor = 66
 pub gpui_android_wire::PropId::BorderGapEdge = 221
 pub gpui_android_wire::PropId::BorderGapLength = 223
@@ -2314,7 +2292,6 @@ pub struct gpui_android_wire::Easing
 pub struct gpui_android_wire::Floats<'list>
 pub struct gpui_android_wire::FrameId(pub u32)
 pub struct gpui_android_wire::FrameLength
-pub struct gpui_android_wire::Gradient
 pub struct gpui_android_wire::GridStops<'text>
 pub struct gpui_android_wire::GridStopsBuf
 pub struct gpui_android_wire::Header

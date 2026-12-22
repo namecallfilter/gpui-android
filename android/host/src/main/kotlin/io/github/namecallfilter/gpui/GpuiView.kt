@@ -2684,6 +2684,10 @@ class GpuiView private constructor(
 		withoutVisualLayout {
 			if (mask and AppliedProps.VISIBILITY != 0L && view.visibility != VISIBLE) view.visibility = VISIBLE
 			if (mask and AppliedProps.BOX != 0L) {
+				(view.background as? Box)?.let {
+					it.background = null
+					it.borderBrush = null
+				}
 				if (view.background != null) view.background = null
 				if (view.clipToOutline) view.clipToOutline = false
 				view.invalidateOutline()
@@ -3690,7 +3694,16 @@ class GpuiView private constructor(
 
 		override fun background(rgba: Int) = set { it.background(rgba) }
 
-		override fun backgroundGradient(value: Wire.Gradient?) = box { it.gradient = value }
+		override fun backgroundBrush(value: Brush?) = brush(value) { box, fill -> box.background = fill }
+
+		override fun borderBrush(value: Brush?) = brush(value) { box, fill -> box.borderBrush = fill }
+
+		private inline fun brush(value: Brush?, set: (Box, BrushFill?) -> Unit) {
+			// A flat node has no view to load an image for.
+			if (value is Brush.Image) keepView(node)
+			val view = viewOrNull ?: this@GpuiView
+			box { box -> set(box, value?.let { BrushFill(it, view, animatedImages, redraw = box) }) }
+		}
 
 		override fun clipShape(value: Wire.Outline?) = box { it.clipShape = value }
 
@@ -5468,7 +5481,7 @@ class GpuiView private constructor(
 		// Visual-only props rendered directly by FlatNode without materializing an Android View.
 		private val FLAT_VISUAL_PROPS = BitSet().apply {
 			set(Wire.PropId.BACKGROUND)
-			set(Wire.PropId.BACKGROUND_GRADIENT)
+			set(Wire.PropId.BACKGROUND_BRUSH, Wire.PropId.BORDER_BRUSH + 1)
 			set(Wire.PropId.BORDER_TOP_WIDTH, Wire.PropId.BORDER_COLOR + 1)
 			set(Wire.PropId.BORDER_OVERLAY)
 			set(Wire.PropId.BORDER_GAP_EDGE, Wire.PropId.BORDER_GAP_LENGTH + 1)

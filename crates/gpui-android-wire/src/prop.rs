@@ -13,7 +13,6 @@ use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::display_list::DisplayList;
 use crate::drag::{Drag, SnapPoints};
 use crate::frame_length::{FrameId, FrameLengths};
-use crate::gradient::Gradient;
 use crate::outline::Outline;
 use crate::pinch::Pinch;
 use crate::raw_pointer::{HitSlop, LongPress, RawPointer};
@@ -519,8 +518,12 @@ props! {
 	/// Whether an image, an SVG or a canvas node shows its drawing mirrored where the window is laid
 	/// out from right to left, as Android shows a drawable that is `autoMirrored`.
 	AutoMirrored = 226 => bool = false,
+	// 230 is retired.
 	/// What fills a node's box, to its corners, under its [`Background`](Self::Background).
-	BackgroundGradient = 230 => Option<Gradient> = None,
+	BackgroundBrush = 701 => Option<Brush<'text>> = None,
+	/// What a node's border is filled with, over the node's box, under its
+	/// [`BorderColor`](Self::BorderColor).
+	BorderBrush = 702 => Option<Brush<'text>> = None,
 	/// The shape that everything the node's view shows is cut to, its box and its border too, if it
 	/// is. It does not cut the shadows of the box, nor where the view takes touches.
 	ClipShape = 231 => Option<Outline<'text>> = None,
