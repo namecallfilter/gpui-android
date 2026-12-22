@@ -219,6 +219,9 @@ class CanvasTest {
 			assertEquals("on the first dash", BLACK, drawn.at(152f, 2f))
 			assertEquals("in the first gap", Color.WHITE, drawn.at(162f, 2f))
 			assertEquals("on the dash in the middle", BLACK, drawn.at(170f, 2f))
+			assertEquals("on a dash of a quad narrower than its border", BLACK, drawn.at(196f, 2f))
+			assertEquals("left of that quad", Color.TRANSPARENT, drawn.at(194f, 2f))
+			assertEquals("right of it", Color.TRANSPARENT, drawn.at(198f, 2f))
 		}
 	}
 

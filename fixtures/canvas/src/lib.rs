@@ -114,7 +114,7 @@ impl Render for Drawing {
 						.w(px(160.))
 						.h(px(40.)),
 					)
-					.child(canvas(|_, _, _| (), quads).w(px(190.)).h(px(40.))),
+					.child(canvas(|_, _, _| (), quads).w(px(200.)).h(px(40.))),
 			)
 	}
 }
@@ -411,7 +411,8 @@ fn blends(swatch: &Arc<RenderImage>, window: &mut Window) {
 }
 
 /// Four quads, 40 px wide: one round and bordered with a gradient from red to blue, one of red
-/// squares, one of blue stripes, and one with a dashed border.
+/// squares, one of blue stripes, and one with a dashed border. The fifth has such a border too, and is
+/// narrower than it.
 fn quads(_: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 	let square = |left: f32| Bounds::new(point(px(left), px(0.)), size(px(40.), px(40.)));
 	let across = linear_gradient(
@@ -426,16 +427,18 @@ fn quads(_: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 	window.paint_quad(gradient);
 	window.paint_quad(fill(square(50.), checkerboard(rgb(0xff_0000), 10.)));
 	window.paint_quad(fill(square(100.), pattern_slash(rgb(0x00_00ff), 8., 8.)));
-	let widths = Edges::all(px(4.));
-	let dashed = quad(
-		square(150.),
-		Corners::default(),
-		white(),
-		widths,
-		black(),
-		BorderStyle::Dashed,
-	);
-	window.paint_quad(dashed);
+	let narrow = Bounds::new(point(px(195.), px(0.)), size(px(2.), px(40.)));
+	for bounds in [square(150.), narrow] {
+		let widths = Edges::all(px(4.));
+		window.paint_quad(quad(
+			bounds,
+			Corners::default(),
+			white(),
+			widths,
+			black(),
+			BorderStyle::Dashed,
+		));
+	}
 }
 
 fn swatch() -> RenderImage {

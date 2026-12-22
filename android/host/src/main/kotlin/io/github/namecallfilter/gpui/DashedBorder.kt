@@ -81,12 +81,12 @@ internal inline fun forEachDash(length: Float, fromEndToEnd: Boolean, dash: (fro
 	for (index in 0 until count) dash(index * period, index * period + DASH)
 }
 
-// The border from `from` to `to` px along an edge, clockwise.
+// The border from `from` to `to` px along an edge, clockwise, no further than to the other side of the box.
 private fun Path.addStrip(width: Float, height: Float, widths: FloatArray, edge: Int, from: Float, to: Float) = when (edge) {
-	Box.TOP -> addRect(from, 0f, to, widths[edge], Path.Direction.CW)
-	Box.RIGHT -> addRect(width - widths[edge], from, width, to, Path.Direction.CW)
-	Box.BOTTOM -> addRect(width - to, height - widths[edge], width - from, height, Path.Direction.CW)
-	else -> addRect(0f, height - to, widths[edge], height - from, Path.Direction.CW)
+	Box.TOP -> addRect(from, 0f, to, min(widths[edge], height), Path.Direction.CW)
+	Box.RIGHT -> addRect(max(width - widths[edge], 0f), from, width, to, Path.Direction.CW)
+	Box.BOTTOM -> addRect(width - to, max(height - widths[edge], 0f), width - from, height, Path.Direction.CW)
+	else -> addRect(0f, height - to, min(widths[edge], width), height - from, Path.Direction.CW)
 }
 
 // The border from the fraction `from` to the fraction `to` of the way round a corner, clockwise.
