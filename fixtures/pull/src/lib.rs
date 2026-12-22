@@ -24,6 +24,8 @@ pub const LIMIT: f32 = 2.;
 pub const FARTHER: f32 = 48.;
 /// How long the list takes to settle.
 pub const SETTLE: Duration = Duration::from_secs(1);
+/// The first row that is a button, as all those after it are.
+pub const FIRST_BUTTON: usize = 7;
 /// What the list shows above it while it refreshes.
 pub const REFRESHING: &str = "Refreshing";
 
@@ -87,7 +89,12 @@ impl Render for Messages {
 			(LIMIT, px(DISTANCE + FARTHER)),
 		];
 		let rows = list(self.list.clone(), |row, _, _| {
-			div().p_4().child(format!("Row {row}")).into_any_element()
+			let item = div().p_4().child(format!("Row {row}"));
+			if row < FIRST_BUTTON {
+				item.into_any_element()
+			} else {
+				item.id(row).on_click(|_, _, _| {}).into_any_element()
+			}
 		})
 		.size_full()
 		.on_refresh(refresh)

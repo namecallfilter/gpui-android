@@ -14,6 +14,7 @@ import android.widget.EdgeEffect
 import androidx.recyclerview.widget.RecyclerView
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 internal class Refresh {
 	var refreshable = false
@@ -65,7 +66,7 @@ internal class ListRefresh(
 	private var number = 0f
 		set(number) {
 			field = number
-			if (values.isNotEmpty()) move(values, number)
+			if (values.isNotEmpty()) carried.along { move(values, number) }
 			if (drawn) list.invalidate()
 		}
 	private val motion = Motion(1, PRECISION)
@@ -99,7 +100,12 @@ internal class ListRefresh(
 
 	var limit = Wire.Defaults.LIST_REFRESH_LIMIT
 
+	// The host sets a list's timing after whether it refreshes, which has it settle.
 	var timing: Wire.Timing? = null
+		set(timing) {
+			field = timing
+			if (settling) start(motion.target[0])
+		}
 
 	var drawn = true
 		set(drawn) {
@@ -150,9 +156,12 @@ internal class ListRefresh(
 		pulled = max(before + delta * list.height, 0f)
 		stopSettling()
 		spinning = null
-		carried.along { number = min(pulled / distance, limit) }
+		number = min(pulled / distance, limit)
 		return (pulled - before) / list.height
 	}
+
+	// How much of a scroll of `dy` px toward the list's end goes to moving a pulled list back up.
+	fun pullBack(dy: Int): Int = if (pulling && dy > 0) -(pull(-dy.toFloat() / list.height) * list.height).roundToInt() else 0
 
 	// RecyclerView also calls onRelease() when scrolling back away from the top while still dragging;
 	// require scrollState != DRAGGING so only an actual release triggers refresh.
@@ -231,7 +240,10 @@ internal class ListRefresh(
 	}
 
 	private fun settle(to: Float) {
-		if (to == if (settling) motion.target[0] else number) return
+		if (to != if (settling) motion.target[0] else number) start(to)
+	}
+
+	private fun start(to: Float) {
 		val timing = timing ?: SETTLE
 		if (!Motion.moves(timing)) {
 			stopSettling()
@@ -333,10 +345,14 @@ private class Carried(private val list: View) {
 	private var by = 0f
 	private var finger: MotionEvent? = null
 
-	// Takes the screen to the list where it was last located, from the first pull of a gesture on.
+	// Takes the screen to the list where it was last located, from the first time that it is moved in a gesture on.
 	private var toLocal: Matrix? = null
 
 	fun touched(event: MotionEvent, handle: () -> Boolean): Boolean {
+		if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+			toLocal = null
+			by = 0f
+		}
 		finger = event
 		// A length that is bound to the pull moves the list in a layout, which comes between two touches.
 		follow()
@@ -345,19 +361,14 @@ private class Carried(private val list: View) {
 		val handled = handle()
 		event.offsetLocation(0f, -by)
 		finger = null
-		if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
-			toLocal = null
-			this.by = 0f
-		} else if (toLocal != null) {
-			// RecyclerView makes up for where nested scrolls took the list while it handled the touch.
-			toLocal = locate()
-		}
+		// RecyclerView makes up for where nested scrolls took the list while it handled the touch.
+		if (toLocal != null) toLocal = locate()
 		return handled
 	}
 
-	fun along(pull: () -> Unit) {
-		if (finger != null) toLocal = locate()
-		pull()
+	fun along(move: () -> Unit) {
+		if (finger != null || toLocal == null) toLocal = locate()
+		move()
 		follow()
 	}
 

@@ -96,6 +96,19 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		return refresh.touched(e) { super.onTouchEvent(e) }.also { touch = null }
 	}
 
+	override fun onInterceptTouchEvent(e: MotionEvent): Boolean = refresh.touched(e) { super.onInterceptTouchEvent(e) }
+
+	// Below API 31 an edge effect cannot tell RecyclerView how far it is pulled, so RecyclerView would let go of the pull and
+	// scroll the rows as soon as the finger moves back up.
+	override fun dispatchNestedPreScroll(dx: Int, dy: Int, consumed: IntArray?, offsetInWindow: IntArray?, type: Int): Boolean {
+		val back = refresh.pullBack(dy)
+		val taken = super.dispatchNestedPreScroll(dx, dy - back, consumed, offsetInWindow, type)
+		if (back == 0) return taken
+		if (!taken) offsetInWindow?.fill(0)
+		if (consumed != null) consumed[1] += back
+		return true
+	}
+
 	override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
 		// RecyclerView drops its edge effects as its size changes, and would never let go of a pull that one of them holds.
 		if (refresh.pulling) super.onSizeChanged(w, h, w, h) else super.onSizeChanged(w, h, oldw, oldh)
