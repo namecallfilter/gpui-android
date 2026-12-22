@@ -10,8 +10,8 @@ use std::rc::Rc;
 use gpui_android_wire::{self as wire, RevealAt, Sides, ValueId};
 
 use crate::android::{
-	Accessibility, Animated, Drag, DrivenValue, ElementBinding, FrameHandle, HostView, NamedValues,
-	Pinch, ScrollHandleExt, Timing, follow_length,
+	Accessibility, Animated, Drag, DrawingAround, DrivenValue, ElementBinding, FrameHandle,
+	HostView, NamedValues, Pinch, ScrollHandleExt, Timing, follow_length,
 };
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
@@ -50,10 +50,11 @@ pub struct Div {
 /// tab order, its key context, what it tells accessibility services, whether it is padded by the
 /// safe area or avoids the keyboard, whether it occludes what is under it, whether it is the drag
 /// handle of a list row, the least size of the
-/// box it takes touches in, the shape it is cut to, the transitions of its props, the style its
-/// entrance starts from, the style its exit goes to, the props that follow driven values, its
-/// drag, its pinch, the driven value that the system's back gesture moves, the handle that names
-/// its frame, and the props that take their lengths from other frames.
+/// box it takes touches in, the shape it is cut to, what it draws around its content, the
+/// transitions of its props, the style its entrance starts from, the style its exit goes to, the
+/// props that follow driven values, its drag, its pinch, the driven value that the system's back
+/// gesture moves, the handle that names its frame, and the props that take their lengths from other
+/// frames.
 #[derive(Debug, Default)]
 pub struct Interactivity {
 	pub(crate) element_id: Option<ElementId>,
@@ -92,6 +93,7 @@ pub(crate) struct InteractivityExtras {
 	pub(crate) touch_target: Option<Pixels>,
 	pub(crate) hit_slop: Option<wire::HitSlop>,
 	pub(crate) clip_shape: Option<wire::OutlineBuf>,
+	pub(crate) drawings: Vec<DrawingAround>,
 	pub(crate) host_view: HostView,
 	pub(crate) bindings: Vec<ElementBinding>,
 	pub(crate) drag: Option<Drag>,
@@ -168,6 +170,7 @@ impl InteractivityExtras {
 			touch_target,
 			hit_slop,
 			clip_shape,
+			drawings,
 			host_view,
 			bindings,
 			drag,
@@ -207,6 +210,7 @@ impl InteractivityExtras {
 		self.touch_target = touch_target.or(self.touch_target);
 		self.hit_slop = hit_slop.or(self.hit_slop);
 		self.clip_shape = clip_shape.or(self.clip_shape.take());
+		self.drawings.extend(drawings);
 		self.host_view.merge(host_view);
 		for binding in bindings {
 			binding.add_to(&mut self.bindings);

@@ -19,8 +19,8 @@ pub use brew_timer::BrewTimer;
 pub use day_strip::DayStrip;
 use gpui::android::{
 	Accessibility, AccessibleElement, BlendMode, BlendedDrawing, Bound, Brush, BrushDrawing,
-	BrushStop, ColorFilter, Drag, DragReleased, DrivenElement, DrivenValue, Hyphens, Layer,
-	LayeredDrawing, LineBreak, MeasuredElement, PointerAction, PointerClaim, PointerEvent,
+	BrushStop, ColorFilter, Drag, DragReleased, DrawnElement, DrivenElement, DrivenValue, Hyphens,
+	Layer, LayeredDrawing, LineBreak, MeasuredElement, PointerAction, PointerClaim, PointerEvent,
 	PointerEventElement, PointerOptions, Role, SafeAreaElement, StrokeTrim, StyledExt,
 	StyledTextExt, TextDirection, TextInputState, TextMetrics, Timing, WindowExt, text_input,
 };
@@ -28,8 +28,8 @@ use gpui::prelude::*;
 use gpui::{
 	App, Application, Axis, Bounds, ClickEvent, Entity, FontWeight, LinearColorStop, Path,
 	PathBuilder, Pixels, Point, PromptLevel, Result, SharedString, StyledText, Subscription,
-	TextStyle, Window, WindowHandle, WindowOptions, black, canvas, div, linear_color_stop, point,
-	px, rgb, size, white,
+	TextStyle, Window, WindowHandle, WindowOptions, black, canvas, div, fill, linear_color_stop,
+	point, px, rgb, size, white,
 };
 pub use lit_words::LitWords;
 pub use mentions::Mentions;
@@ -39,6 +39,7 @@ const GREEN: u32 = 0x34_c759;
 const RED: u32 = 0xff_3b30;
 const TRACK: u32 = 0xe9_e9ea;
 const BLUE: u32 = 0x00_7aff;
+const MARKER: u32 = 0xff_f3a3;
 const PERIODS: [&str; 3] = ["Day", "Week", "Month"];
 const SIZES: [(&str, f32); 3] = [("Small", 14.), ("Normal", 16.), ("Large", 20.)];
 const SLIDE_WIDTH: f32 = 280.;
@@ -226,7 +227,8 @@ fn labelled(label: &'static str, control: impl IntoElement) -> impl IntoElement 
 		.child(control)
 }
 
-/// A headline that one gradient fills from its first letter to its last.
+/// A headline that one gradient fills from its first letter to its last, over the stroke of a marker
+/// that reaches a little past them.
 #[derive(IntoElement)]
 pub struct Headline {
 	words: SharedString,
@@ -250,6 +252,13 @@ impl RenderOnce for Headline {
 			.text_size(px(28.))
 			.font_weight(FontWeight::BOLD)
 			.text_brush(Brush::linear_gradient(90., red_to_green()))
+			.draw_behind(|bounds, window, _| {
+				let stroke = Bounds {
+					origin: bounds.origin + point(px(-4.), bounds.size.height * 0.6),
+					size: size(bounds.size.width + px(8.), bounds.size.height * 0.3),
+				};
+				window.paint_quad(fill(stroke, rgb(MARKER)).corner_radii(px(4.)));
+			})
 			.child(self.words)
 	}
 }

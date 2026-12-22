@@ -22,6 +22,7 @@ wire_enum! {
 		Layer = 9,
 		Custom = 10,
 		Blend = 11,
+		Content = 12,
 	}
 }
 
@@ -267,6 +268,11 @@ pub enum Command<'list> {
 	/// Combines each thing drawn up to the matching [`End`](Self::End) with what is under it by the
 	/// mode: a layer as one picture, inside of which the mode is `SourceOver` again.
 	Blend(BlendMode),
+	/// Draws what the node shows that the list is a
+	/// [`ContentDrawing`](crate::Prop::ContentDrawing) of, at the node's own size whatever size the
+	/// list was recorded for, as one picture where a blend mode combines it. A canvas has nothing to
+	/// draw for it.
+	Content,
 	/// Ends the innermost clip, transform, layer or blend.
 	End,
 	/// Draws the quad.
@@ -396,7 +402,8 @@ impl<'list> Value<'list> for DisplayList<'list> {
 				| Command::Quad(_)
 				| Command::Text { .. }
 				| Command::Image { .. }
-				| Command::Custom { .. } => {}
+				| Command::Custom { .. }
+				| Command::Content => {}
 			}
 		}
 		if open != 0 || !commands.is_at_end() {
@@ -549,6 +556,45 @@ impl DisplayListBuf {
 		mode.write(&mut self.encoded);
 		self.count += 1;
 		self.open += 1;
+	}
+
+	/// Adds a command that draws what the node shows that the list is drawn around.
+	pub fn content(&mut self) {
+		CommandTag::Content.write(&mut self.encoded);
+		self.count += 1;
+	}
+
+	/// Adds the commands of `list`, whatever size it was recorded for.
+	///
+	/// # Panics
+	///
+	/// Panics if a clip, a transform, a layer or a blend of `list` is not ended.
+	pub fn append(&mut self, list: &Self) {
+		let list = list.as_list();
+		self.encoded.extend_from_slice(list.encoded);
+		self.count += list.count;
+	}
+
+	/// Whether the next command added is combined with what is under it by another blend mode than
+	/// `SourceOver`.
+	#[must_use]
+	pub fn is_blending(&self) -> bool {
+		let mut open = Vec::new();
+		for command in self.list().commands() {
+			match command {
+				Command::Clip(_) | Command::Transform(_) | Command::ClipPath { .. } => {
+					open.push(None);
+				}
+				Command::Layer { .. } => open.push(Some(BlendMode::SourceOver)),
+				Command::Blend(mode) => open.push(Some(mode)),
+				Command::End => {
+					open.pop();
+				}
+				_ => {}
+			}
+		}
+		let mode = open.into_iter().rev().flatten().next();
+		mode.is_some_and(|mode| mode != BlendMode::SourceOver)
 	}
 
 	/// Adds the command that ends the innermost clip, transform, layer or blend.
@@ -746,6 +792,7 @@ impl<'list> Value<'list> for Command<'list> {
 				opacity.write(out);
 				color_matrix.write(out);
 			}
+			Self::Content => CommandTag::Content.write(out),
 			Self::Blend(mode) => {
 				CommandTag::Blend.write(out);
 				mode.write(out);
@@ -805,6 +852,7 @@ impl<'list> Value<'list> for Command<'list> {
 				color_matrix: Value::read(reader)?,
 			},
 			CommandTag::Blend => Self::Blend(Value::read(reader)?),
+			CommandTag::Content => Self::Content,
 			CommandTag::End => Self::End,
 			CommandTag::Quad => Self::Quad(Value::read(reader)?),
 			CommandTag::Text => Self::Text {
@@ -849,7 +897,7 @@ impl<'list> Value<'list> for Command<'list> {
 				ColorMatrix::skip(reader)
 			}
 			CommandTag::Blend => BlendMode::skip(reader),
-			CommandTag::End => Ok(()),
+			CommandTag::Content | CommandTag::End => Ok(()),
 			CommandTag::Quad => Quad::skip(reader),
 			CommandTag::Text => {
 				TextLine::skip(reader)?;

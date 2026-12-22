@@ -16,10 +16,8 @@ import android.graphics.drawable.Drawable
 import android.util.DisplayMetrics
 import android.util.TypedValue
 import android.view.View
-import coil3.size.Size
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -41,38 +39,7 @@ internal class CanvasNodeView(context: Context, override val node: Int, private 
 			invalidate()
 		}
 
-	var drawing = Drawing(Wire.DisplayList.NONE)
-		private set(value) {
-			field = value
-			showLayer(this)
-		}
-
-	private var reportedWidth = Float.NaN
-	private var reportedHeight = Float.NaN
-
-	private val images = HashMap<CanvasImage, LoadedImage>()
-
-	// Keep already-loaded images across updates so animated drawables don't restart from frame 0.
-	fun images(value: Set<CanvasImage>) {
-		val gone = images.keys - value
-		for (image in gone) images.remove(image)?.detach()
-		for (image in value) {
-			if (image in images || image.source.isEmpty()) continue
-			val loaded = LoadedImage(this, host.animatedImages, image.source, Size.ORIGINAL, software = image.software) { _, drawable ->
-				drawable.callback = this
-				// Mutate before setting colorFilter so shared resource drawables are not tinted globally.
-				if (image.grayscale) drawable.mutate().colorFilter = GRAY
-				invalidate()
-			}
-			images[image] = loaded
-			if (isAttachedToWindow) loaded.attach()
-		}
-	}
-
-	override fun onAttachedToWindow() {
-		super.onAttachedToWindow()
-		for (image in images.values) image.attach()
-	}
+	val shown = NodeDrawing(this, host, node, redraw = this)
 
 	override fun post(action: Runnable?): Boolean = AsyncTouch.post(this, action) || super.post(action)
 
@@ -83,11 +50,10 @@ internal class CanvasNodeView(context: Context, override val node: Int, private 
 
 	override fun onDetachedFromWindow() {
 		AsyncTouch.clear(this)
-		for (image in images.values) image.detach()
 		super.onDetachedFromWindow()
 	}
 
-	override fun verifyDrawable(who: Drawable): Boolean = super.verifyDrawable(who) || images.values.any { it.drawable === who }
+	override fun verifyDrawable(who: Drawable): Boolean = super.verifyDrawable(who) || shown.holds(who)
 
 	@Suppress("SENSELESS_COMPARISON")
 	override fun requestLayout() {
@@ -95,54 +61,14 @@ internal class CanvasNodeView(context: Context, override val node: Int, private 
 		super.requestLayout()
 	}
 
-	fun draw(value: Drawing) {
-		drawing = value
-		reportedWidth = Float.NaN
-		reportedHeight = Float.NaN
-		// Only trigger place() when not yet placed or the recorded size differs from current bounds.
-		val list = value.list
-		val density = resources.displayMetrics.density
-		if (!placed || abs(width - list.width * density) >= 1f || abs(height - list.height * density) >= 1f) {
-			requestLayout()
-		}
-		invalidate()
-	}
-
-	fun show(value: FloatArray) {
-		if (drawing.show(value)) invalidate()
-	}
-
-	fun follow(value: Drawing, channels: FloatArray?) {
-		if (value !== drawing) {
-			if (value.list.width == drawing.list.width && value.list.height == drawing.list.height) {
-				drawing = value
-				invalidate()
-			} else {
-				draw(value)
-			}
-		}
-		if (channels != null) show(channels)
-	}
-
 	fun place(x: Int, y: Int, width: Int, height: Int) {
 		layout(x, y, x + width, y + height)
-		val list = drawing.list
-		val density = resources.displayMetrics.density
-		val w = width.toFloat()
-		val h = height.toFloat()
-		val drawnAt = abs(w - list.width * density) < 1f && abs(h - list.height * density) < 1f
-		val reported = abs(w - reportedWidth) < 1f && abs(h - reportedHeight) < 1f
-		if (drawnAt || reported) return
-		reportedWidth = w
-		reportedHeight = h
-		Bridge.nativeCanvasSize(host.attachmentId, node, w / density, h / density)
+		shown.place(width, height)
 	}
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
-	override fun onDraw(canvas: Canvas) = drawMirrored(canvas) {
-		drawing.draw(it, width.toFloat(), height.toFloat(), resources.displayMetrics, mirrored) { image -> images[image]?.drawable }
-	}
+	override fun onDraw(canvas: Canvas) = drawMirrored(canvas) { shown.draw(it, width.toFloat(), height.toFloat(), mirrored) }
 }
 
 // An image that a brush fills a path with is drawn into a software bitmap, which can hold no hardware bitmap.
@@ -207,8 +133,13 @@ internal class Drawing(val list: Wire.DisplayList) {
 		display: DisplayMetrics,
 		mirrored: Boolean,
 		image: (CanvasImage) -> Drawable?,
+		content: (Canvas) -> Unit,
 	) {
-		if (steps.isEmpty() || list.width <= 0f || list.height <= 0f) return
+		if (width <= 0f || height <= 0f || list.width <= 0f || list.height <= 0f) {
+			if (steps.any { it is Step.Content }) content(canvas)
+			return
+		}
+		if (steps.isEmpty()) return
 		val saved = canvas.save()
 		canvas.scale(width / list.width, height / list.height)
 		if (blends) canvas.clipRect(0f, 0f, list.width, list.height)
@@ -234,6 +165,12 @@ internal class Drawing(val list: Wire.DisplayList) {
 				is Step.Layer -> step.open(canvas)
 				is Step.Blend -> canvas.save()
 				is Step.End -> repeat(step.saves) { canvas.restore() }
+				is Step.Content -> {
+					val unscaled = if (step.layer == null) canvas.save() else canvas.saveLayer(null, step.layer)
+					canvas.scale(list.width / width, list.height / height)
+					content(canvas)
+					canvas.restoreToCount(unscaled)
+				}
 				is Step.Quad -> step.draw(canvas)
 				is Step.Text -> step.draw(canvas, display, mirrored)
 				is Step.Image -> image(step.image)?.let { step.draw(canvas, display.density, it) }
@@ -608,6 +545,12 @@ private sealed interface Step {
 		override fun update(cursor: ChannelCursor) = Unit
 	}
 
+	class Content(blend: BlendMode?) : Step {
+		val layer = layerPaint(blend)
+
+		override fun update(cursor: ChannelCursor) = Unit
+	}
+
 	class End(val saves: Int) : Step {
 		override fun update(cursor: ChannelCursor) = Unit
 	}
@@ -888,6 +831,7 @@ private class StepReader(commands: ByteArray, private val places: Places) {
 			Step.Layer(opacity, if (count == 0) null else FloatArray(count) { number() }, blend)
 		}
 		Wire.DrawCommand.BLEND -> Step.Blend(blendMode(buffer.get().toInt()))
+		Wire.DrawCommand.CONTENT -> Step.Content(blend)
 		Wire.DrawCommand.END -> Step.End((open.last() as? Step.Layer)?.saves ?: 1)
 		Wire.DrawCommand.QUAD -> {
 			val quad = struct(Wire.Fields.QUAD) { Wire.readQuad(it) }

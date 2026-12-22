@@ -232,6 +232,7 @@ internal object Wire {
 		const val LAYER = 781
 		const val BLEND_MODE = 782
 		const val COLOR_MATRIX = 783
+		const val CONTENT_DRAWING = 784
 		const val CLIP_SHAPE = 231
 		const val BLUR = 232
 		const val AUTOFILL_HINTS = 233
@@ -663,6 +664,7 @@ internal object Wire {
 		const val LAYER = 9
 		const val CUSTOM = 10
 		const val BLEND = 11
+		const val CONTENT = 12
 	}
 
 	object FillRule {
@@ -1982,6 +1984,7 @@ internal object Wire {
 		abstract fun layer(value: Boolean)
 		abstract fun blendMode(value: Int)
 		abstract fun colorMatrix(value: FloatArray)
+		abstract fun contentDrawing(value: DisplayList?)
 		abstract fun clipShape(value: Outline?)
 		abstract fun blur(value: Float)
 		abstract fun autofillHints(value: String)
@@ -2232,6 +2235,7 @@ internal object Wire {
 				PropId.LAYER -> layer(buffer.get().toInt() != 0)
 				PropId.BLEND_MODE -> blendMode(buffer.get().toInt())
 				PropId.COLOR_MATRIX -> colorMatrix(FloatArray(buffer.getInt()) { buffer.getFloat() })
+				PropId.CONTENT_DRAWING -> contentDrawing(if (buffer.get().toInt() != 0) readDisplayList(buffer) else null)
 				PropId.CLIP_SHAPE -> clipShape(if (buffer.get().toInt() != 0) readOutline(buffer) else null)
 				PropId.BLUR -> blur(buffer.getFloat())
 				PropId.AUTOFILL_HINTS -> autofillHints(readString(buffer))
@@ -2485,6 +2489,7 @@ internal object Wire {
 				PropId.LAYER -> layer(false)
 				PropId.BLEND_MODE -> blendMode(3)
 				PropId.COLOR_MATRIX -> colorMatrix(FloatArray(0))
+				PropId.CONTENT_DRAWING -> contentDrawing(null)
 				PropId.CLIP_SHAPE -> clipShape(null)
 				PropId.BLUR -> blur(0.0f)
 				PropId.AUTOFILL_HINTS -> autofillHints("")

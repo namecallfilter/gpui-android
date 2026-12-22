@@ -171,6 +171,7 @@ struct ColdNodeProps {
 	/// What the host draws on a canvas node, which is no commands on a node of another kind and
 	/// on a canvas whose size is not known yet.
 	display_list: wire::DisplayListBuf,
+	content_drawing: Option<wire::DisplayListBuf>,
 	/// Where the node's back listeners come in the order that the window's were given in.
 	back_handler: Option<u32>,
 	/// The sides at which the host pads the node by the safe area.
@@ -247,6 +248,7 @@ impl Default for ColdNodeProps {
 			reports_selection_layout: false,
 			inline_at: None,
 			display_list: wire::DisplayListBuf::default(),
+			content_drawing: None,
 			back_handler: None,
 			safe_area_padding: wire::Sides::NONE,
 			touch_target: 0.,
@@ -1477,6 +1479,15 @@ impl NodeProps {
 		self
 	}
 
+	/// These props for a node that `drawing` is drawn in place of, if any is.
+	pub(crate) fn with_content_drawing(mut self, drawing: Option<wire::DisplayListBuf>) -> Self {
+		if drawing.is_some() {
+			self.cold_mut().content_drawing = drawing;
+			self.non_default.set(PropId::ContentDrawing);
+		}
+		self
+	}
+
 	/// These props for a node whose back listeners come at `back_handler` in the order that the
 	/// window's were given in, if it has any.
 	pub(crate) fn with_back_handler(mut self, back_handler: Option<u32>) -> Self {
@@ -1569,10 +1580,16 @@ impl NodeProps {
 		}
 		given.sort_by_key(|&(animated, _)| animated);
 		let mut lowered = wire::TransitionsBuf::default();
+		let draws_around = self
+			.cold
+			.as_ref()
+			.is_some_and(|c| c.content_drawing.is_some());
 		for (animated, timing) in given {
 			let timing = timing.to_wire();
 			for &prop in animated.props() {
-				lowered.push(&wire::Transition { prop, timing });
+				if prop != PropId::ContentDrawing || draws_around {
+					lowered.push(&wire::Transition { prop, timing });
+				}
 			}
 		}
 		if lowered.as_records() != wire::Transitions::NONE {
@@ -2647,6 +2664,11 @@ impl NodeProps {
 			PropId::DisplayList => Prop::DisplayList(
 				cold.map_or(wire::DisplayList::NONE, |c| c.display_list.as_list()),
 			),
+			PropId::ContentDrawing => Prop::ContentDrawing(cold.and_then(|c| {
+				c.content_drawing
+					.as_ref()
+					.map(wire::DisplayListBuf::as_list)
+			})),
 			PropId::LetterSpacing => Prop::LetterSpacing(text.map_or(0., |t| t.letter_spacing)),
 			PropId::PaneTitle => {
 				Prop::PaneTitle(cold.map_or("", |c| c.accessibility.pane_title.as_str()))

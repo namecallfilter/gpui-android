@@ -2,16 +2,20 @@
 //! element that is faded, a picture kept where another element is, colors filtered before they are
 //! faded, and a layer larger than the GPU's textures, with the same in a canvas's own layers. And
 //! elements that brushes mask: one that is faded too, one by an image, and a list over a picture,
-//! whose edges fade by a length of their own.
+//! whose edges fade by a length of their own. And elements that draw around their content: past its
+//! rounded corners behind it, over it at a size that the host lays out, their content twice, and
+//! only inside a circle.
 
 use std::sync::Arc;
 
 use gpui::android::prelude::*;
-use gpui::android::{BlendMode, Brush, BrushStop, ColorFilter, Layer, SafeAreaElement};
+use gpui::android::{
+	BlendMode, Brush, BrushStop, ColorFilter, Content, Layer, SafeAreaElement, Transform,
+};
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Bounds, ClickEvent, Div, ObjectFit, Pixels, RenderImage, Result, Window,
-	WindowHandle, WindowOptions, black, canvas, div, fill, img, point, px, rgb, size,
+	App, Application, Bounds, ClickEvent, Div, Edges, ObjectFit, Pixels, RenderImage, Result,
+	Window, WindowHandle, WindowOptions, black, canvas, div, fill, img, point, px, rgb, size,
 	transparent_black, uniform_list, white,
 };
 use image::{Frame, RgbaImage};
@@ -163,6 +167,7 @@ impl Render for Layers {
 					),
 			)
 			.child(self.masked())
+			.children(drawn_around())
 			.child(self.faded_list())
 	}
 }
@@ -182,6 +187,35 @@ fn picture(pixels: &[[u8; 4]]) -> Arc<RenderImage> {
 	let width = u32::try_from(pixels.len()).expect("the images are a few pixels wide");
 	let image = RgbaImage::from_raw(width, 1, pixels.concat()).expect("each pixel is four bytes");
 	Arc::new(RenderImage::new(vec![Frame::new(image)]))
+}
+
+fn drawn_around() -> [Div; 2] {
+	[
+		row()
+			.child(
+				boxed("Behind").child(
+					div()
+						.absolute()
+						.left(px(40.))
+						.top(px(20.))
+						.w(px(40.))
+						.h(px(20.))
+						.rounded(px(10.))
+						.bg(rgb(GREEN))
+						.draw_behind(behind),
+				),
+			)
+			.child(boxed("Over").child(over().bg(rgb(RED)).draw_over(left_half))),
+		row()
+			.child(
+				boxed("Twice").child(
+					over()
+						.child(div().h(px(20.)).bg(rgb(GREEN)))
+						.draw_with_content(reflected),
+				),
+			)
+			.child(boxed("Circle").child(over().bg(rgb(GREEN)).draw_with_content(in_a_circle))),
+	]
 }
 
 fn row() -> Div {
@@ -259,6 +293,43 @@ fn half(bounds: Bounds<Pixels>, window: &mut Window) {
 			let left = Bounds::new(bounds.origin, size(px(30.), bounds.size.height));
 			window.paint_quad(fill(left, black()));
 		});
+	});
+}
+
+/// Red, 8 px past `bounds` on each side.
+fn behind(bounds: Bounds<Pixels>, window: &mut Window, _: &mut App) {
+	window.paint_quad(fill(bounds.extend(Edges::all(px(8.))), rgb(RED)));
+}
+
+/// Green, in the left half of `bounds`.
+fn left_half(bounds: Bounds<Pixels>, window: &mut Window, _: &mut App) {
+	let left = size(bounds.size.width / 2., bounds.size.height);
+	window.paint_quad(fill(Bounds::new(bounds.origin, left), rgb(GREEN)));
+}
+
+/// The content, and half as opaque under it the content upside down.
+fn reflected(content: &Content, bounds: Bounds<Pixels>, window: &mut Window, _: &mut App) {
+	content.paint(window);
+	let flip = Transform {
+		scale: size(1., -1.),
+		origin: bounds.center(),
+		..Transform::default()
+	};
+	let faint = Layer {
+		opacity: 0.5,
+		..Layer::default()
+	};
+	window.with_layer(faint, |window| {
+		window.with_transform(flip, |window| content.paint(window));
+	});
+}
+
+/// The content, only inside a circle in the middle of `bounds`.
+fn in_a_circle(content: &Content, bounds: Bounds<Pixels>, window: &mut Window, _: &mut App) {
+	window.with_layer(Layer::default(), |window| {
+		let circle = Bounds::centered_at(bounds.center(), size(px(40.), px(40.)));
+		window.paint_quad(fill(circle, black()).corner_radii(px(20.)));
+		window.with_blend_mode(BlendMode::SourceIn, |window| content.paint(window));
 	});
 }
 

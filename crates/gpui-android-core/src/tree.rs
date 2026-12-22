@@ -27,9 +27,9 @@ use refineable::Refineable;
 use values::HostValues;
 
 use crate::android::{
-	Base, DrivenValue, FrameHandle, InputNode, ListLayout, LiveText, NamedValues, NodeBinding,
-	Notification, Overlay as OverlayElement, RenderCause, ReportedMetrics, ScrollSnap, TextBinding,
-	TextInputState, Timing, ViewRender,
+	Base, DrawingAround, DrivenValue, FrameHandle, InputNode, ListLayout, LiveText, NamedValues,
+	NodeBinding, Notification, Overlay as OverlayElement, RenderCause, ReportedMetrics, ScrollSnap,
+	TextBinding, TextInputState, Timing, ViewRender,
 };
 use crate::element::{
 	CanvasNodeElement, ElementKind, ImgNodeElement, ListNodeElement, NativeViewNodeElement,
@@ -139,6 +139,8 @@ struct Node {
 	list: Option<List>,
 	/// Present on a canvas.
 	canvas: Option<Canvas>,
+	/// Present on a node that draws around what it shows.
+	drawn_around: Option<Box<Canvas>>,
 	/// How the load of the image at an image's source stands while something can take the image's
 	/// place: none before the host tells of it and once the image is loaded.
 	image_load: Option<ImageLoad>,
@@ -1073,20 +1075,24 @@ impl Tree {
 		(start, has_views_with_reads, urgent)
 	}
 
-	/// Records that the host laid the canvas `node` out at `size`. If the canvas was drawn at
-	/// another size, returns the view that gave the canvas its element, whose render draws it
-	/// again at that size.
+	/// Records that the host laid `node`, a canvas or a node that draws around what it shows, out at
+	/// `size`. If it was drawn at another size, returns the view that gave the node its element, whose
+	/// render draws it again at that size.
 	///
 	/// The node can be gone: a host reports on the views it has, which are without the last batch
 	/// until it applies it.
 	pub(crate) fn canvas_sized(&mut self, node: NodeId, size: Size<Pixels>) -> Option<EntityId> {
 		let slot = self.nodes.slots.get_mut(slot_index(node));
-		let canvas = slot.and_then(Option::as_mut)?.canvas.as_mut()?;
-		if canvas.laid_out(size) {
-			self.rendered_by(node)
-		} else {
-			None
+		let Node {
+			canvas,
+			drawn_around,
+			..
+		} = slot.and_then(Option::as_mut)?;
+		let mut redrawn = false;
+		for canvas in canvas.iter_mut().chain(drawn_around.as_deref_mut()) {
+			redrawn |= canvas.laid_out(size);
 		}
+		redrawn.then(|| self.rendered_by(node)).flatten()
 	}
 
 	/// Whether `node` is an image node that shows the image at `source`. A host tells of the views
@@ -2222,6 +2228,7 @@ impl Commit<'_> {
 			touch_target,
 			hit_slop,
 			clip_shape,
+			drawings,
 			host_view,
 			bindings,
 			drag,
@@ -2232,6 +2239,9 @@ impl Commit<'_> {
 			frame_lengths,
 		} = *extras;
 		let rem_size = self.window.rem_size();
+		let (drawing, drawn_around) = self
+			.draw_around(existing, drawings, base_style.as_deref())
+			.unzip();
 		let mut bindings: Vec<NodeBinding> = if bindings.is_empty() {
 			Vec::new()
 		} else {
@@ -2340,6 +2350,7 @@ impl Commit<'_> {
 			.with_hit_slop(hit_slop)
 			.with_raw_pointer(listeners.raw_pointer())
 			.with_clip_shape(clip_shape)
+			.with_content_drawing(drawing)
 			.with_host_view(host_view)
 			.with_transitions(&transitions)
 			.with_avoids_keyboard(avoids_keyboard)
@@ -2384,6 +2395,7 @@ impl Commit<'_> {
 		let node = self.nodes.get_mut(id);
 		node.focus_handle = own_focus_handle;
 		node.scroll_anchor = scroll_anchor;
+		node.drawn_around = drawn_around;
 		self.target(id, target, &mut around);
 		self.grouped(id, group.clone(), dropped, dropped_focus, around);
 		Made {
@@ -2393,6 +2405,25 @@ impl Commit<'_> {
 			text,
 			around,
 		}
+	}
+
+	/// Records `drawings`, if there are any, around what `existing` or a new node of `style` shows,
+	/// at the size that it has as far as is known, which the node keeps.
+	fn draw_around(
+		&mut self, existing: Option<NodeId>, drawings: Vec<DrawingAround>,
+		style: Option<&StyleRefinement>,
+	) -> Option<(DisplayListBuf, Box<Canvas>)> {
+		if drawings.is_empty() {
+			return None;
+		}
+		let shown = existing.and_then(|id| self.nodes.get_mut(id).drawn_around.take());
+		let mut canvas = shown.unwrap_or_default();
+		let rem_size = self.window.rem_size();
+		let styled = style.and_then(|style| canvas::styled_size(style, rem_size));
+		let size = canvas.size(styled);
+		let list = DrawingAround::record(drawings, size, self.window, self.cx);
+		canvas.drawn(styled, size, self.window.take_canvas_images());
+		Some((list, canvas))
 	}
 
 	/// Fast path for [`interactive`](Self::interactive) when the element has no cold interactivity
@@ -2447,6 +2478,7 @@ impl Commit<'_> {
 		let node = self.nodes.get_mut(id);
 		node.focus_handle = None;
 		node.scroll_anchor = None;
+		node.drawn_around = None;
 		node.group = None;
 		if around.focused_with != Nearest::Nothing {
 			node.warned_focus_group = None;
@@ -2731,6 +2763,7 @@ impl Commit<'_> {
 			scroll: kind.scrolls().then(Scroll::default),
 			list: (kind == NodeKind::List).then(List::default),
 			canvas: (kind == NodeKind::Canvas).then(Canvas::default),
+			drawn_around: None,
 			image_load: None,
 			input: None,
 			live_text: None,
