@@ -93,7 +93,7 @@ impl Render for Drawing {
 					move |_, (), window, _| brushed(&tiled, window),
 				)
 				.w(px(200.))
-				.h(px(60.)),
+				.h(px(80.)),
 			)
 	}
 }
@@ -279,8 +279,8 @@ fn effects(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 	window.paint_path(built(dashes), black());
 }
 
-/// Three strips, 60 by 20 px, of the swatch stretched over 20 px squares: repeated, mirrored, and
-/// only in the middle one at half opacity. Right of them, a strip 30 px wide of the swatch at its
+/// Four strips, 60 by 20 px, of the swatch stretched over 20 px squares: repeated, mirrored, only
+/// in the middle one at half opacity, and clamped from a square left of the canvas. Right of them, a strip 30 px wide of the swatch at its
 /// own size, 2 by 1 px, repeated from the canvas's top left. Right of that, two bars apart with a
 /// gradient from red to blue across the 50 px left of the gap between them, mirrored past it.
 fn brushed(swatch: &Arc<RenderImage>, window: &mut Window) {
@@ -296,6 +296,8 @@ fn brushed(swatch: &Arc<RenderImage>, window: &mut Window) {
 	window.paint_path_brush(rectangle(strip(20.)), &tiles(0., 20., TileMode::Mirror));
 	let middle = tiles(20., 40., TileMode::Decal).opacity(0.5);
 	window.paint_path_brush(rectangle(strip(40.)), &middle);
+	let past = tiles(-20., 60., TileMode::Clamp);
+	window.paint_path_brush(rectangle(strip(60.)), &past);
 	let natural = Brush::image(Arc::clone(swatch))
 		.fit(ObjectFit::None)
 		.repeating()

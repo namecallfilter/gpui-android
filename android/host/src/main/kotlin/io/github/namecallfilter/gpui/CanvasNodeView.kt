@@ -8,7 +8,6 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PathMeasure
-import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.util.DisplayMetrics
@@ -201,7 +200,7 @@ internal class Drawing(val list: Wire.DisplayList) {
 		canvas.scale(width / list.width, height / list.height)
 		for (step in steps) {
 			when (step) {
-				is Step.Fill -> step.paint.ready(canvas, display.density, image)?.let { canvas.drawPath(step.path.path, it) }
+				is Step.Fill -> step.paint.ready(display.density, image)?.let { canvas.drawPath(step.path.path, it) }
 				is Step.Stroke -> step.draw(canvas, display.density, image)
 				is Step.Clip -> {
 					canvas.save()
@@ -311,8 +310,8 @@ private sealed class CompiledPaint {
 
 	abstract fun update(cursor: ChannelCursor)
 
-	// The paint to draw on `canvas` with, at `density` px to a dp, or null for nothing.
-	open fun ready(canvas: Canvas, density: Float, image: (CanvasImage) -> Drawable?): Paint? = paint
+	// The paint to draw with, at `density` px to a dp, or null for nothing.
+	open fun ready(density: Float, image: (CanvasImage) -> Drawable?): Paint? = paint
 
 	class Solid(color: Int) : CompiledPaint() {
 		init {
@@ -372,19 +371,15 @@ private sealed class CompiledPaint {
 	class Image(val image: CanvasImage, brush: Wire.BrushImage, private val area: FloatArray) : CompiledPaint() {
 		private var opacity = brush.opacity
 		private val shading = ImageShading(brush)
-		private val clip = Rect()
-		private val visible = RectF()
 
 		override fun update(cursor: ChannelCursor) {
 			opacity = cursor.number()
 			cursor.numbers(area)
 		}
 
-		override fun ready(canvas: Canvas, density: Float, image: (CanvasImage) -> Drawable?): Paint? {
+		override fun ready(density: Float, image: (CanvasImage) -> Drawable?): Paint? {
 			val drawable = image(this.image) ?: return null
-			if (!canvas.getClipBounds(clip)) return null
-			visible.set(clip)
-			paint.shader = shading.shader(drawable, area[0], area[1], area[2], area[3], density, density, visible) ?: return null
+			paint.shader = shading.shader(drawable, area[0], area[1], area[2], area[3], density, density) ?: return null
 			paint.alpha = (opacity.coerceIn(0f, 1f) * 255).roundToInt()
 			return paint
 		}
@@ -523,7 +518,7 @@ private sealed interface Step {
 		fun draw(canvas: Canvas, density: Float, image: (CanvasImage) -> Drawable?) {
 			// Android draws 0-width strokes as 1px hairlines; skip drawing instead.
 			if (width <= 0f) return
-			paint.ready(canvas, density, image)?.let { canvas.drawPath(drawnPath, it) }
+			paint.ready(density, image)?.let { canvas.drawPath(drawnPath, it) }
 		}
 
 		private fun refreshTrim() {
@@ -770,7 +765,7 @@ private sealed interface Step {
 			canvas.scale(1 / density, 1 / density)
 			val pixelWidth = (width * density).roundToInt()
 			val pixelHeight = (height * density).roundToInt()
-			place(drawable, fit, pixelWidth, pixelHeight, density, fromRight = false, placement)
+			place(drawable, fit, pixelWidth.toFloat(), pixelHeight.toFloat(), density, fromRight = false, placement)
 			canvas.concat(placement)
 			drawable.draw(canvas)
 			canvas.restoreToCount(saved)

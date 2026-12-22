@@ -209,6 +209,8 @@ class CanvasTest {
 					Color.alpha(color) in 0x70..0x90 && if (red) Color.red(color) > Color.blue(color) else Color.blue(color) > Color.red(color),
 				)
 			}
+			// The clamped square is left of the canvas, so the strip is all the blue of its right edge.
+			for (x in listOf(1f, 30f, 59f)) assertTrue("the clamped swatch at $x dp", isBlue(drawn.at(x, 70f)))
 			// A pixel of the swatch at its own size is a dp, which is no whole number of px, but its repeats leave no gap.
 			for (x in kotlin.math.ceil(64 * drawn.density).toInt() until (94 * drawn.density).toInt()) {
 				val color = drawn.bitmap.getPixel(x, (30 * drawn.density).toInt())
