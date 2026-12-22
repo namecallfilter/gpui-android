@@ -508,6 +508,7 @@ pub(crate) fn classify(id: PropId) -> StreamProp {
 		| PropId::TextWrap
 		| PropId::TextEllipsis
 		| PropId::EllipsisPlace
+		| PropId::EllipsisText
 		| PropId::FontFeatureSettings
 		| PropId::FontVariationSettings
 		| PropId::LineClamp
@@ -760,6 +761,7 @@ pub(crate) fn apply(style: &mut LayoutStyle, prop: Prop<'_>, density: f32) -> Ef
 		| Prop::TextWrap(_)
 		| Prop::TextEllipsis(_)
 		| Prop::EllipsisPlace(_)
+		| Prop::EllipsisText(_)
 		| Prop::FontFeatureSettings(_)
 		| Prop::FontVariationSettings(_)
 		| Prop::LineClamp(_)

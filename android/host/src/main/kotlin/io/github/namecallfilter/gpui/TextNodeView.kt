@@ -18,6 +18,7 @@ import android.text.Layout
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.StaticLayout
+import android.text.TextDirectionHeuristic
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import android.text.TextUtils
@@ -102,6 +103,9 @@ internal class TextRenderer(
 	private var wrap = Wire.Defaults.TEXT_WRAP
 	private var ellipsis = false
 	private var ellipsisPlace = Wire.EllipsisPlace.END
+
+	// The app's own ellipsis, if it is not the "…" that StaticLayout cuts a text with.
+	private var ownEllipsis: Ellipsis? = null
 	private var lineClamp: Int? = null
 	private var desired: Int? = null
 	private var unbroken: Int? = null
@@ -251,6 +255,11 @@ internal class TextRenderer(
 		contentChanged()
 	}
 
+	fun ellipsisText(value: String) {
+		ownEllipsis = if (value == Wire.Defaults.ELLIPSIS_TEXT) null else Ellipsis(value)
+		contentChanged()
+	}
+
 	fun lineClamp(value: Int?) {
 		if (lineClamp == value) return
 		lineClamp = value
@@ -322,6 +331,7 @@ internal class TextRenderer(
 		if (mask and AppliedProps.TEXT_ELLIPSIS != 0L) {
 			ellipsis = false
 			ellipsisPlace = Wire.EllipsisPlace.END
+			ownEllipsis = null
 			resetContent = true
 		}
 		if (mask and AppliedProps.LINE_CLAMP != 0L) {
@@ -371,7 +381,8 @@ internal class TextRenderer(
 		val height = if (!hasRichLineHeights) {
 			lines * linePixels
 		} else {
-			val content = content()
+			// The app's own ellipsis takes the images that it cuts out of the text.
+			val content = layout.text as Spanned
 			val heightOfLine = lineHeightProvider!!
 			var total = 0
 			for (index in 0 until lines) total += heightOfLine(content, layout.getLineStart(index), layout.getLineEnd(index))
@@ -411,8 +422,12 @@ internal class TextRenderer(
 
 	fun shownEnd(layout: Layout): Int {
 		val last = min(layout.lineCount, maxLines) - 1
-		val cutAtEnd = cut == TextUtils.TruncateAt.END && layout.getEllipsisCount(last) > 0
-		return if (cutAtEnd) layout.getLineStart(last) + layout.getEllipsisStart(last) else layout.getLineEnd(last)
+		if (cut == TextUtils.TruncateAt.END) {
+			if (layout.getEllipsisCount(last) > 0) return layout.getLineStart(last) + layout.getEllipsisStart(last)
+			val shown = layout.text as Spanned
+			ownEllipsis?.let(shown::getSpanStart)?.let { if (it >= 0) return it }
+		}
+		return layout.getLineEnd(last)
 	}
 
 	fun content(): SpannableString = content ?: (richContentBuilder?.invoke() ?: buildSimpleContent()).also { content = it }
@@ -461,19 +476,36 @@ internal class TextRenderer(
 			onLayoutBuilt?.invoke(cached)
 			return cached
 		}
+		val direction = if (rtl) TextDirectionHeuristics.FIRSTSTRONG_RTL else TextDirectionHeuristics.FIRSTSTRONG_LTR
+		return layOut(lineWidth, direction).also { built ->
+			previousLayout = layout
+			layout = built
+			onLayoutBuilt?.invoke(built)
+		}
+	}
+
+	private fun layOut(width: Int, direction: TextDirectionHeuristic): StaticLayout {
 		val content = content()
-		return StaticLayout.Builder.obtain(content, 0, content.length, paint, lineWidth)
+		val cut = cut
+		val built = build(content, width, direction, cut)
+		val ellipsis = ownEllipsis
+		if (cut == null || ellipsis == null || built.getEllipsisCount(built.lineCount - 1) == 0) return built
+		// The letters that say which way a line is read can be among those that are cut.
+		val shownDirection = when {
+			maxLines != 1 -> direction
+			built.getParagraphDirection(0) == Layout.DIR_RIGHT_TO_LEFT -> TextDirectionHeuristics.RTL
+			else -> TextDirectionHeuristics.LTR
+		}
+		return ellipsis.layOut(content, built, cut, paint, maxLines) { build(it, width, shownDirection, null) }
+	}
+
+	private fun build(text: Spanned, width: Int, direction: TextDirectionHeuristic, cut: TextUtils.TruncateAt?): StaticLayout =
+		StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
 			.setAlignment(alignment)
-			.setTextDirection(if (rtl) TextDirectionHeuristics.FIRSTSTRONG_RTL else TextDirectionHeuristics.FIRSTSTRONG_LTR)
+			.setTextDirection(direction)
 			.setMaxLines(maxLines)
 			.setEllipsize(cut)
 			.build()
-			.also { built ->
-				previousLayout = layout
-				layout = built
-				onLayoutBuilt?.invoke(built)
-			}
-	}
 
 	private fun fontChanged() {
 		paint.typeface = typeface(family, weight, italic, variations)
@@ -728,6 +760,11 @@ internal class TextNodeView(
 	fun ellipsisPlace(value: Int) {
 		appliedProps = appliedProps or AppliedProps.TEXT_ELLIPSIS
 		renderer.ellipsisPlace(value)
+	}
+
+	fun ellipsisText(value: String) {
+		appliedProps = appliedProps or AppliedProps.TEXT_ELLIPSIS
+		renderer.ellipsisText(value)
 	}
 
 	fun lineClamp(value: Int?) {

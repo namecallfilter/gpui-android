@@ -317,6 +317,7 @@ internal object Wire {
 		const val LIST_FOLLOWS_END = 659
 		const val UNDERLINE = 720
 		const val STRIKETHROUGH = 721
+		const val ELLIPSIS_TEXT = 722
 	}
 
 	object LengthTag {
@@ -1665,6 +1666,7 @@ internal object Wire {
 		const val LIST_OVERSCROLL = true
 		const val LIST_NESTED_SCROLLING = true
 		const val LIST_REFRESH_INDICATOR = true
+		const val ELLIPSIS_TEXT = "…"
 	}
 
 	/**
@@ -1907,6 +1909,7 @@ internal object Wire {
 		abstract fun listFollowsEnd(value: Boolean)
 		abstract fun underline(value: TextDecoration?)
 		abstract fun strikethrough(value: TextDecoration?)
+		abstract fun ellipsisText(value: String)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -2145,6 +2148,7 @@ internal object Wire {
 				PropId.LIST_FOLLOWS_END -> listFollowsEnd(buffer.get().toInt() != 0)
 				PropId.UNDERLINE -> underline(if (buffer.get().toInt() != 0) readTextDecoration(buffer) else null)
 				PropId.STRIKETHROUGH -> strikethrough(if (buffer.get().toInt() != 0) readTextDecoration(buffer) else null)
+				PropId.ELLIPSIS_TEXT -> ellipsisText(readString(buffer))
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -2386,6 +2390,7 @@ internal object Wire {
 				PropId.LIST_FOLLOWS_END -> listFollowsEnd(false)
 				PropId.UNDERLINE -> underline(null)
 				PropId.STRIKETHROUGH -> strikethrough(null)
+				PropId.ELLIPSIS_TEXT -> ellipsisText("…")
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}

@@ -4440,6 +4440,13 @@ class GpuiView private constructor(
 			}
 		}
 
+		override fun ellipsisText(value: String) {
+			when (val target = viewOrNull) {
+				is TextNodeView -> target.ellipsisText(value)
+				null -> (flatOrNull as? FlatText)?.renderer?.ellipsisText(value)
+			}
+		}
+
 		override fun lineClamp(value: Int?) {
 			when (val target = viewOrNull) {
 				is TextNodeView -> target.lineClamp(value)
@@ -5480,6 +5487,7 @@ class GpuiView private constructor(
 			set(Wire.PropId.TEXT, Wire.PropId.TEXT_SIZE + 1)
 			set(Wire.PropId.FONT_WEIGHT, Wire.PropId.TEXT_RUNS + 1)
 			set(Wire.PropId.LETTER_SPACING)
+			set(Wire.PropId.ELLIPSIS_TEXT)
 			set(Wire.PropId.UNDERLINE)
 			set(Wire.PropId.STRIKETHROUGH)
 			set(Wire.PropId.SVG_DOCUMENT)
@@ -5513,6 +5521,7 @@ class GpuiView private constructor(
 			set(Wire.PropId.NATIVE_VIEW_NAME)
 			set(Wire.PropId.NATIVE_VIEW_ARGUMENTS)
 			set(Wire.PropId.LETTER_SPACING)
+			set(Wire.PropId.ELLIPSIS_TEXT)
 			set(Wire.PropId.TRACKED_FRAME, Wire.PropId.FRAME_LENGTHS + 1)
 			set(Wire.PropId.NATIVE_VIEW_KEY)
 		}

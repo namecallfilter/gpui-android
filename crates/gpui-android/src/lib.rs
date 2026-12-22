@@ -89,9 +89,7 @@
 //!   but the host is sent nothing for them: `border_dashed`, `cursor` and each `cursor_*` method,
 //!   a background of `pattern_slash` or `checkerboard`, the `font_fallbacks` of a font, a shadow
 //!   whose `BoxShadow::inset` is true and `scrollbar_width`
-//!   ([#899](https://github.com/namecallfilter/gpui-android/issues/899)), and the ellipsis of
-//!   `TextOverflow::Truncate`, which is always …
-//!   ([#884](https://github.com/namecallfilter/gpui-android/issues/884)).
+//!   ([#899](https://github.com/namecallfilter/gpui-android/issues/899)).
 //! - **Different:** an element becomes an Android view, not painted quads, so there is no
 //!   `paint` or `Scene`, and [`canvas`] (or [`android::driven_canvas`]) is the only custom drawing.
 //!   Its [`Window::paint_quad`] draws a dashed border solid, and fills nothing with a gradient or

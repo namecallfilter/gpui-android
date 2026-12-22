@@ -15,6 +15,7 @@ use crate::color::BackgroundTag;
 use crate::elements::{SvgFit, SvgPathData, TextPresses};
 use crate::image_location::ImageLocation;
 use crate::listeners::Listeners;
+use crate::styled::ELLIPSIS;
 use crate::tab_order::{Stacking, TabPlace};
 use crate::{
 	AbsoluteLength, AlignContent, AlignItems, App, Background, BoxShadow, DefiniteLength, Display,
@@ -410,6 +411,7 @@ struct TextProps {
 	wrap: bool,
 	ellipsis: bool,
 	ellipsis_place: wire::EllipsisPlace,
+	ellipsis_text: SharedString,
 	line_clamp: Option<u32>,
 	/// The text's own line, which a text that has runs has in them.
 	underline: Option<wire::TextDecoration>,
@@ -473,6 +475,7 @@ impl Default for TextProps {
 			wrap: true,
 			ellipsis: false,
 			ellipsis_place: wire::EllipsisPlace::End,
+			ellipsis_text: SharedString::new_static(ELLIPSIS),
 			line_clamp: None,
 			underline: None,
 			strikethrough: None,
@@ -2221,6 +2224,9 @@ impl NodeProps {
 			PropId::EllipsisPlace => {
 				Prop::EllipsisPlace(text.map_or(wire::EllipsisPlace::End, |t| t.ellipsis_place))
 			}
+			PropId::EllipsisText => {
+				Prop::EllipsisText(text.map_or(ELLIPSIS, |t| t.ellipsis_text.as_str()))
+			}
 			PropId::FontFeatureSettings => {
 				Prop::FontFeatureSettings(text.map_or("", |t| t.font_features.as_str()))
 			}
@@ -3367,6 +3373,14 @@ impl TextProps {
 				Some(TextOverflow::TruncateMiddle(_)) => wire::EllipsisPlace::Middle,
 				Some(TextOverflow::Truncate(_)) | None => wire::EllipsisPlace::End,
 			},
+			ellipsis_text: match &style.text_overflow {
+				Some(
+					TextOverflow::Truncate(ellipsis)
+					| TextOverflow::TruncateStart(ellipsis)
+					| TextOverflow::TruncateMiddle(ellipsis),
+				) => ellipsis.clone(),
+				None => SharedString::new_static(ELLIPSIS),
+			},
 			line_clamp: style.line_clamp.map(host_lines),
 			underline: underline(style.underline.as_ref()),
 			strikethrough: strikethrough(style.strikethrough.as_ref()),
@@ -3435,6 +3449,9 @@ impl TextProps {
 		}
 		if self.ellipsis_place != wire::EllipsisPlace::End {
 			mask.set(PropId::EllipsisPlace);
+		}
+		if self.ellipsis_text != ELLIPSIS {
+			mask.set(PropId::EllipsisText);
 		}
 		if !self.font_features.is_empty() {
 			mask.set(PropId::FontFeatureSettings);

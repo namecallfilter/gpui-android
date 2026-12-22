@@ -15,8 +15,8 @@ use gpui::android::{
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, FontFeatures, FontStyle, FontWeight, HighlightStyle, ObjectFit, StrikethroughStyle,
-	StyledText, TextStyle, UnderlineStyle, black, div, font, green, linear_color_stop, point, px,
-	red, relative, rems, size,
+	StyledText, TextOverflow, TextStyle, UnderlineStyle, black, div, font, green,
+	linear_color_stop, point, px, red, relative, rems, size,
 };
 use gpui_android_wire::{self as wire, Batch, Op, Prop, PropChange, Rgba, TextDecoration, TextRun};
 
@@ -189,6 +189,35 @@ fn a_text_cut_at_its_start_or_its_middle_is_sent_where_it_is_cut() {
 		middle,
 		"SetProps { node: NodeId(1), props: [Set(Text(\"file\")), Set(TextEllipsis(true)), \
 		 Set(EllipsisPlace(Middle))] }"
+	);
+}
+
+#[test]
+fn a_text_is_sent_the_ellipsis_it_is_cut_with_unless_it_is_the_hosts_own() {
+	fn cut(overflow: TextOverflow) -> AnyElement {
+		div()
+			.text_overflow(overflow)
+			.child("path")
+			.into_any_element()
+	}
+	assert_eq!(
+		text_props(|| cut(TextOverflow::Truncate("…".into()))),
+		"SetProps { node: NodeId(1), props: [Set(Text(\"path\")), Set(TextEllipsis(true))] }"
+	);
+	assert_eq!(
+		text_props(|| cut(TextOverflow::Truncate(" more".into()))),
+		"SetProps { node: NodeId(1), props: [Set(Text(\"path\")), Set(TextEllipsis(true)), \
+		 Set(EllipsisText(\" more\"))] }"
+	);
+	assert_eq!(
+		text_props(|| cut(TextOverflow::Truncate("".into()))),
+		"SetProps { node: NodeId(1), props: [Set(Text(\"path\")), Set(TextEllipsis(true)), \
+		 Set(EllipsisText(\"\"))] }"
+	);
+	assert_eq!(
+		text_props(|| cut(TextOverflow::TruncateStart("../".into()))),
+		"SetProps { node: NodeId(1), props: [Set(Text(\"path\")), Set(TextEllipsis(true)), \
+		 Set(EllipsisPlace(Start)), Set(EllipsisText(\"../\"))] }"
 	);
 }
 
