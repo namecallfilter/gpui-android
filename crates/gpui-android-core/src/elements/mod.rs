@@ -11,7 +11,7 @@ pub use animation::*;
 pub(crate) use animation::{AnimationState, RenderAnimation};
 pub use canvas::*;
 pub use div::*;
-pub(crate) use div::{InteractivityExtras, ScrollItem};
+pub(crate) use div::{InteractivityExtras, ScrollItem, ScrollLayout};
 pub use img::*;
 pub use list::*;
 pub use svg::{Svg, svg};

@@ -92,7 +92,7 @@ fn values_that_an_element_s_scrolls_move_are_given_to_the_host_before_its_node_n
 	assert_eq!(batches(&mut app).concat(), [
 		CREATE_OFFSET,
 		CREATE_MOVEMENT,
-		"SetProps { node: NodeId(1), props: [Set(ScrollValues([ValueId(0), ValueId(1)]))] }",
+		"SetProps { node: NodeId(1), props: [Set(ScrollValues([ValueId(0), ValueId(1)])), Set(ReportsScrollLayout(true))] }",
 	]);
 }
 
@@ -190,18 +190,19 @@ fn a_node_names_the_values_only_while_its_element_tracks_their_handle() {
 
 	update(&mut app, &screen, |screen| screen.tracked = false);
 	assert_eq!(batches(&mut app).concat(), [
-		"SetProps { node: NodeId(1), props: [Reset(ScrollValues)] }"
+		"SetProps { node: NodeId(1), props: [Reset(ScrollValues), Reset(ReportsScrollLayout)] }"
 	]);
 
 	update(&mut app, &screen, |screen| screen.tracked = true);
 	assert_eq!(batches(&mut app).concat(), [
-		"SetProps { node: NodeId(1), props: [Set(ScrollValues([ValueId(0), ValueId(1)]))] }"
+		"SetProps { node: NodeId(1), props: [Set(ScrollValues([ValueId(0), ValueId(1)])), \
+		 Set(ReportsScrollLayout(true))] }"
 	]);
 
 	drop(values);
 	update(&mut app, &screen, |screen| screen.handle = None);
 	assert_eq!(batches(&mut app).concat(), [
-		"SetProps { node: NodeId(1), props: [Reset(ScrollValues)] }",
+		"SetProps { node: NodeId(1), props: [Reset(ScrollValues), Reset(ReportsScrollLayout)] }",
 		"DeleteValue { value: ValueId(0) }",
 		"DeleteValue { value: ValueId(1) }",
 	]);
@@ -229,7 +230,8 @@ fn another_host_has_a_movement_value_at_the_last_number_the_app_had_and_the_scro
 		"Create { node: NodeId(0), kind: Container }",
 		"Create { node: NodeId(1), kind: ScrollY }",
 		"SetProps { node: NodeId(1), props: [Set(Height(Dp(100.0))), \
-		 Set(ScrollValues([ValueId(0), ValueId(1)])), Set(OverflowY(Hidden))] }",
+		 Set(ScrollValues([ValueId(0), ValueId(1)])), Set(OverflowY(Hidden)), \
+		 Set(ReportsScrollLayout(true))] }",
 		"ScrollTo { node: NodeId(1), x: 0.0, y: 80.0 }",
 		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
 		"SetRoot { node: NodeId(0) }",

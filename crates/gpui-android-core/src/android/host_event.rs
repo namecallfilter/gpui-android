@@ -9,7 +9,7 @@ use crate::android::{
 	AppCallId, CustomAction, DragEnded, DragReleased, Environment, HostError, KeyId,
 	ListScrollState, PointerEvent, RangeAction, RequestId, Settled,
 };
-use crate::{Bounds, KeyDownEvent, KeyUpEvent, Pixels, SharedString};
+use crate::{Bounds, KeyDownEvent, KeyUpEvent, Pixels, Point, SharedString};
 
 /// What a host tells the engine. Each event starts a turn on the app thread.
 ///
@@ -310,6 +310,24 @@ pub enum HostEvent {
 		node: NodeId,
 		x: f32,
 		y: f32,
+	},
+	/// The view of `node`, which scrolls, is laid out at `bounds` in the window, in dp, and
+	/// scrolls until its children are `max_offset` left and up of where they start, which is 0 on
+	/// an axis that it does not scroll along. Each of its `children` is laid out there in the
+	/// window while the node is at its start, or is `None` for an overlay. The left of each is
+	/// from the left of the window, or its right in a right-to-left layout, and without what a
+	/// transform of the node, the child or an element around them moves or scales.
+	///
+	/// A host reports it of a node whose `ReportsScrollLayout` prop is set once it lays the node
+	/// out, and again as that changes, though not of a node that is laid out with no size, as a
+	/// hidden one is. While an animation lays it out in every frame, the host reports it as that
+	/// starts and once it is at rest.
+	ScrollLayout {
+		attachment: AttachmentId,
+		node: NodeId,
+		bounds: Bounds<Pixels>,
+		max_offset: Point<Pixels>,
+		children: Vec<Option<Bounds<Pixels>>>,
 	},
 	/// The host lays the view of the canvas `node` out `width` by `height` dp, which is not the
 	/// size of the display list it was last given for the node. A host reports it once it lays

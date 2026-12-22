@@ -17,6 +17,7 @@ use crate::android::{
 };
 use crate::app::WindowId;
 use crate::element::index;
+use crate::elements::ScrollLayout;
 use crate::event_targets::EventTargets;
 use crate::key_dispatch::OfferedKey;
 use crate::listeners::LayoutSpace;
@@ -469,6 +470,22 @@ impl Engine {
 				let scrolled = point(px(x), px(y));
 				self.told_by(attachment, |app, window| {
 					app.host_told(window, |tree| tree.scrolled(node, scrolled));
+				});
+			}
+			HostEvent::ScrollLayout {
+				attachment,
+				node,
+				bounds,
+				max_offset,
+				children,
+			} => {
+				let layout = ScrollLayout {
+					bounds,
+					max_offset,
+					children,
+				};
+				self.told_by(attachment, |app, window| {
+					app.host_told(window, |tree| tree.scroll_laid_out(node, layout));
 				});
 			}
 			HostEvent::CanvasSize {

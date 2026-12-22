@@ -1840,6 +1840,7 @@ pub gpui_android_wire::Prop::ReportsHover(bool)
 pub gpui_android_wire::Prop::ReportsImageLoad(bool)
 pub gpui_android_wire::Prop::ReportsLayout(bool)
 pub gpui_android_wire::Prop::ReportsLayoutInWindow(bool)
+pub gpui_android_wire::Prop::ReportsScrollLayout(bool)
 pub gpui_android_wire::Prop::ReportsTextLayout(bool)
 pub gpui_android_wire::Prop::Ripple(core::option::Option<gpui_android_wire::Rgba>)
 pub gpui_android_wire::Prop::RippleUnbounded(bool)
@@ -2089,6 +2090,7 @@ pub gpui_android_wire::PropId::ReportsHover = 99
 pub gpui_android_wire::PropId::ReportsImageLoad = 224
 pub gpui_android_wire::PropId::ReportsLayout = 609
 pub gpui_android_wire::PropId::ReportsLayoutInWindow = 627
+pub gpui_android_wire::PropId::ReportsScrollLayout = 741
 pub gpui_android_wire::PropId::ReportsTextLayout = 723
 pub gpui_android_wire::PropId::Ripple = 501
 pub gpui_android_wire::PropId::RippleUnbounded = 509

@@ -24,7 +24,7 @@ use crate::text_layout::whole_device_pixels;
 use crate::tree::ListScrolled;
 use crate::{
 	App, AssetSource, Bounds, DevicePixels, ForegroundExecutor, KeyDownEvent, KeyUpEvent,
-	Keystroke, OperatingSystem, Pixels, SharedString, Size, px,
+	Keystroke, OperatingSystem, Pixels, Point, SharedString, Size, px,
 };
 
 /// How long [`TestApp::block_on`] waits for another thread before it gives the test up.
@@ -688,6 +688,29 @@ impl TestApp {
 			node,
 			x,
 			y,
+		});
+	}
+
+	/// Reports the view of `node`, which scrolls, laid out at `bounds` in the window with its
+	/// `children` there while it is at its start, and that it scrolls as far as `max_offset`.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn scroll_laid_out(
+		&mut self, node: NodeId, bounds: Bounds<Pixels>, max_offset: Point<Pixels>,
+		children: &[Bounds<Pixels>],
+	) {
+		let attached = self
+			.attached
+			.last()
+			.expect("a layout is of a view of the host that is attached");
+		self.send(HostEvent::ScrollLayout {
+			attachment: attached.id,
+			node,
+			bounds,
+			max_offset,
+			children: children.iter().copied().map(Some).collect(),
 		});
 	}
 
@@ -1381,6 +1404,7 @@ impl TestApp {
 			| HostEvent::RawPointer { .. }
 			| HostEvent::Hover { .. }
 			| HostEvent::Scroll { .. }
+			| HostEvent::ScrollLayout { .. }
 			| HostEvent::CanvasSize { .. }
 			| HostEvent::ImageLoad { .. }
 			| HostEvent::ListRange { .. }

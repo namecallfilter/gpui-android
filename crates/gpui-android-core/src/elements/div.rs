@@ -19,9 +19,10 @@ use crate::listeners::{ElementListener, Listeners};
 use crate::node_props::{Focus, GroupFeedback, Press};
 use crate::tab_order::TabPlace;
 use crate::{
-	Action, AnyElement, App, ClickEvent, Element, ElementId, Entity, FocusHandle, KeyContext,
-	KeyDownEvent, KeyUpEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow,
-	ParentElement, Pixels, Point, SharedString, StyleRefinement, Styled, Window, point, px,
+	Action, AnyElement, App, Bounds, ClickEvent, Element, ElementId, Entity, FocusHandle,
+	KeyContext, KeyDownEvent, KeyUpEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
+	MouseUpEvent, Overflow, ParentElement, Pixels, Point, SharedString, StyleRefinement, Styled,
+	Window, point, px,
 };
 
 /// Construct a new [`Div`] element.
@@ -895,7 +896,52 @@ struct ScrollHandleState {
 	/// What the app asked to scroll to, once the element is at the offset asked for, that the host
 	/// has not been sent.
 	item: Option<ItemRequest>,
+	/// Where the host last laid out the element.
+	layout: Rc<ScrollLayout>,
+	/// Whether the app has asked the handle for something of `layout`.
+	layout_read: bool,
 	link: NamedValues,
+}
+
+/// How far apart two bounds can be that are at the same pixel of the screen, as each is rounded to
+/// an `f32` on its own.
+const ROUNDING: Pixels = px(0.01);
+
+/// Where the host laid out an element that scrolls.
+#[derive(Debug, Default, PartialEq)]
+pub(crate) struct ScrollLayout {
+	/// The element's bounds in the window.
+	pub(crate) bounds: Bounds<Pixels>,
+	/// How far left and up of where they start the element's children go.
+	pub(crate) max_offset: Point<Pixels>,
+	/// The bounds in the window of each child while the element is at its start, or `None` for an
+	/// overlay.
+	pub(crate) children: Vec<Option<Bounds<Pixels>>>,
+}
+
+impl ScrollLayout {
+	/// The first child whose bottom `is_reached`, or the last one if none is.
+	fn child(&self, is_reached: impl Fn(Pixels) -> bool) -> usize {
+		let reached = |child: &Option<Bounds<Pixels>>| {
+			child.is_some_and(|bounds| is_reached(bounds.bottom()))
+		};
+		let found = self.children.iter().position(reached);
+		found.unwrap_or_else(|| self.children.len().saturating_sub(1))
+	}
+
+	fn child_bounds(&self, ix: usize) -> Option<Bounds<Pixels>> {
+		self.children.get(ix).copied().flatten()
+	}
+
+	fn top_item(&self, offset: Point<Pixels>) -> usize {
+		let top = self.bounds.top() - offset.y + ROUNDING;
+		self.child(|bottom| bottom > top)
+	}
+
+	fn bottom_item(&self, offset: Point<Pixels>) -> usize {
+		let end = self.bounds.bottom() - offset.y - ROUNDING;
+		self.child(|bottom| bottom >= end)
+	}
 }
 
 /// An offset that the app asked a [`ScrollHandle`] for.
@@ -977,6 +1023,107 @@ impl ScrollHandle {
 	#[must_use]
 	pub fn offset(&self) -> Point<Pixels> {
 		self.0.borrow().offset
+	}
+
+	/// Get the maximum scroll offset.
+	///
+	/// [`offset`](Self::offset) goes from zero to this far below it, on each axis that the element
+	/// scrolls along. On the other it is zero.
+	///
+	/// This and the rest of what the handle says of the layout is what the host last told. The host
+	/// tells once it has laid out an element that tracks the handle, and again as it lays the
+	/// element or its children out in another place or at another size, but not as the element moves
+	/// with one that it is in that is scrolled. While an animation lays them out in every frame, it
+	/// tells as that starts and once they are at rest. The view of the element is rendered again
+	/// when that changes, if the handle has been asked for any of it. Until then all bounds are
+	/// empty and the element has no children.
+	#[must_use]
+	pub fn max_offset(&self) -> Point<Pixels> {
+		self.layout(|layout, _| layout.max_offset)
+	}
+
+	/// Get the top child that's scrolled into view.
+	///
+	/// This is the first child whose bottom is below the element's top, or the last child if none
+	/// is.
+	#[must_use]
+	pub fn top_item(&self) -> usize {
+		self.layout(ScrollLayout::top_item)
+	}
+
+	/// Get the bottom child that's scrolled into view.
+	///
+	/// This is the first child whose bottom is at the element's bottom or below it, or the last
+	/// child if none is.
+	#[must_use]
+	pub fn bottom_item(&self) -> usize {
+		self.layout(ScrollLayout::bottom_item)
+	}
+
+	/// Return the bounds into which this child is painted.
+	///
+	/// These are the element's bounds in the window. Their left is from the left of the window, or
+	/// from its right in a right-to-left layout. They are where the element is laid out, without
+	/// what a transform moves or scales. In an overlay with an
+	/// [anchor](crate::android::Overlay::anchor), they are where the element is before the host
+	/// moves the overlay to the anchor.
+	#[must_use]
+	pub fn bounds(&self) -> Bounds<Pixels> {
+		self.layout(|layout, _| layout.bounds)
+	}
+
+	/// Get the bounds for a specific child.
+	///
+	/// These are in the window, as [`bounds`](Self::bounds) are, and where the child is while the
+	/// element is at its start: add [`offset`](Self::offset) for where it is now. `None` for an
+	/// overlay, and for a child that the element does not have or the host has yet to lay out.
+	#[must_use]
+	pub fn bounds_for_item(&self, ix: usize) -> Option<Bounds<Pixels>> {
+		self.layout(|layout, _| layout.child_bounds(ix))
+	}
+
+	/// Get the logical scroll top, based on a child index and a pixel offset.
+	///
+	/// This is the [`top_item`](Self::top_item) and how far its top is below the element's, which
+	/// is negative for a child that is cut off.
+	#[must_use]
+	pub fn logical_scroll_top(&self) -> (usize, Pixels) {
+		self.layout(|layout, offset| {
+			let ix = layout.top_item(offset);
+			let child = layout.child_bounds(ix);
+			let below = child.map_or(Pixels::ZERO, |child| {
+				child.top() + offset.y - layout.bounds.top()
+			});
+			(ix, below)
+		})
+	}
+
+	/// Get the logical scroll bottom, based on a child index and a pixel offset.
+	///
+	/// This is the [`bottom_item`](Self::bottom_item) and how far its bottom is below the
+	/// element's.
+	#[must_use]
+	pub fn logical_scroll_bottom(&self) -> (usize, Pixels) {
+		self.layout(|layout, offset| {
+			let ix = layout.bottom_item(offset);
+			let child = layout.child_bounds(ix);
+			let below = child.map_or(Pixels::ZERO, |child| {
+				child.bottom() + offset.y - layout.bounds.bottom()
+			});
+			(ix, below)
+		})
+	}
+
+	/// Get the count of children for scrollable item.
+	#[must_use]
+	pub fn children_count(&self) -> usize {
+		self.layout(|layout, _| layout.children.len())
+	}
+
+	fn layout<T>(&self, read: impl FnOnce(&ScrollLayout, Point<Pixels>) -> T) -> T {
+		let mut state = self.0.borrow_mut();
+		state.layout_read = true;
+		read(&state.layout, state.offset)
 	}
 
 	/// Update the element's active item for scrolling to once it is laid out.
@@ -1069,6 +1216,15 @@ impl ScrollHandle {
 	/// another offset than the handle had.
 	pub(crate) fn observe(&self, offset: Point<Pixels>) -> bool {
 		mem::replace(&mut self.0.borrow_mut().offset, offset) != offset
+	}
+
+	/// Records where the host says the element and its children are laid out, and returns whether
+	/// that changes something that the app has asked for.
+	pub(crate) fn lay_out(&self, layout: Rc<ScrollLayout>) -> bool {
+		let mut state = self.0.borrow_mut();
+		let changed = state.layout != layout;
+		state.layout = layout;
+		changed && state.layout_read
 	}
 
 	/// Has the scrolls of an element that tracks the handle move `value`, whose id is `id`.

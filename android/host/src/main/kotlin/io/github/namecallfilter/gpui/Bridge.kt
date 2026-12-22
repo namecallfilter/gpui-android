@@ -172,6 +172,11 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeScroll(attachment: Int, node: Int, x: Float, y: Float)
 
+	// numbers holds the left, top, width and height in dp of the view in the window, how far it scrolls left and up, and
+	// then the left, top, width and height of each child while the view is at its start, NaN for an overlay.
+	@JvmStatic
+	external fun nativeScrollLayout(attachment: Int, node: Int, numbers: FloatArray)
+
 	// Dimensions in dp.
 	@JvmStatic
 	external fun nativeCanvasSize(attachment: Int, node: Int, width: Float, height: Float)

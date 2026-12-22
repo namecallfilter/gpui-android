@@ -122,7 +122,11 @@
 //!   of an animation of an item's size: telling of those would make each frame of a parent's
 //!   scroll or of the animation a turn of the app. An item that the
 //!   host has yet to lay out has no bounds, as one that GPUI has yet to measure has none, and
-//!   [`ListState::scroll_by`] scrolls from where the host has the list once it hears of that. An [`svg`]
+//!   [`ListState::scroll_by`] scrolls from where the host has the list once it hears of that. What
+//!   a [`ScrollHandle`] says of where its element and that element's children are is also what the
+//!   host last told, as it laid them out, and its [`max_offset`](ScrollHandle::max_offset) is zero
+//!   on an axis that the element does not scroll along. The bounds in an overlay with an
+//!   [anchor](android::Overlay::anchor) are those before the host moves the overlay there. An [`svg`]
 //!   that is given no text color of its own takes the one that an element around it gives, where
 //!   GPUI's shows nothing. Built for
 //!   `wasm32-unknown-unknown`, as a guest that a native host runs ([`android::wasm`]),

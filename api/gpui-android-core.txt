@@ -3005,12 +3005,20 @@ pub fn gpui::ScaledPixels::floor(&self) -> Self
 pub fn gpui::ScaledPixels::round(&self) -> Self
 pub fn gpui::ScrollAnchor::for_handle(gpui::ScrollHandle) -> Self
 pub fn gpui::ScrollAnchor::scroll_to(&self, &mut gpui::Window, &mut gpui::App)
+pub fn gpui::ScrollHandle::bottom_item(&self) -> usize
+pub fn gpui::ScrollHandle::bounds(&self) -> gpui::Bounds<gpui::Pixels>
+pub fn gpui::ScrollHandle::bounds_for_item(&self, usize) -> core::option::Option<gpui::Bounds<gpui::Pixels>>
+pub fn gpui::ScrollHandle::children_count(&self) -> usize
+pub fn gpui::ScrollHandle::logical_scroll_bottom(&self) -> (usize, gpui::Pixels)
+pub fn gpui::ScrollHandle::logical_scroll_top(&self) -> (usize, gpui::Pixels)
+pub fn gpui::ScrollHandle::max_offset(&self) -> gpui::Point<gpui::Pixels>
 pub fn gpui::ScrollHandle::new() -> Self
 pub fn gpui::ScrollHandle::offset(&self) -> gpui::Point<gpui::Pixels>
 pub fn gpui::ScrollHandle::scroll_to_bottom(&self)
 pub fn gpui::ScrollHandle::scroll_to_item(&self, usize)
 pub fn gpui::ScrollHandle::scroll_to_top_of_item(&self, usize)
 pub fn gpui::ScrollHandle::set_offset(&self, gpui::Point<gpui::Pixels>)
+pub fn gpui::ScrollHandle::top_item(&self) -> usize
 pub fn gpui::Size<T>::center(&self) -> gpui::Point<T>
 pub fn gpui::Size<T>::map<U>(&self, impl core::ops::function::Fn(T) -> U) -> gpui::Size<U> where U: core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
 pub fn gpui::Size<T>::max(&self, &Self) -> Self
@@ -6705,6 +6713,7 @@ pub fn gpui::android::TestApp::release_row(&mut self, gpui_android_wire::batch::
 pub fn gpui::android::TestApp::reorder_list(&mut self, gpui_android_wire::batch::NodeId, u32, u32, u32)
 pub fn gpui::android::TestApp::run_until_parked(&mut self)
 pub fn gpui::android::TestApp::scroll(&mut self, gpui_android_wire::batch::NodeId, f32, f32)
+pub fn gpui::android::TestApp::scroll_laid_out(&mut self, gpui_android_wire::batch::NodeId, gpui::Bounds<gpui::Pixels>, gpui::Point<gpui::Pixels>, &[gpui::Bounds<gpui::Pixels>])
 pub fn gpui::android::TestApp::select_text(&mut self, gpui_android_wire::batch::NodeId, u32, core::ops::range::Range<u32>)
 pub fn gpui::android::TestApp::send(&mut self, gpui::android::HostEvent)
 pub fn gpui::android::TestApp::settled_back(&mut self, gpui_android_wire::batch::NodeId)
@@ -11129,6 +11138,12 @@ pub gpui::android::HostEvent::Scroll::attachment: gpui_android_wire::batch::Atta
 pub gpui::android::HostEvent::Scroll::node: gpui_android_wire::batch::NodeId
 pub gpui::android::HostEvent::Scroll::x: f32
 pub gpui::android::HostEvent::Scroll::y: f32
+pub gpui::android::HostEvent::ScrollLayout
+pub gpui::android::HostEvent::ScrollLayout::attachment: gpui_android_wire::batch::AttachmentId
+pub gpui::android::HostEvent::ScrollLayout::bounds: gpui::Bounds<gpui::Pixels>
+pub gpui::android::HostEvent::ScrollLayout::children: alloc::vec::Vec<core::option::Option<gpui::Bounds<gpui::Pixels>>>
+pub gpui::android::HostEvent::ScrollLayout::max_offset: gpui::Point<gpui::Pixels>
+pub gpui::android::HostEvent::ScrollLayout::node: gpui_android_wire::batch::NodeId
 pub gpui::android::HostEvent::SelectionAction
 pub gpui::android::HostEvent::SelectionAction::action: u32
 pub gpui::android::HostEvent::SelectionAction::attachment: gpui_android_wire::batch::AttachmentId

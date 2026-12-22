@@ -1,6 +1,6 @@
 use gpui::android::{Accessibility, AccessibleElement, Role};
 use gpui::prelude::*;
-use gpui::{ScrollAnchor, ScrollHandle, SharedString, Window, div, px, rgb};
+use gpui::{ScrollAnchor, ScrollHandle, SharedString, Window, div, point, px, rgb};
 
 use crate::GREEN;
 
@@ -9,7 +9,8 @@ const TODAY: usize = 14;
 
 /// A strip of a month's days that scrolls sideways, as a calendar has above its events. A day that
 /// is tapped is scrolled all into sight if it is cut off, and a button brings today back to the
-/// strip's start.
+/// strip's start. Arrows page the strip by its width, each dimmed and inert where the strip can go
+/// no further.
 #[derive(Debug)]
 pub struct DayStrip {
 	scroll: ScrollHandle,
@@ -31,6 +32,30 @@ impl DayStrip {
 		self.chosen = day;
 		self.scroll.scroll_to_item(day);
 		cx.notify();
+	}
+
+	/// An arrow that scrolls the strip by its width, toward its end if `on` and else its start.
+	fn arrow(&self, on: bool) -> impl IntoElement + use<> {
+		let scroll = self.scroll.clone();
+		let offset = scroll.offset();
+		let width = scroll.bounds().size.width;
+		let (tag, label, sign, goes, by) = if on {
+			let goes = -offset.x < scroll.max_offset().x;
+			("days-on", "Later days", "›", goes, -width)
+		} else {
+			let goes = offset.x < px(0.);
+			("days-back", "Earlier days", "‹", goes, width)
+		};
+		div()
+			.id(tag)
+			.test_tag(tag)
+			.p_2()
+			.when(!goes, |arrow| arrow.opacity(0.3))
+			.accessibility(|a| a.role(Role::Button).label(label).disabled(!goes))
+			.when(goes, |arrow| {
+				arrow.on_click(move |_, _, _| scroll.set_offset(point(offset.x + by, offset.y)))
+			})
+			.child(sign)
 	}
 
 	fn day(&self, day: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -65,6 +90,7 @@ impl Render for DayStrip {
 					.on_click(cx.listener(|strip, _, window, cx| strip.today.scroll_to(window, cx)))
 					.child("Today"),
 			)
+			.child(self.arrow(false))
 			.child(
 				div()
 					.id("days")
@@ -77,5 +103,6 @@ impl Render for DayStrip {
 					.accessibility(Accessibility::selectable_group)
 					.children((0..DAYS).map(|day| self.day(day, cx))),
 			)
+			.child(self.arrow(true))
 	}
 }

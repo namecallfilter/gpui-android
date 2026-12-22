@@ -22,7 +22,7 @@ What an app can build from the public API alone, by area. Bring it up to date be
 |---|---|---|
 | Flex, grid and absolute layout | Good; no layout of an app's own | #892 |
 | Lists | Good in one direction, and can follow their end | #880, #902 |
-| Scrolling | One axis, few queries | #881, #900 |
+| Scrolling | One axis | #900 |
 | Taps, drags and pinches | Good, but touches aren't shared, and there is no drag and drop between elements | #891, #904 |
 | Raw pointers | Good: every sample, with its time | |
 | Text | Good styling, but no measurements and one selection per text | #882, #883, #884, #897 |

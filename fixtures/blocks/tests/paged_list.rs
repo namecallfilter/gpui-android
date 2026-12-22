@@ -46,10 +46,10 @@ fn the_page_buttons_page_the_list_where_it_can_go() {
 	let down = app.find_tag("pages-down").expect("the page down is tagged");
 	let opened = paging(&mut app);
 	let (list, version) = opened.list.expect("the screen has a list");
-	assert_eq!(
-		opened.disabled,
-		[(up, true), (down, true)],
-		"the list is not laid out yet"
+	let disabled = opened.disabled;
+	assert!(
+		disabled.contains(&(up, true)) && disabled.contains(&(down, true)),
+		"the list is not laid out yet: {disabled:?}"
 	);
 	let viewport = Bounds::new(point(px(16.), px(300.)), size(px(328.), px(132.)));
 	let rows: Vec<_> = (0..4u8)
