@@ -194,8 +194,9 @@ pub trait TextDrawing {
 	/// goes past them, and one in bounds of no size is placed at that point.
 	///
 	/// The line has the style's color, font family, size, weight, italic, letter spacing,
-	/// underline and strikethrough. Its size is in sp, as an element's text is, so it follows the
-	/// system font scale where what is drawn around it does not.
+	/// underline and strikethrough, which are the font's own lines in the text's color, whatever
+	/// their thickness, color and wave. Its size is in sp, as an element's text is, so it follows
+	/// the system font scale where what is drawn around it does not.
 	///
 	/// # Panics
 	///

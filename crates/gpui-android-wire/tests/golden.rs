@@ -13,9 +13,10 @@ use gpui_android_wire::{
 	LiveRegion, Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, Pinch,
 	PointerPhase, Position, Prop, PropChange, PropId, Quad, RadialShape, RadialSize, Repeat,
 	RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment, Sides, SnapPointsBuf, SourceRect, StopsBuf,
-	Stroke, SvgPath, SystemBarIcons, TextLine, TextRange, TextRangesBuf, TextRun, TextRunsBuf,
-	TextShadow, TextShadowsBuf, TileMode, Timing, TimingKind, Toggled, Transform, Transition,
-	TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
+	Stroke, SvgPath, SystemBarIcons, TextDecoration, TextLine, TextRange, TextRangesBuf, TextRun,
+	TextRunsBuf, TextShadow, TextShadowsBuf, TileMode, Timing, TimingKind, Toggled, Transform,
+	Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource,
+	WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -1132,13 +1133,21 @@ fn the_runs_of_a_text_are_their_number_and_then_each_run_field_by_field() {
 			text_color: Some(Rgba(0x1122_33ff)),
 			font_weight: Some(700.),
 			font_family: Some("m"),
-			strikethrough: Some(true),
+			strikethrough: Some(TextDecoration {
+				thickness: 1.5,
+				color: Some(Rgba(0x7788_99ff)),
+				wavy: false,
+			}),
 			..TextRun::new(1, 0x0102)
 		},
 		TextRun {
 			text_background: Some(Rgba(0x4455_66ff)),
 			font_italic: Some(true),
-			underline: Some(false),
+			underline: Some(TextDecoration {
+				thickness: 2.,
+				color: None,
+				wavy: true,
+			}),
 			..TextRun::new(0x0102, 0x0103)
 		},
 	];
@@ -1160,7 +1169,9 @@ fn the_runs_of_a_text_are_their_number_and_then_each_run_field_by_field() {
 		0,
 		1, 1, 0, 0, 0, b'm',              // FontFamily = "m"
 		0,
-		1, 1,                             // Strikethrough = true
+		1, 0x00, 0x00, 0xc0, 0x3f,        // a strikethrough 1.5 thick
+		1, 0xff, 0x99, 0x88, 0x77,        // in 0x778899ff
+		0,                                // and straight
 		0, 0, 0, 0, 0, 0,
 		0, 0, 0, 0,
 		2, 1, 0, 0, 3, 1, 0, 0,           // from 258 to 259
@@ -1169,7 +1180,9 @@ fn the_runs_of_a_text_are_their_number_and_then_each_run_field_by_field() {
 		0,
 		1, 1,                             // FontItalic = true
 		0,
-		1, 0,                             // Underline = false
+		1, 0x00, 0x00, 0x00, 0x40,        // an underline 2.0 thick
+		0,                                // in the letters' color
+		1,                                // and wavy
 		0,
 		0, 0, 0, 0, 0, 0,
 		0, 0, 0, 0,

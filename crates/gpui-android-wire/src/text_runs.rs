@@ -23,8 +23,10 @@ wire_struct! {
 		font_weight: Option<f32>,
 		font_italic: Option<bool>,
 		font_family: Option<&'text str>,
-		underline: Option<bool>,
-		strikethrough: Option<bool>,
+		/// The line under the run's letters, which a host draws as well as the text's own.
+		underline: Option<TextDecoration>,
+		/// The line through the run's letters, which a host draws as well as the text's own.
+		strikethrough: Option<TextDecoration>,
 		/// What is drawn in the place of the run's text, which a run with an image does not
 		/// style.
 		image: Option<InlineImage<'text>>,
@@ -43,6 +45,19 @@ wire_struct! {
 		baseline_shift: Option<f32>,
 		/// As a multiple of the run's text size, as the text's `LetterSpacing`.
 		letter_spacing: Option<f32>,
+	}
+}
+
+wire_struct! {
+	/// A line that is drawn under or through letters.
+	TextDecoration {
+		/// In dp. A line that is thinner than a pixel is drawn a pixel thick.
+		thickness: f32,
+		/// `None` for the color of the letters that the line is under or through.
+		color: Option<Rgba>,
+		/// Whether the line waves up and down, as a spell checker's does, in a band three times as
+		/// high as it is thick.
+		wavy: bool,
 	}
 }
 

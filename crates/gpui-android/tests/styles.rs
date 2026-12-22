@@ -309,9 +309,10 @@ fn each_style_method_sends_the_host_something_or_is_listed_as_having_no_effect()
 		.map(|method| Case {
 			method: method.name,
 			name: method.name,
-			// A text decoration's thickness and wave change an underline, which a bare div lacks.
+			// A text decoration's thickness and wave change an underline, which a bare div lacks,
+			// so each is compared with a thick wavy one, which none of them makes alone.
 			base: if method.name.starts_with("text_decoration_") {
-				Rc::new(Div::underline)
+				Rc::new(|div: Div| div.underline().text_decoration_wavy().text_decoration_8())
 			} else {
 				Rc::new(|div| div)
 			},

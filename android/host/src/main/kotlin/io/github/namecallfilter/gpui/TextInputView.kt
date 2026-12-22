@@ -73,6 +73,7 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	private var batching = false
 	private var runs = emptyList<Wire.TextRun>()
 	private var painted = emptyList<PaintedRun>()
+	private var decorations: Decorations? = null
 	private var kindType = InputType.TYPE_CLASS_TEXT
 	private var keyboardFlags = 0
 	private var androidInputTypeFlags = 0
@@ -206,6 +207,11 @@ internal class TextInputView(context: Context, override val node: Int, private v
 
 	fun runs(value: List<Wire.TextRun>) {
 		runs = value
+		decorations = if (value.any { it.underline != null || it.strikethrough != null }) {
+			decorations ?: Decorations(resources.displayMetrics.density)
+		} else {
+			null
+		}
 		restyle()
 	}
 
@@ -440,17 +446,22 @@ internal class TextInputView(context: Context, override val node: Int, private v
 
 	override fun onDraw(canvas: Canvas) {
 		val layout = layout
-		if (painted.isNotEmpty() && layout != null) drawUnderPainted(canvas, layout)
+		val decorations = decorations
+		// The input's text moves under its runs as it is edited, so their lines are laid out each time it is drawn.
+		if (layout != null && decorations != null) decorations.laidOut(layout, text, paint, text.length, null, null)
+		if (layout != null && (painted.isNotEmpty() || decorations != null)) {
+			inLayout(canvas, layout, painted.maxOfOrNull { it.reach } ?: 0f) {
+				drawUnderPainted(canvas, layout)
+				decorations?.drawUnder(canvas, currentTextColor, 1f)
+			}
+		}
 		super.onDraw(canvas)
+		if (layout != null && decorations != null) inLayout(canvas, layout, 0f) { decorations.drawOver(canvas, currentTextColor, 1f) }
 	}
 
 	// TextView draws its layout at its total padding, clipped to its padding but at the top and the bottom while it is
-	// scrolled to them, and widens the clip by how far its shadow reaches. An EditText keeps what it drew of each block
-	// of lines until a span on them changes, so a run whose shader changes is set again where it is.
-	private fun drawUnderPainted(canvas: Canvas, layout: Layout) {
-		val text = text
-		val shown = layout.text
-		val reach = painted.maxOf { it.reach }
+	// scrolled to them, and widens the clip by how far its shadow reaches.
+	private inline fun inLayout(canvas: Canvas, layout: Layout, reach: Float, draw: () -> Unit) {
 		val lastScrollY = layout.height - (height - compoundPaddingTop - compoundPaddingBottom)
 		val saved = canvas.save()
 		canvas.clipRect(
@@ -460,6 +471,15 @@ internal class TextInputView(context: Context, override val node: Int, private v
 			scrollY + height - (if (scrollY == lastScrollY) 0 else extendedPaddingBottom) + reach,
 		)
 		canvas.translate(totalPaddingLeft.toFloat(), totalPaddingTop.toFloat())
+		draw()
+		canvas.restoreToCount(saved)
+	}
+
+	// An EditText keeps what it drew of each block of lines until a span on them changes, so a run whose shader changes
+	// is set again where it is.
+	private fun drawUnderPainted(canvas: Canvas, layout: Layout) {
+		val text = text
+		val shown = layout.text
 		for (run in painted) {
 			val shader = run.shader
 			run.start = text.getSpanStart(run)
@@ -468,7 +488,6 @@ internal class TextInputView(context: Context, override val node: Int, private v
 			run.drawUnder(canvas, shown, paint)
 			if (run.shader !== shader && run.start < run.end) text.setSpan(run, run.start, run.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 		}
-		canvas.restoreToCount(saved)
 	}
 
 	override fun post(action: Runnable?): Boolean = AsyncTouch.post(this, action) || super.post(action)

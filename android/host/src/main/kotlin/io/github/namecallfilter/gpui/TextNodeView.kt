@@ -74,6 +74,13 @@ internal class TextRenderer(
 		private set
 	var background = 0
 		private set
+	private var underline: Wire.TextDecoration? = null
+	private var strikethrough: Wire.TextDecoration? = null
+	private var runsDecorated = false
+	private var decorations: Decorations? = null
+
+	// The layout that `decorations` are laid out in.
+	private var decorated: Layout? = null
 
 	// Built lazily on measure/draw because a batch sets text before updating runs.
 	var content: SpannableString? = null
@@ -144,6 +151,7 @@ internal class TextRenderer(
 	fun runs(value: List<Wire.TextRun>): Boolean {
 		if (runs.isEmpty() && value.isEmpty()) return false
 		runs = value
+		runsDecorated = value.any { it.underline != null || it.strikethrough != null }
 		textChanged()
 		return true
 	}
@@ -246,15 +254,17 @@ internal class TextRenderer(
 		contentChanged()
 	}
 
-	fun underline(value: Boolean) {
-		if (paint.isUnderlineText == value) return
-		paint.isUnderlineText = value
+	fun underline(value: Wire.TextDecoration?) {
+		if (underline == value) return
+		underline = value
+		decorated = null
 		onInvalidate()
 	}
 
-	fun strikethrough(value: Boolean) {
-		if (paint.isStrikeThruText == value) return
-		paint.isStrikeThruText = value
+	fun strikethrough(value: Wire.TextDecoration?) {
+		if (strikethrough == value) return
+		strikethrough = value
+		decorated = null
 		onInvalidate()
 	}
 
@@ -314,10 +324,12 @@ internal class TextRenderer(
 			resetContent = true
 		}
 		if (mask and AppliedProps.UNDERLINE != 0L) {
-			paint.isUnderlineText = false
+			underline = null
+			decorated = null
 		}
 		if (mask and AppliedProps.STRIKETHROUGH != 0L) {
-			paint.isStrikeThruText = false
+			strikethrough = null
+			decorated = null
 		}
 		if (mask and AppliedProps.TEXT_BACKGROUND != 0L) {
 			background = 0
@@ -325,6 +337,7 @@ internal class TextRenderer(
 		}
 		if (mask and AppliedProps.TEXT_RUNS != 0L) {
 			runs = emptyList()
+			runsDecorated = false
 			resetText = true
 		}
 		if (mask and AppliedProps.TEXT_LABEL != 0L) {
@@ -364,17 +377,28 @@ internal class TextRenderer(
 	fun draw(canvas: Canvas, width: Int, alpha: Float = 1f) {
 		val layout = layoutFor(width)
 		val offset = drawnFrom(layout, width)
+		val decorations = decorations(layout)
 		val savedColor = paint.color
 		if (alpha < 1f) paint.alpha = (paint.alpha * alpha).roundToInt()
-		if (offset != 0f) {
-			val saved = canvas.save()
-			canvas.translate(offset, 0f)
-			layout.draw(canvas)
-			canvas.restoreToCount(saved)
-		} else {
-			layout.draw(canvas)
-		}
+		val saved = if (offset != 0f) canvas.save().also { canvas.translate(offset, 0f) } else 0
+		decorations?.drawUnder(canvas, savedColor, alpha)
+		layout.draw(canvas)
+		decorations?.drawOver(canvas, savedColor, alpha)
+		if (saved != 0) canvas.restoreToCount(saved)
 		paint.color = savedColor
+	}
+
+	// The lines that decorate the text as `layout` lays it out, if it has any.
+	fun decorations(layout: StaticLayout): Decorations? {
+		if (underline == null && strikethrough == null && !runsDecorated) return null
+		val decorations = decorations ?: Decorations(host.resources.displayMetrics.density).also { decorations = it }
+		if (decorated !== layout) {
+			// The ellipsis of a cut text is in the place of the first of the letters it cuts, so it has their lines.
+			val drawnEnd = layout.getLineEnd(min(layout.lineCount, maxLines) - 1)
+			decorations.laidOut(layout, content(), paint, drawnEnd, underline, strikethrough)
+			decorated = layout
+		}
+		return decorations
 	}
 
 	fun drawnFrom(layout: Layout, width: Int): Float = if (rtl) (width - layout.width).toFloat() else 0f
@@ -682,12 +706,12 @@ internal class TextNodeView(
 		renderer.lineClamp(value)
 	}
 
-	fun underline(value: Boolean) {
+	fun underline(value: Wire.TextDecoration?) {
 		appliedProps = appliedProps or AppliedProps.UNDERLINE
 		renderer.underline(value)
 	}
 
-	fun strikethrough(value: Boolean) {
+	fun strikethrough(value: Wire.TextDecoration?) {
 		appliedProps = appliedProps or AppliedProps.STRIKETHROUGH
 		renderer.strikethrough(value)
 	}
@@ -718,8 +742,11 @@ internal class TextNodeView(
 			val content = renderer.content()
 			for (run in painted) run.drawUnder(canvas, content, renderer.paint)
 		}
+		val decorations = renderer.decorations(layout)
+		decorations?.drawUnder(canvas, renderer.color, 1f)
 		val selection = selection
 		if (selection == null) layout.draw(canvas) else layout.draw(canvas, selection.path(layout), host.textHighlightPaint, 0)
+		decorations?.drawOver(canvas, renderer.color, 1f)
 	}
 
 	override fun onAttachedToWindow() {
@@ -1252,7 +1279,10 @@ internal interface TextFont {
 	val variations: String
 }
 
-internal interface RunStyle
+// The span that styles the letters of a run.
+internal interface RunStyle {
+	val run: Wire.TextRun
+}
 
 // Only use MetricAffectingSpan when the font or its metrics change so Android does not split text shaping unnecessarily.
 internal fun runSpan(run: Wire.TextRun, font: TextFont, metrics: DisplayMetrics): CharacterStyle =
@@ -1264,13 +1294,13 @@ internal fun runSpan(run: Wire.TextRun, font: TextFont, metrics: DisplayMetrics)
 
 private val Wire.TextRun.ownsFont: Boolean get() = fontFamily != null || fontWeight != null || fontItalic != null
 
-private class RunPaint(private val run: Wire.TextRun) :
+private class RunPaint(override val run: Wire.TextRun) :
 	CharacterStyle(),
 	RunStyle {
 	override fun updateDrawState(paint: TextPaint) = restyle(paint, run)
 }
 
-private class RunFont(private val run: Wire.TextRun, private val font: TextFont, metrics: DisplayMetrics) :
+private class RunFont(override val run: Wire.TextRun, private val font: TextFont, metrics: DisplayMetrics) :
 	MetricAffectingSpan(),
 	RunStyle {
 	private val textSize = run.textSize?.let { TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, it, metrics) }
@@ -1296,6 +1326,4 @@ private class RunFont(private val run: Wire.TextRun, private val font: TextFont,
 private fun restyle(paint: TextPaint, run: Wire.TextRun) {
 	run.textColor?.let { paint.color = argb(it) }
 	run.textBackground?.let { paint.bgColor = argb(it) }
-	run.underline?.let { paint.isUnderlineText = it }
-	run.strikethrough?.let { paint.isStrikeThruText = it }
 }

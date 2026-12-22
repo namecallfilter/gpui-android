@@ -24,8 +24,8 @@ use gpui_android_wire::{
 	PropId, Rgba, TextAlign, TextRun, TextRunsBuf,
 };
 use support::{
-	LINE, SCREEN, Write, apply, children, content_sizes, frames, no_text, set, spring, text,
-	try_apply, two_children,
+	DECORATION, LINE, SCREEN, Write, apply, children, content_sizes, frames, no_text, set, spring,
+	text, try_apply, two_children,
 };
 
 fn frame(tree: &LayoutTree, node: u32) -> Frame {
@@ -421,8 +421,8 @@ fn text_is_measured_again_only_when_what_it_measures_changed() {
 			Prop::Ripple(Some(Rgba(0x0000_0080))),
 			Prop::TextColor(Rgba(0xff00_00ff)),
 			Prop::TextAlign(TextAlign::Center),
-			Prop::Underline(true),
-			Prop::Strikethrough(true),
+			Prop::Underline(Some(DECORATION)),
+			Prop::Strikethrough(Some(DECORATION)),
 			Prop::TextBackground(Rgba(0xff00_00ff)),
 			Prop::BorderColor(Rgba(0xff00_00ff)),
 			Prop::Hidden(true),

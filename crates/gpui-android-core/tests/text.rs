@@ -18,10 +18,16 @@ use gpui::{
 	StyledText, TextStyle, UnderlineStyle, div, font, green, linear_color_stop, point, px, red,
 	relative, rems, size,
 };
-use gpui_android_wire::{self as wire, Batch, Op, Prop, PropChange, Rgba, TextRun};
+use gpui_android_wire::{self as wire, Batch, Op, Prop, PropChange, Rgba, TextDecoration, TextRun};
 
 const RED: Rgba = Rgba(0xff00_00ff);
 const GREEN: Rgba = Rgba(0x0080_00ff);
+/// The line of [`Styled::underline`] and [`Styled::line_through`].
+const UNDERLINE: TextDecoration = TextDecoration {
+	thickness: 1.,
+	color: None,
+	wavy: false,
+};
 
 /// Has `check` look at the runs that the one text of `build`'s tree is created with.
 fn check_runs(build: fn() -> AnyElement, check: impl FnOnce(&[TextRun<'_>])) {
@@ -78,7 +84,7 @@ fn a_text_is_sent_each_part_of_its_style_that_is_not_the_default() {
 		"SetProps { node: NodeId(1), props: [Set(Text(\"styled\")), Set(FontWeight(700.0)), \
 		 Set(FontItalic(true)), Set(FontFamily(\"monospace\")), Set(LineHeight(1.25)), \
 		 Set(TextAlign(Center)), Set(TextWrap(false)), Set(LineClamp(Some(3))), \
-		 Set(Underline(true))] }"
+		 Set(Underline(Some(TextDecoration { thickness: 1.0, color: None, wavy: false })))] }"
 	);
 
 	let props = text_props(|| {
@@ -91,8 +97,77 @@ fn a_text_is_sent_each_part_of_its_style_that_is_not_the_default() {
 	assert_eq!(
 		props,
 		"SetProps { node: NodeId(1), props: [Set(Text(\"cut\")), Set(TextEllipsis(true)), \
-		 Set(Strikethrough(true))] }"
+		 Set(Strikethrough(Some(TextDecoration { thickness: 1.0, color: None, wavy: false })))] }"
 	);
+}
+
+#[test]
+fn a_text_is_sent_the_thickness_color_and_wave_of_its_underline() {
+	let props = text_props(|| {
+		div()
+			.underline()
+			.text_decoration_2()
+			.text_decoration_color(red())
+			.text_decoration_wavy()
+			.child("squiggle")
+			.into_any_element()
+	});
+	assert_eq!(
+		props,
+		"SetProps { node: NodeId(1), props: [Set(Text(\"squiggle\")), \
+		 Set(Underline(Some(TextDecoration { thickness: 2.0, color: Some(Rgba(0xff0000ff)), \
+		 wavy: true })))] }"
+	);
+}
+
+#[test]
+fn a_line_of_no_thickness_is_not_sent() {
+	let props = text_props(|| {
+		div()
+			.text_decoration_color(red())
+			.child("plain")
+			.into_any_element()
+	});
+	assert_eq!(
+		props,
+		"SetProps { node: NodeId(1), props: [Set(Text(\"plain\"))] }"
+	);
+}
+
+#[test]
+fn a_text_that_has_runs_has_its_own_lines_in_them() {
+	fn underlined() -> AnyElement {
+		div()
+			.underline()
+			.line_through()
+			.child(
+				StyledText::new("red rest").with_highlights([(0..3, HighlightStyle {
+					color: Some(red()),
+					..HighlightStyle::default()
+				})]),
+			)
+			.into_any_element()
+	}
+	let props = text_props(underlined);
+	assert!(
+		!props.contains("Underline") && !props.contains("Strikethrough"),
+		"the text has no line of its own: {props}"
+	);
+	check_runs(underlined, |runs| {
+		assert_eq!(runs, [
+			TextRun {
+				text_color: Some(RED),
+				underline: Some(UNDERLINE),
+				strikethrough: Some(UNDERLINE),
+				..TextRun::new(0, 3)
+			},
+			TextRun {
+				underline: Some(UNDERLINE),
+				strikethrough: Some(UNDERLINE),
+				..TextRun::new(3, 8)
+			},
+		]);
+	});
 }
 
 #[test]
@@ -274,8 +349,15 @@ fn a_run_is_sent_with_what_it_has_of_another_style_than_its_text() {
 				gpui::TextRun {
 					color: red(),
 					background_color: Some(green()),
-					underline: Some(UnderlineStyle::default()),
-					strikethrough: Some(StrikethroughStyle::default()),
+					underline: Some(UnderlineStyle {
+						thickness: px(2.),
+						color: Some(green()),
+						wavy: true,
+					}),
+					strikethrough: Some(StrikethroughStyle {
+						thickness: px(0.5),
+						color: None,
+					}),
 					..own.to_run(3)
 				},
 			];
@@ -294,8 +376,16 @@ fn a_run_is_sent_with_what_it_has_of_another_style_than_its_text() {
 				TextRun {
 					text_color: Some(RED),
 					text_background: Some(GREEN),
-					underline: Some(true),
-					strikethrough: Some(true),
+					underline: Some(TextDecoration {
+						thickness: 2.,
+						color: Some(GREEN),
+						wavy: true,
+					}),
+					strikethrough: Some(TextDecoration {
+						thickness: 0.5,
+						color: None,
+						wavy: false,
+					}),
 					..TextRun::new(9, 12)
 				},
 			]);
@@ -407,7 +497,10 @@ fn a_run_is_compared_with_the_style_its_text_inherits() {
 			let runs = vec![plain.to_run(5), gpui::TextRun {
 				color: red(),
 				font: font("sans-serif").bold(),
-				underline: Some(UnderlineStyle::default()),
+				underline: Some(UnderlineStyle {
+					thickness: px(1.),
+					..UnderlineStyle::default()
+				}),
 				..plain.to_run(5)
 			}];
 			div()
@@ -424,11 +517,11 @@ fn a_run_is_compared_with_the_style_its_text_inherits() {
 					text_color: Some(Rgba(0x0000_00ff)),
 					text_background: Some(Rgba(0)),
 					font_weight: Some(400.),
-					underline: Some(false),
 					..TextRun::new(0, 5)
 				},
 				TextRun {
 					text_background: Some(Rgba(0)),
+					underline: Some(UNDERLINE),
 					..TextRun::new(5, 10)
 				},
 			]);

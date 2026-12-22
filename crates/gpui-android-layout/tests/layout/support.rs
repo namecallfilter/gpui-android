@@ -2,8 +2,8 @@
 
 use gpui_android_layout::{ApplyError, Constraint, Frame, LayoutTree, Size};
 use gpui_android_wire::{
-	AttachmentId, Batch, BatchSeq, BatchWriter, Header, NodeId, NodeKind, Prop, PropChange, Timing,
-	TimingKind,
+	AttachmentId, Batch, BatchSeq, BatchWriter, Header, NodeId, NodeKind, Prop, PropChange,
+	TextDecoration, Timing, TimingKind,
 };
 
 pub const SCREEN: Size<Option<f32>> = Size {
@@ -14,6 +14,13 @@ pub const SCREEN: Size<Option<f32>> = Size {
 /// Text in these tests is 10 pixels a character and 20 pixels a line.
 pub const CHARACTER: f32 = 10.;
 pub const LINE: f32 = 20.;
+
+/// An underline or a strikethrough, which is drawn and not laid out.
+pub const DECORATION: TextDecoration = TextDecoration {
+	thickness: 1.,
+	color: None,
+	wavy: false,
+};
 
 pub type Write = fn(&mut BatchWriter);
 

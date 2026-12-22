@@ -1,12 +1,18 @@
 use gpui::android::{NodeId, TestApp};
 use gpui_android_wire::{
 	self as wire, Batch, InlineAlignment, InlineImage, Op, Prop, PropChange, RadialShape,
-	RadialSize, Rgba, TextAlign, TextRun,
+	RadialSize, Rgba, TextAlign, TextDecoration, TextRun,
 };
 
 // The root is node 0, and each text is in an element of its own, which is the node before the
 // text's: the button's, and then those of the other texts in the order they are on the screen.
 const RESTYLE_BUTTON: NodeId = NodeId(1);
+
+const LINE: TextDecoration = TextDecoration {
+	thickness: 1.,
+	color: None,
+	wavy: false,
+};
 
 fn batch(app: &mut TestApp) -> Vec<u8> {
 	let mut batches = app.take_batches();
@@ -37,7 +43,7 @@ fn texts(bytes: &[u8]) -> Vec<Vec<Prop<'_>>> {
 			texts.push(style.collect::<Vec<_>>());
 		}
 	}
-	assert_eq!(texts.len(), 65, "the screen has sixty-five texts");
+	assert_eq!(texts.len(), 68, "the screen has sixty-eight texts");
 	texts
 }
 
@@ -70,8 +76,8 @@ fn each_text_is_sent_the_style_it_is_given() {
 		Prop::TextEllipsis(true),
 		Prop::LineClamp(Some(2))
 	]);
-	assert_eq!(texts[15], [Prop::Underline(true)]);
-	assert_eq!(texts[16], [Prop::Strikethrough(true)]);
+	assert_eq!(texts[15], [Prop::Underline(Some(LINE))]);
+	assert_eq!(texts[16], [Prop::Strikethrough(Some(LINE))]);
 	assert_eq!(texts[17], []);
 	assert_eq!(texts[18], []);
 	assert_eq!(texts[19], []);
@@ -103,17 +109,14 @@ fn each_text_is_sent_the_style_it_is_given() {
 			..TextRun::new(6, 12)
 		}],
 		&[TextRun {
-			underline: Some(true),
+			underline: Some(LINE),
 			..TextRun::new(0, 10)
 		}],
 		&[TextRun {
-			strikethrough: Some(true),
+			strikethrough: Some(LINE),
 			..TextRun::new(0, 6)
 		}],
-		&[TextRun {
-			underline: Some(false),
-			..TextRun::new(0, 14)
-		}],
+		&[],
 		&[bold(0, 22)],
 		&[],
 		&[],
@@ -123,7 +126,7 @@ fn each_text_is_sent_the_style_it_is_given() {
 	}
 	assert_eq!(texts[23][0], Prop::FontFamily("monospace"));
 	assert_eq!(texts[25], [Prop::TextBackground(yellow)]);
-	assert_eq!(texts[29][0], Prop::Underline(true));
+	assert_eq!(texts[29], []);
 	for label in &texts[44..47] {
 		assert_eq!(label, &[
 			Prop::TextSize(11.),
@@ -309,7 +312,8 @@ fn the_button_gives_texts_another_style_other_words_or_other_runs_and_takes_them
 	assert_eq!(restyle(), [
 		"SetProps { node: NodeId(36), props: [Set(FontWeight(700.0))] }",
 		"SetProps { node: NodeId(38), props: [Set(LineHeight(2.5))] }",
-		"SetProps { node: NodeId(40), props: [Set(TextAlign(Center)), Set(Underline(true))] }",
+		"SetProps { node: NodeId(40), props: [Set(TextAlign(Center)), Set(Underline(Some(TextDecoration { \
+		 thickness: 1.0, color: None, wavy: false })))] }",
 		"SetProps { node: NodeId(62), props: [Set(Text(\"Sphinx of black quartz\"))] }",
 		"SetProps { node: NodeId(64), props: [Set(TextRuns([TextRun { start: 0, end: 22, text_color: \
 		 None, text_background: None, font_weight: Some(700.0), font_italic: None, font_family: \

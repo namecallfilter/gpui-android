@@ -135,6 +135,7 @@ impl core::clone::Clone for gpui_android_wire::StopsBuf
 impl core::clone::Clone for gpui_android_wire::Stroke
 impl core::clone::Clone for gpui_android_wire::SystemBarIcons
 impl core::clone::Clone for gpui_android_wire::TextAlign
+impl core::clone::Clone for gpui_android_wire::TextDecoration
 impl core::clone::Clone for gpui_android_wire::TextLine
 impl core::clone::Clone for gpui_android_wire::TextRange
 impl core::clone::Clone for gpui_android_wire::TextRunsBuf
@@ -302,6 +303,7 @@ impl core::cmp::PartialEq for gpui_android_wire::StopsBuf
 impl core::cmp::PartialEq for gpui_android_wire::Stroke
 impl core::cmp::PartialEq for gpui_android_wire::SystemBarIcons
 impl core::cmp::PartialEq for gpui_android_wire::TextAlign
+impl core::cmp::PartialEq for gpui_android_wire::TextDecoration
 impl core::cmp::PartialEq for gpui_android_wire::TextLine
 impl core::cmp::PartialEq for gpui_android_wire::TextRange
 impl core::cmp::PartialEq for gpui_android_wire::TextRunsBuf
@@ -447,6 +449,7 @@ impl core::fmt::Debug for gpui_android_wire::StopsBuf
 impl core::fmt::Debug for gpui_android_wire::Stroke
 impl core::fmt::Debug for gpui_android_wire::SystemBarIcons
 impl core::fmt::Debug for gpui_android_wire::TextAlign
+impl core::fmt::Debug for gpui_android_wire::TextDecoration
 impl core::fmt::Debug for gpui_android_wire::TextLine
 impl core::fmt::Debug for gpui_android_wire::TextRange
 impl core::fmt::Debug for gpui_android_wire::TextRuns<'_>
@@ -602,6 +605,7 @@ impl core::marker::Copy for gpui_android_wire::SourceRect
 impl core::marker::Copy for gpui_android_wire::Stroke
 impl core::marker::Copy for gpui_android_wire::SystemBarIcons
 impl core::marker::Copy for gpui_android_wire::TextAlign
+impl core::marker::Copy for gpui_android_wire::TextDecoration
 impl core::marker::Copy for gpui_android_wire::TextLine
 impl core::marker::Copy for gpui_android_wire::TextRange
 impl core::marker::Copy for gpui_android_wire::TextShadow
@@ -702,6 +706,7 @@ impl core::marker::StructuralPartialEq for gpui_android_wire::StopsBuf
 impl core::marker::StructuralPartialEq for gpui_android_wire::Stroke
 impl core::marker::StructuralPartialEq for gpui_android_wire::SystemBarIcons
 impl core::marker::StructuralPartialEq for gpui_android_wire::TextAlign
+impl core::marker::StructuralPartialEq for gpui_android_wire::TextDecoration
 impl core::marker::StructuralPartialEq for gpui_android_wire::TextLine
 impl core::marker::StructuralPartialEq for gpui_android_wire::TextRange
 impl core::marker::StructuralPartialEq for gpui_android_wire::TextRunsBuf
@@ -1737,7 +1742,7 @@ pub gpui_android_wire::Prop::Selected(core::option::Option<bool>)
 pub gpui_android_wire::Prop::SelectionActions(&'text str)
 pub gpui_android_wire::Prop::SelectionColor(core::option::Option<gpui_android_wire::Rgba>)
 pub gpui_android_wire::Prop::StateDescription(&'text str)
-pub gpui_android_wire::Prop::Strikethrough(bool)
+pub gpui_android_wire::Prop::Strikethrough(core::option::Option<gpui_android_wire::TextDecoration>)
 pub gpui_android_wire::Prop::SvgDocument(&'text str)
 pub gpui_android_wire::Prop::SvgObjectFit(core::option::Option<gpui_android_wire::ObjectFit>)
 pub gpui_android_wire::Prop::SvgPath(core::option::Option<gpui_android_wire::SvgPath<'text>>)
@@ -1766,7 +1771,7 @@ pub gpui_android_wire::Prop::TranslateY(gpui_android_wire::DefiniteLength)
 pub gpui_android_wire::Prop::TranslateYRelativeTo(core::option::Option<f32>)
 pub gpui_android_wire::Prop::TraversalAfter(&'text str)
 pub gpui_android_wire::Prop::TraversalBefore(&'text str)
-pub gpui_android_wire::Prop::Underline(bool)
+pub gpui_android_wire::Prop::Underline(core::option::Option<gpui_android_wire::TextDecoration>)
 pub gpui_android_wire::Prop::ValueRange(core::option::Option<gpui_android_wire::ValueRange>)
 pub gpui_android_wire::Prop::ViewDecorators(&'text str)
 pub gpui_android_wire::Prop::Width(gpui_android_wire::Length)
@@ -1978,7 +1983,7 @@ pub gpui_android_wire::PropId::Selected = 603
 pub gpui_android_wire::PropId::SelectionActions = 246
 pub gpui_android_wire::PropId::SelectionColor = 77
 pub gpui_android_wire::PropId::StateDescription = 85
-pub gpui_android_wire::PropId::Strikethrough = 28
+pub gpui_android_wire::PropId::Strikethrough = 721
 pub gpui_android_wire::PropId::SvgDocument = 34
 pub gpui_android_wire::PropId::SvgObjectFit = 242
 pub gpui_android_wire::PropId::SvgPath = 35
@@ -2007,7 +2012,7 @@ pub gpui_android_wire::PropId::TranslateY = 206
 pub gpui_android_wire::PropId::TranslateYRelativeTo = 228
 pub gpui_android_wire::PropId::TraversalAfter = 643
 pub gpui_android_wire::PropId::TraversalBefore = 642
-pub gpui_android_wire::PropId::Underline = 27
+pub gpui_android_wire::PropId::Underline = 720
 pub gpui_android_wire::PropId::ValueRange = 606
 pub gpui_android_wire::PropId::ViewDecorators = 510
 pub gpui_android_wire::PropId::Width = 4
@@ -2170,6 +2175,9 @@ pub gpui_android_wire::SystemBarIcons::Light = 1
 pub gpui_android_wire::TextAlign::Center = 1
 pub gpui_android_wire::TextAlign::End = 2
 pub gpui_android_wire::TextAlign::Start = 0
+pub gpui_android_wire::TextDecoration::color: core::option::Option<gpui_android_wire::Rgba>
+pub gpui_android_wire::TextDecoration::thickness: f32
+pub gpui_android_wire::TextDecoration::wavy: bool
 pub gpui_android_wire::TextLine::anchor: f32
 pub gpui_android_wire::TextLine::color: gpui_android_wire::Rgba
 pub gpui_android_wire::TextLine::italic: bool
@@ -2193,11 +2201,11 @@ pub gpui_android_wire::TextRun::image: core::option::Option<gpui_android_wire::I
 pub gpui_android_wire::TextRun::letter_spacing: core::option::Option<f32>
 pub gpui_android_wire::TextRun::shadows: gpui_android_wire::TextShadows<'text>
 pub gpui_android_wire::TextRun::start: u32
-pub gpui_android_wire::TextRun::strikethrough: core::option::Option<bool>
+pub gpui_android_wire::TextRun::strikethrough: core::option::Option<gpui_android_wire::TextDecoration>
 pub gpui_android_wire::TextRun::text_background: core::option::Option<gpui_android_wire::Rgba>
 pub gpui_android_wire::TextRun::text_color: core::option::Option<gpui_android_wire::Rgba>
 pub gpui_android_wire::TextRun::text_size: core::option::Option<f32>
-pub gpui_android_wire::TextRun::underline: core::option::Option<bool>
+pub gpui_android_wire::TextRun::underline: core::option::Option<gpui_android_wire::TextDecoration>
 pub gpui_android_wire::TextShadow::blur: f32
 pub gpui_android_wire::TextShadow::color: gpui_android_wire::Rgba
 pub gpui_android_wire::TextShadow::offset_x: f32
@@ -2316,6 +2324,7 @@ pub struct gpui_android_wire::Stops<'text>
 pub struct gpui_android_wire::StopsBuf
 pub struct gpui_android_wire::Stroke
 pub struct gpui_android_wire::SvgPath<'text>
+pub struct gpui_android_wire::TextDecoration
 pub struct gpui_android_wire::TextLine
 pub struct gpui_android_wire::TextRange
 pub struct gpui_android_wire::TextRun<'text>

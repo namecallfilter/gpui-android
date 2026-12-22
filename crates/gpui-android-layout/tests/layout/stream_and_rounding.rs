@@ -7,7 +7,7 @@ use gpui_android_wire::{
 	TextRunsBuf, ValueId, ValueSource,
 };
 
-use crate::support::{SCREEN, children, content_sizes, frames, no_text, set, text};
+use crate::support::{DECORATION, SCREEN, children, content_sizes, frames, no_text, set, text};
 
 fn encode(write: impl FnOnce(&mut BatchWriter)) -> Vec<u8> {
 	let mut writer = BatchWriter::new(Vec::new(), Header {
@@ -272,7 +272,7 @@ fn visual_only_set_props_skips_dirtying_and_clears_driven_values() {
 		set(w, 1, [
 			Prop::TextColor(Rgba(0xaa00_00ff)),
 			Prop::Opacity(0.75),
-			Prop::Underline(true),
+			Prop::Underline(Some(DECORATION)),
 		]);
 		set(w, 2, [Prop::DisplayList(dl.as_list()), Prop::Opacity(0.5)]);
 		w.delete_value(ValueId(1));
