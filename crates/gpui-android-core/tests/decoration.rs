@@ -1,17 +1,17 @@
-//! The gradient, the border, whether it is an overlay, the corners, the shadows, the elevation, the
+//! The brush, the border, whether it is an overlay, the corners, the shadows, the elevation, the
 //! blur, the opacity, the overflow and the clip of an element reach the host as the props of its node.
 
 mod batches;
 mod support;
 
 use gpui::android::{
-	Animated, ClippedElement, Edge, StyledExt, TestApp, TileMode, Timing, TransitionElement,
+	Animated, Brush, ClippedElement, Edge, StyledExt, TestApp, TileMode, Timing, TransitionElement,
 	radial_gradient,
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, Background, BoxShadow, Overflow, Path, PathBuilder, checkerboard, div, hsla,
-	linear_color_stop, linear_gradient, pattern_slash, point, px, rems, rgb, size,
+	AnyElement, Background, BoxShadow, Fill, Overflow, Path, PathBuilder, SharedUri, checkerboard,
+	div, hsla, linear_color_stop, linear_gradient, pattern_slash, point, px, rems, rgb, size,
 };
 
 /// The `SetProps` of each node of `build`'s tree when it is first shown.
@@ -65,16 +65,101 @@ fn an_element_sends_the_gradient_that_fills_it_with_its_earlier_stop_first() {
 			.into_any_element()
 	});
 	assert_eq!(props, [
-		"SetProps { node: NodeId(1), props: [Set(BackgroundGradient(Some(Gradient { kind: Linear, \
-		 angle: 45.0, center_x: 0.0, center_y: 0.0, radius: 0.0, start: 0.25, start_color: \
-		 Rgba(0xff0000ff), end: 0.75, end_color: Rgba(0x0000ffff) })))] }",
-		"SetProps { node: NodeId(2), props: [Set(BackgroundGradient(Some(Gradient { kind: Linear, \
-		 angle: 45.0, center_x: 0.0, center_y: 0.0, radius: 0.0, start: 0.5, start_color: \
-		 Rgba(0x0000ffff), end: 1.0, end_color: Rgba(0xff0000ff) })))] }",
-		"SetProps { node: NodeId(3), props: [Set(BackgroundGradient(Some(Gradient { kind: Radial, \
-		 angle: 0.0, center_x: 0.5, center_y: 0.25, radius: 2.0, start: 0.0, start_color: \
-		 Rgba(0xff0000ff), end: 1.0, end_color: Rgba(0x0000ffff) })))] }",
+		"SetProps { node: NodeId(1), props: [Set(BackgroundBrush(Some(Linear { angle: 45.0, \
+		 gradient: BrushGradient { tile: Clamp, stops: [ColorStop { at: 0.25, color: \
+		 Rgba(0xff0000ff) }, ColorStop { at: 0.75, color: Rgba(0x0000ffff) }], area: None } })))] }",
+		"SetProps { node: NodeId(2), props: [Set(BackgroundBrush(Some(Linear { angle: 45.0, \
+		 gradient: BrushGradient { tile: Clamp, stops: [ColorStop { at: 0.5, color: \
+		 Rgba(0x0000ffff) }, ColorStop { at: 1.0, color: Rgba(0xff0000ff) }], area: None } })))] }",
+		"SetProps { node: NodeId(3), props: [Set(BackgroundBrush(Some(Radial { circle: BrushCircle \
+		 { center_x: 0.5, center_y: 0.25, radius: 2.0, shape: Circle, size: Box }, gradient: \
+		 BrushGradient { tile: Clamp, stops: [ColorStop { at: 0.0, color: Rgba(0xff0000ff) }, \
+		 ColorStop { at: 1.0, color: Rgba(0x0000ffff) }], area: None } })))] }",
 	]);
+}
+
+fn hatch() -> Brush {
+	Brush::image(SharedUri::from("https://example.com/hatch.png"))
+}
+
+#[test]
+fn an_element_sends_the_brushes_of_its_background_and_its_border() {
+	let props = set_props(|| {
+		div()
+			.child(div().bg(hatch()).border_1().border_brush(hatch()))
+			.into_any_element()
+	});
+	let image = "Some(Image { image: BrushImage { fit: Cover, tile: Clamp, opacity: 1.0 }, source: \
+	             \"https://example.com/hatch.png\", area: None })";
+	assert_eq!(props, [format!(
+		"SetProps {{ node: NodeId(1), props: [Set(BorderTopWidth(1.0)), Set(BorderRightWidth(1.0)), \
+		 Set(BorderBottomWidth(1.0)), Set(BorderLeftWidth(1.0)), Set(BackgroundBrush({image})), \
+		 Set(BorderBrush({image}))] }}"
+	)]);
+}
+
+#[test]
+fn a_solid_brush_is_sent_as_the_color_that_it_is() {
+	let props = set_props(|| {
+		let red = Brush::from(rgb(0xff_0000));
+		let filled = Fill::Brush(red.clone());
+		div()
+			.child(div().bg(red.clone()).border_brush(red))
+			.child(div().bg(filled))
+			.into_any_element()
+	});
+	assert_eq!(props, [
+		"SetProps { node: NodeId(1), props: [Set(Background(Rgba(0xff0000ff))), \
+		 Set(BorderColor(Rgba(0xff0000ff)))] }",
+		"SetProps { node: NodeId(2), props: [Set(Background(Rgba(0xff0000ff)))] }",
+	]);
+}
+
+/// The host draws the color over the brush.
+#[test]
+fn a_border_has_the_color_given_after_its_brush_and_not_one_given_before() {
+	let props = set_props(|| {
+		div()
+			.child(div().border_brush(hatch()).border_color(rgb(0x11_2233)))
+			.child(div().border_color(rgb(0x11_2233)).border_brush(hatch()))
+			.into_any_element()
+	});
+	let [after, before] = props.as_slice() else {
+		panic!("each of the two elements has props: {props:?}");
+	};
+	assert!(
+		after.contains("Set(BorderColor(Rgba(0x112233ff)))"),
+		"{after}"
+	);
+	assert!(after.contains("Set(BorderBrush("), "{after}");
+	assert!(
+		!before.contains("BorderColor(Rgba(0x112233ff))"),
+		"{before}"
+	);
+	assert!(before.contains("Set(BorderBrush("), "{before}");
+}
+
+#[test]
+fn a_pressed_border_shows_a_color_and_keeps_its_own_where_it_would_show_a_brush() {
+	let props = set_props(|| {
+		let brushed = div().id("brushed").border_brush(hatch());
+		let colored = div().id("colored").border_color(rgb(0x11_2233));
+		div()
+			.child(brushed.active(|style| style.border_color(rgb(0x00_ff00))))
+			.child(colored.active(|style| style.border_brush(hatch()).opacity(0.5)))
+			.into_any_element()
+	});
+	let [brushed, colored] = props.as_slice() else {
+		panic!("each of the two elements has props: {props:?}");
+	};
+	assert!(
+		brushed.contains("Set(Pressed([BorderColor(Rgba(0x00ff00ff))]))"),
+		"{brushed}"
+	);
+	assert!(
+		colored.contains("Set(Pressed([Opacity(0.5)]))"),
+		"{colored}"
+	);
 }
 
 #[test]
@@ -103,7 +188,7 @@ fn an_element_whose_gradient_becomes_a_color_resets_the_gradient() {
 	});
 	assert_eq!(batches::batches(&mut app).concat(), [
 		"SetProps { node: NodeId(0), props: [Set(Background(Rgba(0xff0000ff))), \
-		 Reset(BackgroundGradient)] }"
+		 Reset(BackgroundBrush)] }"
 	]);
 }
 

@@ -250,6 +250,10 @@ pub struct Style {
 	/// The border color of this element
 	pub border_color: Option<Hsla>,
 
+	/// What the border of this element is filled with, under its color, as
+	/// [`StyledExt::border_brush`](crate::android::StyledExt::border_brush) says.
+	pub border_brush: Option<Brush>,
+
 	/// The border style of this element
 	pub border_style: BorderStyle,
 
@@ -741,6 +745,7 @@ impl Default for Style {
 			flex_basis: Length::Auto,
 			background: None,
 			border_color: None,
+			border_brush: None,
 			border_style: BorderStyle::default(),
 			corner_radii: Corners::default(),
 			box_shadow: Default::default(),
@@ -794,6 +799,8 @@ pub struct StrikethroughStyle {
 pub enum Fill {
 	/// A solid color fill.
 	Color(Background),
+	/// A gradient or an image, over the element's box.
+	Brush(Brush),
 }
 
 impl Fill {
@@ -803,6 +810,7 @@ impl Fill {
 	pub fn color(&self) -> Option<Background> {
 		match self {
 			Fill::Color(color) => Some(*color),
+			Fill::Brush(_) => None,
 		}
 	}
 }
@@ -828,6 +836,16 @@ impl From<Rgba> for Fill {
 impl From<Background> for Fill {
 	fn from(background: Background) -> Self {
 		Self::Color(background)
+	}
+}
+
+/// A solid brush is a color.
+impl From<Brush> for Fill {
+	fn from(brush: Brush) -> Self {
+		match brush.solid() {
+			Some(color) => Self::from(color),
+			None => Self::Brush(brush),
+		}
 	}
 }
 

@@ -10,7 +10,6 @@ import android.text.Layout
 import android.text.TextPaint
 import android.text.style.CharacterStyle
 import android.view.View
-import coil3.size.Size
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -24,7 +23,7 @@ internal class PaintedRun(
 	brush: Brush?,
 	val shadows: List<Wire.TextShadow>,
 ) : CharacterStyle() {
-	val fill = brush?.let { LetterFill(view, animatedImages, it) }
+	val fill = brush?.let { BrushFill(it, view, animatedImages) }
 	var start = 0
 	var end = 0
 	var background = 0
@@ -123,37 +122,3 @@ internal val Wire.TextRun.painted: Boolean get() = brush != null || shadows.isNo
 internal fun paintedRun(view: View, animatedImages: AnimatedImages, run: Wire.TextRun, before: MutableList<PaintedRun>?): PaintedRun =
 	before?.find { it.fill?.brush == run.brush && it.shadows == run.shadows }?.also(before::remove)
 		?: PaintedRun(view, animatedImages, run.brush, run.shadows).also { if (view.isAttachedToWindow) it.fill?.loaded?.attach() }
-
-// What the letters of a text, or of a part of one, are filled with.
-internal class LetterFill(view: View, animatedImages: AnimatedImages, val brush: Brush) {
-	private val density = view.resources.displayMetrics.density
-	private val shading = (brush as? Brush.Image)?.let { ImageShading(it.image) }
-	private val own = brush.area?.let { RectF(it.x * density, it.y * density, (it.x + it.width) * density, (it.y + it.height) * density) }
-	private val filled = RectF()
-	private var gradient: Shader? = null
-
-	val loaded = (brush as? Brush.Image)?.takeIf { it.source.isNotEmpty() }?.let {
-		LoadedImage(view, animatedImages, it.source, Size.ORIGINAL, software = true) { _, drawable ->
-			drawable.callback = view
-			// A paint's alpha is the opacity of the text's color, which its parts have others of.
-			drawable.alpha = (255 * it.image.opacity.coerceIn(0f, 1f)).roundToInt()
-			view.invalidate()
-		}
-	}
-
-	// What fills the brush's own box, in px from the text's top left, or `box` if it has none, or null where the letters
-	// are drawn in their color. It is the same shader until what it fills changes, which an EditText keeps in the text it
-	// drew.
-	fun shader(box: RectF): Shader? {
-		val fills = own ?: box
-		if (shading != null) {
-			val drawable = loaded?.drawable ?: return null
-			return shading.shader(drawable, fills.left, fills.top, fills.width(), fills.height(), 1f, density)
-		}
-		if (fills != filled) {
-			filled.set(fills)
-			gradient = shader(brush, fills.left, fills.top, fills.width(), fills.height())
-		}
-		return gradient
-	}
-}

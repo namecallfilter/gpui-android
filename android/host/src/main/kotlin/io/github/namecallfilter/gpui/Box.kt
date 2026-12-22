@@ -19,18 +19,23 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-internal class Box : Drawable() {
+internal class Box : Drawable(), Drawable.Callback {
 	var color = Color.TRANSPARENT
 		set(value) {
 			field = value
 			invalidateSelf()
 		}
 
-	var gradient: Wire.Gradient? = null
+	var background: BrushFill? = null
 		set(value) {
+			replaceFill(field, value)
 			field = value
-			gradientDirty = true
-			invalidateSelf()
+		}
+
+	var borderBrush: BrushFill? = null
+		set(value) {
+			replaceFill(field, value)
+			field = value
 		}
 
 	var clipShape: Wire.Outline? = null
@@ -108,7 +113,7 @@ internal class Box : Drawable() {
 	val isEmpty: Boolean
 		get() = color == Color.TRANSPARENT && onState == null && borderColor == Color.TRANSPARENT &&
 			shadows.isEmpty() && elevation == 0f && blur == 0f && blurTileMode == Wire.TileMode.DECAL && radii[0] == 0f && uniformRadius && !hasBorder &&
-			!borderOverlay && gapEdge == TOP && gapStart == 0f && gapLength == 0f && gradient == null && clipShape == null
+			!borderOverlay && gapEdge == TOP && gapStart == 0f && gapLength == 0f && background == null && borderBrush == null && clipShape == null
 
 	// Outline clipping supports uniform radii on all APIs and asymmetric paths on API 33+,
 	// and clips blur spread, so fall back to drawBox path clipping otherwise.
@@ -117,11 +122,13 @@ internal class Box : Drawable() {
 
 	val needsClip: Boolean get() = (!roundsOutline && hasRadius) || clipShape != null
 
-	val needsBorder: Boolean get() = hasBorder && Color.alpha(borderColor) != 0
+	val showsBorder: Boolean get() = Color.alpha(borderColor) != 0 || borderBrush != null
+
+	val needsBorder: Boolean get() = hasBorder && showsBorder
 
 	private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 	private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-	private val gradientPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+	private val brushPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 	private val corners = FloatArray(8)
 	private val innerCorners = FloatArray(8)
 	private val outline = Path()
@@ -135,9 +142,11 @@ internal class Box : Drawable() {
 	private var shapedHeight = 0f
 	private var changed = true
 	private var borderShaped = false
-	private var gradientWidth = Float.NaN
-	private var gradientHeight = Float.NaN
-	private var gradientDirty = true
+
+	init {
+		// A view shows its background from when it can be seen, and only then are the images of the brushes loaded.
+		setVisible(false, false)
+	}
 
 	fun radius(corner: Int): Float = radii[corner]
 
@@ -171,13 +180,7 @@ internal class Box : Drawable() {
 	override fun draw(canvas: Canvas) = drawFill(canvas, bounds.width().toFloat(), bounds.height().toFloat())
 
 	fun drawFill(canvas: Canvas, width: Float, height: Float, alpha: Float = 1f) {
-		if (gradient != null) {
-			updateGradient(width, height)
-			if (width > 0f && height > 0f) {
-				gradientPaint.alpha = (255 * alpha).roundToInt()
-				drawShape(canvas, width, height, gradientPaint)
-			}
-		}
+		brushed(background, width, height, alpha)?.let { drawShape(canvas, width, height, it) }
 		paint.color = color
 		if (paint.alpha == 0) return
 		if (alpha < 1f) paint.alpha = (paint.alpha * alpha).roundToInt()
@@ -198,14 +201,36 @@ internal class Box : Drawable() {
 		}
 	}
 
-	private fun updateGradient(width: Float, height: Float) {
-		if (!gradientDirty && width == gradientWidth && height == gradientHeight) return
-		gradientDirty = false
-		gradientWidth = width
-		gradientHeight = height
-		// LinearGradient/RadialGradient throw on zero-area bounds.
-		gradientPaint.shader = gradient?.takeIf { width > 0f && height > 0f }?.let { shader(it, width, height) }
+	private fun brushed(fill: BrushFill?, width: Float, height: Float, alpha: Float): Paint? {
+		val brush = fill?.brush ?: return null
+		rect.set(0f, 0f, width, height)
+		val shader = fill.shader(rect)
+		if (shader == null && brush !is Brush.Solid) return null
+		brushPaint.shader = shader
+		brushPaint.color = if (brush is Brush.Solid) argb(brush.color) else Color.BLACK
+		if (alpha < 1f) brushPaint.alpha = (brushPaint.alpha * alpha).roundToInt()
+		return brushPaint
 	}
+
+	private fun replaceFill(before: BrushFill?, after: BrushFill?) {
+		before?.loaded?.detach()
+		if (isVisible) after?.loaded?.attach()
+		invalidateSelf()
+	}
+
+	override fun setVisible(visible: Boolean, restart: Boolean): Boolean {
+		val changed = super.setVisible(visible, restart)
+		if (changed) {
+			for (image in arrayOf(background?.loaded, borderBrush?.loaded)) if (visible) image?.attach() else image?.detach()
+		}
+		return changed
+	}
+
+	override fun invalidateDrawable(who: Drawable) = invalidateSelf()
+
+	override fun scheduleDrawable(who: Drawable, what: Runnable, whenMillis: Long) = scheduleSelf(what, whenMillis)
+
+	override fun unscheduleDrawable(who: Drawable, what: Runnable) = unscheduleSelf(what)
 
 	override fun getOutline(outline: Outline) {
 		val width = bounds.width().toFloat()
@@ -240,9 +265,12 @@ internal class Box : Drawable() {
 		if (!needsBorder) return
 		shape(width, height)
 		shapeBorder(width, height)
+		val path = if (gapLength > 0f) cutGap(width, height) else border
+		brushed(borderBrush, width, height, alpha)?.let { canvas.drawPath(path, it) }
 		borderPaint.color = borderColor
+		if (borderPaint.alpha == 0) return
 		if (alpha < 1f) borderPaint.alpha = (borderPaint.alpha * alpha).roundToInt()
-		canvas.drawPath(if (gapLength > 0f) cutGap(width, height) else border, borderPaint)
+		canvas.drawPath(path, borderPaint)
 	}
 
 	// Subtract the gap from the border path rather than using canvas clipOutPath, which triggers

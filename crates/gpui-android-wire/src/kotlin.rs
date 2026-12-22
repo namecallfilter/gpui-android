@@ -27,7 +27,6 @@ use crate::display_list::{
 };
 use crate::drag::{ContentScroll, Drag, DragKind, TravelUnit};
 use crate::frame_length::{FrameLength, FrameQuantity};
-use crate::gradient::{Gradient, GradientKind};
 use crate::image_load::ImageLoad;
 use crate::outline::Outline;
 use crate::pinch::Pinch;
@@ -104,7 +103,6 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("LineJoin", LineJoin::VARIANTS),
 	("BrushKind", BrushTag::VARIANTS),
 	("PathSegment", SegmentTag::VARIANTS),
-	("GradientKind", GradientKind::VARIANTS),
 	("RadialShape", RadialShape::VARIANTS),
 	("RadialSize", RadialSize::VARIANTS),
 	("TimingKind", TimingKind::VARIANTS),
@@ -176,8 +174,6 @@ enum Kind {
 	ValueRange,
 	/// The `DisplayList` class that [`display_list`] writes.
 	DisplayList,
-	/// The `Gradient` class that [`generate`] writes.
-	Gradient,
 	/// The `Outline` class that [`generate`] writes.
 	Outline,
 	/// The segments of an outline, as an Android `Path` that the host's `readPath` reads.
@@ -263,9 +259,9 @@ impl One {
 			| "TextAlign" | "ObjectFit" | "InputType" | "ImeAction" | "Role" | "Toggled"
 			| "LiveRegion" | "LineCap" | "LineJoin" | "TimingKind" | "AnchorSide"
 			| "AnchorAlign" | "FrameQuantity" | "Axis" | "TravelUnit" | "DragKind"
-			| "ContentScroll" | "Sides" | "ImageCachePolicy" | "GradientKind" | "FillRule"
-			| "RadialShape" | "RadialSize" | "RawPointer" | "LongPress" | "EllipsisPlace"
-			| "InlineAlignment" | "TileMode" | "ListSnap" => Kind::Code,
+			| "ContentScroll" | "Sides" | "ImageCachePolicy" | "FillRule" | "RadialShape"
+			| "RadialSize" | "RawPointer" | "LongPress" | "EllipsisPlace" | "InlineAlignment"
+			| "TileMode" | "ListSnap" => Kind::Code,
 			"u32" | "i32" | "ValueId" | "FrameId" => Kind::Count,
 			"f32" | "NonNegative" => Kind::Float,
 			"Rgba" => Kind::Rgba,
@@ -287,7 +283,6 @@ impl One {
 			"u16" | "PropId" => Kind::Short,
 			"ValueRange" => Kind::ValueRange,
 			"DisplayList<'text>" => Kind::DisplayList,
-			"Gradient" => Kind::Gradient,
 			"Outline<'text>" => Kind::Outline,
 			"Segments<'text>" => Kind::Path,
 			"SnapPoints<'text>" => Kind::Floats,
@@ -328,7 +323,6 @@ impl One {
 			Kind::AnimatedValues => "AnimatedValues",
 			Kind::ValueRange => "ValueRange",
 			Kind::DisplayList => "DisplayList",
-			Kind::Gradient => "Gradient",
 			Kind::Outline => "Outline",
 			Kind::Path => "Path",
 			Kind::Floats => "FloatArray",
@@ -369,7 +363,6 @@ impl One {
 			Kind::Short => "buffer.getShort().toInt() and 0xFFFF",
 			Kind::ValueRange => "readValueRange(buffer)",
 			Kind::DisplayList => "readDisplayList(buffer)",
-			Kind::Gradient => "readGradient(buffer)",
 			Kind::Outline => "readOutline(buffer)",
 			Kind::Path => "readPath(buffer)",
 			Kind::Floats => "FloatArray(buffer.getInt()) { buffer.getFloat() }",
@@ -453,7 +446,6 @@ impl One {
 			Kind::ValueRange => panic!("write the Kotlin for a range that is a default"),
 			Kind::Timing => panic!("write the Kotlin for a timing that is a default"),
 			Kind::Drag => panic!("write the Kotlin for a drag that is a default"),
-			Kind::Gradient => panic!("write the Kotlin for a gradient that is a default"),
 			Kind::Outline | Kind::Path => {
 				panic!("write the Kotlin for an outline that is a default")
 			}
@@ -516,14 +508,6 @@ fn generate() -> String {
 			"([x2], [y2]).",
 		],
 		Easing::FIELDS,
-	));
-	kotlin.push_str(&class(
-		"Gradient",
-		&[
-			"A gradient that fills a box, placed by the box's size: along [angle], in CSS's degrees, or out",
-			"from the center, in fractions of the box's sides, to [radius], a fraction of its shorter side.",
-		],
-		Gradient::FIELDS,
 	));
 	kotlin.push_str(&class(
 		"Outline",

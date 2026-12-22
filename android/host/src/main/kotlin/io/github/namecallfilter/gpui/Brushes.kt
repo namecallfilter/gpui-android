@@ -11,11 +11,14 @@ import android.graphics.Shader
 import android.graphics.SweepGradient
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.Drawable
+import android.view.View
+import coil3.size.Size
 import java.nio.ByteBuffer
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sign
 import kotlin.math.sqrt
 
@@ -287,6 +290,41 @@ private fun tileMode(tile: Int, span: Float) = when {
 	tile == Wire.TileMode.REPEAT -> Shader.TileMode.REPEAT
 	tile == Wire.TileMode.MIRROR -> Shader.TileMode.MIRROR
 	else -> Shader.TileMode.CLAMP
+}
+
+// What a brush fills the letters of a text or of a part of one with, or a node's box or its border. `redraw` is told when
+// its image has another frame.
+internal class BrushFill(val brush: Brush, view: View, animatedImages: AnimatedImages, redraw: Drawable.Callback = view) {
+	private val density = view.resources.displayMetrics.density
+	private val shading = (brush as? Brush.Image)?.let { ImageShading(it.image) }
+	private val own = brush.area?.let { RectF(it.x * density, it.y * density, (it.x + it.width) * density, (it.y + it.height) * density) }
+	private val filled = RectF()
+	private var gradient: Shader? = null
+
+	val loaded = (brush as? Brush.Image)?.takeIf { it.source.isNotEmpty() }?.let {
+		LoadedImage(view, animatedImages, it.source, Size.ORIGINAL, software = true) { _, drawable ->
+			drawable.callback = redraw
+			// A paint's alpha is the opacity of the text's color, which its parts have others of.
+			drawable.alpha = (255 * it.image.opacity.coerceIn(0f, 1f)).roundToInt()
+			redraw.invalidateDrawable(drawable)
+		}
+	}
+
+	// What fills the brush's own box, in px from the top left of what it is in, or `box` if it has none, or null while its
+	// image is not loaded and for a solid brush. It is the same shader until what it fills changes, which an EditText keeps
+	// in the text it drew.
+	fun shader(box: RectF): Shader? {
+		val fills = own ?: box
+		if (shading != null) {
+			val drawable = loaded?.drawable ?: return null
+			return shading.shader(drawable, fills.left, fills.top, fills.width(), fills.height(), 1f, density)
+		}
+		if (fills != filled) {
+			filled.set(fills)
+			gradient = shader(brush, fills.left, fills.top, fills.width(), fills.height())
+		}
+		return gradient
+	}
 }
 
 // What fills a box with an image brush's image, fitted to the box and tiled as the brush says. It draws the image into a

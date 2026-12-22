@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{Brush, Edge, FontVariations};
-use crate::{AbsoluteLength, DefiniteLength, Hsla, Pixels, Styled};
+use crate::{AbsoluteLength, DefiniteLength, Hsla, Pixels, Styled, transparent_black};
 
 /// What this engine adds to [`Styled`]: transforms, which move, scale and turn where an element is
 /// drawn without changing its layout, elevation, which casts a shadow under it, a border that
@@ -158,6 +158,25 @@ pub trait StyledExt: Styled {
 	#[must_use]
 	fn letter_spacing(mut self, spacing: impl Into<DefiniteLength>) -> Self {
 		self.text_style().letter_spacing = Some(spacing.into());
+		self
+	}
+
+	/// Fills this element's border with `brush` in the place of its color, over the element's whole
+	/// box, so that it lines up with a brush given to [`bg`](Styled::bg).
+	/// [`relative_to`](Brush::relative_to) gives the brush another box, from the element's top left.
+	/// The border is as wide as [`border_1`](Styled::border_1) and its like say.
+	///
+	/// A [`border_color`](Styled::border_color) given after the brush is drawn over it. A hover,
+	/// focus or press style shows no brush, and leaves the border as it is.
+	#[must_use]
+	fn border_brush(mut self, brush: impl Into<Brush>) -> Self {
+		let brush = brush.into();
+		let color = brush.solid();
+		let style = self.style();
+		style.border_color = Some(color.unwrap_or_else(transparent_black));
+		if color.is_none() {
+			style.border_brush = Some(brush);
+		}
 		self
 	}
 

@@ -526,7 +526,7 @@ internal class TextNodeView(
 
 	private var images = emptyList<InlineImage>()
 	private var painted = emptyList<PaintedRun>()
-	private var fill: LetterFill? = null
+	private var fill: BrushFill? = null
 		set(value) {
 			field = value
 			renderer.brushed = value != null
@@ -660,7 +660,7 @@ internal class TextNodeView(
 		if (fill?.brush == value) return
 		if ((fill == null) != (value == null)) renderer.textChanged()
 		fill?.loaded?.detach()
-		fill = value?.let { LetterFill(this, host.animatedImages, it) }
+		fill = value?.let { BrushFill(it, this, host.animatedImages) }
 		if (isAttachedToWindow) fill?.loaded?.attach()
 		invalidate()
 	}

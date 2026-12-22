@@ -1,7 +1,6 @@
 package io.github.namecallfilter.gpui
 
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.RectF
 import android.view.View
@@ -31,7 +30,7 @@ internal class Overflow(private val view: View) {
 
 internal fun clipOverflow(canvas: Canvas, width: Float, height: Float, x: Int, y: Int, box: Box?, mask: RectF) {
 	mask.set(0f, 0f, width, height)
-	if (box != null && !box.borderOverlay && Color.alpha(box.borderColor) != 0) {
+	if (box != null && !box.borderOverlay && box.showsBorder) {
 		if (x == Wire.Overflow.VISIBLE || y != Wire.Overflow.VISIBLE) {
 			mask.left += box.borderWidth(Box.LEFT)
 			mask.right -= box.borderWidth(Box.RIGHT)

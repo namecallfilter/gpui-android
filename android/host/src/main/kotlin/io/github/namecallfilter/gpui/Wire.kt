@@ -222,7 +222,8 @@ internal object Wire {
 		const val BORDER_GAP_LENGTH = 223
 		const val REPORTS_IMAGE_LOAD = 224
 		const val AUTO_MIRRORED = 226
-		const val BACKGROUND_GRADIENT = 230
+		const val BACKGROUND_BRUSH = 701
+		const val BORDER_BRUSH = 702
 		const val CLIP_SHAPE = 231
 		const val BLUR = 232
 		const val AUTOFILL_HINTS = 233
@@ -634,11 +635,6 @@ internal object Wire {
 		const val QUAD_TO = 2
 		const val CUBIC_TO = 3
 		const val CLOSE = 4
-	}
-
-	object GradientKind {
-		const val LINEAR = 0
-		const val RADIAL = 1
 	}
 
 	object RadialShape {
@@ -1270,35 +1266,6 @@ internal object Wire {
 		)
 
 	/**
-	 * A gradient that fills a box, placed by the box's size: along [angle], in CSS's degrees, or out
-	 * from the center, in fractions of the box's sides, to [radius], a fraction of its shorter side.
-	 */
-	data class Gradient(
-		val kind: Int,
-		val angle: Float,
-		val centerX: Float,
-		val centerY: Float,
-		val radius: Float,
-		val start: Float,
-		val startColor: Int,
-		val end: Float,
-		val endColor: Int,
-	)
-
-	internal fun readGradient(buffer: ByteBuffer) =
-		Gradient(
-			buffer.get().toInt(),
-			buffer.getFloat(),
-			buffer.getFloat(),
-			buffer.getFloat(),
-			buffer.getFloat(),
-			buffer.getFloat(),
-			buffer.getInt(),
-			buffer.getFloat(),
-			buffer.getInt(),
-		)
-
-	/**
 	 * The shape inside [segments], by the [FillRule] [rule], in a box [width] by [height], which it is
 	 * stretched with.
 	 */
@@ -1812,7 +1779,8 @@ internal object Wire {
 		abstract fun borderGapLength(value: Float)
 		abstract fun reportsImageLoad(value: Boolean)
 		abstract fun autoMirrored(value: Boolean)
-		abstract fun backgroundGradient(value: Gradient?)
+		abstract fun backgroundBrush(value: Brush?)
+		abstract fun borderBrush(value: Brush?)
 		abstract fun clipShape(value: Outline?)
 		abstract fun blur(value: Float)
 		abstract fun autofillHints(value: String)
@@ -2050,7 +2018,8 @@ internal object Wire {
 				PropId.BORDER_GAP_LENGTH -> borderGapLength(buffer.getFloat())
 				PropId.REPORTS_IMAGE_LOAD -> reportsImageLoad(buffer.get().toInt() != 0)
 				PropId.AUTO_MIRRORED -> autoMirrored(buffer.get().toInt() != 0)
-				PropId.BACKGROUND_GRADIENT -> backgroundGradient(if (buffer.get().toInt() != 0) readGradient(buffer) else null)
+				PropId.BACKGROUND_BRUSH -> backgroundBrush(if (buffer.get().toInt() != 0) readBrush(buffer) else null)
+				PropId.BORDER_BRUSH -> borderBrush(if (buffer.get().toInt() != 0) readBrush(buffer) else null)
 				PropId.CLIP_SHAPE -> clipShape(if (buffer.get().toInt() != 0) readOutline(buffer) else null)
 				PropId.BLUR -> blur(buffer.getFloat())
 				PropId.AUTOFILL_HINTS -> autofillHints(readString(buffer))
@@ -2291,7 +2260,8 @@ internal object Wire {
 				PropId.BORDER_GAP_LENGTH -> borderGapLength(0.0f)
 				PropId.REPORTS_IMAGE_LOAD -> reportsImageLoad(false)
 				PropId.AUTO_MIRRORED -> autoMirrored(false)
-				PropId.BACKGROUND_GRADIENT -> backgroundGradient(null)
+				PropId.BACKGROUND_BRUSH -> backgroundBrush(null)
+				PropId.BORDER_BRUSH -> borderBrush(null)
 				PropId.CLIP_SHAPE -> clipShape(null)
 				PropId.BLUR -> blur(0.0f)
 				PropId.AUTOFILL_HINTS -> autofillHints("")
