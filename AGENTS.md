@@ -48,9 +48,10 @@ bash .github/scripts/rust-checks.sh
 # RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace
 # cargo test --workspace --all-features
 
-# The public API files in api/ and the first-party code that names hidden items (CI's step after rust-checks.sh)
+# The public API files in api/ (CI's step after rust-checks.sh); without --check, it writes them again
 python .github/scripts/public_api.py --check
-# Without --check, it writes the files in api/ again.
+# First-party code that names what the engine or host hides from its public API
+python .github/scripts/public_api.py --uses
 
 # Android host checks (matches .github/scripts/host-checks.sh)
 bash .github/scripts/host-checks.sh

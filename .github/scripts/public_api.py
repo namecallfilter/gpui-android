@@ -5,8 +5,9 @@ A change to a crate's public API then shows in review as a diff of its file, as 
 AndroidX library. cargo-public-api renders the API from rustdoc JSON. It and the nightly that writes the JSON are
 pinned, as another version of either can render the same API differently.
 
-It also checks that the components, the plugins and fixtures/blocks name nothing that the engine or the host hides from
-its public API, so that each builds on what an outside crate can use.
+With --uses, it checks instead that the components, the plugins and fixtures/blocks name nothing that the engine or the
+host hides from its public API, so that each builds on what an outside crate can use. That needs no toolchain, so CI runs
+it on every pull request, a change to the host alone included.
 """
 
 from __future__ import annotations
@@ -34,6 +35,8 @@ HOST = "android/host/src/main"
 FN_RE = re.compile(r'^pub (?:const )?(?:async )?(?:unsafe )?(?:extern "[^"]+" )?fn (.+)$')
 # A module is named only as a path's segment, `module::`, and the other items as words.
 RUST_ITEM_RE = re.compile(r"\b(?:(?P<module>mod)|struct|enum|union|trait|fn|type|const|static|macro_rules!) (?P<name>\w+)")
+# The start of an attribute or annotation, and of the brackets that it may open.
+ATTRIBUTE_RE = re.compile(r"#!?\[|@[\w.]+\(?")
 KOTLIN_ITEM_RE = re.compile(r"\b(?:class|interface|object|fun|val|var) (?:<[^>]*> )?(?:\w+\.)?(?P<name>\w+)")
 
 
@@ -83,34 +86,50 @@ def without_impl_methods(lines: Iterable[str]) -> Iterator[str]:
 
 
 def without_comments(source: str) -> str:
-    return re.sub(r"//.*", "", source)
+    """`source` without its comments, on the lines that it had."""
+    return re.sub(r"/\*.*?\*/|//[^\n]*", lambda comment: "\n" * comment[0].count("\n"), source, flags=re.DOTALL)
 
 
-def hidden_items(files: Iterable[Path], marker: str, item_re: re.Pattern) -> dict[re.Pattern, tuple[str, Path]]:
-    """Match a use of each item that follows `marker`, past the attributes, annotations and comments before it."""
+def hidden_items(
+    files: Iterable[Path], marker: str, item_re: re.Pattern, root: Path
+) -> tuple[dict[re.Pattern, tuple[str, Path]], list[str]]:
+    """Match a use of each item that follows `marker`, past the attributes and annotations before it, and name each
+    marker that hides what `item_re` cannot name, such as a field."""
     hidden = {}
+    unknown = []
     for path in files:
-        lines = path.read_text(encoding="utf-8").splitlines()
-        for index, line in enumerate(lines):
-            if marker not in line:
-                continue
-            for following in lines[index + 1 :]:
-                following = following.strip()
-                if following and not following.startswith(("#", "@", "//")):
-                    if item := item_re.search(following):
-                        use = rf"\b{item['name']}::" if item.groupdict().get("module") else rf"\b{item['name']}\b"
-                        hidden[re.compile(use)] = (item["name"], path)
+        source = without_comments(path.read_text(encoding="utf-8"))
+        for found in re.finditer(re.escape(marker), source):
+            index, depth = found.end(), sum(map(marker.count, "([")) - sum(map(marker.count, ")]"))
+            while True:
+                while depth and index < len(source):
+                    depth += {"(": 1, "[": 1, ")": -1, "]": -1}.get(source[index], 0)
+                    index += 1
+                while index < len(source) and source[index].isspace():
+                    index += 1
+                if not (attribute := ATTRIBUTE_RE.match(source, index)):
                     break
-    return hidden
+                index, depth = attribute.end(), sum(map(attribute[0].count, "(["))
+            following = source[index:].partition("\n")[0].strip()
+            if item := item_re.search(following):
+                use = rf"\b{item['name']}::" if item.groupdict().get("module") else rf"\b{item['name']}\b"
+                hidden[re.compile(use)] = (item["name"], path)
+            else:
+                line = source.count("\n", 0, found.start()) + 1
+                unknown.append(
+                    f"{path.relative_to(root).as_posix()}:{line}: `{marker}` hides `{following}`, which this check "
+                    "cannot name: name it in public_api.py"
+                )
+    return hidden, unknown
 
 
 def privileged_uses(root: Path) -> list[str]:
     """Each place where a first-party crate or plugin names an item hidden from the API of the layer below it."""
-    rust = hidden_items(
-        (path for directory in ENGINE for path in (root / directory).rglob("*.rs")), "#[doc(hidden)]", RUST_ITEM_RE
+    rust, unknown = hidden_items(
+        (path for directory in ENGINE for path in (root / directory).rglob("*.rs")), "#[doc(hidden)]", RUST_ITEM_RE, root
     )
-    kotlin = hidden_items((root / HOST).rglob("*.kt"), "@RestrictTo(", KOTLIN_ITEM_RE)
-    uses = []
+    kotlin, unknown_kotlin = hidden_items((root / HOST).rglob("*.kt"), "@RestrictTo(", KOTLIN_ITEM_RE, root)
+    uses = unknown + unknown_kotlin
     for directory in FIRST_PARTY:
         for path in sorted((root / directory).rglob("*")):
             hidden = {".rs": rust, ".kt": kotlin}.get(path.suffix)
@@ -146,7 +165,7 @@ def render(rustdoc_json: Path) -> str:
             "--rustdoc-json",
             str(rustdoc_json),
             "--omit",
-            "blanket-impls,auto-trait-impls,auto-derived-impls",
+            "blanket-impls,auto-trait-impls",
             "--color",
             "never",
         ],
@@ -174,9 +193,16 @@ def public_apis() -> dict[Path, str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="fail if a file in api/ is not current, and write none")
+    parser.add_argument("--uses", action="store_true", help="only check what first-party code names")
     args = parser.parse_args(argv)
 
-    failures = privileged_uses(ROOT)
+    if args.uses:
+        failures = privileged_uses(ROOT)
+        for failure in failures:
+            print(f"error: {failure}", file=sys.stderr)
+        return 1 if failures else 0
+
+    failures = []
     apis = public_apis()
     for path in sorted(set(API.glob("*.txt")) - set(apis)):
         if args.check:

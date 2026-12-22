@@ -61,42 +61,584 @@
 #[repr(transparent)] pub struct gpui::Pixels(_)
 #[repr(transparent)] pub struct gpui::Radians(pub f32)
 #[repr(transparent)] pub struct gpui::ScaledPixels(pub f32)
+impl core::clone::Clone for gpui::AbsoluteLength
+impl core::clone::Clone for gpui::AlignContent
+impl core::clone::Clone for gpui::AlignItems
+impl core::clone::Clone for gpui::Anchor
+impl core::clone::Clone for gpui::Animation
 impl core::clone::Clone for gpui::AnyEntity
+impl core::clone::Clone for gpui::AnyView
+impl core::clone::Clone for gpui::AnyWeakEntity
+impl core::clone::Clone for gpui::AnyWindowHandle
+impl core::clone::Clone for gpui::AsyncApp
+impl core::clone::Clone for gpui::Axis
+impl core::clone::Clone for gpui::Background
+impl core::clone::Clone for gpui::BackgroundExecutor
+impl core::clone::Clone for gpui::BorderStyle
+impl core::clone::Clone for gpui::BoxShadow
+impl core::clone::Clone for gpui::ClickEvent
+impl core::clone::Clone for gpui::ClipboardEntry
+impl core::clone::Clone for gpui::ClipboardItem
+impl core::clone::Clone for gpui::ClipboardString
+impl core::clone::Clone for gpui::ColorSpace
+impl core::clone::Clone for gpui::ContextEntry
+impl core::clone::Clone for gpui::CursorStyle
+impl core::clone::Clone for gpui::DefiniteLength
+impl core::clone::Clone for gpui::DevicePixels
+impl core::clone::Clone for gpui::Display
+impl core::clone::Clone for gpui::ElementId
+impl core::clone::Clone for gpui::Empty
+impl core::clone::Clone for gpui::EntityId
+impl core::clone::Clone for gpui::Fill
+impl core::clone::Clone for gpui::FillOptions
+impl core::clone::Clone for gpui::FlexDirection
+impl core::clone::Clone for gpui::FlexWrap
 impl core::clone::Clone for gpui::FocusHandle
+impl core::clone::Clone for gpui::Font
+impl core::clone::Clone for gpui::FontFallbacks
+impl core::clone::Clone for gpui::FontFeatures
+impl core::clone::Clone for gpui::FontStyle
+impl core::clone::Clone for gpui::FontWeight
+impl core::clone::Clone for gpui::ForegroundExecutor
+impl core::clone::Clone for gpui::GridLocation
+impl core::clone::Clone for gpui::GridPlacement
+impl core::clone::Clone for gpui::GridTemplate
+impl core::clone::Clone for gpui::GridTemplateMinSize
+impl core::clone::Clone for gpui::GridTemplateRefinement
+impl core::clone::Clone for gpui::HighlightStyle
+impl core::clone::Clone for gpui::Hsla
+impl core::clone::Clone for gpui::Image
+impl core::clone::Clone for gpui::ImageFormat
+impl core::clone::Clone for gpui::ImageId
+impl core::clone::Clone for gpui::ImageSource
 impl core::clone::Clone for gpui::KeyBinding
+impl core::clone::Clone for gpui::KeyBindingContextPredicate
+impl core::clone::Clone for gpui::KeyContext
+impl core::clone::Clone for gpui::KeyDownEvent
+impl core::clone::Clone for gpui::KeyUpEvent
+impl core::clone::Clone for gpui::Keystroke
+impl core::clone::Clone for gpui::Length
+impl core::clone::Clone for gpui::LinearColorStop
+impl core::clone::Clone for gpui::ListAlignment
+impl core::clone::Clone for gpui::ListOffset
+impl core::clone::Clone for gpui::ListScrollEvent
+impl core::clone::Clone for gpui::ListState
+impl core::clone::Clone for gpui::Modifiers
+impl core::clone::Clone for gpui::MouseButton
+impl core::clone::Clone for gpui::MouseDownEvent
+impl core::clone::Clone for gpui::MouseMoveEvent
+impl core::clone::Clone for gpui::MouseUpEvent
+impl core::clone::Clone for gpui::NavigationDirection
+impl core::clone::Clone for gpui::NoAction
+impl core::clone::Clone for gpui::ObjectFit
+impl core::clone::Clone for gpui::OperatingSystem
+impl core::clone::Clone for gpui::Overflow
+impl core::clone::Clone for gpui::PaintQuad
+impl core::clone::Clone for gpui::Path
+impl core::clone::Clone for gpui::PathBuilder
+impl core::clone::Clone for gpui::PathError
+impl core::clone::Clone for gpui::PathStyle
+impl core::clone::Clone for gpui::Percentage
+impl core::clone::Clone for gpui::Pixels
+impl core::clone::Clone for gpui::PlatformInfo
+impl core::clone::Clone for gpui::PlatformTarget
+impl core::clone::Clone for gpui::Position
+impl core::clone::Clone for gpui::Radians
+impl core::clone::Clone for gpui::Rems
+impl core::clone::Clone for gpui::Resource
+impl core::clone::Clone for gpui::Rgba
+impl core::clone::Clone for gpui::ScaledPixels
+impl core::clone::Clone for gpui::ScrollHandle
+impl core::clone::Clone for gpui::ScrollStrategy
+impl core::clone::Clone for gpui::SharedUri
+impl core::clone::Clone for gpui::StrikethroughStyle
+impl core::clone::Clone for gpui::StrikethroughStyleRefinement
+impl core::clone::Clone for gpui::StrokeOptions
+impl core::clone::Clone for gpui::Style
+impl core::clone::Clone for gpui::StyleRefinement
+impl core::clone::Clone for gpui::StyledText
+impl core::clone::Clone for gpui::TextAlign
+impl core::clone::Clone for gpui::TextOverflow
+impl core::clone::Clone for gpui::TextRun
+impl core::clone::Clone for gpui::TextStyle
+impl core::clone::Clone for gpui::TextStyleRefinement
+impl core::clone::Clone for gpui::Unbind
+impl core::clone::Clone for gpui::UnderlineStyle
+impl core::clone::Clone for gpui::UnderlineStyleRefinement
+impl core::clone::Clone for gpui::UniformListScrollHandle
+impl core::clone::Clone for gpui::Visibility
+impl core::clone::Clone for gpui::WeakFocusHandle
+impl core::clone::Clone for gpui::WhiteSpace
+impl core::clone::Clone for gpui::WindowAppearance
+impl core::clone::Clone for gpui::WindowId
+impl core::clone::Clone for gpui::WindowOptions
+impl core::clone::Clone for gpui::android::Accessibility
+impl core::clone::Clone for gpui::android::Animated
+impl core::clone::Clone for gpui::android::AppCallId
+impl core::clone::Clone for gpui::android::AppDirs
+impl core::clone::Clone for gpui::android::AppGone
+impl core::clone::Clone for gpui::android::AutofillHint
+impl core::clone::Clone for gpui::android::BackEvent
+impl core::clone::Clone for gpui::android::Bound
+impl core::clone::Clone for gpui::android::Brush
+impl core::clone::Clone for gpui::android::CancelNotification
+impl core::clone::Clone for gpui::android::Capitalization
+impl core::clone::Clone for gpui::android::ColorFilter
+impl core::clone::Clone for gpui::android::ContentInfo
+impl core::clone::Clone for gpui::android::ContentMode
+impl core::clone::Clone for gpui::android::Corner
+impl core::clone::Clone for gpui::android::CubicBezier
+impl core::clone::Clone for gpui::android::CustomAction
+impl core::clone::Clone for gpui::android::Dirs
+impl core::clone::Clone for gpui::android::DismissAction
+impl core::clone::Clone for gpui::android::DismissEvent
+impl core::clone::Clone for gpui::android::DoubleTapEvent
+impl core::clone::Clone for gpui::android::Drag
+impl core::clone::Clone for gpui::android::DragBound
+impl core::clone::Clone for gpui::android::DragEnded
+impl core::clone::Clone for gpui::android::DragStarted
+impl core::clone::Clone for gpui::android::Edge
+impl core::clone::Clone for gpui::android::Environment
+impl core::clone::Clone for gpui::android::FontVariations
+impl core::clone::Clone for gpui::android::FrameHandle
+impl core::clone::Clone for gpui::android::FrameLength
+impl core::clone::Clone for gpui::android::HapticFeedback
+impl core::clone::Clone for gpui::android::HostBytes
+impl core::clone::Clone for gpui::android::HostCalendar
+impl core::clone::Clone for gpui::android::HostError
+impl core::clone::Clone for gpui::android::HostEvent
+impl core::clone::Clone for gpui::android::HostRequest
+impl core::clone::Clone for gpui::android::HostStrings
+impl core::clone::Clone for gpui::android::ImageLoadEvent
+impl core::clone::Clone for gpui::android::InlineImage
+impl core::clone::Clone for gpui::android::InputFilter
+impl core::clone::Clone for gpui::android::Intent
+impl core::clone::Clone for gpui::android::Intents
+impl core::clone::Clone for gpui::android::KeptContent
+impl core::clone::Clone for gpui::android::KeyClaims
+impl core::clone::Clone for gpui::android::KeyId
+impl core::clone::Clone for gpui::android::KeyboardOptions
+impl core::clone::Clone for gpui::android::Layer
+impl core::clone::Clone for gpui::android::LayoutDirection
+impl core::clone::Clone for gpui::android::ListScrollState
+impl core::clone::Clone for gpui::android::LiveText
+impl core::clone::Clone for gpui::android::LongPressEvent
+impl core::clone::Clone for gpui::android::MediaAction
+impl core::clone::Clone for gpui::android::MediaKind
+impl core::clone::Clone for gpui::android::MediaSession
+impl core::clone::Clone for gpui::android::MemoryTrim
+impl core::clone::Clone for gpui::android::MemoryTrims
+impl core::clone::Clone for gpui::android::MovementRange
+impl core::clone::Clone for gpui::android::Notification
+impl core::clone::Clone for gpui::android::NotificationImportance
+impl core::clone::Clone for gpui::android::NotificationStatus
+impl core::clone::Clone for gpui::android::NotifySource
+impl core::clone::Clone for gpui::android::OverlayBehavior
+impl core::clone::Clone for gpui::android::PasskeySignIn
+impl core::clone::Clone for gpui::android::PermissionStatus
+impl core::clone::Clone for gpui::android::PickMedia
+impl core::clone::Clone for gpui::android::PictureInPicture
+impl core::clone::Clone for gpui::android::Pinch
+impl core::clone::Clone for gpui::android::PlaybackState
+impl core::clone::Clone for gpui::android::Pointer
+impl core::clone::Clone for gpui::android::PointerButtons
+impl core::clone::Clone for gpui::android::PointerEvent
+impl core::clone::Clone for gpui::android::PointerOptions
+impl core::clone::Clone for gpui::android::RadialShape
+impl core::clone::Clone for gpui::android::RadialSize
+impl core::clone::Clone for gpui::android::RangeAction
+impl core::clone::Clone for gpui::android::ReceivedContent
+impl core::clone::Clone for gpui::android::RefreshEvent
+impl core::clone::Clone for gpui::android::RefreshIndicator
+impl core::clone::Clone for gpui::android::RenderCause
+impl core::clone::Clone for gpui::android::ReorderEvent
+impl core::clone::Clone for gpui::android::RequestId
+impl core::clone::Clone for gpui::android::RestoredState
+impl core::clone::Clone for gpui::android::ScreenOrientation
+impl core::clone::Clone for gpui::android::ScrollConfig
+impl core::clone::Clone for gpui::android::ScrollSnap
+impl core::clone::Clone for gpui::android::SelectedText
+impl core::clone::Clone for gpui::android::SelectionConfig
+impl core::clone::Clone for gpui::android::Settled
+impl core::clone::Clone for gpui::android::SystemBarIcons
+impl core::clone::Clone for gpui::android::SystemBarsStyle
+impl core::clone::Clone for gpui::android::SystemPalette
+impl core::clone::Clone for gpui::android::TextInputEvent
+impl core::clone::Clone for gpui::android::TextShadow
+impl core::clone::Clone for gpui::android::TileMode
+impl core::clone::Clone for gpui::android::TimedContent
+impl core::clone::Clone for gpui::android::Timing
+impl core::clone::Clone for gpui::android::ToastDuration
+impl core::clone::Clone for gpui::android::TonalPalette
+impl core::clone::Clone for gpui::android::Transform
+impl core::clone::Clone for gpui::android::ViewRender
+impl core::clone::Clone for gpui::android::WindowInsets
+impl core::clone::Clone for gpui::android::wasm::DecodeError
+impl core::cmp::Eq for gpui::AlignContent
+impl core::cmp::Eq for gpui::AlignItems
+impl core::cmp::Eq for gpui::Anchor
 impl core::cmp::Eq for gpui::AnyEntity
 impl core::cmp::Eq for gpui::AnyView
 impl core::cmp::Eq for gpui::AnyWeakEntity
+impl core::cmp::Eq for gpui::AnyWindowHandle
+impl core::cmp::Eq for gpui::Axis
 impl core::cmp::Eq for gpui::Background
+impl core::cmp::Eq for gpui::BorderStyle
+impl core::cmp::Eq for gpui::ClipboardEntry
+impl core::cmp::Eq for gpui::ClipboardItem
+impl core::cmp::Eq for gpui::ClipboardString
+impl core::cmp::Eq for gpui::ContextEntry
+impl core::cmp::Eq for gpui::CursorStyle
+impl core::cmp::Eq for gpui::DevicePixels
+impl core::cmp::Eq for gpui::Display
+impl core::cmp::Eq for gpui::ElementId
+impl core::cmp::Eq for gpui::Empty
+impl core::cmp::Eq for gpui::EntityId
+impl core::cmp::Eq for gpui::FillOptions
+impl core::cmp::Eq for gpui::FlexDirection
+impl core::cmp::Eq for gpui::FlexWrap
 impl core::cmp::Eq for gpui::FocusHandle
+impl core::cmp::Eq for gpui::Font
+impl core::cmp::Eq for gpui::FontFallbacks
+impl core::cmp::Eq for gpui::FontFeatures
+impl core::cmp::Eq for gpui::FontStyle
 impl core::cmp::Eq for gpui::FontWeight
+impl core::cmp::Eq for gpui::GridTemplate
+impl core::cmp::Eq for gpui::GridTemplateMinSize
 impl core::cmp::Eq for gpui::HighlightStyle
 impl core::cmp::Eq for gpui::Hsla
+impl core::cmp::Eq for gpui::Image
+impl core::cmp::Eq for gpui::ImageFormat
+impl core::cmp::Eq for gpui::ImageId
+impl core::cmp::Eq for gpui::ImageSource
+impl core::cmp::Eq for gpui::KeyBindingContextPredicate
+impl core::cmp::Eq for gpui::KeyContext
+impl core::cmp::Eq for gpui::KeyDownEvent
+impl core::cmp::Eq for gpui::KeyUpEvent
+impl core::cmp::Eq for gpui::Keystroke
+impl core::cmp::Eq for gpui::ListAlignment
+impl core::cmp::Eq for gpui::ListOffset
+impl core::cmp::Eq for gpui::ListScrollEvent
+impl core::cmp::Eq for gpui::Modifiers
+impl core::cmp::Eq for gpui::MouseButton
+impl core::cmp::Eq for gpui::NavigationDirection
+impl core::cmp::Eq for gpui::ObjectFit
+impl core::cmp::Eq for gpui::OperatingSystem
+impl core::cmp::Eq for gpui::Overflow
+impl core::cmp::Eq for gpui::PathError
 impl core::cmp::Eq for gpui::Pixels
+impl core::cmp::Eq for gpui::PlatformInfo
+impl core::cmp::Eq for gpui::PlatformTarget
+impl core::cmp::Eq for gpui::Position
 impl core::cmp::Eq for gpui::RenderImage
+impl core::cmp::Eq for gpui::Resource
 impl core::cmp::Eq for gpui::ScaledPixels
+impl core::cmp::Eq for gpui::ScrollStrategy
+impl core::cmp::Eq for gpui::SharedUri
+impl core::cmp::Eq for gpui::StrikethroughStyle
+impl core::cmp::Eq for gpui::TextAlign
+impl core::cmp::Eq for gpui::TextOverflow
 impl core::cmp::Eq for gpui::TextRun
+impl core::cmp::Eq for gpui::UnderlineStyle
+impl core::cmp::Eq for gpui::Visibility
 impl core::cmp::Eq for gpui::WeakFocusHandle
+impl core::cmp::Eq for gpui::WhiteSpace
+impl core::cmp::Eq for gpui::WindowAppearance
+impl core::cmp::Eq for gpui::WindowId
+impl core::cmp::Eq for gpui::android::Animated
+impl core::cmp::Eq for gpui::android::AppCallId
+impl core::cmp::Eq for gpui::android::AppDirs
+impl core::cmp::Eq for gpui::android::AppGone
+impl core::cmp::Eq for gpui::android::AutofillHint
+impl core::cmp::Eq for gpui::android::BackEvent
 impl core::cmp::Eq for gpui::android::Brush
+impl core::cmp::Eq for gpui::android::CancelNotification
+impl core::cmp::Eq for gpui::android::Capitalization
+impl core::cmp::Eq for gpui::android::ContentInfo
+impl core::cmp::Eq for gpui::android::ContentMode
+impl core::cmp::Eq for gpui::android::Corner
+impl core::cmp::Eq for gpui::android::CustomAction
+impl core::cmp::Eq for gpui::android::Dirs
+impl core::cmp::Eq for gpui::android::DismissAction
+impl core::cmp::Eq for gpui::android::DismissEvent
+impl core::cmp::Eq for gpui::android::DragBound
+impl core::cmp::Eq for gpui::android::DragStarted
+impl core::cmp::Eq for gpui::android::Edge
+impl core::cmp::Eq for gpui::android::FrameHandle
+impl core::cmp::Eq for gpui::android::HapticFeedback
+impl core::cmp::Eq for gpui::android::HostBytes
+impl core::cmp::Eq for gpui::android::HostCalendar
+impl core::cmp::Eq for gpui::android::HostError
+impl core::cmp::Eq for gpui::android::HostRequest
+impl core::cmp::Eq for gpui::android::HostStrings
+impl core::cmp::Eq for gpui::android::ImageLoadEvent
+impl core::cmp::Eq for gpui::android::InputFilter
+impl core::cmp::Eq for gpui::android::Intent
+impl core::cmp::Eq for gpui::android::Intents
+impl core::cmp::Eq for gpui::android::KeptContent
+impl core::cmp::Eq for gpui::android::KeyClaims
+impl core::cmp::Eq for gpui::android::KeyId
+impl core::cmp::Eq for gpui::android::KeyboardOptions
+impl core::cmp::Eq for gpui::android::LayoutDirection
+impl core::cmp::Eq for gpui::android::ListScrollState
+impl core::cmp::Eq for gpui::android::LiveText
+impl core::cmp::Eq for gpui::android::MediaAction
+impl core::cmp::Eq for gpui::android::MediaKind
+impl core::cmp::Eq for gpui::android::MemoryTrim
+impl core::cmp::Eq for gpui::android::MemoryTrims
+impl core::cmp::Eq for gpui::android::Notification
+impl core::cmp::Eq for gpui::android::NotificationImportance
+impl core::cmp::Eq for gpui::android::NotificationStatus
+impl core::cmp::Eq for gpui::android::NotifySource
+impl core::cmp::Eq for gpui::android::OverlayBehavior
+impl core::cmp::Eq for gpui::android::PasskeySignIn
+impl core::cmp::Eq for gpui::android::PermissionStatus
+impl core::cmp::Eq for gpui::android::PickMedia
+impl core::cmp::Eq for gpui::android::PlaybackState
+impl core::cmp::Eq for gpui::android::PointerButtons
+impl core::cmp::Eq for gpui::android::PointerOptions
+impl core::cmp::Eq for gpui::android::RadialShape
+impl core::cmp::Eq for gpui::android::RadialSize
+impl core::cmp::Eq for gpui::android::ReceivedContent
+impl core::cmp::Eq for gpui::android::RefreshEvent
+impl core::cmp::Eq for gpui::android::RefreshIndicator
+impl core::cmp::Eq for gpui::android::RenderCause
+impl core::cmp::Eq for gpui::android::ReorderEvent
+impl core::cmp::Eq for gpui::android::RequestId
+impl core::cmp::Eq for gpui::android::RestoredState
+impl core::cmp::Eq for gpui::android::ScreenOrientation
+impl core::cmp::Eq for gpui::android::ScrollConfig
+impl core::cmp::Eq for gpui::android::ScrollSnap
+impl core::cmp::Eq for gpui::android::SelectedText
+impl core::cmp::Eq for gpui::android::SystemBarIcons
+impl core::cmp::Eq for gpui::android::SystemBarsStyle
+impl core::cmp::Eq for gpui::android::TextInputEvent
+impl core::cmp::Eq for gpui::android::TextShadow
+impl core::cmp::Eq for gpui::android::TileMode
+impl core::cmp::Eq for gpui::android::TimedContent
+impl core::cmp::Eq for gpui::android::ToastDuration
+impl core::cmp::Eq for gpui::android::ViewRender
+impl core::cmp::Eq for gpui::android::wasm::DecodeError
 impl core::cmp::Ord for gpui::AnyEntity
 impl core::cmp::Ord for gpui::AnyWeakEntity
+impl core::cmp::Ord for gpui::DevicePixels
+impl core::cmp::Ord for gpui::EntityId
+impl core::cmp::Ord for gpui::GridTemplate
+impl core::cmp::Ord for gpui::GridTemplateMinSize
 impl core::cmp::Ord for gpui::Hsla
+impl core::cmp::Ord for gpui::ImageId
+impl core::cmp::Ord for gpui::ListOffset
 impl core::cmp::Ord for gpui::Pixels
 impl core::cmp::Ord for gpui::ScaledPixels
+impl core::cmp::Ord for gpui::android::Animated
+impl core::cmp::Ord for gpui::android::MemoryTrim
+impl core::cmp::PartialEq for gpui::AbsoluteLength
+impl core::cmp::PartialEq for gpui::AlignContent
+impl core::cmp::PartialEq for gpui::AlignItems
+impl core::cmp::PartialEq for gpui::Anchor
 impl core::cmp::PartialEq for gpui::AnyEntity
 impl core::cmp::PartialEq for gpui::AnyView
 impl core::cmp::PartialEq for gpui::AnyWeakEntity
+impl core::cmp::PartialEq for gpui::AnyWindowHandle
+impl core::cmp::PartialEq for gpui::Axis
+impl core::cmp::PartialEq for gpui::Background
+impl core::cmp::PartialEq for gpui::BorderStyle
+impl core::cmp::PartialEq for gpui::BoxShadow
+impl core::cmp::PartialEq for gpui::ClipboardEntry
+impl core::cmp::PartialEq for gpui::ClipboardItem
+impl core::cmp::PartialEq for gpui::ClipboardString
+impl core::cmp::PartialEq for gpui::ColorSpace
+impl core::cmp::PartialEq for gpui::ContextEntry
+impl core::cmp::PartialEq for gpui::CursorStyle
+impl core::cmp::PartialEq for gpui::DefiniteLength
+impl core::cmp::PartialEq for gpui::DevicePixels
+impl core::cmp::PartialEq for gpui::Display
+impl core::cmp::PartialEq for gpui::ElementId
+impl core::cmp::PartialEq for gpui::Empty
+impl core::cmp::PartialEq for gpui::EntityId
+impl core::cmp::PartialEq for gpui::Fill
+impl core::cmp::PartialEq for gpui::FillOptions
+impl core::cmp::PartialEq for gpui::FlexDirection
+impl core::cmp::PartialEq for gpui::FlexWrap
 impl core::cmp::PartialEq for gpui::FocusHandle
+impl core::cmp::PartialEq for gpui::Font
+impl core::cmp::PartialEq for gpui::FontFallbacks
+impl core::cmp::PartialEq for gpui::FontFeatures
+impl core::cmp::PartialEq for gpui::FontStyle
+impl core::cmp::PartialEq for gpui::FontWeight
+impl core::cmp::PartialEq for gpui::GridLocation
+impl core::cmp::PartialEq for gpui::GridPlacement
+impl core::cmp::PartialEq for gpui::GridTemplate
+impl core::cmp::PartialEq for gpui::GridTemplateMinSize
+impl core::cmp::PartialEq for gpui::HighlightStyle
 impl core::cmp::PartialEq for gpui::Hsla
+impl core::cmp::PartialEq for gpui::Image
+impl core::cmp::PartialEq for gpui::ImageFormat
+impl core::cmp::PartialEq for gpui::ImageId
+impl core::cmp::PartialEq for gpui::ImageSource
+impl core::cmp::PartialEq for gpui::KeyBindingContextPredicate
+impl core::cmp::PartialEq for gpui::KeyContext
+impl core::cmp::PartialEq for gpui::KeyDownEvent
+impl core::cmp::PartialEq for gpui::KeyUpEvent
+impl core::cmp::PartialEq for gpui::Keystroke
+impl core::cmp::PartialEq for gpui::Length
+impl core::cmp::PartialEq for gpui::LinearColorStop
+impl core::cmp::PartialEq for gpui::ListAlignment
+impl core::cmp::PartialEq for gpui::ListOffset
+impl core::cmp::PartialEq for gpui::ListScrollEvent
+impl core::cmp::PartialEq for gpui::Modifiers
+impl core::cmp::PartialEq for gpui::MouseButton
+impl core::cmp::PartialEq for gpui::NavigationDirection
+impl core::cmp::PartialEq for gpui::NoAction
+impl core::cmp::PartialEq for gpui::ObjectFit
+impl core::cmp::PartialEq for gpui::OperatingSystem
+impl core::cmp::PartialEq for gpui::Overflow
+impl core::cmp::PartialEq for gpui::Path
+impl core::cmp::PartialEq for gpui::PathError
+impl core::cmp::PartialEq for gpui::PathStyle
+impl core::cmp::PartialEq for gpui::Percentage
+impl core::cmp::PartialEq for gpui::Pixels
+impl core::cmp::PartialEq for gpui::PlatformInfo
+impl core::cmp::PartialEq for gpui::PlatformTarget
+impl core::cmp::PartialEq for gpui::Position
+impl core::cmp::PartialEq for gpui::Radians
+impl core::cmp::PartialEq for gpui::Rems
 impl core::cmp::PartialEq for gpui::RenderImage
+impl core::cmp::PartialEq for gpui::Resource
+impl core::cmp::PartialEq for gpui::Rgba
+impl core::cmp::PartialEq for gpui::ScaledPixels
+impl core::cmp::PartialEq for gpui::ScrollStrategy
+impl core::cmp::PartialEq for gpui::SharedUri
+impl core::cmp::PartialEq for gpui::StrikethroughStyle
+impl core::cmp::PartialEq for gpui::StrokeOptions
+impl core::cmp::PartialEq for gpui::StyleRefinement
+impl core::cmp::PartialEq for gpui::TextAlign
+impl core::cmp::PartialEq for gpui::TextOverflow
+impl core::cmp::PartialEq for gpui::TextRun
+impl core::cmp::PartialEq for gpui::TextStyle
+impl core::cmp::PartialEq for gpui::TextStyleRefinement
+impl core::cmp::PartialEq for gpui::Unbind
+impl core::cmp::PartialEq for gpui::UnderlineStyle
+impl core::cmp::PartialEq for gpui::Visibility
 impl core::cmp::PartialEq for gpui::WeakFocusHandle
+impl core::cmp::PartialEq for gpui::WhiteSpace
+impl core::cmp::PartialEq for gpui::WindowAppearance
+impl core::cmp::PartialEq for gpui::WindowId
+impl core::cmp::PartialEq for gpui::android::Accessibility
+impl core::cmp::PartialEq for gpui::android::Animated
+impl core::cmp::PartialEq for gpui::android::AppCallId
+impl core::cmp::PartialEq for gpui::android::AppDirs
+impl core::cmp::PartialEq for gpui::android::AppGone
+impl core::cmp::PartialEq for gpui::android::AutofillHint
+impl core::cmp::PartialEq for gpui::android::BackEvent
+impl core::cmp::PartialEq for gpui::android::Bound
+impl core::cmp::PartialEq for gpui::android::Brush
+impl core::cmp::PartialEq for gpui::android::CancelNotification
+impl core::cmp::PartialEq for gpui::android::Capitalization
+impl core::cmp::PartialEq for gpui::android::ColorFilter
+impl core::cmp::PartialEq for gpui::android::ContentInfo
+impl core::cmp::PartialEq for gpui::android::ContentMode
+impl core::cmp::PartialEq for gpui::android::Corner
+impl core::cmp::PartialEq for gpui::android::CubicBezier
+impl core::cmp::PartialEq for gpui::android::CustomAction
+impl core::cmp::PartialEq for gpui::android::Dirs
+impl core::cmp::PartialEq for gpui::android::DismissAction
+impl core::cmp::PartialEq for gpui::android::DismissEvent
+impl core::cmp::PartialEq for gpui::android::DoubleTapEvent
+impl core::cmp::PartialEq for gpui::android::DragBound
+impl core::cmp::PartialEq for gpui::android::DragEnded
+impl core::cmp::PartialEq for gpui::android::DragStarted
+impl core::cmp::PartialEq for gpui::android::Edge
+impl core::cmp::PartialEq for gpui::android::Environment
+impl core::cmp::PartialEq for gpui::android::FontVariations
+impl core::cmp::PartialEq for gpui::android::FrameHandle
+impl core::cmp::PartialEq for gpui::android::FrameLength
+impl core::cmp::PartialEq for gpui::android::HapticFeedback
+impl core::cmp::PartialEq for gpui::android::HostBytes
+impl core::cmp::PartialEq for gpui::android::HostCalendar
+impl core::cmp::PartialEq for gpui::android::HostError
+impl core::cmp::PartialEq for gpui::android::HostEvent
+impl core::cmp::PartialEq for gpui::android::HostRequest
+impl core::cmp::PartialEq for gpui::android::HostStrings
+impl core::cmp::PartialEq for gpui::android::ImageLoadEvent
+impl core::cmp::PartialEq for gpui::android::InlineImage
+impl core::cmp::PartialEq for gpui::android::InputFilter
+impl core::cmp::PartialEq for gpui::android::Intent
+impl core::cmp::PartialEq for gpui::android::Intents
+impl core::cmp::PartialEq for gpui::android::KeptContent
+impl core::cmp::PartialEq for gpui::android::KeyClaims
+impl core::cmp::PartialEq for gpui::android::KeyId
+impl core::cmp::PartialEq for gpui::android::KeyboardOptions
+impl core::cmp::PartialEq for gpui::android::Layer
+impl core::cmp::PartialEq for gpui::android::LayoutDirection
+impl core::cmp::PartialEq for gpui::android::ListScrollState
+impl core::cmp::PartialEq for gpui::android::LiveText
+impl core::cmp::PartialEq for gpui::android::LongPressEvent
+impl core::cmp::PartialEq for gpui::android::MediaAction
+impl core::cmp::PartialEq for gpui::android::MediaKind
+impl core::cmp::PartialEq for gpui::android::MediaSession
+impl core::cmp::PartialEq for gpui::android::MemoryTrim
+impl core::cmp::PartialEq for gpui::android::MemoryTrims
+impl core::cmp::PartialEq for gpui::android::MovementRange
+impl core::cmp::PartialEq for gpui::android::Notification
+impl core::cmp::PartialEq for gpui::android::NotificationImportance
+impl core::cmp::PartialEq for gpui::android::NotificationStatus
+impl core::cmp::PartialEq for gpui::android::NotifySource
+impl core::cmp::PartialEq for gpui::android::OverlayBehavior
+impl core::cmp::PartialEq for gpui::android::PasskeySignIn
+impl core::cmp::PartialEq for gpui::android::PermissionStatus
+impl core::cmp::PartialEq for gpui::android::PickMedia
+impl core::cmp::PartialEq for gpui::android::PictureInPicture
+impl core::cmp::PartialEq for gpui::android::PlaybackState
+impl core::cmp::PartialEq for gpui::android::Pointer
+impl core::cmp::PartialEq for gpui::android::PointerButtons
+impl core::cmp::PartialEq for gpui::android::PointerEvent
+impl core::cmp::PartialEq for gpui::android::PointerOptions
+impl core::cmp::PartialEq for gpui::android::RadialShape
+impl core::cmp::PartialEq for gpui::android::RadialSize
+impl core::cmp::PartialEq for gpui::android::RangeAction
+impl core::cmp::PartialEq for gpui::android::ReceivedContent
+impl core::cmp::PartialEq for gpui::android::RefreshEvent
+impl core::cmp::PartialEq for gpui::android::RefreshIndicator
+impl core::cmp::PartialEq for gpui::android::RenderCause
+impl core::cmp::PartialEq for gpui::android::ReorderEvent
+impl core::cmp::PartialEq for gpui::android::RequestId
+impl core::cmp::PartialEq for gpui::android::RestoredState
+impl core::cmp::PartialEq for gpui::android::ScreenOrientation
+impl core::cmp::PartialEq for gpui::android::ScrollConfig
+impl core::cmp::PartialEq for gpui::android::ScrollSnap
+impl core::cmp::PartialEq for gpui::android::SelectedText
+impl core::cmp::PartialEq for gpui::android::Settled
+impl core::cmp::PartialEq for gpui::android::SystemBarIcons
+impl core::cmp::PartialEq for gpui::android::SystemBarsStyle
+impl core::cmp::PartialEq for gpui::android::SystemPalette
+impl core::cmp::PartialEq for gpui::android::TextInputEvent
+impl core::cmp::PartialEq for gpui::android::TextShadow
+impl core::cmp::PartialEq for gpui::android::TileMode
+impl core::cmp::PartialEq for gpui::android::TimedContent
+impl core::cmp::PartialEq for gpui::android::Timing
+impl core::cmp::PartialEq for gpui::android::ToastDuration
+impl core::cmp::PartialEq for gpui::android::TonalPalette
+impl core::cmp::PartialEq for gpui::android::Transform
+impl core::cmp::PartialEq for gpui::android::ViewRender
+impl core::cmp::PartialEq for gpui::android::WindowInsets
+impl core::cmp::PartialEq for gpui::android::wasm::DecodeError
 impl core::cmp::PartialEq<gpui::FocusHandle> for gpui::WeakFocusHandle
 impl core::cmp::PartialEq<gpui::WeakFocusHandle> for gpui::FocusHandle
 impl core::cmp::PartialOrd for gpui::AnyEntity
 impl core::cmp::PartialOrd for gpui::AnyWeakEntity
+impl core::cmp::PartialOrd for gpui::DevicePixels
+impl core::cmp::PartialOrd for gpui::EntityId
+impl core::cmp::PartialOrd for gpui::FontWeight
+impl core::cmp::PartialOrd for gpui::GridTemplate
+impl core::cmp::PartialOrd for gpui::GridTemplateMinSize
 impl core::cmp::PartialOrd for gpui::Hsla
+impl core::cmp::PartialOrd for gpui::ImageId
+impl core::cmp::PartialOrd for gpui::ListOffset
 impl core::cmp::PartialOrd for gpui::Pixels
 impl core::cmp::PartialOrd for gpui::ScaledPixels
+impl core::cmp::PartialOrd for gpui::android::Animated
+impl core::cmp::PartialOrd for gpui::android::MemoryTrim
 impl core::convert::From<&'static str> for gpui::ElementId
 impl core::convert::From<&gpui::Pixels> for f32
 impl core::convert::From<&gpui::Pixels> for u32
@@ -201,67 +743,348 @@ impl core::convert::TryFrom<&str> for gpui::Rems
 impl core::convert::TryFrom<&str> for gpui::Rgba
 impl core::default::Default for gpui::AbsoluteLength
 impl core::default::Default for gpui::Background
+impl core::default::Default for gpui::BorderStyle
 impl core::default::Default for gpui::ClickEvent
+impl core::default::Default for gpui::ColorSpace
+impl core::default::Default for gpui::CursorStyle
 impl core::default::Default for gpui::DefiniteLength
+impl core::default::Default for gpui::DevicePixels
+impl core::default::Default for gpui::Display
+impl core::default::Default for gpui::Empty
+impl core::default::Default for gpui::EntityId
 impl core::default::Default for gpui::Fill
 impl core::default::Default for gpui::FillOptions
+impl core::default::Default for gpui::FlexDirection
+impl core::default::Default for gpui::FlexWrap
+impl core::default::Default for gpui::FontFallbacks
 impl core::default::Default for gpui::FontFeatures
+impl core::default::Default for gpui::FontStyle
 impl core::default::Default for gpui::FontWeight
+impl core::default::Default for gpui::GridLocation
+impl core::default::Default for gpui::GridPlacement
+impl core::default::Default for gpui::GridTemplate
+impl core::default::Default for gpui::GridTemplateMinSize
 impl core::default::Default for gpui::GridTemplateRefinement where core::option::Option<u16>: core::clone::Clone, core::option::Option<gpui::GridTemplateMinSize>: core::clone::Clone
+impl core::default::Default for gpui::HighlightStyle
+impl core::default::Default for gpui::Hsla
 impl core::default::Default for gpui::ImageStyle
+impl core::default::Default for gpui::Interactivity
+impl core::default::Default for gpui::KeyContext
+impl core::default::Default for gpui::Keystroke
 impl core::default::Default for gpui::Length
+impl core::default::Default for gpui::LinearColorStop
+impl core::default::Default for gpui::ListOffset
+impl core::default::Default for gpui::Modifiers
+impl core::default::Default for gpui::MouseButton
+impl core::default::Default for gpui::MouseDownEvent
+impl core::default::Default for gpui::MouseMoveEvent
+impl core::default::Default for gpui::MouseUpEvent
+impl core::default::Default for gpui::NavigationDirection
+impl core::default::Default for gpui::NoAction
+impl core::default::Default for gpui::Overflow
 impl core::default::Default for gpui::PathBuilder
+impl core::default::Default for gpui::Percentage
+impl core::default::Default for gpui::Pixels
+impl core::default::Default for gpui::Position
+impl core::default::Default for gpui::Radians
+impl core::default::Default for gpui::Rems
+impl core::default::Default for gpui::Rgba
+impl core::default::Default for gpui::ScaledPixels
+impl core::default::Default for gpui::ScrollHandle
+impl core::default::Default for gpui::SharedUri
+impl core::default::Default for gpui::StrikethroughStyle
 impl core::default::Default for gpui::StrikethroughStyleRefinement where core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone
 impl core::default::Default for gpui::StrokeOptions
 impl core::default::Default for gpui::Style
 impl core::default::Default for gpui::StyleRefinement where core::option::Option<gpui::Display>: core::clone::Clone, core::option::Option<gpui::Visibility>: core::clone::Clone, gpui::PointRefinement<gpui::Overflow>: core::clone::Clone, core::option::Option<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<bool>: core::clone::Clone, core::option::Option<gpui::Position>: core::clone::Clone, gpui::EdgesRefinement<gpui::Length>: core::clone::Clone, gpui::SizeRefinement<gpui::Length>: core::clone::Clone, core::option::Option<f32>: core::clone::Clone, gpui::EdgesRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::EdgesRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<gpui::AlignItems>: core::clone::Clone, core::option::Option<gpui::AlignSelf>: core::clone::Clone, core::option::Option<gpui::AlignContent>: core::clone::Clone, core::option::Option<gpui::JustifyContent>: core::clone::Clone, gpui::SizeRefinement<gpui::DefiniteLength>: core::clone::Clone, core::option::Option<gpui::FlexDirection>: core::clone::Clone, core::option::Option<gpui::FlexWrap>: core::clone::Clone, core::option::Option<gpui::Length>: core::clone::Clone, core::option::Option<gpui::Fill>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<gpui::BorderStyle>: core::clone::Clone, gpui::CornersRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<alloc::vec::Vec<gpui::BoxShadow>>: core::clone::Clone, gpui::TextStyleRefinement: core::clone::Clone, core::option::Option<gpui::CursorStyle>: core::clone::Clone, core::option::Option<gpui::GridTemplate>: core::clone::Clone, core::option::Option<gpui::GridLocation>: core::clone::Clone, gpui::PointRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::SizeRefinement<f32>: core::clone::Clone, core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::android::TileMode>: core::clone::Clone, core::option::Option<gpui::android::Edge>: core::clone::Clone
+impl core::default::Default for gpui::TextAlign
 impl core::default::Default for gpui::TextStyle
 impl core::default::Default for gpui::TextStyleRefinement where core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<gpui_shared_string::SharedString>: core::clone::Clone, core::option::Option<gpui::FontFeatures>: core::clone::Clone, core::option::Option<gpui::android::FontVariations>: core::clone::Clone, core::option::Option<gpui::FontFallbacks>: core::clone::Clone, core::option::Option<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<gpui::DefiniteLength>: core::clone::Clone, core::option::Option<gpui::FontWeight>: core::clone::Clone, core::option::Option<gpui::FontStyle>: core::clone::Clone, core::option::Option<gpui::UnderlineStyle>: core::clone::Clone, core::option::Option<gpui::StrikethroughStyle>: core::clone::Clone, core::option::Option<gpui::WhiteSpace>: core::clone::Clone, core::option::Option<gpui::TextOverflow>: core::clone::Clone, core::option::Option<gpui::TextAlign>: core::clone::Clone, core::option::Option<usize>: core::clone::Clone
+impl core::default::Default for gpui::UnderlineStyle
 impl core::default::Default for gpui::UnderlineStyleRefinement where core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<bool>: core::clone::Clone
+impl core::default::Default for gpui::UniformListScrollHandle
+impl core::default::Default for gpui::Visibility
+impl core::default::Default for gpui::WhiteSpace
+impl core::default::Default for gpui::WindowAppearance
+impl core::default::Default for gpui::WindowOptions
 impl core::default::Default for gpui::android::Accessibility
+impl core::default::Default for gpui::android::Capitalization
+impl core::default::Default for gpui::android::ContentInfo
+impl core::default::Default for gpui::android::ContentMode
+impl core::default::Default for gpui::android::Edge
 impl core::default::Default for gpui::android::Environment
 impl core::default::Default for gpui::android::FontVariations
+impl core::default::Default for gpui::android::HostBytes
 impl core::default::Default for gpui::android::HostCalendar
 impl core::default::Default for gpui::android::HostStrings
+impl core::default::Default for gpui::android::KeyboardOptions
 impl core::default::Default for gpui::android::Layer
+impl core::default::Default for gpui::android::LayoutDirection
 impl core::default::Default for gpui::android::MediaSession
+impl core::default::Default for gpui::android::OverlayBehavior
+impl core::default::Default for gpui::android::Pinch
+impl core::default::Default for gpui::android::PointerButtons
+impl core::default::Default for gpui::android::PointerOptions
+impl core::default::Default for gpui::android::RadialShape
+impl core::default::Default for gpui::android::RadialSize
+impl core::default::Default for gpui::android::RefreshIndicator
 impl core::default::Default for gpui::android::ScrollConfig
+impl core::default::Default for gpui::android::ScrollSnap
+impl core::default::Default for gpui::android::SelectionConfig
+impl core::default::Default for gpui::android::SystemBarIcons
+impl core::default::Default for gpui::android::SystemBarsStyle
 impl core::default::Default for gpui::android::TestApp
+impl core::default::Default for gpui::android::TextShadow
+impl core::default::Default for gpui::android::TileMode
+impl core::default::Default for gpui::android::TimedContent
 impl core::default::Default for gpui::android::Transform
+impl core::default::Default for gpui::android::WindowInsets
 impl core::error::Error for gpui::ActionBuildError
 impl core::error::Error for gpui::InvalidKeystrokeError
 impl core::error::Error for gpui::PathError
+impl core::error::Error for gpui::android::AppGone
+impl core::error::Error for gpui::android::HostError
+impl core::error::Error for gpui::android::wasm::DecodeError
 impl core::fmt::Debug for gpui::AbsoluteLength
+impl core::fmt::Debug for gpui::ActionBuildError
+impl core::fmt::Debug for gpui::AlignContent
+impl core::fmt::Debug for gpui::AlignItems
+impl core::fmt::Debug for gpui::Anchor
 impl core::fmt::Debug for gpui::Animation
+impl core::fmt::Debug for gpui::AnyElement
 impl core::fmt::Debug for gpui::AnyEntity
+impl core::fmt::Debug for gpui::AnyView
 impl core::fmt::Debug for gpui::AnyWeakEntity
+impl core::fmt::Debug for gpui::AnyWindowHandle
 impl core::fmt::Debug for gpui::App
 impl core::fmt::Debug for gpui::Application
+impl core::fmt::Debug for gpui::AsyncApp
+impl core::fmt::Debug for gpui::Axis
 impl core::fmt::Debug for gpui::Background
+impl core::fmt::Debug for gpui::BackgroundExecutor
+impl core::fmt::Debug for gpui::BorderStyle
+impl core::fmt::Debug for gpui::BoxShadow
+impl core::fmt::Debug for gpui::ClickEvent
+impl core::fmt::Debug for gpui::ClipboardEntry
+impl core::fmt::Debug for gpui::ClipboardItem
+impl core::fmt::Debug for gpui::ClipboardString
+impl core::fmt::Debug for gpui::ColorSpace
+impl core::fmt::Debug for gpui::ContextEntry
+impl core::fmt::Debug for gpui::CursorStyle
 impl core::fmt::Debug for gpui::DefiniteLength
 impl core::fmt::Debug for gpui::DevicePixels
+impl core::fmt::Debug for gpui::Display
+impl core::fmt::Debug for gpui::Div
+impl core::fmt::Debug for gpui::ElementId
+impl core::fmt::Debug for gpui::Empty
+impl core::fmt::Debug for gpui::EntityId
+impl core::fmt::Debug for gpui::Fill
+impl core::fmt::Debug for gpui::FillOptions
+impl core::fmt::Debug for gpui::FlexDirection
+impl core::fmt::Debug for gpui::FlexWrap
 impl core::fmt::Debug for gpui::FocusHandle
+impl core::fmt::Debug for gpui::Font
+impl core::fmt::Debug for gpui::FontFallbacks
 impl core::fmt::Debug for gpui::FontFeatures
+impl core::fmt::Debug for gpui::FontStyle
+impl core::fmt::Debug for gpui::FontWeight
 impl core::fmt::Debug for gpui::ForegroundExecutor
+impl core::fmt::Debug for gpui::GridLocation
+impl core::fmt::Debug for gpui::GridPlacement
+impl core::fmt::Debug for gpui::GridTemplate
+impl core::fmt::Debug for gpui::GridTemplateMinSize
+impl core::fmt::Debug for gpui::HighlightStyle
+impl core::fmt::Debug for gpui::Hsla
+impl core::fmt::Debug for gpui::Image
+impl core::fmt::Debug for gpui::ImageFormat
+impl core::fmt::Debug for gpui::ImageId
+impl core::fmt::Debug for gpui::ImageSource
 impl core::fmt::Debug for gpui::ImageStyle
+impl core::fmt::Debug for gpui::Img
+impl core::fmt::Debug for gpui::InteractiveText
+impl core::fmt::Debug for gpui::Interactivity
+impl core::fmt::Debug for gpui::InvalidKeystrokeError
 impl core::fmt::Debug for gpui::KeyBinding
+impl core::fmt::Debug for gpui::KeyBindingContextPredicate
 impl core::fmt::Debug for gpui::KeyContext
+impl core::fmt::Debug for gpui::KeyDownEvent
+impl core::fmt::Debug for gpui::KeyUpEvent
+impl core::fmt::Debug for gpui::Keystroke
 impl core::fmt::Debug for gpui::Length
+impl core::fmt::Debug for gpui::LinearColorStop
+impl core::fmt::Debug for gpui::List
+impl core::fmt::Debug for gpui::ListAlignment
+impl core::fmt::Debug for gpui::ListOffset
+impl core::fmt::Debug for gpui::ListScrollEvent
 impl core::fmt::Debug for gpui::ListState
+impl core::fmt::Debug for gpui::Modifiers
+impl core::fmt::Debug for gpui::MouseButton
+impl core::fmt::Debug for gpui::MouseDownEvent
+impl core::fmt::Debug for gpui::MouseMoveEvent
+impl core::fmt::Debug for gpui::MouseUpEvent
+impl core::fmt::Debug for gpui::NavigationDirection
+impl core::fmt::Debug for gpui::NoAction
+impl core::fmt::Debug for gpui::ObjectFit
+impl core::fmt::Debug for gpui::OperatingSystem
+impl core::fmt::Debug for gpui::Overflow
+impl core::fmt::Debug for gpui::PaintQuad
+impl core::fmt::Debug for gpui::Path
+impl core::fmt::Debug for gpui::PathBuilder
+impl core::fmt::Debug for gpui::PathError
+impl core::fmt::Debug for gpui::PathStyle
+impl core::fmt::Debug for gpui::Percentage
 impl core::fmt::Debug for gpui::Pixels
+impl core::fmt::Debug for gpui::PlatformInfo
+impl core::fmt::Debug for gpui::PlatformTarget
+impl core::fmt::Debug for gpui::Position
+impl core::fmt::Debug for gpui::Radians
 impl core::fmt::Debug for gpui::Rems
 impl core::fmt::Debug for gpui::RenderImage
+impl core::fmt::Debug for gpui::Resource
 impl core::fmt::Debug for gpui::Rgba
 impl core::fmt::Debug for gpui::ScaledPixels
+impl core::fmt::Debug for gpui::ScrollHandle
+impl core::fmt::Debug for gpui::ScrollStrategy
 impl core::fmt::Debug for gpui::SharedUri
+impl core::fmt::Debug for gpui::StrikethroughStyle
+impl core::fmt::Debug for gpui::StrokeOptions
+impl core::fmt::Debug for gpui::Style
 impl core::fmt::Debug for gpui::StyleRefinement where core::option::Option<gpui::Display>: core::clone::Clone, core::option::Option<gpui::Visibility>: core::clone::Clone, gpui::PointRefinement<gpui::Overflow>: core::clone::Clone, core::option::Option<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<bool>: core::clone::Clone, core::option::Option<gpui::Position>: core::clone::Clone, gpui::EdgesRefinement<gpui::Length>: core::clone::Clone, gpui::SizeRefinement<gpui::Length>: core::clone::Clone, core::option::Option<f32>: core::clone::Clone, gpui::EdgesRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::EdgesRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<gpui::AlignItems>: core::clone::Clone, core::option::Option<gpui::AlignSelf>: core::clone::Clone, core::option::Option<gpui::AlignContent>: core::clone::Clone, core::option::Option<gpui::JustifyContent>: core::clone::Clone, gpui::SizeRefinement<gpui::DefiniteLength>: core::clone::Clone, core::option::Option<gpui::FlexDirection>: core::clone::Clone, core::option::Option<gpui::FlexWrap>: core::clone::Clone, core::option::Option<gpui::Length>: core::clone::Clone, core::option::Option<gpui::Fill>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<gpui::BorderStyle>: core::clone::Clone, gpui::CornersRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<alloc::vec::Vec<gpui::BoxShadow>>: core::clone::Clone, gpui::TextStyleRefinement: core::clone::Clone, core::option::Option<gpui::CursorStyle>: core::clone::Clone, core::option::Option<gpui::GridTemplate>: core::clone::Clone, core::option::Option<gpui::GridLocation>: core::clone::Clone, gpui::PointRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::SizeRefinement<f32>: core::clone::Clone, core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::android::TileMode>: core::clone::Clone, core::option::Option<gpui::android::Edge>: core::clone::Clone
+impl core::fmt::Debug for gpui::StyledText
 impl core::fmt::Debug for gpui::Subscription
+impl core::fmt::Debug for gpui::Svg
+impl core::fmt::Debug for gpui::TextAlign
+impl core::fmt::Debug for gpui::TextOverflow
+impl core::fmt::Debug for gpui::TextRun
+impl core::fmt::Debug for gpui::TextStyle
 impl core::fmt::Debug for gpui::TextStyleRefinement where core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<gpui_shared_string::SharedString>: core::clone::Clone, core::option::Option<gpui::FontFeatures>: core::clone::Clone, core::option::Option<gpui::android::FontVariations>: core::clone::Clone, core::option::Option<gpui::FontFallbacks>: core::clone::Clone, core::option::Option<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<gpui::DefiniteLength>: core::clone::Clone, core::option::Option<gpui::FontWeight>: core::clone::Clone, core::option::Option<gpui::FontStyle>: core::clone::Clone, core::option::Option<gpui::UnderlineStyle>: core::clone::Clone, core::option::Option<gpui::StrikethroughStyle>: core::clone::Clone, core::option::Option<gpui::WhiteSpace>: core::clone::Clone, core::option::Option<gpui::TextOverflow>: core::clone::Clone, core::option::Option<gpui::TextAlign>: core::clone::Clone, core::option::Option<usize>: core::clone::Clone
 impl core::fmt::Debug for gpui::TextSystem
+impl core::fmt::Debug for gpui::Unbind
+impl core::fmt::Debug for gpui::UnderlineStyle
+impl core::fmt::Debug for gpui::UniformList
+impl core::fmt::Debug for gpui::UniformListScrollHandle
+impl core::fmt::Debug for gpui::Visibility
 impl core::fmt::Debug for gpui::WeakFocusHandle
+impl core::fmt::Debug for gpui::WhiteSpace
 impl core::fmt::Debug for gpui::Window
+impl core::fmt::Debug for gpui::WindowAppearance
+impl core::fmt::Debug for gpui::WindowId
+impl core::fmt::Debug for gpui::WindowOptions
+impl core::fmt::Debug for gpui::android::Accessibility
+impl core::fmt::Debug for gpui::android::Animated
+impl core::fmt::Debug for gpui::android::AppCallId
+impl core::fmt::Debug for gpui::android::AppDirs
+impl core::fmt::Debug for gpui::android::AppGone
+impl core::fmt::Debug for gpui::android::AutofillHint
+impl core::fmt::Debug for gpui::android::BackEvent
+impl core::fmt::Debug for gpui::android::Bound
+impl core::fmt::Debug for gpui::android::Brush
+impl core::fmt::Debug for gpui::android::CancelNotification
+impl core::fmt::Debug for gpui::android::Capitalization
+impl core::fmt::Debug for gpui::android::ColorFilter
+impl core::fmt::Debug for gpui::android::ContentInfo
+impl core::fmt::Debug for gpui::android::ContentMode
+impl core::fmt::Debug for gpui::android::Corner
+impl core::fmt::Debug for gpui::android::CubicBezier
+impl core::fmt::Debug for gpui::android::CustomAction
+impl core::fmt::Debug for gpui::android::Dirs
+impl core::fmt::Debug for gpui::android::DismissAction
+impl core::fmt::Debug for gpui::android::DismissEvent
+impl core::fmt::Debug for gpui::android::DoubleTapEvent
+impl core::fmt::Debug for gpui::android::Drag
+impl core::fmt::Debug for gpui::android::DragBound
+impl core::fmt::Debug for gpui::android::DragEnded
+impl core::fmt::Debug for gpui::android::DragStarted
+impl core::fmt::Debug for gpui::android::DrivenValue
+impl core::fmt::Debug for gpui::android::Edge
+impl core::fmt::Debug for gpui::android::Environment
+impl core::fmt::Debug for gpui::android::EventQueue
+impl core::fmt::Debug for gpui::android::EventSender
+impl core::fmt::Debug for gpui::android::FontVariations
+impl core::fmt::Debug for gpui::android::FrameHandle
+impl core::fmt::Debug for gpui::android::FrameLength
+impl core::fmt::Debug for gpui::android::HapticFeedback
+impl core::fmt::Debug for gpui::android::HostBytes
+impl core::fmt::Debug for gpui::android::HostCalendar
+impl core::fmt::Debug for gpui::android::HostError
+impl core::fmt::Debug for gpui::android::HostEvent
+impl core::fmt::Debug for gpui::android::HostRequest
+impl core::fmt::Debug for gpui::android::HostStrings
+impl core::fmt::Debug for gpui::android::ImageLoadEvent
+impl core::fmt::Debug for gpui::android::InlineElement
+impl core::fmt::Debug for gpui::android::InlineImage
+impl core::fmt::Debug for gpui::android::InputFilter
+impl core::fmt::Debug for gpui::android::Intent
+impl core::fmt::Debug for gpui::android::Intents
+impl core::fmt::Debug for gpui::android::KeptContent
+impl core::fmt::Debug for gpui::android::KeyClaims
+impl core::fmt::Debug for gpui::android::KeyId
+impl core::fmt::Debug for gpui::android::KeyboardOptions
+impl core::fmt::Debug for gpui::android::Layer
+impl core::fmt::Debug for gpui::android::LayoutDirection
+impl core::fmt::Debug for gpui::android::ListScrollState
+impl core::fmt::Debug for gpui::android::LiveText
+impl core::fmt::Debug for gpui::android::LongPressEvent
+impl core::fmt::Debug for gpui::android::MediaAction
+impl core::fmt::Debug for gpui::android::MediaKind
+impl core::fmt::Debug for gpui::android::MediaSession
+impl core::fmt::Debug for gpui::android::MemoryTrim
+impl core::fmt::Debug for gpui::android::MemoryTrims
+impl core::fmt::Debug for gpui::android::MovementRange
+impl core::fmt::Debug for gpui::android::NativeView
+impl core::fmt::Debug for gpui::android::Notification
+impl core::fmt::Debug for gpui::android::NotificationImportance
+impl core::fmt::Debug for gpui::android::NotificationStatus
+impl core::fmt::Debug for gpui::android::NotifySource
+impl core::fmt::Debug for gpui::android::Overlay
+impl core::fmt::Debug for gpui::android::OverlayBehavior
 impl core::fmt::Debug for gpui::android::PasskeySignIn
+impl core::fmt::Debug for gpui::android::PermissionStatus
+impl core::fmt::Debug for gpui::android::PickMedia
+impl core::fmt::Debug for gpui::android::PictureInPicture
+impl core::fmt::Debug for gpui::android::Pinch
+impl core::fmt::Debug for gpui::android::PlaybackState
+impl core::fmt::Debug for gpui::android::Pointer
+impl core::fmt::Debug for gpui::android::PointerButtons
+impl core::fmt::Debug for gpui::android::PointerEvent
+impl core::fmt::Debug for gpui::android::PointerOptions
+impl core::fmt::Debug for gpui::android::RadialShape
+impl core::fmt::Debug for gpui::android::RadialSize
+impl core::fmt::Debug for gpui::android::RangeAction
+impl core::fmt::Debug for gpui::android::Received
+impl core::fmt::Debug for gpui::android::ReceivedContent
+impl core::fmt::Debug for gpui::android::RefreshEvent
+impl core::fmt::Debug for gpui::android::RefreshIndicator
+impl core::fmt::Debug for gpui::android::RenderCause
+impl core::fmt::Debug for gpui::android::ReorderEvent
+impl core::fmt::Debug for gpui::android::RequestId
+impl core::fmt::Debug for gpui::android::RestoredState
+impl core::fmt::Debug for gpui::android::ScreenOrientation
+impl core::fmt::Debug for gpui::android::ScrollConfig
+impl core::fmt::Debug for gpui::android::ScrollSnap
+impl core::fmt::Debug for gpui::android::SelectedText
+impl core::fmt::Debug for gpui::android::SelectionConfig
+impl core::fmt::Debug for gpui::android::Settled
+impl core::fmt::Debug for gpui::android::SystemBarIcons
+impl core::fmt::Debug for gpui::android::SystemBarsStyle
+impl core::fmt::Debug for gpui::android::SystemPalette
+impl core::fmt::Debug for gpui::android::TestApp
+impl core::fmt::Debug for gpui::android::TextInput
+impl core::fmt::Debug for gpui::android::TextInputEvent
+impl core::fmt::Debug for gpui::android::TextInputState
+impl core::fmt::Debug for gpui::android::TextShadow
+impl core::fmt::Debug for gpui::android::TextWithElements
+impl core::fmt::Debug for gpui::android::TileMode
+impl core::fmt::Debug for gpui::android::TimedContent
+impl core::fmt::Debug for gpui::android::Timing
+impl core::fmt::Debug for gpui::android::ToastDuration
+impl core::fmt::Debug for gpui::android::TonalPalette
+impl core::fmt::Debug for gpui::android::Transform
+impl core::fmt::Debug for gpui::android::ViewRender
+impl core::fmt::Debug for gpui::android::WindowInsets
 impl core::fmt::Debug for gpui::android::WriteSecret<'_>
+impl core::fmt::Debug for gpui::android::wasm::DecodeError
+impl core::fmt::Debug for gpui::android::wasm::HeldImage
 impl core::fmt::Display for gpui::AbsoluteLength
 impl core::fmt::Display for gpui::ActionBuildError
 impl core::fmt::Display for gpui::ColorSpace
@@ -278,20 +1101,419 @@ impl core::fmt::Display for gpui::PathError
 impl core::fmt::Display for gpui::Pixels
 impl core::fmt::Display for gpui::Rems
 impl core::fmt::Display for gpui::SharedUri
+impl core::fmt::Display for gpui::android::AppGone
+impl core::fmt::Display for gpui::android::HostError
 impl core::fmt::Display for gpui::android::ViewRender
+impl core::fmt::Display for gpui::android::wasm::DecodeError
 impl core::hash::Hash for gpui::AnyEntity
 impl core::hash::Hash for gpui::AnyWeakEntity
+impl core::hash::Hash for gpui::AnyWindowHandle
+impl core::hash::Hash for gpui::BorderStyle
+impl core::hash::Hash for gpui::ContextEntry
+impl core::hash::Hash for gpui::CursorStyle
+impl core::hash::Hash for gpui::DevicePixels
+impl core::hash::Hash for gpui::ElementId
+impl core::hash::Hash for gpui::EntityId
+impl core::hash::Hash for gpui::Font
+impl core::hash::Hash for gpui::FontFallbacks
+impl core::hash::Hash for gpui::FontFeatures
+impl core::hash::Hash for gpui::FontStyle
 impl core::hash::Hash for gpui::FontWeight
 impl core::hash::Hash for gpui::HighlightStyle
 impl core::hash::Hash for gpui::Hsla
 impl core::hash::Hash for gpui::Image
+impl core::hash::Hash for gpui::ImageFormat
+impl core::hash::Hash for gpui::ImageId
+impl core::hash::Hash for gpui::ImageSource
+impl core::hash::Hash for gpui::KeyBindingContextPredicate
+impl core::hash::Hash for gpui::KeyContext
+impl core::hash::Hash for gpui::Keystroke
+impl core::hash::Hash for gpui::ListOffset
+impl core::hash::Hash for gpui::Modifiers
+impl core::hash::Hash for gpui::MouseButton
+impl core::hash::Hash for gpui::NavigationDirection
+impl core::hash::Hash for gpui::OperatingSystem
 impl core::hash::Hash for gpui::Pixels
+impl core::hash::Hash for gpui::PlatformInfo
+impl core::hash::Hash for gpui::PlatformTarget
 impl core::hash::Hash for gpui::RenderImage
+impl core::hash::Hash for gpui::Resource
+impl core::hash::Hash for gpui::SharedUri
+impl core::hash::Hash for gpui::StrikethroughStyle
+impl core::hash::Hash for gpui::UnderlineStyle
+impl core::hash::Hash for gpui::WindowId
+impl core::hash::Hash for gpui::android::Animated
+impl core::hash::Hash for gpui::android::AppCallId
+impl core::hash::Hash for gpui::android::AutofillHint
 impl core::hash::Hash for gpui::android::Brush
+impl core::hash::Hash for gpui::android::Capitalization
+impl core::hash::Hash for gpui::android::ContentInfo
+impl core::hash::Hash for gpui::android::ContentMode
+impl core::hash::Hash for gpui::android::Corner
+impl core::hash::Hash for gpui::android::Dirs
+impl core::hash::Hash for gpui::android::DismissEvent
+impl core::hash::Hash for gpui::android::DragBound
+impl core::hash::Hash for gpui::android::DragStarted
+impl core::hash::Hash for gpui::android::Edge
+impl core::hash::Hash for gpui::android::FrameHandle
+impl core::hash::Hash for gpui::android::HapticFeedback
+impl core::hash::Hash for gpui::android::HostBytes
+impl core::hash::Hash for gpui::android::InputFilter
+impl core::hash::Hash for gpui::android::Intent
+impl core::hash::Hash for gpui::android::KeyId
+impl core::hash::Hash for gpui::android::KeyboardOptions
+impl core::hash::Hash for gpui::android::LayoutDirection
+impl core::hash::Hash for gpui::android::ListScrollState
+impl core::hash::Hash for gpui::android::LiveText
+impl core::hash::Hash for gpui::android::MediaAction
+impl core::hash::Hash for gpui::android::MediaKind
+impl core::hash::Hash for gpui::android::MemoryTrim
+impl core::hash::Hash for gpui::android::NotificationImportance
+impl core::hash::Hash for gpui::android::NotificationStatus
+impl core::hash::Hash for gpui::android::OverlayBehavior
+impl core::hash::Hash for gpui::android::PermissionStatus
+impl core::hash::Hash for gpui::android::PlaybackState
+impl core::hash::Hash for gpui::android::PointerButtons
+impl core::hash::Hash for gpui::android::PointerOptions
+impl core::hash::Hash for gpui::android::RadialShape
+impl core::hash::Hash for gpui::android::RadialSize
+impl core::hash::Hash for gpui::android::ReceivedContent
+impl core::hash::Hash for gpui::android::RefreshIndicator
+impl core::hash::Hash for gpui::android::RequestId
+impl core::hash::Hash for gpui::android::ScreenOrientation
+impl core::hash::Hash for gpui::android::ScrollConfig
+impl core::hash::Hash for gpui::android::ScrollSnap
+impl core::hash::Hash for gpui::android::SystemBarIcons
+impl core::hash::Hash for gpui::android::SystemBarsStyle
+impl core::hash::Hash for gpui::android::TextShadow
+impl core::hash::Hash for gpui::android::TileMode
+impl core::hash::Hash for gpui::android::TimedContent
+impl core::hash::Hash for gpui::android::ToastDuration
 impl core::iter::traits::accum::Sum for gpui::Pixels
 impl core::iter::traits::accum::Sum for gpui::ScaledPixels
+impl core::marker::Copy for gpui::AbsoluteLength
+impl core::marker::Copy for gpui::AlignContent
+impl core::marker::Copy for gpui::AlignItems
+impl core::marker::Copy for gpui::Anchor
+impl core::marker::Copy for gpui::AnyWindowHandle
+impl core::marker::Copy for gpui::Axis
+impl core::marker::Copy for gpui::Background
+impl core::marker::Copy for gpui::BorderStyle
+impl core::marker::Copy for gpui::ColorSpace
+impl core::marker::Copy for gpui::CursorStyle
+impl core::marker::Copy for gpui::DefiniteLength
+impl core::marker::Copy for gpui::DevicePixels
+impl core::marker::Copy for gpui::Display
+impl core::marker::Copy for gpui::Empty
+impl core::marker::Copy for gpui::EntityId
+impl core::marker::Copy for gpui::FillOptions
+impl core::marker::Copy for gpui::FlexDirection
+impl core::marker::Copy for gpui::FlexWrap
+impl core::marker::Copy for gpui::FontStyle
+impl core::marker::Copy for gpui::FontWeight
+impl core::marker::Copy for gpui::GridPlacement
+impl core::marker::Copy for gpui::GridTemplate
+impl core::marker::Copy for gpui::GridTemplateMinSize
+impl core::marker::Copy for gpui::Hsla
+impl core::marker::Copy for gpui::ImageFormat
+impl core::marker::Copy for gpui::ImageId
+impl core::marker::Copy for gpui::Length
+impl core::marker::Copy for gpui::LinearColorStop
+impl core::marker::Copy for gpui::ListAlignment
+impl core::marker::Copy for gpui::ListOffset
+impl core::marker::Copy for gpui::Modifiers
+impl core::marker::Copy for gpui::MouseButton
+impl core::marker::Copy for gpui::NavigationDirection
+impl core::marker::Copy for gpui::ObjectFit
+impl core::marker::Copy for gpui::OperatingSystem
+impl core::marker::Copy for gpui::Overflow
+impl core::marker::Copy for gpui::PathError
+impl core::marker::Copy for gpui::PathStyle
+impl core::marker::Copy for gpui::Percentage
+impl core::marker::Copy for gpui::Pixels
+impl core::marker::Copy for gpui::PlatformInfo
+impl core::marker::Copy for gpui::PlatformTarget
+impl core::marker::Copy for gpui::Position
+impl core::marker::Copy for gpui::Radians
+impl core::marker::Copy for gpui::Rems
+impl core::marker::Copy for gpui::Rgba
+impl core::marker::Copy for gpui::ScaledPixels
+impl core::marker::Copy for gpui::ScrollStrategy
+impl core::marker::Copy for gpui::StrikethroughStyle
+impl core::marker::Copy for gpui::StrokeOptions
+impl core::marker::Copy for gpui::TextAlign
+impl core::marker::Copy for gpui::UnderlineStyle
+impl core::marker::Copy for gpui::Visibility
+impl core::marker::Copy for gpui::WhiteSpace
+impl core::marker::Copy for gpui::WindowAppearance
+impl core::marker::Copy for gpui::WindowId
+impl core::marker::Copy for gpui::android::Animated
+impl core::marker::Copy for gpui::android::AppCallId
+impl core::marker::Copy for gpui::android::AppDirs
+impl core::marker::Copy for gpui::android::AppGone
+impl core::marker::Copy for gpui::android::BackEvent
+impl core::marker::Copy for gpui::android::CancelNotification
+impl core::marker::Copy for gpui::android::Capitalization
+impl core::marker::Copy for gpui::android::ColorFilter
+impl core::marker::Copy for gpui::android::ContentMode
+impl core::marker::Copy for gpui::android::Corner
+impl core::marker::Copy for gpui::android::CubicBezier
+impl core::marker::Copy for gpui::android::DismissAction
+impl core::marker::Copy for gpui::android::DismissEvent
+impl core::marker::Copy for gpui::android::DoubleTapEvent
+impl core::marker::Copy for gpui::android::DragBound
+impl core::marker::Copy for gpui::android::DragEnded
+impl core::marker::Copy for gpui::android::DragStarted
+impl core::marker::Copy for gpui::android::Edge
+impl core::marker::Copy for gpui::android::FrameHandle
+impl core::marker::Copy for gpui::android::FrameLength
+impl core::marker::Copy for gpui::android::HapticFeedback
+impl core::marker::Copy for gpui::android::Intents
+impl core::marker::Copy for gpui::android::KeptContent
+impl core::marker::Copy for gpui::android::KeyId
+impl core::marker::Copy for gpui::android::KeyboardOptions
+impl core::marker::Copy for gpui::android::Layer
+impl core::marker::Copy for gpui::android::LayoutDirection
+impl core::marker::Copy for gpui::android::ListScrollState
+impl core::marker::Copy for gpui::android::LongPressEvent
+impl core::marker::Copy for gpui::android::MediaAction
+impl core::marker::Copy for gpui::android::MediaKind
+impl core::marker::Copy for gpui::android::MemoryTrim
+impl core::marker::Copy for gpui::android::MemoryTrims
+impl core::marker::Copy for gpui::android::Notification
+impl core::marker::Copy for gpui::android::NotificationImportance
+impl core::marker::Copy for gpui::android::NotificationStatus
+impl core::marker::Copy for gpui::android::NotifySource
+impl core::marker::Copy for gpui::android::OverlayBehavior
+impl core::marker::Copy for gpui::android::PermissionStatus
+impl core::marker::Copy for gpui::android::PickMedia
+impl core::marker::Copy for gpui::android::PictureInPicture
+impl core::marker::Copy for gpui::android::PlaybackState
+impl core::marker::Copy for gpui::android::Pointer
+impl core::marker::Copy for gpui::android::PointerButtons
+impl core::marker::Copy for gpui::android::PointerOptions
+impl core::marker::Copy for gpui::android::RadialShape
+impl core::marker::Copy for gpui::android::RadialSize
+impl core::marker::Copy for gpui::android::RangeAction
+impl core::marker::Copy for gpui::android::RefreshEvent
+impl core::marker::Copy for gpui::android::RefreshIndicator
+impl core::marker::Copy for gpui::android::ReorderEvent
+impl core::marker::Copy for gpui::android::RequestId
+impl core::marker::Copy for gpui::android::RestoredState
+impl core::marker::Copy for gpui::android::ScreenOrientation
+impl core::marker::Copy for gpui::android::ScrollConfig
+impl core::marker::Copy for gpui::android::ScrollSnap
+impl core::marker::Copy for gpui::android::Settled
+impl core::marker::Copy for gpui::android::SystemBarIcons
+impl core::marker::Copy for gpui::android::SystemBarsStyle
+impl core::marker::Copy for gpui::android::SystemPalette
+impl core::marker::Copy for gpui::android::TextShadow
+impl core::marker::Copy for gpui::android::TileMode
+impl core::marker::Copy for gpui::android::TimedContent
+impl core::marker::Copy for gpui::android::Timing
+impl core::marker::Copy for gpui::android::ToastDuration
+impl core::marker::Copy for gpui::android::TonalPalette
+impl core::marker::Copy for gpui::android::Transform
+impl core::marker::Copy for gpui::android::WindowInsets
+impl core::marker::Copy for gpui::android::wasm::DecodeError
+impl core::marker::StructuralPartialEq for gpui::AbsoluteLength
+impl core::marker::StructuralPartialEq for gpui::AlignContent
+impl core::marker::StructuralPartialEq for gpui::AlignItems
+impl core::marker::StructuralPartialEq for gpui::Anchor
+impl core::marker::StructuralPartialEq for gpui::AnyWindowHandle
+impl core::marker::StructuralPartialEq for gpui::Axis
+impl core::marker::StructuralPartialEq for gpui::Background
+impl core::marker::StructuralPartialEq for gpui::BorderStyle
+impl core::marker::StructuralPartialEq for gpui::BoxShadow
+impl core::marker::StructuralPartialEq for gpui::ClipboardEntry
+impl core::marker::StructuralPartialEq for gpui::ClipboardItem
+impl core::marker::StructuralPartialEq for gpui::ClipboardString
+impl core::marker::StructuralPartialEq for gpui::ColorSpace
+impl core::marker::StructuralPartialEq for gpui::ContextEntry
+impl core::marker::StructuralPartialEq for gpui::CursorStyle
+impl core::marker::StructuralPartialEq for gpui::DefiniteLength
+impl core::marker::StructuralPartialEq for gpui::DevicePixels
+impl core::marker::StructuralPartialEq for gpui::Display
+impl core::marker::StructuralPartialEq for gpui::ElementId
+impl core::marker::StructuralPartialEq for gpui::Empty
+impl core::marker::StructuralPartialEq for gpui::EntityId
+impl core::marker::StructuralPartialEq for gpui::Fill
+impl core::marker::StructuralPartialEq for gpui::FillOptions
+impl core::marker::StructuralPartialEq for gpui::FlexDirection
+impl core::marker::StructuralPartialEq for gpui::FlexWrap
+impl core::marker::StructuralPartialEq for gpui::Font
+impl core::marker::StructuralPartialEq for gpui::FontFallbacks
+impl core::marker::StructuralPartialEq for gpui::FontFeatures
+impl core::marker::StructuralPartialEq for gpui::FontStyle
+impl core::marker::StructuralPartialEq for gpui::FontWeight
+impl core::marker::StructuralPartialEq for gpui::GridLocation
+impl core::marker::StructuralPartialEq for gpui::GridPlacement
+impl core::marker::StructuralPartialEq for gpui::GridTemplate
+impl core::marker::StructuralPartialEq for gpui::GridTemplateMinSize
+impl core::marker::StructuralPartialEq for gpui::HighlightStyle
+impl core::marker::StructuralPartialEq for gpui::Image
+impl core::marker::StructuralPartialEq for gpui::ImageFormat
+impl core::marker::StructuralPartialEq for gpui::ImageId
+impl core::marker::StructuralPartialEq for gpui::ImageSource
+impl core::marker::StructuralPartialEq for gpui::KeyBindingContextPredicate
+impl core::marker::StructuralPartialEq for gpui::KeyContext
+impl core::marker::StructuralPartialEq for gpui::KeyDownEvent
+impl core::marker::StructuralPartialEq for gpui::KeyUpEvent
+impl core::marker::StructuralPartialEq for gpui::Keystroke
+impl core::marker::StructuralPartialEq for gpui::Length
+impl core::marker::StructuralPartialEq for gpui::LinearColorStop
+impl core::marker::StructuralPartialEq for gpui::ListAlignment
+impl core::marker::StructuralPartialEq for gpui::ListOffset
+impl core::marker::StructuralPartialEq for gpui::ListScrollEvent
+impl core::marker::StructuralPartialEq for gpui::Modifiers
+impl core::marker::StructuralPartialEq for gpui::MouseButton
+impl core::marker::StructuralPartialEq for gpui::NavigationDirection
+impl core::marker::StructuralPartialEq for gpui::NoAction
+impl core::marker::StructuralPartialEq for gpui::ObjectFit
+impl core::marker::StructuralPartialEq for gpui::OperatingSystem
+impl core::marker::StructuralPartialEq for gpui::Overflow
+impl core::marker::StructuralPartialEq for gpui::Path
+impl core::marker::StructuralPartialEq for gpui::PathError
+impl core::marker::StructuralPartialEq for gpui::PathStyle
+impl core::marker::StructuralPartialEq for gpui::Percentage
+impl core::marker::StructuralPartialEq for gpui::Pixels
+impl core::marker::StructuralPartialEq for gpui::PlatformInfo
+impl core::marker::StructuralPartialEq for gpui::PlatformTarget
+impl core::marker::StructuralPartialEq for gpui::Position
+impl core::marker::StructuralPartialEq for gpui::Radians
+impl core::marker::StructuralPartialEq for gpui::Rems
+impl core::marker::StructuralPartialEq for gpui::Resource
+impl core::marker::StructuralPartialEq for gpui::Rgba
+impl core::marker::StructuralPartialEq for gpui::ScaledPixels
+impl core::marker::StructuralPartialEq for gpui::ScrollStrategy
+impl core::marker::StructuralPartialEq for gpui::SharedUri
+impl core::marker::StructuralPartialEq for gpui::StrikethroughStyle
+impl core::marker::StructuralPartialEq for gpui::StrokeOptions
+impl core::marker::StructuralPartialEq for gpui::StyleRefinement
+impl core::marker::StructuralPartialEq for gpui::TextAlign
+impl core::marker::StructuralPartialEq for gpui::TextOverflow
+impl core::marker::StructuralPartialEq for gpui::TextRun
+impl core::marker::StructuralPartialEq for gpui::TextStyle
+impl core::marker::StructuralPartialEq for gpui::TextStyleRefinement
+impl core::marker::StructuralPartialEq for gpui::Unbind
+impl core::marker::StructuralPartialEq for gpui::UnderlineStyle
+impl core::marker::StructuralPartialEq for gpui::Visibility
+impl core::marker::StructuralPartialEq for gpui::WhiteSpace
+impl core::marker::StructuralPartialEq for gpui::WindowAppearance
+impl core::marker::StructuralPartialEq for gpui::WindowId
+impl core::marker::StructuralPartialEq for gpui::android::Accessibility
+impl core::marker::StructuralPartialEq for gpui::android::Animated
+impl core::marker::StructuralPartialEq for gpui::android::AppCallId
+impl core::marker::StructuralPartialEq for gpui::android::AppDirs
+impl core::marker::StructuralPartialEq for gpui::android::AppGone
+impl core::marker::StructuralPartialEq for gpui::android::AutofillHint
+impl core::marker::StructuralPartialEq for gpui::android::BackEvent
+impl core::marker::StructuralPartialEq for gpui::android::Bound
+impl core::marker::StructuralPartialEq for gpui::android::Brush
+impl core::marker::StructuralPartialEq for gpui::android::CancelNotification
+impl core::marker::StructuralPartialEq for gpui::android::Capitalization
+impl core::marker::StructuralPartialEq for gpui::android::ColorFilter
+impl core::marker::StructuralPartialEq for gpui::android::ContentInfo
+impl core::marker::StructuralPartialEq for gpui::android::ContentMode
+impl core::marker::StructuralPartialEq for gpui::android::Corner
+impl core::marker::StructuralPartialEq for gpui::android::CubicBezier
+impl core::marker::StructuralPartialEq for gpui::android::CustomAction
+impl core::marker::StructuralPartialEq for gpui::android::Dirs
+impl core::marker::StructuralPartialEq for gpui::android::DismissAction
+impl core::marker::StructuralPartialEq for gpui::android::DismissEvent
+impl core::marker::StructuralPartialEq for gpui::android::DoubleTapEvent
+impl core::marker::StructuralPartialEq for gpui::android::DragBound
+impl core::marker::StructuralPartialEq for gpui::android::DragEnded
+impl core::marker::StructuralPartialEq for gpui::android::DragStarted
+impl core::marker::StructuralPartialEq for gpui::android::Edge
+impl core::marker::StructuralPartialEq for gpui::android::Environment
+impl core::marker::StructuralPartialEq for gpui::android::FontVariations
+impl core::marker::StructuralPartialEq for gpui::android::FrameHandle
+impl core::marker::StructuralPartialEq for gpui::android::FrameLength
+impl core::marker::StructuralPartialEq for gpui::android::HapticFeedback
+impl core::marker::StructuralPartialEq for gpui::android::HostBytes
+impl core::marker::StructuralPartialEq for gpui::android::HostCalendar
+impl core::marker::StructuralPartialEq for gpui::android::HostError
+impl core::marker::StructuralPartialEq for gpui::android::HostEvent
+impl core::marker::StructuralPartialEq for gpui::android::HostRequest
+impl core::marker::StructuralPartialEq for gpui::android::HostStrings
+impl core::marker::StructuralPartialEq for gpui::android::ImageLoadEvent
+impl core::marker::StructuralPartialEq for gpui::android::InlineImage
+impl core::marker::StructuralPartialEq for gpui::android::InputFilter
+impl core::marker::StructuralPartialEq for gpui::android::Intent
+impl core::marker::StructuralPartialEq for gpui::android::Intents
+impl core::marker::StructuralPartialEq for gpui::android::KeptContent
+impl core::marker::StructuralPartialEq for gpui::android::KeyClaims
+impl core::marker::StructuralPartialEq for gpui::android::KeyId
+impl core::marker::StructuralPartialEq for gpui::android::KeyboardOptions
+impl core::marker::StructuralPartialEq for gpui::android::Layer
+impl core::marker::StructuralPartialEq for gpui::android::LayoutDirection
+impl core::marker::StructuralPartialEq for gpui::android::ListScrollState
+impl core::marker::StructuralPartialEq for gpui::android::LiveText
+impl core::marker::StructuralPartialEq for gpui::android::LongPressEvent
+impl core::marker::StructuralPartialEq for gpui::android::MediaAction
+impl core::marker::StructuralPartialEq for gpui::android::MediaKind
+impl core::marker::StructuralPartialEq for gpui::android::MediaSession
+impl core::marker::StructuralPartialEq for gpui::android::MemoryTrim
+impl core::marker::StructuralPartialEq for gpui::android::MemoryTrims
+impl core::marker::StructuralPartialEq for gpui::android::MovementRange
+impl core::marker::StructuralPartialEq for gpui::android::Notification
+impl core::marker::StructuralPartialEq for gpui::android::NotificationImportance
+impl core::marker::StructuralPartialEq for gpui::android::NotificationStatus
+impl core::marker::StructuralPartialEq for gpui::android::NotifySource
+impl core::marker::StructuralPartialEq for gpui::android::OverlayBehavior
+impl core::marker::StructuralPartialEq for gpui::android::PasskeySignIn
+impl core::marker::StructuralPartialEq for gpui::android::PermissionStatus
+impl core::marker::StructuralPartialEq for gpui::android::PickMedia
+impl core::marker::StructuralPartialEq for gpui::android::PictureInPicture
+impl core::marker::StructuralPartialEq for gpui::android::PlaybackState
+impl core::marker::StructuralPartialEq for gpui::android::Pointer
+impl core::marker::StructuralPartialEq for gpui::android::PointerButtons
+impl core::marker::StructuralPartialEq for gpui::android::PointerEvent
+impl core::marker::StructuralPartialEq for gpui::android::PointerOptions
+impl core::marker::StructuralPartialEq for gpui::android::RadialShape
+impl core::marker::StructuralPartialEq for gpui::android::RadialSize
+impl core::marker::StructuralPartialEq for gpui::android::RangeAction
+impl core::marker::StructuralPartialEq for gpui::android::ReceivedContent
+impl core::marker::StructuralPartialEq for gpui::android::RefreshEvent
+impl core::marker::StructuralPartialEq for gpui::android::RefreshIndicator
+impl core::marker::StructuralPartialEq for gpui::android::RenderCause
+impl core::marker::StructuralPartialEq for gpui::android::ReorderEvent
+impl core::marker::StructuralPartialEq for gpui::android::RequestId
+impl core::marker::StructuralPartialEq for gpui::android::RestoredState
+impl core::marker::StructuralPartialEq for gpui::android::ScreenOrientation
+impl core::marker::StructuralPartialEq for gpui::android::ScrollConfig
+impl core::marker::StructuralPartialEq for gpui::android::ScrollSnap
+impl core::marker::StructuralPartialEq for gpui::android::SelectedText
+impl core::marker::StructuralPartialEq for gpui::android::Settled
+impl core::marker::StructuralPartialEq for gpui::android::SystemBarIcons
+impl core::marker::StructuralPartialEq for gpui::android::SystemBarsStyle
+impl core::marker::StructuralPartialEq for gpui::android::SystemPalette
+impl core::marker::StructuralPartialEq for gpui::android::TextInputEvent
+impl core::marker::StructuralPartialEq for gpui::android::TextShadow
+impl core::marker::StructuralPartialEq for gpui::android::TileMode
+impl core::marker::StructuralPartialEq for gpui::android::TimedContent
+impl core::marker::StructuralPartialEq for gpui::android::Timing
+impl core::marker::StructuralPartialEq for gpui::android::ToastDuration
+impl core::marker::StructuralPartialEq for gpui::android::TonalPalette
+impl core::marker::StructuralPartialEq for gpui::android::Transform
+impl core::marker::StructuralPartialEq for gpui::android::ViewRender
+impl core::marker::StructuralPartialEq for gpui::android::WindowInsets
+impl core::marker::StructuralPartialEq for gpui::android::wasm::DecodeError
+impl core::ops::arith::Add for gpui::DevicePixels
+impl core::ops::arith::Add for gpui::FontWeight
+impl core::ops::arith::Add for gpui::Percentage
+impl core::ops::arith::Add for gpui::Pixels
+impl core::ops::arith::Add for gpui::Radians
+impl core::ops::arith::Add for gpui::Rems
+impl core::ops::arith::Add for gpui::ScaledPixels
 impl core::ops::arith::Add<gpui::Pixels> for gpui::android::FrameLength
+impl core::ops::arith::AddAssign for gpui::DevicePixels
+impl core::ops::arith::AddAssign for gpui::Percentage
+impl core::ops::arith::AddAssign for gpui::Pixels
+impl core::ops::arith::AddAssign for gpui::Radians
 impl core::ops::arith::AddAssign for gpui::Rems
+impl core::ops::arith::AddAssign for gpui::ScaledPixels
 impl core::ops::arith::Div for gpui::Pixels
 impl core::ops::arith::Div for gpui::ScaledPixels
 impl core::ops::arith::DivAssign for gpui::Pixels
@@ -307,20 +1529,42 @@ impl core::ops::arith::Mul<usize> for gpui::Pixels
 impl core::ops::arith::Mul<usize> for gpui::ScaledPixels
 impl core::ops::arith::MulAssign<f32> for gpui::Pixels
 impl core::ops::arith::MulAssign<f32> for gpui::ScaledPixels
+impl core::ops::arith::Neg for gpui::AbsoluteLength
+impl core::ops::arith::Neg for gpui::DefiniteLength
+impl core::ops::arith::Neg for gpui::Percentage
+impl core::ops::arith::Neg for gpui::Pixels
+impl core::ops::arith::Neg for gpui::Radians
+impl core::ops::arith::Neg for gpui::Rems
+impl core::ops::arith::Neg for gpui::ScaledPixels
 impl core::ops::arith::Rem for gpui::Pixels
 impl core::ops::arith::Rem for gpui::ScaledPixels
 impl core::ops::arith::RemAssign for gpui::Pixels
 impl core::ops::arith::RemAssign for gpui::ScaledPixels
+impl core::ops::arith::Sub for gpui::DevicePixels
+impl core::ops::arith::Sub for gpui::FontWeight
+impl core::ops::arith::Sub for gpui::Percentage
+impl core::ops::arith::Sub for gpui::Pixels
+impl core::ops::arith::Sub for gpui::Radians
+impl core::ops::arith::Sub for gpui::Rems
+impl core::ops::arith::Sub for gpui::ScaledPixels
+impl core::ops::arith::SubAssign for gpui::DevicePixels
+impl core::ops::arith::SubAssign for gpui::Percentage
+impl core::ops::arith::SubAssign for gpui::Pixels
+impl core::ops::arith::SubAssign for gpui::Radians
+impl core::ops::arith::SubAssign for gpui::ScaledPixels
 impl core::ops::bit::BitAnd for gpui::Modifiers
 impl core::ops::bit::BitAndAssign for gpui::Modifiers
 impl core::ops::bit::BitOr for gpui::Modifiers
 impl core::ops::bit::BitOrAssign for gpui::Modifiers
 impl core::ops::bit::BitXor for gpui::Modifiers
 impl core::ops::bit::BitXorAssign for gpui::Modifiers
+impl core::ops::deref::Deref for gpui::SharedUri
+impl core::ops::deref::DerefMut for gpui::SharedUri
 impl core::ops::drop::Drop for gpui::AnyEntity
 impl core::ops::drop::Drop for gpui::Subscription
 impl core::ops::drop::Drop for gpui::android::DrivenValue
 impl core::ops::drop::Drop for gpui::android::EventSender
+impl core::str::traits::FromStr for gpui::FontWeight
 impl gpui::AbsoluteLength
 impl gpui::Action for gpui::NoAction
 impl gpui::Action for gpui::Unbind
@@ -561,32 +1805,263 @@ impl refineable::Refineable for gpui::TextStyle where core::option::Option<gpui:
 impl refineable::Refineable for gpui::TextStyleRefinement where core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<gpui_shared_string::SharedString>: core::clone::Clone, core::option::Option<gpui::FontFeatures>: core::clone::Clone, core::option::Option<gpui::android::FontVariations>: core::clone::Clone, core::option::Option<gpui::FontFallbacks>: core::clone::Clone, core::option::Option<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<gpui::DefiniteLength>: core::clone::Clone, core::option::Option<gpui::FontWeight>: core::clone::Clone, core::option::Option<gpui::FontStyle>: core::clone::Clone, core::option::Option<gpui::UnderlineStyle>: core::clone::Clone, core::option::Option<gpui::StrikethroughStyle>: core::clone::Clone, core::option::Option<gpui::WhiteSpace>: core::clone::Clone, core::option::Option<gpui::TextOverflow>: core::clone::Clone, core::option::Option<gpui::TextAlign>: core::clone::Clone, core::option::Option<usize>: core::clone::Clone
 impl refineable::Refineable for gpui::UnderlineStyle where core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<bool>: core::clone::Clone
 impl refineable::Refineable for gpui::UnderlineStyleRefinement where core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<bool>: core::clone::Clone
+impl schemars::JsonSchema for gpui::Unbind
 impl serde_core::ser::Serialize for gpui::AbsoluteLength
+impl serde_core::ser::Serialize for gpui::AlignContent
+impl serde_core::ser::Serialize for gpui::AlignItems
+impl serde_core::ser::Serialize for gpui::Axis
+impl serde_core::ser::Serialize for gpui::Background
+impl serde_core::ser::Serialize for gpui::BorderStyle
+impl serde_core::ser::Serialize for gpui::BoxShadow
+impl serde_core::ser::Serialize for gpui::ColorSpace
+impl serde_core::ser::Serialize for gpui::CursorStyle
 impl serde_core::ser::Serialize for gpui::DefiniteLength
+impl serde_core::ser::Serialize for gpui::DevicePixels
+impl serde_core::ser::Serialize for gpui::Display
+impl serde_core::ser::Serialize for gpui::Fill
+impl serde_core::ser::Serialize for gpui::FlexDirection
+impl serde_core::ser::Serialize for gpui::FlexWrap
+impl serde_core::ser::Serialize for gpui::FontFallbacks
 impl serde_core::ser::Serialize for gpui::FontFeatures
+impl serde_core::ser::Serialize for gpui::FontStyle
+impl serde_core::ser::Serialize for gpui::FontWeight
+impl serde_core::ser::Serialize for gpui::GridLocation
+impl serde_core::ser::Serialize for gpui::GridPlacement
+impl serde_core::ser::Serialize for gpui::GridTemplate
+impl serde_core::ser::Serialize for gpui::GridTemplateMinSize
 impl serde_core::ser::Serialize for gpui::Hsla
 impl serde_core::ser::Serialize for gpui::Length
+impl serde_core::ser::Serialize for gpui::LinearColorStop
+impl serde_core::ser::Serialize for gpui::Modifiers
+impl serde_core::ser::Serialize for gpui::Overflow
+impl serde_core::ser::Serialize for gpui::Percentage
+impl serde_core::ser::Serialize for gpui::Pixels
+impl serde_core::ser::Serialize for gpui::Position
+impl serde_core::ser::Serialize for gpui::Radians
 impl serde_core::ser::Serialize for gpui::Rgba
+impl serde_core::ser::Serialize for gpui::StrikethroughStyle
+impl serde_core::ser::Serialize for gpui::StyleRefinement
+impl serde_core::ser::Serialize for gpui::TextAlign
+impl serde_core::ser::Serialize for gpui::TextOverflow
+impl serde_core::ser::Serialize for gpui::TextStyleRefinement
+impl serde_core::ser::Serialize for gpui::UnderlineStyle
+impl serde_core::ser::Serialize for gpui::Visibility
+impl serde_core::ser::Serialize for gpui::WhiteSpace
+impl serde_core::ser::Serialize for gpui::android::AppDirs
+impl serde_core::ser::Serialize for gpui::android::CancelNotification
+impl serde_core::ser::Serialize for gpui::android::ContentMode
+impl serde_core::ser::Serialize for gpui::android::Edge
+impl serde_core::ser::Serialize for gpui::android::FontVariations
+impl serde_core::ser::Serialize for gpui::android::Intents
+impl serde_core::ser::Serialize for gpui::android::KeptContent
+impl serde_core::ser::Serialize for gpui::android::MediaKind
+impl serde_core::ser::Serialize for gpui::android::MediaSession
+impl serde_core::ser::Serialize for gpui::android::MemoryTrims
+impl serde_core::ser::Serialize for gpui::android::NotificationImportance
+impl serde_core::ser::Serialize for gpui::android::PickMedia
+impl serde_core::ser::Serialize for gpui::android::PictureInPicture
+impl serde_core::ser::Serialize for gpui::android::PlaybackState
+impl serde_core::ser::Serialize for gpui::android::RestoredState
+impl serde_core::ser::Serialize for gpui::android::ScreenOrientation
+impl serde_core::ser::Serialize for gpui::android::TileMode
 impl slotmap::Key for gpui::EntityId
+impl<'a, S: core::fmt::Debug> core::fmt::Debug for gpui::android::IntervalEnd<'a, S>
+impl<'a> core::clone::Clone for gpui::KeystrokeDisplay<'a>
+impl<'a> core::clone::Clone for gpui::android::CheckPermissions<'a>
+impl<'a> core::clone::Clone for gpui::android::CreateNotificationChannel<'a>
+impl<'a> core::clone::Clone for gpui::android::CreatePasskey<'a>
+impl<'a> core::clone::Clone for gpui::android::DeleteNotificationChannel<'a>
+impl<'a> core::clone::Clone for gpui::android::GetPasskey<'a>
+impl<'a> core::clone::Clone for gpui::android::KeepContentAccess<'a>
+impl<'a> core::clone::Clone for gpui::android::PickFiles<'a>
+impl<'a> core::clone::Clone for gpui::android::PostNotification<'a>
+impl<'a> core::clone::Clone for gpui::android::QueryContent<'a>
+impl<'a> core::clone::Clone for gpui::android::ReadPreference<'a>
+impl<'a> core::clone::Clone for gpui::android::ReadSecret<'a>
+impl<'a> core::clone::Clone for gpui::android::ReleaseContentAccess<'a>
+impl<'a> core::clone::Clone for gpui::android::RequestPermissions<'a>
+impl<'a> core::clone::Clone for gpui::android::SaveState<'a>
+impl<'a> core::clone::Clone for gpui::android::Share<'a>
+impl<'a> core::clone::Clone for gpui::android::WritePreference<'a>
+impl<'a> core::clone::Clone for gpui::android::WriteSecret<'a>
+impl<'a> core::cmp::Eq for gpui::android::CheckPermissions<'a>
+impl<'a> core::cmp::Eq for gpui::android::CreateNotificationChannel<'a>
+impl<'a> core::cmp::Eq for gpui::android::CreatePasskey<'a>
+impl<'a> core::cmp::Eq for gpui::android::DeleteNotificationChannel<'a>
+impl<'a> core::cmp::Eq for gpui::android::GetPasskey<'a>
+impl<'a> core::cmp::Eq for gpui::android::KeepContentAccess<'a>
+impl<'a> core::cmp::Eq for gpui::android::PickFiles<'a>
+impl<'a> core::cmp::Eq for gpui::android::PostNotification<'a>
+impl<'a> core::cmp::Eq for gpui::android::QueryContent<'a>
+impl<'a> core::cmp::Eq for gpui::android::ReadPreference<'a>
+impl<'a> core::cmp::Eq for gpui::android::ReadSecret<'a>
+impl<'a> core::cmp::Eq for gpui::android::ReleaseContentAccess<'a>
+impl<'a> core::cmp::Eq for gpui::android::RequestPermissions<'a>
+impl<'a> core::cmp::Eq for gpui::android::SaveState<'a>
+impl<'a> core::cmp::Eq for gpui::android::Share<'a>
+impl<'a> core::cmp::Eq for gpui::android::WritePreference<'a>
+impl<'a> core::cmp::Eq for gpui::android::WriteSecret<'a>
+impl<'a> core::cmp::PartialEq for gpui::android::CheckPermissions<'a>
+impl<'a> core::cmp::PartialEq for gpui::android::CreateNotificationChannel<'a>
+impl<'a> core::cmp::PartialEq for gpui::android::CreatePasskey<'a>
+impl<'a> core::cmp::PartialEq for gpui::android::DeleteNotificationChannel<'a>
+impl<'a> core::cmp::PartialEq for gpui::android::GetPasskey<'a>
+impl<'a> core::cmp::PartialEq for gpui::android::KeepContentAccess<'a>
+impl<'a> core::cmp::PartialEq for gpui::android::PickFiles<'a>
+impl<'a> core::cmp::PartialEq for gpui::android::PostNotification<'a>
+impl<'a> core::cmp::PartialEq for gpui::android::QueryContent<'a>
+impl<'a> core::cmp::PartialEq for gpui::android::ReadPreference<'a>
+impl<'a> core::cmp::PartialEq for gpui::android::ReadSecret<'a>
+impl<'a> core::cmp::PartialEq for gpui::android::ReleaseContentAccess<'a>
+impl<'a> core::cmp::PartialEq for gpui::android::RequestPermissions<'a>
+impl<'a> core::cmp::PartialEq for gpui::android::SaveState<'a>
+impl<'a> core::cmp::PartialEq for gpui::android::Share<'a>
+impl<'a> core::cmp::PartialEq for gpui::android::WritePreference<'a>
+impl<'a> core::cmp::PartialEq for gpui::android::WriteSecret<'a>
 impl<'a> core::convert::From<&'a str> for gpui::ImageSource
 impl<'a> core::convert::TryFrom<&'a str> for gpui::KeyContext
+impl<'a> core::fmt::Debug for gpui::KeystrokeDisplay<'a>
+impl<'a> core::fmt::Debug for gpui::android::CheckPermissions<'a>
+impl<'a> core::fmt::Debug for gpui::android::CreateNotificationChannel<'a>
+impl<'a> core::fmt::Debug for gpui::android::CreatePasskey<'a>
+impl<'a> core::fmt::Debug for gpui::android::DeleteNotificationChannel<'a>
+impl<'a> core::fmt::Debug for gpui::android::GetPasskey<'a>
+impl<'a> core::fmt::Debug for gpui::android::KeepContentAccess<'a>
+impl<'a> core::fmt::Debug for gpui::android::PickFiles<'a>
+impl<'a> core::fmt::Debug for gpui::android::PostNotification<'a>
+impl<'a> core::fmt::Debug for gpui::android::QueryContent<'a>
+impl<'a> core::fmt::Debug for gpui::android::ReadPreference<'a>
+impl<'a> core::fmt::Debug for gpui::android::ReadSecret<'a>
+impl<'a> core::fmt::Debug for gpui::android::ReleaseContentAccess<'a>
+impl<'a> core::fmt::Debug for gpui::android::RequestPermissions<'a>
+impl<'a> core::fmt::Debug for gpui::android::SaveState<'a>
+impl<'a> core::fmt::Debug for gpui::android::Share<'a>
+impl<'a> core::fmt::Debug for gpui::android::WritePreference<'a>
 impl<'a> core::iter::traits::accum::Sum<&'a gpui::Pixels> for gpui::Pixels
 impl<'a> core::iter::traits::accum::Sum<&'a gpui::ScaledPixels> for gpui::ScaledPixels
+impl<'a> core::marker::Copy for gpui::KeystrokeDisplay<'a>
+impl<'a> core::marker::Copy for gpui::android::CheckPermissions<'a>
+impl<'a> core::marker::Copy for gpui::android::CreateNotificationChannel<'a>
+impl<'a> core::marker::Copy for gpui::android::CreatePasskey<'a>
+impl<'a> core::marker::Copy for gpui::android::DeleteNotificationChannel<'a>
+impl<'a> core::marker::Copy for gpui::android::GetPasskey<'a>
+impl<'a> core::marker::Copy for gpui::android::KeepContentAccess<'a>
+impl<'a> core::marker::Copy for gpui::android::PickFiles<'a>
+impl<'a> core::marker::Copy for gpui::android::PostNotification<'a>
+impl<'a> core::marker::Copy for gpui::android::QueryContent<'a>
+impl<'a> core::marker::Copy for gpui::android::ReadPreference<'a>
+impl<'a> core::marker::Copy for gpui::android::ReadSecret<'a>
+impl<'a> core::marker::Copy for gpui::android::ReleaseContentAccess<'a>
+impl<'a> core::marker::Copy for gpui::android::RequestPermissions<'a>
+impl<'a> core::marker::Copy for gpui::android::SaveState<'a>
+impl<'a> core::marker::Copy for gpui::android::Share<'a>
+impl<'a> core::marker::Copy for gpui::android::WritePreference<'a>
+impl<'a> core::marker::Copy for gpui::android::WriteSecret<'a>
+impl<'a> core::marker::StructuralPartialEq for gpui::android::CheckPermissions<'a>
+impl<'a> core::marker::StructuralPartialEq for gpui::android::CreateNotificationChannel<'a>
+impl<'a> core::marker::StructuralPartialEq for gpui::android::CreatePasskey<'a>
+impl<'a> core::marker::StructuralPartialEq for gpui::android::DeleteNotificationChannel<'a>
+impl<'a> core::marker::StructuralPartialEq for gpui::android::GetPasskey<'a>
+impl<'a> core::marker::StructuralPartialEq for gpui::android::KeepContentAccess<'a>
+impl<'a> core::marker::StructuralPartialEq for gpui::android::PickFiles<'a>
+impl<'a> core::marker::StructuralPartialEq for gpui::android::PostNotification<'a>
+impl<'a> core::marker::StructuralPartialEq for gpui::android::QueryContent<'a>
+impl<'a> core::marker::StructuralPartialEq for gpui::android::ReadPreference<'a>
+impl<'a> core::marker::StructuralPartialEq for gpui::android::ReadSecret<'a>
+impl<'a> core::marker::StructuralPartialEq for gpui::android::ReleaseContentAccess<'a>
+impl<'a> core::marker::StructuralPartialEq for gpui::android::RequestPermissions<'a>
+impl<'a> core::marker::StructuralPartialEq for gpui::android::SaveState<'a>
+impl<'a> core::marker::StructuralPartialEq for gpui::android::Share<'a>
+impl<'a> core::marker::StructuralPartialEq for gpui::android::WritePreference<'a>
+impl<'a> core::marker::StructuralPartialEq for gpui::android::WriteSecret<'a>
 impl<'a> gpui::android::CreateNotificationChannel<'a>
 impl<'a> gpui::android::CreatePasskey<'a>
 impl<'a> gpui::android::GetPasskey<'a>
 impl<'a> gpui::android::PostNotification<'a>
 impl<'a> gpui::android::Share<'a>
+impl<'a> serde_core::ser::Serialize for gpui::android::CheckPermissions<'a>
+impl<'a> serde_core::ser::Serialize for gpui::android::CreateNotificationChannel<'a>
+impl<'a> serde_core::ser::Serialize for gpui::android::CreatePasskey<'a>
+impl<'a> serde_core::ser::Serialize for gpui::android::DeleteNotificationChannel<'a>
+impl<'a> serde_core::ser::Serialize for gpui::android::GetPasskey<'a>
+impl<'a> serde_core::ser::Serialize for gpui::android::KeepContentAccess<'a>
+impl<'a> serde_core::ser::Serialize for gpui::android::PickFiles<'a>
+impl<'a> serde_core::ser::Serialize for gpui::android::PostNotification<'a>
+impl<'a> serde_core::ser::Serialize for gpui::android::QueryContent<'a>
+impl<'a> serde_core::ser::Serialize for gpui::android::ReadPreference<'a>
+impl<'a> serde_core::ser::Serialize for gpui::android::ReadSecret<'a>
+impl<'a> serde_core::ser::Serialize for gpui::android::ReleaseContentAccess<'a>
+impl<'a> serde_core::ser::Serialize for gpui::android::RequestPermissions<'a>
+impl<'a> serde_core::ser::Serialize for gpui::android::SaveState<'a>
+impl<'a> serde_core::ser::Serialize for gpui::android::Share<'a>
+impl<'a> serde_core::ser::Serialize for gpui::android::WritePreference<'a>
+impl<'a> serde_core::ser::Serialize for gpui::android::WriteSecret<'a>
 impl<'app, T: 'static> gpui::Context<'app, T>
+impl<'de, T> serde_core::de::Deserialize<'de> for gpui::Bounds<T> where T: serde_core::de::Deserialize<'de> + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
+impl<'de, T> serde_core::de::Deserialize<'de> for gpui::CornersRefinement<T> where T: serde_core::de::Deserialize<'de> + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
+impl<'de, T> serde_core::de::Deserialize<'de> for gpui::EdgesRefinement<T> where T: serde_core::de::Deserialize<'de> + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
+impl<'de, T> serde_core::de::Deserialize<'de> for gpui::Point<T> where T: serde_core::de::Deserialize<'de> + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
+impl<'de, T> serde_core::de::Deserialize<'de> for gpui::PointRefinement<T> where T: serde_core::de::Deserialize<'de> + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
+impl<'de, T> serde_core::de::Deserialize<'de> for gpui::Size<T> where T: serde_core::de::Deserialize<'de> + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
+impl<'de, T> serde_core::de::Deserialize<'de> for gpui::SizeRefinement<T> where T: serde_core::de::Deserialize<'de> + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
 impl<'de> serde_core::de::Deserialize<'de> for gpui::AbsoluteLength
+impl<'de> serde_core::de::Deserialize<'de> for gpui::AlignContent
+impl<'de> serde_core::de::Deserialize<'de> for gpui::AlignItems
+impl<'de> serde_core::de::Deserialize<'de> for gpui::Axis
+impl<'de> serde_core::de::Deserialize<'de> for gpui::Background
+impl<'de> serde_core::de::Deserialize<'de> for gpui::BorderStyle
+impl<'de> serde_core::de::Deserialize<'de> for gpui::BoxShadow
+impl<'de> serde_core::de::Deserialize<'de> for gpui::ColorSpace
+impl<'de> serde_core::de::Deserialize<'de> for gpui::CursorStyle
 impl<'de> serde_core::de::Deserialize<'de> for gpui::DefiniteLength
+impl<'de> serde_core::de::Deserialize<'de> for gpui::DevicePixels
+impl<'de> serde_core::de::Deserialize<'de> for gpui::Display
+impl<'de> serde_core::de::Deserialize<'de> for gpui::Fill
+impl<'de> serde_core::de::Deserialize<'de> for gpui::FlexDirection
+impl<'de> serde_core::de::Deserialize<'de> for gpui::FlexWrap
+impl<'de> serde_core::de::Deserialize<'de> for gpui::FontFallbacks
 impl<'de> serde_core::de::Deserialize<'de> for gpui::FontFeatures
+impl<'de> serde_core::de::Deserialize<'de> for gpui::FontStyle
+impl<'de> serde_core::de::Deserialize<'de> for gpui::FontWeight
+impl<'de> serde_core::de::Deserialize<'de> for gpui::GridLocation
+impl<'de> serde_core::de::Deserialize<'de> for gpui::GridPlacement
+impl<'de> serde_core::de::Deserialize<'de> for gpui::GridTemplate
+impl<'de> serde_core::de::Deserialize<'de> for gpui::GridTemplateMinSize
 impl<'de> serde_core::de::Deserialize<'de> for gpui::Hsla
+impl<'de> serde_core::de::Deserialize<'de> for gpui::Keystroke
 impl<'de> serde_core::de::Deserialize<'de> for gpui::Length
+impl<'de> serde_core::de::Deserialize<'de> for gpui::LinearColorStop
+impl<'de> serde_core::de::Deserialize<'de> for gpui::Modifiers
+impl<'de> serde_core::de::Deserialize<'de> for gpui::Overflow
+impl<'de> serde_core::de::Deserialize<'de> for gpui::Percentage
+impl<'de> serde_core::de::Deserialize<'de> for gpui::Pixels
+impl<'de> serde_core::de::Deserialize<'de> for gpui::Position
+impl<'de> serde_core::de::Deserialize<'de> for gpui::Radians
 impl<'de> serde_core::de::Deserialize<'de> for gpui::Rgba
+impl<'de> serde_core::de::Deserialize<'de> for gpui::StrikethroughStyle
+impl<'de> serde_core::de::Deserialize<'de> for gpui::StyleRefinement
+impl<'de> serde_core::de::Deserialize<'de> for gpui::TextAlign
+impl<'de> serde_core::de::Deserialize<'de> for gpui::TextOverflow
+impl<'de> serde_core::de::Deserialize<'de> for gpui::TextStyleRefinement
+impl<'de> serde_core::de::Deserialize<'de> for gpui::Unbind
+impl<'de> serde_core::de::Deserialize<'de> for gpui::UnderlineStyle
+impl<'de> serde_core::de::Deserialize<'de> for gpui::Visibility
+impl<'de> serde_core::de::Deserialize<'de> for gpui::WhiteSpace
+impl<'de> serde_core::de::Deserialize<'de> for gpui::android::ContentInfo
+impl<'de> serde_core::de::Deserialize<'de> for gpui::android::Dirs
+impl<'de> serde_core::de::Deserialize<'de> for gpui::android::Edge
+impl<'de> serde_core::de::Deserialize<'de> for gpui::android::FontVariations
 impl<'de> serde_core::de::Deserialize<'de> for gpui::android::HostBytes
+impl<'de> serde_core::de::Deserialize<'de> for gpui::android::Intent
+impl<'de> serde_core::de::Deserialize<'de> for gpui::android::MediaAction
+impl<'de> serde_core::de::Deserialize<'de> for gpui::android::MemoryTrim
+impl<'de> serde_core::de::Deserialize<'de> for gpui::android::NotificationStatus
+impl<'de> serde_core::de::Deserialize<'de> for gpui::android::PasskeySignIn
+impl<'de> serde_core::de::Deserialize<'de> for gpui::android::PermissionStatus
+impl<'de> serde_core::de::Deserialize<'de> for gpui::android::TileMode
 impl<C> gpui::BorrowAppContext for C where C: core::borrow::BorrowMut<gpui::App>
 impl<E: core::fmt::Debug> core::fmt::Debug for gpui::AnimationElement<E>
+impl<E: core::fmt::Debug> core::fmt::Debug for gpui::Stateful<E>
 impl<E: gpui::Element> gpui::Element for gpui::Stateful<E>
 impl<E: gpui::InteractiveElement> gpui::InteractiveElement for gpui::Stateful<E>
 impl<E: gpui::InteractiveElement> gpui::android::AccessibleElement for E
@@ -616,6 +2091,16 @@ impl<E: gpui::Styled> gpui::android::StyledExt for E
 impl<E: gpui::StyledImage + gpui::element::seal::Sealed> gpui::android::ImageElement for E
 impl<E> gpui::AnimationElement<E>
 impl<E> gpui::StatefulInteractiveElement for gpui::Stateful<E> where E: gpui::Element, Self: gpui::InteractiveElement
+impl<P: core::clone::Clone + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::clone::Clone for gpui::ContentMask<P>
+impl<P: core::cmp::Eq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::cmp::Eq for gpui::ContentMask<P>
+impl<P: core::cmp::PartialEq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::cmp::PartialEq for gpui::ContentMask<P>
+impl<P: core::cmp::PartialEq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::marker::StructuralPartialEq for gpui::ContentMask<P>
+impl<P: core::default::Default + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::default::Default for gpui::ContentMask<P>
+impl<P: core::fmt::Debug + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::fmt::Debug for gpui::ContentMask<P>
+impl<S: core::clone::Clone> core::clone::Clone for gpui::android::DrawingStops<S>
+impl<S: core::cmp::PartialEq> core::cmp::PartialEq for gpui::android::DrawingStops<S>
+impl<S: core::cmp::PartialEq> core::marker::StructuralPartialEq for gpui::android::DrawingStops<S>
+impl<S: core::fmt::Debug> core::fmt::Debug for gpui::android::DrawingStops<S>
 impl<S> core::clone::Clone for gpui::android::IntervalEnd<'_, S>
 impl<S> core::marker::Copy for gpui::android::IntervalEnd<'_, S>
 impl<S> gpui::android::DrawingStops<S>
@@ -630,6 +2115,7 @@ impl<T, S> core::ops::arith::MulAssign<S> for gpui::Corners<T> where T: core::op
 impl<T, S> core::ops::arith::MulAssign<S> for gpui::Edges<T> where T: core::ops::arith::Mul<S, Output = T> + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq, S: core::clone::Clone
 impl<T, S> core::ops::arith::MulAssign<S> for gpui::Point<T> where T: core::ops::arith::Mul<S, Output = T> + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq, S: core::clone::Clone
 impl<T, S> core::ops::arith::MulAssign<S> for gpui::Size<T> where T: core::ops::arith::Mul<S, Output = T> + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq, S: core::clone::Clone
+impl<T, __derive_more_Rhs> core::ops::arith::Div<__derive_more_Rhs> for gpui::Size<T> where T: core::ops::arith::Div<__derive_more_Rhs, Output = T> + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq, __derive_more_Rhs: core::marker::Copy
 impl<T: 'static> core::cmp::Ord for gpui::Entity<T>
 impl<T: 'static> core::cmp::Ord for gpui::WeakEntity<T>
 impl<T: 'static> core::cmp::PartialOrd for gpui::Entity<T>
@@ -638,10 +2124,21 @@ impl<T: 'static> gpui::Element for gpui::Canvas<T>
 impl<T: 'static> gpui::Entity<T>
 impl<T: 'static> gpui::WeakEntity<T>
 impl<T: 'static> gpui::android::ContextExt<T> for gpui::Context<'_, T>
+impl<T: core::clone::Clone + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::clone::Clone for gpui::Bounds<T>
+impl<T: core::clone::Clone + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::clone::Clone for gpui::BoundsRefinement<T>
+impl<T: core::clone::Clone + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::clone::Clone for gpui::Corners<T>
+impl<T: core::clone::Clone + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::clone::Clone for gpui::CornersRefinement<T>
+impl<T: core::clone::Clone + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::clone::Clone for gpui::Edges<T>
+impl<T: core::clone::Clone + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::clone::Clone for gpui::EdgesRefinement<T>
+impl<T: core::clone::Clone + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::clone::Clone for gpui::PointRefinement<T>
+impl<T: core::clone::Clone + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::clone::Clone for gpui::Size<T>
+impl<T: core::clone::Clone + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::clone::Clone for gpui::SizeRefinement<T>
 impl<T: core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq + core::fmt::Display + core::ops::arith::Add<T, Output = T>> core::fmt::Display for gpui::Bounds<T>
 impl<T: core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq + core::fmt::Display> core::fmt::Display for gpui::Point<T>
 impl<T: core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq + core::fmt::Display> core::fmt::Display for gpui::Size<T>
 impl<T: core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq + core::marker::Copy> core::marker::Copy for gpui::Edges<T>
+impl<T: core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq + core::ops::arith::Neg<Output = T>> core::ops::arith::Neg for gpui::Point<T>
+impl<T: core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq + core::ops::arith::Neg<Output = T>> core::ops::arith::Neg for gpui::Size<T>
 impl<T: core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::clone::Clone for gpui::Point<T>
 impl<T: core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::convert::From<gpui::BoundsRefinement<T>> for gpui::Bounds<T> where core::option::Option<gpui::Point<T>>: core::clone::Clone, core::option::Option<gpui::Size<T>>: core::clone::Clone
 impl<T: core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::convert::From<gpui::CornersRefinement<T>> for gpui::Corners<T> where core::option::Option<T>: core::clone::Clone
@@ -685,9 +2182,48 @@ impl<T: core::clone::Clone + core::fmt::Debug + core::default::Default + core::c
 impl<T: core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> refineable::Refineable for gpui::PointRefinement<T> where core::option::Option<T>: core::clone::Clone
 impl<T: core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> refineable::Refineable for gpui::Size<T> where core::option::Option<T>: core::clone::Clone
 impl<T: core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> refineable::Refineable for gpui::SizeRefinement<T> where core::option::Option<T>: core::clone::Clone
+impl<T: core::cmp::Eq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::cmp::Eq for gpui::Bounds<T>
+impl<T: core::cmp::Eq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::cmp::Eq for gpui::Corners<T>
+impl<T: core::cmp::Eq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::cmp::Eq for gpui::Edges<T>
+impl<T: core::cmp::Eq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::cmp::Eq for gpui::Point<T>
+impl<T: core::cmp::PartialEq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::cmp::PartialEq for gpui::Bounds<T>
+impl<T: core::cmp::PartialEq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::cmp::PartialEq for gpui::Corners<T>
+impl<T: core::cmp::PartialEq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::cmp::PartialEq for gpui::CornersRefinement<T>
+impl<T: core::cmp::PartialEq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::cmp::PartialEq for gpui::Edges<T>
+impl<T: core::cmp::PartialEq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::cmp::PartialEq for gpui::EdgesRefinement<T>
+impl<T: core::cmp::PartialEq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::cmp::PartialEq for gpui::Point<T>
+impl<T: core::cmp::PartialEq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::cmp::PartialEq for gpui::PointRefinement<T>
+impl<T: core::cmp::PartialEq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::cmp::PartialEq for gpui::Size<T>
+impl<T: core::cmp::PartialEq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::cmp::PartialEq for gpui::SizeRefinement<T>
+impl<T: core::cmp::PartialEq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::marker::StructuralPartialEq for gpui::Bounds<T>
+impl<T: core::cmp::PartialEq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::marker::StructuralPartialEq for gpui::Corners<T>
+impl<T: core::cmp::PartialEq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::marker::StructuralPartialEq for gpui::CornersRefinement<T>
+impl<T: core::cmp::PartialEq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::marker::StructuralPartialEq for gpui::Edges<T>
+impl<T: core::cmp::PartialEq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::marker::StructuralPartialEq for gpui::EdgesRefinement<T>
+impl<T: core::cmp::PartialEq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::marker::StructuralPartialEq for gpui::Point<T>
+impl<T: core::cmp::PartialEq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::marker::StructuralPartialEq for gpui::PointRefinement<T>
+impl<T: core::cmp::PartialEq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::marker::StructuralPartialEq for gpui::Size<T>
+impl<T: core::cmp::PartialEq + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::marker::StructuralPartialEq for gpui::SizeRefinement<T>
 impl<T: core::cmp::PartialOrd + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> gpui::Bounds<T>
 impl<T: core::cmp::PartialOrd + core::ops::arith::Add<T, Output = T> + core::ops::arith::Sub<Output = T> + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> gpui::Bounds<T>
 impl<T: core::convert::Into<gpui_shared_string::SharedString>> core::convert::From<T> for gpui::SharedUri
+impl<T: core::default::Default + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::default::Default for gpui::Bounds<T>
+impl<T: core::default::Default + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::default::Default for gpui::Corners<T>
+impl<T: core::default::Default + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::default::Default for gpui::Edges<T>
+impl<T: core::default::Default + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::default::Default for gpui::Point<T>
+impl<T: core::default::Default + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::default::Default for gpui::Size<T>
+impl<T: core::fmt::Debug + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::fmt::Debug for gpui::Bounds<T>
+impl<T: core::fmt::Debug + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::fmt::Debug for gpui::Corners<T>
+impl<T: core::fmt::Debug + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::fmt::Debug for gpui::Edges<T>
+impl<T: core::fmt::Debug + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::fmt::Debug for gpui::Point<T>
+impl<T: core::fmt::Debug> core::fmt::Debug for gpui::Task<T>
+impl<T: core::fmt::Debug> core::fmt::Debug for gpui::android::HostCall<T>
+impl<T: core::hash::Hash + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::hash::Hash for gpui::Bounds<T>
+impl<T: core::hash::Hash + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::hash::Hash for gpui::Point<T>
+impl<T: core::hash::Hash + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::hash::Hash for gpui::Size<T>
+impl<T: core::marker::Copy + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::marker::Copy for gpui::Bounds<T>
+impl<T: core::marker::Copy + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::marker::Copy for gpui::Point<T>
+impl<T: core::marker::Copy + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> core::marker::Copy for gpui::Size<T>
 impl<T: core::ops::arith::Div<f32, Output = T> + core::cmp::Ord + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq> gpui::Corners<T>
 impl<T: gpui::AsKeystroke + ?core::marker::Sized> gpui::AsKeystroke for &T
 impl<T: gpui::Element> gpui::IntoElement for T
@@ -724,12 +2260,22 @@ impl<T> core::hash::Hash for gpui::WeakEntity<T>
 impl<T> core::marker::Copy for gpui::Corners<T> where T: core::marker::Copy + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
 impl<T> core::marker::Unpin for gpui::Task<T>
 impl<T> core::ops::arith::Add for gpui::Edges<T> where T: core::ops::arith::Add<Output = T> + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
+impl<T> core::ops::arith::Add for gpui::Point<T> where T: core::ops::arith::Add<Output = T> + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
+impl<T> core::ops::arith::Add for gpui::Size<T> where T: core::ops::arith::Add<Output = T> + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
 impl<T> core::ops::arith::Add<gpui::Point<T>> for gpui::Bounds<T> where T: core::ops::arith::Add<T, Output = T> + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
+impl<T> core::ops::arith::AddAssign for gpui::Point<T> where T: core::ops::arith::AddAssign + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
 impl<T> core::ops::arith::Mul for gpui::Corners<T> where T: core::ops::arith::Mul<Output = T> + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
 impl<T> core::ops::arith::Mul for gpui::Edges<T> where T: core::ops::arith::Mul<Output = T> + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
+impl<T> core::ops::arith::Sub for gpui::Point<T> where T: core::ops::arith::Sub<Output = T> + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
+impl<T> core::ops::arith::Sub for gpui::Size<T> where T: core::ops::arith::Sub<Output = T> + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
 impl<T> core::ops::arith::Sub<gpui::Point<T>> for gpui::Bounds<T> where T: core::ops::arith::Sub<T, Output = T> + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
+impl<T> core::ops::arith::SubAssign for gpui::Point<T> where T: core::ops::arith::SubAssign + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
 impl<T> core::ops::deref::Deref for gpui::Context<'_, T>
+impl<T> core::ops::deref::Deref for gpui::Entity<T>
+impl<T> core::ops::deref::Deref for gpui::WeakEntity<T>
 impl<T> core::ops::deref::DerefMut for gpui::Context<'_, T>
+impl<T> core::ops::deref::DerefMut for gpui::Entity<T>
+impl<T> core::ops::deref::DerefMut for gpui::WeakEntity<T>
 impl<T> core::ops::drop::Drop for gpui::android::HostItems<T>
 impl<T> gpui::Along for gpui::Edges<T> where T: core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq + core::ops::arith::Add<Output = T>
 impl<T> gpui::Along for gpui::Size<T> where T: core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
@@ -757,6 +2303,13 @@ impl<T> gpui::Size<T> where T: core::clone::Clone + core::fmt::Debug + core::def
 impl<T> gpui::Size<T> where T: core::cmp::PartialOrd + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
 impl<T> gpui::Styled for gpui::Canvas<T>
 impl<T> gpui::Task<T>
+impl<T> serde_core::ser::Serialize for gpui::Bounds<T> where T: serde_core::ser::Serialize + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
+impl<T> serde_core::ser::Serialize for gpui::CornersRefinement<T> where T: serde_core::ser::Serialize + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
+impl<T> serde_core::ser::Serialize for gpui::EdgesRefinement<T> where T: serde_core::ser::Serialize + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
+impl<T> serde_core::ser::Serialize for gpui::Point<T> where T: serde_core::ser::Serialize + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
+impl<T> serde_core::ser::Serialize for gpui::PointRefinement<T> where T: serde_core::ser::Serialize + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
+impl<T> serde_core::ser::Serialize for gpui::Size<T> where T: serde_core::ser::Serialize + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
+impl<T> serde_core::ser::Serialize for gpui::SizeRefinement<T> where T: serde_core::ser::Serialize + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
 impl<V: 'static> gpui::WindowHandle<V>
 impl<V: gpui::Render> core::convert::From<gpui::Entity<V>> for gpui::AnyView
 impl<V: gpui::Render> gpui::Element for gpui::Entity<V>
@@ -767,6 +2320,17 @@ impl<V> core::convert::From<gpui::WindowHandle<V>> for gpui::AnyWindowHandle
 impl<V> core::fmt::Debug for gpui::WindowHandle<V>
 impl<V> core::hash::Hash for gpui::WindowHandle<V>
 impl<V> core::marker::Copy for gpui::WindowHandle<V>
+impl<__derive_more_Rhs> core::ops::arith::Div<__derive_more_Rhs> for gpui::DevicePixels where i32: core::ops::arith::Div<__derive_more_Rhs, Output = i32>
+impl<__derive_more_Rhs> core::ops::arith::Div<__derive_more_Rhs> for gpui::Percentage where f32: core::ops::arith::Div<__derive_more_Rhs, Output = f32>
+impl<__derive_more_Rhs> core::ops::arith::Div<__derive_more_Rhs> for gpui::Pixels where f32: core::ops::arith::Div<__derive_more_Rhs, Output = f32>
+impl<__derive_more_Rhs> core::ops::arith::Div<__derive_more_Rhs> for gpui::Radians where f32: core::ops::arith::Div<__derive_more_Rhs, Output = f32>
+impl<__derive_more_Rhs> core::ops::arith::Div<__derive_more_Rhs> for gpui::Rems where f32: core::ops::arith::Div<__derive_more_Rhs, Output = f32>
+impl<__derive_more_Rhs> core::ops::arith::Div<__derive_more_Rhs> for gpui::ScaledPixels where f32: core::ops::arith::Div<__derive_more_Rhs, Output = f32>
+impl<__derive_more_Rhs> core::ops::arith::DivAssign<__derive_more_Rhs> for gpui::Percentage where f32: core::ops::arith::DivAssign<__derive_more_Rhs>
+impl<__derive_more_Rhs> core::ops::arith::DivAssign<__derive_more_Rhs> for gpui::Pixels where f32: core::ops::arith::DivAssign<__derive_more_Rhs>
+impl<__derive_more_Rhs> core::ops::arith::DivAssign<__derive_more_Rhs> for gpui::Radians where f32: core::ops::arith::DivAssign<__derive_more_Rhs>
+impl<__derive_more_Rhs> core::ops::arith::DivAssign<__derive_more_Rhs> for gpui::ScaledPixels where f32: core::ops::arith::DivAssign<__derive_more_Rhs>
+impl<__derive_more_Rhs> core::ops::arith::Mul<__derive_more_Rhs> for gpui::Rems where f32: core::ops::arith::Mul<__derive_more_Rhs, Output = f32>
 pub async fn gpui::android::HostItems<T>::next(&mut self) -> core::option::Option<core::result::Result<T, gpui::android::HostError>>
 pub const fn gpui::App::platform_info(&self) -> gpui::PlatformInfo
 pub const fn gpui::Hsla::black() -> Self
@@ -9893,6 +11457,7 @@ pub type alloc::string::String::Element = gpui_shared_string::SharedString
 pub type f32::Output = gpui::Pixels
 pub type f32::Output = gpui::ScaledPixels
 pub type gpui::AbsoluteLength::Error = anyhow::Error
+pub type gpui::AbsoluteLength::Output = gpui::AbsoluteLength
 pub type gpui::AlignSelf = gpui::AlignItems
 pub type gpui::Along::Unit
 pub type gpui::Bounds<T>::Output = gpui::Bounds<Rhs>
@@ -9904,10 +11469,15 @@ pub type gpui::Corners<T>::Output = gpui::Corners<T>
 pub type gpui::Corners<T>::Refinement = gpui::CornersRefinement<T>
 pub type gpui::CornersRefinement<T>::Refinement = gpui::CornersRefinement<T>
 pub type gpui::DefiniteLength::Error = anyhow::Error
+pub type gpui::DefiniteLength::Output = gpui::DefiniteLength
+pub type gpui::DevicePixels::Output = gpui::DevicePixels
 pub type gpui::Edges<T>::Output = gpui::Edges<T>
 pub type gpui::Edges<T>::Refinement = gpui::EdgesRefinement<T>
 pub type gpui::Edges<T>::Unit = T
 pub type gpui::EdgesRefinement<T>::Refinement = gpui::EdgesRefinement<T>
+pub type gpui::Entity<T>::Target = gpui::AnyEntity
+pub type gpui::FontWeight::Err = <f32 as core::str::traits::FromStr>::Err
+pub type gpui::FontWeight::Output = gpui::FontWeight
 pub type gpui::GridTemplate::Refinement = gpui::GridTemplateRefinement
 pub type gpui::GridTemplateRefinement::Refinement = gpui::GridTemplateRefinement
 pub type gpui::IntoElement::Element: gpui::Element
@@ -9917,6 +11487,7 @@ pub type gpui::JustifySelf = gpui::AlignItems
 pub type gpui::KeyContext::Error = anyhow::Error
 pub type gpui::Length::Error = anyhow::Error
 pub type gpui::Modifiers::Output = gpui::Modifiers
+pub type gpui::Percentage::Output = gpui::Percentage
 pub type gpui::Pixels::Error = anyhow::Error
 pub type gpui::Pixels::Output = f32
 pub type gpui::Pixels::Output = gpui::Pixels
@@ -9924,12 +11495,16 @@ pub type gpui::Point<T>::Output = gpui::Point<T>
 pub type gpui::Point<T>::Refinement = gpui::PointRefinement<T>
 pub type gpui::Point<T>::Unit = T
 pub type gpui::PointRefinement<T>::Refinement = gpui::PointRefinement<T>
+pub type gpui::Radians::Output = gpui::Radians
 pub type gpui::Rems::Error = anyhow::Error
 pub type gpui::Rems::Output = gpui::Pixels
+pub type gpui::Rems::Output = gpui::Rems
 pub type gpui::Rgba::Error = anyhow::Error
 pub type gpui::ScaledPixels::Output = f32
 pub type gpui::ScaledPixels::Output = gpui::ScaledPixels
+pub type gpui::SharedUri::Target = gpui_shared_string::SharedString
 pub type gpui::Size<T>::Output = gpui::Size<Rhs>
+pub type gpui::Size<T>::Output = gpui::Size<T>
 pub type gpui::Size<T>::Refinement = gpui::SizeRefinement<T>
 pub type gpui::Size<T>::Unit = T
 pub type gpui::SizeRefinement<T>::Refinement = gpui::SizeRefinement<T>
@@ -9942,6 +11517,7 @@ pub type gpui::TextStyle::Refinement = gpui::TextStyleRefinement
 pub type gpui::TextStyleRefinement::Refinement = gpui::TextStyleRefinement
 pub type gpui::UnderlineStyle::Refinement = gpui::UnderlineStyleRefinement
 pub type gpui::UnderlineStyleRefinement::Refinement = gpui::UnderlineStyleRefinement
+pub type gpui::WeakEntity<T>::Target = gpui::AnyWeakEntity
 pub type gpui::android::AppDirs::Output = gpui::android::Dirs
 pub type gpui::android::AppMethod::Output: serde_core::ser::Serialize + 'static
 pub type gpui::android::CancelNotification::Output = ()

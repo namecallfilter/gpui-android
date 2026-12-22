@@ -1,4 +1,11 @@
+impl core::clone::Clone for gpui_android_material_symbols::Symbol
+impl core::cmp::Eq for gpui_android_material_symbols::Symbol
+impl core::cmp::PartialEq for gpui_android_material_symbols::Symbol
 impl core::convert::From<gpui_android_material_symbols::Symbol> for gpui::elements::svg::Svg
+impl core::fmt::Debug for gpui_android_material_symbols::Symbol
+impl core::hash::Hash for gpui_android_material_symbols::Symbol
+impl core::marker::Copy for gpui_android_material_symbols::Symbol
+impl core::marker::StructuralPartialEq for gpui_android_material_symbols::Symbol
 impl gpui_android_material_symbols::Symbol
 pub const fn gpui_android_material_symbols::Symbol::filled_path(self) -> core::option::Option<&'static str>
 pub const fn gpui_android_material_symbols::Symbol::name(self) -> &'static str

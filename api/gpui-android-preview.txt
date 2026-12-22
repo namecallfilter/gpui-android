@@ -1,8 +1,29 @@
 #[non_exhaustive] pub enum gpui_android_preview::Error
 #[non_exhaustive] pub enum gpui_android_preview::Query
 #[non_exhaustive] pub struct gpui_android_preview::ViewNode
+impl core::clone::Clone for gpui_android_preview::Error
+impl core::clone::Clone for gpui_android_preview::Query
+impl core::clone::Clone for gpui_android_preview::Rect
+impl core::clone::Clone for gpui_android_preview::ViewNode
+impl core::cmp::Eq for gpui_android_preview::Query
+impl core::cmp::PartialEq for gpui_android_preview::Error
+impl core::cmp::PartialEq for gpui_android_preview::Query
+impl core::cmp::PartialEq for gpui_android_preview::Rect
+impl core::cmp::PartialEq for gpui_android_preview::ViewNode
+impl core::default::Default for gpui_android_preview::Rect
+impl core::error::Error for gpui_android_preview::Error
+impl core::fmt::Debug for gpui_android_preview::Error
+impl core::fmt::Debug for gpui_android_preview::Query
+impl core::fmt::Debug for gpui_android_preview::Rect
+impl core::fmt::Debug for gpui_android_preview::ViewNode
+impl core::fmt::Display for gpui_android_preview::Error
 impl core::fmt::Display for gpui_android_preview::Query
 impl core::fmt::Display for gpui_android_preview::ViewNode
+impl core::marker::Copy for gpui_android_preview::Rect
+impl core::marker::StructuralPartialEq for gpui_android_preview::Error
+impl core::marker::StructuralPartialEq for gpui_android_preview::Query
+impl core::marker::StructuralPartialEq for gpui_android_preview::Rect
+impl core::marker::StructuralPartialEq for gpui_android_preview::ViewNode
 impl gpui_android_preview::Preview
 impl gpui_android_preview::Rect
 impl gpui_android_preview::ViewNode

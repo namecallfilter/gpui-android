@@ -1,6 +1,20 @@
 #[non_exhaustive] pub enum gpui_android_wasm::TrapPolicy
+impl core::clone::Clone for gpui_android_wasm::LoadModule
+impl core::clone::Clone for gpui_android_wasm::TrapPolicy
+impl core::cmp::Eq for gpui_android_wasm::LoadModule
+impl core::cmp::Eq for gpui_android_wasm::TrapPolicy
+impl core::cmp::PartialEq for gpui_android_wasm::LoadModule
+impl core::cmp::PartialEq for gpui_android_wasm::TrapPolicy
+impl core::default::Default for gpui_android_wasm::RuntimeConfig
+impl core::default::Default for gpui_android_wasm::TrapPolicy
+impl core::fmt::Debug for gpui_android_wasm::LoadModule
+impl core::fmt::Debug for gpui_android_wasm::TrapPolicy
+impl core::marker::Copy for gpui_android_wasm::TrapPolicy
+impl core::marker::StructuralPartialEq for gpui_android_wasm::LoadModule
+impl core::marker::StructuralPartialEq for gpui_android_wasm::TrapPolicy
 impl gpui::android::app_method::AppMethod for gpui_android_wasm::LoadModule
 impl gpui_android_wasm::RuntimeConfig
+impl<'de> serde_core::de::Deserialize<'de> for gpui_android_wasm::LoadModule
 pub const gpui_android_wasm::LoadModule::NAME: &'static str
 pub fn gpui_android_wasm::RuntimeConfig::imports(self, impl core::ops::function::Fn(&mut wasmi::linker::Linker<gpui_android_wasm::Imports>) -> core::result::Result<(), wasmi::linker::LinkerError> + 'static) -> Self
 pub fn gpui_android_wasm::RuntimeConfig::on_trap(self, gpui_android_wasm::TrapPolicy) -> Self

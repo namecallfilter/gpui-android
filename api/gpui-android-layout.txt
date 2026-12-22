@@ -1,7 +1,60 @@
 #[non_exhaustive] pub enum gpui_android_layout::ApplyError
 #[non_exhaustive] pub enum gpui_android_layout::ApplyStreamError
+impl core::clone::Clone for gpui_android_layout::ApplyError
+impl core::clone::Clone for gpui_android_layout::ApplyStreamError
+impl core::clone::Clone for gpui_android_layout::Constraint
+impl core::clone::Clone for gpui_android_layout::Frame
+impl core::clone::Clone for gpui_android_layout::Insets
+impl core::clone::Clone for gpui_android_layout::MeasuredNode
+impl core::cmp::Eq for gpui_android_layout::ApplyError
+impl core::cmp::Eq for gpui_android_layout::ApplyStreamError
+impl core::cmp::Eq for gpui_android_layout::MeasuredNode
+impl core::cmp::PartialEq for gpui_android_layout::ApplyError
+impl core::cmp::PartialEq for gpui_android_layout::ApplyStreamError
+impl core::cmp::PartialEq for gpui_android_layout::Constraint
+impl core::cmp::PartialEq for gpui_android_layout::Frame
+impl core::cmp::PartialEq for gpui_android_layout::Insets
+impl core::cmp::PartialEq for gpui_android_layout::MeasuredNode
+impl core::convert::From<gpui_android_layout::ApplyError> for gpui_android_layout::ApplyStreamError
+impl core::convert::From<gpui_android_wire::decode_error::DecodeError> for gpui_android_layout::ApplyStreamError
+impl core::default::Default for gpui_android_layout::Frame
+impl core::default::Default for gpui_android_layout::Insets
+impl core::default::Default for gpui_android_layout::MeasureCache
+impl core::error::Error for gpui_android_layout::ApplyError
+impl core::error::Error for gpui_android_layout::ApplyStreamError
+impl core::fmt::Debug for gpui_android_layout::ApplyError
+impl core::fmt::Debug for gpui_android_layout::ApplyStreamError
+impl core::fmt::Debug for gpui_android_layout::Constraint
+impl core::fmt::Debug for gpui_android_layout::Frame
+impl core::fmt::Debug for gpui_android_layout::Insets
+impl core::fmt::Debug for gpui_android_layout::LayoutTree
+impl core::fmt::Debug for gpui_android_layout::MeasureCache
+impl core::fmt::Debug for gpui_android_layout::MeasuredNode
+impl core::fmt::Display for gpui_android_layout::ApplyError
+impl core::fmt::Display for gpui_android_layout::ApplyStreamError
+impl core::hash::Hash for gpui_android_layout::MeasuredNode
+impl core::marker::Copy for gpui_android_layout::ApplyError
+impl core::marker::Copy for gpui_android_layout::ApplyStreamError
+impl core::marker::Copy for gpui_android_layout::Constraint
+impl core::marker::Copy for gpui_android_layout::Frame
+impl core::marker::Copy for gpui_android_layout::Insets
+impl core::marker::Copy for gpui_android_layout::MeasuredNode
+impl core::marker::StructuralPartialEq for gpui_android_layout::ApplyError
+impl core::marker::StructuralPartialEq for gpui_android_layout::ApplyStreamError
+impl core::marker::StructuralPartialEq for gpui_android_layout::Constraint
+impl core::marker::StructuralPartialEq for gpui_android_layout::Frame
+impl core::marker::StructuralPartialEq for gpui_android_layout::Insets
+impl core::marker::StructuralPartialEq for gpui_android_layout::MeasuredNode
 impl gpui_android_layout::LayoutTree
 impl gpui_android_layout::MeasureCache
+impl<T: core::clone::Clone> core::clone::Clone for gpui_android_layout::Size<T>
+impl<T: core::cmp::Eq> core::cmp::Eq for gpui_android_layout::Size<T>
+impl<T: core::cmp::PartialEq> core::cmp::PartialEq for gpui_android_layout::Size<T>
+impl<T: core::cmp::PartialEq> core::marker::StructuralPartialEq for gpui_android_layout::Size<T>
+impl<T: core::default::Default> core::default::Default for gpui_android_layout::Size<T>
+impl<T: core::fmt::Debug> core::fmt::Debug for gpui_android_layout::Size<T>
+impl<T: core::hash::Hash> core::hash::Hash for gpui_android_layout::Size<T>
+impl<T: core::marker::Copy> core::marker::Copy for gpui_android_layout::Size<T>
 pub enum gpui_android_layout::Constraint
 pub fn gpui_android_layout::LayoutTree::apply(&mut self, &gpui_android_wire::batch::Batch<'_>) -> core::result::Result<(), gpui_android_layout::ApplyError>
 pub fn gpui_android_layout::LayoutTree::apply_stream(&mut self, gpui_android_wire::stream::BatchReader<'_>) -> core::result::Result<(), gpui_android_layout::ApplyStreamError>

@@ -76,17 +76,20 @@ class PrivilegedUsesTest(unittest.TestCase):
             root = Path(tmp)
             files = {
                 "crates/gpui-android-core/src/lib.rs": (
-                    "#[doc(hidden)]\npub mod private {}\n\n/// Not for apps.\n#[doc(hidden)]\n#[derive(Debug)]\n"
-                    "pub struct ViewElement;\n"
+                    "#[doc(hidden)]\npub mod private {}\n\n/// Not for apps.\n#[doc(hidden)]\n#[derive(\n    Debug,\n    Clone,\n)]\n"
+                    "pub struct ViewElement;\n\npub struct Open {\n    #[doc(hidden)]\n    pub token: u32,\n}\n"
                 ),
                 "android/host/src/main/kotlin/GpuiView.kt": (
-                    "@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)\nfun inspectNodes(kind: Int): List<Int> = emptyList()\n"
+                    "@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)\nfun inspectNodes(kind: Int): List<Int> = emptyList()\n\n"
+                    "@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) fun peek(): Int = 0\n"
                 ),
                 "crates/gpui-android-components/src/card.rs": (
                     "// A ViewElement is fine to mention.\nlet a = gpui::private::anyhow!(\"private\");\n"
                     "let b = gpui::ViewElement::new(card);\n"
                 ),
-                "plugins/video/android/src/main/kotlin/VideoPlugin.kt": "val nodes = view.inspectNodes()\n",
+                "plugins/video/android/src/main/kotlin/VideoPlugin.kt": (
+                    "/** Calls [inspectNodes] once. */\nval nodes = view.inspectNodes()\nval top = view.peek()\n"
+                ),
                 "fixtures/blocks/src/lib.rs": 'let c = "private";\n',
             }
             for name, text in files.items():
@@ -96,11 +99,15 @@ class PrivilegedUsesTest(unittest.TestCase):
             self.assertEqual(
                 public_api.privileged_uses(root),
                 [
+                    "crates/gpui-android-core/src/lib.rs:13: `#[doc(hidden)]` hides `pub token: u32,`, which this check "
+                    "cannot name: name it in public_api.py",
                     "crates/gpui-android-components/src/card.rs:2: names `private`, which "
                     "crates/gpui-android-core/src/lib.rs hides from its public API",
                     "crates/gpui-android-components/src/card.rs:3: names `ViewElement`, which "
                     "crates/gpui-android-core/src/lib.rs hides from its public API",
-                    "plugins/video/android/src/main/kotlin/VideoPlugin.kt:1: names `inspectNodes`, which "
+                    "plugins/video/android/src/main/kotlin/VideoPlugin.kt:2: names `inspectNodes`, which "
+                    "android/host/src/main/kotlin/GpuiView.kt hides from its public API",
+                    "plugins/video/android/src/main/kotlin/VideoPlugin.kt:3: names `peek`, which "
                     "android/host/src/main/kotlin/GpuiView.kt hides from its public API",
                 ],
             )

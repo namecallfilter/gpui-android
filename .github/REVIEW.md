@@ -24,7 +24,7 @@ A pull request that adds public API (an added line in `api/`, or public Kotlin A
 - **A design system in the engine:** `crates/gpui-android-core`, `-wire`, `-layout` or `android/host` gains Material's (or any design system's) colors, shapes, motion, strings or components. They belong in `gpui-android-components`, built on a general block in the engine, unlike Material's pull-to-refresh indicator and lifted rows in the host (#879).
 - **A block that nothing builds with:** a new building block that `fixtures/blocks` does not use.
 
-A finding of the first two kinds needs no failure scenario. In its place it names the building block that would replace the API and an unrelated kind of app that the block serves and the API does not. Without both it is speculative, and dropped.
+Such a finding needs no failure scenario. In its place, a finding of the first two kinds names the building block that would replace the API and an unrelated kind of app that the block serves and the API does not, and one of the third kind names the block. Without that it is speculative, and dropped.
 
 ## Explicitly Drop
 

@@ -2,7 +2,8 @@
 
 Each `<package>.txt` is the public API of a published crate, one item per line, as `cargo-public-api` renders it. A
 pull request that changes the API changes its file, so the change shows in review. Write the files again with
-`python3 .github/scripts/public_api.py`. CI runs it with `--check`.
+`python3 .github/scripts/public_api.py`. CI runs it with `--check`. Impls of auto traits, such as `Send` and `Sync`, are
+left out, as they would add several lines to each type.
 
 ## Where each area stands
 
@@ -16,7 +17,7 @@ What an app can build from the public API alone, by area. Bring it up to date be
 | Taps, drags and pinches | Good, but no drag after a long press, and touches aren't shared | #891, #895 |
 | Raw pointers | One sample per frame, with no time | #901 |
 | Text | Good styling, but no measurements and one selection per text | #882, #883, #884, #897 |
-| Drawing | A paint type of its own for text, boxes and canvases; no masks or blend modes; some styles do nothing | #876, #877, #899 |
+| Drawing | One `Brush` for text and canvas paths, but not yet for backgrounds and borders; no masks or blend modes; some styles do nothing | #876, #877, #899 |
 | Transforms and animation | 2D about the center; per element, not across layouts | #890, #893, #896 |
 | Images | Good | #878, #889 |
 | Focus and keys | Good | #885 |
