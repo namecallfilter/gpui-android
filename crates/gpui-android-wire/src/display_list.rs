@@ -24,6 +24,8 @@ wire_enum! {
 		Blend = 11,
 		Content = 12,
 		StyledQuad = 13,
+		DropShadow = 14,
+		InsetShadow = 15,
 	}
 }
 
@@ -142,6 +144,26 @@ wire_struct! {
 		border_bottom_width: NonNegative,
 		border_left_width: NonNegative,
 		border_color: Rgba,
+	}
+}
+
+wire_struct! {
+	/// A shadow of a rectangle with rounded corners, in dp, as a [`BoxShadow`](crate::BoxShadow) is
+	/// one of a node's box.
+	QuadShadow {
+		x: f32,
+		y: f32,
+		width: NonNegative,
+		height: NonNegative,
+		top_left_radius: NonNegative,
+		top_right_radius: NonNegative,
+		bottom_right_radius: NonNegative,
+		bottom_left_radius: NonNegative,
+		color: Rgba,
+		offset_x: f32,
+		offset_y: f32,
+		blur: NonNegative,
+		spread: f32,
 	}
 }
 
@@ -285,6 +307,12 @@ pub enum Command<'list> {
 		brush: Brush<'list>,
 		quad: Quad,
 	},
+	/// Draws the shadow that the rectangle casts, as [`BoxShadows`](crate::Prop::BoxShadows) are
+	/// drawn.
+	DropShadow(QuadShadow),
+	/// Draws the shadow inside the rectangle, as [`InsetShadows`](crate::Prop::InsetShadows) are
+	/// drawn.
+	InsetShadow(QuadShadow),
 	/// Draws `text` on one line in the font family `family`, as `line` says.
 	Text {
 		line: TextLine,
@@ -409,6 +437,8 @@ impl<'list> Value<'list> for DisplayList<'list> {
 				| Command::Stroke { .. }
 				| Command::Quad(_)
 				| Command::StyledQuad { .. }
+				| Command::DropShadow(_)
+				| Command::InsetShadow(_)
 				| Command::Text { .. }
 				| Command::Image { .. }
 				| Command::Custom { .. }
@@ -494,6 +524,22 @@ impl DisplayListBuf {
 		dashed.write(&mut self.encoded);
 		brush.write(&mut self.encoded);
 		quad.write(&mut self.encoded);
+		self.count += 1;
+	}
+
+	/// Adds a command that draws the shadow that a rectangle casts.
+	pub fn drop_shadow(&mut self, shadow: &QuadShadow) {
+		self.tagged_shadow(CommandTag::DropShadow, shadow);
+	}
+
+	/// Adds a command that draws the shadow inside a rectangle.
+	pub fn inset_shadow(&mut self, shadow: &QuadShadow) {
+		self.tagged_shadow(CommandTag::InsetShadow, shadow);
+	}
+
+	fn tagged_shadow(&mut self, tag: CommandTag, shadow: &QuadShadow) {
+		tag.write(&mut self.encoded);
+		shadow.write(&mut self.encoded);
 		self.count += 1;
 	}
 
@@ -831,6 +877,14 @@ impl<'list> Value<'list> for Command<'list> {
 				brush.write(out);
 				quad.write(out);
 			}
+			Self::DropShadow(shadow) => {
+				CommandTag::DropShadow.write(out);
+				shadow.write(out);
+			}
+			Self::InsetShadow(shadow) => {
+				CommandTag::InsetShadow.write(out);
+				shadow.write(out);
+			}
 			Self::Text { line, family, text } => {
 				CommandTag::Text.write(out);
 				line.write(out);
@@ -889,6 +943,8 @@ impl<'list> Value<'list> for Command<'list> {
 				brush: placed_brush(reader)?,
 				quad: Value::read(reader)?,
 			},
+			CommandTag::DropShadow => Self::DropShadow(Value::read(reader)?),
+			CommandTag::InsetShadow => Self::InsetShadow(Value::read(reader)?),
 			CommandTag::Text => Self::Text {
 				line: Value::read(reader)?,
 				family: Value::read(reader)?,
@@ -938,6 +994,7 @@ impl<'list> Value<'list> for Command<'list> {
 				Brush::skip(reader)?;
 				Quad::skip(reader)
 			}
+			CommandTag::DropShadow | CommandTag::InsetShadow => QuadShadow::skip(reader),
 			CommandTag::Text => {
 				TextLine::skip(reader)?;
 				reader.skip_str()?;

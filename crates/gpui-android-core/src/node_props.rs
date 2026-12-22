@@ -383,6 +383,7 @@ struct StyleProps {
 	border_dashed: bool,
 	opacity: f32,
 	box_shadows: wire::BoxShadowsBuf,
+	inset_shadows: wire::BoxShadowsBuf,
 	hidden: bool,
 	top_left_radius: f32,
 	top_right_radius: f32,
@@ -2433,6 +2434,7 @@ impl NodeProps {
 			}
 			PropId::Opacity => Prop::Opacity(style.opacity),
 			PropId::BoxShadows => Prop::BoxShadows(style.box_shadows.as_records()),
+			PropId::InsetShadows => Prop::InsetShadows(style.inset_shadows.as_records()),
 			PropId::Hidden => Prop::Hidden(style.hidden),
 			PropId::Focusable => Prop::Focusable(self.focusable),
 			PropId::Hint => Prop::Hint(cold.map_or("", |c| c.input.hint.as_str())),
@@ -2858,6 +2860,7 @@ impl Default for StyleProps {
 			border_brush: None,
 			opacity: 1.,
 			box_shadows: wire::BoxShadowsBuf::default(),
+			inset_shadows: wire::BoxShadowsBuf::default(),
 			hidden: false,
 			top_left_radius: 0.,
 			top_right_radius: 0.,
@@ -3105,8 +3108,10 @@ impl StyleProps {
 		if let Some(shadows) = &r.box_shadow
 			&& !shadows.is_empty()
 		{
-			s.box_shadows = box_shadows(shadows);
+			s.box_shadows = box_shadows(shadows, /* inset= */ false);
+			s.inset_shadows = box_shadows(shadows, /* inset= */ true);
 			mask.set(PropId::BoxShadows);
+			mask.set(PropId::InsetShadows);
 		}
 		if let Some(vis) = r.visibility {
 			s.hidden = vis == Visibility::Hidden;
@@ -3371,6 +3376,9 @@ impl StyleProps {
 		if s.box_shadows.as_records() != wire::BoxShadows::NONE {
 			mask.set(PropId::BoxShadows);
 		}
+		if s.inset_shadows.as_records() != wire::BoxShadows::NONE {
+			mask.set(PropId::InsetShadows);
+		}
 		if s.hidden {
 			mask.set(PropId::Hidden);
 		}
@@ -3524,7 +3532,8 @@ impl StyleProps {
 			border_color: rgba(style.border_color.unwrap_or_else(transparent_black)),
 			border_brush: style.border_brush.as_ref().and_then(shown),
 			opacity: style.opacity.map_or(1., opacity),
-			box_shadows: box_shadows(&style.box_shadow),
+			box_shadows: box_shadows(&style.box_shadow, /* inset= */ false),
+			inset_shadows: box_shadows(&style.box_shadow, /* inset= */ true),
 			hidden: style.visibility == Visibility::Hidden,
 			top_left_radius: dp(style.corner_radii.top_left),
 			top_right_radius: dp(style.corner_radii.top_right),
@@ -4094,9 +4103,10 @@ fn grid_line(line: Option<&Range<GridPlacement>>) -> Range<wire::GridPlacement> 
 	)
 }
 
-fn box_shadows(shadows: &[BoxShadow]) -> wire::BoxShadowsBuf {
+/// Those of `shadows` that are inset, or those that are not.
+fn box_shadows(shadows: &[BoxShadow], inset: bool) -> wire::BoxShadowsBuf {
 	let mut lowered = wire::BoxShadowsBuf::default();
-	for shadow in shadows.iter().filter(|shadow| !shadow.inset) {
+	for shadow in shadows.iter().filter(|shadow| shadow.inset == inset) {
 		lowered.push(&wire::BoxShadow {
 			color: rgba(shadow.color),
 			offset_x: shadow.offset.x.into(),

@@ -4,7 +4,8 @@
 //! paths, layers with a color filter, gradients of three stops out of order, a transform about an
 //! origin, dashes that start part of the way into their lengths, paths filled with an image tiled
 //! each way and with a gradient that spans a box of its own, sweeps and a gradient between two
-//! points, blend modes, and quads filled with a gradient and with a pattern, and with a dashed border.
+//! points, blend modes, and quads filled with a gradient and with a pattern, with a dashed border, and
+//! with shadows under and in them.
 
 use std::sync::Arc;
 
@@ -15,11 +16,11 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, BorderStyle, Bounds, ContentMask, Corners, Div, Edges, FillOptions, FillRule,
-	FontWeight, LineCap, ObjectFit, PaintQuad, Path, PathBuilder, PathStyle, Pixels, RenderImage,
-	Result, Stateful, StrokeOptions, TextAlign, TextStyle, Window, WindowHandle, WindowOptions,
-	black, canvas, checkerboard, div, fill, linear_color_stop, linear_gradient, pattern_slash,
-	point, px, quad, rgb, size, white,
+	App, Application, BorderStyle, Bounds, BoxShadow, ContentMask, Corners, Div, Edges,
+	FillOptions, FillRule, FontWeight, LineCap, ObjectFit, PaintQuad, Path, PathBuilder, PathStyle,
+	Pixels, RenderImage, Result, Stateful, StrokeOptions, TextAlign, TextStyle, Window,
+	WindowHandle, WindowOptions, black, canvas, checkerboard, div, fill, linear_color_stop,
+	linear_gradient, pattern_slash, point, px, quad, rgb, size, white,
 };
 use image::{Frame, RgbaImage};
 
@@ -114,7 +115,7 @@ impl Render for Drawing {
 						.w(px(160.))
 						.h(px(40.)),
 					)
-					.child(canvas(|_, _, _| (), quads).w(px(200.)).h(px(40.))),
+					.child(canvas(|_, _, _| (), quads).w(px(220.)).h(px(40.))),
 			)
 	}
 }
@@ -411,8 +412,9 @@ fn blends(swatch: &Arc<RenderImage>, window: &mut Window) {
 }
 
 /// Four quads, 40 px wide: one round and bordered with a gradient from red to blue, one of red
-/// squares, one of blue stripes, and one with a dashed border. The fifth has such a border too, and is
-/// narrower than it.
+/// squares over a green shadow 20 px wide, one of blue stripes, and one with a dashed border around a
+/// red shadow 6 px wide. The fifth has such a border too, and is narrower than it. The last has
+/// only a shadow inside its top edge, and ends half way down a pixel.
 fn quads(_: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 	let square = |left: f32| Bounds::new(point(px(left), px(0.)), size(px(40.), px(40.)));
 	let across = linear_gradient(
@@ -425,6 +427,9 @@ fn quads(_: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 		.border_widths(px(4.))
 		.border_color(black());
 	window.paint_quad(gradient);
+	let corners = Corners::default();
+	let under = BoxShadow::new(px(0.), px(0.), rgb(0x00_aa00).into()).spread_radius(px(-10.));
+	window.paint_drop_shadows(square(50.), corners, &[under]);
 	window.paint_quad(fill(square(50.), checkerboard(rgb(0xff_0000), 10.)));
 	window.paint_quad(fill(square(100.), pattern_slash(rgb(0x00_00ff), 8., 8.)));
 	let narrow = Bounds::new(point(px(195.), px(0.)), size(px(2.), px(40.)));
@@ -432,13 +437,18 @@ fn quads(_: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 		let widths = Edges::all(px(4.));
 		window.paint_quad(quad(
 			bounds,
-			Corners::default(),
+			corners,
 			white(),
 			widths,
 			black(),
 			BorderStyle::Dashed,
 		));
 	}
+	let within = BoxShadow::new(px(0.), px(0.), rgb(0xff_0000).into()).spread_radius(px(6.));
+	window.paint_inset_shadows(square(150.).inset(px(4.)), corners, &[within.inset()]);
+	let halfway = Bounds::new(point(px(205.), px(0.)), size(px(10.), px(20.5)));
+	let from_top = BoxShadow::new(px(0.), px(4.), black()).inset();
+	window.paint_inset_shadows(halfway, corners, &[from_top]);
 }
 
 fn swatch() -> RenderImage {

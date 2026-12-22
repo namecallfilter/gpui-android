@@ -202,7 +202,7 @@ class CanvasTest {
 	}
 
 	@Test
-	fun aQuadIsFilledToItsRoundCornersWithAGradientOrAPatternUnderASolidOrADashedBorder() {
+	fun aQuadIsFilledToItsRoundCornersWithAGradientOrAPatternAndHasADashedBorderAndShadows() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val drawn = waitFor("the filled quads laid out") {
 				onActivity(scenario) { activity -> canvases(activity).getOrNull(9)?.takeIf { it.width > 0 }?.let(::Drawn) }
@@ -222,6 +222,11 @@ class CanvasTest {
 			assertEquals("on a dash of a quad narrower than its border", BLACK, drawn.at(196f, 2f))
 			assertEquals("left of that quad", Color.TRANSPARENT, drawn.at(194f, 2f))
 			assertEquals("right of it", Color.TRANSPARENT, drawn.at(198f, 2f))
+			assertEquals("the shadow under a clear square", GREEN, drawn.at(65f, 15f))
+			assertEquals("the shadow inside the border", RED, drawn.at(157f, 20f))
+			assertEquals("in the middle of that shadow", Color.WHITE, drawn.at(170f, 20f))
+			assertEquals("the shadow inside the top edge", BLACK, drawn.at(210f, 2f))
+			assertEquals("across from it, at an edge half way down a pixel", Color.TRANSPARENT, drawn.at(210f, 20f))
 		}
 	}
 

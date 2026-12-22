@@ -20,17 +20,18 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, Application, BorderStyle, Bounds, ContentMask, Corners, Edges, FontStyle,
-	FontWeight, ImageSource, LineCap, LineJoin, MouseButton, ObjectFit, Path, PathBuilder,
-	PathStyle, Pixels, RenderImage, SharedUri, StrikethroughStyle, StrokeOptions, TextAlign,
-	TextStyle, UnderlineStyle, Window, WindowOptions, bounds, canvas, div, fill, linear_color_stop,
-	linear_gradient, outline, pattern_slash, point, px, quad, rems, rgb, size, uniform_list,
+	AnyElement, Application, BorderStyle, Bounds, BoxShadow, ContentMask, Corners, Edges,
+	FontStyle, FontWeight, ImageSource, LineCap, LineJoin, MouseButton, ObjectFit, Path,
+	PathBuilder, PathStyle, Pixels, RenderImage, SharedUri, StrikethroughStyle, StrokeOptions,
+	TextAlign, TextStyle, UnderlineStyle, Window, WindowOptions, bounds, canvas, div, fill,
+	linear_color_stop, linear_gradient, outline, pattern_slash, point, px, quad, rems, rgb, size,
+	uniform_list,
 };
 use gpui_android_wire::{
 	self as wire, Batch, BrushArea, BrushCircle, BrushGradient, BrushImage, BrushLine,
 	BrushPattern, BrushSweep, ClipRect, ColorStop, ColorStopsBuf, CommandRect, DisplayListBuf,
-	FillRule, ImageRect, Op, PatternShape, Prop, PropChange, Quad, RadialShape, RadialSize, Rgba,
-	Segment, StopOffsets, Stroke, TextLine, TileMode,
+	FillRule, ImageRect, Op, PatternShape, Prop, PropChange, Quad, QuadShadow, RadialShape,
+	RadialSize, Rgba, Segment, StopOffsets, Stroke, TextLine, TileMode,
 };
 use image::{Frame, RgbaImage};
 use serde_json::json;
@@ -883,6 +884,47 @@ fn a_quad_with_a_gradient_or_a_pattern_is_one_command_also_while_it_has_no_width
 	let mut list = DisplayListBuf::new(40., 30.);
 	list.styled_quad(gradient, /* dashed= */ false, &clear(30.));
 	list.styled_quad(pattern, /* dashed= */ false, &clear(0.));
+	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
+}
+
+#[test]
+fn each_shadow_of_a_quad_is_drawn_by_the_method_for_its_kind() {
+	let mut app = TestApp::new();
+	let lists = opened(&mut app, || {
+		let painted = canvas(
+			|_, _, _| (),
+			|_, (), window, _| {
+				let area = bounds(point(px(1.), px(2.)), size(px(30.), px(20.)));
+				let shadow = BoxShadow::new(px(3.), px(-4.), rgb(0xff_0000).into())
+					.blur_radius(px(5.))
+					.spread_radius(px(-6.));
+				let shadows = [shadow.clone(), shadow.inset()];
+				let corners = Corners::all(px(7.));
+				window.paint_drop_shadows(area, corners, &shadows);
+				window.paint_inset_shadows(area, corners, &shadows);
+			},
+		);
+		painted.w(px(40.)).h(px(30.)).into_any_element()
+	});
+
+	let shadow = QuadShadow {
+		x: 1.,
+		y: 2.,
+		width: 30.,
+		height: 20.,
+		top_left_radius: 7.,
+		top_right_radius: 7.,
+		bottom_right_radius: 7.,
+		bottom_left_radius: 7.,
+		color: Rgba(0xff00_00ff),
+		offset_x: 3.,
+		offset_y: -4.,
+		blur: 5.,
+		spread: -6.,
+	};
+	let mut list = DisplayListBuf::new(40., 30.);
+	list.drop_shadow(&shadow);
+	list.inset_shadow(&shadow);
 	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
 }
 

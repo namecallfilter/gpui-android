@@ -23,8 +23,8 @@ use crate::brush::{
 };
 use crate::click_source::ClickSource;
 use crate::display_list::{
-	ClipRect, CommandRect, CommandTag, FillRule, ImageRect, LineCap, LineJoin, Quad, SegmentTag,
-	Stroke, TextLine, Transform,
+	ClipRect, CommandRect, CommandTag, FillRule, ImageRect, LineCap, LineJoin, Quad, QuadShadow,
+	SegmentTag, Stroke, TextLine, Transform,
 };
 use crate::drag::{ContentScroll, Drag, DragKind, TravelUnit};
 use crate::frame_length::{FrameLength, FrameQuantity};
@@ -834,6 +834,11 @@ fn display_list() -> String {
 			"colors as `0xRRGGBBAA`.",
 		],
 		Quad::FIELDS,
+	);
+	list.add(
+		"QuadShadow",
+		&["A shadow of a rectangle with rounded corners, in the color [color], in dp."],
+		QuadShadow::FIELDS,
 	);
 	list.add(
 		"TextLine",

@@ -4043,9 +4043,12 @@ class GpuiView private constructor(
 			if ((view.background as? Box)?.castsShadows == true) (view.parent as? View)?.invalidate()
 		}
 
-		override fun boxShadows(value: List<Wire.BoxShadow>) = box { box ->
-			box.shadows = value.map { Shadow(argb(it.color), pixels(it.offsetX), pixels(it.offsetY), pixels(it.blur), pixels(it.spread)) }
-		}
+		override fun boxShadows(value: List<Wire.BoxShadow>) = box { it.shadows = shadows(value) }
+
+		override fun insetShadows(value: List<Wire.BoxShadow>) = box { it.insetShadows = shadows(value) }
+
+		private fun shadows(value: List<Wire.BoxShadow>) =
+			value.map { Shadow(argb(it.color), pixels(it.offsetX), pixels(it.offsetY), pixels(it.blur), pixels(it.spread)) }
 
 		override fun opacity(value: Float) = set { it.opacity(value) }
 
@@ -5769,6 +5772,7 @@ class GpuiView private constructor(
 			set(Wire.PropId.TOP_LEFT_RADIUS, Wire.PropId.BOTTOM_LEFT_RADIUS + 1)
 			set(Wire.PropId.CLIP_SHAPE)
 			set(Wire.PropId.BOX_SHADOWS)
+			set(Wire.PropId.INSET_SHADOWS)
 			set(Wire.PropId.ELEVATION)
 			set(Wire.PropId.OPACITY)
 			set(Wire.PropId.HIDDEN)
