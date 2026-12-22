@@ -259,6 +259,7 @@ impl LayoutTree {
 	/// - `Delete` names a node that has no parent, shows no row and is not the root. Its children
 	///   and the nodes of its rows are let go, so a host detaches them from the view it drops.
 	/// - `ScrollTo` and `AnimateScrollTo` name a node that scrolls, and `SetText` a text input.
+	///   `ScrollToNode` names a node that scrolls, and one inside it that is laid out with it.
 	/// - `ListSplice` and `ListRows` name a list, and rows that the list has. A node that showed a
 	///   row which `ListSplice` removes, or which `ListRows` gives to another node, is let go.
 	///   Each node that `ListRows` gives a row to is one that could be made a child of the list.
@@ -310,6 +311,7 @@ impl LayoutTree {
 				Op::ScrollTo { node, .. } | Op::AnimateScrollTo { node, .. } => {
 					self.check_scroll(node)?;
 				}
+				Op::ScrollToNode { node, target, .. } => self.check_scroll_to_node(node, target)?,
 				Op::SetText { node, .. } => self.set_text(node)?,
 				Op::ListSplice {
 					node,
@@ -379,6 +381,9 @@ impl LayoutTree {
 				StreamOp::ScrollTo { node } | StreamOp::AnimateScrollTo { node } => {
 					self.check_scroll(node)?;
 				}
+				StreamOp::ScrollToNode { node, target } => {
+					self.check_scroll_to_node(node, target)?;
+				}
 				StreamOp::SetText { node } => self.set_text(node)?,
 				StreamOp::ListSplice {
 					node,
@@ -432,6 +437,20 @@ impl LayoutTree {
 		let kind = self.nodes.get(node)?.kind;
 		if !kind.scrolls() {
 			return Err(ApplyError::NotAScroll { node, kind });
+		}
+		Ok(())
+	}
+
+	fn check_scroll_to_node(&self, node: NodeId, target: NodeId) -> Result<(), ApplyError> {
+		self.check_scroll(node)?;
+		self.nodes.get(target)?;
+		if !self
+			.nodes
+			.laid_out_with(target)
+			.skip(1)
+			.any(|around| around == node)
+		{
+			return Err(ApplyError::NotInScroll { node, target });
 		}
 		Ok(())
 	}

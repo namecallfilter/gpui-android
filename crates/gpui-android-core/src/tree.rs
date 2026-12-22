@@ -35,7 +35,7 @@ use crate::element::{
 	CanvasNodeElement, ElementKind, ImgNodeElement, ListNodeElement, NativeViewNodeElement,
 	NodeElement, PaintCanvas, RenderRows, RowCount, SvgNodeElement, index,
 };
-use crate::elements::{InteractivityExtras, PressedRanges, SvgSource, TextPresses};
+use crate::elements::{InteractivityExtras, PressedRanges, ScrollItem, SvgSource, TextPresses};
 use crate::event_targets::{AddedFocus, EventTarget, EventTargets};
 use crate::listeners::Listeners;
 use crate::node_props::{NodeProps, SvgContent};
@@ -43,8 +43,8 @@ use crate::tab_order::{Stacking, TabOrder};
 use crate::window::ElementStates;
 use crate::{
 	AnyElement, AnyView, App, ElementId, Entity, EntityId, FocusHandle, ImageSource, ImageStyle,
-	Interactivity, ListScrollEvent, ListState, Pixels, Point, ScrollHandle, SharedString, Size,
-	Style, StyleRefinement, StyledText, Window,
+	Interactivity, ListScrollEvent, ListState, Pixels, Point, ScrollAnchor, ScrollHandle,
+	SharedString, Size, Style, StyleRefinement, StyledText, Window,
 };
 
 /// Pending row-release deletes accumulate until the next batch, or flush once this many nodes
@@ -138,6 +138,8 @@ struct Node {
 	overlay: Option<Overlay>,
 	/// The handle that the element is focused by if it can be focused and tracks none.
 	focus_handle: Option<FocusHandle>,
+	/// The anchor that scrolls to the element.
+	scroll_anchor: Option<ScrollAnchor>,
 	/// The group that the element names.
 	group: Option<SharedString>,
 	/// The groups whose feedback the element left out at a commit, which a warning named.
@@ -1119,18 +1121,18 @@ impl Tree {
 		}
 	}
 
-	/// Whether a handle was asked for an offset, or the state of a list to scroll to somewhere,
-	/// that the host has not been sent.
+	/// Whether a handle was asked for an offset or an item, or the state of a list to scroll to
+	/// somewhere, that the host has not been sent.
 	pub(crate) fn has_scroll_requests(&self) -> bool {
 		let mut lists = self.nodes.lists.iter();
 		self.scroll_handles()
-			.any(|(_, handle)| handle.has_request())
+			.any(|(id, handle)| handle.has_request(self.nodes.get(id).children.len()))
 			|| lists.any(|&id| self.nodes.get(id).list().has_scroll_request())
 	}
 
-	/// Writes the op that scrolls a node for each offset that a handle was asked for, and a list
-	/// for where its state was asked to scroll to. A host that attaches before this one says
-	/// where that left the node is asked for the same.
+	/// Writes the op that scrolls a node for each offset or item that a handle was asked for, and
+	/// a list for where its state was asked to scroll to. A host that attaches before this one
+	/// says where an offset left the node is asked for the same.
 	pub(crate) fn take_scroll_requests(&mut self, writer: &mut BatchWriter) {
 		let Nodes {
 			slots,
@@ -1145,16 +1147,25 @@ impl Tree {
 		}
 		for &id in &*scrolling {
 			let node = slots[slot_index(id)].as_mut();
-			let scroll = node.and_then(|node| node.scroll.as_mut());
-			let scroll = scroll.expect("a node that scrolls is in the tree and has its scroll");
-			let handle = scroll.handle.as_ref();
-			if let Some(request) = handle.and_then(ScrollHandle::take_request) {
+			let node = node.expect("a node that scrolls is in the tree");
+			let scroll = node.scroll.as_mut();
+			let scroll = scroll.expect("a node that scrolls has its scroll");
+			let Some(handle) = &scroll.handle else {
+				continue;
+			};
+			let item = handle.take_item_request(node.children.len());
+			if let Some(request) = handle.take_request() {
 				// A glide is where the host says it is: a new host is scrolled to where the last
 				// one had the element, as a jump will have it.
 				if request.timing.is_none() {
 					scroll.offset = request.offset;
 				}
 				scroll_to(writer, id, request.offset, request.timing);
+			}
+			if let Some(request) = item
+				&& let Some(target) = scrolled_to(slots, id, &request.item)
+			{
+				writer.scroll_to_node(id, target, request.x, request.y);
 			}
 		}
 	}
@@ -2102,6 +2113,7 @@ impl Commit<'_> {
 			hover_style,
 			listeners,
 			tracked_scroll_handle,
+			scroll_anchor,
 			snap_offsets,
 			tracked_focus_handle,
 			focusable,
@@ -2264,7 +2276,9 @@ impl Commit<'_> {
 			key_context,
 			holds_events,
 		};
-		self.nodes.get_mut(id).focus_handle = own_focus_handle;
+		let node = self.nodes.get_mut(id);
+		node.focus_handle = own_focus_handle;
+		node.scroll_anchor = scroll_anchor;
 		self.target(id, target, &mut around);
 		self.grouped(id, group.clone(), dropped, dropped_focus, around);
 		Made {
@@ -2325,6 +2339,7 @@ impl Commit<'_> {
 		}
 		let node = self.nodes.get_mut(id);
 		node.focus_handle = None;
+		node.scroll_anchor = None;
 		node.group = None;
 		if around.focused_with != Nearest::Nothing {
 			node.warned_focus_group = None;
@@ -2614,6 +2629,7 @@ impl Commit<'_> {
 			live_text: None,
 			overlay: None,
 			focus_handle: None,
+			scroll_anchor: None,
 			group: None,
 			warned_groups: Vec::new(),
 			warned_focus_group: None,
@@ -3042,6 +3058,36 @@ fn scroll_to(
 	match timing {
 		Some(timing) => writer.animate_scroll_to(node, x, y, timing.to_wire()),
 		None => writer.scroll_to(node, x, y),
+	}
+}
+
+/// The node of `item` in the element that `scrolled` shows, if the node is laid out with it.
+fn scrolled_to(slots: &[Option<Node>], scrolled: NodeId, item: &ScrollItem) -> Option<NodeId> {
+	let node = |id: NodeId| {
+		let node = slots[slot_index(id)].as_ref();
+		node.expect("a node's children are in the tree")
+	};
+	match item {
+		&ScrollItem::Child(ix) => {
+			let child = node(scrolled).children[ix];
+			(node(child).kind != NodeKind::Overlay).then_some(child)
+		}
+		ScrollItem::Anchored(anchor) => {
+			let mut inside = node(scrolled).children.clone();
+			while let Some(id) = inside.pop() {
+				let node = node(id);
+				if node.kind == NodeKind::Overlay {
+					continue;
+				}
+				if let Some(scroll_anchor) = &node.scroll_anchor
+					&& scroll_anchor.is(anchor)
+				{
+					return Some(id);
+				}
+				inside.extend(&node.children);
+			}
+			None
+		}
 	}
 }
 

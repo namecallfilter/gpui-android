@@ -771,7 +771,6 @@ not ported: #880
 	gpui::UniformListScrollHandle::is_scrolled_to_end
 
 not ported: #881
-	gpui::ScrollAnchor
 	gpui::ScrollHandle::bottom_item
 	gpui::ScrollHandle::bounds
 	gpui::ScrollHandle::bounds_for_item
@@ -779,10 +778,7 @@ not ported: #881
 	gpui::ScrollHandle::logical_scroll_bottom
 	gpui::ScrollHandle::logical_scroll_top
 	gpui::ScrollHandle::max_offset
-	gpui::ScrollHandle::scroll_to_item
-	gpui::ScrollHandle::scroll_to_top_of_item
 	gpui::ScrollHandle::top_item
-	gpui::StatefulInteractiveElement::anchor_scroll
 
 not ported: #882
 	gpui::FontFamilyId

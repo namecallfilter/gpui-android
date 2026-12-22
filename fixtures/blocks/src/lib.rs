@@ -2,10 +2,13 @@
 //! public API of `gpui-android` alone, without its components. Each new building block of the
 //! engine adds a use of it here.
 
+mod day_strip;
+
 use std::iter;
 use std::ops::RangeInclusive;
 use std::rc::Rc;
 
+pub use day_strip::DayStrip;
 use gpui::android::{
 	Accessibility, AccessibleElement, Bound, Brush, BrushDrawing, Drag, DragReleased,
 	DrivenElement, DrivenValue, MeasuredElement, PointerAction, PointerClaim, PointerEvent,
@@ -46,9 +49,7 @@ fn main() {
 	});
 }
 
-/// The app's one screen, which scrolls: a headline beside an avatar, a switch, a segmented control, a
-/// stepper and a meter and a ring of what it counts, and what they are set to, two notes, a slide to
-/// confirm, photos to pick from, a sticker to move and a place to sign.
+/// The app's one screen, which scrolls, with each control and what is set with them.
 #[derive(Debug)]
 pub struct Blocks {
 	wifi: bool,
@@ -58,6 +59,7 @@ pub struct Blocks {
 	photos: Entity<PhotoGrid>,
 	sticker: Entity<Sticker>,
 	signature: Entity<Signature>,
+	days: Entity<DayStrip>,
 }
 
 impl Render for Blocks {
@@ -117,7 +119,8 @@ impl Render for Blocks {
 			.child(self.slide.clone())
 			.child(self.photos.clone())
 			.child(labelled("Hold to move", self.sticker.clone()))
-			.child(self.signature.clone());
+			.child(self.signature.clone())
+			.child(self.days.clone());
 		div()
 			.id("page")
 			.size_full()
@@ -844,8 +847,7 @@ fn ink(strokes: &[Vec<Point<Pixels>>]) -> Path {
 	ink.build().expect("the points are finite")
 }
 
-/// Opens the app's window, with Wi-Fi off, a week chosen, two cups, no photo picked and nothing
-/// signed.
+/// Opens the app's window, with each control as it starts.
 ///
 /// # Errors
 ///
@@ -860,6 +862,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Blocks>> {
 			photos: cx.new(|_| PhotoGrid::new()),
 			sticker: cx.new(Sticker::new),
 			signature: cx.new(|_| Signature::default()),
+			days: cx.new(|_| DayStrip::new()),
 		})
 	})
 }

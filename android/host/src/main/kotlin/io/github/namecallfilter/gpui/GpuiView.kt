@@ -1800,7 +1800,13 @@ class GpuiView private constructor(
 						val x = buffer.getFloat() * density
 						val y = buffer.getFloat() * density
 						val timing = if (op == Wire.OpCode.ANIMATE_SCROLL_TO) Wire.readTiming(buffer) else null
-						(nodes[node] as ScrollNode).target = ScrollTarget(x, y, timing)
+						val view = nodes[node] as ScrollNode
+						view.target = ScrollTarget(x, y, timing)
+						view.reveal = null
+						dirtyInBatch.put(node, true)
+					}
+					Wire.OpCode.SCROLL_TO_NODE -> {
+						(nodes[node] as ScrollNode).reveal = Reveal(buffer.getInt(), buffer.get().toInt(), buffer.get().toInt())
 						dirtyInBatch.put(node, true)
 					}
 					Wire.OpCode.LIST_SPLICE -> {
@@ -3237,6 +3243,10 @@ class GpuiView private constructor(
 		return moved
 	}
 
+	// Whether the node is laid out and placed again after this pass, for a length that changed while it ran. What is in a
+	// row is not: layoutRow repeats a row's layout before the row is placed.
+	internal fun placesAgain(node: Int) = shownWhilePlacing && rowOf(node) == NO_NODE
+
 	private fun rowOf(node: Int): Int {
 		var top = node
 		while (parents.indexOfKey(top) >= 0) top = parents[top]
@@ -3543,6 +3553,20 @@ class GpuiView private constructor(
 		val at = 4 * node
 		frames.put(at, frames.get(4 * text) + if (rtl) textView.width - image.right else image.left)
 		frames.put(at + 1, frames.get(4 * text + 1) + image.centerY() - frames.get(at + 3) / 2)
+	}
+
+	// Where `inside` is from the start and the top of `node`, or null if a later batch than the one that asked took it out.
+	internal fun frameIn(node: Int, inside: Int): Rect? {
+		var start = 0
+		var top = 0
+		var at = inside
+		while (at != node) {
+			if (parents.indexOfKey(at) < 0) return null
+			start += frames.get(4 * at).toInt()
+			top += frames.get(4 * at + 1).toInt()
+			at = parents[at]
+		}
+		return Rect(start, top, start + frames.get(4 * inside + 2).toInt(), top + frames.get(4 * inside + 3).toInt())
 	}
 
 	private fun leftOf(node: Int, within: Int): Int {

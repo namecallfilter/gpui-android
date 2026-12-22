@@ -655,6 +655,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "fixture_reveal"
+version = "0.0.0"
+dependencies = [
+ "gpui-android",
+]
+
+[[package]]
 name = "fixture_ripple"
 version = "0.0.0"
 dependencies = [

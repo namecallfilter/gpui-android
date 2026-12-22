@@ -552,6 +552,7 @@ fn streaming_skips_complex_variable_length_props_bindings_and_all_ops() {
 	);
 	writer.scroll_to(NodeId(3), 0., 50.);
 	writer.animate_scroll_to(NodeId(3), 0., 100., sample_timing());
+	writer.scroll_to_node(NodeId(3), NodeId(1), RevealAt::Nearest, RevealAt::Start);
 	writer.set_text(NodeId(1), 1, true, "typed café", TextRange {
 		start: 0,
 		end: 5,

@@ -29,6 +29,10 @@ pub enum ApplyError {
 	NotAContainer { node: NodeId, kind: NodeKind },
 	#[error("{node:?} is scrolled, but it is a {kind:?}")]
 	NotAScroll { node: NodeId, kind: NodeKind },
+	/// The target is outside the node, or in a row or an overlay in it, which is laid out on its
+	/// own.
+	#[error("{node:?} is scrolled to {target:?}, which is not laid out in it")]
+	NotInScroll { node: NodeId, target: NodeId },
 	#[error("{node:?} is given a text to edit, but it is a {kind:?}")]
 	NotATextInput { node: NodeId, kind: NodeKind },
 	#[error("{node:?} is given rows, but it is a {kind:?}")]

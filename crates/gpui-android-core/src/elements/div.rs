@@ -7,7 +7,7 @@ use std::fmt::Debug;
 use std::mem;
 use std::rc::Rc;
 
-use gpui_android_wire::{self as wire, Sides, ValueId};
+use gpui_android_wire::{self as wire, RevealAt, Sides, ValueId};
 
 use crate::android::{
 	Accessibility, Animated, Drag, DrivenValue, ElementBinding, FrameHandle, HostView, NamedValues,
@@ -73,6 +73,7 @@ pub(crate) struct InteractivityExtras {
 	pub(crate) focus: Focus,
 	pub(crate) listeners: Listeners,
 	pub(crate) tracked_scroll_handle: Option<ScrollHandle>,
+	pub(crate) scroll_anchor: Option<ScrollAnchor>,
 	pub(crate) snap_offsets: Box<[f32]>,
 	pub(crate) tracked_focus_handle: Option<FocusHandle>,
 	/// Whether the element can be focused though it tracks no handle.
@@ -149,6 +150,7 @@ impl InteractivityExtras {
 			focus,
 			listeners,
 			tracked_scroll_handle,
+			scroll_anchor,
 			snap_offsets,
 			tracked_focus_handle,
 			focusable,
@@ -179,6 +181,7 @@ impl InteractivityExtras {
 		self.focus.merge(focus);
 		self.listeners.merge(listeners);
 		self.tracked_scroll_handle = tracked_scroll_handle.or(self.tracked_scroll_handle.take());
+		self.scroll_anchor = scroll_anchor.or(self.scroll_anchor.take());
 		if !snap_offsets.is_empty() {
 			self.snap_offsets = snap_offsets;
 		}
@@ -751,6 +754,16 @@ pub trait StatefulInteractiveElement: InteractiveElement {
 		self.interactivity().extras_mut().tracked_scroll_handle = Some(scroll_handle.clone());
 		self
 	}
+
+	/// Track the scroll state of this element with the given scroll anchor.
+	///
+	/// [`ScrollAnchor::scroll_to`] then scrolls the element that the anchor's handle tracks to
+	/// this one, which can be at any depth in it, though not in a list or an overlay in it.
+	#[must_use]
+	fn anchor_scroll(mut self, scroll_anchor: Option<ScrollAnchor>) -> Self {
+		self.interactivity().extras_mut().scroll_anchor = scroll_anchor;
+		self
+	}
 }
 
 impl Styled for Div {
@@ -834,6 +847,44 @@ impl<E: Element> Element for Stateful<E> {
 	}
 }
 
+/// Represents an element that can be scrolled *to* in its parent element.
+/// Contrary to [`ScrollHandle::scroll_to_item`], an anchored element does not have to be an
+/// immediate child of the parent.
+#[derive(Clone, Debug)]
+pub struct ScrollAnchor {
+	handle: ScrollHandle,
+	id: Rc<()>,
+}
+
+impl ScrollAnchor {
+	/// Creates a [`ScrollAnchor`] associated with a given [`ScrollHandle`].
+	#[must_use]
+	pub fn for_handle(handle: ScrollHandle) -> Self {
+		Self {
+			handle,
+			id: Rc::new(()),
+		}
+	}
+
+	/// Request scroll to this item on the next frame.
+	///
+	/// The top left of the item ends up at the top left of the element that the handle tracks, or
+	/// as near there as that element scrolls. If the item is not in that element then, nothing is
+	/// scrolled.
+	pub fn scroll_to(&self, _window: &mut Window, _cx: &mut App) {
+		self.handle.0.borrow_mut().item = Some(ItemRequest {
+			item: ScrollItem::Anchored(Rc::clone(&self.id)),
+			x: RevealAt::Start,
+			y: RevealAt::Start,
+		});
+	}
+
+	/// Whether the anchor is the one that `id` stands for.
+	pub(crate) fn is(&self, id: &Rc<()>) -> bool {
+		Rc::ptr_eq(&self.id, id)
+	}
+}
+
 #[derive(Debug, Default)]
 struct ScrollHandleState {
 	/// Where the element is scrolled to as far as the app knows: where the host last reported
@@ -841,6 +892,9 @@ struct ScrollHandleState {
 	offset: Point<Pixels>,
 	/// The offset the app asked for that the host has not been sent.
 	requested: Option<OffsetRequest>,
+	/// What the app asked to scroll to, once the element is at the offset asked for, that the host
+	/// has not been sent.
+	item: Option<ItemRequest>,
 	link: NamedValues,
 }
 
@@ -852,6 +906,16 @@ pub(crate) struct OffsetRequest {
 	pub(crate) timing: Option<Timing>,
 }
 
+impl ItemRequest {
+	/// Whether an element with `children` children has what is asked for, or never will.
+	fn is_in(&self, children: usize) -> bool {
+		match self.item {
+			ScrollItem::Child(ix) => ix < children,
+			ScrollItem::Anchored(_) => true,
+		}
+	}
+}
+
 impl OffsetRequest {
 	fn at_once(offset: Point<Pixels>) -> Self {
 		Self {
@@ -861,9 +925,27 @@ impl OffsetRequest {
 	}
 }
 
+/// Something in an element that the app asked a [`ScrollHandle`] to scroll the element to.
+#[derive(Clone, Debug)]
+pub(crate) struct ItemRequest {
+	pub(crate) item: ScrollItem,
+	/// Where it is to be from the left of the element to its right.
+	pub(crate) x: RevealAt,
+	/// Where it is to be from the top of the element to its bottom.
+	pub(crate) y: RevealAt,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) enum ScrollItem {
+	/// The child of the element at the index.
+	Child(usize),
+	/// The element in it that is given the anchor of the id.
+	Anchored(Rc<()>),
+}
+
 /// A handle to the scrollable aspects of an element.
 /// Used for accessing scroll state, like the current scroll offset,
-/// and for mutating the scroll state, like scrolling to a specific offset.
+/// and for mutating the scroll state, like scrolling to a specific child.
 ///
 /// Android scrolls the element's view, and the handle follows it. What the handle asks for
 /// reaches the view of the element that tracks it at the end of the turn, whether or not the
@@ -897,11 +979,41 @@ impl ScrollHandle {
 		self.0.borrow().offset
 	}
 
+	/// Update the element's active item for scrolling to once it is laid out.
+	///
+	/// The element is scrolled by the least that brings the child `ix` all into sight, or its
+	/// start if it is larger than the element. [`offset`](Self::offset) changes when the host
+	/// reports that it has. A child that the element does not have yet is scrolled to once it has
+	/// it, and one that this turn adds is scrolled to as it is first shown. Of this and
+	/// [`scroll_to_bottom`](Self::scroll_to_bottom), the one called last counts. A new Activity
+	/// that takes the place of one that has yet to scroll there starts the element where it was.
+	pub fn scroll_to_item(&self, ix: usize) {
+		self.scroll_to_child(ix, RevealAt::Nearest);
+	}
+
+	/// Update the element's active item for scrolling to once it is laid out.
+	/// This scrolls the minimal amount to ensure that the child is the first visible element.
+	///
+	/// It is as [`scroll_to_item`](Self::scroll_to_item), but with the top of the child at the top
+	/// of the element, or as near there as the element scrolls.
+	pub fn scroll_to_top_of_item(&self, ix: usize) {
+		self.scroll_to_child(ix, RevealAt::Start);
+	}
+
+	fn scroll_to_child(&self, ix: usize, y: RevealAt) {
+		self.0.borrow_mut().item = Some(ItemRequest {
+			item: ScrollItem::Child(ix),
+			x: RevealAt::Nearest,
+			y,
+		});
+	}
+
 	/// Scrolls to the bottom.
 	///
 	/// [`offset`](Self::offset) changes when the host reports that it has.
 	pub fn scroll_to_bottom(&self) {
 		let mut state = self.0.borrow_mut();
+		state.item = None;
 		state.requested = Some(OffsetRequest::at_once(point(
 			state.offset.x,
 			px(f32::NEG_INFINITY),
@@ -933,13 +1045,24 @@ impl ScrollHandle {
 		}
 	}
 
-	pub(crate) fn has_request(&self) -> bool {
-		self.0.borrow().requested.is_some()
+	/// Whether the handle was asked for a scroll that the host has not been sent, of an element
+	/// with `children` children.
+	pub(crate) fn has_request(&self, children: usize) -> bool {
+		let state = self.0.borrow();
+		let item = state.item.as_ref();
+		state.requested.is_some() || item.is_some_and(|request| request.is_in(children))
 	}
 
 	/// Takes the offset the app asked for, to send it to the host.
 	pub(crate) fn take_request(&self) -> Option<OffsetRequest> {
 		self.0.borrow_mut().requested.take()
+	}
+
+	/// Takes what the app asked to scroll to in an element with `children` children, to send it to
+	/// the host. A child that the element does not have yet stays asked for.
+	pub(crate) fn take_item_request(&self, children: usize) -> Option<ItemRequest> {
+		let mut state = self.0.borrow_mut();
+		state.item.take_if(|request| request.is_in(children))
 	}
 
 	/// Records where the host says the element is scrolled to, and returns whether that is
@@ -972,7 +1095,9 @@ impl Sealed for ScrollHandle {}
 
 impl ScrollHandleExt for ScrollHandle {
 	fn animate_to(&self, offset: Point<Pixels>, timing: Timing) {
-		self.0.borrow_mut().requested = Some(OffsetRequest {
+		let mut state = self.0.borrow_mut();
+		state.item = None;
+		state.requested = Some(OffsetRequest {
 			offset,
 			timing: Some(timing),
 		});
