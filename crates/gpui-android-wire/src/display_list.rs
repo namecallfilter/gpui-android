@@ -2,6 +2,7 @@ use std::fmt::{self, Debug, Formatter};
 
 use crate::blend_mode::BlendMode;
 use crate::brush::Brush;
+use crate::color_matrix::ColorMatrix;
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::reader::Reader;
 use crate::value::{ObjectFit, Rgba, Value, wire_enum, wire_struct};
@@ -261,7 +262,7 @@ pub enum Command<'list> {
 	/// Android's `ColorMatrix` has them, with its offsets from 0 to 255.
 	Layer {
 		opacity: f32,
-		color_matrix: Floats<'list>,
+		color_matrix: ColorMatrix<'list>,
 	},
 	/// Combines each thing drawn up to the matching [`End`](Self::End) with what is under it by the
 	/// mode: a layer as one picture, inside of which the mode is `SourceOver` again.
@@ -799,18 +800,10 @@ impl<'list> Value<'list> for Command<'list> {
 				rule: Value::read(reader)?,
 				segments: Value::read(reader)?,
 			},
-			CommandTag::Layer => {
-				let opacity = Value::read(reader)?;
-				let offset = reader.position();
-				let color_matrix: Floats<'list> = Value::read(reader)?;
-				if !matches!(color_matrix.count, 0 | 20) {
-					return Err(malformed(offset, "Layer"));
-				}
-				Self::Layer {
-					opacity,
-					color_matrix,
-				}
-			}
+			CommandTag::Layer => Self::Layer {
+				opacity: Value::read(reader)?,
+				color_matrix: Value::read(reader)?,
+			},
 			CommandTag::Blend => Self::Blend(Value::read(reader)?),
 			CommandTag::End => Self::End,
 			CommandTag::Quad => Self::Quad(Value::read(reader)?),
@@ -853,7 +846,7 @@ impl<'list> Value<'list> for Command<'list> {
 			}
 			CommandTag::Layer => {
 				f32::skip(reader)?;
-				Floats::skip(reader)
+				ColorMatrix::skip(reader)
 			}
 			CommandTag::Blend => BlendMode::skip(reader),
 			CommandTag::End => Ok(()),

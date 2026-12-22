@@ -141,14 +141,14 @@ fn fog_color() -> gpui::Hsla {
 	black().opacity(0.6)
 }
 
-/// Each color made blue, as opaque as it is red.
+/// Each color made blue, and opaque where it is at least a quarter red.
 fn red_to_blue() -> ColorFilter {
 	#[rustfmt::skip]
 	let matrix = [
 		0., 0., 0., 0., 0.,
 		0., 0., 0., 0., 0.,
 		0., 0., 0., 0., 255.,
-		1., 0., 0., 0., 0.,
+		4., 0., 0., 0., 0.,
 	];
 	ColorFilter::matrix(matrix)
 }

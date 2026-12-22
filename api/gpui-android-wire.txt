@@ -68,6 +68,7 @@ impl core::clone::Clone for gpui_android_wire::ClickSource
 impl core::clone::Clone for gpui_android_wire::ClipRect
 impl core::clone::Clone for gpui_android_wire::CollectionInfo
 impl core::clone::Clone for gpui_android_wire::CollectionItemInfo
+impl core::clone::Clone for gpui_android_wire::ColorMatrixBuf
 impl core::clone::Clone for gpui_android_wire::ColorStop
 impl core::clone::Clone for gpui_android_wire::CommandRect
 impl core::clone::Clone for gpui_android_wire::ContentScroll
@@ -236,6 +237,7 @@ impl core::cmp::PartialEq for gpui_android_wire::ClickSource
 impl core::cmp::PartialEq for gpui_android_wire::ClipRect
 impl core::cmp::PartialEq for gpui_android_wire::CollectionInfo
 impl core::cmp::PartialEq for gpui_android_wire::CollectionItemInfo
+impl core::cmp::PartialEq for gpui_android_wire::ColorMatrixBuf
 impl core::cmp::PartialEq for gpui_android_wire::ColorStop
 impl core::cmp::PartialEq for gpui_android_wire::CommandRect
 impl core::cmp::PartialEq for gpui_android_wire::ContentScroll
@@ -326,6 +328,7 @@ impl core::cmp::PartialOrd for gpui_android_wire::ValueId
 impl core::convert::From<bool> for gpui_android_wire::Toggled
 impl core::convert::From<core::ops::range::Range<u32>> for gpui_android_wire::TextRange
 impl core::convert::From<gpui_android_wire::DefiniteLength> for gpui_android_wire::Length
+impl core::default::Default for gpui_android_wire::ColorMatrixBuf
 impl core::default::Default for gpui_android_wire::DisplayListBuf
 impl core::default::Default for gpui_android_wire::Rows
 impl core::default::Default for gpui_android_wire::Sides
@@ -353,6 +356,8 @@ impl core::fmt::Debug for gpui_android_wire::ClickSource
 impl core::fmt::Debug for gpui_android_wire::ClipRect
 impl core::fmt::Debug for gpui_android_wire::CollectionInfo
 impl core::fmt::Debug for gpui_android_wire::CollectionItemInfo
+impl core::fmt::Debug for gpui_android_wire::ColorMatrix<'_>
+impl core::fmt::Debug for gpui_android_wire::ColorMatrixBuf
 impl core::fmt::Debug for gpui_android_wire::ColorStop
 impl core::fmt::Debug for gpui_android_wire::CommandRect
 impl core::fmt::Debug for gpui_android_wire::ContentScroll
@@ -641,6 +646,7 @@ impl core::marker::StructuralPartialEq for gpui_android_wire::ClickSource
 impl core::marker::StructuralPartialEq for gpui_android_wire::ClipRect
 impl core::marker::StructuralPartialEq for gpui_android_wire::CollectionInfo
 impl core::marker::StructuralPartialEq for gpui_android_wire::CollectionItemInfo
+impl core::marker::StructuralPartialEq for gpui_android_wire::ColorMatrixBuf
 impl core::marker::StructuralPartialEq for gpui_android_wire::ColorStop
 impl core::marker::StructuralPartialEq for gpui_android_wire::CommandRect
 impl core::marker::StructuralPartialEq for gpui_android_wire::ContentScroll
@@ -730,6 +736,8 @@ impl gpui_android_wire::BatchWriter
 impl gpui_android_wire::Binding<'_>
 impl gpui_android_wire::Brush<'_>
 impl gpui_android_wire::ClickSource
+impl gpui_android_wire::ColorMatrix<'_>
+impl gpui_android_wire::ColorMatrixBuf
 impl gpui_android_wire::ContentScroll
 impl gpui_android_wire::DisplayListBuf
 impl gpui_android_wire::DrawingGridBuf
@@ -817,6 +825,7 @@ impl<'text> core::clone::Clone for gpui_android_wire::AnimatedProp<'text>
 impl<'text> core::clone::Clone for gpui_android_wire::Binding<'text>
 impl<'text> core::clone::Clone for gpui_android_wire::Brush<'text>
 impl<'text> core::clone::Clone for gpui_android_wire::BrushGradient<'text>
+impl<'text> core::clone::Clone for gpui_android_wire::ColorMatrix<'text>
 impl<'text> core::clone::Clone for gpui_android_wire::Drag<'text>
 impl<'text> core::clone::Clone for gpui_android_wire::DrawingGrid<'text>
 impl<'text> core::clone::Clone for gpui_android_wire::Drawings<'text>
@@ -835,6 +844,7 @@ impl<'text> core::cmp::PartialEq for gpui_android_wire::AnimatedProp<'text>
 impl<'text> core::cmp::PartialEq for gpui_android_wire::Binding<'text>
 impl<'text> core::cmp::PartialEq for gpui_android_wire::Brush<'text>
 impl<'text> core::cmp::PartialEq for gpui_android_wire::BrushGradient<'text>
+impl<'text> core::cmp::PartialEq for gpui_android_wire::ColorMatrix<'text>
 impl<'text> core::cmp::PartialEq for gpui_android_wire::Drag<'text>
 impl<'text> core::cmp::PartialEq for gpui_android_wire::DrawingGrid<'text>
 impl<'text> core::cmp::PartialEq for gpui_android_wire::Drawings<'text>
@@ -865,6 +875,7 @@ impl<'text> core::marker::Copy for gpui_android_wire::AnimatedProp<'text>
 impl<'text> core::marker::Copy for gpui_android_wire::Binding<'text>
 impl<'text> core::marker::Copy for gpui_android_wire::Brush<'text>
 impl<'text> core::marker::Copy for gpui_android_wire::BrushGradient<'text>
+impl<'text> core::marker::Copy for gpui_android_wire::ColorMatrix<'text>
 impl<'text> core::marker::Copy for gpui_android_wire::Drag<'text>
 impl<'text> core::marker::Copy for gpui_android_wire::DrawingGrid<'text>
 impl<'text> core::marker::Copy for gpui_android_wire::Drawings<'text>
@@ -883,6 +894,7 @@ impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::AnimatedPro
 impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::Binding<'text>
 impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::Brush<'text>
 impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::BrushGradient<'text>
+impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::ColorMatrix<'text>
 impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::Drag<'text>
 impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::DrawingGrid<'text>
 impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::Drawings<'text>
@@ -915,6 +927,7 @@ pub const fn gpui_android_wire::Sides::is_empty(self) -> bool
 pub const gpui_android_wire::AnimatedProp<'text>::DRAWN: &[gpui_android_wire::PropId]
 pub const gpui_android_wire::AnimatedProp<'text>::IDS: &[gpui_android_wire::PropId]
 pub const gpui_android_wire::CUSTOM_ACTION_SEPARATOR: char
+pub const gpui_android_wire::ColorMatrix<'_>::NONE: Self
 pub const gpui_android_wire::DisplayList<'list>::NONE: Self
 pub const gpui_android_wire::HitSlop::NONE: Self
 pub const gpui_android_wire::PropId::ALL: &[Self]
@@ -993,6 +1006,9 @@ pub fn gpui_android_wire::BatchWriter::set_value(&mut self, gpui_android_wire::V
 pub fn gpui_android_wire::Binding<'_>::prop(&self) -> gpui_android_wire::PropId
 pub fn gpui_android_wire::Brush<'_>::area(&self) -> core::option::Option<gpui_android_wire::BrushArea>
 pub fn gpui_android_wire::ClickSource::from_code(u8) -> core::option::Option<Self>
+pub fn gpui_android_wire::ColorMatrix<'_>::iter(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = f32>
+pub fn gpui_android_wire::ColorMatrixBuf::as_matrix(&self) -> gpui_android_wire::ColorMatrix<'_>
+pub fn gpui_android_wire::ColorMatrixBuf::new(&[f32; 20]) -> Self
 pub fn gpui_android_wire::ContentScroll::allowed_on(self, gpui_android_wire::NodeKind) -> bool
 pub fn gpui_android_wire::DisplayList<'list>::commands(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = gpui_android_wire::Command<'list>>
 pub fn gpui_android_wire::DisplayList<'list>::height(&self) -> f32
@@ -1227,7 +1243,7 @@ pub gpui_android_wire::Command::Image
 pub gpui_android_wire::Command::Image::rect: gpui_android_wire::ImageRect
 pub gpui_android_wire::Command::Image::source: &'list str
 pub gpui_android_wire::Command::Layer
-pub gpui_android_wire::Command::Layer::color_matrix: gpui_android_wire::Floats<'list>
+pub gpui_android_wire::Command::Layer::color_matrix: gpui_android_wire::ColorMatrix<'list>
 pub gpui_android_wire::Command::Layer::opacity: f32
 pub gpui_android_wire::Command::Quad(gpui_android_wire::Quad)
 pub gpui_android_wire::Command::Stroke
@@ -2340,6 +2356,8 @@ pub struct gpui_android_wire::BrushSweep
 pub struct gpui_android_wire::ClipRect
 pub struct gpui_android_wire::CollectionInfo
 pub struct gpui_android_wire::CollectionItemInfo
+pub struct gpui_android_wire::ColorMatrix<'text>(_)
+pub struct gpui_android_wire::ColorMatrixBuf(_)
 pub struct gpui_android_wire::ColorStop
 pub struct gpui_android_wire::CommandRect
 pub struct gpui_android_wire::DecodeError
@@ -2397,8 +2415,6 @@ pub type gpui_android_wire::AnimatedValues<'text> = gpui_android_wire::Records<'
 pub type gpui_android_wire::AnimatedValuesBuf = gpui_android_wire::RecordsBuf<gpui_android_wire::AnimatedProp<'static>>
 pub type gpui_android_wire::BoxShadows<'text> = gpui_android_wire::Records<'text, gpui_android_wire::BoxShadow>
 pub type gpui_android_wire::BoxShadowsBuf = gpui_android_wire::RecordsBuf<gpui_android_wire::BoxShadow>
-pub type gpui_android_wire::ColorMatrix<'text> = gpui_android_wire::Records<'text, f32>
-pub type gpui_android_wire::ColorMatrixBuf = gpui_android_wire::RecordsBuf<f32>
 pub type gpui_android_wire::ColorStops<'text> = gpui_android_wire::Records<'text, gpui_android_wire::ColorStop>
 pub type gpui_android_wire::ColorStopsBuf = gpui_android_wire::RecordsBuf<gpui_android_wire::ColorStop>
 pub type gpui_android_wire::FrameLengths<'text> = gpui_android_wire::Records<'text, gpui_android_wire::FrameLength>

@@ -104,8 +104,9 @@ pub trait StyledExt: Styled {
 	///
 	/// The host keeps the picture in the GPU's memory and draws it again when something in it
 	/// changes. An element larger than the GPU's largest texture, which can be as few as two
-	/// screens, is drawn as one picture in each frame instead, and its opacity still fades each thing
-	/// in it on its own: give the layer to what scrolls such an element. Android draws a
+	/// screens, is drawn as one picture in each frame instead. Its opacity then still fades each thing
+	/// in it on its own, but not the shadows of what is in it: give the layer to what scrolls such an
+	/// element. Android draws a
 	/// `SurfaceView`, such as a video's, behind the window and not in the picture, and on Android 10
 	/// the picture hides it. A `TextureView` is drawn in it.
 	///

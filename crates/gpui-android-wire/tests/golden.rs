@@ -493,27 +493,27 @@ fn the_shadows_of_a_box_are_their_number_and_then_each_shadow_field_by_field() {
 
 #[test]
 fn a_layer_and_how_it_is_drawn_have_the_pinned_bytes() {
-	let mut matrix = ColorMatrixBuf::default();
-	matrix.push(&0.5);
-	matrix.push(&2.);
+	let matrix = ColorMatrixBuf::new(&[2.; 20]);
 	let props = [
 		Prop::Layer(true),
 		Prop::BlendMode(BlendMode::Multiply),
-		Prop::ColorMatrix(matrix.as_records()),
+		Prop::ColorMatrix(matrix.as_matrix()),
 	];
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(NodeId(3), props.map(PropChange::Set));
 	let bytes = writer.finish();
 	#[rustfmt::skip]
-	assert_eq!(bytes[HEADER_BYTES.len()..], [
+	let start = [
 		3, 3, 0, 0, 0,
 		0x0d, 0x03, 1,                      // a layer
 		0x0e, 0x03, 24,                     // multiplied
-		0x0f, 0x03, 2, 0, 0, 0,             // two numbers of a color matrix
-		0x00, 0x00, 0x00, 0x3f,             // 0.5
-		0x00, 0x00, 0x00, 0x40,             // 2.0
-		0, 0,
-	]);
+		0x0f, 0x03, 20, 0, 0, 0,            // the 20 numbers of a color matrix
+	];
+	let two = [0x00, 0x00, 0x00, 0x40];
+	assert_eq!(
+		bytes[HEADER_BYTES.len()..],
+		[&start[..], &two.repeat(20), &[0, 0]].concat()
+	);
 	let batch = Batch::parse(&bytes).expect("the test wrote a well-formed batch");
 	let Some(Op::SetProps { props: read, .. }) = batch.ops().next() else {
 		panic!("the batch sets props");
@@ -1137,7 +1137,23 @@ fn a_gradient_of_one_stop_or_with_no_area_or_a_color_matrix_of_other_than_20_num
 	];
 	assert_eq!(parse_error(HEADER_BYTES, &one_number), DecodeError {
 		offset: 12 + 23 + 5,
-		kind: DecodeErrorKind::Malformed { type_name: "Layer" },
+		kind: DecodeErrorKind::Malformed {
+			type_name: "ColorMatrix"
+		},
+	});
+
+	#[rustfmt::skip]
+	let two_numbers = [
+		3, 0, 0, 0, 0,
+		0x0f, 0x03, 2, 0, 0, 0,             // two numbers of a color matrix
+		0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0,
+	];
+	assert_eq!(parse_error(HEADER_BYTES, &two_numbers), DecodeError {
+		offset: 12 + 7,
+		kind: DecodeErrorKind::Malformed {
+			type_name: "ColorMatrix"
+		},
 	});
 }
 

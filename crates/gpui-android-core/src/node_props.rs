@@ -2458,7 +2458,7 @@ impl NodeProps {
 			PropId::Blur => Prop::Blur(style.blur),
 			PropId::BlurTileMode => Prop::BlurTileMode(style.blur_tile_mode),
 			PropId::Layer => Prop::Layer(style.layer),
-			PropId::ColorMatrix => Prop::ColorMatrix(style.color_matrix.as_records()),
+			PropId::ColorMatrix => Prop::ColorMatrix(style.color_matrix.as_matrix()),
 			PropId::BlendMode => Prop::BlendMode(style.blend_mode),
 			PropId::AutofillHints => {
 				Prop::AutofillHints(cold.map_or("", |c| c.input.autofill_hints.as_str()))

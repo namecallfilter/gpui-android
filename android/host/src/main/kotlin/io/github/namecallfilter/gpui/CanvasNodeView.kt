@@ -231,9 +231,9 @@ internal class Drawing(val list: Wire.DisplayList) {
 					canvas.save()
 					canvas.clipPath(step.path.path)
 				}
-				is Step.Layer -> canvas.saveLayer(null, step.paint)
+				is Step.Layer -> step.open(canvas)
 				is Step.Blend -> canvas.save()
-				Step.End -> canvas.restore()
+				is Step.End -> repeat(step.saves) { canvas.restore() }
 				is Step.Quad -> step.draw(canvas)
 				is Step.Text -> step.draw(canvas, display, mirrored)
 				is Step.Image -> image(step.image)?.let { step.draw(canvas, display.density, it) }
@@ -579,7 +579,9 @@ private sealed interface Step {
 	}
 
 	class Layer(private var opacity: Float, private val matrix: FloatArray?, blend: BlendMode?) : Step {
-		val paint = Paint().apply { blendMode = blend }
+		private val paint = Paint().apply { blendMode = blend }
+		private val filter = matrix?.let { Paint() }
+		val saves = if (filter == null) 1 else 2
 
 		init {
 			show()
@@ -592,14 +594,15 @@ private sealed interface Step {
 			if (matrix != null && cursor.numbers(matrix) || changed) show()
 		}
 
-		// A paint fades a layer before it filters its colors, so the filter fades the layer that it filters.
 		private fun show() {
-			val alpha = opacity.coerceIn(0f, 1f)
-			if (matrix == null) {
-				paint.alpha = (alpha * 255f + 0.5f).toInt()
-			} else {
-				paint.colorFilter = ColorMatrixColorFilter(FloatArray(20) { if (it < 15) matrix[it] else matrix[it] * alpha })
-			}
+			paint.alpha = (opacity.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
+			if (matrix != null) filter?.colorFilter = ColorMatrixColorFilter(matrix)
+		}
+
+		// A paint fades a layer before it filters its colors, so the filter has a layer of its own in the one that fades.
+		fun open(canvas: Canvas) {
+			if (filter == null || paint.alpha != 255 || paint.blendMode != null) canvas.saveLayer(null, paint) else canvas.save()
+			if (filter != null) canvas.saveLayer(null, filter)
 		}
 	}
 
@@ -607,7 +610,7 @@ private sealed interface Step {
 		override fun update(cursor: ChannelCursor) = Unit
 	}
 
-	data object End : Step {
+	class End(val saves: Int) : Step {
 		override fun update(cursor: ChannelCursor) = Unit
 	}
 
@@ -852,7 +855,7 @@ private class StepReader(commands: ByteArray, private val places: Places) {
 		}
 		when (step) {
 			is Step.Clip, is Step.Transform, is Step.ClipPath, is Step.Layer, is Step.Blend -> open += step
-			Step.End -> open.removeAt(open.lastIndex)
+			is Step.End -> open.removeAt(open.lastIndex)
 			else -> Unit
 		}
 		return step
@@ -887,7 +890,7 @@ private class StepReader(commands: ByteArray, private val places: Places) {
 			Step.Layer(opacity, if (count == 0) null else FloatArray(count) { number() }, blend)
 		}
 		Wire.DrawCommand.BLEND -> Step.Blend(blendMode(buffer.get().toInt()))
-		Wire.DrawCommand.END -> Step.End
+		Wire.DrawCommand.END -> Step.End((open.last() as? Step.Layer)?.saves ?: 1)
 		Wire.DrawCommand.QUAD -> {
 			val quad = struct(Wire.Fields.QUAD) { Wire.readQuad(it) }
 			val box = Box()

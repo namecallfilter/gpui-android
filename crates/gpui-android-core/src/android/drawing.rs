@@ -189,9 +189,10 @@ impl Default for Layer {
 	}
 }
 
-/// A change of each color that a [`Layer`] or an [element](super::StyledExt::color_filter) draws, as Android's `ColorMatrix` makes it: a 4 by 5
-/// matrix, row by row, that a color's red, green, blue and alpha, each from 0 to 255, and 1 are
-/// multiplied by to get its new red, green, blue and alpha, each held to that range.
+/// A change of each color that a [`Layer`] or an [element](super::StyledExt::color_filter) draws, as
+/// Android's `ColorMatrix` makes it: a 4 by 5 matrix, row by row, that a color's red, green, blue
+/// and alpha, each from 0 to 255, and 1 are multiplied by to get its new red, green, blue and
+/// alpha, each held to that range.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct ColorFilter {
 	matrix: [f32; 20],
@@ -206,11 +207,7 @@ impl ColorFilter {
 	}
 
 	pub(crate) fn to_wire(self) -> wire::ColorMatrixBuf {
-		let mut matrix = wire::ColorMatrixBuf::default();
-		for number in &self.matrix {
-			matrix.push(number);
-		}
-		matrix
+		wire::ColorMatrixBuf::new(&self.matrix)
 	}
 
 	/// Each color changed to `color`, at its alpha times that of `color`: what is drawn keeps its
