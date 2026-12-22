@@ -3474,9 +3474,7 @@ class GpuiView private constructor(
 				cursor, node, cx, cy, cw, null, 0, 0, effTransX, effTransY,
 				nextClipL, nextClipT, nextClipR, nextClipB, nextA11yHidden, nextHidden,
 			)
-			if (flat.box?.needsBorder == true) {
-				cursor.layer.addOp(cursor.segmentIndex, FlatOp.KIND_SPLIT_BORDER, flat, cx, cy)
-			}
+			cursor.layer.addOp(cursor.segmentIndex, FlatOp.KIND_SPLIT_BORDER, flat, cx, cy)
 			return
 		}
 
