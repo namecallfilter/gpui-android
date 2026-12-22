@@ -109,8 +109,9 @@ impl Layers {
 					.on_click(|_, _, _| ())
 					.absolute()
 					.top(px(56.))
+					.bottom(px(56.))
+					.left(px(104.))
 					.right(px(8.))
-					.size(px(8.))
 					.when(self.circled, |beside| beside.draw_behind(behind)),
 			)
 	}
