@@ -18,7 +18,7 @@ use gpui::prelude::*;
 use gpui::{
 	AnyElement, AssetSource, Bounds, Corners, DevicePixels, HighlightStyle, Image, ImageFormat,
 	ImageSource, ObjectFit, PathBuilder, Pixels, RenderImage, Resource, SharedString, SharedUri,
-	StyledText, Window, WindowOptions, canvas, div, img, point, px, size,
+	StyledText, Window, WindowOptions, canvas, div, green, img, point, px, size,
 };
 use gpui_android_wire::NodeId;
 use image::{Frame, RgbaImage};
@@ -342,6 +342,21 @@ fn an_embedded_image_is_loaded_for_a_brush_a_text_and_a_canvas_too() {
 		let ops = batches::batches(&mut app).concat().join("\n");
 		assert!(ops.contains(&uri), "{place}: {ops}");
 	}
+}
+
+#[test]
+fn a_pressed_border_shows_its_color_over_an_embedded_image() {
+	let mut app = TestApp::with_assets(Cat);
+	support::open(&mut app, || {
+		div()
+			.id("pressed")
+			.border_1()
+			.border_brush(Brush::image("images/cat.png"))
+			.active(|style| style.border_color(green()))
+			.into_any_element()
+	});
+	let ops = batches::batches(&mut app).concat().join("\n");
+	assert!(ops.contains("Set(Pressed([BorderColor("), "{ops}");
 }
 
 #[test]
