@@ -45,6 +45,7 @@
 #[non_exhaustive] pub struct gpui::android::ReceivedContent
 #[non_exhaustive] pub struct gpui::android::SelectedText
 #[non_exhaustive] pub struct gpui::android::SystemBarsStyle
+#[non_exhaustive] pub struct gpui::android::TextMetrics
 #[non_exhaustive] pub struct gpui::android::WindowInsets
 #[repr(C)] pub enum gpui::BorderStyle
 #[repr(C)] pub enum gpui::ColorSpace
@@ -270,6 +271,7 @@ impl core::clone::Clone for gpui::android::SystemBarIcons
 impl core::clone::Clone for gpui::android::SystemBarsStyle
 impl core::clone::Clone for gpui::android::SystemPalette
 impl core::clone::Clone for gpui::android::TextInputEvent
+impl core::clone::Clone for gpui::android::TextMetrics
 impl core::clone::Clone for gpui::android::TextShadow
 impl core::clone::Clone for gpui::android::TileMode
 impl core::clone::Clone for gpui::android::TimedContent
@@ -625,6 +627,7 @@ impl core::cmp::PartialEq for gpui::android::SystemBarIcons
 impl core::cmp::PartialEq for gpui::android::SystemBarsStyle
 impl core::cmp::PartialEq for gpui::android::SystemPalette
 impl core::cmp::PartialEq for gpui::android::TextInputEvent
+impl core::cmp::PartialEq for gpui::android::TextMetrics
 impl core::cmp::PartialEq for gpui::android::TextShadow
 impl core::cmp::PartialEq for gpui::android::TileMode
 impl core::cmp::PartialEq for gpui::android::TimedContent
@@ -1091,6 +1094,7 @@ impl core::fmt::Debug for gpui::android::TestApp
 impl core::fmt::Debug for gpui::android::TextInput
 impl core::fmt::Debug for gpui::android::TextInputEvent
 impl core::fmt::Debug for gpui::android::TextInputState
+impl core::fmt::Debug for gpui::android::TextMetrics
 impl core::fmt::Debug for gpui::android::TextShadow
 impl core::fmt::Debug for gpui::android::TextWithElements
 impl core::fmt::Debug for gpui::android::TileMode
@@ -1330,6 +1334,7 @@ impl core::marker::Copy for gpui::android::Settled
 impl core::marker::Copy for gpui::android::SystemBarIcons
 impl core::marker::Copy for gpui::android::SystemBarsStyle
 impl core::marker::Copy for gpui::android::SystemPalette
+impl core::marker::Copy for gpui::android::TextMetrics
 impl core::marker::Copy for gpui::android::TextShadow
 impl core::marker::Copy for gpui::android::TileMode
 impl core::marker::Copy for gpui::android::TimedContent
@@ -1517,6 +1522,7 @@ impl core::marker::StructuralPartialEq for gpui::android::SystemBarIcons
 impl core::marker::StructuralPartialEq for gpui::android::SystemBarsStyle
 impl core::marker::StructuralPartialEq for gpui::android::SystemPalette
 impl core::marker::StructuralPartialEq for gpui::android::TextInputEvent
+impl core::marker::StructuralPartialEq for gpui::android::TextMetrics
 impl core::marker::StructuralPartialEq for gpui::android::TextShadow
 impl core::marker::StructuralPartialEq for gpui::android::TileMode
 impl core::marker::StructuralPartialEq for gpui::android::TimedContent
@@ -6538,6 +6544,7 @@ pub fn gpui::android::StyledExt::scrollbar_color(self, impl core::convert::Into<
 pub fn gpui::android::StyledExt::text_brush(self, impl core::convert::Into<gpui::android::Brush>) -> Self
 pub fn gpui::android::StyledExt::translate_x(self, impl core::convert::Into<gpui::DefiniteLength>) -> Self
 pub fn gpui::android::StyledExt::translate_y(self, impl core::convert::Into<gpui::DefiniteLength>) -> Self
+pub fn gpui::android::StyledTextExt::on_text_layout(self, impl core::ops::function::Fn(&gpui::android::TextMetrics, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
 pub fn gpui::android::StyledTextExt::selectable(self) -> Self
 pub fn gpui::android::StyledTextExt::selection(self, gpui::android::SelectionConfig) -> Self
 pub fn gpui::android::StyledTextExt::with_inline_elements(self, impl core::iter::traits::collect::IntoIterator<Item = (core::ops::range::Range<usize>, gpui::android::InlineElement)>) -> gpui::android::TextWithElements
@@ -6600,6 +6607,7 @@ pub fn gpui::android::TestApp::take_batches(&mut self) -> alloc::vec::Vec<alloc:
 pub fn gpui::android::TestApp::take_host_requests(&mut self) -> alloc::vec::Vec<gpui::android::HostRequest>
 pub fn gpui::android::TestApp::take_key_answers(&mut self) -> alloc::vec::Vec<(gpui::android::KeyId, bool)>
 pub fn gpui::android::TestApp::take_key_claims(&mut self) -> core::option::Option<gpui::android::KeyClaims>
+pub fn gpui::android::TestApp::text_laid_out(&mut self, gpui_android_wire::batch::NodeId, gpui::Size<gpui::Pixels>, u32, u32, bool)
 pub fn gpui::android::TestApp::update<R>(&mut self, impl core::ops::function::FnOnce(&mut gpui::App) -> R) -> R
 pub fn gpui::android::TestApp::use_host(&mut self, gpui_android_wire::batch::AttachmentId)
 pub fn gpui::android::TestApp::value_changed(&mut self, gpui_android_wire::batch::ValueId, f32)
@@ -6766,6 +6774,7 @@ pub fn gpui::android::prelude::_::on_range_action(self, impl core::ops::function
 pub fn gpui::android::prelude::_::on_refresh(self, impl core::ops::function::Fn(&gpui::android::RefreshEvent, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
 pub fn gpui::android::prelude::_::on_reorder(self, impl core::ops::function::Fn(&gpui::android::ReorderEvent, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
 pub fn gpui::android::prelude::_::on_scroll_state(self, impl core::ops::function::Fn(&gpui::android::ListScrollState, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
+pub fn gpui::android::prelude::_::on_text_layout(self, impl core::ops::function::Fn(&gpui::android::TextMetrics, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
 pub fn gpui::android::prelude::_::open_content(&self, &str) -> gpui::Task<core::io::error::Result<std::fs::File>>
 pub fn gpui::android::prelude::_::open_content_with_mode(&self, &str, gpui::android::ContentMode) -> gpui::Task<core::io::error::Result<std::fs::File>>
 pub fn gpui::android::prelude::_::open_custom_tab(&self, &str)
@@ -10992,6 +11001,15 @@ pub gpui::android::HostEvent::TextClick::attachment: gpui_android_wire::batch::A
 pub gpui::android::HostEvent::TextClick::node: gpui_android_wire::batch::NodeId
 pub gpui::android::HostEvent::TextClick::range: u32
 pub gpui::android::HostEvent::TextClick::seq: gpui_android_wire::batch::BatchSeq
+pub gpui::android::HostEvent::TextLayout
+pub gpui::android::HostEvent::TextLayout::attachment: gpui_android_wire::batch::AttachmentId
+pub gpui::android::HostEvent::TextLayout::height: f32
+pub gpui::android::HostEvent::TextLayout::lines: u32
+pub gpui::android::HostEvent::TextLayout::node: gpui_android_wire::batch::NodeId
+pub gpui::android::HostEvent::TextLayout::seq: gpui_android_wire::batch::BatchSeq
+pub gpui::android::HostEvent::TextLayout::truncated: bool
+pub gpui::android::HostEvent::TextLayout::visible_end: u32
+pub gpui::android::HostEvent::TextLayout::width: f32
 pub gpui::android::HostEvent::TextLongPress
 pub gpui::android::HostEvent::TextLongPress::attachment: gpui_android_wire::batch::AttachmentId
 pub gpui::android::HostEvent::TextLongPress::node: gpui_android_wire::batch::NodeId
@@ -11249,6 +11267,10 @@ pub gpui::android::SystemPalette::neutral2: gpui::android::TonalPalette
 pub gpui::android::TextInputEvent::Changed
 pub gpui::android::TextInputEvent::Submit
 pub gpui::android::TextInputEvent::Submit::text: gpui_shared_string::SharedString
+pub gpui::android::TextMetrics::line_count: usize
+pub gpui::android::TextMetrics::size: gpui::Size<gpui::Pixels>
+pub gpui::android::TextMetrics::truncated: bool
+pub gpui::android::TextMetrics::visible_end: usize
 pub gpui::android::TextShadow::blur_radius: gpui::Pixels
 pub gpui::android::TextShadow::color: gpui::Hsla
 pub gpui::android::TextShadow::offset: gpui::Point<gpui::Pixels>

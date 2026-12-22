@@ -431,6 +431,7 @@ struct TextProps {
 	selectable: bool,
 	/// The labels of the actions of the selection menu, one on each line.
 	selection_actions: String,
+	reports_layout: bool,
 	/// Where the host loads the images in `runs` from.
 	images: Vec<ImageLocation>,
 	/// Where the host loads the images that the brushes in `runs` fill letters with from.
@@ -488,6 +489,7 @@ impl Default for TextProps {
 			long_pressable: wire::TextRangesBuf::default(),
 			selectable: false,
 			selection_actions: String::new(),
+			reports_layout: false,
 			images: Vec::new(),
 			brush_images: Vec::new(),
 			brush: None,
@@ -2239,6 +2241,9 @@ impl NodeProps {
 			PropId::EllipsisText => {
 				Prop::EllipsisText(text.map_or(ELLIPSIS, |t| t.ellipsis_text.as_str()))
 			}
+			PropId::ReportsTextLayout => {
+				Prop::ReportsTextLayout(text.is_some_and(|t| t.reports_layout))
+			}
 			PropId::FontFeatureSettings => {
 				Prop::FontFeatureSettings(text.map_or("", |t| t.font_features.as_str()))
 			}
@@ -3380,6 +3385,7 @@ impl TextProps {
 		let selection_actions = text
 			.selection()
 			.map_or_else(String::new, SelectionConfig::labels);
+		let reports_layout = text.reports_layout();
 		let (text, runs, images) = text.into_runs(style);
 		let clickable = ranges_to_utf16(&text, presses.clickable());
 		let long_pressable = ranges_to_utf16(&text, presses.long_pressable());
@@ -3427,6 +3433,7 @@ impl TextProps {
 			long_pressable,
 			selectable,
 			selection_actions,
+			reports_layout,
 			images: images
 				.iter()
 				.map(|(_, image)| locate(&image.source))
@@ -3520,6 +3527,9 @@ impl TextProps {
 		}
 		if self.selectable {
 			mask.set(PropId::Selectable);
+		}
+		if self.reports_layout {
+			mask.set(PropId::ReportsTextLayout);
 		}
 		if !self.selection_actions.is_empty() {
 			mask.set(PropId::SelectionActions);

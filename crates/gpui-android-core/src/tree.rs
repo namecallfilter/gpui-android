@@ -1766,19 +1766,25 @@ impl Commit<'_> {
 		presses: TextPresses, text: Cow<'update, InheritedText>, mut around: Around<'update>,
 	) -> Made<'update> {
 		let selection_action = styled.selection_listener();
+		let text_layout = styled.layout_listener();
 		let props = self.text_props(styled, &presses, &text);
 		let id = self.node(existing, NodeKind::Text, element_id, props);
 		let TextPresses {
 			clicks,
 			long_presses,
 		} = presses;
-		if clicks.is_some() || long_presses.is_some() || selection_action.is_some() {
+		if clicks.is_some()
+			|| long_presses.is_some()
+			|| selection_action.is_some()
+			|| text_layout.is_some()
+		{
 			let listener = |pressed: Option<PressedRanges>| pressed.map(|pressed| pressed.listener);
 			let target = EventTarget {
 				listeners: Listeners {
 					text_click: listener(clicks),
 					text_long_press: listener(long_presses),
 					selection_action,
+					text_layout,
 					..Listeners::default()
 				},
 				clickable: false,

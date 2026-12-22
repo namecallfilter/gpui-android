@@ -2,21 +2,23 @@
 //! measurement, host-driven `FrameHandle` bars that follow or detach from the box's frame under
 //! transitions, bars that follow the height of a header whose title grows (one in a `list` row,
 //! whose refresh offset follows it too, one that the strip's scrolling slides by a fraction of
-//! it, one padded down by it, and one that the strip's scrolling moves no further than it), and
-//! `on_layout_in_window` on a box in a strip that scrolls.
+//! it, one padded down by it, and one that the strip's scrolling moves no further than it),
+//! `on_layout_in_window` on a box in a strip that scrolls, and `on_text_layout` on a quote that the
+//! sidebar cuts, a text that a wide sidebar hides and one that it has cut in another place.
 
 use std::ops::Range;
 use std::time::Duration;
 
 use gpui::android::{
 	AccessibleElement, Animated, Bound, CubicBezier, DrivenElement, DrivenValue, FrameElement,
-	FrameHandle, ListElement, MeasuredElement, SafeAreaElement, Timing, TransitionElement,
+	FrameHandle, ListElement, MeasuredElement, SafeAreaElement, StyledTextExt, TextMetrics, Timing,
+	TransitionElement,
 };
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Application, Axis, Bounds, Div, Entity, ListAlignment, ListState, Pixels,
-	Result, ScrollHandle, Stateful, Window, WindowHandle, WindowOptions, div, list, px, relative,
-	rgb, uniform_list, white,
+	Result, ScrollHandle, Stateful, StyledText, Window, WindowHandle, WindowOptions, div, list, px,
+	relative, rgb, uniform_list, white,
 };
 
 const ROWS: usize = 3;
@@ -27,6 +29,8 @@ const TITLE: &str = "Header";
 const LONG_TITLE: &str = "Header\nover two lines";
 /// Room for the header with its long title.
 const HEADER_ROOM: f32 = 64.;
+const QUOTE: &str = "Über allen Gipfeln ist Ruh, in allen Wipfeln spürest du kaum einen Hauch; die Vögelein schweigen im Walde";
+const CUT_NOTE: &str = "Cut in the middle while wide";
 
 #[gpui::android::main]
 fn main() {
@@ -52,6 +56,9 @@ pub struct Measure {
 	strip: ScrollHandle,
 	strip_scrolled: Entity<DrivenValue>,
 	strip_moved: Entity<DrivenValue>,
+	quote: Option<TextMetrics>,
+	most_lines: usize,
+	shown_to: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,7 +88,6 @@ impl Render for Measure {
 			measure.placed = Some(*placed);
 			cx.notify();
 		});
-		let sidebar = if self.wide { 200. } else { 100. };
 		div()
 			.flex()
 			.flex_col()
@@ -95,7 +101,7 @@ impl Render for Measure {
 					.flex()
 					.gap_x(px(8.))
 					.h(px(80.))
-					.child(div().w(px(sidebar)).bg(rgb(0xdd_dddd)))
+					.child(self.sidebar(cx))
 					.child(
 						div()
 							.flex_1()
@@ -166,10 +172,69 @@ impl Render for Measure {
 			)
 			.child(self.render_header(cx))
 			.child(uniform_list("rows", ROWS, rows).flex_grow_1())
+			.child(self.notes(cx))
 	}
 }
 
 impl Measure {
+	fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+		let quoted = cx.listener(|measure: &mut Self, quote: &TextMetrics, _, cx| {
+			measure.quote = Some(*quote);
+			cx.notify();
+		});
+		div()
+			.w(px(if self.wide { 200. } else { 100. }))
+			.bg(rgb(0xdd_dddd))
+			.text_size(px(10.))
+			.child(
+				div()
+					.line_clamp(2)
+					.text_ellipsis()
+					.child(StyledText::new(QUOTE).on_text_layout(quoted)),
+			)
+			.children(self.quote.map(|quote| {
+				format!(
+					"{:.1} x {:.1}, {} lines, {} bytes{}",
+					f32::from(quote.size.width),
+					f32::from(quote.size.height),
+					quote.line_count,
+					quote.visible_end,
+					if quote.truncated { ", cut" } else { "" }
+				)
+			}))
+	}
+
+	fn notes(&self, cx: &mut Context<Self>) -> impl IntoElement {
+		let hidden = cx.listener(|measure: &mut Self, note: &TextMetrics, _, cx| {
+			measure.most_lines = measure.most_lines.max(note.line_count);
+			cx.notify();
+		});
+		let cut = cx.listener(|measure: &mut Self, note: &TextMetrics, _, cx| {
+			measure.shown_to = note.visible_end;
+			cx.notify();
+		});
+		div()
+			.absolute()
+			.bottom_0()
+			.text_size(px(10.))
+			.child(
+				div()
+					.when(self.wide, Styled::hidden)
+					.child(StyledText::new("Hidden while wide").on_text_layout(hidden)),
+			)
+			.child(
+				div()
+					.w(px(60.))
+					.truncate()
+					.when(self.wide, Styled::text_ellipsis_middle)
+					.child(StyledText::new(CUT_NOTE).on_text_layout(cut)),
+			)
+			.child(format!(
+				"At most {} lines, shown to {}",
+				self.most_lines, self.shown_to
+			))
+	}
+
 	fn bar_buttons(&self, cx: &mut Context<Self>) -> [Stateful<Div>; 2] {
 		[
 			button(
@@ -386,6 +451,9 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Measure>> {
 				strip_moved: cx
 					.new(|cx| DrivenValue::scroll_movement(&strip, Axis::Vertical, travel, cx)),
 				strip,
+				quote: None,
+				most_lines: 0,
+				shown_to: 0,
 			}
 		})
 	})

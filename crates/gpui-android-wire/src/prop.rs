@@ -885,6 +885,9 @@ props! {
 	Strikethrough = 721 => Option<TextDecoration> = None,
 	/// What a text that `TextEllipsis` cuts has in the place of the part that is cut.
 	EllipsisText = 722 => &'text str = "…",
+	/// Whether the host reports how it laid a text out: once it lays the text out after a batch that
+	/// changes the text or how it is laid out, and again whenever that changes.
+	ReportsTextLayout = 723 => bool = false,
 }
 
 pub(crate) const END: u16 = 0;

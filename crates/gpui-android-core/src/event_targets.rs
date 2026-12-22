@@ -8,6 +8,7 @@ use smallvec::SmallVec;
 
 use crate::android::{
 	ChosenAction, ImageLoadEvent, ListScrollState, ReceivedContent, RefreshEvent, ReorderEvent,
+	ReportedMetrics,
 };
 use crate::focus::Focusable;
 use crate::listeners::{ElementListener, KeyListeners, LayoutSpace, Listeners};
@@ -406,6 +407,19 @@ impl EventTargets {
 			.expect(
 				"the host reported a selection action of a text that had no listener for it then",
 			)
+	}
+
+	/// The listener of the text `node` for how it is laid out, which the host reported.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for it. A host reports the layout only of the texts it was
+	/// told to, so that is a bug in the host.
+	pub(crate) fn text_laid_out(&self, node: NodeId) -> &ElementListener<ReportedMetrics> {
+		self.entries
+			.get(&node)
+			.and_then(|entry| entry.target.listeners.text_layout.as_ref())
+			.expect("the host reported the layout of a text that had no listener for it then")
 	}
 
 	/// The listener of the image `node` for the end of a load of its image, if it has one.

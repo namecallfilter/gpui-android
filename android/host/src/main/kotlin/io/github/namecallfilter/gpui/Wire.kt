@@ -319,6 +319,7 @@ internal object Wire {
 		const val UNDERLINE = 720
 		const val STRIKETHROUGH = 721
 		const val ELLIPSIS_TEXT = 722
+		const val REPORTS_TEXT_LAYOUT = 723
 	}
 
 	object LengthTag {
@@ -1878,6 +1879,7 @@ internal object Wire {
 		abstract fun underline(value: TextDecoration?)
 		abstract fun strikethrough(value: TextDecoration?)
 		abstract fun ellipsisText(value: String)
+		abstract fun reportsTextLayout(value: Boolean)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -2118,6 +2120,7 @@ internal object Wire {
 				PropId.UNDERLINE -> underline(if (buffer.get().toInt() != 0) readTextDecoration(buffer) else null)
 				PropId.STRIKETHROUGH -> strikethrough(if (buffer.get().toInt() != 0) readTextDecoration(buffer) else null)
 				PropId.ELLIPSIS_TEXT -> ellipsisText(readString(buffer))
+				PropId.REPORTS_TEXT_LAYOUT -> reportsTextLayout(buffer.get().toInt() != 0)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -2361,6 +2364,7 @@ internal object Wire {
 				PropId.UNDERLINE -> underline(null)
 				PropId.STRIKETHROUGH -> strikethrough(null)
 				PropId.ELLIPSIS_TEXT -> ellipsisText("…")
+				PropId.REPORTS_TEXT_LAYOUT -> reportsTextLayout(false)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}

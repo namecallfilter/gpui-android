@@ -123,6 +123,18 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeLaidOutInWindow(attachment: Int, seq: Int, node: Int, x: Float, y: Float, width: Float, height: Float)
 
+	@JvmStatic
+	external fun nativeTextLaidOut(
+		attachment: Int,
+		seq: Int,
+		node: Int,
+		width: Float,
+		height: Float,
+		lines: Int,
+		visibleEnd: Int,
+		truncated: Boolean,
+	)
+
 	// (x, y) in host dp; node is -1 when no target owns the event.
 	@JvmStatic
 	external fun nativePointer(attachment: Int, seq: Int, node: Int, phase: Int, x: Float, y: Float)

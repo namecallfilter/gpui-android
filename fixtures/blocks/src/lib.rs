@@ -9,18 +9,20 @@ use std::rc::Rc;
 use gpui::android::{
 	Accessibility, AccessibleElement, Bound, Brush, BrushDrawing, Drag, DragReleased,
 	DrivenElement, DrivenValue, MeasuredElement, PointerAction, PointerClaim, PointerEvent,
-	PointerEventElement, PointerOptions, Role, SafeAreaElement, StrokeTrim, StyledExt, Timing,
+	PointerEventElement, PointerOptions, Role, SafeAreaElement, StrokeTrim, StyledExt,
+	StyledTextExt, TextMetrics, Timing,
 };
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Axis, Bounds, ClickEvent, Entity, FontWeight, LinearColorStop, Path,
-	PathBuilder, Pixels, Point, Result, SharedString, Subscription, Window, WindowHandle,
-	WindowOptions, canvas, div, linear_color_stop, point, px, rgb, size, white,
+	PathBuilder, Pixels, Point, Result, SharedString, StyledText, Subscription, Window,
+	WindowHandle, WindowOptions, canvas, div, linear_color_stop, point, px, rgb, size, white,
 };
 
 const GREEN: u32 = 0x34_c759;
 const RED: u32 = 0xff_3b30;
 const TRACK: u32 = 0xe9_e9ea;
+const BLUE: u32 = 0x00_7aff;
 const PERIODS: [&str; 3] = ["Day", "Week", "Month"];
 const SLIDE_WIDTH: f32 = 280.;
 const KNOB: f32 = 40.;
@@ -29,6 +31,10 @@ const PHOTO: f32 = 72.;
 const PHOTO_COLUMNS: usize = 4;
 const PHOTOS: usize = 8;
 const STICKER_REACH: f32 = 1000.;
+const LONG_NOTE: &str = "Coffee keeps most people awake for about five hours, and half of what is in \
+                         a cup at noon is still there in the evening. Two cups a day are fine for \
+                         nearly everyone, and a third is best drunk before lunch.";
+const SHORT_NOTE: &str = "Tea counts too.";
 
 /// What a control calls with the value that a tap asks for.
 type Handler<T> = Rc<dyn Fn(&T, &mut Window, &mut App)>;
@@ -40,9 +46,9 @@ fn main() {
 	});
 }
 
-/// The app's one screen: a headline beside an avatar, a switch, a segmented control, a stepper and a
-/// meter and a ring of what it counts, and what they are set to, a slide to confirm, photos to pick
-/// from, a sticker to move and a place to sign.
+/// The app's one screen, which scrolls: a headline beside an avatar, a switch, a segmented control, a
+/// stepper and a meter and a ring of what it counts, and what they are set to, two notes, a slide to
+/// confirm, photos to pick from, a sticker to move and a place to sign.
 #[derive(Debug)]
 pub struct Blocks {
 	wifi: bool,
@@ -84,14 +90,11 @@ impl Render for Blocks {
 		);
 		let level = f32::from(u8::try_from(self.cups).expect("the stepper stops at 3 cups")) / 3.;
 		let wifi_state = if self.wifi { "on" } else { "off" };
-		div()
+		let blocks = div()
 			.flex()
 			.flex_col()
 			.gap_4()
-			.size_full()
-			.safe_area_padding()
 			.p_4()
-			.bg(white())
 			.child(
 				div()
 					.flex()
@@ -109,10 +112,19 @@ impl Render for Blocks {
 				"Wi-Fi {wifi_state}, {}, {} cups",
 				PERIODS[self.period], self.cups
 			)))
+			.child(Excerpt::new("long-note", LONG_NOTE, 2))
+			.child(Excerpt::new("short-note", SHORT_NOTE, 2))
 			.child(self.slide.clone())
 			.child(self.photos.clone())
 			.child(labelled("Hold to move", self.sticker.clone()))
-			.child(self.signature.clone())
+			.child(self.signature.clone());
+		div()
+			.id("page")
+			.size_full()
+			.overflow_y_scroll()
+			.safe_area_padding()
+			.bg(white())
+			.child(blocks)
 	}
 }
 
@@ -447,6 +459,75 @@ fn circle(bounds: Bounds<Pixels>, round: f32) -> Path {
 	builder.arc_to(radii, px(0.), false, true, bottom);
 	builder.arc_to(radii, px(0.), false, true, top);
 	builder.build().expect("a ring's bounds are finite")
+}
+
+/// A text of a few lines at most, under which a "Show more" shows the rest of it if there is any.
+#[derive(IntoElement)]
+pub struct Excerpt {
+	id: SharedString,
+	text: SharedString,
+	lines: usize,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+struct ExcerptState {
+	expanded: bool,
+	cut: bool,
+}
+
+impl Excerpt {
+	/// An excerpt of at most `lines` lines of `text`. The test tag of its "Show more" is `id`
+	/// followed by `-more`.
+	#[must_use]
+	pub fn new(id: impl Into<SharedString>, text: impl Into<SharedString>, lines: usize) -> Self {
+		Self {
+			id: id.into(),
+			text: text.into(),
+			lines,
+		}
+	}
+}
+
+impl RenderOnce for Excerpt {
+	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+		let Self { id, text, lines } = self;
+		let state = window.use_keyed_state(id.clone(), cx, |_, _| ExcerptState::default());
+		let ExcerptState { expanded, cut } = *state.read(cx);
+		let laid_out = {
+			let state = state.clone();
+			move |metrics: &TextMetrics, _: &mut Window, cx: &mut App| {
+				state.update(cx, |state, cx| {
+					if !state.expanded && state.cut != metrics.truncated {
+						state.cut = metrics.truncated;
+						cx.notify();
+					}
+				});
+			}
+		};
+		div()
+			.child(
+				div()
+					.when(!expanded, |text| text.line_clamp(lines).text_ellipsis())
+					.child(StyledText::new(text).on_text_layout(laid_out)),
+			)
+			.when(cut && !expanded, |excerpt| {
+				let tag = SharedString::from(format!("{id}-more"));
+				excerpt.child(
+					div()
+						.id(tag.clone())
+						.test_tag(tag)
+						.text_color(rgb(BLUE))
+						.accessibility(|a| a.role(Role::Button))
+						.on_click(move |_, _, cx| {
+							state.update(cx, |state, cx| {
+								state.expanded = true;
+								cx.notify();
+							});
+						})
+						.child("Show more"),
+				)
+			})
+	}
 }
 
 fn bar(bounds: Bounds<Pixels>) -> Path {

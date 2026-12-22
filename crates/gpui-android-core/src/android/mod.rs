@@ -94,6 +94,7 @@ mod system_palette;
 #[cfg(feature = "test-support")]
 mod test_app;
 mod text_input;
+mod text_metrics;
 mod text_shadow;
 mod touch_target;
 mod trace_section;
@@ -260,6 +261,8 @@ pub use text_input::{
 	TextInputState, text_input,
 };
 pub(crate) use text_input::{InputNode, TextChange, TextReport};
+pub use text_metrics::TextMetrics;
+pub(crate) use text_metrics::{ReportedMetrics, reports_to};
 pub use text_shadow::TextShadow;
 pub(crate) use text_shadow::wire_shadows;
 pub use touch_target::TouchTargetElement;

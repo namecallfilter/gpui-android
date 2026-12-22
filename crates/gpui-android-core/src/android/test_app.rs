@@ -539,6 +539,32 @@ impl TestApp {
 		});
 	}
 
+	/// Reports the text `node`, as the host has it, which is as the last batch reported applied left
+	/// it, laid out in the `lines` lines that are shown of it, which are `size` large, up to
+	/// `visible_end` of the text, in UTF-16 code units, with some of the text hidden if `truncated`.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, or the text has no listener for its layout in that batch.
+	pub fn text_laid_out(
+		&mut self, node: NodeId, size: Size<Pixels>, lines: u32, visible_end: u32, truncated: bool,
+	) {
+		let attached = self
+			.attached
+			.last()
+			.expect("a layout is of a text of the host that is attached");
+		self.send(HostEvent::TextLayout {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+			width: size.width.into(),
+			height: size.height.into(),
+			lines,
+			visible_end,
+			truncated,
+		});
+	}
+
 	/// Takes back for `node`, as the host has it, which is as the last batch reported applied left
 	/// it, at the end of a predictive back gesture if `gesture`, which settled no back value.
 	///
@@ -1301,6 +1327,7 @@ impl TestApp {
 			| HostEvent::CustomAction { .. }
 			| HostEvent::Layout { .. }
 			| HostEvent::LayoutInWindow { .. }
+			| HostEvent::TextLayout { .. }
 			| HostEvent::Back { .. }
 			| HostEvent::Pointer { .. }
 			| HostEvent::RawPointer { .. }

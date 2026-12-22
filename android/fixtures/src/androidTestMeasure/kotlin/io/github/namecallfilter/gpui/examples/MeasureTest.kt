@@ -1,15 +1,23 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.os.SystemClock
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.TextUtils
+import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
 import io.github.namecallfilter.gpui.GpuiView
+import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.max
 import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -82,6 +90,27 @@ class MeasureTest {
 				assertEquals("y of ${row.text}", 0f, row.y, TOLERANCE)
 				assertIsFrameOfView(scenario, row)
 			}
+		}
+	}
+
+	@Test
+	fun aTextSaysHowItIsLaidOutAtEachWidth() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			narrow(scenario)
+			awaitQuoteLaidOut(scenario)
+			tap(scenario, WIDE)
+			said(scenario) { it.x > 150 }
+			awaitQuoteLaidOut(scenario)
+		}
+	}
+
+	@Test
+	fun aTextSaysWhereItIsCutAnewAndNothingWhileItIsHidden() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			narrow(scenario)
+			texts(scenario) { texts -> texts.any { it.text.startsWith(ONE_LINE) && it.text.removePrefix(ONE_LINE).toInt() in 1 until CUT_NOTE.length } }
+			tap(scenario, WIDE)
+			texts(scenario) { texts -> texts.any { it.text == ONE_LINE + CUT_NOTE.length } }
 		}
 	}
 
@@ -277,6 +306,35 @@ class MeasureTest {
 
 	private fun scrollStrip(scenario: ActivityScenario<GpuiActivity>, dp: Float) = scrollStrip(scenario, strip(scenario), dp)
 
+	// Waits until the sidebar says of its quote what a layout of Android's own of the quote is.
+	private fun awaitQuoteLaidOut(scenario: ActivityScenario<GpuiActivity>) {
+		val (quote, laidOut) = onActivity(scenario) { activity ->
+			val quote = gpuiView(activity).inspectNodes(GpuiView.FlatInspection.KIND_TEXT).first { it.text == QUOTE }
+			assertNull("the quote is drawn without a view of its own", quote.view)
+			val paint = TextPaint().apply {
+				textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, QUOTE_SIZE, activity.resources.displayMetrics)
+			}
+			val layout = StaticLayout.Builder.obtain(QUOTE, 0, QUOTE.length, paint, quote.width)
+				.setMaxLines(2)
+				.setEllipsize(TextUtils.TruncateAt.END)
+				.build()
+			quote to layout
+		}
+		val last = laidOut.lineCount - 1
+		val shown = laidOut.getLineStart(last) + laidOut.getEllipsisStart(last)
+		assertEquals("lines of the quote", 2, laidOut.lineCount)
+		assertTrue("the quote is cut", laidOut.getEllipsisCount(last) > 0)
+		val width = ceil(max(laidOut.getLineMax(0), laidOut.getLineMax(1))) / quote.density
+		val said = String.format(
+			Locale.ROOT,
+			"%.1f x %.1f, 2 lines, %d bytes, cut",
+			width,
+			quote.height / quote.density,
+			QUOTE.substring(0, shown).toByteArray().size,
+		)
+		texts(scenario, ::laidOut) { texts -> texts.any { it.text == said } }
+	}
+
 	private fun strip(scenario: ActivityScenario<GpuiActivity>): View {
 		val box = placed(scenario) { true }
 		return onActivity(scenario) { activity ->
@@ -429,5 +487,10 @@ class MeasureTest {
 		val FRAME = Regex("""([\d.]+) by ([\d.]+) dp at ([\d.]+), ([\d.]+)""")
 
 		const val TOLERANCE = 0.5f
+
+		const val QUOTE = "Über allen Gipfeln ist Ruh, in allen Wipfeln spürest du kaum einen Hauch; die Vögelein schweigen im Walde"
+		const val QUOTE_SIZE = 10f
+		const val CUT_NOTE = "Cut in the middle while wide"
+		const val ONE_LINE = "At most 1 lines, shown to "
 	}
 }
