@@ -40,9 +40,9 @@ use crate::subscription::SubscriberSet;
 use crate::tree::{ListScrolled, Tree};
 use crate::{
 	Action, AnyElement, AnyView, App, AsyncWindowContext, Background, BorderStyle, Bounds, Context,
-	Corners, Edges, ElementId, Entity, EntityId, FocusHandle, Hsla, ImageSource, Path, Pixels,
-	Point, PromptButton, PromptLevel, SharedString, Size, Task, TextSystem, WeakFocusHandle,
-	transparent_black,
+	Corners, Edges, ElementId, Entity, EntityId, FocusHandle, Hsla, ImageSource, Path, PathBuilder,
+	Pixels, Point, PromptButton, PromptLevel, SharedString, Size, Task, TextSystem,
+	WeakFocusHandle, transparent_black,
 };
 
 /// The variables that can be configured when creating a new window.
@@ -684,8 +684,7 @@ impl Window {
 	/// over that, inside its edges. See [`fill`], [`outline`] and [`quad`] to construct it.
 	///
 	/// Its corners are no rounder than half its shorter side, as a div's are, where GPUI lets
-	/// them reach past its bounds. As with a div, a dashed border is drawn solid. A gradient or a
-	/// pattern fills nothing: [`paint_path`](Self::paint_path) paints a gradient.
+	/// them reach past its bounds. As with a div, a dashed border is drawn solid.
 	///
 	/// # Panics
 	///
@@ -703,6 +702,13 @@ impl Window {
 			border_color,
 			border_style: _,
 		} = quad;
+		if background.as_solid().is_none() {
+			let mut shape = PathBuilder::fill();
+			shape.add_rounded_rect(bounds, corner_radii);
+			if let Ok(shape) = shape.build() {
+				self.paint_path(shape, background);
+			}
+		}
 		self.drawing().quad(&wire::Quad {
 			x: bounds.origin.x.into(),
 			y: bounds.origin.y.into(),
@@ -839,7 +845,7 @@ impl Window {
 	/// before it.
 	///
 	/// A gradient spans the bounds of the path, as GPUI's does, and is mixed in sRGB
-	/// whatever color space it was given. A pattern paints nothing.
+	/// whatever color space it was given, and a pattern starts at their top left.
 	///
 	/// # Panics
 	///

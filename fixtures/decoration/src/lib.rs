@@ -1,6 +1,6 @@
 //! Exercises borders (rounded, gapped, overlapping children), corner clipping, box shadows
 //! (offset, spread, blur, overflow, opacity, dynamic toggle, inside scroll containers and
-//! `uniform_list`), and `group_focus` styling.
+//! `uniform_list`), patterns, and `group_focus` styling.
 
 use std::ops::Range;
 
@@ -8,7 +8,7 @@ use gpui::android::{Edge, GroupFocusElement, SafeAreaElement, StyledExt};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, BoxShadow, ClickEvent, Div, Result, Window, WindowHandle, WindowOptions,
-	black, div, px, rgb, transparent_black, uniform_list, white,
+	black, checkerboard, div, pattern_slash, px, rgb, transparent_black, uniform_list, white,
 };
 
 #[gpui::android::main]
@@ -128,6 +128,7 @@ impl Render for Boxes {
 				.h(px(104.))
 				.bg(rgb(GRAY)),
 			)
+			.child(patterned())
 	}
 }
 
@@ -243,6 +244,17 @@ fn gapped(label: &'static str, edge: Edge, start: f32, length: f32) -> Div {
 		.border_gap(edge, px(start), px(length))
 		// Transparent label lets UI tests locate the box without overlapping its border.
 		.text_color(transparent_black())
+}
+
+/// Two boxes 40 px wide, of blue stripes, and of red squares in a round border of them.
+fn patterned() -> Div {
+	let slash = labelled("Slash").bg(pattern_slash(rgb(BLUE), 8., 8.));
+	let checker = labelled("Checker")
+		.rounded(px(8.))
+		.bg(checkerboard(rgb(RED), 10.));
+	div().flex().gap_x(px(16.)).children(
+		[slash, checker].map(|patterned| patterned.size(px(40.)).text_color(transparent_black())),
+	)
 }
 
 fn filled(label: &'static str) -> Div {

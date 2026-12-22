@@ -57,6 +57,23 @@ class BrushesTest {
 	}
 
 	@Test
+	fun aPatternIsReadWithItsShapeAndEachOfItsNumbersAndColorsIsAChannel() {
+		val buffer = ByteBuffer.allocate(64).order(ByteOrder.LITTLE_ENDIAN)
+			.put(Wire.BrushKind.PATTERN.toByte())
+			.put(Wire.PatternShape.CHECKERBOARD.toByte()).putInt(RED).putFloat(8f).putFloat(0f)
+			.put(1).putFloat(10f).putFloat(20f).putFloat(30f).putFloat(40f)
+		buffer.flip()
+		val places = Places()
+
+		val brush = readBrush(buffer, places)
+
+		val pattern = Wire.BrushPattern(Wire.PatternShape.CHECKERBOARD, RED, 8f, 0f)
+		assertEquals(Brush.Pattern(pattern, Wire.BrushArea(10f, 20f, 30f, 40f)), brush)
+		assertEquals(0, buffer.remaining())
+		assertEquals(4 + 2 + 4, places.channelCount)
+	}
+
+	@Test
 	fun anImageIsReadWithItsFitTileAndOpacityThenWhereItLoadsFromAndItsOpacityIsAChannel() {
 		val source = "https://example.com/a.png".toByteArray()
 		val buffer = ByteBuffer.allocate(64).order(ByteOrder.LITTLE_ENDIAN)

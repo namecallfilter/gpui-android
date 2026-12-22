@@ -202,6 +202,24 @@ class CanvasTest {
 	}
 
 	@Test
+	fun aQuadIsFilledToItsRoundCornersWithAGradientOrAPatternUnderItsBorder() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val drawn = waitFor("the filled quads laid out") {
+				onActivity(scenario) { activity -> canvases(activity).getOrNull(9)?.takeIf { it.width > 0 }?.let(::Drawn) }
+			}
+			assertEquals("past the gradient's round corner", Color.TRANSPARENT, drawn.at(1f, 1f))
+			assertEquals("on its border", BLACK, drawn.at(2f, 20f))
+			assertTrue("near its red start", drawn.at(6f, 20f).let { Color.red(it) > 3 * Color.blue(it) })
+			assertTrue("near its blue end", drawn.at(34f, 20f).let { Color.blue(it) > 3 * Color.red(it) })
+			assertEquals("in the first square", Color.TRANSPARENT, drawn.at(55f, 5f))
+			assertEquals("right of it", RED, drawn.at(65f, 5f))
+			assertEquals("below it", RED, drawn.at(55f, 15f))
+			assertEquals("in the middle of a stripe", BLUE, drawn.at(116f, 16f))
+			assertEquals("between two stripes", Color.TRANSPARENT, drawn.at(112f, 12f))
+		}
+	}
+
+	@Test
 	fun pathsAreFilledWithAnImageTiledEachWayAndWithAGradientAcrossABoxOfItsOwn() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val drawn = waitFor("the brushed canvas's image loaded") {

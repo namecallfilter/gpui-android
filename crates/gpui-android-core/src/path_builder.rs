@@ -13,7 +13,7 @@ pub use gpui_android_wire::{FillRule, LineCap, LineJoin};
 use self::affine::Affine;
 use self::arc::ArcFlags;
 use crate::android::{Brush, DashPhase, StrokeTrim};
-use crate::{Bounds, Pixels, Point, Size, px};
+use crate::{Bounds, Corners, Pixels, Point, Size, point, px};
 
 /// Style of the [`PathBuilder`].
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -259,6 +259,34 @@ impl PathBuilder {
 		if closed {
 			self.close();
 		}
+	}
+
+	/// Adds `bounds` with its corners rounded by `radii`, no rounder than half its shorter side.
+	pub(crate) fn add_rounded_rect(&mut self, bounds: Bounds<Pixels>, radii: Corners<Pixels>) {
+		/// How far along a quarter of a circle's tangents its controls are, in radiuses.
+		const HANDLE: f32 = 0.552_284_8;
+		let radii = radii.clamp_radii_for_quad_size(bounds.size);
+		let (up, right, down, left) =
+			(point(0., -1.), point(1., 0.), point(0., 1.), point(-1., 0.));
+		let corners = [
+			(bounds.origin, radii.top_left, down, right),
+			(bounds.top_right(), radii.top_right, left, down),
+			(bounds.bottom_right(), radii.bottom_right, up, left),
+			(bounds.bottom_left(), radii.bottom_left, right, up),
+		];
+		for (index, (corner, radius, back, on)) in corners.into_iter().enumerate() {
+			let radius = radius.max(px(0.));
+			let past = |way: Point<f32>, length: Pixels| corner + way.map(|step| length * step);
+			let start = past(back, radius);
+			if index == 0 {
+				self.move_to(start);
+			} else {
+				self.line_to(start);
+			}
+			let control = radius * (1. - HANDLE);
+			self.cubic_bezier_to(past(on, radius), past(back, control), past(on, control));
+		}
+		self.close();
 	}
 
 	/// Close the current sub-path.

@@ -302,6 +302,30 @@ private sealed class CompiledPaint {
 		}
 	}
 
+	// A pattern from the top left of [area], the left, top, width and height of its box.
+	class Pattern(private val pattern: Wire.BrushPattern, private val area: FloatArray) : CompiledPaint() {
+		private var color = argb(pattern.color)
+		private val lengths = floatArrayOf(pattern.size, pattern.gap)
+		private var drawnAt = 0f
+
+		override fun update(cursor: ChannelCursor) {
+			color = cursor.color()
+			for (index in lengths.indices) lengths[index] = cursor.atLeastZero()
+			cursor.numbers(area)
+			drawnAt = 0f
+		}
+
+		override fun ready(density: Float, image: (CanvasImage) -> Drawable?): Paint? {
+			if (density != drawnAt) {
+				drawnAt = density
+				paint.shader = boxed(area[0], area[1], area[2], area[3]) { _, _ ->
+					patternShader(pattern.shape, color, lengths[0], lengths[1], pixel = 1 / density)
+				}
+			}
+			return paint.takeIf { it.shader != null }
+		}
+	}
+
 	// An image that fills [area], the left, top, width and height of its box, once it is loaded.
 	class Image(val image: CanvasImage, brush: Wire.BrushImage, private val area: FloatArray) : CompiledPaint() {
 		private var opacity = brush.opacity
@@ -906,6 +930,7 @@ private class StepReader(commands: ByteArray, private val places: Places) {
 			}
 		}
 		is Brush.Image -> CompiledPaint.Image(CanvasImage(brush.source, grayscale = false, software = true), brush.image, area(brush.area))
+		is Brush.Pattern -> CompiledPaint.Pattern(brush.pattern, area(brush.area))
 	}
 
 	private fun gradient(

@@ -4,19 +4,19 @@
 use gpui_android_wire::{
 	AccessibilityAction, AlignContent, AlignItems, AnimatedProp, AnimatedValuesBuf, AttachmentId,
 	Axis, Batch, BatchSeq, BatchWriter, Binding, BlendMode, BoxShadow, BoxShadowsBuf, Brush,
-	BrushArea, BrushCircle, BrushGradient, BrushImage, BrushLine, BrushSweep, ClickSource,
-	ClipRect, CollectionInfo, CollectionItemInfo, ColorMatrixBuf, ColorStop, ColorStopsBuf,
-	Command, CommandRect, ContentScroll, DecodeError, DecodeErrorKind, DefiniteLength, Display,
-	DisplayListBuf, Drag, DragKind, DrawingGridBuf, DrawingsBuf, Easing, FillRule, FlexWrap,
-	FrameId, FrameLength, FrameLengthsBuf, FrameQuantity, GridPlacement, GridStopsBuf, Header,
-	ImageLoad, ImageRect, InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin,
-	LiveRegion, LongPress, Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, Pinch,
-	PointerPhase, Position, Prop, PropChange, PropId, Quad, RadialShape, RadialSize, Repeat,
-	RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment, Sides, SnapPointsBuf, SourceRect,
-	StopOffsets, StopOffsetsBuf, StopsBuf, Stroke, SvgPath, SystemBarIcons, TextDecoration,
-	TextLine, TextRange, TextRangesBuf, TextRun, TextRunsBuf, TextShadow, TextShadowsBuf, TileMode,
-	Timing, TimingKind, Toggled, Transform, Transition, TransitionsBuf, TravelUnit, ValueId,
-	ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
+	BrushArea, BrushCircle, BrushGradient, BrushImage, BrushLine, BrushPattern, BrushSweep,
+	ClickSource, ClipRect, CollectionInfo, CollectionItemInfo, ColorMatrixBuf, ColorStop,
+	ColorStopsBuf, Command, CommandRect, ContentScroll, DecodeError, DecodeErrorKind,
+	DefiniteLength, Display, DisplayListBuf, Drag, DragKind, DrawingGridBuf, DrawingsBuf, Easing,
+	FillRule, FlexWrap, FrameId, FrameLength, FrameLengthsBuf, FrameQuantity, GridPlacement,
+	GridStopsBuf, Header, ImageLoad, ImageRect, InlineAlignment, InlineImage, Interval, Length,
+	LineCap, LineJoin, LiveRegion, LongPress, Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op,
+	OutlineBuf, PatternShape, Pinch, PointerPhase, Position, Prop, PropChange, PropId, Quad,
+	RadialShape, RadialSize, Repeat, RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment, Sides,
+	SnapPointsBuf, SourceRect, StopOffsets, StopOffsetsBuf, StopsBuf, Stroke, SvgPath,
+	SystemBarIcons, TextDecoration, TextLine, TextRange, TextRangesBuf, TextRun, TextRunsBuf,
+	TextShadow, TextShadowsBuf, TileMode, Timing, TimingKind, Toggled, Transform, Transition,
+	TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -923,7 +923,7 @@ fn each_number_and_color_of_a_command_is_read_back() {
 }
 
 #[test]
-fn an_image_a_gradient_between_two_points_and_a_sweep_are_each_read_back_as_they_were_written() {
+fn an_image_a_gradient_between_two_points_a_sweep_and_a_pattern_are_each_read_back_as_written() {
 	let stops = color_stops(&[(0., 0x1122_33ff), (0.5, 0x4455_66ff)]);
 	let gradient = BrushGradient {
 		tile: TileMode::Decal,
@@ -957,6 +957,15 @@ fn an_image_a_gradient_between_two_points_and_a_sweep_are_each_read_back_as_they
 				start_angle: 45.,
 			},
 			gradient,
+		},
+		Brush::Pattern {
+			pattern: BrushPattern {
+				shape: PatternShape::Slash,
+				color: Rgba(0x1122_3380),
+				size: 1.5,
+				gap: 2.5,
+			},
+			area: Some(AREA),
 		},
 	];
 	for brush in brushes {

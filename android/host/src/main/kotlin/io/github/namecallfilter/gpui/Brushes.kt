@@ -3,8 +3,10 @@ package io.github.namecallfilter.gpui
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.ComposeShader
 import android.graphics.LinearGradient
 import android.graphics.Matrix
+import android.graphics.PorterDuff
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
@@ -39,6 +41,8 @@ internal sealed interface Brush {
 	data class Sweep(val sweep: Wire.BrushSweep, val gradient: BrushGradient) : Brush
 
 	data class Image(val image: Wire.BrushImage, val source: String, val area: Wire.BrushArea?) : Brush
+
+	data class Pattern(val pattern: Wire.BrushPattern, val area: Wire.BrushArea?) : Brush
 }
 
 // What a gradient goes through, tiled as the `Wire.TileMode` `tile` says, over its own area or, if that is null, the box
@@ -72,6 +76,7 @@ internal val Brush.area: Wire.BrushArea?
 		is Brush.LinearBetween -> gradient.area
 		is Brush.Sweep -> gradient.area
 		is Brush.Image -> area
+		is Brush.Pattern -> area
 	}
 
 // Reads a brush, and has `places` keep where each of its numbers and colors is, in the order it reads them.
@@ -125,12 +130,16 @@ internal fun readBrush(buffer: ByteBuffer, places: Places? = null): Brush {
 			val image = Wire.readBrushImage(buffer)
 			Brush.Image(image, Wire.readString(buffer), area())
 		}
+		Wire.BrushKind.PATTERN -> {
+			places?.struct(buffer.position(), Wire.Fields.BRUSH_PATTERN)
+			Brush.Pattern(Wire.readBrushPattern(buffer), area())
+		}
 		else -> throw IllegalArgumentException("unknown brush $kind")
 	}
 }
 
-// What fills the box at (`left`, `top`), `width` by `height`, with a gradient brush, in the coordinates the box is in,
-// `density` of them to a dp, or null for another brush.
+// What fills the box at (`left`, `top`), `width` by `height`, with a gradient or a pattern brush, in the coordinates the
+// box is in, `density` of them to a dp, or null for another brush.
 internal fun shader(brush: Brush, left: Float, top: Float, width: Float, height: Float, density: Float): Shader? = when (brush) {
 	is Brush.Linear -> boxed(left, top, width, height) { w, h ->
 		linearShader(brush.angle, brush.gradient.tile, GradientStops(brush.gradient, density), w, h)
@@ -148,6 +157,10 @@ internal fun shader(brush: Brush, left: Float, top: Float, width: Float, height:
 	is Brush.Sweep -> boxed(left, top, width, height) { w, h ->
 		val sweep = brush.sweep
 		sweepShader(sweep.centerX * w, sweep.centerY * h, sweep.startAngle, brush.gradient.tile, GradientStops(brush.gradient, density))
+	}
+	is Brush.Pattern -> boxed(left, top, width, height) { _, _ ->
+		val pattern = brush.pattern
+		patternShader(pattern.shape, argb(pattern.color), pattern.size * density, pattern.gap * density, pixel = 1f)
 	}
 	is Brush.Solid, is Brush.Image -> null
 }
@@ -170,6 +183,33 @@ internal fun linearShader(angle: Float, tile: Int, stops: GradientStops, width: 
 	val (startX, startY, endX, endY) = gradientLine(angle, width, height)
 	return lineShader(startX, startY, endX, endY, tile, stops)
 }
+
+// A pattern of the `Wire.PatternShape` `shape` from the origin, where a pixel is `pixel` wide, or null if it repeats
+// nothing.
+internal fun patternShader(shape: Int, color: Int, size: Float, gap: Float, pixel: Float): Shader? {
+	val clear = color and 0xffffff
+	if (shape == Wire.PatternShape.SLASH) {
+		// A stripe is in the middle of each line where x + y is a multiple of the period, which is one repeat of a
+		// gradient to (half the period, half the period). It fades out over a pixel across it.
+		val period = size + gap
+		if (period <= 0f) return null
+		val edge = size / period / 2
+		val fade = pixel / sqrt(2f) / period
+		val at = floatArrayOf(0f, edge - fade, edge + fade, 1 - edge - fade, 1 - edge + fade, 1f)
+		for (index in 1 until at.size) at[index] = at[index].coerceIn(at[index - 1], 1f)
+		return LinearGradient(0f, 0f, period / 2, period / 2, intArrayOf(color, color, clear, clear, color, color), at, Shader.TileMode.REPEAT)
+	}
+	if (size <= 0f) return null
+	val opaque = color or 0xff.shl(24)
+	val columns = stripes(2 * size, 0f, opaque)
+	val rows = stripes(0f, 2 * size, opaque)
+	val solid = LinearGradient(0f, 0f, 1f, 0f, color, color, Shader.TileMode.CLAMP)
+	return ComposeShader(ComposeShader(columns, rows, PorterDuff.Mode.XOR), solid, PorterDuff.Mode.SRC_IN)
+}
+
+// Clear for the first half of each repeat of the line from the origin to (`x`, `y`), and `color` for the second.
+private fun stripes(x: Float, y: Float, color: Int) =
+	LinearGradient(0f, 0f, x, y, intArrayOf(0, 0, color, color), floatArrayOf(0f, 0.5f, 0.5f, 1f), Shader.TileMode.REPEAT)
 
 // The gradient along the line from (`startX`, `startY`) at 0 to (`endX`, `endY`) at 1, or its last stop's color if the
 // line has no length. Skia pins stops to 0..1 and starts a repeat at the line's start, so the line is cut to the first

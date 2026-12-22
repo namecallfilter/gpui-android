@@ -874,6 +874,12 @@ impl LinearColorStop {
 }
 
 impl Background {
+	/// The width and the interval that [`pattern_slash`] was given.
+	pub(crate) fn slash_lengths(&self) -> (f32, f32) {
+		let height = self.gradient_angle_or_pattern_height;
+		((height / 65535.0).floor() / 255.0, height % 65535.0 / 255.0)
+	}
+
 	/// Returns the solid color if this is a solid background, None otherwise.
 	pub fn as_solid(&self) -> Option<Hsla> {
 		if self.tag == BackgroundTag::Solid {

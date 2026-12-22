@@ -18,8 +18,8 @@ use crate::binding::Easing;
 use crate::blend_mode::BlendMode;
 use crate::box_shadows::BoxShadow;
 use crate::brush::{
-	BrushArea, BrushCircle, BrushImage, BrushLine, BrushSweep, BrushTag, ColorStop, RadialShape,
-	RadialSize,
+	BrushArea, BrushCircle, BrushImage, BrushLine, BrushPattern, BrushSweep, BrushTag, ColorStop,
+	PatternShape, RadialShape, RadialSize,
 };
 use crate::click_source::ClickSource;
 use crate::display_list::{
@@ -107,6 +107,7 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("LineCap", LineCap::VARIANTS),
 	("LineJoin", LineJoin::VARIANTS),
 	("BrushKind", BrushTag::VARIANTS),
+	("PatternShape", PatternShape::VARIANTS),
 	("PathSegment", SegmentTag::VARIANTS),
 	("RadialShape", RadialShape::VARIANTS),
 	("RadialSize", RadialSize::VARIANTS),
@@ -266,7 +267,8 @@ impl One {
 			| "TimingKind" | "AnchorSide" | "AnchorAlign" | "FrameQuantity" | "Axis"
 			| "TravelUnit" | "DragKind" | "ContentScroll" | "Sides" | "ImageCachePolicy"
 			| "FillRule" | "RadialShape" | "RadialSize" | "RawPointer" | "LongPress"
-			| "EllipsisPlace" | "InlineAlignment" | "TileMode" | "ListSnap" | "BlendMode" => Kind::Code,
+			| "EllipsisPlace" | "InlineAlignment" | "TileMode" | "ListSnap" | "BlendMode"
+			| "PatternShape" => Kind::Code,
 			"u32" | "i32" | "ValueId" | "FrameId" => Kind::Count,
 			"f32" | "NonNegative" => Kind::Float,
 			"Rgba" => Kind::Rgba,
@@ -874,6 +876,14 @@ fn brushes(list: &mut Listed) {
 			"the [TileMode] [tile] says past its edges, at [opacity] from 0 to 1.",
 		],
 		BrushImage::FIELDS,
+	);
+	list.add(
+		"BrushPattern",
+		&[
+			"What a pattern brush repeats from the top left of its box, a [PatternShape] in [color]: stripes that",
+			"are [size] dp wide along the box with [gap] dp between them, or squares with sides of [size].",
+		],
+		BrushPattern::FIELDS,
 	);
 }
 
