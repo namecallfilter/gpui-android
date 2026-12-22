@@ -984,7 +984,9 @@ impl ScrollHandle {
 	/// The element is scrolled by the least that brings the child `ix` all into sight, or its
 	/// start if it is larger than the element. [`offset`](Self::offset) changes when the host
 	/// reports that it has. A child that the element does not have yet is scrolled to once it has
-	/// it, and one that this turn adds is scrolled to as it is first shown.
+	/// it, and one that this turn adds is scrolled to as it is first shown. Of this and
+	/// [`scroll_to_bottom`](Self::scroll_to_bottom), the one called last counts. A new Activity
+	/// that takes the place of one that has yet to scroll there starts the element where it was.
 	pub fn scroll_to_item(&self, ix: usize) {
 		self.scroll_to_child(ix, RevealAt::Nearest);
 	}

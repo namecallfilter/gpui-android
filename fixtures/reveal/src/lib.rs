@@ -1,9 +1,10 @@
 //! A gpui-android app with a form that scrolls up and down and a strip that scrolls sideways.
 //! Buttons scroll each to a child of it, one of which is longer than the form or the strip is, the
-//! form to an element deeper in it, and the form to a field that the same click adds. The app shows
-//! how many scrolls it has asked for.
+//! form to an element deeper in it, and the form to a field that the same click adds. One shows or
+//! hides a banner over the form, which starts its fields below that, and scrolls to a field in the
+//! same click. The app shows how many scrolls it has asked for.
 
-use gpui::android::SafeAreaElement;
+use gpui::android::{FrameElement, FrameHandle, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, Result, ScrollAnchor, ScrollHandle, SharedString, Stateful, Window,
@@ -24,6 +25,8 @@ pub const FIELD: [f32; 2] = [60., 300.];
 pub const CHIP: [f32; 2] = [100., 400.];
 /// How far below the top of the long field the form's anchored element is, in dp.
 pub const ANCHORED: f32 = 100.;
+/// How tall the banner over the form is, in dp.
+pub const BANNER: f32 = 56.;
 
 #[gpui::android::main]
 fn main() {
@@ -38,17 +41,21 @@ pub struct Reveal {
 	form: ScrollHandle,
 	strip: ScrollHandle,
 	anchor: ScrollAnchor,
+	banner: FrameHandle,
+	has_banner: bool,
 	fields: usize,
 	asked: usize,
 }
 
 impl Reveal {
-	fn new() -> Self {
+	fn new(cx: &mut Context<Self>) -> Self {
 		let form = ScrollHandle::new();
 		Self {
 			anchor: ScrollAnchor::for_handle(form.clone()),
 			form,
 			strip: ScrollHandle::new(),
+			banner: FrameHandle::new(cx),
+			has_banner: false,
 			fields: COUNT,
 			asked: 0,
 		}
@@ -103,6 +110,10 @@ impl Render for Reveal {
 			reveal.form.scroll_to_item(reveal.fields);
 			reveal.fields += 1;
 		};
+		let toggle_banner = |reveal: &mut Self, _: &mut Window, _: &mut Context<Self>| {
+			reveal.has_banner = !reveal.has_banner;
+			reveal.form.scroll_to_top_of_item(4);
+		};
 		let fields = (0..self.fields).map(|field| {
 			let anchored = || {
 				div()
@@ -138,18 +149,34 @@ impl Render for Reveal {
 					.children([2, 9].map(to_top_of))
 					.child(button("To the anchor", to_anchor, cx))
 					.child(button("Add a field", add, cx))
+					.child(button("Banner", toggle_banner, cx))
 					.children([0, 1, 4, LONG].map(to_chip)),
 			)
 			.child(format!("Asked {}", self.asked))
 			.child(
 				div()
-					.id("form")
-					.flex()
-					.flex_col()
+					.relative()
 					.h(px(FORM))
-					.overflow_y_scroll()
-					.track_scroll(&self.form)
-					.children(fields),
+					.child(
+						div()
+							.id("form")
+							.absolute()
+							.inset_0()
+							.flex()
+							.flex_col()
+							.pt_frame(self.banner.height())
+							.overflow_y_scroll()
+							.track_scroll(&self.form)
+							.children(fields),
+					)
+					.child(
+						div()
+							.absolute()
+							.top_0()
+							.w_full()
+							.h(px(if self.has_banner { BANNER } else { 0. }))
+							.track_frame(&self.banner),
+					),
 			)
 			.child(
 				div()
@@ -169,5 +196,5 @@ impl Render for Reveal {
 ///
 /// Returns an error if the app already has a window.
 pub fn open(cx: &mut App) -> Result<WindowHandle<Reveal>> {
-	cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Reveal::new()))
+	cx.open_window(WindowOptions::default(), |_, cx| cx.new(Reveal::new))
 }

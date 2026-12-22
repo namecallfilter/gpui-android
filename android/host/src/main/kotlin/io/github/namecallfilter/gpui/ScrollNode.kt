@@ -450,8 +450,10 @@ private fun <V> placeScroll(view: V, left: Int, top: Int, width: Int, height: In
 
 	view.target?.let { scrollTo(view, it) }
 	view.target = null
-	view.reveal?.let { reveal(view, it) }
-	view.reveal = null
+	view.reveal?.let {
+		reveal(view, it)
+		if (!view.host.placesAgain(view.node)) view.reveal = null
+	}
 }
 
 private fun <V> reveal(view: V, reveal: Reveal) where V : View, V : ScrollNode {

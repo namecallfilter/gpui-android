@@ -3243,6 +3243,10 @@ class GpuiView private constructor(
 		return moved
 	}
 
+	// Whether the node is laid out and placed again after this pass, for a length that changed while it ran. What is in a
+	// row is not: layoutRow repeats a row's layout before the row is placed.
+	internal fun placesAgain(node: Int) = shownWhilePlacing && rowOf(node) == NO_NODE
+
 	private fun rowOf(node: Int): Int {
 		var top = node
 		while (parents.indexOfKey(top) >= 0) top = parents[top]

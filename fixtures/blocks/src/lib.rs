@@ -847,8 +847,6 @@ fn ink(strokes: &[Vec<Point<Pixels>>]) -> Path {
 	ink.build().expect("the points are finite")
 }
 
-/// Opens the app's window, with Wi-Fi off, a week chosen, two cups, no photo picked and nothing
-/// signed.
 /// Opens the app's window, with each control as it starts.
 ///
 /// # Errors

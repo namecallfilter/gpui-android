@@ -51,6 +51,15 @@ class RevealTest {
 	}
 
 	@Test
+	fun aFormScrollsToWhereAFieldIsOnceTheBannerOverTheFormHasItsHeight() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			scrolls(scenario, ::formScrolled, "To field 0" to 0f)
+			scrolls(scenario, ::formScrolled, "Banner" to BANNER + 4 * FIELD)
+			scrolls(scenario, ::formScrolled, "Banner" to 4 * FIELD)
+		}
+	}
+
+	@Test
 	fun aStripScrollsSideways() = ActivityScenario.launch(GpuiActivity::class.java).use(::stripScrolls)
 
 	@EmulatorOnly(Needs.APP_LOCALE)
@@ -115,12 +124,13 @@ class RevealTest {
 	}
 
 	private companion object {
-		// The reveal fixture's FORM, STRIP, LONG, FIELD, CHIP and ANCHORED.
+		// The reveal fixture's FORM, STRIP, LONG, FIELD, CHIP, ANCHORED and BANNER.
 		const val FORM = 200f
 		const val STRIP = 250f
 		const val LONG = 5
 		const val FIELD = 60f
 		const val CHIP = 100f
 		const val ANCHORED = 100f
+		const val BANNER = 56f
 	}
 }
