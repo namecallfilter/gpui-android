@@ -15,15 +15,17 @@ use gpui::{
 	PromptResponse, SharedString, Window, WindowHandle, WindowOptions, div,
 	fallback_prompt_renderer,
 };
+use gpui_android_layout::{LayoutTree, Size};
+use gpui_android_wire::Batch;
 
 struct Page {
 	focus: FocusHandle,
-	build: fn(&FocusHandle) -> AnyElement,
+	build: fn(&FocusHandle, &Window) -> AnyElement,
 }
 
 impl Render for Page {
-	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-		(self.build)(&self.focus)
+	fn render(&mut self, window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		(self.build)(&self.focus, window)
 	}
 }
 
@@ -54,12 +56,12 @@ impl Focusable for Ask {
 
 const PAGE: NodeId = NodeId(0);
 
-fn page(focus: &FocusHandle) -> AnyElement {
+fn page(focus: &FocusHandle, _window: &Window) -> AnyElement {
 	div().track_focus(focus).into_any_element()
 }
 
 fn open(
-	app: &mut TestApp, name: Option<&'static str>, build: fn(&FocusHandle) -> AnyElement,
+	app: &mut TestApp, name: Option<&'static str>, build: fn(&FocusHandle, &Window) -> AnyElement,
 ) -> WindowHandle<Page> {
 	let options = WindowOptions {
 		name: name.map(SharedString::from),
@@ -284,7 +286,7 @@ fn a_prompt_of_the_apps_own_is_over_the_window_and_has_focus_until_it_answers() 
 #[test]
 fn a_prompt_of_the_app_s_is_shown_over_a_root_that_holds_no_children() {
 	let mut app = TestApp::new();
-	let window = open(&mut app, None, |_| "text".into_any_element());
+	let window = open(&mut app, None, |_, _| "text".into_any_element());
 	ask_in_window(&mut app);
 	let receiver = prompt(&mut app, window, "Save it?");
 	app.back(NodeId(2), false);
@@ -292,11 +294,60 @@ fn a_prompt_of_the_app_s_is_shown_over_a_root_that_holds_no_children() {
 }
 
 #[test]
-fn a_host_that_attaches_is_given_the_prompt_that_is_shown() {
+fn a_view_that_asks_whether_a_prompt_is_active_is_rendered_as_one_comes_and_goes() {
+	let mut app = TestApp::new();
+	let window = open(&mut app, None, |_, window| {
+		let asks = if window.has_active_prompt() {
+			"asking"
+		} else {
+			"idle"
+		};
+		asks.into_any_element()
+	});
+	ask_in_window(&mut app);
+	let _answer = prompt(&mut app, window, "Save it?");
+	let says = |app: &mut TestApp, text| {
+		let ops = batches(app).concat();
+		assert!(
+			(ops.iter()).any(|op| op.contains(&format!("{PAGE:?}")) && op.contains(text)),
+			"{ops:#?}"
+		);
+	};
+	says(&mut app, "asking");
+	app.click(NodeId(2));
+	says(&mut app, "idle");
+}
+
+#[test]
+fn a_prompt_that_says_nothing_of_its_size_is_as_large_as_the_window() {
 	let mut app = TestApp::new();
 	let window = open(&mut app, None, page);
 	ask_in_window(&mut app);
-	let receiver = prompt(&mut app, window, "Save it?");
+	let _answer = prompt(&mut app, window, "Save it?");
+	attach_again(&mut app);
+
+	let mut tree = LayoutTree::new(1.);
+	for bytes in app.take_batches() {
+		let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+		tree.apply(&batch)
+			.expect("the engine sends a well-formed tree");
+	}
+	let screen = Size {
+		width: Some(400.),
+		height: Some(800.),
+	};
+	tree.compute(screen, |_, _| Size {
+		width: 50.,
+		height: 20.,
+	});
+	let (_, prompt) = (tree.frames())
+		.find(|&(node, _)| node == NodeId(2))
+		.expect("the prompt is laid out");
+	assert_eq!([prompt.width, prompt.height], [400., 800.]);
+}
+
+/// Has another host show the app in place of the one that does.
+fn attach_again(app: &mut TestApp) {
 	app.send(HostEvent::Detached {
 		attachment: AttachmentId(1),
 	});
@@ -307,6 +358,15 @@ fn a_host_that_attaches_is_given_the_prompt_that_is_shown() {
 		environment: Box::default(),
 	});
 	app.use_host(AttachmentId(2));
+}
+
+#[test]
+fn a_host_that_attaches_is_given_the_prompt_that_is_shown() {
+	let mut app = TestApp::new();
+	let window = open(&mut app, None, page);
+	ask_in_window(&mut app);
+	let receiver = prompt(&mut app, window, "Save it?");
+	attach_again(&mut app);
 
 	let shown = batches(&mut app).concat();
 	let roots = shown

@@ -1906,7 +1906,9 @@ class GpuiView private constructor(
 			}
 			if (focus != NO_NODE) {
 				descendantFocusability = focusability
-				nodes[focus]!!.requestFocus()
+				val view = nodes[focus]!!
+				// Touch mode refuses it to all but a text input and an overlay, and what is beneath the overlay is not to keep it.
+				if (!view.requestFocus()) trapAround(view)?.requestFocus()
 				descendantFocusability = FOCUS_BLOCK_DESCENDANTS
 			}
 			for (input in disabledOnceFocusMoves) input.disabled(true)
@@ -2135,6 +2137,9 @@ class GpuiView private constructor(
 		while (context !is Activity && context is ContextWrapper) context = context.baseContext
 		return context as? Activity
 	}
+
+	private fun trapAround(view: View): OverlayView? =
+		generateSequence(view.parent) { it.parent }.firstNotNullOfOrNull { (it as? OverlayView)?.takeIf(OverlayView::trapsFocus) }
 
 	private fun keyboardFollowsFocus() {
 		val input = (findFocus() as? TextInputView)?.takeIf { it.onCheckIsTextEditor() }

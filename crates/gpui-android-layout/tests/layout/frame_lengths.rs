@@ -417,6 +417,21 @@ fn a_row_and_a_list_s_refresh_offset_follow_a_header_over_the_list_as_its_text_g
 }
 
 #[test]
+fn a_row_in_an_overlay_over_the_tree_follows_a_header_beside_its_list() {
+	let mut tree = list_under_a_header();
+	apply(&mut tree, |writer| {
+		children(writer, 0, []);
+		writer.create(NodeId(6), NodeKind::Overlay);
+		children(writer, 6, [3, 1]);
+		writer.show_overlay(NodeId(6));
+	});
+	assert_eq!(resolved_measuring(&mut tree, text(10.)), [
+		(3, Prop::ListRefreshOffset(18.)),
+		(4, Prop::Height(Length::Dp(10.))),
+	]);
+}
+
+#[test]
 fn a_row_follows_a_frame_that_it_names_before_one_outside_it_and_no_left_edge_outside_it() {
 	let mut tree = list_under_a_header();
 	// 6, in the row 5, tracks the header's id and is 30 dp tall, and 7 is drawn that far down.

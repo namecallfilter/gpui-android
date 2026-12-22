@@ -930,7 +930,7 @@ impl LayoutTree {
 		// A row that the host let go of until the next batch is no longer under the root.
 		let shown_rows = outer_follows
 			.iter()
-			.filter(|&&(reader, _)| Some(nodes.top(reader)) == *root);
+			.filter(|&&(reader, _)| nodes.is_shown(reader, *root));
 		for &(reader, index) in shown_rows {
 			let followed = &nodes.live(reader).frame_props.follows()[index];
 			let source = followed
@@ -1034,7 +1034,7 @@ impl LayoutTree {
 			let laid_out_now = if nodes.laid_out_in(source) == nodes.laid_out_in(reader) {
 				laid_out.contains(&reader)
 			} else {
-				Some(nodes.top(reader)) == *root
+				nodes.is_shown(reader, *root)
 			};
 			if !laid_out_now {
 				continue;
@@ -1772,6 +1772,12 @@ impl Nodes {
 			}
 		};
 		from.length(pixels, density)
+	}
+
+	/// Whether `id` is in the tree under `root` or in an overlay over it.
+	fn is_shown(&self, id: NodeId, root: Option<NodeId>) -> bool {
+		let top = self.top(id);
+		Some(top) == root || self.live(top).place == Place::OverTree
 	}
 
 	fn top(&self, id: NodeId) -> NodeId {

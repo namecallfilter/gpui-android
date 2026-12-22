@@ -20,8 +20,8 @@ use gpui::android::{
 	Accessibility, AccessibleElement, BlendMode, BlendedDrawing, Bound, Brush, BrushDrawing,
 	ColorFilter, Drag, DragReleased, DrivenElement, DrivenValue, Layer, LayeredDrawing,
 	MeasuredElement, PointerAction, PointerClaim, PointerEvent, PointerEventElement,
-	PointerOptions, Role, SafeAreaElement, StrokeTrim, StyledExt, StyledTextExt, TextMetrics,
-	Timing, WindowExt,
+	PointerOptions, Role, SafeAreaElement, StrokeTrim, StyledExt, StyledTextExt, TextInputState,
+	TextMetrics, Timing, WindowExt, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -931,8 +931,9 @@ impl Render for Sticker {
 
 /// A place to sign with a finger or a stylus. Its line goes through every place that the screen
 /// sensed the pointer at, and not only where it was at each frame, so that a fast one stays round.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Signature {
+	name: Entity<TextInputState>,
 	origin: Point<Pixels>,
 	/// The first finger of the touch, which writes.
 	pen: u32,
@@ -940,6 +941,15 @@ pub struct Signature {
 }
 
 impl Signature {
+	fn new(cx: &mut Context<Self>) -> Self {
+		Self {
+			name: cx.new(TextInputState::new),
+			origin: Point::default(),
+			pen: 0,
+			strokes: Vec::new(),
+		}
+	}
+
 	fn touched(&mut self, event: &PointerEvent, cx: &mut Context<Self>) {
 		match event.action {
 			PointerAction::Down if event.pointers.len() == 1 => {
@@ -1011,7 +1021,8 @@ impl Render for Signature {
 				.inset_0(),
 			);
 		let clear = cx.listener(|_, _: &ClickEvent, window, cx| Self::clear(window, cx));
-		div().child(pad).when(points > 0, |signature| {
+		let name = text_input(&self.name).hint("Your name").p_2();
+		div().child(name).child(pad).when(points > 0, |signature| {
 			signature.child(
 				div()
 					.id("clear")
@@ -1060,7 +1071,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Blocks>> {
 				photos: cx.new(|_| PhotoGrid::new()),
 				sticker: cx.new(Sticker::new),
 				own_prompts: false,
-				signature: cx.new(|_| Signature::default()),
+				signature: cx.new(Signature::new),
 				days: cx.new(|_| DayStrip::new()),
 				rows: cx.new(PagedList::new),
 			}

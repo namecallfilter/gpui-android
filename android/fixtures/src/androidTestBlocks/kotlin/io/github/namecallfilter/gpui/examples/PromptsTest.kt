@@ -5,6 +5,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inspector.WindowInspector
+import android.widget.EditText
 import android.widget.TextView
 import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
@@ -64,6 +65,29 @@ class PromptsTest {
 				val question = answers.first { it.text == QUESTION }
 				tap(answers.first { it.text == CLEAR && it.bounds.top >= question.bounds.bottom })
 				texts(scenario) { texts -> texts.none { it.text == QUESTION } && texts.any { it.text == UNSIGNED } }
+			} finally {
+				switchPrompts(scenario)
+			}
+		}
+	}
+
+	@Test
+	fun aPromptOfTheAppsOwnTakesFocusFromTheFieldBeneathItUntilItIsAnswered() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			sign(scenario)
+			switchPrompts(scenario)
+			try {
+				val name = onActivity(scenario) { activity ->
+					Rect().also { checkNotNull(find(content(activity)) { it is EditText }).getGlobalVisibleRect(it) }
+				}
+				tap(name.centerX(), name.centerY())
+				await("the field to have focus") { onActivity(scenario) { it.currentFocus is EditText } }
+				askToClear(scenario)
+				texts(scenario) { texts -> texts.any { it.text == QUESTION } }
+				await("the prompt to have focus") { onActivity(scenario) { it.currentFocus.run { this != null && this !is EditText } } }
+
+				InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+				await("the field to have focus again") { onActivity(scenario) { it.currentFocus is EditText } }
 			} finally {
 				switchPrompts(scenario)
 			}

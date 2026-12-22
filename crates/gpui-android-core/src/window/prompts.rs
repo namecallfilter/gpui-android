@@ -241,7 +241,13 @@ impl Prompts {
 	/// The element that shows the prompt that the app renders, if there is one.
 	pub(crate) fn element(&self) -> Option<AnyElement> {
 		let prompt = self.rendered.as_ref()?;
-		let over_all = overlay().modal().z_index(i32::MAX);
+		// A view that says nothing of its size fills the one cell.
+		let over_all = overlay()
+			.modal()
+			.z_index(i32::MAX)
+			.grid()
+			.grid_cols(1)
+			.grid_rows(1);
 		Some(over_all.child(prompt.view.clone()).into_any_element())
 	}
 }

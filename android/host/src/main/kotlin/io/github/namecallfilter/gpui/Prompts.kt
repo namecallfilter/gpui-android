@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Context
 import android.content.DialogInterface
 import android.content.res.Resources
 import android.widget.Button
@@ -55,14 +56,17 @@ private class Prompt(private val arguments: JSONObject) {
 		val cancel = if (arguments.isNull("cancel")) null else arguments.getInt("cancel")
 		// Android shows the icon only beside a title.
 		val titled = warns || detail != null
+		val text = if (titled) detail else message
+		// Android has places for three buttons, and gives a list beneath a message only the room that the message leaves.
+		val listed = labels.size > 3
 		val builder = AlertDialog.Builder(activity)
 			.setTitle(message.takeIf { titled })
-			.setMessage(if (titled) detail else message)
+			.setMessage(text.takeUnless { listed })
 			.setCancelable(cancel != null || labels.isEmpty())
 			.setOnCancelListener { answer.complete(cancel) }
 		if (warns) builder.setIconAttribute(android.R.attr.alertDialogIcon)
 		val dialog = builder.create()
-		if (labels.size <= 3) {
+		if (!listed) {
 			fun button(which: Int, index: Int) = dialog.setButton(which, labels[index]) { _, _ -> answer.complete(index) }
 			val others = labels.indices.filter { it != cancel }
 			val places = listOfNotNull(
@@ -74,6 +78,7 @@ private class Prompt(private val arguments: JSONObject) {
 			if (cancel != null) button(DialogInterface.BUTTON_NEGATIVE, cancel)
 		} else {
 			val list = LinearLayout(builder.context).apply { orientation = LinearLayout.VERTICAL }
+			if (text != null) list.addView(message(builder.context, text))
 			for ((index, label) in labels.withIndex()) {
 				val button = Button(builder.context, null, android.R.attr.buttonBarButtonStyle)
 				button.text = label
@@ -90,6 +95,15 @@ private class Prompt(private val arguments: JSONObject) {
 		}
 		return dialog
 	}
+}
+
+private fun message(context: Context, text: String) = TextView(context).apply {
+	this.text = text
+	setTextAppearance(android.R.style.TextAppearance_Material_Subhead)
+	val attributes = context.obtainStyledAttributes(intArrayOf(android.R.attr.dialogPreferredPadding))
+	val padding = attributes.getDimensionPixelSize(0, 0)
+	attributes.recycle()
+	setPadding(padding, padding, padding, padding)
 }
 
 private fun JSONObject.text(name: String): String? = if (isNull(name)) null else getString(name)

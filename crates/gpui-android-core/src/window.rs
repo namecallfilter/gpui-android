@@ -1301,7 +1301,8 @@ impl Presentation {
 	) -> Option<Rendered> {
 		let Self { window, tree, .. } = self;
 		let state = &mut cx.windows[window.id()];
-		if window.rem_size.take_changed() {
+		let rem_size_changed = window.rem_size.take_changed();
+		if window.prompts.take_changed() || rem_size_changed {
 			state.refresh();
 		}
 		for view in tree.views_to_render() {
@@ -1312,7 +1313,7 @@ impl Presentation {
 			state.render_state = RenderState::Invalidated;
 		}
 		let focus_changed = window.focus.take_changed();
-		if window.prompts.take_changed() || focus_changed {
+		if focus_changed {
 			state.render_state = RenderState::Invalidated;
 		}
 		let render_state = state.render_state;
