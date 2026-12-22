@@ -12,6 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -35,13 +36,33 @@ class LettersTest {
 	@Test
 	fun anInputTellsWhereItsSelectionIsDrawnInAnAppShownFromRightToLeft() = assertSelectionAsDrawn(rtl = true)
 
+	@Test
+	fun theCursorOfAnInputIsInSightAfterSpacesThatHangPastALine() = assertCursorsInSight()
+
+	@Test
+	fun theCursorOfAnInputIsInSightAfterSpacesThatHangPastALineInAnAppShownFromRightToLeft() = assertCursorsInSight(rtl = true)
+
+	private fun assertCursorsInSight(rtl: Boolean = false) = show(rtl) { scenario ->
+		for (index in 0..1) await("cursor $index where Android draws it") {
+			onActivity(scenario) { activity ->
+				val input = inputs(activity)[index + 1]
+				val at = input.layout.getPrimaryHorizontal(input.selectionEnd)
+				assertTrue("$at is past the line", at < 0 || at > input.layout.width)
+				// Android scrolls to the left of a line that is read from right to left, but not to the right of another.
+				val end = if (at < 0) input.totalPaddingLeft - input.scrollX else input.width - input.totalPaddingRight
+				val drawn = Red(described(activity, "Cursor $index")).pixels().map { it.x }
+				drawn.isNotEmpty() && (abs(drawn.min() - end) <= 1 || abs(drawn.max() - end) <= 1)
+			}
+		}
+	}
+
 	private fun assertSelectionAsDrawn(rtl: Boolean = false) = show(rtl) { scenario ->
 		for (scrolled in listOf(0, 10)) {
 			scenario.onActivity { activity ->
-				inputs(activity).single().run { scrollTo(0, (scrolled * resources.displayMetrics.density).roundToInt()) }
+				inputs(activity).first().run { scrollTo(0, (scrolled * resources.displayMetrics.density).roundToInt()) }
 			}
 			await("the boxes of the selection where it is drawn, with the input scrolled by $scrolled") {
-				val (drawn, boxes) = onActivity(scenario) { Red(inputs(it).single()) to Red(described(it, "Selected")) }
+				val (drawn, boxes) = onActivity(scenario) { Red(inputs(it).first()) to Red(described(it, "Selected")) }
 				drawn.pixels().isNotEmpty() && drawn.missingFrom(boxes).isEmpty() && boxes.missingFrom(drawn).isEmpty()
 			}
 		}

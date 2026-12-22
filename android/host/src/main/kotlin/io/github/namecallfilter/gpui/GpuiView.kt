@@ -545,6 +545,7 @@ class GpuiView private constructor(
 	// [x from the start edge, y, width, height] in dp, as last reported.
 	private val reportedPlaces = SparseArray<FloatArray>()
 	private val reportedSelections = SparseArray<SelectionLayout?>()
+	private val selectedParts = LineParts()
 	private val drawnPlace = RectF()
 
 	private val reportedTexts = SparseArray<TextReport>()
@@ -3673,8 +3674,9 @@ class GpuiView private constructor(
 		for (index in 0 until reportedSelections.size()) {
 			val node = reportedSelections.keyAt(index)
 			val input = nodes.getOrNull(node) as? TextInputView ?: continue
-			if (!input.placed) continue
-			val layout = input.selectionLayout(density)
+			// The app has let go of the row of a list that is not on screen before the row is deleted here.
+			if (!input.placed || !input.isAttachedToWindow) continue
+			val layout = input.selectionLayout(density, selectedParts)
 			if (layout == reportedSelections.valueAt(index)) continue
 			reportedSelections.setValueAt(index, layout)
 			Bridge.nativeSelectionLaidOut(attachmentId, applied, node, layout.hasCursor, layout.boxes.toFloatArray())

@@ -1,7 +1,8 @@
 //! Texts whose letters can't be seen, but for the red that is behind some of each. Beside each text
 //! are red boxes where `measure_text` says that those letters are, which are to look the same. A tap
 //! on a text says which of its bytes is under it. The letters on red of an input are selected, and it
-//! has its boxes from the host.
+//! has its boxes from the host. After it are inputs that end in more spaces than fit on a line, each
+//! beside a red line where the host says that its cursor is.
 
 use std::ops::Range;
 
@@ -25,6 +26,9 @@ const INPUT: &str = "One two \u{5e9}\u{5dc}\u{5d5}\u{5dd} 42 \u{5e2}\u{5d5}\u{5d
                      seven eight nine ten";
 const SELECTED: Range<usize> = 4..60;
 
+/// "One" and the Hebrew for it, which the inputs that end in spaces start with.
+const SPACED: [&str; 2] = ["One", "\u{5d0}\u{5d7}\u{5d3}"];
+
 const SQUARE: &str = "data:image/png;base64,\
                       iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOISP0EAALIAbDfJSJbAAAAAElFTkSuQmCC";
 
@@ -41,6 +45,8 @@ pub struct Letters {
 	tapped: SharedString,
 	input: Entity<TextInputState>,
 	selected: Vec<Bounds<Pixels>>,
+	spaced: [Entity<TextInputState>; 2],
+	cursors: [Option<Bounds<Pixels>>; 2],
 }
 
 /// A text of which the letters in `marked` are on red.
@@ -182,6 +188,23 @@ impl Render for Letters {
 			// As high as the letters' background, which is only the height of the font.
 			.line_height(relative(1.171_875))
 			.text_color(transparent_black());
+		let spaced = self.spaced.iter().zip(self.cursors).enumerate();
+		let spaced = spaced.map(|(index, (state, cursor))| {
+			let moved = cx.listener(move |letters: &mut Self, layout: &SelectionLayout, _, cx| {
+				letters.cursors[index] = layout.cursor;
+				cx.notify();
+			});
+			let input = text_input(state)
+				.on_selection_layout(moved)
+				.multi_line()
+				.w(ROOM)
+				.p(px(4.));
+			let line = cursor
+				.map(|at| Bounds::new(at.origin, size(at.size.width + px(1.), at.size.height)));
+			let cursor = boxes(format!("Cursor {index}"), Vec::from_iter(line));
+			div().flex().gap_x(px(16.)).child(input).child(cursor)
+		});
+		let spaced: Vec<_> = spaced.collect();
 		div()
 			.flex()
 			.flex_col()
@@ -200,6 +223,7 @@ impl Render for Letters {
 					.child(input)
 					.child(boxes("Selected".into(), self.selected.clone())),
 			)
+			.children(spaced)
 	}
 }
 
@@ -219,6 +243,16 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Letters>> {
 				input
 			}),
 			selected: Vec::new(),
+			spaced: SPACED.map(|word| {
+				cx.new(|cx| {
+					let mut spaced = TextInputState::new(cx);
+					spaced.set_text(format!("{word}{:60}", ""), cx);
+					let end = spaced.text().len();
+					spaced.set_selection(end..end, cx);
+					spaced
+				})
+			}),
+			cursors: [None; 2],
 		})
 	})
 }

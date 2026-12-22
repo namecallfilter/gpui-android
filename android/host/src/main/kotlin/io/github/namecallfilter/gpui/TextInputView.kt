@@ -78,7 +78,6 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	private var runs = emptyList<Wire.TextRun>()
 	private var painted = emptyList<PaintedRun>()
 	private var decorations: Decorations? = null
-	private val lineParts = LineParts()
 	private var kindType = InputType.TYPE_CLASS_TEXT
 	private var keyboardFlags = 0
 	private var androidInputTypeFlags = 0
@@ -481,7 +480,7 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	}
 
 	// Places are from the top of the input and the edge that the layout direction starts at.
-	fun selectionLayout(density: Float): SelectionLayout {
+	fun selectionLayout(density: Float, parts: LineParts): SelectionLayout {
 		val boxes = ArrayList<Float>()
 		val layout = layout
 		val start = min(selectionStart, selectionEnd)
@@ -508,7 +507,11 @@ internal class TextInputView(context: Context, override val node: Int, private v
 			return true
 		}
 
-		val cursor = layout.getPrimaryHorizontal(selectionEnd)
+		// Android draws the cursor within the lines, where it can be past them after spaces that hang over the end of one. It
+		// always shows the cursor of an empty input, which can be scrolled to a hint that is read the other way.
+		val lastX = (width - totalPaddingRight - originX).toFloat()
+		var cursor = min(max(layout.getPrimaryHorizontal(selectionEnd), 0f), lastX)
+		if (length() == 0 || cursor >= scrollX - 1) cursor = max(cursor, scrollX.toFloat())
 		val hasCursor = add(layout.getLineForOffset(selectionEnd), cursor, cursor)
 		if (start == end) return SelectionLayout(hasCursor, boxes)
 		val lines = max(layout.getLineForOffset(start), layout.getLineForVertical(top - originY))..
@@ -516,7 +519,7 @@ internal class TextInputView(context: Context, override val node: Int, private v
 		for (line in lines) {
 			val from = max(start, layout.getLineStart(line))
 			val to = min(end, layout.getLineVisibleEnd(line))
-			if (from < to) lineParts.forEach(layout, line, from, to) { add(line, it.left.toFloat(), it.right.toFloat()) }
+			if (from < to) parts.forEach(layout, line, from, to) { add(line, it.left.toFloat(), it.right.toFloat()) }
 		}
 		return SelectionLayout(hasCursor, boxes)
 	}

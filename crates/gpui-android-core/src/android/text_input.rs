@@ -539,11 +539,12 @@ pub struct ReceivedContent {
 #[non_exhaustive]
 pub struct SelectionLayout {
 	/// Where the cursor is, which is as wide as nothing, or `None` while it is scrolled out of sight.
-	/// While text is selected, it is the end of the selection that the user moved last. The input has
-	/// it whether or not it is focused.
+	/// While text is selected, it is where the selection ends, or where it starts if a hardware
+	/// keyboard extended it backwards. The input has it whether or not it is focused.
 	pub cursor: Option<Bounds<Pixels>>,
-	/// The boxes around the letters that are selected: none if no text is, and else one on each line,
-	/// or more on a line where parts that are read from left to right and from right to left meet.
+	/// The boxes around the letters that are selected: one on each line that has any, or more on a
+	/// line where parts that are read from left to right and from right to left meet. A line break
+	/// has none, so there can be no box while [text is selected](TextInputState::selection).
 	pub selection: Vec<Bounds<Pixels>>,
 }
 
