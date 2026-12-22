@@ -880,6 +880,8 @@ props! {
 	/// The line through the letters of a text of no runs. A text that has runs has its line in
 	/// them.
 	Strikethrough = 721 => Option<TextDecoration> = None,
+	/// What a text that `TextEllipsis` cuts has in the place of the part that is cut.
+	EllipsisText = 722 => &'text str = "…",
 }
 
 pub(crate) const END: u16 = 0;

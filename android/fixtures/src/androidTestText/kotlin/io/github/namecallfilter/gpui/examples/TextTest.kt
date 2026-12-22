@@ -148,6 +148,55 @@ class TextTest {
 	}
 
 	@Test
+	fun aTextIsCutWithTheEllipsisItsStyleGives() {
+		val (line, width, cut) = read { views ->
+			val texts = listOf(OWN_ELLIPSIS_AT_END, OWN_ELLIPSIS_AT_START, OWN_ELLIPSIS_IN_MIDDLE, OWN_ELLIPSIS_ON_LAST_LINE).map { views[it] }
+			val line = views[REGULAR].height
+			Triple(line, texts[0].width, texts.map { it.height to Ink(it).underscores(it.height - line until it.height) })
+		}
+		val (atEnd, atStart, inMiddle, onLastLine) = cut
+		assertEquals("a line each, but two for the last", listOf(line, line, line, 2 * line), cut.map { it.first })
+		val room = dp(8)
+		assertTrue("each has it in full: ${cut.map { it.second }}", cut.all { it.second.count() > 2 * room })
+		assertTrue("the line ends in it: ${atEnd.second} of $width", atEnd.second.last in width - room until width)
+		assertTrue("the line starts with it: ${atStart.second}", atStart.second.first in 0..room)
+		assertTrue("the line has it in its middle: ${inMiddle.second} of $width", width / 2 in inMiddle.second)
+		assertTrue("the second line ends in it: ${onLastLine.second} of $width", onLastLine.second.last in width - room until width)
+	}
+
+	@Test
+	fun aTextCutAtItsStartWithItsOwnEllipsisDrawsNoLineAfterTheOneThatIsCut() {
+		val (height, drawn) = read { views ->
+			val text = views[OWN_ELLIPSIS_BEFORE_A_LINE]
+			val below = Bitmap.createBitmap(text.width, 2 * text.height, Bitmap.Config.ARGB_8888).also { text.draw(Canvas(it)) }
+			text.height to Ink(below).rows(0 until text.width, 0 until 2 * text.height)
+		}
+		assertTrue("the text is drawn on rows $drawn of $height", drawn.last < height)
+	}
+
+	@Test
+	fun theBackgroundOfABrushedTextIsBehindItsOwnEllipsisToo() {
+		val (background, letters) = read { views ->
+			val ink = Ink(views[OWN_ELLIPSIS_BRUSHED])
+			val columns = 0 until ink.width
+			columns.last { ink.pixel(it, 0) == Color.YELLOW } to columns.last { x -> (0 until ink.height).any { ink.pixel(x, it) == Color.BLUE } }
+		}
+		assertTrue("the background goes to $background and the ellipsis to $letters", background >= letters)
+	}
+
+	@Test
+	fun theStartOfACutWordStaysOnTheLineOfItsEllipsis() {
+		val (width, first, ellipsis) = read { views ->
+			val text = views[OWN_ELLIPSIS_IN_LONG_WORD]
+			val line = text.height / 2
+			val ink = Ink(text)
+			Triple(text.width, ink.columns(0 until text.width, 0 until line), ink.underscores(line until text.height))
+		}
+		assertTrue("the first line has only its short word, on $first of $width", first.last < width / 4)
+		assertTrue("the second line ends in the ellipsis, on $ellipsis of $width", ellipsis.first > width / 2 && ellipsis.last >= width - dp(16))
+	}
+
+	@Test
 	fun clampedTextHasNoMoreLinesThanItIsClampedTo() {
 		val (line, clamped, withEllipsis) = read { views ->
 			Triple(views[REGULAR].height, views[CLAMPED].height, views[CLAMPED_WITH_ELLIPSIS].height)
@@ -1272,6 +1321,22 @@ class TextTest {
 			return dot.last - dot.first < rows.count() / 6
 		}
 
+		// The columns of the longest line under where letters stand that has nothing above it.
+		fun underscores(rows: IntRange): IntRange {
+			var longest = IntRange.EMPTY
+			var start = -1
+			for (column in 0..width) {
+				val inked = if (column < width) rows.filter { at(column, it) } else emptyList()
+				val ruled = inked.isNotEmpty() && inked.first() > rows.first + rows.count() * 2 / 3
+				if (ruled && start < 0) start = column
+				if (!ruled && start >= 0) {
+					if (column - start > longest.count()) longest = start until column
+					start = -1
+				}
+			}
+			return longest
+		}
+
 		// The lowest row that has ink in each column that has any.
 		fun lowest(): List<Int> {
 			val inked = columns(0 until width, 0 until height)
@@ -1285,7 +1350,7 @@ class TextTest {
 	}
 
 	private companion object {
-		const val TEXTS = 77
+		const val TEXTS = 84
 
 		const val RESTYLE = 0
 		const val REGULAR = 1
@@ -1364,6 +1429,13 @@ class TextTest {
 		const val BRUSHED_WHEN_RESTYLED = 74
 		const val BRUSHED_AND_CUT = 75
 		const val BRUSHED_AND_UNDERLINED = 76
+		const val OWN_ELLIPSIS_AT_END = 77
+		const val OWN_ELLIPSIS_AT_START = 78
+		const val OWN_ELLIPSIS_IN_MIDDLE = 79
+		const val OWN_ELLIPSIS_ON_LAST_LINE = 80
+		const val OWN_ELLIPSIS_BEFORE_A_LINE = 81
+		const val OWN_ELLIPSIS_IN_LONG_WORD = 82
+		const val OWN_ELLIPSIS_BRUSHED = 83
 
 		const val INPUTS = 5
 		const val LINEAR_INPUT = 0

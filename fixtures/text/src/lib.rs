@@ -6,8 +6,8 @@
 //! gradient or an image or cast shadows, the last of them on two centered lines, inputs whose
 //! highlights are painted and cast shadows as those texts' do, texts cut at their start or their
 //! middle, runs raised or larger than their text, images at the top and the bottom of a high line,
-//! texts, a highlight and an input whose lines are thick, colored or wavy, and last texts whose own
-//! letters are filled with a brush.
+//! texts, a highlight and an input whose lines are thick, colored or wavy, texts whose own letters
+//! are filled with a brush, and last texts that are cut with an ellipsis of their own.
 
 use std::array;
 use std::ops::Range;
@@ -19,10 +19,10 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Div, Entity, FontStyle, FontWeight, HighlightStyle, Hsla, Result, SharedUri,
-	StrikethroughStyle, StyledText, TextStyle, UnderlineStyle, Window, WindowHandle, WindowOptions,
-	black, blue, div, font, green, linear_color_stop, point, px, red, relative, rgb, size, white,
-	yellow,
+	App, Application, Div, Entity, FontStyle, FontWeight, HighlightStyle, Hsla, Result,
+	SharedString, SharedUri, StrikethroughStyle, StyledText, TextOverflow, TextStyle,
+	UnderlineStyle, Window, WindowHandle, WindowOptions, black, blue, div, font, green,
+	linear_color_stop, point, px, red, relative, rgb, size, white, yellow,
 };
 
 const PANGRAM: &str = "Sphinx of black quartz";
@@ -41,6 +41,9 @@ const CUT: &str = ":red: Each bold child held each kind old lord and told all wh
                    had chilled each hill :red:";
 
 const PAINTED: &str = "Painted";
+
+// Pixel tests tell a line of underscores from letters and from "…".
+const OWN_ELLIPSIS: SharedString = SharedString::new_static("____");
 
 const RED: &str = "file:///android_asset/red.png";
 const GREEN: &str = "file:///android_asset/green.png";
@@ -99,7 +102,37 @@ impl Render for Text {
 			.children(cut_and_placed())
 			.children(decorated(&self.decorated_input, cx))
 			.children(self.brushed())
+			.children(cut_with_their_own_ellipsis())
 	}
+}
+
+fn cut_with_their_own_ellipsis() -> [Div; 7] {
+	let cut = |overflow: TextOverflow| div().text_overflow(overflow).child(LONG);
+	// The image is among the words that are cut, and must not make a line higher.
+	let last_word = LONG.len() - 4..LONG.len();
+	let high = InlineImage::new(RED, size(px(20.), px(60.)));
+	[
+		cut(TextOverflow::Truncate(OWN_ELLIPSIS)).whitespace_nowrap(),
+		cut(TextOverflow::TruncateStart(OWN_ELLIPSIS)).whitespace_nowrap(),
+		cut(TextOverflow::TruncateMiddle(OWN_ELLIPSIS)).whitespace_nowrap(),
+		div()
+			.text_overflow(TextOverflow::Truncate(OWN_ELLIPSIS))
+			.line_clamp(2)
+			.child(StyledText::new(LONG).with_inline_images([(last_word, high)])),
+		div()
+			.text_overflow(TextOverflow::TruncateStart(OWN_ELLIPSIS))
+			.whitespace_nowrap()
+			.child(format!("{LONG}\nand a line after it")),
+		// The part of the long word that is left would fit beside the short one without the ellipsis.
+		div()
+			.text_overflow(TextOverflow::Truncate(OWN_ELLIPSIS))
+			.line_clamp(2)
+			.child(format!("To {}", "w".repeat(200))),
+		cut(TextOverflow::Truncate(OWN_ELLIPSIS))
+			.whitespace_nowrap()
+			.text_bg(yellow())
+			.text_brush(Brush::from(blue())),
+	]
 }
 
 /// A thick red underline, a wavy one, a highlight that is struck through thick and green and

@@ -1615,6 +1615,7 @@ pub gpui_android_wire::Prop::DragHandle(bool)
 pub gpui_android_wire::Prop::DuplicatesParentState(bool)
 pub gpui_android_wire::Prop::Elevation(f32)
 pub gpui_android_wire::Prop::EllipsisPlace(gpui_android_wire::EllipsisPlace)
+pub gpui_android_wire::Prop::EllipsisText(&'text str)
 pub gpui_android_wire::Prop::Exit(gpui_android_wire::AnimatedValues<'text>)
 pub gpui_android_wire::Prop::Expanded(core::option::Option<bool>)
 pub gpui_android_wire::Prop::FlexBasis(gpui_android_wire::Length)
@@ -1857,6 +1858,7 @@ pub gpui_android_wire::PropId::DragHandle = 632
 pub gpui_android_wire::PropId::DuplicatesParentState = 88
 pub gpui_android_wire::PropId::Elevation = 214
 pub gpui_android_wire::PropId::EllipsisPlace = 243
+pub gpui_android_wire::PropId::EllipsisText = 722
 pub gpui_android_wire::PropId::Exit = 212
 pub gpui_android_wire::PropId::Expanded = 604
 pub gpui_android_wire::PropId::FlexBasis = 51

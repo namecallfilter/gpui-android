@@ -19,7 +19,7 @@ use crate::{
 	UnderlineStyle, WhiteSpace, px, relative, rems,
 };
 
-const ELLIPSIS: SharedString = SharedString::new_static("…");
+pub(crate) const ELLIPSIS: &str = "…";
 
 /// A trait for elements that can be styled.
 /// Use this to opt-in to a utility CSS-like styling API.
@@ -92,7 +92,7 @@ pub trait Styled: Sized {
 	/// Sets the truncate overflowing text with an ellipsis (…) at the end if needed.
 	/// [Docs](https://tailwindcss.com/docs/text-overflow#ellipsis)
 	fn text_ellipsis(mut self) -> Self {
-		self.text_style().text_overflow = Some(TextOverflow::Truncate(ELLIPSIS));
+		self.text_style().text_overflow = Some(TextOverflow::Truncate(ELLIPSIS.into()));
 		self
 	}
 
@@ -100,7 +100,7 @@ pub trait Styled: Sized {
 	/// Typically more adequate for file paths where the end is more important than the beginning.
 	/// Note: This doesn't exist in Tailwind CSS.
 	fn text_ellipsis_start(mut self) -> Self {
-		self.text_style().text_overflow = Some(TextOverflow::TruncateStart(ELLIPSIS));
+		self.text_style().text_overflow = Some(TextOverflow::TruncateStart(ELLIPSIS.into()));
 		self
 	}
 
@@ -108,7 +108,7 @@ pub trait Styled: Sized {
 	/// Preserves the beginning and end of the text. Useful for filenames.
 	/// Note: This doesn't exist in Tailwind CSS.
 	fn text_ellipsis_middle(mut self) -> Self {
-		self.text_style().text_overflow = Some(TextOverflow::TruncateMiddle(ELLIPSIS));
+		self.text_style().text_overflow = Some(TextOverflow::TruncateMiddle(ELLIPSIS.into()));
 		self
 	}
 
