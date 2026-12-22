@@ -83,6 +83,23 @@ fn button(
 		.child(label)
 }
 
+/// The strip of chips, scrolled by `handle`.
+fn strip(handle: &ScrollHandle) -> impl IntoElement {
+	let chips = (0..COUNT).map(|chip| {
+		div()
+			.flex_none()
+			.w(length(CHIP, chip))
+			.child(format!("Chip {chip}"))
+	});
+	div()
+		.id("strip")
+		.flex()
+		.w(px(STRIP))
+		.overflow_x_scroll()
+		.track_scroll(handle)
+		.children(chips)
+}
+
 impl Render for Reveal {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let to_field = |field: usize| {
@@ -131,12 +148,6 @@ impl Render for Reveal {
 				.child(div().h(px(ANCHORED)).child(format!("Field {field}")))
 				.when(field == LONG, |long| long.child(anchored()))
 		});
-		let chips = (0..COUNT).map(|chip| {
-			div()
-				.flex_none()
-				.w(length(CHIP, chip))
-				.child(format!("Chip {chip}"))
-		});
 		div()
 			.flex()
 			.flex_col()
@@ -182,15 +193,7 @@ impl Render for Reveal {
 							.track_frame(&self.banner),
 					),
 			)
-			.child(
-				div()
-					.id("strip")
-					.flex()
-					.w(px(STRIP))
-					.overflow_x_scroll()
-					.track_scroll(&self.strip)
-					.children(chips),
-			)
+			.child(strip(&self.strip))
 	}
 }
 
