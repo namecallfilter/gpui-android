@@ -15,7 +15,8 @@ pub struct PointerEvent {
 	pub action: PointerAction,
 	/// When it happened, since an arbitrary point that stays the same while the app's process runs.
 	/// It is to compare with the times of the pointer's other events and
-	/// [samples](Pointer::history), as for a speed.
+	/// [samples](Pointer::history), as for a speed. From one of a touch to the next, it never goes
+	/// back.
 	pub time: Duration,
 	/// The [`id`](Pointer::id) of the pointer that `action` is of.
 	pub pointer_id: u32,

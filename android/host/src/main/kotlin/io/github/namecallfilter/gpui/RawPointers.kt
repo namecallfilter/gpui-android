@@ -45,7 +45,9 @@ internal class RawPointers(private val host: Host) {
 	private var lastButtons = 0
 	private var lastMeta = 0
 
-	private val coords = MotionEvent.PointerCoords()
+	// When that was. Android can hand over an older sample after it: one that waited for its frame as the touch was held, or
+	// that came after Android foretold where the touch would be in the last frame.
+	private var lastTime = 0L
 
 	fun declare(node: Int, mode: Int) {
 		if (mode == Wire.RawPointer.OFF) declared.delete(node) else declared.put(node, mode)
@@ -64,6 +66,7 @@ internal class RawPointers(private val host: Host) {
 		if (masked == MotionEvent.ACTION_DOWN) {
 			touched = host.nodeAt(event.x, event.y, ::wants)
 			held = false
+			lastTime = 0L
 		}
 		val node = touched
 		if (node == NO_NODE) return
@@ -103,8 +106,10 @@ internal class RawPointers(private val host: Host) {
 		reportLast(node, Wire.PointerAction.CANCEL, buttons = 0)
 	}
 
-	private fun reportLast(node: Int, action: Int, buttons: Int) =
-		host.report(node, action, System.nanoTime(), lastIds[0], buttons, lastMeta, 0f, 0f, lastIds, lastValues, NO_HISTORY)
+	private fun reportLast(node: Int, action: Int, buttons: Int) {
+		lastTime = maxOf(lastTime, System.nanoTime())
+		host.report(node, action, lastTime, lastIds[0], buttons, lastMeta, 0f, 0f, lastIds, lastValues, NO_HISTORY)
+	}
 
 	fun hoverOrScroll(event: MotionEvent) {
 		val action = when (event.actionMasked) {
@@ -126,14 +131,14 @@ internal class RawPointers(private val host: Host) {
 		for (index in 0 until count) {
 			ids[2 * index] = event.getPointerId(index)
 			ids[2 * index + 1] = event.getToolType(index).takeIf { it <= MotionEvent.TOOL_TYPE_ERASER } ?: MotionEvent.TOOL_TYPE_UNKNOWN
-			event.getPointerCoords(index, coords)
-			putCoords(values, VALUES * index)
+			put(values, VALUES * index) { event.getAxisValue(it, index) }
 			for (sample in 0 until samples) {
-				event.getHistoricalPointerCoords(index, sample, coords)
-				putCoords(values, VALUES * (count * (1 + sample) + index))
+				put(values, VALUES * (count * (1 + sample) + index)) { event.getHistoricalAxisValue(it, index, sample) }
 			}
 		}
-		val history = if (samples == 0) NO_HISTORY else LongArray(samples) { timeOf(event, it) }
+		val since = if (touches) lastTime else 0L
+		val history = if (samples == 0) NO_HISTORY else LongArray(samples) { maxOf(since, timeOf(event, it)) }
+		val time = maxOf(since, timeOf(event))
 		val pointer = event.getPointerId(event.actionIndex)
 		val scrolls = action == Wire.PointerAction.SCROLL
 		val scrollX = if (scrolls) event.getAxisValue(MotionEvent.AXIS_HSCROLL) else 0f
@@ -143,17 +148,19 @@ internal class RawPointers(private val host: Host) {
 			lastValues = if (samples == 0) values else values.copyOf(VALUES * count)
 			lastButtons = event.buttonState
 			lastMeta = event.metaState
+			lastTime = time
 		}
-		host.report(node, action, timeOf(event), pointer, event.buttonState, event.metaState, scrollX, scrollY, ids, values, history)
+		host.report(node, action, time, pointer, event.buttonState, event.metaState, scrollX, scrollY, ids, values, history)
 	}
 
-	private fun putCoords(values: FloatArray, at: Int) {
-		values[at] = coords.x
-		values[at + 1] = coords.y
+	// Axis by axis, as on Android 11 `getPointerCoords` leaves out the scale of a window that the system scales.
+	private inline fun put(values: FloatArray, at: Int, axis: (Int) -> Float) {
+		values[at] = axis(MotionEvent.AXIS_X)
+		values[at + 1] = axis(MotionEvent.AXIS_Y)
 		host.toDp(values, at)
-		values[at + 2] = coords.pressure
-		values[at + 3] = coords.getAxisValue(MotionEvent.AXIS_TILT)
-		values[at + 4] = coords.orientation
+		values[at + 2] = axis(MotionEvent.AXIS_PRESSURE)
+		values[at + 3] = axis(MotionEvent.AXIS_TILT)
+		values[at + 4] = axis(MotionEvent.AXIS_ORIENTATION)
 	}
 
 	private fun timeOf(event: MotionEvent) =

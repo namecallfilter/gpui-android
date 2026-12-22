@@ -455,42 +455,57 @@ class GesturesTest {
 	}
 
 	@Test
-	fun aMoveTellsEverySampleSinceTheLastOneInOrderWithItsTimeAndTheKeysThatAreDown() {
+	fun aMoveTellsEverySampleOfEachPointerSinceTheLastOneInOrderWithItsTimeAndTheKeysThatAreDown() {
 		show { scenario, _, _ ->
 			onActivity(scenario) { page(it).scrollTo(0, described(it, "Pad").top) }
 			val pad = drawn(scenario, "Pad")
 			val down = SystemClock.uptimeMillis()
-			// Handed to the window itself, as one that is injected can reach it in parts.
-			fun send(action: Int, vararg samples: Triple<Int, Float, Int>) = onActivity(scenario) {
+			// Handed to the window itself, as one that is injected can reach it in parts. The second pointer is 5 dp above the
+			// first, and presses and leans more.
+			fun send(action: Int, pointers: Int, vararg samples: Triple<Int, Float, Int>) = onActivity(scenario) {
 				val window = IntArray(2).also(it.window.decorView::getLocationOnScreen)
-				val pointer = MotionEvent.PointerProperties().apply {
-					id = 0
-					toolType = MotionEvent.TOOL_TYPE_STYLUS
+				val properties = Array(pointers) { index ->
+					MotionEvent.PointerProperties().apply {
+						id = index
+						toolType = MotionEvent.TOOL_TYPE_STYLUS
+					}
 				}
 				val sensed = samples.map { (up, pressure, after) ->
-					val coords = MotionEvent.PointerCoords()
-					coords.x = pad.centerX() - window[0]
-					coords.y = pad.bottom - (20 + up) * DP - window[1]
-					coords.pressure = pressure
-					down + after to coords
+					down + after to Array(pointers) { index ->
+						val coords = MotionEvent.PointerCoords()
+						coords.x = pad.centerX() - window[0]
+						coords.y = pad.bottom - (20 + up + 5 * index) * DP - window[1]
+						coords.pressure = pressure + 0.1f * index
+						coords.setAxisValue(MotionEvent.AXIS_TILT, 0.3f + 0.2f * index)
+						coords
+					}
 				}
 				val (first, coords) = sensed.first()
 				val event = MotionEvent.obtain(
-					down, first, action, 1, arrayOf(pointer), arrayOf(coords), KeyEvent.META_SHIFT_ON, 0, 1f, 1f, 0, 0,
+					down, first, action, pointers, properties, coords, KeyEvent.META_SHIFT_ON, 0, 1f, 1f, 0, 0,
 					InputDevice.SOURCE_STYLUS, 0,
 				)
-				for ((time, at) in sensed.drop(1)) event.addBatch(time, arrayOf(at), KeyEvent.META_SHIFT_ON)
+				for ((time, at) in sensed.drop(1)) event.addBatch(time, at, KeyEvent.META_SHIFT_ON)
 				it.dispatchTouchEvent(event)
 				event.recycle()
 			}
-			send(MotionEvent.ACTION_DOWN, Triple(0, 1f, 0))
-			send(MotionEvent.ACTION_MOVE, Triple(10, 0.2f, 4), Triple(30, 0.4f, 8), Triple(60, 0.6f, 12))
-			send(MotionEvent.ACTION_MOVE, Triple(70, 0.8f, 20))
-			send(MotionEvent.ACTION_UP, Triple(70, 0.8f, 24))
+			val second = 1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT
+			send(MotionEvent.ACTION_DOWN, 1, Triple(0, 1f, 0))
+			send(MotionEvent.ACTION_POINTER_DOWN or second, 2, Triple(0, 1f, 2))
+			send(MotionEvent.ACTION_MOVE, 2, Triple(10, 0.2f, 4), Triple(30, 0.4f, 8), Triple(60, 0.6f, 12))
+			// Its first sample is from before the last move, as after one that Android foretold.
+			send(MotionEvent.ACTION_MOVE, 2, Triple(65, 0.7f, 10), Triple(70, 0.8f, 20))
+			send(MotionEvent.ACTION_POINTER_UP or second, 2, Triple(70, 0.8f, 22))
+			send(MotionEvent.ACTION_UP, 1, Triple(70, 0.8f, 24))
 			made(
 				scenario,
-				"Pad sensed 10 by 0.2 after 4; 30 by 0.4 after 8; 60 by 0.6 after 12, Pad sensed 70 by 0.8 after 20, " +
-					"Pad held 1 fingers and moved 70 up",
+				listOf(
+					"Pad sensed 0: 10 by 0.2 at 0.3 after 4; 30 by 0.4 at 0.3 after 8; 60 by 0.6 at 0.3 after 12",
+					"Pad sensed 1: 15 by 0.3 at 0.5 after 4; 35 by 0.5 at 0.5 after 8; 65 by 0.7 at 0.5 after 12",
+					"Pad sensed 0: 65 by 0.7 at 0.3 after 12; 70 by 0.8 at 0.3 after 20",
+					"Pad sensed 1: 70 by 0.8 at 0.5 after 12; 75 by 0.9 at 0.5 after 20",
+					"Pad held 2 fingers and moved 70 up",
+				).joinToString(", "),
 			)
 		}
 	}

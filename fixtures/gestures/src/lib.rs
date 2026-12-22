@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use gpui::android::{
 	AccessibleElement, Bound, DoubleTapEvent, Drag, DragEnded, DrivenElement, DrivenValue,
-	GestureElement, LongPressEvent, Pinch, PointerAction, PointerClaim, PointerEvent,
+	GestureElement, LongPressEvent, Pinch, Pointer, PointerAction, PointerClaim, PointerEvent,
 	PointerEventElement, PointerOptions, SafeAreaElement,
 };
 use gpui::prelude::*;
@@ -108,6 +108,22 @@ impl Turned {
 	}
 }
 
+/// Each sample of `pointer` in a move at `time`: how far above `from` it was, how hard it pressed, how
+/// far it leaned and how long after `since` it was.
+fn sensed(pointer: &Pointer, time: Duration, since: Duration, from: f32) -> String {
+	let before = pointer.history.iter();
+	let samples: Vec<_> = before
+		.map(|past| (past.position, past.pressure, past.tilt, past.time))
+		.chain([(pointer.position, pointer.pressure, pointer.tilt, time)])
+		.map(|(position, pressure, tilt, time)| {
+			let up = from - f32::from(position.y);
+			let after = time.saturating_sub(since).as_millis();
+			format!("{up:.0} by {pressure:.1} at {tilt:.1} after {after}")
+		})
+		.collect();
+	samples.join("; ")
+}
+
 impl Gestures {
 	fn new(cx: &mut Context<Self>) -> Self {
 		Self {
@@ -142,21 +158,12 @@ impl Gestures {
 				PointerAction::Down => *fingers = (*fingers).max(event.pointers.len()),
 				PointerAction::Move => {
 					*moved = *from - y;
-					// A move with shift down tells each sample: how far up it is, how hard it presses and when it was.
 					if event.modifiers.shift {
-						let pointer = event.pointer();
-						let sensed = pointer.history.iter();
-						let samples: Vec<_> = sensed
-							.map(|past| (past.position, past.pressure, past.time))
-							.chain([(pointer.position, pointer.pressure, event.time)])
-							.map(|(position, pressure, time)| {
-								let up = *from - f32::from(position.y);
-								let after = time.saturating_sub(*since).as_millis();
-								format!("{up:.0} by {pressure:.1} after {after}")
-							})
-							.collect();
-						let sensed = format!("{name} sensed {}", samples.join("; "));
-						gestures.made.push(sensed.into());
+						for pointer in &event.pointers {
+							let sensed = sensed(pointer, event.time, *since, *from);
+							let made = format!("{name} sensed {}: {sensed}", pointer.id);
+							gestures.made.push(made.into());
+						}
 						cx.notify();
 					}
 				}
