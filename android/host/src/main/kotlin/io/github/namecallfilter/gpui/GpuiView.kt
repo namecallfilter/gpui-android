@@ -614,6 +614,9 @@ class GpuiView private constructor(
 
 		override fun dragStarted(value: Int) = Bridge.nativeDragStarted(attachmentId, value)
 
+		override fun dragReleased(value: Int, snap: Int, target: Float, velocity: Float, cancelled: Boolean) =
+			Bridge.nativeDragReleased(attachmentId, value, snap, target, velocity, cancelled)
+
 		override fun dragEnded(value: Int, cancelled: Boolean, snap: Int, number: Float) =
 			Bridge.nativeDragEnded(attachmentId, applied, value, cancelled, snap, number)
 	})

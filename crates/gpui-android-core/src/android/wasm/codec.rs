@@ -29,9 +29,10 @@ use image::{Delay, Frame, RgbaImage};
 use thiserror::Error;
 
 use crate::android::{
-	AppCallId, CustomAction, DragEnded, Environment, HostCalendar, HostError, HostEvent,
-	HostStrings, KeyClaims, KeyId, LayoutDirection, ListScrollState, Pointer, PointerButtons,
-	PointerEvent, RangeAction, RequestId, Settled, SystemPalette, TonalPalette, WindowInsets,
+	AppCallId, CustomAction, DragEnded, DragReleased, Environment, HostCalendar, HostError,
+	HostEvent, HostStrings, KeyClaims, KeyId, LayoutDirection, ListScrollState, Pointer,
+	PointerButtons, PointerEvent, RangeAction, RequestId, Settled, SystemPalette, TonalPalette,
+	WindowInsets,
 };
 use crate::image_location::{ImageData, ImageLocation};
 use crate::{
@@ -586,6 +587,12 @@ record!(Keystroke {
 });
 record!(KeyDownEvent { keystroke, is_held });
 record!(KeyUpEvent { keystroke });
+record!(DragReleased {
+	snap,
+	target,
+	velocity,
+	cancelled
+});
 record!(HostCalendar {
 	today,
 	first_day_of_week,
@@ -802,6 +809,7 @@ variants!(HostEvent {
 	51 => CustomAction { attachment, seq, node, action },
 	52 => SelectionAction { attachment, seq, node, action, start, end },
 	53 => ListScrollState { attachment, seq, node, state },
+	54 => DragReleased { attachment, value, released },
 });
 
 #[cfg(test)]
@@ -926,6 +934,16 @@ mod tests {
 			HostEvent::DragStarted {
 				attachment,
 				value: ValueId(5),
+			},
+			HostEvent::DragReleased {
+				attachment,
+				value: ValueId(5),
+				released: DragReleased {
+					snap: None,
+					target: 0.75,
+					velocity: -2.5,
+					cancelled: true,
+				},
 			},
 			HostEvent::Frame {
 				attachment,

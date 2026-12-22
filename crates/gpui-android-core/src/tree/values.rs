@@ -3,7 +3,7 @@ use std::collections::btree_map::Entry;
 
 use gpui_android_wire::{BatchSeq, BatchWriter, ValueId};
 
-use crate::android::{Command, DragEnded, DrivenValue, Settled};
+use crate::android::{Command, DragEnded, DragReleased, DrivenValue, Settled};
 use crate::{App, Entity, WeakEntity};
 
 /// The driven values that a host has, as the batches sent to it left them.
@@ -154,6 +154,19 @@ impl HostValues {
 			return;
 		};
 		value.update(cx, DrivenValue::drag_started);
+	}
+
+	/// Tells `value` that the finger let go of it as `released` says, unless the host no longer has
+	/// the value or the app has dropped it.
+	pub(crate) fn drag_released(&self, value: ValueId, released: DragReleased, cx: &mut App) {
+		let Some(value) = self
+			.values
+			.get(&value)
+			.and_then(|host| host.value.upgrade())
+		else {
+			return;
+		};
+		value.update(cx, |_, cx| cx.emit(released));
 	}
 
 	/// Tells each value the app has not dropped that the host detached.

@@ -5,8 +5,8 @@ mod batches;
 
 use batches::batches;
 use gpui::android::{
-	AttachmentId, Drag, DragBound, DragEnded, DragStarted, DrivenElement, DrivenValue, HostEvent,
-	NodeId, TestApp, Timing, ValueId,
+	AttachmentId, Drag, DragBound, DragEnded, DragReleased, DragStarted, DrivenElement,
+	DrivenValue, HostEvent, NodeId, TestApp, Timing, ValueId,
 };
 use gpui::prelude::*;
 use gpui::{Axis, Entity, ListAlignment, ListState, Window, WindowOptions, div, list, px};
@@ -15,13 +15,14 @@ use gpui::{Axis, Entity, ListAlignment, ListState, Window, WindowOptions, div, l
 const LIST: NodeId = NodeId(2);
 
 /// Shows a box that declares `drag` of the first value if there is one, and a list whose row `i`
-/// drags value `i + 1` along the other axis, and keeps which values' drags started, with whether
-/// the value was dragging as it told of it, and where each value's drags ended.
+/// drags value `i + 1` along the other axis, and keeps which values' drags started and were let
+/// go, with whether the value was dragging as it told of it, and where each value's drags ended.
 struct Screen {
 	values: Vec<Entity<DrivenValue>>,
 	drag: Option<fn(&Entity<DrivenValue>) -> Drag>,
 	rows: ListState,
 	started: Vec<(usize, bool)>,
+	released: Vec<(usize, DragReleased, bool)>,
 	ended: Vec<(usize, DragEnded)>,
 }
 
@@ -65,12 +66,21 @@ fn open(app: &mut TestApp, drag: Option<fn(&Entity<DrivenValue>) -> Drag>) -> En
 					},
 				)
 				.detach();
+				cx.subscribe(
+					value,
+					move |screen: &mut Screen, value, released: &DragReleased, cx| {
+						let dragging = value.read(cx).is_dragging();
+						screen.released.push((index, *released, dragging));
+					},
+				)
+				.detach();
 			}
 			Screen {
 				values,
 				drag,
 				rows: ListState::new(2, ListAlignment::Top, px(0.)),
 				started: Vec::new(),
+				released: Vec::new(),
 				ended: Vec::new(),
 			}
 		});
@@ -259,6 +269,34 @@ fn a_value_is_dragging_from_the_start_of_its_drag_until_its_end() {
 	let settled = DragEnded::Settled {
 		snap: None,
 		number: 0.5,
+	};
+	app.drag_ended(ValueId(0), settled);
+	assert_eq!(ended(&mut app, &screen), [(0, settled)]);
+	assert!(!is_dragging(&mut app, &screen, 0));
+}
+
+#[test]
+fn a_value_tells_where_the_finger_let_it_go_and_is_dragging_until_it_comes_to_rest() {
+	let mut app = TestApp::new();
+	let screen = open(&mut app, Some(vertical));
+	app.drag_started(ValueId(0));
+
+	let released = DragReleased {
+		snap: Some(1),
+		target: 1.,
+		velocity: 2.5,
+		cancelled: false,
+	};
+	app.drag_released(ValueId(0), released);
+	assert_eq!(app.update(|cx| screen.read(cx).released.clone()), [(
+		0, released, true
+	)]);
+	assert_eq!(ended(&mut app, &screen), []);
+	assert_eq!(number(&mut app, &screen, 0), 0.);
+
+	let settled = DragEnded::Settled {
+		snap: Some(1),
+		number: 1.,
 	};
 	app.drag_ended(ValueId(0), settled);
 	assert_eq!(ended(&mut app, &screen), [(0, settled)]);

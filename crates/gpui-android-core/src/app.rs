@@ -39,10 +39,10 @@ use windows::{AppWindow, WindowSlot, Windows};
 
 use crate::android::{
 	ActivityState, AppExt, AppMethods, BackEvent, Base, ChosenAction, Clipboard, ContentFiles,
-	CustomAction, DismissAction, DoubleTapEvent, DragEnded, Environment, FrameIds, HostMethod,
-	HostRequests, ImageLoadEvent, ListScrollState, LongPressEvent, Notifier, NotifySource, OpenUrl,
-	PointerEvent, RangeAction, ReceivedContent, RefreshEvent, ReorderEvent, SetFullscreen, Settled,
-	TextReport, ValueIds, ViewRender,
+	CustomAction, DismissAction, DoubleTapEvent, DragEnded, DragReleased, Environment, FrameIds,
+	HostMethod, HostRequests, ImageLoadEvent, ListScrollState, LongPressEvent, Notifier,
+	NotifySource, OpenUrl, PointerEvent, RangeAction, ReceivedContent, RefreshEvent, ReorderEvent,
+	SetFullscreen, Settled, TextReport, ValueIds, ViewRender,
 };
 use crate::element::index;
 use crate::event_targets::EventTargets;
@@ -1532,6 +1532,19 @@ impl App {
 	pub(crate) fn drag_started(&mut self, window: WindowId, value: ValueId) {
 		self.with_presentation(window, |presentation, cx| {
 			presentation.tree_mut().values_mut().drag_started(value, cx);
+		})
+		.expect("a host has values to tell of only once the app has opened its window");
+	}
+
+	/// Records that the finger let go of the driven value `value` as `released` says.
+	pub(crate) fn drag_released(
+		&mut self, window: WindowId, value: ValueId, released: DragReleased,
+	) {
+		self.with_presentation(window, |presentation, cx| {
+			presentation
+				.tree_mut()
+				.values_mut()
+				.drag_released(value, released, cx);
 		})
 		.expect("a host has values to tell of only once the app has opened its window");
 	}

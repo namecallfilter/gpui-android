@@ -1,8 +1,13 @@
-use gpui::android::TestApp;
-use gpui_android_wire::{Batch, Op, Prop, PropChange, Toggled};
+use gpui::android::{DragReleased, TestApp};
+use gpui_android_wire::{Batch, Op, Prop, PropChange, Toggled, ValueId};
 
 /// Each text that the summary shows, which alone starts with "Wi-Fi ".
 fn summaries(app: &mut TestApp) -> Vec<String> {
+	texts(app, "Wi-Fi ")
+}
+
+/// Each text that the app shows that starts with `start`.
+fn texts(app: &mut TestApp, start: &str) -> Vec<String> {
 	let mut texts = Vec::new();
 	for bytes in app.take_batches() {
 		let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
@@ -12,7 +17,7 @@ fn summaries(app: &mut TestApp) -> Vec<String> {
 			};
 			for change in props {
 				if let PropChange::Set(Prop::Text(text)) = change
-					&& text.starts_with("Wi-Fi ")
+					&& text.starts_with(start)
 				{
 					texts.push(text.to_owned());
 				}
@@ -98,4 +103,47 @@ fn the_stepper_stops_at_its_bound() {
 		}
 	}
 	assert_eq!(disabled, [true], "the plus at 3 cups is disabled");
+}
+
+#[test]
+fn the_slide_confirms_as_the_knob_is_let_go_toward_its_end() {
+	let mut app = TestApp::new();
+	app.update(fixture_blocks::open)
+		.expect("the app has no window yet");
+	app.take_batches();
+	// The knob's value is the app's only one.
+	let knob = ValueId(0);
+
+	app.drag_started(knob);
+	app.drag_released(knob, DragReleased {
+		snap: Some(0),
+		target: 0.,
+		velocity: -1.,
+		cancelled: false,
+	});
+	assert!(
+		texts(&mut app, "Confirmed").is_empty(),
+		"a knob let go short of the end"
+	);
+
+	app.drag_started(knob);
+	app.drag_released(knob, DragReleased {
+		snap: Some(1),
+		target: 1.,
+		velocity: 0.,
+		cancelled: true,
+	});
+	assert!(
+		texts(&mut app, "Confirmed").is_empty(),
+		"a touch near the end that the system cancelled"
+	);
+
+	app.drag_started(knob);
+	app.drag_released(knob, DragReleased {
+		snap: Some(1),
+		target: 1.,
+		velocity: 2.,
+		cancelled: false,
+	});
+	assert_eq!(texts(&mut app, "Confirmed"), ["Confirmed"]);
 }

@@ -34,7 +34,7 @@ internal class Pinches(
 	fun declare(node: Int, pinch: Wire.Pinch?) {
 		if (pinch == null) declared.remove(node) else declared.put(node, pinch)
 		val running = running?.takeIf { it.node == node } ?: return
-		if (pinch != null && pinch.movesValuesOf(running.pinch)) running.redeclare(pinch) else release()
+		if (pinch != null && pinch.movesValuesOf(running.pinch)) running.redeclare(pinch) else release(cancelled = true)
 	}
 
 	fun follow(event: MotionEvent) {
@@ -62,7 +62,7 @@ internal class Pinches(
 	}
 
 	fun finish() {
-		release()
+		release(cancelled = true)
 		fingers.clear()
 		refused = false
 		taken = false
@@ -101,7 +101,7 @@ internal class Pinches(
 		if (!fingers.removeAll { it.pointer == pointer }) return
 		if (fingers.isNotEmpty()) return running?.hold() ?: Unit
 		running?.coast(pointer)
-		release()
+		release(cancelled = false)
 	}
 
 	private fun start(first: Finger, second: Finger) {
@@ -120,10 +120,10 @@ internal class Pinches(
 		drags.stop()
 	}
 
-	private fun release() {
+	private fun release(cancelled: Boolean) {
 		val ended = running ?: return
 		running = null
-		ended.release()
+		ended.release(cancelled)
 	}
 
 	private fun pinchOf(node: Int, view: View): Wire.Pinch? = declared[node]?.takeIf { host.isViewOf(node, view) }
@@ -202,11 +202,11 @@ internal class Pinches(
 			hold()
 		}
 
-		fun release() {
-			scale?.release()
-			rotation?.release()
-			panX?.release()
-			panY?.release()
+		fun release(cancelled: Boolean) {
+			scale?.release(cancelled)
+			rotation?.release(cancelled)
+			panX?.release(cancelled)
+			panY?.release(cancelled)
 		}
 
 		private fun fingersAt(): FloatArray {
@@ -237,11 +237,11 @@ internal class Pinches(
 			fun coast(speed: Float, friction: Float, min: Float, max: Float) {
 				if (!holding) return
 				holding = false
-				values.coast(value, speed / unit, friction, min, max)
+				values.coast(value, speed / unit, friction, min, max, cancelled = false)
 			}
 
-			fun release() {
-				if (holding) values.leave(value)
+			fun release(cancelled: Boolean) {
+				if (holding) values.leave(value, 0f, cancelled)
 				holding = false
 			}
 

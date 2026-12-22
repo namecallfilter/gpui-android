@@ -78,7 +78,7 @@ internal class Drags(context: Context, private val host: Host, private val value
 
 	private fun redeclare(held: Held, drags: SparseArray<Wire.Drag>, node: Int, drag: Wire.Drag?) {
 		if (held.node != node || held.drags !== drags || !held.holding) return
-		if (drag?.value == held.drag.value) held.redeclare(drag) else release(held, 0f)
+		if (drag?.value == held.drag.value) held.redeclare(drag) else release(held, 0f, cancelled = true)
 	}
 
 	fun forget(node: Int) {
@@ -117,13 +117,13 @@ internal class Drags(context: Context, private val host: Host, private val value
 	fun leaveTouchTo(node: Int) = !taken || takenBy == node
 
 	fun stop() {
-		while (held.isNotEmpty()) release(held[0], 0f)
+		while (held.isNotEmpty()) release(held[0], 0f, cancelled = true)
 		end()
 	}
 
 	fun finish() {
 		stop()
-		for (scroll in scrolls.values) scroll.held?.takeIf { it.holding }?.let { release(it, 0f) }
+		for (scroll in scrolls.values) scroll.held?.takeIf { it.holding }?.let { release(it, 0f, cancelled = true) }
 		scrolls.clear()
 	}
 
@@ -272,9 +272,10 @@ internal class Drags(context: Context, private val host: Host, private val value
 		if (scroll.types != 0) return
 		scrolls.remove(view)
 		val held = scroll.held?.takeIf { it.holding } ?: return
-		val lifting = type == ViewCompat.TYPE_TOUCH && lifted != MotionEvent.INVALID_POINTER_ID &&
-			held.number != contentBound(held.drag)
-		release(held, if (lifting) speed(lifted, held.fromHost, held.horizontal) else 0f)
+		val touch = type == ViewCompat.TYPE_TOUCH
+		val lifting = lifted != MotionEvent.INVALID_POINTER_ID
+		val moving = touch && lifting && held.number != contentBound(held.drag)
+		release(held, if (moving) speed(lifted, held.fromHost, held.horizontal) else 0f, cancelled = touch && !lifting)
 	}
 
 	private fun dragOf(drags: SparseArray<Wire.Drag>, node: Int, view: View): Wire.Drag? =
@@ -288,7 +289,7 @@ internal class Drags(context: Context, private val host: Host, private val value
 		while (held.isNotEmpty()) {
 			val first = held[0]
 			val movement = first.drag.kind == Wire.DragKind.MOVEMENT
-			release(first, if (lifted && movement) speed(pointer, first.fromHost, first.horizontal) else 0f)
+			release(first, if (lifted && movement) speed(pointer, first.fromHost, first.horizontal) else 0f, cancelled = !lifted)
 		}
 		if (lifted && tapping) {
 			val index = event.findPointerIndex(pointer)
@@ -323,7 +324,7 @@ internal class Drags(context: Context, private val host: Host, private val value
 		if (drag.kind != Wire.DragKind.MOVEMENT) release(hold(candidate, drag, x, y), 0f)
 	}
 
-	private fun release(held: Held, speed: Float) {
+	private fun release(held: Held, speed: Float, cancelled: Boolean = false) {
 		held.stop()
 		this.held.remove(held)
 		val drag = held.drag
@@ -332,9 +333,9 @@ internal class Drags(context: Context, private val host: Host, private val value
 		val threshold = drag.positionalThreshold?.let { valueDistance(it * density, held.travel, drag.min, drag.max) }
 		val snap = snapPoint(drag.snapPoints, held.number, velocity, flung, threshold)
 		val coast = drag.coast
-		if (snap == NO_SNAP && coast != null) return values.coast(drag.value, velocity, coast, drag.min, drag.max)
+		if (snap == NO_SNAP && coast != null) return values.coast(drag.value, velocity, coast, drag.min, drag.max, cancelled)
 		val target = if (snap == NO_SNAP) held.number else drag.snapPoints[snap]
-		values.release(drag.value, snap, target, velocity, drag.settle)
+		values.release(drag.value, snap, target, velocity, cancelled, drag.settle)
 	}
 
 	private fun end() {

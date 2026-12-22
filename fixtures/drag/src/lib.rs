@@ -1,15 +1,15 @@
 //! Exercises host-driven `Drag` and `DrivenValue` interactions: a bottom sheet with
 //! Compose-matching snap thresholds and a nested scrolling list, swipe-to-dismiss rows with a
 //! pull-to-refresh header, nested horizontal and vertical drags, position and stepped sliders with
-//! press-dimming, scaled coordinates, animated value glides, and the start of each drag and which
-//! values a finger drags.
+//! press-dimming, scaled coordinates, animated value glides, and the start of each drag, where it
+//! was let go to settle and which values a finger drags.
 
 use std::thread;
 use std::time::Duration;
 
 use gpui::android::{
-	Bound, CubicBezier, Drag, DragBound, DragEnded, DragStarted, DrivenElement, DrivenValue,
-	SafeAreaElement, StyledExt, Timing,
+	Bound, CubicBezier, Drag, DragBound, DragEnded, DragReleased, DragStarted, DrivenElement,
+	DrivenValue, SafeAreaElement, StyledExt, Timing,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -50,7 +50,8 @@ const SHRUNK: f32 = 0.5;
 #[derive(Debug)]
 #[expect(
 	clippy::struct_excessive_bools,
-	reason = "dims, shrunk, pinned and locked are each set by buttons of their own, in any combination"
+	reason = "dims, shrunk, pinned, locked and slow are each set by buttons of their own, in any \
+	          combination"
 )]
 pub struct Screen {
 	sheet: Entity<DrivenValue>,
@@ -69,6 +70,8 @@ pub struct Screen {
 	shrunk: bool,
 	pinned: bool,
 	locked: bool,
+	/// Whether the sheet settles as slowly as a glide, so that it is let go long before it rests.
+	slow: bool,
 	rows: Vec<Row>,
 	scroll: ScrollHandle,
 	header: Entity<DrivenValue>,
@@ -78,6 +81,8 @@ pub struct Screen {
 	resets: u32,
 	ends: u32,
 	ended: Option<(String, DragEnded)>,
+	releases: u32,
+	released: Option<(&'static str, DragReleased)>,
 	starts: u32,
 	started: Option<&'static str>,
 	clicked: Option<usize>,
@@ -115,6 +120,15 @@ impl Screen {
 				screen.started = Some(what);
 				cx.notify();
 			})
+			.detach();
+			cx.subscribe(
+				value,
+				move |screen: &mut Self, _, released: &DragReleased, cx| {
+					screen.releases += 1;
+					screen.released = Some((what, *released));
+					cx.notify();
+				},
+			)
 			.detach();
 		}
 		cx.observe(&level, |screen: &mut Self, level, cx| {
@@ -161,6 +175,7 @@ impl Screen {
 			shrunk: false,
 			pinned: false,
 			locked: false,
+			slow: false,
 			rows,
 			scroll: ScrollHandle::new(),
 			header,
@@ -170,6 +185,8 @@ impl Screen {
 			resets: 0,
 			ends: 0,
 			ended: None,
+			releases: 0,
+			released: None,
 			starts: 0,
 			started: None,
 			clicked: None,
@@ -224,6 +241,7 @@ impl Screen {
 		self.shrunk = false;
 		self.pinned = false;
 		self.locked = false;
+		self.slow = false;
 		self.resets += 1;
 		cx.notify();
 	}
@@ -265,6 +283,23 @@ impl Screen {
 				format!("Ended {ends}: {what} cancelled at {number:.2}")
 			}
 		}
+	}
+
+	fn released_line(&self) -> String {
+		let count = self.releases;
+		let Some((what, released)) = self.released else {
+			return format!("Released {count}: nothing");
+		};
+		let snap = released
+			.snap
+			.map_or_else(String::new, |snap| format!(" to {snap}"));
+		let target = released.target;
+		let cancelled = if released.cancelled {
+			", cancelled"
+		} else {
+			""
+		};
+		format!("Released {count}: {what}{snap} at {target:.2}{cancelled}")
 	}
 
 	fn started_line(&self) -> String {
@@ -486,6 +521,14 @@ impl Screen {
 						cx.notify();
 					})),
 			)
+			.child(
+				button(if self.slow { "Fast" } else { "Slow" })
+					.py(px(0.))
+					.on_click(cx.listener(|screen: &mut Self, _, _, cx| {
+						screen.slow = !screen.slow;
+						cx.notify();
+					})),
+			)
 	}
 
 	fn sliders(&self, cx: &App) -> Div {
@@ -584,6 +627,11 @@ impl Screen {
 		} else {
 			drag.scrolls_content_at(DragBound::End)
 		};
+		let drag = if self.slow {
+			drag.settle(Timing::tween(GLIDE, CubicBezier::LINEAR))
+		} else {
+			drag
+		};
 		div()
 			.absolute()
 			.bottom_0()
@@ -651,6 +699,7 @@ impl Render for Screen {
 					.px(px(16.))
 					.child(self.resets_pin_and_lock(cx))
 					.child(self.ended_line())
+					.child(self.released_line())
 					.child(
 						div()
 							.flex()

@@ -21,8 +21,8 @@ use crate::{App, Axis, DefiniteLength, Entity, EventEmitter, Pixels, relative};
 /// [`new`](Self::new) makes, to where the finger is for one that [`position`](Self::position)
 /// makes, or to the step nearest to it for one that [`steps`](Self::steps) makes. When the finger
 /// lifts, the host settles the value on a [snap point](Self::snap_points), or has it
-/// [coast](Self::coast). The value emits [`DragStarted`] as the host takes it, and [`DragEnded`]
-/// once it comes to rest.
+/// [coast](Self::coast). The value emits [`DragStarted`] as the host takes it, [`DragReleased`] as
+/// the finger lets it go, with where it is to settle, and [`DragEnded`] once it comes to rest.
 ///
 /// The value follows the finger that started the drag, measured in the window, so an element
 /// that the value moves still moves with the finger one to one. Moving right or down raises the
@@ -536,12 +536,53 @@ impl DragEnded {
 
 impl EventEmitter<DragEnded> for DrivenValue {}
 
+/// That the finger let go of a [`DrivenValue`] that a [`Drag`] or a [`Pinch`](super::Pinch)
+/// moved, and where the host settles it, which the value emits once for each drag that lets it go:
+/// after the drag's [`DragStarted`], and before its [`DragEnded`], which comes once the value is at
+/// rest. The host tells of it as it lets go of the value, even one that is at rest there already,
+/// so that app code can act on where the value goes while it gets there, as a mini player that
+/// takes taps once it is let go toward its open snap point does. App code hears of it with
+/// [`subscribe`](crate::Context::subscribe) on the value, as of [`DragEnded`].
+///
+/// A drag lets go of its value as the finger lifts, at the finger's speed. One that ends while the
+/// finger is down lets go of it at rest and is [`cancelled`](Self::cancelled), and the value settles
+/// all the same. Content that [scrolls](Drag::scrolls_content_at) lets go of the value as the finger
+/// lifts or its fling ends. A tap that sets a [position](Drag::position) drag's value emits
+/// [`DragStarted`], this and [`DragEnded`] in turn. A pinch lets go of its values as its last finger
+/// lifts: a pan that [coasts](super::Pinch::coast) to where its coast ends, and each other value
+/// where it is.
+///
+/// A value that something else takes while the finger holds it, such as a command of the app's or
+/// another drag, emits [`DragEnded::Cancelled`] without this. One that a finger takes again while
+/// it settles emits [`DragEnded::Cancelled`] where the finger took it, and then [`DragStarted`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DragReleased {
+	/// The index in the drag's snap points of the one that the value settles on, or `None` if the
+	/// drag has none, as a pinch never does.
+	pub snap: Option<usize>,
+	/// The number at which the value comes to rest unless something else moves it first: its snap
+	/// point's, where its [coast](Drag::coast) ends, or where the finger left it.
+	pub target: f32,
+	/// How fast the value moved as the finger let it go, in its numbers a second, at which a spring
+	/// that settles it starts. A value let go at rest, as a [position](Drag::position) drag's always
+	/// is, has 0, and so has one that a pinch lets go of without a [coast](super::Pinch::coast).
+	pub velocity: f32,
+	/// Whether the drag ended without the finger lifting: the system cancelled the touch, another
+	/// drag or a pinch took it over, the element stopped declaring the drag or went away, or the
+	/// host detached. The user dropped nothing then, so an app that acts on a drop puts back what
+	/// the finger carried. The value settles as after a lift, so its [`DragEnded`] is
+	/// [`Settled`](DragEnded::Settled) unless something else moves it first.
+	pub cancelled: bool,
+}
+
+impl EventEmitter<DragReleased> for DrivenValue {}
+
 /// That a finger took a [`DrivenValue`] to move it with a [`Drag`] or a
-/// [`Pinch`](super::Pinch), which the value emits once for each, before the [`DragEnded`] that
-/// ends it. A drag takes the value once the finger moves past touch slop, content that
-/// [scrolls](Drag::scrolls_content_at) takes it once its scroll first moves it, and a tap that
-/// sets a [position](Drag::position) drag's value takes it and ends at once. App code hears of it
-/// with [`subscribe`](crate::Context::subscribe) on the value, as of [`DragEnded`], and
+/// [`Pinch`](super::Pinch), which the value emits once for each, before the [`DragReleased`] and
+/// the [`DragEnded`] that end it. A drag takes the value once the finger moves past touch slop,
+/// content that [scrolls](Drag::scrolls_content_at) takes it once its scroll first moves it, and a
+/// tap that sets a [position](Drag::position) drag's value takes it and ends at once. App code
+/// hears of it with [`subscribe`](crate::Context::subscribe) on the value, as of [`DragEnded`], and
 /// [`DrivenValue::is_dragging`] says whether a drag that started has yet to end.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DragStarted;

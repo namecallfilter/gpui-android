@@ -185,6 +185,10 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeDragStarted(attachment: Int, value: Int)
 
+	// snap is NO_SNAP if the value does not settle on a snap point. velocity is in the value's numbers a second.
+	@JvmStatic
+	external fun nativeDragReleased(attachment: Int, value: Int, snap: Int, target: Float, velocity: Float, cancelled: Boolean)
+
 	// snap is NO_SNAP if the drag did not settle on a snap point.
 	@JvmStatic
 	external fun nativeDragEnded(attachment: Int, seq: Int, value: Int, cancelled: Boolean, snap: Int, number: Float)
