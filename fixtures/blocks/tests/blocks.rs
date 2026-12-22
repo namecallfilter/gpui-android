@@ -1,8 +1,10 @@
 use std::time::Duration;
 
-use gpui::android::{DragReleased, Pointer, PointerAction, PointerEvent, PointerSample, TestApp};
+use gpui::android::{
+	DragReleased, NodeId, Pointer, PointerAction, PointerEvent, PointerSample, TestApp,
+};
 use gpui::{Bounds, point, px, size};
-use gpui_android_wire::{Batch, Op, Prop, PropChange, Toggled, ValueId};
+use gpui_android_wire::{Batch, Op, Prop, PropChange, PropId, Toggled, ValueId};
 
 /// Each text that the summary shows, which alone starts with "Wi-Fi ".
 fn summaries(app: &mut TestApp) -> Vec<String> {
@@ -227,4 +229,67 @@ fn a_signature_goes_through_every_place_that_the_screen_sensed_the_finger_at() {
 		"Signed in 1 points",
 		"Signed in 4 points"
 	]);
+}
+
+/// The texts whose layout the host is asked to report, with the most lines each is shown in.
+fn reported_texts(app: &mut TestApp) -> Vec<(NodeId, Option<u32>)> {
+	let mut reported = Vec::new();
+	for bytes in app.take_batches() {
+		let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+		for op in batch.ops() {
+			let Op::SetProps { node, props } = op else {
+				continue;
+			};
+			let mut lines = None;
+			let mut reports = false;
+			for change in props {
+				match change {
+					PropChange::Set(Prop::LineClamp(clamp)) => lines = clamp,
+					PropChange::Set(Prop::ReportsTextLayout(true)) => reports = true,
+					_ => {}
+				}
+			}
+			if reports {
+				reported.push((node, lines));
+			}
+		}
+	}
+	reported
+}
+
+#[test]
+fn an_excerpt_shows_more_only_of_a_text_that_is_cut() {
+	let mut app = TestApp::new();
+	app.update(fixture_blocks::open)
+		.expect("the app has no window yet");
+	let texts = reported_texts(&mut app);
+	let &[(long, Some(2)), (short, Some(2))] = texts.as_slice() else {
+		panic!("the two notes are cut to two lines, and not {texts:?}");
+	};
+	assert_eq!(app.find_tag("long-note-more"), None);
+
+	app.text_laid_out(short, size(px(100.), px(48.)), 1, 15, false);
+	app.text_laid_out(long, size(px(300.), px(96.)), 2, 60, true);
+	assert_eq!(app.find_tag("short-note-more"), None);
+	let more = app
+		.find_tag("long-note-more")
+		.expect("a note that is cut has a button that shows the rest");
+	app.take_batches();
+
+	app.click(more);
+	let mut unclamped = Vec::new();
+	for bytes in app.take_batches() {
+		let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+		for op in batch.ops() {
+			if let Op::SetProps { node, props } = op
+				&& props
+					.into_iter()
+					.any(|change| change == PropChange::Reset(PropId::LineClamp))
+			{
+				unclamped.push(node);
+			}
+		}
+	}
+	assert_eq!(unclamped, [long]);
+	assert_eq!(app.find_tag("long-note-more"), None);
 }

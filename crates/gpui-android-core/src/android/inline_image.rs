@@ -2,10 +2,11 @@ use std::ops::Range;
 
 use gpui_android_wire::{self as wire, InlineAlignment};
 
-use super::{InlineElement, SelectionConfig, TextWithElements};
+use super::{InlineElement, SelectionConfig, TextMetrics, TextWithElements};
 use crate::element::seal::Sealed;
+use crate::listeners::ElementListener;
 use crate::node_props::rgba;
-use crate::{Hsla, ImageSource, Pixels, SharedUri, Size, StyledText};
+use crate::{App, Hsla, ImageSource, Pixels, SharedUri, Size, StyledText, Window};
 
 /// An image that a text shows in the place of a part of it, as a chat app shows an emote.
 #[derive(Debug, Clone, PartialEq)]
@@ -209,6 +210,59 @@ pub trait StyledTextExt: Sealed {
 	/// selection menu after Android's own.
 	#[must_use]
 	fn selection(self, config: SelectionConfig) -> Self;
+
+	/// Calls `listener` with how the host laid the text out: once after each render that changes the
+	/// text or how it is laid out, even if the [`TextMetrics`] come out the same, and then whenever
+	/// they change, as they do when the text is given another width or an image in it is loaded. A
+	/// later call replaces the listener of an earlier one.
+	///
+	/// The host lays a text out after the app rendered it, so a change that the listener makes is
+	/// shown a frame later.
+	///
+	/// # Examples
+	///
+	/// A "Show more" that only a text that is cut has:
+	///
+	/// ```
+	/// use gpui::android::{StyledTextExt, TextMetrics};
+	/// use gpui::prelude::*;
+	/// use gpui::{SharedString, StyledText, Window, div};
+	///
+	/// struct Post {
+	/// 	body: SharedString,
+	/// 	expanded: bool,
+	/// 	cut: bool,
+	/// }
+	///
+	/// impl Render for Post {
+	/// 	fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+	/// 		let laid_out = cx.listener(|post, metrics: &TextMetrics, _, cx| {
+	/// 			if !post.expanded && post.cut != metrics.truncated {
+	/// 				post.cut = metrics.truncated;
+	/// 				cx.notify();
+	/// 			}
+	/// 		});
+	/// 		let expand = cx.listener(|post, _, _, cx| {
+	/// 			post.expanded = true;
+	/// 			cx.notify();
+	/// 		});
+	/// 		let body = StyledText::new(self.body.clone()).on_text_layout(laid_out);
+	/// 		div()
+	/// 			.child(
+	/// 				div()
+	/// 					.when(!self.expanded, |text| text.line_clamp(3).text_ellipsis())
+	/// 					.child(body),
+	/// 			)
+	/// 			.when(self.cut && !self.expanded, |post| {
+	/// 				post.child(div().id("more").on_click(expand).child("Show more"))
+	/// 			})
+	/// 	}
+	/// }
+	/// ```
+	#[must_use]
+	fn on_text_layout(
+		self, listener: impl Fn(&TextMetrics, &mut Window, &mut App) + 'static,
+	) -> Self;
 }
 
 impl StyledTextExt for StyledText {
@@ -231,5 +285,11 @@ impl StyledTextExt for StyledText {
 
 	fn selection(self, config: SelectionConfig) -> Self {
 		self.with_selection(config)
+	}
+
+	fn on_text_layout(
+		self, listener: impl Fn(&TextMetrics, &mut Window, &mut App) + 'static,
+	) -> Self {
+		self.with_layout_listener(ElementListener::new(listener))
 	}
 }

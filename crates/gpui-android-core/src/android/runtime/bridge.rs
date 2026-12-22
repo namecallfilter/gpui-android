@@ -896,6 +896,29 @@ pub fn native_laid_out_in_window<'local>(
 	});
 }
 
+/// Tells the app that the text `node` is laid out in the `lines` lines that are shown of it, which
+/// are `width` by `height` dp, up to `visible_end` of the text, in UTF-16 code units, with some of
+/// it hidden if `truncated`, when `seq` was the last batch applied.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_text_laid_out<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
+	width: jfloat, height: jfloat, lines: jint, visible_end: jint, truncated: jboolean,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached(attachment).id;
+		main.send(HostEvent::TextLayout {
+			attachment,
+			seq: BatchSeq(seq.cast_unsigned()),
+			node: NodeId(node.cast_unsigned()),
+			width,
+			height,
+			lines: lines.cast_unsigned(),
+			visible_end: visible_end.cast_unsigned(),
+			truncated,
+		});
+	});
+}
+
 /// Tells the app that the pointer went through `phase`, the code of a [`PointerPhase`], at
 /// (`x`, `y`) dp in the host's view when `seq` was the last batch applied. `node` is the node
 /// the phase is reported on, or -1 for none.

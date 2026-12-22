@@ -221,6 +221,26 @@ pub enum HostEvent {
 		width: f32,
 		height: f32,
 	},
+	/// The host laid the text of `node` out when `seq` was the last batch the host had applied, or 0
+	/// if it had applied none, in the `lines` lines that it shows of it, which are `height` dp high
+	/// together and the widest of which is `width` dp wide. The part it shows ends `visible_end`
+	/// UTF-16 code units into the text, and `truncated` says that a line clamp or an ellipsis hides
+	/// some of it, which can be before that end.
+	///
+	/// A host reports the layout of a text whose `ReportsTextLayout` prop is set once it lays the
+	/// text out after a batch that changes the text or how it is laid out, and again whenever that
+	/// changes. The app is not told of a report that another for the same node follows at once,
+	/// before it has handled the first.
+	TextLayout {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		node: NodeId,
+		width: f32,
+		height: f32,
+		lines: u32,
+		visible_end: u32,
+		truncated: bool,
+	},
 	/// The host took back for `node` when `seq` was the last batch the host had applied, or 0 if
 	/// it had applied none: of the nodes whose `BackHandler` prop is set and that are not hidden
 	/// or in a hidden node, the one last in the order that prop gives. `gesture` says that back

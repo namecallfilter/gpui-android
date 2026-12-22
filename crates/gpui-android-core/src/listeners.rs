@@ -6,7 +6,7 @@ use gpui_android_wire::{PointerEvents, RawPointer};
 use crate::android::{
 	BackEvent, ChosenAction, CustomAction, DismissAction, DoubleTapEvent, ImageLoadEvent,
 	ListScrollState, LongPressEvent, PointerClaim, PointerEvent, PointerOptions, RangeAction,
-	ReceivedContent, RefreshEvent, ReorderEvent,
+	ReceivedContent, RefreshEvent, ReorderEvent, ReportedMetrics,
 };
 use crate::{
 	Action, App, Bounds, ClickEvent, KeyDownEvent, KeyUpEvent, MouseDownEvent, MouseMoveEvent,
@@ -122,6 +122,8 @@ pub(crate) struct Listeners {
 	pub(crate) text_long_press: Option<ElementListener<usize>>,
 	/// The one of a selectable text for the actions of its selection menu.
 	pub(crate) selection_action: Option<ElementListener<ChosenAction>>,
+	/// The one of a text for how it is laid out.
+	pub(crate) text_layout: Option<ElementListener<ReportedMetrics>>,
 	/// The one of an image for the end of each load of its image.
 	pub(crate) image_load: Option<ElementListener<ImageLoadEvent>>,
 	/// The one of a text input for an item of content that the user gives it.
@@ -162,6 +164,7 @@ impl Listeners {
 			text_click,
 			text_long_press,
 			selection_action,
+			text_layout,
 			image_load,
 			receive_content,
 			list,
@@ -187,6 +190,7 @@ impl Listeners {
 			&& text_click.is_none()
 			&& text_long_press.is_none()
 			&& selection_action.is_none()
+			&& text_layout.is_none()
 			&& image_load.is_none()
 			&& receive_content.is_none()
 			&& list.is_none()
@@ -217,6 +221,7 @@ impl Listeners {
 			text_click,
 			text_long_press,
 			selection_action,
+			text_layout,
 			image_load,
 			receive_content,
 			list,
@@ -242,6 +247,7 @@ impl Listeners {
 		self.text_click = text_click.or(self.text_click.take());
 		self.text_long_press = text_long_press.or(self.text_long_press.take());
 		self.selection_action = selection_action.or(self.selection_action.take());
+		self.text_layout = text_layout.or(self.text_layout.take());
 		self.image_load = image_load.or(self.image_load.take());
 		self.receive_content = receive_content.or(self.receive_content.take());
 		if let Some(list) = list {

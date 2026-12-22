@@ -550,6 +550,8 @@ class GpuiView private constructor(
 	private val reportedPlaces = SparseArray<FloatArray>()
 	private val drawnPlace = RectF()
 
+	private val reportedTexts = SparseArray<TextReport>()
+
 	private val props = Props()
 
 	private val transitions = Transitions(object : Transitions.Host {
@@ -1167,6 +1169,7 @@ class GpuiView private constructor(
 		layoutListsScratch.clear()
 		reportedFrames.clear()
 		reportedPlaces.clear()
+		reportedTexts.clear()
 		translations.clear()
 		layoutLengths.clear()
 		debugNames.clear()
@@ -2208,6 +2211,7 @@ class GpuiView private constructor(
 		dirtyInBatch.delete(node)
 		reportedFrames.remove(node)
 		reportedPlaces.remove(node)
+		reportedTexts.remove(node)
 		measuringAuto.remove(node)
 		val flat = flatNodes[node]
 		if (flat != null) {
@@ -2799,23 +2803,28 @@ class GpuiView private constructor(
 					keepView(node)
 					transitions.stop(node, prop)
 					drivenValues.bind(node, prop, buffer)
-					if (RELAYOUT_PROPS[prop]) dirtyInBatch.put(node, true)
+					if (RELAYOUT_PROPS[prop]) laysOutAnew(node)
 				}
 				entry and Wire.PROP_RESET != 0 -> {
 					val prop = entry xor Wire.PROP_RESET
 					drivenValues.unbind(node, prop)
 					props.reset(prop)
-					if (RELAYOUT_PROPS[prop]) dirtyInBatch.put(node, true)
+					if (RELAYOUT_PROPS[prop]) laysOutAnew(node)
 				}
 				else -> {
 					if (!LAYOUT_PROPS[entry] && !isFlatProp(node, entry)) keepView(node)
 					drivenValues.unbind(node, entry)
 					props.read(entry, buffer)
-					if (RELAYOUT_PROPS[entry]) dirtyInBatch.put(node, true)
+					if (RELAYOUT_PROPS[entry]) laysOutAnew(node)
 					if (entry == Wire.PropId.EXIT) inParent = true
 				}
 			}
 		}
+	}
+
+	private fun laysOutAnew(node: Int) {
+		dirtyInBatch.put(node, true)
+		reportedTexts[node]?.stale = true
 	}
 
 	private fun isFlatProp(node: Int, prop: Int): Boolean =
@@ -3307,6 +3316,7 @@ class GpuiView private constructor(
 		nodeView.placed = true
 		translations[node]?.moveBy(view, resources.displayMetrics.density, rtl)
 		reportedFrames[node]?.let { reportFrame(node, it) }
+		if (view is TextNodeView) reportText(node, view.renderer, width)
 		if (view is ParentView) {
 			val content = view.content
 			val contentWidth = if (view is ScrollNode) content.width else width
@@ -3468,8 +3478,9 @@ class GpuiView private constructor(
 			parentFlat.flatChildren.add(flat)
 		}
 
-		if (flat is FlatText && !nextHidden) {
-			cursor.layer.addAccessibleText(flat)
+		if (flat is FlatText) {
+			reportText(node, flat.renderer, cw)
+			if (!nextHidden) cursor.layer.addAccessibleText(flat)
 		}
 
 		val flatChildren = when (flat) {
@@ -3552,6 +3563,22 @@ class GpuiView private constructor(
 		reported[3] = height
 		val density = resources.displayMetrics.density
 		Bridge.nativeLaidOut(attachmentId, applied, node, x / density, y / density, width / density, height / density)
+	}
+
+	private fun reportText(node: Int, renderer: TextRenderer, width: Int) {
+		val reported = reportedTexts[node] ?: return
+		val layout = renderer.layoutFor(width)
+		if (layout === reported.layout && !reported.stale) return
+		reported.layout = layout
+		val metrics = renderer.metrics(layout)
+		if (metrics == reported.metrics && !reported.stale) return
+		reported.metrics = metrics
+		reported.stale = false
+		val density = resources.displayMetrics.density
+		Bridge.nativeTextLaidOut(
+			attachmentId, applied, node,
+			metrics.width / density, metrics.height / density, metrics.lines, metrics.visibleEnd, metrics.truncated,
+		)
 	}
 
 	private fun reportPlaces() {
@@ -4635,6 +4662,15 @@ class GpuiView private constructor(
 			}
 		}
 
+		override fun reportsTextLayout(value: Boolean) {
+			if (value) {
+				reportedTexts.put(node, TextReport())
+				laysOutAnew(node)
+			} else {
+				reportedTexts.remove(node)
+			}
+		}
+
 		override fun liveRegion(value: Int) {
 			if (value != Wire.LiveRegion.OFF) markApplied(view, AppliedProps.LIVE_REGION)
 			view.accessibilityLiveRegion = when (value) {
@@ -5514,6 +5550,7 @@ class GpuiView private constructor(
 			set(Wire.PropId.ELLIPSIS_TEXT)
 			set(Wire.PropId.UNDERLINE)
 			set(Wire.PropId.STRIKETHROUGH)
+			set(Wire.PropId.REPORTS_TEXT_LAYOUT)
 			set(Wire.PropId.SVG_DOCUMENT)
 			set(Wire.PropId.SVG_PATH)
 			set(Wire.PropId.SVG_PRESERVES_COLORS)

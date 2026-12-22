@@ -42,7 +42,7 @@ use crate::android::{
 	CustomAction, DismissAction, DoubleTapEvent, DragEnded, DragReleased, Environment, FrameIds,
 	HostMethod, HostRequests, ImageLoadEvent, ListScrollState, LongPressEvent, Notifier,
 	NotifySource, OpenUrl, PointerEvent, RangeAction, ReceivedContent, RefreshEvent, ReorderEvent,
-	SetFullscreen, Settled, TextReport, ValueIds, ViewRender,
+	ReportedMetrics, SetFullscreen, Settled, TextReport, ValueIds, ViewRender,
 };
 use crate::element::index;
 use crate::event_targets::EventTargets;
@@ -1037,6 +1037,27 @@ impl App {
 			listener.call(chosen, window, cx);
 		})
 		.expect("a host has views to select in only once the app has opened its window");
+	}
+
+	/// Runs the layout listener of the text `node`, which the host laid out as `metrics` says.
+	///
+	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
+	/// was last rendered.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for it there, which is a bug in the host: it reports the
+	/// layout only of the texts it was told to.
+	pub(crate) fn text_laid_out(
+		&mut self, window: WindowId, node: NodeId, metrics: &ReportedMetrics,
+		shown: Option<&EventTargets>,
+	) {
+		self.with_presentation(window, |presentation, cx| {
+			let (window, rendered) = presentation.window_and_event_targets();
+			let listener = shown.unwrap_or(rendered).text_laid_out(node);
+			listener.call(metrics, window, cx);
+		})
+		.expect("a host lays texts out only once the app has opened its window");
 	}
 
 	/// Runs the refresh listener of the list `node`, which the user pulled to refresh it, and records

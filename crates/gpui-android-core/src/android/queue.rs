@@ -314,6 +314,8 @@ enum State {
 	Layout(AttachmentId, NodeId),
 	/// Where a node is in its window.
 	LayoutInWindow(AttachmentId, NodeId),
+	/// How a text is laid out.
+	TextLayout(AttachmentId, NodeId),
 	/// The size a canvas is laid out at.
 	CanvasSize(AttachmentId, NodeId),
 	/// What the host's view is and the screen it is on.
@@ -345,6 +347,9 @@ impl State {
 			Message::Host(HostEvent::LayoutInWindow {
 				attachment, node, ..
 			}) => Some(Self::LayoutInWindow(attachment, node)),
+			Message::Host(HostEvent::TextLayout {
+				attachment, node, ..
+			}) => Some(Self::TextLayout(attachment, node)),
 			Message::Host(HostEvent::CanvasSize {
 				attachment, node, ..
 			}) => Some(Self::CanvasSize(attachment, node)),

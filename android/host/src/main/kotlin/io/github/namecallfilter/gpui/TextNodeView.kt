@@ -56,6 +56,18 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+// How a text is laid out: the lines that are shown of it, in px, and where the part they show ends in the app's text.
+internal data class TextMetrics(val width: Int, val height: Int, val lines: Int, val visibleEnd: Int, val truncated: Boolean)
+
+// What the app was last told of how a text is laid out.
+internal class TextReport {
+	var layout: Layout? = null
+	var metrics: TextMetrics? = null
+
+	// Whether a batch set the text or how it is laid out since.
+	var stale = true
+}
+
 internal class TextRenderer(
 	private val host: GpuiView,
 	var rtl: Boolean,
@@ -376,19 +388,30 @@ internal class TextRenderer(
 		val most = floor(maxWidth).toInt()
 		// Skip building unbroken()'s trial layout when most <= desired().
 		val width = if ((wrap || ellipsis) && most <= desired()) most else unbroken()
-		val layout = layoutFor(width)
-		val lines = min(layout.lineCount, maxLines)
-		val height = if (!hasRichLineHeights) {
-			lines * linePixels
-		} else {
-			// The app's own ellipsis takes the images that it cuts out of the text.
-			val content = layout.text as Spanned
-			val heightOfLine = lineHeightProvider!!
-			var total = 0
-			for (index in 0 until lines) total += heightOfLine(content, layout.getLineStart(index), layout.getLineEnd(index))
-			total
-		}
+		val height = heightOf(layoutFor(width))
 		return (width.toFloat().toRawBits().toLong() shl 32) or (height.toFloat().toRawBits().toLong() and 0xFFFF_FFFF)
+	}
+
+	private fun shownLines(layout: Layout): Int = min(layout.lineCount, maxLines)
+
+	private fun heightOf(layout: Layout): Int {
+		val lines = shownLines(layout)
+		if (!hasRichLineHeights) return lines * linePixels
+		// The app's own ellipsis takes the images that it cuts out of the text.
+		val content = layout.text as Spanned
+		val heightOfLine = lineHeightProvider!!
+		var total = 0
+		for (index in 0 until lines) total += heightOfLine(content, layout.getLineStart(index), layout.getLineEnd(index))
+		return total
+	}
+
+	fun metrics(layout: Layout): TextMetrics {
+		val lines = shownLines(layout)
+		var width = 0f
+		for (index in 0 until lines) width = max(width, layout.getLineMax(index))
+		val end = shownEnd(layout)
+		val truncated = end < content().length || ellipsisStart(layout) != null
+		return TextMetrics(ceil(width).toInt(), heightOf(layout), lines, textOffset(runs, end), truncated)
 	}
 
 	fun draw(canvas: Canvas, width: Int, alpha: Float = 1f) {
@@ -411,7 +434,7 @@ internal class TextRenderer(
 		val decorations = decorations ?: Decorations(host.resources.displayMetrics.density).also { decorations = it }
 		if (decorated !== layout) {
 			// The ellipsis of a cut text is in the place of the first of the letters it cuts, so it has their lines.
-			val drawnEnd = layout.getLineEnd(min(layout.lineCount, maxLines) - 1)
+			val drawnEnd = layout.getLineEnd(shownLines(layout) - 1)
 			decorations.laidOut(layout, content(), paint, drawnEnd, underline, strikethrough, if (brushed) 0 else background)
 			decorated = layout
 		}
@@ -420,14 +443,13 @@ internal class TextRenderer(
 
 	fun drawnFrom(layout: Layout, width: Int): Float = if (rtl) (width - layout.width).toFloat() else 0f
 
-	fun shownEnd(layout: Layout): Int {
-		val last = min(layout.lineCount, maxLines) - 1
-		if (cut == TextUtils.TruncateAt.END) {
-			if (layout.getEllipsisCount(last) > 0) return layout.getLineStart(last) + layout.getEllipsisStart(last)
-			val shown = layout.text as Spanned
-			ownEllipsis?.startIn(shown)?.let { if (it >= 0) return it }
-		}
-		return layout.getLineEnd(last)
+	fun shownEnd(layout: Layout): Int =
+		ellipsisStart(layout)?.takeIf { cut == TextUtils.TruncateAt.END } ?: layout.getLineEnd(shownLines(layout) - 1)
+
+	private fun ellipsisStart(layout: Layout): Int? {
+		val last = shownLines(layout) - 1
+		if (layout.getEllipsisCount(last) > 0) return layout.getLineStart(last) + layout.getEllipsisStart(last)
+		return ownEllipsis?.startIn(layout.text as Spanned)?.takeIf { it >= 0 }
 	}
 
 	fun content(): SpannableString = content ?: (richContentBuilder?.invoke() ?: buildSimpleContent()).also { content = it }

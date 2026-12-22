@@ -12,7 +12,8 @@ use crate::android::attachment::Attachment;
 use crate::android::{
 	ActivityState, AttachmentId, BackEvent, BatchSeq, ChosenAction, ClickSource, DoubleTapEvent,
 	EventQueue, Host, HostEvent, HostValue, ImageLoad, ImageLoadEvent, Instant, LongPressEvent,
-	Message, NodeId, ReceivedContent, TextChange, TextReport, TraceSection, app_method,
+	Message, NodeId, ReceivedContent, ReportedMetrics, TextChange, TextReport, TraceSection,
+	app_method,
 };
 use crate::app::WindowId;
 use crate::element::index;
@@ -403,6 +404,26 @@ impl Engine {
 				let bounds = Bounds::new(point(px(x), px(y)), size(px(width), px(height)));
 				self.on_views(attachment, seq, |app, window, shown| {
 					app.laid_out(window, node, LayoutSpace::Window, bounds, shown);
+				});
+			}
+			HostEvent::TextLayout {
+				attachment,
+				seq,
+				node,
+				width,
+				height,
+				lines,
+				visible_end,
+				truncated,
+			} => {
+				let metrics = ReportedMetrics {
+					size: size(px(width), px(height)),
+					line_count: lines,
+					visible_end,
+					truncated,
+				};
+				self.on_views(attachment, seq, |app, window, shown| {
+					app.text_laid_out(window, node, &metrics, shown);
 				});
 			}
 			HostEvent::Back {

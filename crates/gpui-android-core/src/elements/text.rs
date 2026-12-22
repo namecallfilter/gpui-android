@@ -4,8 +4,11 @@
 use std::borrow::Cow;
 use std::mem;
 use std::ops::Range;
+use std::rc::Rc;
 
-use crate::android::{ChosenAction, InlineImage, SelectionConfig};
+use crate::android::{
+	ChosenAction, InlineImage, ReportedMetrics, SelectionConfig, TextMetrics, reports_to,
+};
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
 use crate::listeners::ElementListener;
@@ -71,6 +74,7 @@ struct StyledTextExtras {
 	/// The actions of the selection menu of a selectable text, as
 	/// [`StyledTextExt::selection`](crate::android::StyledTextExt::selection) says.
 	selection: Option<SelectionConfig>,
+	layout_listener: Option<Rc<ElementListener<TextMetrics>>>,
 }
 
 impl StyledText {
@@ -205,6 +209,24 @@ impl StyledText {
 			.map(|config| config.listener(self.text.clone()))
 	}
 
+	/// This text, whose layout `listener` is told of.
+	pub(crate) fn with_layout_listener(mut self, listener: ElementListener<TextMetrics>) -> Self {
+		self.extras_mut().layout_listener = Some(Rc::new(listener));
+		self
+	}
+
+	/// The listener of the reports of the text's layout, if it has one.
+	pub(crate) fn layout_listener(&self) -> Option<ElementListener<ReportedMetrics>> {
+		let listener = self.extras.as_deref()?.layout_listener.as_ref()?;
+		Some(reports_to(self.text.clone(), Rc::clone(listener)))
+	}
+
+	pub(crate) fn reports_layout(&self) -> bool {
+		self.extras
+			.as_deref()
+			.is_some_and(|extras| extras.layout_listener.is_some())
+	}
+
 	fn compute_runs(
 		text: &str, default_style: &TextStyle,
 		highlights: impl IntoIterator<Item = (Range<usize>, HighlightStyle)>,
@@ -323,6 +345,7 @@ impl StyledText {
 			delayed_font_family_overrides,
 			inline_images,
 			selection: _,
+			layout_listener: _,
 		} = *extras;
 		let mut runs = runs.or_else(|| {
 			let highlights = delayed_highlights?;

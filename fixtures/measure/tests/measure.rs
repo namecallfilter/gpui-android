@@ -4,11 +4,11 @@ use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
 // The root is node 0 and the row node 1. The sidebar is node 2, the box node 3, and each button is
 // in a node of its own, its label following it.
-const MEASURED: NodeId = NodeId(3);
-const NARROW: NodeId = NodeId(5);
-const WIDE: NodeId = NodeId(7);
+const MEASURED: NodeId = NodeId(5);
+const NARROW: NodeId = NodeId(7);
+const WIDE: NodeId = NodeId(9);
 // The box in the strip, below the buttons and the bars, and its text the node after it.
-const PLACED: NodeId = NodeId(21);
+const PLACED: NodeId = NodeId(23);
 
 fn changes(app: &mut TestApp) -> Vec<String> {
 	let mut changes = Vec::new();
@@ -53,11 +53,11 @@ fn the_box_asks_for_its_frame_and_says_none_until_it_has_one() {
 		.expect("the app has no window yet");
 	let changes = changes(&mut app);
 	assert!(
-		changes.contains(&"NodeId(3) reports its layout".to_owned()),
+		changes.contains(&"NodeId(5) reports its layout".to_owned()),
 		"{changes:?}"
 	);
 	assert!(
-		changes.contains(&"NodeId(4) says Not laid out yet".to_owned()),
+		changes.contains(&"NodeId(6) says Not laid out yet".to_owned()),
 		"{changes:?}"
 	);
 }
@@ -71,8 +71,8 @@ fn the_box_says_each_frame_it_is_laid_out_in() {
 
 	laid_out(&mut app, 108., 276.);
 	assert_eq!(changes(&mut app), [
-		"NodeId(4) says 276.0 by 80.0 dp at 108.0, 0.0",
-		"NodeId(11) says Frames the box was told of: 1"
+		"NodeId(6) says 276.0 by 80.0 dp at 108.0, 0.0",
+		"NodeId(13) says Frames the box was told of: 1"
 	]);
 
 	app.click(WIDE);
@@ -84,8 +84,8 @@ fn the_box_says_each_frame_it_is_laid_out_in() {
 
 	laid_out(&mut app, 208., 175.5);
 	assert_eq!(changes(&mut app), [
-		"NodeId(4) says 175.5 by 80.0 dp at 208.0, 0.0",
-		"NodeId(11) says Frames the box was told of: 2"
+		"NodeId(6) says 175.5 by 80.0 dp at 208.0, 0.0",
+		"NodeId(13) says Frames the box was told of: 2"
 	]);
 
 	app.click(NARROW);
@@ -99,7 +99,7 @@ fn the_box_in_the_strip_says_where_it_is_in_the_window() {
 		.expect("the app has no window yet");
 	let changes_at_open = changes(&mut app);
 	assert!(
-		changes_at_open.contains(&"NodeId(21) reports its place in the window".to_owned()),
+		changes_at_open.contains(&"NodeId(23) reports its place in the window".to_owned()),
 		"{changes_at_open:?}"
 	);
 
@@ -108,6 +108,6 @@ fn the_box_in_the_strip_says_where_it_is_in_the_window() {
 		bounds(point(px(32.), px(530.5)), size(px(372.), px(36.))),
 	);
 	assert_eq!(changes(&mut app), [
-		"NodeId(22) says In the window: 372.0 by 36.0 dp at 32.0, 530.5"
+		"NodeId(24) says In the window: 372.0 by 36.0 dp at 32.0, 530.5"
 	]);
 }
