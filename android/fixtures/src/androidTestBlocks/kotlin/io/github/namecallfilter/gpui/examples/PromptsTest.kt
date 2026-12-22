@@ -78,7 +78,7 @@ class PromptsTest {
 			switchPrompts(scenario)
 			try {
 				val name = onActivity(scenario) { activity ->
-					Rect().also { checkNotNull(find(content(activity)) { it is EditText }).getGlobalVisibleRect(it) }
+					Rect().also { checkNotNull(find(content(activity)) { it is EditText && it.hint == "Your name" }).getGlobalVisibleRect(it) }
 				}
 				tap(name.centerX(), name.centerY())
 				await("the field to have focus") { onActivity(scenario) { it.currentFocus is EditText } }

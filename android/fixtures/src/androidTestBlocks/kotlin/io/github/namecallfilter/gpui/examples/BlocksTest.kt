@@ -7,6 +7,7 @@ import android.text.TextPaint
 import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
+import android.widget.EditText
 import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -114,10 +115,10 @@ class BlocksTest {
 	fun theNamesThatCompleteOneAreUnderTheCursorAndATapWritesOne() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { texts -> texts.any { it.text == MOTTO } }
-			scenario.onActivity { commit(inputs(it).single(), "Tea with @al") }
+			scenario.onActivity { commit(message(it), "Tea with @al") }
 
 			fun underTheCursor(name: Text): Boolean = onActivity(scenario) { activity ->
-				val input = inputs(activity).single()
+				val input = message(activity)
 				val (left, top) = IntArray(2).also(input::getLocationOnScreen)
 				val layout = input.layout
 				val cursor = left + input.totalPaddingLeft - input.scrollX + layout.getPrimaryHorizontal(input.selectionEnd)
@@ -128,20 +129,22 @@ class BlocksTest {
 			assertTrue("only the name that starts so is in $names", names.none { it.text == "Ada" || it.text == "Grace" })
 
 			tap(names.first { it.text == NAME })
-			await("the name in the message") { onActivity(scenario) { inputs(it).single().text.toString() } == "Tea with @$NAME " }
+			await("the name in the message") { onActivity(scenario) { message(it).text.toString() } == "Tea with @$NAME " }
 			texts(scenario) { texts -> texts.none { it.text == NAME } }
 
-			scenario.onActivity { commit(inputs(it).single(), "and with everyone else who is at home today and @al") }
+			scenario.onActivity { commit(message(it), "and with everyone else who is at home today and @al") }
 			texts(scenario) { texts -> texts.any { it.text == NAME && underTheCursor(it) } }
-			scenario.onActivity { inputs(it).single().scrollTo(0, 0) }
+			scenario.onActivity { message(it).scrollTo(0, 0) }
 			texts(scenario) { texts -> texts.none { it.text == NAME } }
 			scenario.onActivity { activity ->
-				val input = inputs(activity).single()
+				val input = message(activity)
 				input.selectAll()
 				commit(input, "")
 			}
 		}
 	}
+
+	private fun message(activity: GpuiActivity): EditText = inputs(activity).single { it.hint == "Message" }
 
 	private companion object {
 		const val WORDS = "The early bird catches the worm"
