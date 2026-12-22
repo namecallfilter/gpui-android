@@ -188,7 +188,8 @@ pub use stream::{BatchReader, PropHeader, PropReader, StreamOp};
 pub use svg_path::SvgPath;
 pub use system_bar_icons::SystemBarIcons;
 pub use text_runs::{
-	InlineImage, TextRange, TextRanges, TextRangesBuf, TextRun, TextRuns, TextRunsBuf,
+	InlineImage, TextDecoration, TextRange, TextRanges, TextRangesBuf, TextRun, TextRuns,
+	TextRunsBuf,
 };
 pub use text_shadow::{TextShadow, TextShadows, TextShadowsBuf};
 pub use timing::{Timing, TimingKind};

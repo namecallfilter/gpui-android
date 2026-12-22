@@ -89,11 +89,8 @@
 //!   but the host is sent nothing for them: `border_dashed`, `cursor` and each `cursor_*` method,
 //!   a background of `pattern_slash` or `checkerboard`, the `font_fallbacks` of a font, a shadow
 //!   whose `BoxShadow::inset` is true and `scrollbar_width`
-//!   ([#899](https://github.com/namecallfilter/gpui-android/issues/899)), the ellipsis of
-//!   `TextOverflow::Truncate`, which is always …, and the thickness, wave and color of an
-//!   underline or strikethrough, which are drawn plain in the text's color: `text_decoration_0`,
-//!   `text_decoration_1`, `text_decoration_2`, `text_decoration_4`, `text_decoration_8`,
-//!   `text_decoration_solid`, `text_decoration_wavy` and `text_decoration_color`
+//!   ([#899](https://github.com/namecallfilter/gpui-android/issues/899)), and the ellipsis of
+//!   `TextOverflow::Truncate`, which is always …
 //!   ([#884](https://github.com/namecallfilter/gpui-android/issues/884)).
 //! - **Different:** an element becomes an Android view, not painted quads, so there is no
 //!   `paint` or `Scene`, and [`canvas`] (or [`android::driven_canvas`]) is the only custom drawing.

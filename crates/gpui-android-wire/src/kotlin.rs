@@ -37,7 +37,7 @@ use crate::raw_pointer::{HitSlop, PointerAction, PointerTool, RawPointer};
 use crate::source_rect::SourceRect;
 use crate::svg_path::SvgPath;
 use crate::system_bar_icons::SystemBarIcons;
-use crate::text_runs::{InlineImage, TextRange, TextRun};
+use crate::text_runs::{InlineImage, TextDecoration, TextRange, TextRun};
 use crate::text_shadow::TextShadow;
 use crate::timing::{Timing, TimingKind};
 use crate::transition::Transition;
@@ -149,6 +149,8 @@ enum Kind {
 	TextRanges,
 	/// The `InlineImage` class that [`text_runs`] writes.
 	InlineImage,
+	/// The `TextDecoration` class that [`text_runs`] writes.
+	TextDecoration,
 	/// The host's `Brush` class, which its `readBrush` reads.
 	Brush,
 	/// The `BrushArea` class that [`display_list`] writes.
@@ -270,6 +272,7 @@ impl One {
 			"TextRuns<'text>" => Kind::TextRuns,
 			"TextRanges<'text>" => Kind::TextRanges,
 			"InlineImage<'text>" => Kind::InlineImage,
+			"TextDecoration" => Kind::TextDecoration,
 			"Brush<'text>" => Kind::Brush,
 			"BrushArea" => Kind::BrushArea,
 			"ColorStops<'text>" => Kind::ColorStops,
@@ -311,6 +314,7 @@ impl One {
 			Kind::TextRuns => "List<TextRun>",
 			Kind::TextRanges => "List<TextRange>",
 			Kind::InlineImage => "InlineImage",
+			Kind::TextDecoration => "TextDecoration",
 			Kind::Brush => "Brush",
 			Kind::BrushArea => "BrushArea",
 			Kind::ColorStops => "List<ColorStop>",
@@ -350,6 +354,7 @@ impl One {
 			Kind::TextRuns => "readTextRuns(buffer)",
 			Kind::TextRanges => "readTextRanges(buffer)",
 			Kind::InlineImage => "readInlineImage(buffer)",
+			Kind::TextDecoration => "readTextDecoration(buffer)",
 			Kind::Brush => "readBrush(buffer)",
 			Kind::BrushArea => "readBrushArea(buffer)",
 			Kind::ColorStops => "readColorStops(buffer)",
@@ -438,7 +443,7 @@ impl One {
 				);
 				"AnimatedValues.NONE".to_owned()
 			}
-			Kind::InlineImage | Kind::ColorStops | Kind::TextShadows => {
+			Kind::InlineImage | Kind::TextDecoration | Kind::ColorStops | Kind::TextShadows => {
 				panic!("write the Kotlin for a part of a run that is a default")
 			}
 			Kind::Brush | Kind::BrushArea => {
@@ -630,6 +635,14 @@ fn text_runs() -> String {
 		],
 		TextRun::FIELDS,
 	);
+	let decoration = class(
+		"TextDecoration",
+		&[
+			"A line that is drawn under or through letters, [thickness] dp thick, in [color] or, if that is",
+			"null, the letters' own.",
+		],
+		TextDecoration::FIELDS,
+	);
 	let image = class(
 		"InlineImage",
 		&["An image that is drawn in the place of a part of a text, [width] by [height] dp."],
@@ -659,7 +672,7 @@ fn text_runs() -> String {
 		TextRange::FIELDS,
 	);
 	format!(
-		"{run}{image}{stop}{gradient}{shadow}{range}\n\
+		"{run}{decoration}{image}{stop}{gradient}{shadow}{range}\n\
 		 \tprivate fun readTextRuns(buffer: ByteBuffer): List<TextRun> =\n\
 		 \t\tList(buffer.getInt()) {{ readTextRun(buffer) }}\n\n\
 		 \tprivate fun readColorStops(buffer: ByteBuffer): List<ColorStop> =\n\

@@ -4383,14 +4383,14 @@ class GpuiView private constructor(
 			}
 		}
 
-		override fun underline(value: Boolean) {
+		override fun underline(value: Wire.TextDecoration?) {
 			when (val target = viewOrNull) {
 				is TextNodeView -> target.underline(value)
 				null -> (flatOrNull as? FlatText)?.renderer?.underline(value)
 			}
 		}
 
-		override fun strikethrough(value: Boolean) {
+		override fun strikethrough(value: Wire.TextDecoration?) {
 			when (val target = viewOrNull) {
 				is TextNodeView -> target.strikethrough(value)
 				null -> (flatOrNull as? FlatText)?.renderer?.strikethrough(value)
@@ -5410,6 +5410,8 @@ class GpuiView private constructor(
 			set(Wire.PropId.TEXT, Wire.PropId.TEXT_SIZE + 1)
 			set(Wire.PropId.FONT_WEIGHT, Wire.PropId.TEXT_RUNS + 1)
 			set(Wire.PropId.LETTER_SPACING)
+			set(Wire.PropId.UNDERLINE)
+			set(Wire.PropId.STRIKETHROUGH)
 			set(Wire.PropId.SVG_DOCUMENT)
 			set(Wire.PropId.SVG_PATH)
 			set(Wire.PropId.SVG_PRESERVES_COLORS)

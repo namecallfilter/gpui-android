@@ -10,7 +10,7 @@ use gpui::android::{
 	ReceivedContent, TestApp, TextInput, TextInputState, WindowExt, text_input,
 };
 use gpui::prelude::*;
-use gpui::{Entity, Window, WindowOptions, div};
+use gpui::{Entity, HighlightStyle, UnderlineStyle, Window, WindowOptions, div, px};
 use serde_json::json;
 
 const INPUT: NodeId = NodeId(1);
@@ -66,6 +66,31 @@ fn input_props(app: &mut TestApp) -> Vec<String> {
 				.map(str::to_owned)
 		})
 		.collect()
+}
+
+#[test]
+fn an_input_has_the_lines_of_its_highlights_but_none_that_it_inherits() {
+	let mut app = TestApp::new();
+	let form = open(&mut app, |input, _| input);
+	app.update(|cx| {
+		let state = form.read(cx).state.clone();
+		state.update(cx, |state, cx| state.set_text("misspeled word", cx));
+	});
+	batches(&mut app);
+
+	show(&mut app, &form, |input, _| {
+		let misspelled = HighlightStyle {
+			underline: Some(UnderlineStyle {
+				thickness: px(2.),
+				..UnderlineStyle::default()
+			}),
+			..HighlightStyle::default()
+		};
+		input.line_through().highlights([(0..9, misspelled)])
+	});
+	let props = input_props(&mut app).concat();
+	assert!(props.contains("underline: Some("), "{props}");
+	assert!(!props.contains("strikethrough: Some("), "{props}");
 }
 
 #[test]

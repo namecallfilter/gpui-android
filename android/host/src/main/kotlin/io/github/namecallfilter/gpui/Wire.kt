@@ -108,8 +108,6 @@ internal object Wire {
 		const val TEXT_WRAP = 24
 		const val TEXT_ELLIPSIS = 25
 		const val LINE_CLAMP = 26
-		const val UNDERLINE = 27
-		const val STRIKETHROUGH = 28
 		const val TEXT_BACKGROUND = 29
 		const val TEXT_RUNS = 30
 		const val IMAGE_CACHE_POLICY = 225
@@ -316,6 +314,8 @@ internal object Wire {
 		const val ANCHOR_OFFSET_AWAY = 657
 		const val OVERLAY_Z_INDEX = 658
 		const val LIST_FOLLOWS_END = 659
+		const val UNDERLINE = 720
+		const val STRIKETHROUGH = 721
 	}
 
 	object LengthTag {
@@ -682,8 +682,8 @@ internal object Wire {
 		val fontWeight: Float?,
 		val fontItalic: Boolean?,
 		val fontFamily: String?,
-		val underline: Boolean?,
-		val strikethrough: Boolean?,
+		val underline: TextDecoration?,
+		val strikethrough: TextDecoration?,
 		val image: InlineImage?,
 		val brush: Brush?,
 		val shadows: List<TextShadow>,
@@ -702,8 +702,8 @@ internal object Wire {
 			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
 			if (buffer.get().toInt() != 0) buffer.get().toInt() != 0 else null,
 			if (buffer.get().toInt() != 0) readString(buffer) else null,
-			if (buffer.get().toInt() != 0) buffer.get().toInt() != 0 else null,
-			if (buffer.get().toInt() != 0) buffer.get().toInt() != 0 else null,
+			if (buffer.get().toInt() != 0) readTextDecoration(buffer) else null,
+			if (buffer.get().toInt() != 0) readTextDecoration(buffer) else null,
 			if (buffer.get().toInt() != 0) readInlineImage(buffer) else null,
 			if (buffer.get().toInt() != 0) readBrush(buffer) else null,
 			readTextShadows(buffer),
@@ -711,6 +711,23 @@ internal object Wire {
 			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
 			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
 			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
+		)
+
+	/**
+	 * A line that is drawn under or through letters, [thickness] dp thick, in [color] or, if that is
+	 * null, the letters' own.
+	 */
+	data class TextDecoration(
+		val thickness: Float,
+		val color: Int?,
+		val wavy: Boolean,
+	)
+
+	internal fun readTextDecoration(buffer: ByteBuffer) =
+		TextDecoration(
+			buffer.getFloat(),
+			if (buffer.get().toInt() != 0) buffer.getInt() else null,
+			buffer.get().toInt() != 0,
 		)
 
 	/**
@@ -1670,8 +1687,6 @@ internal object Wire {
 		abstract fun textWrap(value: Boolean)
 		abstract fun textEllipsis(value: Boolean)
 		abstract fun lineClamp(value: Int?)
-		abstract fun underline(value: Boolean)
-		abstract fun strikethrough(value: Boolean)
 		abstract fun textBackground(rgba: Int)
 		abstract fun textRuns(value: List<TextRun>)
 		abstract fun imageCachePolicy(value: Int)
@@ -1878,6 +1893,8 @@ internal object Wire {
 		abstract fun anchorOffsetAway(value: Float)
 		abstract fun overlayZIndex(value: Int)
 		abstract fun listFollowsEnd(value: Boolean)
+		abstract fun underline(value: TextDecoration?)
+		abstract fun strikethrough(value: TextDecoration?)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -1907,8 +1924,6 @@ internal object Wire {
 				PropId.TEXT_WRAP -> textWrap(buffer.get().toInt() != 0)
 				PropId.TEXT_ELLIPSIS -> textEllipsis(buffer.get().toInt() != 0)
 				PropId.LINE_CLAMP -> lineClamp(if (buffer.get().toInt() != 0) buffer.getInt() else null)
-				PropId.UNDERLINE -> underline(buffer.get().toInt() != 0)
-				PropId.STRIKETHROUGH -> strikethrough(buffer.get().toInt() != 0)
 				PropId.TEXT_BACKGROUND -> textBackground(buffer.getInt())
 				PropId.TEXT_RUNS -> textRuns(readTextRuns(buffer))
 				PropId.IMAGE_CACHE_POLICY -> imageCachePolicy(buffer.get().toInt())
@@ -2115,6 +2130,8 @@ internal object Wire {
 				PropId.ANCHOR_OFFSET_AWAY -> anchorOffsetAway(buffer.getFloat())
 				PropId.OVERLAY_Z_INDEX -> overlayZIndex(buffer.getInt())
 				PropId.LIST_FOLLOWS_END -> listFollowsEnd(buffer.get().toInt() != 0)
+				PropId.UNDERLINE -> underline(if (buffer.get().toInt() != 0) readTextDecoration(buffer) else null)
+				PropId.STRIKETHROUGH -> strikethrough(if (buffer.get().toInt() != 0) readTextDecoration(buffer) else null)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -2147,8 +2164,6 @@ internal object Wire {
 				PropId.TEXT_WRAP -> textWrap(true)
 				PropId.TEXT_ELLIPSIS -> textEllipsis(false)
 				PropId.LINE_CLAMP -> lineClamp(null)
-				PropId.UNDERLINE -> underline(false)
-				PropId.STRIKETHROUGH -> strikethrough(false)
 				PropId.TEXT_BACKGROUND -> textBackground(0)
 				PropId.TEXT_RUNS -> textRuns(emptyList())
 				PropId.IMAGE_CACHE_POLICY -> imageCachePolicy(0)
@@ -2355,6 +2370,8 @@ internal object Wire {
 				PropId.ANCHOR_OFFSET_AWAY -> anchorOffsetAway(0.0f)
 				PropId.OVERLAY_Z_INDEX -> overlayZIndex(0)
 				PropId.LIST_FOLLOWS_END -> listFollowsEnd(false)
+				PropId.UNDERLINE -> underline(null)
+				PropId.STRIKETHROUGH -> strikethrough(null)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}

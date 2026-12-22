@@ -21,7 +21,7 @@ use crate::rows::RowIndices;
 use crate::sides::Sides;
 use crate::source_rect::SourceRect;
 use crate::svg_path::SvgPath;
-use crate::text_runs::{TextRanges, TextRuns};
+use crate::text_runs::{TextDecoration, TextRanges, TextRuns};
 use crate::transition::Transitions;
 use crate::value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, DefiniteLength, Display, Edge,
@@ -180,8 +180,7 @@ props! {
 	/// How many lines of a text are shown, if not all of them. A text input of several lines
 	/// grows with its text to that many, and scrolls its text past them.
 	LineClamp = 26 => Option<u32> = None,
-	Underline = 27 => bool = false,
-	Strikethrough = 28 => bool = false,
+	// 27 and 28 are retired.
 	/// What is drawn behind a text, over the height of its lines. A color that is fully
 	/// transparent is nothing.
 	TextBackground = 29 => Rgba = Rgba(0),
@@ -870,6 +869,12 @@ props! {
 	/// stops following it, and keeps the rows in sight where they are, until it is at its end
 	/// again. Only a list in one lane reads it.
 	ListFollowsEnd = 659 => bool = false,
+	/// The line under the letters of a text of no runs. A text that has runs has its line in
+	/// them.
+	Underline = 720 => Option<TextDecoration> = None,
+	/// The line through the letters of a text of no runs. A text that has runs has its line in
+	/// them.
+	Strikethrough = 721 => Option<TextDecoration> = None,
 }
 
 pub(crate) const END: u16 = 0;

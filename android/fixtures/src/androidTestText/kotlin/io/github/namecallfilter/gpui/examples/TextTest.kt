@@ -197,6 +197,78 @@ class TextTest {
 	}
 
 	@Test
+	fun anUnderlineIsAsThickAsItsStyleSaysAndInItsColor() {
+		val (rows, color) = read { views ->
+			assertNull("an underlined text is drawn without a view of its own", views[THICK_UNDERLINE].view)
+			val ink = Ink(views[THICK_UNDERLINE])
+			val rows = ink.ruled()
+			rows to ink.pixel(ink.width / 2, rows[rows.size / 2])
+		}
+		assertTrue("the underline is on the rows $rows, not ${dp(4)} rows", rows.size in dp(4)..dp(4) + 1 && rows.last() - rows.first() == rows.size - 1)
+		assertTrue("the underline is red, not #${Integer.toHexString(color)}", Color.red(color) > 200 && Color.green(color) < 50)
+	}
+
+	@Test
+	fun aWavyUnderlineRisesAndFallsUnderTheLetters() {
+		val (ruled, lowest) = read { views ->
+			val ink = Ink(views[WAVY_UNDERLINE])
+			ink.ruled() to ink.lowest()
+		}
+		assertEquals("a wavy underline rules no row straight across", emptyList<Int>(), ruled)
+		assertTrue("the lowest ink of each column, ${lowest.min()} to ${lowest.max()}, rises and falls by the line's thickness", lowest.max() - lowest.min() >= dp(2))
+	}
+
+	@Test
+	fun aHighlightIsStruckThroughAndUnderlinedAsThickAndInTheColorsItSays() {
+		val (struck, underlined) = read { views ->
+			val ink = Ink(views[DECORATED_RUN])
+			ink.box(Color.rgb(0, 128, 0)) to ink.box(Color.BLUE)
+		}
+		assertTrue("the highlight is struck through in green and underlined in blue", struck != null && underlined != null)
+		struck!!
+		underlined!!
+		assertTrue("the strikethrough is ${struck.height()} pixels high, not ${dp(4)}", struck.height() in dp(4) - 1..dp(4) + 1)
+		assertTrue("the strikethrough starts at the highlight, ${struck.left} pixels into the text", struck.left > dp(32))
+		assertNear("the underline starts where the strikethrough does", struck.left.toFloat(), underlined.left)
+		assertTrue("the underline at ${underlined.top} is under the strikethrough, which ends at ${struck.bottom}", underlined.top > struck.bottom)
+		assertTrue("the underline waves as high as three times its thickness, not ${underlined.height()} pixels", underlined.height() >= dp(4))
+	}
+
+	@Test
+	fun anUnderlineIsDrawnOverTheBackgroundOfItsLetters() {
+		val (text, run) = read { views ->
+			assertNull("a text underlined on a background is drawn without a view of its own", views[UNDERLINED_ON_YELLOW].view)
+			listOf(UNDERLINED_ON_YELLOW, RUN_UNDERLINED_ON_YELLOW).map { Ink(views[it]).run { box(Color.RED) to box(Color.YELLOW) } }
+		}
+		for ((underline, background) in listOf(text, run)) assertUnderlinedOnYellow(underline, background)
+	}
+
+	private fun assertUnderlinedOnYellow(underline: Rect?, background: Rect?) {
+		assertTrue("the letters are on yellow and underlined in red", underline != null && background != null)
+		assertTrue("the underline is ${underline!!.height()} pixels high, not ${dp(4)}", underline.height() in dp(4) - 1..dp(4) + 1)
+		assertEquals("the underline starts where the background does", background!!.left, underline.left)
+		assertEquals("the underline ends where the background does", background.right, underline.right)
+	}
+
+	@Test
+	fun aGradientFillsTheUnderlineOfItsLettersToo() {
+		val (first, last) = read { views ->
+			val ink = Ink(views[UNDERLINED_PAINT])
+			val rows = ink.ruled()
+			val columns = ink.columns(0 until ink.width, 0 until ink.height)
+			ink.pixel(columns.first + 1, rows[rows.size / 2]) to ink.pixel(columns.last - 1, rows[rows.size / 2])
+		}
+		assertTrue("the underline starts red, not #${Integer.toHexString(first)}", Color.red(first) > 200 && Color.blue(first) < 80)
+		assertTrue("the underline ends blue, not #${Integer.toHexString(last)}", Color.blue(last) > 200 && Color.red(last) < 80)
+	}
+
+	@Test
+	fun anInputDrawsTheLinesOfAHighlightOverItsBackground() {
+		val (underline, background) = readInputs { inputs -> Ink(inputs[DECORATED_INPUT]).run { box(Color.RED) to box(Color.YELLOW) } }
+		assertUnderlinedOnYellow(underline, background)
+	}
+
+	@Test
 	fun aRunIsMeasuredInItsOwnFont() {
 		val widths = read { views -> views.map { it.width } }
 		assertEquals(widths[BOLD], widths[BOLD_RUN])
@@ -1131,6 +1203,12 @@ class TextTest {
 			return dot.last - dot.first < rows.count() / 6
 		}
 
+		// The lowest row that has ink in each column that has any.
+		fun lowest(): List<Int> {
+			val inked = columns(0 until width, 0 until height)
+			return inked.map { column -> (0 until height).last { at(column, it) } }
+		}
+
 		fun ruled(): List<Int> {
 			val inked = columns(0 until width, 0 until height)
 			return (0 until height).filter { row -> inked.all { Color.alpha(pixel(it, row)) >= 32 } }
@@ -1138,7 +1216,7 @@ class TextTest {
 	}
 
 	private companion object {
-		const val TEXTS = 65
+		const val TEXTS = 71
 
 		const val RESTYLE = 0
 		const val REGULAR = 1
@@ -1205,12 +1283,19 @@ class TextTest {
 		const val CUT_IN_MIDDLE = 62
 		const val RAISED_AND_LARGER_RUNS = 63
 		const val ALIGNED_IMAGES = 64
+		const val THICK_UNDERLINE = 65
+		const val WAVY_UNDERLINE = 66
+		const val DECORATED_RUN = 67
+		const val UNDERLINED_ON_YELLOW = 68
+		const val RUN_UNDERLINED_ON_YELLOW = 69
+		const val UNDERLINED_PAINT = 70
 
-		const val INPUTS = 4
+		const val INPUTS = 5
 		const val LINEAR_INPUT = 0
 		const val RADIAL_INPUT = 1
 		const val IMAGE_INPUT = 2
 		const val SHADOWED_INPUT = 3
+		const val DECORATED_INPUT = 4
 
 		val IMAGES = listOf(
 			IMAGE_IN_LINE to Color.RED,

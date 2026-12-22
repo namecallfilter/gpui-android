@@ -4,9 +4,9 @@
 //! then texts with images that are as wide as their ratio makes them, follow the font scale, have a
 //! background or are drawn over the image before them, texts whose letters are filled with a
 //! gradient or an image or cast shadows, the last of them on two centered lines, inputs whose
-//! highlights are painted and cast shadows as those texts' do, and last texts cut
-//! at their start or their middle, runs raised or larger than their text, and images at the top
-//! and the bottom of a high line.
+//! highlights are painted and cast shadows as those texts' do, texts cut at their start or their
+//! middle, runs raised or larger than their text, and images at the top and the bottom of a high
+//! line, and last texts, a highlight and an input whose lines are thick, colored or wavy.
 
 use std::array;
 use std::ops::Range;
@@ -56,6 +56,7 @@ fn main() {
 #[derive(Debug)]
 pub struct Text {
 	restyled: bool,
+	decorated_input: Entity<TextInputState>,
 	painted_inputs: [Entity<TextInputState>; 4],
 }
 
@@ -94,7 +95,74 @@ impl Render for Text {
 			.children(drawn_images())
 			.children(painted(&self.painted_inputs, cx))
 			.children(cut_and_placed())
+			.children(decorated(&self.decorated_input, cx))
 	}
+}
+
+/// A thick red underline, a wavy one, a highlight that is struck through thick and green and
+/// underlined wavy and blue, thick red underlines of a text and of a highlight on yellow, a
+/// highlight whose gradient fills its underline too, and an input whose highlight is on yellow and
+/// underlined thick and red.
+fn decorated(input: &Entity<TextInputState>, cx: &App) -> [Div; 7] {
+	let highlight = HighlightStyle {
+		strikethrough: Some(StrikethroughStyle {
+			thickness: px(4.),
+			color: Some(green()),
+		}),
+		underline: Some(UnderlineStyle {
+			thickness: px(2.),
+			color: Some(blue()),
+			wavy: true,
+		}),
+		..HighlightStyle::default()
+	};
+	let underlined = HighlightStyle {
+		underline: Some(UnderlineStyle {
+			thickness: px(4.),
+			color: Some(red()),
+			wavy: false,
+		}),
+		background_color: Some(yellow()),
+		..HighlightStyle::default()
+	};
+	let filled = HighlightStyle {
+		brush: Some(Brush::linear_gradient(90., [
+			linear_color_stop(red(), 0.),
+			linear_color_stop(blue(), 1.),
+		])),
+		underline: Some(UnderlineStyle {
+			thickness: px(4.),
+			..UnderlineStyle::default()
+		}),
+		..HighlightStyle::default()
+	};
+	let start = input.read(cx).text().find(PAINTED);
+	let highlights = start.map(|start| (start..start + PAINTED.len(), underlined.clone()));
+	[
+		as_wide_as_it_is()
+			.underline()
+			.text_decoration_4()
+			.text_decoration_color(red())
+			.child("Thick"),
+		as_wide_as_it_is()
+			.text_size(px(32.))
+			.underline()
+			.text_decoration_2()
+			.text_decoration_wavy()
+			.child("Rumor"),
+		as_wide_as_it_is()
+			.text_size(px(32.))
+			.child(highlighted("Plain struck", 6..12, highlight)),
+		as_wide_as_it_is()
+			.text_bg(yellow())
+			.underline()
+			.text_decoration_4()
+			.text_decoration_color(red())
+			.child("Marked"),
+		as_wide_as_it_is().child(highlighted("Plain marked", 6..12, underlined)),
+		as_wide_as_it_is().child(highlighted(PAINTED, 0..PAINTED.len(), filled)),
+		as_wide_as_it_is().child(text_input(input).highlights(highlights).w(px(320.))),
+	]
 }
 
 fn cut_and_placed() -> [Div; 4] {
@@ -207,11 +275,17 @@ fn runs() -> [Div; 10] {
 			..HighlightStyle::default()
 		})),
 		div().child(highlighted("Underlined", 0..10, HighlightStyle {
-			underline: Some(UnderlineStyle::default()),
+			underline: Some(UnderlineStyle {
+				thickness: px(1.),
+				..UnderlineStyle::default()
+			}),
 			..HighlightStyle::default()
 		})),
 		div().child(highlighted("Struck", 0..6, HighlightStyle {
-			strikethrough: Some(StrikethroughStyle::default()),
+			strikethrough: Some(StrikethroughStyle {
+				thickness: px(1.),
+				..StrikethroughStyle::default()
+			}),
 			..HighlightStyle::default()
 		})),
 		div().underline().child(
@@ -429,13 +503,16 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Text>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
 		cx.new(|cx| Text {
 			restyled: false,
-			painted_inputs: array::from_fn(|_| {
-				cx.new(|cx| {
-					let mut input = TextInputState::new(cx);
-					input.set_text(PAINTED, cx);
-					input
-				})
-			}),
+			decorated_input: painted_input(cx),
+			painted_inputs: array::from_fn(|_| painted_input(cx)),
 		})
+	})
+}
+
+fn painted_input(cx: &mut App) -> Entity<TextInputState> {
+	cx.new(|cx| {
+		let mut input = TextInputState::new(cx);
+		input.set_text(PAINTED, cx);
+		input
 	})
 }

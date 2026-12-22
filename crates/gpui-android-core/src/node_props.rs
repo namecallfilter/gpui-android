@@ -19,9 +19,9 @@ use crate::tab_order::{Stacking, TabPlace};
 use crate::{
 	AbsoluteLength, AlignContent, AlignItems, App, Background, BoxShadow, DefiniteLength, Display,
 	Entity, Fill, FlexDirection, FlexWrap, FontStyle, GridPlacement, Hsla, ImageSource, ImageStyle,
-	Length, ObjectFit, Overflow, Pixels, Position, Rgba, SharedString, Size, Style,
-	StyleRefinement, StyledText, TextAlign, TextOverflow, TextRun, TextStyle, Visibility,
-	WhiteSpace, px, transparent_black,
+	Length, ObjectFit, Overflow, Pixels, Position, Rgba, SharedString, Size, StrikethroughStyle,
+	Style, StyleRefinement, StyledText, TextAlign, TextOverflow, TextRun, TextStyle,
+	UnderlineStyle, Visibility, WhiteSpace, px, transparent_black,
 };
 
 /// Geometry in rems does not follow the system font scale. Text sizes do, because they are sent in
@@ -411,8 +411,10 @@ struct TextProps {
 	ellipsis: bool,
 	ellipsis_place: wire::EllipsisPlace,
 	line_clamp: Option<u32>,
-	underline: bool,
-	strikethrough: bool,
+	/// The text's own line, which a text that has runs has in them.
+	underline: Option<wire::TextDecoration>,
+	/// The text's own line, which a text that has runs has in them.
+	strikethrough: Option<wire::TextDecoration>,
 	background: wire::Rgba,
 	/// As CSS's `font-feature-settings` writes them.
 	font_features: String,
@@ -448,8 +450,8 @@ impl Default for TextProps {
 			ellipsis: false,
 			ellipsis_place: wire::EllipsisPlace::End,
 			line_clamp: None,
-			underline: false,
-			strikethrough: false,
+			underline: None,
+			strikethrough: None,
 			background: wire::Rgba(0),
 			font_features: String::new(),
 			font_variations: String::new(),
@@ -1838,12 +1840,22 @@ impl NodeProps {
 
 	/// These props for a text input that `input` describes, whose state has `text` and whose text
 	/// is in `style`. The input's text itself reaches the host by `SetText`, and only its runs by
-	/// these props.
+	/// these props, so it has no underline or strikethrough but those of its highlights: the user
+	/// types text that is in no run yet.
 	pub(crate) fn with_text_input(
 		mut self, input: &TextInput, text: StyledText, style: &TextStyle,
 	) -> Self {
-		let mut lowered =
-			TextProps::lower_with_mask(text, &TextPresses::default(), style, &mut self.non_default);
+		let undecorated = TextStyle {
+			underline: None,
+			strikethrough: None,
+			..style.clone()
+		};
+		let mut lowered = TextProps::lower_with_mask(
+			text,
+			&TextPresses::default(),
+			&undecorated,
+			&mut self.non_default,
+		);
 		lowered.text = SharedString::default();
 		lowered.line_clamp = input.max_lines.map(host_lines);
 		if lowered.line_clamp.is_some() {
@@ -2185,8 +2197,8 @@ impl NodeProps {
 				Prop::FontVariationSettings(text.map_or("", |t| t.font_variations.as_str()))
 			}
 			PropId::LineClamp => Prop::LineClamp(text.and_then(|t| t.line_clamp)),
-			PropId::Underline => Prop::Underline(text.is_some_and(|t| t.underline)),
-			PropId::Strikethrough => Prop::Strikethrough(text.is_some_and(|t| t.strikethrough)),
+			PropId::Underline => Prop::Underline(text.and_then(|t| t.underline)),
+			PropId::Strikethrough => Prop::Strikethrough(text.and_then(|t| t.strikethrough)),
 			PropId::TextBackground => {
 				Prop::TextBackground(text.map_or(wire::Rgba(0), |t| t.background))
 			}
@@ -3321,8 +3333,8 @@ impl TextProps {
 				Some(TextOverflow::Truncate(_)) | None => wire::EllipsisPlace::End,
 			},
 			line_clamp: style.line_clamp.map(host_lines),
-			underline: style.underline.is_some(),
-			strikethrough: style.strikethrough.is_some(),
+			underline: underline(style.underline.as_ref()),
+			strikethrough: strikethrough(style.strikethrough.as_ref()),
 			background: text_background(style.background_color),
 			font_features: css_settings(style.font_features.tag_value_list()),
 			font_variations: css_settings(style.font_variations.axes()),
@@ -3344,6 +3356,8 @@ impl TextProps {
 		};
 		if runs.is_some() || !images.is_empty() {
 			let own = [style.to_run(props.text.len())];
+			props.underline = None;
+			props.strikethrough = None;
 			props.runs = props.lower_runs(runs.as_deref().unwrap_or(&own), &images);
 		}
 		props.mark_non_default(mask);
@@ -3396,10 +3410,10 @@ impl TextProps {
 		if self.line_clamp.is_some() {
 			mask.set(PropId::LineClamp);
 		}
-		if self.underline {
+		if self.underline.is_some() {
 			mask.set(PropId::Underline);
 		}
-		if self.strikethrough {
+		if self.strikethrough.is_some() {
 			mask.set(PropId::Strikethrough);
 		}
 		if self.background != wire::Rgba(0) {
@@ -3482,8 +3496,8 @@ impl TextProps {
 				font_weight: other_than(&self.weight, run.font.weight.0),
 				font_italic: other_than(&self.italic, run.font.style != FontStyle::Normal),
 				font_family: other_than(&self.family.as_str(), run.font.family.as_str()),
-				underline: other_than(&self.underline, run.underline.is_some()),
-				strikethrough: other_than(&self.strikethrough, run.strikethrough.is_some()),
+				underline: underline(run.underline.as_ref()),
+				strikethrough: strikethrough(run.strikethrough.as_ref()),
 				brush,
 				shadows: shadows.as_records(),
 				font_features: other_than(&self.font_features.as_str(), features.as_str()),
@@ -3625,6 +3639,24 @@ fn css_settings(values: &[(String, impl fmt::Display)]) -> String {
 		write!(settings, "{separator}'{tag}' {value}").expect("a `String` takes any text");
 	}
 	settings
+}
+
+fn underline(style: Option<&UnderlineStyle>) -> Option<wire::TextDecoration> {
+	style.and_then(|style| decoration(style.thickness, style.color, style.wavy))
+}
+
+fn strikethrough(style: Option<&StrikethroughStyle>) -> Option<wire::TextDecoration> {
+	style.and_then(|style| decoration(style.thickness, style.color, false))
+}
+
+/// The line that a host draws for a decoration of `thickness`, or `None` for one of no thickness,
+/// which GPUI does not draw.
+fn decoration(thickness: Pixels, color: Option<Hsla>, wavy: bool) -> Option<wire::TextDecoration> {
+	(thickness > Pixels::ZERO).then(|| wire::TextDecoration {
+		thickness: dp(thickness.into()),
+		color: color.map(rgba),
+		wavy,
+	})
 }
 
 fn text_background(color: Option<Hsla>) -> wire::Rgba {
