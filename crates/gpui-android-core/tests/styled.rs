@@ -1,9 +1,13 @@
 //! Styling code written the way GPUI app code writes it compiles against this crate.
 
+use std::sync::Arc;
+
+use gpui::android::{Brush, StyledExt};
 use gpui::{
 	AbsoluteLength, CursorStyle, DefiniteLength, Display, Fill, FlexDirection, FontWeight, Hsla,
-	JustifyContent, Length, Overflow, Refineable, Style, StyleRefinement, Styled, px, relative,
-	rems, rgb, white,
+	Image, ImageFormat, JustifyContent, Length, ObjectFit, Overflow, Refineable, Style,
+	StyleRefinement, Styled, bounds, linear_color_stop, point, px, relative, rems, rgb, size,
+	white,
 };
 
 #[derive(Default)]
@@ -158,4 +162,32 @@ fn refinement_applies_over_the_default_style() {
 		Some(Hsla::from(rgb(0xff_ffff))),
 		"refining copies the border color"
 	);
+}
+
+#[test]
+fn a_brush_is_read_back_as_it_was_serialized_unless_its_image_is_in_memory() {
+	let stops = [
+		linear_color_stop(rgb(0xff_0000), 0.25),
+		linear_color_stop(white(), 1.),
+	];
+	let area = bounds(point(px(1.), px(2.)), size(px(3.), px(-4.)));
+	let brushes = [
+		Brush::sweep_gradient(point(0.5, 0.25), 90., stops)
+			.repeating()
+			.relative_to(area),
+		Brush::image("https://example.com/hatch.png")
+			.fit(ObjectFit::None)
+			.opacity(0.5),
+	];
+	for brush in brushes {
+		let style = StyleRefinement::default().text_brush(brush);
+		let json =
+			serde_json::to_string(&style).expect("the brush has a location if it has an image");
+		let read: StyleRefinement = serde_json::from_str(&json).expect("it was just written");
+		assert_eq!(read, style);
+	}
+
+	let in_memory = Arc::new(Image::from_bytes(ImageFormat::Png, vec![0]));
+	let style = StyleRefinement::default().text_brush(Brush::image(in_memory));
+	assert!(serde_json::to_string(&style).is_err());
 }

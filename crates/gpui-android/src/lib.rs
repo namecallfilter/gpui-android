@@ -127,8 +127,8 @@
 //!   `shadows` that they cast ([`android::Brush`] and [`android::TextShadow`]), and a
 //!   `font_size`, `baseline_shift` and `letter_spacing` of their own, which the highlights of a
 //!   [`StyledText`] and of an [`android::TextInput`] draw, so a [`HighlightStyle`] is `Clone` but
-//!   not `Copy`. [`TextStyle`] also
-//!   has the `font_variations` of a variable font ([`android::FontVariations`]). The host cuts a
+//!   not `Copy`. [`TextStyle`] also has a `brush`, which [`android::StyledExt::text_brush`] gives,
+//!   and the `font_variations` of a variable font ([`android::FontVariations`]). The host cuts a
 //!   text of more than one line that has `text_ellipsis_start` or `text_ellipsis_middle` at its
 //!   end, as Android does, and lays out a grid's tracks as `grid_cols` and `grid_rows` do whatever
 //!   their minimum size.

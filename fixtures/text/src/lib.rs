@@ -5,8 +5,9 @@
 //! background or are drawn over the image before them, texts whose letters are filled with a
 //! gradient or an image or cast shadows, the last of them on two centered lines, inputs whose
 //! highlights are painted and cast shadows as those texts' do, texts cut at their start or their
-//! middle, runs raised or larger than their text, and images at the top and the bottom of a high
-//! line, and last texts, a highlight and an input whose lines are thick, colored or wavy.
+//! middle, runs raised or larger than their text, images at the top and the bottom of a high line,
+//! texts, a highlight and an input whose lines are thick, colored or wavy, and last texts whose own
+//! letters are filled with a brush.
 
 use std::array;
 use std::ops::Range;
@@ -18,9 +19,10 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Div, Entity, FontStyle, FontWeight, HighlightStyle, Result, SharedUri,
+	App, Application, Div, Entity, FontStyle, FontWeight, HighlightStyle, Hsla, Result, SharedUri,
 	StrikethroughStyle, StyledText, TextStyle, UnderlineStyle, Window, WindowHandle, WindowOptions,
-	blue, div, font, green, linear_color_stop, point, px, red, relative, rgb, size, white, yellow,
+	black, blue, div, font, green, linear_color_stop, point, px, red, relative, rgb, size, white,
+	yellow,
 };
 
 const PANGRAM: &str = "Sphinx of black quartz";
@@ -96,6 +98,7 @@ impl Render for Text {
 			.children(painted(&self.painted_inputs, cx))
 			.children(cut_and_placed())
 			.children(decorated(&self.decorated_input, cx))
+			.children(self.brushed())
 	}
 }
 
@@ -313,6 +316,61 @@ impl Text {
 		as_wide_as_it_is()
 			.when(self.restyled, |text| text.letter_spacing(px(2.)))
 			.child(PANGRAM)
+	}
+
+	/// Texts whose own letters are filled with a brush, the fourth of them once it is restyled, the
+	/// fifth cut at its end and the last underlined.
+	fn brushed(&self) -> [Div; 6] {
+		let large = || {
+			as_wide_as_it_is()
+				.text_size(px(32.))
+				.font_weight(FontWeight::BLACK)
+		};
+		let across = |from: Hsla, to: Hsla| {
+			Brush::linear_gradient(90., [
+				linear_color_stop(from, 0.),
+				linear_color_stop(to, 1.),
+			])
+		};
+		let lime = || Hsla::from(rgb(0x00_ff00));
+		let parts = StyledText::new("Fill black lime end").with_highlights([
+			(5..10, HighlightStyle::color(black())),
+			(11..15, HighlightStyle {
+				brush: Some(across(lime(), lime())),
+				..HighlightStyle::default()
+			}),
+		]);
+		[
+			large()
+				.text_bg(yellow())
+				.text_brush(across(red(), blue()))
+				.child("Brushed\nlines"),
+			large().text_brush(across(red(), blue())).child(parts),
+			large()
+				.text_brush(Brush::image(SharedUri::from(GREEN)))
+				.child(highlighted("Image faint", 6..11, HighlightStyle {
+					brush: Some(Brush::image(SharedUri::from(GREEN)).opacity(0.5)),
+					..HighlightStyle::default()
+				})),
+			large()
+				.when(self.restyled, |text| {
+					text.text_brush(across(lime(), lime()))
+				})
+				.child(StyledText::new("Filled").selectable()),
+			div()
+				.truncate()
+				.text_bg(yellow())
+				.text_brush(across(red(), blue()))
+				.child(highlighted(LONG, 0..6, HighlightStyle {
+					background_color: Some(lime().opacity(0.5)),
+					..HighlightStyle::default()
+				})),
+			large()
+				.text_bg(lime().opacity(0.5))
+				.text_brush(across(red(), blue()))
+				.underline()
+				.child("Underlined"),
+		]
 	}
 
 	fn restyled_images(&self) -> Div {

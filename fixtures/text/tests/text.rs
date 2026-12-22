@@ -43,7 +43,7 @@ fn texts(bytes: &[u8]) -> Vec<Vec<Prop<'_>>> {
 			texts.push(style.collect::<Vec<_>>());
 		}
 	}
-	assert_eq!(texts.len(), 71, "the screen has seventy-one texts");
+	assert_eq!(texts.len(), 77, "the screen has seventy-seven texts");
 	texts
 }
 
@@ -328,6 +328,9 @@ fn the_button_gives_texts_another_style_other_words_or_other_runs_and_takes_them
 		 font_features: None, text_size: None, baseline_shift: None, letter_spacing: None }]))] }",
 		"SetProps { node: NodeId(88), props: [Set(LetterSpacing(0.125))] }",
 		"SetProps { node: NodeId(96), props: [Reset(Text)] }",
+		"SetProps { node: NodeId(160), props: [Set(TextBrush(Some(Linear { angle: 90.0, gradient: \
+		 BrushGradient { tile: Clamp, stops: [ColorStop { at: 0.0, color: Rgba(0x00ff00ff) }, \
+		 ColorStop { at: 1.0, color: Rgba(0x00ff00ff) }], area: None } })))] }",
 	]);
 	assert_eq!(restyle(), [
 		"SetProps { node: NodeId(36), props: [Reset(FontWeight)] }",
@@ -344,5 +347,6 @@ fn the_button_gives_texts_another_style_other_words_or_other_runs_and_takes_them
 		 font_features: None, text_size: None, baseline_shift: None, letter_spacing: None }]))] }",
 		"SetProps { node: NodeId(88), props: [Reset(LetterSpacing)] }",
 		"SetProps { node: NodeId(96), props: [Set(Text(\"Emptied\"))] }",
+		"SetProps { node: NodeId(160), props: [Reset(TextBrush)] }",
 	]);
 }

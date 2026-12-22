@@ -232,7 +232,7 @@ internal class TextInputView(context: Context, override val node: Int, private v
 				text.setSpan(paint, run.start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 			}
 		}
-		for (run in before) run.loaded?.detach()
+		for (run in before) run.fill?.loaded?.detach()
 	}
 
 	override fun onSelectionChanged(selStart: Int, selEnd: Int) {
@@ -499,17 +499,17 @@ internal class TextInputView(context: Context, override val node: Int, private v
 
 	override fun onAttachedToWindow() {
 		super.onAttachedToWindow()
-		for (run in painted) run.loaded?.attach()
+		for (run in painted) run.fill?.loaded?.attach()
 	}
 
 	override fun onDetachedFromWindow() {
 		AsyncTouch.clear(this)
-		for (run in painted) run.loaded?.detach()
+		for (run in painted) run.fill?.loaded?.detach()
 		super.onDetachedFromWindow()
 	}
 
 	// TextView's constructor asks of the drawables it is given before the fields of this view are set.
-	override fun verifyDrawable(who: Drawable): Boolean = super.verifyDrawable(who) || made && painted.any { it.loaded?.drawable === who }
+	override fun verifyDrawable(who: Drawable): Boolean = super.verifyDrawable(who) || made && painted.any { it.fill?.loaded?.drawable === who }
 
 	// IMM rejects showSoftInput until it has requested an InputConnection for this view. A view that is not
 	// AppCompat's offers the keyboard the content types it takes, and hands on what the keyboard commits, itself.

@@ -556,6 +556,7 @@ pub(crate) fn classify(id: PropId) -> StreamProp {
 		| PropId::Underline
 		| PropId::Strikethrough
 		| PropId::TextBackground
+		| PropId::TextBrush
 		| PropId::ObjectFit
 		| PropId::Grayscale
 		| PropId::ImageSourceRect
@@ -820,6 +821,7 @@ macro_rules! non_layout_props {
 			| Prop::Underline(_)
 			| Prop::Strikethrough(_)
 			| Prop::TextBackground(_)
+			| Prop::TextBrush(_)
 			| Prop::ObjectFit(_)
 			| Prop::Grayscale(_)
 			| Prop::ImageSourceRect(_)

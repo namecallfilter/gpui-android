@@ -36,6 +36,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
@@ -347,6 +348,7 @@ class TextTest {
 					centered.ruled(),
 					Ink(views[MARKED_WHEN_RESTYLED]).pixel(0, 0),
 					views[SPACED_WHEN_RESTYLED].let { text -> advance(text, text.text!!, 0.125f) to text.width },
+					Ink(views[BRUSHED_WHEN_RESTYLED]).letterColors(),
 				)
 			}
 			for (width in restyled.boldWhenRestyled) assertEquals(restyled.bold, width)
@@ -355,20 +357,23 @@ class TextTest {
 			assertCentered(restyled.sides)
 			assertTrue("the text that is centered is underlined too", restyled.ruled.isNotEmpty())
 			assertYellow(restyled.background)
+			assertTrue("the text that is filled is green", restyled.filled.all { Color.green(it) > 200 })
 
 			tap(restyle)
 
 			texts(scenario, { views(it)[HIGH_WHEN_RESTYLED].let { text -> text.height == lineHeight(text, 16f, 1.618034f) } }) { true }
-			val (regular, asTheyWere, background) = onActivity(scenario) { activity ->
+			val (regular, asTheyWere, colors) = onActivity(scenario) { activity ->
 				val views = views(activity)
 				Triple(
 					views[REGULAR].width,
 					listOf(BOLD_WHEN_RESTYLED, BOLD_RUN_WHEN_RESTYLED, SPACED_WHEN_RESTYLED).map { views[it].width },
-					Ink(views[MARKED_WHEN_RESTYLED]).pixel(0, 0),
+					Ink(views[MARKED_WHEN_RESTYLED]).pixel(0, 0) to Ink(views[BRUSHED_WHEN_RESTYLED]).box(Color.GREEN),
 				)
 			}
+			val (background, filled) = colors
 			for (width in asTheyWere) assertEquals(regular, width)
 			assertEquals("the text that was marked has no background", 0, background)
+			assertNull("the text that was filled is in its color", filled)
 		}
 	}
 
@@ -792,6 +797,69 @@ class TextTest {
 	}
 
 	@Test
+	fun aBrushFillsTheLettersOfAWholeTextOverTheBoxOfItsLinesAndNotItsBackground() {
+		val (first, second, top) = read { views ->
+			val ink = Ink(views[BRUSHED])
+			// The gradient and the letters' edges on yellow are the only colors, and only the gradient's have no green.
+			fun colors(rows: IntRange) = (0 until ink.width).flatMap { x -> rows.map { ink.pixel(x, it) } }.filter { Color.alpha(it) == 255 && Color.green(it) == 0 }
+			val line = ink.height / 2
+			Triple(colors(0 until line), colors(line until ink.height), (0 until ink.width - 1).map { ink.pixel(it, 0) }.toSet())
+		}
+		for (line in listOf(first, second)) assertTrue("each line starts red, not #${Integer.toHexString(line.first())}", Color.red(line.first()) > 200)
+		assertTrue("the longest line ends blue, not #${Integer.toHexString(first.last())}", Color.blue(first.last()) > 200)
+		assertTrue("the shorter line ends on the way there, not #${Integer.toHexString(second.last())}", Color.red(second.last()) > 60 && Color.blue(second.last()) > 60)
+		assertEquals("the top of the background is yellow", setOf(Color.YELLOW), top)
+	}
+
+	@Test
+	fun theUnderlineOfABrushedTextIsFilledAsItsLettersAreOverABackgroundThatIsDrawnOnce() {
+		val (background, line) = read { views ->
+			val ink = Ink(views[BRUSHED_AND_UNDERLINED])
+			val filled = (0 until ink.height).map { y -> (0 until ink.width).map { ink.pixel(it, y) }.filter { Color.alpha(it) == 255 } }
+			ink.pixel(0, 0) to filled.maxBy { it.size }.also { assertEquals("the line is as wide as the text", ink.width, it.size) }
+		}
+		assertTrue("the background is half transparent, not #${Integer.toHexString(background)}", Color.alpha(background) in 126..130)
+		assertTrue("the line starts red, not #${Integer.toHexString(line.first())}", Color.red(line.first()) > 200 && Color.blue(line.first()) < 80)
+		assertTrue("the line ends blue, not #${Integer.toHexString(line.last())}", Color.blue(line.last()) > 200 && Color.red(line.last()) < 80)
+	}
+
+	@Test
+	fun theBackgroundOfABrushedTextIsBehindItsEllipsisTooAndNotBehindAPartWithItsOwn() {
+		val (own, background, letters) = read { views ->
+			val ink = Ink(views[BRUSHED_AND_CUT])
+			val drawn = (0 until ink.width).filter { x -> (0 until ink.height).any { Color.green(ink.pixel(x, it)) < 80 && Color.alpha(ink.pixel(x, it)) == 255 } }
+			Triple(ink.pixel(0, 0), (0 until ink.width).filter { ink.pixel(it, 0) == Color.YELLOW }, drawn)
+		}
+		assertTrue("the part's background is half transparent, not #${Integer.toHexString(own)}", Color.alpha(own) in 126..130)
+		assertTrue("the background goes from ${background.first()} to ${background.last()} and the letters to ${letters.last()}", background.last() > letters.last())
+	}
+
+	@Test
+	fun aPartOfABrushedTextWithAColorOrABrushOfItsOwnIsDrawnInItAndTheRestInTheTexts() {
+		val (letters, black) = read { views ->
+			val ink = Ink(views[BRUSHED_PARTS])
+			ink.letterColors() to ink.box(Color.BLACK)
+		}
+		val (first, last) = letters.first() to letters.last()
+		assertTrue("the first letter is red, not #${Integer.toHexString(first)}", Color.red(first) > 200 && Color.blue(first) < 80)
+		assertTrue("the last letter is blue, not #${Integer.toHexString(last)}", Color.blue(last) > 200 && Color.red(last) < 80)
+		assertNotNull("the part of the text's own color is drawn in it", black)
+		assertTrue("the part with a brush is filled with it", letters.any { Color.green(it) > 200 && Color.red(it) < 80 && Color.blue(it) < 80 })
+	}
+
+	@Test
+	fun anImageFillsTheLettersOfAWholeTextOnceItIsLoadedAndAPartsOwnAtTheOpacityOfItsBrush() {
+		val (black, whole, part) = read(::imagesDrawn) { views ->
+			val ink = Ink(views[IMAGE_BRUSHED])
+			fun opacity(columns: IntRange) = columns.maxOf { x -> (0 until ink.height).maxOf { Color.alpha(ink.pixel(x, it)) } }
+			Triple(ink.box(Color.BLACK), opacity(0 until ink.width / 3), opacity(ink.width * 2 / 3 until ink.width))
+		}
+		assertNull("no letter is still black", black)
+		assertEquals("the letters of the text are opaque", 255, whole)
+		assertTrue("the letters of the part are at half its opacity, not $part", part in 120..136)
+	}
+
+	@Test
 	fun eachShadowIsDrawnWhereItsOffsetPutsItUnderTheLettersAndPastTheTextsEdges() {
 		val (letters, shadows) = read { views ->
 			val ink = inkAround(views[SHADOWED], 8)
@@ -1001,6 +1069,7 @@ class TextTest {
 		val ruled: List<Int>,
 		val background: Int,
 		val spaced: Pair<Float, Int>,
+		val filled: List<Int>,
 	)
 
 	private class SpacedLabel(
@@ -1216,7 +1285,7 @@ class TextTest {
 	}
 
 	private companion object {
-		const val TEXTS = 71
+		const val TEXTS = 77
 
 		const val RESTYLE = 0
 		const val REGULAR = 1
@@ -1289,6 +1358,12 @@ class TextTest {
 		const val UNDERLINED_ON_YELLOW = 68
 		const val RUN_UNDERLINED_ON_YELLOW = 69
 		const val UNDERLINED_PAINT = 70
+		const val BRUSHED = 71
+		const val BRUSHED_PARTS = 72
+		const val IMAGE_BRUSHED = 73
+		const val BRUSHED_WHEN_RESTYLED = 74
+		const val BRUSHED_AND_CUT = 75
+		const val BRUSHED_AND_UNDERLINED = 76
 
 		const val INPUTS = 5
 		const val LINEAR_INPUT = 0
@@ -1311,6 +1386,7 @@ class TextTest {
 			OVERLAID to Color.BLUE,
 			OVERLAID to Color.GREEN,
 			IMAGE_PAINT to Color.GREEN,
+			IMAGE_BRUSHED to Color.GREEN,
 		)
 
 		const val RED = "file:///android_asset/red.png"

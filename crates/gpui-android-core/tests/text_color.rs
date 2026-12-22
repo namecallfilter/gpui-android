@@ -6,12 +6,13 @@ mod batches;
 use std::borrow::Cow;
 
 use gpui::android::{
-	Animated, Bound, DrivenElement, DrivenValue, TestApp, TextInputState, Timing,
+	Animated, Bound, Brush, DrivenElement, DrivenValue, StyledExt, TestApp, TextInputState, Timing,
 	TransitionElement, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, AssetSource, Entity, Result, SharedString, Window, WindowOptions, div, px, rgb, svg,
+	AnyElement, AssetSource, Entity, Refineable, Result, SharedString, StyleRefinement, Window,
+	WindowOptions, blue, div, linear_color_stop, px, red, rgb, svg,
 };
 
 const ICON: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"/>"#;
@@ -221,6 +222,50 @@ fn a_text_input_follows_the_binding_of_the_element_around_it_unless_it_gives_its
 		own.contains("Set(TextColor(Rgba(0x00ff00ff)))") && !own.contains("Bind("),
 		"{own}"
 	);
+}
+
+#[test]
+fn a_text_has_the_brush_or_the_color_that_it_is_given_last() {
+	let shown = shown(
+		|screen| {
+			let brush = || {
+				Brush::linear_gradient(90., [
+					linear_color_stop(red(), 0.),
+					linear_color_stop(blue(), 1.),
+				])
+			};
+			let mut refined = div().text_brush(brush());
+			refined
+				.style()
+				.refine(&StyleRefinement::default().text_color(red()));
+			let mut field = div();
+			field.style().text.color = Some(red());
+			div()
+				.text_brush(brush())
+				.child(div().text_size(px(20.)).child("Own size"))
+				.child(div().text_color(red()).child("Own color"))
+				.child(div().text_brush(red()).child("Own solid brush"))
+				.child(div().text_color(red()).text_brush(brush()).child("Both"))
+				.child(refined.child("Refined with a color"))
+				.child(field.child("Color without its method"))
+				.child(
+					div()
+						.bind(&screen.value, Bound::text_color([(0., red())]))
+						.child("Bound color"),
+				)
+				.child(text_input(&screen.inputs[0]))
+				.into_any_element()
+		},
+		&[],
+	);
+	let brushed = |node| {
+		let props = set_on(&shown[0], node).concat();
+		assert!(!props.is_empty(), "node {node} is sent its text");
+		props.contains("TextBrush(")
+	};
+	assert_eq!([2, 4, 6, 8, 10, 12, 14, 15].map(brushed), [
+		true, false, false, true, false, false, false, false
+	]);
 }
 
 #[test]

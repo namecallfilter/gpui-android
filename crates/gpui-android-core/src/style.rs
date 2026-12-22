@@ -8,7 +8,7 @@
 
 use std::hash::{Hash, Hasher};
 use std::ops::Range;
-use std::{iter, mem};
+use std::{iter, mem, option};
 
 use gpui_util::collections::FxHashSet;
 use refineable::Refineable;
@@ -23,7 +23,7 @@ use crate::{
 };
 
 /// How to fit the image into the bounds of the element.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ObjectFit {
 	/// The image will be stretched to fill the bounds of the element.
 	Fill,
@@ -494,6 +494,12 @@ pub struct TextStyle {
 
 	/// The space added between letters, in pixels or rems or as a fraction of the font size.
 	pub letter_spacing: DefiniteLength,
+
+	/// What the letters are filled with in the place of the color, of which only the opacity is
+	/// kept, as [`StyledExt::text_brush`](crate::android::StyledExt::text_brush) says.
+	// By any other name than `Option` alone, `Refineable` lets a refinement clear the field, as a
+	// color given after a brush does.
+	pub brush: option::Option<Brush>,
 }
 
 impl Default for TextStyle {
@@ -516,6 +522,7 @@ impl Default for TextStyle {
 			text_align: TextAlign::default(),
 			line_clamp: None,
 			letter_spacing: px(0.).into(),
+			brush: None,
 		}
 	}
 }
@@ -533,6 +540,11 @@ impl TextStyle {
 
 		if let Some(color) = style.color {
 			self.color = self.color.blend(color);
+			self.brush = None;
+		}
+
+		if let Some(brush) = style.brush {
+			self.brush = Some(brush);
 		}
 
 		if let Some(factor) = style.fade_out {
@@ -585,7 +597,7 @@ impl TextStyle {
 			background_color: self.background_color,
 			underline: self.underline,
 			strikethrough: self.strikethrough,
-			brush: None,
+			brush: self.brush.clone(),
 			shadows: Vec::new(),
 			font_size: None,
 			baseline_shift: None,
@@ -620,8 +632,8 @@ pub struct HighlightStyle {
 	pub fade_out: Option<f32>,
 
 	/// What the letters are filled with in the place of the color, of which only the opacity is
-	/// kept. A [`StyledText`](crate::StyledText)'s highlights draw it, and
-	/// [`TextStyle::highlight`] leaves it out of the style it makes.
+	/// kept. Where the text has a [brush](TextStyle::brush), a highlight with no brush and no color
+	/// leaves its part filled with that, and one with a color draws it in the color.
 	pub brush: Option<Brush>,
 
 	/// The shadows that the letters cast, the first over the others, as CSS's `text-shadow`
@@ -835,7 +847,7 @@ impl From<&TextStyle> for HighlightStyle {
 			underline: other.underline,
 			strikethrough: other.strikethrough,
 			fade_out: None,
-			brush: None,
+			brush: other.brush.clone(),
 			shadows: Vec::new(),
 			font_size: None,
 			baseline_shift: None,
@@ -857,6 +869,10 @@ impl HighlightStyle {
 	/// Non-continuous properties, like font_weight and font_style, are overwritten.
 	#[must_use]
 	pub fn highlight(self, other: HighlightStyle) -> Self {
+		let brush = match other.color {
+			Some(_) => other.brush,
+			None => other.brush.or(self.brush),
+		};
 		Self {
 			color: other
 				.color
@@ -881,7 +897,7 @@ impl HighlightStyle {
 						.unwrap_or(source_fade)
 				})
 				.or(self.fade_out),
-			brush: other.brush.or(self.brush),
+			brush,
 			shadows: if other.shadows.is_empty() {
 				self.shadows
 			} else {

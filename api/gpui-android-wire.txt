@@ -1754,6 +1754,7 @@ pub gpui_android_wire::Prop::TestTag(&'text str)
 pub gpui_android_wire::Prop::Text(&'text str)
 pub gpui_android_wire::Prop::TextAlign(gpui_android_wire::TextAlign)
 pub gpui_android_wire::Prop::TextBackground(gpui_android_wire::Rgba)
+pub gpui_android_wire::Prop::TextBrush(core::option::Option<gpui_android_wire::Brush<'text>>)
 pub gpui_android_wire::Prop::TextColor(gpui_android_wire::Rgba)
 pub gpui_android_wire::Prop::TextEllipsis(bool)
 pub gpui_android_wire::Prop::TextInputCustomizers(&'text str)
@@ -1995,6 +1996,7 @@ pub gpui_android_wire::PropId::TestTag = 236
 pub gpui_android_wire::PropId::Text = 11
 pub gpui_android_wire::PropId::TextAlign = 23
 pub gpui_android_wire::PropId::TextBackground = 29
+pub gpui_android_wire::PropId::TextBrush = 700
 pub gpui_android_wire::PropId::TextColor = 12
 pub gpui_android_wire::PropId::TextEllipsis = 25
 pub gpui_android_wire::PropId::TextInputCustomizers = 268
