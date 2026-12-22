@@ -25,9 +25,17 @@ internal open class Picture(val source: String, val ownWidth: Int?, val height: 
 internal class InlineBox(
 	val image: Wire.InlineImage,
 	private val rtl: Boolean,
-	private val metrics: DisplayMetrics,
+	metrics: DisplayMetrics,
 	picture: (source: String, width: Int?, height: Int) -> Picture,
 ) : ReplacementSpan() {
+	// How many px a length of 1 is. Android makes a small length in sp grow by more than a large one, so all of the image
+	// grows as its height does, and keeps its shape.
+	private val unit =
+		if (image.fontScaled && image.height > 0f) {
+			TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, image.height, metrics) / image.height
+		} else {
+			metrics.density
+		}
 	private val first = picture(image.source, image.width?.let(::pixels), pixels(image.height))
 	private val layers = image.stack?.layers?.map { layer ->
 		Layer(layer, picture(layer.source, layer.width?.let(::pixels), pixels(layer.height)))
@@ -81,10 +89,7 @@ internal class InlineBox(
 		fun draw(canvas: Canvas, left: Int, top: Int) = picture.draw(canvas, left + this.left, top + this.top, layer.background)
 	}
 
-	private fun pixels(value: Float): Int {
-		val unit = if (image.fontScaled) TypedValue.COMPLEX_UNIT_SP else TypedValue.COMPLEX_UNIT_DIP
-		return TypedValue.applyDimension(unit, value, metrics).roundToInt()
-	}
+	private fun pixels(value: Float): Int = (value * unit).roundToInt()
 
 	// Makes the room for the pictures as wide as they are now, and says whether that is another.
 	fun fit(): Boolean {

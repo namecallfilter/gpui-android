@@ -826,8 +826,10 @@ class TextTest {
 				fontScale(scenario, 1.5f)
 				texts(scenario, ::imagesDrawn) { true }
 				val (image, dot) = onActivity(scenario) { activity -> Ink(views(activity)[DOTTED]).let { it.box(Color.BLUE)!! to it.box(Color.RED)!! } }
-				assertSquare(24, image)
-				assertSquare(9, dot)
+				val side = sp(16f).roundToInt()
+				assertEquals("the image is 16 sp square", side to side, image.width() to image.height())
+				val dotSide = (sp(16f) * 6 / 16).roundToInt()
+				assertEquals("the dot is as large beside it as ever", dotSide to dotSide, dot.width() to dot.height())
 				assertEquals("the dot is in the corner of the image", image.right to image.bottom, dot.right to dot.bottom)
 			} finally {
 				fontScale(scenario, 1f)
@@ -1184,7 +1186,7 @@ class TextTest {
 				}
 				val (image, scaled) = images
 				assertSquare(16, image)
-				val side = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f, InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics).roundToInt()
+				val side = sp(16f).roundToInt()
 				assertEquals("the image that scales with the font is 16 sp square", side to side, scaled.width() to scaled.height())
 				assertEquals("a line of the text is as high as the font makes it", heights.second, heights.first)
 				assertEquals("a line with the tall image is as high as it", dp(40), heights.third)
@@ -1193,6 +1195,9 @@ class TextTest {
 			}
 		}
 	}
+
+	private fun sp(value: Float): Float =
+		TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, value, InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics)
 
 	private fun fontScale(scenario: ActivityScenario<GpuiActivity>, scale: Float) {
 		InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("settings put system font_scale $scale").close()

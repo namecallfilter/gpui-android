@@ -21,8 +21,8 @@ wire_struct! {
 		/// The room that a text is measured in, in dp, or `None` for all it takes. Only a request
 		/// that has no `width` reads it.
 		max_width: Option<f32>,
-		/// The width in device pixels of each inline image that has none of its own, in the order
-		/// they are in the text. One that is missing is 0.
+		/// The width in device pixels of each inline image and layer of one that has none of its own,
+		/// in the order they are in the text, an image before its layers. One that is missing is 0.
 		image_widths: RowIndices<'text>,
 		/// The line whose characters the answer has, counted from 0.
 		line: Option<u32>,

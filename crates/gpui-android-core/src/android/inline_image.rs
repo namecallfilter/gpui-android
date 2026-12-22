@@ -83,9 +83,10 @@ impl InlineImage {
 		}
 	}
 
-	/// Has the size of the image and of its layers follow the system font scale as the size of a
-	/// text does, which makes it a size in Android's scaled pixels, as an `sp` placeholder of
-	/// Compose's `InlineTextContent` is.
+	/// Has the image follow the system font scale as a text whose size is the image's height does,
+	/// which makes that a height in Android's scaled pixels, as an `sp` placeholder of Compose's
+	/// `InlineTextContent` has. Its width, its layers and their offsets grow by as much as the height
+	/// does, so the image keeps its shape.
 	#[must_use]
 	pub fn scale_with_font(mut self) -> Self {
 		self.font_scaled = true;
@@ -212,12 +213,13 @@ pub trait StyledTextExt: Sealed {
 	/// place.
 	///
 	/// The image is as wide and as high on its line as its size, in pixels that do not follow the
-	/// system font scale unless it [scales with the font](InlineImage::scale_with_font). It is
-	/// drawn as large as fits in that size, keeping its ratio, with its middle at the middle of
+	/// system font scale unless it [scales with the font](InlineImage::scale_with_font), or as the
+	/// box around it and its layers if it [fits them](InlineImage::fit_layers). It is
+	/// drawn as large as fits in its size, keeping its ratio, with its middle at the middle of
 	/// the line unless it is [aligned](InlineImage::align) otherwise. A line is as high as the
 	/// highest image on it where that is higher than its line height, and its text stays in its
 	/// middle. The text is laid out before any image is loaded,
-	/// so loading one changes nothing but what is drawn, unless the image is
+	/// so loading one changes nothing but what is drawn, unless the image, or a layer that it fits, is
 	/// [as wide as its ratio makes it](InlineImage::with_height): nothing is drawn in an image's
 	/// place until its image is loaded, and nothing if it cannot be. An SVG image is drawn at the
 	/// size it takes on its line.
