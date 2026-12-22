@@ -573,9 +573,9 @@ class GpuiView private constructor(
 		override fun show(node: Int, prop: Int, value: FloatArray) = propsOf(node) { show(prop, value) }
 
 		override fun draw(node: Int, drawing: Drawing, value: FloatArray?) =
-			(nodes[node] as CanvasNodeView).follow(drawing, value)
+			(nodes[node] as CanvasNodeView).shown.follow(drawing, value)
 
-		override fun images(node: Int, images: Set<CanvasImage>) = (nodes[node] as CanvasNodeView).images(images)
+		override fun images(node: Int, images: Set<CanvasImage>) = (nodes[node] as CanvasNodeView).shown.images(images)
 
 		override fun hide(node: Int, hidden: Boolean) {
 			if (this@GpuiView.hidden[node] == hidden) return
@@ -2749,6 +2749,7 @@ class GpuiView private constructor(
 					it.background = null
 					it.borderBrush = null
 					it.mask = null
+					it.around = null
 				}
 				if (view.background != null) view.background = null
 				if (view.clipToOutline) view.clipToOutline = false
@@ -2915,7 +2916,7 @@ class GpuiView private constructor(
 		textSetting.update()
 		textPool.clear()
 		for ((node, view) in nodes.withIndex()) {
-			if (view is CanvasNodeView) view.invalidate()
+			if (view is CanvasNodeView || (view?.background as? Box)?.around != null) view?.invalidate()
 			if (view is TextNodeView && view.fontsAdded(families) || view is TextInputView && view.fontsAdded(families)) {
 				measureAgain(node)
 				markNodeLayoutDirty(node)
@@ -3363,6 +3364,7 @@ class GpuiView private constructor(
 			is CanvasNodeView -> view.place(x, y, width, height)
 			else -> view.layout(x, y, x + width, y + height)
 		}
+		(view.background as? Box)?.around?.place(width, height)
 		nodeView.placed = true
 		translations[node]?.moveBy(view, resources.displayMetrics.density, rtl)
 		reportedFrames[node]?.let { reportFrame(node, it) }
@@ -4244,7 +4246,8 @@ class GpuiView private constructor(
 				in BORDER_WIDTHS -> into[0] = (box?.borderWidth(edge(prop)) ?: 0f) / resources.displayMetrics.density
 				Wire.PropId.BORDER_GAP_START -> into[0] = (box?.gapStart ?: 0f) / resources.displayMetrics.density
 				Wire.PropId.BORDER_GAP_LENGTH -> into[0] = (box?.gapLength ?: 0f) / resources.displayMetrics.density
-				Wire.PropId.DISPLAY_LIST -> (view as CanvasNodeView).drawing.channels(into)
+				Wire.PropId.DISPLAY_LIST -> (view as CanvasNodeView).shown.drawing.channels(into)
+				Wire.PropId.CONTENT_DRAWING -> box?.around?.drawing?.channels(into)
 				else -> into[0] = layoutLengths[node]?.length(prop) ?: 0f
 			}
 		}
@@ -4368,7 +4371,8 @@ class GpuiView private constructor(
 				}
 				Wire.PropId.BORDER_GAP_START -> box { it.gapStart = pixels(max(value[0], 0f)) }
 				Wire.PropId.BORDER_GAP_LENGTH -> box { it.gapLength = pixels(max(value[0], 0f)) }
-				Wire.PropId.DISPLAY_LIST -> (view as CanvasNodeView).show(value)
+				Wire.PropId.DISPLAY_LIST -> (view as CanvasNodeView).shown.show(value)
+				Wire.PropId.CONTENT_DRAWING -> (view.background as? Box)?.around?.show(value)
 				else -> {
 					val lengths = lengths()
 					if (lengths.targetTag(prop) == Wire.LengthTag.AUTO && !lengths.isMeasuring(prop) && !transitions.isMoving(node, prop)) {
@@ -5205,14 +5209,28 @@ class GpuiView private constructor(
 
 		override fun displayList(value: Wire.DisplayList) {
 			val canvas = view as? CanvasNodeView ?: return
+			move(Wire.PropId.DISPLAY_LIST, canvas.shown, value)
+		}
+
+		override fun contentDrawing(value: Wire.DisplayList?) = layer { box ->
+			if (value == null) {
+				transitions.stop(node, Wire.PropId.CONTENT_DRAWING)
+				box.around = null
+			} else {
+				val around = box.around ?: NodeDrawing(view, this@GpuiView, node, redraw = box).also { box.around = it }
+				move(Wire.PropId.CONTENT_DRAWING, around, value)
+			}
+		}
+
+		private fun move(prop: Int, shown: NodeDrawing, value: Wire.DisplayList) {
 			val drawing = Drawing(value)
-			canvas.images(drawing.images)
-			if (!drawing.matches(canvas.drawing)) {
-				transitions.stop(node, Wire.PropId.DISPLAY_LIST)
-			} else if (transitions.move(node, Wire.PropId.DISPLAY_LIST, drawing.channels())) {
+			shown.images(drawing.images)
+			if (!drawing.matches(shown.drawing)) {
+				transitions.stop(node, prop)
+			} else if (transitions.move(node, prop, drawing.channels())) {
 				return
 			}
-			canvas.draw(drawing)
+			shown.show(drawing)
 		}
 
 		// Leave non-explicitly-focusable views on FOCUSABLE_AUTO (clickable views remain keyboard-focusable)

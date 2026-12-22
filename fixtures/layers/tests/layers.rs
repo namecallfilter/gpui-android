@@ -4,7 +4,7 @@ use gpui::android::TestApp;
 use gpui_android_wire::Batch;
 
 #[test]
-fn only_the_elements_that_ask_for_it_are_layers_blend_or_are_filtered_or_masked() {
+fn only_the_elements_that_ask_for_it_are_layers_blend_or_are_filtered_masked_or_drawn_around() {
 	let mut app = TestApp::new();
 	app.update(fixture_layers::open)
 		.expect("the app has no window yet");
@@ -20,4 +20,5 @@ fn only_the_elements_that_ask_for_it_are_layers_blend_or_are_filtered_or_masked(
 	assert_eq!(count("Set(BlendMode(DestinationIn))"), 1, "{ops:#?}");
 	assert_eq!(count("Set(ColorMatrix("), 1, "{ops:#?}");
 	assert_eq!(count("Set(MaskBrush("), 3, "{ops:#?}");
+	assert_eq!(count("Set(ContentDrawing("), 4, "{ops:#?}");
 }

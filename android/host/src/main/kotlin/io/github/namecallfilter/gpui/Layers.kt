@@ -8,7 +8,7 @@ import android.view.View
 // the layer's paint and the view's opacity.
 internal fun showLayer(view: View) {
 	val box = view.background as? Box
-	val isLayer = box?.isLayer == true || (view is CanvasNodeView && view.drawing.isLayer)
+	val isLayer = box?.isLayer == true || (view is CanvasNodeView && view.shown.drawing.isLayer)
 	view.setLayerType(if (isLayer) View.LAYER_TYPE_HARDWARE else View.LAYER_TYPE_NONE, layerPaint(box?.blendMode))
 }
 

@@ -1062,14 +1062,17 @@ pub fn gpui_android_wire::ContentScroll::allowed_on(self, gpui_android_wire::Nod
 pub fn gpui_android_wire::DisplayList<'list>::commands(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = gpui_android_wire::Command<'list>>
 pub fn gpui_android_wire::DisplayList<'list>::height(&self) -> f32
 pub fn gpui_android_wire::DisplayList<'list>::width(&self) -> f32
+pub fn gpui_android_wire::DisplayListBuf::append(&mut self, &Self)
 pub fn gpui_android_wire::DisplayListBuf::as_list(&self) -> gpui_android_wire::DisplayList<'_>
 pub fn gpui_android_wire::DisplayListBuf::blend(&mut self, gpui_android_wire::BlendMode)
 pub fn gpui_android_wire::DisplayListBuf::clip(&mut self, &gpui_android_wire::ClipRect)
 pub fn gpui_android_wire::DisplayListBuf::clip_path(&mut self, gpui_android_wire::FillRule, &[gpui_android_wire::Segment])
+pub fn gpui_android_wire::DisplayListBuf::content(&mut self)
 pub fn gpui_android_wire::DisplayListBuf::custom(&mut self, &gpui_android_wire::CommandRect, &[f32], &str, &str)
 pub fn gpui_android_wire::DisplayListBuf::end(&mut self)
 pub fn gpui_android_wire::DisplayListBuf::fill(&mut self, gpui_android_wire::FillRule, gpui_android_wire::Brush<'_>, &[gpui_android_wire::Segment])
 pub fn gpui_android_wire::DisplayListBuf::image(&mut self, &gpui_android_wire::ImageRect, &str)
+pub fn gpui_android_wire::DisplayListBuf::is_blending(&self) -> bool
 pub fn gpui_android_wire::DisplayListBuf::layer(&mut self, f32, core::option::Option<&[f32; 20]>)
 pub fn gpui_android_wire::DisplayListBuf::new(f32, f32) -> Self
 pub fn gpui_android_wire::DisplayListBuf::quad(&mut self, &gpui_android_wire::Quad)
@@ -1289,6 +1292,7 @@ pub gpui_android_wire::Command::Clip(gpui_android_wire::ClipRect)
 pub gpui_android_wire::Command::ClipPath
 pub gpui_android_wire::Command::ClipPath::rule: gpui_android_wire::FillRule
 pub gpui_android_wire::Command::ClipPath::segments: gpui_android_wire::Segments<'list>
+pub gpui_android_wire::Command::Content
 pub gpui_android_wire::Command::Custom
 pub gpui_android_wire::Command::Custom::arguments: &'list str
 pub gpui_android_wire::Command::Custom::name: &'list str
@@ -1722,6 +1726,7 @@ pub gpui_android_wire::Prop::CollectionInfo(core::option::Option<gpui_android_wi
 pub gpui_android_wire::Prop::CollectionItemInfo(core::option::Option<gpui_android_wire::CollectionItemInfo>)
 pub gpui_android_wire::Prop::ColorMatrix(gpui_android_wire::ColorMatrix<'text>)
 pub gpui_android_wire::Prop::ColumnGap(gpui_android_wire::DefiniteLength)
+pub gpui_android_wire::Prop::ContentDrawing(core::option::Option<gpui_android_wire::DisplayList<'text>>)
 pub gpui_android_wire::Prop::CursorColor(core::option::Option<gpui_android_wire::Rgba>)
 pub gpui_android_wire::Prop::CustomActions(&'text str)
 pub gpui_android_wire::Prop::DebugName(&'text str)
@@ -1976,6 +1981,7 @@ pub gpui_android_wire::PropId::CollectionInfo = 644
 pub gpui_android_wire::PropId::CollectionItemInfo = 645
 pub gpui_android_wire::PropId::ColorMatrix = 783
 pub gpui_android_wire::PropId::ColumnGap = 44
+pub gpui_android_wire::PropId::ContentDrawing = 784
 pub gpui_android_wire::PropId::CursorColor = 76
 pub gpui_android_wire::PropId::CustomActions = 639
 pub gpui_android_wire::PropId::DebugName = 250

@@ -541,6 +541,12 @@ props! {
 	/// What each color of the node, with everything in it, is multiplied by, before the node's
 	/// [`MaskBrush`](Self::MaskBrush) and its `Opacity` fade it. A matrix has the node drawn as one picture, as [`Layer`](Self::Layer) does.
 	ColorMatrix = 783 => ColorMatrix<'text> = ColorMatrix::NONE,
+	/// What is drawn in place of the node, but not of the shadows of its box: a list that draws the node
+	/// itself with each [`Command::Content`](crate::Command::Content) in it, and what is around it with
+	/// the rest. A host that lays the node out at another size than the list was recorded for reports
+	/// the size and scales the list to it, as it does for a canvas. A list for no size draws only the node,
+	/// where it has a `Content`.
+	ContentDrawing = 784 => Option<DisplayList<'text>> = None,
 	/// The shape that everything the node's view shows is cut to, its box and its border too, if it
 	/// is. It does not cut the shadows of the box, nor where the view takes touches.
 	ClipShape = 231 => Option<Outline<'text>> = None,

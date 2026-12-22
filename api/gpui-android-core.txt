@@ -1053,6 +1053,7 @@ impl core::fmt::Debug for gpui::android::BrushStop
 impl core::fmt::Debug for gpui::android::CancelNotification
 impl core::fmt::Debug for gpui::android::Capitalization
 impl core::fmt::Debug for gpui::android::ColorFilter
+impl core::fmt::Debug for gpui::android::Content
 impl core::fmt::Debug for gpui::android::ContentInfo
 impl core::fmt::Debug for gpui::android::ContentMode
 impl core::fmt::Debug for gpui::android::Corner
@@ -1840,6 +1841,7 @@ impl gpui::android::BrushDrawing for gpui::Window
 impl gpui::android::BrushStop
 impl gpui::android::ClippedDrawing for gpui::Window
 impl gpui::android::ColorFilter
+impl gpui::android::Content
 impl gpui::android::CubicBezier
 impl gpui::android::DashPhase for gpui::PathBuilder
 impl gpui::android::Drag
@@ -2215,6 +2217,7 @@ impl<E: gpui::InteractiveElement> gpui::android::AccessibleElement for E
 impl<E: gpui::InteractiveElement> gpui::android::BackHandlingElement for E
 impl<E: gpui::InteractiveElement> gpui::android::ClippedElement for E
 impl<E: gpui::InteractiveElement> gpui::android::DragHandleElement for E
+impl<E: gpui::InteractiveElement> gpui::android::DrawnElement for E
 impl<E: gpui::InteractiveElement> gpui::android::DrivenElement for E
 impl<E: gpui::InteractiveElement> gpui::android::FocusWithinElement for E
 impl<E: gpui::InteractiveElement> gpui::android::FrameElement for E
@@ -6517,6 +6520,7 @@ pub fn gpui::android::Clipboard::write_sensitive(&self, gpui::ClipboardItem)
 pub fn gpui::android::ClippedDrawing::with_clip_path<R>(&mut self, &gpui::Path, impl core::ops::function::FnOnce(&mut Self) -> R) -> R
 pub fn gpui::android::ClippedElement::clip_path(self, &gpui::Path, gpui::Size<gpui::Pixels>) -> Self
 pub fn gpui::android::ColorFilter::tint(impl core::convert::Into<gpui::Hsla>) -> Self
+pub fn gpui::android::Content::paint(&self, &mut gpui::Window)
 pub fn gpui::android::ContentFiles::open(&self, &str, gpui::android::ContentMode) -> core::io::error::Result<std::fs::File>
 pub fn gpui::android::ContextExt::observe_activity_resumption(&self, &mut gpui::Window, impl core::ops::function::FnMut(&mut T, &mut gpui::Window, &mut gpui::Context<'_, T>) + 'static) -> gpui::Subscription
 pub fn gpui::android::ContextExt::observe_activity_start(&self, &mut gpui::Window, impl core::ops::function::FnMut(&mut T, &mut gpui::Window, &mut gpui::Context<'_, T>) + 'static) -> gpui::Subscription
@@ -6543,6 +6547,9 @@ pub fn gpui::android::DragEnded::number(self) -> f32
 pub fn gpui::android::DragHandleElement::drag_handle(self) -> Self
 pub fn gpui::android::DrawingStops<S>::new((f32, S), (f32, S), gpui::android::CubicBezier) -> Self
 pub fn gpui::android::DrawingStops<S>::then(self, (f32, S), gpui::android::CubicBezier) -> Self
+pub fn gpui::android::DrawnElement::draw_behind(self, impl core::ops::function::FnOnce(gpui::Bounds<gpui::Pixels>, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
+pub fn gpui::android::DrawnElement::draw_over(self, impl core::ops::function::FnOnce(gpui::Bounds<gpui::Pixels>, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
+pub fn gpui::android::DrawnElement::draw_with_content(self, impl core::ops::function::FnOnce(&gpui::android::Content, gpui::Bounds<gpui::Pixels>, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
 pub fn gpui::android::DrivenElement::bind(self, &gpui::Entity<gpui::android::DrivenValue>, gpui::android::Bound) -> Self
 pub fn gpui::android::DrivenElement::drag(self, gpui::android::Drag) -> Self
 pub fn gpui::android::DrivenElement::pinch(self, gpui::android::Pinch) -> Self
@@ -6917,6 +6924,9 @@ pub fn gpui::android::prelude::_::decorate(self, impl core::convert::Into<alloc:
 pub fn gpui::android::prelude::_::display_corner_radii(&self) -> gpui::Corners<gpui::Pixels>
 pub fn gpui::android::prelude::_::drag(self, gpui::android::Drag) -> Self
 pub fn gpui::android::prelude::_::drag_handle(self) -> Self
+pub fn gpui::android::prelude::_::draw_behind(self, impl core::ops::function::FnOnce(gpui::Bounds<gpui::Pixels>, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
+pub fn gpui::android::prelude::_::draw_over(self, impl core::ops::function::FnOnce(gpui::Bounds<gpui::Pixels>, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
+pub fn gpui::android::prelude::_::draw_with_content(self, impl core::ops::function::FnOnce(&gpui::android::Content, gpui::Bounds<gpui::Pixels>, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
 pub fn gpui::android::prelude::_::elevation(self, gpui::Pixels) -> Self
 pub fn gpui::android::prelude::_::enter_picture_in_picture(&self, impl core::convert::Into<gpui::android::PictureInPicture>) -> gpui::android::HostCall<bool>
 pub fn gpui::android::prelude::_::entrance(self, impl core::ops::function::FnOnce(gpui::StyleRefinement) -> gpui::StyleRefinement) -> Self
@@ -11730,6 +11740,7 @@ pub struct gpui::android::CancelNotification
 pub struct gpui::android::CheckPermissions<'a>
 pub struct gpui::android::ColorFilter
 pub struct gpui::android::Connection
+pub struct gpui::android::Content
 pub struct gpui::android::CubicBezier
 pub struct gpui::android::DeleteNotificationChannel<'a>
 pub struct gpui::android::Drag
@@ -11834,6 +11845,7 @@ pub trait gpui::android::ContentFiles: core::marker::Send + core::marker::Sync
 pub trait gpui::android::ContextExt<T>: gpui::element::seal::Sealed
 pub trait gpui::android::DashPhase
 pub trait gpui::android::DragHandleElement: gpui::InteractiveElement
+pub trait gpui::android::DrawnElement: gpui::InteractiveElement
 pub trait gpui::android::DrivenElement: gpui::InteractiveElement
 pub trait gpui::android::FocusWithinElement: gpui::InteractiveElement
 pub trait gpui::android::Fonts: core::marker::Send + core::marker::Sync

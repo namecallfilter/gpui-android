@@ -578,6 +578,51 @@ fn a_layer_and_how_it_is_drawn_have_the_pinned_bytes() {
 }
 
 #[test]
+fn what_is_drawn_around_a_node_has_the_pinned_bytes() {
+	let mut behind = DisplayListBuf::new(40., 30.);
+	let mut list = DisplayListBuf::new(40., 30.);
+	behind.content();
+	list.blend(BlendMode::Multiply);
+	assert!(list.is_blending());
+	list.append(&behind);
+	list.layer(1., None);
+	assert!(!list.is_blending());
+	list.end();
+	list.end();
+	assert!(!list.is_blending());
+	let drawings = [Some(list.as_list()), None];
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	for drawing in drawings {
+		let drawing = Prop::ContentDrawing(drawing);
+		writer.set_props(NodeId(3), [PropChange::Set(drawing)]);
+	}
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		0x10, 0x03, 1,                      // a drawing around the node
+		0x00, 0x00, 0x20, 0x42,             // 40.0 wide
+		0x00, 0x00, 0xf0, 0x41,             // 30.0 high
+		5, 0, 0, 0, 14, 0, 0, 0,            // five commands in 14 bytes
+		11, 24,                             // multiplied
+		12,                                 // the node
+		9, 0x00, 0x00, 0x80, 0x3f, 0, 0, 0, 0, // a layer
+		4, 4,
+		0, 0,
+		3, 3, 0, 0, 0,
+		0x10, 0x03, 0,                      // none
+		0, 0,
+	]);
+	let batch = Batch::parse(&bytes).expect("the test wrote a well-formed batch");
+	let read = batch.ops().flat_map(|op| match op {
+		Op::SetProps { props, .. } => props.collect::<Vec<_>>(),
+		op => panic!("the batch only sets props, not {op:?}"),
+	});
+	let sent = drawings.map(|drawing| PropChange::Set(Prop::ContentDrawing(drawing)));
+	assert_eq!(read.collect::<Vec<_>>(), sent);
+}
+
+#[test]
 fn the_brushes_of_a_box_its_clip_shape_and_its_blur_have_the_pinned_bytes() {
 	let stops = color_stops(&[(0.25, 0x1122_33ff), (0.75, 0x4455_6680)]);
 	let background = Brush::Linear {

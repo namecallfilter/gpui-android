@@ -5,7 +5,7 @@
 //!   (with `test-support`) and the [`wire`] of the batches that it gives, and the [`wasm`] ABI of
 //!   an app built for `wasm32-unknown-unknown`.
 //! - **Elements & styling:** [`text_input`], [`LiveText`], [`overlay`], [`InlineImage`],
-//!   [`InlineElement`], [`Brush`] and [`TextShadow`] (of highlights), [`ClippedElement`],
+//!   [`InlineElement`], [`Brush`] and [`TextShadow`] (of highlights), [`ClippedElement`], [`DrawnElement`],
 //!   [`StyledExt`] (blur, transforms, scrollbar colors), [`radial_gradient`],
 //!   [`AccessibleElement`], [`RippleElement`], [`HostViewElement`] (decorators and render effects
 //!   that the app's Kotlin code registers) and [`HostCommandDrawing`] (its canvas commands),
@@ -41,6 +41,7 @@ mod content;
 mod drag;
 mod drag_handle;
 mod drawing;
+mod drawn_element;
 mod driven_canvas;
 mod driven_value;
 mod engine;
@@ -151,6 +152,8 @@ pub use drawing::{
 	reason = "the deprecated names stay exported for the apps that use them"
 )]
 pub use drawing::{Gradient, GradientDrawing};
+pub(crate) use drawn_element::DrawingAround;
+pub use drawn_element::{Content, DrawnElement};
 pub(crate) use driven_canvas::DrivenPaint;
 pub use driven_canvas::{DrawingStops, IntervalEnd, driven_canvas, driven_canvas2};
 pub use driven_value::{Bound, Corner, DrivenElement, DrivenValue, Edge, MovementRange, Settled};

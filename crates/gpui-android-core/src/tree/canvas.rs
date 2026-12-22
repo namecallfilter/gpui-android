@@ -1,8 +1,8 @@
 use crate::image_location::ImageLocation;
 use crate::{DefiniteLength, Length, Pixels, Size, StyleRefinement, size};
 
-/// What the tree keeps of a canvas: the sizes that decide the size its display list is drawn at,
-/// and the images it draws.
+/// What the tree keeps of a canvas, or of the drawings around what a node shows: the sizes that
+/// decide the size its display list is drawn at, and the images it draws.
 #[derive(Debug, Default)]
 pub(super) struct Canvas {
 	/// The size the canvas's style gave it when it was last drawn, if the style gave it an

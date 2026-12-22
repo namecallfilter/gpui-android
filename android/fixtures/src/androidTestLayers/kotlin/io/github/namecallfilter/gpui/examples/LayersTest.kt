@@ -82,8 +82,57 @@ class LayersTest {
 	fun theEdgesOfAListFadeOverThePictureBehindItWhereverItIsScrolled() {
 		show { scenario ->
 			awaitFadedEdges(scenario)
-			onActivity(scenario) { list(it).scrollBy(0, 100) }
+			onActivity(scenario) { activity -> list(activity).run { getChildAt(childCount - 1) }.scrollBy(0, 100) }
 			awaitFadedEdges(scenario)
+		}
+	}
+
+	@Test
+	fun aDrawingBehindAnElementReachesPastItsRoundedCornersAndItsBounds() {
+		show { scenario ->
+			awaitShownNode(scenario, GREEN, 60, 30) { box(it, "Behind") }
+			awaitShownNode(scenario, Color.RED, 41, 21) { box(it, "Behind") }
+			awaitShownNode(scenario, Color.RED, 34, 30) { box(it, "Behind") }
+			awaitShownNode(scenario, Color.WHITE, 28, 30) { box(it, "Behind") }
+		}
+	}
+
+	@Test
+	fun aDrawingOverAnElementHasTheSizeThatTheHostLaidTheElementOutAt() {
+		show { scenario ->
+			awaitShownNode(scenario, GREEN, 50, 30) { box(it, "Over") }
+			awaitShownNode(scenario, Color.RED, 70, 30) { box(it, "Over") }
+		}
+	}
+
+	@Test
+	fun contentIsDrawnWhereverADrawingPaintsIt() {
+		show { scenario ->
+			awaitShownNode(scenario, GREEN, 60, 10) { box(it, "Twice") }
+			awaitShownNode(scenario, Color.WHITE, 60, 30) { box(it, "Twice") }
+			awaitShownNode(scenario, HALF_GREEN, 60, 50, tolerance = 2) { box(it, "Twice") }
+		}
+	}
+
+	@Test
+	fun contentIsCombinedAsOnePictureWithWhatIsDrawnUnderIt() {
+		show { scenario ->
+			awaitShownNode(scenario, GREEN, 60, 30) { box(it, "Circle") }
+			awaitShownNode(scenario, Color.WHITE, 30, 30) { box(it, "Circle") }
+		}
+	}
+
+	@Test
+	fun drawingsAroundAListAndAnElementAfterItThatAreShownAlreadyAreDrawnAndAreGoneOnceTheyAreTakenAway() {
+		show { scenario ->
+			awaitShownNode(scenario, GREEN, 10, 60) { box(it, "List") }
+			onActivity(scenario) { click(it, "List") }
+			awaitShownNode(scenario, Color.BLUE, 10, 60) { box(it, "List") }
+			awaitShownNode(scenario, GREEN, 60, 60) { box(it, "List") }
+			awaitShownNode(scenario, Color.RED, 98, 60) { box(it, "List") }
+			onActivity(scenario) { click(it, "List") }
+			awaitShownNode(scenario, GREEN, 10, 60) { box(it, "List") }
+			awaitShownNode(scenario, GREEN, 98, 60) { box(it, "List") }
 		}
 	}
 
@@ -125,10 +174,11 @@ class LayersTest {
 	}
 
 	private companion object {
-		const val TEXTS = 11
+		const val TEXTS = 15
 		val FOG = Color.rgb(102, 0, 0)
 		val THIN_FOG = Color.rgb(179, 0, 0)
 		val GREEN = 0xff30a050.toInt()
 		val HALF_BLUE = Color.rgb(128, 128, 255)
+		val HALF_GREEN = Color.rgb(151, 207, 167)
 	}
 }

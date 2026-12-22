@@ -111,7 +111,15 @@ internal class Box : Drawable(), Drawable.Callback {
 
 	var colorFilter: ColorMatrixColorFilter? = null
 
-	val isLayer: Boolean get() = layer || mask != null || blendMode != null || colorFilter != null
+	var around: NodeDrawing? = null
+		set(value) {
+			field?.unload()
+			field = value
+			invalidateSelf()
+		}
+
+	val isLayer: Boolean
+		get() = layer || mask != null || blendMode != null || colorFilter != null || around?.drawing?.isLayer == true
 
 	val castsShadows: Boolean get() = shadows.isNotEmpty() || raised
 
@@ -129,13 +137,13 @@ internal class Box : Drawable(), Drawable.Callback {
 	val isEmpty: Boolean
 		get() = color == Color.TRANSPARENT && onState == null && borderColor == Color.TRANSPARENT &&
 			shadows.isEmpty() && elevation == 0f && blur == 0f && blurTileMode == Wire.TileMode.DECAL && radii[0] == 0f && uniformRadius && !hasBorder &&
-			!borderOverlay && gapEdge == TOP && gapStart == 0f && gapLength == 0f && background == null && borderBrush == null && clipShape == null && !isLayer
+			!borderOverlay && gapEdge == TOP && gapStart == 0f && gapLength == 0f && background == null && borderBrush == null && clipShape == null && !isLayer && around == null
 
 	// Outline clipping supports uniform radii on all APIs and asymmetric paths on API 33+,
-	// and clips blur spread and what a blend mode takes away in the corners, so fall back to drawBox path clipping
-	// otherwise.
+	// and clips blur spread, what a blend mode takes away in the corners and what is drawn around the content, so fall back
+	// to drawBox path clipping otherwise.
 	val roundsOutline: Boolean
-		get() = hasRadius && blur == 0f && blendMode == null && (uniformRadius || Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+		get() = hasRadius && blur == 0f && blendMode == null && around == null && (uniformRadius || Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
 
 	val needsClip: Boolean get() = (!roundsOutline && hasRadius) || clipShape != null
 
@@ -478,9 +486,9 @@ private class ShadowCaster {
 	}
 }
 
-internal inline fun View.drawBox(canvas: Canvas, drawView: (Canvas) -> Unit) {
+internal inline fun View.drawBox(canvas: Canvas, crossinline drawView: (Canvas) -> Unit) {
 	val box = background as? Box
-	if (box == null || (!box.needsClip && !box.needsBorder && !box.isLayer)) {
+	if (box == null || (!box.needsClip && !box.needsBorder && !box.isLayer && box.around == null)) {
 		drawView(canvas)
 		return
 	}
@@ -492,14 +500,20 @@ internal inline fun View.drawBox(canvas: Canvas, drawView: (Canvas) -> Unit) {
 	val height = this.height.toFloat()
 	if (x != 0f || y != 0f) canvas.translate(x, y)
 	box.openLayer(canvas, width, height)
-	val content = canvas.save()
+	val picture = canvas.save()
 	box.openFilter(canvas)
-	box.clip(canvas, width, height)
-	if (x != 0f || y != 0f) canvas.translate(-x, -y)
-	drawView(canvas)
-	if (x != 0f || y != 0f) canvas.translate(x, y)
-	box.drawBorder(canvas, width, height)
-	canvas.restoreToCount(content)
+	val drawContent = { content: Canvas ->
+		val unclipped = content.save()
+		box.clip(content, width, height)
+		if (x != 0f || y != 0f) content.translate(-x, -y)
+		drawView(content)
+		if (x != 0f || y != 0f) content.translate(x, y)
+		box.drawBorder(content, width, height)
+		content.restoreToCount(unclipped)
+	}
+	val around = box.around
+	if (around == null) drawContent(canvas) else around.draw(canvas, width, height, content = drawContent)
+	canvas.restoreToCount(picture)
 	box.drawMask(canvas, width, height)
 	canvas.restoreToCount(saved)
 }
