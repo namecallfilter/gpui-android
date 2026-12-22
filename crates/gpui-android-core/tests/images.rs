@@ -11,14 +11,14 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::android::{
-	AttachmentId, HostEvent, ImageCachePolicy, ImageElement, ImageLoad, ImageLoadEvent,
-	InlineImage, StyledTextExt, TestApp,
+	AttachmentId, Brush, BrushDrawing, HostEvent, ImageCachePolicy, ImageDrawing, ImageElement,
+	ImageLoad, ImageLoadEvent, InlineImage, StyledExt, StyledTextExt, TestApp,
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, AssetSource, Bounds, DevicePixels, Image, ImageFormat, ImageSource, ObjectFit,
-	RenderImage, Resource, SharedString, SharedUri, StyledText, Window, WindowOptions, div, img,
-	point, px, size,
+	AnyElement, AssetSource, Bounds, Corners, DevicePixels, HighlightStyle, Image, ImageFormat,
+	ImageSource, ObjectFit, PathBuilder, Pixels, RenderImage, Resource, SharedString, SharedUri,
+	StyledText, Window, WindowOptions, canvas, div, green, img, point, px, size,
 };
 use gpui_android_wire::NodeId;
 use image::{Frame, RgbaImage};
@@ -164,9 +164,10 @@ impl Render for ShownOnce {
 
 #[test]
 fn images_in_memory_are_held_for_the_host_for_as_long_as_they_are_shown() {
-	let encoded = Arc::new(Image::from_bytes(ImageFormat::Png, b"a cat".to_vec()));
+	// The app holds images of the same bytes once, so no other test may show one of these.
+	let encoded = Arc::new(Image::from_bytes(ImageFormat::Png, b"a held cat".to_vec()));
 	let decoded = Arc::new(RenderImage::new(vec![Frame::new(RgbaImage::new(1, 1))]));
-	let inline = Arc::new(Image::from_bytes(ImageFormat::Png, b"a dog".to_vec()));
+	let inline = Arc::new(Image::from_bytes(ImageFormat::Png, b"a held dog".to_vec()));
 	let (held_encoded, held_decoded, held_inline) = (
 		Arc::downgrade(&encoded),
 		Arc::downgrade(&decoded),
@@ -265,6 +266,97 @@ fn an_embedded_image_is_loaded_from_the_app_s_assets_into_its_memory() {
 		1,
 		"an asset that the app does not have is nowhere: {ops}"
 	);
+}
+
+/// A text whose first letter has the style `highlight`.
+fn highlighted(highlight: HighlightStyle) -> AnyElement {
+	div()
+		.child(StyledText::new("cat").with_highlights([(0..1, highlight)]))
+		.into_any_element()
+}
+
+/// A canvas of 40 by 30 that `paint` draws in.
+fn painted(paint: fn(Bounds<Pixels>, &mut Window)) -> AnyElement {
+	canvas(
+		|_, _, _| (),
+		move |bounds, (), window, _| paint(bounds, window),
+	)
+	.w(px(40.))
+	.h(px(30.))
+	.into_any_element()
+}
+
+#[test]
+fn an_embedded_image_is_loaded_for_a_brush_a_text_and_a_canvas_too() {
+	const CAT: &str = "images/cat.png";
+	let places: [(&str, Build); 7] = [
+		("a background", || {
+			div().bg(Brush::image(CAT)).into_any_element()
+		}),
+		("a border", || {
+			div()
+				.border_1()
+				.border_brush(Brush::image(CAT))
+				.into_any_element()
+		}),
+		("a text", || {
+			div()
+				.text_brush(Brush::image(CAT))
+				.child("cat")
+				.into_any_element()
+		}),
+		("a part of a text", || {
+			highlighted(HighlightStyle {
+				brush: Some(Brush::image(CAT)),
+				..HighlightStyle::default()
+			})
+		}),
+		("an image in a text", || {
+			let image = InlineImage::new(CAT, size(px(20.), px(20.)));
+			StyledText::new("a cat")
+				.with_inline_images([(0..1, image)])
+				.into_any_element()
+		}),
+		("a path of a canvas", || {
+			painted(|bounds, window| {
+				let mut path = PathBuilder::fill();
+				path.add_polygon(
+					&[bounds.origin, bounds.top_right(), bounds.bottom_right()],
+					true,
+				);
+				let path = path.build().expect("a triangle's corners are finite");
+				window.paint_path_brush(path, &Brush::image(CAT));
+			})
+		}),
+		("an image of a canvas", || {
+			painted(|bounds, window| {
+				window.paint_image_source(bounds, Corners::default(), CAT, ObjectFit::Fill, false);
+			})
+		}),
+	];
+	let cat = Image::from_bytes(ImageFormat::Png, b"a cat".to_vec());
+	let uri = format!("gpui-image:encoded/{:x}", cat.id());
+	for (place, build) in places {
+		let mut app = TestApp::with_assets(Cat);
+		support::open(&mut app, build);
+		let ops = batches::batches(&mut app).concat().join("\n");
+		assert!(ops.contains(&uri), "{place}: {ops}");
+	}
+}
+
+#[test]
+fn a_pressed_border_shows_its_color_over_an_embedded_image() {
+	let mut app = TestApp::with_assets(Cat);
+	support::open(&mut app, || {
+		div()
+			.id("pressed")
+			.border_1()
+			.border_brush(Brush::image("images/cat.png"))
+			.active(|style| style.border_color(green()))
+			.into_any_element()
+	});
+	let ops = batches::batches(&mut app).concat().join("\n");
+	assert!(ops.contains("Set(Pressed([BorderColor("), "{ops}");
 }
 
 #[test]

@@ -113,10 +113,11 @@ impl LayeredDrawing for Window {
 
 impl BrushDrawing for Window {
 	fn paint_path_brush(&mut self, path: Path, brush: &Brush) {
-		let Some(location) = brush.image_source().map(ImageSource::location) else {
+		let Some(source) = brush.image_source() else {
 			path.paint(brush, "", self.drawing());
 			return;
 		};
+		let location = self.locate_image(source);
 		path.paint(brush, location.uri(), self.drawing());
 		self.hold_canvas_image(location);
 	}
@@ -280,9 +281,6 @@ pub trait ImageDrawing {
 	/// drawn in its place until it is loaded, or if it cannot be. An animated image plays while the
 	/// canvas is shown. A corner is no rounder than half the shorter side of `bounds`.
 	///
-	/// An embedded resource, which an image element loads from the app's
-	/// [`AssetSource`](crate::AssetSource), draws nothing: give its bytes as an [`Image`](crate::Image).
-	///
 	/// # Panics
 	///
 	/// Panics outside of a canvas's closures.
@@ -309,7 +307,7 @@ impl ImageDrawing for Window {
 			fit: object_fit(fit),
 			grayscale,
 		};
-		let location = source.into().location();
+		let location = self.locate_image(&source.into());
 		self.drawing().image(&rect, location.uri());
 		self.hold_canvas_image(location);
 	}

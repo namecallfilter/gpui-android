@@ -20,7 +20,7 @@ use std::fmt::{self, Debug, Formatter};
 use std::mem;
 use std::ops::Range;
 use std::panic::Location;
-use std::rc::Weak;
+use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -46,7 +46,7 @@ use crate::android::{
 };
 use crate::element::index;
 use crate::event_targets::EventTargets;
-use crate::image_location::{EmbeddedImages, ImageLocation};
+use crate::image_location::EmbeddedImages;
 use crate::key_dispatch::{self, KeyDispatch, OfferedKey};
 use crate::listeners::{ElementListener, LayoutSpace};
 use crate::subscription::SubscriberSet;
@@ -189,7 +189,7 @@ pub struct App {
 	pub(crate) clipboard: Box<dyn Clipboard>,
 	pub(crate) content_files: Arc<dyn ContentFiles>,
 	svg_renderer: SvgRenderer,
-	embedded_images: EmbeddedImages,
+	pub(crate) embedded_images: Rc<EmbeddedImages>,
 	entities: EntityMap,
 	pub(crate) windows: Windows,
 	/// Whether the host was last told to hide the system bars.
@@ -258,7 +258,7 @@ impl App {
 			background_executor: BackgroundExecutor::new(),
 			foreground_executor,
 			svg_renderer: SvgRenderer::new(Arc::clone(&asset_source)),
-			embedded_images: EmbeddedImages::default(),
+			embedded_images: Rc::new(EmbeddedImages::new(Arc::clone(&asset_source))),
 			asset_source,
 			text_system,
 			clipboard,
@@ -319,7 +319,8 @@ impl App {
 		state.slot = WindowSlot::Leased;
 		state.opened = state.opened.wrapping_add(1);
 		let handle = AnyWindowHandle::new(id, state.opened, TypeId::of::<V>());
-		let mut window = Window::new(handle, state.active, state.environment.clone());
+		let images = Rc::clone(&self.embedded_images);
+		let mut window = Window::new(handle, state.active, state.environment.clone(), images);
 		window.activity = state.activity;
 		let root_view = build_root_view(&mut window, self);
 		self.entities.assert_valid_context(&root_view);
@@ -547,12 +548,6 @@ impl App {
 	/// Returns the text of the SVG asset at `path`, as [`SvgRenderer::document`] says.
 	pub(crate) fn svg_document(&mut self, path: SharedString) -> Option<SharedString> {
 		self.svg_renderer.document(path)
-	}
-
-	/// Where the host loads the image of the asset at `path` from, as [`EmbeddedImages::location`]
-	/// says.
-	pub(crate) fn embedded_image(&mut self, path: &SharedString) -> ImageLocation {
-		self.embedded_images.location(&*self.asset_source, path)
 	}
 
 	/// Tell GPUI that an entity has changed and observers of it should be notified.
