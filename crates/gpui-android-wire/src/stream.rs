@@ -102,6 +102,9 @@ pub enum StreamOp<'a, 'batch> {
 	ListScrollToStart {
 		node: NodeId,
 	},
+	ListPauseFollowing {
+		node: NodeId,
+	},
 	ListReveal {
 		node: NodeId,
 		row: u32,
@@ -298,6 +301,10 @@ impl<'batch> BatchReader<'batch> {
 			OpCode::ListScrollToStart => {
 				self.reader.skip(4)?;
 				StreamOp::ListScrollToStart { node }
+			}
+			OpCode::ListPauseFollowing => {
+				self.reader.skip(4)?;
+				StreamOp::ListPauseFollowing { node }
 			}
 			OpCode::ListWanted => StreamOp::ListWanted {
 				node,

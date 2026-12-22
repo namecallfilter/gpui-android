@@ -1,7 +1,7 @@
-// `list`, `List`, `ListState`, `ListAlignment`, `ListOffset` and `ListScrollEvent` take their
-// names, their signatures and parts of their doc comments from gpui 0.3.0, `src/elements/list.rs`,
-// and `ScrollTop::after_splice` does what `ListState::splice` does there to where a list is
-// scrolled to.
+// `list`, `List`, `ListState`, `ListAlignment`, `FollowMode`, `ListOffset` and `ListScrollEvent`
+// take their names, their signatures and parts of their doc comments from gpui 0.3.0,
+// `src/elements/list.rs`, and `ScrollTop::after_splice` does what `ListState::splice` does there to
+// where a list is scrolled to.
 // The rest is written for this engine.
 
 use std::cell::RefCell;
@@ -276,6 +276,7 @@ struct StateInner {
 	/// host tells where a list that shows the state is or the state is asked to scroll elsewhere.
 	/// A list that starts to show the state meanwhile reveals it.
 	reveal: Option<u32>,
+	follow: FollowState,
 	scroll_handler: Option<ScrollHandler>,
 	/// What each list that shows this state has yet to make of what was asked of the state.
 	/// Nothing is kept for a state that no list shows: a list that starts to show one takes all
@@ -313,6 +314,9 @@ pub(crate) enum ScrollRequest {
 		at: wire::RevealAt,
 		animated: bool,
 	},
+	/// Where it is: the host keeps the rows in sight where it has them, and a list that follows
+	/// its end stops following it until it is at its end again.
+	Hold,
 }
 
 impl ScrollRequest {
@@ -321,6 +325,7 @@ impl ScrollRequest {
 	fn after(self, change: RowChange) -> Self {
 		match self {
 			Self::Start => Self::Start,
+			Self::Hold => Self::Hold,
 			Self::To { top, animated } => Self::To {
 				top: top.after(change),
 				animated,
@@ -331,6 +336,11 @@ impl ScrollRequest {
 				animated,
 			},
 		}
+	}
+
+	/// Whether the list is asked to scroll elsewhere than where it is.
+	pub(crate) fn moves(self) -> bool {
+		!matches!(self, Self::Hold)
 	}
 }
 
@@ -381,6 +391,48 @@ pub enum ListAlignment {
 	Bottom,
 }
 
+/// Controls whether the list automatically follows new content at the end.
+///
+/// A list follows its end while the end of its last item is at its own end, or all its items are
+/// in sight. The host keeps it there each time it lays the list out: as items come or go, as an
+/// item changes length and as the list does, in the same update of the screen. A list that is
+/// aligned to its [top](ListAlignment::Top) starts its items at its top while they do not fill
+/// it. A list with more than one [lane](crate::android::ListElement::lanes) cannot follow its
+/// end.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum FollowMode {
+	/// Normal scrolling — no automatic following.
+	#[default]
+	Normal,
+	/// The list should auto-scroll along with the tail, when scrolled to bottom.
+	Tail,
+}
+
+/// The follow mode of a state, and in [`FollowMode::Tail`] whether a list that shows the state
+/// follows its end, as the host last told or the app since asked.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+enum FollowState {
+	#[default]
+	Normal,
+	Tail {
+		is_following: bool,
+	},
+}
+
+impl FollowState {
+	fn is_following(self) -> bool {
+		self == Self::Tail { is_following: true }
+	}
+
+	/// Records whether a list that shows the state follows its end. A list in normal mode
+	/// follows nothing.
+	fn set_following(&mut self, following: bool) {
+		if let Self::Tail { is_following } = self {
+			*is_following = following;
+		}
+	}
+}
+
 /// A scroll event that has been converted to be in terms of the list's items.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListScrollEvent {
@@ -393,6 +445,10 @@ pub struct ListScrollEvent {
 	/// Whether the list has been scrolled: it is away from its start, which is its top, or its
 	/// bottom if it is [aligned](ListAlignment::Bottom) there.
 	pub is_scrolled: bool,
+
+	/// Whether the list is currently in follow-tail mode (auto-scrolling to end): its
+	/// [follow mode](ListState::set_follow_mode) is [`FollowMode::Tail`] and it follows its end.
+	pub is_following_tail: bool,
 }
 
 /// An offset into the list's items, in terms of the item index and the number
@@ -465,6 +521,7 @@ impl ListState {
 			alignment,
 			scroll_top: None,
 			reveal: None,
+			follow: FollowState::default(),
 			scroll_handler: None,
 			lists: Vec::new(),
 			link: NamedValues::default(),
@@ -476,13 +533,18 @@ impl ListState {
 	/// Reset this instantiation of the list state.
 	///
 	/// Every item is replaced, and the list shows the new ones from its start: its top, or its
-	/// bottom if it is [aligned](ListAlignment::Bottom) there.
+	/// bottom if it is [aligned](ListAlignment::Bottom) there. A list that
+	/// [follows its end](Self::is_following_tail) shows them from its end.
 	///
 	/// # Panics
 	///
 	/// Panics if `element_count` is more than `i32::MAX`.
 	pub fn reset(&self, element_count: usize) {
 		self.splice(0..self.item_count(), element_count);
+		if self.is_following_tail() {
+			self.scroll_to_end();
+			return;
+		}
 		let mut state = self.0.borrow_mut();
 		state.scroll_top = None;
 		state.reveal = None;
@@ -543,7 +605,9 @@ impl ListState {
 	///
 	/// The host scrolls each list that shows this state with the next update of the screen,
 	/// until the top of the item is that far above the top of the list or as near that as the
-	/// items go. An offset at an item that the list does not have is the end of the list.
+	/// items go. An offset at an item that the list does not have is the end of the list. An
+	/// offset at an item that it has stops a list in [`FollowMode::Tail`] following its end, until
+	/// the host lays it out at its end.
 	pub fn scroll_to(&self, scroll_top: ListOffset) {
 		self.ask_to_scroll_to(scroll_top, /* animated= */ false);
 	}
@@ -551,6 +615,7 @@ impl ListState {
 	fn ask_to_scroll_to(&self, scroll_top: ListOffset, animated: bool) {
 		let mut state = self.0.borrow_mut();
 		let top = if scroll_top.item_ix < state.item_count {
+			state.follow.set_following(false);
 			ScrollTop {
 				row: row_count(scroll_top.item_ix),
 				offset: scroll_top.offset_in_item,
@@ -567,11 +632,68 @@ impl ListState {
 	}
 
 	/// Scroll the list to the very end (past the last item).
+	///
+	/// The host shows the end of the last item, even of one that is longer than the list.
 	pub fn scroll_to_end(&self) {
 		self.scroll_to(ListOffset {
 			item_ix: self.item_count(),
 			offset_in_item: Pixels::ZERO,
 		});
+	}
+
+	/// Set the follow mode for the list. In `Tail` mode, the list
+	/// will auto-scroll to the end and re-engage after the user
+	/// scrolls back to the bottom. In `Normal` mode, no automatic
+	/// following occurs.
+	///
+	/// `Tail` [scrolls](Self::scroll_to_end) each list that shows this state to its end with the
+	/// next update of the screen, and the list follows its end from there, as [`FollowMode`]
+	/// says, until it is scrolled away from it, by the user or the app. It follows it again once
+	/// it is back there. `Normal` leaves the list where it is.
+	pub fn set_follow_mode(&self, mode: FollowMode) {
+		match mode {
+			FollowMode::Normal => self.0.borrow_mut().follow = FollowState::Normal,
+			FollowMode::Tail => {
+				self.0.borrow_mut().follow = FollowState::Tail { is_following: true };
+				self.scroll_to_end();
+			}
+		}
+	}
+
+	/// Pause tail-following, freezing the list at its current scroll
+	/// position. Unlike [`Self::set_follow_mode`] with [`FollowMode::Normal`],
+	/// this keeps the list in `Tail` mode, so it will resume following
+	/// automatically once the view returns to the bottom. No-op when the list
+	/// isn't currently following.
+	///
+	/// Useful when something other than the user grows an item (e.g. zooming a
+	/// diagram) and the current position should stay put rather than snapping
+	/// to the end.
+	///
+	/// With the next update of the screen, the host keeps the items in sight of each list that
+	/// shows this state where it has them, unless the app asked it to scroll the list elsewhere
+	/// since it was last told. A list that is still at its end once the host lays it out follows
+	/// it again.
+	pub fn pause_following_tail(&self) {
+		let mut state = self.0.borrow_mut();
+		if state.follow.is_following() {
+			state.follow.set_following(false);
+			state.each_list(|changes| {
+				changes.scroll.get_or_insert(ScrollRequest::Hold);
+			});
+		}
+	}
+
+	/// Returns whether the list is currently actively following the
+	/// tail (snapping to the end on each layout).
+	///
+	/// This is what the host last told of a list that shows this state, or what the app made of
+	/// the list since: [`set_follow_mode`](Self::set_follow_mode) with [`FollowMode::Tail`] starts
+	/// it following, and [`pause_following_tail`](Self::pause_following_tail) and a
+	/// [scroll](Self::scroll_to) to an item stop it.
+	#[must_use]
+	pub fn is_following_tail(&self) -> bool {
+		self.0.borrow().follow.is_following()
 	}
 
 	/// Scroll the list to the given item, such that the item is fully visible.
@@ -582,13 +704,17 @@ impl ListState {
 	/// start, one that comes after them or is cut off at the end comes to its end, and one in full
 	/// sight stays where it is. An index past the last item reveals the last.
 	/// [`logical_scroll_top`](Self::logical_scroll_top) says where the list was until the host
-	/// tells where that took it.
+	/// tells where that took it. A list that [follows its end](Self::is_following_tail) stays
+	/// there.
 	pub fn scroll_to_reveal_item(&self, ix: usize) {
 		self.ask_to_reveal(ix, /* animated= */ false);
 	}
 
 	fn ask_to_reveal(&self, ix: usize, animated: bool) {
 		let mut state = self.0.borrow_mut();
+		if state.follow.is_following() {
+			return;
+		}
 		let row = row_count(ix.min(state.item_count));
 		state.reveal = Some(row);
 		state.each_list(|changes| changes.scroll = Some(Self::reveal(row, animated)));
@@ -631,6 +757,12 @@ impl ListState {
 		row_count(self.0.borrow().item_count)
 	}
 
+	/// Whether a list that shows this state follows its end while it is there: whether its
+	/// follow mode is [`FollowMode::Tail`].
+	pub(crate) fn follows_end(&self) -> bool {
+		matches!(self.0.borrow().follow, FollowState::Tail { .. })
+	}
+
 	/// Has the scrolls of a list that shows this state move `value`, whose id is `id`.
 	pub(crate) fn link(&self, value: Entity<DrivenValue>, id: ValueId) {
 		self.0.borrow_mut().link.push(value, id);
@@ -660,16 +792,25 @@ impl ListState {
 
 	/// Keeps what is asked of this state from here on for a list that starts to show it, which
 	/// reveals the row that the state was asked to reveal, if a host has yet to tell where that
-	/// took a list, and is otherwise asked to scroll to where the state is unless that is its
-	/// start.
+	/// took a list, and is otherwise asked to scroll to its end if the state follows that, or to
+	/// where the state is unless that is its start.
 	pub(crate) fn shown(self) -> Shown {
 		let mut state = self.0.borrow_mut();
+		let end = ScrollTop {
+			row: row_count(state.item_count),
+			offset: Pixels::ZERO,
+		};
+		let top = if state.follow.is_following() {
+			Some(end)
+		} else {
+			state.scroll_top
+		};
 		let changes = Rc::new(RefCell::new(Changes {
 			rows: Vec::new(),
 			scroll: state
 				.reveal
 				.map(|row| Self::reveal(row, /* animated= */ false))
-				.or(state.scroll_top.map(|top| ScrollRequest::To {
+				.or(top.map(|top| ScrollRequest::To {
 					top,
 					animated: false,
 				})),
@@ -764,29 +905,41 @@ impl Shown {
 		self.changes.borrow_mut().scroll.take()
 	}
 
-	/// Records in the state that the host has the list at `first`, or at its start if
-	/// `at_start`, with `in_sight` rows in sight, as the splices that the list has yet to make
-	/// leave that. Returns what the state's scroll handler is told.
+	/// Records in the state that the host has the list where `sight` says, as the splices that the
+	/// list has yet to make leave that. Returns what the state's scroll handler is told.
 	///
 	/// Returns `None`, and records nothing, for a list that has yet to be asked to scroll to
 	/// where the state was: the host says where the list is once it has scrolled it there.
-	pub(crate) fn scrolled(
-		&self, first: ScrollTop, at_start: bool, in_sight: usize,
-	) -> Option<ListScrollEvent> {
+	pub(crate) fn scrolled(&self, sight: Sight) -> Option<ListScrollEvent> {
 		let changes = self.changes.borrow();
 		if changes.scroll.is_some() {
 			return None;
 		}
 		let rows = changes.rows.iter();
-		let first = rows.fold(first, |first, &change| first.after(change));
+		let first = rows.fold(sight.first, |first, &change| first.after(change));
 		let mut state = self.state.0.borrow_mut();
 		state.reveal = None;
-		state.scroll_top = (!at_start).then_some(first);
+		state.scroll_top = (!sight.at_start).then_some(first);
+		state.follow.set_following(sight.following);
 		let start = index(first.row);
 		Some(ListScrollEvent {
-			visible_range: start..state.item_count.min(start + in_sight),
+			visible_range: start..state.item_count.min(start + sight.rows),
 			count: state.item_count,
-			is_scrolled: !at_start,
+			is_scrolled: !sight.at_start,
+			is_following_tail: state.follow.is_following(),
 		})
 	}
+}
+
+/// Where the host has a list that shows a state.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Sight {
+	/// The first row in sight, and how far its top is above the top of the list.
+	pub(crate) first: ScrollTop,
+	/// How many rows are in sight.
+	pub(crate) rows: usize,
+	/// Whether the list is at its start, which is its end if it is aligned to its bottom.
+	pub(crate) at_start: bool,
+	/// Whether the list follows its end.
+	pub(crate) following: bool,
 }

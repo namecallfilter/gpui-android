@@ -162,7 +162,7 @@ internal object Bridge {
 
 	// offset is in dp above the list start for row `first`.
 	@JvmStatic
-	external fun nativeListScroll(attachment: Int, node: Int, version: Int, first: Int, end: Int, offset: Float, atStart: Boolean)
+	external fun nativeListScroll(attachment: Int, node: Int, version: Int, first: Int, end: Int, offset: Float, atStart: Boolean, following: Boolean)
 
 	// node is -1 when focus leaves all host views.
 	@JvmStatic

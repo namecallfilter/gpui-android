@@ -39,6 +39,7 @@ internal object Wire {
 		const val LIST_MOVE = 54
 		const val LIST_ANIMATE_SCROLL_TO = 55
 		const val LIST_ANIMATE_REVEAL = 56
+		const val LIST_PAUSE_FOLLOWING = 57
 		const val CREATE_VALUE = 70
 		const val DELETE_VALUE = 71
 		const val SET_VALUE = 72
@@ -314,6 +315,7 @@ internal object Wire {
 		const val ANCHOR_OFFSET_ALONG = 656
 		const val ANCHOR_OFFSET_AWAY = 657
 		const val OVERLAY_Z_INDEX = 658
+		const val LIST_FOLLOWS_END = 659
 	}
 
 	object LengthTag {
@@ -1817,6 +1819,7 @@ internal object Wire {
 		abstract fun anchorOffsetAlong(value: Float)
 		abstract fun anchorOffsetAway(value: Float)
 		abstract fun overlayZIndex(value: Int)
+		abstract fun listFollowsEnd(value: Boolean)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -2053,6 +2056,7 @@ internal object Wire {
 				PropId.ANCHOR_OFFSET_ALONG -> anchorOffsetAlong(buffer.getFloat())
 				PropId.ANCHOR_OFFSET_AWAY -> anchorOffsetAway(buffer.getFloat())
 				PropId.OVERLAY_Z_INDEX -> overlayZIndex(buffer.getInt())
+				PropId.LIST_FOLLOWS_END -> listFollowsEnd(buffer.get().toInt() != 0)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -2292,6 +2296,7 @@ internal object Wire {
 				PropId.ANCHOR_OFFSET_ALONG -> anchorOffsetAlong(0.0f)
 				PropId.ANCHOR_OFFSET_AWAY -> anchorOffsetAway(0.0f)
 				PropId.OVERLAY_Z_INDEX -> overlayZIndex(0)
+				PropId.LIST_FOLLOWS_END -> listFollowsEnd(false)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}

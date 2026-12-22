@@ -49,6 +49,7 @@ impl List {
 			Op::ListScrollTo { version, .. }
 			| Op::ListAnimateScrollTo { version, .. }
 			| Op::ListScrollToStart { version, .. }
+			| Op::ListPauseFollowing { version, .. }
 			| Op::ListReveal { version, .. }
 			| Op::ListAnimateReveal { version, .. } => self.version = version,
 			_ => {}

@@ -470,6 +470,7 @@ mod tests {
 			end,
 			offset: 0.,
 			at_start: false,
+			following: false,
 		};
 		let applied = HostEvent::Applied {
 			attachment: AttachmentId(1),

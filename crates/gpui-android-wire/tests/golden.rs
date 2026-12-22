@@ -2204,6 +2204,17 @@ fn list_scroll_to_start_is_its_code_the_node_and_the_version() {
 }
 
 #[test]
+fn list_pause_following_is_its_code_the_node_and_the_version() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.list_pause_following(NodeId(9), 0x0102);
+	let bytes = writer.finish();
+	assert_eq!(bytes[HEADER_BYTES.len()..], [57, 9, 0, 0, 0, 2, 1, 0, 0]);
+	assert_eq!(debug_ops(&bytes), [
+		"ListPauseFollowing { node: NodeId(9), version: 258 }"
+	]);
+}
+
+#[test]
 fn list_wanted_is_its_code_the_node_and_the_rows() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.list_wanted(NodeId(9), 0x0102, 0x0304);

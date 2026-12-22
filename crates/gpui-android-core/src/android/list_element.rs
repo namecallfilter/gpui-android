@@ -43,7 +43,8 @@ pub trait ListElement: Sealed {
 	///
 	/// Panics if `lanes` is zero. When the list is rendered, panics if it has more than one lane
 	/// and its [`ListState`](crate::ListState) aligns it to its bottom: Android lays the lines of
-	/// lanes out only from the start.
+	/// lanes out only from the start. Panics too if it has more than one lane and its state is in
+	/// [`FollowMode::Tail`](crate::FollowMode::Tail).
 	#[must_use]
 	fn lanes(self, lanes: u16) -> Self;
 

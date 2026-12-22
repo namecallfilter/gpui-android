@@ -1,0 +1,16 @@
+[package]
+name = "fixture_follow"
+version = "0.0.0"
+description = "A gpui-android app that shows a log of lines that follows its end as lines come and grow."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-android", path = "../../crates/gpui-android" }
+
+[lints]
+workspace = true
