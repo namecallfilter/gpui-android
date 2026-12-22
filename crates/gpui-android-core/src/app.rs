@@ -1,6 +1,7 @@
 // Adapted from gpui 0.3.0, `src/gpui.rs` and `src/app.rs`: `AppContext`, `BorrowAppContext`,
 // `EventEmitter`, `Effect` and how each one is applied, the callback aliases,
-// `App::observe`, `subscribe`, `observe_release`, `defer`, `notify`, the globals,
+// `App::observe`, `subscribe`, `observe_release`, `observe_release_in`, `with_window`,
+// `ensure_window`, `defer`, `notify`, the globals,
 // `release_dropped_entities`, `foreground_executor`, `background_executor`, `asset_source`,
 // `to_async`, `spawn`, `stop_propagation`, `propagate` and `focus_handle`, and the signatures of
 // `App::open_window`, `write_to_clipboard`, `read_from_clipboard`, `open_url`, `bind_keys`,
@@ -10,6 +11,7 @@
 mod async_context;
 mod context;
 mod entity_map;
+mod visual_context;
 mod windows;
 
 use std::any::{Any, TypeId, type_name};
@@ -25,7 +27,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{anyhow, bail};
-pub use async_context::AsyncApp;
+pub use async_context::{AsyncApp, AsyncWindowContext};
 pub use context::Context;
 use entity_map::{Accessed, EntityMap};
 pub use entity_map::{AnyEntity, AnyWeakEntity, Entity, EntityId, WeakEntity};
@@ -33,6 +35,8 @@ use gpui_android_wire::{
 	BatchSeq, BatchWriter, ClickSource, Header, ImageLoad, NodeId, PointerPhase, ValueId,
 };
 use gpui_util::collections::{FxHashMap, FxHashSet};
+use slotmap::SecondaryMap;
+pub use visual_context::VisualContext;
 pub(crate) use windows::RenderState;
 pub use windows::WindowId;
 use windows::{AppWindow, WindowSlot, Windows};
@@ -108,6 +112,12 @@ pub trait AppContext {
 		&mut self, window: AnyWindowHandle,
 		update: impl FnOnce(AnyView, &mut Window, &mut App) -> R,
 	) -> Result<R>;
+
+	/// Run `f` against the entity's *current* window. Returns `None` if the entity has no current
+	/// window or that window is unavailable. See [`App::with_window`] for which window that is.
+	fn with_window<R>(
+		&mut self, entity_id: EntityId, f: impl FnOnce(&mut Window, &mut App) -> R,
+	) -> Option<R>;
 }
 
 /// A trait for tying together the types of a GPUI entity and the events it can
@@ -192,6 +202,11 @@ pub struct App {
 	pub(crate) embedded_images: Rc<EmbeddedImages>,
 	entities: EntityMap,
 	pub(crate) windows: Windows,
+	/// The window that each entity was last rendered in, or was created in. The app can have removed
+	/// it since.
+	window_by_entity: SecondaryMap<EntityId, AnyWindowHandle>,
+	/// The window that the code that runs now was given, the innermost if it was given several.
+	updating_window: Option<AnyWindowHandle>,
 	/// Whether the host was last told to hide the system bars.
 	told_fullscreen: bool,
 	/// The effect whose handlers are running.
@@ -265,6 +280,8 @@ impl App {
 			content_files,
 			entities: EntityMap::new(),
 			windows: Windows::default(),
+			window_by_entity: SecondaryMap::new(),
+			updating_window: None,
 			told_fullscreen: false,
 			notifier: Notifier::default(),
 			renders: Vec::new(),
@@ -327,8 +344,9 @@ impl App {
 			Rc::clone(&self.embedded_images),
 		);
 		window.activity = state.activity;
-		let root_view = build_root_view(&mut window, self);
+		let root_view = self.with_updating_window(handle, |cx| build_root_view(&mut window, cx));
 		self.entities.assert_valid_context(&root_view);
+		self.window_by_entity.insert(root_view.entity_id(), handle);
 		window.set_root(AnyView::from(root_view));
 		let state = &mut self.windows[id];
 		state.handle = Some(handle);
@@ -357,6 +375,41 @@ impl App {
 	/// Whether the window that `handle` is of is open: the app has not removed it.
 	pub(crate) fn has_window(&self, handle: AnyWindowHandle) -> bool {
 		self.windows[handle.window_id()].handle == Some(handle)
+	}
+
+	/// Run `f` against the entity's *current* window: the one that last rendered a view that
+	/// accessed the entity, or its creation window if it has yet to be rendered. Once that window is
+	/// closed it is another that has rendered such a view. Returns `None` if there is none, or if it
+	/// is being updated already.
+	pub fn with_window<R>(
+		&mut self, entity_id: EntityId, f: impl FnOnce(&mut Window, &mut App) -> R,
+	) -> Option<R> {
+		let last = *self.window_by_entity.get(entity_id)?;
+		let window = if self.has_window(last) {
+			last
+		} else {
+			self.windows.tracking(entity_id)?
+		};
+		self.update_window(window, |_, window, cx| f(window, cx))
+			.ok()
+	}
+
+	/// Makes `window` the entity's current window, unless it has one that is open.
+	fn ensure_window(&mut self, entity_id: EntityId, window: AnyWindowHandle) {
+		let current = self.window_by_entity.get(entity_id);
+		if !current.is_some_and(|current| self.has_window(*current)) {
+			self.window_by_entity.insert(entity_id, window);
+		}
+	}
+
+	/// Runs `f`, which is given `window` beside the app, so that the entities it creates are of it.
+	fn with_updating_window<R>(
+		&mut self, window: AnyWindowHandle, f: impl FnOnce(&mut Self) -> R,
+	) -> R {
+		let outer = self.updating_window.replace(window);
+		let result = f(self);
+		self.updating_window = outer;
+		result
 	}
 
 	/// Arrange a callback to be invoked when the given entity calls `notify` on its respective
@@ -442,6 +495,20 @@ impl App {
 		T: 'static,
 	{
 		self.new_release_listener(handle.entity_id(), on_release)
+	}
+
+	/// Observe the release of a entity. The callback is invoked after the entity
+	/// has no more strong references but before it has been dropped.
+	///
+	/// It is not invoked if the app has removed the window by then.
+	pub fn observe_release_in<T: 'static>(
+		&self, handle: &Entity<T>, window: &Window,
+		on_release: impl FnOnce(&mut T, &mut Window, &mut App) + 'static,
+	) -> Subscription {
+		let window = window.window_handle();
+		self.observe_release(handle, move |entity, cx| {
+			_ = window.update(cx, |_, window, cx| on_release(entity, window, cx));
+		})
 	}
 
 	fn new_release_listener<T: 'static>(
@@ -671,13 +738,18 @@ impl App {
 	pub fn observe_global<G: Global>(
 		&mut self, mut f: impl FnMut(&mut Self) + 'static,
 	) -> Subscription {
-		let (subscription, activate) = self.global_observers.insert_pending(
-			TypeId::of::<G>(),
-			Box::new(move |cx| {
-				f(cx);
-				true
-			}),
-		);
+		self.observe_global_internal::<G>(move |cx| {
+			f(cx);
+			true
+		})
+	}
+
+	fn observe_global_internal<G: 'static>(
+		&mut self, on_update: impl FnMut(&mut Self) -> bool + 'static,
+	) -> Subscription {
+		let (subscription, activate) = self
+			.global_observers
+			.insert_pending(TypeId::of::<G>(), Box::new(on_update));
 		self.defer(move |_| activate());
 		subscription
 	}
@@ -1474,9 +1546,15 @@ impl App {
 	/// Records that the host drew a frame at `time`, and renders again for it the views that asked.
 	pub(crate) fn frame_drawn(&mut self, window: WindowId, time: Duration) {
 		self.with_presentation(window, |presentation, cx| {
-			for view in presentation.window_mut().frame_drawn(time) {
-				cx.notify_from(view, NotifySource::AnimationFrame);
-			}
+			presentation.window_mut().frame_drawn(time, cx);
+		})
+		.expect("a host draws frames for the app only once it has opened its window");
+	}
+
+	/// Runs what waits until the host has laid out and drawn the last batch that asked it to tell.
+	pub(crate) fn batch_drawn(&mut self, window: WindowId) {
+		self.with_presentation(window, |presentation, cx| {
+			presentation.window_mut().batch_drawn(cx);
 		})
 		.expect("a host draws frames for the app only once it has opened its window");
 	}
@@ -1601,7 +1679,7 @@ impl App {
 		let WindowSlot::Open(presentation) = &state.slot else {
 			return false;
 		};
-		state.render_state == RenderState::Invalidated || presentation.focus_changed()
+		state.render_state == RenderState::Invalidated || presentation.window_changed()
 	}
 
 	/// Renders the views that are out of date if anything invalidated the window, and returns the
@@ -1624,7 +1702,9 @@ impl App {
 			});
 		}
 		self.with_presentation(window, |presentation, cx| {
-			presentation.batch(cx, header, base, flush_deletes)
+			let rendered = presentation.batch(cx, header, base, flush_deletes);
+			presentation.render_again_for_rem_size(cx);
+			rendered
 		})
 		.flatten()
 	}
@@ -1707,6 +1787,7 @@ impl App {
 				for window in self.windows.iter_mut() {
 					window.released(entity_id);
 				}
+				self.window_by_entity.remove(entity_id);
 				drop(self.observers.remove(entity_id));
 				drop(self.event_listeners.remove(entity_id));
 				for release_callback in self.release_listeners.remove(entity_id) {
@@ -1725,7 +1806,8 @@ impl App {
 		// runs. Meanwhile the slot is `Leased`, and `open_window` returns its error.
 		match mem::replace(&mut self.windows[window].slot, WindowSlot::Leased) {
 			WindowSlot::Open(mut presentation) => {
-				let result = f(&mut presentation, self);
+				let handle = presentation.window_mut().window_handle();
+				let result = self.with_updating_window(handle, |cx| f(&mut presentation, cx));
 				self.put_back(window, presentation);
 				Some(result)
 			}
@@ -1784,14 +1866,17 @@ impl App {
 	}
 
 	/// Ends the record that was started last, for a view of `window`, and returns it. From here on a
-	/// `notify` of an entity in it invalidates the window.
+	/// `notify` of an entity in it invalidates the window, which is its current window.
 	///
 	/// # Panics
 	///
 	/// Panics if no record is being kept.
-	pub(crate) fn take_accessed_entities(&mut self, window: WindowId) -> Accessed {
+	pub(crate) fn take_accessed_entities(&mut self, window: AnyWindowHandle) -> Accessed {
 		let accessed = self.entities.take_accessed();
-		self.windows[window].track(accessed.entities.iter().copied());
+		self.windows[window.window_id()].track(accessed.entities.iter().copied());
+		for &entity in &accessed.entities {
+			self.window_by_entity.insert(entity, window);
+		}
 		accessed
 	}
 
@@ -1822,6 +1907,9 @@ impl AppContext for App {
 	/// the entity in a context.
 	fn new<T: 'static>(&mut self, build_entity: impl FnOnce(&mut Context<T>) -> T) -> Entity<T> {
 		let handle = self.entities.reserve();
+		if let Some(window) = self.updating_window {
+			self.window_by_entity.insert(handle.entity_id(), window);
+		}
 		let entity = build_entity(&mut Context::new_context(self, handle.entity_id()));
 		self.entities.insert(&handle, entity);
 		handle
@@ -1861,6 +1949,12 @@ impl AppContext for App {
 			update(window.root(), window, cx)
 		})
 		.ok_or_else(|| anyhow!("the window is being updated"))
+	}
+
+	fn with_window<R>(
+		&mut self, entity_id: EntityId, f: impl FnOnce(&mut Window, &mut App) -> R,
+	) -> Option<R> {
+		App::with_window(self, entity_id, f)
 	}
 }
 

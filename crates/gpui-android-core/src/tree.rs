@@ -1423,7 +1423,7 @@ impl Commit<'_> {
 				} => {
 					let states = self.window.end_render();
 					let reads_focus = self.window.focus_state().end_reads(reads_around);
-					let accessed = self.cx.take_accessed_entities(self.window.id());
+					let accessed = self.cx.take_accessed_entities(self.window.window_handle());
 					if self.extend_reads && !accessed.read.is_empty() {
 						self.cx.windows[self.window.id()]
 							.extend_read_entities(accessed.read.iter().copied());
@@ -1741,10 +1741,10 @@ impl Commit<'_> {
 				let highlighted = StyledText::new(state.text().clone())
 					.with_highlights(mem::take(&mut input.highlights));
 				let images = Rc::clone(&self.cx.embedded_images);
+				let rem_size = self.window.rem_size();
 				let shown = |props: NodeProps, text: &InheritedText| {
-					props.with_text_input(&input, highlighted, &text.style, &|source| {
-						images.location(source)
-					})
+					let locate = |source: &ImageSource| images.location(source);
+					props.with_text_input(&input, highlighted, &text.style, &locate, rem_size)
 				};
 				let made = self.interactive(existing, kind, interactivity, shown, text, around);
 				Made {
@@ -1880,9 +1880,9 @@ impl Commit<'_> {
 		let mut bindings = Vec::new();
 		text.move_node(NodeKind::Text, &mut transitions, &mut bindings);
 		let images = &self.cx.embedded_images;
-		let mut props = NodeProps::for_text(styled, presses, &text.style, &|source| {
-			images.location(source)
-		});
+		let locate = |source: &ImageSource| images.location(source);
+		let rem_size = self.window.rem_size();
+		let mut props = NodeProps::for_text(styled, presses, &text.style, &locate, rem_size);
 		if !transitions.is_empty() {
 			props = props.with_transitions(&transitions);
 		}
@@ -2044,7 +2044,7 @@ impl Commit<'_> {
 		let styled = interactivity
 			.base_style
 			.as_deref()
-			.and_then(canvas::styled_size);
+			.and_then(|style| canvas::styled_size(style, self.window.rem_size()));
 		let shown = existing.map(|id| self.nodes.get(id).canvas());
 		let size = shown.map_or(styled, |canvas| canvas.size(styled));
 		let list = match (size, paint) {
@@ -2176,6 +2176,7 @@ impl Commit<'_> {
 			tracked_frame,
 			frame_lengths,
 		} = *extras;
+		let rem_size = self.window.rem_size();
 		let mut bindings: Vec<NodeBinding> = if bindings.is_empty() {
 			Vec::new()
 		} else {
@@ -2199,6 +2200,7 @@ impl Commit<'_> {
 						exit_style.as_deref(),
 						&transitions,
 						&frame_lengths,
+						rem_size,
 						self.cx,
 					)
 				})
@@ -2221,11 +2223,12 @@ impl Commit<'_> {
 				Some(base) => Style::default().refined(*base),
 				None => Style::default(),
 			};
-			let props = NodeProps::for_container(&style, pointer_events, &locate);
+			let props = NodeProps::for_container(&style, pointer_events, &locate, rem_size);
 			(Some(style), props)
 		} else {
+			let base = base_style.as_deref();
 			let props =
-				NodeProps::for_container_refinement(base_style.as_deref(), pointer_events, &locate);
+				NodeProps::for_container_refinement(base, pointer_events, &locate, rem_size);
 			(None, props)
 		};
 		let entrance_style = entrance_style.map(|entrance| {
@@ -2245,7 +2248,7 @@ impl Commit<'_> {
 		let mut around = around.at(kind);
 		let (feedback, dropped) =
 			press.settle(listeners.make_click_target(), around.pressed_with.group());
-		let props = props.with_press(feedback, style.as_ref(), self.cx);
+		let props = props.with_press(feedback, style.as_ref(), rem_size, self.cx);
 		let props = match &tracked_scroll_handle {
 			Some(handle) if kind.scrolls() => props.with_scroll_link(handle.scroll_link()),
 			_ => props,
@@ -2285,18 +2288,23 @@ impl Commit<'_> {
 			.with_occludes(occludes)
 			.with_drag_handle(drag_handle)
 			.with_bindings(bindings)
-			.with_drag(drag.map(|drag| drag.lower(kind, self.cx)))
+			.with_drag(drag.map(|drag| drag.lower(kind, rem_size, self.cx)))
 			.with_pinch(pinch.map(|pinch| pinch.lower(self.cx)))
 			.with_back_handler(self.back_handler(existing, &listeners))
 			.with_back_value(self.back_value(back_value, &listeners))
 			.with_frames(tracked_frame.map(FrameHandle::id), &frame_lengths)
-			.with_exit(exit_style.as_ref());
+			.with_exit(exit_style.as_ref(), rem_size);
 		let focused_group = around.focused_with.group();
 		let kept = existing.map(|id| &self.nodes.get(id).props);
 		let (props, dropped_focus) = props
-			.with_hover(hover_style, style.as_ref(), !listeners.hover.is_empty())
-			.with_focus(focus, kind, focused_group, style.as_ref(), kept);
-		let entrance = entrance_style.map(|entrance| props.drawn_values(&entrance));
+			.with_hover(
+				hover_style,
+				style.as_ref(),
+				rem_size,
+				!listeners.hover.is_empty(),
+			)
+			.with_focus(focus, kind, focused_group, style.as_ref(), rem_size, kept);
+		let entrance = entrance_style.map(|entrance| props.drawn_values(&entrance, rem_size));
 		let id = self.node(existing, kind, element_id, props);
 		if let Some(entrance) = entrance
 			&& entrance.as_records() != AnimatedValues::NONE
@@ -2345,7 +2353,9 @@ impl Commit<'_> {
 		let mut around = around.at(kind);
 		let images = &self.cx.embedded_images;
 		let locate = |source: &ImageSource| images.location(source);
-		let props = NodeProps::for_container_refinement(base_style, PointerEvents::None, &locate);
+		let rem_size = self.window.rem_size();
+		let props =
+			NodeProps::for_container_refinement(base_style, PointerEvents::None, &locate, rem_size);
 		let mut props = of_kind(props, &text);
 		if matches!(kind, NodeKind::Text | NodeKind::TextInput | NodeKind::Svg) {
 			let mut transitions = Vec::new();
@@ -3051,7 +3061,7 @@ fn finish_owner_delta_render(
 	window.truncate_element_ids(saved_ids);
 	let states = window.end_delta_render();
 	let reads_focus = window.focus_state().end_reads(reads_around);
-	let accessed = cx.take_accessed_entities(window.id());
+	let accessed = cx.take_accessed_entities(window.window_handle());
 	let owner = nodes
 		.get_mut(owner_node)
 		.views

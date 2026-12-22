@@ -108,6 +108,14 @@ impl Windows {
 		let open = self.ids().filter(|id| self[*id].handle.is_some());
 		open.min_by_key(|id| (!self[*id].active, !self[*id].has_focus))
 	}
+
+	/// The first open window that has rendered a view that accessed `entity`.
+	pub(super) fn tracking(&self, entity: EntityId) -> Option<AnyWindowHandle> {
+		let mut windows = self.iter();
+		windows
+			.find(|window| window.tracked_entities.contains(&entity))?
+			.handle
+	}
 }
 
 impl Index<WindowId> for Windows {

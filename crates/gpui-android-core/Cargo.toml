@@ -42,6 +42,14 @@ name = "window_observers"
 required-features = ["test-support"]
 
 [[test]]
+name = "window_tasks"
+required-features = ["test-support"]
+
+[[test]]
+name = "rem_size"
+required-features = ["test-support"]
+
+[[test]]
 name = "selected_observers"
 required-features = ["test-support"]
 

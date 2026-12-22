@@ -6,6 +6,8 @@ import android.text.Layout
 import android.text.TextPaint
 import android.util.TypedValue
 import android.view.MotionEvent
+import android.view.View
+import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -74,6 +76,39 @@ class BlocksTest {
 		}
 	}
 
+	@Test
+	fun aCallbackForTheNextFrameKnowsWhatWasLaidOutForTheRenderItWasScheduledWith() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			scrollTo(scenario, "size-2")
+			val normal = pageHeight(scenario) { it > 0 }
+
+			tapText(scenario, "Large")
+			val large = try {
+				pageHeight(scenario) { it > normal }
+			} finally {
+				tapText(scenario, "Normal")
+			}
+			pageHeight(scenario) { it < large }
+		}
+	}
+
+	private fun pageHeight(scenario: ActivityScenario<GpuiActivity>, until: (Int) -> Boolean): Int {
+		fun height(text: String) = PAGE_HEIGHT.matchEntire(text)?.run { groupValues[1].toInt() }
+		return texts(scenario) { texts -> texts.any { height(it.text)?.let(until) == true } }.firstNotNullOf { height(it.text) }
+	}
+
+	private fun tapText(scenario: ActivityScenario<GpuiActivity>, text: String) =
+		tap(texts(scenario) { texts -> texts.any { it.text == text } }.first { it.text == text })
+
+	private fun scrollTo(scenario: ActivityScenario<GpuiActivity>, tag: String) = await("$tag to be laid out") {
+		onActivity(scenario) { activity ->
+			val view = activity.window.decorView.findViewWithTag<View>(tag)?.takeIf { it.isLaidOut } ?: return@onActivity false
+			val page = generateSequence(view.parent) { it.parent }.first { it is NestedScrollView } as NestedScrollView
+			page.scrollTo(0, Rect().also { page.offsetDescendantRectToMyCoords(view, it) }.top)
+			true
+		}
+	}
+
 	private companion object {
 		const val WORDS = "The early bird catches the worm"
 
@@ -81,7 +116,7 @@ class BlocksTest {
 		const val MOTTO_WIDTH = 280f
 		const val LINE_HEIGHT = 1.618034f
 		val SIZES = listOf(57f, 45f, 36f, 28f)
-
+		val PAGE_HEIGHT = Regex("The page is (\\d+) high")
 		const val MORE = "Show more"
 		const val NOTE = "Coffee keeps"
 	}

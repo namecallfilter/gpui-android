@@ -978,7 +978,7 @@ impl TestApp {
 		});
 	}
 
-	/// Reports that the host drew a frame at `time`.
+	/// Reports that the host drew what it was sent, and then that it draws a frame at `time`.
 	///
 	/// # Panics
 	///
@@ -988,10 +988,9 @@ impl TestApp {
 			.attached
 			.last()
 			.expect("the host that is attached draws the frame");
-		self.send(HostEvent::Frame {
-			attachment: attached.id,
-			time,
-		});
+		let attachment = attached.id;
+		self.send(HostEvent::Drawn { attachment });
+		self.send(HostEvent::Frame { attachment, time });
 	}
 
 	/// Reports that the host's window gained input focus, or lost it if not `active`.
@@ -1396,6 +1395,7 @@ impl TestApp {
 			| HostEvent::Started { .. }
 			| HostEvent::Stopped { .. }
 			| HostEvent::Frame { .. }
+			| HostEvent::Drawn { .. }
 			| HostEvent::TextChanged { .. }
 			| HostEvent::SelectionChanged { .. }
 			| HostEvent::Submit { .. }

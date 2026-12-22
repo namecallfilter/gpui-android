@@ -1025,6 +1025,7 @@ pub fn gpui_android_wire::BatchWriter::list_splice(&mut self, gpui_android_wire:
 pub fn gpui_android_wire::BatchWriter::list_wanted(&mut self, gpui_android_wire::NodeId, u32, u32)
 pub fn gpui_android_wire::BatchWriter::new(alloc::vec::Vec<u8>, gpui_android_wire::Header) -> Self
 pub fn gpui_android_wire::BatchWriter::observe_value(&mut self, gpui_android_wire::ValueId, bool)
+pub fn gpui_android_wire::BatchWriter::request_drawn(&mut self, gpui_android_wire::NodeId)
 pub fn gpui_android_wire::BatchWriter::request_frame(&mut self, gpui_android_wire::NodeId)
 pub fn gpui_android_wire::BatchWriter::scroll_to(&mut self, gpui_android_wire::NodeId, f32, f32)
 pub fn gpui_android_wire::BatchWriter::scroll_to_node(&mut self, gpui_android_wire::NodeId, gpui_android_wire::NodeId, gpui_android_wire::RevealAt, gpui_android_wire::RevealAt)
@@ -1576,6 +1577,8 @@ pub gpui_android_wire::Op::ListWanted::start: u32
 pub gpui_android_wire::Op::ObserveValue
 pub gpui_android_wire::Op::ObserveValue::observed: bool
 pub gpui_android_wire::Op::ObserveValue::value: gpui_android_wire::ValueId
+pub gpui_android_wire::Op::RequestDrawn
+pub gpui_android_wire::Op::RequestDrawn::node: gpui_android_wire::NodeId
 pub gpui_android_wire::Op::RequestFrame
 pub gpui_android_wire::Op::RequestFrame::node: gpui_android_wire::NodeId
 pub gpui_android_wire::Op::ScrollTo
@@ -2263,6 +2266,8 @@ pub gpui_android_wire::StreamOp::ListWanted::node: gpui_android_wire::NodeId
 pub gpui_android_wire::StreamOp::ListWanted::start: u32
 pub gpui_android_wire::StreamOp::ObserveValue
 pub gpui_android_wire::StreamOp::ObserveValue::value: gpui_android_wire::ValueId
+pub gpui_android_wire::StreamOp::RequestDrawn
+pub gpui_android_wire::StreamOp::RequestDrawn::node: gpui_android_wire::NodeId
 pub gpui_android_wire::StreamOp::RequestFrame
 pub gpui_android_wire::StreamOp::RequestFrame::node: gpui_android_wire::NodeId
 pub gpui_android_wire::StreamOp::ScrollTo

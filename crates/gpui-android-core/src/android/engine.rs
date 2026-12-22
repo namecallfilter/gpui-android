@@ -583,6 +583,9 @@ impl Engine {
 			HostEvent::Frame { attachment, time } => {
 				self.told_by(attachment, |app, window| app.frame_drawn(window, time));
 			}
+			HostEvent::Drawn { attachment } => {
+				self.told_by(attachment, App::batch_drawn);
+			}
 			HostEvent::RowReleased {
 				attachment,
 				node,

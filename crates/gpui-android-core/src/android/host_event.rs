@@ -429,6 +429,10 @@ pub enum HostEvent {
 		attachment: AttachmentId,
 		time: Duration,
 	},
+	/// The host has laid out and drawn what it was sent. A host tells it once for a batch that has a
+	/// `RequestDrawn` op in: after the frame that the batch is laid out in, or the first frame once its
+	/// Activity is started if it is stopped then.
+	Drawn { attachment: AttachmentId },
 	/// The key that the host calls `key` went down. A host offers the app those that
 	/// [`Host::claim_keys`](crate::android::Host::claim_keys) says it could use, and those that go down
 	/// while one waits for its answer, and is told of each whether the app used it with

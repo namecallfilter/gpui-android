@@ -10,7 +10,7 @@ use crate::android::{
 	ChosenAction, ImageLoadEvent, ListScrollState, ReceivedContent, RefreshEvent, ReorderEvent,
 	ReportedMetrics,
 };
-use crate::focus::Focusable;
+use crate::focus::TrackedFocus;
 use crate::listeners::{ElementListener, KeyListeners, LayoutSpace, Listeners};
 use crate::{KeyContext, WeakFocusHandle};
 
@@ -690,7 +690,7 @@ impl EventTargets {
 	}
 
 	/// The targets that track a focus handle, in the order they were inserted.
-	pub(crate) fn focusables(&self) -> Vec<Focusable> {
+	pub(crate) fn focusables(&self) -> Vec<TrackedFocus> {
 		if self.focus_count == 0 {
 			return Vec::new();
 		}
@@ -706,7 +706,7 @@ impl EventTargets {
 				.and_then(|parent| nearest.get(&parent).copied());
 			let at = match &entry.target.focus {
 				Some(handle) => {
-					focusables.push(Focusable {
+					focusables.push(TrackedFocus {
 						handle: handle.clone(),
 						parent: around,
 					});

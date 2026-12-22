@@ -17,7 +17,7 @@ use gpui_util::collections::FxHashSet;
 use parking_lot::{RwLock, RwLockUpgradableReadGuard};
 use slotmap::{KeyData, SecondaryMap, SlotMap, new_key_type};
 
-use crate::{App, AppContext, Context};
+use crate::{App, AppContext, Context, VisualContext, Window};
 
 new_key_type! {
 	/// A unique identifier for a entity across the application.
@@ -401,6 +401,16 @@ impl<T: 'static> Entity<T> {
 			cx.notify_at(location);
 		});
 	}
+
+	/// Updates the entity referenced by this handle with the given function if
+	/// the referenced entity still exists, within a visual context that has a window.
+	/// Returns an error if the window has been closed.
+	#[track_caller]
+	pub fn update_in<R, C: VisualContext>(
+		&self, cx: &mut C, update: impl FnOnce(&mut T, &mut Window, &mut Context<T>) -> R,
+	) -> C::Result<R> {
+		cx.update_window_entity(self, update)
+	}
 }
 
 impl<T> Clone for Entity<T> {
@@ -614,6 +624,35 @@ impl<T: 'static> WeakEntity<T> {
 
 		let entity = self.upgrade().context("entity released")?;
 		Ok(cx.update_entity(&entity, update))
+	}
+
+	/// Updates the entity referenced by this handle with the given function if
+	/// the referenced entity still exists, within a visual context that has a window.
+	/// Returns an error if the entity has been released.
+	///
+	/// The window is the entity's current one, which [`App::with_window`] says the meaning of.
+	///
+	/// # Errors
+	///
+	/// Fails if the entity has been released, or has no current window, which it no longer has once
+	/// the app has removed it.
+	///
+	/// # Panics
+	///
+	/// Panics as [`update`](Self::update) does.
+	pub fn update_in<C, R>(
+		&self, cx: &mut C, update: impl FnOnce(&mut T, &mut Window, &mut Context<T>) -> R,
+	) -> anyhow::Result<R>
+	where
+		C: AppContext,
+	{
+		use anyhow::Context as _;
+
+		let entity = self.upgrade().context("entity released")?;
+		cx.with_window(entity.entity_id(), |window, cx| {
+			entity.update(cx, |entity, cx| update(entity, window, cx))
+		})
+		.context("entity has no current window")
 	}
 
 	/// Reads the entity referenced by this handle with the given function if

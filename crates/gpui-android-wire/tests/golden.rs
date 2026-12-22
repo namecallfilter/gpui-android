@@ -2194,6 +2194,15 @@ fn request_frame_is_its_code_and_the_node() {
 }
 
 #[test]
+fn request_drawn_is_its_code_and_the_node() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.request_drawn(NodeId(9));
+	let bytes = writer.finish();
+	assert_eq!(bytes[HEADER_BYTES.len()..], [101, 9, 0, 0, 0]);
+	assert_eq!(debug_ops(&bytes), ["RequestDrawn { node: NodeId(9) }"]);
+}
+
+#[test]
 fn set_system_bar_icons_is_its_code_the_node_and_an_option_for_each_bar() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_system_bar_icons(NodeId(9), Some(SystemBarIcons::Light), None);

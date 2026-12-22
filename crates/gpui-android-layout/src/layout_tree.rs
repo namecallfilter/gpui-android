@@ -305,6 +305,7 @@ impl LayoutTree {
 				| Op::HideKeyboard { node }
 				| Op::Announce { node, .. }
 				| Op::RequestFrame { node }
+				| Op::RequestDrawn { node }
 				| Op::SetSystemBarIcons { node, .. }
 				| Op::Enter { node, .. } => {
 					self.nodes.get(node)?;
@@ -376,6 +377,7 @@ impl LayoutTree {
 				| StreamOp::HideKeyboard { node }
 				| StreamOp::Announce { node }
 				| StreamOp::RequestFrame { node }
+				| StreamOp::RequestDrawn { node }
 				| StreamOp::SetSystemBarIcons { node }
 				| StreamOp::Enter { node } => {
 					self.nodes.get(node)?;

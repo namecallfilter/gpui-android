@@ -133,6 +133,7 @@ wire_enum! {
 		SetValue = 72,
 		ObserveValue = 73,
 		AnimateValue = 74,
+		RequestDrawn = 101,
 	}
 }
 
@@ -197,6 +198,12 @@ pub enum Op<'batch> {
 	/// of the tree. A command, like `Focus`: the host tells of one frame for each batch that has
 	/// it.
 	RequestFrame {
+		node: NodeId,
+	},
+	/// Has the host tell the engine once it has laid out and drawn the batch, or the first frame once
+	/// the Activity is started if it is stopped then, where the node is the root of the tree. A
+	/// command, like `Focus`.
+	RequestDrawn {
 		node: NodeId,
 	},
 	/// Gives the status bar the icons that `status` says and the navigation bar those that
@@ -444,6 +451,7 @@ impl<'batch> Op<'batch> {
 				text: reader.str()?,
 			},
 			OpCode::RequestFrame => Self::RequestFrame { node },
+			OpCode::RequestDrawn => Self::RequestDrawn { node },
 			OpCode::SetSystemBarIcons => Self::SetSystemBarIcons {
 				node,
 				status: Option::read(reader)?,

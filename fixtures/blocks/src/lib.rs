@@ -2,6 +2,7 @@
 //! public API of `gpui-android` alone, without its components. Each new building block of the
 //! engine adds a use of it here.
 
+mod brew_timer;
 mod day_strip;
 mod lit_words;
 mod paged_list;
@@ -11,6 +12,7 @@ use std::iter;
 use std::ops::RangeInclusive;
 use std::rc::Rc;
 
+pub use brew_timer::BrewTimer;
 pub use day_strip::DayStrip;
 use gpui::android::{
 	Accessibility, AccessibleElement, BlendMode, BlendedDrawing, Bound, Brush, BrushDrawing,
@@ -34,6 +36,7 @@ const RED: u32 = 0xff_3b30;
 const TRACK: u32 = 0xe9_e9ea;
 const BLUE: u32 = 0x00_7aff;
 const PERIODS: [&str; 3] = ["Day", "Week", "Month"];
+const SIZES: [(&str, f32); 3] = [("Small", 14.), ("Normal", 16.), ("Large", 20.)];
 const SLIDE_WIDTH: f32 = 280.;
 const KNOB: f32 = 40.;
 const KNOB_INSET: f32 = 2.;
@@ -65,6 +68,12 @@ pub struct Blocks {
 	wifi: bool,
 	period: usize,
 	cups: u32,
+	size: usize,
+	/// How high everything on the page is, as it was last laid out.
+	laid_out: Pixels,
+	/// How high everything on the page was once it was laid out in the size it has.
+	height: Option<Pixels>,
+	timer: Entity<BrewTimer>,
 	words: Entity<LitWords>,
 	slide: Entity<SlideToConfirm>,
 	photos: Entity<PhotoGrid>,
@@ -72,6 +81,16 @@ pub struct Blocks {
 	signature: Entity<Signature>,
 	days: Entity<DayStrip>,
 	rows: Entity<PagedList>,
+}
+
+impl Blocks {
+	/// Shows how high the page is once it is laid out as it now is.
+	fn measure(window: &mut Window, cx: &Context<Self>) {
+		cx.on_next_frame(window, |blocks, _, cx| {
+			blocks.height = Some(blocks.laid_out);
+			cx.notify();
+		});
+	}
 }
 
 impl Render for Blocks {
@@ -102,13 +121,29 @@ impl Render for Blocks {
 				cx.notify();
 			}),
 		);
+		// Its lengths in rems and its texts, which are a rem big unless they say otherwise, follow.
+		let size = Segmented::new(
+			"size",
+			SIZES.map(|(name, _)| name),
+			self.size,
+			cx.listener(|blocks: &mut Self, index: &usize, window, cx| {
+				blocks.size = *index;
+				window.set_rem_size(px(SIZES[*index].1));
+				Self::measure(window, cx);
+				cx.notify();
+			}),
+		);
 		let level = f32::from(u8::try_from(self.cups).expect("the stepper stops at 3 cups")) / 3.;
 		let wifi_state = if self.wifi { "on" } else { "off" };
+		let laid_out = cx.listener(|blocks: &mut Self, bounds: &Bounds<Pixels>, _, _| {
+			blocks.laid_out = bounds.size.height;
+		});
 		let blocks = div()
 			.flex()
 			.flex_col()
 			.gap_4()
 			.p_4()
+			.on_layout(laid_out)
 			.child(
 				div()
 					.flex()
@@ -134,6 +169,12 @@ impl Render for Blocks {
 			.child(Excerpt::new("long-note", LONG_NOTE, 2))
 			.child(Excerpt::new("short-note", SHORT_NOTE, 2))
 			.child(self.words.clone())
+			.child(size)
+			.child(match self.height {
+				Some(height) => format!("The page is {:.0} high", f32::from(height)),
+				None => "Measuring the page".to_owned(),
+			})
+			.child(self.timer.clone())
 			.child(self.slide.clone())
 			.child(self.photos.clone())
 			.child(labelled("Hold to move", self.sticker.clone()))
@@ -952,18 +993,25 @@ fn ink(strokes: &[Vec<Point<Pixels>>]) -> Path {
 ///
 /// Returns an error if the app already has a window.
 pub fn open(cx: &mut App) -> Result<WindowHandle<Blocks>> {
-	cx.open_window(WindowOptions::default(), |_, cx| {
-		cx.new(|cx| Blocks {
-			wifi: false,
-			period: 1,
-			cups: 2,
-			words: cx.new(|_| LitWords::default()),
-			slide: cx.new(SlideToConfirm::new),
-			photos: cx.new(|_| PhotoGrid::new()),
-			sticker: cx.new(Sticker::new),
-			signature: cx.new(|_| Signature::default()),
-			days: cx.new(|_| DayStrip::new()),
-			rows: cx.new(PagedList::new),
+	cx.open_window(WindowOptions::default(), |window, cx| {
+		cx.new(|cx| {
+			Blocks::measure(window, cx);
+			Blocks {
+				wifi: false,
+				period: 1,
+				cups: 2,
+				size: 1,
+				laid_out: px(0.),
+				height: None,
+				timer: cx.new(|_| BrewTimer::default()),
+				words: cx.new(|_| LitWords::default()),
+				slide: cx.new(SlideToConfirm::new),
+				photos: cx.new(|_| PhotoGrid::new()),
+				sticker: cx.new(Sticker::new),
+				signature: cx.new(|_| Signature::default()),
+				days: cx.new(|_| DayStrip::new()),
+				rows: cx.new(PagedList::new),
+			}
 		})
 	})
 }

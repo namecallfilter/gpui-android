@@ -13,7 +13,7 @@ use gpui_android_wire::{
 use serde::{Deserialize, Serialize};
 
 use super::{Animated, Drag, DragEnded, DragStarted, FrameLength, Pinch, Timing};
-use crate::node_props::{definite_length, dp, finite_scale, opacity, rgba};
+use crate::node_props::{DEFAULT_REM_SIZE, definite_length, finite_scale, opacity, rgba};
 use crate::{
 	AbsoluteLength, App, Axis, Context, DefiniteLength, Entity, Hsla, InteractiveElement,
 	ListState, Pixels, ScrollHandle, StyleRefinement, Task,
@@ -662,7 +662,10 @@ impl ValueIds {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Bound {
 	prop: BoundProp,
+	/// The mapping where a rem is [`DEFAULT_REM_SIZE`].
 	mapping: MappingBuf,
+	/// The stops as they were given, if one of them is in rems.
+	in_rems: Option<Vec<(f32, DefiniteLength)>>,
 }
 
 /// One edge of an element, along which [`Bound::padding`], [`Bound::margin`] and
@@ -729,20 +732,14 @@ impl Bound {
 	/// [`translate_x`](super::StyledExt::translate_x) gives it.
 	#[must_use]
 	pub fn translate_x(stops: impl IntoIterator<Item = (f32, impl Into<DefiniteLength>)>) -> Self {
-		let stops = stops
-			.into_iter()
-			.map(|(at, x)| (at, wire::Prop::TranslateX(definite_length(x.into()))));
-		Self::stops(BoundProp::TranslateX, stops)
+		Self::lengths(BoundProp::TranslateX, stops)
 	}
 
 	/// How far down from where it is laid out the element is drawn, as
 	/// [`translate_y`](super::StyledExt::translate_y) gives it.
 	#[must_use]
 	pub fn translate_y(stops: impl IntoIterator<Item = (f32, impl Into<DefiniteLength>)>) -> Self {
-		let stops = stops
-			.into_iter()
-			.map(|(at, y)| (at, wire::Prop::TranslateY(definite_length(y.into()))));
-		Self::stops(BoundProp::TranslateY, stops)
+		Self::lengths(BoundProp::TranslateY, stops)
 	}
 
 	/// How many times its width the element is drawn.
@@ -809,38 +806,19 @@ impl Bound {
 	pub fn corner_radius(
 		corner: Corner, stops: impl IntoIterator<Item = (f32, impl Into<AbsoluteLength>)>,
 	) -> Self {
-		let stops = stops.into_iter().map(|(at, radius)| {
-			let radius = dp(radius.into());
-			let prop = match corner {
-				Corner::TopLeft => wire::Prop::TopLeftRadius(radius),
-				Corner::TopRight => wire::Prop::TopRightRadius(radius),
-				Corner::BottomRight => wire::Prop::BottomRightRadius(radius),
-				Corner::BottomLeft => wire::Prop::BottomLeftRadius(radius),
-			};
-			(at, prop)
-		});
-		Self::stops(BoundProp::CornerRadius(corner), stops)
+		Self::lengths(BoundProp::CornerRadius(corner), absolute(stops))
 	}
 
 	/// The element's width, as [`w`](crate::Styled::w) gives it, which never goes below 0.
 	#[must_use]
 	pub fn width(stops: impl IntoIterator<Item = (f32, impl Into<DefiniteLength>)>) -> Self {
-		let stops = stops
-			.into_iter()
-			.map(|(at, width)| (at, wire::Prop::Width(definite_length(width.into()).into())));
-		Self::stops(BoundProp::Width, stops)
+		Self::lengths(BoundProp::Width, stops)
 	}
 
 	/// The element's height, as [`h`](crate::Styled::h) gives it, which never goes below 0.
 	#[must_use]
 	pub fn height(stops: impl IntoIterator<Item = (f32, impl Into<DefiniteLength>)>) -> Self {
-		let stops = stops.into_iter().map(|(at, height)| {
-			(
-				at,
-				wire::Prop::Height(definite_length(height.into()).into()),
-			)
-		});
-		Self::stops(BoundProp::Height, stops)
+		Self::lengths(BoundProp::Height, stops)
 	}
 
 	/// The element's padding along one edge, which never goes below 0.
@@ -848,17 +826,7 @@ impl Bound {
 	pub fn padding(
 		edge: Edge, stops: impl IntoIterator<Item = (f32, impl Into<DefiniteLength>)>,
 	) -> Self {
-		let stops = stops.into_iter().map(|(at, padding)| {
-			let padding = definite_length(padding.into());
-			let prop = match edge {
-				Edge::Top => wire::Prop::PaddingTop(padding),
-				Edge::Right => wire::Prop::PaddingRight(padding),
-				Edge::Bottom => wire::Prop::PaddingBottom(padding),
-				Edge::Left => wire::Prop::PaddingLeft(padding),
-			};
-			(at, prop)
-		});
-		Self::stops(BoundProp::Padding(edge), stops)
+		Self::lengths(BoundProp::Padding(edge), stops)
 	}
 
 	/// The element's margin along one edge.
@@ -866,17 +834,7 @@ impl Bound {
 	pub fn margin(
 		edge: Edge, stops: impl IntoIterator<Item = (f32, impl Into<DefiniteLength>)>,
 	) -> Self {
-		let stops = stops.into_iter().map(|(at, margin)| {
-			let margin = definite_length(margin.into()).into();
-			let prop = match edge {
-				Edge::Top => wire::Prop::MarginTop(margin),
-				Edge::Right => wire::Prop::MarginRight(margin),
-				Edge::Bottom => wire::Prop::MarginBottom(margin),
-				Edge::Left => wire::Prop::MarginLeft(margin),
-			};
-			(at, prop)
-		});
-		Self::stops(BoundProp::Margin(edge), stops)
+		Self::lengths(BoundProp::Margin(edge), stops)
 	}
 
 	/// The gap between the element's children along `axis`, as [`gap_x`](crate::Styled::gap_x)
@@ -885,15 +843,7 @@ impl Bound {
 	pub fn gap(
 		axis: Axis, stops: impl IntoIterator<Item = (f32, impl Into<DefiniteLength>)>,
 	) -> Self {
-		let stops = stops.into_iter().map(|(at, gap)| {
-			let gap = definite_length(gap.into());
-			let prop = match axis {
-				Axis::Horizontal => wire::Prop::ColumnGap(gap),
-				Axis::Vertical => wire::Prop::RowGap(gap),
-			};
-			(at, prop)
-		});
-		Self::stops(BoundProp::Gap(axis), stops)
+		Self::lengths(BoundProp::Gap(axis), stops)
 	}
 
 	/// The width of the element's border along one edge, which never goes below 0. A border that
@@ -903,17 +853,7 @@ impl Bound {
 	pub fn border_width(
 		edge: Edge, stops: impl IntoIterator<Item = (f32, impl Into<AbsoluteLength>)>,
 	) -> Self {
-		let stops = stops.into_iter().map(|(at, width)| {
-			let width = dp(width.into());
-			let prop = match edge {
-				Edge::Top => wire::Prop::BorderTopWidth(width),
-				Edge::Right => wire::Prop::BorderRightWidth(width),
-				Edge::Bottom => wire::Prop::BorderBottomWidth(width),
-				Edge::Left => wire::Prop::BorderLeftWidth(width),
-			};
-			(at, prop)
-		});
-		Self::stops(BoundProp::BorderWidth(edge), stops)
+		Self::lengths(BoundProp::BorderWidth(edge), absolute(stops))
 	}
 
 	/// How far along its edge the [gap](super::StyledExt::border_gap) in the element's border
@@ -923,10 +863,7 @@ impl Bound {
 	pub fn border_gap_start(
 		stops: impl IntoIterator<Item = (f32, impl Into<AbsoluteLength>)>,
 	) -> Self {
-		let stops = stops
-			.into_iter()
-			.map(|(at, start)| (at, wire::Prop::BorderGapStart(dp(start.into()))));
-		Self::stops(BoundProp::BorderGapStart, stops)
+		Self::lengths(BoundProp::BorderGapStart, absolute(stops))
 	}
 
 	/// How long the [gap](super::StyledExt::border_gap) in the element's border is, which never
@@ -935,10 +872,7 @@ impl Bound {
 	pub fn border_gap_length(
 		stops: impl IntoIterator<Item = (f32, impl Into<AbsoluteLength>)>,
 	) -> Self {
-		let stops = stops
-			.into_iter()
-			.map(|(at, length)| (at, wire::Prop::BorderGapLength(dp(length.into()))));
-		Self::stops(BoundProp::BorderGapLength, stops)
+		Self::lengths(BoundProp::BorderGapLength, absolute(stops))
 	}
 
 	/// How far above its parent the element is, which casts its shadow, as
@@ -976,23 +910,118 @@ impl Bound {
 		Self {
 			prop: BoundProp::Hidden,
 			mapping: MappingBuf::HiddenAt(number),
+			in_rems: None,
 		}
 	}
 
-	fn stops<'a>(prop: BoundProp, mut stops: impl Iterator<Item = (f32, wire::Prop<'a>)>) -> Self {
-		let (at, first) = stops.next().expect("a binding has at least one stop");
-		let mut buf = StopsBuf::new(at, first);
-		for (at, value) in stops {
-			buf.push(at, value);
-		}
+	fn lengths(
+		prop: BoundProp, stops: impl IntoIterator<Item = (f32, impl Into<DefiniteLength>)>,
+	) -> Self {
+		let stops = stops.into_iter().map(|(at, length)| (at, length.into()));
+		let stops: Vec<(f32, DefiniteLength)> = stops.collect();
+		let mapping = prop.length_mapping(&stops, DEFAULT_REM_SIZE);
+		let in_rems = stops
+			.iter()
+			.any(|(_, length)| matches!(length, DefiniteLength::Absolute(AbsoluteLength::Rems(_))));
 		Self {
 			prop,
-			mapping: MappingBuf::Stops(buf),
+			mapping,
+			in_rems: in_rems.then_some(stops),
+		}
+	}
+
+	fn stops<'a>(prop: BoundProp, stops: impl Iterator<Item = (f32, wire::Prop<'a>)>) -> Self {
+		Self {
+			prop,
+			mapping: mapping(stops),
+			in_rems: None,
+		}
+	}
+
+	/// The mapping in a window whose rem size is `rem_size`.
+	fn into_mapping(self, rem_size: Pixels) -> MappingBuf {
+		match self.in_rems {
+			Some(stops) if rem_size != DEFAULT_REM_SIZE => {
+				self.prop.length_mapping(&stops, rem_size)
+			}
+			_ => self.mapping,
 		}
 	}
 }
 
+fn absolute(
+	stops: impl IntoIterator<Item = (f32, impl Into<AbsoluteLength>)>,
+) -> impl Iterator<Item = (f32, AbsoluteLength)> {
+	stops.into_iter().map(|(at, length)| (at, length.into()))
+}
+
+fn mapping<'a>(mut stops: impl Iterator<Item = (f32, wire::Prop<'a>)>) -> MappingBuf {
+	let (at, first) = stops.next().expect("a binding has at least one stop");
+	let mut buf = StopsBuf::new(at, first);
+	for (at, value) in stops {
+		buf.push(at, value);
+	}
+	MappingBuf::Stops(buf)
+}
+
 impl BoundProp {
+	fn length_mapping(self, stops: &[(f32, DefiniteLength)], rem_size: Pixels) -> MappingBuf {
+		mapping(stops.iter().map(|&(at, length)| {
+			let prop = self.at_length(definite_length(length, rem_size));
+			(
+				at,
+				prop.expect("each constructor takes only lengths that its prop can be"),
+			)
+		}))
+	}
+
+	/// The prop at `length`, or `None` if it cannot be that.
+	fn at_length(self, length: wire::DefiniteLength) -> Option<wire::Prop<'static>> {
+		use wire::Prop;
+
+		let dp = || match length {
+			wire::DefiniteLength::Dp(dp) => Some(dp),
+			wire::DefiniteLength::Fraction(_) => None,
+		};
+		Some(match self {
+			Self::TranslateX => Prop::TranslateX(length),
+			Self::TranslateY => Prop::TranslateY(length),
+			Self::Width => Prop::Width(length.into()),
+			Self::Height => Prop::Height(length.into()),
+			Self::Padding(Edge::Top) => Prop::PaddingTop(length),
+			Self::Padding(Edge::Right) => Prop::PaddingRight(length),
+			Self::Padding(Edge::Bottom) => Prop::PaddingBottom(length),
+			Self::Padding(Edge::Left) => Prop::PaddingLeft(length),
+			Self::Margin(Edge::Top) => Prop::MarginTop(length.into()),
+			Self::Margin(Edge::Right) => Prop::MarginRight(length.into()),
+			Self::Margin(Edge::Bottom) => Prop::MarginBottom(length.into()),
+			Self::Margin(Edge::Left) => Prop::MarginLeft(length.into()),
+			Self::Gap(Axis::Horizontal) => Prop::ColumnGap(length),
+			Self::Gap(Axis::Vertical) => Prop::RowGap(length),
+			Self::CornerRadius(Corner::TopLeft) => Prop::TopLeftRadius(dp()?),
+			Self::CornerRadius(Corner::TopRight) => Prop::TopRightRadius(dp()?),
+			Self::CornerRadius(Corner::BottomRight) => Prop::BottomRightRadius(dp()?),
+			Self::CornerRadius(Corner::BottomLeft) => Prop::BottomLeftRadius(dp()?),
+			Self::BorderWidth(Edge::Top) => Prop::BorderTopWidth(dp()?),
+			Self::BorderWidth(Edge::Right) => Prop::BorderRightWidth(dp()?),
+			Self::BorderWidth(Edge::Bottom) => Prop::BorderBottomWidth(dp()?),
+			Self::BorderWidth(Edge::Left) => Prop::BorderLeftWidth(dp()?),
+			Self::BorderGapStart => Prop::BorderGapStart(dp()?),
+			Self::BorderGapLength => Prop::BorderGapLength(dp()?),
+			Self::Opacity
+			| Self::ScaleX
+			| Self::ScaleY
+			| Self::Rotate
+			| Self::Background
+			| Self::BorderColor
+			| Self::TextColor
+			| Self::Elevation
+			| Self::Blur
+			| Self::Hidden
+			| Self::Drawing => return None,
+		})
+	}
+
 	fn is_set_in(self, style: &StyleRefinement) -> bool {
 		match self {
 			Self::Opacity => style.opacity.is_some(),
@@ -1143,6 +1172,7 @@ impl ElementBinding {
 			bound: Bound {
 				prop: BoundProp::Drawing,
 				mapping: drawings,
+				in_rems: None,
 			},
 		}
 	}
@@ -1150,7 +1180,7 @@ impl ElementBinding {
 	/// The binding of a node that shows an element whose style is `style`, each of `states` while
 	/// it is pressed or its focus is visible, `entrance` where its entrance starts and `exit` where
 	/// its exit goes, whose props move as `transitions` say and take lengths from frames as
-	/// `frame_lengths` say.
+	/// `frame_lengths` say, in a window whose rem size is `rem_size`.
 	///
 	/// # Panics
 	///
@@ -1163,7 +1193,8 @@ impl ElementBinding {
 	pub(crate) fn lower<'style>(
 		self, style: &StyleRefinement, states: impl IntoIterator<Item = &'style StyleRefinement>,
 		entrance: Option<&StyleRefinement>, exit: Option<&StyleRefinement>,
-		transitions: &[(Animated, Timing)], frame_lengths: &[wire::FrameLength], cx: &App,
+		transitions: &[(Animated, Timing)], frame_lengths: &[wire::FrameLength], rem_size: Pixels,
+		cx: &App,
 	) -> NodeBinding {
 		let prop = self.bound.prop;
 		debug_assert!(
@@ -1187,7 +1218,7 @@ impl ElementBinding {
 			id: cx.read_untracked(&self.value).id(),
 			value: self.value,
 			across: self.across,
-			mapping: self.bound.mapping,
+			mapping: self.bound.into_mapping(rem_size),
 		};
 		debug_assert!(
 			!transitions

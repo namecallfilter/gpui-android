@@ -820,7 +820,6 @@ not ported: #885
 	gpui::Context::on_focus_out
 	gpui::FocusId
 	gpui::FocusOutEvent
-	gpui::Focusable
 	gpui::InteractiveElement::focus
 	gpui::InteractiveElement::in_focus
 	gpui::InteractiveElement::on_mouse_down_out
@@ -831,18 +830,9 @@ not ported: #885
 	gpui::Window::on_focus_out
 
 not ported: #886
-	gpui::App::observe_release_in
 	gpui::App::reset_prompt_builder
 	gpui::App::set_prompt_builder
-	gpui::AsyncWindowContext
-	gpui::Context::defer_in
-	gpui::Context::observe_global_in
-	gpui::Context::observe_release_in
-	gpui::Context::on_next_frame
-	gpui::Context::on_release_in
-	gpui::Context::spawn_in
-	gpui::Context::spawn_in_with_priority
-	gpui::Entity::update_in
+	gpui::AsyncWindowContext::prompt
 	gpui::FallbackPromptRenderer
 	gpui::Prompt
 	gpui::PromptButton
@@ -850,15 +840,8 @@ not ported: #886
 	gpui::PromptLevel
 	gpui::PromptResponse
 	gpui::RenderablePromptHandle
-	gpui::WeakEntity::update_in
-	gpui::Window::defer
 	gpui::Window::has_active_prompt
-	gpui::Window::on_next_frame
 	gpui::Window::prompt
-	gpui::Window::set_rem_size
-	gpui::Window::spawn
-	gpui::Window::to_async
-	gpui::Window::with_rem_size
 	gpui::fallback_prompt_renderer
 
 not ported: #889
@@ -1018,14 +1001,12 @@ not ported: #907
 	gpui::App::on_window_closed
 	gpui::App::set_http_client
 	gpui::App::spawn_with_priority
-	gpui::App::with_window
 	gpui::AppContext
 	gpui::AppContext::as_mut
 	gpui::AppContext::insert_entity
 	gpui::AppContext::read_global
 	gpui::AppContext::read_window
 	gpui::AppContext::reserve_entity
-	gpui::AppContext::with_window
 	gpui::Application::background_executor
 	gpui::Application::foreground_executor
 	gpui::Application::text_system
@@ -1045,6 +1026,7 @@ not ported: #907
 	gpui::BackgroundExecutor::simulate_random_delay
 	gpui::BackgroundExecutor::spawn_with_priority
 	gpui::Context::on_drop
+	gpui::Context::spawn_in_with_priority
 	gpui::DedicatedExecutor
 	gpui::DismissEvent
 	gpui::EmptyView
@@ -1077,6 +1059,7 @@ not ported: #907
 	gpui::Timeout
 	gpui::View
 	gpui::VisualContext
+	gpui::VisualContext::replace_root_view
 	gpui::Window::current_view
 	gpui::Window::handler_for
 	gpui::Window::listener_for

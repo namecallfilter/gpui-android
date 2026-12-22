@@ -302,9 +302,9 @@ impl WindowExt for Window {
 	fn measure_text(
 		&self, text: impl Into<StyledText>, style: &TextStyle, max_width: Option<Pixels>,
 	) -> TextLayout {
-		let props = NodeProps::for_text(text.into(), &TextPresses::default(), style, &|source| {
-			self.locate_image(source)
-		});
+		let locate = |source: &_| self.locate_image(source);
+		let presses = TextPresses::default();
+		let props = NodeProps::for_text(text.into(), &presses, style, &locate, self.rem_size());
 		let laid_out_by = props.laid_out_text();
 		let layout = TextLayout::new(laid_out_by.text.clone());
 		layout.shows(LaidText::measured(

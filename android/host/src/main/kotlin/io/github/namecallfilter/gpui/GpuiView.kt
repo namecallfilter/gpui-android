@@ -418,6 +418,8 @@ class GpuiView private constructor(
 
 	private var frameWaits = false
 
+	private var drawnWaits = false
+
 	/**
 	 * Shows a once-per-second overlay reporting frame timings, Rust turn durations, batch apply times,
 	 * and live view count. Collection is disabled while `false`.
@@ -1199,6 +1201,7 @@ class GpuiView private constructor(
 		lastRootInsets = null
 		environmentDirty = true
 		frameWaits = false
+		drawnWaits = false
 		root = null
 		backCallback.release()
 	}
@@ -1743,6 +1746,7 @@ class GpuiView private constructor(
 			var commandsFocus = false
 			var hidesKeyboard = false
 			var asksFrame = false
+			var asksDrawn = false
 			var attachesAgain = false
 			var mainDirty = false
 			needsInvalidateInBatch = false
@@ -1784,6 +1788,7 @@ class GpuiView private constructor(
 					Wire.OpCode.ANNOUNCE -> announcements.add(Wire.readString(buffer))
 					Wire.OpCode.ATTACH_AGAIN -> attachesAgain = true
 					Wire.OpCode.REQUEST_FRAME -> asksFrame = true
+					Wire.OpCode.REQUEST_DRAWN -> asksDrawn = true
 					Wire.OpCode.SET_SYSTEM_BAR_ICONS -> setSystemBarIcons(activity()?.window, buffer)
 					Wire.OpCode.SCROLL_TO, Wire.OpCode.ANIMATE_SCROLL_TO -> {
 						val density = resources.displayMetrics.density
@@ -1949,6 +1954,7 @@ class GpuiView private constructor(
 			Bridge.nativeApplied(attachmentId, seq, slot)
 			released = true
 			if (asksFrame) frameAsked(frameTime)
+			if (asksDrawn) drawnAsked(frameTime)
 			for (report in reportedInBatch) report()
 			reportedInBatch.clear()
 			reportFocus(always = commandsFocus)
@@ -1986,6 +1992,26 @@ class GpuiView private constructor(
 	private fun tellNextFrame() {
 		val asked = attachment
 		Choreographer.getInstance().postFrameCallback { if (attachment == asked) Bridge.nativeFrame(attachmentId, it) }
+	}
+
+	private fun drawnAsked(frameTime: Long?) {
+		when {
+			!started -> drawnWaits = true
+			frameTime != null -> tellOnceDrawn()
+			else -> tellNextDrawn()
+		}
+	}
+
+	private fun tellNextDrawn() {
+		val asked = attachment
+		Choreographer.getInstance().postFrameCallback { if (attachment == asked) tellOnceDrawn() }
+	}
+
+	// Choreographer lays out and draws in the same message as its frame callbacks, after them, so what is put
+	// at the front of the queue in one runs directly after the draw.
+	private fun tellOnceDrawn() {
+		val asked = attachment
+		mainThread.postAtFrontOfQueue { if (attachment == asked) Bridge.nativeDrawn(attachmentId) }
 	}
 
 	private fun backNode(): Int? {
@@ -2090,6 +2116,10 @@ class GpuiView private constructor(
 		if (started && frameWaits) {
 			frameWaits = false
 			tellNextFrame()
+		}
+		if (started && drawnWaits) {
+			drawnWaits = false
+			tellNextDrawn()
 		}
 	}
 

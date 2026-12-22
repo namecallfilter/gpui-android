@@ -10,8 +10,8 @@ use std::panic::Location;
 use super::Effect;
 use crate::focus::FocusEvent;
 use crate::{
-	AnyView, AnyWindowHandle, App, AppContext, AsyncApp, Entity, EntityId, EventEmitter,
-	FocusHandle, Result, Subscription, Task, WeakEntity, Window,
+	AnyView, AnyWindowHandle, App, AppContext, AsyncApp, AsyncWindowContext, Entity, EntityId,
+	EventEmitter, FocusHandle, Global, Result, Subscription, Task, WeakEntity, Window,
 };
 
 /// The app context, with specialized behavior for the given entity.
@@ -90,9 +90,9 @@ impl<'app, T: 'static> Context<'app, T> {
 
 	/// Observe another entity for changes to its state, as tracked by [`Context::notify`].
 	///
-	/// The callback is given `window`, as the effects of a turn are flushed once its
-	/// listeners have returned. If the window is being updated then, the callback is not called for
-	/// that change, and once the app removes the window it is called no more.
+	/// The callback is given this entity's current window, which [`App::with_window`] says the
+	/// meaning of, and which is `window` until another renders the entity. It is not called while the
+	/// app has that window removed.
 	pub fn observe_in<V2>(
 		&mut self, observed: &Entity<V2>, window: &mut Window,
 		mut on_notify: impl FnMut(&mut T, Entity<V2>, &mut Window, &mut Context<T>) + 'static,
@@ -100,19 +100,15 @@ impl<'app, T: 'static> Context<'app, T> {
 	where
 		V2: 'static,
 	{
-		let window = window.window_handle();
 		let this = self.weak_entity();
+		self.app
+			.ensure_window(self.entity_id, window.window_handle());
 		self.app.observe_internal(observed, move |observed, cx| {
 			let Some(this) = this.upgrade() else {
 				return false;
 			};
-			if !cx.has_window(window) {
-				return false;
-			}
-			cx.with_presentation(window.window_id(), |presentation, cx| {
-				this.update(cx, |this, cx| {
-					on_notify(this, observed, presentation.window_mut(), cx);
-				});
+			cx.with_window(this.entity_id(), |window, cx| {
+				this.update(cx, |this, cx| on_notify(this, observed, window, cx));
 			});
 			true
 		})
@@ -151,10 +147,9 @@ impl<'app, T: 'static> Context<'app, T> {
 	/// Subscribe to events emitted by another entity.
 	///
 	/// The callback is invoked with a reference to the current view, a handle to the emitting
-	/// entity, the event, `window` and the context for the entity, as the effects of a
-	/// turn are flushed once its listeners have returned. If the window is being updated then, the
-	/// callback is not called for that event, and once the app removes the window it is called no
-	/// more.
+	/// entity, the event, this entity's current window and the context for the entity. That window,
+	/// which [`App::with_window`] says the meaning of, is `window` until another renders the entity.
+	/// The callback is not invoked while the app has it removed.
 	pub fn subscribe_in<Emitter, Evt>(
 		&mut self, emitter: &Entity<Emitter>, window: &Window,
 		mut on_event: impl FnMut(&mut T, &Entity<Emitter>, &Evt, &mut Window, &mut Context<T>) + 'static,
@@ -163,20 +158,16 @@ impl<'app, T: 'static> Context<'app, T> {
 		Emitter: EventEmitter<Evt>,
 		Evt: 'static,
 	{
-		let window = window.window_handle();
 		let this = self.weak_entity();
+		self.app
+			.ensure_window(self.entity_id, window.window_handle());
 		self.app
 			.subscribe_internal(emitter, move |emitter, event, cx| {
 				let Some(this) = this.upgrade() else {
 					return false;
 				};
-				if !cx.has_window(window) {
-					return false;
-				}
-				cx.with_presentation(window.window_id(), |presentation, cx| {
-					this.update(cx, |this, cx| {
-						on_event(this, &emitter, event, presentation.window_mut(), cx);
-					});
+				cx.with_window(this.entity_id(), |window, cx| {
+					this.update(cx, |this, cx| on_event(this, &emitter, event, window, cx));
 				});
 				true
 			})
@@ -218,24 +209,93 @@ impl<'app, T: 'static> Context<'app, T> {
 			})
 	}
 
+	/// Register a callback to be invoked when the view is released.
+	///
+	/// It is not invoked if the app has removed the window by then, as when the view is released
+	/// with the window.
+	pub fn on_release_in(
+		&mut self, window: &Window,
+		on_release: impl FnOnce(&mut T, &mut Window, &mut App) + 'static,
+	) -> Subscription {
+		let entity = self.entity();
+		self.app.observe_release_in(&entity, window, on_release)
+	}
+
+	/// Register a callback to be invoked when the given Entity is released.
+	///
+	/// It is not invoked if the app has removed the window by then.
+	pub fn observe_release_in<T2: 'static>(
+		&self, observed: &Entity<T2>, window: &Window,
+		mut on_release: impl FnMut(&mut T, &mut T2, &mut Window, &mut Context<T>) + 'static,
+	) -> Subscription {
+		let this = self.weak_entity();
+		self.app
+			.observe_release_in(observed, window, move |observed, window, cx| {
+				if let Some(this) = this.upgrade() {
+					this.update(cx, |this, cx| on_release(this, observed, window, cx));
+				}
+			})
+	}
+
 	/// Register a callback to be invoked for updates to the given global.
 	pub fn observe_global<G: 'static>(
 		&mut self, mut f: impl FnMut(&mut T, &mut Context<T>) + 'static,
 	) -> Subscription {
 		let this = self.weak_entity();
-		let (subscription, activate) = self.app.global_observers.insert_pending(
-			TypeId::of::<G>(),
-			Box::new(move |cx| {
-				if let Some(this) = this.upgrade() {
-					this.update(cx, |this, cx| f(this, cx));
-					true
-				} else {
-					false
-				}
-			}),
-		);
-		self.defer(move |_| activate());
-		subscription
+		self.app.observe_global_internal::<G>(move |cx| {
+			if let Some(this) = this.upgrade() {
+				this.update(cx, |this, cx| f(this, cx));
+				true
+			} else {
+				false
+			}
+		})
+	}
+
+	/// Register a callback to be invoked when the given global state changes.
+	///
+	/// It is not invoked once the app has removed the window.
+	pub fn observe_global_in<G: Global>(
+		&mut self, window: &Window,
+		mut f: impl FnMut(&mut T, &mut Window, &mut Context<T>) + 'static,
+	) -> Subscription {
+		let window = window.window_handle();
+		let this = self.weak_entity();
+		self.app.observe_global_internal::<G>(move |cx| {
+			let Some(this) = this.upgrade() else {
+				return false;
+			};
+			_ = window.update(cx, |_, window, cx| {
+				this.update(cx, |this, cx| f(this, window, cx));
+			});
+			cx.has_window(window)
+		})
+	}
+
+	/// Sets a given callback to be run on the next frame.
+	///
+	/// See [`Window::on_next_frame`].
+	pub fn on_next_frame(
+		&self, window: &mut Window, f: impl FnOnce(&mut T, &mut Window, &mut Context<T>) + 'static,
+	) {
+		let view = self.entity();
+		window.on_next_frame(move |window, cx| view.update(cx, |view, cx| f(view, window, cx)));
+	}
+
+	/// Schedules the given function to be run at the end of the current effect cycle, allowing
+	/// entities that are currently on the stack to be returned to the app.
+	///
+	/// It is given the entity's current window, which [`App::with_window`] says the meaning of, and
+	/// is not run if the entity is released or the app has removed that window by then.
+	pub fn defer_in(
+		&mut self, window: &Window, f: impl FnOnce(&mut T, &mut Window, &mut Context<T>) + 'static,
+	) {
+		let view = self.weak_entity();
+		self.app
+			.ensure_window(self.entity_id, window.window_handle());
+		self.app.defer(move |cx| {
+			_ = view.update_in(cx, f);
+		});
 	}
 
 	/// Register a callback to be invoked when the window is activated or deactivated.
@@ -372,6 +432,22 @@ impl<'app, T: 'static> Context<'app, T> {
 		self.app.spawn(async move |cx| f(this, cx).await)
 	}
 
+	/// Schedule a future to be run asynchronously.
+	/// The given callback is invoked with a [`WeakEntity<T>`] to avoid leaking the entity for a
+	/// long-running process. It's also given an [`AsyncWindowContext`], which can be used to access
+	/// the state of the entity across await points.
+	/// The returned future will be polled on the main thread.
+	///
+	/// The returned task must be held or detached. It runs on once the app has removed the window.
+	pub fn spawn_in<AsyncFn, R>(&self, window: &Window, f: AsyncFn) -> Task<R>
+	where
+		R: 'static,
+		AsyncFn: AsyncFnOnce(WeakEntity<T>, &mut AsyncWindowContext) -> R + 'static,
+	{
+		let view = self.weak_entity();
+		window.spawn(self, async move |cx| f(view, cx).await)
+	}
+
 	/// Convenience method for accessing view state in an event callback.
 	///
 	/// Many GPUI callbacks take the form of `Fn(&E, &mut Window, &mut App)`,
@@ -431,6 +507,12 @@ impl<T> AppContext for Context<'_, T> {
 		update: impl FnOnce(AnyView, &mut Window, &mut App) -> R,
 	) -> Result<R> {
 		self.app.update_window(window, update)
+	}
+
+	fn with_window<R>(
+		&mut self, entity_id: EntityId, f: impl FnOnce(&mut Window, &mut App) -> R,
+	) -> Option<R> {
+		self.app.with_window(entity_id, f)
 	}
 }
 

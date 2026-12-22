@@ -75,6 +75,7 @@ impl core::clone::Clone for gpui::AnyView
 impl core::clone::Clone for gpui::AnyWeakEntity
 impl core::clone::Clone for gpui::AnyWindowHandle
 impl core::clone::Clone for gpui::AsyncApp
+impl core::clone::Clone for gpui::AsyncWindowContext
 impl core::clone::Clone for gpui::Axis
 impl core::clone::Clone for gpui::Background
 impl core::clone::Clone for gpui::BackgroundExecutor
@@ -890,6 +891,7 @@ impl core::fmt::Debug for gpui::AnyWindowHandle
 impl core::fmt::Debug for gpui::App
 impl core::fmt::Debug for gpui::Application
 impl core::fmt::Debug for gpui::AsyncApp
+impl core::fmt::Debug for gpui::AsyncWindowContext
 impl core::fmt::Debug for gpui::Axis
 impl core::fmt::Debug for gpui::Background
 impl core::fmt::Debug for gpui::BackgroundExecutor
@@ -1612,7 +1614,9 @@ impl core::ops::bit::BitOr for gpui::Modifiers
 impl core::ops::bit::BitOrAssign for gpui::Modifiers
 impl core::ops::bit::BitXor for gpui::Modifiers
 impl core::ops::bit::BitXorAssign for gpui::Modifiers
+impl core::ops::deref::Deref for gpui::AsyncWindowContext
 impl core::ops::deref::Deref for gpui::SharedUri
+impl core::ops::deref::DerefMut for gpui::AsyncWindowContext
 impl core::ops::deref::DerefMut for gpui::SharedUri
 impl core::ops::drop::Drop for gpui::AnyEntity
 impl core::ops::drop::Drop for gpui::Subscription
@@ -1631,10 +1635,12 @@ impl gpui::AnyWindowHandle
 impl gpui::App
 impl gpui::AppContext for gpui::App
 impl gpui::AppContext for gpui::AsyncApp
+impl gpui::AppContext for gpui::AsyncWindowContext
 impl gpui::Application
 impl gpui::AsKeystroke for gpui::Keystroke
 impl gpui::AssetSource for ()
 impl gpui::AsyncApp
+impl gpui::AsyncWindowContext
 impl gpui::Axis
 impl gpui::Background
 impl gpui::BackgroundExecutor
@@ -1765,6 +1771,7 @@ impl gpui::TextSystem
 impl gpui::UnderlineStyleRefinement where core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<bool>: core::clone::Clone
 impl gpui::UniformList
 impl gpui::UniformListScrollHandle
+impl gpui::VisualContext for gpui::AsyncWindowContext
 impl gpui::WeakFocusHandle
 impl gpui::Window
 impl gpui::android::Accessibility
@@ -2390,6 +2397,7 @@ impl<T> serde_core::ser::Serialize for gpui::PointRefinement<T> where T: serde_c
 impl<T> serde_core::ser::Serialize for gpui::Size<T> where T: serde_core::ser::Serialize + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
 impl<T> serde_core::ser::Serialize for gpui::SizeRefinement<T> where T: serde_core::ser::Serialize + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
 impl<V: 'static> gpui::WindowHandle<V>
+impl<V: gpui::Focusable> gpui::Focusable for gpui::Entity<V>
 impl<V: gpui::Render> core::convert::From<gpui::Entity<V>> for gpui::AnyView
 impl<V: gpui::Render> gpui::Element for gpui::Entity<V>
 impl<V> core::clone::Clone for gpui::WindowHandle<V>
@@ -2626,6 +2634,7 @@ pub fn gpui::App::notify(&mut self, gpui::EntityId)
 pub fn gpui::App::observe<W>(&mut self, &gpui::Entity<W>, impl core::ops::function::FnMut(gpui::Entity<W>, &mut gpui::App) + 'static) -> gpui::Subscription where W: 'static
 pub fn gpui::App::observe_global<G: gpui::Global>(&mut self, impl core::ops::function::FnMut(&mut Self) + 'static) -> gpui::Subscription
 pub fn gpui::App::observe_release<T>(&self, &gpui::Entity<T>, impl core::ops::function::FnOnce(&mut T, &mut gpui::App) + 'static) -> gpui::Subscription where T: 'static
+pub fn gpui::App::observe_release_in<T: 'static>(&self, &gpui::Entity<T>, &gpui::Window, impl core::ops::function::FnOnce(&mut T, &mut gpui::Window, &mut gpui::App) + 'static) -> gpui::Subscription
 pub fn gpui::App::on_action<A: gpui::Action>(&mut self, impl core::ops::function::Fn(&A, &mut Self) + 'static) -> &mut Self
 pub fn gpui::App::open_url(&self, &str)
 pub fn gpui::App::open_window<V: gpui::Render>(&mut self, gpui::WindowOptions, impl core::ops::function::FnOnce(&mut gpui::Window, &mut gpui::App) -> gpui::Entity<V>) -> anyhow::Result<gpui::WindowHandle<V>>
@@ -2641,12 +2650,14 @@ pub fn gpui::App::text_system(&self) -> &alloc::rcs::arc::Arc<gpui::TextSystem>
 pub fn gpui::App::to_async(&self) -> gpui::AsyncApp
 pub fn gpui::App::try_global<G: gpui::Global>(&self) -> core::option::Option<&G>
 pub fn gpui::App::windows(&self) -> alloc::vec::Vec<gpui::AnyWindowHandle>
+pub fn gpui::App::with_window<R>(&mut self, gpui::EntityId, impl core::ops::function::FnOnce(&mut gpui::Window, &mut gpui::App) -> R) -> core::option::Option<R>
 pub fn gpui::App::write_to_clipboard(&self, gpui::ClipboardItem)
 pub fn gpui::AppContext::background_spawn<R>(&self, impl core::future::future::Future<Output = R> + core::marker::Send + 'static) -> gpui::Task<R> where R: core::marker::Send + 'static
 pub fn gpui::AppContext::new<T: 'static>(&mut self, impl core::ops::function::FnOnce(&mut gpui::Context<'_, T>) -> T) -> gpui::Entity<T>
 pub fn gpui::AppContext::read_entity<T, R>(&self, &gpui::Entity<T>, impl core::ops::function::FnOnce(&T, &gpui::App) -> R) -> R where T: 'static
 pub fn gpui::AppContext::update_entity<T, R>(&mut self, &gpui::Entity<T>, impl core::ops::function::FnOnce(&mut T, &mut gpui::Context<'_, T>) -> R) -> R where T: 'static
 pub fn gpui::AppContext::update_window<R>(&mut self, gpui::AnyWindowHandle, impl core::ops::function::FnOnce(gpui::AnyView, &mut gpui::Window, &mut gpui::App) -> R) -> anyhow::Result<R>
+pub fn gpui::AppContext::with_window<R>(&mut self, gpui::EntityId, impl core::ops::function::FnOnce(&mut gpui::Window, &mut gpui::App) -> R) -> core::option::Option<R>
 pub fn gpui::Application::new() -> Self
 pub fn gpui::Application::run<F>(self, F) where F: 'static + core::ops::function::FnOnce(&mut gpui::App)
 pub fn gpui::Application::with_assets(self, impl gpui::AssetSource) -> Self
@@ -2665,6 +2676,13 @@ pub fn gpui::AsyncApp::subscribe<T, Event>(&mut self, &gpui::Entity<T>, impl cor
 pub fn gpui::AsyncApp::try_read_global<G: gpui::Global, R>(&self, impl core::ops::function::FnOnce(&G, &gpui::App) -> R) -> core::option::Option<R>
 pub fn gpui::AsyncApp::update<R>(&self, impl core::ops::function::FnOnce(&mut gpui::App) -> R) -> R
 pub fn gpui::AsyncApp::update_global<G: gpui::Global, R>(&self, impl core::ops::function::FnOnce(&mut G, &mut gpui::App) -> R) -> R
+pub fn gpui::AsyncWindowContext::on_next_frame(&mut self, impl core::ops::function::FnOnce(&mut gpui::Window, &mut gpui::App) + 'static)
+pub fn gpui::AsyncWindowContext::read_global<G: gpui::Global, R>(&mut self, impl core::ops::function::FnOnce(&G, &gpui::Window, &gpui::App) -> R) -> anyhow::Result<R>
+pub fn gpui::AsyncWindowContext::spawn<AsyncFn, R>(&self, AsyncFn) -> gpui::Task<R> where AsyncFn: core::ops::async_function::AsyncFnOnce(&mut gpui::AsyncWindowContext) -> R + 'static, R: 'static
+pub fn gpui::AsyncWindowContext::update<R>(&mut self, impl core::ops::function::FnOnce(&mut gpui::Window, &mut gpui::App) -> R) -> anyhow::Result<R>
+pub fn gpui::AsyncWindowContext::update_global<G, R>(&mut self, impl core::ops::function::FnOnce(&mut G, &mut gpui::Window, &mut gpui::App) -> R) -> anyhow::Result<R> where G: gpui::Global
+pub fn gpui::AsyncWindowContext::update_root<R>(&mut self, impl core::ops::function::FnOnce(gpui::AnyView, &mut gpui::Window, &mut gpui::App) -> R) -> anyhow::Result<R>
+pub fn gpui::AsyncWindowContext::window_handle(&self) -> gpui::AnyWindowHandle
 pub fn gpui::Axis::invert(self) -> Self
 pub fn gpui::Background::as_solid(&self) -> core::option::Option<gpui::Hsla>
 pub fn gpui::Background::color_space(self, gpui::ColorSpace) -> Self
@@ -2730,6 +2748,7 @@ pub fn gpui::ClipboardString::metadata_json<T>(&self) -> core::option::Option<T>
 pub fn gpui::ClipboardString::new(alloc::string::String) -> Self
 pub fn gpui::ClipboardString::text(&self) -> &alloc::string::String
 pub fn gpui::ClipboardString::with_json_metadata<T: serde_core::ser::Serialize>(self, T) -> Self
+pub fn gpui::Context<'app, T>::defer_in(&mut self, &gpui::Window, impl core::ops::function::FnOnce(&mut T, &mut gpui::Window, &mut gpui::Context<'_, T>) + 'static)
 pub fn gpui::Context<'app, T>::emit<Evt>(&mut self, Evt) where T: gpui::EventEmitter<Evt>, Evt: 'static
 pub fn gpui::Context<'app, T>::entity(&self) -> gpui::Entity<T>
 pub fn gpui::Context<'app, T>::entity_id(&self) -> gpui::EntityId
@@ -2737,16 +2756,21 @@ pub fn gpui::Context<'app, T>::listener<E: ?core::marker::Sized>(&self, impl cor
 pub fn gpui::Context<'app, T>::notify(&mut self)
 pub fn gpui::Context<'app, T>::observe<W>(&mut self, &gpui::Entity<W>, impl core::ops::function::FnMut(&mut T, gpui::Entity<W>, &mut gpui::Context<'_, T>) + 'static) -> gpui::Subscription where W: 'static
 pub fn gpui::Context<'app, T>::observe_global<G: 'static>(&mut self, impl core::ops::function::FnMut(&mut T, &mut gpui::Context<'_, T>) + 'static) -> gpui::Subscription
+pub fn gpui::Context<'app, T>::observe_global_in<G: gpui::Global>(&mut self, &gpui::Window, impl core::ops::function::FnMut(&mut T, &mut gpui::Window, &mut gpui::Context<'_, T>) + 'static) -> gpui::Subscription
 pub fn gpui::Context<'app, T>::observe_in<V2>(&mut self, &gpui::Entity<V2>, &mut gpui::Window, impl core::ops::function::FnMut(&mut T, gpui::Entity<V2>, &mut gpui::Window, &mut gpui::Context<'_, T>) + 'static) -> gpui::Subscription where V2: 'static
 pub fn gpui::Context<'app, T>::observe_release<T2>(&self, &gpui::Entity<T2>, impl core::ops::function::FnOnce(&mut T, &mut T2, &mut gpui::Context<'_, T>) + 'static) -> gpui::Subscription where T2: 'static
+pub fn gpui::Context<'app, T>::observe_release_in<T2: 'static>(&self, &gpui::Entity<T2>, &gpui::Window, impl core::ops::function::FnMut(&mut T, &mut T2, &mut gpui::Window, &mut gpui::Context<'_, T>) + 'static) -> gpui::Subscription
 pub fn gpui::Context<'app, T>::observe_self(&mut self, impl core::ops::function::FnMut(&mut T, &mut gpui::Context<'_, T>) + 'static) -> gpui::Subscription
 pub fn gpui::Context<'app, T>::observe_window_activation(&self, &mut gpui::Window, impl core::ops::function::FnMut(&mut T, &mut gpui::Window, &mut gpui::Context<'_, T>) + 'static) -> gpui::Subscription
 pub fn gpui::Context<'app, T>::observe_window_appearance(&self, &mut gpui::Window, impl core::ops::function::FnMut(&mut T, &mut gpui::Window, &mut gpui::Context<'_, T>) + 'static) -> gpui::Subscription
 pub fn gpui::Context<'app, T>::on_blur(&mut self, &gpui::FocusHandle, &mut gpui::Window, impl core::ops::function::FnMut(&mut T, &mut gpui::Window, &mut gpui::Context<'_, T>) + 'static) -> gpui::Subscription
 pub fn gpui::Context<'app, T>::on_focus(&mut self, &gpui::FocusHandle, &mut gpui::Window, impl core::ops::function::FnMut(&mut T, &mut gpui::Window, &mut gpui::Context<'_, T>) + 'static) -> gpui::Subscription
+pub fn gpui::Context<'app, T>::on_next_frame(&self, &mut gpui::Window, impl core::ops::function::FnOnce(&mut T, &mut gpui::Window, &mut gpui::Context<'_, T>) + 'static)
 pub fn gpui::Context<'app, T>::on_release(&self, impl core::ops::function::FnOnce(&mut T, &mut gpui::App) + 'static) -> gpui::Subscription
+pub fn gpui::Context<'app, T>::on_release_in(&mut self, &gpui::Window, impl core::ops::function::FnOnce(&mut T, &mut gpui::Window, &mut gpui::App) + 'static) -> gpui::Subscription
 pub fn gpui::Context<'app, T>::processor<E, R>(&self, impl core::ops::function::Fn(&mut T, E, &mut gpui::Window, &mut gpui::Context<'_, T>) -> R + 'static) -> impl core::ops::function::Fn(E, &mut gpui::Window, &mut gpui::App) -> R + 'static
 pub fn gpui::Context<'app, T>::spawn<AsyncFn, R>(&self, AsyncFn) -> gpui::Task<R> where AsyncFn: core::ops::async_function::AsyncFnOnce(gpui::WeakEntity<T>, &mut gpui::AsyncApp) -> R + 'static, R: 'static
+pub fn gpui::Context<'app, T>::spawn_in<AsyncFn, R>(&self, &gpui::Window, AsyncFn) -> gpui::Task<R> where R: 'static, AsyncFn: core::ops::async_function::AsyncFnOnce(gpui::WeakEntity<T>, &mut gpui::AsyncWindowContext) -> R + 'static
 pub fn gpui::Context<'app, T>::subscribe<T2, Evt>(&mut self, &gpui::Entity<T2>, impl core::ops::function::FnMut(&mut T, gpui::Entity<T2>, &Evt, &mut gpui::Context<'_, T>) + 'static) -> gpui::Subscription where T2: 'static + gpui::EventEmitter<Evt>, Evt: 'static
 pub fn gpui::Context<'app, T>::subscribe_in<Emitter, Evt>(&mut self, &gpui::Entity<Emitter>, &gpui::Window, impl core::ops::function::FnMut(&mut T, &gpui::Entity<Emitter>, &Evt, &mut gpui::Window, &mut gpui::Context<'_, T>) + 'static) -> gpui::Subscription where Emitter: gpui::EventEmitter<Evt>, Evt: 'static
 pub fn gpui::Context<'app, T>::subscribe_self<Evt>(&mut self, impl core::ops::function::FnMut(&mut T, &Evt, &mut gpui::Context<'_, T>) + 'static) -> gpui::Subscription where T: gpui::EventEmitter<Evt>, Evt: 'static
@@ -2781,6 +2805,7 @@ pub fn gpui::Entity<T>::into_any(self) -> gpui::AnyEntity
 pub fn gpui::Entity<T>::read<'a>(&self, &'a gpui::App) -> &'a T
 pub fn gpui::Entity<T>::read_with<R, C: gpui::AppContext>(&self, &C, impl core::ops::function::FnOnce(&T, &gpui::App) -> R) -> R
 pub fn gpui::Entity<T>::update<R, C: gpui::AppContext>(&self, &mut C, impl core::ops::function::FnOnce(&mut T, &mut gpui::Context<'_, T>) -> R) -> R
+pub fn gpui::Entity<T>::update_in<R, C: gpui::VisualContext>(&self, &mut C, impl core::ops::function::FnOnce(&mut T, &mut gpui::Window, &mut gpui::Context<'_, T>) -> R) -> <C as gpui::VisualContext>::Result
 pub fn gpui::Entity<T>::write<C: gpui::AppContext>(&self, &mut C, T)
 pub fn gpui::EntityId::as_u64(self) -> u64
 pub fn gpui::Fill::color(&self) -> core::option::Option<gpui::Background>
@@ -2793,6 +2818,7 @@ pub fn gpui::FocusHandle::is_rendered(&self, &gpui::Window) -> bool
 pub fn gpui::FocusHandle::tab_index(self, isize) -> Self
 pub fn gpui::FocusHandle::tab_stop(self, bool) -> Self
 pub fn gpui::FocusHandle::within_focused(&self, &gpui::Window, &mut gpui::App) -> bool
+pub fn gpui::Focusable::focus_handle(&self, &gpui::App) -> gpui::FocusHandle
 pub fn gpui::Font::bold(self) -> Self
 pub fn gpui::Font::italic(self) -> Self
 pub fn gpui::FontFallbacks::fallback_list(&self) -> &[alloc::string::String]
@@ -6262,13 +6288,19 @@ pub fn gpui::UniformListScrollHandle::scroll_to_bottom(&self)
 pub fn gpui::UniformListScrollHandle::scroll_to_item(&self, usize, gpui::ScrollStrategy)
 pub fn gpui::UpdateGlobal::set_global<C>(&mut C, Self) where C: gpui::BorrowAppContext
 pub fn gpui::UpdateGlobal::update_global<C, F, R>(&mut C, F) -> R where C: gpui::BorrowAppContext, F: core::ops::function::FnOnce(&mut Self, &mut C) -> R
+pub fn gpui::VisualContext::focus<V>(&mut self, &gpui::Entity<V>) -> Self::Result where V: gpui::Focusable
+pub fn gpui::VisualContext::new_window_entity<T: 'static>(&mut self, impl core::ops::function::FnOnce(&mut gpui::Window, &mut gpui::Context<'_, T>) -> T) -> Self::Result
+pub fn gpui::VisualContext::update_window_entity<T: 'static, R>(&mut self, &gpui::Entity<T>, impl core::ops::function::FnOnce(&mut T, &mut gpui::Window, &mut gpui::Context<'_, T>) -> R) -> Self::Result
+pub fn gpui::VisualContext::window_handle(&self) -> gpui::AnyWindowHandle
 pub fn gpui::WeakEntity<T>::new_invalid() -> Self
 pub fn gpui::WeakEntity<T>::read_with<C, R>(&self, &C, impl core::ops::function::FnOnce(&T, &gpui::App) -> R) -> anyhow::Result<R> where C: gpui::AppContext
 pub fn gpui::WeakEntity<T>::update<C, R>(&self, &mut C, impl core::ops::function::FnOnce(&mut T, &mut gpui::Context<'_, T>) -> R) -> anyhow::Result<R> where C: gpui::AppContext
+pub fn gpui::WeakEntity<T>::update_in<C, R>(&self, &mut C, impl core::ops::function::FnOnce(&mut T, &mut gpui::Window, &mut gpui::Context<'_, T>) -> R) -> anyhow::Result<R> where C: gpui::AppContext
 pub fn gpui::WeakEntity<T>::upgrade(&self) -> core::option::Option<gpui::Entity<T>>
 pub fn gpui::WeakFocusHandle::upgrade(&self) -> core::option::Option<gpui::FocusHandle>
 pub fn gpui::Window::appearance(&self) -> gpui::WindowAppearance
 pub fn gpui::Window::blur(&mut self, &mut gpui::App)
+pub fn gpui::Window::defer(&self, &mut gpui::App, impl core::ops::function::FnOnce(&mut gpui::Window, &mut gpui::App) + 'static)
 pub fn gpui::Window::dispatch_action(&mut self, alloc::boxed::Box<dyn gpui::Action>, &mut gpui::App)
 pub fn gpui::Window::focus(&mut self, &gpui::FocusHandle, &mut gpui::App)
 pub fn gpui::Window::focus_next(&mut self, &mut gpui::App)
@@ -6276,12 +6308,16 @@ pub fn gpui::Window::focus_prev(&mut self, &mut gpui::App)
 pub fn gpui::Window::focused(&self, &gpui::App) -> core::option::Option<gpui::FocusHandle>
 pub fn gpui::Window::is_fullscreen(&self) -> bool
 pub fn gpui::Window::is_window_active(&self) -> bool
+pub fn gpui::Window::on_next_frame(&self, impl core::ops::function::FnOnce(&mut gpui::Window, &mut gpui::App) + 'static)
 pub fn gpui::Window::paint_path(&mut self, gpui::Path, impl core::convert::Into<gpui::Background>)
 pub fn gpui::Window::paint_quad(&mut self, gpui::PaintQuad)
 pub fn gpui::Window::rem_size(&self) -> gpui::Pixels
 pub fn gpui::Window::remove_window(&mut self)
 pub fn gpui::Window::request_animation_frame(&mut self)
 pub fn gpui::Window::scale_factor(&self) -> f32
+pub fn gpui::Window::set_rem_size(&mut self, impl core::convert::Into<gpui::Pixels>)
+pub fn gpui::Window::spawn<AsyncFn, R>(&self, &gpui::App, AsyncFn) -> gpui::Task<R> where R: 'static, AsyncFn: core::ops::async_function::AsyncFnOnce(&mut gpui::AsyncWindowContext) -> R + 'static
+pub fn gpui::Window::to_async(&self, &gpui::App) -> gpui::AsyncWindowContext
 pub fn gpui::Window::toggle_fullscreen(&mut self)
 pub fn gpui::Window::use_keyed_state<S: 'static>(&mut self, impl core::convert::Into<gpui::ElementId>, &mut gpui::App, impl core::ops::function::FnOnce(&mut Self, &mut gpui::Context<'_, S>) -> S) -> gpui::Entity<S>
 pub fn gpui::Window::use_state<S: 'static>(&mut self, &mut gpui::App, impl core::ops::function::FnOnce(&mut Self, &mut gpui::Context<'_, S>) -> S) -> gpui::Entity<S>
@@ -6289,6 +6325,7 @@ pub fn gpui::Window::viewport_size(&self) -> gpui::Size<gpui::Pixels>
 pub fn gpui::Window::window_handle(&self) -> gpui::AnyWindowHandle
 pub fn gpui::Window::with_content_mask<R>(&mut self, core::option::Option<gpui::ContentMask<gpui::Pixels>>, impl core::ops::function::FnOnce(&mut Self) -> R) -> R
 pub fn gpui::Window::with_id<R>(&mut self, impl core::convert::Into<gpui::ElementId>, impl core::ops::function::FnOnce(&mut Self) -> R) -> R
+pub fn gpui::Window::with_rem_size<F, R>(&mut self, core::option::Option<impl core::convert::Into<gpui::Pixels>>, F) -> R where F: core::ops::function::FnOnce(&mut Self) -> R
 pub fn gpui::WindowHandle<V>::update<C: gpui::AppContext, R>(&self, &mut C, impl core::ops::function::FnOnce(&mut V, &mut gpui::Window, &mut gpui::Context<'_, V>) -> R) -> anyhow::Result<R>
 pub fn gpui::WindowHandle<V>::window_id(&self) -> gpui::WindowId
 pub fn gpui::android::Accessibility::checked(self, impl core::convert::Into<gpui_android_wire::accessibility::Toggled>) -> Self
@@ -10225,6 +10262,10 @@ pub fn gpui::prelude::StyledImage::image_style(&mut self) -> &mut gpui::ImageSty
 pub fn gpui::prelude::StyledImage::object_fit(self, gpui::ObjectFit) -> Self
 pub fn gpui::prelude::StyledImage::with_fallback(self, impl core::ops::function::Fn() -> gpui::AnyElement + 'static) -> Self
 pub fn gpui::prelude::StyledImage::with_loading(self, impl core::ops::function::Fn() -> gpui::AnyElement + 'static) -> Self
+pub fn gpui::prelude::VisualContext::focus<V>(&mut self, &gpui::Entity<V>) -> Self::Result where V: gpui::Focusable
+pub fn gpui::prelude::VisualContext::new_window_entity<T: 'static>(&mut self, impl core::ops::function::FnOnce(&mut gpui::Window, &mut gpui::Context<'_, T>) -> T) -> Self::Result
+pub fn gpui::prelude::VisualContext::update_window_entity<T: 'static, R>(&mut self, &gpui::Entity<T>, impl core::ops::function::FnOnce(&mut T, &mut gpui::Window, &mut gpui::Context<'_, T>) -> R) -> Self::Result
+pub fn gpui::prelude::VisualContext::window_handle(&self) -> gpui::AnyWindowHandle
 pub fn gpui::prelude::_::background_spawn<R>(&self, impl core::future::future::Future<Output = R> + core::marker::Send + 'static) -> gpui::Task<R> where R: core::marker::Send + 'static
 pub fn gpui::prelude::_::detach_and_log_err(self, &gpui::App)
 pub fn gpui::prelude::_::detach_and_log_err_with_backtrace(self, &gpui::App)
@@ -10232,6 +10273,7 @@ pub fn gpui::prelude::_::new<T: 'static>(&mut self, impl core::ops::function::Fn
 pub fn gpui::prelude::_::read_entity<T, R>(&self, &gpui::Entity<T>, impl core::ops::function::FnOnce(&T, &gpui::App) -> R) -> R where T: 'static
 pub fn gpui::prelude::_::update_entity<T, R>(&mut self, &gpui::Entity<T>, impl core::ops::function::FnOnce(&mut T, &mut gpui::Context<'_, T>) -> R) -> R where T: 'static
 pub fn gpui::prelude::_::update_window<R>(&mut self, gpui::AnyWindowHandle, impl core::ops::function::FnOnce(gpui::AnyView, &mut gpui::Window, &mut gpui::App) -> R) -> anyhow::Result<R>
+pub fn gpui::prelude::_::with_window<R>(&mut self, gpui::EntityId, impl core::ops::function::FnOnce(&mut gpui::Window, &mut gpui::App) -> R) -> core::option::Option<R>
 pub fn gpui::pulsating_between(f32, f32) -> impl core::ops::function::Fn(f32) -> f32
 pub fn gpui::quad(gpui::Bounds<gpui::Pixels>, impl core::convert::Into<gpui::Corners<gpui::Pixels>>, impl core::convert::Into<gpui::Background>, impl core::convert::Into<gpui::Edges<gpui::Pixels>>, impl core::convert::Into<gpui::Hsla>, gpui::BorderStyle) -> gpui::PaintQuad
 pub fn gpui::quadratic(f32) -> f32
@@ -10932,6 +10974,8 @@ pub gpui::android::HostEvent::DragReleased::value: gpui_android_wire::batch::Val
 pub gpui::android::HostEvent::DragStarted
 pub gpui::android::HostEvent::DragStarted::attachment: gpui_android_wire::batch::AttachmentId
 pub gpui::android::HostEvent::DragStarted::value: gpui_android_wire::batch::ValueId
+pub gpui::android::HostEvent::Drawn
+pub gpui::android::HostEvent::Drawn::attachment: gpui_android_wire::batch::AttachmentId
 pub gpui::android::HostEvent::Environment
 pub gpui::android::HostEvent::Environment::attachment: gpui_android_wire::batch::AttachmentId
 pub gpui::android::HostEvent::Environment::environment: alloc::boxed::Box<gpui::android::Environment>
@@ -11439,6 +11483,7 @@ pub struct gpui::AnyWindowHandle
 pub struct gpui::App
 pub struct gpui::Application
 pub struct gpui::AsyncApp
+pub struct gpui::AsyncWindowContext
 pub struct gpui::BackgroundExecutor
 pub struct gpui::BoundsRefinement<T: core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq>
 pub struct gpui::BoxShadow
@@ -11608,6 +11653,7 @@ pub trait gpui::AssetSource: 'static + core::marker::Send + core::marker::Sync
 pub trait gpui::BorrowAppContext
 pub trait gpui::Element: 'static + core::marker::Sized + gpui::element::seal::Sealed
 pub trait gpui::EventEmitter<E: core::any::Any>: 'static
+pub trait gpui::Focusable: 'static
 pub trait gpui::Global: 'static
 pub trait gpui::Half
 pub trait gpui::InteractiveElement: core::marker::Sized
@@ -11622,6 +11668,7 @@ pub trait gpui::Styled: core::marker::Sized
 pub trait gpui::StyledImage: core::marker::Sized
 pub trait gpui::TaskExt<T, E>
 pub trait gpui::UpdateGlobal
+pub trait gpui::VisualContext: gpui::AppContext
 pub trait gpui::android::AccessibleElement: gpui::InteractiveElement
 pub trait gpui::android::AppExt: gpui::element::seal::Sealed
 pub trait gpui::android::AppMethod: serde_core::de::DeserializeOwned + 'static
@@ -11689,6 +11736,7 @@ pub trait gpui::prelude::RenderOnce: 'static
 pub trait gpui::prelude::StatefulInteractiveElement: gpui::InteractiveElement
 pub trait gpui::prelude::Styled: core::marker::Sized
 pub trait gpui::prelude::StyledImage: core::marker::Sized
+pub trait gpui::prelude::VisualContext: gpui::AppContext
 pub trait gpui::prelude::_
 pub trait gpui::prelude::_<T, E>
 pub trait gpui::util::FluentBuilder
@@ -11701,6 +11749,8 @@ pub type gpui::AbsoluteLength::Error = anyhow::Error
 pub type gpui::AbsoluteLength::Output = gpui::AbsoluteLength
 pub type gpui::AlignSelf = gpui::AlignItems
 pub type gpui::Along::Unit
+pub type gpui::AsyncWindowContext::Result<T> = core::result::Result<T, anyhow::Error>
+pub type gpui::AsyncWindowContext::Target = gpui::AsyncApp
 pub type gpui::Bounds<T>::Output = gpui::Bounds<Rhs>
 pub type gpui::Bounds<T>::Output = gpui::Bounds<T>
 pub type gpui::Bounds<T>::Refinement = gpui::BoundsRefinement<T>
@@ -11758,6 +11808,7 @@ pub type gpui::TextStyle::Refinement = gpui::TextStyleRefinement
 pub type gpui::TextStyleRefinement::Refinement = gpui::TextStyleRefinement
 pub type gpui::UnderlineStyle::Refinement = gpui::UnderlineStyleRefinement
 pub type gpui::UnderlineStyleRefinement::Refinement = gpui::UnderlineStyleRefinement
+pub type gpui::VisualContext::Result<T>
 pub type gpui::WeakEntity<T>::Target = gpui::AnyWeakEntity
 pub type gpui::android::AppDirs::Output = gpui::android::Dirs
 pub type gpui::android::AppMethod::Output: serde_core::ser::Serialize + 'static
@@ -11793,6 +11844,7 @@ pub type gpui::android::TextWithElements::Element = gpui::Div
 pub type gpui::android::WritePreference<'_>::Output = ()
 pub type gpui::android::WriteSecret<'_>::Output = ()
 pub type gpui::prelude::IntoElement::Element: gpui::Element
+pub type gpui::prelude::VisualContext::Result<T>
 pub type usize::Output = gpui::Pixels
 pub type usize::Output = gpui::ScaledPixels
 pub use gpui::<<refineable::*>>

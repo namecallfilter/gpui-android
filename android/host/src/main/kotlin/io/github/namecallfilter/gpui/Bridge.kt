@@ -254,6 +254,9 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeFrame(attachment: Int, time: Long)
 
+	@JvmStatic
+	external fun nativeDrawn(attachment: Int)
+
 	// UTF-16 code unit offsets for [start, end); also marks node for re-measure.
 	@JvmStatic
 	external fun nativeTextChanged(attachment: Int, seq: Int, node: Int, revision: Int, text: String, start: Int, end: Int)

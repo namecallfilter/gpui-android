@@ -824,6 +824,7 @@ variants!(HostEvent {
 	55 => TextLayout {
 		attachment, seq, node, width, height, lines, visible_end, truncated, node_width, image_widths
 	},
+	56 => Drawn { attachment },
 });
 
 #[cfg(test)]
@@ -963,6 +964,7 @@ mod tests {
 				attachment,
 				time: Duration::from_nanos(123_456_789_012),
 			},
+			HostEvent::Drawn { attachment },
 			HostEvent::RequestFailed {
 				request: RequestId(u64::MAX),
 				error: HostError::Failed("java.lang.IllegalStateException".into()),

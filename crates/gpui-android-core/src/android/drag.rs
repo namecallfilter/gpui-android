@@ -10,7 +10,7 @@ use gpui_android_wire::{
 
 use super::driven_value::{NamedValues, wire_axis};
 use super::{DrivenValue, Timing};
-use crate::node_props::definite_length;
+use crate::node_props::{DEFAULT_REM_SIZE, definite_length};
 use crate::{App, Axis, DefiniteLength, Entity, EventEmitter, Pixels, relative};
 
 /// A drag that an element declares with [`DrivenElement::drag`](super::DrivenElement::drag). Once
@@ -145,7 +145,7 @@ impl Drag {
 	/// Panics if the travel is 0 or not a finite number.
 	pub fn travel(mut self, travel: impl Into<DefiniteLength>) -> Self {
 		let travel = travel.into();
-		let (_, length) = wire_travel(travel);
+		let (_, length) = wire_travel(travel, DEFAULT_REM_SIZE);
 		assert!(
 			length.is_finite() && length != 0.,
 			"a drag's travel is a finite length that is not 0"
@@ -459,7 +459,7 @@ impl Drag {
 	/// [`pressed`](DrivenValue::pressed), the drag starts after a long press and has content scroll
 	/// at a bound, or the drag across it is any of these or starts after a long press itself, or
 	/// either of the two has content scroll at a bound.
-	pub(crate) fn lower(mut self, kind: NodeKind, cx: &App) -> NodeDrag {
+	pub(crate) fn lower(mut self, kind: NodeKind, rem_size: Pixels, cx: &App) -> NodeDrag {
 		if let Some(across) = &mut self.across {
 			assert!(
 				self.scrolls_content_at.is_none() && across.scrolls_content_at.is_none(),
@@ -504,7 +504,7 @@ impl Drag {
 			"a drag has content scroll at a bound only on an element around the content, not a {kind:?}"
 		);
 		let id = value.id();
-		let (travel_unit, travel) = wire_travel(self.travel);
+		let (travel_unit, travel) = wire_travel(self.travel, rem_size);
 		let mut snap_points = SnapPointsBuf::default();
 		for point in &self.snap_points {
 			snap_points.push(point);
@@ -526,7 +526,9 @@ impl Drag {
 			coast: self.coast,
 			after_long_press: self.after_long_press,
 			value: self.value,
-			across: self.across.map(|across| Box::new(across.lower(kind, cx))),
+			across: self
+				.across
+				.map(|across| Box::new(across.lower(kind, rem_size, cx))),
 		}
 	}
 }
@@ -536,8 +538,8 @@ impl Drag {
 const SETTLE_STIFFNESS: f32 = 700.;
 const SETTLE_DAMPING_RATIO: f32 = 0.9;
 
-fn wire_travel(travel: DefiniteLength) -> (TravelUnit, f32) {
-	match definite_length(travel) {
+fn wire_travel(travel: DefiniteLength, rem_size: Pixels) -> (TravelUnit, f32) {
+	match definite_length(travel, rem_size) {
 		wire::DefiniteLength::Dp(dp) => (TravelUnit::Dp, dp),
 		wire::DefiniteLength::Fraction(fraction) => (TravelUnit::OwnSize, fraction),
 	}
