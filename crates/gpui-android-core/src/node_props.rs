@@ -210,6 +210,8 @@ struct ColdNodeProps {
 	back_value: NamedValues,
 	/// The values that the list moves as it is pulled to refresh.
 	refresh_values: NamedValues,
+	/// The values that the list presses while it shows that it refreshes.
+	refresh_presses: NamedValues,
 	overlay: OverlayProps,
 	tracked_frame: Option<wire::FrameId>,
 	/// The props that take their lengths from frames, each once.
@@ -270,6 +272,7 @@ impl Default for ColdNodeProps {
 			pinch: None,
 			back_value: NamedValues::default(),
 			refresh_values: NamedValues::default(),
+			refresh_presses: NamedValues::default(),
 			overlay: OverlayProps::DEFAULT,
 			tracked_frame: None,
 			frame_lengths: wire::FrameLengthsBuf::default(),
@@ -597,6 +600,10 @@ pub(crate) struct ListProps {
 	pub(crate) reorderable: bool,
 	pub(crate) scroll_state_reported: bool,
 	pub(crate) refresh_indicator: bool,
+	/// How far the finger pulls the list for letting go to refresh it, in dp.
+	pub(crate) refresh_distance: f32,
+	pub(crate) refresh_limit: f32,
+	pub(crate) refresh_settle: Option<wire::Timing>,
 	pub(crate) follows_end: bool,
 }
 
@@ -625,6 +632,9 @@ impl ListProps {
 		reorderable: false,
 		scroll_state_reported: false,
 		refresh_indicator: true,
+		refresh_distance: 128.,
+		refresh_limit: 1.5,
+		refresh_settle: None,
 		follows_end: false,
 	};
 }
@@ -1128,7 +1138,7 @@ impl NodeProps {
 	/// These props for a list that lays its rows out and shows that it refreshes as `layout` says,
 	/// and that the user can pull to refresh if `refreshable`.
 	pub(crate) fn with_list_layout(mut self, layout: ListLayout, refreshable: bool) -> Self {
-		self = self.with_list_scrolling(&layout);
+		self = self.with_list_scrolling(&layout).with_list_pull(&layout);
 		let row_height_estimate = layout.row_height_estimate.map_or(48., f32::from);
 		let lane_gap: f32 = layout.lane_gap.into();
 		let content_padding_start: f32 = layout.content_padding_start.into();
@@ -1256,6 +1266,34 @@ impl NodeProps {
 		self
 	}
 
+	/// These props for a list that is pulled to refresh as far as `layout` says and settles so.
+	fn with_list_pull(mut self, layout: &ListLayout) -> Self {
+		let default = ListProps::DEFAULT;
+		let distance = layout
+			.refresh_distance
+			.map_or(default.refresh_distance, f32::from);
+		let limit = layout.refresh_limit.unwrap_or(default.refresh_limit);
+		let mut mask = PropMask::EMPTY;
+		if !is_default_f32(distance, default.refresh_distance) {
+			mask.set(PropId::ListRefreshDistance);
+		}
+		if !is_default_f32(limit, default.refresh_limit) {
+			mask.set(PropId::ListRefreshLimit);
+		}
+		if layout.refresh_settle.is_some() {
+			mask.set(PropId::ListRefreshSettle);
+		}
+		if mask.is_empty() {
+			return self;
+		}
+		self.non_default = self.non_default.union(mask);
+		let list = &mut self.cold.get_or_insert_default().list;
+		list.refresh_distance = distance;
+		list.refresh_limit = limit;
+		list.refresh_settle = layout.refresh_settle.map(Timing::to_wire);
+		self
+	}
+
 	/// These props for a list whose items the user can drag to reorder it if `reorderable`.
 	pub(crate) fn with_list_reorderable(mut self, reorderable: bool) -> Self {
 		if reorderable {
@@ -1284,14 +1322,18 @@ impl NodeProps {
 		self
 	}
 
-	/// These props for a list that moves `values` as it is pulled to refresh and draws its own
-	/// indicator as `indicator` says.
+	/// These props for a list that moves `values` as it is pulled to refresh, presses `presses`
+	/// while it refreshes and draws its own indicator as `indicator` says.
 	pub(crate) fn with_list_refresh_display(
-		mut self, values: NamedValues, indicator: RefreshIndicator,
+		mut self, values: NamedValues, presses: NamedValues, indicator: RefreshIndicator,
 	) -> Self {
 		if !values.values().is_empty() {
 			self.cold_mut().refresh_values = values;
 			self.non_default.set(PropId::ListRefreshValues);
+		}
+		if !presses.values().is_empty() {
+			self.cold_mut().refresh_presses = presses;
+			self.non_default.set(PropId::ListRefreshPresses);
 		}
 		if indicator == RefreshIndicator::Hidden {
 			self.cold_mut().list.refresh_indicator = false;
@@ -1627,8 +1669,8 @@ impl NodeProps {
 		self
 	}
 
-	/// The driven values that the props follow, the node's scrolls move, it presses, it drags, it
-	/// pinches or its back gesture moves.
+	/// The driven values that the props follow, the node's scrolls or pulls move, it presses, it
+	/// drags, it pinches or its back gesture moves.
 	pub(crate) fn values(&self) -> impl Iterator<Item = &Entity<DrivenValue>> {
 		self.cold.iter().flat_map(|cold| {
 			let bound = cold.bindings.iter().flat_map(NodeBinding::values);
@@ -1639,6 +1681,7 @@ impl NodeProps {
 				.chain(cold.pinch.iter().flat_map(NodePinch::values))
 				.chain(cold.back_value.values())
 				.chain(cold.refresh_values.values())
+				.chain(cold.refresh_presses.values())
 		})
 	}
 
@@ -2751,6 +2794,20 @@ impl NodeProps {
 			PropId::ListRefreshValues => Prop::ListRefreshValues(
 				cold.map_or(wire::ValueIds::NONE, |c| c.refresh_values.ids()),
 			),
+			PropId::ListRefreshPresses => Prop::ListRefreshPresses(
+				cold.map_or(wire::ValueIds::NONE, |c| c.refresh_presses.ids()),
+			),
+			PropId::ListRefreshDistance => {
+				Prop::ListRefreshDistance(cold.map_or(ListProps::DEFAULT.refresh_distance, |c| {
+					c.list.refresh_distance
+				}))
+			}
+			PropId::ListRefreshLimit => Prop::ListRefreshLimit(
+				cold.map_or(ListProps::DEFAULT.refresh_limit, |c| c.list.refresh_limit),
+			),
+			PropId::ListRefreshSettle => {
+				Prop::ListRefreshSettle(cold.and_then(|c| c.list.refresh_settle))
+			}
 			PropId::ListFollowsEnd => {
 				Prop::ListFollowsEnd(cold.is_some_and(|c| c.list.follows_end))
 			}

@@ -67,7 +67,7 @@ pub enum ApplyError {
 	ValueDeletedInUse { value: ValueId },
 	#[error("`ScrollValues` names {value:?}, which no scroll moves")]
 	ValueNotScrollLinked { value: ValueId },
-	#[error("`PressValues` names {value:?}, which no press moves")]
+	#[error("`PressValues` or `ListRefreshPresses` names {value:?}, which no press moves")]
 	ValueNotPressLinked { value: ValueId },
 	#[error("a drag or a pinch moves {value:?}, which is not free")]
 	ValueNotFree { value: ValueId },

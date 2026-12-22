@@ -273,9 +273,10 @@ impl LayoutTree {
 	///   `ListScrollToStart` names a list, and so do `ListScrollBy`, `ListPauseFollowing` and
 	///   `ListRefreshed`.
 	/// - `CreateValue` names a value that does not exist, and the other value ops, each binding,
-	///   `ScrollValues`, `PressValues`, `Drag`, `DragAcross` and `Pinch` values that do.
-	///   `ScrollValues` names only scroll-linked values, `PressValues` only press-linked ones, and
-	///   `Drag`, `DragAcross` and `Pinch` only free ones.
+	///   `ScrollValues`, `PressValues`, `ListRefreshPresses`, `Drag`, `DragAcross` and `Pinch` values
+	///   that do. `ScrollValues` names only scroll-linked values, `PressValues` and
+	///   `ListRefreshPresses` only press-linked ones, and `Drag`, `DragAcross` and `Pinch` only free
+	///   ones.
 	///   `DeleteValue` names a value that no prop names. A prop names no value once it is set to
 	///   another or reset, or its node is deleted.
 	///
@@ -1252,6 +1253,7 @@ impl LayoutTree {
 			| Prop::DragAcross(None)
 			| Prop::ScrollValues(_)
 			| Prop::PressValues(_)
+			| Prop::ListRefreshPresses(_)
 			| Prop::Pinch(_)
 			| Prop::BackValue(_) => {
 				self.values.change(id, PropChange::Set(prop))?;

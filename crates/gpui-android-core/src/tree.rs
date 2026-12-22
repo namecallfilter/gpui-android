@@ -2078,6 +2078,7 @@ impl Commit<'_> {
 		);
 		let scroll_state = listeners.is_some_and(|listeners| listeners.scroll_state.is_some());
 		let pulled = NamedValues::refresh_pulled(mem::take(&mut layout.refresh_pulls), self.cx);
+		let presses = NamedValues::pressed(mem::take(&mut layout.refresh_presses), self.cx);
 		let indicator = layout.refresh_indicator;
 		let aligned = |props: NodeProps, _: &InheritedText| {
 			props
@@ -2086,7 +2087,7 @@ impl Commit<'_> {
 				.with_list_layout(layout, refreshable)
 				.with_list_reorderable(reorderable)
 				.with_list_scroll_state(scroll_state)
-				.with_list_refresh_display(pulled, indicator)
+				.with_list_refresh_display(pulled, presses, indicator)
 				.with_scroll_link(link)
 		};
 		if let Some(frame) = self.keep_frames.last_mut() {

@@ -655,6 +655,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "fixture_pull"
+version = "0.0.0"
+dependencies = [
+ "gpui-android",
+]
+
+[[package]]
 name = "fixture_queue"
 version = "0.0.0"
 dependencies = [

@@ -68,7 +68,7 @@
 //!             | 2:u8 axis:u8 | 3:u8 axis:u8 min:f32 max:f32   a scroll's offset, or its movement from `min` to `max`
 //!             | 4:u8 press:timing release:timing   a press's, to 1 with `press` and back to 0 with `release`
 //!             | 5:u8 settle:timing                 predictive back, settling with `settle`
-//! values      = count:u32 value:u32*         the value of `ScrollValues`, `PressValues` and a drag's `presses`
+//! values      = count:u32 value:u32*         the value of `ScrollValues`, `PressValues`, `ListRefreshValues`, `ListRefreshPresses` and a drag's `presses`
 //! drag        = kind:u8 axis:u8 value:u32 min:f32 max:f32 unit:u8 travel:f32 count:u32 snap:f32* settle:timing content:u8 presses:values velocity_threshold:option positional_threshold:option coast:option
 //! pinch       = scale:option min:f32 max:f32 rotation:option x:option y:option min_x:f32 max_x:f32 min_y:f32 max_y:f32 coast:option   each value option the id of a value
 //! timing      = kind:u8 duration:f32 x1:f32 y1:f32 x2:f32 y2:f32 stiffness:f32 damping_ratio:f32

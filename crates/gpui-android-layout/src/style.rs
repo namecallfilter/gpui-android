@@ -486,6 +486,7 @@ pub(crate) fn classify(id: PropId) -> StreamProp {
 		| PropId::ListPaged
 		| PropId::ScrollValues
 		| PropId::PressValues
+		| PropId::ListRefreshPresses
 		| PropId::Drag
 		| PropId::DragAcross
 		| PropId::Pinch
@@ -647,6 +648,9 @@ pub(crate) fn classify(id: PropId) -> StreamProp {
 		| PropId::ListScrollStateReported
 		| PropId::ListRefreshValues
 		| PropId::ListRefreshIndicator
+		| PropId::ListRefreshDistance
+		| PropId::ListRefreshLimit
+		| PropId::ListRefreshSettle
 		| PropId::ListFollowsEnd
 		| PropId::OverlayTrapsFocus
 		| PropId::AnchorOffsetAlong
@@ -867,6 +871,7 @@ macro_rules! non_layout_props {
 			| Prop::ScrollValues(_)
 			| Prop::ScrollSnapOffsets(_)
 			| Prop::PressValues(_)
+			| Prop::ListRefreshPresses(_)
 			| Prop::Drag(_)
 			| Prop::BackValue(_)
 			| Prop::TopLeftRadius(_)
@@ -936,6 +941,9 @@ macro_rules! non_layout_props {
 			| Prop::ListScrollStateReported(_)
 			| Prop::ListRefreshValues(_)
 			| Prop::ListRefreshIndicator(_)
+			| Prop::ListRefreshDistance(_)
+			| Prop::ListRefreshLimit(_)
+			| Prop::ListRefreshSettle(_)
 			| Prop::ListFollowsEnd(_)
 			| Prop::OverlayTrapsFocus(_)
 			| Prop::AnchorOffsetAlong(_)

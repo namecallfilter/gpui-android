@@ -24,6 +24,7 @@ use crate::sides::Sides;
 use crate::source_rect::SourceRect;
 use crate::svg_path::SvgPath;
 use crate::text_runs::{TextDecoration, TextRanges, TextRuns};
+use crate::timing::Timing;
 use crate::transition::Transitions;
 use crate::value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, DefiniteLength, Display, Edge,
@@ -924,6 +925,19 @@ props! {
 	TextHyphens = 726 => bool = false,
 	/// How the lines of a text or a text input are chosen.
 	TextLineBreak = 727 => LineBreak = LineBreak::Simple,
+	/// How far the finger pulls a list down, in dp on the screen, for letting go to refresh it,
+	/// which the values of `ListRefreshValues` are at 1 at. Above 0. Only a vertical list reads it.
+	ListRefreshDistance = 742 => f32 = 128.,
+	/// The number that the values of `ListRefreshValues` stop at, however far the finger pulls the
+	/// list. At least 1. Only a vertical list reads it.
+	ListRefreshLimit = 743 => f32 = 1.5,
+	/// How the values of `ListRefreshValues` go to 1 as a list starts to show that it refreshes, and
+	/// to 0 as it stops or a finger lets go of a pull that does not refresh it. None is the host's.
+	/// Only a vertical list reads it.
+	ListRefreshSettle = 744 => Option<Timing> = None,
+	/// The values that a list presses while it shows that it refreshes, which are all `Pressed`. Only
+	/// a vertical list reads it.
+	ListRefreshPresses = 745 => ValueIds<'text> = ValueIds::NONE,
 }
 
 pub(crate) const END: u16 = 0;

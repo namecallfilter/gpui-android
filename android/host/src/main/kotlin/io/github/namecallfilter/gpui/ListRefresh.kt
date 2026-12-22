@@ -3,14 +3,18 @@ package io.github.namecallfilter.gpui
 import android.animation.ValueAnimator
 import android.content.res.Configuration
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.os.Build
+import android.view.Choreographer
+import android.view.MotionEvent
 import android.view.View
 import android.view.animation.AnimationUtils
 import android.widget.EdgeEffect
 import androidx.recyclerview.widget.RecyclerView
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 internal class Refresh {
 	var refreshable = false
@@ -44,7 +48,8 @@ internal class ListRefresh(
 	private val list: RecyclerView,
 	private val report: () -> Unit,
 	private val move: (values: IntArray, number: Float) -> Unit,
-) {
+	private val press: (values: IntArray, pressed: Boolean) -> Unit,
+) : Choreographer.FrameCallback {
 	val state = Refresh()
 
 	private val density = list.resources.displayMetrics.density
@@ -53,14 +58,20 @@ internal class ListRefresh(
 	private var offset = 0f
 	private var givenColor: Int? = null
 	private var givenContainerColor: Int? = null
+	private val carried = Carried(list)
+
+	// How far the finger pulls the list, in px, which goes on past what `limit` stops `number` at.
 	private var pulled = 0f
-	private var travel = 0f
-		set(travel) {
-			field = travel
-			if (values.isNotEmpty()) move(values, travel / rest)
+	val pulling get() = pulled > 0f
+	private var number = 0f
+		set(number) {
+			field = number
+			if (values.isNotEmpty()) carried.along { move(values, number) }
 			if (drawn) list.invalidate()
 		}
-	private var settling: ValueAnimator? = null
+	private val motion = Motion(1, PRECISION)
+	private var settling = false
+	private var pressing = false
 	private var spinning: Spinning? = null
 	private var crossfading: ValueAnimator? = null
 	private val indicator = LoadingIndicator(side)
@@ -72,7 +83,28 @@ internal class ListRefresh(
 		set(values) {
 			move(field.filter { it !in values }.toIntArray(), 0f)
 			field = values
-			move(values, travel / rest)
+			move(values, number)
+		}
+
+	var presses = IntArray(0)
+		set(presses) {
+			if (pressing) {
+				// Pressing before releasing leaves a value that the list still presses where it is going.
+				press(presses, true)
+				press(field, false)
+			}
+			field = presses
+		}
+
+	private var distance = Wire.Defaults.LIST_REFRESH_DISTANCE * density
+
+	var limit = Wire.Defaults.LIST_REFRESH_LIMIT
+
+	// The host sets a list's timing after whether it refreshes, which has it settle.
+	var timing: Wire.Timing? = null
+		set(timing) {
+			field = timing
+			if (settling) start(motion.target[0])
 		}
 
 	var drawn = true
@@ -108,7 +140,10 @@ internal class ListRefresh(
 			override fun onViewAttachedToWindow(view: View) {}
 
 			override fun onViewDetachedFromWindow(view: View) {
-				settling?.end()
+				if (settling) {
+					stopSettling()
+					number = motion.target[0]
+				}
 				crossfading?.end()
 			}
 		})
@@ -116,23 +151,32 @@ internal class ListRefresh(
 
 	private fun pull(delta: Float): Float {
 		if (!state.pullable || list.height == 0) return 0f
-		val before = pulled
-		pulled = max(pulled + delta * list.height, 0f)
-		settling?.cancel()
+		// A pull that starts while the last one settles goes on from where that is.
+		val before = if (pulling) pulled else number * distance
+		pulled = max(before + delta * list.height, 0f)
+		stopSettling()
 		spinning = null
-		// Match SwipeRefreshLayout's 0.5x drag rate.
-		travel = min(pulled / 2, rest * 1.5f)
+		number = min(pulled / distance, limit)
 		return (pulled - before) / list.height
 	}
+
+	// How much of a scroll of `dy` px toward the list's end goes to moving a pulled list back up.
+	fun pullBack(dy: Int): Int = if (pulling && dy > 0) -(pull(-dy.toFloat() / list.height) * list.height).roundToInt() else 0
 
 	// RecyclerView also calls onRelease() when scrolling back away from the top while still dragging;
 	// require scrollState != DRAGGING so only an actual release triggers refresh.
 	private fun letGo() {
 		if (pulled == 0f) return
-		val far = list.scrollState != RecyclerView.SCROLL_STATE_DRAGGING && travel >= rest
+		val far = list.scrollState != RecyclerView.SCROLL_STATE_DRAGGING && number >= 1f
 		pulled = 0f
 		if (state.letGo(far)) report()
 		show()
+	}
+
+	fun touched(event: MotionEvent, handle: () -> Boolean) = carried.touched(event, handle)
+
+	fun distance(dp: Float) {
+		distance = dp * density
 	}
 
 	fun refreshing(refreshing: Boolean) {
@@ -162,10 +206,14 @@ internal class ListRefresh(
 
 	private fun show() {
 		if (state.shown) {
-			if (spinning == null || travel == 0f) spin()
-			settle(rest)
+			if (spinning == null || number == 0f) spin()
+			settle(1f)
 		} else if (pulled == 0f) {
 			settle(0f)
+		}
+		if (state.shown != pressing) {
+			pressing = state.shown
+			press(presses, pressing)
 		}
 		announce()
 	}
@@ -181,7 +229,7 @@ internal class ListRefresh(
 	}
 
 	private fun spin() {
-		spinning = Spinning(travel / rest, AnimationUtils.currentAnimationTimeMillis())
+		spinning = Spinning(number, AnimationUtils.currentAnimationTimeMillis())
 		crossfading?.cancel()
 		crossfading = ValueAnimator.ofFloat(0f, 1f).apply {
 			duration = CROSSFADE_MS
@@ -192,32 +240,55 @@ internal class ListRefresh(
 	}
 
 	private fun settle(to: Float) {
-		settling?.cancel()
-		if (travel == to) return
-		settling = ValueAnimator.ofFloat(travel, to).apply {
-			duration = 200
-			addUpdateListener {
-				travel = it.animatedValue as Float
-			}
-			start()
+		if (to != if (settling) motion.target[0] else number) start(to)
+	}
+
+	private fun start(to: Float) {
+		val timing = timing ?: SETTLE
+		if (!Motion.moves(timing)) {
+			stopSettling()
+			number = to
+			return
 		}
+		val now = AnimationUtils.currentAnimationTimeMillis()
+		if (settling) {
+			motion.advance(now)
+		} else {
+			motion.value[0] = number
+			motion.velocity[0] = 0f
+			settling = true
+			Choreographer.getInstance().postFrameCallback(this)
+		}
+		motion.start(timing, floatArrayOf(to), now)
+	}
+
+	private fun stopSettling() {
+		if (!settling) return
+		settling = false
+		Choreographer.getInstance().removeFrameCallback(this)
+	}
+
+	override fun doFrame(frameTimeNanos: Long) {
+		motion.advance(AnimationUtils.currentAnimationTimeMillis())
+		number = motion.value[0]
+		if (motion.done) settling = false else Choreographer.getInstance().postFrameCallback(this)
 	}
 
 	fun draw(canvas: Canvas) {
-		if (!drawn || travel <= 0f) return
+		if (!drawn || number <= 0f) return
 		// GpuiActivity handles uiMode changes itself, so the theme can turn dark under a list that stays.
 		val dark = list.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 		container.color = givenContainerColor ?: defaultContainerColor(dark)
 		val color = givenColor ?: defaultColor(dark)
 		val radius = side / 2
 		val x = list.width / 2f
-		val y = offset + travel - radius
+		val y = offset + number * rest - radius
 		val saved = canvas.save()
 		canvas.clipRect(0f, offset, list.width.toFloat(), list.height.toFloat())
 		canvas.drawCircle(x, y, radius, container)
 		val spinning = spinning
 		if (spinning == null) {
-			indicator.drawPulled(canvas, x, y, color, 1f, travel / rest)
+			indicator.drawPulled(canvas, x, y, color, 1f, number)
 		} else {
 			val crossfading = crossfading
 			val shown = if (crossfading?.isRunning == true) crossfading.animatedValue as Float else 1f
@@ -258,8 +329,58 @@ internal class ListRefresh(
 	}
 
 	private companion object {
+		const val PRECISION = 0.001f
+
+		val SETTLE = Wire.Timing(Wire.TimingKind.TWEEN, 200f, 0.37f, 0f, 0.63f, 1f, 0f, 0f, 0f)
+
 		// Material's baseline primary palette, in tones 90 and 30.
 		const val PRIMARY_90 = 0xFFEADDFF.toInt()
 		const val PRIMARY_30 = 0xFF4F378B.toInt()
 	}
+}
+
+// How far a pull has moved the list under the finger, in the list's own px. The finger's touches are in those too, so the
+// list would take its own movement for the finger's.
+private class Carried(private val list: View) {
+	private var by = 0f
+	private var finger: MotionEvent? = null
+
+	// Takes the screen to the list where it was last located, from the first time that it is moved in a gesture on.
+	private var toLocal: Matrix? = null
+
+	fun touched(event: MotionEvent, handle: () -> Boolean): Boolean {
+		if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+			toLocal = null
+			by = 0f
+		}
+		finger = event
+		// A length that is bound to the pull moves the list in a layout, which comes between two touches.
+		follow()
+		val by = by
+		event.offsetLocation(0f, by)
+		val handled = handle()
+		event.offsetLocation(0f, -by)
+		finger = null
+		// RecyclerView makes up for where nested scrolls took the list while it handled the touch.
+		if (toLocal != null) toLocal = locate()
+		return handled
+	}
+
+	fun along(move: () -> Unit) {
+		if (finger != null || toLocal == null) toLocal = locate()
+		move()
+		follow()
+	}
+
+	private fun follow() {
+		val finger = finger ?: return
+		val before = toLocal ?: return
+		val now = locate()
+		by += finger.y(before) - finger.y(now)
+		toLocal = now
+	}
+
+	private fun locate() = Matrix().also(list::transformMatrixToLocal)
+
+	private fun MotionEvent.y(toLocal: Matrix) = floatArrayOf(rawX, rawY).also(toLocal::mapPoints)[1]
 }

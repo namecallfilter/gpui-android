@@ -8,12 +8,12 @@ use std::mem;
 use batches::batches;
 use gpui::android::{
 	AttachmentId, BatchSeq, DrivenValue, Environment, HostEvent, ListElement, ListScrollState,
-	ListStateExt, NodeId, RefreshEvent, RefreshIndicator, TestApp,
+	ListStateExt, NodeId, RefreshEvent, RefreshIndicator, TestApp, Timing,
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Entity, ListAlignment, ListOffset, ListState, Pixels, Window, WindowOptions, div, list,
-	px, rgb, size,
+	App, Div, Entity, ListAlignment, ListOffset, ListState, Pixels, Window, WindowOptions, div,
+	list, px, rgb, size, uniform_list,
 };
 
 /// The list of every [`Log`].
@@ -905,6 +905,73 @@ fn a_refresh_pull_that_refresh_pull_did_not_make_panics() {
 	let free = app.update(|cx| cx.new(|cx| DrivenValue::free(0., cx)));
 	open_watched(&mut app, Some(free));
 	app.take_batches();
+}
+
+/// Shows a list and a uniform list, nodes 1 and 2, that press `refreshing` while they show that
+/// they refresh and are pulled as [`pulled_far`] says.
+struct PulledFar {
+	refreshing: Entity<DrivenValue>,
+}
+
+fn pulled_far<L: ListElement>(list: L, refreshing: &Entity<DrivenValue>) -> L {
+	list.on_refresh(|_, _, _| {})
+		.refresh_distance(px(96.))
+		.refresh_limit(2.)
+		.refresh_settle(Timing::spring(400., 1.))
+		.refresh_presses(refreshing)
+}
+
+impl Render for PulledFar {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		let state = ListState::new(0, ListAlignment::Top, px(0.));
+		let list = list(state, |_, _, _| div().into_any_element());
+		let uniform = uniform_list("uniform", 0, |_, _, _| Vec::<Div>::new());
+		div()
+			.child(pulled_far(list, &self.refreshing))
+			.child(pulled_far(uniform, &self.refreshing))
+	}
+}
+
+#[test]
+fn both_kinds_of_list_tell_the_host_how_far_they_are_pulled_and_what_they_press() {
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		let settle = Timing::spring(400., 1.);
+		let refreshing = cx.new(|cx| DrivenValue::pressed(settle, settle, cx));
+		cx.open_window(WindowOptions::default(), |_, cx| {
+			cx.new(|_| PulledFar { refreshing })
+		})
+		.expect("the app has no window yet");
+	});
+
+	let opened = batches(&mut app).concat();
+	for node in [1, 2] {
+		assert!(
+			opened.contains(&format!(
+				"SetProps {{ node: NodeId({node}), props: [Set(ListRefreshable(true)), \
+				 Set(ListRefreshDistance(96.0)), Set(ListRefreshLimit(2.0)), \
+				 Set(ListRefreshSettle(Some(Timing {{ kind: Spring, duration: 0.0, x1: 0.0, \
+				 y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 1.0, delay: 0.0 \
+				 }}))), Set(ListRefreshPresses([ValueId(0)]))] }}"
+			)),
+			"{opened:#?}"
+		);
+	}
+}
+
+#[test]
+#[should_panic = "a pull refreshes a list from a finite length above zero on"]
+fn a_list_is_not_refreshed_by_a_pull_of_no_length() {
+	let _ = list(ListState::new(0, ListAlignment::Top, px(0.)), |_, _, _| {
+		div().into_any_element()
+	})
+	.refresh_distance(px(0.));
+}
+
+#[test]
+#[should_panic = "a list's refresh pull goes up to a finite number of at least 1"]
+fn a_list_s_refresh_pull_goes_up_to_where_letting_go_refreshes_it() {
+	let _ = uniform_list("uniform", 0, |_, _, _| Vec::<Div>::new()).refresh_limit(0.9);
 }
 
 #[test]

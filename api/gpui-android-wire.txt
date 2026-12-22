@@ -1833,9 +1833,13 @@ pub gpui_android_wire::Prop::ListOverscroll(bool)
 pub gpui_android_wire::Prop::ListPaged(bool)
 pub gpui_android_wire::Prop::ListRefreshColor(core::option::Option<gpui_android_wire::Rgba>)
 pub gpui_android_wire::Prop::ListRefreshContainerColor(core::option::Option<gpui_android_wire::Rgba>)
+pub gpui_android_wire::Prop::ListRefreshDistance(f32)
 pub gpui_android_wire::Prop::ListRefreshIndicator(bool)
 pub gpui_android_wire::Prop::ListRefreshLabel(&'text str)
+pub gpui_android_wire::Prop::ListRefreshLimit(f32)
 pub gpui_android_wire::Prop::ListRefreshOffset(f32)
+pub gpui_android_wire::Prop::ListRefreshPresses(gpui_android_wire::ValueIds<'text>)
+pub gpui_android_wire::Prop::ListRefreshSettle(core::option::Option<gpui_android_wire::Timing>)
 pub gpui_android_wire::Prop::ListRefreshValues(gpui_android_wire::ValueIds<'text>)
 pub gpui_android_wire::Prop::ListRefreshable(bool)
 pub gpui_android_wire::Prop::ListRefreshing(bool)
@@ -2088,9 +2092,13 @@ pub gpui_android_wire::PropId::ListOverscroll = 649
 pub gpui_android_wire::PropId::ListPaged = 623
 pub gpui_android_wire::PropId::ListRefreshColor = 629
 pub gpui_android_wire::PropId::ListRefreshContainerColor = 630
+pub gpui_android_wire::PropId::ListRefreshDistance = 742
 pub gpui_android_wire::PropId::ListRefreshIndicator = 654
 pub gpui_android_wire::PropId::ListRefreshLabel = 633
+pub gpui_android_wire::PropId::ListRefreshLimit = 743
 pub gpui_android_wire::PropId::ListRefreshOffset = 628
+pub gpui_android_wire::PropId::ListRefreshPresses = 745
+pub gpui_android_wire::PropId::ListRefreshSettle = 744
 pub gpui_android_wire::PropId::ListRefreshValues = 653
 pub gpui_android_wire::PropId::ListRefreshable = 620
 pub gpui_android_wire::PropId::ListRefreshing = 621

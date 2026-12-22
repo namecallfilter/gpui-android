@@ -5,6 +5,7 @@
 mod action_sheet;
 mod brew_timer;
 mod day_strip;
+mod inbox;
 mod lit_words;
 mod mentions;
 mod paged_list;
@@ -31,6 +32,7 @@ use gpui::{
 	TextStyle, Window, WindowHandle, WindowOptions, black, canvas, div, fill, linear_color_stop,
 	pattern_slash, point, px, rgb, size, white,
 };
+pub use inbox::Inbox;
 pub use lit_words::LitWords;
 pub use mentions::Mentions;
 pub use paged_list::{PageButtons, PagedList};
@@ -87,6 +89,7 @@ pub struct Blocks {
 	own_prompts: bool,
 	signature: Entity<Signature>,
 	days: Entity<DayStrip>,
+	inbox: Entity<Inbox>,
 	rows: Entity<PagedList>,
 	message: Entity<Mentions>,
 }
@@ -208,6 +211,7 @@ impl Render for Blocks {
 			.child(labelled("Prompts of its own", own_prompts))
 			.child(self.signature.clone())
 			.child(self.days.clone())
+			.child(self.inbox.clone())
 			.child(self.rows.clone());
 		div()
 			.id("page")
@@ -1105,6 +1109,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Blocks>> {
 				own_prompts: false,
 				signature: cx.new(Signature::new),
 				days: cx.new(|_| DayStrip::new()),
+				inbox: cx.new(Inbox::new),
 				rows: cx.new(PagedList::new),
 				message: cx.new(Mentions::new),
 			}

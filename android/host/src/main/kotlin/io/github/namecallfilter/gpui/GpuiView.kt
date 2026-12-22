@@ -2302,7 +2302,10 @@ class GpuiView private constructor(
 		nodes[node] = null
 		layoutLengths.remove(node)
 		drivenValues.forget(node)
-		(view as? ListView)?.refresh?.values = IntArray(0)
+		(view as? ListView)?.refresh?.let {
+			it.values = IntArray(0)
+			it.presses = IntArray(0)
+		}
 		drags.forget(node)
 		pinches.declare(node, null)
 		taps.forget(node)
@@ -2890,6 +2893,8 @@ class GpuiView private constructor(
 	internal fun pulledToRefresh(node: Int) = Bridge.nativeListRefresh(attachmentId, applied, node)
 
 	internal fun refreshPulled(values: IntArray, number: Float) = drivenValues.pull(values, number)
+
+	internal fun refreshPressed(values: IntArray, pressed: Boolean) = drivenValues.press(values, pressed)
 
 	// The views stay for a while after the host is detached or their nodes are deleted.
 	internal fun shows(view: NodeView): Boolean = attachment != null && nodes.getOrNull(view.node) === view
@@ -5107,6 +5112,22 @@ class GpuiView private constructor(
 
 		override fun listRefreshValues(value: IntArray) {
 			(view as? ListView)?.refresh?.values = value
+		}
+
+		override fun listRefreshDistance(value: Float) {
+			(view as? ListView)?.refresh?.distance(value)
+		}
+
+		override fun listRefreshLimit(value: Float) {
+			(view as? ListView)?.refresh?.limit = value
+		}
+
+		override fun listRefreshSettle(value: Wire.Timing?) {
+			(view as? ListView)?.refresh?.timing = value
+		}
+
+		override fun listRefreshPresses(value: IntArray) {
+			(view as? ListView)?.refresh?.presses = value
 		}
 
 		override fun listRefreshIndicator(value: Boolean) {
