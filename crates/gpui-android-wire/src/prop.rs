@@ -918,6 +918,13 @@ props! {
 	TextHyphens = 726 => bool = false,
 	/// How the lines of a text or a text input are chosen.
 	TextLineBreak = 727 => LineBreak = LineBreak::Simple,
+	/// Whether a list is as long as its rows, with the gaps between them and its padding along it,
+	/// where its style and the nodes around it leave its length open. A row that the host has no
+	/// node for is taken to be as long as the others are on average, or as `RowHeightEstimate`
+	/// says if it has a node for none. The list can be made shorter than its rows, which then
+	/// scroll, as a container that scrolls can be. Only a list in one lane that is not paged reads
+	/// it.
+	ListInfersLength = 740 => bool = false,
 }
 
 pub(crate) const END: u16 = 0;

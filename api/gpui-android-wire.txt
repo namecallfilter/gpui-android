@@ -1794,6 +1794,7 @@ pub gpui_android_wire::Prop::ListContentPaddingEnd(f32)
 pub gpui_android_wire::Prop::ListContentPaddingStart(f32)
 pub gpui_android_wire::Prop::ListFollowsEnd(bool)
 pub gpui_android_wire::Prop::ListFullSpanRows(gpui_android_wire::RowIndices<'text>)
+pub gpui_android_wire::Prop::ListInfersLength(bool)
 pub gpui_android_wire::Prop::ListItemGap(f32)
 pub gpui_android_wire::Prop::ListLaneGap(f32)
 pub gpui_android_wire::Prop::ListLanes(u16)
@@ -2048,6 +2049,7 @@ pub gpui_android_wire::PropId::ListContentPaddingEnd = 638
 pub gpui_android_wire::PropId::ListContentPaddingStart = 637
 pub gpui_android_wire::PropId::ListFollowsEnd = 659
 pub gpui_android_wire::PropId::ListFullSpanRows = 634
+pub gpui_android_wire::PropId::ListInfersLength = 740
 pub gpui_android_wire::PropId::ListItemGap = 648
 pub gpui_android_wire::PropId::ListLaneGap = 636
 pub gpui_android_wire::PropId::ListLanes = 618

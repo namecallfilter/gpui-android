@@ -379,6 +379,11 @@ different: the host's RecyclerView measures a list's rows and draws its scroll b
 	gpui::ListState::set_offset_from_scrollbar
 	gpui::ListState::with_uniform_item_height
 
+different: RecyclerView scrolls a list along one axis and lays each item out at the size of the list across it
+	gpui::ListHorizontalSizingBehavior
+	gpui::UniformList::with_horizontal_sizing_behavior
+	gpui::UniformList::with_width_from_item
+
 different: a click is one struct for a tap, a mouse click and a key, and `ClickEvent::source` tells which
 	gpui::ClickEvent
 	gpui::ClickEvent::Keyboard
@@ -784,14 +789,6 @@ replaced by gpui::PathError: lyon's error is not part of the API
 
 replaced by gpui::SharedString: the one item of the crate that GPUI re-exports whole
 	gpui::<<gpui_shared_string::*>>
-
-not ported: #880
-	gpui::List::with_sizing_behavior
-	gpui::ListHorizontalSizingBehavior
-	gpui::ListSizingBehavior
-	gpui::UniformList::with_horizontal_sizing_behavior
-	gpui::UniformList::with_sizing_behavior
-	gpui::UniformList::with_width_from_item
 
 not ported: #885
 	gpui::ClickEvent::click_count

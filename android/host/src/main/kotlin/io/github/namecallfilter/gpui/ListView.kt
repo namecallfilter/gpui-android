@@ -170,6 +170,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private var staggered = false
 	private var follows = false
 
+	/** Whether the list is as long as its rows, which the layout tree lays out with it. */
+	var infers = false
+
 	val refresh = ListRefresh(this, { host.pulledToRefresh(node) }) { values, number -> host.refreshPulled(values, number) }
 	var reportsScrollState = false
 	val reorder = ListReorder(this) { version, from, to -> host.reordered(node, version, from, to) }
@@ -260,6 +263,13 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 		// Disable predictive animations: place() and pin() assume a single post-change layout pass.
 		override fun supportsPredictiveItemAnimations() = false
+
+		// A Compose view that is empty takes no room, and is told of its content only while it's attached. So a list that ends
+		// where its rows do still shows the ones of no length at its ends.
+		override fun calculateExtraLayoutSpace(state: State, extraLayoutSpace: IntArray) {
+			super.calculateExtraLayoutSpace(state, extraLayoutSpace)
+			if (infers) for (end in extraLayoutSpace.indices) extraLayoutSpace[end] = max(extraLayoutSpace[end], 1)
+		}
 
 		override fun onLayoutCompleted(state: State) {
 			super.onLayoutCompleted(state)

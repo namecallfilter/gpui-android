@@ -1,12 +1,15 @@
 use gpui::android::{AccessibleElement, Role};
 use gpui::prelude::*;
-use gpui::{App, ListAlignment, ListState, SharedString, Window, div, list, px, rgb};
+use gpui::{
+	App, ListAlignment, ListSizingBehavior, ListState, SharedString, Window, div, list, px, rgb,
+};
 
 use crate::{TRACK, labelled};
 
 const ROWS: usize = 20;
 
-/// A list with buttons above it that page it up and down.
+/// A list that is as tall as its rows up to a height, with buttons above it that page it up and
+/// down.
 #[derive(Debug)]
 pub struct PagedList {
 	rows: ListState,
@@ -27,7 +30,9 @@ impl Render for PagedList {
 				.h(px(44.))
 				.child(format!("Row {index}"))
 				.into_any_element()
-		});
+		})
+		.with_sizing_behavior(ListSizingBehavior::Infer)
+		.max_h(px(132.));
 		div()
 			.flex()
 			.flex_col()
@@ -36,7 +41,7 @@ impl Render for PagedList {
 				"Pages",
 				PageButtons::new("pages", self.rows.clone()),
 			))
-			.child(rows.h(px(132.)))
+			.child(rows)
 	}
 }
 

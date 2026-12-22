@@ -22,9 +22,9 @@ use crate::text_layout::{LaidOutBy, placing};
 use crate::{
 	AbsoluteLength, AlignContent, AlignItems, App, Background, BoxShadow, DefiniteLength, Display,
 	Entity, Fill, FlexDirection, FlexWrap, FontStyle, GridPlacement, Hsla, ImageSource, ImageStyle,
-	Length, ObjectFit, Overflow, Pixels, Position, Rgba, SharedString, Size, StrikethroughStyle,
-	Style, StyleRefinement, StyledText, TextAlign, TextOverflow, TextRun, TextStyle,
-	UnderlineStyle, Visibility, WhiteSpace, px, transparent_black,
+	Length, ListSizingBehavior, ObjectFit, Overflow, Pixels, Position, Rgba, SharedString, Size,
+	StrikethroughStyle, Style, StyleRefinement, StyledText, TextAlign, TextOverflow, TextRun,
+	TextStyle, UnderlineStyle, Visibility, WhiteSpace, px, transparent_black,
 };
 
 /// The size of a rem in a window that the app has not given another.
@@ -596,6 +596,7 @@ pub(crate) struct ListProps {
 	pub(crate) scroll_state_reported: bool,
 	pub(crate) refresh_indicator: bool,
 	pub(crate) follows_end: bool,
+	pub(crate) infers_length: bool,
 }
 
 impl ListProps {
@@ -624,6 +625,7 @@ impl ListProps {
 		scroll_state_reported: false,
 		refresh_indicator: true,
 		follows_end: false,
+		infers_length: false,
 	};
 }
 
@@ -1177,6 +1179,10 @@ impl NodeProps {
 		if layout.animated {
 			mask.set(PropId::ListAnimated);
 		}
+		let infers_length = layout.sizing == ListSizingBehavior::Infer;
+		if infers_length {
+			mask.set(PropId::ListInfersLength);
+		}
 		if layout.sticky_headers.as_records() != wire::RowIndices::NONE {
 			mask.set(PropId::ListStickyHeaders);
 		}
@@ -1208,6 +1214,7 @@ impl NodeProps {
 		cold.list.refresh_container_color = refresh_container_color;
 		cold.list.paged = layout.paged;
 		cold.list.animated = layout.animated;
+		cold.list.infers_length = infers_length;
 		cold.sticky_headers = layout.sticky_headers;
 		cold.full_span_rows = layout.full_span_items;
 		cold.reorderable_rows = layout.reorderable_items;
@@ -2731,6 +2738,9 @@ impl NodeProps {
 			),
 			PropId::ListFollowsEnd => {
 				Prop::ListFollowsEnd(cold.is_some_and(|c| c.list.follows_end))
+			}
+			PropId::ListInfersLength => {
+				Prop::ListInfersLength(cold.is_some_and(|c| c.list.infers_length))
 			}
 			PropId::ListRefreshIndicator => {
 				Prop::ListRefreshIndicator(cold.is_none_or(|c| c.list.refresh_indicator))
@@ -4530,6 +4540,7 @@ mod tests {
 			paged: true,
 			animated: true,
 			refresh_label: "loading".into(),
+			sizing: ListSizingBehavior::Infer,
 			..ListLayout::default()
 		};
 

@@ -333,6 +333,7 @@ internal object Wire {
 		const val TEXT_DIRECTION = 725
 		const val TEXT_HYPHENS = 726
 		const val TEXT_LINE_BREAK = 727
+		const val LIST_INFERS_LENGTH = 740
 	}
 
 	object LengthTag {
@@ -2083,6 +2084,7 @@ internal object Wire {
 		abstract fun textDirection(value: Int)
 		abstract fun textHyphens(value: Boolean)
 		abstract fun textLineBreak(value: Int)
+		abstract fun listInfersLength(value: Boolean)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -2333,6 +2335,7 @@ internal object Wire {
 				PropId.TEXT_DIRECTION -> textDirection(buffer.get().toInt())
 				PropId.TEXT_HYPHENS -> textHyphens(buffer.get().toInt() != 0)
 				PropId.TEXT_LINE_BREAK -> textLineBreak(buffer.get().toInt())
+				PropId.LIST_INFERS_LENGTH -> listInfersLength(buffer.get().toInt() != 0)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -2586,6 +2589,7 @@ internal object Wire {
 				PropId.TEXT_DIRECTION -> textDirection(0)
 				PropId.TEXT_HYPHENS -> textHyphens(false)
 				PropId.TEXT_LINE_BREAK -> textLineBreak(0)
+				PropId.LIST_INFERS_LENGTH -> listInfersLength(false)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}

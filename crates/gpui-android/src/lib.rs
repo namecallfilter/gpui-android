@@ -126,7 +126,10 @@
 //!   a [`ScrollHandle`] says of where its element and that element's children are is also what the
 //!   host last told, as it laid them out, and its [`max_offset`](ScrollHandle::max_offset) is zero
 //!   on an axis that the element does not scroll along. The bounds in an overlay with an
-//!   [anchor](android::Overlay::anchor) are those before the host moves the overlay there. An [`svg`]
+//!   [anchor](android::Overlay::anchor) are those before the host moves the overlay there. A list
+//!   with [`ListSizingBehavior::Infer`] takes only its length from its items, and not its width
+//!   from the widest of them, takes the items that have yet to be rendered to be as long as the
+//!   others are on average, and has one lane. An [`svg`]
 //!   that is given no text color of its own takes the one that an element around it gives, where
 //!   GPUI's shows nothing. Built for
 //!   `wasm32-unknown-unknown`, as a guest that a native host runs ([`android::wasm`]),

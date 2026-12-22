@@ -46,8 +46,8 @@ use crate::text_layout::LaidText;
 use crate::window::ElementStates;
 use crate::{
 	AnyElement, AnyView, App, Bounds, ElementId, Entity, EntityId, FocusHandle, ImageSource,
-	ImageStyle, Interactivity, ListScrollEvent, ListState, Pixels, Point, ScrollAnchor,
-	ScrollHandle, SharedString, Size, Style, StyleRefinement, StyledText, Window,
+	ImageStyle, Interactivity, ListScrollEvent, ListSizingBehavior, ListState, Pixels, Point,
+	ScrollAnchor, ScrollHandle, SharedString, Size, Style, StyleRefinement, StyledText, Window,
 };
 
 /// Pending row-release deletes accumulate until the next batch, or flush once this many nodes
@@ -2064,6 +2064,10 @@ impl Commit<'_> {
 				|| (layout.content_padding_along_start == Pixels::ZERO
 					&& layout.content_padding_along_end == Pixels::ZERO),
 			"a pager has no padding along it"
+		);
+		assert!(
+			layout.sizing == ListSizingBehavior::Auto || (layout.lanes == 1 && !layout.paged),
+			"a list that infers its size is in one lane and is not a pager"
 		);
 		let reorderable = listeners.is_some_and(|listeners| listeners.reorder.is_some());
 		assert!(

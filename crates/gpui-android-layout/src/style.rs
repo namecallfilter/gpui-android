@@ -41,6 +41,8 @@ pub(crate) struct LayoutStyle {
 	pub(crate) grid_rows: Option<u16>,
 	pub(crate) grid_column: Line<wire::GridPlacement>,
 	pub(crate) grid_row: Line<wire::GridPlacement>,
+	/// Whether the node is a list that is as long as its rows.
+	pub(crate) infers_length: bool,
 }
 
 impl LayoutStyle {
@@ -80,6 +82,7 @@ impl LayoutStyle {
 			start: wire::GridPlacement::Auto,
 			end: wire::GridPlacement::Auto,
 		},
+		infers_length: false,
 	};
 }
 
@@ -163,8 +166,16 @@ impl CoreStyle for LayoutStyle {
 		matches!(self.display, Display::Block)
 	}
 
+	/// A list scrolls whatever its props say. While it takes no length from its rows, there is
+	/// nothing in it that this would let it be shorter than.
 	#[inline]
 	fn overflow(&self) -> Point<Overflow> {
+		if self.infers_length {
+			return Point {
+				x: Overflow::Scroll,
+				y: Overflow::Scroll,
+			};
+		}
 		self.overflow
 	}
 
@@ -478,12 +489,19 @@ pub(crate) fn classify(id: PropId) -> StreamProp {
 		| PropId::GridColumnStart
 		| PropId::GridColumnEnd
 		| PropId::GridRowStart
-		| PropId::GridRowEnd => StreamProp::DecodeStyle,
+		| PropId::GridRowEnd
+		| PropId::ListInfersLength => StreamProp::DecodeStyle,
 		PropId::SafeAreaPadding
 		| PropId::AvoidKeyboard
 		| PropId::BorderOverlay
 		| PropId::ListAxis
 		| PropId::ListPaged
+		| PropId::RowHeightEstimate
+		| PropId::ListContentPaddingStart
+		| PropId::ListContentPaddingEnd
+		| PropId::ListContentPaddingAlongStart
+		| PropId::ListContentPaddingAlongEnd
+		| PropId::ListItemGap
 		| PropId::ScrollValues
 		| PropId::PressValues
 		| PropId::Drag
@@ -544,11 +562,8 @@ pub(crate) fn classify(id: PropId) -> StreamProp {
 		| PropId::OverlayEdgeMarginY
 		| PropId::PointerEvents
 		| PropId::ListAlignment
-		| PropId::RowHeightEstimate
 		| PropId::ListLanes
 		| PropId::ListLaneGap
-		| PropId::ListContentPaddingStart
-		| PropId::ListContentPaddingEnd
 		| PropId::ListStaggered
 		| PropId::ListRefreshable
 		| PropId::ListRefreshing
@@ -637,9 +652,6 @@ pub(crate) fn classify(id: PropId) -> StreamProp {
 		| PropId::TraversalAfter
 		| PropId::CollectionInfo
 		| PropId::CollectionItemInfo
-		| PropId::ListContentPaddingAlongStart
-		| PropId::ListContentPaddingAlongEnd
-		| PropId::ListItemGap
 		| PropId::ListOverscroll
 		| PropId::ListNestedScrolling
 		| PropId::ListSnap
@@ -705,6 +717,8 @@ pub(crate) enum Effect {
 	ListAxis(wire::Axis),
 	/// The prop says whether a list lays each of its rows out at the list's size.
 	ListPaged(bool),
+	/// The prop says how long a list's rows are, or how far apart or from the list's edges.
+	ListLength,
 }
 
 /// Sets `prop` in `style` if it is a layout prop, and says which kind of prop it is.
@@ -762,6 +776,7 @@ pub(crate) fn apply(style: &mut LayoutStyle, prop: Prop<'_>, density: f32) -> Ef
 		Prop::GridColumnEnd(end) => style.grid_column.end = end,
 		Prop::GridRowStart(start) => style.grid_row.start = start,
 		Prop::GridRowEnd(end) => style.grid_row.end = end,
+		Prop::ListInfersLength(infers) => style.infers_length = infers,
 		Prop::Text(_)
 		| Prop::TextSize(_)
 		| Prop::FontWeight(_)
@@ -790,6 +805,12 @@ pub(crate) fn apply(style: &mut LayoutStyle, prop: Prop<'_>, density: f32) -> Ef
 		Prop::BorderOverlay(overlays) => return Effect::BorderOverlay(overlays),
 		Prop::ListAxis(axis) => return Effect::ListAxis(axis),
 		Prop::ListPaged(paged) => return Effect::ListPaged(paged),
+		Prop::RowHeightEstimate(_)
+		| Prop::ListContentPaddingStart(_)
+		| Prop::ListContentPaddingEnd(_)
+		| Prop::ListContentPaddingAlongStart(_)
+		| Prop::ListContentPaddingAlongEnd(_)
+		| Prop::ListItemGap(_) => return Effect::ListLength,
 		non_layout_props!() => return Effect::None,
 	}
 	Effect::Style
@@ -820,11 +841,8 @@ macro_rules! non_layout_props {
 			| Prop::OverlayEdgeMarginY(_)
 			| Prop::PointerEvents(_)
 			| Prop::ListAlignment(_)
-			| Prop::RowHeightEstimate(_)
 			| Prop::ListLanes(_)
 			| Prop::ListLaneGap(_)
-			| Prop::ListContentPaddingStart(_)
-			| Prop::ListContentPaddingEnd(_)
 			| Prop::ListStaggered(_)
 			| Prop::ListRefreshable(_)
 			| Prop::ListRefreshing(_)
@@ -925,9 +943,6 @@ macro_rules! non_layout_props {
 			| Prop::TraversalAfter(_)
 			| Prop::CollectionInfo(_)
 			| Prop::CollectionItemInfo(_)
-			| Prop::ListContentPaddingAlongStart(_)
-			| Prop::ListContentPaddingAlongEnd(_)
-			| Prop::ListItemGap(_)
 			| Prop::ListOverscroll(_)
 			| Prop::ListNestedScrolling(_)
 			| Prop::ListSnap(_)
