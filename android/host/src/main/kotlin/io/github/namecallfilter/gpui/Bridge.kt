@@ -128,19 +128,23 @@ internal object Bridge {
 	external fun nativePointer(attachment: Int, seq: Int, node: Int, phase: Int, x: Float, y: Float)
 
 	// For each pointer, ids holds its id and MotionEvent tool type, and values its (x, y) in host dp, pressure, tilt and
-	// orientation.
+	// orientation. After those, values holds the same of every pointer at each time of history, the oldest first. Times are
+	// in nanoseconds, on the clock of System.nanoTime.
 	@JvmStatic
 	external fun nativeRawPointer(
 		attachment: Int,
 		seq: Int,
 		node: Int,
 		action: Int,
+		time: Long,
 		pointer: Int,
 		buttons: Int,
+		meta: Int,
 		scrollX: Float,
 		scrollY: Float,
 		ids: IntArray,
 		values: FloatArray,
+		history: LongArray,
 	)
 
 	@JvmStatic

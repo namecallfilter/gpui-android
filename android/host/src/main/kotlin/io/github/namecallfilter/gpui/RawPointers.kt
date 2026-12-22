@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui
 
+import android.os.Build
 import android.util.SparseIntArray
 import android.view.MotionEvent
 
@@ -16,7 +17,20 @@ internal class RawPointers(private val host: Host) {
 		// Turns the point at `at` in `values` from the host's view's pixels into dp from its start edge.
 		fun toDp(values: FloatArray, at: Int)
 
-		fun report(node: Int, action: Int, pointer: Int, buttons: Int, scrollX: Float, scrollY: Float, ids: IntArray, values: FloatArray)
+		// Of what Bridge.nativeRawPointer takes.
+		fun report(
+			node: Int,
+			action: Int,
+			time: Long,
+			pointer: Int,
+			buttons: Int,
+			meta: Int,
+			scrollX: Float,
+			scrollY: Float,
+			ids: IntArray,
+			values: FloatArray,
+			history: LongArray,
+		)
 	}
 
 	private val declared = SparseIntArray()
@@ -29,6 +43,9 @@ internal class RawPointers(private val host: Host) {
 	private var lastIds = IntArray(0)
 	private var lastValues = FloatArray(0)
 	private var lastButtons = 0
+	private var lastMeta = 0
+
+	private val coords = MotionEvent.PointerCoords()
 
 	fun declare(node: Int, mode: Int) {
 		if (mode == Wire.RawPointer.OFF) declared.delete(node) else declared.put(node, mode)
@@ -72,7 +89,7 @@ internal class RawPointers(private val host: Host) {
 	fun held(node: Int) {
 		if (!waitsForHold(node)) return
 		held = true
-		host.report(node, Wire.PointerAction.LONG_PRESS, lastIds[0], lastButtons, 0f, 0f, lastIds, lastValues)
+		reportLast(node, Wire.PointerAction.LONG_PRESS, lastButtons)
 	}
 
 	// A view around the touch's node took the touch from it.
@@ -83,8 +100,11 @@ internal class RawPointers(private val host: Host) {
 
 	private fun cancelled(node: Int) {
 		touched = NO_NODE
-		host.report(node, Wire.PointerAction.CANCEL, lastIds[0], 0, 0f, 0f, lastIds, lastValues)
+		reportLast(node, Wire.PointerAction.CANCEL, buttons = 0)
 	}
+
+	private fun reportLast(node: Int, action: Int, buttons: Int) =
+		host.report(node, action, System.nanoTime(), lastIds[0], buttons, lastMeta, 0f, 0f, lastIds, lastValues, NO_HISTORY)
 
 	fun hoverOrScroll(event: MotionEvent) {
 		val action = when (event.actionMasked) {
@@ -100,31 +120,60 @@ internal class RawPointers(private val host: Host) {
 
 	private fun report(node: Int, action: Int, event: MotionEvent, touches: Boolean) {
 		val count = event.pointerCount
+		val samples = event.historySize
 		val ids = IntArray(2 * count)
-		val values = FloatArray(5 * count)
+		val values = FloatArray(VALUES * count * (1 + samples))
 		for (index in 0 until count) {
 			ids[2 * index] = event.getPointerId(index)
 			ids[2 * index + 1] = event.getToolType(index).takeIf { it <= MotionEvent.TOOL_TYPE_ERASER } ?: MotionEvent.TOOL_TYPE_UNKNOWN
-			values[5 * index] = event.getX(index)
-			values[5 * index + 1] = event.getY(index)
-			host.toDp(values, 5 * index)
-			values[5 * index + 2] = event.getPressure(index)
-			values[5 * index + 3] = event.getAxisValue(MotionEvent.AXIS_TILT, index)
-			values[5 * index + 4] = event.getOrientation(index)
+			event.getPointerCoords(index, coords)
+			putCoords(values, VALUES * index)
+			for (sample in 0 until samples) {
+				event.getHistoricalPointerCoords(index, sample, coords)
+				putCoords(values, VALUES * (count * (1 + sample) + index))
+			}
 		}
+		val history = if (samples == 0) NO_HISTORY else LongArray(samples) { timeOf(event, it) }
 		val pointer = event.getPointerId(event.actionIndex)
 		val scrolls = action == Wire.PointerAction.SCROLL
 		val scrollX = if (scrolls) event.getAxisValue(MotionEvent.AXIS_HSCROLL) else 0f
 		val scrollY = if (scrolls) event.getAxisValue(MotionEvent.AXIS_VSCROLL) else 0f
 		if (touches) {
 			lastIds = ids
-			lastValues = values
+			lastValues = if (samples == 0) values else values.copyOf(VALUES * count)
 			lastButtons = event.buttonState
+			lastMeta = event.metaState
 		}
-		host.report(node, action, pointer, event.buttonState, scrollX, scrollY, ids, values)
+		host.report(node, action, timeOf(event), pointer, event.buttonState, event.metaState, scrollX, scrollY, ids, values, history)
 	}
+
+	private fun putCoords(values: FloatArray, at: Int) {
+		values[at] = coords.x
+		values[at + 1] = coords.y
+		host.toDp(values, at)
+		values[at + 2] = coords.pressure
+		values[at + 3] = coords.getAxisValue(MotionEvent.AXIS_TILT)
+		values[at + 4] = coords.orientation
+	}
+
+	private fun timeOf(event: MotionEvent) =
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) event.eventTimeNanos else event.eventTime * NANOS_PER_MILLI
+
+	private fun timeOf(event: MotionEvent, sample: Int) =
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+			event.getHistoricalEventTimeNanos(sample)
+		} else {
+			event.getHistoricalEventTime(sample) * NANOS_PER_MILLI
+		}
 
 	private companion object {
 		const val NO_NODE = -1
+
+		// How many numbers `values` has for a pointer at one time.
+		const val VALUES = 5
+
+		const val NANOS_PER_MILLI = 1_000_000L
+
+		val NO_HISTORY = LongArray(0)
 	}
 }

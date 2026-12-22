@@ -1,4 +1,6 @@
-use gpui::android::{DragReleased, PointerAction, TestApp};
+use std::time::Duration;
+
+use gpui::android::{DragReleased, Pointer, PointerAction, PointerEvent, PointerSample, TestApp};
 use gpui::{Bounds, point, px, size};
 use gpui_android_wire::{Batch, Op, Prop, PropChange, Toggled, ValueId};
 
@@ -160,10 +162,10 @@ fn a_finger_that_holds_a_photo_picks_each_up_to_the_one_it_is_over() {
 	// The middle of the photo in `column` and `row`, of 72 dp each.
 	let over = |column: f32, row: f32| {
 		let place = point(px(72. * column + 36.), px(72. * row + 36.));
-		[(0, grid.origin + place)]
+		Pointer::finger(0, grid.origin + place)
 	};
-	let mut picked = |action, finger: [(u32, _); 1]| {
-		app.pointer_event(photos, action, 0, &finger);
+	let mut picked = |action, finger| {
+		app.pointer_event(photos, PointerEvent::new(action, 0, vec![finger]));
 		texts(&mut app, "")
 			.into_iter()
 			.rfind(|text| text.ends_with("picked"))
@@ -200,4 +202,29 @@ fn a_finger_that_holds_a_photo_picks_each_up_to_the_one_it_is_over() {
 		picked(PointerAction::Cancel, over(3., 1.)).as_deref(),
 		Some("2 photos picked")
 	);
+}
+
+#[test]
+fn a_signature_goes_through_every_place_that_the_screen_sensed_the_finger_at() {
+	let mut app = TestApp::new();
+	app.update(fixture_blocks::open)
+		.expect("the app has no window yet");
+	let signature = app.find_tag("signature").expect("the signature is tagged");
+	let at = |x: f32| point(px(x), px(20.));
+	let sampled = |millis, x| PointerSample::new(Duration::from_millis(millis), at(x));
+
+	app.pointer_event(
+		signature,
+		PointerEvent::new(PointerAction::Down, 0, vec![Pointer::finger(0, at(10.))]),
+	);
+	let mut finger = Pointer::finger(0, at(40.));
+	finger.history = vec![sampled(4, 20.), sampled(8, 30.)];
+	app.pointer_event(
+		signature,
+		PointerEvent::new(PointerAction::Move, 0, vec![finger]),
+	);
+	assert_eq!(texts(&mut app, "Signed"), [
+		"Signed in 1 points",
+		"Signed in 4 points"
+	]);
 }

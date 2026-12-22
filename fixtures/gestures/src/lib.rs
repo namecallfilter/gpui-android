@@ -4,6 +4,8 @@
 //! touch once it is held, and a film under controls that cover all of it and take touches on two
 //! of them alone.
 
+use std::time::Duration;
+
 use gpui::android::{
 	AccessibleElement, Bound, DoubleTapEvent, Drag, DragEnded, DrivenElement, DrivenValue,
 	GestureElement, LongPressEvent, Pinch, PointerAction, PointerClaim, PointerEvent,
@@ -58,10 +60,12 @@ pub struct Gestures {
 	film_scale: Entity<DrivenValue>,
 }
 
-/// The fingers of a pad's touch: how many were down at once, and how far up the first moved.
+/// The fingers of a pad's touch: how many were down at once, when and where the first came down, and
+/// how far up it moved.
 #[derive(Debug, Default)]
 struct Pad {
 	fingers: usize,
+	since: Duration,
 	from: f32,
 	moved: f32,
 }
@@ -126,14 +130,36 @@ impl Gestures {
 		let touched = cx.listener(move |gestures: &mut Self, event: &PointerEvent, _, cx| {
 			let Pad {
 				fingers,
+				since,
 				from,
 				moved,
 			} = &mut gestures.pad;
 			let y = f32::from(event.pointer().position.y);
 			match event.action {
-				PointerAction::Down if event.pointers.len() == 1 => (*fingers, *from) = (1, y),
+				PointerAction::Down if event.pointers.len() == 1 => {
+					(*fingers, *since, *from) = (1, event.time, y);
+				}
 				PointerAction::Down => *fingers = (*fingers).max(event.pointers.len()),
-				PointerAction::Move => *moved = *from - y,
+				PointerAction::Move => {
+					*moved = *from - y;
+					// A move with shift down tells each sample: how far up it is, how hard it presses and when it was.
+					if event.modifiers.shift {
+						let pointer = event.pointer();
+						let sensed = pointer.history.iter();
+						let samples: Vec<_> = sensed
+							.map(|past| (past.position, past.pressure, past.time))
+							.chain([(pointer.position, pointer.pressure, event.time)])
+							.map(|(position, pressure, time)| {
+								let up = *from - f32::from(position.y);
+								let after = time.saturating_sub(*since).as_millis();
+								format!("{up:.0} by {pressure:.1} after {after}")
+							})
+							.collect();
+						let sensed = format!("{name} sensed {}", samples.join("; "));
+						gestures.made.push(sensed.into());
+						cx.notify();
+					}
+				}
 				PointerAction::Up if event.pointers.len() == 1 => {
 					let held = format!("{name} held {fingers} fingers and moved {moved:.0} up");
 					gestures.made.push(held.into());

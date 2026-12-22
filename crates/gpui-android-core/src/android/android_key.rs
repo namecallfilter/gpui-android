@@ -72,21 +72,30 @@ impl AndroidKey {
 			130 => "mediarecord".to_owned(),
 			_ => printed(plain)?.to_lowercase().to_string(),
 		};
-		let held = |flag| meta & flag != 0;
+		let modifiers = modifiers(meta);
 		// By GPUI's convention shift is part of a letter and of a named key, and not of a key that
 		// types another character with it.
 		let cased = key.chars().count() > 1 || key.to_lowercase() != key.to_uppercase();
 		Some(Keystroke {
 			modifiers: Modifiers {
-				control: held(META_CTRL_ON),
-				alt: held(META_ALT_ON),
-				shift: held(META_SHIFT_ON) && cased,
-				platform: held(META_META_ON),
-				function: held(META_FUNCTION_ON),
+				shift: modifiers.shift && cased,
+				..modifiers
 			},
 			key,
 			key_char: printed(typed).map(String::from),
 		})
+	}
+}
+
+/// The modifiers that are down by the `META_` flags of an Android input event.
+pub(crate) fn modifiers(meta: i32) -> Modifiers {
+	let held = |flag| meta & flag != 0;
+	Modifiers {
+		control: held(META_CTRL_ON),
+		alt: held(META_ALT_ON),
+		shift: held(META_SHIFT_ON),
+		platform: held(META_META_ON),
+		function: held(META_FUNCTION_ON),
 	}
 }
 

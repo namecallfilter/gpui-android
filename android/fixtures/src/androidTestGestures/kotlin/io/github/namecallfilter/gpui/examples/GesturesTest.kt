@@ -455,6 +455,47 @@ class GesturesTest {
 	}
 
 	@Test
+	fun aMoveTellsEverySampleSinceTheLastOneInOrderWithItsTimeAndTheKeysThatAreDown() {
+		show { scenario, _, _ ->
+			onActivity(scenario) { page(it).scrollTo(0, described(it, "Pad").top) }
+			val pad = drawn(scenario, "Pad")
+			val down = SystemClock.uptimeMillis()
+			// Handed to the window itself, as one that is injected can reach it in parts.
+			fun send(action: Int, vararg samples: Triple<Int, Float, Int>) = onActivity(scenario) {
+				val window = IntArray(2).also(it.window.decorView::getLocationOnScreen)
+				val pointer = MotionEvent.PointerProperties().apply {
+					id = 0
+					toolType = MotionEvent.TOOL_TYPE_STYLUS
+				}
+				val sensed = samples.map { (up, pressure, after) ->
+					val coords = MotionEvent.PointerCoords()
+					coords.x = pad.centerX() - window[0]
+					coords.y = pad.bottom - (20 + up) * DP - window[1]
+					coords.pressure = pressure
+					down + after to coords
+				}
+				val (first, coords) = sensed.first()
+				val event = MotionEvent.obtain(
+					down, first, action, 1, arrayOf(pointer), arrayOf(coords), KeyEvent.META_SHIFT_ON, 0, 1f, 1f, 0, 0,
+					InputDevice.SOURCE_STYLUS, 0,
+				)
+				for ((time, at) in sensed.drop(1)) event.addBatch(time, arrayOf(at), KeyEvent.META_SHIFT_ON)
+				it.dispatchTouchEvent(event)
+				event.recycle()
+			}
+			send(MotionEvent.ACTION_DOWN, Triple(0, 1f, 0))
+			send(MotionEvent.ACTION_MOVE, Triple(10, 0.2f, 4), Triple(30, 0.4f, 8), Triple(60, 0.6f, 12))
+			send(MotionEvent.ACTION_MOVE, Triple(70, 0.8f, 20))
+			send(MotionEvent.ACTION_UP, Triple(70, 0.8f, 24))
+			made(
+				scenario,
+				"Pad sensed 10 by 0.2 after 4; 30 by 0.4 after 8; 60 by 0.6 after 12, Pad sensed 70 by 0.8 after 20, " +
+					"Pad held 1 fingers and moved 70 up",
+			)
+		}
+	}
+
+	@Test
 	fun aPadThatClaimsATouchOnceItIsHeldThenHasItAndThePageKeepsStill() {
 		showHeldPad { scenario, pad ->
 			val finger = Finger(pad.centerX(), pad.bottom - 20 * DP)

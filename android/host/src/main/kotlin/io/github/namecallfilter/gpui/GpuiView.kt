@@ -778,8 +778,19 @@ class GpuiView private constructor(
 			values[at + 1] /= density
 		}
 
-		override fun report(node: Int, action: Int, pointer: Int, buttons: Int, scrollX: Float, scrollY: Float, ids: IntArray, values: FloatArray) =
-			Bridge.nativeRawPointer(attachmentId, applied, node, action, pointer, buttons, scrollX, scrollY, ids, values)
+		override fun report(
+			node: Int,
+			action: Int,
+			time: Long,
+			pointer: Int,
+			buttons: Int,
+			meta: Int,
+			scrollX: Float,
+			scrollY: Float,
+			ids: IntArray,
+			values: FloatArray,
+			history: LongArray,
+		) = Bridge.nativeRawPointer(attachmentId, applied, node, action, time, pointer, buttons, meta, scrollX, scrollY, ids, values, history)
 	})
 
 	internal val animatedImages = AnimatedImages(this)
