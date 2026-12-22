@@ -206,8 +206,9 @@ pub use transition::{Transition, Transitions, TransitionsBuf};
 pub use value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, DefiniteLength, Display, Edge,
 	EllipsisPlace, FlexDirection, FlexWrap, GridPlacement, ImageCachePolicy, ImeAction,
-	InlineAlignment, InputType, KeyboardFlag, Length, ListAlignment, ListSnap, ObjectFit, Overflow,
-	PointerEvents, Position, RevealAt, Rgba, TextAlign, TileMode,
+	InlineAlignment, InputType, KeyboardFlag, Length, LineBreak, ListAlignment, ListSnap,
+	ObjectFit, Overflow, PointerEvents, Position, RevealAt, Rgba, TextAlign, TextDirection,
+	TileMode,
 };
 pub use value_ids::{ValueIds, ValueIdsBuf};
 pub use value_source::{Axis, Repeat, ValueSource};

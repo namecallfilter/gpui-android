@@ -73,6 +73,7 @@ mod monospaced;
 mod native_view;
 mod notifications;
 mod overlay;
+mod paragraph;
 mod passkey;
 mod picture_in_picture;
 mod pinch;
@@ -235,6 +236,7 @@ pub use notifications::{
 };
 pub(crate) use overlay::{Anchor, AnchorOffset};
 pub use overlay::{DismissEvent, Overlay, OverlayBehavior, overlay};
+pub use paragraph::{Hyphens, LineBreak, TextDirection};
 pub use passkey::{CreatePasskey, GetPasskey, PasskeySignIn};
 pub use picture_in_picture::PictureInPicture;
 pub(crate) use pinch::NodePinch;

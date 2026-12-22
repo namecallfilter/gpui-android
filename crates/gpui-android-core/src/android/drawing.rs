@@ -256,7 +256,7 @@ impl TextDrawing for Window {
 		let text = text.into();
 		debug_assert!(!text.contains('\n'), "a canvas draws text on one line");
 		let (x, anchor) = match style.text_align {
-			TextAlign::Left => (bounds.left(), 0.),
+			TextAlign::Left | TextAlign::Justify => (bounds.left(), 0.),
 			TextAlign::Center => (bounds.center().x, 0.5),
 			TextAlign::Right => (bounds.right(), 1.),
 		};

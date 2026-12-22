@@ -40,6 +40,8 @@ const SHARED: &str = "@bo shared :new: posts";
 #[derive(Debug)]
 pub struct Paragraphs {
 	clicked: Vec<SharedString>,
+	/// Whether the lines of the paragraph with the button end at the right side.
+	at_right: bool,
 }
 
 impl Paragraphs {
@@ -169,6 +171,7 @@ impl Render for Paragraphs {
 		};
 		let clear = cx.listener(|paragraphs: &mut Self, _, _, cx| {
 			paragraphs.clicked.clear();
+			paragraphs.at_right = false;
 			cx.notify();
 		});
 		let square = InlineImage::new(SQUARE, size(px(24.), px(24.)));
@@ -216,7 +219,17 @@ impl Render for Paragraphs {
 							.flex_none()
 							.child(StyledText::new(QUOTE).selection(Self::shout(cx))),
 					)
-					.child(div().flex().flex_none().child(Self::like(cx)))
+					.child(
+						div()
+							.id("sides")
+							.flex_none()
+							.when(self.at_right, Styled::text_right)
+							.on_click(cx.listener(|paragraphs: &mut Self, _, _, cx| {
+								paragraphs.at_right = !paragraphs.at_right;
+								cx.notify();
+							}))
+							.child(Self::like(cx)),
+					)
 					.child(div().flex().flex_none().child(Self::shared(cx)))
 					.child(div().flex().flex_none().line_clamp(1).child(cut()))
 					.child(div().flex_none().h(px(1200.))),
@@ -233,6 +246,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Paragraphs>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
 		cx.new(|_| Paragraphs {
 			clicked: Vec::new(),
+			at_right: false,
 		})
 	})
 }

@@ -154,5 +154,8 @@ impl PropId {
 		Self::FontFeatureSettings,
 		Self::FontVariationSettings,
 		Self::EllipsisText,
+		Self::TextDirection,
+		Self::TextHyphens,
+		Self::TextLineBreak,
 	];
 }

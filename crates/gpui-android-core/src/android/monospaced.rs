@@ -164,7 +164,7 @@ impl<'text> Style<'text> {
 			let start = at;
 			at = line.last().map_or(start, |last| last.end);
 			let x = match self.align {
-				TextAlign::Start => 0.,
+				TextAlign::Start | TextAlign::Justify => 0.,
 				TextAlign::Center => (across - width) / 2.,
 				TextAlign::End => across - width,
 			};

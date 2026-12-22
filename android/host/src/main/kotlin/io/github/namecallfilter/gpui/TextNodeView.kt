@@ -15,6 +15,7 @@ import android.graphics.Region
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.text.Layout
+import android.text.Spannable
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.StaticLayout
@@ -127,6 +128,10 @@ internal class TextRenderer(
 		private set
 	private var lineHeight = Wire.Defaults.LINE_HEIGHT
 	private var alignment = Layout.Alignment.ALIGN_NORMAL
+	private var justified = false
+	private var direction = Wire.TextDirection.CONTENT
+	private var hyphens = false
+	private var lineBreak = Wire.LineBreak.SIMPLE
 	private var wrap = Wire.Defaults.TEXT_WRAP
 	private var ellipsis = false
 	private var ellipsisPlace = Wire.EllipsisPlace.END
@@ -255,13 +260,33 @@ internal class TextRenderer(
 
 	fun align(value: Int) {
 		val next = when (value) {
-			Wire.TextAlign.START -> Layout.Alignment.ALIGN_NORMAL
+			Wire.TextAlign.START, Wire.TextAlign.JUSTIFY -> Layout.Alignment.ALIGN_NORMAL
 			Wire.TextAlign.CENTER -> Layout.Alignment.ALIGN_CENTER
 			Wire.TextAlign.END -> Layout.Alignment.ALIGN_OPPOSITE
 			else -> throw IllegalArgumentException("unknown text alignment $value")
 		}
-		if (alignment == next) return
+		val justifies = value == Wire.TextAlign.JUSTIFY
+		if (alignment == next && justified == justifies) return
 		alignment = next
+		justified = justifies
+		contentChanged()
+	}
+
+	fun direction(value: Int) {
+		if (direction == value) return
+		direction = value
+		contentChanged()
+	}
+
+	fun hyphens(value: Boolean) {
+		if (hyphens == value) return
+		hyphens = value
+		contentChanged()
+	}
+
+	fun lineBreak(value: Int) {
+		if (lineBreak == value) return
+		lineBreak = value
 		contentChanged()
 	}
 
@@ -348,8 +373,12 @@ internal class TextRenderer(
 			paint.letterSpacing = 0f
 			resetContent = true
 		}
-		if (mask and AppliedProps.TEXT_ALIGN != 0L) {
+		if (mask and AppliedProps.PARAGRAPH != 0L) {
 			alignment = Layout.Alignment.ALIGN_NORMAL
+			justified = false
+			direction = Wire.TextDirection.CONTENT
+			hyphens = false
+			lineBreak = Wire.LineBreak.SIMPLE
 			resetContent = true
 		}
 		if (mask and AppliedProps.TEXT_WRAP != 0L) {
@@ -566,20 +595,29 @@ internal class TextRenderer(
 			onLayoutBuilt?.invoke(cached)
 			return cached
 		}
-		val direction = if (rtl) TextDirectionHeuristics.FIRSTSTRONG_RTL else TextDirectionHeuristics.FIRSTSTRONG_LTR
-		return layOut(lineWidth, direction).also { built ->
+		return layOut(lineWidth).also { built ->
 			previousLayout = layout
 			layout = built
 			onLayoutBuilt?.invoke(built)
 		}
 	}
 
-	private fun layOut(width: Int, direction: TextDirectionHeuristic): StaticLayout {
-		val content = content()
+	private fun layOut(width: Int): StaticLayout {
+		// The spaces that a layout widens are only its own.
+		val content = if (justified) SpannableString(content()) else content()
 		val cut = cut
+		val direction = when (direction) {
+			Wire.TextDirection.LEFT_TO_RIGHT -> TextDirectionHeuristics.LTR
+			Wire.TextDirection.RIGHT_TO_LEFT -> TextDirectionHeuristics.RTL
+			Wire.TextDirection.LAYOUT -> if (rtl) TextDirectionHeuristics.RTL else TextDirectionHeuristics.LTR
+			else -> if (rtl) TextDirectionHeuristics.FIRSTSTRONG_RTL else TextDirectionHeuristics.FIRSTSTRONG_LTR
+		}
 		val built = build(content, content.length, width, direction, cut)
 		val ellipsis = ownEllipsis
-		if (cut == null || ellipsis == null || built.getEllipsisCount(built.lineCount - 1) == 0) return built
+		if (cut == null || ellipsis == null || built.getEllipsisCount(built.lineCount - 1) == 0) {
+			if (justified) justify(built, content)
+			return built
+		}
 		// The letters that say which way a line is read can be among those that are cut.
 		val shownDirection = when {
 			maxLines != 1 -> direction
@@ -587,6 +625,25 @@ internal class TextRenderer(
 			else -> TextDirectionHeuristics.LTR
 		}
 		return ellipsis.layOut(content, built, cut, paint, maxLines) { shown, end -> build(shown, end, width, shownDirection, null) }
+			.also { if (justified) justify(it, it.text as Spannable) }
+	}
+
+	// A layout that Android justifies has its letters at other places than it says, as only its drawing widens the spaces.
+	private fun justify(layout: StaticLayout, text: Spannable) {
+		val last = shownLines(layout) - 1
+		for (line in 0..last) {
+			val end = layout.getLineEnd(line)
+			val endsParagraph = end == text.length || text[end - 1] == '\n'
+			if (endsParagraph || line == last && cutOut(layout) != null) continue
+			val shownEnd = layout.getLineVisibleEnd(line)
+			// A wider space before a tab would move the tab's stop.
+			val afterTab = if (layout.getLineContainsTab(line)) text.lastIndexOf('\t', shownEnd - 1) + 1 else 0
+			val start = max(layout.getLineStart(line), afterTab)
+			val spaces = (start until shownEnd).count { text[it] == ' ' }
+			// Sums of widths are not exact, and a line that is any wider than the layout is measured a whole pixel wider.
+			val room = layout.width - layout.getLineMax(line) - 0.5f
+			if (spaces > 0 && room > 0f) text.setSpan(WideSpaces(room / spaces), start, shownEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+		}
 	}
 
 	private fun build(text: Spanned, end: Int, width: Int, direction: TextDirectionHeuristic, cut: TextUtils.TruncateAt?): StaticLayout =
@@ -595,6 +652,8 @@ internal class TextRenderer(
 			.setTextDirection(direction)
 			.setMaxLines(maxLines)
 			.setEllipsize(cut)
+			.setHyphenationFrequency(hyphenationFrequency(hyphens))
+			.setBreakStrategy(breakStrategy(lineBreak))
 			.build()
 
 	private fun fontChanged() {
@@ -614,6 +673,25 @@ internal class TextRenderer(
 		previousLayout = null
 		onInvalidate()
 	}
+}
+
+// Widens the spaces of a line.
+internal class WideSpaces(val by: Float) : MetricAffectingSpan() {
+	override fun updateMeasureState(paint: TextPaint) {
+		paint.wordSpacing = by
+	}
+
+	override fun updateDrawState(paint: TextPaint) = updateMeasureState(paint)
+}
+
+internal fun hyphenationFrequency(hyphens: Boolean): Int =
+	if (hyphens) Layout.HYPHENATION_FREQUENCY_FULL else Layout.HYPHENATION_FREQUENCY_NONE
+
+internal fun breakStrategy(lineBreak: Int): Int = when (lineBreak) {
+	Wire.LineBreak.SIMPLE -> Layout.BREAK_STRATEGY_SIMPLE
+	Wire.LineBreak.HIGH_QUALITY -> Layout.BREAK_STRATEGY_HIGH_QUALITY
+	Wire.LineBreak.BALANCED -> Layout.BREAK_STRATEGY_BALANCED
+	else -> throw IllegalArgumentException("unknown line break $lineBreak")
 }
 
 internal class TextNodeView(
@@ -831,8 +909,23 @@ internal class TextNodeView(
 	}
 
 	fun align(value: Int) {
-		appliedProps = appliedProps or AppliedProps.TEXT_ALIGN
+		appliedProps = appliedProps or AppliedProps.PARAGRAPH
 		renderer.align(value)
+	}
+
+	fun direction(value: Int) {
+		appliedProps = appliedProps or AppliedProps.PARAGRAPH
+		renderer.direction(value)
+	}
+
+	fun hyphens(value: Boolean) {
+		appliedProps = appliedProps or AppliedProps.PARAGRAPH
+		renderer.hyphens(value)
+	}
+
+	fun lineBreak(value: Int) {
+		appliedProps = appliedProps or AppliedProps.PARAGRAPH
+		renderer.lineBreak(value)
 	}
 
 	fun wrap(value: Boolean) {

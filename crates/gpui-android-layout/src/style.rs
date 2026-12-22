@@ -509,6 +509,8 @@ pub(crate) fn classify(id: PropId) -> StreamProp {
 		| PropId::TextEllipsis
 		| PropId::EllipsisPlace
 		| PropId::EllipsisText
+		| PropId::TextHyphens
+		| PropId::TextLineBreak
 		| PropId::FontFeatureSettings
 		| PropId::FontVariationSettings
 		| PropId::LineClamp
@@ -559,6 +561,7 @@ pub(crate) fn classify(id: PropId) -> StreamProp {
 		| PropId::ListReorderable
 		| PropId::ListReorderableRows
 		| PropId::TextAlign
+		| PropId::TextDirection
 		| PropId::Underline
 		| PropId::Strikethrough
 		| PropId::TextBackground
@@ -770,6 +773,8 @@ pub(crate) fn apply(style: &mut LayoutStyle, prop: Prop<'_>, density: f32) -> Ef
 		| Prop::TextEllipsis(_)
 		| Prop::EllipsisPlace(_)
 		| Prop::EllipsisText(_)
+		| Prop::TextHyphens(_)
+		| Prop::TextLineBreak(_)
 		| Prop::FontFeatureSettings(_)
 		| Prop::FontVariationSettings(_)
 		| Prop::LineClamp(_)
@@ -833,6 +838,7 @@ macro_rules! non_layout_props {
 			| Prop::ListReorderable(_)
 			| Prop::ListReorderableRows(_)
 			| Prop::TextAlign(_)
+			| Prop::TextDirection(_)
 			| Prop::Underline(_)
 			| Prop::Strikethrough(_)
 			| Prop::TextBackground(_)

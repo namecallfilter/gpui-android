@@ -596,6 +596,33 @@ wire_enum! {
 		Center = 1,
 		/// The side its paragraph ends at.
 		End = 2,
+		/// As `Start`, with the spaces of each line but the last of a paragraph widened so that it
+		/// ends at the other side of the node.
+		Justify = 3,
+	}
+}
+
+wire_enum! {
+	/// Which way the paragraphs of a text are read.
+	pub enum TextDirection {
+		/// Each as its first letter with a direction is, and one without any as the window is.
+		Content = 0,
+		LeftToRight = 1,
+		RightToLeft = 2,
+		/// As the window is.
+		Layout = 3,
+	}
+}
+
+wire_enum! {
+	/// How the lines of a paragraph are chosen.
+	pub enum LineBreak {
+		/// Each line has as many words as fit.
+		Simple = 0,
+		/// The lines of the whole paragraph are chosen together.
+		HighQuality = 1,
+		/// The lines are about as long as each other.
+		Balanced = 2,
 	}
 }
 

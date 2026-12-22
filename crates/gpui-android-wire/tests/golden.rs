@@ -2640,7 +2640,7 @@ fn unknown_codes_are_rejected_where_they_occur() {
 		(&[3, 0, 0, 0, 0, 204, 0, 16], 19, unknown("Sides", 16)),
 		(&[3, 0, 0, 0, 0, 16, 0, 3], 19, unknown("PointerEvents", 3)),
 		(&[3, 0, 0, 0, 0, 18, 0, 2], 19, unknown("ListAlignment", 2)),
-		(&[3, 0, 0, 0, 0, 23, 0, 3], 19, unknown("TextAlign", 3)),
+		(&[3, 0, 0, 0, 0, 23, 0, 4], 19, unknown("TextAlign", 4)),
 		(&[3, 0, 0, 0, 0, 44, 0, 0], 19, unknown("DefiniteLength", 0)),
 		(&[3, 0, 0, 0, 0, 46, 0, 1, 7], 20, unknown("AlignItems", 7)),
 		(

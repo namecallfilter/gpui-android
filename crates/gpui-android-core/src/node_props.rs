@@ -8,8 +8,9 @@ use refineable::Refineable;
 
 use crate::android::{
 	Accessibility, Anchor, AnchorOffset, Animated, Brush, ColorFilter, DrivenValue, Edge, HostView,
-	InlineImage, ListLayout, NamedValues, NodeBinding, NodeDrag, NodePinch, OverlayBehavior,
-	RefreshIndicator, SelectionConfig, TextInput, TileMode, Timing, wire_shadows,
+	Hyphens, InlineImage, LineBreak, ListLayout, NamedValues, NodeBinding, NodeDrag, NodePinch,
+	OverlayBehavior, RefreshIndicator, SelectionConfig, TextDirection, TextInput, TileMode, Timing,
+	wire_shadows,
 };
 use crate::color::BackgroundTag;
 use crate::elements::{SvgFit, SvgPathData, TextPresses};
@@ -421,6 +422,9 @@ struct TextProps {
 	line_height: f32,
 	letter_spacing: f32,
 	align: wire::TextAlign,
+	direction: wire::TextDirection,
+	hyphens: bool,
+	line_break: wire::LineBreak,
 	wrap: bool,
 	ellipsis: bool,
 	ellipsis_place: wire::EllipsisPlace,
@@ -486,6 +490,9 @@ impl Default for TextProps {
 			line_height: GOLDEN_RATIO,
 			letter_spacing: 0.,
 			align: wire::TextAlign::Start,
+			direction: wire::TextDirection::Content,
+			hyphens: false,
+			line_break: wire::LineBreak::Simple,
 			wrap: true,
 			ellipsis: false,
 			ellipsis_place: wire::EllipsisPlace::End,
@@ -2297,6 +2304,13 @@ impl NodeProps {
 			}
 			PropId::LineHeight => Prop::LineHeight(text.map_or(GOLDEN_RATIO, |t| t.line_height)),
 			PropId::TextAlign => Prop::TextAlign(text.map_or(wire::TextAlign::Start, |t| t.align)),
+			PropId::TextDirection => {
+				Prop::TextDirection(text.map_or(wire::TextDirection::Content, |t| t.direction))
+			}
+			PropId::TextHyphens => Prop::TextHyphens(text.is_some_and(|t| t.hyphens)),
+			PropId::TextLineBreak => {
+				Prop::TextLineBreak(text.map_or(wire::LineBreak::Simple, |t| t.line_break))
+			}
 			PropId::TextWrap => Prop::TextWrap(text.is_none_or(|t| t.wrap)),
 			PropId::TextEllipsis => Prop::TextEllipsis(text.is_some_and(|t| t.ellipsis)),
 			PropId::EllipsisPlace => {
@@ -3529,6 +3543,19 @@ impl TextProps {
 				TextAlign::Left => wire::TextAlign::Start,
 				TextAlign::Center => wire::TextAlign::Center,
 				TextAlign::Right => wire::TextAlign::End,
+				TextAlign::Justify => wire::TextAlign::Justify,
+			},
+			direction: match style.text_direction {
+				TextDirection::Content => wire::TextDirection::Content,
+				TextDirection::LeftToRight => wire::TextDirection::LeftToRight,
+				TextDirection::RightToLeft => wire::TextDirection::RightToLeft,
+				TextDirection::Layout => wire::TextDirection::Layout,
+			},
+			hyphens: style.hyphens == Hyphens::Auto,
+			line_break: match style.line_break {
+				LineBreak::Simple => wire::LineBreak::Simple,
+				LineBreak::HighQuality => wire::LineBreak::HighQuality,
+				LineBreak::Balanced => wire::LineBreak::Balanced,
 			},
 			wrap: style.white_space == WhiteSpace::Normal,
 			ellipsis: style.text_overflow.is_some(),
@@ -3605,6 +3632,15 @@ impl TextProps {
 		}
 		if self.align != wire::TextAlign::Start {
 			mask.set(PropId::TextAlign);
+		}
+		if self.direction != wire::TextDirection::Content {
+			mask.set(PropId::TextDirection);
+		}
+		if self.hyphens {
+			mask.set(PropId::TextHyphens);
+		}
+		if self.line_break != wire::LineBreak::Simple {
+			mask.set(PropId::TextLineBreak);
 		}
 		if !self.wrap {
 			mask.set(PropId::TextWrap);

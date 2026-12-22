@@ -28,8 +28,8 @@ use crate::transition::Transitions;
 use crate::value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, DefiniteLength, Display, Edge,
 	EllipsisPlace, FlexDirection, FlexWrap, GridPlacement, ImageCachePolicy, ImeAction, InputType,
-	Length, ListAlignment, ListSnap, ObjectFit, Overflow, PointerEvents, Position, Rgba, TextAlign,
-	TileMode, Value,
+	Length, LineBreak, ListAlignment, ListSnap, ObjectFit, Overflow, PointerEvents, Position, Rgba,
+	TextAlign, TextDirection, TileMode, Value,
 };
 use crate::value_ids::ValueIds;
 use crate::value_source::Axis;
@@ -911,6 +911,13 @@ props! {
 	/// Whether the host reports where the cursor and the selection of a text input are drawn: once
 	/// it draws the input, and again whenever that changes.
 	ReportsSelectionLayout = 724 => bool = false,
+	/// Which way the paragraphs of a text or a text input are read.
+	TextDirection = 725 => TextDirection = TextDirection::Content,
+	/// Whether a line of a text or a text input can end within a word that is not hyphenated in the
+	/// text, after which it has a hyphen.
+	TextHyphens = 726 => bool = false,
+	/// How the lines of a text or a text input are chosen.
+	TextLineBreak = 727 => LineBreak = LineBreak::Simple,
 }
 
 pub(crate) const END: u16 = 0;

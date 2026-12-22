@@ -14,7 +14,10 @@ use gpui_util::collections::FxHashSet;
 use refineable::Refineable;
 use serde::{Deserialize, Serialize};
 
-use crate::android::{BlendMode, Brush, ColorFilter, Edge, FontVariations, TextShadow, TileMode};
+use crate::android::{
+	BlendMode, Brush, ColorFilter, Edge, FontVariations, Hyphens, LineBreak, TextDirection,
+	TextShadow, TileMode,
+};
 use crate::{
 	AbsoluteLength, Background, BorderStyle, Bounds, Corners, CornersRefinement, CursorStyle,
 	DefiniteLength, DevicePixels, Edges, EdgesRefinement, Font, FontFallbacks, FontFeatures,
@@ -454,6 +457,10 @@ pub enum TextAlign {
 
 	/// Align the text to the right of the element
 	Right,
+
+	/// Align the text to the left of the element, and widen the spaces of each line but the last of
+	/// a paragraph so that it fills the element, too.
+	Justify,
 }
 
 /// The properties that can be used to style text in GPUI
@@ -511,6 +518,15 @@ pub struct TextStyle {
 	/// The space added between letters, in pixels or rems or as a fraction of the font size.
 	pub letter_spacing: DefiniteLength,
 
+	/// Which way the paragraphs of the text are read
+	pub text_direction: TextDirection,
+
+	/// Whether a line of the text can end within a word
+	pub hyphens: Hyphens,
+
+	/// How the lines of a paragraph are chosen
+	pub line_break: LineBreak,
+
 	/// What the letters are filled with in the place of the color, of which only the opacity is
 	/// kept, as [`StyledExt::text_brush`](crate::android::StyledExt::text_brush) says.
 	// By any other name than `Option` alone, `Refineable` lets a refinement clear the field, as a
@@ -538,6 +554,9 @@ impl Default for TextStyle {
 			text_align: TextAlign::default(),
 			line_clamp: None,
 			letter_spacing: px(0.).into(),
+			text_direction: TextDirection::default(),
+			hyphens: Hyphens::default(),
+			line_break: LineBreak::default(),
 			brush: None,
 		}
 	}

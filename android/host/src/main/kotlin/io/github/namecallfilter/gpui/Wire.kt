@@ -330,6 +330,9 @@ internal object Wire {
 		const val ELLIPSIS_TEXT = 722
 		const val REPORTS_TEXT_LAYOUT = 723
 		const val REPORTS_SELECTION_LAYOUT = 724
+		const val TEXT_DIRECTION = 725
+		const val TEXT_HYPHENS = 726
+		const val TEXT_LINE_BREAK = 727
 	}
 
 	object LengthTag {
@@ -452,6 +455,20 @@ internal object Wire {
 		const val START = 0
 		const val CENTER = 1
 		const val END = 2
+		const val JUSTIFY = 3
+	}
+
+	object TextDirection {
+		const val CONTENT = 0
+		const val LEFT_TO_RIGHT = 1
+		const val RIGHT_TO_LEFT = 2
+		const val LAYOUT = 3
+	}
+
+	object LineBreak {
+		const val SIMPLE = 0
+		const val HIGH_QUALITY = 1
+		const val BALANCED = 2
 	}
 
 	object ObjectFit {
@@ -1751,6 +1768,9 @@ internal object Wire {
 		abstract fun fontFeatureSettings(value: String)
 		abstract fun fontVariationSettings(value: String)
 		abstract fun ellipsisText(value: String)
+		abstract fun textDirection(value: Int)
+		abstract fun textHyphens(value: Boolean)
+		abstract fun textLineBreak(value: Int)
 
 		/** Reads the props that [buffer], which is little-endian, has next, and passes them on. */
 		fun readAll(buffer: ByteBuffer) {
@@ -1779,6 +1799,9 @@ internal object Wire {
 				PropId.FONT_FEATURE_SETTINGS -> fontFeatureSettings(readString(buffer))
 				PropId.FONT_VARIATION_SETTINGS -> fontVariationSettings(readString(buffer))
 				PropId.ELLIPSIS_TEXT -> ellipsisText(readString(buffer))
+				PropId.TEXT_DIRECTION -> textDirection(buffer.get().toInt())
+				PropId.TEXT_HYPHENS -> textHyphens(buffer.get().toInt() != 0)
+				PropId.TEXT_LINE_BREAK -> textLineBreak(buffer.get().toInt())
 				else -> throw IllegalArgumentException("prop $id is not one that lays a text out")
 			}
 		}
@@ -2057,6 +2080,9 @@ internal object Wire {
 		abstract fun ellipsisText(value: String)
 		abstract fun reportsTextLayout(value: Boolean)
 		abstract fun reportsSelectionLayout(value: Boolean)
+		abstract fun textDirection(value: Int)
+		abstract fun textHyphens(value: Boolean)
+		abstract fun textLineBreak(value: Int)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -2304,6 +2330,9 @@ internal object Wire {
 				PropId.ELLIPSIS_TEXT -> ellipsisText(readString(buffer))
 				PropId.REPORTS_TEXT_LAYOUT -> reportsTextLayout(buffer.get().toInt() != 0)
 				PropId.REPORTS_SELECTION_LAYOUT -> reportsSelectionLayout(buffer.get().toInt() != 0)
+				PropId.TEXT_DIRECTION -> textDirection(buffer.get().toInt())
+				PropId.TEXT_HYPHENS -> textHyphens(buffer.get().toInt() != 0)
+				PropId.TEXT_LINE_BREAK -> textLineBreak(buffer.get().toInt())
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -2554,6 +2583,9 @@ internal object Wire {
 				PropId.ELLIPSIS_TEXT -> ellipsisText("…")
 				PropId.REPORTS_TEXT_LAYOUT -> reportsTextLayout(false)
 				PropId.REPORTS_SELECTION_LAYOUT -> reportsSelectionLayout(false)
+				PropId.TEXT_DIRECTION -> textDirection(0)
+				PropId.TEXT_HYPHENS -> textHyphens(false)
+				PropId.TEXT_LINE_BREAK -> textLineBreak(0)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}

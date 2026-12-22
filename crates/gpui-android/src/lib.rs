@@ -137,7 +137,9 @@
 //!   `font_size`, `baseline_shift` and `letter_spacing` of their own, which the highlights of a
 //!   [`StyledText`] and of an [`android::TextInput`] draw, so a [`HighlightStyle`] is `Clone` but
 //!   not `Copy`. [`TextStyle`] also has a `brush`, which [`android::StyledExt::text_brush`] gives,
-//!   and the `font_variations` of a variable font ([`android::FontVariations`]). [`Fill`] has a
+//!   the `font_variations` of a variable font ([`android::FontVariations`]), a `text_direction`,
+//!   `hyphens` and a `line_break` ([`android::TextDirection`], [`android::Hyphens`] and
+//!   [`android::LineBreak`]), and [`TextAlign`] a `Justify` beside GPUI's sides. [`Fill`] has a
 //!   `Brush` beside its `Color`, and [`Style`] a `border_brush`, a `mask_brush`, a `layer`, a
 //!   `blend_mode` and a `color_filter`, which [`android::StyledExt`] gives. The host cuts a
 //!   text of more than one line that has `text_ellipsis_start` or `text_ellipsis_middle` at its

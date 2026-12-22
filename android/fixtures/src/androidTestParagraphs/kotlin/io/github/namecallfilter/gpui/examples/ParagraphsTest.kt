@@ -201,6 +201,17 @@ class ParagraphsTest {
 	}
 
 	@Test
+	fun aButtonInAParagraphMovesWithTheWordsBesideItToTheOtherSide() {
+		show { scenario, texts ->
+			val before = texts.of(LIKE_BUTTON).bounds
+			val paragraph = texts.of(LIKE).bounds
+			tapAt(paragraph.left + 5 * DP, paragraph.top + 5 * DP)
+			val after = texts(scenario) { it.of(LIKE_BUTTON).bounds.left > before.left }.of(LIKE_BUTTON).bounds
+			assertTrue("the button moved from $before to $after", after.left > paragraph.centerX())
+		}
+	}
+
+	@Test
 	fun aLongPressOnAMentionRunsItsLongPressAndNoClickAndATapOnItClicksIt() {
 		show { scenario, texts ->
 			val shared = texts.of(SHARED)
