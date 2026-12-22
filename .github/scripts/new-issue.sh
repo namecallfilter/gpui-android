@@ -20,6 +20,13 @@ Valid areas:
 Body must include:
   - "## Problem" (or "## Scope")
   - "## Acceptance Criteria" (or "## Reproduction")
+
+A feature's body must also include, unless tooling and ci are its only areas:
+  - "## What stops an app": what stopped an attempt to build it in a crate outside this repo, with
+    the public API alone: a few lines of its code or a link, and where it stopped
+  - "## Building block": the smallest general building block that lets apps build it
+  - "## Prior art": how Compose or another framework does it
+  - "## Other apps": a list of at least two unrelated kinds of app that would use it as it is
 EOF
 	exit 2
 }
@@ -62,6 +69,7 @@ case "$type" in
 esac
 
 labels=("type:$type")
+framework=false
 
 if [[ -n "$areas" ]]; then
 	IFS=',' read -ra area_list <<<"$areas"
@@ -70,6 +78,7 @@ if [[ -n "$areas" ]]; then
 		case "$a" in
 			android-platform|components|layout|list|text|images|drawing|gestures|animation|input|accessibility|tooling|ci)
 				labels+=("area:$a")
+				[[ "$a" == tooling || "$a" == ci ]] || framework=true
 				;;
 			*)
 				echo "error: invalid --area '$a'" >&2
@@ -111,6 +120,23 @@ fi
 if ! grep -qE '^## (Acceptance Criteria|Reproduction)' <<<"$body"; then
 	echo "error: body must contain a '## Acceptance Criteria' or '## Reproduction' section" >&2
 	exit 1
+fi
+
+section() {
+	awk -v heading="## $1" '{ sub(/[ \t\r]+$/, "") } $0 == heading { on = 1; next } /^## / { on = 0 } on' <<<"$body"
+}
+
+if [[ "$type" == feature && "$framework" == true ]]; then
+	for heading in "What stops an app" "Building block" "Prior art" "Other apps"; do
+		if [[ -z "$(section "$heading" | tr -d '[:space:]')" ]]; then
+			echo "error: a feature needs a non-empty '## $heading' section (see --help)" >&2
+			exit 1
+		fi
+	done
+	if (($(section "Other apps" | grep -cE '^[[:space:]]*[-*] ') < 2)); then
+		echo "error: '## Other apps' must list at least two unrelated kinds of app, one per '- ' line" >&2
+		exit 1
+	fi
 fi
 
 cmd=(gh issue create --title "$title" --body "$body")
