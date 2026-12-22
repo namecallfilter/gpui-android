@@ -94,6 +94,7 @@ impl core::clone::Clone for gpui::FillOptions
 impl core::clone::Clone for gpui::FlexDirection
 impl core::clone::Clone for gpui::FlexWrap
 impl core::clone::Clone for gpui::FocusHandle
+impl core::clone::Clone for gpui::FollowMode
 impl core::clone::Clone for gpui::Font
 impl core::clone::Clone for gpui::FontFallbacks
 impl core::clone::Clone for gpui::FontFeatures
@@ -298,6 +299,7 @@ impl core::cmp::Eq for gpui::FillOptions
 impl core::cmp::Eq for gpui::FlexDirection
 impl core::cmp::Eq for gpui::FlexWrap
 impl core::cmp::Eq for gpui::FocusHandle
+impl core::cmp::Eq for gpui::FollowMode
 impl core::cmp::Eq for gpui::Font
 impl core::cmp::Eq for gpui::FontFallbacks
 impl core::cmp::Eq for gpui::FontFeatures
@@ -461,6 +463,7 @@ impl core::cmp::PartialEq for gpui::FillOptions
 impl core::cmp::PartialEq for gpui::FlexDirection
 impl core::cmp::PartialEq for gpui::FlexWrap
 impl core::cmp::PartialEq for gpui::FocusHandle
+impl core::cmp::PartialEq for gpui::FollowMode
 impl core::cmp::PartialEq for gpui::Font
 impl core::cmp::PartialEq for gpui::FontFallbacks
 impl core::cmp::PartialEq for gpui::FontFeatures
@@ -756,6 +759,7 @@ impl core::default::Default for gpui::Fill
 impl core::default::Default for gpui::FillOptions
 impl core::default::Default for gpui::FlexDirection
 impl core::default::Default for gpui::FlexWrap
+impl core::default::Default for gpui::FollowMode
 impl core::default::Default for gpui::FontFallbacks
 impl core::default::Default for gpui::FontFeatures
 impl core::default::Default for gpui::FontStyle
@@ -883,6 +887,7 @@ impl core::fmt::Debug for gpui::FillOptions
 impl core::fmt::Debug for gpui::FlexDirection
 impl core::fmt::Debug for gpui::FlexWrap
 impl core::fmt::Debug for gpui::FocusHandle
+impl core::fmt::Debug for gpui::FollowMode
 impl core::fmt::Debug for gpui::Font
 impl core::fmt::Debug for gpui::FontFallbacks
 impl core::fmt::Debug for gpui::FontFeatures
@@ -1209,6 +1214,7 @@ impl core::marker::Copy for gpui::EntityId
 impl core::marker::Copy for gpui::FillOptions
 impl core::marker::Copy for gpui::FlexDirection
 impl core::marker::Copy for gpui::FlexWrap
+impl core::marker::Copy for gpui::FollowMode
 impl core::marker::Copy for gpui::FontStyle
 impl core::marker::Copy for gpui::FontWeight
 impl core::marker::Copy for gpui::GridPlacement
@@ -1341,6 +1347,7 @@ impl core::marker::StructuralPartialEq for gpui::Fill
 impl core::marker::StructuralPartialEq for gpui::FillOptions
 impl core::marker::StructuralPartialEq for gpui::FlexDirection
 impl core::marker::StructuralPartialEq for gpui::FlexWrap
+impl core::marker::StructuralPartialEq for gpui::FollowMode
 impl core::marker::StructuralPartialEq for gpui::Font
 impl core::marker::StructuralPartialEq for gpui::FontFallbacks
 impl core::marker::StructuralPartialEq for gpui::FontFeatures
@@ -2444,6 +2451,7 @@ pub enum gpui::Display
 pub enum gpui::Fill
 pub enum gpui::FlexDirection
 pub enum gpui::FlexWrap
+pub enum gpui::FollowMode
 pub enum gpui::FontStyle
 pub enum gpui::GridPlacement
 pub enum gpui::GridTemplateMinSize
@@ -2793,13 +2801,16 @@ pub fn gpui::Keystroke::parse_with_os(&str, gpui::OperatingSystem) -> core::resu
 pub fn gpui::Keystroke::should_match(&self, &gpui::Keystroke) -> bool
 pub fn gpui::Keystroke::unparse(&self, gpui::OperatingSystem) -> alloc::string::String
 pub fn gpui::LinearColorStop::opacity(&self, f32) -> Self
+pub fn gpui::ListState::is_following_tail(&self) -> bool
 pub fn gpui::ListState::item_count(&self) -> usize
 pub fn gpui::ListState::logical_scroll_top(&self) -> gpui::ListOffset
 pub fn gpui::ListState::new(usize, gpui::ListAlignment, gpui::Pixels) -> Self
+pub fn gpui::ListState::pause_following_tail(&self)
 pub fn gpui::ListState::reset(&self, usize)
 pub fn gpui::ListState::scroll_to(&self, gpui::ListOffset)
 pub fn gpui::ListState::scroll_to_end(&self)
 pub fn gpui::ListState::scroll_to_reveal_item(&self, usize)
+pub fn gpui::ListState::set_follow_mode(&self, gpui::FollowMode)
 pub fn gpui::ListState::set_scroll_handler(&self, impl core::ops::function::FnMut(&gpui::ListScrollEvent, &mut gpui::Window, &mut gpui::App) + 'static)
 pub fn gpui::ListState::splice(&self, core::ops::range::Range<usize>, usize)
 pub fn gpui::Modifiers::alt() -> gpui::Modifiers
@@ -6514,6 +6525,7 @@ pub fn gpui::android::TestApp::key_up(&mut self, &str)
 pub fn gpui::android::TestApp::laid_out(&mut self, gpui_android_wire::batch::NodeId, gpui::Bounds<gpui::Pixels>)
 pub fn gpui::android::TestApp::laid_out_in_window(&mut self, gpui_android_wire::batch::NodeId, gpui::Bounds<gpui::Pixels>)
 pub fn gpui::android::TestApp::list_at_start(&mut self, gpui_android_wire::batch::NodeId, u32, core::ops::range::Range<u32>)
+pub fn gpui::android::TestApp::list_following(&mut self, gpui_android_wire::batch::NodeId, u32, core::ops::range::Range<u32>, f32)
 pub fn gpui::android::TestApp::list_range(&mut self, gpui_android_wire::batch::NodeId, u32, core::ops::range::Range<u32>)
 pub fn gpui::android::TestApp::list_scroll(&mut self, gpui_android_wire::batch::NodeId, u32, core::ops::range::Range<u32>, f32)
 pub fn gpui::android::TestApp::long_press(&mut self, gpui_android_wire::batch::NodeId, f32, f32)
@@ -10216,6 +10228,8 @@ pub gpui::FlexDirection::RowReverse
 pub gpui::FlexWrap::NoWrap
 pub gpui::FlexWrap::Wrap
 pub gpui::FlexWrap::WrapReverse
+pub gpui::FollowMode::Normal
+pub gpui::FollowMode::Tail
 pub gpui::Font::fallbacks: core::option::Option<gpui::FontFallbacks>
 pub gpui::Font::family: gpui_shared_string::SharedString
 pub gpui::Font::features: gpui::FontFeatures
@@ -10290,6 +10304,7 @@ pub gpui::ListAlignment::Top
 pub gpui::ListOffset::item_ix: usize
 pub gpui::ListOffset::offset_in_item: gpui::Pixels
 pub gpui::ListScrollEvent::count: usize
+pub gpui::ListScrollEvent::is_following_tail: bool
 pub gpui::ListScrollEvent::is_scrolled: bool
 pub gpui::ListScrollEvent::visible_range: core::ops::range::Range<usize>
 pub gpui::Modifiers::alt: bool
@@ -10801,6 +10816,7 @@ pub gpui::android::HostEvent::ListScroll::at_start: bool
 pub gpui::android::HostEvent::ListScroll::attachment: gpui_android_wire::batch::AttachmentId
 pub gpui::android::HostEvent::ListScroll::end: u32
 pub gpui::android::HostEvent::ListScroll::first: u32
+pub gpui::android::HostEvent::ListScroll::following: bool
 pub gpui::android::HostEvent::ListScroll::node: gpui_android_wire::batch::NodeId
 pub gpui::android::HostEvent::ListScroll::offset: f32
 pub gpui::android::HostEvent::ListScroll::version: u32

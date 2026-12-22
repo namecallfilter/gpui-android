@@ -947,6 +947,7 @@ pub fn gpui_android_wire::BatchWriter::is_empty(&self) -> bool
 pub fn gpui_android_wire::BatchWriter::list_animate_reveal(&mut self, gpui_android_wire::NodeId, u32, u32, gpui_android_wire::RevealAt)
 pub fn gpui_android_wire::BatchWriter::list_animate_scroll_to(&mut self, gpui_android_wire::NodeId, u32, u32, f32)
 pub fn gpui_android_wire::BatchWriter::list_move(&mut self, gpui_android_wire::NodeId, u32, u32, u32)
+pub fn gpui_android_wire::BatchWriter::list_pause_following(&mut self, gpui_android_wire::NodeId, u32)
 pub fn gpui_android_wire::BatchWriter::list_refreshed(&mut self, gpui_android_wire::NodeId)
 pub fn gpui_android_wire::BatchWriter::list_reveal(&mut self, gpui_android_wire::NodeId, u32, u32, gpui_android_wire::RevealAt)
 pub fn gpui_android_wire::BatchWriter::list_rows(&mut self, gpui_android_wire::NodeId, u32, &[gpui_android_wire::NodeId])
@@ -1403,6 +1404,9 @@ pub gpui_android_wire::Op::ListMove::from: u32
 pub gpui_android_wire::Op::ListMove::node: gpui_android_wire::NodeId
 pub gpui_android_wire::Op::ListMove::to: u32
 pub gpui_android_wire::Op::ListMove::version: u32
+pub gpui_android_wire::Op::ListPauseFollowing
+pub gpui_android_wire::Op::ListPauseFollowing::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::ListPauseFollowing::version: u32
 pub gpui_android_wire::Op::ListRefreshed
 pub gpui_android_wire::Op::ListRefreshed::node: gpui_android_wire::NodeId
 pub gpui_android_wire::Op::ListReveal
@@ -1614,6 +1618,7 @@ pub gpui_android_wire::Prop::ListContentPaddingAlongEnd(f32)
 pub gpui_android_wire::Prop::ListContentPaddingAlongStart(f32)
 pub gpui_android_wire::Prop::ListContentPaddingEnd(f32)
 pub gpui_android_wire::Prop::ListContentPaddingStart(f32)
+pub gpui_android_wire::Prop::ListFollowsEnd(bool)
 pub gpui_android_wire::Prop::ListFullSpanRows(gpui_android_wire::RowIndices<'text>)
 pub gpui_android_wire::Prop::ListItemGap(f32)
 pub gpui_android_wire::Prop::ListLaneGap(f32)
@@ -1854,6 +1859,7 @@ pub gpui_android_wire::PropId::ListContentPaddingAlongEnd = 647
 pub gpui_android_wire::PropId::ListContentPaddingAlongStart = 646
 pub gpui_android_wire::PropId::ListContentPaddingEnd = 638
 pub gpui_android_wire::PropId::ListContentPaddingStart = 637
+pub gpui_android_wire::PropId::ListFollowsEnd = 659
 pub gpui_android_wire::PropId::ListFullSpanRows = 634
 pub gpui_android_wire::PropId::ListItemGap = 648
 pub gpui_android_wire::PropId::ListLaneGap = 636
@@ -2070,6 +2076,8 @@ pub gpui_android_wire::StreamOp::ListMove
 pub gpui_android_wire::StreamOp::ListMove::from: u32
 pub gpui_android_wire::StreamOp::ListMove::node: gpui_android_wire::NodeId
 pub gpui_android_wire::StreamOp::ListMove::to: u32
+pub gpui_android_wire::StreamOp::ListPauseFollowing
+pub gpui_android_wire::StreamOp::ListPauseFollowing::node: gpui_android_wire::NodeId
 pub gpui_android_wire::StreamOp::ListRefreshed
 pub gpui_android_wire::StreamOp::ListRefreshed::node: gpui_android_wire::NodeId
 pub gpui_android_wire::StreamOp::ListReveal
