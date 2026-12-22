@@ -105,30 +105,30 @@ struct Gradient {
 #[derive(Debug, Clone, PartialEq)]
 struct Stops {
 	places: wire::ColorStopsBuf,
-	/// Empty if every offset is 0.
+	/// Empty if no stop has an offset.
 	offsets: wire::StopOffsetsBuf,
 }
 
 impl Stops {
-	fn new(stops: impl IntoIterator<Item = (wire::ColorStop, f32)>) -> Self {
+	fn new(stops: impl IntoIterator<Item = (wire::ColorStop, Option<f32>)>) -> Self {
 		let mut places = wire::ColorStopsBuf::default();
 		let mut offsets = wire::StopOffsetsBuf::default();
-		let mut offset_any = false;
+		let mut any_offset = false;
 		for (stop, offset) in stops {
 			places.push(&stop);
-			offsets.push(&offset);
-			offset_any |= offset != 0.;
+			offsets.push(&offset.unwrap_or_default());
+			any_offset |= offset.is_some();
 		}
-		if !offset_any {
+		if !any_offset {
 			offsets = wire::StopOffsetsBuf::default();
 		}
 		Self { places, offsets }
 	}
 
 	/// Each stop, with its offset.
-	fn to_vec(&self) -> Vec<(wire::ColorStop, f32)> {
+	fn to_vec(&self) -> Vec<(wire::ColorStop, Option<f32>)> {
 		let offsets = self.offsets.as_records();
-		let offsets = offsets.iter().chain(iter::repeat(0.));
+		let offsets = offsets.iter().map(Some).chain(iter::repeat(None));
 		self.places.as_records().iter().zip(offsets).collect()
 	}
 }
@@ -516,7 +516,7 @@ impl Brush {
 				at: stop.fraction,
 				color: rgba(stop.color),
 			};
-			(place, stop.offset.into())
+			(place, stop.offset.map(f32::from))
 		}));
 		let count = stops.places.as_records().iter().len();
 		assert!(count >= 2, "a gradient has at least two stops, not {count}");
@@ -631,7 +631,7 @@ impl Hash for Brush {
 				for (stop, offset) in gradient.stops.to_vec() {
 					stop.at.to_bits().hash(state);
 					stop.color.hash(state);
-					offset.to_bits().hash(state);
+					offset.map(f32::to_bits).hash(state);
 				}
 				gradient.area.hash(state);
 			}
@@ -663,7 +663,7 @@ mod serde_stops {
 	pub(super) fn deserialize<'de, D: Deserializer<'de>>(
 		deserializer: D,
 	) -> Result<Stops, D::Error> {
-		let stops = Vec::<(f32, f32, u32)>::deserialize(deserializer)?;
+		let stops = Vec::<(f32, Option<f32>, u32)>::deserialize(deserializer)?;
 		if stops.len() < 2 {
 			return Err(D::Error::invalid_length(stops.len(), &"at least two stops"));
 		}

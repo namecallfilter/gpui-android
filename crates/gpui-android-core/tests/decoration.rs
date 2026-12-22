@@ -476,6 +476,22 @@ fn an_element_sends_its_mask_with_how_far_from_the_ends_of_its_gradient_each_sto
 	]);
 }
 
+/// The host moves only between drawings of the same bytes but for their numbers.
+#[test]
+fn a_gradient_whose_offsets_are_all_0_sends_them() {
+	let props = set_props(|| {
+		let edge = Brush::linear_gradient(180., [
+			BrushStop::from_start(transparent_black(), px(0.)),
+			BrushStop::from_start(black(), px(0.)),
+		]);
+		div().child(div().mask_brush(edge)).into_any_element()
+	});
+	let [mask] = props.as_slice() else {
+		panic!("the one element with a mask has props: {props:?}");
+	};
+	assert!(mask.contains("offsets: [0.0, 0.0]"), "{mask}");
+}
+
 #[test]
 fn an_element_sends_that_it_is_a_layer_and_how_it_is_drawn_until_it_is_none() {
 	let mut app = TestApp::new();

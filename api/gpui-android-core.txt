@@ -6860,8 +6860,8 @@ pub fn gpui::android::prelude::_::layout_direction(&self) -> gpui::android::Layo
 pub fn gpui::android::prelude::_::letter_spacing(self, impl core::convert::Into<gpui::DefiniteLength>) -> Self
 pub fn gpui::android::prelude::_::locales(&self) -> &[gpui_shared_string::SharedString]
 pub fn gpui::android::prelude::_::log_renders(&mut self, bool)
-pub fn gpui::android::prelude::_::measure_text(&self, impl core::convert::Into<gpui::StyledText>, &gpui::TextStyle, core::option::Option<gpui::Pixels>) -> gpui::TextLayout
 pub fn gpui::android::prelude::_::mask_brush(self, impl core::convert::Into<gpui::android::Brush>) -> Self
+pub fn gpui::android::prelude::_::measure_text(&self, impl core::convert::Into<gpui::StyledText>, &gpui::TextStyle, core::option::Option<gpui::Pixels>) -> gpui::TextLayout
 pub fn gpui::android::prelude::_::media_actions(&self) -> gpui::android::HostItems<gpui::android::MediaAction>
 pub fn gpui::android::prelude::_::move_item(&self, usize, usize)
 pub fn gpui::android::prelude::_::name_nodes(&mut self, bool)
@@ -10819,7 +10819,7 @@ pub gpui::android::BlendMode::SourceOver
 pub gpui::android::BlendMode::Xor
 pub gpui::android::BrushStop::color: gpui::Hsla
 pub gpui::android::BrushStop::fraction: f32
-pub gpui::android::BrushStop::offset: gpui::Pixels
+pub gpui::android::BrushStop::offset: core::option::Option<gpui::Pixels>
 pub gpui::android::CancelNotification::id: i32
 pub gpui::android::Capitalization::Characters
 pub gpui::android::Capitalization::None

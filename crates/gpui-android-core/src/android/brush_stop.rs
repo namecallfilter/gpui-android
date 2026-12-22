@@ -1,4 +1,4 @@
-use crate::{Hsla, LinearColorStop, Pixels, px};
+use crate::{Hsla, LinearColorStop, Pixels};
 
 /// A color along a gradient [`Brush`](super::Brush): at `fraction` of the way from its start to its
 /// end, and `offset` past that, as CSS's `calc(100% - 24px)` is. GPUI's [`LinearColorStop`] is one
@@ -34,7 +34,10 @@ pub struct BrushStop {
 	pub fraction: f32,
 	/// How much further it is, along the line of a linear gradient, or out from the center of a
 	/// radial one, along its width. A sweep has no length, and uses only `fraction`.
-	pub offset: Pixels,
+	///
+	/// No offset is drawn as one of 0 is, but a canvas moves only from one gradient with offsets to
+	/// another, so a distance that grows from nothing starts at `Some(px(0.))`.
+	pub offset: Option<Pixels>,
 }
 
 impl BrushStop {
@@ -44,7 +47,7 @@ impl BrushStop {
 		Self {
 			color: color.into(),
 			fraction: 0.,
-			offset,
+			offset: Some(offset),
 		}
 	}
 
@@ -54,7 +57,7 @@ impl BrushStop {
 		Self {
 			color: color.into(),
 			fraction: 1.,
-			offset: -offset,
+			offset: Some(-offset),
 		}
 	}
 }
@@ -64,7 +67,7 @@ impl From<LinearColorStop> for BrushStop {
 		Self {
 			color: stop.color,
 			fraction: stop.percentage,
-			offset: px(0.),
+			offset: None,
 		}
 	}
 }

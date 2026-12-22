@@ -174,7 +174,9 @@ pub trait StyledExt: Styled {
 	/// The element and everything in it are drawn as one picture first, as [`layer`](Self::layer)
 	/// draws them, so a brush that is opaque all over only makes a layer. An
 	/// [image](Brush::image) hides the element until it is loaded, and if it cannot be. The
-	/// element's shadows are not masked.
+	/// element's shadows are not masked. Android draws no element larger than the GPU's largest
+	/// texture as one picture: its [`opacity`](Styled::opacity) fades its mask too, so mask what
+	/// scrolls such an element and not the element.
 	///
 	/// This changes only what is drawn: a part of an element that is not seen still takes touches
 	/// and is still read by accessibility services. The styles of a hovered, focused or pressed
