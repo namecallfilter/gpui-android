@@ -69,7 +69,7 @@ pub use element::*;
 pub use element_id::ElementId;
 pub use elements::*;
 pub use executor::{BackgroundExecutor, ForegroundExecutor, Task, TaskExt};
-pub use focus::{FocusHandle, WeakFocusHandle};
+pub use focus::{FocusHandle, Focusable, WeakFocusHandle};
 pub use geometry::*;
 pub use global::*;
 pub use gpui_macros::{IntoElement, Render};

@@ -3,12 +3,15 @@
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
+use anyhow::Context as _;
+use derive_more::{Deref, DerefMut};
 use gpui_util::{Deferred, defer};
 
 use super::{Context, WeakEntity};
 use crate::{
 	AnyView, AnyWindowHandle, App, AppContext, BackgroundExecutor, BorrowAppContext, Entity,
-	EventEmitter, ForegroundExecutor, Global, Result, Subscription, Task, Window,
+	EntityId, EventEmitter, Focusable, ForegroundExecutor, Global, Result, Subscription, Task,
+	VisualContext, Window,
 };
 
 const APP_IN_USE: &str =
@@ -78,6 +81,13 @@ impl AppContext for AsyncApp {
 		update: impl FnOnce(AnyView, &mut Window, &mut App) -> R,
 	) -> Result<R> {
 		self.update(|cx| cx.update_window(window, update))
+	}
+
+	#[track_caller]
+	fn with_window<R>(
+		&mut self, entity_id: EntityId, f: impl FnOnce(&mut Window, &mut App) -> R,
+	) -> Option<R> {
+		self.update(|cx| cx.with_window(entity_id, f))
 	}
 }
 
@@ -250,5 +260,203 @@ impl AsyncApp {
 			let mut app = app.try_borrow_mut().expect(APP_IN_USE);
 			entity.update(&mut *app, f);
 		})
+	}
+}
+
+/// A cloneable, owned handle to the application context,
+/// composed with the window associated with the current task.
+///
+/// You're provided with an instance when calling [`Window::spawn`] or [`Context::spawn_in`], and
+/// you can also create one with [`Window::to_async`].
+///
+/// The app can remove the window while a task that has this waits. The task runs on, and from then
+/// on the methods that reach the window return an error, also once the app opens a window of the
+/// same name. They panic where those of the [`AsyncApp`] that this derefs to do.
+#[derive(Clone, Debug, Deref, DerefMut)]
+pub struct AsyncWindowContext {
+	#[deref]
+	#[deref_mut]
+	app: AsyncApp,
+	window: AnyWindowHandle,
+}
+
+impl AsyncWindowContext {
+	pub(crate) fn new_context(app: AsyncApp, window: AnyWindowHandle) -> Self {
+		Self { app, window }
+	}
+
+	/// Get the handle of the window this context is associated with.
+	#[must_use]
+	pub fn window_handle(&self) -> AnyWindowHandle {
+		self.window
+	}
+
+	/// A convenience method for [`App::update_window`](AppContext::update_window).
+	///
+	/// # Errors
+	///
+	/// Fails if the app has removed the window.
+	#[track_caller]
+	pub fn update<R>(&mut self, update: impl FnOnce(&mut Window, &mut App) -> R) -> Result<R> {
+		self.app
+			.update_window(self.window, |_, window, cx| update(window, cx))
+	}
+
+	/// A convenience method for [`App::update_window`](AppContext::update_window).
+	///
+	/// # Errors
+	///
+	/// Fails if the app has removed the window.
+	#[track_caller]
+	pub fn update_root<R>(
+		&mut self, update: impl FnOnce(AnyView, &mut Window, &mut App) -> R,
+	) -> Result<R> {
+		self.app.update_window(self.window, update)
+	}
+
+	/// A convenience method for [`Window::on_next_frame`]. It does nothing if the app has removed
+	/// the window.
+	#[track_caller]
+	pub fn on_next_frame(&mut self, f: impl FnOnce(&mut Window, &mut App) + 'static) {
+		_ = self.update(|window, _| window.on_next_frame(f));
+	}
+
+	/// A convenience method for [`App::global`].
+	///
+	/// # Errors
+	///
+	/// Fails if the app has removed the window.
+	///
+	/// # Panics
+	///
+	/// Panics if no global state of the specified type has been assigned.
+	#[track_caller]
+	pub fn read_global<G: Global, R>(
+		&mut self, read: impl FnOnce(&G, &Window, &App) -> R,
+	) -> Result<R> {
+		self.update(|window, cx| read(cx.global(), window, cx))
+	}
+
+	/// A convenience method for [`App::update_global`](BorrowAppContext::update_global)
+	/// for updating the global state of the specified type.
+	///
+	/// # Errors
+	///
+	/// Fails if the app has removed the window.
+	///
+	/// # Panics
+	///
+	/// Panics if no global state of the specified type has been assigned.
+	#[track_caller]
+	pub fn update_global<G, R>(
+		&mut self, update: impl FnOnce(&mut G, &mut Window, &mut App) -> R,
+	) -> Result<R>
+	where
+		G: Global,
+	{
+		self.update(|window, cx| cx.update_global(|global, cx| update(global, window, cx)))
+	}
+
+	/// Schedule a future to be executed on the main thread. This is used for collecting
+	/// the results of background tasks and updating the UI.
+	pub fn spawn<AsyncFn, R>(&self, f: AsyncFn) -> Task<R>
+	where
+		AsyncFn: AsyncFnOnce(&mut AsyncWindowContext) -> R + 'static,
+		R: 'static,
+	{
+		let mut cx = self.clone();
+		self.foreground_executor
+			.spawn(async move { f(&mut cx).await })
+	}
+}
+
+impl AppContext for AsyncWindowContext {
+	/// Builds an entity whose current window is the window of this context, unless the app has
+	/// removed that.
+	#[track_caller]
+	fn new<T: 'static>(&mut self, build_entity: impl FnOnce(&mut Context<T>) -> T) -> Entity<T> {
+		let window = self.window;
+		self.app.update(|cx| {
+			if cx.has_window(window) {
+				cx.with_updating_window(window, |cx| cx.new(build_entity))
+			} else {
+				cx.new(build_entity)
+			}
+		})
+	}
+
+	#[track_caller]
+	fn update_entity<T: 'static, R>(
+		&mut self, handle: &Entity<T>, update: impl FnOnce(&mut T, &mut Context<T>) -> R,
+	) -> R {
+		self.app.update_entity(handle, update)
+	}
+
+	#[track_caller]
+	fn read_entity<T, R>(&self, handle: &Entity<T>, read: impl FnOnce(&T, &App) -> R) -> R
+	where
+		T: 'static,
+	{
+		self.app.read_entity(handle, read)
+	}
+
+	fn background_spawn<R>(&self, future: impl Future<Output = R> + Send + 'static) -> Task<R>
+	where
+		R: Send + 'static,
+	{
+		self.app.background_spawn(future)
+	}
+
+	#[track_caller]
+	fn update_window<R>(
+		&mut self, window: AnyWindowHandle,
+		update: impl FnOnce(AnyView, &mut Window, &mut App) -> R,
+	) -> Result<R> {
+		self.app.update_window(window, update)
+	}
+
+	#[track_caller]
+	fn with_window<R>(
+		&mut self, entity_id: EntityId, f: impl FnOnce(&mut Window, &mut App) -> R,
+	) -> Option<R> {
+		self.app.with_window(entity_id, f)
+	}
+}
+
+/// Each method fails if the app has removed the window.
+impl VisualContext for AsyncWindowContext {
+	type Result<T> = Result<T>;
+
+	fn window_handle(&self) -> AnyWindowHandle {
+		self.window
+	}
+
+	/// Updates the entity, with its current window beside it, which [`App::with_window`] says the
+	/// meaning of. Fails if it has none.
+	#[track_caller]
+	fn update_window_entity<T: 'static, R>(
+		&mut self, entity: &Entity<T>,
+		update: impl FnOnce(&mut T, &mut Window, &mut Context<T>) -> R,
+	) -> Result<R> {
+		self.app
+			.with_window(entity.entity_id(), |window, cx| {
+				entity.update(cx, |entity, cx| update(entity, window, cx))
+			})
+			.context("entity has no current window")
+	}
+
+	#[track_caller]
+	fn new_window_entity<T: 'static>(
+		&mut self, build_entity: impl FnOnce(&mut Window, &mut Context<T>) -> T,
+	) -> Result<Entity<T>> {
+		self.update(|window, cx| cx.new(|cx| build_entity(window, cx)))
+	}
+
+	#[track_caller]
+	fn focus<V>(&mut self, entity: &Entity<V>) -> Result<()>
+	where
+		V: Focusable,
+	{
+		self.update(|window, cx| entity.focus_handle(cx).focus(window, cx))
 	}
 }

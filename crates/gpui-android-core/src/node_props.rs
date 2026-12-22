@@ -26,9 +26,8 @@ use crate::{
 	UnderlineStyle, Visibility, WhiteSpace, px, transparent_black,
 };
 
-/// Geometry in rems does not follow the system font scale. Text sizes do, because they are sent in
-/// sp.
-pub(crate) const REM_SIZE: Pixels = px(16.);
+/// The size of a rem in a window that the app has not given another.
+pub(crate) const DEFAULT_REM_SIZE: Pixels = px(16.);
 
 const PROP_MASK_WORDS: usize = 4;
 const _: () = assert!(
@@ -867,11 +866,12 @@ impl NodeProps {
 	/// full `Style`.
 	pub(crate) fn for_container_refinement(
 		base_style: Option<&StyleRefinement>, pointer_events: wire::PointerEvents,
-		locate: LocateImage<'_>,
+		locate: LocateImage<'_>, rem_size: Pixels,
 	) -> Self {
 		let mut props = Self::default();
 		if let Some(refinement) = base_style {
-			props.style = StyleProps::lower_refinement(refinement, &mut props.non_default, locate);
+			let mask = &mut props.non_default;
+			props.style = StyleProps::lower_refinement(refinement, mask, locate, rem_size);
 		}
 		if pointer_events != wire::PointerEvents::None {
 			props.pointer_events = pointer_events;
@@ -884,9 +884,11 @@ impl NodeProps {
 	/// focus, entrance, exit) refine on top of it.
 	pub(crate) fn for_container(
 		style: &Style, pointer_events: wire::PointerEvents, locate: LocateImage<'_>,
+		rem_size: Pixels,
 	) -> Self {
 		let mut props = Self::default();
-		props.style = StyleProps::lower_with_mask(style, &mut props.non_default, locate);
+		let mask = &mut props.non_default;
+		props.style = StyleProps::lower_with_mask(style, mask, locate, rem_size);
 		if pointer_events != wire::PointerEvents::None {
 			props.pointer_events = pointer_events;
 			props.non_default.set(PropId::PointerEvents);
@@ -903,7 +905,7 @@ impl NodeProps {
 	/// clickable. One that shows its group's press is not, so that Android presses it with the
 	/// click target it is in.
 	pub(crate) fn with_press(
-		mut self, feedback: Feedback, style: Option<&Style>, cx: &App,
+		mut self, feedback: Feedback, style: Option<&Style>, rem_size: Pixels, cx: &App,
 	) -> Self {
 		let own = matches!(feedback, Feedback::Own { .. });
 		let (pressed_style, ripple, presses, has_click_listeners) = match feedback {
@@ -918,7 +920,7 @@ impl NodeProps {
 		let mut has_pressed = false;
 		if let Some(pressed) = pressed_style {
 			let base = style.expect("pressed styles always materialize the base style");
-			let values = self.shown_values(&base.clone().refined(*pressed));
+			let values = self.shown_values(&base.clone().refined(*pressed), rem_size);
 			if values.as_records() != wire::AnimatedValues::NONE {
 				has_pressed = true;
 				self.cold_mut().pressed = values;
@@ -950,9 +952,9 @@ impl NodeProps {
 
 	/// What these props that a transition can move show while the node has the style `shown`,
 	/// where that is not their own value.
-	fn shown_values(&self, shown: &Style) -> wire::AnimatedValuesBuf {
+	fn shown_values(&self, shown: &Style, rem_size: Pixels) -> wire::AnimatedValuesBuf {
 		let mut values = wire::AnimatedValuesBuf::default();
-		let (shown, shown_mask) = self.lower_shown(shown);
+		let (shown, shown_mask) = self.lower_shown(shown, rem_size);
 		let mask = self.non_default.union(shown_mask);
 		for idx in mask.iter_indices() {
 			let id = PropId::ALL[idx];
@@ -967,9 +969,10 @@ impl NodeProps {
 
 	/// The props of `style`, which the node shows for a while in place of its own. No transition
 	/// moves a brush, so where `style` has one, the node keeps the background or the border it has.
-	fn lower_shown(&self, style: &Style) -> (StyleProps, PropMask) {
+	fn lower_shown(&self, style: &Style, rem_size: Pixels) -> (StyleProps, PropMask) {
 		let mut mask = PropMask::EMPTY;
-		let mut shown = StyleProps::lower_with_mask(style, &mut mask, &ImageSource::location);
+		let locate = &ImageSource::location;
+		let mut shown = StyleProps::lower_with_mask(style, &mut mask, locate, rem_size);
 		if shown.background_brush.is_some() {
 			shown.background = self.style.background;
 		}
@@ -988,7 +991,7 @@ impl NodeProps {
 	/// name of the group whose focus style it leaves out.
 	pub(crate) fn with_focus(
 		mut self, focus: Focus, kind: wire::NodeKind, focused_group: Option<&SharedString>,
-		style: Option<&Style>, kept: Option<&Self>,
+		style: Option<&Style>, rem_size: Pixels, kept: Option<&Self>,
 	) -> (Self, Option<SharedString>) {
 		let target = self.clickable
 			|| self.focusable
@@ -997,7 +1000,7 @@ impl NodeProps {
 		let (focused, dropped) = focus.settle(target, focused_group);
 		if let Some(focused) = focused {
 			let base = style.expect("focus styles always materialize the base style");
-			let values = self.shown_values(&base.clone().refined(*focused));
+			let values = self.shown_values(&base.clone().refined(*focused), rem_size);
 			if values.as_records() != wire::AnimatedValues::NONE {
 				self.cold_mut().focus_shown = values;
 				self.non_default.set(PropId::Focused);
@@ -1026,11 +1029,12 @@ impl NodeProps {
 	/// These props for a node with the `style` that has `hovered` over it while a mouse or a stylus
 	/// hovers over it, and whose hover the host reports if `reported`.
 	pub(crate) fn with_hover(
-		mut self, hovered: Option<Box<StyleRefinement>>, style: Option<&Style>, reported: bool,
+		mut self, hovered: Option<Box<StyleRefinement>>, style: Option<&Style>, rem_size: Pixels,
+		reported: bool,
 	) -> Self {
 		if let Some(hovered) = hovered {
 			let base = style.expect("hover styles always materialize the base style");
-			let shown = self.shown_values(&base.clone().refined(*hovered));
+			let shown = self.shown_values(&base.clone().refined(*hovered), rem_size);
 			if shown.as_records() != wire::AnimatedValues::NONE {
 				self.cold_mut().hover.shown = shown;
 				self.non_default.set(PropId::Hovered);
@@ -1069,9 +1073,9 @@ impl NodeProps {
 
 	/// The values in `style` of these props that are drawn and not laid out, where those are not
 	/// their own: where an entrance starts them from, or where an exit takes them.
-	pub(crate) fn drawn_values(&self, style: &Style) -> wire::AnimatedValuesBuf {
+	pub(crate) fn drawn_values(&self, style: &Style, rem_size: Pixels) -> wire::AnimatedValuesBuf {
 		let mut values = wire::AnimatedValuesBuf::default();
-		let (shown, shown_mask) = self.lower_shown(style);
+		let (shown, shown_mask) = self.lower_shown(style, rem_size);
 		let mask = self.non_default.union(shown_mask);
 		for idx in mask.iter_indices() {
 			let id = PropId::ALL[idx];
@@ -1087,9 +1091,9 @@ impl NodeProps {
 	}
 
 	/// These props for a node that has the style `exit` where its exit goes, if it has an exit.
-	pub(crate) fn with_exit(mut self, exit: Option<&Style>) -> Self {
+	pub(crate) fn with_exit(mut self, exit: Option<&Style>, rem_size: Pixels) -> Self {
 		if let Some(exit) = exit {
-			let values = self.drawn_values(exit);
+			let values = self.drawn_values(exit, rem_size);
 			if values.as_records() != wire::AnimatedValues::NONE {
 				self.cold_mut().exit = values;
 				self.non_default.set(PropId::Exit);
@@ -1894,6 +1898,7 @@ impl NodeProps {
 	/// types text that is in no run yet.
 	pub(crate) fn with_text_input(
 		mut self, input: &TextInput, text: StyledText, style: &TextStyle, locate: LocateImage<'_>,
+		rem_size: Pixels,
 	) -> Self {
 		let plain = TextStyle {
 			color: letters(style.color, style.brush.as_ref()).0,
@@ -1908,6 +1913,7 @@ impl NodeProps {
 			&plain,
 			&mut self.non_default,
 			locate,
+			rem_size,
 		);
 		lowered.text = SharedString::default();
 		lowered.line_clamp = input.max_lines.map(host_lines);
@@ -2114,10 +2120,11 @@ impl NodeProps {
 	/// Props for a text node's content and resolved `style`.
 	pub(crate) fn for_text(
 		text: StyledText, presses: &TextPresses, style: &TextStyle, locate: LocateImage<'_>,
+		rem_size: Pixels,
 	) -> Self {
 		let mut props = Self::default();
-		let lowered =
-			TextProps::lower_with_mask(text, presses, style, &mut props.non_default, locate);
+		let mask = &mut props.non_default;
+		let lowered = TextProps::lower_with_mask(text, presses, style, mask, locate, rem_size);
 		props.text = Some(Box::new(lowered));
 		props
 	}
@@ -2808,7 +2815,12 @@ impl StyleProps {
 		clippy::too_many_lines,
 		reason = "lowers each optional field of StyleRefinement directly into its wire prop"
 	)]
-	fn lower_refinement(r: &StyleRefinement, mask: &mut PropMask, locate: LocateImage<'_>) -> Self {
+	fn lower_refinement(
+		r: &StyleRefinement, mask: &mut PropMask, locate: LocateImage<'_>, rem_size: Pixels,
+	) -> Self {
+		let length = |of| length(of, rem_size);
+		let definite_length = |of| definite_length(of, rem_size);
+		let dp = |of| dp(of, rem_size);
 		let mut s = Self::default();
 		if let Some(display) = r.display {
 			s.display = match display {
@@ -3119,8 +3131,10 @@ impl StyleProps {
 		clippy::too_many_lines,
 		reason = "lowers each field of Style and sets its PropMask bit when non-default"
 	)]
-	fn lower_with_mask(style: &Style, mask: &mut PropMask, locate: LocateImage<'_>) -> Self {
-		let s = Self::lower(style, locate);
+	fn lower_with_mask(
+		style: &Style, mask: &mut PropMask, locate: LocateImage<'_>, rem_size: Pixels,
+	) -> Self {
+		let s = Self::lower(style, locate, rem_size);
 		if s.display != wire::Display::Block {
 			mask.set(PropId::Display);
 		}
@@ -3340,7 +3354,10 @@ impl StyleProps {
 		s
 	}
 
-	fn lower(style: &Style, locate: LocateImage<'_>) -> Self {
+	fn lower(style: &Style, locate: LocateImage<'_>, rem_size: Pixels) -> Self {
+		let length = |of| length(of, rem_size);
+		let definite_length = |of| definite_length(of, rem_size);
+		let dp = |of| dp(of, rem_size);
 		let (background, background_brush) = style.background.as_ref().map_or_else(
 			|| (rgba(transparent_black()), None),
 			|fill| background(fill, locate),
@@ -3444,7 +3461,7 @@ impl StyleProps {
 impl TextProps {
 	fn lower_with_mask(
 		text: StyledText, presses: &TextPresses, style: &TextStyle, mask: &mut PropMask,
-		locate: LocateImage<'_>,
+		locate: LocateImage<'_>, rem_size: Pixels,
 	) -> Self {
 		let selectable = text.selectable;
 		let selection_actions = text
@@ -3454,7 +3471,7 @@ impl TextProps {
 		let (text, runs, images) = text.into_runs(style);
 		let clickable = ranges_to_utf16(&text, presses.clickable());
 		let long_pressable = ranges_to_utf16(&text, presses.long_pressable());
-		let size = dp(style.font_size);
+		let size = dp(style.font_size, rem_size);
 		let (color, brush) = letters(style.color, style.brush.as_ref());
 		let brush = brush.and_then(|brush| ShownBrush::new(brush, locate));
 		let runs = runs.or_else(|| (!images.is_empty()).then(|| vec![style.to_run(text.len())]));
@@ -3465,8 +3482,8 @@ impl TextProps {
 			weight: style.font_weight.0,
 			italic: style.font_style != FontStyle::Normal,
 			family: style.font_family.clone(),
-			line_height: times_size(style.line_height, size),
-			letter_spacing: times_size(style.letter_spacing, size),
+			line_height: times_size(style.line_height, size, rem_size),
+			letter_spacing: times_size(style.letter_spacing, size, rem_size),
 			align: match style.text_align {
 				TextAlign::Left => wire::TextAlign::Start,
 				TextAlign::Center => wire::TextAlign::Center,
@@ -3514,7 +3531,7 @@ impl TextProps {
 		if let Some(runs) = runs {
 			props.underline = None;
 			props.strikethrough = None;
-			props.runs = props.lower_runs(&runs, &images);
+			props.runs = props.lower_runs(&runs, &images, rem_size);
 		}
 		props.mark_non_default(mask);
 		props
@@ -3607,7 +3624,7 @@ impl TextProps {
 	/// sent. A run's brush image is at its location in the props, and a solid brush is sent as the
 	/// run's color, which in a text with a brush is a solid brush too.
 	fn lower_runs(
-		&self, runs: &[TextRun], images: &[(Range<usize>, InlineImage)],
+		&self, runs: &[TextRun], images: &[(Range<usize>, InlineImage)], rem_size: Pixels,
 	) -> wire::TextRunsBuf {
 		let mut lowered = wire::TextRunsBuf::default();
 		// A host counts a text in UTF-16 code units. The offsets are asked for in order.
@@ -3646,12 +3663,14 @@ impl TextProps {
 			};
 			let shadows = wire_shadows(&run.shadows);
 			let features = css_settings(run.font.features.tag_value_list());
-			let size = run.font_size.map_or(self.size, dp);
+			let size = run.font_size.map_or(self.size, |size| dp(size, rem_size));
 			// A run of another size keeps the spacing of its text in pixels, as CSS inherits it.
 			let text_size = other_than(&self.size, size);
 			let letter_spacing = match (run.letter_spacing, text_size) {
-				(Some(spacing), _) => times_size(spacing, size),
-				(None, Some(size)) => times_size(px(self.letter_spacing * self.size).into(), size),
+				(Some(spacing), _) => times_size(spacing, size, rem_size),
+				(None, Some(size)) => {
+					times_size(px(self.letter_spacing * self.size).into(), size, rem_size)
+				}
 				(None, None) => self.letter_spacing,
 			};
 			let unstyled = wire::TextRun::new(0, 0);
@@ -3672,7 +3691,7 @@ impl TextProps {
 				text_size,
 				baseline_shift: run
 					.baseline_shift
-					.and_then(|shift| other_than(&0., dp(shift))),
+					.and_then(|shift| other_than(&0., dp(shift, rem_size))),
 				letter_spacing: other_than(&self.letter_spacing, letter_spacing),
 				..unstyled
 			};
@@ -3830,7 +3849,7 @@ fn strikethrough(style: Option<&StrikethroughStyle>) -> Option<wire::TextDecorat
 /// which GPUI does not draw.
 fn decoration(thickness: Pixels, color: Option<Hsla>, wavy: bool) -> Option<wire::TextDecoration> {
 	(thickness > Pixels::ZERO).then(|| wire::TextDecoration {
-		thickness: dp(thickness.into()),
+		thickness: thickness.into(),
 		color: color.map(rgba),
 		wavy,
 	})
@@ -3883,16 +3902,16 @@ fn edge(edge: Edge) -> wire::Edge {
 	}
 }
 
-fn length(length: Length) -> wire::Length {
+fn length(length: Length, rem_size: Pixels) -> wire::Length {
 	match length {
 		Length::Auto => wire::Length::Auto,
-		Length::Definite(length) => definite_length(length).into(),
+		Length::Definite(length) => definite_length(length, rem_size).into(),
 	}
 }
 
-pub(crate) fn definite_length(length: DefiniteLength) -> wire::DefiniteLength {
+pub(crate) fn definite_length(length: DefiniteLength, rem_size: Pixels) -> wire::DefiniteLength {
 	match length {
-		DefiniteLength::Absolute(length) => wire::DefiniteLength::Dp(dp(length)),
+		DefiniteLength::Absolute(length) => wire::DefiniteLength::Dp(dp(length, rem_size)),
 		DefiniteLength::Fraction(fraction) => wire::DefiniteLength::Fraction(fraction),
 	}
 }
@@ -3963,16 +3982,16 @@ pub(crate) fn object_fit(fit: ObjectFit) -> wire::ObjectFit {
 
 /// How many times `size`, in dp, `length` is: a fraction as it is, and an absolute length 0 for a
 /// size of 0.
-pub(crate) fn times_size(length: DefiniteLength, size: f32) -> f32 {
+pub(crate) fn times_size(length: DefiniteLength, size: f32, rem_size: Pixels) -> f32 {
 	match length {
 		DefiniteLength::Fraction(fraction) => fraction,
 		DefiniteLength::Absolute(_) if size == 0. => 0.,
-		DefiniteLength::Absolute(length) => dp(length) / size,
+		DefiniteLength::Absolute(length) => dp(length, rem_size) / size,
 	}
 }
 
-pub(crate) fn dp(length: AbsoluteLength) -> f32 {
-	length.to_pixels(REM_SIZE).into()
+pub(crate) fn dp(length: AbsoluteLength, rem_size: Pixels) -> f32 {
+	length.to_pixels(rem_size).into()
 }
 
 pub(crate) fn rgba(color: Hsla) -> wire::Rgba {
@@ -4271,14 +4290,19 @@ mod tests {
 	fn lower_refinement_matches_materialized_style_for_every_style_field() {
 		let refinement = full_style_refinement();
 		let mut direct_mask = PropMask::EMPTY;
-		let direct =
-			StyleProps::lower_refinement(&refinement, &mut direct_mask, &ImageSource::location);
+		let direct = StyleProps::lower_refinement(
+			&refinement,
+			&mut direct_mask,
+			&ImageSource::location,
+			DEFAULT_REM_SIZE,
+		);
 		let materialized_style = Style::default().refined(refinement);
 		let mut materialized_mask = PropMask::EMPTY;
 		let materialized = StyleProps::lower_with_mask(
 			&materialized_style,
 			&mut materialized_mask,
 			&ImageSource::location,
+			DEFAULT_REM_SIZE,
 		);
 		assert_eq!(direct, materialized);
 		// Every bit set by lower_with_mask must also be set by lower_refinement.
@@ -4297,6 +4321,7 @@ mod tests {
 			Some(&full_ref),
 			wire::PointerEvents::All,
 			&ImageSource::location,
+			DEFAULT_REM_SIZE,
 		);
 		let partial_ref = StyleRefinement {
 			display: Some(Display::Grid),
@@ -4308,6 +4333,7 @@ mod tests {
 			Some(&partial_ref),
 			wire::PointerEvents::Edges,
 			&ImageSource::location,
+			DEFAULT_REM_SIZE,
 		);
 
 		assert_diff_matches_linear(&default, &default, &default);
@@ -4340,6 +4366,7 @@ mod tests {
 			&TextPresses::default(),
 			&text_style,
 			&ImageSource::location,
+			DEFAULT_REM_SIZE,
 		)
 		.with_accessibility_label("greeting".into());
 		assert_diff_matches_linear(&text_props, &default, &default);
@@ -4516,6 +4543,7 @@ mod tests {
 			Some(&full_ref),
 			wire::PointerEvents::All,
 			&ImageSource::location,
+			DEFAULT_REM_SIZE,
 		);
 		let cold_props = full_cold_props();
 
@@ -4555,8 +4583,26 @@ mod tests {
 				.expect("binding added above");
 			let empty = StyleRefinement::default();
 			(
-				b1.lower(&empty, iter::empty(), None, None, &[], &[], cx),
-				b2.lower(&empty, iter::empty(), None, None, &[], &[], cx),
+				b1.lower(
+					&empty,
+					iter::empty(),
+					None,
+					None,
+					&[],
+					&[],
+					DEFAULT_REM_SIZE,
+					cx,
+				),
+				b2.lower(
+					&empty,
+					iter::empty(),
+					None,
+					None,
+					&[],
+					&[],
+					DEFAULT_REM_SIZE,
+					cx,
+				),
 			)
 		});
 
@@ -4568,6 +4614,7 @@ mod tests {
 			}),
 			wire::PointerEvents::None,
 			&ImageSource::location,
+			DEFAULT_REM_SIZE,
 		);
 		let bound_a = NodeProps::default().with_bindings(vec![binding_a]);
 		let bound_b = NodeProps::default().with_bindings(vec![binding_b]);

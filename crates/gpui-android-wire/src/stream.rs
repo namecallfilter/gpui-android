@@ -71,6 +71,9 @@ pub enum StreamOp<'a, 'batch> {
 	RequestFrame {
 		node: NodeId,
 	},
+	RequestDrawn {
+		node: NodeId,
+	},
 	SetSystemBarIcons {
 		node: NodeId,
 	},
@@ -265,6 +268,7 @@ impl<'batch> BatchReader<'batch> {
 				StreamOp::Announce { node }
 			}
 			OpCode::RequestFrame => StreamOp::RequestFrame { node },
+			OpCode::RequestDrawn => StreamOp::RequestDrawn { node },
 			OpCode::SetSystemBarIcons => {
 				Option::<SystemBarIcons>::skip(&mut self.reader)?;
 				Option::<SystemBarIcons>::skip(&mut self.reader)?;

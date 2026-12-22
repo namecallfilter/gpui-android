@@ -1,5 +1,4 @@
 use crate::image_location::ImageLocation;
-use crate::node_props::REM_SIZE;
 use crate::{DefiniteLength, Length, Pixels, Size, StyleRefinement, size};
 
 /// What the tree keeps of a canvas: the sizes that decide the size its display list is drawn at,
@@ -53,9 +52,9 @@ impl Canvas {
 }
 
 /// The size `style` gives an element, if it gives it an absolute width and height.
-pub(super) fn styled_size(style: &StyleRefinement) -> Option<Size<Pixels>> {
+pub(super) fn styled_size(style: &StyleRefinement, rem_size: Pixels) -> Option<Size<Pixels>> {
 	let absolute = |length: Option<Length>| match length? {
-		Length::Definite(DefiniteLength::Absolute(length)) => Some(length.to_pixels(REM_SIZE)),
+		Length::Definite(DefiniteLength::Absolute(length)) => Some(length.to_pixels(rem_size)),
 		Length::Definite(DefiniteLength::Fraction(_)) | Length::Auto => None,
 	};
 	Some(size(

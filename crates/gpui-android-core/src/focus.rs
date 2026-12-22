@@ -8,7 +8,7 @@ use std::{mem, ptr};
 
 use crate::subscription::SubscriberSet;
 use crate::tab_order::{TabOrder, TabPlace};
-use crate::{App, Window};
+use crate::{App, Entity, Window};
 
 /// A handle which can be used to track and manipulate the focused element in a window.
 ///
@@ -28,9 +28,22 @@ pub struct WeakFocusHandle {
 	id: Weak<Cell<TabPlace>>,
 }
 
+/// Focusable allows users of your view to easily
+/// focus it (using `cx.focus_view(view, window)`).
+pub trait Focusable: 'static {
+	/// Returns the focus handle associated with this view.
+	fn focus_handle(&self, cx: &App) -> FocusHandle;
+}
+
+impl<V: Focusable> Focusable for Entity<V> {
+	fn focus_handle(&self, cx: &App) -> FocusHandle {
+		self.read(cx).focus_handle(cx)
+	}
+}
+
 /// One element that tracked a handle when the window was last rendered.
 #[derive(Debug)]
-pub(crate) struct Focusable {
+pub(crate) struct TrackedFocus {
 	pub(crate) handle: WeakFocusHandle,
 	/// The nearest element around this one that tracked a handle, as an index into the same list.
 	pub(crate) parent: Option<usize>,
@@ -68,7 +81,7 @@ pub(crate) struct WindowFocus {
 	read: Cell<bool>,
 	/// The elements that tracked a handle when the window was last rendered, each before those
 	/// inside it.
-	rendered: Vec<Focusable>,
+	rendered: Vec<TrackedFocus>,
 	tab_order: TabOrder,
 	/// What the focus listeners were last told has focus.
 	told: Option<WeakFocusHandle>,
@@ -397,7 +410,7 @@ impl WindowFocus {
 
 	/// Records which elements tracked a handle in the render that just ended, and the order that
 	/// the app moves focus through them in.
-	pub(crate) fn rendered(&mut self, focusables: Vec<Focusable>, tab_order: TabOrder) {
+	pub(crate) fn rendered(&mut self, focusables: Vec<TrackedFocus>, tab_order: TabOrder) {
 		self.rendered = focusables;
 		self.tab_order = tab_order;
 	}

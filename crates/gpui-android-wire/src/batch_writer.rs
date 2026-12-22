@@ -107,6 +107,10 @@ impl BatchWriter {
 		self.op(OpCode::RequestFrame, node.0);
 	}
 
+	pub fn request_drawn(&mut self, node: NodeId) {
+		self.op(OpCode::RequestDrawn, node.0);
+	}
+
 	pub fn set_system_bar_icons(
 		&mut self, node: NodeId, status: Option<SystemBarIcons>, navigation: Option<SystemBarIcons>,
 	) {

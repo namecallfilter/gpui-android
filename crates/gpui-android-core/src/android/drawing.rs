@@ -260,14 +260,15 @@ impl TextDrawing for Window {
 			TextAlign::Center => (bounds.center().x, 0.5),
 			TextAlign::Right => (bounds.right(), 1.),
 		};
-		let size = dp(style.font_size);
+		let rem_size = self.rem_size();
+		let size = dp(style.font_size, rem_size);
 		let line = wire::TextLine {
 			x: x.into(),
 			y: bounds.center().y.into(),
 			anchor,
 			size,
 			weight: style.font_weight.0,
-			letter_spacing: times_size(style.letter_spacing, size),
+			letter_spacing: times_size(style.letter_spacing, size, rem_size),
 			color: rgba(style.color),
 			italic: style.font_style != FontStyle::Normal,
 			underline: style.underline.is_some(),

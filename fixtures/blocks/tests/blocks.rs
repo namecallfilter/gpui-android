@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::time::Duration;
 
 use gpui::android::{
@@ -317,4 +318,63 @@ fn an_excerpt_shows_more_only_of_a_text_that_is_cut() {
 	}
 	assert_eq!(unclamped, [long]);
 	assert_eq!(app.find_tag("long-note-more"), None);
+}
+
+#[test]
+fn a_larger_page_has_larger_texts_and_gaps() {
+	let mut app = TestApp::new();
+	app.update(fixture_blocks::open)
+		.expect("the app has no window yet");
+	app.take_batches();
+
+	app.click(app.find_tag("size-2").expect("each segment is tagged"));
+	let mut text_sizes = BTreeSet::new();
+	let mut gaps = BTreeSet::new();
+	for bytes in app.take_batches() {
+		let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+		for op in batch.ops() {
+			let Op::SetProps { props, .. } = op else {
+				continue;
+			};
+			for change in props {
+				match change {
+					PropChange::Set(Prop::TextSize(size)) => {
+						text_sizes.insert(size.to_string());
+					}
+					PropChange::Set(Prop::RowGap(gap)) => {
+						gaps.insert(format!("{gap:?}"));
+					}
+					_ => {}
+				}
+			}
+		}
+	}
+	assert_eq!(text_sizes, BTreeSet::from(["20".to_owned()]));
+	let expected = ["Dp(10.0)", "Dp(20.0)"].map(str::to_owned);
+	assert_eq!(gaps, BTreeSet::from(expected), "`gap_2` and `gap_4`");
+}
+
+#[test]
+fn a_timer_counts_the_seconds_that_the_user_has_the_window_in_front() {
+	let mut app = TestApp::new();
+	app.update(fixture_blocks::open)
+		.expect("the app has no window yet");
+	let wait = |app: &mut TestApp| {
+		let timer = app.update(|cx| cx.background_executor().timer(Duration::from_millis(1_100)));
+		app.block_on(timer);
+	};
+	assert_eq!(texts(&mut app, "Brew"), ["Brewed for 0 s"]);
+
+	app.window_active(false);
+	app.click(app.find_tag("brew").expect("the timer is tagged"));
+	wait(&mut app);
+	assert_eq!(texts(&mut app, "Brew"), ["Brewing for 0 s"]);
+
+	app.window_active(true);
+	wait(&mut app);
+	app.click(app.find_tag("brew").expect("the timer is tagged"));
+	assert_eq!(texts(&mut app, "Brew"), [
+		"Brewing for 1 s",
+		"Brewed for 1 s"
+	]);
 }

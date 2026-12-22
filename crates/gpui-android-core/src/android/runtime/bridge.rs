@@ -1458,6 +1458,15 @@ pub fn native_activity_started<'local>(
 	});
 }
 
+/// Tells the app that the host has laid out and drawn what it was sent.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_drawn<'local>(_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached(attachment).id;
+		main.send(HostEvent::Drawn { attachment });
+	});
+}
+
 /// Returns how many turns the app ran since the last call, how long they took together and how long
 /// the longest took, in nanoseconds.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]

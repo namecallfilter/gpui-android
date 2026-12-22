@@ -1,6 +1,8 @@
 mod element_states;
 mod handle;
+mod rem_size;
 
+use std::cell::RefCell;
 use std::fmt::{self, Debug, Formatter};
 use std::mem;
 use std::ops::Range;
@@ -14,6 +16,7 @@ use element_states::RenderingView;
 use gpui_android_wire::{self as wire, BatchWriter, DisplayListBuf, Header, NodeId};
 use gpui_util::collections::FxHashSet;
 pub use handle::{AnyWindowHandle, WindowHandle};
+use rem_size::RemSize;
 
 use crate::android::{
 	ActivityCommands, ActivityState, Base, Brush, Environment, NotifySource, SystemBars,
@@ -24,13 +27,13 @@ use crate::elements::{AnimationState, RenderAnimation};
 use crate::event_targets::EventTargets;
 use crate::focus::{ActivationObserver, WindowFocus};
 use crate::image_location::{EmbeddedImages, ImageLocation};
-use crate::node_props::{REM_SIZE, rgba, solid};
+use crate::node_props::{rgba, solid};
 use crate::subscription::SubscriberSet;
 use crate::tree::{ListScrolled, Tree};
 use crate::{
-	Action, AnyElement, AnyView, App, Background, BorderStyle, Bounds, Context, Corners, Edges,
-	ElementId, Entity, EntityId, FocusHandle, Hsla, ImageSource, Path, Pixels, Point, SharedString,
-	Size, TextSystem, WeakFocusHandle, transparent_black,
+	Action, AnyElement, AnyView, App, AsyncWindowContext, Background, BorderStyle, Bounds, Context,
+	Corners, Edges, ElementId, Entity, EntityId, FocusHandle, Hsla, ImageSource, Path, Pixels,
+	Point, SharedString, Size, Task, TextSystem, WeakFocusHandle, transparent_black,
 };
 
 /// The variables that can be configured when creating a new window.
@@ -91,11 +94,26 @@ pub struct Window {
 	canvas_images: Vec<ImageLocation>,
 	embedded_images: Rc<EmbeddedImages>,
 	frames: AnimationFrames,
+	rem_size: RemSize,
 	/// The views being rendered, the innermost last.
 	rendering: Vec<RenderingView>,
 	/// The ids of the elements whose nodes are being placed and those that `with_id` gives, the
 	/// innermost last, and `None` for each element that has no id.
 	element_ids: Vec<Option<ElementId>>,
+}
+
+type FrameCallback = Box<dyn FnOnce(&mut Window, &mut App)>;
+
+// In a `RefCell` because GPUI's `Window::on_next_frame` is given the window by shared reference.
+#[derive(Default)]
+struct FrameCallbacks(RefCell<Vec<FrameCallback>>);
+
+impl Debug for FrameCallbacks {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.debug_tuple("FrameCallbacks")
+			.field(&self.0.borrow().len())
+			.finish()
+	}
 }
 
 #[derive(Debug, Default)]
@@ -105,6 +123,10 @@ struct AnimationFrames {
 	asked: FxHashSet<EntityId>,
 	/// Whether the host was asked for a frame that it has not told of yet.
 	awaited: bool,
+	/// What the app runs once the host has drawn the next batch.
+	callbacks: FrameCallbacks,
+	/// What the app runs once the host has drawn a batch that it was sent, which it was asked to tell.
+	drawing: FrameCallbacks,
 }
 
 /// The last frame that the host drew, which a render is for.
@@ -147,6 +169,10 @@ impl AnimationFrames {
 	/// for no new frame.
 	fn attached(&mut self) {
 		self.awaited = false;
+		self.callbacks
+			.0
+			.get_mut()
+			.splice(..0, self.drawing.0.take());
 		self.batched();
 	}
 
@@ -156,10 +182,28 @@ impl AnimationFrames {
 		}
 	}
 
-	/// Whether the next batch asks the host for a frame: a view asked for one, and the host has
-	/// told of every frame it was asked for.
-	fn asks(&self) -> bool {
+	/// Whether the next batch asks the host for a frame: a view waits for one, and the host has told
+	/// of every frame it was asked for.
+	fn asks_frame(&self) -> bool {
 		!self.asked.is_empty() && !self.awaited
+	}
+
+	/// Whether the next batch asks the host to tell once it has drawn it: a callback waits for that,
+	/// and the host has told of every batch it was asked to.
+	fn asks_drawn(&self) -> bool {
+		!self.callbacks.0.borrow().is_empty() && self.drawing.0.borrow().is_empty()
+	}
+
+	/// Asks the host for what is waited for, where `root` is the root of the tree.
+	fn write(&mut self, writer: &mut BatchWriter, root: NodeId) {
+		if self.asks_frame() {
+			writer.request_frame(root);
+			self.awaited = true;
+		}
+		if self.asks_drawn() {
+			writer.request_drawn(root);
+			self.drawing = mem::take(&mut self.callbacks);
+		}
 	}
 }
 
@@ -188,6 +232,7 @@ impl Debug for Window {
 			.field("drawing", &self.drawing)
 			.field("canvas_images", &self.canvas_images)
 			.field("frames", &self.frames)
+			.field("rem_size", &self.rem_size)
 			.field("rendering", &self.rendering)
 			.field("element_ids", &self.element_ids)
 			.finish_non_exhaustive()
@@ -221,6 +266,7 @@ impl Window {
 			fullscreen: false,
 			fullscreen_toggled: false,
 			frames: AnimationFrames::default(),
+			rem_size: RemSize::default(),
 			rendering: Vec::new(),
 			element_ids: Vec::new(),
 		}
@@ -253,6 +299,51 @@ impl Window {
 	/// then shows from the start.
 	pub fn remove_window(&mut self) {
 		self.removed = true;
+	}
+
+	/// Schedules the given function to be run at the end of the current effect cycle, allowing
+	/// entities that are currently on the stack to be returned to the app.
+	///
+	/// It is not run if the app has removed the window by then.
+	pub fn defer(&self, cx: &mut App, f: impl FnOnce(&mut Window, &mut App) + 'static) {
+		let window = self.handle;
+		cx.defer(move |cx| {
+			_ = window.update(cx, |_, window, cx| f(window, cx));
+		});
+	}
+
+	/// Creates an [`AsyncWindowContext`], which has a static lifetime and can be held across
+	/// await points in async code.
+	#[must_use]
+	pub fn to_async(&self, cx: &App) -> AsyncWindowContext {
+		AsyncWindowContext::new_context(cx.to_async(), self.handle)
+	}
+
+	/// Spawn the future returned by the given closure on the app's thread.
+	/// The closure is provided an [`AsyncWindowContext`] for use within your future.
+	///
+	/// The returned task must be held or detached. It runs on once the app has removed the window.
+	pub fn spawn<AsyncFn, R>(&self, cx: &App, f: AsyncFn) -> Task<R>
+	where
+		R: 'static,
+		AsyncFn: AsyncFnOnce(&mut AsyncWindowContext) -> R + 'static,
+	{
+		let window = self.handle;
+		cx.spawn(async move |cx| f(&mut AsyncWindowContext::new_context(cx.clone(), window)).await)
+	}
+
+	/// Schedule the given closure to be run directly after the current frame is rendered.
+	///
+	/// It is run once the host has laid out and drawn what the app has changed so far, whose layout
+	/// listeners have run by then, and before the views that are out of date then are rendered. A
+	/// closure that it schedules in turn is run after the next frame. The host draws nothing while
+	/// nothing shows the window, so the closure then waits until something does.
+	pub fn on_next_frame(&self, callback: impl FnOnce(&mut Window, &mut App) + 'static) {
+		self.frames
+			.callbacks
+			.0
+			.borrow_mut()
+			.push(Box::new(callback));
 	}
 
 	/// Schedule a frame to be drawn on the next animation frame.
@@ -418,13 +509,21 @@ impl Window {
 		element
 	}
 
-	/// Records that the host drew a frame at `time`. Returns the views that asked to be rendered
-	/// again for it.
-	pub(crate) fn frame_drawn(&mut self, time: Duration) -> FxHashSet<EntityId> {
+	/// Records that the host drew a frame at `time`, and puts the views that asked to be rendered
+	/// again for it out of date.
+	pub(crate) fn frame_drawn(&mut self, time: Duration, cx: &mut App) {
 		self.frames.awaited = false;
 		self.frames
 			.drawn(time, self.environment.animator_duration_scale);
-		mem::take(&mut self.frames.asked)
+		for view in mem::take(&mut self.frames.asked) {
+			cx.notify_from(view, NotifySource::AnimationFrame);
+		}
+	}
+
+	pub(crate) fn batch_drawn(&mut self, cx: &mut App) {
+		for callback in self.frames.drawing.0.take() {
+			callback(self, cx);
+		}
 	}
 
 	/// Obtain the currently focused [`FocusHandle`]. If no elements are focused, returns `None`.
@@ -588,10 +687,42 @@ impl Window {
 		self.environment.scale_factor
 	}
 
-	/// The size of a rem, which is always 16 pixels: it does not follow the system font scale.
+	/// The size of a rem, which is 16 pixels until [`set_rem_size`](Self::set_rem_size) gives it
+	/// another.
+	///
+	/// It does not follow the system font scale, which scales every text beside it: a text a rem big
+	/// is this many sp. Both scale a text in rems, and only this scales the other lengths in rems.
 	#[must_use]
 	pub fn rem_size(&self) -> Pixels {
-		REM_SIZE
+		self.rem_size.get()
+	}
+
+	/// Sets the size of a rem. Adjusting this value allows the UI to scale, just like zooming a web
+	/// page.
+	///
+	/// Every view is rendered again if it changes. It is of this window alone, and lasts until the
+	/// app gives it another or removes the window.
+	pub fn set_rem_size(&mut self, rem_size: impl Into<Pixels>) {
+		self.rem_size.set(rem_size.into());
+	}
+
+	/// Executes the provided function with the specified rem size, or with the size that it has
+	/// already for `None`.
+	///
+	/// It is for what `f` itself does with the size: what it [reads](Self::rem_size) and the text
+	/// that it paints in a [`canvas`](crate::canvas). The elements that it returns take their lengths
+	/// from the window's rem size, as the engine lays them out after `f` has returned.
+	pub fn with_rem_size<F, R>(&mut self, rem_size: Option<impl Into<Pixels>>, f: F) -> R
+	where
+		F: FnOnce(&mut Self) -> R,
+	{
+		let Some(rem_size) = rem_size else {
+			return f(self);
+		};
+		self.rem_size.overrides.push(rem_size.into());
+		let result = f(self);
+		self.rem_size.overrides.pop();
+		result
 	}
 
 	/// The appearance the system gives the window: [`WindowAppearance::Dark`] while it is in dark
@@ -970,9 +1101,17 @@ impl Presentation {
 		(&mut self.window, self.tree.event_targets())
 	}
 
-	/// Whether focus or window activation changed since the last render.
-	pub(crate) fn focus_changed(&self) -> bool {
-		self.window.focus.has_changed()
+	/// Has the app take another turn, which renders the window again, if a view gave it another rem
+	/// size as it was rendered.
+	pub(crate) fn render_again_for_rem_size(&self, cx: &mut App) {
+		if self.window.rem_size.has_changed() {
+			cx.defer(|_| {});
+		}
+	}
+
+	/// Whether focus, window activation or the rem size changed since the last render.
+	pub(crate) fn window_changed(&self) -> bool {
+		self.window.focus.has_changed() || self.window.rem_size.has_changed()
 	}
 
 	/// Whether an element of the window has focus, as far as the app knows.
@@ -1086,6 +1225,9 @@ impl Presentation {
 	) -> Option<Rendered> {
 		let Self { window, tree, .. } = self;
 		let state = &mut cx.windows[window.id()];
+		if window.rem_size.take_changed() {
+			state.refresh();
+		}
 		for view in tree.views_to_render() {
 			state
 				.notified
@@ -1114,7 +1256,8 @@ impl Presentation {
 			&& !window.focus.has_request()
 			&& window.activity_commands.is_empty()
 			&& !window.system_bars.changed(window.environment.appearance)
-			&& !window.frames.asks()
+			&& !window.frames.asks_frame()
+			&& !window.frames.asks_drawn()
 		{
 			window.frames.batched();
 			return None;
@@ -1168,11 +1311,8 @@ impl Presentation {
 			}
 			_ => false,
 		};
-		if window.frames.asks() {
-			writer.request_frame(tree.root().expect("a frame is asked for in a render"));
-			window.frames.awaited = true;
-		}
 		let root = tree.root().expect("a window that was rendered has a root");
+		window.frames.write(&mut writer, root);
 		window
 			.system_bars
 			.write(&mut writer, root, base, window.environment.appearance);
