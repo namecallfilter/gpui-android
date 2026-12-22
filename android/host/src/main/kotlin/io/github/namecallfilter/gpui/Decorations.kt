@@ -6,6 +6,7 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.Region
 import android.graphics.RegionIterator
+import android.graphics.Shader
 import android.text.Layout
 import android.text.Spanned
 import android.text.TextPaint
@@ -71,7 +72,7 @@ internal class Decorations(private val density: Float) {
 			if (run.underline == null && run.strikethrough == null) continue
 			val start = text.getSpanStart(style)
 			val end = text.getSpanEnd(style)
-			val painted = if (run.painted) text.getSpans(start, end, PaintedRun::class.java).find { it.style === style } else null
+			val painted = text.getSpans(start, end, PaintedRun::class.java).find { it.style === style }
 			val letters = Letters(run.textColor?.let(::argb), run.textBackground?.let(::argb) ?: background, painted)
 			add(layout, text, paint, start, min(end, drawnEnd), run.underline, run.strikethrough, letters)
 		}
@@ -123,7 +124,8 @@ internal class Decorations(private val density: Float) {
 	// As GPUI snaps a stroke: to whole pixels, and a line thinner than a pixel to one.
 	private fun pixels(dp: Float): Float = max(1f, (dp * density).roundToInt().toFloat())
 
-	fun drawUnder(canvas: Canvas, color: Int, alpha: Float) {
+	// Draws in `color`, or in `shader` if the letters of the text are, what has no color of its own.
+	fun drawUnder(canvas: Canvas, color: Int, alpha: Float, shader: Shader? = null) {
 		for (background in backgrounds) {
 			fill.shader = null
 			fill.style = Paint.Style.FILL
@@ -131,14 +133,14 @@ internal class Decorations(private val density: Float) {
 			fade(alpha)
 			canvas.drawRect(background.area, fill)
 		}
-		draw(canvas, underlines, color, alpha)
+		draw(canvas, underlines, color, alpha, shader)
 	}
 
-	fun drawOver(canvas: Canvas, color: Int, alpha: Float) = draw(canvas, strikethroughs, color, alpha)
+	fun drawOver(canvas: Canvas, color: Int, alpha: Float, shader: Shader? = null) = draw(canvas, strikethroughs, color, alpha, shader)
 
-	private fun draw(canvas: Canvas, lines: List<Line>, color: Int, alpha: Float) {
+	private fun draw(canvas: Canvas, lines: List<Line>, color: Int, alpha: Float, shader: Shader?) {
 		for (line in lines) {
-			fill.shader = null
+			fill.shader = if (line.color == null) shader else null
 			fill.color = line.color ?: line.letters.color ?: color
 			if (line.color == null) line.letters.painted?.updateDrawState(fill)
 			fade(alpha)

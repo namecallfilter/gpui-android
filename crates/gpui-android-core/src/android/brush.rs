@@ -3,6 +3,7 @@ use std::mem;
 use std::sync::Arc;
 
 use gpui_android_wire as wire;
+use serde::{Deserialize, Serialize};
 
 use super::TileMode;
 use crate::color::BackgroundTag;
@@ -22,6 +23,8 @@ use crate::{
 ///   as high as the lines and as wide as the letters on them. The part is drawn at the opacity of
 ///   its color. The [`highlights`](super::TextInput::highlights) of a text input are filled too,
 ///   each over the box that it takes as the user types.
+/// - [`StyledExt::text_brush`](super::StyledExt::text_brush) fills the letters of whole texts, each
+///   over the width that it is laid out in and the height of its lines.
 /// - [`BrushDrawing::paint_path_brush`](super::BrushDrawing::paint_path_brush) fills a path in a
 ///   [`canvas`](crate::canvas) over the path's bounds.
 ///
@@ -46,7 +49,7 @@ use crate::{
 /// };
 /// let line = StyledText::new("username: hi").with_highlights([(0..8, painted)]);
 /// ```
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Brush {
 	fill: Fill,
 }
@@ -56,7 +59,7 @@ pub struct Brush {
 pub type TextPaint = Brush;
 
 /// The shape of a radial [`Brush`] gradient.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum RadialShape {
 	/// A circle with equal horizontal and vertical radii.
 	#[default]
@@ -66,7 +69,7 @@ pub enum RadialShape {
 }
 
 /// How the ending radii of a radial [`Brush`] gradient are measured from the brush's box.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum RadialSize {
 	/// Scales the box's shorter side (for [`RadialShape::Circle`]) or its width and height (for
 	/// [`RadialShape::Ellipse`]) by `radius`.
@@ -77,23 +80,25 @@ pub enum RadialSize {
 	FarthestCorner,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 enum Fill {
 	Solid(Hsla),
 	Gradient(Arc<Gradient>),
 	Image(Arc<Image>),
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct Gradient {
 	shape: GradientShape,
 	tile: TileMode,
+	#[serde(with = "serde_stops")]
 	stops: wire::ColorStopsBuf,
 	area: Option<Bounds<Pixels>>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct Image {
+	#[serde(with = "serde_source")]
 	source: ImageSource,
 	fit: ObjectFit,
 	tile: TileMode,
@@ -101,7 +106,7 @@ struct Image {
 	area: Option<Bounds<Pixels>>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 enum GradientShape {
 	Linear {
 		angle: f32,
@@ -592,5 +597,63 @@ impl Hash for Brush {
 				image.area.hash(state);
 			}
 		}
+	}
+}
+
+mod serde_stops {
+	use gpui_android_wire::{ColorStop, ColorStopsBuf, Rgba};
+	use serde::de::Error;
+	use serde::{Deserialize, Deserializer, Serializer};
+
+	pub(super) fn serialize<S: Serializer>(
+		stops: &ColorStopsBuf, serializer: S,
+	) -> Result<S::Ok, S::Error> {
+		serializer.collect_seq(
+			stops
+				.as_records()
+				.iter()
+				.map(|stop| (stop.at, stop.color.0)),
+		)
+	}
+
+	pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+		deserializer: D,
+	) -> Result<ColorStopsBuf, D::Error> {
+		let stops = Vec::<(f32, u32)>::deserialize(deserializer)?;
+		if stops.len() < 2 {
+			return Err(D::Error::invalid_length(stops.len(), &"at least two stops"));
+		}
+		let mut read = ColorStopsBuf::default();
+		for (at, color) in stops {
+			read.push(&ColorStop {
+				at,
+				color: Rgba(color),
+			});
+		}
+		Ok(read)
+	}
+}
+
+mod serde_source {
+	use serde::ser::Error;
+	use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+	use crate::{ImageSource, Resource};
+
+	pub(super) fn serialize<S: Serializer>(
+		source: &ImageSource, serializer: S,
+	) -> Result<S::Ok, S::Error> {
+		match source {
+			ImageSource::Resource(resource) => resource.serialize(serializer),
+			ImageSource::Render(_) | ImageSource::Image(_) => Err(S::Error::custom(
+				"a brush of an image in memory has no location to serialize",
+			)),
+		}
+	}
+
+	pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+		deserializer: D,
+	) -> Result<ImageSource, D::Error> {
+		Resource::deserialize(deserializer).map(ImageSource::Resource)
 	}
 }

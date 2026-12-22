@@ -4415,6 +4415,10 @@ class GpuiView private constructor(
 			}
 		}
 
+		override fun textBrush(value: Brush?) {
+			(view as? TextNodeView)?.brush(value)
+		}
+
 		override fun clickableRanges(value: List<Wire.TextRange>) {
 			(view as? TextNodeView)?.clickableRanges(value)
 		}

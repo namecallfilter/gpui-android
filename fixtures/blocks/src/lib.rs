@@ -7,12 +7,12 @@ use std::rc::Rc;
 
 use gpui::android::{
 	Accessibility, AccessibleElement, Bound, Brush, BrushDrawing, Drag, DragReleased,
-	DrivenElement, DrivenValue, Role, SafeAreaElement, StrokeTrim,
+	DrivenElement, DrivenValue, Role, SafeAreaElement, StrokeTrim, StyledExt,
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Axis, Bounds, Entity, LinearColorStop, Path, PathBuilder, Pixels, Result,
-	SharedString, Subscription, Window, WindowHandle, WindowOptions, canvas, div,
+	App, Application, Axis, Bounds, Entity, FontWeight, LinearColorStop, Path, PathBuilder, Pixels,
+	Result, SharedString, Subscription, Window, WindowHandle, WindowOptions, canvas, div,
 	linear_color_stop, point, px, rgb, size, white,
 };
 
@@ -34,8 +34,8 @@ fn main() {
 	});
 }
 
-/// The app's one screen: a switch, a segmented control, a stepper and a meter and a ring of what it
-/// counts, and what they are set to, and a slide to confirm.
+/// The app's one screen: a headline, a switch, a segmented control, a stepper and a meter and a ring
+/// of what it counts, and what they are set to, and a slide to confirm.
 #[derive(Debug)]
 pub struct Blocks {
 	wifi: bool,
@@ -82,6 +82,7 @@ impl Render for Blocks {
 			.safe_area_padding()
 			.p_4()
 			.bg(white())
+			.child(Headline::new("Your day"))
 			.child(labelled("Wi-Fi", wifi))
 			.child(period)
 			.child(labelled("Cups", cups))
@@ -102,6 +103,34 @@ fn labelled(label: &'static str, control: impl IntoElement) -> impl IntoElement 
 		.justify_between()
 		.child(label)
 		.child(control)
+}
+
+/// A headline that one gradient fills from its first letter to its last.
+#[derive(IntoElement)]
+pub struct Headline {
+	words: SharedString,
+}
+
+impl Headline {
+	/// A headline of `words`.
+	#[must_use]
+	pub fn new(words: impl Into<SharedString>) -> Self {
+		Self {
+			words: words.into(),
+		}
+	}
+}
+
+impl RenderOnce for Headline {
+	fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+		// A text in a row is as wide as its letters, which is the box that its brush fills.
+		div()
+			.flex()
+			.text_size(px(28.))
+			.font_weight(FontWeight::BOLD)
+			.text_brush(Brush::linear_gradient(90., red_to_green()))
+			.child(self.words)
+	}
 }
 
 /// A switch in the style of iOS: a green track when it is on, with its knob at the end.

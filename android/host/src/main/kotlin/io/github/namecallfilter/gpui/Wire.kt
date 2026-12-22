@@ -110,6 +110,7 @@ internal object Wire {
 		const val LINE_CLAMP = 26
 		const val TEXT_BACKGROUND = 29
 		const val TEXT_RUNS = 30
+		const val TEXT_BRUSH = 700
 		const val IMAGE_CACHE_POLICY = 225
 		const val IMAGE_REQUEST = 240
 		const val IMAGE_SOURCE = 31
@@ -1689,6 +1690,7 @@ internal object Wire {
 		abstract fun lineClamp(value: Int?)
 		abstract fun textBackground(rgba: Int)
 		abstract fun textRuns(value: List<TextRun>)
+		abstract fun textBrush(value: Brush?)
 		abstract fun imageCachePolicy(value: Int)
 		abstract fun imageRequest(value: String)
 		abstract fun imageSource(value: String)
@@ -1926,6 +1928,7 @@ internal object Wire {
 				PropId.LINE_CLAMP -> lineClamp(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.TEXT_BACKGROUND -> textBackground(buffer.getInt())
 				PropId.TEXT_RUNS -> textRuns(readTextRuns(buffer))
+				PropId.TEXT_BRUSH -> textBrush(if (buffer.get().toInt() != 0) readBrush(buffer) else null)
 				PropId.IMAGE_CACHE_POLICY -> imageCachePolicy(buffer.get().toInt())
 				PropId.IMAGE_REQUEST -> imageRequest(readString(buffer))
 				PropId.IMAGE_SOURCE -> imageSource(readString(buffer))
@@ -2166,6 +2169,7 @@ internal object Wire {
 				PropId.LINE_CLAMP -> lineClamp(null)
 				PropId.TEXT_BACKGROUND -> textBackground(0)
 				PropId.TEXT_RUNS -> textRuns(emptyList())
+				PropId.TEXT_BRUSH -> textBrush(null)
 				PropId.IMAGE_CACHE_POLICY -> imageCachePolicy(0)
 				PropId.IMAGE_REQUEST -> imageRequest("")
 				PropId.IMAGE_SOURCE -> imageSource("")

@@ -217,7 +217,6 @@ impl StyledText {
 				runs.push(default_style.clone().to_run(range.start - ix));
 			}
 			debug_assert!(text.is_char_boundary(range.end));
-			let brush = highlight.brush.take();
 			let shadows = mem::take(&mut highlight.shadows);
 			let font_size = highlight.font_size.take();
 			let baseline_shift = highlight.baseline_shift.take();
@@ -226,7 +225,6 @@ impl StyledText {
 				.clone()
 				.highlight(highlight)
 				.to_run(range.len());
-			run.brush = brush;
 			run.shadows = shadows;
 			run.font_size = font_size;
 			run.baseline_shift = baseline_shift;

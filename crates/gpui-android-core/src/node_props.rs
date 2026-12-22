@@ -432,6 +432,30 @@ struct TextProps {
 	images: Vec<ImageLocation>,
 	/// Where the host loads the images that the brushes in `runs` fill letters with from.
 	brush_images: Vec<ImageLocation>,
+	/// What the text's own letters are filled with, which is not solid.
+	brush: Option<ShownBrush>,
+}
+
+/// A brush that a prop of its own sends, with where the host loads its image from if it is one.
+#[derive(Debug, Clone, PartialEq)]
+struct ShownBrush {
+	brush: Brush,
+	image: ImageLocation,
+}
+
+impl ShownBrush {
+	/// `brush`, if every number of it is finite, as the host takes only those.
+	fn new(brush: &Brush) -> Option<Self> {
+		let shown = Self {
+			brush: brush.clone(),
+			image: brush.image_source().map_or_default(ImageSource::location),
+		};
+		shown.to_wire().is_some().then_some(shown)
+	}
+
+	fn to_wire(&self) -> Option<wire::Brush<'_>> {
+		self.brush.to_wire(self.image.uri(), None)
+	}
 }
 
 impl Default for TextProps {
@@ -462,6 +486,7 @@ impl Default for TextProps {
 			selection_actions: String::new(),
 			images: Vec::new(),
 			brush_images: Vec::new(),
+			brush: None,
 		}
 	}
 }
@@ -1845,7 +1870,9 @@ impl NodeProps {
 	pub(crate) fn with_text_input(
 		mut self, input: &TextInput, text: StyledText, style: &TextStyle,
 	) -> Self {
-		let undecorated = TextStyle {
+		let plain = TextStyle {
+			color: letters(style.color, style.brush.as_ref()).0,
+			brush: None,
 			underline: None,
 			strikethrough: None,
 			..style.clone()
@@ -1853,7 +1880,7 @@ impl NodeProps {
 		let mut lowered = TextProps::lower_with_mask(
 			text,
 			&TextPresses::default(),
-			&undecorated,
+			&plain,
 			&mut self.non_default,
 		);
 		lowered.text = SharedString::default();
@@ -2205,6 +2232,7 @@ impl NodeProps {
 			PropId::TextRuns => {
 				Prop::TextRuns(text.map_or(wire::TextRuns::NONE, |t| t.runs.as_runs()))
 			}
+			PropId::TextBrush => Prop::TextBrush(text.and_then(|t| t.brush.as_ref()?.to_wire())),
 			PropId::ImageCachePolicy => {
 				Prop::ImageCachePolicy(cold.map_or(wire::ImageCachePolicy::MemoryAndDisk, |c| {
 					c.image.cache_policy
@@ -3311,9 +3339,12 @@ impl TextProps {
 		let clickable = ranges_to_utf16(&text, presses.clickable());
 		let long_pressable = ranges_to_utf16(&text, presses.long_pressable());
 		let size = dp(style.font_size);
+		let (color, brush) = letters(style.color, style.brush.as_ref());
+		let brush = brush.and_then(ShownBrush::new);
+		let runs = runs.or_else(|| (!images.is_empty()).then(|| vec![style.to_run(text.len())]));
 		let mut props = Self {
 			text,
-			color: rgba(style.color),
+			color: rgba(color),
 			size,
 			weight: style.font_weight.0,
 			italic: style.font_style != FontStyle::Normal,
@@ -3353,12 +3384,12 @@ impl TextProps {
 				.filter_map(|run| run.brush.as_ref()?.image_source())
 				.map(ImageSource::location)
 				.collect(),
+			brush,
 		};
-		if runs.is_some() || !images.is_empty() {
-			let own = [style.to_run(props.text.len())];
+		if let Some(runs) = runs {
 			props.underline = None;
 			props.strikethrough = None;
-			props.runs = props.lower_runs(runs.as_deref().unwrap_or(&own), &images);
+			props.runs = props.lower_runs(&runs, &images);
 		}
 		props.mark_non_default(mask);
 		props
@@ -3422,6 +3453,9 @@ impl TextProps {
 		if self.runs.as_runs() != wire::TextRuns::NONE {
 			mask.set(PropId::TextRuns);
 		}
+		if self.brush.is_some() {
+			mask.set(PropId::TextBrush);
+		}
 		if self.clickable.as_records() != wire::TextRanges::NONE {
 			mask.set(PropId::ClickableRanges);
 		}
@@ -3440,7 +3474,7 @@ impl TextProps {
 	/// own style, each with what it has of another, and `images` in the place of the parts of the
 	/// text they take, each at its location in the props. A part of a run that an image takes is not
 	/// sent. A run's brush image is at its location in the props, and a solid brush is sent as the
-	/// run's color.
+	/// run's color, which in a text with a brush is a solid brush too.
 	fn lower_runs(
 		&self, runs: &[TextRun], images: &[(Range<usize>, InlineImage)],
 	) -> wire::TextRunsBuf {
@@ -3469,12 +3503,15 @@ impl TextProps {
 					.uri(),
 				None => "",
 			};
-			let (color, brush) = match run.brush.as_ref() {
-				Some(brush) => match brush.solid() {
-					Some(solid) => (solid.opacity(run.color.a), None),
-					None => (run.color, brush.to_wire(source, None)),
-				},
-				None => (run.color, None),
+			let (color, own) = letters(run.color, run.brush.as_ref());
+			let brush = if own == self.brush.as_ref().map(|text| &text.brush) {
+				None
+			} else {
+				let solid = self
+					.brush
+					.is_some()
+					.then(|| wire::Brush::Solid(rgba(color)));
+				own.and_then(|own| own.to_wire(source, None)).or(solid)
 			};
 			let shadows = wire_shadows(&run.shadows);
 			let features = css_settings(run.font.features.tag_value_list());
@@ -3540,6 +3577,15 @@ impl TextProps {
 			start = end;
 		}
 		lowered
+	}
+}
+
+/// The color of letters that are in `color` and filled with `brush`, and what fills them in its
+/// place: a solid brush is a color.
+fn letters(color: Hsla, brush: Option<&Brush>) -> (Hsla, Option<&Brush>) {
+	match brush.and_then(Brush::solid) {
+		Some(solid) => (solid.opacity(color.a), None),
+		None => (color, brush),
 	}
 }
 

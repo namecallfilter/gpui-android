@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::{Edge, FontVariations};
+use super::{Brush, Edge, FontVariations};
 use crate::{AbsoluteLength, DefiniteLength, Hsla, Pixels, Styled};
 
 /// What this engine adds to [`Styled`]: transforms, which move, scale and turn where an element is
@@ -158,6 +158,29 @@ pub trait StyledExt: Styled {
 	#[must_use]
 	fn letter_spacing(mut self, spacing: impl Into<DefiniteLength>) -> Self {
 		self.text_style().letter_spacing = Some(spacing.into());
+		self
+	}
+
+	/// Fills the letters of this element's text with `brush` in the place of its color, as CSS's
+	/// `background-clip: text` does, over the box of each text: the width that it is laid out in,
+	/// by the height of its lines. [`relative_to`](Brush::relative_to) gives the brush another box,
+	/// from the text's top left.
+	///
+	/// The brush takes the place of a color given before it, here or on an element around this one,
+	/// of which only the opacity is kept, and a [`text_color`](Styled::text_color) given after it
+	/// takes the brush's place. A part of a [`StyledText`](crate::StyledText) whose highlight has a
+	/// color is drawn in it, and one whose highlight has a [brush](crate::HighlightStyle::brush) is
+	/// filled with that over its own box.
+	///
+	/// This value cascades to its child elements. A [`text_input`](super::text_input) and an
+	/// [`svg`](crate::svg) are drawn in the color.
+	#[must_use]
+	fn text_brush(mut self, brush: impl Into<Brush>) -> Self {
+		let brush = brush.into();
+		if let Some(color) = brush.solid() {
+			return self.text_color(color);
+		}
+		self.text_style().brush = Some(Some(brush));
 		self
 	}
 

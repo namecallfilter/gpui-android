@@ -74,6 +74,9 @@ internal class TextRenderer(
 		private set
 	var background = 0
 		private set
+
+	// Whether a brush fills the letters, which would fill the background that a span draws too. The view paints it then.
+	var brushed = false
 	private var underline: Wire.TextDecoration? = null
 	private var strikethrough: Wire.TextDecoration? = null
 	private var runsDecorated = false
@@ -398,7 +401,7 @@ internal class TextRenderer(
 		if (decorated !== layout) {
 			// The ellipsis of a cut text is in the place of the first of the letters it cuts, so it has their lines.
 			val drawnEnd = layout.getLineEnd(min(layout.lineCount, maxLines) - 1)
-			decorations.laidOut(layout, content(), paint, drawnEnd, underline, strikethrough, background)
+			decorations.laidOut(layout, content(), paint, drawnEnd, underline, strikethrough, if (brushed) 0 else background)
 			decorated = layout
 		}
 		return decorations
@@ -419,7 +422,7 @@ internal class TextRenderer(
 		val spanned = SpannableString(shown)
 		spanned.setSpan(lines, 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
 		// StaticLayout only paints paint.bgColor behind text styled by a span.
-		if (background != 0 && underline == null) spanned.setSpan(BackgroundColorSpan(background), 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+		if (background != 0 && underline == null && !brushed) spanned.setSpan(BackgroundColorSpan(background), 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
 		return spanned
 	}
 
@@ -523,6 +526,12 @@ internal class TextNodeView(
 
 	private var images = emptyList<InlineImage>()
 	private var painted = emptyList<PaintedRun>()
+	private var fill: LetterFill? = null
+		set(value) {
+			field = value
+			renderer.brushed = value != null
+		}
+	private val textBox = RectF()
 	private var building = false
 	private var imageBackground: Paint? = null
 
@@ -563,10 +572,12 @@ internal class TextNodeView(
 			renderer.content = null
 		}
 		if (painted.isNotEmpty()) {
-			for (run in painted) run.loaded?.detach()
+			for (run in painted) run.fill?.loaded?.detach()
 			painted = emptyList()
 			renderer.content = null
 		}
+		fill?.loaded?.detach()
+		fill = null
 	}
 
 	fun resetApplied(mask: Long) {
@@ -643,6 +654,15 @@ internal class TextNodeView(
 	fun color(argb: Int) {
 		appliedProps = appliedProps or AppliedProps.TEXT_COLOR
 		renderer.color(argb)
+	}
+
+	fun brush(value: Brush?) {
+		if (fill?.brush == value) return
+		if ((fill == null) != (value == null)) renderer.textChanged()
+		fill?.loaded?.detach()
+		fill = value?.let { LetterFill(this, host.animatedImages, it) }
+		if (isAttachedToWindow) fill?.loaded?.attach()
+		invalidate()
 	}
 
 	fun background(argb: Int) {
@@ -751,29 +771,36 @@ internal class TextNodeView(
 			val content = renderer.content()
 			for (run in painted) run.drawUnder(canvas, content, renderer.paint)
 		}
+		textBox.set(0f, 0f, layout.width.toFloat(), layout.getLineBottom(min(layout.lineCount, renderer.maxLines) - 1).toFloat())
+		val shader = fill?.shader(textBox)
 		val decorations = renderer.decorations(layout)
-		decorations?.drawUnder(canvas, renderer.color, 1f)
+		decorations?.drawUnder(canvas, renderer.color, 1f, shader)
+		renderer.paint.shader = shader
 		val selection = selection
 		if (selection == null) layout.draw(canvas) else layout.draw(canvas, selection.path(layout), host.textHighlightPaint, 0)
-		decorations?.drawOver(canvas, renderer.color, 1f)
+		renderer.paint.shader = null
+		decorations?.drawOver(canvas, renderer.color, 1f, shader)
 	}
 
 	override fun onAttachedToWindow() {
 		super.onAttachedToWindow()
 		for (image in images) image.loaded?.attach()
-		for (run in painted) run.loaded?.attach()
+		for (run in painted) run.fill?.loaded?.attach()
+		fill?.loaded?.attach()
 	}
 
 	override fun onDetachedFromWindow() {
 		removeCallbacks(longPress)
 		selection?.close()
 		for (image in images) image.loaded?.detach()
-		for (run in painted) run.loaded?.detach()
+		for (run in painted) run.fill?.loaded?.detach()
+		fill?.loaded?.detach()
 		super.onDetachedFromWindow()
 	}
 
 	override fun verifyDrawable(who: Drawable): Boolean =
-		super.verifyDrawable(who) || images.any { it.loaded?.drawable === who } || painted.any { it.loaded?.drawable === who }
+		super.verifyDrawable(who) || images.any { it.loaded?.drawable === who } || painted.any { it.fill?.loaded?.drawable === who } ||
+			fill?.loaded?.drawable === who
 
 	// DroidSim's dump-views reads this off the view and never asks for its node. Set rather than overridden, it would
 	// send services an event for each change and be in every event of this view.
@@ -1101,15 +1128,16 @@ internal class TextNodeView(
 		building = true
 		val runs = renderer.runs
 		val text = renderer.text
-		val background = renderer.background
-		if (runs.isEmpty()) {
+		val background = if (renderer.brushed) 0 else renderer.background
+		val paintedBackground = if (renderer.brushed) renderer.background else 0
+		if (runs.isEmpty() && paintedBackground == 0) {
 			if (images.isNotEmpty()) {
 				for (image in images) image.loaded?.detach()
 				images = emptyList()
 				renderer.hasRichLineHeights = false
 			}
 			if (painted.isNotEmpty()) {
-				for (run in painted) run.loaded?.detach()
+				for (run in painted) run.fill?.loaded?.detach()
 				painted = emptyList()
 			}
 			building = false
@@ -1132,6 +1160,16 @@ internal class TextNodeView(
 		var taken = 0
 		var base: InlineImage? = null
 		var imageEnd = -1
+		var backgroundStart = 0
+		fun paintBackground(end: Int) {
+			if (paintedBackground == 0 || backgroundStart >= end) return
+			val paint = PaintedRun(this, host.animatedImages, null, emptyList())
+			paint.start = backgroundStart
+			paint.end = end
+			paint.background = paintedBackground
+			// It is drawn before the shadows of any run.
+			(painted ?: ArrayList<PaintedRun>().also { painted = it }).add(0, paint)
+		}
 		for (run in runs) {
 			val start = run.start - taken
 			val image = run.image?.let { shownImage ->
@@ -1147,9 +1185,13 @@ internal class TextNodeView(
 				(images ?: ArrayList<InlineImage>().also { images = it }).add(image)
 				taken += run.end - run.start - OBJECT_REPLACEMENT.length
 			}
+			if (image != null || run.textBackground != null) {
+				paintBackground(start)
+				backgroundStart = run.end - taken
+			}
 			val style = image ?: runSpan(run, this, resources.displayMetrics)
 			spanned.setSpan(style, start, run.end - taken, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-			if (image == null && run.painted) {
+			if (image == null && (run.painted || renderer.brushed && run.textBackground != null)) {
 				val paint = paintedRun(this, host.animatedImages, run, paintedBefore)
 				paint.style = style
 				paint.start = start
@@ -1159,8 +1201,9 @@ internal class TextNodeView(
 				spanned.setSpan(paint, start, run.end - taken, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 			}
 		}
+		paintBackground(spanned.length)
 		if (before != null) for (image in before) image.loaded?.detach()
-		if (paintedBefore != null) for (run in paintedBefore) run.loaded?.detach()
+		if (paintedBefore != null) for (run in paintedBefore) run.fill?.loaded?.detach()
 		this.images = images ?: emptyList()
 		renderer.hasRichLineHeights = this.images.isNotEmpty()
 		this.painted = painted ?: emptyList()

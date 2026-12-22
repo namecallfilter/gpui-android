@@ -15,8 +15,8 @@ use gpui::android::{
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, FontFeatures, FontStyle, FontWeight, HighlightStyle, ObjectFit, StrikethroughStyle,
-	StyledText, TextStyle, UnderlineStyle, div, font, green, linear_color_stop, point, px, red,
-	relative, rems, size,
+	StyledText, TextStyle, UnderlineStyle, black, div, font, green, linear_color_stop, point, px,
+	red, relative, rems, size,
 };
 use gpui_android_wire::{self as wire, Batch, Op, Prop, PropChange, Rgba, TextDecoration, TextRun};
 
@@ -1213,6 +1213,70 @@ fn a_brush_of_a_box_of_its_own_is_sent_it_in_the_texts_coordinates_with_its_fit_
 						area: None,
 					}),
 					..TextRun::new(4, 7)
+				},
+			]);
+		},
+	);
+}
+
+#[test]
+fn a_text_with_a_brush_is_sent_it_and_its_background_and_no_runs() {
+	let props = text_props(|| {
+		div()
+			.text_bg(red())
+			.text_brush(Brush::image(WAVE).opacity(0.5))
+			.child("filled")
+			.into_any_element()
+	});
+	let brush = format!(
+		"Set(TextBrush(Some(Image {{ image: BrushImage {{ fit: Cover, tile: Clamp, opacity: 0.5 }}, \
+		 source: {WAVE:?}, area: None }})))"
+	);
+	assert!(props.contains(&brush), "{props}");
+	assert!(
+		props.contains("Set(TextBackground(Rgba(0xff0000ff)))"),
+		"{props}"
+	);
+	assert!(!props.contains("TextRuns"), "{props}");
+}
+
+#[test]
+fn a_part_of_a_text_with_a_brush_is_sent_a_brush_unless_it_is_filled_with_the_texts() {
+	check_runs(
+		|| {
+			let faded = HighlightStyle {
+				fade_out: Some(0.5),
+				..HighlightStyle::default()
+			};
+			div()
+				.text_brush(Brush::linear_gradient(90., red_to_green()))
+				.child(
+					StyledText::new("all color faded image bold").with_highlights([
+						(4..9, HighlightStyle::color(black())),
+						(10..15, faded),
+						(16..21, brushed(Brush::image(WAVE))),
+						(22..26, FontWeight::BOLD.into()),
+					]),
+				)
+				.into_any_element()
+		},
+		|runs| {
+			assert_eq!(runs, [
+				TextRun {
+					brush: Some(wire::Brush::Solid(Rgba(0x0000_00ff))),
+					..TextRun::new(4, 9)
+				},
+				TextRun {
+					text_color: Some(Rgba(0x0000_0080)),
+					..TextRun::new(10, 15)
+				},
+				TextRun {
+					brush: Some(image_sent(WAVE)),
+					..TextRun::new(16, 21)
+				},
+				TextRun {
+					font_weight: Some(700.),
+					..TextRun::new(22, 26)
 				},
 			]);
 		},

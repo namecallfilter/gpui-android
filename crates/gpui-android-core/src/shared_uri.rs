@@ -3,11 +3,12 @@
 use std::fmt::{self, Debug, Display, Formatter};
 
 use derive_more::{Deref, DerefMut};
+use serde::{Deserialize, Serialize};
 
 use crate::SharedString;
 
 /// A [`SharedString`] containing a URI.
-#[derive(Deref, DerefMut, Default, PartialEq, Eq, Hash, Clone)]
+#[derive(Deref, DerefMut, Default, PartialEq, Eq, Hash, Clone, Serialize, Deserialize)]
 pub struct SharedUri(SharedString);
 
 impl Debug for SharedUri {

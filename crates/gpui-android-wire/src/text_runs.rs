@@ -31,7 +31,9 @@ wire_struct! {
 		/// style.
 		image: Option<InlineImage<'text>>,
 		/// What the run's letters are filled with in the place of its color, of which only the
-		/// opacity is kept, over the box that the run takes on its lines.
+		/// opacity is kept, over the box that the run takes on its lines. A run without one is
+		/// filled with the text's `TextBrush`, over the text's box, if it has one, and a solid one
+		/// draws it in that color all the same.
 		brush: Option<Brush<'text>>,
 		/// The shadows that the run's letters cast, the first over the others, which a text
 		/// does not have of its own.

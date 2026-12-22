@@ -45,6 +45,11 @@ impl InheritedText {
 		if let Some(style) = style {
 			text.style.refine(&style.text);
 		}
+		if (has_text_color || color_binding.is_some())
+			&& style.is_none_or(|s| s.text.brush.is_none())
+		{
+			text.style.brush = None;
+		}
 		if gives_color {
 			text.color_transition = color_transition;
 			text.color_binding = color_binding.cloned();

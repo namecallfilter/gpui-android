@@ -8,6 +8,7 @@ use crate::animated_prop::AnimatedValues;
 use crate::batch::ValueId;
 use crate::binding::Binding;
 use crate::box_shadows::BoxShadows;
+use crate::brush::Brush;
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::display_list::DisplayList;
 use crate::drag::{Drag, SnapPoints};
@@ -187,6 +188,10 @@ props! {
 	/// The parts of a text that are drawn in another style than the one its other props give
 	/// it, or as an image in their place.
 	TextRuns = 30 => TextRuns<'text> = TextRuns::NONE,
+	/// What the letters of a text are filled with in the place of its color, of which only the
+	/// opacity is kept, over the width that the text is laid out in and the height of its lines.
+	/// A text input does not read it.
+	TextBrush = 700 => Option<Brush<'text>> = None,
 	/// Where the image of an image node is kept. A batch has it before the `ImageSource` that it
 	/// changes with, as a host loads the image once it has that.
 	ImageCachePolicy = 225 => ImageCachePolicy = ImageCachePolicy::MemoryAndDisk,
