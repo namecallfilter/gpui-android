@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PathMeasure
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.util.DisplayMetrics
 import android.util.TypedValue
@@ -323,14 +324,15 @@ private sealed class CompiledPaint {
 		}
 	}
 
-	// [shape] is a gradient's angle, or the center and radius of its [circle], and [area] the left, top, width and
-	// height of the box it fills.
+	// [shape] is the numbers of a gradient's kind, which [shade] builds it from for a box at the origin, and of which the
+	// one at [radius], if any, is at least zero. [area] is the left, top, width and height of the box it fills.
 	class Gradient(
 		private val shape: FloatArray,
-		private val circle: Wire.BrushCircle?,
+		private val radius: Int?,
 		private val tile: Int,
 		private val stops: GradientStops,
 		private val area: FloatArray,
+		private val shade: (shape: FloatArray, tile: Int, stops: GradientStops, width: Float, height: Float) -> Shader?,
 	) : CompiledPaint() {
 		init {
 			refresh()
@@ -339,7 +341,7 @@ private sealed class CompiledPaint {
 		override fun update(cursor: ChannelCursor) {
 			var changed = false
 			for (index in shape.indices) {
-				val next = if (circle != null && index == RADIUS) cursor.atLeastZero() else cursor.number()
+				val next = if (index == radius) cursor.atLeastZero() else cursor.number()
 				if (next != shape[index]) {
 					shape[index] = next
 					changed = true
@@ -351,19 +353,9 @@ private sealed class CompiledPaint {
 		}
 
 		private fun refresh() {
-			val shader = boxed(area[0], area[1], area[2], area[3]) { width, height ->
-				if (circle == null) {
-					linearShader(shape[0], tile, stops.positions, stops.colors, width, height)
-				} else {
-					radialShader(shape[0], shape[1], shape[RADIUS], circle.shape, circle.size, tile, stops.positions, stops.colors, width, height)
-				}
-			}
+			val shader = boxed(area[0], area[1], area[2], area[3]) { width, height -> shade(shape, tile, stops, width, height) }
 			paint.shader = shader
 			paint.alpha = if (shader == null) 0 else 255
-		}
-
-		private companion object {
-			const val RADIUS = 2
 		}
 	}
 
@@ -876,17 +868,38 @@ private class StepReader(commands: ByteArray, private val places: Places) {
 
 	private fun paint(): CompiledPaint = when (val brush = readBrush(buffer, places)) {
 		is Brush.Solid -> CompiledPaint.Solid(argb(brush.color))
-		is Brush.Linear -> gradient(floatArrayOf(brush.angle), null, brush.gradient)
+		is Brush.Linear -> gradient(floatArrayOf(brush.angle), null, brush.gradient) { shape, tile, stops, width, height ->
+			linearShader(shape[0], tile, stops.positions, stops.colors, width, height)
+		}
 		is Brush.Radial -> {
 			val circle = brush.circle
-			gradient(floatArrayOf(circle.centerX, circle.centerY, circle.radius), circle, brush.gradient)
+			gradient(floatArrayOf(circle.centerX, circle.centerY, circle.radius), 2, brush.gradient) { shape, tile, stops, width, height ->
+				radialShader(shape[0], shape[1], shape[2], circle.shape, circle.size, tile, stops.positions, stops.colors, width, height)
+			}
+		}
+		is Brush.LinearBetween -> {
+			val line = brush.line
+			gradient(floatArrayOf(line.startX, line.startY, line.endX, line.endY), null, brush.gradient) { shape, tile, stops, width, height ->
+				lineShader(shape[0] * width, shape[1] * height, shape[2] * width, shape[3] * height, tile, stops.positions, stops.colors)
+			}
+		}
+		is Brush.Sweep -> {
+			val sweep = brush.sweep
+			gradient(floatArrayOf(sweep.centerX, sweep.centerY, sweep.startAngle), null, brush.gradient) { shape, tile, stops, width, height ->
+				sweepShader(shape[0] * width, shape[1] * height, shape[2], tile, stops.positions, stops.colors)
+			}
 		}
 		is Brush.Image -> CompiledPaint.Image(CanvasImage(brush.source, grayscale = false, software = true), brush.image, area(brush.area))
 	}
 
-	private fun gradient(shape: FloatArray, circle: Wire.BrushCircle?, gradient: Wire.BrushGradient): CompiledPaint {
+	private fun gradient(
+		shape: FloatArray,
+		radius: Int?,
+		gradient: Wire.BrushGradient,
+		shade: (FloatArray, Int, GradientStops, Float, Float) -> Shader?,
+	): CompiledPaint {
 		val stops = GradientStops(positions(gradient.stops), colors(gradient.stops))
-		return CompiledPaint.Gradient(shape, circle, gradient.tile, stops, area(gradient.area))
+		return CompiledPaint.Gradient(shape, radius, gradient.tile, stops, area(gradient.area), shade)
 	}
 
 	// A display list gives each brush but a color its area.

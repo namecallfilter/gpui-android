@@ -6282,12 +6282,14 @@ pub fn gpui::android::Brush::fit(self, gpui::ObjectFit) -> Self
 pub fn gpui::android::Brush::image(impl core::convert::Into<gpui::ImageSource>) -> Self
 pub fn gpui::android::Brush::in_pixels(self) -> Self
 pub fn gpui::android::Brush::linear_gradient(f32, impl core::iter::traits::collect::IntoIterator<Item = gpui::LinearColorStop>) -> Self
+pub fn gpui::android::Brush::linear_gradient_between(gpui::Point<f32>, gpui::Point<f32>, impl core::iter::traits::collect::IntoIterator<Item = gpui::LinearColorStop>) -> Self
 pub fn gpui::android::Brush::opacity(&self, f32) -> Self
 pub fn gpui::android::Brush::radial_gradient(gpui::Point<f32>, f32, impl core::iter::traits::collect::IntoIterator<Item = gpui::LinearColorStop>) -> Self
 pub fn gpui::android::Brush::radial_shape(self, gpui::android::RadialShape) -> Self
 pub fn gpui::android::Brush::radial_size(self, gpui::android::RadialSize) -> Self
 pub fn gpui::android::Brush::relative_to(self, gpui::Bounds<gpui::Pixels>) -> Self
 pub fn gpui::android::Brush::repeating(self) -> Self
+pub fn gpui::android::Brush::sweep_gradient(gpui::Point<f32>, f32, impl core::iter::traits::collect::IntoIterator<Item = gpui::LinearColorStop>) -> Self
 pub fn gpui::android::Brush::tile(self, gpui::android::TileMode) -> Self
 pub fn gpui::android::BrushDrawing::paint_path_brush(&mut self, gpui::Path, &gpui::android::Brush)
 pub fn gpui::android::Clipboard::mime_types(&self) -> alloc::vec::Vec<alloc::string::String>

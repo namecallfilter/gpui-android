@@ -214,6 +214,8 @@ fn each_painted_text_is_sent_what_fills_its_letters_and_how_many_shadows_they_ca
 				wire::Brush::Linear { .. } => "linear",
 				wire::Brush::Radial { .. } => "radial",
 				wire::Brush::Image { .. } => "image",
+				wire::Brush::LinearBetween { .. } => "linear between",
+				wire::Brush::Sweep { .. } => "sweep",
 			});
 			(kind, run.shadows.iter().len())
 		})

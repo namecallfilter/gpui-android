@@ -27,9 +27,9 @@ use gpui::{
 	linear_gradient, outline, pattern_slash, point, px, quad, rems, rgb, size, uniform_list,
 };
 use gpui_android_wire::{
-	self as wire, Batch, BrushArea, BrushCircle, BrushGradient, BrushImage, ClipRect, ColorStop,
-	ColorStopsBuf, CommandRect, DisplayListBuf, FillRule, ImageRect, Op, Prop, PropChange, Quad,
-	RadialShape, RadialSize, Rgba, Segment, Stroke, TextLine, TileMode,
+	self as wire, Batch, BrushArea, BrushCircle, BrushGradient, BrushImage, BrushLine, BrushSweep,
+	ClipRect, ColorStop, ColorStopsBuf, CommandRect, DisplayListBuf, FillRule, ImageRect, Op, Prop,
+	PropChange, Quad, RadialShape, RadialSize, Rgba, Segment, Stroke, TextLine, TileMode,
 };
 use image::{Frame, RgbaImage};
 use serde_json::json;
@@ -458,6 +458,76 @@ fn a_brush_spans_the_path_it_paints_unless_a_number_of_it_is_not_finite() {
 		area,
 	};
 	list.fill(FillRule::EvenOdd, image, &path);
+	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
+}
+
+#[test]
+fn a_gradient_between_two_points_and_a_sweep_are_sent_their_points_and_angle_if_they_are_finite() {
+	let mut app = TestApp::new();
+	let lists = opened(&mut app, || {
+		let painted = canvas(
+			|_, _, _| (),
+			|bounds, (), window, _| {
+				let stops = [
+					linear_color_stop(rgb(0xff_0000), 0.),
+					linear_color_stop(rgb(0x00_00ff), 1.),
+				];
+				let path = rectangle(bounds);
+				let between =
+					Brush::linear_gradient_between(point(0.25, 0.), point(1., 0.5), stops);
+				window.paint_path_brush(path.clone(), &between);
+				let sweep = Brush::sweep_gradient(point(0.5, 0.5), 90., stops).repeating();
+				window.paint_path_brush(path.clone(), &sweep);
+				let nowhere =
+					Brush::linear_gradient_between(point(f32::NAN, 0.), point(1., 1.), stops);
+				window.paint_path_brush(path.clone(), &nowhere);
+				window.paint_path_brush(
+					path,
+					&Brush::sweep_gradient(point(0.5, 0.5), f32::INFINITY, stops),
+				);
+			},
+		);
+		painted.w(px(40.)).h(px(20.)).into_any_element()
+	});
+
+	let path = [
+		Segment::MoveTo { x: 0., y: 0. },
+		Segment::LineTo { x: 40., y: 0. },
+		Segment::LineTo { x: 40., y: 20. },
+		Segment::LineTo { x: 0., y: 20. },
+		Segment::Close,
+	];
+	let two = stops(&[(0., 0xff00_00ff), (1., 0x0000_ffff)]);
+	let gradient = |tile| BrushGradient {
+		tile,
+		stops: two.as_records(),
+		area: Some(BrushArea {
+			x: 0.,
+			y: 0.,
+			width: 40.,
+			height: 20.,
+		}),
+	};
+	let mut list = DisplayListBuf::new(40., 20.);
+	let between = wire::Brush::LinearBetween {
+		line: BrushLine {
+			start_x: 0.25,
+			start_y: 0.,
+			end_x: 1.,
+			end_y: 0.5,
+		},
+		gradient: gradient(TileMode::Clamp),
+	};
+	list.fill(FillRule::EvenOdd, between, &path);
+	let sweep = wire::Brush::Sweep {
+		sweep: BrushSweep {
+			center_x: 0.5,
+			center_y: 0.5,
+			start_angle: 90.,
+		},
+		gradient: gradient(TileMode::Repeat),
+	};
+	list.fill(FillRule::EvenOdd, sweep, &path);
 	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
 }
 

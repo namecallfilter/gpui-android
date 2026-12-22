@@ -615,6 +615,8 @@ internal object Wire {
 		const val LINEAR = 1
 		const val RADIAL = 2
 		const val IMAGE = 3
+		const val LINEAR_BETWEEN = 4
+		const val SWEEP = 5
 	}
 
 	object PathSegment {
@@ -969,6 +971,42 @@ internal object Wire {
 		)
 
 	/**
+	 * The line a gradient goes along, from ([startX], [startY]) at 0 to ([endX], [endY]) at 1, in fractions
+	 * of its box's width and height.
+	 */
+	data class BrushLine(
+		val startX: Float,
+		val startY: Float,
+		val endX: Float,
+		val endY: Float,
+	)
+
+	internal fun readBrushLine(buffer: ByteBuffer) =
+		BrushLine(
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+		)
+
+	/**
+	 * Where a sweep gradient turns about, in fractions of its box's width and height, and the angle it
+	 * starts at, [startAngle] degrees clockwise from up.
+	 */
+	data class BrushSweep(
+		val centerX: Float,
+		val centerY: Float,
+		val startAngle: Float,
+	)
+
+	internal fun readBrushSweep(buffer: ByteBuffer) =
+		BrushSweep(
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+		)
+
+	/**
 	 * The box that a brush fills, in dp, in the coordinates of what it is drawn in.
 	 */
 	data class BrushArea(
@@ -1173,6 +1211,8 @@ internal object Wire {
 	object Fields {
 		const val STROKE = "zbbznnn"
 		const val BRUSH_CIRCLE = "nnzbb"
+		const val BRUSH_LINE = "nnnn"
+		const val BRUSH_SWEEP = "nnn"
 		const val BRUSH_AREA = "nnnn"
 		const val BRUSH_IMAGE = "bbn"
 		const val CLIP_RECT = "nnzz"
