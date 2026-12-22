@@ -2305,6 +2305,7 @@ impl Commit<'_> {
 			)
 			.with_reports_layout(!listeners.layout.is_empty())
 			.with_reports_layout_in_window(!listeners.layout_in_window.is_empty())
+			.with_reports_selection_layout(listeners.selection_layout.is_some())
 			.with_safe_area_padding(safe_area_padding)
 			.with_touch_target(touch_target)
 			.with_hit_slop(hit_slop)

@@ -46,7 +46,7 @@ use crate::android::{
 	CustomAction, DismissAction, DoubleTapEvent, DragEnded, DragReleased, Environment, FrameIds,
 	HostMethod, HostRequests, ImageLoadEvent, ListScrollState, LongPressEvent, Notifier,
 	NotifySource, OpenUrl, PointerEvent, RangeAction, ReceivedContent, RefreshEvent, ReorderEvent,
-	ReportedMetrics, SetFullscreen, Settled, TextReport, ValueIds, ViewRender,
+	ReportedMetrics, SelectionLayout, SetFullscreen, Settled, TextReport, ValueIds, ViewRender,
 };
 use crate::element::index;
 use crate::event_targets::EventTargets;
@@ -1135,6 +1135,28 @@ impl App {
 			listener.call(metrics, window, cx);
 		})
 		.expect("a host lays texts out only once the app has opened its window");
+	}
+
+	/// Runs the listener of the text input `node` for where its cursor and its selection are drawn,
+	/// which the host reported to be `layout`.
+	///
+	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
+	/// was last rendered.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for it there, which is a bug in the host: it reports them only
+	/// of the inputs it was told to.
+	pub(crate) fn selection_laid_out(
+		&mut self, window: WindowId, node: NodeId, layout: &SelectionLayout,
+		shown: Option<&EventTargets>,
+	) {
+		self.with_presentation(window, |presentation, cx| {
+			let (window, rendered) = presentation.window_and_event_targets();
+			let listener = shown.unwrap_or(rendered).selection_laid_out(node);
+			listener.call(layout, window, cx);
+		})
+		.expect("a host draws text inputs only once the app has opened its window");
 	}
 
 	/// Runs the refresh listener of the list `node`, which the user pulled to refresh it, and records

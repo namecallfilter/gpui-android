@@ -5,6 +5,7 @@
 mod brew_timer;
 mod day_strip;
 mod lit_words;
+mod mentions;
 mod paged_list;
 
 use std::f32::consts::TAU;
@@ -29,6 +30,7 @@ use gpui::{
 	white,
 };
 pub use lit_words::LitWords;
+pub use mentions::Mentions;
 pub use paged_list::{PageButtons, PagedList};
 
 const GREEN: u32 = 0x34_c759;
@@ -81,6 +83,7 @@ pub struct Blocks {
 	signature: Entity<Signature>,
 	days: Entity<DayStrip>,
 	rows: Entity<PagedList>,
+	message: Entity<Mentions>,
 }
 
 impl Blocks {
@@ -169,6 +172,7 @@ impl Render for Blocks {
 			.child(Excerpt::new("long-note", LONG_NOTE, 2))
 			.child(Excerpt::new("short-note", SHORT_NOTE, 2))
 			.child(self.words.clone())
+			.child(self.message.clone())
 			.child(size)
 			.child(match self.height {
 				Some(height) => format!("The page is {:.0} high", f32::from(height)),
@@ -1017,6 +1021,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Blocks>> {
 				signature: cx.new(|_| Signature::default()),
 				days: cx.new(|_| DayStrip::new()),
 				rows: cx.new(PagedList::new),
+				message: cx.new(Mentions::new),
 			}
 		})
 	})

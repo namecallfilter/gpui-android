@@ -13,6 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 @RunWith(AndroidJUnit4::class)
 class LettersTest {
@@ -27,6 +28,24 @@ class LettersTest {
 
 	@Test
 	fun aTapFindsTheLetterUnderItInAnAppShownFromRightToLeft() = assertTapsFindLetters(rtl = true)
+
+	@Test
+	fun anInputTellsWhereItsSelectionIsDrawn() = assertSelectionAsDrawn()
+
+	@Test
+	fun anInputTellsWhereItsSelectionIsDrawnInAnAppShownFromRightToLeft() = assertSelectionAsDrawn(rtl = true)
+
+	private fun assertSelectionAsDrawn(rtl: Boolean = false) = show(rtl) { scenario ->
+		for (scrolled in listOf(0, 10)) {
+			scenario.onActivity { activity ->
+				inputs(activity).single().run { scrollTo(0, (scrolled * resources.displayMetrics.density).roundToInt()) }
+			}
+			await("the boxes of the selection where it is drawn, with the input scrolled by $scrolled") {
+				val (drawn, boxes) = onActivity(scenario) { Red(inputs(it).single()) to Red(described(it, "Selected")) }
+				drawn.pixels().isNotEmpty() && drawn.missingFrom(boxes).isEmpty() && boxes.missingFrom(drawn).isEmpty()
+			}
+		}
+	}
 
 	private fun assertMeasuredAsDrawn(rtl: Boolean = false) = show(rtl) { scenario ->
 		for (index in MEASURED) {
@@ -70,7 +89,7 @@ class LettersTest {
 		private val red = IntArray(width * height).also { pixels ->
 			// Only a hardware bitmap can have the images that a text loads drawn into it.
 			val picture = Picture()
-			view.draw(picture.beginRecording(width, height))
+			view.draw(picture.beginRecording(width, height).apply { translate(-view.scrollX.toFloat(), -view.scrollY.toFloat()) })
 			picture.endRecording()
 			val drawn = Bitmap.createBitmap(picture, width, height, Bitmap.Config.HARDWARE).copy(Bitmap.Config.ARGB_8888, false)
 			drawn.getPixels(pixels, 0, width, 0, 0, width, height)

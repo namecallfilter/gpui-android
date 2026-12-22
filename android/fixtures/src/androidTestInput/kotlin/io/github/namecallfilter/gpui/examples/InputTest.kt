@@ -22,7 +22,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.inputmethod.EditorInfo
-import android.widget.EditText
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.inputmethod.EditorInfoCompat
 import androidx.core.view.inputmethod.InputConnectionCompat
@@ -667,19 +666,6 @@ class InputTest {
 			listOf("mInputShown=", "mDecorViewVisible=", "mInputStarted=", "mIsInputViewShown=").any { line.startsWith(it) }
 		}
 		return "the keyboard app $keyboard reports ${state.joinToString(" ")}"
-	}
-
-	private fun inputs(activity: GpuiActivity): List<EditText> {
-		val inputs = ArrayList<EditText>()
-		collectInputs(activity.findViewById(android.R.id.content), inputs)
-		return inputs
-	}
-
-	private fun collectInputs(view: View, inputs: MutableList<EditText>) {
-		when (view) {
-			is EditText -> inputs.add(view)
-			is ViewGroup -> for (index in 0 until view.childCount) collectInputs(view.getChildAt(index), inputs)
-		}
 	}
 
 	private fun form(activity: GpuiActivity): NestedScrollView =

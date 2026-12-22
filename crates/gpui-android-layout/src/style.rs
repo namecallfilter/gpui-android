@@ -676,6 +676,7 @@ pub(crate) fn classify(id: PropId) -> StreamProp {
 		| PropId::ReportsLayoutInWindow
 		| PropId::ReportsTextLayout
 		| PropId::ReportsScrollLayout
+		| PropId::ReportsSelectionLayout
 		| PropId::DisplayList => StreamProp::Skip,
 	}
 }
@@ -960,6 +961,7 @@ macro_rules! non_layout_props {
 			| Prop::ReportsLayoutInWindow(_)
 			| Prop::ReportsTextLayout(_)
 			| Prop::ReportsScrollLayout(_)
+			| Prop::ReportsSelectionLayout(_)
 			| Prop::TrackedFrame(_)
 			| Prop::FrameLengths(_)
 			| Prop::DisplayList(_)

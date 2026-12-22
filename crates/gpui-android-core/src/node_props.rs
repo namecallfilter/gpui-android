@@ -164,6 +164,7 @@ struct ColdNodeProps {
 	reports_layout: bool,
 	reports_layout_in_window: bool,
 	reports_scroll_layout: bool,
+	reports_selection_layout: bool,
 	/// Where in the text of its parent's first child the node is drawn, as the `InlineAt` prop says.
 	inline_at: Option<u32>,
 	/// What the host draws on a canvas node, which is no commands on a node of another kind and
@@ -242,6 +243,7 @@ impl Default for ColdNodeProps {
 			reports_layout: false,
 			reports_layout_in_window: false,
 			reports_scroll_layout: false,
+			reports_selection_layout: false,
 			inline_at: None,
 			display_list: wire::DisplayListBuf::default(),
 			back_handler: None,
@@ -1440,6 +1442,15 @@ impl NodeProps {
 		self
 	}
 
+	/// These props for a text input whose cursor and selection the host reports if `reports`.
+	pub(crate) fn with_reports_selection_layout(mut self, reports: bool) -> Self {
+		if reports {
+			self.cold_mut().reports_selection_layout = true;
+			self.non_default.set(PropId::ReportsSelectionLayout);
+		}
+		self
+	}
+
 	/// These props for a node that the host draws in the place of the inline image whose run
 	/// starts at `at`, if any, in UTF-16 code units of the text of its parent's first child.
 	pub(crate) fn with_inline_at(mut self, at: Option<u32>) -> Self {
@@ -2544,6 +2555,9 @@ impl NodeProps {
 			),
 			PropId::TextInputCustomizers => {
 				Prop::TextInputCustomizers(cold.map_or("", |c| c.input.customizers.as_str()))
+			}
+			PropId::ReportsSelectionLayout => {
+				Prop::ReportsSelectionLayout(cold.is_some_and(|c| c.reports_selection_layout))
 			}
 			PropId::InlineAt => Prop::InlineAt(cold.and_then(|c| c.inline_at)),
 			PropId::DebugName => Prop::DebugName(cold.map_or("", |c| c.debug_name.as_str())),

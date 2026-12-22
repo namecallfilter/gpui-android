@@ -43,10 +43,7 @@ internal class Decorations(private val density: Float) {
 	private val underlines = ArrayList<Line>()
 	private val strikethroughs = ArrayList<Line>()
 	private val metrics = TextPaint()
-	private val selection = Path()
-	private val lineBounds = Region()
-	private val covered = Region()
-	private val part = Rect()
+	private val parts = LineParts()
 	private val fill = TextPaint(Paint.ANTI_ALIAS_FLAG)
 	private val wave = Path()
 
@@ -93,16 +90,10 @@ internal class Decorations(private val density: Float) {
 			val from = max(start, layout.getLineStart(index))
 			val to = min(end, layout.getLineVisibleEnd(index))
 			if (from >= to) continue
-			layout.getSelectionPath(from, to, selection)
-			// A selection that ends where the next line starts reaches past its line to the layout's edges.
-			lineBounds.set(floor(layout.getLineLeft(index)).toInt(), layout.getLineTop(index), ceil(layout.getLineRight(index)).toInt(), layout.getLineBottom(index))
-			if (!covered.setPath(selection, lineBounds)) continue
 			metrics.set(paint)
 			for (span in text.getSpans(from, from + 1, MetricAffectingSpan::class.java)) span.updateMeasureState(metrics)
 			val baseline = layout.getLineBaseline(index) + metrics.baselineShift.toFloat()
-			// A run of letters that are read in both directions can be in parts that are apart.
-			val parts = RegionIterator(covered)
-			while (parts.next(part)) {
+			parts.forEach(layout, index, from, to) { part ->
 				if (underline != null) {
 					if (letters.background != 0 && letters.painted == null) backgrounds.add(Background(Rect(part), letters.background))
 					val thickness = pixels(underline.thickness)
@@ -171,5 +162,23 @@ internal class Decorations(private val density: Float) {
 
 	private fun fade(alpha: Float) {
 		if (alpha < 1f) fill.alpha = (fill.alpha * alpha).roundToInt()
+	}
+}
+
+// The parts of a line that letters on it are in, which are apart where letters that are read in both directions meet.
+internal class LineParts {
+	private val selection = Path()
+	private val lineBounds = Region()
+	private val covered = Region()
+	private val part = Rect()
+
+	// Gives `take` the box of each part that the letters from `start` to `end` of `line` are in, which is good for that call.
+	inline fun forEach(layout: Layout, line: Int, start: Int, end: Int, take: (Rect) -> Unit) {
+		layout.getSelectionPath(start, end, selection)
+		// A selection that ends where the next line starts reaches past its line to the layout's edges.
+		lineBounds.set(floor(layout.getLineLeft(line)).toInt(), layout.getLineTop(line), ceil(layout.getLineRight(line)).toInt(), layout.getLineBottom(line))
+		if (!covered.setPath(selection, lineBounds)) return
+		val parts = RegionIterator(covered)
+		while (parts.next(part)) take(part)
 	}
 }

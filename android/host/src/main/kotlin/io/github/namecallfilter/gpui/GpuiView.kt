@@ -266,7 +266,10 @@ class GpuiView private constructor(
 	}
 
 	// After every pre-draw listener, as Overlays moves anchored overlays in its own.
-	private val placesInWindow = ViewTreeObserver.OnDrawListener(::reportPlaces)
+	private val placesInWindow = ViewTreeObserver.OnDrawListener {
+		reportPlaces()
+		reportSelections()
+	}
 
 	private var attachesAtLayout = false
 
@@ -541,6 +544,7 @@ class GpuiView private constructor(
 
 	// [x from the start edge, y, width, height] in dp, as last reported.
 	private val reportedPlaces = SparseArray<FloatArray>()
+	private val reportedSelections = SparseArray<SelectionLayout?>()
 	private val drawnPlace = RectF()
 
 	private val reportedTexts = SparseArray<TextReport>()
@@ -1161,6 +1165,7 @@ class GpuiView private constructor(
 		layoutListsScratch.clear()
 		reportedFrames.clear()
 		reportedPlaces.clear()
+		reportedSelections.clear()
 		reportedTexts.clear()
 		translations.clear()
 		layoutLengths.clear()
@@ -2242,6 +2247,7 @@ class GpuiView private constructor(
 		dirtyInBatch.delete(node)
 		reportedFrames.remove(node)
 		reportedPlaces.remove(node)
+		reportedSelections.remove(node)
 		reportedTexts.remove(node)
 		measuringAuto.remove(node)
 		val flat = flatNodes[node]
@@ -3661,6 +3667,20 @@ class GpuiView private constructor(
 		}
 	}
 
+	private fun reportSelections() {
+		if (attachment == null) return
+		val density = resources.displayMetrics.density
+		for (index in 0 until reportedSelections.size()) {
+			val node = reportedSelections.keyAt(index)
+			val input = nodes.getOrNull(node) as? TextInputView ?: continue
+			if (!input.placed) continue
+			val layout = input.selectionLayout(density)
+			if (layout == reportedSelections.valueAt(index)) continue
+			reportedSelections.setValueAt(index, layout)
+			Bridge.nativeSelectionLaidOut(attachmentId, applied, node, layout.hasCursor, layout.boxes.toFloatArray())
+		}
+	}
+
 	private fun available(measureSpec: Int): Float =
 		if (MeasureSpec.getMode(measureSpec) == MeasureSpec.UNSPECIFIED) {
 			Float.NaN
@@ -4740,6 +4760,15 @@ class GpuiView private constructor(
 				if (applying) needsInvalidateInBatch = true else invalidate()
 			} else {
 				reportedPlaces.remove(node)
+			}
+		}
+
+		override fun reportsSelectionLayout(value: Boolean) {
+			if (value) {
+				reportedSelections.put(node, null)
+				if (applying) needsInvalidateInBatch = true else invalidate()
+			} else {
+				reportedSelections.remove(node)
 			}
 		}
 

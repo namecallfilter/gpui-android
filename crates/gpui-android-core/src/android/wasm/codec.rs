@@ -31,8 +31,8 @@ use thiserror::Error;
 use crate::android::{
 	AppCallId, CustomAction, DragEnded, DragReleased, Environment, HostCalendar, HostError,
 	HostEvent, HostStrings, KeyClaims, KeyId, LayoutDirection, ListScrollState, Pointer,
-	PointerButtons, PointerEvent, PointerSample, RangeAction, RequestId, Settled, SystemPalette,
-	TonalPalette, WindowInsets,
+	PointerButtons, PointerEvent, PointerSample, RangeAction, RequestId, SelectionLayout, Settled,
+	SystemPalette, TonalPalette, WindowInsets,
 };
 use crate::image_location::{ImageData, ImageLocation};
 use crate::{
@@ -541,6 +541,7 @@ record!(Size<Pixels> { width, height });
 record!(Bounds<Pixels> { origin, size });
 record!(Point<Pixels> { x, y });
 record!(Point<f32> { x, y });
+record!(SelectionLayout { cursor, selection });
 record!(Pointer {
 	id,
 	tool,
@@ -826,6 +827,7 @@ variants!(HostEvent {
 	},
 	56 => Drawn { attachment },
 	57 => ScrollLayout { attachment, node, bounds, max_offset, children },
+	58 => SelectionLayout { attachment, seq, node, layout },
 });
 
 #[cfg(test)]

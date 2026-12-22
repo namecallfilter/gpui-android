@@ -257,6 +257,56 @@ fn the_motto_is_in_the_largest_size_that_fits() {
 	assert_eq!(sizes, [36.]);
 }
 
+#[test]
+fn a_message_lists_names_after_an_at_and_writes_the_one_that_is_tapped() {
+	let mut app = TestApp::new();
+	app.update(fixture_blocks::open)
+		.expect("the app has no window yet");
+	let batches = app.take_batches();
+	let input = batches
+		.iter()
+		.flat_map(|bytes| {
+			Batch::parse(bytes)
+				.expect("the engine writes well-formed batches")
+				.ops()
+		})
+		.find_map(|op| match op {
+			Op::SetProps { node, props } => props
+				.into_iter()
+				.any(|change| change == PropChange::Set(Prop::ReportsSelectionLayout(true)))
+				.then_some(node),
+			_ => None,
+		})
+		.expect("the message asks where its cursor is");
+
+	app.edit_text(input, 1, "Tea with ada");
+	let cursor = Bounds::new(point(px(120.), px(8.)), size(px(0.), px(19.)));
+	app.selection_laid_out(input, Some(cursor), []);
+	assert_eq!(app.find_tag("Ada"), None, "a name with no @");
+
+	app.edit_text(input, 2, "Tea with @a");
+	assert_eq!(app.find_tag("Grace"), None);
+	assert!(app.find_tag("Ada").is_some());
+	let alan = app.find_tag("Alan").expect("the name starts with an a");
+	app.take_batches();
+	app.click(alan);
+	let batches = app.take_batches();
+	let set: Vec<_> = batches
+		.iter()
+		.flat_map(|bytes| {
+			Batch::parse(bytes)
+				.expect("the engine writes well-formed batches")
+				.ops()
+		})
+		.filter_map(|op| match op {
+			Op::SetText { node, text, .. } => Some((node, text)),
+			_ => None,
+		})
+		.collect();
+	assert_eq!(set, [(input, "Tea with @Alan ")]);
+	assert_eq!(app.find_tag("Alan"), None, "the name is whole");
+}
+
 /// The texts whose layout the host is asked to report, with the most lines each is shown in.
 fn reported_texts(app: &mut TestApp) -> Vec<(NodeId, Option<u32>)> {
 	let mut reported = Vec::new();

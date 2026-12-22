@@ -45,6 +45,7 @@
 #[non_exhaustive] pub struct gpui::android::PostNotification<'a>
 #[non_exhaustive] pub struct gpui::android::ReceivedContent
 #[non_exhaustive] pub struct gpui::android::SelectedText
+#[non_exhaustive] pub struct gpui::android::SelectionLayout
 #[non_exhaustive] pub struct gpui::android::SystemBarsStyle
 #[non_exhaustive] pub struct gpui::android::TextMetrics
 #[non_exhaustive] pub struct gpui::android::WindowInsets
@@ -273,6 +274,7 @@ impl core::clone::Clone for gpui::android::ScrollConfig
 impl core::clone::Clone for gpui::android::ScrollSnap
 impl core::clone::Clone for gpui::android::SelectedText
 impl core::clone::Clone for gpui::android::SelectionConfig
+impl core::clone::Clone for gpui::android::SelectionLayout
 impl core::clone::Clone for gpui::android::Settled
 impl core::clone::Clone for gpui::android::SystemBarIcons
 impl core::clone::Clone for gpui::android::SystemBarsStyle
@@ -633,6 +635,7 @@ impl core::cmp::PartialEq for gpui::android::ScreenOrientation
 impl core::cmp::PartialEq for gpui::android::ScrollConfig
 impl core::cmp::PartialEq for gpui::android::ScrollSnap
 impl core::cmp::PartialEq for gpui::android::SelectedText
+impl core::cmp::PartialEq for gpui::android::SelectionLayout
 impl core::cmp::PartialEq for gpui::android::Settled
 impl core::cmp::PartialEq for gpui::android::SystemBarIcons
 impl core::cmp::PartialEq for gpui::android::SystemBarsStyle
@@ -865,6 +868,7 @@ impl core::default::Default for gpui::android::RefreshIndicator
 impl core::default::Default for gpui::android::ScrollConfig
 impl core::default::Default for gpui::android::ScrollSnap
 impl core::default::Default for gpui::android::SelectionConfig
+impl core::default::Default for gpui::android::SelectionLayout
 impl core::default::Default for gpui::android::SystemBarIcons
 impl core::default::Default for gpui::android::SystemBarsStyle
 impl core::default::Default for gpui::android::TestApp
@@ -1109,6 +1113,7 @@ impl core::fmt::Debug for gpui::android::ScrollConfig
 impl core::fmt::Debug for gpui::android::ScrollSnap
 impl core::fmt::Debug for gpui::android::SelectedText
 impl core::fmt::Debug for gpui::android::SelectionConfig
+impl core::fmt::Debug for gpui::android::SelectionLayout
 impl core::fmt::Debug for gpui::android::Settled
 impl core::fmt::Debug for gpui::android::SystemBarIcons
 impl core::fmt::Debug for gpui::android::SystemBarsStyle
@@ -1546,6 +1551,7 @@ impl core::marker::StructuralPartialEq for gpui::android::ScreenOrientation
 impl core::marker::StructuralPartialEq for gpui::android::ScrollConfig
 impl core::marker::StructuralPartialEq for gpui::android::ScrollSnap
 impl core::marker::StructuralPartialEq for gpui::android::SelectedText
+impl core::marker::StructuralPartialEq for gpui::android::SelectionLayout
 impl core::marker::StructuralPartialEq for gpui::android::Settled
 impl core::marker::StructuralPartialEq for gpui::android::SystemBarIcons
 impl core::marker::StructuralPartialEq for gpui::android::SystemBarsStyle
@@ -6715,6 +6721,7 @@ pub fn gpui::android::TestApp::run_until_parked(&mut self)
 pub fn gpui::android::TestApp::scroll(&mut self, gpui_android_wire::batch::NodeId, f32, f32)
 pub fn gpui::android::TestApp::scroll_laid_out(&mut self, gpui_android_wire::batch::NodeId, gpui::Bounds<gpui::Pixels>, gpui::Point<gpui::Pixels>, &[gpui::Bounds<gpui::Pixels>])
 pub fn gpui::android::TestApp::select_text(&mut self, gpui_android_wire::batch::NodeId, u32, core::ops::range::Range<u32>)
+pub fn gpui::android::TestApp::selection_laid_out(&mut self, gpui_android_wire::batch::NodeId, core::option::Option<gpui::Bounds<gpui::Pixels>>, impl core::iter::traits::collect::IntoIterator<Item = gpui::Bounds<gpui::Pixels>>)
 pub fn gpui::android::TestApp::send(&mut self, gpui::android::HostEvent)
 pub fn gpui::android::TestApp::settled_back(&mut self, gpui_android_wire::batch::NodeId)
 pub fn gpui::android::TestApp::submit_text(&mut self, gpui_android_wire::batch::NodeId, u32, &str)
@@ -6745,6 +6752,7 @@ pub fn gpui::android::TextInput::mask(self, impl core::convert::Into<gpui_shared
 pub fn gpui::android::TextInput::max_lines(self, usize) -> Self
 pub fn gpui::android::TextInput::multi_line(self) -> Self
 pub fn gpui::android::TextInput::on_receive_content(self, impl core::iter::traits::collect::IntoIterator<Item = impl core::convert::AsRef<str>>, impl core::ops::function::Fn(&gpui::android::ReceivedContent, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
+pub fn gpui::android::TextInput::on_selection_layout(self, impl core::ops::function::Fn(&gpui::android::SelectionLayout, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
 pub fn gpui::android::TextInput::read_only(self, bool) -> Self
 pub fn gpui::android::TextInput::selection_color(self, impl core::convert::Into<gpui::Hsla>) -> Self
 pub fn gpui::android::TextInputState::focus_handle(&self) -> &gpui::FocusHandle
@@ -11157,6 +11165,11 @@ pub gpui::android::HostEvent::SelectionChanged::node: gpui_android_wire::batch::
 pub gpui::android::HostEvent::SelectionChanged::revision: u32
 pub gpui::android::HostEvent::SelectionChanged::selection: core::ops::range::Range<u32>
 pub gpui::android::HostEvent::SelectionChanged::seq: gpui_android_wire::batch::BatchSeq
+pub gpui::android::HostEvent::SelectionLayout
+pub gpui::android::HostEvent::SelectionLayout::attachment: gpui_android_wire::batch::AttachmentId
+pub gpui::android::HostEvent::SelectionLayout::layout: gpui::android::SelectionLayout
+pub gpui::android::HostEvent::SelectionLayout::node: gpui_android_wire::batch::NodeId
+pub gpui::android::HostEvent::SelectionLayout::seq: gpui_android_wire::batch::BatchSeq
 pub gpui::android::HostEvent::Started
 pub gpui::android::HostEvent::Started::attachment: gpui_android_wire::batch::AttachmentId
 pub gpui::android::HostEvent::Stopped
@@ -11436,6 +11449,8 @@ pub gpui::android::ScrollSnap::None
 pub gpui::android::ScrollSnap::Start
 pub gpui::android::SelectedText::range: core::ops::range::Range<usize>
 pub gpui::android::SelectedText::text: gpui_shared_string::SharedString
+pub gpui::android::SelectionLayout::cursor: core::option::Option<gpui::Bounds<gpui::Pixels>>
+pub gpui::android::SelectionLayout::selection: alloc::vec::Vec<gpui::Bounds<gpui::Pixels>>
 pub gpui::android::Settled::Completed(f32)
 pub gpui::android::Settled::Interrupted(f32)
 pub gpui::android::SystemBarIcons::Auto

@@ -431,6 +431,14 @@ impl Engine {
 					app.text_laid_out(window, node, &metrics, shown);
 				});
 			}
+			HostEvent::SelectionLayout {
+				attachment,
+				seq,
+				node,
+				layout,
+			} => self.on_views(attachment, seq, |app, window, shown| {
+				app.selection_laid_out(window, node, &layout, shown);
+			}),
 			HostEvent::Back {
 				attachment,
 				seq,

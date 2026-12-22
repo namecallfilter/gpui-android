@@ -13,8 +13,8 @@ use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement, index};
 use crate::listeners::ElementListener;
 use crate::{
-	AnyElement, App, Context, Element, Entity, EventEmitter, FocusHandle, HighlightStyle, Hsla,
-	InteractiveElement, Interactivity, SharedString, StyleRefinement, Styled, Window,
+	AnyElement, App, Bounds, Context, Element, Entity, EventEmitter, FocusHandle, HighlightStyle,
+	Hsla, InteractiveElement, Interactivity, Pixels, SharedString, StyleRefinement, Styled, Window,
 };
 
 /// The text of a [`text_input`] and what is selected of it, which the user and the app both
@@ -426,6 +426,52 @@ impl TextInput {
 		self
 	}
 
+	/// Calls `listener` with where the cursor and the selection of the input are drawn, once the
+	/// host draws the input and again whenever that changes: as the user types, moves the cursor,
+	/// selects or scrolls the input, or as the input gets another size or text. An app can show
+	/// something of its own there, such as names to complete the word at the cursor with.
+	///
+	/// The host tells the app after it has drawn the input, so what the app moves with the cursor
+	/// is a frame behind it at least.
+	///
+	/// ```
+	/// use gpui::android::{SelectionLayout, TextInputState, text_input};
+	/// use gpui::prelude::*;
+	/// use gpui::{Entity, Pixels, Point, Window, div};
+	///
+	/// /// An input with a hint under its cursor.
+	/// struct Search {
+	/// 	input: Entity<TextInputState>,
+	/// 	under_cursor: Option<Point<Pixels>>,
+	/// }
+	///
+	/// impl Render for Search {
+	/// 	fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+	/// 		let moved = cx.listener(|search, layout: &SelectionLayout, _, cx| {
+	/// 			search.under_cursor = layout.cursor.map(|cursor| cursor.bottom_left());
+	/// 			cx.notify();
+	/// 		});
+	/// 		div()
+	/// 			.relative()
+	/// 			.child(text_input(&self.input).on_selection_layout(moved))
+	/// 			.children(self.under_cursor.map(|under| {
+	/// 				div()
+	/// 					.absolute()
+	/// 					.left(under.x)
+	/// 					.top(under.y)
+	/// 					.child("Type a name")
+	/// 			}))
+	/// 	}
+	/// }
+	/// ```
+	#[must_use]
+	pub fn on_selection_layout(
+		mut self, listener: impl Fn(&SelectionLayout, &mut Window, &mut App) + 'static,
+	) -> Self {
+		self.interactivity.listeners_mut().selection_layout = Some(ElementListener::new(listener));
+		self
+	}
+
 	/// Gives the input's view to the customizer that the app's code on the host registered as
 	/// `name` with `GpuiHost.registerTextInputCustomizer`, with `arguments` as a JSON object, for
 	/// what the input's own options do not say. The host calls it after it applies the input's
@@ -480,6 +526,25 @@ pub struct ReceivedContent {
 	pub uri: SharedString,
 	/// The item's MIME type, such as `image/gif`.
 	pub mime_type: SharedString,
+}
+
+/// Where the cursor and the selection of a [`text_input`] are drawn, which its
+/// [`on_selection_layout`](TextInput::on_selection_layout) listener is called with.
+///
+/// The bounds are in pixels from the top of the input and the edge of it that the layout direction
+/// starts at, with the input's padding and as far as it is scrolled, and only of what is in sight in
+/// the input. Each is as high as the cursor is on its line, which is the height of the font rather
+/// than the line height.
+#[derive(Debug, Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SelectionLayout {
+	/// Where the cursor is, which is as wide as nothing, or `None` while it is scrolled out of sight.
+	/// While text is selected, it is the end of the selection that the user moved last. The input has
+	/// it whether or not it is focused.
+	pub cursor: Option<Bounds<Pixels>>,
+	/// The boxes around the letters that are selected: none if no text is, and else one on each line,
+	/// or more on a line where parts that are read from left to right and from right to left meet.
+	pub selection: Vec<Bounds<Pixels>>,
 }
 
 /// A kind of value that an autofill service fills a [`text_input`] with, from what it keeps for

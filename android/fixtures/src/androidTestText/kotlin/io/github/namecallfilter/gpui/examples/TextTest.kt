@@ -1183,19 +1183,6 @@ class TextTest {
 		return laidOut(activity) && inputs.size == INPUTS && inputs.all { it.isLaidOut }
 	}
 
-	private fun inputs(activity: GpuiActivity): List<EditText> {
-		val inputs = ArrayList<EditText>()
-		collectInputs(activity.findViewById(android.R.id.content), inputs)
-		return inputs
-	}
-
-	private fun collectInputs(view: View, inputs: MutableList<EditText>) {
-		when (view) {
-			is EditText -> inputs.add(view)
-			is ViewGroup -> for (index in 0 until view.childCount) collectInputs(view.getChildAt(index), inputs)
-		}
-	}
-
 	// Reads what the compositor shows rather than what View.draw() draws, so missing invalidations fail.
 	private fun awaitOnScreen(scenario: ActivityScenario<GpuiActivity>, what: String, view: (GpuiActivity) -> View, shows: (Ink) -> Boolean) {
 		val deadline = SystemClock.uptimeMillis() + 10_000

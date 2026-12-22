@@ -137,6 +137,10 @@ internal object Bridge {
 		imageWidths: IntArray,
 	)
 
+	// boxes holds the place and the size of each in dp, x from the input's start edge, the cursor's first if hasCursor.
+	@JvmStatic
+	external fun nativeSelectionLaidOut(attachment: Int, seq: Int, node: Int, hasCursor: Boolean, boxes: FloatArray)
+
 	// Invoked on the app's thread, with a Wire.TextLayoutRequest and the props of its text.
 	@JvmStatic
 	fun layOutText(request: ByteArray): ByteArray = TextLayouts.layOut(SystemServices.context, request)
