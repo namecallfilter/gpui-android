@@ -86,7 +86,7 @@
 //!   GPUI's names and signatures, but for the items that the list names.
 //! - **Accepted, with no effect yet:** these style methods compile and are stored in the style,
 //!   but the host is sent nothing for them: `cursor` and each `cursor_*` method, the
-//!   `font_fallbacks` of a font, a shadow whose `BoxShadow::inset` is true and `scrollbar_width`
+//!   `font_fallbacks` of a font and `scrollbar_width`
 //!   ([#899](https://github.com/namecallfilter/gpui-android/issues/899)).
 //! - **Different:** an element becomes an Android view, not painted quads, so there is no
 //!   `paint` or `Scene`, and [`canvas`] (or [`android::driven_canvas`]) is the only custom drawing.

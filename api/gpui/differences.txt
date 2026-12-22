@@ -255,11 +255,9 @@ different: an element is an Android view that the host lays out and draws, so th
 	gpui::Window::has_image_frame_atlas_entry
 	gpui::Window::insert_hitbox
 	gpui::Window::layout_bounds
-	gpui::Window::paint_drop_shadows
 	gpui::Window::paint_emoji
 	gpui::Window::paint_glyph
 	gpui::Window::paint_image
-	gpui::Window::paint_inset_shadows
 	gpui::Window::paint_layer
 	gpui::Window::paint_strikethrough
 	gpui::Window::paint_svg

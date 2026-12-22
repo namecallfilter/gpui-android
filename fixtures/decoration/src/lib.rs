@@ -247,7 +247,8 @@ fn gapped(label: &'static str, edge: Edge, start: f32, length: f32) -> Div {
 }
 
 /// Boxes 40 px wide: of blue stripes, of red squares, and with dashed borders around square corners
-/// and around a circle.
+/// and around a circle. The last three have shadows inside them: from the top, around round corners,
+/// and blurred.
 fn patterned() -> Div {
 	let slash = labelled("Slash").bg(pattern_slash(rgb(BLUE), 8., 8.));
 	let checker = labelled("Checker")
@@ -259,11 +260,15 @@ fn patterned() -> Div {
 			.border_color(rgb(BLUE))
 			.border_dashed()
 	};
+	let inset = |label, shadow: BoxShadow| labelled(label).bg(white()).shadow(vec![shadow.inset()]);
 	let boxes = [
 		slash,
 		checker,
 		dashed("Dashed"),
 		dashed("Dashed round").rounded_full(),
+		inset("Inset", shadow(0., 8., 0., 0.)),
+		inset("Inset round", shadow(0., 0., 0., 4.)).rounded(px(12.)),
+		inset("Inset blurred", shadow(0., 0., 4., 0.)),
 	];
 	div()
 		.flex()

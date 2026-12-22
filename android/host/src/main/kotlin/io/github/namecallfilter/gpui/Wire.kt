@@ -234,6 +234,7 @@ internal object Wire {
 		const val COLOR_MATRIX = 783
 		const val CONTENT_DRAWING = 784
 		const val BORDER_DASHED = 785
+		const val INSET_SHADOWS = 786
 		const val CLIP_SHAPE = 231
 		const val BLUR = 232
 		const val AUTOFILL_HINTS = 233
@@ -667,6 +668,8 @@ internal object Wire {
 		const val BLEND = 11
 		const val CONTENT = 12
 		const val STYLED_QUAD = 13
+		const val DROP_SHADOW = 14
+		const val INSET_SHADOW = 15
 	}
 
 	object FillRule {
@@ -1267,6 +1270,42 @@ internal object Wire {
 		)
 
 	/**
+	 * A shadow of a rectangle with rounded corners, in the color [color], in dp.
+	 */
+	data class QuadShadow(
+		val x: Float,
+		val y: Float,
+		val width: Float,
+		val height: Float,
+		val topLeftRadius: Float,
+		val topRightRadius: Float,
+		val bottomRightRadius: Float,
+		val bottomLeftRadius: Float,
+		val color: Int,
+		val offsetX: Float,
+		val offsetY: Float,
+		val blur: Float,
+		val spread: Float,
+	)
+
+	internal fun readQuadShadow(buffer: ByteBuffer) =
+		QuadShadow(
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getInt(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+		)
+
+	/**
 	 * How a line of text is drawn: [anchor] of its width left of [x] dp, the middle of its font's height at
 	 * [y] dp, [size] sp, [weight] from 1 to 1000 and [letterSpacing] in ems, with its color as `0xRRGGBBAA`.
 	 */
@@ -1362,6 +1401,7 @@ internal object Wire {
 		const val CLIP_RECT = "nnzz"
 		const val TRANSFORM = "nnnnnnn"
 		const val QUAD = "nnzzzzzzczzzzc"
+		const val QUAD_SHADOW = "nnzzzzzzcnnzn"
 		const val TEXT_LINE = "nnnznncbbb"
 		const val IMAGE_RECT = "nnzzzzzzbb"
 		const val COMMAND_RECT = "nnzz"
@@ -2060,6 +2100,7 @@ internal object Wire {
 		abstract fun colorMatrix(value: FloatArray)
 		abstract fun contentDrawing(value: DisplayList?)
 		abstract fun borderDashed(value: Boolean)
+		abstract fun insetShadows(value: List<BoxShadow>)
 		abstract fun clipShape(value: Outline?)
 		abstract fun blur(value: Float)
 		abstract fun autofillHints(value: String)
@@ -2312,6 +2353,7 @@ internal object Wire {
 				PropId.COLOR_MATRIX -> colorMatrix(FloatArray(buffer.getInt()) { buffer.getFloat() })
 				PropId.CONTENT_DRAWING -> contentDrawing(if (buffer.get().toInt() != 0) readDisplayList(buffer) else null)
 				PropId.BORDER_DASHED -> borderDashed(buffer.get().toInt() != 0)
+				PropId.INSET_SHADOWS -> insetShadows(readBoxShadows(buffer))
 				PropId.CLIP_SHAPE -> clipShape(if (buffer.get().toInt() != 0) readOutline(buffer) else null)
 				PropId.BLUR -> blur(buffer.getFloat())
 				PropId.AUTOFILL_HINTS -> autofillHints(readString(buffer))
@@ -2567,6 +2609,7 @@ internal object Wire {
 				PropId.COLOR_MATRIX -> colorMatrix(FloatArray(0))
 				PropId.CONTENT_DRAWING -> contentDrawing(null)
 				PropId.BORDER_DASHED -> borderDashed(false)
+				PropId.INSET_SHADOWS -> insetShadows(emptyList())
 				PropId.CLIP_SHAPE -> clipShape(null)
 				PropId.BLUR -> blur(0.0f)
 				PropId.AUTOFILL_HINTS -> autofillHints("")

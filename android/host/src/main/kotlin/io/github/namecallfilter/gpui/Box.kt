@@ -94,6 +94,13 @@ internal class Box : Drawable(), Drawable.Callback {
 			changed = true
 		}
 
+	var insetShadows = emptyList<Shadow>()
+		set(value) {
+			field = value
+			changed = true
+			invalidateSelf()
+		}
+
 	var elevation = 0f
 
 	val raised: Boolean get() = elevation > 0f
@@ -143,7 +150,7 @@ internal class Box : Drawable(), Drawable.Callback {
 
 	val isEmpty: Boolean
 		get() = color == Color.TRANSPARENT && onState == null && borderColor == Color.TRANSPARENT &&
-			shadows.isEmpty() && elevation == 0f && blur == 0f && blurTileMode == Wire.TileMode.DECAL && radii[0] == 0f && uniformRadius && !hasBorder &&
+			shadows.isEmpty() && insetShadows.isEmpty() && elevation == 0f && blur == 0f && blurTileMode == Wire.TileMode.DECAL && radii[0] == 0f && uniformRadius && !hasBorder &&
 			!borderOverlay && !borderDashed && gapEdge == TOP && gapStart == 0f && gapLength == 0f && background == null && borderBrush == null && clipShape == null && !isLayer && around == null
 
 	// Outline clipping supports uniform radii on all APIs and asymmetric paths on API 33+,
@@ -209,9 +216,19 @@ internal class Box : Drawable(), Drawable.Callback {
 	fun drawFill(canvas: Canvas, width: Float, height: Float, alpha: Float = 1f) {
 		brushed(background, width, height, alpha)?.let { drawShape(canvas, width, height, it) }
 		paint.color = color
-		if (paint.alpha == 0) return
-		if (alpha < 1f) paint.alpha = (paint.alpha * alpha).roundToInt()
-		drawShape(canvas, width, height, paint)
+		if (paint.alpha != 0) {
+			if (alpha < 1f) paint.alpha = (paint.alpha * alpha).roundToInt()
+			drawShape(canvas, width, height, paint)
+		}
+		if (insetShadows.isNotEmpty()) drawInsetShadows(canvas, width, height, alpha)
+	}
+
+	private fun drawInsetShadows(canvas: Canvas, width: Float, height: Float, alpha: Float) {
+		shape(width, height)
+		val saved = canvas.save()
+		if (hasRadius) canvas.clipPath(outline) else canvas.clipRect(0f, 0f, width, height)
+		for (shadow in insetShadows) shadow.draw(canvas, alpha)
+		canvas.restoreToCount(saved)
 	}
 
 	fun drawShape(canvas: Canvas, width: Float, height: Float, paint: Paint) {
@@ -407,6 +424,10 @@ internal class Box : Drawable(), Drawable.Callback {
 			rect.inset(-shadow.spread, -shadow.spread)
 			shadow.shape(rect, corners)
 		}
+		for (shadow in insetShadows) {
+			rect.set(0f, 0f, width, height)
+			shadow.shapeInside(rect, corners)
+		}
 	}
 
 	private fun shapeBorder(width: Float, height: Float) {
@@ -458,10 +479,18 @@ internal class Box : Drawable(), Drawable.Callback {
 	}
 }
 
-internal class Shadow(private val color: Int, val dx: Float, val dy: Float, blur: Float, val spread: Float) {
+internal class Shadow(
+	private val color: Int,
+	val dx: Float,
+	val dy: Float,
+	private val blur: Float,
+	val spread: Float,
+	blend: BlendMode? = null,
+) {
 	private val path = Path()
 
 	private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+		blendMode = blend
 		val radius = blurRadius(blur)
 		if (radius > 0f) maskFilter = BlurMaskFilter(radius, BlurMaskFilter.Blur.NORMAL)
 	}
@@ -469,6 +498,17 @@ internal class Shadow(private val color: Int, val dx: Float, val dy: Float, blur
 	fun shape(rect: RectF, corners: FloatArray) {
 		path.rewind()
 		if (!rect.isEmpty) path.addRoundRect(rect, corners, Path.Direction.CW)
+	}
+
+	// What is around the shadow's box in `box`, and as far past it as the blur of its edge reaches back in.
+	fun shapeInside(box: RectF, corners: FloatArray) {
+		path.rewind()
+		path.fillType = Path.FillType.EVEN_ODD
+		val reach = 3 * blur
+		path.addRect(box.left - reach, box.top - reach, box.right + reach, box.bottom + reach, Path.Direction.CW)
+		box.offset(dx, dy)
+		box.inset(spread, spread)
+		if (!box.isEmpty) path.addRoundRect(box, FloatArray(8) { max(corners[it] - spread, 0f) }, Path.Direction.CW)
 	}
 
 	fun draw(canvas: Canvas, alpha: Float) {

@@ -130,6 +130,7 @@ impl core::clone::Clone for gpui_android_wire::Position
 impl core::clone::Clone for gpui_android_wire::PropHeader
 impl core::clone::Clone for gpui_android_wire::PropId
 impl core::clone::Clone for gpui_android_wire::Quad
+impl core::clone::Clone for gpui_android_wire::QuadShadow
 impl core::clone::Clone for gpui_android_wire::RadialShape
 impl core::clone::Clone for gpui_android_wire::RadialSize
 impl core::clone::Clone for gpui_android_wire::RawPointer
@@ -309,6 +310,7 @@ impl core::cmp::PartialEq for gpui_android_wire::PropHeader
 impl core::cmp::PartialEq for gpui_android_wire::PropId
 impl core::cmp::PartialEq for gpui_android_wire::Props<'_>
 impl core::cmp::PartialEq for gpui_android_wire::Quad
+impl core::cmp::PartialEq for gpui_android_wire::QuadShadow
 impl core::cmp::PartialEq for gpui_android_wire::RadialShape
 impl core::cmp::PartialEq for gpui_android_wire::RadialSize
 impl core::cmp::PartialEq for gpui_android_wire::RawPointer
@@ -442,6 +444,7 @@ impl core::fmt::Debug for gpui_android_wire::PropHeader
 impl core::fmt::Debug for gpui_android_wire::PropId
 impl core::fmt::Debug for gpui_android_wire::Props<'_>
 impl core::fmt::Debug for gpui_android_wire::Quad
+impl core::fmt::Debug for gpui_android_wire::QuadShadow
 impl core::fmt::Debug for gpui_android_wire::RadialShape
 impl core::fmt::Debug for gpui_android_wire::RadialSize
 impl core::fmt::Debug for gpui_android_wire::RawPointer
@@ -638,6 +641,7 @@ impl core::marker::Copy for gpui_android_wire::Position
 impl core::marker::Copy for gpui_android_wire::PropHeader
 impl core::marker::Copy for gpui_android_wire::PropId
 impl core::marker::Copy for gpui_android_wire::Quad
+impl core::marker::Copy for gpui_android_wire::QuadShadow
 impl core::marker::Copy for gpui_android_wire::RadialShape
 impl core::marker::Copy for gpui_android_wire::RadialSize
 impl core::marker::Copy for gpui_android_wire::RawPointer
@@ -744,6 +748,7 @@ impl core::marker::StructuralPartialEq for gpui_android_wire::Position
 impl core::marker::StructuralPartialEq for gpui_android_wire::PropHeader
 impl core::marker::StructuralPartialEq for gpui_android_wire::PropId
 impl core::marker::StructuralPartialEq for gpui_android_wire::Quad
+impl core::marker::StructuralPartialEq for gpui_android_wire::QuadShadow
 impl core::marker::StructuralPartialEq for gpui_android_wire::RadialShape
 impl core::marker::StructuralPartialEq for gpui_android_wire::RadialSize
 impl core::marker::StructuralPartialEq for gpui_android_wire::RawPointer
@@ -1096,9 +1101,11 @@ pub fn gpui_android_wire::DisplayListBuf::clip(&mut self, &gpui_android_wire::Cl
 pub fn gpui_android_wire::DisplayListBuf::clip_path(&mut self, gpui_android_wire::FillRule, &[gpui_android_wire::Segment])
 pub fn gpui_android_wire::DisplayListBuf::content(&mut self)
 pub fn gpui_android_wire::DisplayListBuf::custom(&mut self, &gpui_android_wire::CommandRect, &[f32], &str, &str)
+pub fn gpui_android_wire::DisplayListBuf::drop_shadow(&mut self, &gpui_android_wire::QuadShadow)
 pub fn gpui_android_wire::DisplayListBuf::end(&mut self)
 pub fn gpui_android_wire::DisplayListBuf::fill(&mut self, gpui_android_wire::FillRule, gpui_android_wire::Brush<'_>, &[gpui_android_wire::Segment])
 pub fn gpui_android_wire::DisplayListBuf::image(&mut self, &gpui_android_wire::ImageRect, &str)
+pub fn gpui_android_wire::DisplayListBuf::inset_shadow(&mut self, &gpui_android_wire::QuadShadow)
 pub fn gpui_android_wire::DisplayListBuf::is_blending(&self) -> bool
 pub fn gpui_android_wire::DisplayListBuf::layer(&mut self, f32, core::option::Option<&[f32; 20]>)
 pub fn gpui_android_wire::DisplayListBuf::new(f32, f32) -> Self
@@ -1336,6 +1343,7 @@ pub gpui_android_wire::Command::Custom::arguments: &'list str
 pub gpui_android_wire::Command::Custom::name: &'list str
 pub gpui_android_wire::Command::Custom::numbers: gpui_android_wire::Floats<'list>
 pub gpui_android_wire::Command::Custom::rect: gpui_android_wire::CommandRect
+pub gpui_android_wire::Command::DropShadow(gpui_android_wire::QuadShadow)
 pub gpui_android_wire::Command::End
 pub gpui_android_wire::Command::Fill
 pub gpui_android_wire::Command::Fill::brush: gpui_android_wire::Brush<'list>
@@ -1344,6 +1352,7 @@ pub gpui_android_wire::Command::Fill::segments: gpui_android_wire::Segments<'lis
 pub gpui_android_wire::Command::Image
 pub gpui_android_wire::Command::Image::rect: gpui_android_wire::ImageRect
 pub gpui_android_wire::Command::Image::source: &'list str
+pub gpui_android_wire::Command::InsetShadow(gpui_android_wire::QuadShadow)
 pub gpui_android_wire::Command::Layer
 pub gpui_android_wire::Command::Layer::color_matrix: gpui_android_wire::ColorMatrix<'list>
 pub gpui_android_wire::Command::Layer::opacity: f32
@@ -1839,6 +1848,7 @@ pub gpui_android_wire::Prop::InputType(gpui_android_wire::InputType)
 pub gpui_android_wire::Prop::InsetBottom(gpui_android_wire::Length)
 pub gpui_android_wire::Prop::InsetLeft(gpui_android_wire::Length)
 pub gpui_android_wire::Prop::InsetRight(gpui_android_wire::Length)
+pub gpui_android_wire::Prop::InsetShadows(gpui_android_wire::BoxShadows<'text>)
 pub gpui_android_wire::Prop::InsetTop(gpui_android_wire::Length)
 pub gpui_android_wire::Prop::JustifyContent(core::option::Option<gpui_android_wire::AlignContent>)
 pub gpui_android_wire::Prop::KeyboardFlags(u32)
@@ -2095,6 +2105,7 @@ pub gpui_android_wire::PropId::InputType = 73
 pub gpui_android_wire::PropId::InsetBottom = 60
 pub gpui_android_wire::PropId::InsetLeft = 61
 pub gpui_android_wire::PropId::InsetRight = 59
+pub gpui_android_wire::PropId::InsetShadows = 786
 pub gpui_android_wire::PropId::InsetTop = 58
 pub gpui_android_wire::PropId::JustifyContent = 49
 pub gpui_android_wire::PropId::KeyboardFlags = 262
@@ -2251,6 +2262,19 @@ pub gpui_android_wire::Quad::top_right_radius: gpui_android_wire::NonNegative
 pub gpui_android_wire::Quad::width: gpui_android_wire::NonNegative
 pub gpui_android_wire::Quad::x: f32
 pub gpui_android_wire::Quad::y: f32
+pub gpui_android_wire::QuadShadow::blur: gpui_android_wire::NonNegative
+pub gpui_android_wire::QuadShadow::bottom_left_radius: gpui_android_wire::NonNegative
+pub gpui_android_wire::QuadShadow::bottom_right_radius: gpui_android_wire::NonNegative
+pub gpui_android_wire::QuadShadow::color: gpui_android_wire::Rgba
+pub gpui_android_wire::QuadShadow::height: gpui_android_wire::NonNegative
+pub gpui_android_wire::QuadShadow::offset_x: f32
+pub gpui_android_wire::QuadShadow::offset_y: f32
+pub gpui_android_wire::QuadShadow::spread: f32
+pub gpui_android_wire::QuadShadow::top_left_radius: gpui_android_wire::NonNegative
+pub gpui_android_wire::QuadShadow::top_right_radius: gpui_android_wire::NonNegative
+pub gpui_android_wire::QuadShadow::width: gpui_android_wire::NonNegative
+pub gpui_android_wire::QuadShadow::x: f32
+pub gpui_android_wire::QuadShadow::y: f32
 pub gpui_android_wire::RadialShape::Circle = 0
 pub gpui_android_wire::RadialShape::Ellipse = 1
 pub gpui_android_wire::RadialSize::Box = 0
@@ -2570,6 +2594,7 @@ pub struct gpui_android_wire::Pinch
 pub struct gpui_android_wire::PropReader<'a, 'batch>
 pub struct gpui_android_wire::Props<'batch>
 pub struct gpui_android_wire::Quad
+pub struct gpui_android_wire::QuadShadow
 pub struct gpui_android_wire::Records<'text, T>
 pub struct gpui_android_wire::RecordsBuf<T>
 pub struct gpui_android_wire::Rgba(pub u32)

@@ -39,10 +39,10 @@ use crate::node_props::{rgba, solid};
 use crate::subscription::SubscriberSet;
 use crate::tree::{ListScrolled, Tree};
 use crate::{
-	Action, AnyElement, AnyView, App, AsyncWindowContext, Background, BorderStyle, Bounds, Context,
-	Corners, Edges, ElementId, Entity, EntityId, FocusHandle, Hsla, ImageSource, Path, Pixels,
-	Point, PromptButton, PromptLevel, SharedString, Size, Task, TextSystem, WeakFocusHandle,
-	transparent_black,
+	Action, AnyElement, AnyView, App, AsyncWindowContext, Background, BorderStyle, Bounds,
+	BoxShadow, Context, Corners, Edges, ElementId, Entity, EntityId, FocusHandle, Hsla,
+	ImageSource, Path, Pixels, Point, PromptButton, PromptLevel, SharedString, Size, Task,
+	TextSystem, WeakFocusHandle, transparent_black,
 };
 
 /// The variables that can be configured when creating a new window.
@@ -730,6 +730,38 @@ impl Window {
 		self.drawing().styled_quad(brush, dashed, &quad);
 	}
 
+	/// Paint the drop (non-inset) shadows from `shadows` in the canvas whose closures are running, over
+	/// what they painted before it. Inset shadows are skipped; paint those with
+	/// [`paint_inset_shadows`](Self::paint_inset_shadows) after the background.
+	///
+	/// # Panics
+	///
+	/// Panics outside of a canvas's closures.
+	pub fn paint_drop_shadows(
+		&mut self, bounds: Bounds<Pixels>, corner_radii: Corners<Pixels>, shadows: &[BoxShadow],
+	) {
+		for shadow in shadows.iter().filter(|shadow| !shadow.inset) {
+			let shadow = quad_shadow(bounds, corner_radii, shadow);
+			self.drawing().drop_shadow(&shadow);
+		}
+	}
+
+	/// Paint the inset shadows from `shadows` in the canvas whose closures are running, over what they
+	/// painted before it, such as the background that they are inside of. Drop shadows are skipped;
+	/// paint those with [`paint_drop_shadows`](Self::paint_drop_shadows) before the background.
+	///
+	/// # Panics
+	///
+	/// Panics outside of a canvas's closures.
+	pub fn paint_inset_shadows(
+		&mut self, bounds: Bounds<Pixels>, corner_radii: Corners<Pixels>, shadows: &[BoxShadow],
+	) {
+		for shadow in shadows.iter().filter(|shadow| shadow.inset) {
+			let shadow = quad_shadow(bounds, corner_radii, shadow);
+			self.drawing().inset_shadow(&shadow);
+		}
+	}
+
 	/// Toggle full screen status on the current window at the platform level.
 	///
 	/// A fullscreen window has the system bars hidden until the app toggles it back, in each
@@ -1045,6 +1077,26 @@ impl PaintQuad {
 			background: background.into(),
 			..self
 		}
+	}
+}
+
+fn quad_shadow(
+	bounds: Bounds<Pixels>, corner_radii: Corners<Pixels>, shadow: &BoxShadow,
+) -> wire::QuadShadow {
+	wire::QuadShadow {
+		x: bounds.origin.x.into(),
+		y: bounds.origin.y.into(),
+		width: bounds.size.width.into(),
+		height: bounds.size.height.into(),
+		top_left_radius: corner_radii.top_left.into(),
+		top_right_radius: corner_radii.top_right.into(),
+		bottom_right_radius: corner_radii.bottom_right.into(),
+		bottom_left_radius: corner_radii.bottom_left.into(),
+		color: rgba(shadow.color),
+		offset_x: shadow.offset.x.into(),
+		offset_y: shadow.offset.y.into(),
+		blur: shadow.blur_radius.into(),
+		spread: shadow.spread_radius.into(),
 	}
 }
 

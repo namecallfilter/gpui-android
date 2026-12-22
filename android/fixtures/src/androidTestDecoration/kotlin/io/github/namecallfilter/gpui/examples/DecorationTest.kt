@@ -111,6 +111,26 @@ class DecorationTest {
 	}
 
 	@Test
+	fun anInsetShadowIsAroundItsBoxInTheElementAndIsCutToTheCornersOfTheElement() {
+		show { scenario ->
+			// The shadow's box is 8 dp lower, so the shadow is what is above it.
+			awaitShownNode(scenario, Color.BLACK, 20, 4) { box(it, "Inset") }
+			awaitShownNode(scenario, Color.WHITE, 20, 11) { box(it, "Inset") }
+			awaitShownNode(scenario, Color.WHITE, 1, 20) { box(it, "Inset") }
+			awaitShownNode(scenario, Color.WHITE, 20, 42) { box(it, "Inset") }
+			// The shadow's box is 4 dp smaller on each side, and as much less round.
+			awaitShownNode(scenario, Color.BLACK, 1, 20) { box(it, "Inset round") }
+			awaitShownNode(scenario, Color.BLACK, 20, 37) { box(it, "Inset round") }
+			awaitShownNode(scenario, Color.WHITE, 6, 20) { box(it, "Inset round") }
+			awaitShownNode(scenario, Color.BLACK, 5, 5) { box(it, "Inset round") }
+			awaitShownNode(scenario, Color.WHITE, 1, 1) { box(it, "Inset round") }
+			// A blurred shadow is about half as dark at the edge, and fades from there.
+			awaitGray(scenario, 145..185, 1, 20) { box(it, "Inset blurred") }
+			awaitShownNode(scenario, Color.WHITE, 20, 20, tolerance = 2) { box(it, "Inset blurred") }
+		}
+	}
+
+	@Test
 	fun aGapInABorderTakesItsEdgeAndTheArcOfACornerItReachesButNotTheOtherEdge() {
 		show { scenario ->
 			awaitShownNode(scenario, WHITE, 38, 16) { box(it, "Right gap") }
@@ -341,7 +361,7 @@ class DecorationTest {
 		}
 
 	private companion object {
-		const val BOXES = 24
+		const val BOXES = 27
 
 		const val ANTIALIASED = 2
 

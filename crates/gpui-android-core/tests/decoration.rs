@@ -316,7 +316,9 @@ fn an_element_sends_the_shadows_it_casts_in_the_order_it_gives_them() {
 	assert_eq!(props, [
 		"SetProps { node: NodeId(0), props: [Set(BoxShadows([BoxShadow { color: \
 		 Rgba(0x00000080), offset_x: 1.0, offset_y: 2.0, blur: 3.0, spread: -1.0 }, BoxShadow { \
-		 color: Rgba(0xffffffff), offset_x: 0.0, offset_y: -4.0, blur: 0.0, spread: 2.0 }]))] }"
+		 color: Rgba(0xffffffff), offset_x: 0.0, offset_y: -4.0, blur: 0.0, spread: 2.0 }])), \
+		 Set(InsetShadows([BoxShadow { color: Rgba(0x000000ff), offset_x: 5.0, offset_y: 5.0, blur: \
+		 0.0, spread: 0.0 }]))] }"
 	]);
 }
 

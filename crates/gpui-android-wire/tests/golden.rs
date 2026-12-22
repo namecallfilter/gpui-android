@@ -12,8 +12,8 @@ use gpui_android_wire::{
 	GridStopsBuf, Header, ImageLayer, ImageLayersBuf, ImageLoad, ImageRect, ImageStack,
 	InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin, LiveRegion, LongPress,
 	Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, PatternShape, Pinch,
-	PointerPhase, Position, Prop, PropChange, PropId, Quad, RadialShape, RadialSize, Repeat,
-	RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment, Sides, SnapPointsBuf, SourceRect,
+	PointerPhase, Position, Prop, PropChange, PropId, Quad, QuadShadow, RadialShape, RadialSize,
+	Repeat, RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment, Sides, SnapPointsBuf, SourceRect,
 	StopOffsets, StopOffsetsBuf, StopsBuf, Stroke, SvgPath, SystemBarIcons, TextDecoration,
 	TextLine, TextRange, TextRangesBuf, TextRun, TextRunsBuf, TextShadow, TextShadowsBuf, TileMode,
 	Timing, TimingKind, Toggled, Transform, Transition, TransitionsBuf, TravelUnit, ValueId,
@@ -1005,6 +1005,34 @@ fn a_quad_with_a_brush_and_dashes_is_read_back_as_written() {
 		brush,
 		quad: QUAD,
 	}]);
+}
+
+#[test]
+fn a_shadow_and_an_inset_shadow_are_read_back_as_written() {
+	let shadow = QuadShadow {
+		x: 1.,
+		y: 2.,
+		width: 3.,
+		height: 4.,
+		top_left_radius: 5.,
+		top_right_radius: 6.,
+		bottom_right_radius: 7.,
+		bottom_left_radius: 8.,
+		color: Rgba(0x7788_99ff),
+		offset_x: 9.,
+		offset_y: 10.,
+		blur: 11.,
+		spread: 12.,
+	};
+	let mut list = DisplayListBuf::new(20., 30.);
+	list.drop_shadow(&shadow);
+	list.inset_shadow(&shadow);
+	let read = list.as_list();
+	let commands: Vec<Command<'_>> = read.commands().collect();
+	assert_eq!(commands, [
+		Command::DropShadow(shadow),
+		Command::InsetShadow(shadow)
+	]);
 }
 
 #[test]

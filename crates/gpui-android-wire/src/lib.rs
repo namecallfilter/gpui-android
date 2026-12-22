@@ -176,7 +176,8 @@ pub use color_matrix::{ColorMatrix, ColorMatrixBuf};
 pub use decode_error::{DecodeError, DecodeErrorKind};
 pub use display_list::{
 	ClipRect, Command, CommandRect, DisplayList, DisplayListBuf, FillRule, Floats, ImageRect,
-	LineCap, LineJoin, NonNegative, Quad, Segment, Segments, Stroke, TextLine, Transform,
+	LineCap, LineJoin, NonNegative, Quad, QuadShadow, Segment, Segments, Stroke, TextLine,
+	Transform,
 };
 pub use drag::{ContentScroll, Drag, DragKind, SnapPoints, SnapPointsBuf, TravelUnit};
 pub use frame_length::{FrameId, FrameLength, FrameLengths, FrameLengthsBuf, FrameQuantity};

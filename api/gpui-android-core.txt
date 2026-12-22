@@ -6406,6 +6406,8 @@ pub fn gpui::Window::has_active_prompt(&self) -> bool
 pub fn gpui::Window::is_fullscreen(&self) -> bool
 pub fn gpui::Window::is_window_active(&self) -> bool
 pub fn gpui::Window::on_next_frame(&self, impl core::ops::function::FnOnce(&mut gpui::Window, &mut gpui::App) + 'static)
+pub fn gpui::Window::paint_drop_shadows(&mut self, gpui::Bounds<gpui::Pixels>, gpui::Corners<gpui::Pixels>, &[gpui::BoxShadow])
+pub fn gpui::Window::paint_inset_shadows(&mut self, gpui::Bounds<gpui::Pixels>, gpui::Corners<gpui::Pixels>, &[gpui::BoxShadow])
 pub fn gpui::Window::paint_path(&mut self, gpui::Path, impl core::convert::Into<gpui::Background>)
 pub fn gpui::Window::paint_quad(&mut self, gpui::PaintQuad)
 pub fn gpui::Window::prompt<T>(&mut self, gpui::PromptLevel, &str, core::option::Option<&str>, &[T], &mut gpui::App) -> futures_channel::oneshot::Receiver<usize> where T: core::clone::Clone + core::convert::Into<gpui::PromptButton>
