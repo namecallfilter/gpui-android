@@ -34,7 +34,8 @@ internal object SystemServices {
 	// CustomTabsIntent.EXTRA_SESSION from androidx.browser (null binder = sessionless tab).
 	private const val CUSTOM_TAB_SESSION = "android.support.customtabs.extra.SESSION"
 
-	private lateinit var context: Context
+	lateinit var context: Context
+		private set
 
 	fun start(context: Context) {
 		if (::context.isInitialized) return

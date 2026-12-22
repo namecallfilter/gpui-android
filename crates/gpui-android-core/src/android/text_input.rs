@@ -688,7 +688,7 @@ pub(super) fn utf16_len(text: &str) -> u32 {
 
 /// The byte of `text` that is `units` UTF-16 code units into it: the end of the text if it is
 /// shorter, and the start of the character that the units end inside if they do.
-pub(super) fn byte_at(text: &str, units: u32) -> usize {
+pub(crate) fn byte_at(text: &str, units: u32) -> usize {
 	let units = index(units);
 	let mut counted = 0;
 	text.char_indices()

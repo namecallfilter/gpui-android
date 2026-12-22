@@ -821,7 +821,9 @@ variants!(HostEvent {
 	52 => SelectionAction { attachment, seq, node, action, start, end },
 	53 => ListScrollState { attachment, seq, node, state },
 	54 => DragReleased { attachment, value, released },
-	55 => TextLayout { attachment, seq, node, width, height, lines, visible_end, truncated },
+	55 => TextLayout {
+		attachment, seq, node, width, height, lines, visible_end, truncated, node_width, image_widths
+	},
 });
 
 #[cfg(test)]

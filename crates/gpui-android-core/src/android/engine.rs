@@ -50,7 +50,7 @@ impl Engine {
 	pub(crate) fn new(
 		host: Box<dyn Host>, executor: ForegroundExecutor, asset_source: Arc<dyn AssetSource>,
 	) -> Self {
-		let text_system = Arc::new(TextSystem::new(host.fonts()));
+		let text_system = Arc::new(TextSystem::new(host.fonts(), host.text_layouts()));
 		let clipboard = host.clipboard();
 		let content_files = host.content_files();
 		Self {
@@ -415,12 +415,16 @@ impl Engine {
 				lines,
 				visible_end,
 				truncated,
+				node_width,
+				image_widths,
 			} => {
 				let metrics = ReportedMetrics {
 					size: size(px(width), px(height)),
 					line_count: lines,
 					visible_end,
 					truncated,
+					width: node_width,
+					image_widths,
 				};
 				self.on_views(attachment, seq, |app, window, shown| {
 					app.text_laid_out(window, node, &metrics, shown);

@@ -5,7 +5,10 @@ use crate::android::{
 	WindowInsets,
 };
 use crate::element::seal::Sealed;
-use crate::{Corners, Edges, Pixels, SharedString, Window};
+use crate::elements::TextPresses;
+use crate::node_props::NodeProps;
+use crate::text_layout::LaidText;
+use crate::{Corners, Edges, Pixels, SharedString, StyledText, TextLayout, TextStyle, Window};
 
 /// What this engine adds to [`Window`]: the Activity that shows it, the icons of the system bars,
 /// what covers the host's view, how large and heavy the system draws text, how long animations
@@ -233,6 +236,48 @@ pub trait WindowExt: Sealed {
 	/// the date, the time or the time zone changes.
 	#[must_use]
 	fn host_calendar(&self) -> &HostCalendar;
+
+	/// Lays `text` out in `style` without showing it, in lines that are no wider than `max_width`, or
+	/// in as much room as it takes, and returns the layout, whose positions are measured from the
+	/// text's own corner. It is laid out as the host lays out a text on screen, on the app's thread,
+	/// which it takes as much time of: measure few and short texts in a render, and a long one in
+	/// answer to an event.
+	///
+	/// `style` is the whole style of the text, which inherits nothing here. An
+	/// [`InlineImage`](crate::android::InlineImage) that has no width of its own has none in the
+	/// layout, as its image is not loaded.
+	///
+	/// ```
+	/// use gpui::android::WindowExt;
+	/// use gpui::prelude::*;
+	/// use gpui::{SharedString, TextStyle, Window, div, px};
+	///
+	/// /// A title that is as large as fits on one line of 200 px.
+	/// struct Title(SharedString);
+	///
+	/// impl Render for Title {
+	/// 	fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+	/// 		let fits = |size: f32| {
+	/// 			let style = TextStyle {
+	/// 				font_size: px(size).into(),
+	/// 				..TextStyle::default()
+	/// 			};
+	/// 			let layout = window.measure_text(self.0.clone(), &style, None);
+	/// 			layout.metrics().size.width <= px(200.)
+	/// 		};
+	/// 		let size = [32., 28., 24., 20.].into_iter().find(|&size| fits(size));
+	/// 		div()
+	/// 			.w(px(200.))
+	/// 			.truncate()
+	/// 			.text_size(px(size.unwrap_or(16.)))
+	/// 			.child(self.0.clone())
+	/// 	}
+	/// }
+	/// ```
+	#[must_use]
+	fn measure_text(
+		&self, text: impl Into<StyledText>, style: &TextStyle, max_width: Option<Pixels>,
+	) -> TextLayout;
 }
 
 /// What UI that hides itself after a while shows, which picks the user's timeouts that it stays
@@ -254,6 +299,23 @@ pub struct TimedContent {
 impl Sealed for Window {}
 
 impl WindowExt for Window {
+	fn measure_text(
+		&self, text: impl Into<StyledText>, style: &TextStyle, max_width: Option<Pixels>,
+	) -> TextLayout {
+		let props = NodeProps::for_text(text.into(), &TextPresses::default(), style, &|source| {
+			self.locate_image(source)
+		});
+		let laid_out_by = props.laid_out_text();
+		let layout = TextLayout::new(laid_out_by.text.clone());
+		layout.shows(LaidText::measured(
+			laid_out_by,
+			max_width,
+			self.text_layouts(),
+			self.environment(),
+		));
+		layout
+	}
+
 	fn finish_activity(&mut self) {
 		self.activity_commands.finish = true;
 	}

@@ -37,6 +37,7 @@ use crate::raw_pointer::{HitSlop, LongPress, PointerAction, PointerTool, RawPoin
 use crate::source_rect::SourceRect;
 use crate::svg_path::SvgPath;
 use crate::system_bar_icons::SystemBarIcons;
+use crate::text_layout::{LaidCharacter, LaidLine, TextLayout, TextLayoutRequest};
 use crate::text_runs::{InlineImage, TextDecoration, TextRange, TextRun};
 use crate::text_shadow::TextShadow;
 use crate::timing::{Timing, TimingKind};
@@ -563,6 +564,7 @@ fn generate() -> String {
 		HitSlop::FIELDS,
 	));
 	kotlin.push_str(&animated_values());
+	kotlin.push_str(&text_layout());
 	kotlin.push_str(&defaults());
 	kotlin.push_str(&prop_reader());
 	kotlin.push_str("}\n");
@@ -920,12 +922,8 @@ fn animated_values() -> String {
 	let mut skips = Vec::new();
 	let mut reads = Vec::new();
 	for id in AnimatedProp::IDS {
-		let index = PropId::ALL
-			.iter()
-			.position(|prop| prop == id)
-			.expect("every prop is in `ALL`");
-		let shape = Shape::of(PropId::VALUE_TYPES[index]);
-		let (variant, _) = PropId::VARIANTS[index];
+		let shape = Shape::of(PropId::VALUE_TYPES[id.index()]);
+		let (variant, _) = PropId::VARIANTS[id.index()];
 		let method = lower_camel_case(variant);
 		let constant = screaming_snake_case(variant);
 		let parameters = shape.parameters();
@@ -979,6 +977,118 @@ fn animated_values() -> String {
 		methods = methods.concat(),
 		skips = skips.concat(),
 		reads = reads.concat(),
+	)
+}
+
+/// The Kotlin classes of what the app's thread asks the host of a text's layout, which is read, and
+/// of the answer, which is written.
+fn text_layout() -> String {
+	let mut methods = String::new();
+	let mut reads = String::new();
+	for id in PropId::LAYS_OUT_TEXT {
+		let shape = Shape::of(PropId::VALUE_TYPES[id.index()]);
+		let (variant, _) = PropId::VARIANTS[id.index()];
+		let method = lower_camel_case(variant);
+		writeln!(methods, "\t\tabstract fun {method}({})", shape.parameters())
+			.expect("writing to a String cannot fail");
+		writeln!(
+			reads,
+			"\t\t\t\tPropId.{} -> {}",
+			screaming_snake_case(variant),
+			shape.read(&method)
+		)
+		.expect("writing to a String cannot fail");
+	}
+	let request = class(
+		"TextLayoutRequest",
+		&[
+			"Asks how the text that the props after it describe is laid out: [width] device pixels wide, or if",
+			"that is null as wide as it is in the room of [maxWidth] dp.",
+		],
+		TextLayoutRequest::FIELDS,
+	);
+	let line = written_class(
+		"LaidLine",
+		"A line of a text, in dp from the top and the start of the text.",
+		LaidLine::FIELDS,
+	);
+	let character = written_class(
+		"LaidCharacter",
+		"A character of a text, read from the edge at [from] dp to the one at [to].",
+		LaidCharacter::FIELDS,
+	);
+	let layout = written_class(
+		"TextLayout",
+		"How a text is laid out, [width] device pixels wide, with its other lengths in dp.",
+		TextLayout::FIELDS,
+	);
+	format!(
+		"{request}{line}{character}{layout}\n\
+		 \t/** Is given the value of each prop that lays a text out, as [PropReader] is. */\n\
+		 \tabstract class TextLayoutPropReader {{\n\
+		 {methods}\n\
+		 \t\t/** Reads the props that [buffer], which is little-endian, has next, and passes them on. */\n\
+		 \t\tfun readAll(buffer: ByteBuffer) {{\n\
+		 \t\t\twhile (true) {{\n\
+		 \t\t\t\tval id = buffer.getShort().toInt() and 0xFFFF\n\
+		 \t\t\t\tif (id == PROP_END) return\n\
+		 \t\t\t\tread(id, buffer)\n\
+		 \t\t\t}}\n\
+		 \t\t}}\n\n\
+		 \t\tprivate fun read(id: Int, buffer: ByteBuffer) {{\n\
+		 \t\t\twhen (id) {{\n\
+		 {reads}\
+		 \t\t\t\telse -> throw IllegalArgumentException(\"prop $id is not one that lays a text out\")\n\
+		 \t\t\t}}\n\
+		 \t\t}}\n\
+		 \t}}\n"
+	)
+}
+
+/// The Kotlin class `name` of a struct with `fields`, documented as `doc` says, that writes itself.
+fn written_class(name: &str, doc: &str, fields: &[(&str, &str)]) -> String {
+	let mut properties = String::new();
+	let mut sizes = Vec::new();
+	let mut writes = String::new();
+	for (field, value_type) in fields {
+		let field = lower_camel_case(field);
+		let (kotlin_type, size, write) = match *value_type {
+			"u32" => ("Int", "4".to_owned(), format!("buffer.putInt({field})")),
+			"f32" => ("Float", "4".to_owned(), format!("buffer.putFloat({field})")),
+			"bool" => (
+				"Boolean",
+				"1".to_owned(),
+				format!("buffer.put(if ({field}) 1 else 0)"),
+			),
+			"LaidLines<'text>" | "LaidCharacters<'text>" => (
+				if value_type.starts_with("LaidLines") {
+					"List<LaidLine>"
+				} else {
+					"List<LaidCharacter>"
+				},
+				format!("4 + {field}.sumOf {{ it.size }}"),
+				format!(
+					"buffer.putInt({field}.size)\n\t\t\tfor (one in {field}) one.write(buffer)"
+				),
+			),
+			other => panic!("teach `written_class` how Kotlin writes a `{other}`"),
+		};
+		writeln!(properties, "\t\tval {field}: {kotlin_type},")
+			.expect("writing to a String cannot fail");
+		writeln!(writes, "\t\t\t{write}").expect("writing to a String cannot fail");
+		sizes.push(size);
+	}
+	format!(
+		"\n\t/** {doc} */\n\
+		 \tclass {name}(\n\
+		 {properties}\
+		 \t) {{\n\
+		 \t\tval size: Int get() = {}\n\n\
+		 \t\tfun write(buffer: ByteBuffer) {{\n\
+		 {writes}\
+		 \t\t}}\n\
+		 \t}}\n",
+		sizes.join(" + ")
 	)
 }
 

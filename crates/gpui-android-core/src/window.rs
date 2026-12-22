@@ -6,6 +6,7 @@ use std::mem;
 use std::ops::Range;
 use std::panic::Location;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
 pub(crate) use element_states::ElementStates;
@@ -16,7 +17,7 @@ pub use handle::{AnyWindowHandle, WindowHandle};
 
 use crate::android::{
 	ActivityCommands, ActivityState, Base, Brush, Environment, NotifySource, SystemBars,
-	TraceSection, Transform, TransformedDrawing,
+	TextLayouts, TraceSection, Transform, TransformedDrawing,
 };
 use crate::app::{RenderState, WindowId};
 use crate::elements::{AnimationState, RenderAnimation};
@@ -29,7 +30,7 @@ use crate::tree::{ListScrolled, Tree};
 use crate::{
 	Action, AnyElement, AnyView, App, Background, BorderStyle, Bounds, Context, Corners, Edges,
 	ElementId, Entity, EntityId, FocusHandle, Hsla, ImageSource, Path, Pixels, Point, SharedString,
-	Size, WeakFocusHandle, transparent_black,
+	Size, TextSystem, WeakFocusHandle, transparent_black,
 };
 
 /// The variables that can be configured when creating a new window.
@@ -67,6 +68,7 @@ pub struct Window {
 	handle: AnyWindowHandle,
 	root: Option<AnyView>,
 	focus: WindowFocus,
+	text_system: Arc<TextSystem>,
 	environment: Environment,
 	appearance_observers: SubscriberSet<(), AppearanceObserver>,
 	/// Where the Activity that shows the window is in its lifecycle.
@@ -193,15 +195,17 @@ impl Debug for Window {
 }
 
 impl Window {
-	/// The window that `handle` is of, which has input focus if `active`, in `environment`.
+	/// The window that `handle` is of, which has input focus if `active`, in `environment`, whose
+	/// texts `text_system` lays out.
 	pub(crate) fn new(
 		handle: AnyWindowHandle, active: bool, environment: Environment,
-		embedded_images: Rc<EmbeddedImages>,
+		text_system: Arc<TextSystem>, embedded_images: Rc<EmbeddedImages>,
 	) -> Self {
 		Self {
 			handle,
 			root: None,
 			focus: WindowFocus::new(active),
+			text_system,
 			environment,
 			appearance_observers: SubscriberSet::new(),
 			activity: ActivityState::Stopped,
@@ -601,6 +605,10 @@ impl Window {
 
 	pub(crate) fn environment(&self) -> &Environment {
 		&self.environment
+	}
+
+	pub(crate) fn text_layouts(&self) -> &Arc<dyn TextLayouts> {
+		&self.text_system.layouts
 	}
 
 	pub(crate) fn appearance_observers(&self) -> &SubscriberSet<(), AppearanceObserver> {

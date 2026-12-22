@@ -68,6 +68,7 @@ mod live_text;
 mod measured_element;
 mod media_session;
 mod memory_trims;
+mod monospaced;
 mod native_view;
 mod notifications;
 mod overlay;
@@ -192,7 +193,7 @@ pub use gpui_android_wire::{
 	PointerAction, PointerPhase, PointerTool, Repeat, Role, Sides, Toggled, ValueId,
 };
 pub use group_focus::GroupFocusElement;
-pub use host::{Clipboard, Fonts, Host};
+pub use host::{Clipboard, Fonts, Host, TextLayouts};
 pub use host_calendar::HostCalendar;
 pub use host_event::HostEvent;
 pub use host_request::{
@@ -263,9 +264,9 @@ pub use text_input::{
 	AutofillHint, ImeAction, InputFilter, InputType, ReceivedContent, TextInput, TextInputEvent,
 	TextInputState, text_input,
 };
-pub(crate) use text_input::{InputNode, TextChange, TextReport};
+pub(crate) use text_input::{InputNode, TextChange, TextReport, byte_at};
+pub(crate) use text_metrics::ReportedMetrics;
 pub use text_metrics::TextMetrics;
-pub(crate) use text_metrics::{ReportedMetrics, reports_to};
 pub use text_shadow::TextShadow;
 pub(crate) use text_shadow::wire_shadows;
 pub use touch_target::TouchTargetElement;

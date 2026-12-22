@@ -21,7 +21,7 @@ pub use font_fallbacks::*;
 pub use font_features::*;
 use serde::{Deserialize, Serialize};
 
-use crate::android::{Brush, Fonts, TextShadow};
+use crate::android::{Brush, Fonts, TextLayouts, TextShadow};
 use crate::{
 	AbsoluteLength, DefiniteLength, Hsla, SharedString, StrikethroughStyle, UnderlineStyle,
 };
@@ -190,13 +190,16 @@ impl Font {
 
 /// The app's text system, which [`App::text_system`](crate::App::text_system) returns. The host
 /// lays text out and draws it; this adds the fonts that it draws text in.
+/// [`WindowExt::measure_text`](crate::android::WindowExt::measure_text) lays out a text that is not
+/// shown.
 pub struct TextSystem {
 	fonts: Arc<dyn Fonts>,
+	pub(crate) layouts: Arc<dyn TextLayouts>,
 }
 
 impl TextSystem {
-	pub(crate) fn new(fonts: Arc<dyn Fonts>) -> Self {
-		Self { fonts }
+	pub(crate) fn new(fonts: Arc<dyn Fonts>, layouts: Arc<dyn TextLayouts>) -> Self {
+		Self { fonts, layouts }
 	}
 
 	/// Adds `fonts`, each the bytes of a TrueType or OpenType font or a collection of them, to the

@@ -17,6 +17,7 @@ use crate::image_location::{ImageLocation, LocateImage};
 use crate::listeners::Listeners;
 use crate::styled::ELLIPSIS;
 use crate::tab_order::{Stacking, TabPlace};
+use crate::text_layout::{LaidOutBy, placing};
 use crate::{
 	AbsoluteLength, AlignContent, AlignItems, App, Background, BoxShadow, DefiniteLength, Display,
 	Entity, Fill, FlexDirection, FlexWrap, FontStyle, GridPlacement, Hsla, ImageSource, ImageStyle,
@@ -2121,6 +2122,33 @@ impl NodeProps {
 		props
 	}
 
+	/// The text of these props, and what of them it is laid out by.
+	pub(crate) fn laid_out_text(&self) -> LaidOutBy {
+		let mut props = Vec::new();
+		let mut placed_by = Vec::new();
+		for &id in PropId::LAYS_OUT_TEXT {
+			let prop = self.prop(id, &self.style);
+			if prop == id.default_value() {
+				continue;
+			}
+			prop.write_entry(&mut props);
+			if let Prop::TextRuns(runs) = &prop {
+				let placing = placing(runs);
+				if placing.as_runs() != wire::TextRuns::NONE {
+					Prop::TextRuns(placing.as_runs()).write_entry(&mut placed_by);
+				}
+			} else {
+				prop.write_entry(&mut placed_by);
+			}
+		}
+		let text = self.text.as_ref().map(|text| text.text.clone());
+		LaidOutBy {
+			text: text.unwrap_or_default(),
+			props,
+			placed_by,
+		}
+	}
+
 	/// The entries of the `SetProps` that takes a node from `old` to these props, in prop id
 	/// order, or `None` if no wire prop changes, as where only what decides how the node shows
 	/// focus does. A prop that is back at its value in `default` is reset.
@@ -3422,7 +3450,7 @@ impl TextProps {
 		let selection_actions = text
 			.selection()
 			.map_or_else(String::new, SelectionConfig::labels);
-		let reports_layout = text.reports_layout();
+		let reports_layout = text.layout_reports_to().is_some();
 		let (text, runs, images) = text.into_runs(style);
 		let clickable = ranges_to_utf16(&text, presses.clickable());
 		let long_pressable = ranges_to_utf16(&text, presses.long_pressable());

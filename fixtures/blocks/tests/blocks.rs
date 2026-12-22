@@ -231,6 +231,31 @@ fn a_signature_goes_through_every_place_that_the_screen_sensed_the_finger_at() {
 	]);
 }
 
+#[test]
+fn the_motto_is_in_the_largest_size_that_fits() {
+	let mut app = TestApp::new();
+	app.update(fixture_blocks::open)
+		.expect("the app has no window yet");
+	let mut sizes = Vec::new();
+	for bytes in app.take_batches() {
+		let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+		for op in batch.ops() {
+			let Op::SetProps { props, .. } = op else {
+				continue;
+			};
+			let props: Vec<_> = props.into_iter().collect();
+			if props.contains(&PropChange::Set(Prop::Text("Tea or sleep"))) {
+				sizes.extend(props.into_iter().filter_map(|change| match change {
+					PropChange::Set(Prop::TextSize(size)) => Some(size),
+					_ => None,
+				}));
+			}
+		}
+	}
+	// Its 12 letters, each 0.6 times as wide as it is high, are 324 px wide at the size before.
+	assert_eq!(sizes, [36.]);
+}
+
 /// The texts whose layout the host is asked to report, with the most lines each is shown in.
 fn reported_texts(app: &mut TestApp) -> Vec<(NodeId, Option<u32>)> {
 	let mut reported = Vec::new();
@@ -263,7 +288,7 @@ fn an_excerpt_shows_more_only_of_a_text_that_is_cut() {
 	app.update(fixture_blocks::open)
 		.expect("the app has no window yet");
 	let texts = reported_texts(&mut app);
-	let &[(long, Some(2)), (short, Some(2))] = texts.as_slice() else {
+	let &[(long, Some(2)), (short, Some(2)), ..] = texts.as_slice() else {
 		panic!("the two notes are cut to two lines, and not {texts:?}");
 	};
 	assert_eq!(app.find_tag("long-note-more"), None);

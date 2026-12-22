@@ -528,6 +528,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "fixture_letters"
+version = "0.0.0"
+dependencies = [
+ "gpui-android",
+]
+
+[[package]]
 name = "fixture_lifecycle"
 version = "0.0.0"
 dependencies = [

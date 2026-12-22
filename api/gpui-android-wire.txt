@@ -100,6 +100,8 @@ impl core::clone::Clone for gpui_android_wire::ImeAction
 impl core::clone::Clone for gpui_android_wire::InlineAlignment
 impl core::clone::Clone for gpui_android_wire::InputType
 impl core::clone::Clone for gpui_android_wire::KeyboardFlag
+impl core::clone::Clone for gpui_android_wire::LaidCharacter
+impl core::clone::Clone for gpui_android_wire::LaidLine
 impl core::clone::Clone for gpui_android_wire::Length
 impl core::clone::Clone for gpui_android_wire::LineCap
 impl core::clone::Clone for gpui_android_wire::LineJoin
@@ -269,6 +271,8 @@ impl core::cmp::PartialEq for gpui_android_wire::ImeAction
 impl core::cmp::PartialEq for gpui_android_wire::InlineAlignment
 impl core::cmp::PartialEq for gpui_android_wire::InputType
 impl core::cmp::PartialEq for gpui_android_wire::KeyboardFlag
+impl core::cmp::PartialEq for gpui_android_wire::LaidCharacter
+impl core::cmp::PartialEq for gpui_android_wire::LaidLine
 impl core::cmp::PartialEq for gpui_android_wire::Length
 impl core::cmp::PartialEq for gpui_android_wire::LineCap
 impl core::cmp::PartialEq for gpui_android_wire::LineJoin
@@ -394,6 +398,8 @@ impl core::fmt::Debug for gpui_android_wire::ImeAction
 impl core::fmt::Debug for gpui_android_wire::InlineAlignment
 impl core::fmt::Debug for gpui_android_wire::InputType
 impl core::fmt::Debug for gpui_android_wire::KeyboardFlag
+impl core::fmt::Debug for gpui_android_wire::LaidCharacter
+impl core::fmt::Debug for gpui_android_wire::LaidLine
 impl core::fmt::Debug for gpui_android_wire::Length
 impl core::fmt::Debug for gpui_android_wire::LineCap
 impl core::fmt::Debug for gpui_android_wire::LineJoin
@@ -427,6 +433,8 @@ impl core::fmt::Debug for gpui_android_wire::Records<'_, gpui_android_wire::Anim
 impl core::fmt::Debug for gpui_android_wire::Records<'_, gpui_android_wire::BoxShadow>
 impl core::fmt::Debug for gpui_android_wire::Records<'_, gpui_android_wire::ColorStop>
 impl core::fmt::Debug for gpui_android_wire::Records<'_, gpui_android_wire::FrameLength>
+impl core::fmt::Debug for gpui_android_wire::Records<'_, gpui_android_wire::LaidCharacter>
+impl core::fmt::Debug for gpui_android_wire::Records<'_, gpui_android_wire::LaidLine>
 impl core::fmt::Debug for gpui_android_wire::Records<'_, gpui_android_wire::TextRange>
 impl core::fmt::Debug for gpui_android_wire::Records<'_, gpui_android_wire::TextShadow>
 impl core::fmt::Debug for gpui_android_wire::Records<'_, gpui_android_wire::Transition>
@@ -437,6 +445,8 @@ impl core::fmt::Debug for gpui_android_wire::RecordsBuf<gpui_android_wire::Anima
 impl core::fmt::Debug for gpui_android_wire::RecordsBuf<gpui_android_wire::BoxShadow>
 impl core::fmt::Debug for gpui_android_wire::RecordsBuf<gpui_android_wire::ColorStop>
 impl core::fmt::Debug for gpui_android_wire::RecordsBuf<gpui_android_wire::FrameLength>
+impl core::fmt::Debug for gpui_android_wire::RecordsBuf<gpui_android_wire::LaidCharacter>
+impl core::fmt::Debug for gpui_android_wire::RecordsBuf<gpui_android_wire::LaidLine>
 impl core::fmt::Debug for gpui_android_wire::RecordsBuf<gpui_android_wire::TextRange>
 impl core::fmt::Debug for gpui_android_wire::RecordsBuf<gpui_android_wire::TextShadow>
 impl core::fmt::Debug for gpui_android_wire::RecordsBuf<gpui_android_wire::Transition>
@@ -580,6 +590,8 @@ impl core::marker::Copy for gpui_android_wire::ImeAction
 impl core::marker::Copy for gpui_android_wire::InlineAlignment
 impl core::marker::Copy for gpui_android_wire::InputType
 impl core::marker::Copy for gpui_android_wire::KeyboardFlag
+impl core::marker::Copy for gpui_android_wire::LaidCharacter
+impl core::marker::Copy for gpui_android_wire::LaidLine
 impl core::marker::Copy for gpui_android_wire::Length
 impl core::marker::Copy for gpui_android_wire::LineCap
 impl core::marker::Copy for gpui_android_wire::LineJoin
@@ -678,6 +690,8 @@ impl core::marker::StructuralPartialEq for gpui_android_wire::ImeAction
 impl core::marker::StructuralPartialEq for gpui_android_wire::InlineAlignment
 impl core::marker::StructuralPartialEq for gpui_android_wire::InputType
 impl core::marker::StructuralPartialEq for gpui_android_wire::KeyboardFlag
+impl core::marker::StructuralPartialEq for gpui_android_wire::LaidCharacter
+impl core::marker::StructuralPartialEq for gpui_android_wire::LaidLine
 impl core::marker::StructuralPartialEq for gpui_android_wire::Length
 impl core::marker::StructuralPartialEq for gpui_android_wire::LineCap
 impl core::marker::StructuralPartialEq for gpui_android_wire::LineJoin
@@ -761,6 +775,8 @@ impl gpui_android_wire::Records<'_, gpui_android_wire::AnimatedProp<'_>>
 impl gpui_android_wire::Records<'_, gpui_android_wire::BoxShadow>
 impl gpui_android_wire::Records<'_, gpui_android_wire::ColorStop>
 impl gpui_android_wire::Records<'_, gpui_android_wire::FrameLength>
+impl gpui_android_wire::Records<'_, gpui_android_wire::LaidCharacter>
+impl gpui_android_wire::Records<'_, gpui_android_wire::LaidLine>
 impl gpui_android_wire::Records<'_, gpui_android_wire::TextRange>
 impl gpui_android_wire::Records<'_, gpui_android_wire::TextShadow>
 impl gpui_android_wire::Records<'_, gpui_android_wire::Transition>
@@ -771,6 +787,8 @@ impl gpui_android_wire::RecordsBuf<gpui_android_wire::AnimatedProp<'_>>
 impl gpui_android_wire::RecordsBuf<gpui_android_wire::BoxShadow>
 impl gpui_android_wire::RecordsBuf<gpui_android_wire::ColorStop>
 impl gpui_android_wire::RecordsBuf<gpui_android_wire::FrameLength>
+impl gpui_android_wire::RecordsBuf<gpui_android_wire::LaidCharacter>
+impl gpui_android_wire::RecordsBuf<gpui_android_wire::LaidLine>
 impl gpui_android_wire::RecordsBuf<gpui_android_wire::TextRange>
 impl gpui_android_wire::RecordsBuf<gpui_android_wire::TextShadow>
 impl gpui_android_wire::RecordsBuf<gpui_android_wire::Transition>
@@ -838,6 +856,8 @@ impl<'text> core::clone::Clone for gpui_android_wire::Prop<'text>
 impl<'text> core::clone::Clone for gpui_android_wire::PropChange<'text>
 impl<'text> core::clone::Clone for gpui_android_wire::Stops<'text>
 impl<'text> core::clone::Clone for gpui_android_wire::SvgPath<'text>
+impl<'text> core::clone::Clone for gpui_android_wire::TextLayout<'text>
+impl<'text> core::clone::Clone for gpui_android_wire::TextLayoutRequest<'text>
 impl<'text> core::clone::Clone for gpui_android_wire::TextRun<'text>
 impl<'text> core::clone::Clone for gpui_android_wire::TextRuns<'text>
 impl<'text> core::cmp::PartialEq for gpui_android_wire::AnimatedProp<'text>
@@ -857,6 +877,8 @@ impl<'text> core::cmp::PartialEq for gpui_android_wire::Prop<'text>
 impl<'text> core::cmp::PartialEq for gpui_android_wire::PropChange<'text>
 impl<'text> core::cmp::PartialEq for gpui_android_wire::Stops<'text>
 impl<'text> core::cmp::PartialEq for gpui_android_wire::SvgPath<'text>
+impl<'text> core::cmp::PartialEq for gpui_android_wire::TextLayout<'text>
+impl<'text> core::cmp::PartialEq for gpui_android_wire::TextLayoutRequest<'text>
 impl<'text> core::cmp::PartialEq for gpui_android_wire::TextRun<'text>
 impl<'text> core::cmp::PartialEq for gpui_android_wire::TextRuns<'text>
 impl<'text> core::fmt::Debug for gpui_android_wire::Binding<'text>
@@ -870,6 +892,8 @@ impl<'text> core::fmt::Debug for gpui_android_wire::Outline<'text>
 impl<'text> core::fmt::Debug for gpui_android_wire::Prop<'text>
 impl<'text> core::fmt::Debug for gpui_android_wire::PropChange<'text>
 impl<'text> core::fmt::Debug for gpui_android_wire::SvgPath<'text>
+impl<'text> core::fmt::Debug for gpui_android_wire::TextLayout<'text>
+impl<'text> core::fmt::Debug for gpui_android_wire::TextLayoutRequest<'text>
 impl<'text> core::fmt::Debug for gpui_android_wire::TextRun<'text>
 impl<'text> core::marker::Copy for gpui_android_wire::AnimatedProp<'text>
 impl<'text> core::marker::Copy for gpui_android_wire::Binding<'text>
@@ -888,6 +912,8 @@ impl<'text> core::marker::Copy for gpui_android_wire::Prop<'text>
 impl<'text> core::marker::Copy for gpui_android_wire::PropChange<'text>
 impl<'text> core::marker::Copy for gpui_android_wire::Stops<'text>
 impl<'text> core::marker::Copy for gpui_android_wire::SvgPath<'text>
+impl<'text> core::marker::Copy for gpui_android_wire::TextLayout<'text>
+impl<'text> core::marker::Copy for gpui_android_wire::TextLayoutRequest<'text>
 impl<'text> core::marker::Copy for gpui_android_wire::TextRun<'text>
 impl<'text> core::marker::Copy for gpui_android_wire::TextRuns<'text>
 impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::AnimatedProp<'text>
@@ -907,6 +933,8 @@ impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::Prop<'text>
 impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::PropChange<'text>
 impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::Stops<'text>
 impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::SvgPath<'text>
+impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::TextLayout<'text>
+impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::TextLayoutRequest<'text>
 impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::TextRun<'text>
 impl<'text> core::marker::StructuralPartialEq for gpui_android_wire::TextRuns<'text>
 impl<'text> gpui_android_wire::AnimatedProp<'text>
@@ -915,6 +943,8 @@ impl<'text> gpui_android_wire::Drawings<'text>
 impl<'text> gpui_android_wire::GridStops<'text>
 impl<'text> gpui_android_wire::Prop<'text>
 impl<'text> gpui_android_wire::Stops<'text>
+impl<'text> gpui_android_wire::TextLayout<'text>
+impl<'text> gpui_android_wire::TextLayoutRequest<'text>
 impl<'text> gpui_android_wire::TextRuns<'text>
 impl<T: core::clone::Clone> core::clone::Clone for gpui_android_wire::RecordsBuf<T>
 impl<T: core::cmp::PartialEq> core::cmp::PartialEq for gpui_android_wire::RecordsBuf<T>
@@ -931,6 +961,7 @@ pub const gpui_android_wire::ColorMatrix<'_>::NONE: Self
 pub const gpui_android_wire::DisplayList<'list>::NONE: Self
 pub const gpui_android_wire::HitSlop::NONE: Self
 pub const gpui_android_wire::PropId::ALL: &[Self]
+pub const gpui_android_wire::PropId::LAYS_OUT_TEXT: &[Self]
 pub const gpui_android_wire::Records<'_, T>::NONE: Self
 pub const gpui_android_wire::Sides::ALL: Self
 pub const gpui_android_wire::Sides::BOTTOM: Self
@@ -1063,6 +1094,8 @@ pub fn gpui_android_wire::Records<'_, gpui_android_wire::AnimatedProp<'_>>::iter
 pub fn gpui_android_wire::Records<'_, gpui_android_wire::BoxShadow>::iter(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = gpui_android_wire::BoxShadow>
 pub fn gpui_android_wire::Records<'_, gpui_android_wire::ColorStop>::iter(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = gpui_android_wire::ColorStop>
 pub fn gpui_android_wire::Records<'_, gpui_android_wire::FrameLength>::iter(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = gpui_android_wire::FrameLength>
+pub fn gpui_android_wire::Records<'_, gpui_android_wire::LaidCharacter>::iter(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = gpui_android_wire::LaidCharacter>
+pub fn gpui_android_wire::Records<'_, gpui_android_wire::LaidLine>::iter(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = gpui_android_wire::LaidLine>
 pub fn gpui_android_wire::Records<'_, gpui_android_wire::TextRange>::iter(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = gpui_android_wire::TextRange>
 pub fn gpui_android_wire::Records<'_, gpui_android_wire::TextShadow>::iter(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = gpui_android_wire::TextShadow>
 pub fn gpui_android_wire::Records<'_, gpui_android_wire::Transition>::iter(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = gpui_android_wire::Transition>
@@ -1078,6 +1111,10 @@ pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::ColorStop>::as_records(&
 pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::ColorStop>::push(&mut self, &gpui_android_wire::ColorStop)
 pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::FrameLength>::as_records(&self) -> gpui_android_wire::Records<'_, gpui_android_wire::FrameLength>
 pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::FrameLength>::push(&mut self, &gpui_android_wire::FrameLength)
+pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::LaidCharacter>::as_records(&self) -> gpui_android_wire::Records<'_, gpui_android_wire::LaidCharacter>
+pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::LaidCharacter>::push(&mut self, &gpui_android_wire::LaidCharacter)
+pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::LaidLine>::as_records(&self) -> gpui_android_wire::Records<'_, gpui_android_wire::LaidLine>
+pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::LaidLine>::push(&mut self, &gpui_android_wire::LaidLine)
 pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::TextRange>::as_records(&self) -> gpui_android_wire::Records<'_, gpui_android_wire::TextRange>
 pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::TextRange>::push(&mut self, &gpui_android_wire::TextRange)
 pub fn gpui_android_wire::RecordsBuf<gpui_android_wire::TextShadow>::as_records(&self) -> gpui_android_wire::Records<'_, gpui_android_wire::TextShadow>
@@ -1100,6 +1137,10 @@ pub fn gpui_android_wire::Stops<'text>::prop(&self) -> gpui_android_wire::PropId
 pub fn gpui_android_wire::StopsBuf::as_stops(&self) -> gpui_android_wire::Stops<'_>
 pub fn gpui_android_wire::StopsBuf::new(f32, gpui_android_wire::Prop<'_>) -> Self
 pub fn gpui_android_wire::StopsBuf::push(&mut self, f32, gpui_android_wire::Prop<'_>)
+pub fn gpui_android_wire::TextLayout<'text>::decode(&'text [u8]) -> core::result::Result<Self, gpui_android_wire::DecodeError>
+pub fn gpui_android_wire::TextLayout<'text>::encode(&self) -> alloc::vec::Vec<u8>
+pub fn gpui_android_wire::TextLayoutRequest<'text>::decode(&'text [u8]) -> core::result::Result<(Self, gpui_android_wire::Props<'text>), gpui_android_wire::DecodeError>
+pub fn gpui_android_wire::TextLayoutRequest<'text>::encode(&self, &[u8]) -> alloc::vec::Vec<u8>
 pub fn gpui_android_wire::TextRun<'_>::new(u32, u32) -> Self
 pub fn gpui_android_wire::TextRuns<'text>::iter(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = gpui_android_wire::TextRun<'text>>
 pub fn gpui_android_wire::TextRunsBuf::as_runs(&self) -> gpui_android_wire::TextRuns<'_>
@@ -1389,6 +1430,17 @@ pub gpui_android_wire::KeyboardFlag::NoPersonalizedLearning = 8
 pub gpui_android_wire::KeyboardFlag::NoSuggestions = 6
 pub gpui_android_wire::KeyboardFlag::SignedNumbers = 1
 pub gpui_android_wire::KeyboardFlag::VisiblePassword = 7
+pub gpui_android_wire::LaidCharacter::end: u32
+pub gpui_android_wire::LaidCharacter::from: f32
+pub gpui_android_wire::LaidCharacter::start: u32
+pub gpui_android_wire::LaidCharacter::to: f32
+pub gpui_android_wire::LaidLine::baseline: f32
+pub gpui_android_wire::LaidLine::end: u32
+pub gpui_android_wire::LaidLine::height: f32
+pub gpui_android_wire::LaidLine::start: u32
+pub gpui_android_wire::LaidLine::width: f32
+pub gpui_android_wire::LaidLine::x: f32
+pub gpui_android_wire::LaidLine::y: f32
 pub gpui_android_wire::Length::Auto
 pub gpui_android_wire::Length::Dp(f32)
 pub gpui_android_wire::Length::Fraction(f32)
@@ -2252,6 +2304,21 @@ pub gpui_android_wire::TextAlign::Start = 0
 pub gpui_android_wire::TextDecoration::color: core::option::Option<gpui_android_wire::Rgba>
 pub gpui_android_wire::TextDecoration::thickness: f32
 pub gpui_android_wire::TextDecoration::wavy: bool
+pub gpui_android_wire::TextLayout::characters: gpui_android_wire::LaidCharacters<'text>
+pub gpui_android_wire::TextLayout::height: f32
+pub gpui_android_wire::TextLayout::line_height: f32
+pub gpui_android_wire::TextLayout::lines: gpui_android_wire::LaidLines<'text>
+pub gpui_android_wire::TextLayout::text_width: f32
+pub gpui_android_wire::TextLayout::truncated: bool
+pub gpui_android_wire::TextLayout::visible_end: u32
+pub gpui_android_wire::TextLayout::width: u32
+pub gpui_android_wire::TextLayoutRequest::font_scale: f32
+pub gpui_android_wire::TextLayoutRequest::image_widths: gpui_android_wire::RowIndices<'text>
+pub gpui_android_wire::TextLayoutRequest::line: core::option::Option<u32>
+pub gpui_android_wire::TextLayoutRequest::max_width: core::option::Option<f32>
+pub gpui_android_wire::TextLayoutRequest::right_to_left: bool
+pub gpui_android_wire::TextLayoutRequest::scale_factor: f32
+pub gpui_android_wire::TextLayoutRequest::width: core::option::Option<u32>
 pub gpui_android_wire::TextLine::anchor: f32
 pub gpui_android_wire::TextLine::color: gpui_android_wire::Rgba
 pub gpui_android_wire::TextLine::italic: bool
@@ -2379,6 +2446,8 @@ pub struct gpui_android_wire::HitSlop
 pub struct gpui_android_wire::ImageRect
 pub struct gpui_android_wire::InlineImage<'text>
 pub struct gpui_android_wire::Interval<'text>
+pub struct gpui_android_wire::LaidCharacter
+pub struct gpui_android_wire::LaidLine
 pub struct gpui_android_wire::NodeId(pub u32)
 pub struct gpui_android_wire::NodeIds<'batch>
 pub struct gpui_android_wire::Ops<'batch>
@@ -2400,6 +2469,8 @@ pub struct gpui_android_wire::StopsBuf
 pub struct gpui_android_wire::Stroke
 pub struct gpui_android_wire::SvgPath<'text>
 pub struct gpui_android_wire::TextDecoration
+pub struct gpui_android_wire::TextLayout<'text>
+pub struct gpui_android_wire::TextLayoutRequest<'text>
 pub struct gpui_android_wire::TextLine
 pub struct gpui_android_wire::TextRange
 pub struct gpui_android_wire::TextRun<'text>
@@ -2419,6 +2490,10 @@ pub type gpui_android_wire::ColorStops<'text> = gpui_android_wire::Records<'text
 pub type gpui_android_wire::ColorStopsBuf = gpui_android_wire::RecordsBuf<gpui_android_wire::ColorStop>
 pub type gpui_android_wire::FrameLengths<'text> = gpui_android_wire::Records<'text, gpui_android_wire::FrameLength>
 pub type gpui_android_wire::FrameLengthsBuf = gpui_android_wire::RecordsBuf<gpui_android_wire::FrameLength>
+pub type gpui_android_wire::LaidCharacters<'text> = gpui_android_wire::Records<'text, gpui_android_wire::LaidCharacter>
+pub type gpui_android_wire::LaidCharactersBuf = gpui_android_wire::RecordsBuf<gpui_android_wire::LaidCharacter>
+pub type gpui_android_wire::LaidLines<'text> = gpui_android_wire::Records<'text, gpui_android_wire::LaidLine>
+pub type gpui_android_wire::LaidLinesBuf = gpui_android_wire::RecordsBuf<gpui_android_wire::LaidLine>
 pub type gpui_android_wire::NodeIds<'_>::Item = gpui_android_wire::NodeId
 pub type gpui_android_wire::NonNegative = f32
 pub type gpui_android_wire::Ops<'batch>::Item = gpui_android_wire::Op<'batch>

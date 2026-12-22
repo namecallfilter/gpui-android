@@ -3,6 +3,7 @@
 //! engine adds a use of it here.
 
 mod day_strip;
+mod lit_words;
 mod paged_list;
 
 use std::f32::consts::TAU;
@@ -16,15 +17,16 @@ use gpui::android::{
 	ColorFilter, Drag, DragReleased, DrivenElement, DrivenValue, Layer, LayeredDrawing,
 	MeasuredElement, PointerAction, PointerClaim, PointerEvent, PointerEventElement,
 	PointerOptions, Role, SafeAreaElement, StrokeTrim, StyledExt, StyledTextExt, TextMetrics,
-	Timing,
+	Timing, WindowExt,
 };
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Axis, Bounds, ClickEvent, Entity, FontWeight, LinearColorStop, Path,
-	PathBuilder, Pixels, Point, Result, SharedString, StyledText, Subscription, Window,
+	PathBuilder, Pixels, Point, Result, SharedString, StyledText, Subscription, TextStyle, Window,
 	WindowHandle, WindowOptions, black, canvas, div, linear_color_stop, point, px, rgb, size,
 	white,
 };
+pub use lit_words::LitWords;
 pub use paged_list::{PageButtons, PagedList};
 
 const GREEN: u32 = 0x34_c759;
@@ -43,6 +45,9 @@ const LONG_NOTE: &str = "Coffee keeps most people awake for about five hours, an
                          a cup at noon is still there in the evening. Two cups a day are fine for \
                          nearly everyone, and a third is best drunk before lunch.";
 const SHORT_NOTE: &str = "Tea counts too.";
+const MOTTO: &str = "Tea or sleep";
+const MOTTO_WIDTH: Pixels = px(280.);
+const MOTTO_SIZES: [f32; 4] = [57., 45., 36., 28.];
 
 /// What a control calls with the value that a tap asks for.
 type Handler<T> = Rc<dyn Fn(&T, &mut Window, &mut App)>;
@@ -60,6 +65,7 @@ pub struct Blocks {
 	wifi: bool,
 	period: usize,
 	cups: u32,
+	words: Entity<LitWords>,
 	slide: Entity<SlideToConfirm>,
 	photos: Entity<PhotoGrid>,
 	sticker: Entity<Sticker>,
@@ -120,8 +126,14 @@ impl Render for Blocks {
 				"Wi-Fi {wifi_state}, {}, {} cups",
 				PERIODS[self.period], self.cups
 			)))
+			.child(FittedText {
+				text: MOTTO.into(),
+				width: MOTTO_WIDTH,
+				sizes: &MOTTO_SIZES,
+			})
 			.child(Excerpt::new("long-note", LONG_NOTE, 2))
 			.child(Excerpt::new("short-note", SHORT_NOTE, 2))
+			.child(self.words.clone())
 			.child(self.slide.clone())
 			.child(self.photos.clone())
 			.child(labelled("Hold to move", self.sticker.clone()))
@@ -526,6 +538,31 @@ fn spokes(bounds: Bounds<Pixels>, parts: u8) -> Path {
 	builder.build().expect("a ring's bounds are finite")
 }
 
+/// A text on one line, in the first of `sizes` that it fits in `width` at, or cut in the last of them.
+#[derive(IntoElement)]
+struct FittedText {
+	text: SharedString,
+	width: Pixels,
+	sizes: &'static [f32],
+}
+
+impl RenderOnce for FittedText {
+	fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
+		let Self { text, width, sizes } = self;
+		let fits = |size: f32| {
+			let style = TextStyle {
+				font_size: px(size).into(),
+				..TextStyle::default()
+			};
+			let layout = window.measure_text(text.clone(), &style, None);
+			layout.metrics().size.width <= width
+		};
+		let fitting = sizes.iter().copied().find(|&size| fits(size));
+		let size = fitting.or_else(|| sizes.last().copied()).unwrap_or(16.);
+		div().w(width).truncate().text_size(px(size)).child(text)
+	}
+}
+
 /// A text of a few lines at most, under which a "Show more" shows the rest of it if there is any.
 #[derive(IntoElement)]
 pub struct Excerpt {
@@ -920,6 +957,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Blocks>> {
 			wifi: false,
 			period: 1,
 			cups: 2,
+			words: cx.new(|_| LitWords::default()),
 			slide: cx.new(SlideToConfirm::new),
 			photos: cx.new(|_| PhotoGrid::new()),
 			sticker: cx.new(Sticker::new),
