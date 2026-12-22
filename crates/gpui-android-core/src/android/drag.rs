@@ -565,7 +565,7 @@ pub struct DragReleased {
 	pub target: f32,
 	/// How fast the value moved as the finger let it go, in its numbers a second, at which a spring
 	/// that settles it starts. A value let go at rest, as a [position](Drag::position) drag's always
-	/// is, has 0.
+	/// is, has 0, and so has one that a pinch lets go of without a [coast](super::Pinch::coast).
 	pub velocity: f32,
 	/// Whether the drag ended without the finger lifting: the system cancelled the touch, another
 	/// drag or a pinch took it over, the element stopped declaring the drag or went away, or the
