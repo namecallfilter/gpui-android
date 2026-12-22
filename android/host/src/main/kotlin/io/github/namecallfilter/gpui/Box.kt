@@ -55,6 +55,13 @@ internal class Box : Drawable(), Drawable.Callback {
 			invalidateSelf()
 		}
 
+	var borderDashed = false
+		set(value) {
+			field = value
+			borderShaped = false
+			invalidateSelf()
+		}
+
 	var borderOverlay = false
 		set(value) {
 			field = value
@@ -137,7 +144,7 @@ internal class Box : Drawable(), Drawable.Callback {
 	val isEmpty: Boolean
 		get() = color == Color.TRANSPARENT && onState == null && borderColor == Color.TRANSPARENT &&
 			shadows.isEmpty() && elevation == 0f && blur == 0f && blurTileMode == Wire.TileMode.DECAL && radii[0] == 0f && uniformRadius && !hasBorder &&
-			!borderOverlay && gapEdge == TOP && gapStart == 0f && gapLength == 0f && background == null && borderBrush == null && clipShape == null && !isLayer && around == null
+			!borderOverlay && !borderDashed && gapEdge == TOP && gapStart == 0f && gapLength == 0f && background == null && borderBrush == null && clipShape == null && !isLayer && around == null
 
 	// Outline clipping supports uniform radii on all APIs and asymmetric paths on API 33+,
 	// and clips blur spread, what a blend mode takes away in the corners and what is drawn around the content, so fall back
@@ -405,6 +412,11 @@ internal class Box : Drawable(), Drawable.Callback {
 	private fun shapeBorder(width: Float, height: Float) {
 		if (borderShaped) return
 		borderShaped = true
+		if (borderDashed) {
+			border.rewind()
+			border.addDashes(width, height, corners, borderWidths)
+			return
+		}
 		// Inner edge winds CCW so non-zero fill punches out the interior.
 		val top = borderWidths[TOP]
 		val right = borderWidths[RIGHT]

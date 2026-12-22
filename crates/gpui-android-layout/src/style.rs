@@ -530,6 +530,7 @@ pub(crate) fn classify(id: PropId) -> StreamProp {
 		| PropId::Layer
 		| PropId::BlendMode
 		| PropId::ColorMatrix
+		| PropId::BorderDashed
 		| PropId::TextColor
 		| PropId::Clickable
 		| PropId::Ripple
@@ -807,6 +808,7 @@ macro_rules! non_layout_props {
 			| Prop::Layer(_)
 			| Prop::BlendMode(_)
 			| Prop::ColorMatrix(_)
+			| Prop::BorderDashed(_)
 			| Prop::TextColor(_)
 			| Prop::Clickable(_)
 			| Prop::Ripple(_)

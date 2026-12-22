@@ -1,4 +1,4 @@
-//! Exercises borders (rounded, gapped, overlapping children), corner clipping, box shadows
+//! Exercises borders (rounded, gapped, dashed, overlapping children), corner clipping, box shadows
 //! (offset, spread, blur, overflow, opacity, dynamic toggle, inside scroll containers and
 //! `uniform_list`), patterns, and `group_focus` styling.
 
@@ -246,15 +246,29 @@ fn gapped(label: &'static str, edge: Edge, start: f32, length: f32) -> Div {
 		.text_color(transparent_black())
 }
 
-/// Two boxes 40 px wide, of blue stripes, and of red squares in a round border of them.
+/// Boxes 40 px wide: of blue stripes, of red squares, and with dashed borders around square corners
+/// and around a circle.
 fn patterned() -> Div {
 	let slash = labelled("Slash").bg(pattern_slash(rgb(BLUE), 8., 8.));
 	let checker = labelled("Checker")
 		.rounded(px(8.))
 		.bg(checkerboard(rgb(RED), 10.));
-	div().flex().gap_x(px(16.)).children(
-		[slash, checker].map(|patterned| patterned.size(px(40.)).text_color(transparent_black())),
-	)
+	let dashed = |label| {
+		labelled(label)
+			.border_4()
+			.border_color(rgb(BLUE))
+			.border_dashed()
+	};
+	let boxes = [
+		slash,
+		checker,
+		dashed("Dashed"),
+		dashed("Dashed round").rounded_full(),
+	];
+	div()
+		.flex()
+		.gap_x(px(16.))
+		.children(boxes.map(|patterned| patterned.size(px(40.)).text_color(transparent_black())))
 }
 
 fn filled(label: &'static str) -> Div {

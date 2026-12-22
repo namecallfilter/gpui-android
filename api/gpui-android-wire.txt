@@ -1104,7 +1104,7 @@ pub fn gpui_android_wire::DisplayListBuf::layer(&mut self, f32, core::option::Op
 pub fn gpui_android_wire::DisplayListBuf::new(f32, f32) -> Self
 pub fn gpui_android_wire::DisplayListBuf::quad(&mut self, &gpui_android_wire::Quad)
 pub fn gpui_android_wire::DisplayListBuf::stroke(&mut self, &gpui_android_wire::Stroke, &[f32], gpui_android_wire::Brush<'_>, &[gpui_android_wire::Segment])
-pub fn gpui_android_wire::DisplayListBuf::styled_quad(&mut self, gpui_android_wire::Brush<'_>, &gpui_android_wire::Quad)
+pub fn gpui_android_wire::DisplayListBuf::styled_quad(&mut self, gpui_android_wire::Brush<'_>, bool, &gpui_android_wire::Quad)
 pub fn gpui_android_wire::DisplayListBuf::text(&mut self, &gpui_android_wire::TextLine, &str, &str)
 pub fn gpui_android_wire::DisplayListBuf::transform(&mut self, &gpui_android_wire::Transform)
 pub fn gpui_android_wire::DrawingGrid<'text>::across_stops(&self) -> gpui_android_wire::GridStops<'text>
@@ -1355,6 +1355,7 @@ pub gpui_android_wire::Command::Stroke::segments: gpui_android_wire::Segments<'l
 pub gpui_android_wire::Command::Stroke::stroke: gpui_android_wire::Stroke
 pub gpui_android_wire::Command::StyledQuad
 pub gpui_android_wire::Command::StyledQuad::brush: gpui_android_wire::Brush<'list>
+pub gpui_android_wire::Command::StyledQuad::dashed: bool
 pub gpui_android_wire::Command::StyledQuad::quad: gpui_android_wire::Quad
 pub gpui_android_wire::Command::Text
 pub gpui_android_wire::Command::Text::family: &'list str
@@ -1761,6 +1762,7 @@ pub gpui_android_wire::Prop::BlurTileMode(gpui_android_wire::TileMode)
 pub gpui_android_wire::Prop::BorderBottomWidth(f32)
 pub gpui_android_wire::Prop::BorderBrush(core::option::Option<gpui_android_wire::Brush<'text>>)
 pub gpui_android_wire::Prop::BorderColor(gpui_android_wire::Rgba)
+pub gpui_android_wire::Prop::BorderDashed(bool)
 pub gpui_android_wire::Prop::BorderGapEdge(gpui_android_wire::Edge)
 pub gpui_android_wire::Prop::BorderGapLength(f32)
 pub gpui_android_wire::Prop::BorderGapStart(f32)
@@ -2016,6 +2018,7 @@ pub gpui_android_wire::PropId::BlurTileMode = 247
 pub gpui_android_wire::PropId::BorderBottomWidth = 64
 pub gpui_android_wire::PropId::BorderBrush = 702
 pub gpui_android_wire::PropId::BorderColor = 66
+pub gpui_android_wire::PropId::BorderDashed = 785
 pub gpui_android_wire::PropId::BorderGapEdge = 221
 pub gpui_android_wire::PropId::BorderGapLength = 223
 pub gpui_android_wire::PropId::BorderGapStart = 222

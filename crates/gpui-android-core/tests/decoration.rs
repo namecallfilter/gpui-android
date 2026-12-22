@@ -10,7 +10,7 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, Background, BoxShadow, Fill, Overflow, Path, PathBuilder, SharedUri, black,
+	AnyElement, Background, BoxShadow, Div, Fill, Overflow, Path, PathBuilder, SharedUri, black,
 	checkerboard, div, hsla, linear_color_stop, linear_gradient, pattern_slash, point, px, rems,
 	rgb, size, transparent_black,
 };
@@ -173,6 +173,23 @@ fn a_gradient_or_a_pattern_with_a_number_that_is_not_finite_fills_nothing() {
 			.into_any_element()
 	});
 	assert_eq!(props, Vec::<String>::new());
+}
+
+fn bordered() -> Div {
+	div().border_2().border_color(rgb(0x11_2233))
+}
+
+#[test]
+fn an_element_sends_that_its_border_is_dashed_until_it_is_solid() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || bordered().border_dashed().into_any_element());
+	let opened = batches::batches(&mut app).concat();
+	assert!(opened[1].contains("Set(BorderDashed(true))"), "{opened:?}");
+
+	support::show(&mut app, &screen, || bordered().into_any_element());
+	assert_eq!(batches::batches(&mut app).concat(), [
+		"SetProps { node: NodeId(0), props: [Reset(BorderDashed)] }"
+	]);
 }
 
 #[test]

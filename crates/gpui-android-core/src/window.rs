@@ -684,7 +684,7 @@ impl Window {
 	/// over that, inside its edges. See [`fill`], [`outline`] and [`quad`] to construct it.
 	///
 	/// Its corners are no rounder than half its shorter side, as a div's are, where GPUI lets
-	/// them reach past its bounds. As with a div, a dashed border is drawn solid.
+	/// them reach past its bounds.
 	///
 	/// # Panics
 	///
@@ -700,7 +700,7 @@ impl Window {
 			background,
 			border_widths,
 			border_color,
-			border_style: _,
+			border_style,
 		} = quad;
 		let quad = wire::Quad {
 			x: bounds.origin.x.into(),
@@ -718,13 +718,16 @@ impl Window {
 			border_left_width: border_widths.left.into(),
 			border_color: rgba(border_color),
 		};
-		let within = Bounds::new(Point::default(), bounds.size);
-		match Brush::from(background).to_wire("", Some(&within)) {
-			Some(brush) if background.as_solid().is_none() => {
-				self.drawing().styled_quad(brush, &quad);
-			}
-			_ => self.drawing().quad(&quad),
+		let dashed = border_style == BorderStyle::Dashed;
+		if background.as_solid().is_some() && !dashed {
+			self.drawing().quad(&quad);
+			return;
 		}
+		let within = Bounds::new(Point::default(), bounds.size);
+		let brush = Brush::from(background);
+		let brush = brush.to_wire("", Some(&within));
+		let brush = brush.unwrap_or(wire::Brush::Solid(quad.background));
+		self.drawing().styled_quad(brush, dashed, &quad);
 	}
 
 	/// Toggle full screen status on the current window at the platform level.
