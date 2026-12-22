@@ -10,7 +10,7 @@ use gpui_android_wire::{
 	DragKind, DrawingGridBuf, DrawingsBuf, Easing, FillRule, FlexWrap, FrameId, FrameLength,
 	FrameLengthsBuf, FrameQuantity, Gradient, GradientKind, GridPlacement, GridStopsBuf, Header,
 	ImageLoad, ImageRect, InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin,
-	LiveRegion, Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, Pinch,
+	LiveRegion, LongPress, Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, Pinch,
 	PointerPhase, Position, Prop, PropChange, PropId, Quad, RadialShape, RadialSize, Repeat,
 	RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment, Sides, SnapPointsBuf, SourceRect, StopsBuf,
 	Stroke, SvgPath, SystemBarIcons, TextDecoration, TextLine, TextRange, TextRangesBuf, TextRun,
@@ -1708,13 +1708,17 @@ fn the_long_press_and_double_tap_props_have_the_pinned_bytes() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(
 		NodeId(3),
-		[Prop::LongPressable(true), Prop::DoubleTappable(true)].map(PropChange::Set),
+		[
+			Prop::LongPressable(LongPress::Around),
+			Prop::DoubleTappable(true),
+		]
+		.map(PropChange::Set),
 	);
 	let bytes = writer.finish();
 	#[rustfmt::skip]
 	assert_eq!(bytes[HEADER_BYTES.len()..], [
 		3, 3, 0, 0, 0,
-		91, 0, 1, // LongPressable = true
+		91, 0, 2, // LongPressable = Around
 		92, 0, 1, // DoubleTappable = true
 		0, 0,
 	]);
@@ -3038,6 +3042,7 @@ fn a_drag_is_its_kind_axis_value_bounds_travel_snap_points_settle_content_bound_
 		velocity_threshold: Some(125.),
 		positional_threshold: None,
 		coast: Some(2.),
+		after_long_press: true,
 	})))]);
 	let bytes = writer.finish();
 	#[rustfmt::skip]
@@ -3071,6 +3076,7 @@ fn a_drag_is_its_kind_axis_value_bounds_travel_snap_points_settle_content_bound_
 		0,                      // no positional threshold
 		1,                      // and a coast
 		0x00, 0x00, 0x00, 0x40, // with friction 2.0
+		1,                      // that starts after a long press
 		0, 0,
 	]);
 	assert_eq!(debug_ops(&bytes), [
@@ -3079,7 +3085,7 @@ fn a_drag_is_its_kind_axis_value_bounds_travel_snap_points_settle_content_bound_
 		 [0.0, 1.0], settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: \
 		 0.0, stiffness: 400.0, damping_ratio: 0.5, delay: 0.0 }, scrolls_content_at: End, presses: \
 		 [ValueId(6)], velocity_threshold: Some(125.0), positional_threshold: None, coast: \
-		 Some(2.0) })))] }"
+		 Some(2.0), after_long_press: true })))] }"
 	]);
 }
 

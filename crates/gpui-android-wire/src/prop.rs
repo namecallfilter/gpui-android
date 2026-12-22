@@ -16,7 +16,7 @@ use crate::frame_length::{FrameId, FrameLengths};
 use crate::gradient::Gradient;
 use crate::outline::Outline;
 use crate::pinch::Pinch;
-use crate::raw_pointer::{HitSlop, RawPointer};
+use crate::raw_pointer::{HitSlop, LongPress, RawPointer};
 use crate::reader::Reader;
 use crate::rows::RowIndices;
 use crate::sides::Sides;
@@ -360,10 +360,10 @@ props! {
 	/// Whether the node's view takes every touch that starts on it, and the hover and the scroll
 	/// wheel of a pointer over it, which then reach no view drawn under it.
 	Occlude = 90 => bool = false,
-	/// Whether the host reports long presses on the node, which it presses as it does a
-	/// `Clickable` one. A node that has this is `Clickable` too unless a click on it would reach no
-	/// listener.
-	LongPressable = 91 => bool = false,
+	/// Whose long presses the host reports on the node, if any, as [`LongPress`](crate::LongPress)
+	/// says. It presses such a node as it does a `Clickable` one. A node that has this is `Clickable`
+	/// too unless a click on it would reach no listener.
+	LongPressable = 91 => LongPress = LongPress::Off,
 	/// Whether the host reports double taps on the node. A click that a touch makes on it is then
 	/// reported only once no second tap can follow it, and two that make a double tap are not
 	/// reported as clicks. A node that has this is `Clickable` too.

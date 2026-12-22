@@ -130,7 +130,8 @@ fn a_drag_is_given_to_the_host_after_its_value_and_is_reset_when_the_element_sto
 		 value: ValueId(0), min: 0.0, max: 1.0, travel_unit: OwnSize, travel: 1.0, snap_points: \
 		 [], settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
 		 stiffness: 700.0, damping_ratio: 0.9, delay: 0.0 }, scrolls_content_at: Never, presses: [], \
-		 velocity_threshold: None, positional_threshold: None, coast: None })))] }",
+		 velocity_threshold: None, positional_threshold: None, coast: None, after_long_press: \
+		 false })))] }",
 	]);
 
 	update(&mut app, &screen, |screen| {
@@ -147,7 +148,8 @@ fn a_drag_is_given_to_the_host_after_its_value_and_is_reset_when_the_element_sto
 		 value: ValueId(0), min: -1.0, max: 1.0, travel_unit: Dp, travel: -200.0, snap_points: \
 		 [-1.0, 0.0, 1.0], settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: \
 		 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 1.0, delay: 0.0 }, scrolls_content_at: Never, presses: \
-		 [], velocity_threshold: None, positional_threshold: None, coast: None })))] }",
+		 [], velocity_threshold: None, positional_threshold: None, coast: None, after_long_press: \
+		 false })))] }",
 	]);
 
 	update(&mut app, &screen, |screen| {
@@ -433,7 +435,7 @@ fn a_drag_s_coast_reaches_the_host_as_its_friction() {
 	assert!(
 		ops.iter().any(|op| op
 			.contains("min: -2.0, max: 2.0, travel_unit: OwnSize, travel: 1.0, snap_points: []")
-			&& op.contains("positional_threshold: None, coast: Some(0.5) }")),
+			&& op.contains("positional_threshold: None, coast: Some(0.5), ")),
 		"{ops:?}"
 	);
 }
@@ -720,6 +722,41 @@ fn a_drag_across_another_of_the_same_value_panics() {
 fn an_element_whose_drag_has_content_scroll_and_another_across_it_panics() {
 	show_both(|x, y| {
 		Drag::new(Axis::Horizontal, x).across(vertical(y).scrolls_content_at(DragBound::Start))
+	});
+}
+
+#[test]
+fn a_drag_that_starts_after_a_long_press_has_the_one_across_it_start_with_it() {
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		let [x, y] = [0., 0.].map(|number| cx.new(|cx| DrivenValue::free(number, cx)));
+		let drag = Drag::new(Axis::Horizontal, &x)
+			.after_long_press()
+			.across(vertical(&y));
+		cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Dragging(drag)))
+			.expect("the app has no window yet");
+	});
+	let ops = batches(&mut app).concat();
+	assert!(
+		ops.iter()
+			.any(|op| op.matches("after_long_press: true").count() == 2),
+		"{ops:?}"
+	);
+}
+
+#[test]
+#[should_panic(expected = "the drag across another starts with it")]
+fn a_drag_across_another_that_starts_after_a_long_press_of_its_own_panics() {
+	show_both(|x, y| Drag::new(Axis::Horizontal, x).across(vertical(y).after_long_press()));
+}
+
+#[test]
+#[should_panic(expected = "a drag that starts after a long press has no content scroll at a bound")]
+fn a_drag_that_starts_after_a_long_press_and_has_content_scroll_panics() {
+	show_both(|x, _| {
+		vertical(x)
+			.after_long_press()
+			.scrolls_content_at(DragBound::Start)
 	});
 }
 

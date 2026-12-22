@@ -830,8 +830,9 @@ internal class TextNodeView(
 		override fun onClick(widget: View) = host.textClicked(node, index)
 	}
 
-	fun takesTouchAt(x: Float, y: Float): Boolean =
-		selectable || rangesAt(clickable, x, y).isNotEmpty() || rangesAt(longPressable, x, y).isNotEmpty()
+	fun takesTouchAt(x: Float, y: Float): Boolean = usesLongPressAt(x, y) || rangesAt(clickable, x, y).isNotEmpty()
+
+	fun usesLongPressAt(x: Float, y: Float): Boolean = selectable || rangesAt(longPressable, x, y).isNotEmpty()
 
 	override fun onTouchEvent(event: MotionEvent): Boolean {
 		when (event.actionMasked) {

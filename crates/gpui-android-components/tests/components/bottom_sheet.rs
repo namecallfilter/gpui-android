@@ -335,7 +335,7 @@ fn a_sheet_taller_than_half_the_window_shows_itself_partially_expanded_once_laid
 			 1.0, travel_unit: OwnSize, travel: -1.0, snap_points: [0.0, 0.6666667, 1.0], \
 			 settle: Timing {{ kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
 			 {SHOW}, scrolls_content_at: End, presses: [], velocity_threshold: Some(125.0), \
-			 positional_threshold: Some(56.0), coast: None }})))",
+			 positional_threshold: Some(56.0), coast: None, after_long_press: false }})))",
 			shown.shown
 		)),
 		"a drag moves the sheet once it is shown: {drag}"

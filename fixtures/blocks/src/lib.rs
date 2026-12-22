@@ -2,18 +2,20 @@
 //! public API of `gpui-android` alone, without its components. Each new building block of the
 //! engine adds a use of it here.
 
+use std::iter;
 use std::ops::RangeInclusive;
 use std::rc::Rc;
 
 use gpui::android::{
 	Accessibility, AccessibleElement, Bound, Brush, BrushDrawing, Drag, DragReleased,
-	DrivenElement, DrivenValue, Role, SafeAreaElement, StrokeTrim, StyledExt,
+	DrivenElement, DrivenValue, MeasuredElement, PointerAction, PointerClaim, PointerEvent,
+	PointerEventElement, PointerOptions, Role, SafeAreaElement, StrokeTrim, StyledExt, Timing,
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Axis, Bounds, Entity, FontWeight, LinearColorStop, Path, PathBuilder, Pixels,
-	Result, SharedString, Subscription, Window, WindowHandle, WindowOptions, canvas, div,
-	linear_color_stop, point, px, rgb, size, white,
+	App, Application, Axis, Bounds, ClickEvent, Entity, FontWeight, LinearColorStop, Path,
+	PathBuilder, Pixels, Point, Result, SharedString, Subscription, Window, WindowHandle,
+	WindowOptions, canvas, div, linear_color_stop, point, px, rgb, size, white,
 };
 
 const GREEN: u32 = 0x34_c759;
@@ -23,6 +25,10 @@ const PERIODS: [&str; 3] = ["Day", "Week", "Month"];
 const SLIDE_WIDTH: f32 = 280.;
 const KNOB: f32 = 40.;
 const KNOB_INSET: f32 = 2.;
+const PHOTO: f32 = 72.;
+const PHOTO_COLUMNS: usize = 4;
+const PHOTOS: usize = 8;
+const STICKER_REACH: f32 = 1000.;
 
 /// What a control calls with the value that a tap asks for.
 type Handler<T> = Rc<dyn Fn(&T, &mut Window, &mut App)>;
@@ -35,13 +41,16 @@ fn main() {
 }
 
 /// The app's one screen: a headline, a switch, a segmented control, a stepper and a meter and a ring
-/// of what it counts, and what they are set to, and a slide to confirm.
+/// of what it counts, and what they are set to, a slide to confirm, photos to pick from and a sticker
+/// to move.
 #[derive(Debug)]
 pub struct Blocks {
 	wifi: bool,
 	period: usize,
 	cups: u32,
 	slide: Entity<SlideToConfirm>,
+	photos: Entity<PhotoGrid>,
+	sticker: Entity<Sticker>,
 }
 
 impl Render for Blocks {
@@ -93,6 +102,8 @@ impl Render for Blocks {
 				PERIODS[self.period], self.cups
 			)))
 			.child(self.slide.clone())
+			.child(self.photos.clone())
+			.child(labelled("Hold to move", self.sticker.clone()))
 	}
 }
 
@@ -464,7 +475,166 @@ impl Render for SlideToConfirm {
 	}
 }
 
-/// Opens the app's window, with Wi-Fi off, a week chosen and two cups.
+/// Photos in rows, of which a tap picks one or drops it, and a finger that holds one picks it and
+/// each between it and the photo that the finger is over, as photo apps do. A finger that moves
+/// before then is left to what scrolls around the grid.
+#[derive(Debug)]
+pub struct PhotoGrid {
+	bounds: Bounds<Pixels>,
+	picked: [bool; PHOTOS],
+	held: Option<HeldPhoto>,
+}
+
+/// The photo that a finger held, and what was picked before it did.
+#[derive(Debug)]
+struct HeldPhoto {
+	photo: usize,
+	finger: u32,
+	before: [bool; PHOTOS],
+}
+
+impl PhotoGrid {
+	fn new() -> Self {
+		Self {
+			bounds: Bounds::default(),
+			picked: [false; PHOTOS],
+			held: None,
+		}
+	}
+
+	/// The photo that is nearest to `position` in the window.
+	fn photo_at(&self, position: Point<Pixels>) -> usize {
+		let place = |along: Pixels, places: usize| {
+			let edges = iter::successors(Some(px(PHOTO)), |edge| Some(*edge + px(PHOTO)));
+			edges
+				.take(places - 1)
+				.take_while(|edge| along >= *edge)
+				.count()
+		};
+		let from = position - self.bounds.origin;
+		place(from.y, PHOTOS / PHOTO_COLUMNS) * PHOTO_COLUMNS + place(from.x, PHOTO_COLUMNS)
+	}
+
+	fn touched(&mut self, event: &PointerEvent, cx: &mut Context<Self>) {
+		if event.action == PointerAction::LongPress {
+			self.held = Some(HeldPhoto {
+				photo: self.photo_at(event.pointer().position),
+				finger: event.pointer_id,
+				before: self.picked,
+			});
+		}
+		let Some(held) = &self.held else { return };
+		let finger = event.pointers.iter().find(|down| down.id == held.finger);
+		if event.action == PointerAction::Cancel {
+			self.picked = held.before;
+		} else if let Some(finger) = finger {
+			let over = self.photo_at(finger.position);
+			let between = held.photo.min(over)..=held.photo.max(over);
+			self.picked = held.before;
+			self.picked[between].fill(true);
+		}
+		let lifted = event.action == PointerAction::Up && event.pointer_id == held.finger;
+		if lifted || event.action == PointerAction::Cancel {
+			self.held = None;
+		}
+		cx.notify();
+	}
+}
+
+impl Render for PhotoGrid {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let claim = PointerOptions {
+			claim: PointerClaim::AfterLongPress,
+		};
+		let touched = cx.listener(|grid: &mut Self, event: &PointerEvent, _, cx| {
+			grid.touched(event, cx);
+		});
+		let laid_out = cx.listener(|grid: &mut Self, bounds: &Bounds<Pixels>, _, _| {
+			grid.bounds = *bounds;
+		});
+		let photos = self.picked.iter().enumerate().map(|(photo, &picked)| {
+			let tapped = cx.listener(move |grid: &mut Self, _: &ClickEvent, _, cx| {
+				grid.picked[photo] ^= true;
+				cx.notify();
+			});
+			div()
+				.id(photo)
+				.size(px(PHOTO))
+				.border_4()
+				.border_color(white())
+				.bg(rgb(if picked { GREEN } else { TRACK }))
+				.accessibility(|a| a.label(format!("Photo {photo}")).role(Role::Checkbox))
+				.on_click(tapped)
+		});
+		let count = self.picked.iter().filter(|&&picked| picked).count();
+		div()
+			.flex()
+			.flex_col()
+			.child(format!("{count} photos picked"))
+			.child(
+				div()
+					.test_tag("photos")
+					.flex()
+					.flex_wrap()
+					.w(px(PHOTO) * PHOTO_COLUMNS)
+					.on_layout_in_window(laid_out)
+					.on_pointer_event(claim, touched)
+					.children(photos),
+			)
+	}
+}
+
+/// A sticker that a finger lifts once it holds it, moves both ways and leaves where it lets go.
+#[derive(Debug)]
+pub struct Sticker {
+	x: Entity<DrivenValue>,
+	y: Entity<DrivenValue>,
+	lifted: Entity<DrivenValue>,
+}
+
+impl Sticker {
+	fn new(cx: &mut Context<Self>) -> Self {
+		let spring = Timing::spring(800., 1.);
+		Self {
+			x: cx.new(|cx| DrivenValue::free(0., cx)),
+			y: cx.new(|cx| DrivenValue::free(0., cx)),
+			lifted: cx.new(|cx| DrivenValue::pressed(spring, spring, cx)),
+		}
+	}
+}
+
+impl Render for Sticker {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		let moved = [
+			(-STICKER_REACH, px(-STICKER_REACH)),
+			(STICKER_REACH, px(STICKER_REACH)),
+		];
+		let along = |axis, value| {
+			Drag::new(axis, value)
+				.bounds(-STICKER_REACH..=STICKER_REACH)
+				.travel(px(2. * STICKER_REACH))
+		};
+		let scale = [(0., 1.), (1., 1.2)];
+		div()
+			.test_tag("sticker")
+			.size(px(KNOB))
+			.rounded_full()
+			.bg(rgb(RED))
+			.accessibility(|a| a.label("Sticker"))
+			.bind(&self.x, Bound::translate_x(moved))
+			.bind(&self.y, Bound::translate_y(moved))
+			.bind(&self.lifted, Bound::scale_x(scale))
+			.bind(&self.lifted, Bound::scale_y(scale))
+			.drag(
+				along(Axis::Horizontal, &self.x)
+					.across(along(Axis::Vertical, &self.y))
+					.presses(&self.lifted)
+					.after_long_press(),
+			)
+	}
+}
+
+/// Opens the app's window, with Wi-Fi off, a week chosen, two cups and no photo picked.
 ///
 /// # Errors
 ///
@@ -476,6 +646,8 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Blocks>> {
 			period: 1,
 			cups: 2,
 			slide: cx.new(SlideToConfirm::new),
+			photos: cx.new(|_| PhotoGrid::new()),
+			sticker: cx.new(Sticker::new),
 		})
 	})
 }

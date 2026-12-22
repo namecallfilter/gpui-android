@@ -14,7 +14,7 @@ use gpui::android::{NodeId, TestApp};
 use gpui::prelude::*;
 use gpui::{Context, Entity, div};
 use gpui_android_components::{PlainTooltip, RichTooltip, TooltipBox, TooltipState};
-use gpui_android_wire::Prop;
+use gpui_android_wire::{LongPress, Prop};
 
 use crate::support;
 
@@ -109,7 +109,7 @@ fn a_box_centers_its_anchor_and_takes_the_long_presses_of_a_button_in_it_as_show
 		tooltips.opened.contains(
 			&"SetProps { node: NodeId(2), props: [Set(Display(Flex)), \
 			  Set(AlignItems(Some(Center))), Set(JustifyContent(Some(Center))), \
-			  Set(Focusable(true)), Set(LongPressable(true)), Set(TabStop(false)), \
+			  Set(Focusable(true)), Set(LongPressable(Own)), Set(TabStop(false)), \
 			  Set(ReportsHover(true)), Set(LongPressLabel(\"Show tooltip\"))] }"
 				.to_owned()
 		),
@@ -118,7 +118,7 @@ fn a_box_centers_its_anchor_and_takes_the_long_presses_of_a_button_in_it_as_show
 	);
 	assert!(
 		tooltips.opened.contains(
-			&"SetProps { node: NodeId(3), props: [Set(Clickable(true)), Set(LongPressable(true)), \
+			&"SetProps { node: NodeId(3), props: [Set(Clickable(true)), Set(LongPressable(Around)), \
 			  Set(LongPressLabel(\"Show tooltip\"))] }"
 				.to_owned()
 		),
@@ -149,7 +149,7 @@ fn a_box_with_no_button_is_clickable_only_in_an_element_that_takes_clicks() {
 	let bytes = support::batch(&mut app);
 	let mut boxes: Vec<(NodeId, bool)> = support::props(&bytes)
 		.into_iter()
-		.filter(|(_, props)| props.contains(&Prop::LongPressable(true)))
+		.filter(|(_, props)| props.contains(&Prop::LongPressable(LongPress::Own)))
 		.map(|(node, props)| (node, props.contains(&Prop::Clickable(true))))
 		.collect();
 	// The box alone is made first.

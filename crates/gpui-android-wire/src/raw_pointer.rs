@@ -11,11 +11,29 @@ wire_enum! {
 		/// The host reports the pointers, and a finger that comes down on the node's view keeps the
 		/// scroll containers, lists, drags and pinches around it from taking its touch.
 		Claim = 2,
+		/// The host reports the pointers, and once the first finger of a touch that comes down on the
+		/// node's view has held still for a long press, the host takes the touch from every view, and
+		/// reports `LongPress` and what the pointers do from then on.
+		ClaimAfterLongPress = 3,
+	}
+}
+
+wire_enum! {
+	/// Whose long presses the host reports on a node.
+	pub enum LongPress {
+		/// Nobody's: it reports none.
+		Off = 0,
+		/// The node's own.
+		Own = 1,
+		/// Those of an element around the node, which gets them from it, as a card does from a button
+		/// in it that takes none itself.
+		Around = 2,
 	}
 }
 
 wire_enum! {
 	/// What a pointer did. The host sends it with the raw pointer's event as its code.
+	#[non_exhaustive]
 	pub enum PointerAction {
 		/// The pointer went down: the first of a touch, or another while others are down.
 		Down = 0,
@@ -30,6 +48,9 @@ wire_enum! {
 		Hover = 4,
 		/// A mouse's wheel turned, or a touchpad scrolled, over the pointer.
 		Scroll = 5,
+		/// The first finger of a touch held still for a long press on an element that claims the
+		/// touch after one, which has the touch from here on.
+		LongPress = 6,
 	}
 }
 

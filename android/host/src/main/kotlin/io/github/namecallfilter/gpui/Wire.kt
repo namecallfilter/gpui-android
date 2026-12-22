@@ -524,6 +524,13 @@ internal object Wire {
 		const val OFF = 0
 		const val OBSERVE = 1
 		const val CLAIM = 2
+		const val CLAIM_AFTER_LONG_PRESS = 3
+	}
+
+	object LongPress {
+		const val OFF = 0
+		const val OWN = 1
+		const val AROUND = 2
 	}
 
 	object PointerAction {
@@ -533,6 +540,7 @@ internal object Wire {
 		const val CANCEL = 3
 		const val HOVER = 4
 		const val SCROLL = 5
+		const val LONG_PRESS = 6
 	}
 
 	object PointerTool {
@@ -1384,6 +1392,7 @@ internal object Wire {
 		val velocityThreshold: Float?,
 		val positionalThreshold: Float?,
 		val coast: Float?,
+		val afterLongPress: Boolean,
 	)
 
 	internal fun readDrag(buffer: ByteBuffer) =
@@ -1402,6 +1411,7 @@ internal object Wire {
 			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
 			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
 			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
+			buffer.get().toInt() != 0,
 		)
 
 	/**
@@ -1757,7 +1767,7 @@ internal object Wire {
 		abstract fun duplicatesParentState(value: Boolean)
 		abstract fun defaultFocusHighlight(value: Boolean)
 		abstract fun occlude(value: Boolean)
-		abstract fun longPressable(value: Boolean)
+		abstract fun longPressable(value: Int)
 		abstract fun doubleTappable(value: Boolean)
 		abstract fun dragAcross(value: Drag?)
 		abstract fun tabIndex(value: Int)
@@ -1995,7 +2005,7 @@ internal object Wire {
 				PropId.DUPLICATES_PARENT_STATE -> duplicatesParentState(buffer.get().toInt() != 0)
 				PropId.DEFAULT_FOCUS_HIGHLIGHT -> defaultFocusHighlight(buffer.get().toInt() != 0)
 				PropId.OCCLUDE -> occlude(buffer.get().toInt() != 0)
-				PropId.LONG_PRESSABLE -> longPressable(buffer.get().toInt() != 0)
+				PropId.LONG_PRESSABLE -> longPressable(buffer.get().toInt())
 				PropId.DOUBLE_TAPPABLE -> doubleTappable(buffer.get().toInt() != 0)
 				PropId.DRAG_ACROSS -> dragAcross(if (buffer.get().toInt() != 0) readDrag(buffer) else null)
 				PropId.TAB_INDEX -> tabIndex(buffer.getInt())
@@ -2236,7 +2246,7 @@ internal object Wire {
 				PropId.DUPLICATES_PARENT_STATE -> duplicatesParentState(false)
 				PropId.DEFAULT_FOCUS_HIGHLIGHT -> defaultFocusHighlight(true)
 				PropId.OCCLUDE -> occlude(false)
-				PropId.LONG_PRESSABLE -> longPressable(false)
+				PropId.LONG_PRESSABLE -> longPressable(0)
 				PropId.DOUBLE_TAPPABLE -> doubleTappable(false)
 				PropId.DRAG_ACROSS -> dragAcross(null)
 				PropId.TAB_INDEX -> tabIndex(0)

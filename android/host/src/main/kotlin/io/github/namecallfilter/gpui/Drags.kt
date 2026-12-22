@@ -78,7 +78,9 @@ internal class Drags(context: Context, private val host: Host, private val value
 
 	private fun redeclare(held: Held, drags: SparseArray<Wire.Drag>, node: Int, drag: Wire.Drag?) {
 		if (held.node != node || held.drags !== drags || !held.holding) return
-		if (drag?.value == held.drag.value) held.redeclare(drag) else release(held, 0f, cancelled = true)
+		if (drag?.value == held.drag.value) return held.redeclare(drag)
+		// A list that scrolls under a held element recycles the row that the finger picked it up from.
+		if (!held.drag.afterLongPress) release(held, 0f, cancelled = true)
 	}
 
 	fun forget(node: Int) {
@@ -137,7 +139,7 @@ internal class Drags(context: Context, private val host: Host, private val value
 
 	private fun down(event: MotionEvent) {
 		end()
-		host.forEachNodeAt(event.x, event.y, { node, view -> dragOf(declared, node, view) != null }) { node, view, x, y ->
+		host.forEachNodeAt(event.x, event.y, ::startsAsItMoves) { node, view, x, y ->
 			if (view is NativeSlotView && view.keepsTouches) {
 				horizontal = null
 				vertical = null
@@ -145,6 +147,7 @@ internal class Drags(context: Context, private val host: Host, private val value
 			}
 			if (leavesTouchTo(horizontal, view)) horizontal = null
 			if (leavesTouchTo(vertical, view)) vertical = null
+			if (!startsAsItMoves(node, view)) return@forEachNodeAt
 			val drag = candidate(declared, node, view, x, y) ?: return@forEachNodeAt
 			val across = candidate(declaredAcross, node, view, x, y)
 			drag.across = across
@@ -158,6 +161,20 @@ internal class Drags(context: Context, private val host: Host, private val value
 		pointer = event.getPointerId(0)
 		downX = event.x
 		downY = event.y
+	}
+
+	private fun startsAsItMoves(node: Int, view: View) = dragOf(declared, node, view)?.afterLongPress == false
+
+	fun waitsForHold(node: Int, view: View) = dragOf(declared, node, view)?.afterLongPress == true
+
+	fun held(hold: Hold, pointer: Int, downX: Float, downY: Float, x: Float, y: Float) {
+		if (!waitsForHold(hold.node, hold.view)) return
+		val drag = candidate(declared, hold.node, hold.view, hold.x, hold.y) ?: return
+		drag.across = candidate(declaredAcross, hold.node, hold.view, hold.x, hold.y)
+		this.pointer = pointer
+		this.downX = downX
+		this.downY = downY
+		claim(drag, x, y)
 	}
 
 	private fun leavesTouchTo(around: Candidate?, view: View): Boolean {

@@ -5,8 +5,8 @@ use gpui_android_wire::{PointerEvents, RawPointer};
 
 use crate::android::{
 	BackEvent, ChosenAction, CustomAction, DismissAction, DoubleTapEvent, ImageLoadEvent,
-	ListScrollState, LongPressEvent, PointerEvent, PointerOptions, RangeAction, ReceivedContent,
-	RefreshEvent, ReorderEvent,
+	ListScrollState, LongPressEvent, PointerClaim, PointerEvent, PointerOptions, RangeAction,
+	ReceivedContent, RefreshEvent, ReorderEvent,
 };
 use crate::{
 	Action, App, Bounds, ClickEvent, KeyDownEvent, KeyUpEvent, MouseDownEvent, MouseMoveEvent,
@@ -300,12 +300,15 @@ impl Listeners {
 
 	/// How the host reports every pointer over the element's view to these listeners.
 	pub(crate) fn raw_pointer(&self) -> RawPointer {
-		if self
-			.pointer
-			.iter()
-			.any(|(options, _)| options.disallow_parent_scroll)
-		{
+		let claims = |claim| {
+			self.pointer
+				.iter()
+				.any(|(options, _)| options.claim == claim)
+		};
+		if claims(PointerClaim::OnDown) {
 			RawPointer::Claim
+		} else if claims(PointerClaim::AfterLongPress) {
+			RawPointer::ClaimAfterLongPress
 		} else if self.pointer.is_empty() {
 			RawPointer::Off
 		} else {

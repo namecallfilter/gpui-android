@@ -7,7 +7,7 @@ use std::mem;
 
 use batches::batches;
 use gpui::android::{
-	NodeId, PointerAction, PointerEvent, PointerEventElement, PointerOptions, TestApp,
+	NodeId, PointerAction, PointerClaim, PointerEvent, PointerEventElement, PointerOptions, TestApp,
 };
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Entity, Window, WindowOptions, div, point, px};
@@ -74,7 +74,7 @@ fn log_pointers(
 }
 
 #[test]
-fn an_element_with_pointer_listeners_tells_the_host_whether_it_claims_the_touches_on_it() {
+fn an_element_with_pointer_listeners_tells_the_host_when_it_claims_the_touches_on_it() {
 	fn plain(_: &mut Context<Screen>) -> AnyElement {
 		div().id("pad").into_any_element()
 	}
@@ -84,15 +84,19 @@ fn an_element_with_pointer_listeners_tells_the_host_whether_it_claims_the_touche
 			.on_pointer_event(PointerOptions::default(), |_, _, _| {})
 			.into_any_element()
 	}
-	fn claims(_: &mut Context<Screen>) -> AnyElement {
-		let claim = PointerOptions {
-			disallow_parent_scroll: true,
-		};
-		div()
-			.id("pad")
-			.on_pointer_event(PointerOptions::default(), |_, _, _| {})
-			.on_pointer_event(claim, |_, _, _| {})
+	fn listens(claims: &[PointerClaim]) -> AnyElement {
+		claims
+			.iter()
+			.fold(div().id("pad"), |pad, &claim| {
+				pad.on_pointer_event(PointerOptions { claim }, |_, _, _| {})
+			})
 			.into_any_element()
+	}
+	fn claims_a_hold(_: &mut Context<Screen>) -> AnyElement {
+		listens(&[PointerClaim::Never, PointerClaim::AfterLongPress])
+	}
+	fn claims(_: &mut Context<Screen>) -> AnyElement {
+		listens(&[PointerClaim::AfterLongPress, PointerClaim::OnDown])
 	}
 
 	let mut app = TestApp::new();
@@ -101,6 +105,11 @@ fn an_element_with_pointer_listeners_tells_the_host_whether_it_claims_the_touche
 	show(&mut app, &screen, observes);
 	assert_eq!(batches(&mut app), [[
 		"SetProps { node: NodeId(0), props: [Set(RawPointer(Observe))] }"
+	]]);
+
+	show(&mut app, &screen, claims_a_hold);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(0), props: [Set(RawPointer(ClaimAfterLongPress))] }"
 	]]);
 
 	show(&mut app, &screen, claims);

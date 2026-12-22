@@ -197,9 +197,9 @@ fn an_element_with_only_a_double_tap_is_a_click_target_whose_clicks_go_to_the_el
 	let gestures = open(&mut app, double_tap_in_clickable);
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(0), kind: Container }",
-		"SetProps { node: NodeId(0), props: [Set(Clickable(true)), Set(LongPressable(true))] }",
+		"SetProps { node: NodeId(0), props: [Set(Clickable(true)), Set(LongPressable(Own))] }",
 		"Create { node: NodeId(1), kind: Container }",
-		"SetProps { node: NodeId(1), props: [Set(Clickable(true)), Set(LongPressable(true)), Set(DoubleTappable(true))] }",
+		"SetProps { node: NodeId(1), props: [Set(Clickable(true)), Set(LongPressable(Around)), Set(DoubleTappable(true))] }",
 		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
 		"SetRoot { node: NodeId(0) }",
 	]]);
@@ -223,9 +223,9 @@ fn a_long_press_on_a_button_that_takes_none_goes_to_the_element_around_it_that_d
 	let gestures = open(&mut app, buttons_in_long_pressable);
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(0), kind: Container }",
-		"SetProps { node: NodeId(0), props: [Set(Focusable(true)), Set(LongPressable(true))] }",
+		"SetProps { node: NodeId(0), props: [Set(Focusable(true)), Set(LongPressable(Own))] }",
 		"Create { node: NodeId(1), kind: Container }",
-		"SetProps { node: NodeId(1), props: [Set(Clickable(true)), Set(LongPressable(true))] }",
+		"SetProps { node: NodeId(1), props: [Set(Clickable(true)), Set(LongPressable(Around))] }",
 		"Create { node: NodeId(2), kind: Container }",
 		"SetProps { node: NodeId(2), props: [Set(Clickable(true)), Set(Occlude(true))] }",
 		"Create { node: NodeId(3), kind: Container }",
@@ -296,8 +296,8 @@ fn a_button_in_a_view_that_is_kept_takes_long_presses_once_an_element_around_it_
 		});
 	});
 	assert_eq!(batches(&mut app), [[
-		"SetProps { node: NodeId(0), props: [Set(Focusable(true)), Set(LongPressable(true))] }",
-		"SetProps { node: NodeId(1), props: [Set(LongPressable(true))] }",
+		"SetProps { node: NodeId(0), props: [Set(Focusable(true)), Set(LongPressable(Own))] }",
+		"SetProps { node: NodeId(1), props: [Set(LongPressable(Around))] }",
 	]]);
 }
 
@@ -308,15 +308,15 @@ fn an_element_that_takes_only_long_presses_is_clickable_only_where_its_clicks_re
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(0), kind: Container }",
 		"Create { node: NodeId(1), kind: Container }",
-		"SetProps { node: NodeId(1), props: [Set(Focusable(true)), Set(LongPressable(true))] }",
+		"SetProps { node: NodeId(1), props: [Set(Focusable(true)), Set(LongPressable(Own))] }",
 		"Create { node: NodeId(2), kind: Container }",
 		"SetProps { node: NodeId(2), props: [Set(Clickable(true))] }",
 		"Create { node: NodeId(3), kind: Container }",
-		"SetProps { node: NodeId(3), props: [Set(Clickable(true)), Set(LongPressable(true))] }",
+		"SetProps { node: NodeId(3), props: [Set(Clickable(true)), Set(LongPressable(Own))] }",
 		"Create { node: NodeId(4), kind: Overlay }",
 		"SetProps { node: NodeId(4), props: [Set(OverlayOrder(1))] }",
 		"Create { node: NodeId(5), kind: Container }",
-		"SetProps { node: NodeId(5), props: [Set(Focusable(true)), Set(LongPressable(true))] }",
+		"SetProps { node: NodeId(5), props: [Set(Focusable(true)), Set(LongPressable(Own))] }",
 		"SetChildren { node: NodeId(4), children: [NodeId(5)] }",
 		"SetChildren { node: NodeId(2), children: [NodeId(3), NodeId(4)] }",
 		"SetChildren { node: NodeId(0), children: [NodeId(1), NodeId(2)] }",

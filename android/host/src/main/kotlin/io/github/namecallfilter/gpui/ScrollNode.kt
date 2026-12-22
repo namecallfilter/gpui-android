@@ -264,6 +264,7 @@ internal class ScrollXView(context: Context, override val node: Int, override va
 		if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
 			caught = glide.running && glide.settling
 			glide.stop()
+			if (caught) parent?.requestDisallowInterceptTouchEvent(true)
 		}
 		val handled = super.dispatchTouchEvent(ev)
 		val ended = ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL

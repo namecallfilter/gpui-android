@@ -232,7 +232,7 @@ pub(super) fn drag(value: ValueId, width: f32) -> String {
 		 1.0, travel_unit: Dp, travel: {width:?}, snap_points: [0.0, 1.0], settle: Timing {{ kind: \
 		 Tween, duration: 256.0, x1: 0.4, y1: 0.0, x2: 0.2, y2: 1.0, stiffness: 0.0, \
 		 damping_ratio: 0.0, delay: 0.0 }}, scrolls_content_at: Never, presses: [], velocity_threshold: \
-		 Some(400.0), positional_threshold: None, coast: None }})))"
+		 Some(400.0), positional_threshold: None, coast: None, after_long_press: false }})))"
 	)
 }
 

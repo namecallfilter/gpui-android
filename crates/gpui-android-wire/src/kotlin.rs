@@ -33,7 +33,7 @@ use crate::outline::Outline;
 use crate::pinch::Pinch;
 use crate::pointer_phase::PointerPhase;
 use crate::prop::{self, PropChange, PropId};
-use crate::raw_pointer::{HitSlop, PointerAction, PointerTool, RawPointer};
+use crate::raw_pointer::{HitSlop, LongPress, PointerAction, PointerTool, RawPointer};
 use crate::source_rect::SourceRect;
 use crate::svg_path::SvgPath;
 use crate::system_bar_icons::SystemBarIcons;
@@ -90,6 +90,7 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("ClickSource", ClickSource::VARIANTS),
 	("PointerPhase", PointerPhase::VARIANTS),
 	("RawPointer", RawPointer::VARIANTS),
+	("LongPress", LongPress::VARIANTS),
 	("PointerAction", PointerAction::VARIANTS),
 	("PointerTool", PointerTool::VARIANTS),
 	("ImageLoad", ImageLoad::VARIANTS),
@@ -263,8 +264,8 @@ impl One {
 			| "LiveRegion" | "LineCap" | "LineJoin" | "TimingKind" | "AnchorSide"
 			| "AnchorAlign" | "FrameQuantity" | "Axis" | "TravelUnit" | "DragKind"
 			| "ContentScroll" | "Sides" | "ImageCachePolicy" | "GradientKind" | "FillRule"
-			| "RadialShape" | "RadialSize" | "RawPointer" | "EllipsisPlace" | "InlineAlignment"
-			| "TileMode" | "ListSnap" => Kind::Code,
+			| "RadialShape" | "RadialSize" | "RawPointer" | "LongPress" | "EllipsisPlace"
+			| "InlineAlignment" | "TileMode" | "ListSnap" => Kind::Code,
 			"u32" | "i32" | "ValueId" | "FrameId" => Kind::Count,
 			"f32" | "NonNegative" => Kind::Float,
 			"Rgba" => Kind::Rgba,

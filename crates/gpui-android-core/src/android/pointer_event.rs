@@ -99,11 +99,32 @@ impl PointerButtons {
 /// How an [`on_pointer_event`](PointerEventElement::on_pointer_event) listener takes its pointers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct PointerOptions {
-	/// Whether a finger that comes down on the element keeps the scroll containers, lists, drags
-	/// and pinches around it from taking its touch, as Android's
-	/// `requestDisallowInterceptTouchEvent` does, so that the element follows every finger of it
-	/// until the last lifts. A touch that comes down elsewhere is theirs as before.
-	pub disallow_parent_scroll: bool,
+	/// When the element takes a touch that comes down on it from the scroll containers, lists, drags
+	/// and pinches around it. Of the listeners of one element, the one that claims it the earliest
+	/// claims it for all.
+	pub claim: PointerClaim,
+}
+
+/// When an element with [`PointerOptions`] claims a touch that comes down on it, so that it
+/// follows every finger of it until the last lifts. A touch that comes down elsewhere is not its to
+/// claim.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum PointerClaim {
+	/// Never: what would take the touch without the listener does, and the listener is told that it
+	/// was [cancelled](PointerAction::Cancel) then.
+	#[default]
+	Never,
+	/// As the first finger comes down, from what is around the element, as Android's
+	/// `requestDisallowInterceptTouchEvent` does, for a canvas that is drawn on.
+	OnDown,
+	/// Once the first finger has held still for a long press, for photos in a grid that a held
+	/// finger selects. The element is told of a [`LongPress`](PointerAction::LongPress) then, and has
+	/// the touch from everything else from there on, its own scrolling and clicks too. Before that
+	/// the touch is as for [`Never`](Self::Never), and a finger that moves or a second one ends the
+	/// hold. Which element a hold is of, and how it goes with the element's other gestures, is as
+	/// [`Drag::after_long_press`](super::Drag::after_long_press) has it.
+	AfterLongPress,
 }
 
 /// What this engine adds to [`InteractiveElement`]: every pointer over an element as Android has
@@ -120,8 +141,9 @@ pub trait PointerEventElement: InteractiveElement {
 	/// out to one that [occludes](InteractiveElement::occlude). Only the listeners of that element
 	/// run, from the first added to the last, unless one calls [`App::stop_propagation`]. The
 	/// element's mouse, click and gesture listeners, and the scroll containers, lists, drags and
-	/// pinches around it, take the touch as they would without this one, unless `options` claims it
-	/// from them. A move of the pointers is told of as Android reports it, at most once a frame.
+	/// pinches around it, take the touch as they would without this one, unless `options`
+	/// [claims](PointerClaim) it from them. A move of the pointers is told of as Android reports it,
+	/// at most once a frame.
 	///
 	/// See [`Context::listener`](crate::Context::listener) to get access to a view's state from
 	/// this callback.
@@ -129,7 +151,9 @@ pub trait PointerEventElement: InteractiveElement {
 	/// # Examples
 	///
 	/// ```
-	/// use gpui::android::{PointerAction, PointerEvent, PointerEventElement, PointerOptions};
+	/// use gpui::android::{
+	/// 	PointerAction, PointerClaim, PointerEvent, PointerEventElement, PointerOptions,
+	/// };
 	/// use gpui::prelude::*;
 	/// use gpui::{Pixels, Point, Window, div};
 	///
@@ -140,7 +164,7 @@ pub trait PointerEventElement: InteractiveElement {
 	/// impl Render for Sketch {
 	/// 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 	/// 		let options = PointerOptions {
-	/// 			disallow_parent_scroll: true,
+	/// 			claim: PointerClaim::OnDown,
 	/// 		};
 	/// 		div().size_full().on_pointer_event(
 	/// 			options,

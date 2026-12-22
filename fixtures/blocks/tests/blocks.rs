@@ -1,4 +1,5 @@
-use gpui::android::{DragReleased, TestApp};
+use gpui::android::{DragReleased, PointerAction, TestApp};
+use gpui::{Bounds, point, px, size};
 use gpui_android_wire::{Batch, Op, Prop, PropChange, Toggled, ValueId};
 
 /// Each text that the summary shows, which alone starts with "Wi-Fi ".
@@ -111,7 +112,7 @@ fn the_slide_confirms_as_the_knob_is_let_go_toward_its_end() {
 	app.update(fixture_blocks::open)
 		.expect("the app has no window yet");
 	app.take_batches();
-	// The knob's value is the app's only one.
+	// The knob's value is the first that the app makes.
 	let knob = ValueId(0);
 
 	app.drag_started(knob);
@@ -146,4 +147,57 @@ fn the_slide_confirms_as_the_knob_is_let_go_toward_its_end() {
 		cancelled: false,
 	});
 	assert_eq!(texts(&mut app, "Confirmed"), ["Confirmed"]);
+}
+
+#[test]
+fn a_finger_that_holds_a_photo_picks_each_up_to_the_one_it_is_over() {
+	let mut app = TestApp::new();
+	app.update(fixture_blocks::open)
+		.expect("the app has no window yet");
+	let photos = app.find_tag("photos").expect("the photos are tagged");
+	let grid = Bounds::new(point(px(16.), px(300.)), size(px(288.), px(144.)));
+	app.laid_out_in_window(photos, grid);
+	// The middle of the photo in `column` and `row`, of 72 dp each.
+	let over = |column: f32, row: f32| {
+		let place = point(px(72. * column + 36.), px(72. * row + 36.));
+		[(0, grid.origin + place)]
+	};
+	let mut picked = |action, finger: [(u32, _); 1]| {
+		app.pointer_event(photos, action, 0, &finger);
+		texts(&mut app, "")
+			.into_iter()
+			.rfind(|text| text.ends_with("picked"))
+	};
+
+	assert_eq!(
+		picked(PointerAction::Down, over(1., 0.)).as_deref(),
+		Some("0 photos picked")
+	);
+	assert_eq!(
+		picked(PointerAction::Move, over(2., 0.)),
+		None,
+		"it did not hold"
+	);
+	assert_eq!(
+		picked(PointerAction::LongPress, over(1., 0.)).as_deref(),
+		Some("1 photos picked")
+	);
+	assert_eq!(
+		picked(PointerAction::Move, over(2., 1.)).as_deref(),
+		Some("6 photos picked")
+	);
+	assert_eq!(
+		picked(PointerAction::Move, over(0., 0.)).as_deref(),
+		Some("2 photos picked")
+	);
+	assert_eq!(picked(PointerAction::Up, over(0., 0.)), None);
+
+	assert_eq!(
+		picked(PointerAction::LongPress, over(3., 1.)).as_deref(),
+		Some("3 photos picked")
+	);
+	assert_eq!(
+		picked(PointerAction::Cancel, over(3., 1.)).as_deref(),
+		Some("2 photos picked")
+	);
 }
