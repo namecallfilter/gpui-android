@@ -173,6 +173,7 @@ internal class Drawing(val list: Wire.DisplayList) {
 					canvas.restoreToCount(unscaled)
 				}
 				is Step.Quad -> step.draw(canvas, display.density, image)
+				is Step.Shadow -> step.draw(canvas)
 				is Step.Text -> step.draw(canvas, display, mirrored)
 				is Step.Image -> image(step.image)?.let { step.draw(canvas, display.density, it) }
 				is Step.Custom -> step.draw(canvas)
@@ -623,6 +624,46 @@ private sealed interface Step {
 		}
 	}
 
+	class Shadow(shadow: Wire.QuadShadow, private val inset: Boolean, private val blend: BlendMode?) : Step {
+		private var x = shadow.x
+		private var y = shadow.y
+		private var width = shadow.width
+		private var height = shadow.height
+		private val box = Box()
+
+		init {
+			box.setRadius(Box.TOP_LEFT, shadow.topLeftRadius)
+			box.setRadius(Box.TOP_RIGHT, shadow.topRightRadius)
+			box.setRadius(Box.BOTTOM_RIGHT, shadow.bottomRightRadius)
+			box.setRadius(Box.BOTTOM_LEFT, shadow.bottomLeftRadius)
+			show(argb(shadow.color), shadow.offsetX, shadow.offsetY, shadow.blur, shadow.spread)
+		}
+
+		override fun update(cursor: ChannelCursor) {
+			x = cursor.number()
+			y = cursor.number()
+			width = cursor.atLeastZero()
+			height = cursor.atLeastZero()
+			box.setRadius(Box.TOP_LEFT, cursor.atLeastZero())
+			box.setRadius(Box.TOP_RIGHT, cursor.atLeastZero())
+			box.setRadius(Box.BOTTOM_RIGHT, cursor.atLeastZero())
+			box.setRadius(Box.BOTTOM_LEFT, cursor.atLeastZero())
+			show(cursor.color(), cursor.number(), cursor.number(), cursor.atLeastZero(), cursor.number())
+		}
+
+		private fun show(color: Int, dx: Float, dy: Float, blur: Float, spread: Float) {
+			val shadows = listOf(Shadow(color, dx, dy, blur, spread, blend))
+			if (inset) box.insetShadows = shadows else box.shadows = shadows
+		}
+
+		fun draw(canvas: Canvas) {
+			val saved = canvas.save()
+			canvas.translate(x, y)
+			if (inset) box.drawFill(canvas, width, height) else box.drawShadows(canvas, width, height, alpha = 1f, fadedBy = 1f)
+			canvas.restoreToCount(saved)
+		}
+	}
+
 	class Text(line: Wire.TextLine, private val family: String, private val text: String, blend: BlendMode?) : Step {
 		private var x = line.x
 		private var y = line.y
@@ -881,6 +922,10 @@ private class StepReader(commands: ByteArray, private val places: Places) {
 			box.setBorderWidth(Box.LEFT, quad.borderLeftWidth)
 			box.borderDashed = dashed
 			Step.Quad(quad, fill, box, blend)
+		}
+		Wire.DrawCommand.DROP_SHADOW, Wire.DrawCommand.INSET_SHADOW -> {
+			val shadow = struct(Wire.Fields.QUAD_SHADOW) { Wire.readQuadShadow(it) }
+			Step.Shadow(shadow, inset = command == Wire.DrawCommand.INSET_SHADOW, blend)
 		}
 		Wire.DrawCommand.TEXT -> {
 			val line = struct(Wire.Fields.TEXT_LINE) { Wire.readTextLine(it) }

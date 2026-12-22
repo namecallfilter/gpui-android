@@ -551,6 +551,10 @@ props! {
 	/// it is wide between them, made a little longer so that a whole number of them fits: along each
 	/// edge from corner to corner, or clockwise around the whole box if any of its corners is round.
 	BorderDashed = 785 => bool = false,
+	/// The shadows inside a node's box, drawn over its background and under what is in it, and cut to
+	/// its corners: each is what is around the shadow's box, which is the node's moved by the offset
+	/// and shrunk by the spread on each side, with its corners, blurred.
+	InsetShadows = 786 => BoxShadows<'text> = BoxShadows::NONE,
 	/// The shape that everything the node's view shows is cut to, its box and its border too, if it
 	/// is. It does not cut the shadows of the box, nor where the view takes touches.
 	ClipShape = 231 => Option<Outline<'text>> = None,

@@ -32,8 +32,8 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Axis, Bounds, ClickEvent, Entity, FontWeight, LinearColorStop, Path,
-	PathBuilder, Pixels, Point, PromptLevel, Result, SharedString, StyledText, Subscription,
+	App, Application, Axis, Bounds, BoxShadow, ClickEvent, Entity, FontWeight, LinearColorStop,
+	Path, PathBuilder, Pixels, Point, PromptLevel, Result, SharedString, StyledText, Subscription,
 	TextStyle, Window, WindowHandle, WindowOptions, black, canvas, div, fill, linear_color_stop,
 	pattern_slash, point, px, rgb, size, white,
 };
@@ -976,9 +976,9 @@ impl Render for Sticker {
 	}
 }
 
-/// A place to sign with a finger or a stylus, in a dashed frame. Its line goes through every place
-/// that the screen sensed the pointer at, and not only where it was at each frame, so that a fast
-/// one stays round.
+/// A place to sign with a finger or a stylus, sunken in a dashed frame. Its line goes through every
+/// place that the screen sensed the pointer at, and not only where it was at each frame, so that a
+/// fast one stays round.
 #[derive(Debug)]
 pub struct Signature {
 	name: Entity<TextInputState>,
@@ -1052,6 +1052,9 @@ impl Render for Signature {
 			format!("Signed in {points} points")
 		};
 		let ink = ink(&self.strokes);
+		let sunken = BoxShadow::new(px(0.), px(2.), black().opacity(0.25))
+			.blur_radius(px(3.))
+			.inset();
 		let pad = div()
 			.test_tag("signature")
 			.relative()
@@ -1061,6 +1064,7 @@ impl Render for Signature {
 			.border_overlay()
 			.border_dashed()
 			.border_color(rgb(MUTED))
+			.shadow(vec![sunken])
 			.on_layout_in_window(laid_out)
 			.on_pointer_event(claim, touched)
 			.child(label)
