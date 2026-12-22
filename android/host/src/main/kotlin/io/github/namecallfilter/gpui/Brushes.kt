@@ -235,7 +235,8 @@ internal fun sweepStops(tile: Int, stops: FloatArray, colors: IntArray): Pair<Fl
 			shown.add(colors[stop])
 		}
 	}
-	return cutToTurn(at, shown)
+	// A repeat's first stop can be rounded to before the last stop of the repeat before it.
+	return cutToTurn(inOrder(at.toFloatArray()).asList(), shown)
 }
 
 // Past this many repeats in a turn, a repeat is drawn longer.
