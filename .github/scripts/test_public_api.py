@@ -64,6 +64,8 @@ pub trait gpui::prelude::FluentBuilder
 pub fn gpui::prelude::FluentBuilder::when(self, bool, impl core::ops::function::FnOnce(Self) -> Self) -> Self
 pub enum gpui::FollowMode
 pub gpui::FollowMode::Tail
+pub enum gpui::LineCap
+pub gpui::LineCap::Butt
 pub trait gpui::Styled
 pub fn gpui::Styled::bg<F>(self, F) -> Self where F: core::convert::Into<gpui::Fill>
 pub fn gpui::Window::play_system_bell(&self)
@@ -78,6 +80,8 @@ pub struct gpui::ClickEvent
 pub fn gpui::ClickEvent::modifiers(&self) -> gpui::Modifiers
 pub fn gpui::Context<T>::notify(&mut self)
 pub fn gpui::Div::id(self, impl core::convert::Into<gpui_android_core::ElementId>) -> gpui::Stateful<gpui::Div>
+#[repr(u8)] pub enum gpui::LineCap
+pub gpui::LineCap::Butt = 0
 pub trait gpui::Styled
 pub fn gpui::Styled::bg<F>(self, F) -> Self where F: core::convert::Into<gpui::Fill>, Self: core::marker::Sized
 pub fn gpui::Window::appearance(&self) -> gpui::WindowAppearance

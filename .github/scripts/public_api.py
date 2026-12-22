@@ -142,12 +142,13 @@ def without_generic_parameters(line: str) -> str:
 def signature(line: str, path: str) -> str:
     """`line` in a form that GPUI's rendering and ours share when the item is the same for an app.
 
-    Paths are cut to their last segment and lifetimes to `'_`. A function keeps its parameters and result, without its
+    Paths are cut to their last segment and lifetimes to `'_`, and a variant drops its discriminant. A function keeps its parameters and result, without its
     generic parameters, their bounds, or `'static` in a parameter's.
     """
     owner = path.split("::")[-2] if path.count("::") > 1 else ""
     line = re.sub(r"#\[repr\([^)]*\)\] ", "", line)
     line = re.sub(r"\b(?:\w+::)+", "", line)
+    line = re.sub(r"^(pub \w+) = -?\d+$", r"\1", line)
     line = re.sub(r"^(pub struct \w+(?:<[^()]*>)?)\(.*\)", r"\1", line)
     line = without_generic_parameters(re.sub(r"\bconst (?=(?:\w+ )*fn )", "", line))
     line = re.sub(r" \+ 'static\b|(?<!&)'static \+ ", "", line)
@@ -345,7 +346,9 @@ def rustdoc_json(*args: str) -> None:
     run(["cargo", f"+{NIGHTLY}", "doc", "--no-deps", *args], env=env)
 
 
-def public_apis() -> dict[Path, str]:
+def public_apis() -> tuple[dict[Path, str], str]:
+    """The public API of each published library, by the file in api/ that holds it, and the core's API with the items
+    that it re-exports from the others, which is the API to compare with GPUI's."""
     metadata = json.loads(
         run(["cargo", "metadata", "--no-deps", "--format-version", "1"], capture_output=True, text=True).stdout
     )
@@ -353,7 +356,13 @@ def public_apis() -> dict[Path, str]:
     install_tools()
     rustdoc_json("--all-features", *(arg for package, _ in libraries for arg in ("--package", package)))
     doc = Path(metadata["target_directory"]) / "doc"
-    return {API / f"{package}.txt": render(doc / f"{library}.json") for package, library in libraries}
+    rendered = {library: render(doc / f"{library}.json") for _, library in libraries}
+    core = dict(libraries)[CORE.stem]
+    reexports = external_reexports(json.loads((doc / f"{core}.json").read_text(encoding="utf-8")))
+    return (
+        {API / f"{package}.txt": rendered[library] for package, library in libraries},
+        with_reexported_items(rendered[core], reexports, rendered),
+    )
 
 
 def external_reexports(rustdoc: dict) -> dict[str, list[str]]:
@@ -481,7 +490,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     failures = []
-    apis = public_apis()
+    apis, core = public_apis()
     for path in sorted(set(API.glob("*.txt")) - set(apis)):
         if args.check:
             failures.append(f"{path.relative_to(ROOT).as_posix()} is of no published library: delete it")
@@ -500,7 +509,7 @@ def main(argv: list[str] | None = None) -> int:
             API.mkdir(exist_ok=True)
             path.write_text(api, encoding="utf-8", newline="\n")
             print(f"wrote {name}")
-    failures += gpui_failures(apis[CORE])
+    failures += gpui_failures(core)
 
     for failure in failures:
         print(f"error: {failure}", file=sys.stderr)

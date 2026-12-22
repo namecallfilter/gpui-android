@@ -382,6 +382,13 @@ different: tests are plain #[test] functions, and benchmarks/ measures an app ag
 	gpui::proptest
 	gpui::seed_strategy
 
+different: Android's Paint.Join has no clipped miter, so a stroke's joins are Miter, Round or Bevel
+	gpui::LineJoin::MiterClip
+
+different: the host fills a path with Android's Path.FillType, so the core has no tessellator whose winding numbers these test
+	gpui::FillRule::is_in
+	gpui::FillRule::is_out
+
 replaced by gpui::RenderOnce: `Element` is sealed, as an app composes elements rather than writing one, so what writing an element takes is not public
 	gpui::AnyElement::downcast_mut
 	gpui::AnyElement::layout_as_root
@@ -696,23 +703,13 @@ replaced by gpui::Context::observe_window_appearance
 	gpui::Window::observe_window_appearance
 
 replaced by gpui::android::TestApp: a headless app for tests
-	gpui::AnyWeakEntity::assert_released
 	gpui::AnyWindowHandle::build_entity
-	gpui::App::assert_no_new_leaks
 	gpui::App::clear_globals
 	gpui::App::has_asset
 	gpui::App::is_test
-	gpui::App::leak_detector_snapshot
 	gpui::AsyncApp::is_test
-	gpui::BackgroundExecutor::advance_clock
-	gpui::BackgroundExecutor::allow_parking
-	gpui::BackgroundExecutor::forbid_parking
 	gpui::BackgroundExecutor::is_test
-	gpui::BackgroundExecutor::rng
 	gpui::BackgroundExecutor::run_until_parked
-	gpui::BackgroundExecutor::set_block_on_ticks
-	gpui::BackgroundExecutor::set_num_cpus
-	gpui::BackgroundExecutor::simulate_random_delay
 	gpui::BackgroundExecutor::tick
 	gpui::Entity::condition
 	gpui::Entity::next_event
@@ -721,7 +718,6 @@ replaced by gpui::android::TestApp: a headless app for tests
 	gpui::HeadlessAppContext
 	gpui::Image::is_asset_cached
 	gpui::ImageSource::is_asset_cached
-	gpui::LeakDetectorSnapshot
 	gpui::Observation
 	gpui::TestApp
 	gpui::TestAppContext
@@ -757,13 +753,6 @@ replaced by gpui::PathError: lyon's error is not part of the API
 
 replaced by gpui::SharedString: the one item of the crate that GPUI re-exports whole
 	gpui::<<gpui_shared_string::*>>
-
-not ported: #874
-	gpui::FollowMode
-	gpui::ListScrollEvent::is_following_tail
-	gpui::ListState::is_following_tail
-	gpui::ListState::pause_following_tail
-	gpui::ListState::set_follow_mode
 
 not ported: #880
 	gpui::List::with_sizing_behavior
@@ -1026,12 +1015,15 @@ not ported: #906
 not ported: #907
 	gpui::AnyView::cached
 	gpui::AnyView::downgrade
+	gpui::AnyWeakEntity::assert_released
 	gpui::AnyWeakView
 	gpui::AnyWindowHandle::read
 	gpui::AnyWindowHandle::root_entity_type_name
+	gpui::App::assert_no_new_leaks
 	gpui::App::debug_state
 	gpui::App::http_client
 	gpui::App::is_read_without_view
+	gpui::App::leak_detector_snapshot
 	gpui::App::observe_new
 	gpui::App::on_window_closed
 	gpui::App::set_http_client
@@ -1049,11 +1041,18 @@ not ported: #907
 	gpui::Application::text_system
 	gpui::Application::with_http_client
 	gpui::AsyncApp::open_window
+	gpui::BackgroundExecutor::advance_clock
+	gpui::BackgroundExecutor::allow_parking
+	gpui::BackgroundExecutor::forbid_parking
 	gpui::BackgroundExecutor::is_main_thread
 	gpui::BackgroundExecutor::now
 	gpui::BackgroundExecutor::num_cpus
+	gpui::BackgroundExecutor::rng
 	gpui::BackgroundExecutor::scoped
 	gpui::BackgroundExecutor::scoped_priority
+	gpui::BackgroundExecutor::set_block_on_ticks
+	gpui::BackgroundExecutor::set_num_cpus
+	gpui::BackgroundExecutor::simulate_random_delay
 	gpui::BackgroundExecutor::spawn_with_priority
 	gpui::Context::on_drop
 	gpui::DedicatedExecutor
@@ -1070,6 +1069,7 @@ not ported: #907
 	gpui::ForegroundExecutor::to_send
 	gpui::FutureExt
 	gpui::GpuiBorrow
+	gpui::LeakDetectorSnapshot
 	gpui::ManagedView
 	gpui::Priority
 	gpui::Reservation
