@@ -93,7 +93,7 @@ private class Prompt(private val arguments: JSONObject) {
 		dialog.findViewById<TextView>(Resources.getSystem().getIdentifier("alertTitle", "id", "android"))?.run {
 			isSingleLine = false
 			ellipsize = null
-			maxHeight = resources.displayMetrics.heightPixels / 3
+			maxHeight = resources.displayMetrics.run { minOf(widthPixels, heightPixels) } / 3
 			movementMethod = ScrollingMovementMethod()
 			isFocusable = false
 			isClickable = false
