@@ -11,19 +11,19 @@ use async_task::Runnable;
 use gpui_android_layout::LayoutTree;
 use gpui_android_wire::{
 	AttachmentId, Batch, BatchSeq, CUSTOM_ACTION_SEPARATOR, ClickSource, Header, ImageLoad, NodeId,
-	Op, PointerAction, PointerPhase, PointerTool, Prop, PropChange, PropId, ValueId,
+	Op, PointerPhase, Prop, PropChange, PropId, ValueId,
 };
 
 use crate::android::{
 	AppExt as _, BackEvent, CustomAction, DragEnded, DragReleased, Engine, Environment, Host,
-	HostEvent, HostRequest, ImageLoadEvent, KeyClaims, KeyId, ListScrollState, Pointer,
-	PointerButtons, PointerEvent, RangeAction, Settled,
+	HostEvent, HostRequest, ImageLoadEvent, KeyClaims, KeyId, ListScrollState, PointerEvent,
+	RangeAction, Settled,
 };
 use crate::executor::send_task;
 use crate::tree::ListScrolled;
 use crate::{
 	App, AssetSource, Bounds, DevicePixels, ForegroundExecutor, KeyDownEvent, KeyUpEvent,
-	Keystroke, OperatingSystem, Pixels, Point, SharedString, Size, point, px,
+	Keystroke, OperatingSystem, Pixels, SharedString, Size, px,
 };
 
 /// How long [`TestApp::block_on`] waits for another thread before it gives the test up.
@@ -602,41 +602,22 @@ impl TestApp {
 		});
 	}
 
-	/// Has the fingers of a touch that came down on the view of `node`, as the host has it, report
-	/// `action` of the finger `pointer_id` raw, with `fingers` down, each its id and where it is in
-	/// the window.
+	/// Has the pointers over the view of `node`, as the host has it, report `event` raw.
 	///
 	/// # Panics
 	///
 	/// Panics if no host is attached, or the node has no listener for raw pointers in the last batch
 	/// reported applied.
-	pub fn pointer_event(
-		&mut self, node: NodeId, action: PointerAction, pointer_id: u32,
-		fingers: &[(u32, Point<Pixels>)],
-	) {
+	pub fn pointer_event(&mut self, node: NodeId, event: PointerEvent) {
 		let attached = self
 			.attached
 			.last()
-			.expect("a touch is on the view of the host that is attached");
-		let pointers = fingers.iter().map(|&(id, position)| Pointer {
-			id,
-			tool: PointerTool::Finger,
-			position,
-			pressure: 1.,
-			tilt: 0.,
-			orientation: 0.,
-		});
+			.expect("a pointer is over the view of the host that is attached");
 		self.send(HostEvent::RawPointer {
 			attachment: attached.id,
 			seq: attached.applied,
 			node,
-			event: PointerEvent {
-				action,
-				pointer_id,
-				pointers: pointers.collect(),
-				buttons: PointerButtons::default(),
-				scroll_delta: point(0., 0.),
-			},
+			event,
 		});
 	}
 

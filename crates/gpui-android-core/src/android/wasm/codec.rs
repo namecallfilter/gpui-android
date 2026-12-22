@@ -31,8 +31,8 @@ use thiserror::Error;
 use crate::android::{
 	AppCallId, CustomAction, DragEnded, DragReleased, Environment, HostCalendar, HostError,
 	HostEvent, HostStrings, KeyClaims, KeyId, LayoutDirection, ListScrollState, Pointer,
-	PointerButtons, PointerEvent, RangeAction, RequestId, Settled, SystemPalette, TonalPalette,
-	WindowInsets,
+	PointerButtons, PointerEvent, PointerSample, RangeAction, RequestId, Settled, SystemPalette,
+	TonalPalette, WindowInsets,
 };
 use crate::image_location::{ImageData, ImageLocation};
 use crate::{
@@ -547,12 +547,22 @@ record!(Pointer {
 	pressure,
 	tilt,
 	orientation,
+	history,
+});
+record!(PointerSample {
+	time,
+	position,
+	pressure,
+	tilt,
+	orientation,
 });
 record!(PointerEvent {
 	action,
+	time,
 	pointer_id,
 	pointers,
 	buttons,
+	modifiers,
 	scroll_delta,
 });
 record!(CustomAction { index, label });
@@ -966,7 +976,8 @@ mod tests {
 			seq: BatchSeq(3),
 			node: NodeId(9),
 			event: PointerEvent {
-				action: PointerAction::Scroll,
+				action: PointerAction::Hover,
+				time: Duration::from_nanos(5_000_000_020),
 				pointer_id: 1,
 				pointers: vec![Pointer {
 					id: 1,
@@ -975,8 +986,19 @@ mod tests {
 					pressure: 0.75,
 					tilt: 0.5,
 					orientation: -1.,
+					history: vec![PointerSample {
+						time: Duration::from_nanos(5_000_000_010),
+						position: point(px(2.), px(-4.)),
+						pressure: 0.5,
+						tilt: 0.25,
+						orientation: -0.5,
+					}],
 				}],
 				buttons: PointerButtons(32),
+				modifiers: Modifiers {
+					shift: true,
+					..Modifiers::default()
+				},
 				scroll_delta: point(-1., 2.),
 			},
 		};

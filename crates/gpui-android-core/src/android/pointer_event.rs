@@ -1,7 +1,11 @@
+use std::time::Duration;
+
 use gpui_android_wire::{PointerAction, PointerTool};
 
 use crate::listeners::ElementListener;
-use crate::{App, InteractiveElement, MouseButton, NavigationDirection, Pixels, Point, Window};
+use crate::{
+	App, InteractiveElement, Modifiers, MouseButton, NavigationDirection, Pixels, Point, Window,
+};
 
 /// What an [`on_pointer_event`](PointerEventElement::on_pointer_event) listener is told of a
 /// pointer: what one of them did, and where each of them is.
@@ -9,6 +13,11 @@ use crate::{App, InteractiveElement, MouseButton, NavigationDirection, Pixels, P
 #[non_exhaustive]
 pub struct PointerEvent {
 	pub action: PointerAction,
+	/// When it happened, since an arbitrary point that stays the same while the app's process runs.
+	/// It is to compare with the times of the pointer's other events and
+	/// [samples](Pointer::history), as for a speed. From one of a touch to the next, it never goes
+	/// back, but it can stay the same.
+	pub time: Duration,
 	/// The [`id`](Pointer::id) of the pointer that `action` is of.
 	pub pointer_id: u32,
 	/// Each pointer of the touch that is down, with one that comes up or is cancelled, or the one
@@ -16,6 +25,8 @@ pub struct PointerEvent {
 	pub pointers: Vec<Pointer>,
 	/// The buttons of the mouse or the stylus that are down.
 	pub buttons: PointerButtons,
+	/// The modifier keys that are down.
+	pub modifiers: Modifiers,
 	/// How far a [`Scroll`](PointerAction::Scroll) turned a mouse's wheel, in its notches, or
 	/// scrolled a touchpad: `x` toward the right and `y` up, as Android's `AXIS_HSCROLL` and
 	/// `AXIS_VSCROLL` have it. It is 0 for the other actions.
@@ -23,6 +34,23 @@ pub struct PointerEvent {
 }
 
 impl PointerEvent {
+	/// `action` of the pointer `pointer_id`, one of `pointers`, for a test to give
+	/// [`TestApp::pointer_event`](super::TestApp::pointer_event). It is at time 0, with no button and
+	/// no key down, unless the test sets its fields.
+	#[cfg(feature = "test-support")]
+	#[must_use]
+	pub fn new(action: PointerAction, pointer_id: u32, pointers: Vec<Pointer>) -> Self {
+		Self {
+			action,
+			time: Duration::ZERO,
+			pointer_id,
+			pointers,
+			buttons: PointerButtons::default(),
+			modifiers: Modifiers::default(),
+			scroll_delta: Point::default(),
+		}
+	}
+
 	/// The pointer that [`action`](Self::action) is of.
 	///
 	/// # Panics
@@ -38,7 +66,7 @@ impl PointerEvent {
 }
 
 /// One pointer of a [`PointerEvent`].
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct Pointer {
 	/// What tells this pointer apart from the others that are down with it, from when it goes
@@ -54,6 +82,61 @@ pub struct Pointer {
 	/// Which way a stylus leans, or a finger's touch is longest, in radians clockwise from up, from
 	/// -π to π, or 0 for a pointer that cannot tell.
 	pub orientation: f32,
+	/// Where the pointer was between the event before this one and now, from the oldest sample to the
+	/// newest. A screen can sense a finger or a stylus several times for each frame that it shows,
+	/// and Android tells of a move or a hover once a frame, with those samples. It is empty if there
+	/// were none, and for every other action.
+	pub history: Vec<PointerSample>,
+}
+
+#[cfg(feature = "test-support")]
+impl Pointer {
+	/// A finger `id` at `position` in the window, which presses as hard as one that cannot tell and
+	/// has no history, unless the test that makes it sets its fields.
+	#[must_use]
+	pub fn finger(id: u32, position: Point<Pixels>) -> Self {
+		Self {
+			id,
+			tool: PointerTool::Finger,
+			position,
+			pressure: 1.,
+			tilt: 0.,
+			orientation: 0.,
+			history: Vec::new(),
+		}
+	}
+}
+
+/// Where a [`Pointer`] was before its event, as the screen sensed it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
+pub struct PointerSample {
+	/// When the screen sensed it, on the clock of [`PointerEvent::time`], or the time of the event
+	/// before, if that is later.
+	pub time: Duration,
+	/// Where the pointer was in the window.
+	pub position: Point<Pixels>,
+	/// How hard it pressed, as [`Pointer::pressure`] is.
+	pub pressure: f32,
+	/// How far it leaned, as [`Pointer::tilt`] is.
+	pub tilt: f32,
+	/// Which way it leaned, as [`Pointer::orientation`] is.
+	pub orientation: f32,
+}
+
+#[cfg(feature = "test-support")]
+impl PointerSample {
+	/// Where a [finger](Pointer::finger) was at `time`, for the history that a test gives it.
+	#[must_use]
+	pub fn new(time: Duration, position: Point<Pixels>) -> Self {
+		Self {
+			time,
+			position,
+			pressure: 1.,
+			tilt: 0.,
+			orientation: 0.,
+		}
+	}
 }
 
 /// The buttons of a mouse or a stylus that are down, as Android's `MotionEvent.getButtonState`
@@ -143,7 +226,8 @@ pub trait PointerEventElement: InteractiveElement {
 	/// element's mouse, click and gesture listeners, and the scroll containers, lists, drags and
 	/// pinches around it, take the touch as they would without this one, unless `options`
 	/// [claims](PointerClaim) it from them. A move of the pointers is told of as Android reports it,
-	/// at most once a frame.
+	/// at most once a frame, with where each was since the last one in its
+	/// [history](Pointer::history).
 	///
 	/// See [`Context::listener`](crate::Context::listener) to get access to a view's state from
 	/// this callback.
@@ -170,14 +254,15 @@ pub trait PointerEventElement: InteractiveElement {
 	/// 			options,
 	/// 			cx.listener(|sketch: &mut Self, event: &PointerEvent, _, cx| {
 	/// 				let pointer = event.pointer();
-	/// 				let point = (pointer.position, pointer.pressure);
-	/// 				match event.action {
-	/// 					PointerAction::Down => sketch.strokes.push(vec![point]),
-	/// 					PointerAction::Move => match sketch.strokes.last_mut() {
-	/// 						Some(stroke) => stroke.push(point),
-	/// 						None => return,
-	/// 					},
-	/// 					_ => return,
+	/// 				if event.action == PointerAction::Down {
+	/// 					sketch.strokes.push(Vec::new());
+	/// 				} else if event.action != PointerAction::Move {
+	/// 					return;
+	/// 				}
+	/// 				if let Some(stroke) = sketch.strokes.last_mut() {
+	/// 					let since = pointer.history.iter();
+	/// 					stroke.extend(since.map(|sample| (sample.position, sample.pressure)));
+	/// 					stroke.push((pointer.position, pointer.pressure));
 	/// 				}
 	/// 				cx.notify();
 	/// 			}),

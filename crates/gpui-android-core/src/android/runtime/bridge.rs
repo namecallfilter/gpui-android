@@ -17,14 +17,14 @@ use jni::signature::{Primitive, ReturnType};
 use jni::sys::{jboolean, jfloat, jint, jlong};
 use jni::{Env, EnvUnowned, JValue, jni_mangle, jni_sig, jni_str};
 
-use crate::android::android_key::AndroidKey;
+use crate::android::android_key::{AndroidKey, modifiers};
 use crate::android::environment::PackedLocaleStrings;
 use crate::android::runtime::app_thread::{self, AppThread};
 use crate::android::runtime::buffers::DirectBuffer;
 use crate::android::{
 	AppCallId, CustomAction, DragEnded, DragReleased, Environment, HostError, HostEvent, KeyClaims,
-	KeyId, LayoutDirection, ListScrollState, Pointer, PointerButtons, PointerEvent, RangeAction,
-	RequestId, Settled, SystemPalette, WindowInsets,
+	KeyId, LayoutDirection, ListScrollState, Pointer, PointerButtons, PointerEvent, PointerSample,
+	RangeAction, RequestId, Settled, SystemPalette, WindowInsets,
 };
 use crate::{
 	Corners, Edges, KeyDownEvent, KeyUpEvent, WindowAppearance, image_location, point, px,
@@ -923,14 +923,17 @@ pub fn native_pointer<'local>(
 
 /// Tells the app that a pointer over the view of `node` did `action`, the code of a
 /// [`PointerAction`], when `seq` was the last batch applied. `pointer` is the id of the pointer that
-/// it is of, `buttons` Android's button state, and `scroll_x` and `scroll_y` how far a scroll
-/// scrolled. For each pointer, `ids` holds its id and the code of its [`PointerTool`], and `values`
-/// where it is in dp, its pressure, its tilt and its orientation.
+/// it is of, `time` when it happened in nanoseconds, `buttons` and `meta` Android's button and meta
+/// state, and `scroll_x` and `scroll_y` how far a scroll scrolled. For each pointer, `ids` holds its
+/// id and the code of its [`PointerTool`], and `values` where it is in dp, its pressure, its tilt and
+/// its orientation. After those of all the pointers, `values` has the same of all of them at each
+/// of the times `history` before this one, from the oldest to the newest.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_raw_pointer<'local>(
 	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
-	action: jint, pointer: jint, buttons: jint, scroll_x: jfloat, scroll_y: jfloat,
-	ids: JIntArray<'local>, values: JFloatArray<'local>,
+	action: jint, time: jlong, pointer: jint, buttons: jint, meta: jint, scroll_x: jfloat,
+	scroll_y: jfloat, ids: JIntArray<'local>, values: JFloatArray<'local>,
+	history: JLongArray<'local>,
 ) {
 	let action = u8::try_from(action)
 		.ok()
@@ -941,29 +944,44 @@ pub fn native_raw_pointer<'local>(
 		ids.get_region(env, 0, &mut codes)?;
 		let mut numbers = vec![0.; values.len(env)?];
 		values.get_region(env, 0, &mut numbers)?;
-		let pointers = codes
-			.as_chunks::<2>()
-			.0
-			.iter()
-			.zip(numbers.as_chunks::<5>().0)
-			.map(
-				|(&[id, tool], &[x, y, pressure, tilt, orientation])| Pointer {
-					id: id.cast_unsigned(),
-					tool: u8::try_from(tool)
-						.ok()
-						.and_then(PointerTool::from_code)
-						.expect("the host passes a tool it does not know as `Unknown`"),
-					position: point(px(x), px(y)),
-					pressure,
-					tilt,
-					orientation,
-				},
-			);
+		let mut times = vec![0; history.len(env)?];
+		history.get_region(env, 0, &mut times)?;
+		let codes = codes.as_chunks::<2>().0;
+		let (now, before) = numbers.as_chunks::<5>().0.split_at(codes.len());
+		let pointers = codes.iter().zip(now).enumerate().map(
+			|(index, (&[id, tool], &[x, y, pressure, tilt, orientation]))| Pointer {
+				id: id.cast_unsigned(),
+				tool: u8::try_from(tool)
+					.ok()
+					.and_then(PointerTool::from_code)
+					.expect("the host passes a tool it does not know as `Unknown`"),
+				position: point(px(x), px(y)),
+				pressure,
+				tilt,
+				orientation,
+				history: times
+					.iter()
+					.zip(before.chunks_exact(codes.len()))
+					.map(|(&time, pointers)| {
+						let [x, y, pressure, tilt, orientation] = pointers[index];
+						PointerSample {
+							time: uptime(time),
+							position: point(px(x), px(y)),
+							pressure,
+							tilt,
+							orientation,
+						}
+					})
+					.collect(),
+			},
+		);
 		let event = PointerEvent {
 			action,
+			time: uptime(time),
 			pointer_id: pointer.cast_unsigned(),
 			pointers: pointers.collect(),
 			buttons: PointerButtons(buttons.cast_unsigned()),
+			modifiers: modifiers(meta),
 			scroll_delta: point(scroll_x, scroll_y),
 		};
 		MAIN_THREAD.with_borrow_mut(|main| {
@@ -1404,10 +1422,17 @@ pub fn native_frame<'local>(
 ) {
 	MAIN_THREAD.with_borrow_mut(|main| {
 		let attachment = main.attached(attachment).id;
-		// `Choreographer` counts from boot, so its time is never negative.
-		let time = Duration::from_nanos(time.cast_unsigned());
-		main.send(HostEvent::Frame { attachment, time });
+		main.send(HostEvent::Frame {
+			attachment,
+			time: uptime(time),
+		});
 	});
+}
+
+/// The time that Android gives as `nanoseconds` on the clock of `System.nanoTime`, which counts from
+/// boot, so that it is never negative.
+fn uptime(nanoseconds: jlong) -> Duration {
+	Duration::from_nanos(nanoseconds.cast_unsigned())
 }
 
 /// Tells the app that the host's window gained input focus, or lost it if not `active`.

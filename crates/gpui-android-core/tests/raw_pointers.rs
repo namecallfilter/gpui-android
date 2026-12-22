@@ -7,7 +7,8 @@ use std::mem;
 
 use batches::batches;
 use gpui::android::{
-	NodeId, PointerAction, PointerClaim, PointerEvent, PointerEventElement, PointerOptions, TestApp,
+	NodeId, Pointer, PointerAction, PointerClaim, PointerEvent, PointerEventElement,
+	PointerOptions, TestApp,
 };
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Entity, Window, WindowOptions, div, point, px};
@@ -143,18 +144,15 @@ fn the_pointer_listeners_of_an_element_are_told_each_pointer_until_one_stops_pro
 	let mut app = TestApp::new();
 	let screen = open(&mut app, pad);
 
-	app.pointer_event(NodeId(0), PointerAction::Down, 0, &[(
-		0,
-		point(px(1.), px(2.)),
-	)]);
-	app.pointer_event(NodeId(0), PointerAction::Down, 1, &[
-		(0, point(px(1.), px(2.))),
-		(1, point(px(30.), px(2.))),
-	]);
-	app.pointer_event(NodeId(0), PointerAction::Up, 0, &[
-		(0, point(px(5.), px(2.))),
-		(1, point(px(30.), px(2.))),
-	]);
+	let first = |x| Pointer::finger(0, point(px(x), px(2.)));
+	let second = Pointer::finger(1, point(px(30.), px(2.)));
+	for event in [
+		PointerEvent::new(PointerAction::Down, 0, vec![first(1.)]),
+		PointerEvent::new(PointerAction::Down, 1, vec![first(1.), second.clone()]),
+		PointerEvent::new(PointerAction::Up, 0, vec![first(5.), second]),
+	] {
+		app.pointer_event(NodeId(0), event);
+	}
 	assert_eq!(logged(&mut app, &screen), [
 		"first Down 0 [0@1]",
 		"last Down 0 [0@1]",

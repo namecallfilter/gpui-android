@@ -233,6 +233,7 @@ pub(crate) use pinch::NodePinch;
 pub use pinch::Pinch;
 pub use pointer_event::{
 	Pointer, PointerButtons, PointerClaim, PointerEvent, PointerEventElement, PointerOptions,
+	PointerSample,
 };
 pub(crate) use queue::Message;
 pub use queue::{AppGone, EventQueue, EventSender, Received, event_queue};

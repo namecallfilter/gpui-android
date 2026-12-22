@@ -40,6 +40,7 @@
 #[non_exhaustive] pub struct gpui::android::PictureInPicture
 #[non_exhaustive] pub struct gpui::android::Pointer
 #[non_exhaustive] pub struct gpui::android::PointerEvent
+#[non_exhaustive] pub struct gpui::android::PointerSample
 #[non_exhaustive] pub struct gpui::android::PostNotification<'a>
 #[non_exhaustive] pub struct gpui::android::ReceivedContent
 #[non_exhaustive] pub struct gpui::android::SelectedText
@@ -248,6 +249,7 @@ impl core::clone::Clone for gpui::android::PointerButtons
 impl core::clone::Clone for gpui::android::PointerClaim
 impl core::clone::Clone for gpui::android::PointerEvent
 impl core::clone::Clone for gpui::android::PointerOptions
+impl core::clone::Clone for gpui::android::PointerSample
 impl core::clone::Clone for gpui::android::RadialShape
 impl core::clone::Clone for gpui::android::RadialSize
 impl core::clone::Clone for gpui::android::RangeAction
@@ -603,6 +605,7 @@ impl core::cmp::PartialEq for gpui::android::PointerButtons
 impl core::cmp::PartialEq for gpui::android::PointerClaim
 impl core::cmp::PartialEq for gpui::android::PointerEvent
 impl core::cmp::PartialEq for gpui::android::PointerOptions
+impl core::cmp::PartialEq for gpui::android::PointerSample
 impl core::cmp::PartialEq for gpui::android::RadialShape
 impl core::cmp::PartialEq for gpui::android::RadialSize
 impl core::cmp::PartialEq for gpui::android::RangeAction
@@ -1063,6 +1066,7 @@ impl core::fmt::Debug for gpui::android::PointerButtons
 impl core::fmt::Debug for gpui::android::PointerClaim
 impl core::fmt::Debug for gpui::android::PointerEvent
 impl core::fmt::Debug for gpui::android::PointerOptions
+impl core::fmt::Debug for gpui::android::PointerSample
 impl core::fmt::Debug for gpui::android::RadialShape
 impl core::fmt::Debug for gpui::android::RadialSize
 impl core::fmt::Debug for gpui::android::RangeAction
@@ -1307,10 +1311,10 @@ impl core::marker::Copy for gpui::android::PermissionStatus
 impl core::marker::Copy for gpui::android::PickMedia
 impl core::marker::Copy for gpui::android::PictureInPicture
 impl core::marker::Copy for gpui::android::PlaybackState
-impl core::marker::Copy for gpui::android::Pointer
 impl core::marker::Copy for gpui::android::PointerButtons
 impl core::marker::Copy for gpui::android::PointerClaim
 impl core::marker::Copy for gpui::android::PointerOptions
+impl core::marker::Copy for gpui::android::PointerSample
 impl core::marker::Copy for gpui::android::RadialShape
 impl core::marker::Copy for gpui::android::RadialSize
 impl core::marker::Copy for gpui::android::RangeAction
@@ -1493,6 +1497,7 @@ impl core::marker::StructuralPartialEq for gpui::android::PointerButtons
 impl core::marker::StructuralPartialEq for gpui::android::PointerClaim
 impl core::marker::StructuralPartialEq for gpui::android::PointerEvent
 impl core::marker::StructuralPartialEq for gpui::android::PointerOptions
+impl core::marker::StructuralPartialEq for gpui::android::PointerSample
 impl core::marker::StructuralPartialEq for gpui::android::RadialShape
 impl core::marker::StructuralPartialEq for gpui::android::RadialSize
 impl core::marker::StructuralPartialEq for gpui::android::RangeAction
@@ -1794,8 +1799,10 @@ impl gpui::android::Overlay
 impl gpui::android::OverlayBehavior
 impl gpui::android::PictureInPicture
 impl gpui::android::Pinch
+impl gpui::android::Pointer
 impl gpui::android::PointerButtons
 impl gpui::android::PointerEvent
+impl gpui::android::PointerSample
 impl gpui::android::ScrollConfig
 impl gpui::android::ScrollHandleExt for gpui::ScrollHandle
 impl gpui::android::SelectionConfig
@@ -6493,11 +6500,14 @@ pub fn gpui::android::Pinch::pan(self, &gpui::Entity<gpui::android::DrivenValue>
 pub fn gpui::android::Pinch::pan_bounds(self, core::ops::range::RangeInclusive<f32>, core::ops::range::RangeInclusive<f32>) -> Self
 pub fn gpui::android::Pinch::rotate(self, &gpui::Entity<gpui::android::DrivenValue>) -> Self
 pub fn gpui::android::Pinch::scale(self, &gpui::Entity<gpui::android::DrivenValue>, core::ops::range::RangeInclusive<f32>) -> Self
+pub fn gpui::android::Pointer::finger(u32, gpui::Point<gpui::Pixels>) -> Self
 pub fn gpui::android::PointerButtons::is_pressed(self, gpui::MouseButton) -> bool
 pub fn gpui::android::PointerButtons::stylus_primary(self) -> bool
 pub fn gpui::android::PointerButtons::stylus_secondary(self) -> bool
+pub fn gpui::android::PointerEvent::new(gpui_android_wire::raw_pointer::PointerAction, u32, alloc::vec::Vec<gpui::android::Pointer>) -> Self
 pub fn gpui::android::PointerEvent::pointer(&self) -> &gpui::android::Pointer
 pub fn gpui::android::PointerEventElement::on_pointer_event(self, gpui::android::PointerOptions, impl core::ops::function::Fn(&gpui::android::PointerEvent, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
+pub fn gpui::android::PointerSample::new(core::time::Duration, gpui::Point<gpui::Pixels>) -> Self
 pub fn gpui::android::PostNotification<'a>::with_link(self, impl core::convert::Into<core::option::Option<&'a str>>) -> Self
 pub fn gpui::android::RippleElement::group_ripple(self, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui::Hsla>) -> Self
 pub fn gpui::android::RippleElement::ripple(self, impl core::convert::Into<gpui::Hsla>) -> Self
@@ -6574,7 +6584,7 @@ pub fn gpui::android::TestApp::long_press(&mut self, gpui_android_wire::batch::N
 pub fn gpui::android::TestApp::long_press_text(&mut self, gpui_android_wire::batch::NodeId, u32)
 pub fn gpui::android::TestApp::new() -> Self
 pub fn gpui::android::TestApp::pointer(&mut self, core::option::Option<gpui_android_wire::batch::NodeId>, gpui_android_wire::pointer_phase::PointerPhase, f32, f32)
-pub fn gpui::android::TestApp::pointer_event(&mut self, gpui_android_wire::batch::NodeId, gpui_android_wire::raw_pointer::PointerAction, u32, &[(u32, gpui::Point<gpui::Pixels>)])
+pub fn gpui::android::TestApp::pointer_event(&mut self, gpui_android_wire::batch::NodeId, gpui::android::PointerEvent)
 pub fn gpui::android::TestApp::range_action(&mut self, gpui_android_wire::batch::NodeId, gpui::android::RangeAction)
 pub fn gpui::android::TestApp::receive_content(&mut self, gpui_android_wire::batch::NodeId, &str, &str)
 pub fn gpui::android::TestApp::refresh_list(&mut self, gpui_android_wire::batch::NodeId)
@@ -11161,6 +11171,7 @@ pub gpui::android::PictureInPicture::source_rect_hint: core::option::Option<gpui
 pub gpui::android::PlaybackState::Buffering
 pub gpui::android::PlaybackState::Paused
 pub gpui::android::PlaybackState::Playing
+pub gpui::android::Pointer::history: alloc::vec::Vec<gpui::android::PointerSample>
 pub gpui::android::Pointer::id: u32
 pub gpui::android::Pointer::orientation: f32
 pub gpui::android::Pointer::position: gpui::Point<gpui::Pixels>
@@ -11172,10 +11183,17 @@ pub gpui::android::PointerClaim::Never
 pub gpui::android::PointerClaim::OnDown
 pub gpui::android::PointerEvent::action: gpui_android_wire::raw_pointer::PointerAction
 pub gpui::android::PointerEvent::buttons: gpui::android::PointerButtons
+pub gpui::android::PointerEvent::modifiers: gpui::Modifiers
 pub gpui::android::PointerEvent::pointer_id: u32
 pub gpui::android::PointerEvent::pointers: alloc::vec::Vec<gpui::android::Pointer>
 pub gpui::android::PointerEvent::scroll_delta: gpui::Point<f32>
+pub gpui::android::PointerEvent::time: core::time::Duration
 pub gpui::android::PointerOptions::claim: gpui::android::PointerClaim
+pub gpui::android::PointerSample::orientation: f32
+pub gpui::android::PointerSample::position: gpui::Point<gpui::Pixels>
+pub gpui::android::PointerSample::pressure: f32
+pub gpui::android::PointerSample::tilt: f32
+pub gpui::android::PointerSample::time: core::time::Duration
 pub gpui::android::PostNotification::channel: &'a str
 pub gpui::android::PostNotification::id: i32
 pub gpui::android::PostNotification::link: core::option::Option<&'a str>

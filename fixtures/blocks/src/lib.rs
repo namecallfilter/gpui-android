@@ -42,7 +42,7 @@ fn main() {
 
 /// The app's one screen: a headline beside an avatar, a switch, a segmented control, a stepper and a
 /// meter and a ring of what it counts, and what they are set to, a slide to confirm, photos to pick
-/// from and a sticker to move.
+/// from, a sticker to move and a place to sign.
 #[derive(Debug)]
 pub struct Blocks {
 	wifi: bool,
@@ -51,6 +51,7 @@ pub struct Blocks {
 	slide: Entity<SlideToConfirm>,
 	photos: Entity<PhotoGrid>,
 	sticker: Entity<Sticker>,
+	signature: Entity<Signature>,
 }
 
 impl Render for Blocks {
@@ -111,6 +112,7 @@ impl Render for Blocks {
 			.child(self.slide.clone())
 			.child(self.photos.clone())
 			.child(labelled("Hold to move", self.sticker.clone()))
+			.child(self.signature.clone())
 	}
 }
 
@@ -681,7 +683,88 @@ impl Render for Sticker {
 	}
 }
 
-/// Opens the app's window, with Wi-Fi off, a week chosen, two cups and no photo picked.
+/// A place to sign with a finger or a stylus. Its line goes through every place that the screen
+/// sensed the pointer at, and not only where it was at each frame, so that a fast one stays round.
+#[derive(Debug, Default)]
+pub struct Signature {
+	origin: Point<Pixels>,
+	/// The first finger of the touch, which writes.
+	pen: u32,
+	strokes: Vec<Vec<Point<Pixels>>>,
+}
+
+impl Signature {
+	fn touched(&mut self, event: &PointerEvent, cx: &mut Context<Self>) {
+		match event.action {
+			PointerAction::Down if event.pointers.len() == 1 => {
+				self.pen = event.pointer_id;
+				self.strokes.push(Vec::new());
+			}
+			PointerAction::Move => {}
+			_ => return,
+		}
+		let pen = event.pointers.iter().find(|pointer| pointer.id == self.pen);
+		let (Some(pen), Some(stroke)) = (pen, self.strokes.last_mut()) else {
+			return;
+		};
+		let sensed = pen.history.iter().map(|sample| sample.position);
+		stroke.extend(sensed.map(|position| position - self.origin));
+		stroke.push(pen.position - self.origin);
+		cx.notify();
+	}
+}
+
+impl Render for Signature {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let claim = PointerOptions {
+			claim: PointerClaim::OnDown,
+		};
+		let touched = cx.listener(|signature: &mut Self, event: &PointerEvent, _, cx| {
+			signature.touched(event, cx);
+		});
+		let laid_out = cx.listener(|signature: &mut Self, bounds: &Bounds<Pixels>, _, _| {
+			signature.origin = bounds.origin;
+		});
+		let points: usize = self.strokes.iter().map(Vec::len).sum();
+		let label = if points == 0 {
+			"Sign here".to_owned()
+		} else {
+			format!("Signed in {points} points")
+		};
+		let ink = ink(&self.strokes);
+		div()
+			.test_tag("signature")
+			.relative()
+			.h(px(96.))
+			.bg(rgb(TRACK))
+			.on_layout_in_window(laid_out)
+			.on_pointer_event(claim, touched)
+			.child(label)
+			.child(
+				canvas(
+					|_, _, _| (),
+					move |_, (), window, _| window.paint_path(ink, rgb(RED)),
+				)
+				.absolute()
+				.inset_0(),
+			)
+	}
+}
+
+/// Lines through the points of each of `strokes`.
+fn ink(strokes: &[Vec<Point<Pixels>>]) -> Path {
+	let mut ink = PathBuilder::stroke(px(3.));
+	for stroke in strokes {
+		ink.move_to(stroke[0]);
+		for &point in &stroke[1..] {
+			ink.line_to(point);
+		}
+	}
+	ink.build().expect("the points are finite")
+}
+
+/// Opens the app's window, with Wi-Fi off, a week chosen, two cups, no photo picked and nothing
+/// signed.
 ///
 /// # Errors
 ///
@@ -695,6 +778,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Blocks>> {
 			slide: cx.new(SlideToConfirm::new),
 			photos: cx.new(|_| PhotoGrid::new()),
 			sticker: cx.new(Sticker::new),
+			signature: cx.new(|_| Signature::default()),
 		})
 	})
 }
