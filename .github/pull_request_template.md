@@ -11,9 +11,10 @@
 
 ## Verification & Evidence
 
-- [ ] `bash .github/scripts/rust-checks.sh`
-- [ ] `bash .github/scripts/host-checks.sh`
-- [ ] Local emulator / targeted tests (paste command & result if applicable)
+<!-- A docs-only PR needs none of these. -->
+- [ ] `bash .github/scripts/rust-checks.sh` and `python .github/scripts/public_api.py --check`
+- [ ] `bash .github/scripts/host-checks.sh` (host or UI change)
+- [ ] DroidSim or emulator suites / targeted tests (paste command & result if applicable)
 
 ## Left as is / Rejected alternatives
 

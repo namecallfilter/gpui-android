@@ -34,7 +34,7 @@ When an app asks for a feature, first try to build it in a crate outside this re
 
 ## Local Verification Commands
 
-Run the same checks as CI before marking a PR ready:
+Run the checks that apply to your change once, before marking the PR ready ([How Much to Test](#how-much-to-test)):
 
 ```bash
 # Rust checks (matches .github/scripts/rust-checks.sh)
@@ -66,11 +66,19 @@ python .github/scripts/droidsim.py [suite ...]
 cd android && ./gradlew :fixtures:connectedAndroidTest -Pabis=x86_64
 ```
 
+## How Much to Test
+
+- **While you work:** run only the tests for what you changed, such as `cargo test -p <crate> --test <file>` or `python .github/scripts/droidsim.py <suite>`.
+- **Once per PR, when it is ready:** run `rust-checks.sh` and `public_api.py --check`, and for a host or UI change also `host-checks.sh` and the DroidSim suites it touches. A docs-only PR needs none of them.
+- **After review fixes or a clean rebase:** rerun only the tests for what changed. CI's required `rust` and `host` checks run the rest on the PR, except the device tests, which run nightly.
+- **Don't** rerun a suite that passed, benchmark, compare with the old code, or break code on purpose to see a test fail, unless the issue or the maintainer asks for it.
+- **Test more** only for a bug that is hard to reproduce or a risky change, and say why in the PR.
+
 ## Review Pushback & Scope Control
 
 - **Author pushback rule:** Evaluate every review finding skeptically. Reject contrived edge cases, style nits, or out-of-scope requests with a 1-line `Left as is: <reason>` note instead of blindly editing code.
 - **Diff-bloat circuit breaker:** If addressing review comments would grow the PR diff by **>30%** or add **>200 LOC** of non-spec defensive code/tests, stop and reject the finding or escalate to the user.
-- **Mutation testing scope:** Keep mutation testing strictly scoped to core engine invariants (reconciler, layout, wire protocol, Android lifecycle). Do not run exhaustive mutant-kill passes on Material UI component wrappers (`crates/gpui-android-components`).
+- **Mutation testing scope:** Run mutation testing only when the issue or the maintainer asks for it, and keep it strictly scoped to core engine invariants (reconciler, layout, wire protocol, Android lifecycle). Do not run exhaustive mutant-kill passes on Material UI component wrappers (`crates/gpui-android-components`).
 
 ## Branching, Stacking & Merging
 

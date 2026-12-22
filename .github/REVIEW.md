@@ -32,6 +32,7 @@ Such a finding needs no failure scenario. In its place, a finding of the first t
 - Speculative extensibility, abstractions, or configuration not requested by the PR, other than an [API shape](#api-shape) finding.
 - Defensive checks or tests for impossible or out-of-spec states.
 - Refactoring suggestions unrelated to the PR's change.
+- Requests for more runs of a suite that passed. Do not rerun the checks yourself either: the author and CI run them ("How Much to Test" in `AGENTS.md`).
 
 ## Priority Bug Classes for `gpui-android`
 
