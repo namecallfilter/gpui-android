@@ -52,7 +52,7 @@ internal class CanvasNodeView(context: Context, override val node: Int, private 
 		for (image in gone) images.remove(image)?.detach()
 		for (image in value) {
 			if (image in images || image.source.isEmpty()) continue
-			val loaded = LoadedImage(this, host.animatedImages, image.source, Size.ORIGINAL) { _, drawable ->
+			val loaded = LoadedImage(this, host.animatedImages, image.source, Size.ORIGINAL, software = image.software) { _, drawable ->
 				drawable.callback = this
 				// Mutate before setting colorFilter so shared resource drawables are not tinted globally.
 				if (image.grayscale) drawable.mutate().colorFilter = GRAY
@@ -139,7 +139,8 @@ internal class CanvasNodeView(context: Context, override val node: Int, private 
 	}
 }
 
-internal data class CanvasImage(val source: String, val grayscale: Boolean)
+// An image that a brush fills a path with is drawn into a software bitmap, which can hold no hardware bitmap.
+internal data class CanvasImage(val source: String, val grayscale: Boolean, val software: Boolean = false)
 
 internal class Drawing(val list: Wire.DisplayList) {
 	private val steps: List<Step>
@@ -159,7 +160,14 @@ internal class Drawing(val list: Wire.DisplayList) {
 		values = FloatArray(places.channelCount).also { places.read(list.commands, it) }
 		shown = FloatArray(values.size)
 		cursor = ChannelCursor(values)
-		images = steps.mapNotNullTo(HashSet()) { (it as? Step.Image)?.image }
+		images = steps.mapNotNullTo(HashSet()) { step ->
+			when (step) {
+				is Step.Image -> step.image
+				is Step.Fill -> (step.paint as? CompiledPaint.Image)?.image
+				is Step.Stroke -> (step.paint as? CompiledPaint.Image)?.image
+				else -> null
+			}
+		}
 	}
 
 	fun matches(other: Drawing): Boolean =
@@ -192,8 +200,8 @@ internal class Drawing(val list: Wire.DisplayList) {
 		canvas.scale(width / list.width, height / list.height)
 		for (step in steps) {
 			when (step) {
-				is Step.Fill -> canvas.drawPath(step.path.path, step.paint.paint)
-				is Step.Stroke -> step.draw(canvas)
+				is Step.Fill -> step.paint.ready(display.density, image)?.let { canvas.drawPath(step.path.path, it) }
+				is Step.Stroke -> step.draw(canvas, display.density, image)
 				is Step.Clip -> {
 					canvas.save()
 					canvas.clipRect(step.rect)
@@ -302,6 +310,9 @@ private sealed class CompiledPaint {
 
 	abstract fun update(cursor: ChannelCursor)
 
+	// The paint to draw with, at `density` px to a dp, or null for nothing.
+	open fun ready(density: Float, image: (CanvasImage) -> Drawable?): Paint? = paint
+
 	class Solid(color: Int) : CompiledPaint() {
 		init {
 			paint.color = color
@@ -321,8 +332,6 @@ private sealed class CompiledPaint {
 		private val stops: GradientStops,
 		private val area: FloatArray,
 	) : CompiledPaint() {
-		private val box = RectF()
-
 		init {
 			refresh()
 		}
@@ -342,11 +351,12 @@ private sealed class CompiledPaint {
 		}
 
 		private fun refresh() {
-			box.set(area[0], area[1], area[0] + area[2], area[1] + area[3])
-			val shader = if (circle == null) {
-				linearShader(shape[0], tile, stops.positions, stops.colors, box)
-			} else {
-				radialShader(shape[0], shape[1], shape[RADIUS], circle.shape, circle.size, tile, stops.positions, stops.colors, box)
+			val shader = boxed(area[0], area[1], area[2], area[3]) { width, height ->
+				if (circle == null) {
+					linearShader(shape[0], tile, stops.positions, stops.colors, width, height)
+				} else {
+					radialShader(shape[0], shape[1], shape[RADIUS], circle.shape, circle.size, tile, stops.positions, stops.colors, width, height)
+				}
 			}
 			paint.shader = shader
 			paint.alpha = if (shader == null) 0 else 255
@@ -357,14 +367,21 @@ private sealed class CompiledPaint {
 		}
 	}
 
-	// An image, which a path is not painted with.
-	class Clear(private val area: FloatArray) : CompiledPaint() {
-		init {
-			paint.color = 0
-		}
+	// An image that fills [area], the left, top, width and height of its box, once it is loaded.
+	class Image(val image: CanvasImage, brush: Wire.BrushImage, private val area: FloatArray) : CompiledPaint() {
+		private var opacity = brush.opacity
+		private val shading = ImageShading(brush)
 
 		override fun update(cursor: ChannelCursor) {
+			opacity = cursor.number()
 			cursor.numbers(area)
+		}
+
+		override fun ready(density: Float, image: (CanvasImage) -> Drawable?): Paint? {
+			val drawable = image(this.image) ?: return null
+			paint.shader = shading.shader(drawable, area[0], area[1], area[2], area[3], density, density) ?: return null
+			paint.alpha = (opacity.coerceIn(0f, 1f) * 255).roundToInt()
+			return paint
 		}
 	}
 }
@@ -441,7 +458,7 @@ private sealed interface Step {
 	class Stroke(
 		stroke: Wire.Stroke,
 		private val dashes: FloatArray,
-		private val paint: CompiledPaint,
+		val paint: CompiledPaint,
 		private val path: CompiledPath,
 	) : Step {
 		private var width = stroke.width
@@ -498,10 +515,10 @@ private sealed interface Step {
 			refreshTrim()
 		}
 
-		fun draw(canvas: Canvas) {
+		fun draw(canvas: Canvas, density: Float, image: (CanvasImage) -> Drawable?) {
 			// Android draws 0-width strokes as 1px hairlines; skip drawing instead.
 			if (width <= 0f) return
-			canvas.drawPath(drawnPath, paint.paint)
+			paint.ready(density, image)?.let { canvas.drawPath(drawnPath, it) }
 		}
 
 		private fun refreshTrim() {
@@ -748,7 +765,7 @@ private sealed interface Step {
 			canvas.scale(1 / density, 1 / density)
 			val pixelWidth = (width * density).roundToInt()
 			val pixelHeight = (height * density).roundToInt()
-			place(drawable, fit, pixelWidth, pixelHeight, density, fromRight = false, placement)
+			place(drawable, fit, pixelWidth.toFloat(), pixelHeight.toFloat(), density, fromRight = false, placement)
 			canvas.concat(placement)
 			drawable.draw(canvas)
 			canvas.restoreToCount(saved)
@@ -864,7 +881,7 @@ private class StepReader(commands: ByteArray, private val places: Places) {
 			val circle = brush.circle
 			gradient(floatArrayOf(circle.centerX, circle.centerY, circle.radius), circle, brush.gradient)
 		}
-		is Brush.Image -> CompiledPaint.Clear(area(brush.area))
+		is Brush.Image -> CompiledPaint.Image(CanvasImage(brush.source, grayscale = false, software = true), brush.image, area(brush.area))
 	}
 
 	private fun gradient(shape: FloatArray, circle: Wire.BrushCircle?, gradient: Wire.BrushGradient): CompiledPaint {

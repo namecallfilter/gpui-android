@@ -2,7 +2,7 @@ use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::display_list::NonNegative;
 use crate::reader::Reader;
 use crate::records::{Records, RecordsBuf, records};
-use crate::value::{Rgba, TileMode, Value, wire_enum, wire_struct};
+use crate::value::{ObjectFit, Rgba, TileMode, Value, wire_enum, wire_struct};
 
 wire_enum! {
 	/// Which kind of brush follows, and so which fields it has.
@@ -55,7 +55,8 @@ records!(ColorStop);
 
 wire_struct! {
 	/// The box that a brush fills, in dp, in the coordinates of what it is drawn in, in the place
-	/// of the box that what it is drawn in gives it.
+	/// of the box that what it is drawn in gives it. A brush in a box of no width or height fills
+	/// nothing, and one of a negative width or height is mirrored in it.
 	BrushArea {
 		x: f32,
 		y: f32,
@@ -80,13 +81,27 @@ wire_struct! {
 	/// What a gradient goes through, and what it has before its first stop and past its last.
 	BrushGradient<'text> {
 		/// Before its first stop and past its last: `Clamp` has the nearer end stop's color
-		/// there, and `Repeat` repeats its stops from the first to the last.
+		/// there, `Repeat` repeats its stops from the first to the last, `Mirror` repeats them
+		/// turning back at each end, and `Decal` has nothing there.
 		tile: TileMode,
 		/// At least two, in the order they are along it: a stop before the one before it is
 		/// where that one is. A color between two stops is mixed in sRGB.
 		stops: ColorStops<'text>,
 		/// Its own box, or none for the box of what it is drawn in.
 		area: Option<BrushArea>,
+	}
+}
+
+wire_struct! {
+	/// How an image brush draws its image in its box.
+	BrushImage {
+		/// How the image is fitted to the box, as an image node's is.
+		fit: ObjectFit,
+		/// What is past the image's edges: `Decal` has nothing there, `Clamp` the color at the
+		/// nearer edge, and `Repeat` and `Mirror` the image again, as it is or mirrored.
+		tile: TileMode,
+		/// How opaque the image is, from 0 to 1.
+		opacity: f32,
 	}
 }
 
@@ -110,9 +125,9 @@ pub enum Brush<'text> {
 		gradient: BrushGradient<'text>,
 	},
 	/// The image that a host loads from the URI `source`, as an image node's `ImageSource`, or
-	/// nothing if that is empty or the host cannot load it. It covers the box, keeping its ratio,
-	/// with its middle at the box's middle.
+	/// nothing if that is empty or the host cannot load it, drawn in the box as `image` says.
 	Image {
+		image: BrushImage,
 		source: &'text str,
 		/// Its own box, or none for the box of what it is drawn in.
 		area: Option<BrushArea>,
@@ -148,8 +163,13 @@ impl<'text> Value<'text> for Brush<'text> {
 				circle.write(out);
 				gradient.write(out);
 			}
-			Self::Image { source, area } => {
+			Self::Image {
+				image,
+				source,
+				area,
+			} => {
 				BrushTag::Image.write(out);
+				image.write(out);
 				source.write(out);
 				area.write(out);
 			}
@@ -179,6 +199,7 @@ impl<'text> Value<'text> for Brush<'text> {
 				gradient: gradient(reader)?,
 			},
 			BrushTag::Image => Self::Image {
+				image: Value::read(reader)?,
 				source: Value::read(reader)?,
 				area: Value::read(reader)?,
 			},
@@ -197,6 +218,7 @@ impl<'text> Value<'text> for Brush<'text> {
 				BrushGradient::skip(reader)
 			}
 			BrushTag::Image => {
+				BrushImage::skip(reader)?;
 				reader.skip_str()?;
 				Option::<BrushArea>::skip(reader)
 			}

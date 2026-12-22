@@ -3773,7 +3773,7 @@ pub(crate) fn rgba(color: Hsla) -> wire::Rgba {
 
 /// Rounds to the nearest of a channel's 256 steps. GPUI's `u32::from(Rgba)` truncates, which
 /// darkens a color that was converted through `Hsla` by a step.
-fn channel(value: f32) -> u8 {
+pub(crate) fn channel(value: f32) -> u8 {
 	#[expect(
 		clippy::cast_possible_truncation,
 		clippy::cast_sign_loss,

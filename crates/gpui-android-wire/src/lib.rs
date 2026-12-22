@@ -49,7 +49,7 @@
 //! brush       = 0:u8 color:u32                                     solid
 //!             | 1:u8 angle:f32 brush_gradient                       linear
 //!             | 2:u8 center_x:f32 center_y:f32 radius:f32 shape:u8 size:u8 brush_gradient   radial
-//!             | 3:u8 source:string area:option                      image
+//!             | 3:u8 fit:u8 tile:u8 opacity:f32 source:string area:option   image
 //! brush_gradient = tile:u8 count:u32 (at:f32 color:u32)* area:option   at least two stops
 //! area        = x:f32 y:f32 width:f32 height:f32
 //! text_shadow = color:u32 x:f32 y:f32 blur:f32   one of a run's `shadows`
@@ -160,7 +160,7 @@ pub use binding::{
 };
 pub use box_shadows::{BoxShadow, BoxShadows, BoxShadowsBuf};
 pub use brush::{
-	Brush, BrushArea, BrushCircle, BrushGradient, ColorStop, ColorStops, ColorStopsBuf,
+	Brush, BrushArea, BrushCircle, BrushGradient, BrushImage, ColorStop, ColorStops, ColorStopsBuf,
 	RadialShape, RadialSize,
 };
 pub use click_source::ClickSource;

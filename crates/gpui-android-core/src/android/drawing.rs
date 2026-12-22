@@ -61,8 +61,10 @@ pub trait LayeredDrawing {
 /// with a [`Brush`].
 pub trait BrushDrawing {
 	/// Paint `path` with `brush`, over what was painted before it, as
-	/// [`paint_path`](Window::paint_path) paints it with a color: a gradient spans the bounds of
-	/// the path. A brush with a number that is not finite paints nothing, and so does an image.
+	/// [`paint_path`](Window::paint_path) paints it with a color: a gradient or an image fills the
+	/// bounds of the path, unless the brush is [`relative_to`](Brush::relative_to) a box of its
+	/// own. A brush with a number that is not finite paints nothing, and so does an image until it
+	/// is loaded.
 	///
 	/// Every number and color of the brush is in the display list the canvas sends, so a list
 	/// that differs from another only in these has the same commands.
@@ -111,7 +113,12 @@ impl LayeredDrawing for Window {
 
 impl BrushDrawing for Window {
 	fn paint_path_brush(&mut self, path: Path, brush: &Brush) {
-		path.paint(brush, self.drawing());
+		let Some(location) = brush.image_source().map(ImageSource::location) else {
+			path.paint(brush, "", self.drawing());
+			return;
+		};
+		path.paint(brush, location.uri(), self.drawing());
+		self.hold_canvas_image(location);
 	}
 }
 

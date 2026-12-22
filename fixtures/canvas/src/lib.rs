@@ -2,13 +2,15 @@
 //! transforms, dashed and trimmed strokes, even-odd and non-zero fill rules, quads with per-corner
 //! radii and per-edge borders, images (`ObjectFit`, grayscale, rounded clip), aligned text, clip
 //! paths, layers with a color filter, gradients of three stops out of order, a transform about an
-//! origin and dashes that start part of the way into their lengths.
+//! origin, dashes that start part of the way into their lengths, and paths filled with an image
+//! tiled each way and with a gradient that spans a box of its own.
 
 use std::sync::Arc;
 
 use gpui::android::{
 	Brush, BrushDrawing, ClippedDrawing, ColorFilter, DashPhase, ImageDrawing, Layer,
-	LayeredDrawing, SafeAreaElement, StrokeTrim, TextDrawing, Transform, TransformedDrawing,
+	LayeredDrawing, SafeAreaElement, StrokeTrim, TextDrawing, TileMode, Transform,
+	TransformedDrawing,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -39,6 +41,7 @@ impl Render for Drawing {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let width = if self.wide { 200. } else { 100. };
 		let swatch = Arc::clone(&self.swatch);
+		let tiled = Arc::clone(&self.swatch);
 		div()
 			.flex()
 			.flex_col()
@@ -84,6 +87,14 @@ impl Render for Drawing {
 				.h(px(60.)),
 			)
 			.child(canvas(|_, _, _| (), effects).w(px(200.)).h(px(60.)))
+			.child(
+				canvas(
+					|_, _, _| (),
+					move |_, (), window, _| brushed(&tiled, window),
+				)
+				.w(px(200.))
+				.h(px(80.)),
+			)
 	}
 }
 
@@ -266,6 +277,46 @@ fn effects(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 	dashes.move_to(point(px(140.), px(55.)));
 	dashes.line_to(point(px(200.), px(55.)));
 	window.paint_path(built(dashes), black());
+}
+
+/// Four strips, 60 by 20 px, of the swatch stretched over 20 px squares: repeated, mirrored, only
+/// in the middle one at half opacity, and clamped from a square left of the canvas. Right of them, a strip 30 px wide of the swatch at its
+/// own size, 2 by 1 px, repeated from the canvas's top left. Right of that, two bars apart with a
+/// gradient from red to blue across the 50 px left of the gap between them, mirrored past it.
+fn brushed(swatch: &Arc<RenderImage>, window: &mut Window) {
+	let strip = |top: f32| Bounds::new(point(px(0.), px(top)), size(px(60.), px(20.)));
+	let tiles = |left: f32, top: f32, mode| {
+		let square = Bounds::new(point(px(left), px(top)), size(px(20.), px(20.)));
+		Brush::image(Arc::clone(swatch))
+			.fit(ObjectFit::Fill)
+			.tile(mode)
+			.relative_to(square)
+	};
+	window.paint_path_brush(rectangle(strip(0.)), &tiles(0., 0., TileMode::Repeat));
+	window.paint_path_brush(rectangle(strip(20.)), &tiles(0., 20., TileMode::Mirror));
+	let middle = tiles(20., 40., TileMode::Decal).opacity(0.5);
+	window.paint_path_brush(rectangle(strip(40.)), &middle);
+	let past = tiles(-20., 60., TileMode::Clamp);
+	window.paint_path_brush(rectangle(strip(60.)), &past);
+	let natural = Brush::image(Arc::clone(swatch))
+		.fit(ObjectFit::None)
+		.repeating()
+		.in_pixels();
+	let column = Bounds::new(point(px(64.), px(0.)), size(px(30.), px(60.)));
+	window.paint_path_brush(rectangle(column), &natural);
+
+	let stops = [
+		linear_color_stop(rgb(0xff_0000), 0.),
+		linear_color_stop(rgb(0x00_00ff), 1.),
+	];
+	let across = Bounds::new(point(px(100.), px(0.)), size(px(50.), px(60.)));
+	let heat = Brush::linear_gradient(90., stops)
+		.tile(TileMode::Mirror)
+		.relative_to(across);
+	for left in [100., 160.] {
+		let bar = Bounds::new(point(px(left), px(0.)), size(px(40.), px(60.)));
+		window.paint_path_brush(rectangle(bar), &heat);
+	}
 }
 
 fn swatch() -> RenderImage {

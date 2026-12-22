@@ -59,6 +59,7 @@ impl core::clone::Clone for gpui_android_wire::BatchWriter
 impl core::clone::Clone for gpui_android_wire::BoxShadow
 impl core::clone::Clone for gpui_android_wire::BrushArea
 impl core::clone::Clone for gpui_android_wire::BrushCircle
+impl core::clone::Clone for gpui_android_wire::BrushImage
 impl core::clone::Clone for gpui_android_wire::ClickSource
 impl core::clone::Clone for gpui_android_wire::ClipRect
 impl core::clone::Clone for gpui_android_wire::CollectionInfo
@@ -222,6 +223,7 @@ impl core::cmp::PartialEq for gpui_android_wire::BatchSeq
 impl core::cmp::PartialEq for gpui_android_wire::BoxShadow
 impl core::cmp::PartialEq for gpui_android_wire::BrushArea
 impl core::cmp::PartialEq for gpui_android_wire::BrushCircle
+impl core::cmp::PartialEq for gpui_android_wire::BrushImage
 impl core::cmp::PartialEq for gpui_android_wire::ClickSource
 impl core::cmp::PartialEq for gpui_android_wire::ClipRect
 impl core::cmp::PartialEq for gpui_android_wire::CollectionInfo
@@ -335,6 +337,7 @@ impl core::fmt::Debug for gpui_android_wire::BatchWriter
 impl core::fmt::Debug for gpui_android_wire::BoxShadow
 impl core::fmt::Debug for gpui_android_wire::BrushArea
 impl core::fmt::Debug for gpui_android_wire::BrushCircle
+impl core::fmt::Debug for gpui_android_wire::BrushImage
 impl core::fmt::Debug for gpui_android_wire::ClickSource
 impl core::fmt::Debug for gpui_android_wire::ClipRect
 impl core::fmt::Debug for gpui_android_wire::CollectionInfo
@@ -525,6 +528,7 @@ impl core::marker::Copy for gpui_android_wire::BatchSeq
 impl core::marker::Copy for gpui_android_wire::BoxShadow
 impl core::marker::Copy for gpui_android_wire::BrushArea
 impl core::marker::Copy for gpui_android_wire::BrushCircle
+impl core::marker::Copy for gpui_android_wire::BrushImage
 impl core::marker::Copy for gpui_android_wire::ClickSource
 impl core::marker::Copy for gpui_android_wire::ClipRect
 impl core::marker::Copy for gpui_android_wire::CollectionInfo
@@ -614,6 +618,7 @@ impl core::marker::StructuralPartialEq for gpui_android_wire::BatchSeq
 impl core::marker::StructuralPartialEq for gpui_android_wire::BoxShadow
 impl core::marker::StructuralPartialEq for gpui_android_wire::BrushArea
 impl core::marker::StructuralPartialEq for gpui_android_wire::BrushCircle
+impl core::marker::StructuralPartialEq for gpui_android_wire::BrushImage
 impl core::marker::StructuralPartialEq for gpui_android_wire::ClickSource
 impl core::marker::StructuralPartialEq for gpui_android_wire::ClipRect
 impl core::marker::StructuralPartialEq for gpui_android_wire::CollectionInfo
@@ -1100,6 +1105,7 @@ pub gpui_android_wire::BoxShadow::offset_y: f32
 pub gpui_android_wire::BoxShadow::spread: f32
 pub gpui_android_wire::Brush::Image
 pub gpui_android_wire::Brush::Image::area: core::option::Option<gpui_android_wire::BrushArea>
+pub gpui_android_wire::Brush::Image::image: gpui_android_wire::BrushImage
 pub gpui_android_wire::Brush::Image::source: &'text str
 pub gpui_android_wire::Brush::Linear
 pub gpui_android_wire::Brush::Linear::angle: f32
@@ -1120,6 +1126,9 @@ pub gpui_android_wire::BrushCircle::size: gpui_android_wire::RadialSize
 pub gpui_android_wire::BrushGradient::area: core::option::Option<gpui_android_wire::BrushArea>
 pub gpui_android_wire::BrushGradient::stops: gpui_android_wire::ColorStops<'text>
 pub gpui_android_wire::BrushGradient::tile: gpui_android_wire::TileMode
+pub gpui_android_wire::BrushImage::fit: gpui_android_wire::ObjectFit
+pub gpui_android_wire::BrushImage::opacity: f32
+pub gpui_android_wire::BrushImage::tile: gpui_android_wire::TileMode
 pub gpui_android_wire::ClickSource::Accessibility = 2
 pub gpui_android_wire::ClickSource::Keyboard = 1
 pub gpui_android_wire::ClickSource::Touch = 0
@@ -2236,6 +2245,7 @@ pub struct gpui_android_wire::BoxShadow
 pub struct gpui_android_wire::BrushArea
 pub struct gpui_android_wire::BrushCircle
 pub struct gpui_android_wire::BrushGradient<'text>
+pub struct gpui_android_wire::BrushImage
 pub struct gpui_android_wire::ClipRect
 pub struct gpui_android_wire::CollectionInfo
 pub struct gpui_android_wire::CollectionItemInfo

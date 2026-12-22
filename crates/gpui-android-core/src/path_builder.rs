@@ -428,27 +428,18 @@ impl Path {
 		}
 	}
 
-	/// Adds the command that paints the path with `brush`, which spans its bounds, to `list`,
-	/// unless the brush is an image or a number of it is not finite, or the path covers nothing:
-	/// its bounds have no area, or it is a stroke with no width, which Android would draw a pixel
-	/// wide.
-	pub(crate) fn paint(self, brush: &Brush, list: &mut DisplayListBuf) {
-		let Bounds { origin, size } = self.bounds;
+	/// Adds the command that paints the path with `brush`, which spans its bounds unless it has a
+	/// box of its own, and whose image is loaded from `source`, to `list`, unless a number of the
+	/// brush is not finite or the path covers nothing: its bounds have no area, or it is a stroke
+	/// with no width, which Android would draw a pixel wide.
+	pub(crate) fn paint(self, brush: &Brush, source: &str, list: &mut DisplayListBuf) {
+		let Size { width, height } = self.bounds.size;
 		let no_width =
 			matches!(&self.outline, Outline::Stroke { stroke, .. } if stroke.width <= 0.);
-		if size.width <= px(0.) || size.height <= px(0.) || no_width {
+		if width <= px(0.) || height <= px(0.) || no_width {
 			return;
 		}
-		if brush.image_source().is_some() {
-			return;
-		}
-		let area = wire::BrushArea {
-			x: origin.x.into(),
-			y: origin.y.into(),
-			width: size.width.into(),
-			height: size.height.into(),
-		};
-		let Some(brush) = brush.to_wire("", Some(area)) else {
+		let Some(brush) = brush.to_wire(source, Some(&self.bounds)) else {
 			return;
 		};
 		match self.outline {

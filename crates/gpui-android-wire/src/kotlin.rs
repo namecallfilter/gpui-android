@@ -17,7 +17,7 @@ use crate::batch::{NodeKind, OpCode, WIRE_VERSION};
 use crate::binding::Easing;
 use crate::box_shadows::BoxShadow;
 use crate::brush::{
-	BrushArea, BrushCircle, BrushGradient, BrushTag, ColorStop, RadialShape, RadialSize,
+	BrushArea, BrushCircle, BrushGradient, BrushImage, BrushTag, ColorStop, RadialShape, RadialSize,
 };
 use crate::click_source::ClickSource;
 use crate::display_list::{
@@ -784,6 +784,14 @@ fn display_list() -> String {
 		"BrushArea",
 		&["The box that a brush fills, in dp, in the coordinates of what it is drawn in."],
 		BrushArea::FIELDS,
+	);
+	add(
+		"BrushImage",
+		&[
+			"How an image brush draws its image in its box: fitted as the [ObjectFit] [fit] says, with what",
+			"the [TileMode] [tile] says past its edges, at [opacity] from 0 to 1.",
+		],
+		BrushImage::FIELDS,
 	);
 	add(
 		"ClipRect",

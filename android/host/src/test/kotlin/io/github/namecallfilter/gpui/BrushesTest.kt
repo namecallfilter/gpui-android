@@ -30,16 +30,22 @@ class BrushesTest {
 	}
 
 	@Test
-	fun anImageIsReadWithWhereItLoadsFromAndNoAreaOfItsOwn() {
+	fun anImageIsReadWithItsFitTileAndOpacityThenWhereItLoadsFromAndItsOpacityIsAChannel() {
 		val source = "https://example.com/a.png".toByteArray()
 		val buffer = ByteBuffer.allocate(64).order(ByteOrder.LITTLE_ENDIAN)
 			.put(Wire.BrushKind.IMAGE.toByte())
+			.put(Wire.ObjectFit.NONE.toByte()).put(Wire.TileMode.MIRROR.toByte()).putFloat(0.5f)
 			.putInt(source.size).put(source)
 			.put(0)
 		buffer.flip()
+		val places = Places()
 
-		assertEquals(Brush.Image("https://example.com/a.png", null), readBrush(buffer))
+		val brush = readBrush(buffer, places)
+
+		val image = Wire.BrushImage(Wire.ObjectFit.NONE, Wire.TileMode.MIRROR, 0.5f)
+		assertEquals(Brush.Image(image, "https://example.com/a.png", null), brush)
 		assertEquals(0, buffer.remaining())
+		assertEquals(1, places.channelCount)
 	}
 
 	private companion object {

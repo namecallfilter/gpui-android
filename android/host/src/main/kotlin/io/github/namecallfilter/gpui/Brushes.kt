@@ -1,12 +1,22 @@
 package io.github.namecallfilter.gpui
 
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.drawable.Animatable
+import android.graphics.drawable.Drawable
 import java.nio.ByteBuffer
+import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.min
+import kotlin.math.sign
+import kotlin.math.sqrt
 
 // What a run's letters or a canvas's path are filled with, as the wire has it, with colors as 0xRRGGBBAA.
 internal sealed interface Brush {
@@ -16,8 +26,17 @@ internal sealed interface Brush {
 
 	data class Radial(val circle: Wire.BrushCircle, val gradient: Wire.BrushGradient) : Brush
 
-	data class Image(val source: String, val area: Wire.BrushArea?) : Brush
+	data class Image(val image: Wire.BrushImage, val source: String, val area: Wire.BrushArea?) : Brush
 }
+
+// The brush's own box, which it fills in the place of the box of what it is drawn in.
+internal val Brush.area: Wire.BrushArea?
+	get() = when (this) {
+		is Brush.Solid -> null
+		is Brush.Linear -> gradient.area
+		is Brush.Radial -> gradient.area
+		is Brush.Image -> area
+	}
 
 // Reads a brush, and has `places` keep where each of its numbers and colors is, in the order it reads them.
 internal fun readBrush(buffer: ByteBuffer, places: Places? = null): Brush {
@@ -50,24 +69,42 @@ internal fun readBrush(buffer: ByteBuffer, places: Places? = null): Brush {
 			places?.struct(buffer.position(), Wire.Fields.BRUSH_CIRCLE)
 			Brush.Radial(Wire.readBrushCircle(buffer), gradient())
 		}
-		Wire.BrushKind.IMAGE -> Brush.Image(Wire.readString(buffer), area())
+		Wire.BrushKind.IMAGE -> {
+			places?.struct(buffer.position(), Wire.Fields.BRUSH_IMAGE)
+			val image = Wire.readBrushImage(buffer)
+			Brush.Image(image, Wire.readString(buffer), area())
+		}
 		else -> throw IllegalArgumentException("unknown brush $kind")
 	}
 }
 
-// What fills `box` with a gradient brush, in the coordinates `box` is in, or null for another brush.
-internal fun shader(brush: Brush, box: RectF): Shader? = when (brush) {
-	is Brush.Linear -> {
+// What fills the box at (`left`, `top`), `width` by `height`, with a gradient brush, in the coordinates the box is in, or
+// null for another brush.
+internal fun shader(brush: Brush, left: Float, top: Float, width: Float, height: Float): Shader? = when (brush) {
+	is Brush.Linear -> boxed(left, top, width, height) { w, h ->
 		val stops = brush.gradient.stops
-		linearShader(brush.angle, brush.gradient.tile, positions(stops), colors(stops), box)
+		linearShader(brush.angle, brush.gradient.tile, positions(stops), colors(stops), w, h)
 	}
-	is Brush.Radial -> {
+	is Brush.Radial -> boxed(left, top, width, height) { w, h ->
 		val circle = brush.circle
 		val stops = brush.gradient.stops
-		val colors = colors(stops)
-		radialShader(circle.centerX, circle.centerY, circle.radius, circle.shape, circle.size, brush.gradient.tile, positions(stops), colors, box)
+		radialShader(circle.centerX, circle.centerY, circle.radius, circle.shape, circle.size, brush.gradient.tile, positions(stops), colors(stops), w, h)
 	}
 	is Brush.Solid, is Brush.Image -> null
+}
+
+// The shader that `build` makes for a box at the origin, as wide and as high as the box at (`left`, `top`), `width` by
+// `height`, placed in that box. A negative width or height mirrors it in the box, and no width or height has it fill
+// nothing.
+internal inline fun boxed(left: Float, top: Float, width: Float, height: Float, build: (Float, Float) -> Shader?): Shader? {
+	if (width == 0f || height == 0f) return null
+	val shader = build(abs(width), abs(height)) ?: return null
+	val placement = Matrix()
+	shader.getLocalMatrix(placement)
+	placement.postScale(sign(width), sign(height))
+	placement.postTranslate(left, top)
+	shader.setLocalMatrix(placement)
+	return shader
 }
 
 internal fun positions(stops: List<Wire.ColorStop>) = FloatArray(stops.size) { stops[it].at }
@@ -76,20 +113,17 @@ internal fun colors(stops: List<Wire.ColorStop>) = IntArray(stops.size) { argb(s
 
 // Skia pins stops to 0..1 and starts a repeat at the line's start or the circle's center, so a line is cut to the
 // first and last stops, and the stops of a radial gradient are turned to start a repeat at its center.
-internal fun linearShader(angle: Float, tile: Int, stops: FloatArray, colors: IntArray, box: RectF): Shader? {
-	if (box.isEmpty) return null
+internal fun linearShader(angle: Float, tile: Int, stops: FloatArray, colors: IntArray, width: Float, height: Float): Shader {
 	val positions = inOrder(stops)
 	val first = positions.first()
 	val last = positions.last()
 	val span = last - first
-	val (startX, startY, endX, endY) = gradientLine(angle, box.width(), box.height())
+	val (startX, startY, endX, endY) = gradientLine(angle, width, height)
 	val (from, to) = if (span > 0f) first to last else 0f to 1f
 	val dx = endX - startX
 	val dy = endY - startY
-	val along = along(positions, first, span)
-	return LinearGradient(startX + dx * from, startY + dy * from, startX + dx * to, startY + dy * to, colors, along, tileMode(tile, span)).apply {
-		setLocalMatrix(Matrix().apply { setTranslate(box.left, box.top) })
-	}
+	val (along, shown) = clearPast(tile, along(positions, first, span), colors)
+	return LinearGradient(startX + dx * from, startY + dy * from, startX + dx * to, startY + dy * to, shown, along, tileMode(tile, span))
 }
 
 // A circle or an ellipse of no radius has its last stop's color, as CSS's radial gradients do.
@@ -102,11 +136,9 @@ internal fun radialShader(
 	tile: Int,
 	stops: FloatArray,
 	colors: IntArray,
-	box: RectF,
+	width: Float,
+	height: Float,
 ): Shader? {
-	if (box.isEmpty) return null
-	val width = box.width()
-	val height = box.height()
 	val (rx, ry) = radialRadii(width, height, centerX, centerY, radius, shape, size)
 	val cx = width * centerX
 	val cy = height * centerY
@@ -116,22 +148,35 @@ internal fun radialShader(
 	val first = positions.first()
 	val last = positions.last()
 	val span = last - first
-	val mode = tileMode(tile, span)
-	val shader = if (mode == Shader.TileMode.REPEAT) {
-		val phase = -first / span
-		val (phasedPositions, phasedColors) = phased(along(positions, first, span), colors, phase - floor(phase))
-		RadialGradient(0f, 0f, span, phasedColors, phasedPositions, mode)
-	} else {
-		val outer = if (last > 0f) last else 1f
-		RadialGradient(0f, 0f, outer, colors, FloatArray(positions.size) { positions[it] / outer }, mode)
+	val shader = when (tileMode(tile, span)) {
+		Shader.TileMode.REPEAT -> repeated(along(positions, first, span), colors, first, span)
+		Shader.TileMode.MIRROR -> {
+			val along = along(positions, first, span)
+			val there = FloatArray(along.size) { along[it] / 2 }
+			val back = FloatArray(along.size) { 1 - along[along.size - 1 - it] / 2 }
+			repeated(there + back, colors + colors.reversedArray(), first, 2 * span)
+		}
+		else -> {
+			val outer = if (last > 0f) last else 1f
+			val (at, shown) = clearPast(tile, FloatArray(positions.size) { positions[it] / outer }, colors)
+			RadialGradient(0f, 0f, outer, shown, at, Shader.TileMode.CLAMP)
+		}
 	}
 	shader.setLocalMatrix(
 		Matrix().apply {
 			setScale(rx, ry)
-			postTranslate(box.left + cx, box.top + cy)
+			postTranslate(cx, cy)
 		},
 	)
 	return shader
+}
+
+// A radial gradient that repeats `positions`, from 0 to 1 along a repeat `span` long that starts `first` out from its
+// center.
+private fun repeated(positions: FloatArray, colors: IntArray, first: Float, span: Float): Shader {
+	val phase = -first / span
+	val (phasedPositions, phasedColors) = phased(positions, colors, phase - floor(phase))
+	return RadialGradient(0f, 0f, span, phasedColors, phasedPositions, Shader.TileMode.REPEAT)
 }
 
 // A stop before the one before it is where that one is.
@@ -140,5 +185,105 @@ private fun inOrder(stops: FloatArray) = stops.copyOf().also { for (i in 1 until
 private fun along(positions: FloatArray, first: Float, span: Float) =
 	FloatArray(positions.size) { if (span > 0f) (positions[it] - first) / span else positions[it] }
 
-private fun tileMode(tile: Int, span: Float) =
-	if (tile == Wire.TileMode.REPEAT && span > 0f) Shader.TileMode.REPEAT else Shader.TileMode.CLAMP
+// A decal is clear before the first stop and past the last, which Android 10's gradients have no tile mode for.
+private fun clearPast(tile: Int, positions: FloatArray, colors: IntArray): Pair<FloatArray, IntArray> {
+	if (tile != Wire.TileMode.DECAL) return positions to colors
+	return floatArrayOf(positions.first()) + positions + positions.last() to intArrayOf(0) + colors + 0
+}
+
+private fun tileMode(tile: Int, span: Float) = when {
+	span <= 0f -> Shader.TileMode.CLAMP
+	tile == Wire.TileMode.REPEAT -> Shader.TileMode.REPEAT
+	tile == Wire.TileMode.MIRROR -> Shader.TileMode.MIRROR
+	else -> Shader.TileMode.CLAMP
+}
+
+// What fills a box with an image brush's image, fitted to the box and tiled as the brush says. It draws the image into a
+// frame of its own, again whenever the image or the box's size changes, or the image is animated.
+internal class ImageShading(private val image: Wire.BrushImage) {
+	// A decal is clamped to a clear edge around the frame, which Android 10's bitmaps have no tile mode for.
+	private val margin = if (image.tile == Wire.TileMode.DECAL) 1 else 0
+	private val mode = when (image.tile) {
+		Wire.TileMode.REPEAT -> Shader.TileMode.REPEAT
+		Wire.TileMode.MIRROR -> Shader.TileMode.MIRROR
+		else -> Shader.TileMode.CLAMP
+	}
+	private var frame: Bitmap? = null
+	private var framed = false
+	private val framing = Canvas()
+	private val placement = Matrix()
+
+	// The fitted image, in px of the box from its top left.
+	private val placed = RectF()
+	private val local = Matrix()
+	private var drawn: Drawable? = null
+	private var drawnWidth = 0f
+	private var drawnHeight = 0f
+	private val drawnLocal = Matrix()
+	private var shader: Shader? = null
+
+	// Fills the box at (`left`, `top`), `width` by `height`, in coordinates `scale` px each, with `drawable`, whose natural
+	// size is `density` px to its px. A negative width or height mirrors it in the box, and no width or height has it fill
+	// nothing. The shader is a new one whenever it fills another place.
+	fun shader(drawable: Drawable, left: Float, top: Float, width: Float, height: Float, scale: Float, density: Float): Shader? {
+		if (width == 0f || height == 0f) return null
+		val pixelWidth = abs(width) * scale
+		val pixelHeight = abs(height) * scale
+		if (drawable !== drawn || pixelWidth != drawnWidth || pixelHeight != drawnHeight) {
+			drawn = drawable
+			drawnWidth = pixelWidth
+			drawnHeight = pixelHeight
+			shader = null
+			framed = frame(drawable, pixelWidth, pixelHeight, density)
+		} else if (framed && drawable is Animatable) {
+			place(drawable, image.fit, pixelWidth, pixelHeight, density, fromRight = false, placement)
+			paint(drawable)
+		}
+		val frame = frame?.takeIf { framed } ?: return null
+		local.setTranslate(-margin.toFloat(), -margin.toFloat())
+		local.postScale(placed.width() / (frame.width - 2 * margin), placed.height() / (frame.height - 2 * margin))
+		local.postTranslate(placed.left, placed.top)
+		local.postScale(sign(width) / scale, sign(height) / scale)
+		local.postTranslate(left, top)
+		if (shader == null || local != drawnLocal) {
+			shader = BitmapShader(frame, mode, mode).apply { setLocalMatrix(local) }
+			drawnLocal.set(local)
+		}
+		return shader
+	}
+
+	// Draws the fitted image into a frame of whole pixels, at most MAX_FRAME_PIXELS of them, which the shader stretches back
+	// over it, or returns false if it has no size.
+	private fun frame(drawable: Drawable, width: Float, height: Float, density: Float): Boolean {
+		place(drawable, image.fit, width, height, density, fromRight = false, placement)
+		placed.set(drawable.bounds)
+		placement.mapRect(placed)
+		if (placed.isEmpty) return false
+		val shrink = min(1f, sqrt(MAX_FRAME_PIXELS / (placed.width() * placed.height())))
+		// An area past Float.MAX_VALUE has a shrink of 0.
+		val frameWidth = ceil(placed.width() * shrink).toInt().coerceAtLeast(1) + 2 * margin
+		val frameHeight = ceil(placed.height() * shrink).toInt().coerceAtLeast(1) + 2 * margin
+		if (frame?.let { it.width == frameWidth && it.height == frameHeight } != true) {
+			frame = Bitmap.createBitmap(frameWidth, frameHeight, Bitmap.Config.ARGB_8888).also(framing::setBitmap)
+		}
+		paint(drawable)
+		return true
+	}
+
+	private fun paint(drawable: Drawable) {
+		val frame = frame ?: return
+		frame.eraseColor(0)
+		val saved = framing.save()
+		framing.translate(margin.toFloat(), margin.toFloat())
+		framing.scale((frame.width - 2 * margin) / placed.width(), (frame.height - 2 * margin) / placed.height())
+		framing.translate(-placed.left, -placed.top)
+		framing.concat(placement)
+		drawable.draw(framing)
+		framing.restoreToCount(saved)
+	}
+
+	private companion object {
+		// 16 MB of ARGB_8888, past which a frame holds the image at a lower resolution.
+		const val MAX_FRAME_PIXELS = 4_000_000f
+	}
+}

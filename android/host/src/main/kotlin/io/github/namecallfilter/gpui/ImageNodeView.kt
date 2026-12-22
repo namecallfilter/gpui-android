@@ -377,7 +377,7 @@ internal class ImageRenderer(
 		onInvalidate()
 		val activeSourceRect = sourceRect?.takeIf { imageSpec?.size == Size.ORIGINAL || image?.isSampled == false }
 		part = activeSourceRect?.let { cut(it, drawable) }
-		place(drawable, fit, width, height, host.resources.displayMetrics.density, rtl, placement, part)
+		place(drawable, fit, width.toFloat(), height.toFloat(), host.resources.displayMetrics.density, rtl, placement, part)
 	}
 
 	private companion object {
@@ -553,16 +553,16 @@ internal fun cut(sourceRect: Wire.SourceRect, drawable: Drawable): Rect {
 	return part
 }
 
-internal fun place(drawable: Drawable, fit: Int, width: Int, height: Int, natural: Float, fromRight: Boolean, placement: Matrix, part: Rect? = null) {
+internal fun place(drawable: Drawable, fit: Int, width: Float, height: Float, natural: Float, fromRight: Boolean, placement: Matrix, part: Rect? = null) {
 	placement.reset()
-	if (drawable.intrinsicWidth <= 0 || drawable.intrinsicHeight <= 0) return drawable.setBounds(0, 0, width, height)
+	if (drawable.intrinsicWidth <= 0 || drawable.intrinsicHeight <= 0) return drawable.setBounds(0, 0, width.roundToInt(), height.roundToInt())
 	drawable.setBounds(0, 0, drawable.intrinsicWidth, drawable.intrinsicHeight)
 	val shown = part ?: drawable.bounds
 	if (shown.isEmpty) return
 	val imageWidth = shown.width()
 	val imageHeight = shown.height()
-	val across = width.toFloat() / imageWidth
-	val down = height.toFloat() / imageHeight
+	val across = width / imageWidth
+	val down = height / imageHeight
 	fun centered(scale: Float) {
 		placement.setScale(scale, scale)
 		placement.postTranslate((width - imageWidth * scale) / 2, (height - imageHeight * scale) / 2)

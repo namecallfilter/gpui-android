@@ -305,7 +305,8 @@ fn an_input_s_highlights_reach_the_host_with_their_brushes_and_shadows() {
 		 color: Rgba(0x0000ffff), offset_x: 1.0, offset_y: 2.0, blur: 3.0 }}], {font} }}, TextRun \
 		 {{ start: 4, end: 9, {unstyled}, brush: Some(Radial {{ circle: BrushCircle {{ center_x: \
 		 0.25, center_y: 0.75, radius: 0.5, shape: Circle, size: Box }}, {gradient} }}), shadows: \
-		 [], {font} }}, TextRun {{ start: 10, end: 15, {unstyled}, brush: Some(Image {{ source: \
+		 [], {font} }}, TextRun {{ start: 10, end: 15, {unstyled}, brush: Some(Image {{ image: \
+		 BrushImage {{ fit: Cover, tile: Clamp, opacity: 1.0 }}, source: \
 		 \"https://example.com/wave.png\", area: None }}), shadows: [], {font} }}]))] }}"
 	)]]);
 }
