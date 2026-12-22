@@ -15,6 +15,7 @@ use crate::accessibility::{
 use crate::animated_prop::AnimatedProp;
 use crate::batch::{NodeKind, OpCode, WIRE_VERSION};
 use crate::binding::Easing;
+use crate::blend_mode::BlendMode;
 use crate::box_shadows::BoxShadow;
 use crate::brush::{
 	BrushArea, BrushCircle, BrushGradient, BrushImage, BrushLine, BrushSweep, BrushTag, ColorStop,
@@ -81,6 +82,7 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("ObjectFit", ObjectFit::VARIANTS),
 	("EllipsisPlace", EllipsisPlace::VARIANTS),
 	("TileMode", TileMode::VARIANTS),
+	("BlendMode", BlendMode::VARIANTS),
 	("InlineAlignment", InlineAlignment::VARIANTS),
 	("ImageCachePolicy", ImageCachePolicy::VARIANTS),
 	("InputType", InputType::VARIANTS),
@@ -261,7 +263,7 @@ impl One {
 			| "AnchorAlign" | "FrameQuantity" | "Axis" | "TravelUnit" | "DragKind"
 			| "ContentScroll" | "Sides" | "ImageCachePolicy" | "FillRule" | "RadialShape"
 			| "RadialSize" | "RawPointer" | "LongPress" | "EllipsisPlace" | "InlineAlignment"
-			| "TileMode" | "ListSnap" => Kind::Code,
+			| "TileMode" | "ListSnap" | "BlendMode" => Kind::Code,
 			"u32" | "i32" | "ValueId" | "FrameId" => Kind::Count,
 			"f32" | "NonNegative" => Kind::Float,
 			"Rgba" => Kind::Rgba,
@@ -285,7 +287,7 @@ impl One {
 			"DisplayList<'text>" => Kind::DisplayList,
 			"Outline<'text>" => Kind::Outline,
 			"Segments<'text>" => Kind::Path,
-			"SnapPoints<'text>" => Kind::Floats,
+			"SnapPoints<'text>" | "ColorMatrix<'text>" => Kind::Floats,
 			"Drag<'text>" => Kind::Drag,
 			"Pinch" => Kind::Pinch,
 			"SourceRect" => Kind::SourceRect,

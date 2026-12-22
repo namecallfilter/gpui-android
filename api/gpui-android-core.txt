@@ -184,6 +184,7 @@ impl core::clone::Clone for gpui::android::AppDirs
 impl core::clone::Clone for gpui::android::AppGone
 impl core::clone::Clone for gpui::android::AutofillHint
 impl core::clone::Clone for gpui::android::BackEvent
+impl core::clone::Clone for gpui::android::BlendMode
 impl core::clone::Clone for gpui::android::Bound
 impl core::clone::Clone for gpui::android::Brush
 impl core::clone::Clone for gpui::android::CancelNotification
@@ -361,6 +362,7 @@ impl core::cmp::Eq for gpui::android::AppDirs
 impl core::cmp::Eq for gpui::android::AppGone
 impl core::cmp::Eq for gpui::android::AutofillHint
 impl core::cmp::Eq for gpui::android::BackEvent
+impl core::cmp::Eq for gpui::android::BlendMode
 impl core::cmp::Eq for gpui::android::Brush
 impl core::cmp::Eq for gpui::android::CancelNotification
 impl core::cmp::Eq for gpui::android::Capitalization
@@ -543,6 +545,7 @@ impl core::cmp::PartialEq for gpui::android::AppDirs
 impl core::cmp::PartialEq for gpui::android::AppGone
 impl core::cmp::PartialEq for gpui::android::AutofillHint
 impl core::cmp::PartialEq for gpui::android::BackEvent
+impl core::cmp::PartialEq for gpui::android::BlendMode
 impl core::cmp::PartialEq for gpui::android::Bound
 impl core::cmp::PartialEq for gpui::android::Brush
 impl core::cmp::PartialEq for gpui::android::CancelNotification
@@ -731,7 +734,7 @@ impl core::convert::From<gpui::SharedUri> for gpui::Resource
 impl core::convert::From<gpui::Size<gpui::Pixels>> for gpui::Size<gpui::AbsoluteLength>
 impl core::convert::From<gpui::Size<gpui::Pixels>> for gpui::Size<gpui::DefiniteLength>
 impl core::convert::From<gpui::StrikethroughStyleRefinement> for gpui::StrikethroughStyle where core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone
-impl core::convert::From<gpui::StyleRefinement> for gpui::Style where core::option::Option<gpui::Display>: core::clone::Clone, core::option::Option<gpui::Visibility>: core::clone::Clone, gpui::PointRefinement<gpui::Overflow>: core::clone::Clone, core::option::Option<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<bool>: core::clone::Clone, core::option::Option<gpui::Position>: core::clone::Clone, gpui::EdgesRefinement<gpui::Length>: core::clone::Clone, gpui::SizeRefinement<gpui::Length>: core::clone::Clone, core::option::Option<f32>: core::clone::Clone, gpui::EdgesRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::EdgesRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<gpui::AlignItems>: core::clone::Clone, core::option::Option<gpui::AlignSelf>: core::clone::Clone, core::option::Option<gpui::AlignContent>: core::clone::Clone, core::option::Option<gpui::JustifyContent>: core::clone::Clone, gpui::SizeRefinement<gpui::DefiniteLength>: core::clone::Clone, core::option::Option<gpui::FlexDirection>: core::clone::Clone, core::option::Option<gpui::FlexWrap>: core::clone::Clone, core::option::Option<gpui::Length>: core::clone::Clone, core::option::Option<gpui::Fill>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<gpui::android::Brush>: core::clone::Clone, core::option::Option<gpui::BorderStyle>: core::clone::Clone, gpui::CornersRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<alloc::vec::Vec<gpui::BoxShadow>>: core::clone::Clone, gpui::TextStyleRefinement: core::clone::Clone, core::option::Option<gpui::CursorStyle>: core::clone::Clone, core::option::Option<gpui::GridTemplate>: core::clone::Clone, core::option::Option<gpui::GridLocation>: core::clone::Clone, gpui::PointRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::SizeRefinement<f32>: core::clone::Clone, core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::android::TileMode>: core::clone::Clone, core::option::Option<gpui::android::Edge>: core::clone::Clone
+impl core::convert::From<gpui::StyleRefinement> for gpui::Style where core::option::Option<gpui::Display>: core::clone::Clone, core::option::Option<gpui::Visibility>: core::clone::Clone, gpui::PointRefinement<gpui::Overflow>: core::clone::Clone, core::option::Option<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<bool>: core::clone::Clone, core::option::Option<gpui::Position>: core::clone::Clone, gpui::EdgesRefinement<gpui::Length>: core::clone::Clone, gpui::SizeRefinement<gpui::Length>: core::clone::Clone, core::option::Option<f32>: core::clone::Clone, gpui::EdgesRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::EdgesRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<gpui::AlignItems>: core::clone::Clone, core::option::Option<gpui::AlignSelf>: core::clone::Clone, core::option::Option<gpui::AlignContent>: core::clone::Clone, core::option::Option<gpui::JustifyContent>: core::clone::Clone, gpui::SizeRefinement<gpui::DefiniteLength>: core::clone::Clone, core::option::Option<gpui::FlexDirection>: core::clone::Clone, core::option::Option<gpui::FlexWrap>: core::clone::Clone, core::option::Option<gpui::Length>: core::clone::Clone, core::option::Option<gpui::Fill>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<gpui::android::Brush>: core::clone::Clone, core::option::Option<gpui::BorderStyle>: core::clone::Clone, gpui::CornersRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<alloc::vec::Vec<gpui::BoxShadow>>: core::clone::Clone, gpui::TextStyleRefinement: core::clone::Clone, core::option::Option<gpui::CursorStyle>: core::clone::Clone, core::option::Option<gpui::GridTemplate>: core::clone::Clone, core::option::Option<gpui::GridLocation>: core::clone::Clone, gpui::PointRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::SizeRefinement<f32>: core::clone::Clone, core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::android::TileMode>: core::clone::Clone, core::option::Option<gpui::android::ColorFilter>: core::clone::Clone, core::option::Option<gpui::android::BlendMode>: core::clone::Clone, core::option::Option<gpui::android::Edge>: core::clone::Clone
 impl core::convert::From<gpui::TextStyle> for gpui::HighlightStyle
 impl core::convert::From<gpui::TextStyleRefinement> for gpui::TextStyle where core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<gpui_shared_string::SharedString>: core::clone::Clone, core::option::Option<gpui::FontFeatures>: core::clone::Clone, core::option::Option<gpui::android::FontVariations>: core::clone::Clone, core::option::Option<gpui::FontFallbacks>: core::clone::Clone, core::option::Option<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<gpui::DefiniteLength>: core::clone::Clone, core::option::Option<gpui::FontWeight>: core::clone::Clone, core::option::Option<gpui::FontStyle>: core::clone::Clone, core::option::Option<gpui::UnderlineStyle>: core::clone::Clone, core::option::Option<gpui::StrikethroughStyle>: core::clone::Clone, core::option::Option<gpui::WhiteSpace>: core::clone::Clone, core::option::Option<gpui::TextOverflow>: core::clone::Clone, core::option::Option<gpui::TextAlign>: core::clone::Clone, core::option::Option<usize>: core::clone::Clone, core::option::Option<core::option::Option<gpui::android::Brush>>: core::clone::Clone
 impl core::convert::From<gpui::UnderlineStyleRefinement> for gpui::UnderlineStyle where core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<bool>: core::clone::Clone
@@ -814,7 +817,7 @@ impl core::default::Default for gpui::StrikethroughStyle
 impl core::default::Default for gpui::StrikethroughStyleRefinement where core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone
 impl core::default::Default for gpui::StrokeOptions
 impl core::default::Default for gpui::Style
-impl core::default::Default for gpui::StyleRefinement where core::option::Option<gpui::Display>: core::clone::Clone, core::option::Option<gpui::Visibility>: core::clone::Clone, gpui::PointRefinement<gpui::Overflow>: core::clone::Clone, core::option::Option<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<bool>: core::clone::Clone, core::option::Option<gpui::Position>: core::clone::Clone, gpui::EdgesRefinement<gpui::Length>: core::clone::Clone, gpui::SizeRefinement<gpui::Length>: core::clone::Clone, core::option::Option<f32>: core::clone::Clone, gpui::EdgesRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::EdgesRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<gpui::AlignItems>: core::clone::Clone, core::option::Option<gpui::AlignSelf>: core::clone::Clone, core::option::Option<gpui::AlignContent>: core::clone::Clone, core::option::Option<gpui::JustifyContent>: core::clone::Clone, gpui::SizeRefinement<gpui::DefiniteLength>: core::clone::Clone, core::option::Option<gpui::FlexDirection>: core::clone::Clone, core::option::Option<gpui::FlexWrap>: core::clone::Clone, core::option::Option<gpui::Length>: core::clone::Clone, core::option::Option<gpui::Fill>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<gpui::android::Brush>: core::clone::Clone, core::option::Option<gpui::BorderStyle>: core::clone::Clone, gpui::CornersRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<alloc::vec::Vec<gpui::BoxShadow>>: core::clone::Clone, gpui::TextStyleRefinement: core::clone::Clone, core::option::Option<gpui::CursorStyle>: core::clone::Clone, core::option::Option<gpui::GridTemplate>: core::clone::Clone, core::option::Option<gpui::GridLocation>: core::clone::Clone, gpui::PointRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::SizeRefinement<f32>: core::clone::Clone, core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::android::TileMode>: core::clone::Clone, core::option::Option<gpui::android::Edge>: core::clone::Clone
+impl core::default::Default for gpui::StyleRefinement where core::option::Option<gpui::Display>: core::clone::Clone, core::option::Option<gpui::Visibility>: core::clone::Clone, gpui::PointRefinement<gpui::Overflow>: core::clone::Clone, core::option::Option<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<bool>: core::clone::Clone, core::option::Option<gpui::Position>: core::clone::Clone, gpui::EdgesRefinement<gpui::Length>: core::clone::Clone, gpui::SizeRefinement<gpui::Length>: core::clone::Clone, core::option::Option<f32>: core::clone::Clone, gpui::EdgesRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::EdgesRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<gpui::AlignItems>: core::clone::Clone, core::option::Option<gpui::AlignSelf>: core::clone::Clone, core::option::Option<gpui::AlignContent>: core::clone::Clone, core::option::Option<gpui::JustifyContent>: core::clone::Clone, gpui::SizeRefinement<gpui::DefiniteLength>: core::clone::Clone, core::option::Option<gpui::FlexDirection>: core::clone::Clone, core::option::Option<gpui::FlexWrap>: core::clone::Clone, core::option::Option<gpui::Length>: core::clone::Clone, core::option::Option<gpui::Fill>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<gpui::android::Brush>: core::clone::Clone, core::option::Option<gpui::BorderStyle>: core::clone::Clone, gpui::CornersRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<alloc::vec::Vec<gpui::BoxShadow>>: core::clone::Clone, gpui::TextStyleRefinement: core::clone::Clone, core::option::Option<gpui::CursorStyle>: core::clone::Clone, core::option::Option<gpui::GridTemplate>: core::clone::Clone, core::option::Option<gpui::GridLocation>: core::clone::Clone, gpui::PointRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::SizeRefinement<f32>: core::clone::Clone, core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::android::TileMode>: core::clone::Clone, core::option::Option<gpui::android::ColorFilter>: core::clone::Clone, core::option::Option<gpui::android::BlendMode>: core::clone::Clone, core::option::Option<gpui::android::Edge>: core::clone::Clone
 impl core::default::Default for gpui::TextAlign
 impl core::default::Default for gpui::TextStyle
 impl core::default::Default for gpui::TextStyleRefinement where core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<gpui_shared_string::SharedString>: core::clone::Clone, core::option::Option<gpui::FontFeatures>: core::clone::Clone, core::option::Option<gpui::android::FontVariations>: core::clone::Clone, core::option::Option<gpui::FontFallbacks>: core::clone::Clone, core::option::Option<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<gpui::DefiniteLength>: core::clone::Clone, core::option::Option<gpui::FontWeight>: core::clone::Clone, core::option::Option<gpui::FontStyle>: core::clone::Clone, core::option::Option<gpui::UnderlineStyle>: core::clone::Clone, core::option::Option<gpui::StrikethroughStyle>: core::clone::Clone, core::option::Option<gpui::WhiteSpace>: core::clone::Clone, core::option::Option<gpui::TextOverflow>: core::clone::Clone, core::option::Option<gpui::TextAlign>: core::clone::Clone, core::option::Option<usize>: core::clone::Clone, core::option::Option<core::option::Option<gpui::android::Brush>>: core::clone::Clone
@@ -826,6 +829,7 @@ impl core::default::Default for gpui::WhiteSpace
 impl core::default::Default for gpui::WindowAppearance
 impl core::default::Default for gpui::WindowOptions
 impl core::default::Default for gpui::android::Accessibility
+impl core::default::Default for gpui::android::BlendMode
 impl core::default::Default for gpui::android::Capitalization
 impl core::default::Default for gpui::android::ContentInfo
 impl core::default::Default for gpui::android::ContentMode
@@ -970,7 +974,7 @@ impl core::fmt::Debug for gpui::SharedUri
 impl core::fmt::Debug for gpui::StrikethroughStyle
 impl core::fmt::Debug for gpui::StrokeOptions
 impl core::fmt::Debug for gpui::Style
-impl core::fmt::Debug for gpui::StyleRefinement where core::option::Option<gpui::Display>: core::clone::Clone, core::option::Option<gpui::Visibility>: core::clone::Clone, gpui::PointRefinement<gpui::Overflow>: core::clone::Clone, core::option::Option<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<bool>: core::clone::Clone, core::option::Option<gpui::Position>: core::clone::Clone, gpui::EdgesRefinement<gpui::Length>: core::clone::Clone, gpui::SizeRefinement<gpui::Length>: core::clone::Clone, core::option::Option<f32>: core::clone::Clone, gpui::EdgesRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::EdgesRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<gpui::AlignItems>: core::clone::Clone, core::option::Option<gpui::AlignSelf>: core::clone::Clone, core::option::Option<gpui::AlignContent>: core::clone::Clone, core::option::Option<gpui::JustifyContent>: core::clone::Clone, gpui::SizeRefinement<gpui::DefiniteLength>: core::clone::Clone, core::option::Option<gpui::FlexDirection>: core::clone::Clone, core::option::Option<gpui::FlexWrap>: core::clone::Clone, core::option::Option<gpui::Length>: core::clone::Clone, core::option::Option<gpui::Fill>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<gpui::android::Brush>: core::clone::Clone, core::option::Option<gpui::BorderStyle>: core::clone::Clone, gpui::CornersRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<alloc::vec::Vec<gpui::BoxShadow>>: core::clone::Clone, gpui::TextStyleRefinement: core::clone::Clone, core::option::Option<gpui::CursorStyle>: core::clone::Clone, core::option::Option<gpui::GridTemplate>: core::clone::Clone, core::option::Option<gpui::GridLocation>: core::clone::Clone, gpui::PointRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::SizeRefinement<f32>: core::clone::Clone, core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::android::TileMode>: core::clone::Clone, core::option::Option<gpui::android::Edge>: core::clone::Clone
+impl core::fmt::Debug for gpui::StyleRefinement where core::option::Option<gpui::Display>: core::clone::Clone, core::option::Option<gpui::Visibility>: core::clone::Clone, gpui::PointRefinement<gpui::Overflow>: core::clone::Clone, core::option::Option<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<bool>: core::clone::Clone, core::option::Option<gpui::Position>: core::clone::Clone, gpui::EdgesRefinement<gpui::Length>: core::clone::Clone, gpui::SizeRefinement<gpui::Length>: core::clone::Clone, core::option::Option<f32>: core::clone::Clone, gpui::EdgesRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::EdgesRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<gpui::AlignItems>: core::clone::Clone, core::option::Option<gpui::AlignSelf>: core::clone::Clone, core::option::Option<gpui::AlignContent>: core::clone::Clone, core::option::Option<gpui::JustifyContent>: core::clone::Clone, gpui::SizeRefinement<gpui::DefiniteLength>: core::clone::Clone, core::option::Option<gpui::FlexDirection>: core::clone::Clone, core::option::Option<gpui::FlexWrap>: core::clone::Clone, core::option::Option<gpui::Length>: core::clone::Clone, core::option::Option<gpui::Fill>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<gpui::android::Brush>: core::clone::Clone, core::option::Option<gpui::BorderStyle>: core::clone::Clone, gpui::CornersRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<alloc::vec::Vec<gpui::BoxShadow>>: core::clone::Clone, gpui::TextStyleRefinement: core::clone::Clone, core::option::Option<gpui::CursorStyle>: core::clone::Clone, core::option::Option<gpui::GridTemplate>: core::clone::Clone, core::option::Option<gpui::GridLocation>: core::clone::Clone, gpui::PointRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::SizeRefinement<f32>: core::clone::Clone, core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::android::TileMode>: core::clone::Clone, core::option::Option<gpui::android::ColorFilter>: core::clone::Clone, core::option::Option<gpui::android::BlendMode>: core::clone::Clone, core::option::Option<gpui::android::Edge>: core::clone::Clone
 impl core::fmt::Debug for gpui::StyledText
 impl core::fmt::Debug for gpui::Subscription
 impl core::fmt::Debug for gpui::Svg
@@ -998,6 +1002,7 @@ impl core::fmt::Debug for gpui::android::AppDirs
 impl core::fmt::Debug for gpui::android::AppGone
 impl core::fmt::Debug for gpui::android::AutofillHint
 impl core::fmt::Debug for gpui::android::BackEvent
+impl core::fmt::Debug for gpui::android::BlendMode
 impl core::fmt::Debug for gpui::android::Bound
 impl core::fmt::Debug for gpui::android::Brush
 impl core::fmt::Debug for gpui::android::CancelNotification
@@ -1170,6 +1175,7 @@ impl core::hash::Hash for gpui::WindowId
 impl core::hash::Hash for gpui::android::Animated
 impl core::hash::Hash for gpui::android::AppCallId
 impl core::hash::Hash for gpui::android::AutofillHint
+impl core::hash::Hash for gpui::android::BlendMode
 impl core::hash::Hash for gpui::android::Brush
 impl core::hash::Hash for gpui::android::Capitalization
 impl core::hash::Hash for gpui::android::ContentInfo
@@ -1279,6 +1285,7 @@ impl core::marker::Copy for gpui::android::AppCallId
 impl core::marker::Copy for gpui::android::AppDirs
 impl core::marker::Copy for gpui::android::AppGone
 impl core::marker::Copy for gpui::android::BackEvent
+impl core::marker::Copy for gpui::android::BlendMode
 impl core::marker::Copy for gpui::android::CancelNotification
 impl core::marker::Copy for gpui::android::Capitalization
 impl core::marker::Copy for gpui::android::ColorFilter
@@ -1439,6 +1446,7 @@ impl core::marker::StructuralPartialEq for gpui::android::AppDirs
 impl core::marker::StructuralPartialEq for gpui::android::AppGone
 impl core::marker::StructuralPartialEq for gpui::android::AutofillHint
 impl core::marker::StructuralPartialEq for gpui::android::BackEvent
+impl core::marker::StructuralPartialEq for gpui::android::BlendMode
 impl core::marker::StructuralPartialEq for gpui::android::Bound
 impl core::marker::StructuralPartialEq for gpui::android::Brush
 impl core::marker::StructuralPartialEq for gpui::android::CancelNotification
@@ -1724,7 +1732,7 @@ impl gpui::Size<gpui::Pixels>
 impl gpui::StrikethroughStyleRefinement where core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone
 impl gpui::Style
 impl gpui::StyleRefinement
-impl gpui::StyleRefinement where core::option::Option<gpui::Display>: core::clone::Clone, core::option::Option<gpui::Visibility>: core::clone::Clone, gpui::PointRefinement<gpui::Overflow>: core::clone::Clone, core::option::Option<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<bool>: core::clone::Clone, core::option::Option<gpui::Position>: core::clone::Clone, gpui::EdgesRefinement<gpui::Length>: core::clone::Clone, gpui::SizeRefinement<gpui::Length>: core::clone::Clone, core::option::Option<f32>: core::clone::Clone, gpui::EdgesRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::EdgesRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<gpui::AlignItems>: core::clone::Clone, core::option::Option<gpui::AlignSelf>: core::clone::Clone, core::option::Option<gpui::AlignContent>: core::clone::Clone, core::option::Option<gpui::JustifyContent>: core::clone::Clone, gpui::SizeRefinement<gpui::DefiniteLength>: core::clone::Clone, core::option::Option<gpui::FlexDirection>: core::clone::Clone, core::option::Option<gpui::FlexWrap>: core::clone::Clone, core::option::Option<gpui::Length>: core::clone::Clone, core::option::Option<gpui::Fill>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<gpui::android::Brush>: core::clone::Clone, core::option::Option<gpui::BorderStyle>: core::clone::Clone, gpui::CornersRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<alloc::vec::Vec<gpui::BoxShadow>>: core::clone::Clone, gpui::TextStyleRefinement: core::clone::Clone, core::option::Option<gpui::CursorStyle>: core::clone::Clone, core::option::Option<gpui::GridTemplate>: core::clone::Clone, core::option::Option<gpui::GridLocation>: core::clone::Clone, gpui::PointRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::SizeRefinement<f32>: core::clone::Clone, core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::android::TileMode>: core::clone::Clone, core::option::Option<gpui::android::Edge>: core::clone::Clone
+impl gpui::StyleRefinement where core::option::Option<gpui::Display>: core::clone::Clone, core::option::Option<gpui::Visibility>: core::clone::Clone, gpui::PointRefinement<gpui::Overflow>: core::clone::Clone, core::option::Option<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<bool>: core::clone::Clone, core::option::Option<gpui::Position>: core::clone::Clone, gpui::EdgesRefinement<gpui::Length>: core::clone::Clone, gpui::SizeRefinement<gpui::Length>: core::clone::Clone, core::option::Option<f32>: core::clone::Clone, gpui::EdgesRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::EdgesRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<gpui::AlignItems>: core::clone::Clone, core::option::Option<gpui::AlignSelf>: core::clone::Clone, core::option::Option<gpui::AlignContent>: core::clone::Clone, core::option::Option<gpui::JustifyContent>: core::clone::Clone, gpui::SizeRefinement<gpui::DefiniteLength>: core::clone::Clone, core::option::Option<gpui::FlexDirection>: core::clone::Clone, core::option::Option<gpui::FlexWrap>: core::clone::Clone, core::option::Option<gpui::Length>: core::clone::Clone, core::option::Option<gpui::Fill>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<gpui::android::Brush>: core::clone::Clone, core::option::Option<gpui::BorderStyle>: core::clone::Clone, gpui::CornersRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<alloc::vec::Vec<gpui::BoxShadow>>: core::clone::Clone, gpui::TextStyleRefinement: core::clone::Clone, core::option::Option<gpui::CursorStyle>: core::clone::Clone, core::option::Option<gpui::GridTemplate>: core::clone::Clone, core::option::Option<gpui::GridLocation>: core::clone::Clone, gpui::PointRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::SizeRefinement<f32>: core::clone::Clone, core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::android::TileMode>: core::clone::Clone, core::option::Option<gpui::android::ColorFilter>: core::clone::Clone, core::option::Option<gpui::android::BlendMode>: core::clone::Clone, core::option::Option<gpui::android::Edge>: core::clone::Clone
 impl gpui::Styled for gpui::Div
 impl gpui::Styled for gpui::Img
 impl gpui::Styled for gpui::List
@@ -1749,6 +1757,7 @@ impl gpui::WeakFocusHandle
 impl gpui::Window
 impl gpui::android::Accessibility
 impl gpui::android::AppExt for gpui::App
+impl gpui::android::BlendedDrawing for gpui::Window
 impl gpui::android::Bound
 impl gpui::android::Brush
 impl gpui::android::BrushDrawing for gpui::Window
@@ -1831,15 +1840,15 @@ impl gpui::android::UniformListScrollHandleExt for gpui::UniformListScrollHandle
 impl gpui::android::WindowExt for gpui::Window
 impl refineable::IsEmpty for gpui::GridTemplateRefinement where core::option::Option<u16>: core::clone::Clone, core::option::Option<gpui::GridTemplateMinSize>: core::clone::Clone
 impl refineable::IsEmpty for gpui::StrikethroughStyleRefinement where core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone
-impl refineable::IsEmpty for gpui::StyleRefinement where core::option::Option<gpui::Display>: core::clone::Clone, core::option::Option<gpui::Visibility>: core::clone::Clone, gpui::PointRefinement<gpui::Overflow>: core::clone::Clone, core::option::Option<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<bool>: core::clone::Clone, core::option::Option<gpui::Position>: core::clone::Clone, gpui::EdgesRefinement<gpui::Length>: core::clone::Clone, gpui::SizeRefinement<gpui::Length>: core::clone::Clone, core::option::Option<f32>: core::clone::Clone, gpui::EdgesRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::EdgesRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<gpui::AlignItems>: core::clone::Clone, core::option::Option<gpui::AlignSelf>: core::clone::Clone, core::option::Option<gpui::AlignContent>: core::clone::Clone, core::option::Option<gpui::JustifyContent>: core::clone::Clone, gpui::SizeRefinement<gpui::DefiniteLength>: core::clone::Clone, core::option::Option<gpui::FlexDirection>: core::clone::Clone, core::option::Option<gpui::FlexWrap>: core::clone::Clone, core::option::Option<gpui::Length>: core::clone::Clone, core::option::Option<gpui::Fill>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<gpui::android::Brush>: core::clone::Clone, core::option::Option<gpui::BorderStyle>: core::clone::Clone, gpui::CornersRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<alloc::vec::Vec<gpui::BoxShadow>>: core::clone::Clone, gpui::TextStyleRefinement: core::clone::Clone, core::option::Option<gpui::CursorStyle>: core::clone::Clone, core::option::Option<gpui::GridTemplate>: core::clone::Clone, core::option::Option<gpui::GridLocation>: core::clone::Clone, gpui::PointRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::SizeRefinement<f32>: core::clone::Clone, core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::android::TileMode>: core::clone::Clone, core::option::Option<gpui::android::Edge>: core::clone::Clone
+impl refineable::IsEmpty for gpui::StyleRefinement where core::option::Option<gpui::Display>: core::clone::Clone, core::option::Option<gpui::Visibility>: core::clone::Clone, gpui::PointRefinement<gpui::Overflow>: core::clone::Clone, core::option::Option<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<bool>: core::clone::Clone, core::option::Option<gpui::Position>: core::clone::Clone, gpui::EdgesRefinement<gpui::Length>: core::clone::Clone, gpui::SizeRefinement<gpui::Length>: core::clone::Clone, core::option::Option<f32>: core::clone::Clone, gpui::EdgesRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::EdgesRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<gpui::AlignItems>: core::clone::Clone, core::option::Option<gpui::AlignSelf>: core::clone::Clone, core::option::Option<gpui::AlignContent>: core::clone::Clone, core::option::Option<gpui::JustifyContent>: core::clone::Clone, gpui::SizeRefinement<gpui::DefiniteLength>: core::clone::Clone, core::option::Option<gpui::FlexDirection>: core::clone::Clone, core::option::Option<gpui::FlexWrap>: core::clone::Clone, core::option::Option<gpui::Length>: core::clone::Clone, core::option::Option<gpui::Fill>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<gpui::android::Brush>: core::clone::Clone, core::option::Option<gpui::BorderStyle>: core::clone::Clone, gpui::CornersRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<alloc::vec::Vec<gpui::BoxShadow>>: core::clone::Clone, gpui::TextStyleRefinement: core::clone::Clone, core::option::Option<gpui::CursorStyle>: core::clone::Clone, core::option::Option<gpui::GridTemplate>: core::clone::Clone, core::option::Option<gpui::GridLocation>: core::clone::Clone, gpui::PointRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::SizeRefinement<f32>: core::clone::Clone, core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::android::TileMode>: core::clone::Clone, core::option::Option<gpui::android::ColorFilter>: core::clone::Clone, core::option::Option<gpui::android::BlendMode>: core::clone::Clone, core::option::Option<gpui::android::Edge>: core::clone::Clone
 impl refineable::IsEmpty for gpui::TextStyleRefinement where core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<gpui_shared_string::SharedString>: core::clone::Clone, core::option::Option<gpui::FontFeatures>: core::clone::Clone, core::option::Option<gpui::android::FontVariations>: core::clone::Clone, core::option::Option<gpui::FontFallbacks>: core::clone::Clone, core::option::Option<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<gpui::DefiniteLength>: core::clone::Clone, core::option::Option<gpui::FontWeight>: core::clone::Clone, core::option::Option<gpui::FontStyle>: core::clone::Clone, core::option::Option<gpui::UnderlineStyle>: core::clone::Clone, core::option::Option<gpui::StrikethroughStyle>: core::clone::Clone, core::option::Option<gpui::WhiteSpace>: core::clone::Clone, core::option::Option<gpui::TextOverflow>: core::clone::Clone, core::option::Option<gpui::TextAlign>: core::clone::Clone, core::option::Option<usize>: core::clone::Clone, core::option::Option<core::option::Option<gpui::android::Brush>>: core::clone::Clone
 impl refineable::IsEmpty for gpui::UnderlineStyleRefinement where core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<bool>: core::clone::Clone
 impl refineable::Refineable for gpui::GridTemplate where core::option::Option<u16>: core::clone::Clone, core::option::Option<gpui::GridTemplateMinSize>: core::clone::Clone
 impl refineable::Refineable for gpui::GridTemplateRefinement where core::option::Option<u16>: core::clone::Clone, core::option::Option<gpui::GridTemplateMinSize>: core::clone::Clone
 impl refineable::Refineable for gpui::StrikethroughStyle where core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone
 impl refineable::Refineable for gpui::StrikethroughStyleRefinement where core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone
-impl refineable::Refineable for gpui::Style where core::option::Option<gpui::Display>: core::clone::Clone, core::option::Option<gpui::Visibility>: core::clone::Clone, gpui::PointRefinement<gpui::Overflow>: core::clone::Clone, core::option::Option<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<bool>: core::clone::Clone, core::option::Option<gpui::Position>: core::clone::Clone, gpui::EdgesRefinement<gpui::Length>: core::clone::Clone, gpui::SizeRefinement<gpui::Length>: core::clone::Clone, core::option::Option<f32>: core::clone::Clone, gpui::EdgesRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::EdgesRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<gpui::AlignItems>: core::clone::Clone, core::option::Option<gpui::AlignSelf>: core::clone::Clone, core::option::Option<gpui::AlignContent>: core::clone::Clone, core::option::Option<gpui::JustifyContent>: core::clone::Clone, gpui::SizeRefinement<gpui::DefiniteLength>: core::clone::Clone, core::option::Option<gpui::FlexDirection>: core::clone::Clone, core::option::Option<gpui::FlexWrap>: core::clone::Clone, core::option::Option<gpui::Length>: core::clone::Clone, core::option::Option<gpui::Fill>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<gpui::android::Brush>: core::clone::Clone, core::option::Option<gpui::BorderStyle>: core::clone::Clone, gpui::CornersRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<alloc::vec::Vec<gpui::BoxShadow>>: core::clone::Clone, gpui::TextStyleRefinement: core::clone::Clone, core::option::Option<gpui::CursorStyle>: core::clone::Clone, core::option::Option<gpui::GridTemplate>: core::clone::Clone, core::option::Option<gpui::GridLocation>: core::clone::Clone, gpui::PointRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::SizeRefinement<f32>: core::clone::Clone, core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::android::TileMode>: core::clone::Clone, core::option::Option<gpui::android::Edge>: core::clone::Clone
-impl refineable::Refineable for gpui::StyleRefinement where core::option::Option<gpui::Display>: core::clone::Clone, core::option::Option<gpui::Visibility>: core::clone::Clone, gpui::PointRefinement<gpui::Overflow>: core::clone::Clone, core::option::Option<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<bool>: core::clone::Clone, core::option::Option<gpui::Position>: core::clone::Clone, gpui::EdgesRefinement<gpui::Length>: core::clone::Clone, gpui::SizeRefinement<gpui::Length>: core::clone::Clone, core::option::Option<f32>: core::clone::Clone, gpui::EdgesRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::EdgesRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<gpui::AlignItems>: core::clone::Clone, core::option::Option<gpui::AlignSelf>: core::clone::Clone, core::option::Option<gpui::AlignContent>: core::clone::Clone, core::option::Option<gpui::JustifyContent>: core::clone::Clone, gpui::SizeRefinement<gpui::DefiniteLength>: core::clone::Clone, core::option::Option<gpui::FlexDirection>: core::clone::Clone, core::option::Option<gpui::FlexWrap>: core::clone::Clone, core::option::Option<gpui::Length>: core::clone::Clone, core::option::Option<gpui::Fill>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<gpui::android::Brush>: core::clone::Clone, core::option::Option<gpui::BorderStyle>: core::clone::Clone, gpui::CornersRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<alloc::vec::Vec<gpui::BoxShadow>>: core::clone::Clone, gpui::TextStyleRefinement: core::clone::Clone, core::option::Option<gpui::CursorStyle>: core::clone::Clone, core::option::Option<gpui::GridTemplate>: core::clone::Clone, core::option::Option<gpui::GridLocation>: core::clone::Clone, gpui::PointRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::SizeRefinement<f32>: core::clone::Clone, core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::android::TileMode>: core::clone::Clone, core::option::Option<gpui::android::Edge>: core::clone::Clone
+impl refineable::Refineable for gpui::Style where core::option::Option<gpui::Display>: core::clone::Clone, core::option::Option<gpui::Visibility>: core::clone::Clone, gpui::PointRefinement<gpui::Overflow>: core::clone::Clone, core::option::Option<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<bool>: core::clone::Clone, core::option::Option<gpui::Position>: core::clone::Clone, gpui::EdgesRefinement<gpui::Length>: core::clone::Clone, gpui::SizeRefinement<gpui::Length>: core::clone::Clone, core::option::Option<f32>: core::clone::Clone, gpui::EdgesRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::EdgesRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<gpui::AlignItems>: core::clone::Clone, core::option::Option<gpui::AlignSelf>: core::clone::Clone, core::option::Option<gpui::AlignContent>: core::clone::Clone, core::option::Option<gpui::JustifyContent>: core::clone::Clone, gpui::SizeRefinement<gpui::DefiniteLength>: core::clone::Clone, core::option::Option<gpui::FlexDirection>: core::clone::Clone, core::option::Option<gpui::FlexWrap>: core::clone::Clone, core::option::Option<gpui::Length>: core::clone::Clone, core::option::Option<gpui::Fill>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<gpui::android::Brush>: core::clone::Clone, core::option::Option<gpui::BorderStyle>: core::clone::Clone, gpui::CornersRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<alloc::vec::Vec<gpui::BoxShadow>>: core::clone::Clone, gpui::TextStyleRefinement: core::clone::Clone, core::option::Option<gpui::CursorStyle>: core::clone::Clone, core::option::Option<gpui::GridTemplate>: core::clone::Clone, core::option::Option<gpui::GridLocation>: core::clone::Clone, gpui::PointRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::SizeRefinement<f32>: core::clone::Clone, core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::android::TileMode>: core::clone::Clone, core::option::Option<gpui::android::ColorFilter>: core::clone::Clone, core::option::Option<gpui::android::BlendMode>: core::clone::Clone, core::option::Option<gpui::android::Edge>: core::clone::Clone
+impl refineable::Refineable for gpui::StyleRefinement where core::option::Option<gpui::Display>: core::clone::Clone, core::option::Option<gpui::Visibility>: core::clone::Clone, gpui::PointRefinement<gpui::Overflow>: core::clone::Clone, core::option::Option<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<bool>: core::clone::Clone, core::option::Option<gpui::Position>: core::clone::Clone, gpui::EdgesRefinement<gpui::Length>: core::clone::Clone, gpui::SizeRefinement<gpui::Length>: core::clone::Clone, core::option::Option<f32>: core::clone::Clone, gpui::EdgesRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::EdgesRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<gpui::AlignItems>: core::clone::Clone, core::option::Option<gpui::AlignSelf>: core::clone::Clone, core::option::Option<gpui::AlignContent>: core::clone::Clone, core::option::Option<gpui::JustifyContent>: core::clone::Clone, gpui::SizeRefinement<gpui::DefiniteLength>: core::clone::Clone, core::option::Option<gpui::FlexDirection>: core::clone::Clone, core::option::Option<gpui::FlexWrap>: core::clone::Clone, core::option::Option<gpui::Length>: core::clone::Clone, core::option::Option<gpui::Fill>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<gpui::android::Brush>: core::clone::Clone, core::option::Option<gpui::BorderStyle>: core::clone::Clone, gpui::CornersRefinement<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<alloc::vec::Vec<gpui::BoxShadow>>: core::clone::Clone, gpui::TextStyleRefinement: core::clone::Clone, core::option::Option<gpui::CursorStyle>: core::clone::Clone, core::option::Option<gpui::GridTemplate>: core::clone::Clone, core::option::Option<gpui::GridLocation>: core::clone::Clone, gpui::PointRefinement<gpui::DefiniteLength>: core::clone::Clone, gpui::SizeRefinement<f32>: core::clone::Clone, core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::android::TileMode>: core::clone::Clone, core::option::Option<gpui::android::ColorFilter>: core::clone::Clone, core::option::Option<gpui::android::BlendMode>: core::clone::Clone, core::option::Option<gpui::android::Edge>: core::clone::Clone
 impl refineable::Refineable for gpui::TextStyle where core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<gpui_shared_string::SharedString>: core::clone::Clone, core::option::Option<gpui::FontFeatures>: core::clone::Clone, core::option::Option<gpui::android::FontVariations>: core::clone::Clone, core::option::Option<gpui::FontFallbacks>: core::clone::Clone, core::option::Option<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<gpui::DefiniteLength>: core::clone::Clone, core::option::Option<gpui::FontWeight>: core::clone::Clone, core::option::Option<gpui::FontStyle>: core::clone::Clone, core::option::Option<gpui::UnderlineStyle>: core::clone::Clone, core::option::Option<gpui::StrikethroughStyle>: core::clone::Clone, core::option::Option<gpui::WhiteSpace>: core::clone::Clone, core::option::Option<gpui::TextOverflow>: core::clone::Clone, core::option::Option<gpui::TextAlign>: core::clone::Clone, core::option::Option<usize>: core::clone::Clone, core::option::Option<core::option::Option<gpui::android::Brush>>: core::clone::Clone
 impl refineable::Refineable for gpui::TextStyleRefinement where core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<gpui_shared_string::SharedString>: core::clone::Clone, core::option::Option<gpui::FontFeatures>: core::clone::Clone, core::option::Option<gpui::android::FontVariations>: core::clone::Clone, core::option::Option<gpui::FontFallbacks>: core::clone::Clone, core::option::Option<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<gpui::DefiniteLength>: core::clone::Clone, core::option::Option<gpui::FontWeight>: core::clone::Clone, core::option::Option<gpui::FontStyle>: core::clone::Clone, core::option::Option<gpui::UnderlineStyle>: core::clone::Clone, core::option::Option<gpui::StrikethroughStyle>: core::clone::Clone, core::option::Option<gpui::WhiteSpace>: core::clone::Clone, core::option::Option<gpui::TextOverflow>: core::clone::Clone, core::option::Option<gpui::TextAlign>: core::clone::Clone, core::option::Option<usize>: core::clone::Clone, core::option::Option<core::option::Option<gpui::android::Brush>>: core::clone::Clone
 impl refineable::Refineable for gpui::UnderlineStyle where core::option::Option<gpui::Pixels>: core::clone::Clone, core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<bool>: core::clone::Clone
@@ -1890,8 +1899,10 @@ impl serde_core::ser::Serialize for gpui::UnderlineStyle
 impl serde_core::ser::Serialize for gpui::Visibility
 impl serde_core::ser::Serialize for gpui::WhiteSpace
 impl serde_core::ser::Serialize for gpui::android::AppDirs
+impl serde_core::ser::Serialize for gpui::android::BlendMode
 impl serde_core::ser::Serialize for gpui::android::Brush
 impl serde_core::ser::Serialize for gpui::android::CancelNotification
+impl serde_core::ser::Serialize for gpui::android::ColorFilter
 impl serde_core::ser::Serialize for gpui::android::ContentMode
 impl serde_core::ser::Serialize for gpui::android::Edge
 impl serde_core::ser::Serialize for gpui::android::FontVariations
@@ -2095,7 +2106,9 @@ impl<'de> serde_core::de::Deserialize<'de> for gpui::Unbind
 impl<'de> serde_core::de::Deserialize<'de> for gpui::UnderlineStyle
 impl<'de> serde_core::de::Deserialize<'de> for gpui::Visibility
 impl<'de> serde_core::de::Deserialize<'de> for gpui::WhiteSpace
+impl<'de> serde_core::de::Deserialize<'de> for gpui::android::BlendMode
 impl<'de> serde_core::de::Deserialize<'de> for gpui::android::Brush
+impl<'de> serde_core::de::Deserialize<'de> for gpui::android::ColorFilter
 impl<'de> serde_core::de::Deserialize<'de> for gpui::android::ContentInfo
 impl<'de> serde_core::de::Deserialize<'de> for gpui::android::Dirs
 impl<'de> serde_core::de::Deserialize<'de> for gpui::android::Edge
@@ -2522,6 +2535,7 @@ pub enum gpui::TextOverflow
 pub enum gpui::Visibility
 pub enum gpui::WhiteSpace
 pub enum gpui::WindowAppearance
+pub enum gpui::android::BlendMode
 pub enum gpui::android::Corner
 pub enum gpui::android::DragBound
 pub enum gpui::android::DragEnded
@@ -6306,6 +6320,7 @@ pub fn gpui::android::AppExt::show_toast(&self, &str, gpui::android::ToastDurati
 pub fn gpui::android::AppExt::write_sensitive_to_clipboard(&self, gpui::ClipboardItem)
 pub fn gpui::android::BackHandlingElement::back_value(self, &gpui::Entity<gpui::android::DrivenValue>) -> Self
 pub fn gpui::android::BackHandlingElement::on_back(self, impl core::ops::function::Fn(&gpui::android::BackEvent, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
+pub fn gpui::android::BlendedDrawing::with_blend_mode<R>(&mut self, gpui::android::BlendMode, impl core::ops::function::FnOnce(&mut Self) -> R) -> R
 pub fn gpui::android::Bound::background(impl core::iter::traits::collect::IntoIterator<Item = (f32, impl core::convert::Into<gpui::Hsla>)>) -> Self
 pub fn gpui::android::Bound::blur(impl core::iter::traits::collect::IntoIterator<Item = (f32, gpui::Pixels)>) -> Self
 pub fn gpui::android::Bound::border_color(impl core::iter::traits::collect::IntoIterator<Item = (f32, impl core::convert::Into<gpui::Hsla>)>) -> Self
@@ -6543,14 +6558,17 @@ pub fn gpui::android::SelectionConfig::new() -> Self
 pub fn gpui::android::Settled::number(self) -> f32
 pub fn gpui::android::StrokeTrim::trim(self, f32, f32) -> Self
 pub fn gpui::android::StyledExt::auto_mirrored(self) -> Self
+pub fn gpui::android::StyledExt::blend_mode(self, gpui::android::BlendMode) -> Self
 pub fn gpui::android::StyledExt::blur(self, gpui::Pixels) -> Self
 pub fn gpui::android::StyledExt::blur_tile_mode(self, gpui::android::TileMode) -> Self
 pub fn gpui::android::StyledExt::border_brush(self, impl core::convert::Into<gpui::android::Brush>) -> Self
 pub fn gpui::android::StyledExt::border_gap(self, gpui::android::Edge, impl core::convert::Into<gpui::AbsoluteLength>, impl core::convert::Into<gpui::AbsoluteLength>) -> Self
 pub fn gpui::android::StyledExt::border_gap_edge(self, gpui::android::Edge) -> Self
 pub fn gpui::android::StyledExt::border_overlay(self) -> Self
+pub fn gpui::android::StyledExt::color_filter(self, gpui::android::ColorFilter) -> Self
 pub fn gpui::android::StyledExt::elevation(self, gpui::Pixels) -> Self
 pub fn gpui::android::StyledExt::font_variations(self, gpui::android::FontVariations) -> Self
+pub fn gpui::android::StyledExt::layer(self) -> Self
 pub fn gpui::android::StyledExt::letter_spacing(self, impl core::convert::Into<gpui::DefiniteLength>) -> Self
 pub fn gpui::android::StyledExt::rotate(self, f32) -> Self
 pub fn gpui::android::StyledExt::scale(self, f32) -> Self
@@ -6714,6 +6732,7 @@ pub fn gpui::android::prelude::_::auto_mirrored(self) -> Self
 pub fn gpui::android::prelude::_::avoid_keyboard(self) -> Self
 pub fn gpui::android::prelude::_::back_value(self, &gpui::Entity<gpui::android::DrivenValue>) -> Self
 pub fn gpui::android::prelude::_::bind(self, &gpui::Entity<gpui::android::DrivenValue>, gpui::android::Bound) -> Self
+pub fn gpui::android::prelude::_::blend_mode(self, gpui::android::BlendMode) -> Self
 pub fn gpui::android::prelude::_::blur(self, gpui::Pixels) -> Self
 pub fn gpui::android::prelude::_::blur_tile_mode(self, gpui::android::TileMode) -> Self
 pub fn gpui::android::prelude::_::border_brush(self, impl core::convert::Into<gpui::android::Brush>) -> Self
@@ -6725,6 +6744,7 @@ pub fn gpui::android::prelude::_::cache_policy(self, gpui_android_wire::value::I
 pub fn gpui::android::prelude::_::call_host<M: gpui::android::HostMethod>(&self, &M) -> gpui::android::HostCall<<M as gpui::android::HostMethod>::Output>
 pub fn gpui::android::prelude::_::clip_path(self, &gpui::Path, gpui::Size<gpui::Pixels>) -> Self
 pub fn gpui::android::prelude::_::clipboard_mime_types(&self) -> alloc::vec::Vec<alloc::string::String>
+pub fn gpui::android::prelude::_::color_filter(self, gpui::android::ColorFilter) -> Self
 pub fn gpui::android::prelude::_::content_padding_across(self, gpui::Pixels, gpui::Pixels) -> Self
 pub fn gpui::android::prelude::_::content_padding_along(self, gpui::Pixels, gpui::Pixels) -> Self
 pub fn gpui::android::prelude::_::contrast(&self) -> f32
@@ -6762,6 +6782,7 @@ pub fn gpui::android::prelude::_::keyboard_inset(&self) -> gpui::Pixels
 pub fn gpui::android::prelude::_::lane_gap(self, gpui::Pixels) -> Self
 pub fn gpui::android::prelude::_::lanes(self, u16) -> Self
 pub fn gpui::android::prelude::_::last_renders(&self) -> &[gpui::android::ViewRender]
+pub fn gpui::android::prelude::_::layer(self) -> Self
 pub fn gpui::android::prelude::_::layout_direction(&self) -> gpui::android::LayoutDirection
 pub fn gpui::android::prelude::_::letter_spacing(self, impl core::convert::Into<gpui::DefiniteLength>) -> Self
 pub fn gpui::android::prelude::_::locales(&self) -> &[gpui_shared_string::SharedString]
@@ -6871,6 +6892,7 @@ pub fn gpui::android::prelude::_::trim(self, f32, f32) -> Self
 pub fn gpui::android::prelude::_::vector_path(self, [f32; 4], impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn gpui::android::prelude::_::w_frame(self, gpui::android::FrameLength) -> Self
 pub fn gpui::android::prelude::_::window_insets(&self) -> gpui::android::WindowInsets
+pub fn gpui::android::prelude::_::with_blend_mode<R>(&mut self, gpui::android::BlendMode, impl core::ops::function::FnOnce(&mut Self) -> R) -> R
 pub fn gpui::android::prelude::_::with_clip_path<R>(&mut self, &gpui::Path, impl core::ops::function::FnOnce(&mut Self) -> R) -> R
 pub fn gpui::android::prelude::_::with_inline_elements(self, impl core::iter::traits::collect::IntoIterator<Item = (core::ops::range::Range<usize>, gpui::android::InlineElement)>) -> gpui::android::TextWithElements
 pub fn gpui::android::prelude::_::with_inline_images(self, impl core::iter::traits::collect::IntoIterator<Item = (core::ops::range::Range<usize>, gpui::android::InlineImage)>) -> Self
@@ -10483,6 +10505,7 @@ pub gpui::Style::allow_concurrent_scroll: bool
 pub gpui::Style::aspect_ratio: core::option::Option<f32>
 pub gpui::Style::auto_mirrored: bool
 pub gpui::Style::background: core::option::Option<gpui::Fill>
+pub gpui::Style::blend_mode: gpui::android::BlendMode
 pub gpui::Style::blur: gpui::Pixels
 pub gpui::Style::blur_tile_mode: gpui::android::TileMode
 pub gpui::Style::border_brush: core::option::Option<gpui::android::Brush>
@@ -10494,6 +10517,7 @@ pub gpui::Style::border_overlay: bool
 pub gpui::Style::border_style: gpui::BorderStyle
 pub gpui::Style::border_widths: gpui::Edges<gpui::AbsoluteLength>
 pub gpui::Style::box_shadow: alloc::vec::Vec<gpui::BoxShadow>
+pub gpui::Style::color_filter: core::option::Option<gpui::android::ColorFilter>
 pub gpui::Style::corner_radii: gpui::Corners<gpui::AbsoluteLength>
 pub gpui::Style::display: gpui::Display
 pub gpui::Style::elevation: gpui::Pixels
@@ -10508,6 +10532,7 @@ pub gpui::Style::grid_location: core::option::Option<gpui::GridLocation>
 pub gpui::Style::grid_rows: core::option::Option<gpui::GridTemplate>
 pub gpui::Style::inset: gpui::Edges<gpui::Length>
 pub gpui::Style::justify_content: core::option::Option<gpui::JustifyContent>
+pub gpui::Style::layer: bool
 pub gpui::Style::margin: gpui::Edges<gpui::Length>
 pub gpui::Style::max_size: gpui::Size<gpui::Length>
 pub gpui::Style::min_size: gpui::Size<gpui::Length>
@@ -10532,6 +10557,7 @@ pub gpui::StyleRefinement::allow_concurrent_scroll: core::option::Option<bool>
 pub gpui::StyleRefinement::aspect_ratio: core::option::Option<f32>
 pub gpui::StyleRefinement::auto_mirrored: core::option::Option<bool>
 pub gpui::StyleRefinement::background: core::option::Option<gpui::Fill>
+pub gpui::StyleRefinement::blend_mode: core::option::Option<gpui::android::BlendMode>
 pub gpui::StyleRefinement::blur: core::option::Option<gpui::Pixels>
 pub gpui::StyleRefinement::blur_tile_mode: core::option::Option<gpui::android::TileMode>
 pub gpui::StyleRefinement::border_brush: core::option::Option<gpui::android::Brush>
@@ -10543,6 +10569,7 @@ pub gpui::StyleRefinement::border_overlay: core::option::Option<bool>
 pub gpui::StyleRefinement::border_style: core::option::Option<gpui::BorderStyle>
 pub gpui::StyleRefinement::border_widths: gpui::EdgesRefinement<gpui::AbsoluteLength>
 pub gpui::StyleRefinement::box_shadow: core::option::Option<alloc::vec::Vec<gpui::BoxShadow>>
+pub gpui::StyleRefinement::color_filter: core::option::Option<gpui::android::ColorFilter>
 pub gpui::StyleRefinement::corner_radii: gpui::CornersRefinement<gpui::AbsoluteLength>
 pub gpui::StyleRefinement::display: core::option::Option<gpui::Display>
 pub gpui::StyleRefinement::elevation: core::option::Option<gpui::Pixels>
@@ -10557,6 +10584,7 @@ pub gpui::StyleRefinement::grid_location: core::option::Option<gpui::GridLocatio
 pub gpui::StyleRefinement::grid_rows: core::option::Option<gpui::GridTemplate>
 pub gpui::StyleRefinement::inset: gpui::EdgesRefinement<gpui::Length>
 pub gpui::StyleRefinement::justify_content: core::option::Option<gpui::JustifyContent>
+pub gpui::StyleRefinement::layer: core::option::Option<bool>
 pub gpui::StyleRefinement::margin: gpui::EdgesRefinement<gpui::Length>
 pub gpui::StyleRefinement::max_size: gpui::SizeRefinement<gpui::Length>
 pub gpui::StyleRefinement::min_size: gpui::SizeRefinement<gpui::Length>
@@ -10675,6 +10703,35 @@ pub gpui::android::AutofillHint::SmsOtpCode
 pub gpui::android::AutofillHint::Username
 pub gpui::android::BackEvent::gesture: bool
 pub gpui::android::BackEvent::settled: bool
+pub gpui::android::BlendMode::Clear
+pub gpui::android::BlendMode::Color
+pub gpui::android::BlendMode::ColorBurn
+pub gpui::android::BlendMode::ColorDodge
+pub gpui::android::BlendMode::Darken
+pub gpui::android::BlendMode::Destination
+pub gpui::android::BlendMode::DestinationAtop
+pub gpui::android::BlendMode::DestinationIn
+pub gpui::android::BlendMode::DestinationOut
+pub gpui::android::BlendMode::DestinationOver
+pub gpui::android::BlendMode::Difference
+pub gpui::android::BlendMode::Exclusion
+pub gpui::android::BlendMode::HardLight
+pub gpui::android::BlendMode::Hue
+pub gpui::android::BlendMode::Lighten
+pub gpui::android::BlendMode::Luminosity
+pub gpui::android::BlendMode::Modulate
+pub gpui::android::BlendMode::Multiply
+pub gpui::android::BlendMode::Overlay
+pub gpui::android::BlendMode::Plus
+pub gpui::android::BlendMode::Saturation
+pub gpui::android::BlendMode::Screen
+pub gpui::android::BlendMode::SoftLight
+pub gpui::android::BlendMode::Source
+pub gpui::android::BlendMode::SourceAtop
+pub gpui::android::BlendMode::SourceIn
+pub gpui::android::BlendMode::SourceOut
+pub gpui::android::BlendMode::SourceOver
+pub gpui::android::BlendMode::Xor
 pub gpui::android::CancelNotification::id: i32
 pub gpui::android::Capitalization::Characters
 pub gpui::android::Capitalization::None
@@ -11536,6 +11593,7 @@ pub trait gpui::android::AccessibleElement: gpui::InteractiveElement
 pub trait gpui::android::AppExt: gpui::element::seal::Sealed
 pub trait gpui::android::AppMethod: serde_core::de::DeserializeOwned + 'static
 pub trait gpui::android::BackHandlingElement: gpui::InteractiveElement
+pub trait gpui::android::BlendedDrawing
 pub trait gpui::android::BrushDrawing
 pub trait gpui::android::Clipboard
 pub trait gpui::android::ClippedDrawing

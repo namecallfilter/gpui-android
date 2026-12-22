@@ -1,7 +1,7 @@
 use gpui_android_wire as wire;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-use super::{Brush, host_view};
+use super::{BlendMode, Brush, host_view};
 use crate::node_props::{dp, object_fit, rgba, times_size};
 use crate::{
 	Background, Bounds, Corners, FontStyle, Hsla, ImageSource, LinearColorStop, ObjectFit, Path,
@@ -55,6 +55,33 @@ pub trait LayeredDrawing {
 	///
 	/// Panics outside of a canvas's closures.
 	fn with_layer<R>(&mut self, layer: Layer, f: impl FnOnce(&mut Self) -> R) -> R;
+}
+
+/// What this engine adds to [`Window`] for drawing in a [`canvas`](crate::canvas): what a
+/// closure paints, combined with what is under it by a [`BlendMode`].
+pub trait BlendedDrawing {
+	/// Invoke the given function with each thing that it paints combined with what is under it by
+	/// `mode`: a path, a quad, a line of text or an image where it is drawn, and a
+	/// [layer](LayeredDrawing::with_layer) or a host command as one picture, over all of the clip
+	/// around it. What a layer in it paints is over what is under it in that layer again, unless a
+	/// blend mode in the layer says otherwise. A canvas that uses a mode is cut to its bounds.
+	///
+	/// What is under a thing is what was drawn before it in the layer it is in, or else in the
+	/// window: a mode that takes away from what is under it, such as [`BlendMode::Clear`] or
+	/// [`BlendMode::DestinationIn`], leaves the window black there. Paint in a layer to combine only
+	/// what the layer paints.
+	///
+	/// An element around the canvas that is faded fades each thing that the canvas paints on its
+	/// own, a hole too, unless every mode of the canvas is in one of its layers. Give an element that
+	/// fades a canvas that also blends outside of its layers a [`layer`](super::StyledExt::layer).
+	///
+	/// The mode is part of the display list the canvas sends, and not one of its numbers, so lists
+	/// that differ in it do not have the same commands.
+	///
+	/// # Panics
+	///
+	/// Panics outside of a canvas's closures.
+	fn with_blend_mode<R>(&mut self, mode: BlendMode, f: impl FnOnce(&mut Self) -> R) -> R;
 }
 
 /// What this engine adds to [`Window`] for drawing in a [`canvas`](crate::canvas): a path painted
@@ -111,6 +138,15 @@ impl LayeredDrawing for Window {
 	}
 }
 
+impl BlendedDrawing for Window {
+	fn with_blend_mode<R>(&mut self, mode: BlendMode, f: impl FnOnce(&mut Self) -> R) -> R {
+		self.drawing().blend(mode.to_wire());
+		let result = f(self);
+		self.drawing().end();
+		result
+	}
+}
+
 impl BrushDrawing for Window {
 	fn paint_path_brush(&mut self, path: Path, brush: &Brush) {
 		let Some(source) = brush.image_source() else {
@@ -153,10 +189,11 @@ impl Default for Layer {
 	}
 }
 
-/// A change of each color that a [`Layer`] draws, as Android's `ColorMatrix` makes it: a 4 by 5
-/// matrix, row by row, that a color's red, green, blue and alpha, each from 0 to 255, and 1 are
-/// multiplied by to get its new red, green, blue and alpha, each held to that range.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// A change of each color that a [`Layer`] or an [element](super::StyledExt::color_filter) draws, as
+/// Android's `ColorMatrix` makes it: a 4 by 5 matrix, row by row, that a color's red, green, blue
+/// and alpha, each from 0 to 255, and 1 are multiplied by to get its new red, green, blue and
+/// alpha, each held to that range.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct ColorFilter {
 	matrix: [f32; 20],
 }
@@ -167,6 +204,10 @@ impl ColorFilter {
 	#[must_use]
 	pub const fn matrix(matrix: [f32; 20]) -> Self {
 		Self { matrix }
+	}
+
+	pub(crate) fn to_wire(self) -> wire::ColorMatrixBuf {
+		wire::ColorMatrixBuf::new(&self.matrix)
 	}
 
 	/// Each color changed to `color`, at its alpha times that of `color`: what is drawn keeps its

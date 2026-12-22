@@ -14,7 +14,7 @@ use gpui_util::collections::FxHashSet;
 use refineable::Refineable;
 use serde::{Deserialize, Serialize};
 
-use crate::android::{Brush, Edge, FontVariations, TextShadow, TileMode};
+use crate::android::{BlendMode, Brush, ColorFilter, Edge, FontVariations, TextShadow, TileMode};
 use crate::{
 	AbsoluteLength, Background, BorderStyle, Bounds, Corners, CornersRefinement, CursorStyle,
 	DefiniteLength, DevicePixels, Edges, EdgesRefinement, Font, FontFallbacks, FontFeatures,
@@ -305,6 +305,15 @@ pub struct Style {
 
 	/// What the element's blur reads past the element's edges.
 	pub blur_tile_mode: TileMode,
+
+	/// Whether the element and what is in it are drawn as one picture.
+	pub layer: bool,
+
+	/// What each color of the element and what is in it is changed to.
+	pub color_filter: Option<ColorFilter>,
+
+	/// How the element is combined with what is under it.
+	pub blend_mode: BlendMode,
 
 	/// The color of the thumb of the element's scrollbar, if it scrolls, in place of the color of
 	/// the Activity's theme.
@@ -761,6 +770,9 @@ impl Default for Style {
 			elevation: Pixels::ZERO,
 			blur: Pixels::ZERO,
 			blur_tile_mode: TileMode::Decal,
+			layer: false,
+			color_filter: None,
+			blend_mode: BlendMode::SourceOver,
 			scrollbar_color: None,
 			border_overlay: false,
 			border_gap_edge: Edge::default(),

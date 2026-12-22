@@ -13,10 +13,10 @@ use std::time::Duration;
 
 use batches::batches;
 use gpui::android::{
-	self, AttachmentId, BatchSeq, Brush, BrushDrawing, ClippedDrawing, ColorFilter, DashPhase,
-	Host, HostCommandDrawing, HostEvent, ImageDrawing, Layer, LayeredDrawing, NodeId, PointerPhase,
-	StrokeTrim, TestApp, TextDrawing, TileMode as Tile, Transform, TransformedDrawing,
-	radial_gradient,
+	self, AttachmentId, BatchSeq, BlendMode, BlendedDrawing, Brush, BrushDrawing, ClippedDrawing,
+	ColorFilter, DashPhase, Host, HostCommandDrawing, HostEvent, ImageDrawing, Layer,
+	LayeredDrawing, NodeId, PointerPhase, StrokeTrim, TestApp, TextDrawing, TileMode as Tile,
+	Transform, TransformedDrawing, radial_gradient,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -681,6 +681,34 @@ fn what_is_drawn_in_a_clip_path_and_a_layer_is_held_in_them_until_they_end() {
 		Segment::Close,
 	]);
 	list.end();
+	list.end();
+	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
+}
+
+#[test]
+fn what_is_drawn_by_a_blend_mode_is_held_in_it_until_it_ends() {
+	let mut app = TestApp::new();
+	let lists = opened(&mut app, || {
+		let painted = canvas(
+			|_, _, _| (),
+			|bounds, (), window, _| {
+				window.with_blend_mode(BlendMode::DestinationOut, |window| {
+					window.paint_path(rectangle(bounds), rgb(0xff_0000));
+				});
+			},
+		);
+		painted.w(px(10.)).h(px(10.)).into_any_element()
+	});
+
+	let mut list = DisplayListBuf::new(10., 10.);
+	list.blend(wire::BlendMode::DestinationOut);
+	list.fill(FillRule::EvenOdd, RED, &[
+		Segment::MoveTo { x: 0., y: 0. },
+		Segment::LineTo { x: 10., y: 0. },
+		Segment::LineTo { x: 10., y: 10. },
+		Segment::LineTo { x: 0., y: 10. },
+		Segment::Close,
+	]);
 	list.end();
 	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
 }

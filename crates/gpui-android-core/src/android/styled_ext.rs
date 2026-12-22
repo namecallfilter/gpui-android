@@ -1,11 +1,11 @@
 use serde::{Deserialize, Serialize};
 
-use super::{Brush, Edge, FontVariations};
+use super::{BlendMode, Brush, ColorFilter, Edge, FontVariations};
 use crate::{AbsoluteLength, DefiniteLength, Hsla, Pixels, Styled, transparent_black};
 
 /// What this engine adds to [`Styled`]: transforms, which move, scale and turn where an element is
 /// drawn without changing its layout, elevation, which casts a shadow under it, a border that
-/// takes no room, and a gap in a border.
+/// takes no room, a gap in a border, and layers, blend modes and color filters.
 ///
 /// An element is scaled and turned about its center, and then moved by its translation. A scale
 /// that is not a finite number draws nothing. A touch goes to where the element is drawn. Android gives a view no touch outside its parent, so an
@@ -89,6 +89,100 @@ pub trait StyledExt: Styled {
 	#[must_use]
 	fn blur_tile_mode(mut self, mode: TileMode) -> Self {
 		self.style().blur_tile_mode = Some(mode);
+		self
+	}
+
+	/// Draw the element with everything in it, its background and its border as one picture, as large
+	/// as the element, and then draw that picture where the element is, as Compose's
+	/// `CompositingStrategy.Offscreen` has it. What is past the element's edges is cut off, and its
+	/// shadows stay outside of the picture.
+	///
+	/// A [`blend_mode`](Self::blend_mode) in the element, on another element or in a canvas, then
+	/// combines only with what the element shows, and not with what is under it. The element's
+	/// [`opacity`](Styled::opacity) and that of an element around it fade the picture as one, where
+	/// they otherwise fade each thing in the element on its own.
+	///
+	/// The host keeps the picture in the GPU's memory and draws it again when something in it
+	/// changes. An element larger than the GPU's largest texture, which can be as few as two
+	/// screens, is drawn as one picture in each frame instead. Its opacity then still fades each thing
+	/// in it on its own, but not the shadows of what is in it: give the layer to what scrolls such an
+	/// element. Android draws a
+	/// `SurfaceView`, such as a video's, behind the window and not in the picture, and on Android 10
+	/// the picture hides it. A `TextureView` is drawn in it.
+	///
+	/// The styles of a hovered, focused or pressed element do not change whether it is a layer.
+	///
+	/// # Examples
+	///
+	/// A hole in an overlay, which is an element and so can move as one does:
+	///
+	/// ```
+	/// use gpui::android::BlendMode;
+	/// use gpui::android::prelude::*;
+	/// use gpui::prelude::*;
+	/// use gpui::{black, div, px};
+	///
+	/// let hole = div()
+	/// 	.absolute()
+	/// 	.left(px(40.))
+	/// 	.top(px(80.))
+	/// 	.size(px(72.))
+	/// 	.rounded_full()
+	/// 	.bg(black())
+	/// 	.blend_mode(BlendMode::DestinationOut);
+	/// let overlay = div()
+	/// 	.absolute()
+	/// 	.inset_0()
+	/// 	.bg(black().opacity(0.6))
+	/// 	.layer()
+	/// 	.child(hole);
+	/// ```
+	#[must_use]
+	fn layer(mut self) -> Self {
+		self.style().layer = Some(true);
+		self
+	}
+
+	/// Combine the element with what is under it by `mode`, as CSS's `mix-blend-mode` does, once the
+	/// element and everything in it are drawn as one picture, as [`layer`](Self::layer) draws them.
+	/// [`BlendMode::SourceOver`], which an element has unless it is given another, makes no picture.
+	///
+	/// What is under it is what was drawn before it in the nearest element around it that is one
+	/// picture, or else in the window. Give that element a [`layer`](Self::layer): a mode that takes
+	/// away from what is under it, such as [`BlendMode::DestinationOut`], leaves the window black, and
+	/// Android draws some elements as one picture only at times, such as a list while it stretches at
+	/// its end.
+	///
+	/// The element's [`opacity`](Styled::opacity) fades what it does. At 0 it is not drawn, so a mode
+	/// that keeps only what is under the element, such as [`BlendMode::DestinationIn`], keeps all of it.
+	///
+	/// This changes only what is drawn: a part of an element that is not seen still takes touches
+	/// and is still read by accessibility services. The styles of a hovered, focused or pressed
+	/// element do not change its mode.
+	#[must_use]
+	fn blend_mode(mut self, mode: BlendMode) -> Self {
+		self.style().blend_mode = Some(mode);
+		self
+	}
+
+	/// Change each color of the element, and of everything in it, by `filter`, such as to gray or to
+	/// one tint, once they are drawn as one picture, as [`layer`](Self::layer) draws them. The
+	/// element's [`opacity`](Styled::opacity) fades the outcome, and its shadows keep their colors.
+	/// The styles of a hovered, focused or pressed element do not change its filter.
+	///
+	/// ```
+	/// use gpui::android::ColorFilter;
+	/// use gpui::android::prelude::*;
+	/// use gpui::prelude::*;
+	/// use gpui::{black, div, img};
+	///
+	/// let not_caught_yet = div()
+	/// 	.color_filter(ColorFilter::tint(black()))
+	/// 	.child(img("https://example.com/creature.png"));
+	/// ```
+	#[must_use]
+	fn color_filter(mut self, filter: ColorFilter) -> Self {
+		self.style().color_filter = Some(filter);
 		self
 	}
 

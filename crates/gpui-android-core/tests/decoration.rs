@@ -5,8 +5,8 @@ mod batches;
 mod support;
 
 use gpui::android::{
-	Animated, Brush, ClippedElement, Edge, StyledExt, TestApp, TileMode, Timing, TransitionElement,
-	radial_gradient,
+	Animated, BlendMode, Brush, ClippedElement, ColorFilter, Edge, StyledExt, TestApp, TileMode,
+	Timing, TransitionElement, radial_gradient,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -452,6 +452,30 @@ fn an_element_sends_what_its_blur_reads_past_its_edges_until_it_reads_transparen
 	});
 	assert_eq!(batches::batches(&mut app).concat(), [
 		"SetProps { node: NodeId(0), props: [Reset(BlurTileMode)] }"
+	]);
+}
+
+#[test]
+fn an_element_sends_that_it_is_a_layer_and_how_it_is_drawn_until_it_is_none() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || {
+		div()
+			.layer()
+			.blend_mode(BlendMode::DestinationOut)
+			.color_filter(ColorFilter::matrix([0.5; 20]))
+			.into_any_element()
+	});
+	assert_eq!(batches::batches(&mut app).concat(), [
+		"Create { node: NodeId(0), kind: Container }",
+		"SetProps { node: NodeId(0), props: [Set(Layer(true)), Set(BlendMode(DestinationOut)), \
+		 Set(ColorMatrix([0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, \
+		 0.5, 0.5, 0.5, 0.5]))] }",
+		"SetRoot { node: NodeId(0) }",
+	]);
+
+	support::show(&mut app, &screen, || div().into_any_element());
+	assert_eq!(batches::batches(&mut app).concat(), [
+		"SetProps { node: NodeId(0), props: [Reset(Layer), Reset(BlendMode), Reset(ColorMatrix)] }"
 	]);
 }
 

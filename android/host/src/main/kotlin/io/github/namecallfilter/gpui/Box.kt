@@ -1,9 +1,11 @@
 package io.github.namecallfilter.gpui
 
+import android.graphics.BlendMode
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
 import android.graphics.Outline
 import android.graphics.Paint
@@ -97,6 +99,14 @@ internal class Box : Drawable(), Drawable.Callback {
 
 	var blurTileMode = Wire.TileMode.DECAL
 
+	var layer = false
+
+	var blendMode: BlendMode? = null
+
+	var colorFilter: ColorMatrixColorFilter? = null
+
+	val isLayer: Boolean get() = layer || blendMode != null || colorFilter != null
+
 	val castsShadows: Boolean get() = shadows.isNotEmpty() || raised
 
 	private var caster: ShadowCaster? = null
@@ -113,12 +123,13 @@ internal class Box : Drawable(), Drawable.Callback {
 	val isEmpty: Boolean
 		get() = color == Color.TRANSPARENT && onState == null && borderColor == Color.TRANSPARENT &&
 			shadows.isEmpty() && elevation == 0f && blur == 0f && blurTileMode == Wire.TileMode.DECAL && radii[0] == 0f && uniformRadius && !hasBorder &&
-			!borderOverlay && gapEdge == TOP && gapStart == 0f && gapLength == 0f && background == null && borderBrush == null && clipShape == null
+			!borderOverlay && gapEdge == TOP && gapStart == 0f && gapLength == 0f && background == null && borderBrush == null && clipShape == null && !isLayer
 
 	// Outline clipping supports uniform radii on all APIs and asymmetric paths on API 33+,
-	// and clips blur spread, so fall back to drawBox path clipping otherwise.
+	// and clips blur spread and what a blend mode takes away in the corners, so fall back to drawBox path clipping
+	// otherwise.
 	val roundsOutline: Boolean
-		get() = hasRadius && blur == 0f && (uniformRadius || Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+		get() = hasRadius && blur == 0f && blendMode == null && (uniformRadius || Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
 
 	val needsClip: Boolean get() = (!roundsOutline && hasRadius) || clipShape != null
 
@@ -231,6 +242,17 @@ internal class Box : Drawable(), Drawable.Callback {
 			}
 			else -> outline.setRect(bounds)
 		}
+	}
+
+	// Android gives a view that is larger than a texture no layer. A layer's paint filters its colors after it fades
+	// them, so they are filtered in a layer of their own.
+	fun openLayers(canvas: Canvas, width: Float, height: Float) {
+		val tooLarge = canvas.isHardwareAccelerated && isLayer &&
+			(width > canvas.maximumBitmapWidth || height > canvas.maximumBitmapHeight)
+		if (!tooLarge && colorFilter == null) return
+		canvas.clipRect(0f, 0f, width, height)
+		if (tooLarge) canvas.saveLayer(null, layerPaint(blendMode))
+		colorFilter?.let { filter -> canvas.saveLayer(null, Paint().apply { colorFilter = filter }) }
 	}
 
 	fun clip(canvas: Canvas, width: Float, height: Float) {
@@ -433,7 +455,7 @@ private class ShadowCaster {
 
 internal inline fun View.drawBox(canvas: Canvas, drawView: (Canvas) -> Unit) {
 	val box = background as? Box
-	if (box == null || (!box.needsClip && !box.needsBorder)) {
+	if (box == null || (!box.needsClip && !box.needsBorder && !box.isLayer)) {
 		drawView(canvas)
 		return
 	}
@@ -443,8 +465,9 @@ internal inline fun View.drawBox(canvas: Canvas, drawView: (Canvas) -> Unit) {
 	val y = scrollY.toFloat()
 	val width = this.width.toFloat()
 	val height = this.height.toFloat()
-	if (box.needsClip) {
+	if (box.needsClip || box.isLayer) {
 		if (x != 0f || y != 0f) canvas.translate(x, y)
+		box.openLayers(canvas, width, height)
 		box.clip(canvas, width, height)
 		if (x != 0f || y != 0f) canvas.translate(-x, -y)
 	}
@@ -469,21 +492,18 @@ internal fun drawShadows(canvas: Canvas, child: View) {
 private fun fadedBy(view: View): Float {
 	var alpha = 1f
 	var parent = view.parent
-	while (parent is View && parent !is GpuiView) {
+	// A view with a layer fades the shadows in it with the layer.
+	while (parent is View && parent !is GpuiView && parent.layerType == View.LAYER_TYPE_NONE) {
 		if (parent is NodeView) alpha *= parent.alpha
 		parent = parent.parent
 	}
 	return alpha
 }
 
-internal fun ownerShadowAlpha(view: View): Float {
-	var alpha = if (view is NodeView) view.alpha else 1f
-	var parent = view.parent
-	while (parent is View && parent !is GpuiView) {
-		if (parent is NodeView) alpha *= parent.alpha
-		parent = parent.parent
-	}
-	return alpha
+internal fun ownerShadowAlpha(view: View): Float = when {
+	view.layerType != View.LAYER_TYPE_NONE -> 1f
+	view is NodeView -> view.alpha * fadedBy(view)
+	else -> fadedBy(view)
 }
 
 internal fun fadeShadows(view: View) {

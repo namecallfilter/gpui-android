@@ -5,22 +5,25 @@
 mod day_strip;
 mod paged_list;
 
+use std::f32::consts::TAU;
 use std::iter;
 use std::ops::RangeInclusive;
 use std::rc::Rc;
 
 pub use day_strip::DayStrip;
 use gpui::android::{
-	Accessibility, AccessibleElement, Bound, Brush, BrushDrawing, Drag, DragReleased,
-	DrivenElement, DrivenValue, MeasuredElement, PointerAction, PointerClaim, PointerEvent,
-	PointerEventElement, PointerOptions, Role, SafeAreaElement, StrokeTrim, StyledExt,
-	StyledTextExt, TextMetrics, Timing,
+	Accessibility, AccessibleElement, BlendMode, BlendedDrawing, Bound, Brush, BrushDrawing,
+	ColorFilter, Drag, DragReleased, DrivenElement, DrivenValue, Layer, LayeredDrawing,
+	MeasuredElement, PointerAction, PointerClaim, PointerEvent, PointerEventElement,
+	PointerOptions, Role, SafeAreaElement, StrokeTrim, StyledExt, StyledTextExt, TextMetrics,
+	Timing,
 };
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Axis, Bounds, ClickEvent, Entity, FontWeight, LinearColorStop, Path,
 	PathBuilder, Pixels, Point, Result, SharedString, StyledText, Subscription, Window,
-	WindowHandle, WindowOptions, canvas, div, linear_color_stop, point, px, rgb, size, white,
+	WindowHandle, WindowOptions, black, canvas, div, linear_color_stop, point, px, rgb, size,
+	white,
 };
 pub use paged_list::{PageButtons, PagedList};
 
@@ -106,13 +109,13 @@ impl Render for Blocks {
 					.items_center()
 					.justify_between()
 					.child(Headline::new("Your day"))
-					.child(Avatar::new("AL")),
+					.child(Avatar::new("AL", self.wifi)),
 			)
 			.child(labelled("Wi-Fi", wifi))
 			.child(period)
 			.child(labelled("Cups", cups))
 			.child(labelled("Level", Meter::new(level)))
-			.child(labelled("Round", Ring::new(level)))
+			.child(labelled("Round", Ring::new(level, 3)))
 			.child(div().child(format!(
 				"Wi-Fi {wifi_state}, {}, {} cups",
 				PERIODS[self.period], self.cups
@@ -172,18 +175,21 @@ impl RenderOnce for Headline {
 	}
 }
 
-/// Initials on a gradient, in a ring that another goes round, as apps mark who has a new story.
+/// Initials on a gradient, in a ring that another goes round, as apps mark who has a new story. Who is
+/// online has a dot in a gap cut out of both, whatever the avatar is on, and who is not is gray.
 #[derive(IntoElement)]
 pub struct Avatar {
 	initials: SharedString,
+	online: bool,
 }
 
 impl Avatar {
 	/// The avatar of who has the `initials`.
 	#[must_use]
-	pub fn new(initials: impl Into<SharedString>) -> Self {
+	pub fn new(initials: impl Into<SharedString>, online: bool) -> Self {
 		Self {
 			initials: initials.into(),
+			online,
 		}
 	}
 }
@@ -199,7 +205,18 @@ impl RenderOnce for Avatar {
 			},
 			linear_color_stop(rgb(RED), 1.),
 		];
-		div()
+		let round_corner = |reach: f32, across: f32| {
+			div()
+				.absolute()
+				.right(px(-reach))
+				.bottom(px(-reach))
+				.size(px(across))
+				.rounded_full()
+		};
+		let gap = round_corner(5., 20.)
+			.bg(black())
+			.blend_mode(BlendMode::DestinationOut);
+		let initials = div()
 			.flex()
 			.items_center()
 			.justify_center()
@@ -208,8 +225,28 @@ impl RenderOnce for Avatar {
 			.bg(Brush::linear_gradient(180., [green, red]).opacity(0.25))
 			.border(px(3.))
 			.border_brush(Brush::sweep_gradient(point(0.5, 0.5), 0., round))
-			.child(self.initials)
+			.child(self.initials);
+		let avatar = div().relative();
+		if self.online {
+			avatar
+				.child(initials.layer().child(gap))
+				.child(round_corner(-1., 14.).bg(rgb(GREEN)))
+		} else {
+			avatar.child(initials.color_filter(gray()))
+		}
 	}
+}
+
+/// Each color as gray as it is bright.
+fn gray() -> ColorFilter {
+	#[rustfmt::skip]
+	let matrix = [
+		0.213, 0.715, 0.072, 0., 0.,
+		0.213, 0.715, 0.072, 0., 0.,
+		0.213, 0.715, 0.072, 0., 0.,
+		0., 0., 0., 1., 0.,
+	];
+	ColorFilter::matrix(matrix)
 }
 
 /// A switch in the style of iOS: a green track when it is on, with its knob at the end.
@@ -413,32 +450,40 @@ impl RenderOnce for Meter {
 }
 
 /// A ring in the style of an activity ring: a faint circle, and an arc over it clockwise from its
-/// top to the fraction that is full, colored round the turn from red to green.
+/// top to the fraction that is full, colored round the turn from red to green. Both are cut into
+/// parts, with what the ring is on in the gaps between them.
 #[derive(IntoElement)]
 pub struct Ring {
 	full: f32,
+	parts: u8,
 }
 
 impl Ring {
-	/// A ring `full` of the way round, from 0 to 1.
+	/// A ring `full` of the way round, from 0 to 1, cut into `parts`.
 	#[must_use]
-	pub fn new(full: f32) -> Self {
+	pub fn new(full: f32, parts: u8) -> Self {
 		Self {
 			full: full.clamp(0., 1.),
+			parts,
 		}
 	}
 }
 
 impl RenderOnce for Ring {
 	fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
-		let Self { full } = self;
+		let Self { full, parts } = self;
 		canvas(
 			|_, _, _| (),
 			move |bounds, (), window, _| {
-				window.paint_path(circle(bounds, 1.), rgb(TRACK));
 				let round =
 					Brush::sweep_gradient(point(0.5, 0.5), 0., red_to_green()).relative_to(bounds);
-				window.paint_path_brush(circle(bounds, full), &round);
+				window.with_layer(Layer::default(), |window| {
+					window.paint_path(circle(bounds, 1.), rgb(TRACK));
+					window.paint_path_brush(circle(bounds, full), &round);
+					window.with_blend_mode(BlendMode::DestinationOut, |window| {
+						window.paint_path(spokes(bounds, parts), black());
+					});
+				});
 			},
 		)
 		.size(px(28.))
@@ -465,6 +510,19 @@ fn circle(bounds: Bounds<Pixels>, round: f32) -> Path {
 	builder.move_to(top);
 	builder.arc_to(radii, px(0.), false, true, bottom);
 	builder.arc_to(radii, px(0.), false, true, top);
+	builder.build().expect("a ring's bounds are finite")
+}
+
+/// A line from the center of `bounds` to its edge at the start of each of `parts`, clockwise from its
+/// top.
+fn spokes(bounds: Bounds<Pixels>, parts: u8) -> Path {
+	let center = bounds.center();
+	let mut builder = PathBuilder::stroke(px(2.));
+	for part in 0..parts {
+		let (sin, cos) = (TAU * f32::from(part) / f32::from(parts)).sin_cos();
+		builder.move_to(center);
+		builder.line_to(center + point(sin, -cos).map(|length| bounds.size.width / 2. * length));
+	}
 	builder.build().expect("a ring's bounds are finite")
 }
 

@@ -3,17 +3,17 @@
 
 use gpui_android_wire::{
 	AccessibilityAction, AlignContent, AlignItems, AnimatedProp, AnimatedValuesBuf, AttachmentId,
-	Axis, Batch, BatchSeq, BatchWriter, Binding, BoxShadow, BoxShadowsBuf, Brush, BrushArea,
-	BrushCircle, BrushGradient, BrushImage, BrushLine, BrushSweep, ClickSource, ClipRect,
-	CollectionInfo, CollectionItemInfo, ColorStop, ColorStopsBuf, Command, CommandRect,
-	ContentScroll, DecodeError, DecodeErrorKind, DefiniteLength, Display, DisplayListBuf, Drag,
-	DragKind, DrawingGridBuf, DrawingsBuf, Easing, FillRule, FlexWrap, FrameId, FrameLength,
-	FrameLengthsBuf, FrameQuantity, GridPlacement, GridStopsBuf, Header, ImageLoad, ImageRect,
-	InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin, LiveRegion, LongPress,
-	Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, Pinch, PointerPhase,
-	Position, Prop, PropChange, PropId, Quad, RadialShape, RadialSize, Repeat, RevealAt, Rgba,
-	Role, RowIndicesBuf, Rows, Segment, Sides, SnapPointsBuf, SourceRect, StopsBuf, Stroke,
-	SvgPath, SystemBarIcons, TextDecoration, TextLine, TextRange, TextRangesBuf, TextRun,
+	Axis, Batch, BatchSeq, BatchWriter, Binding, BlendMode, BoxShadow, BoxShadowsBuf, Brush,
+	BrushArea, BrushCircle, BrushGradient, BrushImage, BrushLine, BrushSweep, ClickSource,
+	ClipRect, CollectionInfo, CollectionItemInfo, ColorMatrixBuf, ColorStop, ColorStopsBuf,
+	Command, CommandRect, ContentScroll, DecodeError, DecodeErrorKind, DefiniteLength, Display,
+	DisplayListBuf, Drag, DragKind, DrawingGridBuf, DrawingsBuf, Easing, FillRule, FlexWrap,
+	FrameId, FrameLength, FrameLengthsBuf, FrameQuantity, GridPlacement, GridStopsBuf, Header,
+	ImageLoad, ImageRect, InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin,
+	LiveRegion, LongPress, Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, Pinch,
+	PointerPhase, Position, Prop, PropChange, PropId, Quad, RadialShape, RadialSize, Repeat,
+	RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment, Sides, SnapPointsBuf, SourceRect, StopsBuf,
+	Stroke, SvgPath, SystemBarIcons, TextDecoration, TextLine, TextRange, TextRangesBuf, TextRun,
 	TextRunsBuf, TextShadow, TextShadowsBuf, TileMode, Timing, TimingKind, Toggled, Transform,
 	Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource,
 	WIRE_VERSION,
@@ -489,6 +489,36 @@ fn the_shadows_of_a_box_are_their_number_and_then_each_shadow_field_by_field() {
 	};
 	assert_eq!(read, shadows.as_records());
 	assert_eq!(read.iter().collect::<Vec<_>>(), written);
+}
+
+#[test]
+fn a_layer_and_how_it_is_drawn_have_the_pinned_bytes() {
+	let matrix = ColorMatrixBuf::new(&[2.; 20]);
+	let props = [
+		Prop::Layer(true),
+		Prop::BlendMode(BlendMode::Multiply),
+		Prop::ColorMatrix(matrix.as_matrix()),
+	];
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), props.map(PropChange::Set));
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	let start = [
+		3, 3, 0, 0, 0,
+		0x0d, 0x03, 1,                      // a layer
+		0x0e, 0x03, 24,                     // multiplied
+		0x0f, 0x03, 20, 0, 0, 0,            // the 20 numbers of a color matrix
+	];
+	let two = [0x00, 0x00, 0x00, 0x40];
+	assert_eq!(
+		bytes[HEADER_BYTES.len()..],
+		[&start[..], &two.repeat(20), &[0, 0]].concat()
+	);
+	let batch = Batch::parse(&bytes).expect("the test wrote a well-formed batch");
+	let Some(Op::SetProps { props: read, .. }) = batch.ops().next() else {
+		panic!("the batch sets props");
+	};
+	assert_eq!(read.collect::<Vec<_>>(), props.map(PropChange::Set));
 }
 
 #[test]
@@ -980,7 +1010,8 @@ fn a_command_the_host_registered_is_its_rect_its_numbers_its_name_and_its_argume
 }
 
 #[test]
-fn a_radial_gradient_in_a_clip_path_and_layers_with_a_color_matrix_and_without_is_read_back() {
+fn a_radial_gradient_in_a_clip_path_and_layers_with_a_color_matrix_and_with_a_blend_mode_is_read_back()
+ {
 	let stops = color_stops(&[(0.25, 0x1122_33ff), (0.75, 0x4455_66ff)]);
 	let gradient = Brush::Radial {
 		circle: BrushCircle {
@@ -1009,9 +1040,11 @@ fn a_radial_gradient_in_a_clip_path_and_layers_with_a_color_matrix_and_without_i
 	}];
 	let mut list = DisplayListBuf::new(20., 30.);
 	list.layer(0.5, Some(&matrix));
+	list.blend(BlendMode::Multiply);
 	list.layer(1., None);
 	list.clip_path(FillRule::NonZero, &outline);
 	list.fill(FillRule::EvenOdd, gradient, &[]);
+	list.end();
 	list.end();
 	list.end();
 	list.end();
@@ -1022,6 +1055,7 @@ fn a_radial_gradient_in_a_clip_path_and_layers_with_a_color_matrix_and_without_i
 			opacity: 0.5,
 			color_matrix: filtered,
 		},
+		Command::Blend(BlendMode::Multiply),
 		Command::Layer {
 			opacity: 1.,
 			color_matrix: unfiltered,
@@ -1034,9 +1068,12 @@ fn a_radial_gradient_in_a_clip_path_and_layers_with_a_color_matrix_and_without_i
 		Command::End,
 		Command::End,
 		Command::End,
+		Command::End,
 	] = commands.as_slice()
 	else {
-		panic!("the list is a fill in a clip path in two layers, and not {commands:?}");
+		panic!(
+			"the list is a fill in a clip path in two layers, the inner one blended, and not {commands:?}"
+		);
 	};
 	assert_eq!(filtered.iter().collect::<Vec<_>>(), matrix);
 	assert_eq!(unfiltered.iter().len(), 0);
@@ -1100,7 +1137,23 @@ fn a_gradient_of_one_stop_or_with_no_area_or_a_color_matrix_of_other_than_20_num
 	];
 	assert_eq!(parse_error(HEADER_BYTES, &one_number), DecodeError {
 		offset: 12 + 23 + 5,
-		kind: DecodeErrorKind::Malformed { type_name: "Layer" },
+		kind: DecodeErrorKind::Malformed {
+			type_name: "ColorMatrix"
+		},
+	});
+
+	#[rustfmt::skip]
+	let two_numbers = [
+		3, 0, 0, 0, 0,
+		0x0f, 0x03, 2, 0, 0, 0,             // two numbers of a color matrix
+		0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0,
+	];
+	assert_eq!(parse_error(HEADER_BYTES, &two_numbers), DecodeError {
+		offset: 12 + 7,
+		kind: DecodeErrorKind::Malformed {
+			type_name: "ColorMatrix"
+		},
 	});
 }
 

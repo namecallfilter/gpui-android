@@ -115,9 +115,11 @@ mod animated_prop;
 mod batch;
 mod batch_writer;
 mod binding;
+mod blend_mode;
 mod box_shadows;
 mod brush;
 mod click_source;
+mod color_matrix;
 mod decode_error;
 mod display_list;
 mod drag;
@@ -160,12 +162,14 @@ pub use binding::{
 	Binding, DrawingGrid, DrawingGridBuf, Drawings, DrawingsBuf, Easing, GridStops, GridStopsBuf,
 	Interval, Mapping, MappingBuf, Stops, StopsBuf,
 };
+pub use blend_mode::BlendMode;
 pub use box_shadows::{BoxShadow, BoxShadows, BoxShadowsBuf};
 pub use brush::{
 	Brush, BrushArea, BrushCircle, BrushGradient, BrushImage, BrushLine, BrushSweep, ColorStop,
 	ColorStops, ColorStopsBuf, RadialShape, RadialSize,
 };
 pub use click_source::ClickSource;
+pub use color_matrix::{ColorMatrix, ColorMatrixBuf};
 pub use decode_error::{DecodeError, DecodeErrorKind};
 pub use display_list::{
 	ClipRect, Command, CommandRect, DisplayList, DisplayListBuf, FillRule, Floats, ImageRect,

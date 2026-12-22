@@ -1,15 +1,15 @@
 use gpui_android_wire::{
 	AnimatedProp, AnimatedValuesBuf, AttachmentId, Axis, Batch, BatchReader, BatchSeq, BatchWriter,
-	Binding, BoxShadow, BoxShadowsBuf, Brush, BrushArea, BrushCircle, BrushGradient, ClipRect,
-	ColorStop, ColorStopsBuf, CommandRect, ContentScroll, Display, DisplayListBuf, Drag, DragKind,
-	DrawingGridBuf, DrawingsBuf, Easing, FillRule, FlexDirection, FrameId, FrameLength,
-	FrameLengthsBuf, FrameQuantity, GridPlacement, GridStopsBuf, Header, ImageRect,
-	InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin, Mapping, NodeId, NodeKind,
-	ObjectFit, OutlineBuf, Pinch, Prop, PropChange, PropHeader, PropId, Quad, RadialShape,
-	RadialSize, Repeat, RevealAt, Rgba, RowIndicesBuf, Segment, SnapPointsBuf, SourceRect,
-	StopsBuf, StreamOp, Stroke, SystemBarIcons, TextLine, TextRange, TextRangesBuf, TextRun,
-	TextRunsBuf, TextShadow, TextShadowsBuf, TileMode, Timing, TimingKind, Transform, Transition,
-	TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource,
+	Binding, BlendMode, BoxShadow, BoxShadowsBuf, Brush, BrushArea, BrushCircle, BrushGradient,
+	ClipRect, ColorMatrix, ColorStop, ColorStopsBuf, CommandRect, ContentScroll, Display,
+	DisplayListBuf, Drag, DragKind, DrawingGridBuf, DrawingsBuf, Easing, FillRule, FlexDirection,
+	FrameId, FrameLength, FrameLengthsBuf, FrameQuantity, GridPlacement, GridStopsBuf, Header,
+	ImageRect, InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin, Mapping, NodeId,
+	NodeKind, ObjectFit, OutlineBuf, Pinch, Prop, PropChange, PropHeader, PropId, Quad,
+	RadialShape, RadialSize, Repeat, RevealAt, Rgba, RowIndicesBuf, Segment, SnapPointsBuf,
+	SourceRect, StopsBuf, StreamOp, Stroke, SystemBarIcons, TextLine, TextRange, TextRangesBuf,
+	TextRun, TextRunsBuf, TextShadow, TextShadowsBuf, TileMode, Timing, TimingKind, Transform,
+	Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource,
 };
 
 fn header() -> Header {
@@ -71,6 +71,7 @@ fn sample_display_list() -> DisplayListBuf {
 	});
 	dl.clip_path(FillRule::NonZero, &segs);
 	dl.layer(0.5, None);
+	dl.blend(BlendMode::Screen);
 	add_brushed_fill_and_stroke(&mut dl, &segs);
 	add_quad_text_image(&mut dl);
 	dl.custom(
@@ -84,6 +85,7 @@ fn sample_display_list() -> DisplayListBuf {
 		"wave",
 		r#"{"crests":3}"#,
 	);
+	dl.end();
 	dl.end();
 	dl.end();
 	dl.end();
@@ -355,6 +357,9 @@ fn write_complex_props(
 		PropChange::Set(Prop::BoxShadows(shadows.as_records())),
 		PropChange::Set(Prop::Transitions(transitions.as_records())),
 		PropChange::Set(Prop::ClipShape(Some(outline.as_outline()))),
+		PropChange::Set(Prop::Layer(true)),
+		PropChange::Set(Prop::BlendMode(BlendMode::Multiply)),
+		PropChange::Set(Prop::ColorMatrix(ColorMatrix::NONE)),
 		PropChange::Set(Prop::BackgroundBrush(Some(Brush::Linear {
 			angle: 90.,
 			gradient: BrushGradient {

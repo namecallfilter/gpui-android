@@ -26,7 +26,7 @@ What an app can build from the public API alone, by area. Bring it up to date be
 | Taps, drags and pinches | Good, but touches aren't shared, and there is no drag and drop between elements | #891, #904 |
 | Raw pointers | Good: every sample, with its time | |
 | Text | Good styling, but no measurements and one selection per text | #882, #883, #884, #897 |
-| Drawing | One `Brush` for backgrounds, borders, text and canvas paths; no masks or blend modes; some styles do nothing | #877, #899 |
+| Drawing | One `Brush` for backgrounds, borders, text and canvas paths, and blend modes; no masks; some styles do nothing | #877, #899 |
 | Transforms and animation | 2D about the center; per element, not across layouts | #890, #893, #896 |
 | Images | Good | #878, #889 |
 | Focus and keys | Good | #885 |

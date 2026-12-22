@@ -226,6 +226,9 @@ internal object Wire {
 		const val AUTO_MIRRORED = 226
 		const val BACKGROUND_BRUSH = 701
 		const val BORDER_BRUSH = 702
+		const val LAYER = 781
+		const val BLEND_MODE = 782
+		const val COLOR_MATRIX = 783
 		const val CLIP_SHAPE = 231
 		const val BLUR = 232
 		const val AUTOFILL_HINTS = 233
@@ -467,6 +470,38 @@ internal object Wire {
 		const val MIRROR = 3
 	}
 
+	object BlendMode {
+		const val CLEAR = 0
+		const val SOURCE = 1
+		const val DESTINATION = 2
+		const val SOURCE_OVER = 3
+		const val DESTINATION_OVER = 4
+		const val SOURCE_IN = 5
+		const val DESTINATION_IN = 6
+		const val SOURCE_OUT = 7
+		const val DESTINATION_OUT = 8
+		const val SOURCE_ATOP = 9
+		const val DESTINATION_ATOP = 10
+		const val XOR = 11
+		const val PLUS = 12
+		const val MODULATE = 13
+		const val SCREEN = 14
+		const val OVERLAY = 15
+		const val DARKEN = 16
+		const val LIGHTEN = 17
+		const val COLOR_DODGE = 18
+		const val COLOR_BURN = 19
+		const val HARD_LIGHT = 20
+		const val SOFT_LIGHT = 21
+		const val DIFFERENCE = 22
+		const val EXCLUSION = 23
+		const val MULTIPLY = 24
+		const val HUE = 25
+		const val SATURATION = 26
+		const val COLOR = 27
+		const val LUMINOSITY = 28
+	}
+
 	object InlineAlignment {
 		const val CENTER = 0
 		const val BASELINE = 1
@@ -605,6 +640,7 @@ internal object Wire {
 		const val CLIP_PATH = 8
 		const val LAYER = 9
 		const val CUSTOM = 10
+		const val BLEND = 11
 	}
 
 	object FillRule {
@@ -1630,6 +1666,7 @@ internal object Wire {
 		const val TAB_STOP = true
 		const val SCALE_X = 1.0f
 		const val SCALE_Y = 1.0f
+		const val BLEND_MODE = 3
 		const val ROW_HEIGHT_ESTIMATE = 48.0f
 		const val LIST_AXIS = 1
 		const val LIST_LANES = 1
@@ -1786,6 +1823,9 @@ internal object Wire {
 		abstract fun autoMirrored(value: Boolean)
 		abstract fun backgroundBrush(value: Brush?)
 		abstract fun borderBrush(value: Brush?)
+		abstract fun layer(value: Boolean)
+		abstract fun blendMode(value: Int)
+		abstract fun colorMatrix(value: FloatArray)
 		abstract fun clipShape(value: Outline?)
 		abstract fun blur(value: Float)
 		abstract fun autofillHints(value: String)
@@ -2027,6 +2067,9 @@ internal object Wire {
 				PropId.AUTO_MIRRORED -> autoMirrored(buffer.get().toInt() != 0)
 				PropId.BACKGROUND_BRUSH -> backgroundBrush(if (buffer.get().toInt() != 0) readBrush(buffer) else null)
 				PropId.BORDER_BRUSH -> borderBrush(if (buffer.get().toInt() != 0) readBrush(buffer) else null)
+				PropId.LAYER -> layer(buffer.get().toInt() != 0)
+				PropId.BLEND_MODE -> blendMode(buffer.get().toInt())
+				PropId.COLOR_MATRIX -> colorMatrix(FloatArray(buffer.getInt()) { buffer.getFloat() })
 				PropId.CLIP_SHAPE -> clipShape(if (buffer.get().toInt() != 0) readOutline(buffer) else null)
 				PropId.BLUR -> blur(buffer.getFloat())
 				PropId.AUTOFILL_HINTS -> autofillHints(readString(buffer))
@@ -2271,6 +2314,9 @@ internal object Wire {
 				PropId.AUTO_MIRRORED -> autoMirrored(false)
 				PropId.BACKGROUND_BRUSH -> backgroundBrush(null)
 				PropId.BORDER_BRUSH -> borderBrush(null)
+				PropId.LAYER -> layer(false)
+				PropId.BLEND_MODE -> blendMode(3)
+				PropId.COLOR_MATRIX -> colorMatrix(FloatArray(0))
 				PropId.CLIP_SHAPE -> clipShape(null)
 				PropId.BLUR -> blur(0.0f)
 				PropId.AUTOFILL_HINTS -> autofillHints("")
