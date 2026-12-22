@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.LinearLayout
 import androidx.compose.ui.platform.ComposeView
+import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -170,6 +171,74 @@ class HybridTest {
 		}
 	}
 
+	@Test
+	fun aListThatIsAsTallAsItsRowsMeasuresTheComposeViewInOneAndGrowsWithIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario) { texts -> texts.any { it.text == MOVE } }
+			val window = onActivity(scenario) { activity ->
+				GpuiView(activity, ROWS).also { activity.addContentView(it, ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
+			}
+			fun fitted() = onActivity(scenario) { fitted(window) }
+			await("the list to be as tall as its rows") { fitted() > 0 }
+			val before = fitted()
+
+			val inside = (TAP_INSIDE * instrumentation.targetContext.resources.displayMetrics.density).toInt()
+			val compose = onScreen(scenario, onActivity(scenario) { find(window, ComposeView::class.java)!! })
+			tap(compose.left + inside, compose.bottom - inside)
+			await("the list to grow with the line that the tap adds in Compose") { fitted() > before }
+		}
+	}
+
+	@Test
+	fun aListThatIsAsTallAsItsRowsOnlyGrowsAsItShowsItsComposeViews() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario) { texts -> texts.any { it.text == MOVE } }
+			val drawn = ArrayList<Int>()
+			val window = onActivity(scenario) { activity ->
+				GpuiView(activity, ROWS).also { window ->
+					activity.addContentView(window, ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+					window.viewTreeObserver.addOnDrawListener {
+						val shown = find(window, ComposeView::class.java)?.height ?: 0
+						if (shown > 0) drawn.add(find(window, RecyclerView::class.java)!!.height)
+					}
+				}
+			}
+			await("the list to be as tall as its rows") { onActivity(scenario) { fitted(window) } > 0 }
+			onActivity(scenario) { assertEquals("the heights that the list is drawn at", drawn.sorted(), drawn) }
+		}
+	}
+
+	@Test
+	fun aListThatIsAsTallAsItsRowsShowsItsLastComposeViewOnceItIsNoLongerEmpty() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario) { texts -> texts.any { it.text == MOVE } }
+			val window = onActivity(scenario) { activity ->
+				GpuiView(activity, ROWS).also { activity.addContentView(it, ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
+			}
+			fun height() = onActivity(scenario) { if (fitted(window) > 0) find(window, RecyclerView::class.java)!!.height else 0 }
+			await("the list to be as tall as its rows") { height() > 0 }
+			val empty = height()
+			try {
+				for (round in 1..2) {
+					onActivity(scenario) { HybridApp.late = true }
+					assertNotNull("the last row shows its text", device.wait(Until.findObject(By.text(HybridApp.LATE)), 10_000))
+					await("the list to grow with its last row") { height() > empty }
+					onActivity(scenario) { HybridApp.late = false }
+					await("the list to be as short as it was") { height() == empty }
+				}
+			} finally {
+				onActivity(scenario) { HybridApp.late = false }
+			}
+		}
+	}
+
+	// The height of the first Compose view once the list ends where its last row does, or 0.
+	private fun fitted(window: View): Int {
+		val list = find(window, RecyclerView::class.java)
+		val end = list?.findViewHolderForAdapterPosition(LATE)?.itemView?.bottom
+		return if (list?.height == end) find(window, ComposeView::class.java)?.height ?: 0 else 0
+	}
+
 	private fun <A : GpuiActivity> onScreen(scenario: ActivityScenario<A>, view: View) =
 		onActivity(scenario) { Rect().also { view.getGlobalVisibleRect(it) } }
 
@@ -238,6 +307,13 @@ class HybridTest {
 		const val GAP = 16
 		const val MOVE = "Move the Compose view"
 		const val SHEET = "sheet"
+		const val ROWS = "rows"
+
+		// The last row of that window's list.
+		const val LATE = 7
+
+		// How far inside the bottom left corner of the Compose view its text that takes a tap is, in dp.
+		const val TAP_INSIDE = 34
 		const val HANDLE = "Drag the panel"
 		const val TOGGLE = "Toggle the native views"
 		const val LINES = 60

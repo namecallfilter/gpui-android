@@ -1,5 +1,5 @@
-// `list`, `List`, `ListState`, `ListAlignment`, `FollowMode`, `ListOffset` and `ListScrollEvent`
-// take their names, their signatures and parts of their doc comments from gpui 0.3.0,
+// `list`, `List`, `ListState`, `ListAlignment`, `ListSizingBehavior`, `FollowMode`, `ListOffset`
+// and `ListScrollEvent` take their names, their signatures and parts of their doc comments from gpui 0.3.0,
 // `src/elements/list.rs`, `ScrollTop::after_splice` does what `ListState::splice` does there to
 // where a list is scrolled to, and `ListState::item_is_above_viewport` and
 // `ListState::item_is_below_viewport` answer as they do there.
@@ -75,6 +75,43 @@ pub struct List {
 	render_items: RenderRows,
 	interactivity: Interactivity,
 	layout: ListLayout,
+}
+
+impl List {
+	/// Set the sizing behavior for the list.
+	///
+	/// # Panics
+	///
+	/// When the list is rendered with [`ListSizingBehavior::Infer`], panics if it has more than one
+	/// [lane](ListElement::lanes) or is [paged](ListElement::paged).
+	#[must_use]
+	pub fn with_sizing_behavior(mut self, behavior: ListSizingBehavior) -> Self {
+		self.layout.sizing = behavior;
+		self
+	}
+}
+
+/// The sizing behavior to apply during layout.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ListSizingBehavior {
+	/// The list should calculate its size based on the size of its items.
+	///
+	/// It is as long as its items, the [gaps](ListElement::item_gap) between them and its
+	/// [padding along it](ListElement::content_padding_along) where its style and the elements
+	/// around it leave its length open, and scrolls where they leave it less, as in a sheet with a
+	/// largest height. It is laid out again as items come, go and change size. Only the items that
+	/// have views, and those around them that the host has asked for, are measured. The others are
+	/// taken to be as long as those are on average, or as long as the list
+	/// [estimates](ListElement::row_height_estimate) while none is measured. Give a list of many
+	/// items a largest length: one as long as all of them has them all in sight, so each of them
+	/// gets views.
+	///
+	/// Across it, the list takes the room that there is where its style and the elements around it
+	/// leave its size open.
+	Infer,
+	/// The list should not calculate a fixed size.
+	#[default]
+	Auto,
 }
 
 impl Styled for List {

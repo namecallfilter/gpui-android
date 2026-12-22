@@ -31,6 +31,8 @@ internal class NativeSlotView(context: Context, override val node: Int, private 
 	private var factory: NativeViewFactory<View>? = null
 	private var made = ""
 	private var given: String? = null
+	private var measured = packed(Float.NaN, Float.NaN)
+	private var needsWindow = false
 
 	init {
 		// Delegate focus to focusable native children so keyboard focus doesn't stop on the wrapper slot.
@@ -82,11 +84,24 @@ internal class NativeSlotView(context: Context, override val node: Int, private 
 
 	fun measure(widthMode: Int, width: Float, heightMode: Int, height: Float): Long {
 		val view = getChildAt(0) ?: return 0
+		if (needsWindow && !isAttachedToWindow) return measured
 		// Suppress re-entrant requestLayout() calls from child measurement during Taffy layout.
 		forceLayout()
-		view.measure(MeasureSpec.makeMeasureSpec(width.toInt(), widthMode), MeasureSpec.makeMeasureSpec(height.toInt(), heightMode))
-		return (view.measuredWidth.toFloat().toRawBits().toLong() shl 32) or (view.measuredHeight.toFloat().toRawBits().toLong() and 0xFFFF_FFFF)
+		try {
+			view.measure(MeasureSpec.makeMeasureSpec(width.toInt(), widthMode), MeasureSpec.makeMeasureSpec(height.toInt(), heightMode))
+		} catch (e: IllegalStateException) {
+			// A Compose view throws outside a window, where a row is until its list shows it. The layout tree takes a view with
+			// no size yet for what the other rows are on average.
+			if (isAttachedToWindow) throw e
+			needsWindow = true
+			return measured
+		}
+		measured = packed(view.measuredWidth.toFloat(), view.measuredHeight.toFloat())
+		return measured
 	}
+
+	private fun packed(width: Float, height: Float) =
+		(width.toRawBits().toLong() shl 32) or (height.toRawBits().toLong() and 0xFFFF_FFFF)
 
 	fun inset(left: Int, top: Int, right: Int, bottom: Int) {
 		if (insets.left == left && insets.top == top && insets.right == right && insets.bottom == bottom) return
@@ -131,6 +146,13 @@ internal class NativeSlotView(context: Context, override val node: Int, private 
 	override fun removeCallbacks(action: Runnable?): Boolean {
 		AsyncTouch.remove(this, action)
 		return super.removeCallbacks(action)
+	}
+
+	override fun onAttachedToWindow() {
+		super.onAttachedToWindow()
+		if (!needsWindow) return
+		needsWindow = false
+		host.measureAgain(node)
 	}
 
 	override fun onDetachedFromWindow() {

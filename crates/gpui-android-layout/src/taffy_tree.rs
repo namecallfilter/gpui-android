@@ -11,7 +11,7 @@ use taffy::{
 };
 
 use crate::geometry::{Constraint, Size};
-use crate::layout_tree::{Nodes, slot_index};
+use crate::layout_tree::{Nodes, list, slot_index};
 use crate::measure_cache::MeasuredNode;
 use crate::style::LayoutStyle;
 
@@ -170,41 +170,11 @@ where
 				(_, false) => {
 					let LayoutView { nodes, measure } = tree;
 					let style = &nodes.styles[index];
-					let meta = nodes.live(id);
-					if meta.is_measured() {
-						let kind = meta.kind;
-						let version = meta.content_version;
-						// The lengths that `compute_leaf_layout` takes as the node's own and
-						// passes, less the padding, as the space available.
-						let decided = match inputs.sizing_mode {
-							SizingMode::ContentSize => inputs.known_dimensions,
-							SizingMode::InherentSize => inputs.known_dimensions.or(style
-								.size
-								.maybe_resolve(inputs.parent_size, |_, _| 0.)
-								.maybe_apply_aspect_ratio(style.aspect_ratio)),
-						};
-						compute_leaf_layout(
-							inputs,
-							style,
-							|_, _| 0.,
-							|_, space| {
-								let constraints = Size {
-									width: constraint(space.width, decided.width.is_some()),
-									height: constraint(space.height, decided.height.is_some()),
-								};
-								// taffy keeps the decided lengths whatever the node measures.
-								let Size { width, height } = if let Size {
-									width: Constraint::Exactly(width),
-									height: Constraint::Exactly(height),
-								} = constraints
-								{
-									Size { width, height }
-								} else {
-									(measure)(MeasuredNode { id, kind, version }, constraints)
-								};
-								taffy::Size { width, height }
-							},
-						)
+					if nodes.live(id).is_measured() {
+						compute_measured_leaf(nodes, id, inputs, measure)
+					} else if style.infers_length {
+						let rows = |_, space| nodes.rows_size(id, space);
+						compute_leaf_layout(inputs, style, |_, _| 0., rows)
 					} else {
 						compute_leaf_layout(inputs, style, |_, _| 0., |_, _| taffy::Size::ZERO)
 					}
@@ -481,6 +451,56 @@ fn to_taffy(id: NodeId) -> taffy::NodeId {
 #[inline]
 fn from_taffy(id: taffy::NodeId) -> NodeId {
 	NodeId(u32::try_from(u64::from(id)).expect("taffy NodeId originated from wire NodeId"))
+}
+
+/// Lays out `id`, a node that the host measures, and notes whether it could.
+fn compute_measured_leaf(
+	nodes: &mut Nodes, id: NodeId, inputs: LayoutInput,
+	measure: &mut impl FnMut(MeasuredNode, Size<Constraint>) -> Size<f32>,
+) -> LayoutOutput {
+	let style = &nodes.styles[slot_index(id)];
+	let meta = nodes.live(id);
+	let node = MeasuredNode {
+		id,
+		kind: meta.kind,
+		version: meta.content_version,
+	};
+	// The lengths that `compute_leaf_layout` takes as the node's own and passes, less the padding,
+	// as the space available.
+	let decided = match inputs.sizing_mode {
+		SizingMode::ContentSize => inputs.known_dimensions,
+		SizingMode::InherentSize => inputs.known_dimensions.or(style
+			.size
+			.maybe_resolve(inputs.parent_size, |_, _| 0.)
+			.maybe_apply_aspect_ratio(style.aspect_ratio)),
+	};
+	let mut unmeasured = None;
+	let size = |_, space: taffy::Size<AvailableSpace>| {
+		let constraints = Size {
+			width: constraint(space.width, decided.width.is_some()),
+			height: constraint(space.height, decided.height.is_some()),
+		};
+		// taffy keeps the decided lengths whatever the node measures.
+		if let Size {
+			width: Constraint::Exactly(width),
+			height: Constraint::Exactly(height),
+		} = constraints
+		{
+			return taffy::Size { width, height };
+		}
+		let Size { width, height } = measure(node, constraints);
+		unmeasured = Some(height.is_nan());
+		if height.is_nan() {
+			taffy::Size::ZERO
+		} else {
+			taffy::Size { width, height }
+		}
+	};
+	let output = compute_leaf_layout(inputs, style, |_, _| 0., size);
+	if let Some(unmeasured) = unmeasured {
+		list(&mut nodes.unmeasured, id, unmeasured);
+	}
+	output
 }
 
 /// `compute_leaf_layout` has already set a length taffy knows as the space available, and taken

@@ -5,7 +5,9 @@ use serde::Serialize;
 
 use super::{DrivenValue, FrameLength};
 use crate::element::seal::Sealed;
-use crate::{App, Entity, Hsla, ListOffset, Pixels, ScrollStrategy, SharedString, Window};
+use crate::{
+	App, Entity, Hsla, ListOffset, ListSizingBehavior, Pixels, ScrollStrategy, SharedString, Window,
+};
 
 /// What this engine adds to [`list`](crate::list) and [`uniform_list`](crate::uniform_list): which
 /// way the list lays its items out, in how many lanes and with what gap and padding across them,
@@ -526,6 +528,7 @@ pub(crate) struct ListLayout {
 	pub(crate) full_span_items: wire::RowIndicesBuf,
 	pub(crate) paged: bool,
 	pub(crate) animated: bool,
+	pub(crate) sizing: ListSizingBehavior,
 	/// The first item that the user can reorder and the item past the last, or none if the user
 	/// can reorder every item.
 	pub(crate) reorderable_items: wire::RowIndicesBuf,
@@ -637,6 +640,7 @@ impl Default for ListLayout {
 			full_span_items: wire::RowIndicesBuf::default(),
 			paged: false,
 			animated: false,
+			sizing: ListSizingBehavior::Auto,
 			reorderable_items: wire::RowIndicesBuf::default(),
 		}
 	}

@@ -1,20 +1,21 @@
 //! Hybrid layout fixture embedding a Jetpack Compose view (registered on Android under `"compose"`)
-//! between two native text views, with two more windows for host views of their own, and one whose
-//! panel a drag slides and a pinch scales around two more native views.
+//! between two native text views, with two more windows for host views of their own, one whose
+//! panel a drag slides and a pinch scales around two more native views, and one with a list that is
+//! as tall as its rows, most of which are Compose views, the last one empty at first.
 //!
 //! Verifies that the Compose view takes the padded width and shifts trailing content as its
 //! measured height changes, that it keeps its view as a button moves it into a box under the texts
 //! and back, that the host shows each window in its own view, that the drag and the pinch leave a
-//! touch to a native view that scrolls or keeps its touches, and that the host disposes of a native view once
-//! its element leaves or its host view does.
+//! touch to a native view that scrolls or keeps its touches, that the host disposes of a native view once
+//! its element leaves or its host view does, and that the list grows with the Compose views in it.
 
 use gpui::android::{
 	Bound, Drag, DragBound, DrivenElement, DrivenValue, Pinch, SafeAreaElement, native_view,
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Axis, Entity, Result, Window, WindowHandle, WindowOptions, div, px, rgb,
-	white,
+	App, Application, Axis, Entity, ListAlignment, ListSizingBehavior, ListState, Result, Window,
+	WindowHandle, WindowOptions, div, list, px, rgb, white,
 };
 use serde::Serialize;
 
@@ -24,6 +25,7 @@ fn main() {
 		open(cx).expect("the app has no window yet");
 		open_panes(cx).expect("the app has no window of a pane's name yet");
 		open_sheet(cx).expect("the app has no window called sheet yet");
+		open_rows(cx).expect("the app has no window called rows yet");
 	});
 }
 
@@ -225,5 +227,48 @@ pub fn open_sheet(cx: &mut App) -> Result<WindowHandle<Sheet>> {
 			zoom,
 			shown: true,
 		})
+	})
+}
+
+/// The name of the window with a list that is as tall as its rows.
+pub const ROWS: &str = "rows";
+
+/// The row of the Compose view that is empty until the host gives it content, after which the list
+/// has no more.
+pub const LATE: usize = 7;
+
+/// What the window called [`ROWS`] shows.
+#[derive(Debug)]
+pub struct Rows(ListState);
+
+impl Render for Rows {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		let rows = list(self.0.clone(), |row, _, _| match row {
+			0..2 => format!("Row {row}").into_any_element(),
+			2..LATE => native_view("compose").w_full().into_any_element(),
+			_ => native_view("late").w_full().into_any_element(),
+		});
+		div()
+			.flex()
+			.flex_col()
+			.size_full()
+			.safe_area_padding()
+			.bg(white())
+			.text_color(rgb(0x1e_1f22))
+			.child(rows.with_sizing_behavior(ListSizingBehavior::Infer))
+	}
+}
+
+/// Opens the window called [`ROWS`].
+///
+/// # Errors
+///
+/// Returns an error if that window is already open.
+pub fn open_rows(cx: &mut App) -> Result<WindowHandle<Rows>> {
+	let options = WindowOptions {
+		name: Some(ROWS.into()),
+	};
+	cx.open_window(options, |_, cx| {
+		cx.new(|_| Rows(ListState::new(LATE + 1, ListAlignment::Top, px(0.))))
 	})
 }

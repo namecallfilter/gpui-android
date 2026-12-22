@@ -11,6 +11,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -27,10 +28,17 @@ class HybridApp : Application() {
 		super.onCreate()
 		GpuiHost.registerPlugin(ComposeViews { Taps() })
 		SheetViews.register()
+		GpuiView.registerNativeView("late") {
+			ComposeView(it).apply { setContent { if (late) BasicText(LATE, Modifier.padding(16.dp)) } }
+		}
 	}
 
 	companion object {
 		const val TAP = "Tap in Compose"
+		const val LATE = "Compose came late"
+
+		// Whether the Compose view that comes last in the list has its content.
+		var late by mutableStateOf(false)
 
 		fun tapped(taps: Int) = "Compose: tapped $taps times"
 	}

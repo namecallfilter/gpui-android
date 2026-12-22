@@ -129,6 +129,7 @@ impl core::clone::Clone for gpui::LinearColorStop
 impl core::clone::Clone for gpui::ListAlignment
 impl core::clone::Clone for gpui::ListOffset
 impl core::clone::Clone for gpui::ListScrollEvent
+impl core::clone::Clone for gpui::ListSizingBehavior
 impl core::clone::Clone for gpui::ListState
 impl core::clone::Clone for gpui::Modifiers
 impl core::clone::Clone for gpui::MouseButton
@@ -342,6 +343,7 @@ impl core::cmp::Eq for gpui::Keystroke
 impl core::cmp::Eq for gpui::ListAlignment
 impl core::cmp::Eq for gpui::ListOffset
 impl core::cmp::Eq for gpui::ListScrollEvent
+impl core::cmp::Eq for gpui::ListSizingBehavior
 impl core::cmp::Eq for gpui::Modifiers
 impl core::cmp::Eq for gpui::MouseButton
 impl core::cmp::Eq for gpui::NavigationDirection
@@ -458,6 +460,7 @@ impl core::cmp::Ord for gpui::GridTemplateMinSize
 impl core::cmp::Ord for gpui::Hsla
 impl core::cmp::Ord for gpui::ImageId
 impl core::cmp::Ord for gpui::ListOffset
+impl core::cmp::Ord for gpui::ListSizingBehavior
 impl core::cmp::Ord for gpui::Pixels
 impl core::cmp::Ord for gpui::ScaledPixels
 impl core::cmp::Ord for gpui::android::Animated
@@ -517,6 +520,7 @@ impl core::cmp::PartialEq for gpui::LinearColorStop
 impl core::cmp::PartialEq for gpui::ListAlignment
 impl core::cmp::PartialEq for gpui::ListOffset
 impl core::cmp::PartialEq for gpui::ListScrollEvent
+impl core::cmp::PartialEq for gpui::ListSizingBehavior
 impl core::cmp::PartialEq for gpui::Modifiers
 impl core::cmp::PartialEq for gpui::MouseButton
 impl core::cmp::PartialEq for gpui::NavigationDirection
@@ -679,6 +683,7 @@ impl core::cmp::PartialOrd for gpui::GridTemplateMinSize
 impl core::cmp::PartialOrd for gpui::Hsla
 impl core::cmp::PartialOrd for gpui::ImageId
 impl core::cmp::PartialOrd for gpui::ListOffset
+impl core::cmp::PartialOrd for gpui::ListSizingBehavior
 impl core::cmp::PartialOrd for gpui::Pixels
 impl core::cmp::PartialOrd for gpui::ScaledPixels
 impl core::cmp::PartialOrd for gpui::android::Animated
@@ -825,6 +830,7 @@ impl core::default::Default for gpui::Keystroke
 impl core::default::Default for gpui::Length
 impl core::default::Default for gpui::LinearColorStop
 impl core::default::Default for gpui::ListOffset
+impl core::default::Default for gpui::ListSizingBehavior
 impl core::default::Default for gpui::Modifiers
 impl core::default::Default for gpui::MouseButton
 impl core::default::Default for gpui::MouseDownEvent
@@ -977,6 +983,7 @@ impl core::fmt::Debug for gpui::List
 impl core::fmt::Debug for gpui::ListAlignment
 impl core::fmt::Debug for gpui::ListOffset
 impl core::fmt::Debug for gpui::ListScrollEvent
+impl core::fmt::Debug for gpui::ListSizingBehavior
 impl core::fmt::Debug for gpui::ListState
 impl core::fmt::Debug for gpui::Modifiers
 impl core::fmt::Debug for gpui::MouseButton
@@ -1208,6 +1215,7 @@ impl core::hash::Hash for gpui::KeyBindingContextPredicate
 impl core::hash::Hash for gpui::KeyContext
 impl core::hash::Hash for gpui::Keystroke
 impl core::hash::Hash for gpui::ListOffset
+impl core::hash::Hash for gpui::ListSizingBehavior
 impl core::hash::Hash for gpui::Modifiers
 impl core::hash::Hash for gpui::MouseButton
 impl core::hash::Hash for gpui::NavigationDirection
@@ -1306,6 +1314,7 @@ impl core::marker::Copy for gpui::Length
 impl core::marker::Copy for gpui::LinearColorStop
 impl core::marker::Copy for gpui::ListAlignment
 impl core::marker::Copy for gpui::ListOffset
+impl core::marker::Copy for gpui::ListSizingBehavior
 impl core::marker::Copy for gpui::Modifiers
 impl core::marker::Copy for gpui::MouseButton
 impl core::marker::Copy for gpui::NavigationDirection
@@ -1460,6 +1469,7 @@ impl core::marker::StructuralPartialEq for gpui::LinearColorStop
 impl core::marker::StructuralPartialEq for gpui::ListAlignment
 impl core::marker::StructuralPartialEq for gpui::ListOffset
 impl core::marker::StructuralPartialEq for gpui::ListScrollEvent
+impl core::marker::StructuralPartialEq for gpui::ListSizingBehavior
 impl core::marker::StructuralPartialEq for gpui::Modifiers
 impl core::marker::StructuralPartialEq for gpui::MouseButton
 impl core::marker::StructuralPartialEq for gpui::NavigationDirection
@@ -1776,6 +1786,7 @@ impl gpui::KeyBindingContextPredicate
 impl gpui::KeyContext
 impl gpui::Keystroke
 impl gpui::LinearColorStop
+impl gpui::List
 impl gpui::ListState
 impl gpui::Modifiers
 impl gpui::MouseButton
@@ -2604,6 +2615,7 @@ pub enum gpui::ImageFormat
 pub enum gpui::KeyBindingContextPredicate
 pub enum gpui::Length
 pub enum gpui::ListAlignment
+pub enum gpui::ListSizingBehavior
 pub enum gpui::MouseButton
 pub enum gpui::NavigationDirection
 pub enum gpui::ObjectFit
@@ -2973,6 +2985,7 @@ pub fn gpui::Keystroke::parse_with_os(&str, gpui::OperatingSystem) -> core::resu
 pub fn gpui::Keystroke::should_match(&self, &gpui::Keystroke) -> bool
 pub fn gpui::Keystroke::unparse(&self, gpui::OperatingSystem) -> alloc::string::String
 pub fn gpui::LinearColorStop::opacity(&self, f32) -> Self
+pub fn gpui::List::with_sizing_behavior(self, gpui::ListSizingBehavior) -> Self
 pub fn gpui::ListState::bounds_for_item(&self, usize) -> core::option::Option<gpui::Bounds<gpui::Pixels>>
 pub fn gpui::ListState::is_following_tail(&self) -> bool
 pub fn gpui::ListState::is_scrolled_to_end(&self) -> core::option::Option<bool>
@@ -6369,6 +6382,7 @@ pub fn gpui::TextStyleRefinement::is_some(&self) -> bool
 pub fn gpui::TextSystem::add_fonts(&self, alloc::vec::Vec<alloc::borrow::Cow<'static, [u8]>>) -> anyhow::Result<()>
 pub fn gpui::UnderlineStyleRefinement::is_some(&self) -> bool
 pub fn gpui::UniformList::track_scroll(self, &gpui::UniformListScrollHandle) -> Self
+pub fn gpui::UniformList::with_sizing_behavior(self, gpui::ListSizingBehavior) -> Self
 pub fn gpui::UniformListScrollHandle::is_scrollable(&self) -> bool
 pub fn gpui::UniformListScrollHandle::is_scrolled_to_end(&self) -> core::option::Option<bool>
 pub fn gpui::UniformListScrollHandle::new() -> Self
@@ -10589,6 +10603,8 @@ pub gpui::ListScrollEvent::count: usize
 pub gpui::ListScrollEvent::is_following_tail: bool
 pub gpui::ListScrollEvent::is_scrolled: bool
 pub gpui::ListScrollEvent::visible_range: core::ops::range::Range<usize>
+pub gpui::ListSizingBehavior::Auto
+pub gpui::ListSizingBehavior::Infer
 pub gpui::Modifiers::alt: bool
 pub gpui::Modifiers::control: bool
 pub gpui::Modifiers::function: bool

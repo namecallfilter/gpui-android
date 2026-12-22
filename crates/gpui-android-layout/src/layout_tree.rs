@@ -49,6 +49,8 @@ pub struct LayoutTree {
 	trackers: Vec<NodeId>,
 	/// The nodes with props that follow frames, in no order.
 	followers: Vec<NodeId>,
+	/// The lists that are as long as their rows, in no order.
+	inferring: Vec<NodeId>,
 	/// Reused by each batch: the node whose frame each id names, by the root, overlay or row it
 	/// is laid out in and the id.
 	named: HashMap<(NodeId, FrameId), NodeId>,
@@ -81,6 +83,8 @@ pub(crate) struct Nodes {
 	pub(crate) hoisted: HashMap<NodeId, Vec<NodeId>>,
 	/// Cached CSS Grid track/item info for grid containers.
 	pub(crate) detailed: HashMap<NodeId, DetailedLayoutInfo<String>>,
+	/// The native views that the host could not measure when it was last asked to.
+	pub(crate) unmeasured: Vec<NodeId>,
 }
 
 #[derive(Debug)]
@@ -154,6 +158,49 @@ struct List {
 	horizontal: bool,
 	/// Whether the list lays each of its rows out at the list's size, as its `ListPaged` prop says.
 	paged: bool,
+	lengths: ListLengths,
+	/// How long the list's rows were together when the list was last laid out as long as they are,
+	/// with the gaps between them and the list's padding along it, in pixels.
+	rows_length: f32,
+}
+
+impl List {
+	fn new(density: f32) -> Self {
+		let mut list = Self::default();
+		let estimate = PropId::RowHeightEstimate.default_value();
+		list.lengths.set(&estimate, density);
+		list
+	}
+}
+
+/// The lengths that a list's props give its rows, in the whole pixels that the host gives each.
+#[derive(Debug, Default)]
+struct ListLengths {
+	/// How long a row is taken to be while no row has a node.
+	row_estimate: f32,
+	/// How far the rows are from the edges of the list.
+	across_start: f32,
+	across_end: f32,
+	along_start: f32,
+	along_end: f32,
+	/// How far apart the rows are.
+	gap: f32,
+}
+
+impl ListLengths {
+	/// Takes what `prop` says if it is one of these lengths.
+	fn set(&mut self, prop: &Prop<'_>, density: f32) {
+		let pixels = |dp: f32| (dp * density).round();
+		match *prop {
+			Prop::RowHeightEstimate(dp) => self.row_estimate = pixels(dp).max(1.),
+			Prop::ListContentPaddingStart(dp) => self.across_start = pixels(dp),
+			Prop::ListContentPaddingEnd(dp) => self.across_end = pixels(dp),
+			Prop::ListContentPaddingAlongStart(dp) => self.along_start = pixels(dp),
+			Prop::ListContentPaddingAlongEnd(dp) => self.along_end = pixels(dp),
+			Prop::ListItemGap(dp) => self.gap = pixels(dp),
+			_ => {}
+		}
+	}
 }
 
 /// What the tree keeps of an image.
@@ -240,6 +287,7 @@ impl LayoutTree {
 			restores: Vec::new(),
 			trackers: Vec::new(),
 			followers: Vec::new(),
+			inferring: Vec::new(),
 			named: HashMap::new(),
 			sources: Vec::new(),
 			outer_follows: Vec::new(),
@@ -649,12 +697,15 @@ impl LayoutTree {
 	pub fn measure_again(&mut self, node: NodeId) {
 		if let Some(entry) = self.nodes.slot_mut(node) {
 			entry.content_version = next_version(&mut self.next_measure_version);
+			list(&mut self.nodes.unmeasured, node, false);
 			self.nodes.mark_dirty(node);
 		}
 	}
 
 	/// Lays the tree out in `available` pixels. An axis with `None` is unbounded, and the tree
-	/// takes the size of its content along it. The rows of a list are not laid out with it.
+	/// takes the size of its content along it. The rows of a list are not laid out with it, but
+	/// for those of a list that is [as long as they are](PropId::ListInfersLength), which are laid
+	/// out as [`compute_row`](Self::compute_row) does.
 	///
 	/// Each overlay that has a place, in a row or not, is then laid out on its own in the same
 	/// space, as large as that space along each axis that is bounded: its parent's layout does not
@@ -678,6 +729,10 @@ impl LayoutTree {
 	/// Lays the tree out as [`compute`](Self::compute) does, passing each measured node's kind and
 	/// content revision so callers can cache measurements with [`MeasureCache`](crate::MeasureCache).
 	///
+	/// A native view that cannot be measured yet is not a number wide and high. It takes no room
+	/// until it is [measured again](Self::measure_again), and a list that is as long as its rows
+	/// takes the row it is in to be as long as the others are on average.
+	///
 	/// # Panics
 	///
 	/// May panic if an earlier [`apply`](Self::apply) failed.
@@ -690,6 +745,7 @@ impl LayoutTree {
 			root,
 			laid_out,
 			overlays,
+			inferring,
 			..
 		} = self;
 		laid_out.clear();
@@ -703,10 +759,12 @@ impl LayoutTree {
 			width: available_space(available.width),
 			height: available_space(available.height),
 		};
-		lay_out(nodes, laid_out, root, available, &mut measure);
+		lay_out(nodes, inferring, root, available, &mut measure);
+		list_laid_out(nodes, laid_out, root);
 		for &overlay in &*overlays {
 			if let Place::OverlayOf(_) | Place::OverTree = nodes.live(overlay).place {
-				lay_out(nodes, laid_out, overlay, available, &mut measure);
+				lay_out(nodes, inferring, overlay, available, &mut measure);
+				list_laid_out(nodes, laid_out, overlay);
 			}
 		}
 	}
@@ -744,49 +802,12 @@ impl LayoutTree {
 	/// Panics if `row` shows no row, and may panic if an earlier [`apply`](Self::apply) failed.
 	pub fn compute_row_measured(
 		&mut self, row: NodeId, across: f32,
-		measure: impl FnMut(MeasuredNode, Size<Constraint>) -> Size<f32>,
+		mut measure: impl FnMut(MeasuredNode, Size<Constraint>) -> Size<f32>,
 	) -> f32 {
-		let Place::RowOf(list) = self.nodes.live(row).place else {
-			panic!("a host lays out on its own only a node that shows a row");
-		};
-		let list_node = self.nodes.live(list);
-		let &List {
-			horizontal, paged, ..
-		} = list_node
-			.list
-			.as_deref()
-			.expect("a node that shows a row is in a list");
-		let along = if paged {
-			let size = self.nodes.layouts[slot_index(list)].final_layout.size;
-			AvailableSpace::Definite(if horizontal { size.width } else { size.height })
-		} else {
-			AvailableSpace::MaxContent
-		};
-		let available = if horizontal {
-			taffy::Size {
-				width: along,
-				height: AvailableSpace::Definite(across),
-			}
-		} else {
-			taffy::Size {
-				width: AvailableSpace::Definite(across),
-				height: along,
-			}
-		};
+		let along = lay_out_row(&mut self.nodes, &self.inferring, row, across, &mut measure);
 		self.laid_out.clear();
-		lay_out(&mut self.nodes, &mut self.laid_out, row, available, measure);
-		let row_index = slot_index(row);
-		// taffy resolves the margins of a root that is not displayed.
-		if self.nodes.styles[row_index].display == Display::None {
-			return 0.;
-		}
-		let taffy::Layout { margin, size, .. } = self.nodes.layouts[row_index].final_layout;
-		let along = if horizontal {
-			margin.left + size.width + margin.right
-		} else {
-			margin.top + size.height + margin.bottom
-		};
-		along.round().max(0.)
+		list_laid_out(&self.nodes, &mut self.laid_out, row);
+		along
 	}
 
 	/// The frame of every node that was last laid out: by [`compute`](Self::compute), the root
@@ -1063,7 +1084,7 @@ impl LayoutTree {
 			kind,
 			place: Place::Nowhere,
 			overlay_children: Vec::new(),
-			list: (kind == NodeKind::List).then(|| Box::new(List::default())),
+			list: (kind == NodeKind::List).then(|| Box::new(List::new(self.density))),
 			image: (kind == NodeKind::Image).then(|| {
 				Box::new(Image {
 					styled: LayoutStyle::DEFAULT.size,
@@ -1129,6 +1150,8 @@ impl LayoutTree {
 		self.restores.retain(|&(restored, _)| restored != id);
 		list(&mut self.trackers, id, false);
 		list(&mut self.followers, id, false);
+		list(&mut self.inferring, id, false);
+		list(&mut self.nodes.unmeasured, id, false);
 		self.values.forget(id);
 		Ok(())
 	}
@@ -1320,6 +1343,17 @@ impl LayoutTree {
 				}
 				return;
 			}
+			Prop::RowHeightEstimate(_)
+			| Prop::ListContentPaddingStart(_)
+			| Prop::ListContentPaddingEnd(_)
+			| Prop::ListContentPaddingAlongStart(_)
+			| Prop::ListContentPaddingAlongEnd(_)
+			| Prop::ListItemGap(_) => {
+				if let Some(list) = &mut node.list {
+					list.lengths.set(&prop, density);
+				}
+				return;
+			}
 			Prop::SafeAreaPadding(pads) => {
 				state.begin_style_edit(node, style).pads_safe_area = pads;
 				return;
@@ -1406,6 +1440,9 @@ impl LayoutTree {
 			}
 			if node.kind == NodeKind::Overlay {
 				style.size = OVERLAY_SIZE;
+			}
+			if style.infers_length != edit.old_style.infers_length {
+				list(&mut self.inferring, id, style.infers_length);
 			}
 			if *style != edit.old_style {
 				dirty = true;
@@ -1639,6 +1676,39 @@ impl Nodes {
 		}
 	}
 
+	fn list(&self, id: NodeId) -> &List {
+		let list = self.live(id).list.as_deref();
+		list.expect("the node is a list")
+	}
+
+	/// The size in `space` of `id`, a list that is as long as its rows: as long as they are, or as
+	/// the space if that is shorter, and as wide as the space, as they are as wide as the list.
+	pub(crate) fn rows_size(
+		&self, id: NodeId, space: taffy::Size<AvailableSpace>,
+	) -> taffy::Size<f32> {
+		let &List {
+			horizontal,
+			rows_length,
+			..
+		} = self.list(id);
+		let along = |space: AvailableSpace| {
+			let space = space.into_option();
+			space.map_or(rows_length, |space| rows_length.min(space))
+		};
+		let across = |space: AvailableSpace| space.into_option().unwrap_or(0.);
+		if horizontal {
+			taffy::Size {
+				width: along(space.width),
+				height: across(space.height),
+			}
+		} else {
+			taffy::Size {
+				width: across(space.width),
+				height: along(space.height),
+			}
+		}
+	}
+
 	/// Clears `id`'s layout cache and marks its ancestor chain dirty for layout and rounding.
 	fn mark_dirty(&mut self, mut id: NodeId) {
 		loop {
@@ -1671,6 +1741,13 @@ impl Nodes {
 			Place::ChildOf(parent) => Some(parent),
 			Place::Nowhere | Place::RowOf(_) | Place::OverlayOf(_) | Place::OverTree => None,
 		})
+	}
+
+	/// Whether the length of `row` is yet to be known, as a native view in it could not be measured.
+	fn is_unmeasured(&self, row: NodeId) -> bool {
+		self.unmeasured
+			.iter()
+			.any(|&view| self.laid_out_in(view) == row)
 	}
 
 	fn laid_out_in(&self, id: NodeId) -> NodeId {
@@ -1811,22 +1888,157 @@ impl Nodes {
 	}
 }
 
-/// Lays out `from` and the nodes inside it in `available`, and adds them to `laid_out`, `from`
-/// first and each node after the one it is a child of. An overlay is not inside the node it is a
-/// child of: it is laid out on its own.
-fn lay_out(
-	nodes: &mut Nodes, laid_out: &mut Vec<NodeId>, from: NodeId,
-	available: taffy::Size<AvailableSpace>,
-	measure: impl FnMut(MeasuredNode, Size<Constraint>) -> Size<f32>,
-) {
-	taffy_tree::compute_and_round(nodes, from, available, measure);
+/// How often a tree is laid out again at most for the lengths of its lists' rows. A list has the
+/// length of its rows after one time. Only one that its length makes wider or narrower, where they
+/// are other lengths, takes more, and it might never settle.
+const RESIZES: usize = 3;
 
+/// Lays out `from` and the nodes inside it in `available`, with each list in it that is as long as
+/// its rows as long as they are in it. An overlay is not inside the node it is a child of: it is
+/// laid out on its own.
+fn lay_out<F>(
+	nodes: &mut Nodes, inferring: &[NodeId], from: NodeId, available: taffy::Size<AvailableSpace>,
+	measure: &mut F,
+) where
+	F: FnMut(MeasuredNode, Size<Constraint>) -> Size<f32>,
+{
+	taffy_tree::compute_and_round(nodes, from, available, &mut *measure);
+	for _ in 0..RESIZES {
+		let mut resized = false;
+		for &list in inferring {
+			if nodes.laid_out_in(list) == from {
+				resized |= measure_rows(nodes, inferring, list, measure);
+			}
+		}
+		if !resized {
+			break;
+		}
+		taffy_tree::compute_and_round(nodes, from, available, &mut *measure);
+	}
+}
+
+/// Adds `from` and the nodes inside it to `laid_out`, `from` first and each node after the one it
+/// is a child of.
+fn list_laid_out(nodes: &Nodes, laid_out: &mut Vec<NodeId>, from: NodeId) {
 	let mut next = laid_out.len();
 	laid_out.push(from);
 	while let Some(&id) = laid_out.get(next) {
 		next += 1;
 		laid_out.extend_from_slice(&nodes.children[slot_index(id)]);
 	}
+}
+
+/// Lays out `row` as [`LayoutTree::compute_row`] says, and returns the length that it takes along
+/// its list.
+fn lay_out_row<F>(
+	nodes: &mut Nodes, inferring: &[NodeId], row: NodeId, across: f32, measure: &mut F,
+) -> f32
+where
+	F: FnMut(MeasuredNode, Size<Constraint>) -> Size<f32>,
+{
+	let Place::RowOf(list) = nodes.live(row).place else {
+		panic!("a host lays out on its own only a node that shows a row");
+	};
+	let &List {
+		horizontal, paged, ..
+	} = nodes.list(list);
+	let along = if paged {
+		let size = nodes.layouts[slot_index(list)].final_layout.size;
+		AvailableSpace::Definite(if horizontal { size.width } else { size.height })
+	} else {
+		AvailableSpace::MaxContent
+	};
+	let available = if horizontal {
+		taffy::Size {
+			width: along,
+			height: AvailableSpace::Definite(across),
+		}
+	} else {
+		taffy::Size {
+			width: AvailableSpace::Definite(across),
+			height: along,
+		}
+	};
+	lay_out(nodes, inferring, row, available, measure);
+	let row_index = slot_index(row);
+	// taffy resolves the margins of a root that is not displayed.
+	if nodes.styles[row_index].display == Display::None {
+		return 0.;
+	}
+	let taffy::Layout { margin, size, .. } = nodes.layouts[row_index].final_layout;
+	let along = if horizontal {
+		margin.left + size.width + margin.right
+	} else {
+		margin.top + size.height + margin.bottom
+	};
+	along.round().max(0.)
+}
+
+/// Lays out the rows of `id`, a list that is as long as they are, in the width that the list was
+/// just laid out with, or in its height if it lays them out side by side. Returns whether they are
+/// another length together than before, which is when the list is to be laid out again.
+///
+/// The rows that have no node, or whose length is yet to be known, are taken to be as long as the
+/// others are on average, or as long as the list's props estimate if there are no others. They are
+/// at least a pixel long, as a list with no length asks for no rows. The rows of a list with no room across it have no length to speak of,
+/// so the list keeps the length it had.
+fn measure_rows<F>(nodes: &mut Nodes, inferring: &[NodeId], id: NodeId, measure: &mut F) -> bool
+where
+	F: FnMut(MeasuredNode, Size<Constraint>) -> Size<f32>,
+{
+	let size = nodes.layouts[slot_index(id)].final_layout.size;
+	let List {
+		count,
+		rows,
+		horizontal,
+		lengths,
+		..
+	} = nodes.list(id);
+	let across = if *horizontal { size.height } else { size.width };
+	if across <= 0. {
+		return false;
+	}
+	let across = (across - lengths.across_start - lengths.across_end).max(0.);
+	let padding = lengths.along_start + lengths.along_end;
+	let gaps = lengths.gap * pixels(count.saturating_sub(1));
+	let estimate = lengths.row_estimate;
+	let count = *count;
+
+	let given = rows.iter().len();
+	let mut length = 0.;
+	let mut known = 0;
+	for index in 0..given {
+		let row = nodes.list(id).rows.iter().nth(index);
+		let (_, row) = row.expect("laying a row out gives no row to a list and takes none from it");
+		let along = lay_out_row(nodes, inferring, row, across, measure);
+		if !nodes.is_unmeasured(row) {
+			length += along;
+			known += 1;
+		}
+	}
+	let average = if known == 0 {
+		estimate
+	} else {
+		length / pixels(known)
+	};
+	length += average.max(1.) * pixels(count - known);
+	let length = length.round() + padding + gaps;
+	let list = nodes.list_mut(id).expect("only a list has rows");
+	if list.rows_length.to_bits() == length.to_bits() {
+		return false;
+	}
+	list.rows_length = length;
+	nodes.mark_dirty(id);
+	true
+}
+
+/// `count` as a factor of a length in pixels.
+#[expect(
+	clippy::cast_precision_loss,
+	reason = "a length of more than 2^24 pixels has no whole pixels either"
+)]
+fn pixels(count: u32) -> f32 {
+	count as f32
 }
 
 fn next_version(next_measure_version: &mut u64) -> u64 {
@@ -1846,7 +2058,7 @@ pub(crate) fn slot_index(id: NodeId) -> usize {
 	usize::try_from(id.0).expect("a `u32` fits in `usize` on every supported target")
 }
 
-fn list(nodes: &mut Vec<NodeId>, id: NodeId, listed: bool) {
+pub(crate) fn list(nodes: &mut Vec<NodeId>, id: NodeId, listed: bool) {
 	let at = nodes.iter().position(|&node| node == id);
 	match (at, listed) {
 		(None, true) => nodes.push(id),

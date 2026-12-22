@@ -22,7 +22,7 @@ use crate::elements::ScrollRequest;
 use crate::listeners::ElementListener;
 use crate::{
 	AnyElement, App, Element, ElementId, Entity, Hsla, InteractiveElement, Interactivity,
-	IntoElement, Pixels, SharedString, StyleRefinement, Styled, Window,
+	IntoElement, ListSizingBehavior, Pixels, SharedString, StyleRefinement, Styled, Window,
 };
 
 /// `uniform_list` provides lazy rendering for a set of items that are of uniform height.
@@ -43,7 +43,8 @@ use crate::{
 /// [lanes](crate::android::ListElement::lanes), unless its style gives it a width, and as tall as
 /// its content, so items of different heights are shown as they are. A
 /// [horizontal](crate::android::ListElement::horizontal) list swaps the width and the height. The
-/// list itself takes the size its style gives it and none from its items.
+/// list itself takes the size its style gives it and none from its items, unless
+/// [`with_sizing_behavior`](UniformList::with_sizing_behavior) has it do so.
 ///
 /// `f` is called again for every item the host has views for each time the view that renders the
 /// list is rendered. When the host asks for additional items while that view is up to date, `f` is
@@ -230,6 +231,18 @@ impl UniformListScrollHandleExt for UniformListScrollHandle {
 }
 
 impl UniformList {
+	/// Sets the sizing behavior, similar to the `List` element.
+	///
+	/// # Panics
+	///
+	/// When the list is rendered with [`ListSizingBehavior::Infer`], panics if it has more than one
+	/// [lane](ListElement::lanes) or is [paged](ListElement::paged).
+	#[must_use]
+	pub fn with_sizing_behavior(mut self, behavior: ListSizingBehavior) -> Self {
+		self.layout.sizing = behavior;
+		self
+	}
+
 	/// Track and render scroll state of this list with reference to the given scroll handle.
 	#[must_use]
 	pub fn track_scroll(mut self, handle: &UniformListScrollHandle) -> Self {

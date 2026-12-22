@@ -1935,19 +1935,21 @@ class GpuiView private constructor(
 			var requestMain = mainDirty
 			var listsDirty = false
 			for (index in 0 until dirtyInBatch.size()) {
-				val dirtyNode = dirtyInBatch.keyAt(index)
+				var dirtyNode = dirtyInBatch.keyAt(index)
 				if (dirtyNode >= nodes.size) continue
-				val row = rowOf(dirtyNode)
-				if (row == NO_NODE) {
-					requestMain = true
-				} else {
+				while (true) {
+					val row = rowOf(dirtyNode)
 					val list = rowLists[row]
 					if (list == null) {
 						requestMain = true
-					} else if (list.markRowDirty(row)) {
+						break
+					}
+					if (list.markRowDirty(row)) {
 						if (list !in dirtyLists) dirtyLists.add(list)
 						listsDirty = true
 					}
+					if (!list.infers) break
+					dirtyNode = list.node
 				}
 			}
 			dirtyInBatch.clear()
@@ -3003,7 +3005,7 @@ class GpuiView private constructor(
 	}
 
 	internal inline fun requestListLayout(list: ListView, propagate: () -> Unit) {
-		if (list !in dirtyLists) dirtyLists.add(list)
+		markListNeedsLayout(list)
 		val was = requestingListLayout
 		requestingListLayout = true
 		try {
@@ -3015,6 +3017,15 @@ class GpuiView private constructor(
 
 	private fun markListNeedsLayout(list: ListView) {
 		if (list !in dirtyLists) dirtyLists.add(list)
+		// Outside a batch, only a row that changes size changes the list's length, not one that scrolls into sight.
+		if (list.infers && applying) dirtyInBatch.put(list.node, true)
+	}
+
+	// A list that infers its length is laid out again with each of its rows, with a view or without one.
+	private fun rowResized(list: ListView, request: Boolean = true) {
+		if (!list.infers) return
+		markNodeLayoutDirty(list.node, request)
+		if (placing) shownWhilePlacing = true
 	}
 
 	private fun markAllListsDirty() {
@@ -3037,6 +3048,7 @@ class GpuiView private constructor(
 			if (request) requestMainLayout()
 		} else {
 			val list = rowLists[row]
+			if (list != null) rowResized(list, request)
 			if (list == null) {
 				mainLayoutDirty = true
 				mainPlaceDirty = true
@@ -3212,6 +3224,7 @@ class GpuiView private constructor(
 					applyScrollAndInsets(buffer)
 					applyFollowed(buffer)
 				}
+				rowResized(rowLists[row])
 			}
 			return along.toInt()
 		} finally {
@@ -5117,6 +5130,10 @@ class GpuiView private constructor(
 			(view as? ListView)?.follow(value)
 		}
 
+		override fun listInfersLength(value: Boolean) {
+			(view as? ListView)?.infers = value
+		}
+
 		override fun listStickyHeaders(value: IntArray) {
 			(view as? ListView)?.stick(value)
 		}
@@ -5748,6 +5765,7 @@ class GpuiView private constructor(
 			set(Wire.PropId.TEXT_LINE_BREAK)
 			set(Wire.PropId.TRACKED_FRAME, Wire.PropId.FRAME_LENGTHS + 1)
 			set(Wire.PropId.NATIVE_VIEW_KEY)
+			set(Wire.PropId.LIST_INFERS_LENGTH)
 		}
 
 		// Non-public framework resource; 0 if absent on a device.

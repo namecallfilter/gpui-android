@@ -717,6 +717,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "fixture_sheet"
+version = "0.0.0"
+dependencies = [
+ "gpui-android",
+]
+
+[[package]]
 name = "fixture_storage"
 version = "0.0.0"
 dependencies = [

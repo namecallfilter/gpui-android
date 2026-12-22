@@ -1,0 +1,16 @@
+[package]
+name = "fixture_sheet"
+version = "0.0.0"
+description = "A gpui-android app that shows a sheet as tall as the rows of its list."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-android", path = "../../crates/gpui-android" }
+
+[lints]
+workspace = true
