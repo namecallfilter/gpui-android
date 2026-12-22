@@ -5,14 +5,15 @@
 use std::ops::RangeInclusive;
 use std::rc::Rc;
 
-use gpui::android::{Accessibility, AccessibleElement, Role, SafeAreaElement};
+use gpui::android::{Accessibility, AccessibleElement, Brush, BrushDrawing, Role, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Result, SharedString, Window, WindowHandle, WindowOptions, div, px, rgb,
-	white,
+	App, Application, Bounds, Path, PathBuilder, Pixels, Result, SharedString, Window,
+	WindowHandle, WindowOptions, canvas, div, linear_color_stop, px, rgb, size, white,
 };
 
 const GREEN: u32 = 0x34_c759;
+const RED: u32 = 0xff_3b30;
 const TRACK: u32 = 0xe9_e9ea;
 const PERIODS: [&str; 3] = ["Day", "Week", "Month"];
 
@@ -26,7 +27,8 @@ fn main() {
 	});
 }
 
-/// The app's one screen: a switch, a segmented control and a stepper, and what they are set to.
+/// The app's one screen: a switch, a segmented control, a stepper and a meter of what it counts,
+/// and what they are set to.
 #[derive(Debug)]
 pub struct Blocks {
 	wifi: bool,
@@ -62,6 +64,7 @@ impl Render for Blocks {
 				cx.notify();
 			}),
 		);
+		let level = f32::from(u8::try_from(self.cups).expect("the stepper stops at 3 cups")) / 3.;
 		let wifi_state = if self.wifi { "on" } else { "off" };
 		div()
 			.flex()
@@ -74,6 +77,7 @@ impl Render for Blocks {
 			.child(labelled("Wi-Fi", wifi))
 			.child(period)
 			.child(labelled("Cups", cups))
+			.child(labelled("Level", Meter::new(level)))
 			.child(div().child(format!(
 				"Wi-Fi {wifi_state}, {}, {} cups",
 				PERIODS[self.period], self.cups
@@ -250,6 +254,58 @@ impl RenderOnce for Stepper {
 			.child(step("decrease", "Decrease", "−", value.checked_sub(1)))
 			.child(step("increase", "Increase", "+", value.checked_add(1)))
 	}
+}
+
+/// A meter in the style of a battery's level: a faint track, and a bar along it to the fraction
+/// that is full. One gradient spans the whole track, from red at its start to green at its end, so
+/// a bar part of the way along has only the colors up to there.
+#[derive(IntoElement)]
+pub struct Meter {
+	full: f32,
+}
+
+impl Meter {
+	/// A meter `full` of the way along, from 0 to 1.
+	#[must_use]
+	pub fn new(full: f32) -> Self {
+		Self {
+			full: full.clamp(0., 1.),
+		}
+	}
+}
+
+impl RenderOnce for Meter {
+	fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+		let Self { full } = self;
+		canvas(
+			|_, _, _| (),
+			move |track, (), window, _| {
+				let stops = [
+					linear_color_stop(rgb(RED), 0.),
+					linear_color_stop(rgb(GREEN), 1.),
+				];
+				let level = Brush::linear_gradient(90., stops).relative_to(track);
+				window.paint_path_brush(bar(track), &level.opacity(0.25));
+				let filled = size(track.size.width * full, track.size.height);
+				window.paint_path_brush(bar(Bounds::new(track.origin, filled)), &level);
+			},
+		)
+		.w(px(120.))
+		.h(px(6.))
+		.accessibility(move |a| a.role(Role::ProgressIndicator).range(0.0..=1.0, full))
+	}
+}
+
+fn bar(bounds: Bounds<Pixels>) -> Path {
+	let mut builder = PathBuilder::fill();
+	let corners = [
+		bounds.origin,
+		bounds.top_right(),
+		bounds.bottom_right(),
+		bounds.bottom_left(),
+	];
+	builder.add_polygon(&corners, true);
+	builder.build().expect("a meter's bounds are finite")
 }
 
 /// Opens the app's window, with Wi-Fi off, a week chosen and two cups.
