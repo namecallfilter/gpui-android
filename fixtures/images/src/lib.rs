@@ -27,6 +27,8 @@ const TALL: &str = "file:///android_asset/tall.png";
 
 const BLINK_GIF: &str = "file:///android_asset/blink.gif";
 
+// Blinks every 500 ms like the others, in frames of 20 ms. The more frames an image shows, the sooner it stops if one of
+// them is drawn with no redraw to follow.
 const BLINK_WEBP: &str = "file:///android_asset/blink.webp";
 
 const MISSING: &str = "file:///android_asset/missing.png";
