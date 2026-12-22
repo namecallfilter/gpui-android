@@ -164,16 +164,36 @@ fn a_pressed_border_shows_a_color_and_keeps_its_own_where_it_would_show_a_brush(
 }
 
 #[test]
-fn a_gradient_with_a_number_that_is_not_finite_and_a_pattern_fill_nothing() {
+fn a_gradient_or_a_pattern_with_a_number_that_is_not_finite_fills_nothing() {
 	let props = set_props(|| {
 		div()
 			.child(div().bg(red_to_blue(f32::NAN, 0., 1.)))
 			.child(div().bg(red_to_blue(0., 0., f32::INFINITY)))
-			.child(div().bg(pattern_slash(rgb(0xff_0000), 1., 2.)))
-			.child(div().bg(checkerboard(rgb(0xff_0000), 2.)))
+			.child(div().bg(checkerboard(rgb(0xff_0000), f32::NAN)))
 			.into_any_element()
 	});
 	assert_eq!(props, Vec::<String>::new());
+}
+
+#[test]
+fn an_element_sends_the_shape_the_color_and_the_lengths_of_its_pattern() {
+	let props = set_props(|| {
+		div()
+			.child(div().bg(pattern_slash(rgb(0xff_0000), 1., 2.)))
+			.child(div().bg(checkerboard(rgb(0x00_ff00), 8.).opacity(0.5)))
+			.child(div().border_brush(checkerboard(rgb(0x00_00ff), 2.)))
+			.into_any_element()
+	});
+	assert_eq!(props, [
+		"SetProps { node: NodeId(1), props: [Set(BackgroundBrush(Some(Pattern { pattern: \
+		 BrushPattern { shape: Slash, color: Rgba(0xff0000ff), size: 1.0, gap: 2.0 }, area: None \
+		 })))] }",
+		"SetProps { node: NodeId(2), props: [Set(BackgroundBrush(Some(Pattern { pattern: \
+		 BrushPattern { shape: Checkerboard, color: Rgba(0x00ff0080), size: 8.0, gap: 0.0 }, area: \
+		 None })))] }",
+		"SetProps { node: NodeId(3), props: [Set(BorderBrush(Some(Pattern { pattern: BrushPattern { \
+		 shape: Checkerboard, color: Rgba(0x0000ffff), size: 2.0, gap: 0.0 }, area: None })))] }",
+	]);
 }
 
 #[test]

@@ -23,6 +23,7 @@ wire_enum! {
 		Custom = 10,
 		Blend = 11,
 		Content = 12,
+		StyledQuad = 13,
 	}
 }
 
@@ -277,6 +278,8 @@ pub enum Command<'list> {
 	End,
 	/// Draws the quad.
 	Quad(Quad),
+	/// Draws the quad, filled with `brush` in place of its `background`.
+	StyledQuad { brush: Brush<'list>, quad: Quad },
 	/// Draws `text` on one line in the font family `family`, as `line` says.
 	Text {
 		line: TextLine,
@@ -301,7 +304,7 @@ pub enum Command<'list> {
 /// canvas out at another size scales the list to it.
 ///
 /// A brush that fills or strokes an outline and is not solid has its own area, in the
-/// coordinates of the outline's points.
+/// coordinates of the outline's points, and so has a quad's, from the quad's top left corner.
 ///
 /// Two lists match when their commands are of the same variants, with the same rules, caps,
 /// joins, fits, flags, blend modes, kinds of brush, tile modes, numbers of dashes and stops,
@@ -400,6 +403,7 @@ impl<'list> Value<'list> for DisplayList<'list> {
 				Command::Fill { .. }
 				| Command::Stroke { .. }
 				| Command::Quad(_)
+				| Command::StyledQuad { .. }
 				| Command::Text { .. }
 				| Command::Image { .. }
 				| Command::Custom { .. }
@@ -474,6 +478,14 @@ impl DisplayListBuf {
 	/// Adds a command that draws `quad`.
 	pub fn quad(&mut self, quad: &Quad) {
 		CommandTag::Quad.write(&mut self.encoded);
+		quad.write(&mut self.encoded);
+		self.count += 1;
+	}
+
+	/// Adds a command that draws `quad` filled with `brush`.
+	pub fn styled_quad(&mut self, brush: Brush<'_>, quad: &Quad) {
+		CommandTag::StyledQuad.write(&mut self.encoded);
+		brush.write(&mut self.encoded);
 		quad.write(&mut self.encoded);
 		self.count += 1;
 	}
@@ -802,6 +814,11 @@ impl<'list> Value<'list> for Command<'list> {
 				CommandTag::Quad.write(out);
 				quad.write(out);
 			}
+			Self::StyledQuad { brush, quad } => {
+				CommandTag::StyledQuad.write(out);
+				brush.write(out);
+				quad.write(out);
+			}
 			Self::Text { line, family, text } => {
 				CommandTag::Text.write(out);
 				line.write(out);
@@ -855,6 +872,10 @@ impl<'list> Value<'list> for Command<'list> {
 			CommandTag::Content => Self::Content,
 			CommandTag::End => Self::End,
 			CommandTag::Quad => Self::Quad(Value::read(reader)?),
+			CommandTag::StyledQuad => Self::StyledQuad {
+				brush: placed_brush(reader)?,
+				quad: Value::read(reader)?,
+			},
 			CommandTag::Text => Self::Text {
 				line: Value::read(reader)?,
 				family: Value::read(reader)?,
@@ -899,6 +920,10 @@ impl<'list> Value<'list> for Command<'list> {
 			CommandTag::Blend => BlendMode::skip(reader),
 			CommandTag::Content | CommandTag::End => Ok(()),
 			CommandTag::Quad => Quad::skip(reader),
+			CommandTag::StyledQuad => {
+				Brush::skip(reader)?;
+				Quad::skip(reader)
+			}
 			CommandTag::Text => {
 				TextLine::skip(reader)?;
 				reader.skip_str()?;

@@ -29,7 +29,7 @@ use gpui::{
 	App, Application, Axis, Bounds, ClickEvent, Entity, FontWeight, LinearColorStop, Path,
 	PathBuilder, Pixels, Point, PromptLevel, Result, SharedString, StyledText, Subscription,
 	TextStyle, Window, WindowHandle, WindowOptions, black, canvas, div, fill, linear_color_stop,
-	point, px, rgb, size, white,
+	pattern_slash, point, px, rgb, size, white,
 };
 pub use lit_words::LitWords;
 pub use mentions::Mentions;
@@ -38,6 +38,7 @@ pub use paged_list::{PageButtons, PagedList};
 const GREEN: u32 = 0x34_c759;
 const RED: u32 = 0xff_3b30;
 const TRACK: u32 = 0xe9_e9ea;
+const MUTED: u32 = 0xae_aeb2;
 const BLUE: u32 = 0x00_7aff;
 const MARKER: u32 = 0xff_f3a3;
 const PERIODS: [&str; 3] = ["Day", "Week", "Month"];
@@ -180,7 +181,7 @@ impl Render for Blocks {
 			.child(labelled("Wi-Fi", wifi))
 			.child(period)
 			.child(labelled("Cups", cups))
-			.child(labelled("Level", Meter::new(level)))
+			.child(labelled("Level", Meter::new(level, level + 1. / 3.)))
 			.child(labelled("Round", Ring::new(level, 3)))
 			.child(div().child(format!(
 				"Wi-Fi {wifi_state}, {}, {} cups",
@@ -501,25 +502,28 @@ impl RenderOnce for Stepper {
 
 /// A meter in the style of a battery's level: a faint track, and a bar along it to the fraction
 /// that is full. One gradient spans the whole track, from red at its start to green at its end, so
-/// a bar part of the way along has only the colors up to there.
+/// a bar part of the way along has only the colors up to there. Stripes go on from the bar to the
+/// fraction that is expected.
 #[derive(IntoElement)]
 pub struct Meter {
 	full: f32,
+	expected: f32,
 }
 
 impl Meter {
-	/// A meter `full` of the way along, from 0 to 1.
+	/// A meter `full` of the way along, from 0 to 1, that is expected to be `expected` of it.
 	#[must_use]
-	pub fn new(full: f32) -> Self {
+	pub fn new(full: f32, expected: f32) -> Self {
 		Self {
 			full: full.clamp(0., 1.),
+			expected: expected.clamp(0., 1.),
 		}
 	}
 }
 
 impl RenderOnce for Meter {
 	fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
-		let Self { full } = self;
+		let Self { full, expected } = self;
 		canvas(
 			|_, _, _| (),
 			move |track, (), window, _| {
@@ -527,8 +531,13 @@ impl RenderOnce for Meter {
 					Brush::linear_gradient_between(point(0., 0.5), point(1., 0.5), red_to_green())
 						.relative_to(track);
 				window.paint_path_brush(bar(track), &level.opacity(0.25));
-				let filled = size(track.size.width * full, track.size.height);
-				window.paint_path_brush(bar(Bounds::new(track.origin, filled)), &level);
+				let reached = |fraction| Bounds {
+					size: size(track.size.width * fraction, track.size.height),
+					..track
+				};
+				let stripes = pattern_slash(rgb(MUTED), 2., 2.);
+				window.paint_quad(fill(reached(expected), stripes));
+				window.paint_path_brush(bar(reached(full)), &level);
 			},
 		)
 		.w(px(120.))

@@ -87,13 +87,14 @@
 //!   GPUI's names and signatures, but for the items that the list names.
 //! - **Accepted, with no effect yet:** these style methods compile and are stored in the style,
 //!   but the host is sent nothing for them: `border_dashed`, `cursor` and each `cursor_*` method,
-//!   a background of `pattern_slash` or `checkerboard`, the `font_fallbacks` of a font, a shadow
-//!   whose `BoxShadow::inset` is true and `scrollbar_width`
+//!   the `font_fallbacks` of a font, a shadow whose `BoxShadow::inset` is true and
+//!   `scrollbar_width`
 //!   ([#899](https://github.com/namecallfilter/gpui-android/issues/899)).
 //! - **Different:** an element becomes an Android view, not painted quads, so there is no
 //!   `paint` or `Scene`, and [`canvas`] (or [`android::driven_canvas`]) is the only custom drawing.
-//!   Its [`Window::paint_quad`] draws a dashed border solid, and fills nothing with a gradient or
-//!   a pattern.
+//!   Its [`Window::paint_quad`] draws a dashed border solid. The lengths of a [`pattern_slash`]
+//!   and of a [`checkerboard`] are in dp, as every length is, where GPUI's are in the screen's own
+//!   pixels.
 //!   A canvas is an [`InteractiveElement`], which GPUI's is not, so it takes listeners as a div
 //!   does. [`Element`] is sealed: an app composes with [`RenderOnce`] and views rather than writing an
 //!   element. [`Application::new`] takes no platform, as it builds the app for the host that the

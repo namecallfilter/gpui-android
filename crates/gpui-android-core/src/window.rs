@@ -684,8 +684,7 @@ impl Window {
 	/// over that, inside its edges. See [`fill`], [`outline`] and [`quad`] to construct it.
 	///
 	/// Its corners are no rounder than half its shorter side, as a div's are, where GPUI lets
-	/// them reach past its bounds. As with a div, a dashed border is drawn solid. A gradient or a
-	/// pattern fills nothing: [`paint_path`](Self::paint_path) paints a gradient.
+	/// them reach past its bounds. As with a div, a dashed border is drawn solid.
 	///
 	/// # Panics
 	///
@@ -703,7 +702,7 @@ impl Window {
 			border_color,
 			border_style: _,
 		} = quad;
-		self.drawing().quad(&wire::Quad {
+		let quad = wire::Quad {
 			x: bounds.origin.x.into(),
 			y: bounds.origin.y.into(),
 			width: bounds.size.width.into(),
@@ -718,7 +717,14 @@ impl Window {
 			border_bottom_width: border_widths.bottom.into(),
 			border_left_width: border_widths.left.into(),
 			border_color: rgba(border_color),
-		});
+		};
+		let within = Bounds::new(Point::default(), bounds.size);
+		match Brush::from(background).to_wire("", Some(&within)) {
+			Some(brush) if background.as_solid().is_none() => {
+				self.drawing().styled_quad(brush, &quad);
+			}
+			_ => self.drawing().quad(&quad),
+		}
 	}
 
 	/// Toggle full screen status on the current window at the platform level.
@@ -839,7 +845,7 @@ impl Window {
 	/// before it.
 	///
 	/// A gradient spans the bounds of the path, as GPUI's does, and is mixed in sRGB
-	/// whatever color space it was given. A pattern paints nothing.
+	/// whatever color space it was given, and a pattern starts at their top left.
 	///
 	/// # Panics
 	///

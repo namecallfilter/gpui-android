@@ -665,6 +665,7 @@ internal object Wire {
 		const val CUSTOM = 10
 		const val BLEND = 11
 		const val CONTENT = 12
+		const val STYLED_QUAD = 13
 	}
 
 	object FillRule {
@@ -692,6 +693,12 @@ internal object Wire {
 		const val LINEAR_BETWEEN = 4
 		const val SWEEP = 5
 		const val OFFSETS = 6
+		const val PATTERN = 7
+	}
+
+	object PatternShape {
+		const val SLASH = 0
+		const val CHECKERBOARD = 1
 	}
 
 	object PathSegment {
@@ -1112,6 +1119,25 @@ internal object Wire {
 		)
 
 	/**
+	 * What a pattern brush repeats from the top left of its box, a [PatternShape] in [color]: stripes that
+	 * are [size] dp wide along the box with [gap] dp between them, or squares with sides of [size].
+	 */
+	data class BrushPattern(
+		val shape: Int,
+		val color: Int,
+		val size: Float,
+		val gap: Float,
+	)
+
+	internal fun readBrushPattern(buffer: ByteBuffer) =
+		BrushPattern(
+			buffer.get().toInt(),
+			buffer.getInt(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+		)
+
+	/**
 	 * A rectangle that what is drawn is clipped to, in dp.
 	 */
 	data class ClipRect(
@@ -1285,6 +1311,7 @@ internal object Wire {
 		const val BRUSH_SWEEP = "nnn"
 		const val BRUSH_AREA = "nnnn"
 		const val BRUSH_IMAGE = "bbn"
+		const val BRUSH_PATTERN = "bczz"
 		const val CLIP_RECT = "nnzz"
 		const val TRANSFORM = "nnnnnnn"
 		const val QUAD = "nnzzzzzzczzzzc"

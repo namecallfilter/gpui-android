@@ -34,6 +34,7 @@
 #[repr(u8)] pub enum gpui_android_wire::NodeKind
 #[repr(u8)] pub enum gpui_android_wire::ObjectFit
 #[repr(u8)] pub enum gpui_android_wire::Overflow
+#[repr(u8)] pub enum gpui_android_wire::PatternShape
 #[repr(u8)] pub enum gpui_android_wire::PointerEvents
 #[repr(u8)] pub enum gpui_android_wire::PointerPhase
 #[repr(u8)] pub enum gpui_android_wire::PointerTool
@@ -65,6 +66,7 @@ impl core::clone::Clone for gpui_android_wire::BrushArea
 impl core::clone::Clone for gpui_android_wire::BrushCircle
 impl core::clone::Clone for gpui_android_wire::BrushImage
 impl core::clone::Clone for gpui_android_wire::BrushLine
+impl core::clone::Clone for gpui_android_wire::BrushPattern
 impl core::clone::Clone for gpui_android_wire::BrushSweep
 impl core::clone::Clone for gpui_android_wire::ClickSource
 impl core::clone::Clone for gpui_android_wire::ClipRect
@@ -118,6 +120,7 @@ impl core::clone::Clone for gpui_android_wire::NodeKind
 impl core::clone::Clone for gpui_android_wire::ObjectFit
 impl core::clone::Clone for gpui_android_wire::OutlineBuf
 impl core::clone::Clone for gpui_android_wire::Overflow
+impl core::clone::Clone for gpui_android_wire::PatternShape
 impl core::clone::Clone for gpui_android_wire::Pinch
 impl core::clone::Clone for gpui_android_wire::PointerAction
 impl core::clone::Clone for gpui_android_wire::PointerEvents
@@ -199,6 +202,7 @@ impl core::cmp::Eq for gpui_android_wire::NodeId
 impl core::cmp::Eq for gpui_android_wire::NodeKind
 impl core::cmp::Eq for gpui_android_wire::ObjectFit
 impl core::cmp::Eq for gpui_android_wire::Overflow
+impl core::cmp::Eq for gpui_android_wire::PatternShape
 impl core::cmp::Eq for gpui_android_wire::PointerAction
 impl core::cmp::Eq for gpui_android_wire::PointerEvents
 impl core::cmp::Eq for gpui_android_wire::PointerPhase
@@ -240,6 +244,7 @@ impl core::cmp::PartialEq for gpui_android_wire::BrushArea
 impl core::cmp::PartialEq for gpui_android_wire::BrushCircle
 impl core::cmp::PartialEq for gpui_android_wire::BrushImage
 impl core::cmp::PartialEq for gpui_android_wire::BrushLine
+impl core::cmp::PartialEq for gpui_android_wire::BrushPattern
 impl core::cmp::PartialEq for gpui_android_wire::BrushSweep
 impl core::cmp::PartialEq for gpui_android_wire::ClickSource
 impl core::cmp::PartialEq for gpui_android_wire::ClipRect
@@ -293,6 +298,7 @@ impl core::cmp::PartialEq for gpui_android_wire::NodeKind
 impl core::cmp::PartialEq for gpui_android_wire::ObjectFit
 impl core::cmp::PartialEq for gpui_android_wire::OutlineBuf
 impl core::cmp::PartialEq for gpui_android_wire::Overflow
+impl core::cmp::PartialEq for gpui_android_wire::PatternShape
 impl core::cmp::PartialEq for gpui_android_wire::Pinch
 impl core::cmp::PartialEq for gpui_android_wire::PointerAction
 impl core::cmp::PartialEq for gpui_android_wire::PointerEvents
@@ -363,6 +369,7 @@ impl core::fmt::Debug for gpui_android_wire::BrushArea
 impl core::fmt::Debug for gpui_android_wire::BrushCircle
 impl core::fmt::Debug for gpui_android_wire::BrushImage
 impl core::fmt::Debug for gpui_android_wire::BrushLine
+impl core::fmt::Debug for gpui_android_wire::BrushPattern
 impl core::fmt::Debug for gpui_android_wire::BrushSweep
 impl core::fmt::Debug for gpui_android_wire::ClickSource
 impl core::fmt::Debug for gpui_android_wire::ClipRect
@@ -424,6 +431,7 @@ impl core::fmt::Debug for gpui_android_wire::ObjectFit
 impl core::fmt::Debug for gpui_android_wire::Ops<'_>
 impl core::fmt::Debug for gpui_android_wire::OutlineBuf
 impl core::fmt::Debug for gpui_android_wire::Overflow
+impl core::fmt::Debug for gpui_android_wire::PatternShape
 impl core::fmt::Debug for gpui_android_wire::Pinch
 impl core::fmt::Debug for gpui_android_wire::PointerAction
 impl core::fmt::Debug for gpui_android_wire::PointerEvents
@@ -532,6 +540,7 @@ impl core::hash::Hash for gpui_android_wire::NodeId
 impl core::hash::Hash for gpui_android_wire::NodeKind
 impl core::hash::Hash for gpui_android_wire::ObjectFit
 impl core::hash::Hash for gpui_android_wire::Overflow
+impl core::hash::Hash for gpui_android_wire::PatternShape
 impl core::hash::Hash for gpui_android_wire::PointerAction
 impl core::hash::Hash for gpui_android_wire::PointerEvents
 impl core::hash::Hash for gpui_android_wire::PointerPhase
@@ -570,6 +579,7 @@ impl core::marker::Copy for gpui_android_wire::BrushArea
 impl core::marker::Copy for gpui_android_wire::BrushCircle
 impl core::marker::Copy for gpui_android_wire::BrushImage
 impl core::marker::Copy for gpui_android_wire::BrushLine
+impl core::marker::Copy for gpui_android_wire::BrushPattern
 impl core::marker::Copy for gpui_android_wire::BrushSweep
 impl core::marker::Copy for gpui_android_wire::ClickSource
 impl core::marker::Copy for gpui_android_wire::ClipRect
@@ -616,6 +626,7 @@ impl core::marker::Copy for gpui_android_wire::NodeId
 impl core::marker::Copy for gpui_android_wire::NodeKind
 impl core::marker::Copy for gpui_android_wire::ObjectFit
 impl core::marker::Copy for gpui_android_wire::Overflow
+impl core::marker::Copy for gpui_android_wire::PatternShape
 impl core::marker::Copy for gpui_android_wire::Pinch
 impl core::marker::Copy for gpui_android_wire::PointerAction
 impl core::marker::Copy for gpui_android_wire::PointerEvents
@@ -667,6 +678,7 @@ impl core::marker::StructuralPartialEq for gpui_android_wire::BrushArea
 impl core::marker::StructuralPartialEq for gpui_android_wire::BrushCircle
 impl core::marker::StructuralPartialEq for gpui_android_wire::BrushImage
 impl core::marker::StructuralPartialEq for gpui_android_wire::BrushLine
+impl core::marker::StructuralPartialEq for gpui_android_wire::BrushPattern
 impl core::marker::StructuralPartialEq for gpui_android_wire::BrushSweep
 impl core::marker::StructuralPartialEq for gpui_android_wire::ClickSource
 impl core::marker::StructuralPartialEq for gpui_android_wire::ClipRect
@@ -720,6 +732,7 @@ impl core::marker::StructuralPartialEq for gpui_android_wire::NodeKind
 impl core::marker::StructuralPartialEq for gpui_android_wire::ObjectFit
 impl core::marker::StructuralPartialEq for gpui_android_wire::OutlineBuf
 impl core::marker::StructuralPartialEq for gpui_android_wire::Overflow
+impl core::marker::StructuralPartialEq for gpui_android_wire::PatternShape
 impl core::marker::StructuralPartialEq for gpui_android_wire::Pinch
 impl core::marker::StructuralPartialEq for gpui_android_wire::PointerAction
 impl core::marker::StructuralPartialEq for gpui_android_wire::PointerEvents
@@ -1077,6 +1090,7 @@ pub fn gpui_android_wire::DisplayListBuf::layer(&mut self, f32, core::option::Op
 pub fn gpui_android_wire::DisplayListBuf::new(f32, f32) -> Self
 pub fn gpui_android_wire::DisplayListBuf::quad(&mut self, &gpui_android_wire::Quad)
 pub fn gpui_android_wire::DisplayListBuf::stroke(&mut self, &gpui_android_wire::Stroke, &[f32], gpui_android_wire::Brush<'_>, &[gpui_android_wire::Segment])
+pub fn gpui_android_wire::DisplayListBuf::styled_quad(&mut self, gpui_android_wire::Brush<'_>, &gpui_android_wire::Quad)
 pub fn gpui_android_wire::DisplayListBuf::text(&mut self, &gpui_android_wire::TextLine, &str, &str)
 pub fn gpui_android_wire::DisplayListBuf::transform(&mut self, &gpui_android_wire::Transform)
 pub fn gpui_android_wire::DrawingGrid<'text>::across_stops(&self) -> gpui_android_wire::GridStops<'text>
@@ -1241,6 +1255,9 @@ pub gpui_android_wire::Brush::Linear::gradient: gpui_android_wire::BrushGradient
 pub gpui_android_wire::Brush::LinearBetween
 pub gpui_android_wire::Brush::LinearBetween::gradient: gpui_android_wire::BrushGradient<'text>
 pub gpui_android_wire::Brush::LinearBetween::line: gpui_android_wire::BrushLine
+pub gpui_android_wire::Brush::Pattern
+pub gpui_android_wire::Brush::Pattern::area: core::option::Option<gpui_android_wire::BrushArea>
+pub gpui_android_wire::Brush::Pattern::pattern: gpui_android_wire::BrushPattern
 pub gpui_android_wire::Brush::Radial
 pub gpui_android_wire::Brush::Radial::circle: gpui_android_wire::BrushCircle
 pub gpui_android_wire::Brush::Radial::gradient: gpui_android_wire::BrushGradient<'text>
@@ -1268,6 +1285,10 @@ pub gpui_android_wire::BrushLine::end_x: f32
 pub gpui_android_wire::BrushLine::end_y: f32
 pub gpui_android_wire::BrushLine::start_x: f32
 pub gpui_android_wire::BrushLine::start_y: f32
+pub gpui_android_wire::BrushPattern::color: gpui_android_wire::Rgba
+pub gpui_android_wire::BrushPattern::gap: gpui_android_wire::NonNegative
+pub gpui_android_wire::BrushPattern::shape: gpui_android_wire::PatternShape
+pub gpui_android_wire::BrushPattern::size: gpui_android_wire::NonNegative
 pub gpui_android_wire::BrushSweep::center_x: f32
 pub gpui_android_wire::BrushSweep::center_y: f32
 pub gpui_android_wire::BrushSweep::start_angle: f32
@@ -1315,6 +1336,9 @@ pub gpui_android_wire::Command::Stroke::brush: gpui_android_wire::Brush<'list>
 pub gpui_android_wire::Command::Stroke::dashes: gpui_android_wire::Floats<'list>
 pub gpui_android_wire::Command::Stroke::segments: gpui_android_wire::Segments<'list>
 pub gpui_android_wire::Command::Stroke::stroke: gpui_android_wire::Stroke
+pub gpui_android_wire::Command::StyledQuad
+pub gpui_android_wire::Command::StyledQuad::brush: gpui_android_wire::Brush<'list>
+pub gpui_android_wire::Command::StyledQuad::quad: gpui_android_wire::Quad
 pub gpui_android_wire::Command::Text
 pub gpui_android_wire::Command::Text::family: &'list str
 pub gpui_android_wire::Command::Text::line: gpui_android_wire::TextLine
@@ -1645,6 +1669,8 @@ pub gpui_android_wire::Outline::width: f32
 pub gpui_android_wire::Overflow::Clip = 1
 pub gpui_android_wire::Overflow::Hidden = 2
 pub gpui_android_wire::Overflow::Visible = 0
+pub gpui_android_wire::PatternShape::Checkerboard = 1
+pub gpui_android_wire::PatternShape::Slash = 0
 pub gpui_android_wire::Pinch::coast: core::option::Option<f32>
 pub gpui_android_wire::Pinch::max_pan_x: f32
 pub gpui_android_wire::Pinch::max_pan_y: f32
@@ -2472,6 +2498,7 @@ pub struct gpui_android_wire::BrushCircle
 pub struct gpui_android_wire::BrushGradient<'text>
 pub struct gpui_android_wire::BrushImage
 pub struct gpui_android_wire::BrushLine
+pub struct gpui_android_wire::BrushPattern
 pub struct gpui_android_wire::BrushSweep
 pub struct gpui_android_wire::ClipRect
 pub struct gpui_android_wire::CollectionInfo

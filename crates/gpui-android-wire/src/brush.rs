@@ -15,6 +15,19 @@ wire_enum! {
 		Sweep = 5,
 		/// The offsets of the stops of the gradient that follows, which is of another kind.
 		Offsets = 6,
+		Pattern = 7,
+	}
+}
+
+wire_enum! {
+	/// What a pattern repeats.
+	pub enum PatternShape {
+		/// Stripes that go up to the right at 45 degrees, each as wide along the box as the
+		/// pattern's `size`, with the pattern's `gap` between them.
+		Slash = 0,
+		/// Squares with sides of the pattern's `size`, of which every other one is filled and the
+		/// one at the box's top left is not.
+		Checkerboard = 1,
 	}
 }
 
@@ -109,6 +122,18 @@ wire_struct! {
 	}
 }
 
+wire_struct! {
+	/// What a pattern brush repeats from the top left of its box, over what has no color. Lengths
+	/// are in dp.
+	BrushPattern {
+		shape: PatternShape,
+		color: Rgba,
+		size: NonNegative,
+		/// The gap between the stripes of a [`PatternShape::Slash`], and 0 for another shape.
+		gap: NonNegative,
+	}
+}
+
 /// What a gradient goes through, and what it has before its first stop and past its last.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BrushGradient<'text> {
@@ -175,9 +200,9 @@ wire_struct! {
 	}
 }
 
-/// What fills a shape, a text or a box: a color, a gradient or an image.
+/// What fills a shape, a text or a box: a color, a gradient, an image or a pattern.
 ///
-/// A gradient or an image fills a box: its own area if it has one, or else the box that what it
+/// All but a color fill a box: its own area if it has one, or else the box that what it
 /// is drawn in gives it, which a host knows once it has laid that out.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Brush<'text> {
@@ -213,6 +238,11 @@ pub enum Brush<'text> {
 		/// Its own box, or none for the box of what it is drawn in.
 		area: Option<BrushArea>,
 	},
+	Pattern {
+		pattern: BrushPattern,
+		/// Its own box, or none for the box of what it is drawn in.
+		area: Option<BrushArea>,
+	},
 }
 
 impl Brush<'_> {
@@ -225,7 +255,7 @@ impl Brush<'_> {
 			| Self::Radial { gradient, .. }
 			| Self::LinearBetween { gradient, .. }
 			| Self::Sweep { gradient, .. } => gradient.area,
-			Self::Image { area, .. } => *area,
+			Self::Image { area, .. } | Self::Pattern { area, .. } => *area,
 		}
 	}
 }
@@ -276,6 +306,11 @@ impl<'text> Value<'text> for Brush<'text> {
 				source.write(out);
 				area.write(out);
 			}
+			Self::Pattern { pattern, area } => {
+				BrushTag::Pattern.write(out);
+				pattern.write(out);
+				area.write(out);
+			}
 		}
 	}
 
@@ -287,7 +322,7 @@ impl<'text> Value<'text> for Brush<'text> {
 			offsets = Value::read(reader)?;
 			offset = reader.position();
 			tag = BrushTag::read(reader)?;
-			if matches!(tag, BrushTag::Solid | BrushTag::Image) {
+			if matches!(tag, BrushTag::Solid | BrushTag::Image | BrushTag::Pattern) {
 				return Err(malformed(offset));
 			}
 		}
@@ -314,6 +349,10 @@ impl<'text> Value<'text> for Brush<'text> {
 			BrushTag::Image => Self::Image {
 				image: Value::read(reader)?,
 				source: Value::read(reader)?,
+				area: Value::read(reader)?,
+			},
+			BrushTag::Pattern => Self::Pattern {
+				pattern: Value::read(reader)?,
 				area: Value::read(reader)?,
 			},
 		})
@@ -345,6 +384,10 @@ impl<'text> Value<'text> for Brush<'text> {
 			BrushTag::Image => {
 				BrushImage::skip(reader)?;
 				reader.skip_str()?;
+				Option::<BrushArea>::skip(reader)
+			}
+			BrushTag::Pattern => {
+				BrushPattern::skip(reader)?;
 				Option::<BrushArea>::skip(reader)
 			}
 		}

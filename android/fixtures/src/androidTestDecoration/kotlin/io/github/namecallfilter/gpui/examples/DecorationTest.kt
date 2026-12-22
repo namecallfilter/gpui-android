@@ -70,6 +70,24 @@ class DecorationTest {
 	}
 
 	@Test
+	fun aPatternRepeatsItsStripesOrSquaresFromTheTopLeftOfItsBox() {
+		show { scenario ->
+			// The stripes are 8 dp wide along the box and 8 dp apart, with their middles where x + y is a multiple of 16.
+			awaitShownNode(scenario, BLUE, 15, 16) { box(it, "Slash") }
+			awaitShownNode(scenario, BLUE, 27, 4) { box(it, "Slash") }
+			awaitShownNode(scenario, WHITE, 11, 12) { box(it, "Slash") }
+			awaitShownNode(scenario, WHITE, 19, 20) { box(it, "Slash") }
+			awaitShownNode(scenario, WHITE, 5, 5) { box(it, "Checker") }
+			awaitShownNode(scenario, RED, 15, 5) { box(it, "Checker") }
+			awaitShownNode(scenario, RED, 5, 15) { box(it, "Checker") }
+			awaitShownNode(scenario, WHITE, 15, 15) { box(it, "Checker") }
+			// The bottom left corner is round, in a square with a color.
+			awaitShownNode(scenario, RED, 3, 33) { box(it, "Checker") }
+			awaitShownNode(scenario, WHITE, 0, 39) { box(it, "Checker") }
+		}
+	}
+
+	@Test
 	fun aGapInABorderTakesItsEdgeAndTheArcOfACornerItReachesButNotTheOtherEdge() {
 		show { scenario ->
 			awaitShownNode(scenario, WHITE, 38, 16) { box(it, "Right gap") }
@@ -300,7 +318,7 @@ class DecorationTest {
 		}
 
 	private companion object {
-		const val BOXES = 20
+		const val BOXES = 22
 
 		const val ANTIALIASED = 2
 

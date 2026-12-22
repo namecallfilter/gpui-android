@@ -27,10 +27,10 @@ use gpui::{
 	linear_gradient, outline, pattern_slash, point, px, quad, rems, rgb, size, uniform_list,
 };
 use gpui_android_wire::{
-	self as wire, Batch, BrushArea, BrushCircle, BrushGradient, BrushImage, BrushLine, BrushSweep,
-	ClipRect, ColorStop, ColorStopsBuf, CommandRect, DisplayListBuf, FillRule, ImageRect, Op, Prop,
-	PropChange, Quad, RadialShape, RadialSize, Rgba, Segment, StopOffsets, Stroke, TextLine,
-	TileMode,
+	self as wire, Batch, BrushArea, BrushCircle, BrushGradient, BrushImage, BrushLine,
+	BrushPattern, BrushSweep, ClipRect, ColorStop, ColorStopsBuf, CommandRect, DisplayListBuf,
+	FillRule, ImageRect, Op, PatternShape, Prop, PropChange, Quad, RadialShape, RadialSize, Rgba,
+	Segment, StopOffsets, Stroke, TextLine, TileMode,
 };
 use image::{Frame, RgbaImage};
 use serde_json::json;
@@ -734,11 +734,6 @@ fn a_quad_is_drawn_with_its_bounds_corners_background_and_border() {
 					.border_color(rgb(0x00_00ff));
 				window.paint_quad(rounded);
 				window.paint_quad(outline(area, rgb(0x00_ff00), BorderStyle::Dashed));
-				let gradient = linear_gradient(
-					90.,
-					linear_color_stop(rgb(0xff_0000), 0.),
-					linear_color_stop(rgb(0x00_00ff), 1.),
-				);
 				let radii = Corners {
 					top_left: px(1.),
 					top_right: px(2.),
@@ -759,8 +754,6 @@ fn a_quad_is_drawn_with_its_bounds_corners_background_and_border() {
 					rgb(0x00_00ff),
 					BorderStyle::Solid,
 				));
-				window.paint_quad(fill(area, rgb(0x00_ff00)).background(gradient));
-				window.paint_quad(fill(area, pattern_slash(rgb(0xff_0000), 1., 2.)));
 			},
 		);
 		painted.w(px(40.)).h(px(30.)).into_any_element()
@@ -818,9 +811,74 @@ fn a_quad_is_drawn_with_its_bounds_corners_background_and_border() {
 		border_color: Rgba(0x0000_ffff),
 		..area
 	});
-	// A gradient or a pattern fills nothing.
-	list.quad(&area);
-	list.quad(&area);
+	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
+}
+
+#[test]
+fn a_quad_with_a_gradient_or_a_pattern_is_one_command_also_while_it_has_no_width() {
+	let mut app = TestApp::new();
+	let lists = opened(&mut app, || {
+		let painted = canvas(
+			|_, _, _| (),
+			|_, (), window, _| {
+				let area = bounds(point(px(1.), px(2.)), size(px(30.), px(20.)));
+				let gradient = linear_gradient(
+					90.,
+					linear_color_stop(rgb(0xff_0000), 0.),
+					linear_color_stop(rgb(0x00_00ff), 1.),
+				);
+				window.paint_quad(fill(area, rgb(0x00_ff00)).background(gradient));
+				let empty = bounds(area.origin, size(px(0.), px(20.)));
+				window.paint_quad(fill(empty, pattern_slash(rgb(0xff_0000), 1., 2.)));
+			},
+		);
+		painted.w(px(40.)).h(px(30.)).into_any_element()
+	});
+
+	let within = |width| BrushArea {
+		x: 0.,
+		y: 0.,
+		width,
+		height: 20.,
+	};
+	let ends = stops(&[(0., 0xff00_00ff), (1., 0x0000_ffff)]);
+	let gradient = wire::Brush::Linear {
+		angle: 90.,
+		gradient: BrushGradient {
+			tile: TileMode::Clamp,
+			stops: ends.as_records(),
+			offsets: StopOffsets::NONE,
+			area: Some(within(30.)),
+		},
+	};
+	let pattern = wire::Brush::Pattern {
+		pattern: BrushPattern {
+			shape: PatternShape::Slash,
+			color: Rgba(0xff00_00ff),
+			size: 1.,
+			gap: 2.,
+		},
+		area: Some(within(0.)),
+	};
+	let clear = |width| Quad {
+		x: 1.,
+		y: 2.,
+		width,
+		height: 20.,
+		top_left_radius: 0.,
+		top_right_radius: 0.,
+		bottom_right_radius: 0.,
+		bottom_left_radius: 0.,
+		background: Rgba(0),
+		border_top_width: 0.,
+		border_right_width: 0.,
+		border_bottom_width: 0.,
+		border_left_width: 0.,
+		border_color: Rgba(0),
+	};
+	let mut list = DisplayListBuf::new(40., 30.);
+	list.styled_quad(gradient, &clear(30.));
+	list.styled_quad(pattern, &clear(0.));
 	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
 }
 

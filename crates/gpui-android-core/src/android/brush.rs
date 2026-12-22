@@ -8,15 +8,13 @@ use serde::{Deserialize, Serialize};
 use super::{BrushStop, TileMode};
 use crate::color::BackgroundTag;
 use crate::node_props::{channel, object_fit, rgba, tile_mode};
-use crate::{
-	Background, Bounds, Hsla, ImageSource, ObjectFit, Pixels, Point, Rgba, px, size,
-	transparent_black,
-};
+use crate::{Background, Bounds, Hsla, ImageSource, ObjectFit, Pixels, Point, Rgba, px, size};
 
-/// What a background, a border, a text or a path is filled with: a color, a gradient or an image, as
-/// Compose's `Brush` is.
+/// What a background, a border, a text or a path is filled with: a color, a gradient, an image or
+/// one of GPUI's patterns, which [`pattern_slash`](crate::pattern_slash) and
+/// [`checkerboard`](crate::checkerboard) make, as Compose's `Brush` is.
 ///
-/// A gradient or an image fills a box that the place it is drawn in gives it:
+/// All but a color fill a box that the place they are drawn in gives them:
 ///
 /// - [`bg`](crate::Styled::bg) fills an element, and
 ///   [`StyledExt::border_brush`](super::StyledExt::border_brush) its border, each over the
@@ -90,6 +88,7 @@ enum Fill {
 	Solid(Hsla),
 	Gradient(Arc<Gradient>),
 	Image(Arc<Image>),
+	Pattern(Arc<Pattern>),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -143,6 +142,19 @@ struct Image {
 	area: Option<Bounds<Pixels>>,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct Pattern {
+	shape: PatternShape,
+	color: Hsla,
+	area: Option<Bounds<Pixels>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+enum PatternShape {
+	Slash { width: f32, interval: f32 },
+	Checkerboard { size: f32 },
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 enum GradientShape {
 	Linear {
@@ -162,6 +174,25 @@ enum GradientShape {
 		center: Point<f32>,
 		start_angle: f32,
 	},
+}
+
+impl Pattern {
+	/// The pattern as the wire has it, filling its own box, or `area` if it has none.
+	fn to_wire(&self, area: Option<&Bounds<Pixels>>) -> Option<wire::Brush<'static>> {
+		let area = self.area.as_ref().or(area).map(brush_area);
+		let (shape, size, gap) = match self.shape {
+			PatternShape::Slash { width, interval } => (wire::PatternShape::Slash, width, interval),
+			PatternShape::Checkerboard { size } => (wire::PatternShape::Checkerboard, size, 0.),
+		};
+		let pattern = wire::BrushPattern {
+			shape,
+			color: rgba(self.color),
+			size,
+			gap,
+		};
+		(size.is_finite() && gap.is_finite() && area.is_none_or(finite))
+			.then_some(wire::Brush::Pattern { pattern, area })
+	}
 }
 
 impl Brush {
@@ -320,11 +351,11 @@ impl Brush {
 
 	/// Sets what a gradient has before its first stop and past its last, or an image past its
 	/// edges: [`TileMode::Clamp`] unless this says otherwise. A gradient repeats its stops from
-	/// the first to the last, and an image itself as it is fitted. Has no effect on a color.
+	/// the first to the last, and an image itself as it is fitted. Has no effect on another brush.
 	#[must_use]
 	pub fn tile(mut self, mode: TileMode) -> Self {
 		match &mut self.fill {
-			Fill::Solid(_) => {}
+			Fill::Solid(_) | Fill::Pattern(_) => {}
 			Fill::Gradient(gradient) => Arc::make_mut(gradient).tile = mode,
 			Fill::Image(image) => Arc::make_mut(image).tile = mode,
 		}
@@ -349,6 +380,7 @@ impl Brush {
 			Fill::Solid(_) => {}
 			Fill::Gradient(gradient) => Arc::make_mut(gradient).area = Some(bounds),
 			Fill::Image(image) => Arc::make_mut(image).area = Some(bounds),
+			Fill::Pattern(pattern) => Arc::make_mut(pattern).area = Some(bounds),
 		}
 		self
 	}
@@ -380,6 +412,10 @@ impl Brush {
 				}));
 			}
 			Fill::Image(image) => Arc::make_mut(image).opacity *= factor.clamp(0., 1.),
+			Fill::Pattern(pattern) => {
+				let pattern = Arc::make_mut(pattern);
+				pattern.color = pattern.color.opacity(factor);
+			}
 		}
 		brush
 	}
@@ -388,7 +424,7 @@ impl Brush {
 	pub(crate) fn solid(&self) -> Option<Hsla> {
 		match &self.fill {
 			Fill::Solid(color) => Some(*color),
-			Fill::Gradient(_) | Fill::Image(_) => None,
+			Fill::Gradient(_) | Fill::Image(_) | Fill::Pattern(_) => None,
 		}
 	}
 
@@ -396,7 +432,7 @@ impl Brush {
 	pub(crate) fn image_source(&self) -> Option<&ImageSource> {
 		match &self.fill {
 			Fill::Image(image) => Some(&image.source),
-			Fill::Solid(_) | Fill::Gradient(_) => None,
+			Fill::Solid(_) | Fill::Gradient(_) | Fill::Pattern(_) => None,
 		}
 	}
 
@@ -423,6 +459,7 @@ impl Brush {
 					},
 				);
 			}
+			Fill::Pattern(pattern) => return pattern.to_wire(area),
 			Fill::Gradient(gradient) => gradient,
 		};
 		let area = gradient.area.as_ref().or(area).map(brush_area);
@@ -507,6 +544,17 @@ impl Brush {
 		}
 	}
 
+	fn pattern(color: Hsla, shape: PatternShape) -> Self {
+		let pattern = Pattern {
+			shape,
+			color,
+			area: None,
+		};
+		Self {
+			fill: Fill::Pattern(Arc::new(pattern)),
+		}
+	}
+
 	fn gradient(
 		shape: GradientShape, stops: impl IntoIterator<Item = impl Into<BrushStop>>,
 	) -> Self {
@@ -534,7 +582,7 @@ impl Brush {
 	fn gradient_shape(&mut self) -> Option<&mut GradientShape> {
 		match &mut self.fill {
 			Fill::Gradient(gradient) => Some(&mut Arc::make_mut(gradient).shape),
-			Fill::Solid(_) | Fill::Image(_) => None,
+			Fill::Solid(_) | Fill::Image(_) | Fill::Pattern(_) => None,
 		}
 	}
 }
@@ -568,7 +616,7 @@ impl From<Rgba> for Brush {
 	}
 }
 
-/// GPUI's gradients, with the stop nearer the start first. A pattern is clear, as it is drawn.
+/// GPUI's gradients, with the stop nearer the start first, and its patterns.
 impl From<Background> for Brush {
 	fn from(background: Background) -> Self {
 		let [from, to] = background.colors;
@@ -584,8 +632,14 @@ impl From<Background> for Brush {
 			BackgroundTag::RadialGradient => {
 				Self::radial_gradient(background.gradient_center, angle_or_radius, stops)
 			}
-			BackgroundTag::PatternSlash | BackgroundTag::Checkerboard => {
-				Self::from(transparent_black())
+			BackgroundTag::PatternSlash => {
+				let (width, interval) = background.slash_lengths();
+				Self::pattern(background.solid, PatternShape::Slash { width, interval })
+			}
+			BackgroundTag::Checkerboard => {
+				Self::pattern(background.solid, PatternShape::Checkerboard {
+					size: angle_or_radius,
+				})
 			}
 		}
 	}
@@ -641,6 +695,17 @@ impl Hash for Brush {
 				image.tile.hash(state);
 				image.opacity.to_bits().hash(state);
 				image.area.hash(state);
+			}
+			Fill::Pattern(pattern) => {
+				pattern.color.hash(state);
+				match pattern.shape {
+					PatternShape::Slash { width, interval } => {
+						width.to_bits().hash(state);
+						interval.to_bits().hash(state);
+					}
+					PatternShape::Checkerboard { size } => size.to_bits().hash(state),
+				}
+				pattern.area.hash(state);
 			}
 		}
 	}
