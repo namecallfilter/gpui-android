@@ -1238,6 +1238,7 @@ pub gpui_android_wire::BrushCircle::radius: gpui_android_wire::NonNegative
 pub gpui_android_wire::BrushCircle::shape: gpui_android_wire::RadialShape
 pub gpui_android_wire::BrushCircle::size: gpui_android_wire::RadialSize
 pub gpui_android_wire::BrushGradient::area: core::option::Option<gpui_android_wire::BrushArea>
+pub gpui_android_wire::BrushGradient::offsets: gpui_android_wire::StopOffsets<'text>
 pub gpui_android_wire::BrushGradient::stops: gpui_android_wire::ColorStops<'text>
 pub gpui_android_wire::BrushGradient::tile: gpui_android_wire::TileMode
 pub gpui_android_wire::BrushImage::fit: gpui_android_wire::ObjectFit
@@ -1799,6 +1800,7 @@ pub gpui_android_wire::Prop::MarginBottom(gpui_android_wire::Length)
 pub gpui_android_wire::Prop::MarginLeft(gpui_android_wire::Length)
 pub gpui_android_wire::Prop::MarginRight(gpui_android_wire::Length)
 pub gpui_android_wire::Prop::MarginTop(gpui_android_wire::Length)
+pub gpui_android_wire::Prop::MaskBrush(core::option::Option<gpui_android_wire::Brush<'text>>)
 pub gpui_android_wire::Prop::MaxHeight(gpui_android_wire::Length)
 pub gpui_android_wire::Prop::MaxLength(core::option::Option<u32>)
 pub gpui_android_wire::Prop::MaxWidth(gpui_android_wire::Length)
@@ -2047,6 +2049,7 @@ pub gpui_android_wire::PropId::MarginBottom = 42
 pub gpui_android_wire::PropId::MarginLeft = 43
 pub gpui_android_wire::PropId::MarginRight = 41
 pub gpui_android_wire::PropId::MarginTop = 40
+pub gpui_android_wire::PropId::MaskBrush = 780
 pub gpui_android_wire::PropId::MaxHeight = 55
 pub gpui_android_wire::PropId::MaxLength = 265
 pub gpui_android_wire::PropId::MaxWidth = 54
@@ -2508,6 +2511,8 @@ pub type gpui_android_wire::RowIndicesBuf = gpui_android_wire::RecordsBuf<u32>
 pub type gpui_android_wire::Sides::Output = gpui_android_wire::Sides
 pub type gpui_android_wire::SnapPoints<'text> = gpui_android_wire::Records<'text, f32>
 pub type gpui_android_wire::SnapPointsBuf = gpui_android_wire::RecordsBuf<f32>
+pub type gpui_android_wire::StopOffsets<'text> = gpui_android_wire::Records<'text, f32>
+pub type gpui_android_wire::StopOffsetsBuf = gpui_android_wire::RecordsBuf<f32>
 pub type gpui_android_wire::TextRanges<'text> = gpui_android_wire::Records<'text, gpui_android_wire::TextRange>
 pub type gpui_android_wire::TextRangesBuf = gpui_android_wire::RecordsBuf<gpui_android_wire::TextRange>
 pub type gpui_android_wire::TextShadows<'text> = gpui_android_wire::Records<'text, gpui_android_wire::TextShadow>

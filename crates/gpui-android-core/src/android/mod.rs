@@ -34,6 +34,7 @@ mod attachment;
 mod back;
 mod blend_mode;
 mod brush;
+mod brush_stop;
 mod clipped_element;
 pub(crate) mod connection;
 mod content;
@@ -128,6 +129,7 @@ pub use blend_mode::BlendMode;
 )]
 pub use brush::TextPaint;
 pub use brush::{Brush, RadialShape, RadialSize};
+pub use brush_stop::BrushStop;
 pub use clipped_element::ClippedElement;
 pub use connection::{Connection, connect, take_connection};
 pub use content::{

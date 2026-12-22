@@ -13,6 +13,8 @@ wire_enum! {
 		Image = 3,
 		LinearBetween = 4,
 		Sweep = 5,
+		/// The offsets of the stops of the gradient that follows, which is of another kind.
+		Offsets = 6,
 	}
 }
 
@@ -54,6 +56,13 @@ pub type ColorStops<'text> = Records<'text, ColorStop>;
 pub type ColorStopsBuf = RecordsBuf<ColorStop>;
 
 records!(ColorStop);
+
+/// How far past its place each stop of a gradient is, in dp, in the order of the stops, or none if
+/// each is at its place.
+pub type StopOffsets<'text> = Records<'text, f32>;
+
+/// [`StopOffsets`] as an engine keeps them, which is as it sends them.
+pub type StopOffsetsBuf = RecordsBuf<f32>;
 
 wire_struct! {
 	/// The box that a brush fills, in dp, in the coordinates of what it is drawn in, in the place
@@ -100,18 +109,56 @@ wire_struct! {
 	}
 }
 
-wire_struct! {
-	/// What a gradient goes through, and what it has before its first stop and past its last.
-	BrushGradient<'text> {
-		/// Before its first stop and past its last: `Clamp` has the nearer end stop's color
-		/// there, `Repeat` repeats its stops from the first to the last, `Mirror` repeats them
-		/// turning back at each end, and `Decal` has nothing there.
-		tile: TileMode,
-		/// At least two, in the order they are along it: a stop before the one before it is
-		/// where that one is. A color between two stops is mixed in sRGB.
-		stops: ColorStops<'text>,
-		/// Its own box, or none for the box of what it is drawn in.
-		area: Option<BrushArea>,
+/// What a gradient goes through, and what it has before its first stop and past its last.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BrushGradient<'text> {
+	/// Before its first stop and past its last: `Clamp` has the nearer end stop's color there,
+	/// `Repeat` repeats its stops from the first to the last, `Mirror` repeats them turning back
+	/// at each end, and `Decal` has nothing there.
+	pub tile: TileMode,
+	/// At least two, in the order they are along it: a stop before the one before it is where that
+	/// one is. A color between two stops is mixed in sRGB.
+	pub stops: ColorStops<'text>,
+	/// As many as `stops`, or none: along the line of a linear gradient, and out from the center of
+	/// a radial one, along its width. A sweep has no length, so its offsets change nothing.
+	pub offsets: StopOffsets<'text>,
+	/// Its own box, or none for the box of what it is drawn in.
+	pub area: Option<BrushArea>,
+}
+
+impl<'text> BrushGradient<'text> {
+	/// Its offsets are written in front of the kind of its brush.
+	fn write(&self, out: &mut Vec<u8>) {
+		self.tile.write(out);
+		self.stops.write(out);
+		self.area.write(out);
+	}
+
+	fn read(reader: &mut Reader<'text>, offsets: StopOffsets<'text>) -> Result<Self, DecodeError> {
+		let offset = reader.position();
+		let gradient = Self {
+			tile: Value::read(reader)?,
+			stops: Value::read(reader)?,
+			offsets,
+			area: Value::read(reader)?,
+		};
+		if gradient.stops.count < 2 || ![0, gradient.stops.count].contains(&offsets.count) {
+			return Err(malformed(offset));
+		}
+		Ok(gradient)
+	}
+
+	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
+		TileMode::skip(reader)?;
+		ColorStops::skip(reader)?;
+		Option::<BrushArea>::skip(reader)
+	}
+}
+
+fn malformed(offset: usize) -> DecodeError {
+	DecodeError {
+		offset,
+		kind: DecodeErrorKind::Malformed { type_name: "Brush" },
 	}
 }
 
@@ -185,6 +232,15 @@ impl Brush<'_> {
 
 impl<'text> Value<'text> for Brush<'text> {
 	fn write(&self, out: &mut Vec<u8>) {
+		if let Self::Linear { gradient, .. }
+		| Self::Radial { gradient, .. }
+		| Self::LinearBetween { gradient, .. }
+		| Self::Sweep { gradient, .. } = self
+			&& gradient.offsets.count > 0
+		{
+			BrushTag::Offsets.write(out);
+			gradient.offsets.write(out);
+		}
 		match self {
 			Self::Solid(color) => {
 				BrushTag::Solid.write(out);
@@ -224,18 +280,20 @@ impl<'text> Value<'text> for Brush<'text> {
 	}
 
 	fn read(reader: &mut Reader<'text>) -> Result<Self, DecodeError> {
-		let gradient = |reader: &mut Reader<'text>| {
-			let offset = reader.position();
-			let gradient: BrushGradient<'text> = Value::read(reader)?;
-			if gradient.stops.count < 2 {
-				return Err(DecodeError {
-					offset,
-					kind: DecodeErrorKind::Malformed { type_name: "Brush" },
-				});
+		let mut offset = reader.position();
+		let mut tag = BrushTag::read(reader)?;
+		let mut offsets = StopOffsets::NONE;
+		if tag == BrushTag::Offsets {
+			offsets = Value::read(reader)?;
+			offset = reader.position();
+			tag = BrushTag::read(reader)?;
+			if matches!(tag, BrushTag::Solid | BrushTag::Image) {
+				return Err(malformed(offset));
 			}
-			Ok(gradient)
-		};
-		Ok(match BrushTag::read(reader)? {
+		}
+		let gradient = |reader: &mut Reader<'text>| BrushGradient::read(reader, offsets);
+		Ok(match tag {
+			BrushTag::Offsets => return Err(malformed(offset)),
 			BrushTag::Solid => Self::Solid(Value::read(reader)?),
 			BrushTag::Linear => Self::Linear {
 				angle: Value::read(reader)?,
@@ -263,6 +321,10 @@ impl<'text> Value<'text> for Brush<'text> {
 
 	fn skip(reader: &mut Reader<'_>) -> Result<(), DecodeError> {
 		match BrushTag::read(reader)? {
+			BrushTag::Offsets => {
+				StopOffsets::skip(reader)?;
+				Self::skip(reader)
+			}
 			BrushTag::Solid => Rgba::skip(reader),
 			BrushTag::Linear => {
 				f32::skip(reader)?;

@@ -227,6 +227,7 @@ internal object Wire {
 		const val AUTO_MIRRORED = 226
 		const val BACKGROUND_BRUSH = 701
 		const val BORDER_BRUSH = 702
+		const val MASK_BRUSH = 780
 		const val LAYER = 781
 		const val BLEND_MODE = 782
 		const val COLOR_MATRIX = 783
@@ -668,6 +669,7 @@ internal object Wire {
 		const val IMAGE = 3
 		const val LINEAR_BETWEEN = 4
 		const val SWEEP = 5
+		const val OFFSETS = 6
 	}
 
 	object PathSegment {
@@ -812,23 +814,6 @@ internal object Wire {
 		ColorStop(
 			buffer.getFloat(),
 			buffer.getInt(),
-		)
-
-	/**
-	 * What a gradient brush goes through, which its [TileMode] [tile] repeats or not, over its own
-	 * [area] or, if that is null, the box of what it is drawn in.
-	 */
-	data class BrushGradient(
-		val tile: Int,
-		val stops: List<ColorStop>,
-		val area: BrushArea?,
-	)
-
-	internal fun readBrushGradient(buffer: ByteBuffer) =
-		BrushGradient(
-			buffer.get().toInt(),
-			readColorStops(buffer),
-			if (buffer.get().toInt() != 0) readBrushArea(buffer) else null,
 		)
 
 	/**
@@ -1967,6 +1952,7 @@ internal object Wire {
 		abstract fun autoMirrored(value: Boolean)
 		abstract fun backgroundBrush(value: Brush?)
 		abstract fun borderBrush(value: Brush?)
+		abstract fun maskBrush(value: Brush?)
 		abstract fun layer(value: Boolean)
 		abstract fun blendMode(value: Int)
 		abstract fun colorMatrix(value: FloatArray)
@@ -2211,6 +2197,7 @@ internal object Wire {
 				PropId.AUTO_MIRRORED -> autoMirrored(buffer.get().toInt() != 0)
 				PropId.BACKGROUND_BRUSH -> backgroundBrush(if (buffer.get().toInt() != 0) readBrush(buffer) else null)
 				PropId.BORDER_BRUSH -> borderBrush(if (buffer.get().toInt() != 0) readBrush(buffer) else null)
+				PropId.MASK_BRUSH -> maskBrush(if (buffer.get().toInt() != 0) readBrush(buffer) else null)
 				PropId.LAYER -> layer(buffer.get().toInt() != 0)
 				PropId.BLEND_MODE -> blendMode(buffer.get().toInt())
 				PropId.COLOR_MATRIX -> colorMatrix(FloatArray(buffer.getInt()) { buffer.getFloat() })
@@ -2458,6 +2445,7 @@ internal object Wire {
 				PropId.AUTO_MIRRORED -> autoMirrored(false)
 				PropId.BACKGROUND_BRUSH -> backgroundBrush(null)
 				PropId.BORDER_BRUSH -> borderBrush(null)
+				PropId.MASK_BRUSH -> maskBrush(null)
 				PropId.LAYER -> layer(false)
 				PropId.BLEND_MODE -> blendMode(3)
 				PropId.COLOR_MATRIX -> colorMatrix(FloatArray(0))

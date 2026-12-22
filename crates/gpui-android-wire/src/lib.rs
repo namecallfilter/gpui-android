@@ -168,7 +168,7 @@ pub use blend_mode::BlendMode;
 pub use box_shadows::{BoxShadow, BoxShadows, BoxShadowsBuf};
 pub use brush::{
 	Brush, BrushArea, BrushCircle, BrushGradient, BrushImage, BrushLine, BrushSweep, ColorStop,
-	ColorStops, ColorStopsBuf, RadialShape, RadialSize,
+	ColorStops, ColorStopsBuf, RadialShape, RadialSize, StopOffsets, StopOffsetsBuf,
 };
 pub use click_source::ClickSource;
 pub use color_matrix::{ColorMatrix, ColorMatrixBuf};

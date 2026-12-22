@@ -7,9 +7,10 @@ use gpui_android_wire::{
 	ImageRect, InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin, Mapping, NodeId,
 	NodeKind, ObjectFit, OutlineBuf, Pinch, Prop, PropChange, PropHeader, PropId, Quad,
 	RadialShape, RadialSize, Repeat, RevealAt, Rgba, RowIndicesBuf, Segment, SnapPointsBuf,
-	SourceRect, StopsBuf, StreamOp, Stroke, SystemBarIcons, TextLine, TextRange, TextRangesBuf,
-	TextRun, TextRunsBuf, TextShadow, TextShadowsBuf, TileMode, Timing, TimingKind, Transform,
-	Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource,
+	SourceRect, StopOffsets, StopsBuf, StreamOp, Stroke, SystemBarIcons, TextLine, TextRange,
+	TextRangesBuf, TextRun, TextRunsBuf, TextShadow, TextShadowsBuf, TileMode, Timing, TimingKind,
+	Transform, Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange,
+	ValueSource,
 };
 
 fn header() -> Header {
@@ -112,6 +113,7 @@ fn add_brushed_fill_and_stroke(dl: &mut DisplayListBuf, segs: &[Segment]) {
 			gradient: BrushGradient {
 				tile: TileMode::Clamp,
 				stops: linear.as_records(),
+				offsets: StopOffsets::NONE,
 				area: Some(BrushArea {
 					x: 0.,
 					y: 0.,
@@ -145,6 +147,7 @@ fn add_brushed_fill_and_stroke(dl: &mut DisplayListBuf, segs: &[Segment]) {
 			gradient: BrushGradient {
 				tile: TileMode::Repeat,
 				stops: radial.as_records(),
+				offsets: StopOffsets::NONE,
 				area: Some(BrushArea {
 					x: 10.,
 					y: 0.,
@@ -242,6 +245,7 @@ fn sample_text_runs() -> TextRunsBuf {
 		gradient: BrushGradient {
 			tile: TileMode::Clamp,
 			stops: color_stops.as_records(),
+			offsets: StopOffsets::NONE,
 			area: None,
 		},
 	});
@@ -357,6 +361,7 @@ fn write_complex_props(
 		PropChange::Set(Prop::BoxShadows(shadows.as_records())),
 		PropChange::Set(Prop::Transitions(transitions.as_records())),
 		PropChange::Set(Prop::ClipShape(Some(outline.as_outline()))),
+		PropChange::Set(Prop::MaskBrush(Some(Brush::Solid(Rgba(0x0000_00ff))))),
 		PropChange::Set(Prop::Layer(true)),
 		PropChange::Set(Prop::BlendMode(BlendMode::Multiply)),
 		PropChange::Set(Prop::ColorMatrix(ColorMatrix::NONE)),
@@ -365,6 +370,7 @@ fn write_complex_props(
 			gradient: BrushGradient {
 				tile: TileMode::Clamp,
 				stops: stops.as_records(),
+				offsets: StopOffsets::NONE,
 				area: None,
 			},
 		}))),

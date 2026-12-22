@@ -1061,6 +1061,7 @@ fn gradient_sent(tile: wire::TileMode, stops: &wire::ColorStopsBuf) -> wire::Bru
 	wire::BrushGradient {
 		tile,
 		stops: stops.as_records(),
+		offsets: wire::StopOffsets::NONE,
 		area: None,
 	}
 }

@@ -306,6 +306,9 @@ pub struct Style {
 	/// What the element's blur reads past the element's edges.
 	pub blur_tile_mode: TileMode,
 
+	/// What the element and what is in it are kept only as opaque as.
+	pub mask_brush: Option<Brush>,
+
 	/// Whether the element and what is in it are drawn as one picture.
 	pub layer: bool,
 
@@ -770,6 +773,7 @@ impl Default for Style {
 			elevation: Pixels::ZERO,
 			blur: Pixels::ZERO,
 			blur_tile_mode: TileMode::Decal,
+			mask_brush: None,
 			layer: false,
 			color_filter: None,
 			blend_mode: BlendMode::SourceOver,

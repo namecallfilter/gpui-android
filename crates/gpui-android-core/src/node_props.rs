@@ -388,6 +388,7 @@ struct StyleProps {
 	elevation: f32,
 	blur: f32,
 	blur_tile_mode: wire::TileMode,
+	mask_brush: Option<Box<ShownBrush>>,
 	layer: bool,
 	color_matrix: wire::ColorMatrixBuf,
 	blend_mode: wire::BlendMode,
@@ -2492,6 +2493,9 @@ impl NodeProps {
 			),
 			PropId::Blur => Prop::Blur(style.blur),
 			PropId::BlurTileMode => Prop::BlurTileMode(style.blur_tile_mode),
+			PropId::MaskBrush => {
+				Prop::MaskBrush(style.mask_brush.as_ref().and_then(|b| b.to_wire()))
+			}
 			PropId::Layer => Prop::Layer(style.layer),
 			PropId::ColorMatrix => Prop::ColorMatrix(style.color_matrix.as_matrix()),
 			PropId::BlendMode => Prop::BlendMode(style.blend_mode),
@@ -2793,6 +2797,7 @@ impl Default for StyleProps {
 			elevation: 0.,
 			blur: 0.,
 			blur_tile_mode: wire::TileMode::Decal,
+			mask_brush: None,
 			layer: false,
 			color_matrix: wire::ColorMatrixBuf::default(),
 			blend_mode: wire::BlendMode::SourceOver,
@@ -3080,6 +3085,14 @@ impl StyleProps {
 			s.blur_tile_mode = tile_mode(mode);
 			mask.set(PropId::BlurTileMode);
 		}
+		if let Some(brush) = r
+			.mask_brush
+			.as_ref()
+			.and_then(|b| ShownBrush::new(b, locate))
+		{
+			s.mask_brush = Some(Box::new(brush));
+			mask.set(PropId::MaskBrush);
+		}
 		if let Some(layer) = r.layer {
 			s.layer = layer;
 			mask.set(PropId::Layer);
@@ -3318,6 +3331,9 @@ impl StyleProps {
 		if s.blur_tile_mode != wire::TileMode::Decal {
 			mask.set(PropId::BlurTileMode);
 		}
+		if s.mask_brush.is_some() {
+			mask.set(PropId::MaskBrush);
+		}
 		if s.layer {
 			mask.set(PropId::Layer);
 		}
@@ -3362,6 +3378,7 @@ impl StyleProps {
 			|| (rgba(transparent_black()), None),
 			|fill| background(fill, locate),
 		);
+		let shown = |brush: &Brush| ShownBrush::new(brush, locate).map(Box::new);
 		Self {
 			display: match style.display {
 				Display::Block => wire::Display::Block,
@@ -3423,11 +3440,7 @@ impl StyleProps {
 			border_bottom_width: dp(style.border_widths.bottom),
 			border_left_width: dp(style.border_widths.left),
 			border_color: rgba(style.border_color.unwrap_or_else(transparent_black)),
-			border_brush: style
-				.border_brush
-				.as_ref()
-				.and_then(|brush| ShownBrush::new(brush, locate))
-				.map(Box::new),
+			border_brush: style.border_brush.as_ref().and_then(shown),
 			opacity: style.opacity.map_or(1., opacity),
 			box_shadows: box_shadows(&style.box_shadow),
 			hidden: style.visibility == Visibility::Hidden,
@@ -3443,6 +3456,7 @@ impl StyleProps {
 			elevation: style.elevation.into(),
 			blur: style.blur.into(),
 			blur_tile_mode: tile_mode(style.blur_tile_mode),
+			mask_brush: style.mask_brush.as_ref().and_then(shown),
 			layer: style.layer,
 			color_matrix: style.color_filter.map_or_default(ColorFilter::to_wire),
 			blend_mode: style.blend_mode.to_wire(),
@@ -4273,6 +4287,7 @@ mod tests {
 		r.elevation = Some(px(6.));
 		r.blur = Some(px(8.));
 		r.blur_tile_mode = Some(TileMode::Mirror);
+		r.mask_brush = Some(Brush::from(red()));
 		r.layer = Some(true);
 		r.color_filter = Some(ColorFilter::tint(red()));
 		r.blend_mode = Some(BlendMode::Multiply);

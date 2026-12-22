@@ -27,10 +27,33 @@ class BrushesTest {
 		val circle = Wire.BrushCircle(0.25f, 0.75f, 0.5f, Wire.RadialShape.ELLIPSE, Wire.RadialSize.FARTHEST_CORNER)
 		val stops = listOf(Wire.ColorStop(0f, RED), Wire.ColorStop(1f, GREEN))
 		val area = Wire.BrushArea(10f, 20f, 30f, 40f)
-		assertEquals(Brush.Radial(circle, Wire.BrushGradient(Wire.TileMode.REPEAT, stops, area)), brush)
+		assertEquals(Brush.Radial(circle, BrushGradient(Wire.TileMode.REPEAT, stops, emptyList(), area)), brush)
 		assertEquals(0, buffer.remaining())
 		// The circle's three numbers, each stop's place and four channels of its color, and the area's four numbers.
 		assertEquals(3 + 2 * 5 + 4, places.channelCount)
+	}
+
+	@Test
+	fun theOffsetsInFrontOfAGradientMoveItsStopsByAPartOfItsLengthAndAreChannels() {
+		val buffer = ByteBuffer.allocate(64).order(ByteOrder.LITTLE_ENDIAN)
+			.put(Wire.BrushKind.OFFSETS.toByte())
+			.putInt(2).putFloat(24f).putFloat(-24f)
+			.put(Wire.BrushKind.LINEAR.toByte())
+			.putFloat(180f)
+			.put(Wire.TileMode.CLAMP.toByte())
+			.putInt(2).putFloat(0f).putInt(RED).putFloat(1f).putInt(GREEN)
+			.put(0)
+		buffer.flip()
+		val places = Places()
+
+		val brush = readBrush(buffer, places)
+
+		val stops = listOf(Wire.ColorStop(0f, RED), Wire.ColorStop(1f, GREEN))
+		val gradient = BrushGradient(Wire.TileMode.CLAMP, stops, listOf(24f, -24f), null)
+		assertEquals(Brush.Linear(180f, gradient), brush)
+		assertEquals(0, buffer.remaining())
+		assertEquals(2 + 1 + 2 * 5, places.channelCount)
+		assertArrayEquals(floatArrayOf(0.25f, 0.75f), GradientStops(gradient, scale = 2f).along(192f), 0f)
 	}
 
 	@Test

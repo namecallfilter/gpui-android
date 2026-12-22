@@ -2733,6 +2733,7 @@ class GpuiView private constructor(
 				(view.background as? Box)?.let {
 					it.background = null
 					it.borderBrush = null
+					it.mask = null
 				}
 				if (view.background != null) view.background = null
 				if (view.clipToOutline) view.clipToOutline = false
@@ -3892,6 +3893,10 @@ class GpuiView private constructor(
 		override fun blurTileMode(value: Int) {
 			box { it.blurTileMode = value }
 			showRenderEffect(view)
+		}
+
+		override fun maskBrush(value: Brush?) = layer { box ->
+			box.mask = value?.let { BrushFill(it, view, animatedImages, redraw = box) }
 		}
 
 		override fun layer(value: Boolean) = layer { it.layer = value }

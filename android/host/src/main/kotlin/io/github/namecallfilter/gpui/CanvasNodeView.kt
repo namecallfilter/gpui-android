@@ -297,21 +297,19 @@ private class ChannelCursor(private val values: FloatArray) {
 	}
 }
 
-private class GradientStops(val positions: FloatArray, val colors: IntArray) {
-	// Reads each stop's place and color, and returns whether any changed.
-	fun update(cursor: ChannelCursor): Boolean {
-		var changed = false
-		for (index in positions.indices) {
-			val position = cursor.number()
-			val color = cursor.color()
-			if (position != positions[index] || color != colors[index]) {
-				positions[index] = position
-				colors[index] = color
-				changed = true
-			}
+// Reads each stop's place and color, and returns whether any changed.
+private fun GradientStops.update(cursor: ChannelCursor): Boolean {
+	var changed = false
+	for (index in positions.indices) {
+		val position = cursor.number()
+		val color = cursor.color()
+		if (position != positions[index] || color != colors[index]) {
+			positions[index] = position
+			colors[index] = color
+			changed = true
 		}
-		return changed
 	}
+	return changed
 }
 
 private sealed class CompiledPaint {
@@ -347,7 +345,7 @@ private sealed class CompiledPaint {
 		}
 
 		override fun update(cursor: ChannelCursor) {
-			var changed = false
+			var changed = cursor.numbers(stops.offsets)
 			for (index in shape.indices) {
 				val next = if (index == radius) cursor.atLeastZero() else cursor.number()
 				if (next != shape[index]) {
@@ -943,24 +941,24 @@ private class StepReader(commands: ByteArray, private val places: Places) {
 	private fun readPaint(): CompiledPaint = when (val brush = readBrush(buffer, places)) {
 		is Brush.Solid -> CompiledPaint.Solid(argb(brush.color))
 		is Brush.Linear -> gradient(floatArrayOf(brush.angle), null, brush.gradient) { shape, tile, stops, width, height ->
-			linearShader(shape[0], tile, stops.positions, stops.colors, width, height)
+			linearShader(shape[0], tile, stops, width, height)
 		}
 		is Brush.Radial -> {
 			val circle = brush.circle
 			gradient(floatArrayOf(circle.centerX, circle.centerY, circle.radius), 2, brush.gradient) { shape, tile, stops, width, height ->
-				radialShader(shape[0], shape[1], shape[2], circle.shape, circle.size, tile, stops.positions, stops.colors, width, height)
+				radialShader(shape[0], shape[1], shape[2], circle.shape, circle.size, tile, stops, width, height)
 			}
 		}
 		is Brush.LinearBetween -> {
 			val line = brush.line
 			gradient(floatArrayOf(line.startX, line.startY, line.endX, line.endY), null, brush.gradient) { shape, tile, stops, width, height ->
-				lineShader(shape[0] * width, shape[1] * height, shape[2] * width, shape[3] * height, tile, stops.positions, stops.colors)
+				lineShader(shape[0] * width, shape[1] * height, shape[2] * width, shape[3] * height, tile, stops)
 			}
 		}
 		is Brush.Sweep -> {
 			val sweep = brush.sweep
 			gradient(floatArrayOf(sweep.centerX, sweep.centerY, sweep.startAngle), null, brush.gradient) { shape, tile, stops, width, height ->
-				sweepShader(shape[0] * width, shape[1] * height, shape[2], tile, stops.positions, stops.colors)
+				sweepShader(shape[0] * width, shape[1] * height, shape[2], tile, stops)
 			}
 		}
 		is Brush.Image -> CompiledPaint.Image(CanvasImage(brush.source, grayscale = false, software = true), brush.image, area(brush.area))
@@ -969,10 +967,10 @@ private class StepReader(commands: ByteArray, private val places: Places) {
 	private fun gradient(
 		shape: FloatArray,
 		radius: Int?,
-		gradient: Wire.BrushGradient,
+		gradient: BrushGradient,
 		shade: (FloatArray, Int, GradientStops, Float, Float) -> Shader?,
 	): CompiledPaint {
-		val stops = GradientStops(positions(gradient.stops), colors(gradient.stops))
+		val stops = GradientStops(gradient, scale = 1f)
 		return CompiledPaint.Gradient(shape, radius, gradient.tile, stops, area(gradient.area), shade)
 	}
 

@@ -18,8 +18,8 @@ use crate::binding::Easing;
 use crate::blend_mode::BlendMode;
 use crate::box_shadows::BoxShadow;
 use crate::brush::{
-	BrushArea, BrushCircle, BrushGradient, BrushImage, BrushLine, BrushSweep, BrushTag, ColorStop,
-	RadialShape, RadialSize,
+	BrushArea, BrushCircle, BrushImage, BrushLine, BrushSweep, BrushTag, ColorStop, RadialShape,
+	RadialSize,
 };
 use crate::click_source::ClickSource;
 use crate::display_list::{
@@ -642,14 +642,6 @@ fn text_runs() -> String {
 		&["The color [color] at [at] along a gradient."],
 		ColorStop::FIELDS,
 	);
-	let gradient = class(
-		"BrushGradient",
-		&[
-			"What a gradient brush goes through, which its [TileMode] [tile] repeats or not, over its own",
-			"[area] or, if that is null, the box of what it is drawn in.",
-		],
-		BrushGradient::FIELDS,
-	);
 	let shadow = class(
 		"TextShadow",
 		&["A shadow that the letters of a run cast, with its lengths in dp."],
@@ -661,7 +653,7 @@ fn text_runs() -> String {
 		TextRange::FIELDS,
 	);
 	format!(
-		"{run}{decoration}{image}{stop}{gradient}{shadow}{range}\n\
+		"{run}{decoration}{image}{stop}{shadow}{range}\n\
 		 \tprivate fun readTextRuns(buffer: ByteBuffer): List<TextRun> =\n\
 		 \t\tList(buffer.getInt()) {{ readTextRun(buffer) }}\n\n\
 		 \tprivate fun readColorStops(buffer: ByteBuffer): List<ColorStop> =\n\

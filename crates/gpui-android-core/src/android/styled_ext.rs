@@ -5,7 +5,7 @@ use crate::{AbsoluteLength, DefiniteLength, Hsla, Pixels, Styled, transparent_bl
 
 /// What this engine adds to [`Styled`]: transforms, which move, scale and turn where an element is
 /// drawn without changing its layout, elevation, which casts a shadow under it, a border that
-/// takes no room, a gap in a border, and layers, blend modes and color filters.
+/// takes no room, a gap in a border, and layers, masks, blend modes and color filters.
 ///
 /// An element is scaled and turned about its center, and then moved by its translation. A scale
 /// that is not a finite number draws nothing. A touch goes to where the element is drawn. Android gives a view no touch outside its parent, so an
@@ -165,9 +165,30 @@ pub trait StyledExt: Styled {
 		self
 	}
 
+	/// Keep the element, with everything in it, its background and its border, only as opaque as
+	/// `brush` is at each point of the element's box, as CSS's `mask-image` and Flutter's `ShaderMask`
+	/// do, such as to fade the edges of a list: [`BrushStop`](super::BrushStop) has an example. Only
+	/// how opaque the brush is counts, and not its colors. The box is that of a [`bg`](Styled::bg),
+	/// and [`relative_to`](Brush::relative_to) gives the brush another, from the element's top left.
+	///
+	/// The element and everything in it are drawn as one picture first, as [`layer`](Self::layer)
+	/// draws them, so a brush that is opaque all over only makes a layer. An
+	/// [image](Brush::image) hides the element until it is loaded, and if it cannot be. The
+	/// element's shadows are not masked.
+	///
+	/// This changes only what is drawn: a part of an element that is not seen still takes touches
+	/// and is still read by accessibility services. The styles of a hovered, focused or pressed
+	/// element do not change its mask.
+	#[must_use]
+	fn mask_brush(mut self, brush: impl Into<Brush>) -> Self {
+		self.style().mask_brush = Some(brush.into());
+		self
+	}
+
 	/// Change each color of the element, and of everything in it, by `filter`, such as to gray or to
 	/// one tint, once they are drawn as one picture, as [`layer`](Self::layer) draws them. The
-	/// element's [`opacity`](Styled::opacity) fades the outcome, and its shadows keep their colors.
+	/// element's [mask](Self::mask_brush) and its [`opacity`](Styled::opacity) fade the outcome, and
+	/// its shadows keep their colors.
 	/// The styles of a hovered, focused or pressed element do not change its filter.
 	///
 	/// ```

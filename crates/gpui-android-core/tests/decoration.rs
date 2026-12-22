@@ -5,13 +5,14 @@ mod batches;
 mod support;
 
 use gpui::android::{
-	Animated, BlendMode, Brush, ClippedElement, ColorFilter, Edge, StyledExt, TestApp, TileMode,
-	Timing, TransitionElement, radial_gradient,
+	Animated, BlendMode, Brush, BrushStop, ClippedElement, ColorFilter, Edge, StyledExt, TestApp,
+	TileMode, Timing, TransitionElement, radial_gradient,
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, Background, BoxShadow, Fill, Overflow, Path, PathBuilder, SharedUri, checkerboard,
-	div, hsla, linear_color_stop, linear_gradient, pattern_slash, point, px, rems, rgb, size,
+	AnyElement, Background, BoxShadow, Fill, Overflow, Path, PathBuilder, SharedUri, black,
+	checkerboard, div, hsla, linear_color_stop, linear_gradient, pattern_slash, point, px, rems,
+	rgb, size, transparent_black,
 };
 
 /// The `SetProps` of each node of `build`'s tree when it is first shown.
@@ -67,14 +68,14 @@ fn an_element_sends_the_gradient_that_fills_it_with_its_earlier_stop_first() {
 	assert_eq!(props, [
 		"SetProps { node: NodeId(1), props: [Set(BackgroundBrush(Some(Linear { angle: 45.0, \
 		 gradient: BrushGradient { tile: Clamp, stops: [ColorStop { at: 0.25, color: \
-		 Rgba(0xff0000ff) }, ColorStop { at: 0.75, color: Rgba(0x0000ffff) }], area: None } })))] }",
+		 Rgba(0xff0000ff) }, ColorStop { at: 0.75, color: Rgba(0x0000ffff) }], offsets: [], area: None } })))] }",
 		"SetProps { node: NodeId(2), props: [Set(BackgroundBrush(Some(Linear { angle: 45.0, \
 		 gradient: BrushGradient { tile: Clamp, stops: [ColorStop { at: 0.5, color: \
-		 Rgba(0x0000ffff) }, ColorStop { at: 1.0, color: Rgba(0xff0000ff) }], area: None } })))] }",
+		 Rgba(0x0000ffff) }, ColorStop { at: 1.0, color: Rgba(0xff0000ff) }], offsets: [], area: None } })))] }",
 		"SetProps { node: NodeId(3), props: [Set(BackgroundBrush(Some(Radial { circle: BrushCircle \
 		 { center_x: 0.5, center_y: 0.25, radius: 2.0, shape: Circle, size: Box }, gradient: \
 		 BrushGradient { tile: Clamp, stops: [ColorStop { at: 0.0, color: Rgba(0xff0000ff) }, \
-		 ColorStop { at: 1.0, color: Rgba(0x0000ffff) }], area: None } })))] }",
+		 ColorStop { at: 1.0, color: Rgba(0x0000ffff) }], offsets: [], area: None } })))] }",
 	]);
 }
 
@@ -452,6 +453,26 @@ fn an_element_sends_what_its_blur_reads_past_its_edges_until_it_reads_transparen
 	});
 	assert_eq!(batches::batches(&mut app).concat(), [
 		"SetProps { node: NodeId(0), props: [Reset(BlurTileMode)] }"
+	]);
+}
+
+#[test]
+fn an_element_sends_its_mask_with_how_far_from_the_ends_of_its_gradient_each_stop_is() {
+	let props = set_props(|| {
+		let edges = Brush::linear_gradient(180., [
+			BrushStop::from_start(transparent_black(), px(0.)),
+			BrushStop::from_start(black(), px(24.)),
+			BrushStop::from_end(black(), px(24.)),
+		]);
+		div()
+			.child(div().mask_brush(edges.opacity(0.5)))
+			.into_any_element()
+	});
+	assert_eq!(props, [
+		"SetProps { node: NodeId(1), props: [Set(MaskBrush(Some(Linear { angle: 180.0, gradient: \
+		 BrushGradient { tile: Clamp, stops: [ColorStop { at: 0.0, color: Rgba(0x00000000) }, \
+		 ColorStop { at: 0.0, color: Rgba(0x00000080) }, ColorStop { at: 1.0, color: \
+		 Rgba(0x00000080) }], offsets: [0.0, 24.0, -24.0], area: None } })))] }"
 	]);
 }
 

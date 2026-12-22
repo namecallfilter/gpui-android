@@ -297,7 +297,7 @@ fn an_input_s_highlights_reach_the_host_with_their_brushes_and_shadows() {
 	let unstyled = "text_color: None, text_background: None, font_weight: None, font_italic: None, \
 	                font_family: None, underline: None, strikethrough: None, image: None";
 	let gradient = "gradient: BrushGradient { tile: Clamp, stops: [ColorStop { at: 0.0, color: \
-	                Rgba(0xff0000ff) }, ColorStop { at: 1.0, color: Rgba(0x0000ffff) }], area: None }";
+	                Rgba(0xff0000ff) }, ColorStop { at: 1.0, color: Rgba(0x0000ffff) }], offsets: [], area: None }";
 	let font = "font_features: None, text_size: None, baseline_shift: None, letter_spacing: None";
 	assert_eq!(batches(&mut app), [[format!(
 		"SetProps {{ node: {INPUT:?}, props: [Set(TextRuns([TextRun {{ start: 0, end: 3, \
