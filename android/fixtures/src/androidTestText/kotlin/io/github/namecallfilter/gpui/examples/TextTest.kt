@@ -165,6 +165,28 @@ class TextTest {
 	}
 
 	@Test
+	fun aTextCutAtItsStartWithItsOwnEllipsisDrawsNoLineAfterTheOneThatIsCut() {
+		val (height, drawn) = read { views ->
+			val text = views[OWN_ELLIPSIS_BEFORE_A_LINE]
+			val below = Bitmap.createBitmap(text.width, 2 * text.height, Bitmap.Config.ARGB_8888).also { text.draw(Canvas(it)) }
+			text.height to Ink(below).rows(0 until text.width, 0 until 2 * text.height)
+		}
+		assertTrue("the text is drawn on rows $drawn of $height", drawn.last < height)
+	}
+
+	@Test
+	fun theStartOfACutWordStaysOnTheLineOfItsEllipsis() {
+		val (width, first, ellipsis) = read { views ->
+			val text = views[OWN_ELLIPSIS_IN_LONG_WORD]
+			val line = text.height / 2
+			val ink = Ink(text)
+			Triple(text.width, ink.columns(0 until text.width, 0 until line), ink.underscores(line until text.height))
+		}
+		assertTrue("the first line has only its short word, on $first of $width", first.last < width / 4)
+		assertTrue("the second line ends in the ellipsis, on $ellipsis of $width", ellipsis.first > width / 2 && ellipsis.last >= width - dp(16))
+	}
+
+	@Test
 	fun clampedTextHasNoMoreLinesThanItIsClampedTo() {
 		val (line, clamped, withEllipsis) = read { views ->
 			Triple(views[REGULAR].height, views[CLAMPED].height, views[CLAMPED_WITH_ELLIPSIS].height)
@@ -1318,7 +1340,7 @@ class TextTest {
 	}
 
 	private companion object {
-		const val TEXTS = 81
+		const val TEXTS = 83
 
 		const val RESTYLE = 0
 		const val REGULAR = 1
@@ -1391,16 +1413,12 @@ class TextTest {
 		const val UNDERLINED_ON_YELLOW = 68
 		const val RUN_UNDERLINED_ON_YELLOW = 69
 		const val UNDERLINED_PAINT = 70
-		const val BRUSHED = 71
-		const val BRUSHED_PARTS = 72
-		const val IMAGE_BRUSHED = 73
-		const val BRUSHED_WHEN_RESTYLED = 74
-		const val BRUSHED_AND_CUT = 75
-		const val BRUSHED_AND_UNDERLINED = 76
 		const val OWN_ELLIPSIS_AT_END = 77
 		const val OWN_ELLIPSIS_AT_START = 78
 		const val OWN_ELLIPSIS_IN_MIDDLE = 79
 		const val OWN_ELLIPSIS_ON_LAST_LINE = 80
+		const val OWN_ELLIPSIS_BEFORE_A_LINE = 81
+		const val OWN_ELLIPSIS_IN_LONG_WORD = 82
 
 		const val INPUTS = 5
 		const val LINEAR_INPUT = 0

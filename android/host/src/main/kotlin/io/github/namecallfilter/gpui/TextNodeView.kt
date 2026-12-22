@@ -425,7 +425,7 @@ internal class TextRenderer(
 		if (cut == TextUtils.TruncateAt.END) {
 			if (layout.getEllipsisCount(last) > 0) return layout.getLineStart(last) + layout.getEllipsisStart(last)
 			val shown = layout.text as Spanned
-			ownEllipsis?.let(shown::getSpanStart)?.let { if (it >= 0) return it }
+			ownEllipsis?.startIn(shown)?.let { if (it >= 0) return it }
 		}
 		return layout.getLineEnd(last)
 	}
@@ -487,7 +487,7 @@ internal class TextRenderer(
 	private fun layOut(width: Int, direction: TextDirectionHeuristic): StaticLayout {
 		val content = content()
 		val cut = cut
-		val built = build(content, width, direction, cut)
+		val built = build(content, content.length, width, direction, cut)
 		val ellipsis = ownEllipsis
 		if (cut == null || ellipsis == null || built.getEllipsisCount(built.lineCount - 1) == 0) return built
 		// The letters that say which way a line is read can be among those that are cut.
@@ -496,11 +496,11 @@ internal class TextRenderer(
 			built.getParagraphDirection(0) == Layout.DIR_RIGHT_TO_LEFT -> TextDirectionHeuristics.RTL
 			else -> TextDirectionHeuristics.LTR
 		}
-		return ellipsis.layOut(content, built, cut, paint, maxLines) { build(it, width, shownDirection, null) }
+		return ellipsis.layOut(content, built, cut, paint, maxLines) { shown, end -> build(shown, end, width, shownDirection, null) }
 	}
 
-	private fun build(text: Spanned, width: Int, direction: TextDirectionHeuristic, cut: TextUtils.TruncateAt?): StaticLayout =
-		StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
+	private fun build(text: Spanned, end: Int, width: Int, direction: TextDirectionHeuristic, cut: TextUtils.TruncateAt?): StaticLayout =
+		StaticLayout.Builder.obtain(text, 0, end, paint, width)
 			.setAlignment(alignment)
 			.setTextDirection(direction)
 			.setMaxLines(maxLines)

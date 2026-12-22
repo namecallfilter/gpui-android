@@ -106,7 +106,7 @@ impl Render for Text {
 	}
 }
 
-fn cut_with_their_own_ellipsis() -> [Div; 4] {
+fn cut_with_their_own_ellipsis() -> [Div; 6] {
 	let cut = |overflow: TextOverflow| div().text_overflow(overflow).child(LONG);
 	// The image is among the words that are cut, and must not make a line higher.
 	let last_word = LONG.len() - 4..LONG.len();
@@ -119,6 +119,15 @@ fn cut_with_their_own_ellipsis() -> [Div; 4] {
 			.text_overflow(TextOverflow::Truncate(OWN_ELLIPSIS))
 			.line_clamp(2)
 			.child(StyledText::new(LONG).with_inline_images([(last_word, high)])),
+		div()
+			.text_overflow(TextOverflow::TruncateStart(OWN_ELLIPSIS))
+			.whitespace_nowrap()
+			.child(format!("{LONG}\nand a line after it")),
+		// The part of the long word that is left would fit beside the short one without the ellipsis.
+		div()
+			.text_overflow(TextOverflow::Truncate(OWN_ELLIPSIS))
+			.line_clamp(2)
+			.child(format!("To {}", "w".repeat(200))),
 	]
 }
 

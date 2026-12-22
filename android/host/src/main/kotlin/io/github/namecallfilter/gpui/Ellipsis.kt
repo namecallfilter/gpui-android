@@ -19,6 +19,12 @@ import kotlin.math.ceil
 internal class Ellipsis(private val letters: String) : ReplacementSpan() {
 	private val drawn = TextPaint()
 
+	// Spans the letters that are cut.
+	private val hidden = Any()
+
+	// Where the letters that this hides start in `shown`, or -1 if it hides none there.
+	fun startIn(shown: Spanned): Int = shown.getSpanStart(hidden)
+
 	override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, metrics: Paint.FontMetricsInt?): Int =
 		ceil(paint.measureText(letters)).toInt()
 
@@ -41,14 +47,14 @@ internal class Ellipsis(private val letters: String) : ReplacementSpan() {
 	}
 
 	// Lays `content` out as `cut` does, which cuts it at `place` on its last line, but with this in the place of "…".
-	// `build` lays out a text.
+	// `build` lays out a text up to an offset.
 	fun layOut(
 		content: Spanned,
 		cut: StaticLayout,
 		place: TruncateAt,
 		paint: TextPaint,
 		maxLines: Int,
-		build: (Spanned) -> StaticLayout,
+		build: (Spanned, Int) -> StaticLayout,
 	): StaticLayout {
 		val line = cut.lineCount - 1
 		val text = content.toString()
@@ -102,8 +108,10 @@ internal class Ellipsis(private val letters: String) : ReplacementSpan() {
 				}
 			}
 		}
+		// A layout that cuts nothing itself has every line of its text, and only a cut at the end hides those after it.
+		val shownEnd = if (place == TruncateAt.END) text.length else until
 		while (true) {
-			val built = build(inPlaceOf(content, text, start, end))
+			val built = build(inPlaceOf(content, text, start, end), shownEnd)
 			val last = if (place == TruncateAt.END) start else until - 1
 			// A line can be measured a rounding error wider than its letters.
 			if (built.getLineForOffset(last) < maxLines || !shorten()) return built
@@ -112,7 +120,10 @@ internal class Ellipsis(private val letters: String) : ReplacementSpan() {
 
 	private fun inPlaceOf(content: Spanned, text: String, start: Int, end: Int): Spanned {
 		// A line break among the letters that are cut would end the line in the middle of the ellipsis.
-		val shown = SpannableString(text.replaceRange(start, end, text.substring(start, end).replace('\n', ' ')))
+		val cut = text.substring(start, end).replace('\n', ' ')
+		// A line can break before a replacement, and what is left of a cut word can fit on the line before without it.
+		val joined = cut.length > 1 && start > 0 && !text[start - 1].isWhitespace()
+		val shown = SpannableString(text.replaceRange(start, end, if (joined) NO_BREAK + cut.substring(1) else cut))
 		for (span in content.getSpans(0, content.length, Any::class.java)) {
 			val spanStart = content.getSpanStart(span)
 			val spanEnd = content.getSpanEnd(span)
@@ -122,7 +133,13 @@ internal class Ellipsis(private val letters: String) : ReplacementSpan() {
 			val to = if (spanEnd in start + 1..<end) end else spanEnd
 			if (from < to) shown.setSpan(span, from, to, content.getSpanFlags(span))
 		}
-		shown.setSpan(this, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+		shown.setSpan(this, if (joined) start + 1 else start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+		shown.setSpan(hidden, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 		return shown
+	}
+
+	private companion object {
+		// A zero width no-break space, which every font can draw.
+		const val NO_BREAK = "\uFEFF"
 	}
 }
