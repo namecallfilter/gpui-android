@@ -86,9 +86,10 @@ class PromptsTest {
 				texts(scenario) { texts -> texts.any { it.text == QUESTION } }
 				await("the prompt to have focus") { onActivity(scenario) { it.currentFocus.run { this != null && this !is EditText } } }
 
-				InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+				scenario.onActivity { click(it, CANCEL) }
 				await("the field to have focus again") { onActivity(scenario) { it.currentFocus is EditText } }
 			} finally {
+				unfocus(scenario)
 				switchPrompts(scenario)
 			}
 		}
@@ -137,6 +138,7 @@ class PromptsTest {
 		const val OWN_PROMPTS = "own-prompts"
 		const val QUESTION = "Clear your signature?"
 		const val CLEAR = "Clear"
+		const val CANCEL = "Cancel"
 		const val SIGNED = "Signed in"
 		const val UNSIGNED = "Sign here"
 	}

@@ -1908,7 +1908,7 @@ class GpuiView private constructor(
 				descendantFocusability = focusability
 				val view = nodes[focus]!!
 				// Touch mode refuses it to all but a text input and an overlay, and what is beneath the overlay is not to keep it.
-				if (!view.requestFocus()) trapAround(view)?.requestFocus()
+				if (!view.requestFocus()) trapAround(view)?.takeUnless(View::hasFocus)?.requestFocus()
 				descendantFocusability = FOCUS_BLOCK_DESCENDANTS
 			}
 			for (input in disabledOnceFocusMoves) input.disabled(true)

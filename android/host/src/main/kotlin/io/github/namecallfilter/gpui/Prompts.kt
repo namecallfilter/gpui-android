@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.content.Context
 import android.content.DialogInterface
 import android.content.res.Resources
+import android.text.method.ScrollingMovementMethod
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -88,10 +89,15 @@ private class Prompt(private val arguments: JSONObject) {
 			dialog.setView(ScrollView(builder.context).apply { addView(list) })
 		}
 		dialog.show()
-		// Android cuts a title off after two lines.
+		// Android cuts a title off after two lines, and gives what is beneath it only the room that it leaves.
 		dialog.findViewById<TextView>(Resources.getSystem().getIdentifier("alertTitle", "id", "android"))?.run {
 			isSingleLine = false
 			ellipsize = null
+			maxHeight = resources.displayMetrics.heightPixels / 3
+			movementMethod = ScrollingMovementMethod()
+			isFocusable = false
+			isClickable = false
+			isLongClickable = false
 		}
 		return dialog
 	}
