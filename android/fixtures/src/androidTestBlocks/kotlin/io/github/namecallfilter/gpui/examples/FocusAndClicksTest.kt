@@ -7,6 +7,8 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -86,13 +88,39 @@ class FocusAndClicksTest {
 			closed(scenario)
 			focused(scenario, FADER)
 
-			openMenuByKeyboard(scenario)
-			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
-			focused(scenario, "extra-0")
+			focusRow(scenario)
 			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_ESCAPE)
 			closed(scenario)
 			focused(scenario, MENU)
 		}
+	}
+
+	@Test
+	fun theMenuTakesFocusBackThatARowGivesUpAndNotFromAViewBesideTheApp() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			setMenu(scenario, open = false)
+			leaveTouchMode(scenario)
+			focusRow(scenario)
+			// Android focuses the first view of the window in its place.
+			scenario.onActivity { checkNotNull(it.currentFocus).clearFocus() }
+			closed(scenario)
+			focused(scenario, MENU)
+
+			focusRow(scenario)
+			scenario.onActivity { activity ->
+				val beside = EditText(activity).apply { tag = BESIDE }
+				activity.addContentView(beside, ViewGroup.LayoutParams(1, 1))
+				check(beside.requestFocus())
+			}
+			closed(scenario)
+			focused(scenario, BESIDE)
+		}
+	}
+
+	private fun focusRow(scenario: ActivityScenario<GpuiActivity>) {
+		openMenuByKeyboard(scenario)
+		InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+		focused(scenario, "extra-0")
 	}
 
 	// The app outlives an Activity, and with it what the test before left open.
@@ -165,5 +193,6 @@ class FocusAndClicksTest {
 		const val MENU = "extras"
 		const val EXTRAS = "Extras: "
 		const val FADER = "fader"
+		const val BESIDE = "beside"
 	}
 }

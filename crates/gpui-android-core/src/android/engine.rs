@@ -597,7 +597,8 @@ impl Engine {
 				attachment,
 				seq,
 				node,
-			} => self.focus_changed(attachment, seq, node),
+				elsewhere,
+			} => self.focus_changed(attachment, seq, node, elsewhere),
 			HostEvent::KeyDown {
 				attachment,
 				key,
@@ -780,16 +781,21 @@ impl Engine {
 		}
 	}
 
-	/// Records that the host `attachment` has input focus on the view of `node`, or on none, unless
-	/// the host is no longer attached, shows a window that the app removed, or was sent a batch
-	/// after `seq` that moves focus.
-	fn focus_changed(&self, attachment: AttachmentId, seq: BatchSeq, node: Option<NodeId>) {
+	/// Records that the host `attachment` has input focus on the view of `node`, or on none, as it is
+	/// `elsewhere` or nothing has it, unless the host is no longer attached, shows a window that the
+	/// app removed, or was sent a batch after `seq` that moves focus.
+	fn focus_changed(
+		&self, attachment: AttachmentId, seq: BatchSeq, node: Option<NodeId>, elsewhere: bool,
+	) {
 		if let Some(current) = self.attached(attachment)
 			&& !current.moved_focus_after(seq)
 		{
-			self.app
-				.borrow_mut()
-				.focus_moved_on_host(current.window(), node, current.shown(seq));
+			self.app.borrow_mut().focus_moved_on_host(
+				current.window(),
+				node,
+				elsewhere,
+				current.shown(seq),
+			);
 		}
 	}
 

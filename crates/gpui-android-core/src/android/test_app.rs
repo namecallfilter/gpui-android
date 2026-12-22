@@ -998,6 +998,7 @@ impl TestApp {
 			attachment: attached.id,
 			seq: attached.applied,
 			node,
+			elsewhere: false,
 		});
 	}
 

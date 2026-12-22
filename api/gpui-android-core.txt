@@ -11146,6 +11146,7 @@ pub gpui::android::HostEvent::Environment::attachment: gpui_android_wire::batch:
 pub gpui::android::HostEvent::Environment::environment: alloc::boxed::Box<gpui::android::Environment>
 pub gpui::android::HostEvent::FocusChanged
 pub gpui::android::HostEvent::FocusChanged::attachment: gpui_android_wire::batch::AttachmentId
+pub gpui::android::HostEvent::FocusChanged::elsewhere: bool
 pub gpui::android::HostEvent::FocusChanged::node: core::option::Option<gpui_android_wire::batch::NodeId>
 pub gpui::android::HostEvent::FocusChanged::seq: gpui_android_wire::batch::BatchSeq
 pub gpui::android::HostEvent::Frame

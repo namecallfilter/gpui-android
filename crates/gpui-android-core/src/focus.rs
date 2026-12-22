@@ -115,7 +115,7 @@ pub(crate) enum Focused {
 	/// The element that tracks the handle.
 	Tracked(WeakFocusHandle),
 	/// No element that tracks a handle, though none lost focus: the host focused one that tracks
-	/// none, or did not focus the one that the app moved focus to.
+	/// none, or a view that is not the app's, or did not focus the one that the app moved focus to.
 	Untracked,
 	Nothing,
 }

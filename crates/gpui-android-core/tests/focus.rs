@@ -447,6 +447,7 @@ fn a_report_from_a_host_that_is_gone_is_dropped() {
 		attachment: AttachmentId(1),
 		seq: BatchSeq(1),
 		node: Some(B),
+		elsewhere: false,
 	});
 	assert!(batches(&mut app).is_empty(), "the views of host 1 are gone");
 }

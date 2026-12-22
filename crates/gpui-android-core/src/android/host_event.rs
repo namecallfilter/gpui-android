@@ -442,7 +442,8 @@ pub enum HostEvent {
 	/// Input focus moved to the view of `node`, or to none of the host's views, when `seq` was the
 	/// last batch the host had applied, or 0 if it had applied none. A host reports it when focus
 	/// moves to another view, and after it applies a batch that has a `Focus` or `Blur` op,
-	/// whether or not that moved focus.
+	/// whether or not that moved focus. When focus left a view that is gone, a host reports that first,
+	/// also if another view has focus by then.
 	///
 	/// The app drops a report made before the host applied a batch that moves focus, and one made
 	/// after the app moved focus and before it sent the batch that moves it. A report on a view
@@ -451,6 +452,8 @@ pub enum HostEvent {
 		attachment: AttachmentId,
 		seq: BatchSeq,
 		node: Option<NodeId>,
+		/// Whether focus moved to a view around the host's or beside it.
+		elsewhere: bool,
 	},
 	/// The host's window gained input focus, or lost it. A host reports it when that changes,
 	/// and once it attaches if its window has focus then. Until then, and once the host

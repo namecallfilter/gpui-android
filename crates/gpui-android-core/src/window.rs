@@ -1290,16 +1290,17 @@ impl Presentation {
 		&mut self.tree
 	}
 
-	/// Records that the host has input focus on the view of `node`, or on none of its views,
-	/// unless the app has moved focus since and has yet to tell the host, and runs the
-	/// focus-within listeners of the elements that focus left and then of those it entered, as
+	/// Records that the host has input focus on the view of `node`, or on none of its views, as it is
+	/// `elsewhere` or nothing has it, unless the app has moved focus since and has yet to tell the
+	/// host, and runs the focus-within listeners of the elements that focus left and then of those it entered, as
 	/// `shown` has them, the event targets of what the host shows, or the window's if `None`.
 	///
 	/// The handle that has focus is the one the element of `node` tracks as the window was last
 	/// rendered, even if the host has yet to apply that render: once it does, the view of `node`
 	/// shows that element, or is gone and has no focus.
 	pub(crate) fn focus_moved_on_host(
-		&mut self, node: Option<NodeId>, shown: Option<&EventTargets>, cx: &mut App,
+		&mut self, node: Option<NodeId>, elsewhere: bool, shown: Option<&EventTargets>,
+		cx: &mut App,
 	) {
 		let Self {
 			window,
@@ -1313,7 +1314,7 @@ impl Presentation {
 			Some(node) => {
 				(rendered.focus_handle(node)).map_or(Focused::Untracked, Focused::Tracked)
 			}
-			None if had_focus => Focused::Nothing,
+			None if had_focus && !elsewhere => Focused::Nothing,
 			None => Focused::Untracked,
 		};
 		window.focus.moved_on_host(focused);

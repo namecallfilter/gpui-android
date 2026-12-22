@@ -790,7 +790,7 @@ variants!(HostEvent {
 	20 => ImageLoad { attachment, node, source, load, width, height, error },
 	21 => ListRange { attachment, node, version, start, end },
 	22 => ListScroll { attachment, node, version, first, end, offset, at_start, at_end, following, bounds, rows },
-	23 => FocusChanged { attachment, seq, node },
+	23 => FocusChanged { attachment, seq, node, elsewhere },
 	24 => WindowActive { attachment, active },
 	25 => Resumed { attachment },
 	26 => Paused { attachment },

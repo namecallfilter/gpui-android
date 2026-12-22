@@ -6,7 +6,7 @@ mod batches;
 use std::mem;
 
 use batches::batches;
-use gpui::android::{AccessibleElement, NodeId, TestApp};
+use gpui::android::{AccessibleElement, BatchSeq, HostEvent, NodeId, TestApp};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Entity, FocusHandle, Focusable, StyleRefinement, Subscription, Window,
@@ -241,7 +241,7 @@ fn focus_lost_with_its_element_can_go_to_the_nearest_element_around_it_that_is_l
 }
 
 #[test]
-fn focus_that_a_keyboard_moves_to_an_element_that_tracks_no_handle_is_not_lost() {
+fn focus_that_moves_to_what_tracks_no_handle_is_not_lost() {
 	let mut app = TestApp::new();
 	let form = open(&mut app);
 	update(&mut app, &form, |form, _, cx| {
@@ -260,6 +260,20 @@ fn focus_that_a_keyboard_moves_to_an_element_that_tracks_no_handle_is_not_lost()
 	app.focus_changed(Some(button));
 	assert_eq!(heard(&mut app, &form), ["out of a", "a blurred"]);
 	assert!(batches(&mut app).is_empty(), "the button keeps focus");
+
+	app.focus_changed(Some(A));
+	heard(&mut app, &form);
+	app.send(HostEvent::FocusChanged {
+		attachment: app.host().expect("the app has a host"),
+		seq: BatchSeq(2),
+		node: None,
+		elsewhere: true,
+	});
+	assert_eq!(heard(&mut app, &form), ["out of a", "a blurred"]);
+	assert!(
+		batches(&mut app).is_empty(),
+		"the view beside the app's keeps focus"
+	);
 }
 
 #[test]

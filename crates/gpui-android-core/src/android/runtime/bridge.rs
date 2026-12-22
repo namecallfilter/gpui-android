@@ -1294,10 +1294,12 @@ pub fn native_list_scroll<'local>(
 }
 
 /// Tells the app that input focus moved to the view of `node`, or to none of the host's views if
-/// it is -1, when `seq` was the last batch applied.
+/// it is -1, when `seq` was the last batch applied. `elsewhere` is whether another view of the
+/// Activity has it.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_focus_changed<'local>(
 	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
+	elsewhere: jboolean,
 ) {
 	MAIN_THREAD.with_borrow_mut(|main| {
 		let attachment = main.attached(attachment).id;
@@ -1305,6 +1307,7 @@ pub fn native_focus_changed<'local>(
 			attachment,
 			seq: BatchSeq(seq.cast_unsigned()),
 			node: (node != -1).then(|| NodeId(node.cast_unsigned())),
+			elsewhere,
 		});
 	});
 }

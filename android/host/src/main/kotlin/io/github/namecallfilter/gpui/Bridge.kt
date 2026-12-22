@@ -213,7 +213,7 @@ internal object Bridge {
 
 	// node is -1 when focus leaves all host views.
 	@JvmStatic
-	external fun nativeFocusChanged(attachment: Int, seq: Int, node: Int)
+	external fun nativeFocusChanged(attachment: Int, seq: Int, node: Int, elsewhere: Boolean)
 
 	// plain: Unicode char with only shift/numlock; typed: with all active modifiers (0 if none).
 	// Returns the request id echoed by keyAnswered, or 0 if Rust ignores the key.

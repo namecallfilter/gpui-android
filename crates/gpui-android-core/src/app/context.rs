@@ -406,7 +406,8 @@ impl<'app, T: 'static> Context<'app, T> {
 	/// to. If the listener focuses nothing, Android can still move focus to another view.
 	///
 	/// It is not called when a keyboard moves on to an element that tracks no handle, such as a
-	/// button, nor when Android does not focus the element that the app did.
+	/// button, or to a view that is not the app's, nor when Android does not focus the element that
+	/// the app did.
 	pub fn on_focus_lost(
 		&mut self, window: &mut Window,
 		mut listener: impl FnMut(&mut T, &mut Window, &mut Context<T>) + 'static,

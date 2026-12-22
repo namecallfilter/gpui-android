@@ -237,8 +237,13 @@ class GpuiView private constructor(
 	// input is disabled, which would flicker if the batch moves focus to another input.
 	private val disabledOnceFocusMoves = ArrayList<TextInputView>()
 
-	private val focusMoves = ViewTreeObserver.OnGlobalFocusChangeListener { _, _ ->
+	// Whether the view that had focus is gone since the last report, and Android has focused another already.
+	private var refocused = false
+
+	private val focusMoves = ViewTreeObserver.OnGlobalFocusChangeListener { old, new ->
 		highlightFocus()
+		// Android names no old view when it focuses another as the focused one is removed, is hidden or gives focus up.
+		if (old == null && new != null) refocused = true
 		if (attachment != null && !applying) {
 			reportFocus(always = false)
 			hideStrayKeyboard()
@@ -2221,9 +2226,14 @@ class GpuiView private constructor(
 		var view: View? = findFocus()
 		while (view != null && view !is NodeView) view = view.parent as? View
 		val node = (view as? NodeView)?.node ?: NO_NODE
+		val lost = refocused && !always && reportedFocus != NO_NODE
+		refocused = false
 		if (!always && node == reportedFocus) return
 		reportedFocus = node
-		Bridge.nativeFocusChanged(attachmentId, applied, node)
+		if (lost) Bridge.nativeFocusChanged(attachmentId, applied, NO_NODE, false)
+		if (!lost || node != NO_NODE) {
+			Bridge.nativeFocusChanged(attachmentId, applied, node, node == NO_NODE && rootView.findFocus() != null)
+		}
 	}
 
 	private fun highlightFocus() {
