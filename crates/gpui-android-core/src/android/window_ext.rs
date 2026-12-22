@@ -305,10 +305,9 @@ impl WindowExt for Window {
 		let props = NodeProps::for_text(text.into(), &TextPresses::default(), style, &|source| {
 			self.locate_image(source)
 		});
-		let (text, laid_out_by) = props.laid_out_text();
-		let layout = TextLayout::new(text.clone());
+		let laid_out_by = props.laid_out_text();
+		let layout = TextLayout::new(laid_out_by.text.clone());
 		layout.shows(LaidText::measured(
-			text,
 			laid_out_by,
 			max_width,
 			self.text_layouts(),

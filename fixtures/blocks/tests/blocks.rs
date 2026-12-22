@@ -288,7 +288,7 @@ fn an_excerpt_shows_more_only_of_a_text_that_is_cut() {
 	app.update(fixture_blocks::open)
 		.expect("the app has no window yet");
 	let texts = reported_texts(&mut app);
-	let &[(long, Some(2)), (short, Some(2))] = texts.as_slice() else {
+	let &[(long, Some(2)), (short, Some(2)), ..] = texts.as_slice() else {
 		panic!("the two notes are cut to two lines, and not {texts:?}");
 	};
 	assert_eq!(app.find_tag("long-note-more"), None);

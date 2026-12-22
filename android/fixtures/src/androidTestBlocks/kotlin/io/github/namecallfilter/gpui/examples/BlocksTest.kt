@@ -1,8 +1,11 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.graphics.Rect
+import android.os.SystemClock
 import android.text.Layout
 import android.text.TextPaint
 import android.util.TypedValue
+import android.view.MotionEvent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -46,7 +49,34 @@ class BlocksTest {
 		}
 	}
 
+	@Test
+	fun theWordUnderAMovingFingerIsLit() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val words = texts(scenario) { texts -> texts.any { it.text == WORDS } }.first { it.text == WORDS }
+			// The middle of the word that starts at the letter `start`.
+			fun word(start: Int): Text {
+				val end = WORDS.indexOf(' ', start).let { if (it < 0) WORDS.length else it }
+				val x = onActivity(scenario) { activity ->
+					val paint = TextPaint().apply {
+						textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f, activity.resources.displayMetrics)
+					}
+					words.bounds.left + (paint.measureText(WORDS, 0, start) + paint.measureText(WORDS, 0, end)).toInt() / 2
+				}
+				return Text("", Rect(x, words.bounds.centerY(), x, words.bounds.centerY()))
+			}
+			val down = SystemClock.uptimeMillis()
+			touch(word(4), MotionEvent.ACTION_DOWN, down)
+			texts(scenario) { texts -> texts.any { it.text == "Touched: early" } }
+			touch(word(WORDS.lastIndexOf(' ') + 1), MotionEvent.ACTION_MOVE, down)
+			texts(scenario) { texts -> texts.any { it.text == "Touched: worm" } }
+			touch(words, MotionEvent.ACTION_UP, down)
+			texts(scenario) { texts -> texts.any { it.text == "Touch a word" } }
+		}
+	}
+
 	private companion object {
+		const val WORDS = "The early bird catches the worm"
+
 		const val MOTTO = "Tea or sleep"
 		const val MOTTO_WIDTH = 280f
 		const val LINE_HEIGHT = 1.618034f

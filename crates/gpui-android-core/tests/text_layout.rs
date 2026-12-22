@@ -6,16 +6,19 @@
 mod batches;
 
 use std::cell::RefCell;
+use std::ops::Range;
 use std::rc::Rc;
 
 use batches::batches;
 use gpui::android::{
-	AttachmentId, BatchSeq, HostEvent, NodeId, StyledTextExt, TestApp, TextMetrics, WindowExt,
+	AttachmentId, BatchSeq, Environment, HostEvent, NodeId, StyledTextExt, TestApp, TextMetrics,
+	WindowExt,
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyWindowHandle, Bounds, Entity, SharedString, StyledText, TextLayout, TextOverflow, TextStyle,
-	WhiteSpace, Window, WindowOptions, div, point, px, size,
+	AnyWindowHandle, Bounds, Entity, FontWeight, HighlightStyle, SharedString, StyledText,
+	TextLayout, TextOverflow, TextStyle, WhiteSpace, Window, WindowOptions, div, point, px, red,
+	size,
 };
 
 const TEXT: NodeId = NodeId(1);
@@ -218,12 +221,13 @@ fn a_text_that_is_cut_is_measured_up_to_its_ellipsis() {
 /// A text that keeps the layout of its last render.
 struct Kept {
 	text: SharedString,
+	highlight: (Range<usize>, HighlightStyle),
 	layout: Option<TextLayout>,
 }
 
 impl Render for Kept {
 	fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-		let text = StyledText::new(self.text.clone());
+		let text = StyledText::new(self.text.clone()).with_highlights([self.highlight.clone()]);
 		self.layout = Some(text.layout().clone());
 		div().text_size(px(10.)).line_height(px(20.)).child(text)
 	}
@@ -233,6 +237,7 @@ fn keep(app: &mut TestApp) -> Entity<Kept> {
 	app.update(|cx| {
 		let kept = cx.new(|_| Kept {
 			text: "one two three".into(),
+			highlight: (0..0, HighlightStyle::default()),
 			layout: None,
 		});
 		let root = kept.clone();
@@ -256,6 +261,17 @@ fn show(app: &mut TestApp, kept: &Entity<Kept>, text: &'static str) {
 	});
 }
 
+fn highlight(
+	app: &mut TestApp, kept: &Entity<Kept>, range: Range<usize>, highlight: HighlightStyle,
+) {
+	app.update(|cx| {
+		kept.update(cx, |kept, cx| {
+			kept.highlight = (range, highlight);
+			cx.notify();
+		});
+	});
+}
+
 #[test]
 fn a_text_on_screen_has_a_layout_once_the_host_reports_it() {
 	let mut app = TestApp::new();
@@ -271,8 +287,13 @@ fn a_text_on_screen_has_a_layout_once_the_host_reports_it() {
 	assert_eq!(first.position_for_index(0), None);
 
 	app.text_laid_out(TEXT, size(px(42.), px(40.)), 2, 13, false);
-	app.laid_out_in_window(TEXT, bounds(100., 200., 42., 40.));
 	assert_eq!(first.metrics().line_count, 2);
+	assert_eq!(first.wrapped_text(), "one two \nthree");
+	assert_eq!(first.position_for_index(9), None, "it is not drawn yet");
+	assert_eq!(first.lines(), []);
+	assert_eq!(first.line_height(), px(0.));
+
+	app.laid_out_in_window(TEXT, bounds(100., 200., 42., 40.));
 	assert_eq!(first.bounds(), bounds(100., 200., 42., 40.));
 	assert_eq!(first.index_for_position(point(px(107.), px(225.))), Ok(9));
 	assert_eq!(first.position_for_index(9), Some(point(px(106.), px(220.))));
@@ -289,11 +310,8 @@ fn a_layout_is_of_the_text_that_it_was_made_for() {
 	let mut app = TestApp::new();
 	let kept = keep(&mut app);
 	app.text_laid_out(TEXT, size(px(78.), px(20.)), 1, 13, false);
+	app.laid_out_in_window(TEXT, bounds(0., 0., 78., 20.));
 	let first = layout(&mut app, &kept);
-
-	show(&mut app, &kept, "one two three");
-	let same = layout(&mut app, &kept);
-	assert_eq!(same.metrics().line_count, 1);
 
 	show(&mut app, &kept, "four");
 	let other = layout(&mut app, &kept);
@@ -302,5 +320,53 @@ fn a_layout_is_of_the_text_that_it_was_made_for() {
 
 	app.text_laid_out(TEXT, size(px(24.), px(20.)), 1, 4, false);
 	assert_eq!(other.position_for_index(4), Some(point(px(24.), px(0.))));
+	assert_eq!(
+		other.line_height(),
+		px(20.),
+		"it was last drawn in its own size"
+	);
 	assert_eq!(first.metrics().visible_end, 13);
+}
+
+#[test]
+fn a_render_that_moves_no_letter_keeps_the_layout() {
+	let mut app = TestApp::new();
+	let kept = keep(&mut app);
+	app.text_laid_out(TEXT, size(px(78.), px(20.)), 1, 13, false);
+	app.laid_out_in_window(TEXT, bounds(0., 0., 78., 20.));
+
+	let ninth = Some(point(px(54.), px(0.)));
+	let on_red = HighlightStyle {
+		background_color: Some(red()),
+		..HighlightStyle::default()
+	};
+	highlight(&mut app, &kept, 0..3, on_red.clone());
+	assert_eq!(layout(&mut app, &kept).position_for_index(9), ninth);
+	highlight(&mut app, &kept, 4..7, on_red);
+	assert_eq!(layout(&mut app, &kept).position_for_index(9), ninth);
+
+	let bold = HighlightStyle {
+		font_weight: Some(FontWeight::BOLD),
+		..HighlightStyle::default()
+	};
+	highlight(&mut app, &kept, 4..7, bold);
+	assert_eq!(layout(&mut app, &kept).position_for_index(9), None);
+}
+
+#[test]
+fn a_layout_follows_a_host_that_lays_its_text_out_in_other_lines() {
+	let mut app = TestApp::new();
+	let kept = keep(&mut app);
+	app.text_laid_out(TEXT, size(px(78.), px(20.)), 1, 13, false);
+	app.laid_out_in_window(TEXT, bounds(0., 0., 78., 20.));
+	let layout = layout(&mut app, &kept);
+	assert_eq!(layout.lines().len(), 1);
+
+	// The letters are twice as large before the host has reported that it laid the text out anew.
+	let mut environment = Environment::default();
+	environment.font_scale = 2.;
+	app.environment_changed(environment);
+	assert_eq!(layout.position_for_index(8), Some(point(px(0.), px(80.))));
+	assert_eq!(layout.lines().len(), 3);
+	assert_eq!(layout.bounds_for_range(9..10), [bounds(12., 80., 12., 40.)]);
 }

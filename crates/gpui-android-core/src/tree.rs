@@ -1784,9 +1784,13 @@ impl Commit<'_> {
 		let mut props = self.text_props(styled, &presses, &text);
 		let laid_text = reports_to.is_some().then(|| {
 			let before = existing.and_then(|id| self.nodes.get(id).laid_text.as_ref());
-			let (shown, laid_out_by) = props.laid_out_text();
 			let host = self.window.text_layouts();
-			LaidText::after(before, shown, laid_out_by, host, self.window.environment())
+			LaidText::after(
+				before,
+				props.laid_out_text(),
+				host,
+				self.window.environment(),
+			)
 		});
 		let mut listeners = Listeners::default();
 		if let Some((laid, reports_to)) = laid_text.as_ref().zip(reports_to) {

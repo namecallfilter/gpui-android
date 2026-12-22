@@ -3,6 +3,7 @@
 //! engine adds a use of it here.
 
 mod day_strip;
+mod lit_words;
 mod paged_list;
 
 use std::f32::consts::TAU;
@@ -25,6 +26,7 @@ use gpui::{
 	WindowHandle, WindowOptions, black, canvas, div, linear_color_stop, point, px, rgb, size,
 	white,
 };
+pub use lit_words::LitWords;
 pub use paged_list::{PageButtons, PagedList};
 
 const GREEN: u32 = 0x34_c759;
@@ -63,6 +65,7 @@ pub struct Blocks {
 	wifi: bool,
 	period: usize,
 	cups: u32,
+	words: Entity<LitWords>,
 	slide: Entity<SlideToConfirm>,
 	photos: Entity<PhotoGrid>,
 	sticker: Entity<Sticker>,
@@ -130,6 +133,7 @@ impl Render for Blocks {
 			})
 			.child(Excerpt::new("long-note", LONG_NOTE, 2))
 			.child(Excerpt::new("short-note", SHORT_NOTE, 2))
+			.child(self.words.clone())
 			.child(self.slide.clone())
 			.child(self.photos.clone())
 			.child(labelled("Hold to move", self.sticker.clone()))
@@ -953,6 +957,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Blocks>> {
 			wifi: false,
 			period: 1,
 			cups: 2,
+			words: cx.new(|_| LitWords::default()),
 			slide: cx.new(SlideToConfirm::new),
 			photos: cx.new(|_| PhotoGrid::new()),
 			sticker: cx.new(Sticker::new),

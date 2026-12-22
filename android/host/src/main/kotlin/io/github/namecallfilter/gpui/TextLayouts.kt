@@ -107,7 +107,7 @@ private class LaidText(private val renderer: TextRenderer, private val request: 
 			metrics.visibleEnd,
 			metrics.truncated,
 			lines,
-			request.line?.let(::characters).orEmpty(),
+			request.line?.takeIf { it < metrics.lines }?.let(::characters).orEmpty(),
 		)
 	}
 
