@@ -10,8 +10,11 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.SweepGradient
 import android.graphics.drawable.Animatable
+import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.Drawable
+import android.os.SystemClock
 import android.view.View
+import coil3.size.ScaleDrawable
 import coil3.size.Size
 import java.nio.ByteBuffer
 import kotlin.math.abs
@@ -434,8 +437,32 @@ internal class ImageShading(private val image: Wire.BrushImage) {
 		framing.scale((frame.width - 2 * margin) / placed.width(), (frame.height - 2 * margin) / placed.height())
 		framing.translate(-placed.left, -placed.top)
 		framing.concat(placement)
-		drawable.draw(framing)
+		play(drawable)
 		framing.restoreToCount(saved)
+	}
+
+	// A software canvas has no render thread to play an AnimatedImageDrawable, which schedules its own redraw each time it is
+	// drawn, by the whole milliseconds left until its next frame. With less than one left it schedules none, and would stand
+	// still from then on.
+	private fun play(drawable: Drawable) {
+		val image = if (drawable is ScaleDrawable) drawable.child else drawable
+		val redraw = drawable.callback
+		if (image !is AnimatedImageDrawable || redraw == null) return drawable.draw(framing)
+		val scheduling = Scheduling(redraw)
+		drawable.callback = scheduling
+		drawable.draw(framing)
+		drawable.callback = redraw
+		if (image.isRunning && !scheduling.scheduled) drawable.scheduleSelf(drawable::invalidateSelf, SystemClock.uptimeMillis() + 1)
+	}
+
+	private class Scheduling(private val redraw: Drawable.Callback) : Drawable.Callback by redraw {
+		var scheduled = false
+			private set
+
+		override fun scheduleDrawable(who: Drawable, what: Runnable, whenMillis: Long) {
+			scheduled = true
+			redraw.scheduleDrawable(who, what, whenMillis)
+		}
 	}
 
 	private companion object {
