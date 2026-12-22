@@ -14,7 +14,7 @@ use gpui::prelude::*;
 use gpui::{Div, Entity, div, px, size};
 use gpui_android_components::TextField;
 use gpui_android_layout::{LayoutTree, Size};
-use gpui_android_wire::{Batch, DefiniteLength, Length, Prop, Rgba};
+use gpui_android_wire::{Batch, BlendMode, DefiniteLength, Length, Prop, Rgba};
 
 use crate::support;
 
@@ -128,20 +128,22 @@ impl Shown {
 		self.props(self.parent(self.parent(text)))
 	}
 
-	fn outlined(&self) -> Vec<Prop<'_>> {
-		self.props(self.with(|props| props.contains(&Prop::BorderGapStart(12.))))
+	fn outline(&self) -> NodeId {
+		self.with(|props| props.contains(&Prop::BorderOverlay(true)))
+	}
+
+	fn gap(&self) -> NodeId {
+		self.with(|props| props.contains(&Prop::BlendMode(BlendMode::DestinationOut)))
 	}
 }
 
-fn opens_gap(props: &[Prop<'_>]) -> bool {
-	props
-		.iter()
-		.any(|prop| matches!(prop, Prop::BorderGapLength(length) if *length > 0.))
+fn is_closed(gap: &[Prop<'_>]) -> bool {
+	gap.contains(&Prop::Width(Length::Dp(0.)))
 }
 
-fn moves_gap(props: &[Prop<'_>]) -> bool {
-	props.iter().any(|prop| {
-		matches!(prop, Prop::Transitions(transitions) if format!("{transitions:?}").contains("BorderGapLength"))
+fn moves_width(gap: &[Prop<'_>]) -> bool {
+	gap.iter().any(|prop| {
+		matches!(prop, Prop::Transitions(transitions) if format!("{transitions:?}").contains("Width"))
 	})
 }
 
@@ -260,8 +262,8 @@ fn an_outlined_field_s_label_is_minimized_onto_the_top_edge_at_the_start_of_its_
 				"single line {single_line}: {prop:?} is not in {label:?}"
 			);
 		}
-		let outline = resting.with(|props| props.contains(&Prop::BorderGapStart(12.)));
-		let column = resting.props(resting.parent(resting.parent(outline)));
+		let container = resting.parent(resting.parent(resting.outline()));
+		let column = resting.props(resting.parent(container));
 		assert!(
 			column.contains(&Prop::PaddingTop(DefiniteLength::Dp(6.))),
 			"half a minimized line is above the container: {column:?}"
@@ -283,11 +285,17 @@ fn an_outlined_field_s_label_is_minimized_onto_the_top_edge_at_the_start_of_its_
 #[test]
 fn the_gap_in_the_outline_is_open_around_a_minimized_label_from_the_first_frame() {
 	let mut shown = Shown::new(TextField::outlined, "Ada", |field| field);
-	let outline = shown.with(|props| props.contains(&Prop::BorderGapStart(12.)));
-	assert!(moves_gap(&shown.outlined()), "the gap moves");
+	let gap = shown.gap();
+	assert!(shown.props(gap).contains(&Prop::InsetLeft(Length::Dp(12.))));
+	assert!(moves_width(&shown.props(gap)), "the gap moves");
+	assert!(
+		shown.props(shown.parent(gap)).contains(&Prop::Layer(true)),
+		"the gap is cut in the outline alone"
+	);
+	assert_eq!(shown.parent(shown.outline()), shown.parent(gap));
 	// The label is laid out 40 dp wide in body large, so it is drawn 30 dp wide, and the gap has
 	// 4 dp more at each end.
-	assert_eq!(shown.lengths(40.), [(outline, Prop::BorderGapLength(38.))]);
+	assert_eq!(shown.lengths(40.), [(gap, Prop::Width(Length::Dp(38.)))]);
 
 	shown.set_text("");
 	assert_eq!(
@@ -296,7 +304,8 @@ fn the_gap_in_the_outline_is_open_around_a_minimized_label_from_the_first_frame(
 		"a label that comes to rest leaves the outline whole"
 	);
 	let resting = Shown::new(TextField::outlined, "", |field| field);
-	assert!(!opens_gap(&resting.outlined()) && moves_gap(&resting.outlined()));
+	let gap = resting.props(resting.gap());
+	assert!(is_closed(&gap) && moves_width(&gap));
 	assert_eq!(
 		resting.lengths(40.),
 		[],
@@ -308,7 +317,7 @@ fn the_gap_in_the_outline_is_open_around_a_minimized_label_from_the_first_frame(
 fn an_outlined_field_s_outline_is_one_dp_of_outline_and_in_error_or_disabled_takes_their_color() {
 	let outline = |field: fn(TextField) -> TextField| {
 		let shown = Shown::new(TextField::outlined, "", field);
-		let props = shown.outlined();
+		let props = shown.props(shown.outline());
 		let color = props.iter().find_map(|prop| match prop {
 			Prop::BorderColor(color) => Some(*color),
 			_ => None,

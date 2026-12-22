@@ -233,6 +233,7 @@ fn over_and_gapped(
 		.child(gapped("Left gap", Edge::Left, 0., 20.))
 }
 
+#[expect(deprecated, reason = "a gap is drawn until it is removed")]
 fn gapped(label: &'static str, edge: Edge, start: f32, length: f32) -> Div {
 	labelled(label)
 		.size(px(40.))

@@ -45,6 +45,7 @@ fn sent(indicator: fn(&Tabs) -> AnyElement) -> Vec<String> {
 }
 
 #[test]
+#[expect(deprecated, reason = "a gap is drawn until it is removed")]
 fn each_handle_names_its_own_frame_and_each_length_is_its_prop_quantity_scale_and_offset() {
 	let sent = sent(|tabs| {
 		div()

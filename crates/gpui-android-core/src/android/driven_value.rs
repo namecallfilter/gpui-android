@@ -669,8 +669,7 @@ pub struct Bound {
 }
 
 /// One edge of an element, along which [`Bound::padding`], [`Bound::margin`] and
-/// [`Bound::border_width`] drive its padding, margin or border width, and
-/// [`border_gap`](super::StyledExt::border_gap) leaves a gap in its border.
+/// [`Bound::border_width`] drive its padding, margin or border width.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Edge {
 	#[default]
@@ -859,6 +858,9 @@ impl Bound {
 	/// How far along its edge the [gap](super::StyledExt::border_gap) in the element's border
 	/// starts, which never goes below 0. The gap is along the edge that
 	/// [`border_gap_edge`](super::StyledExt::border_gap_edge) gives.
+	#[deprecated(
+		note = "bind the place of a hole that `BlendMode::DestinationOut` cuts in a `layer`"
+	)]
 	#[must_use]
 	pub fn border_gap_start(
 		stops: impl IntoIterator<Item = (f32, impl Into<AbsoluteLength>)>,
@@ -868,6 +870,9 @@ impl Bound {
 
 	/// How long the [gap](super::StyledExt::border_gap) in the element's border is, which never
 	/// goes below 0.
+	#[deprecated(
+		note = "bind the size of a hole that `BlendMode::DestinationOut` cuts in a `layer`"
+	)]
 	#[must_use]
 	pub fn border_gap_length(
 		stops: impl IntoIterator<Item = (f32, impl Into<AbsoluteLength>)>,

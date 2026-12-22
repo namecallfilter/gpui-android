@@ -92,6 +92,7 @@ impl Transitions {
 		.detach();
 	}
 
+	#[expect(deprecated, reason = "a gap is drawn until it is removed")]
 	fn outlines(&self, bounce: Timing) -> Div {
 		let moved = self.moved;
 		let outlined = div()

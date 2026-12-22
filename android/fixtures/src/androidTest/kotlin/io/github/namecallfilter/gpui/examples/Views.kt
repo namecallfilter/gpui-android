@@ -32,7 +32,10 @@ internal data class Frame(val x: Int, val y: Int, val width: Int, val height: In
 
 internal class Drawn(private val bitmap: Bitmap, private val density: Float) {
 	constructor(view: View) : this(
-		Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) },
+		Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also {
+			dropLayers(view)
+			view.draw(Canvas(it))
+		},
 		view.resources.displayMetrics.density,
 	)
 
@@ -52,6 +55,14 @@ internal class Drawn(private val bitmap: Bitmap, private val density: Float) {
 		bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
 		return pixels.firstOrNull { it ushr 24 == 0xff }
 	}
+}
+
+// Android draws a view that has a layer into a bitmap as it was when it was last drawn into one, whatever has changed in it
+// since, once a hardware frame has drawn it.
+@Suppress("DEPRECATION")
+private fun dropLayers(view: View) {
+	view.destroyDrawingCache()
+	if (view is ViewGroup) for (index in 0 until view.childCount) dropLayers(view.getChildAt(index))
 }
 
 internal fun drawnAround(view: View, room: Int): Drawn {

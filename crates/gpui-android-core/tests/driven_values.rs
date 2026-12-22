@@ -243,6 +243,7 @@ fn a_prop_that_is_bound_has_no_other_value_until_it_is_unbound() {
 /// no other value". The style gives no other prop a value, apart from a border gap's, whose edge,
 /// start and length `border_gap` gives together.
 #[cfg(debug_assertions)]
+#[expect(deprecated, reason = "a gap is drawn until it is removed")]
 mod a_debug_build_panics_on_a_bound_prop_that_the_style_gives_a_value {
 	use gpui::android::{Bound, Corner, DrivenElement, Edge, StyledExt, TestApp};
 	use gpui::prelude::*;
@@ -518,6 +519,7 @@ fn each_width_of_a_border_is_bound_to_a_value_through_stops_of_lengths() {
 }
 
 #[test]
+#[expect(deprecated, reason = "a gap is drawn until it is removed")]
 fn the_gap_in_a_border_is_bound_to_a_value_through_stops_of_lengths_along_the_edge_its_style_gives()
 {
 	let mut app = TestApp::new();
