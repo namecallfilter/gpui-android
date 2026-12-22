@@ -789,15 +789,19 @@ fn a_quad_is_drawn_with_its_bounds_corners_background_and_border() {
 		border_color: Rgba(0x0000_ffff),
 		..area
 	});
-	// A dashed border is drawn solid, as a div's is.
-	list.quad(&Quad {
-		border_top_width: 1.,
-		border_right_width: 1.,
-		border_bottom_width: 1.,
-		border_left_width: 1.,
-		border_color: Rgba(0x00ff_00ff),
-		..area
-	});
+	list.styled_quad(
+		wire::Brush::Solid(Rgba(0)),
+		// dashed=
+		true,
+		&Quad {
+			border_top_width: 1.,
+			border_right_width: 1.,
+			border_bottom_width: 1.,
+			border_left_width: 1.,
+			border_color: Rgba(0x00ff_00ff),
+			..area
+		},
+	);
 	list.quad(&Quad {
 		top_left_radius: 1.,
 		top_right_radius: 2.,
@@ -877,8 +881,8 @@ fn a_quad_with_a_gradient_or_a_pattern_is_one_command_also_while_it_has_no_width
 		border_color: Rgba(0),
 	};
 	let mut list = DisplayListBuf::new(40., 30.);
-	list.styled_quad(gradient, &clear(30.));
-	list.styled_quad(pattern, &clear(0.));
+	list.styled_quad(gradient, /* dashed= */ false, &clear(30.));
+	list.styled_quad(pattern, /* dashed= */ false, &clear(0.));
 	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
 }
 

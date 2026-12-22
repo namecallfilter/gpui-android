@@ -985,7 +985,7 @@ fn an_image_a_gradient_between_two_points_a_sweep_and_a_pattern_are_each_read_ba
 }
 
 #[test]
-fn a_quad_with_a_brush_is_the_brush_and_then_the_quad() {
+fn a_quad_with_a_brush_and_dashes_is_read_back_as_written() {
 	let brush = Brush::Pattern {
 		pattern: BrushPattern {
 			shape: PatternShape::Checkerboard,
@@ -996,10 +996,14 @@ fn a_quad_with_a_brush_is_the_brush_and_then_the_quad() {
 		area: Some(AREA),
 	};
 	let mut list = DisplayListBuf::new(20., 30.);
-	list.styled_quad(brush, &QUAD);
+	list.styled_quad(brush, /* dashed= */ true, &QUAD);
 	let read = list.as_list();
 	let commands: Vec<Command<'_>> = read.commands().collect();
-	assert_eq!(commands, [Command::StyledQuad { brush, quad: QUAD }]);
+	assert_eq!(commands, [Command::StyledQuad {
+		dashed: true,
+		brush,
+		quad: QUAD,
+	}]);
 }
 
 #[test]

@@ -88,6 +88,29 @@ class DecorationTest {
 	}
 
 	@Test
+	fun aDashedBorderHasDashesTwiceAsLongAsItIsWideAlongEachEdgeOrAroundRoundCorners() {
+		show { scenario ->
+			// Three dashes of 8 dp fit along each edge of 40 dp, with gaps of 8 dp, for a border 4 dp wide.
+			for (along in listOf(1, 19, 38)) {
+				awaitShownNode(scenario, BLUE, along, 1) { box(it, "Dashed") }
+				awaitShownNode(scenario, BLUE, 38, along) { box(it, "Dashed") }
+				awaitShownNode(scenario, BLUE, along, 38) { box(it, "Dashed") }
+				awaitShownNode(scenario, BLUE, 1, along) { box(it, "Dashed") }
+			}
+			for (along in listOf(12, 27)) {
+				awaitShownNode(scenario, WHITE, along, 1) { box(it, "Dashed") }
+				awaitShownNode(scenario, WHITE, 38, along) { box(it, "Dashed") }
+			}
+			// Ten dashes, each of 23° with a gap of 13° after it, go clockwise round the circle from its top.
+			awaitShownNode(scenario, BLUE, 23, 2) { box(it, "Dashed round") }
+			awaitShownNode(scenario, WHITE, 28, 4) { box(it, "Dashed round") }
+			awaitShownNode(scenario, BLUE, 37, 19) { box(it, "Dashed round") }
+			awaitShownNode(scenario, BLUE, 11, 4) { box(it, "Dashed round") }
+			awaitShownNode(scenario, WHITE, 7, 6) { box(it, "Dashed round") }
+		}
+	}
+
+	@Test
 	fun aGapInABorderTakesItsEdgeAndTheArcOfACornerItReachesButNotTheOtherEdge() {
 		show { scenario ->
 			awaitShownNode(scenario, WHITE, 38, 16) { box(it, "Right gap") }
@@ -318,7 +341,7 @@ class DecorationTest {
 		}
 
 	private companion object {
-		const val BOXES = 22
+		const val BOXES = 24
 
 		const val ANTIALIASED = 2
 

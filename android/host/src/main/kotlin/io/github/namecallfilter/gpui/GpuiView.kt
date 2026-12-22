@@ -5008,6 +5008,8 @@ class GpuiView private constructor(
 			if (applying) shownInBatch.put(node, true) else if (layoutLengths[node]?.layOutAll(node) == true) markNodeLayoutDirty(node)
 		}
 
+		override fun borderDashed(value: Boolean) = box { it.borderDashed = value }
+
 		override fun borderGapEdge(value: Int) = box { it.gapEdge = edgeOf(value) }
 
 		override fun borderGapStart(value: Float) = set { it.borderGapStart(value) }
@@ -5706,6 +5708,7 @@ class GpuiView private constructor(
 			set(Wire.PropId.BACKGROUND_BRUSH, Wire.PropId.BORDER_BRUSH + 1)
 			set(Wire.PropId.BORDER_TOP_WIDTH, Wire.PropId.BORDER_COLOR + 1)
 			set(Wire.PropId.BORDER_OVERLAY)
+			set(Wire.PropId.BORDER_DASHED)
 			set(Wire.PropId.BORDER_GAP_EDGE, Wire.PropId.BORDER_GAP_LENGTH + 1)
 			set(Wire.PropId.TOP_LEFT_RADIUS, Wire.PropId.BOTTOM_LEFT_RADIUS + 1)
 			set(Wire.PropId.CLIP_SHAPE)

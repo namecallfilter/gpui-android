@@ -278,8 +278,13 @@ pub enum Command<'list> {
 	End,
 	/// Draws the quad.
 	Quad(Quad),
-	/// Draws the quad, filled with `brush` in place of its `background`.
-	StyledQuad { brush: Brush<'list>, quad: Quad },
+	/// Draws the quad, filled with `brush` in place of its `background`, and with its border in
+	/// dashes if `dashed`, as a node's [`BorderDashed`](crate::Prop::BorderDashed) has it.
+	StyledQuad {
+		dashed: bool,
+		brush: Brush<'list>,
+		quad: Quad,
+	},
 	/// Draws `text` on one line in the font family `family`, as `line` says.
 	Text {
 		line: TextLine,
@@ -482,9 +487,11 @@ impl DisplayListBuf {
 		self.count += 1;
 	}
 
-	/// Adds a command that draws `quad` filled with `brush`.
-	pub fn styled_quad(&mut self, brush: Brush<'_>, quad: &Quad) {
+	/// Adds a command that draws `quad` filled with `brush`, and with its border in dashes if
+	/// `dashed`.
+	pub fn styled_quad(&mut self, brush: Brush<'_>, dashed: bool, quad: &Quad) {
 		CommandTag::StyledQuad.write(&mut self.encoded);
+		dashed.write(&mut self.encoded);
 		brush.write(&mut self.encoded);
 		quad.write(&mut self.encoded);
 		self.count += 1;
@@ -814,8 +821,13 @@ impl<'list> Value<'list> for Command<'list> {
 				CommandTag::Quad.write(out);
 				quad.write(out);
 			}
-			Self::StyledQuad { brush, quad } => {
+			Self::StyledQuad {
+				dashed,
+				brush,
+				quad,
+			} => {
 				CommandTag::StyledQuad.write(out);
+				dashed.write(out);
 				brush.write(out);
 				quad.write(out);
 			}
@@ -873,6 +885,7 @@ impl<'list> Value<'list> for Command<'list> {
 			CommandTag::End => Self::End,
 			CommandTag::Quad => Self::Quad(Value::read(reader)?),
 			CommandTag::StyledQuad => Self::StyledQuad {
+				dashed: Value::read(reader)?,
 				brush: placed_brush(reader)?,
 				quad: Value::read(reader)?,
 			},
@@ -921,6 +934,7 @@ impl<'list> Value<'list> for Command<'list> {
 			CommandTag::Content | CommandTag::End => Ok(()),
 			CommandTag::Quad => Quad::skip(reader),
 			CommandTag::StyledQuad => {
+				bool::skip(reader)?;
 				Brush::skip(reader)?;
 				Quad::skip(reader)
 			}

@@ -547,6 +547,10 @@ props! {
 	/// the size and scales the list to it, as it does for a canvas. A list for no size draws only the node,
 	/// where it has a `Content`.
 	ContentDrawing = 784 => Option<DisplayList<'text>> = None,
+	/// Whether a node's border is drawn in dashes twice as long as it is wide, with gaps as long as
+	/// it is wide between them, made a little longer so that a whole number of them fits: along each
+	/// edge from corner to corner, or clockwise around the whole box if any of its corners is round.
+	BorderDashed = 785 => bool = false,
 	/// The shape that everything the node's view shows is cut to, its box and its border too, if it
 	/// is. It does not cut the shadows of the box, nor where the view takes touches.
 	ClipShape = 231 => Option<Outline<'text>> = None,

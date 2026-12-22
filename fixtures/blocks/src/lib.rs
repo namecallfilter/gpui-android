@@ -961,8 +961,9 @@ impl Render for Sticker {
 	}
 }
 
-/// A place to sign with a finger or a stylus. Its line goes through every place that the screen
-/// sensed the pointer at, and not only where it was at each frame, so that a fast one stays round.
+/// A place to sign with a finger or a stylus, in a dashed frame. Its line goes through every place
+/// that the screen sensed the pointer at, and not only where it was at each frame, so that a fast
+/// one stays round.
 #[derive(Debug)]
 pub struct Signature {
 	name: Entity<TextInputState>,
@@ -1041,6 +1042,10 @@ impl Render for Signature {
 			.relative()
 			.h(px(96.))
 			.bg(rgb(TRACK))
+			.border_2()
+			.border_overlay()
+			.border_dashed()
+			.border_color(rgb(MUTED))
 			.on_layout_in_window(laid_out)
 			.on_pointer_event(claim, touched)
 			.child(label)

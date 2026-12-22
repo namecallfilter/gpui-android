@@ -864,7 +864,9 @@ private class StepReader(commands: ByteArray, private val places: Places) {
 		Wire.DrawCommand.CONTENT -> Step.Content(blend)
 		Wire.DrawCommand.END -> Step.End((open.last() as? Step.Layer)?.saves ?: 1)
 		Wire.DrawCommand.QUAD, Wire.DrawCommand.STYLED_QUAD -> {
-			val fill = if (command == Wire.DrawCommand.STYLED_QUAD) readPaint() else null
+			val styled = command == Wire.DrawCommand.STYLED_QUAD
+			val dashed = styled && buffer.get().toInt() != 0
+			val fill = if (styled) readPaint() else null
 			val quad = struct(Wire.Fields.QUAD) { Wire.readQuad(it) }
 			val box = Box()
 			box.color = argb(quad.background)
@@ -877,6 +879,7 @@ private class StepReader(commands: ByteArray, private val places: Places) {
 			box.setBorderWidth(Box.RIGHT, quad.borderRightWidth)
 			box.setBorderWidth(Box.BOTTOM, quad.borderBottomWidth)
 			box.setBorderWidth(Box.LEFT, quad.borderLeftWidth)
+			box.borderDashed = dashed
 			Step.Quad(quad, fill, box, blend)
 		}
 		Wire.DrawCommand.TEXT -> {

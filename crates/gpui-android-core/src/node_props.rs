@@ -20,11 +20,11 @@ use crate::styled::ELLIPSIS;
 use crate::tab_order::{Stacking, TabPlace};
 use crate::text_layout::{LaidOutBy, placing};
 use crate::{
-	AbsoluteLength, AlignContent, AlignItems, App, Background, BoxShadow, DefiniteLength, Display,
-	Entity, Fill, FlexDirection, FlexWrap, FontStyle, GridPlacement, Hsla, ImageSource, ImageStyle,
-	Length, ObjectFit, Overflow, Pixels, Position, Rgba, SharedString, Size, StrikethroughStyle,
-	Style, StyleRefinement, StyledText, TextAlign, TextOverflow, TextRun, TextStyle,
-	UnderlineStyle, Visibility, WhiteSpace, px, transparent_black,
+	AbsoluteLength, AlignContent, AlignItems, App, Background, BorderStyle, BoxShadow,
+	DefiniteLength, Display, Entity, Fill, FlexDirection, FlexWrap, FontStyle, GridPlacement, Hsla,
+	ImageSource, ImageStyle, Length, ObjectFit, Overflow, Pixels, Position, Rgba, SharedString,
+	Size, StrikethroughStyle, Style, StyleRefinement, StyledText, TextAlign, TextOverflow, TextRun,
+	TextStyle, UnderlineStyle, Visibility, WhiteSpace, px, transparent_black,
 };
 
 /// The size of a rem in a window that the app has not given another.
@@ -380,6 +380,7 @@ struct StyleProps {
 	border_left_width: f32,
 	border_color: wire::Rgba,
 	border_brush: Option<Box<ShownBrush>>,
+	border_dashed: bool,
 	opacity: f32,
 	box_shadows: wire::BoxShadowsBuf,
 	hidden: bool,
@@ -2523,6 +2524,7 @@ impl NodeProps {
 			PropId::OverflowX => Prop::OverflowX(style.overflow_x),
 			PropId::OverflowY => Prop::OverflowY(style.overflow_y),
 			PropId::BorderOverlay => Prop::BorderOverlay(style.border_overlay),
+			PropId::BorderDashed => Prop::BorderDashed(style.border_dashed),
 			PropId::AccessibilityError => Prop::AccessibilityError(
 				cold.and_then(|c| c.accessibility.error.as_ref().map(SharedString::as_ref)),
 			),
@@ -2868,6 +2870,7 @@ impl Default for StyleProps {
 			overflow_x: wire::Overflow::Visible,
 			overflow_y: wire::Overflow::Visible,
 			border_overlay: false,
+			border_dashed: false,
 			border_gap_edge: wire::Edge::Top,
 			border_gap_start: 0.,
 			border_gap_length: 0.,
@@ -3180,6 +3183,10 @@ impl StyleProps {
 			s.overflow_y = overflow(y);
 			mask.set(PropId::OverflowY);
 		}
+		if let Some(style) = r.border_style {
+			s.border_dashed = style == BorderStyle::Dashed;
+			mask.set(PropId::BorderDashed);
+		}
 		if let Some(overlay) = r.border_overlay {
 			s.border_overlay = overlay;
 			mask.set(PropId::BorderOverlay);
@@ -3415,6 +3422,9 @@ impl StyleProps {
 		if s.overflow_y != wire::Overflow::Visible {
 			mask.set(PropId::OverflowY);
 		}
+		if s.border_dashed {
+			mask.set(PropId::BorderDashed);
+		}
 		if s.border_overlay {
 			mask.set(PropId::BorderOverlay);
 		}
@@ -3527,6 +3537,7 @@ impl StyleProps {
 			overflow_x: overflow(style.overflow.x),
 			overflow_y: overflow(style.overflow.y),
 			border_overlay: style.border_overlay,
+			border_dashed: style.border_style == BorderStyle::Dashed,
 			border_gap_edge: edge(style.border_gap_edge),
 			border_gap_start: dp(style.border_gap_start),
 			border_gap_length: dp(style.border_gap_length),
