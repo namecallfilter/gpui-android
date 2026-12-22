@@ -17,6 +17,7 @@ use crate::drag::{Drag, SnapPoints};
 use crate::frame_length::{FrameId, FrameLengths};
 use crate::outline::Outline;
 use crate::pinch::Pinch;
+use crate::pointer_icon::PointerIcon;
 use crate::raw_pointer::{HitSlop, LongPress, RawPointer};
 use crate::reader::Reader;
 use crate::rows::RowIndices;
@@ -555,6 +556,12 @@ props! {
 	/// its corners: each is what is around the shadow's box, which is the node's moved by the offset
 	/// and shrunk by the spread on each side, with its corners, blurred.
 	InsetShadows = 786 => BoxShadows<'text> = BoxShadows::NONE,
+	/// The icon of a mouse pointer over the node, if the node sets one. That of a node in it is shown
+	/// in its place over that node.
+	PointerIcon = 787 => Option<PointerIcon> = None,
+	/// How much room layout leaves for a scroll bar at the end of the other axis, inside the node's
+	/// border, for each axis whose overflow is `Scroll`, in dp.
+	ScrollbarWidth = 788 => f32 = 0.,
 	/// The shape that everything the node's view shows is cut to, its box and its border too, if it
 	/// is. It does not cut the shadows of the box, nor where the view takes touches.
 	ClipShape = 231 => Option<Outline<'text>> = None,

@@ -19,6 +19,7 @@ pub(crate) struct LayoutStyle {
 	pub(crate) display: Display,
 	pub(crate) position: Position,
 	pub(crate) overflow: Point<Overflow>,
+	pub(crate) scrollbar_width: f32,
 	pub(crate) flex_direction: FlexDirection,
 	pub(crate) flex_wrap: FlexWrap,
 	pub(crate) align_items: AlignItems,
@@ -52,6 +53,7 @@ impl LayoutStyle {
 			x: Overflow::Visible,
 			y: Overflow::Visible,
 		},
+		scrollbar_width: 0.,
 		flex_direction: FlexDirection::Row,
 		flex_wrap: FlexWrap::NoWrap,
 		align_items: AlignItems::NORMAL,
@@ -166,6 +168,11 @@ impl CoreStyle for LayoutStyle {
 	#[inline]
 	fn overflow(&self) -> Point<Overflow> {
 		self.overflow
+	}
+
+	#[inline]
+	fn scrollbar_width(&self) -> f32 {
+		self.scrollbar_width
 	}
 
 	#[inline]
@@ -465,6 +472,7 @@ pub(crate) fn classify(id: PropId) -> StreamProp {
 		| PropId::Position
 		| PropId::OverflowX
 		| PropId::OverflowY
+		| PropId::ScrollbarWidth
 		| PropId::InsetTop
 		| PropId::InsetRight
 		| PropId::InsetBottom
@@ -532,6 +540,7 @@ pub(crate) fn classify(id: PropId) -> StreamProp {
 		| PropId::ColorMatrix
 		| PropId::BorderDashed
 		| PropId::InsetShadows
+		| PropId::PointerIcon
 		| PropId::TextColor
 		| PropId::Clickable
 		| PropId::Ripple
@@ -751,6 +760,7 @@ pub(crate) fn apply(style: &mut LayoutStyle, prop: Prop<'_>, density: f32) -> Ef
 		Prop::Position(kind) => style.position = position(kind),
 		Prop::OverflowX(axis) => style.overflow.x = overflow(axis),
 		Prop::OverflowY(axis) => style.overflow.y = overflow(axis),
+		Prop::ScrollbarWidth(width) => style.scrollbar_width = width * density,
 		Prop::InsetTop(inset) => style.inset.top = length_percentage_auto(inset, density),
 		Prop::InsetRight(inset) => style.inset.right = length_percentage_auto(inset, density),
 		Prop::InsetBottom(inset) => style.inset.bottom = length_percentage_auto(inset, density),
@@ -811,6 +821,7 @@ macro_rules! non_layout_props {
 			| Prop::ColorMatrix(_)
 			| Prop::BorderDashed(_)
 			| Prop::InsetShadows(_)
+			| Prop::PointerIcon(_)
 			| Prop::TextColor(_)
 			| Prop::Clickable(_)
 			| Prop::Ripple(_)
@@ -1036,6 +1047,7 @@ fn overflow(overflow: wire::Overflow) -> Overflow {
 		wire::Overflow::Visible => Overflow::Visible,
 		wire::Overflow::Clip => Overflow::Clip,
 		wire::Overflow::Hidden => Overflow::Hidden,
+		wire::Overflow::Scroll => Overflow::Scroll,
 	}
 }
 

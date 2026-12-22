@@ -273,6 +273,8 @@ different: an element is an Android view that the host lays out and draws, so th
 	gpui::Window::request_keyed_measured_layout
 	gpui::Window::request_layout
 	gpui::Window::request_measured_layout
+	gpui::Window::set_cursor_style
+	gpui::Window::set_window_cursor_style
 	gpui::Window::underline_bounds
 	gpui::Window::with_absolute_element_offset
 	gpui::Window::with_element_offset
@@ -855,10 +857,6 @@ not ported: #889
 not ported: #892
 	gpui::ContainerQuery
 	gpui::container_query
-
-not ported: #899
-	gpui::Window::set_cursor_style
-	gpui::Window::set_window_cursor_style
 
 not ported: #900
 	gpui::StatefulInteractiveElement::restrict_scroll_to_axis

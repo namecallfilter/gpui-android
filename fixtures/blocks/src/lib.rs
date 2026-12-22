@@ -487,10 +487,14 @@ impl RenderOnce for Stepper {
 				.w(px(47.))
 				.py(px(4.))
 				.text_center()
-				.when(to.is_none(), |button| button.opacity(0.3))
+				.when(to.is_none(), |button| {
+					button.opacity(0.3).cursor_not_allowed()
+				})
 				.accessibility(|a| a.role(Role::Button).label(label).disabled(to.is_none()))
 				.when_some(to, |button, to| {
-					button.on_click(move |_, window, cx| on_change(&to, window, cx))
+					button
+						.cursor_pointer()
+						.on_click(move |_, window, cx| on_change(&to, window, cx))
 				})
 				.child(sign)
 		};

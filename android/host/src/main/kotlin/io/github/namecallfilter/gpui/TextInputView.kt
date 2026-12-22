@@ -19,6 +19,8 @@ import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.PointerIcon
 import android.view.View
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
@@ -586,6 +588,10 @@ internal class TextInputView(context: Context, override val node: Int, private v
 		}
 		return connection
 	}
+
+	// Android's text fields show the text cursor whatever icon they are given.
+	override fun onResolvePointerIcon(event: MotionEvent, pointerIndex: Int): PointerIcon? =
+		pointerIcon ?: super.onResolvePointerIcon(event, pointerIndex)
 
 	override fun onFocusChanged(focused: Boolean, direction: Int, previouslyFocusedRect: Rect?) {
 		super.onFocusChanged(focused, direction, previouslyFocusedRect)

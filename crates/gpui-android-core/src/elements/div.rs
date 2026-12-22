@@ -364,8 +364,8 @@ pub trait InteractiveElement: Sized {
 	/// [`active`](StatefulInteractiveElement::active) over these. An element that moves under a
 	/// pointer that stays where it is is hovered over once the pointer moves.
 	///
-	/// Of the given styles, those that [`active`](StatefulInteractiveElement::active) shows are
-	/// shown.
+	/// Of the given styles, a [`cursor`](Styled::cursor) and those that
+	/// [`active`](StatefulInteractiveElement::active) shows are shown.
 	#[must_use]
 	fn hover(mut self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
 		self.interactivity().extras_mut().hover_style =

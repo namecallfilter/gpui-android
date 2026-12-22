@@ -1,9 +1,9 @@
 //! Exercises desktop and tablet keyboard/pointer features: `tab_group`/`tab_index`/`tab_stop`
 //! focus traversal across buttons, inputs, `uniform_list`, and scroll containers, programmatic
 //! `focus_next`/`focus_prev`, scoped and multi-chord `KeyBinding` actions, raw `on_key_down`, and
-//! hover and `focus_visible` styles.
+//! hover and `focus_visible` styles, and the mouse pointer's icon.
 
-use gpui::android::{SafeAreaElement, TextInputState, text_input};
+use gpui::android::{SafeAreaElement, TextInput, TextInputState, text_input};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, Entity, KeyBinding, KeyDownEvent, Result, Stateful, Window,
@@ -66,7 +66,7 @@ impl Render for Mail {
 			);
 		let fields = row()
 			.child(item("To").tab_index(0))
-			.child(item("Subject").tab_index(0));
+			.child(item("Subject").tab_index(0).cursor_text());
 		let files = uniform_list("files", FILES.len(), |range, _, _| {
 			let file = |name: &&'static str| row().child(item(name).tab_index(0));
 			FILES[range].iter().map(file).collect()
@@ -87,6 +87,7 @@ impl Render for Mail {
 			.gap_2()
 			.h(px(160.))
 			.overflow_y_scroll()
+			.cursor_grab()
 			.children(drafts);
 		let moves = row()
 			.child(
@@ -138,13 +139,20 @@ impl Render for Mail {
 			.child(files.flex_none().h(px(112.)))
 			.child(drafts)
 			.child(moves)
-			.child(text_input(&self.note).bg(rgb(0x3b_3d44)).tab_stop(false))
+			.child(note(&self.note))
 			.child(self.status.clone())
 	}
 }
 
 fn row() -> Div {
 	div().flex().gap_2()
+}
+
+fn note(state: &Entity<TextInputState>) -> TextInput {
+	text_input(state)
+		.bg(rgb(0x3b_3d44))
+		.tab_stop(false)
+		.cursor_crosshair()
 }
 
 fn item(label: &'static str) -> Stateful<Div> {
@@ -155,6 +163,7 @@ fn item(label: &'static str) -> Stateful<Div> {
 		.bg(rgb(0x3b_3d44))
 		.hover(|style| style.bg(rgb(0x52_555d)))
 		.focus_visible(|style| style.bg(rgb(0x6d_6f78)))
+		.cursor_pointer()
 		.child(label)
 }
 

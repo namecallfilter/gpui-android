@@ -10,6 +10,7 @@ mod platform_info;
 
 use std::hash::{Hash, Hasher};
 
+use gpui_android_wire as wire;
 use gpui_util::collections::FxHasher;
 pub use keystroke::*;
 pub use platform_info::*;
@@ -168,6 +169,32 @@ pub enum CursorStyle {
 	/// A cursor indicating that the operation will result in a context menu
 	/// corresponds to the CSS cursor value `context-menu`
 	ContextualMenu,
+}
+
+impl CursorStyle {
+	pub(crate) fn to_wire(self) -> wire::PointerIcon {
+		match self {
+			Self::Arrow => wire::PointerIcon::Arrow,
+			Self::IBeam => wire::PointerIcon::Text,
+			Self::Crosshair => wire::PointerIcon::Crosshair,
+			Self::ClosedHand => wire::PointerIcon::Grabbing,
+			Self::OpenHand => wire::PointerIcon::Grab,
+			Self::PointingHand => wire::PointerIcon::Hand,
+			Self::ResizeLeft | Self::ResizeRight | Self::ResizeLeftRight | Self::ResizeColumn => {
+				wire::PointerIcon::HorizontalDoubleArrow
+			}
+			Self::ResizeUp | Self::ResizeDown | Self::ResizeUpDown | Self::ResizeRow => {
+				wire::PointerIcon::VerticalDoubleArrow
+			}
+			Self::ResizeUpLeftDownRight => wire::PointerIcon::TopLeftDiagonalDoubleArrow,
+			Self::ResizeUpRightDownLeft => wire::PointerIcon::TopRightDiagonalDoubleArrow,
+			Self::IBeamCursorForVerticalLayout => wire::PointerIcon::VerticalText,
+			Self::OperationNotAllowed => wire::PointerIcon::NoDrop,
+			Self::DragLink => wire::PointerIcon::Alias,
+			Self::DragCopy => wire::PointerIcon::Copy,
+			Self::ContextualMenu => wire::PointerIcon::ContextMenu,
+		}
+	}
 }
 
 /// A clipboard item that should be copied to the clipboard

@@ -36,6 +36,7 @@ import android.view.Choreographer
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.PointerIcon
 import android.view.RoundedCorner
 import android.view.View
 import android.view.ViewConfiguration
@@ -2769,6 +2770,7 @@ class GpuiView private constructor(
 		}
 		if (mask and AppliedProps.BLUR != 0L && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) hostRenderEffect(view, "")
 		if (mask and AppliedProps.LAYER != 0L) view.setLayerType(LAYER_TYPE_NONE, null)
+		if (mask and AppliedProps.POINTER_ICON != 0L) view.pointerIcon = null
 		if (mask and AppliedProps.CLICKABLE != 0L) {
 			view.setOnClickListener(null)
 			view.isClickable = false
@@ -3794,6 +3796,8 @@ class GpuiView private constructor(
 		override fun maxHeight(tag: Int, value: Float) = Unit
 
 		override fun aspectRatio(value: Float?) = Unit
+
+		override fun scrollbarWidth(value: Float) = Unit
 
 		override fun gridColumns(value: Int?) = Unit
 
@@ -5011,6 +5015,12 @@ class GpuiView private constructor(
 			if (applying) shownInBatch.put(node, true) else if (layoutLengths[node]?.layOutAll(node) == true) markNodeLayoutDirty(node)
 		}
 
+		override fun pointerIcon(value: Int?) {
+			val target = view
+			markApplied(target, AppliedProps.POINTER_ICON)
+			target.pointerIcon = value?.let { PointerIcon.getSystemIcon(context, PointerIcon.TYPE_ARROW + it) }
+		}
+
 		override fun borderDashed(value: Boolean) = box { it.borderDashed = value }
 
 		override fun borderGapEdge(value: Int) = box { it.gapEdge = edgeOf(value) }
@@ -5699,6 +5709,7 @@ class GpuiView private constructor(
 			set(Wire.PropId.FLEX_SHRINK)
 			set(Wire.PropId.MARGIN_TOP, Wire.PropId.INSET_LEFT + 1)
 			set(Wire.PropId.GRID_COLUMNS, Wire.PropId.GRID_ROW_END + 1)
+			set(Wire.PropId.SCROLLBAR_WIDTH)
 			set(Wire.PropId.AVOID_KEYBOARD)
 			set(Wire.PropId.SAFE_AREA_PADDING)
 			set(Wire.PropId.TRACKED_FRAME)
@@ -5763,6 +5774,7 @@ class GpuiView private constructor(
 			set(Wire.PropId.GRID_COLUMNS, Wire.PropId.GRID_ROW_END + 1)
 			set(Wire.PropId.SAFE_AREA_PADDING)
 			set(Wire.PropId.OVERFLOW_X, Wire.PropId.BORDER_OVERLAY + 1)
+			set(Wire.PropId.SCROLLBAR_WIDTH)
 			set(Wire.PropId.INLINE_AT)
 			set(Wire.PropId.NATIVE_VIEW_NAME)
 			set(Wire.PropId.NATIVE_VIEW_ARGUMENTS)

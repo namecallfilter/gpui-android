@@ -20,7 +20,7 @@ use crate::styled::ELLIPSIS;
 use crate::tab_order::{Stacking, TabPlace};
 use crate::text_layout::{LaidOutBy, placing};
 use crate::{
-	AbsoluteLength, AlignContent, AlignItems, App, Background, BorderStyle, BoxShadow,
+	AbsoluteLength, AlignContent, AlignItems, App, Background, BorderStyle, BoxShadow, CursorStyle,
 	DefiniteLength, Display, Entity, Fill, FlexDirection, FlexWrap, FontStyle, GridPlacement, Hsla,
 	ImageSource, ImageStyle, Length, ObjectFit, Overflow, Pixels, Position, Rgba, SharedString,
 	Size, StrikethroughStyle, Style, StyleRefinement, StyledText, TextAlign, TextOverflow, TextRun,
@@ -404,6 +404,8 @@ struct StyleProps {
 	scrollbar_color: Option<wire::Rgba>,
 	overflow_x: wire::Overflow,
 	overflow_y: wire::Overflow,
+	scrollbar_width: f32,
+	pointer_icon: Option<wire::PointerIcon>,
 	border_overlay: bool,
 	border_gap_edge: wire::Edge,
 	border_gap_start: f32,
@@ -1049,6 +1051,10 @@ impl NodeProps {
 		reported: bool,
 	) -> Self {
 		if let Some(hovered) = hovered {
+			if let Some(cursor) = hovered.mouse_cursor {
+				self.style.pointer_icon = Some(cursor.to_wire());
+				self.non_default.set(PropId::PointerIcon);
+			}
 			let base = style.expect("hover styles always materialize the base style");
 			let shown = self.shown_values(&base.clone().refined(*hovered), rem_size);
 			if shown.as_records() != wire::AnimatedValues::NONE {
@@ -2525,6 +2531,8 @@ impl NodeProps {
 			PropId::Elevation => Prop::Elevation(style.elevation),
 			PropId::OverflowX => Prop::OverflowX(style.overflow_x),
 			PropId::OverflowY => Prop::OverflowY(style.overflow_y),
+			PropId::ScrollbarWidth => Prop::ScrollbarWidth(style.scrollbar_width),
+			PropId::PointerIcon => Prop::PointerIcon(style.pointer_icon),
 			PropId::BorderOverlay => Prop::BorderOverlay(style.border_overlay),
 			PropId::BorderDashed => Prop::BorderDashed(style.border_dashed),
 			PropId::AccessibilityError => Prop::AccessibilityError(
@@ -2872,6 +2880,8 @@ impl Default for StyleProps {
 			scrollbar_color: None,
 			overflow_x: wire::Overflow::Visible,
 			overflow_y: wire::Overflow::Visible,
+			scrollbar_width: 0.,
+			pointer_icon: None,
 			border_overlay: false,
 			border_dashed: false,
 			border_gap_edge: wire::Edge::Top,
@@ -3188,6 +3198,14 @@ impl StyleProps {
 			s.overflow_y = overflow(y);
 			mask.set(PropId::OverflowY);
 		}
+		if let Some(width) = r.scrollbar_width {
+			s.scrollbar_width = dp(width);
+			mask.set(PropId::ScrollbarWidth);
+		}
+		if let Some(cursor) = r.mouse_cursor {
+			s.pointer_icon = Some(cursor.to_wire());
+			mask.set(PropId::PointerIcon);
+		}
 		if let Some(style) = r.border_style {
 			s.border_dashed = style == BorderStyle::Dashed;
 			mask.set(PropId::BorderDashed);
@@ -3430,6 +3448,12 @@ impl StyleProps {
 		if s.overflow_y != wire::Overflow::Visible {
 			mask.set(PropId::OverflowY);
 		}
+		if s.scrollbar_width != 0. {
+			mask.set(PropId::ScrollbarWidth);
+		}
+		if s.pointer_icon.is_some() {
+			mask.set(PropId::PointerIcon);
+		}
 		if s.border_dashed {
 			mask.set(PropId::BorderDashed);
 		}
@@ -3451,6 +3475,10 @@ impl StyleProps {
 		s
 	}
 
+	#[expect(
+		clippy::too_many_lines,
+		reason = "lowers each field of Style into its wire prop"
+	)]
 	fn lower(style: &Style, locate: LocateImage<'_>, rem_size: Pixels) -> Self {
 		let length = |of| length(of, rem_size);
 		let definite_length = |of| definite_length(of, rem_size);
@@ -3545,6 +3573,8 @@ impl StyleProps {
 			scrollbar_color: style.scrollbar_color.map(rgba),
 			overflow_x: overflow(style.overflow.x),
 			overflow_y: overflow(style.overflow.y),
+			scrollbar_width: dp(style.scrollbar_width),
+			pointer_icon: style.mouse_cursor.map(CursorStyle::to_wire),
 			border_overlay: style.border_overlay,
 			border_dashed: style.border_style == BorderStyle::Dashed,
 			border_gap_edge: edge(style.border_gap_edge),
@@ -4012,13 +4042,12 @@ pub(crate) fn finite_scale(scale: f32) -> f32 {
 	if scale.is_finite() { scale } else { 0. }
 }
 
-/// What a node does with what is past its edges along an axis. An axis that scrolls is sent as
-/// hidden, which it is to layout and to drawing: the node's kind is what has it scroll.
 fn overflow(overflow: Overflow) -> wire::Overflow {
 	match overflow {
 		Overflow::Visible => wire::Overflow::Visible,
 		Overflow::Clip => wire::Overflow::Clip,
-		Overflow::Hidden | Overflow::Scroll => wire::Overflow::Hidden,
+		Overflow::Hidden => wire::Overflow::Hidden,
+		Overflow::Scroll => wire::Overflow::Scroll,
 	}
 }
 
