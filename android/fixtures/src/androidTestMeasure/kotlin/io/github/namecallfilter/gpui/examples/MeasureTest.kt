@@ -105,6 +105,16 @@ class MeasureTest {
 	}
 
 	@Test
+	fun aTextSaysWhereItIsCutAnewAndNothingWhileItIsHidden() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			narrow(scenario)
+			texts(scenario) { texts -> texts.any { it.text.startsWith(ONE_LINE) && it.text.removePrefix(ONE_LINE).toInt() in 1 until CUT_NOTE.length } }
+			tap(scenario, WIDE)
+			texts(scenario) { texts -> texts.any { it.text == ONE_LINE + CUT_NOTE.length } }
+		}
+	}
+
+	@Test
 	fun barsShownFollowingTheBoxAreDrawnUnderItFromTheirFirstFrame() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val box = box(scenario, narrow(scenario))
@@ -480,5 +490,7 @@ class MeasureTest {
 
 		const val QUOTE = "Über allen Gipfeln ist Ruh, in allen Wipfeln spürest du kaum einen Hauch; die Vögelein schweigen im Walde"
 		const val QUOTE_SIZE = 10f
+		const val CUT_NOTE = "Cut in the middle while wide"
+		const val ONE_LINE = "At most 1 lines, shown to "
 	}
 }

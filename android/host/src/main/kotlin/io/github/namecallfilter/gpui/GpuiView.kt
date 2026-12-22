@@ -3316,7 +3316,7 @@ class GpuiView private constructor(
 		nodeView.placed = true
 		translations[node]?.moveBy(view, resources.displayMetrics.density, rtl)
 		reportedFrames[node]?.let { reportFrame(node, it) }
-		if (view is TextNodeView) reportText(node, view.renderer, width)
+		if (view is TextNodeView) reportText(node, view.renderer, width, height)
 		if (view is ParentView) {
 			val content = view.content
 			val contentWidth = if (view is ScrollNode) content.width else width
@@ -3479,7 +3479,7 @@ class GpuiView private constructor(
 		}
 
 		if (flat is FlatText) {
-			reportText(node, flat.renderer, cw)
+			reportText(node, flat.renderer, cw, ch)
 			if (!nextHidden) cursor.layer.addAccessibleText(flat)
 		}
 
@@ -3565,8 +3565,10 @@ class GpuiView private constructor(
 		Bridge.nativeLaidOut(attachmentId, applied, node, x / density, y / density, width / density, height / density)
 	}
 
-	private fun reportText(node: Int, renderer: TextRenderer, width: Int) {
+	private fun reportText(node: Int, renderer: TextRenderer, width: Int, height: Int) {
 		val reported = reportedTexts[node] ?: return
+		// A text in an element that is not displayed has an empty frame.
+		if (width == 0 && height == 0) return
 		val layout = renderer.layoutFor(width)
 		if (layout === reported.layout && !reported.stale) return
 		reported.layout = layout
@@ -5582,6 +5584,7 @@ class GpuiView private constructor(
 			set(Wire.PropId.NATIVE_VIEW_NAME)
 			set(Wire.PropId.NATIVE_VIEW_ARGUMENTS)
 			set(Wire.PropId.LETTER_SPACING)
+			set(Wire.PropId.ELLIPSIS_PLACE, Wire.PropId.FONT_VARIATION_SETTINGS + 1)
 			set(Wire.PropId.ELLIPSIS_TEXT)
 			set(Wire.PropId.TRACKED_FRAME, Wire.PropId.FRAME_LENGTHS + 1)
 			set(Wire.PropId.NATIVE_VIEW_KEY)
