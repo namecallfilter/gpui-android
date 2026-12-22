@@ -2,19 +2,18 @@
 // engine.
 
 use std::borrow::Cow;
+use std::cell::OnceCell;
 use std::mem;
 use std::ops::Range;
 use std::rc::Rc;
 
-use crate::android::{
-	ChosenAction, InlineImage, ReportedMetrics, SelectionConfig, TextMetrics, reports_to,
-};
+use crate::android::{ChosenAction, InlineImage, SelectionConfig, TextMetrics};
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
 use crate::listeners::ElementListener;
 use crate::{
-	AnyElement, App, Element, ElementId, HighlightStyle, IntoElement, SharedString, TextRun,
-	TextStyle, Window,
+	AnyElement, App, Element, ElementId, HighlightStyle, IntoElement, SharedString, TextLayout,
+	TextRun, TextStyle, Window,
 };
 
 type InlineImages = Vec<(Range<usize>, InlineImage)>;
@@ -56,13 +55,21 @@ impl Element for SharedString {
 /// Callers are responsible for setting the correct style for each run.
 /// For text with a uniform style, you can usually avoid calling this constructor
 /// and just pass text directly.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct StyledText {
 	text: SharedString,
 	extras: Option<Box<StyledTextExtras>>,
 	/// Whether a long press selects a word of the text, as
 	/// [`StyledTextExt::selectable`](crate::android::StyledTextExt::selectable) says.
 	pub(crate) selectable: bool,
+	/// Set once the app asks for the layout.
+	layout: OnceCell<TextLayout>,
+}
+
+/// What is told of the reports of a text's layout: one of the two at least.
+pub(crate) struct LayoutReportsTo {
+	pub(crate) layout: Option<TextLayout>,
+	pub(crate) listener: Option<Rc<ElementListener<TextMetrics>>>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -84,7 +91,38 @@ impl StyledText {
 			text: text.into(),
 			extras: None,
 			selectable: false,
+			layout: OnceCell::new(),
 		}
+	}
+
+	/// Get the layout for this element. This can be used to map indices to pixels and vice versa.
+	///
+	/// It is the layout of this one element once it is rendered: a clone of the text has a layout of
+	/// its own.
+	///
+	/// ```
+	/// use gpui::prelude::*;
+	/// use gpui::{MouseButton, MouseUpEvent, StyledText, Window, div};
+	///
+	/// struct Verse;
+	///
+	/// impl Render for Verse {
+	/// 	fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+	/// 		let verse = StyledText::new("So much depends upon");
+	/// 		let layout = verse.layout().clone();
+	/// 		div()
+	/// 			.child(verse)
+	/// 			.on_mouse_up(MouseButton::Left, move |up: &MouseUpEvent, _, _| {
+	/// 				if let Ok(letter) = layout.index_for_position(up.position) {
+	/// 					println!("the letter at byte {letter}");
+	/// 				}
+	/// 			})
+	/// 	}
+	/// }
+	/// ```
+	pub fn layout(&self) -> &TextLayout {
+		self.layout
+			.get_or_init(|| TextLayout::new(self.text.clone()))
 	}
 
 	fn extras_mut(&mut self) -> &mut StyledTextExtras {
@@ -215,16 +253,14 @@ impl StyledText {
 		self
 	}
 
-	/// The listener of the reports of the text's layout, if it has one.
-	pub(crate) fn layout_listener(&self) -> Option<ElementListener<ReportedMetrics>> {
-		let listener = self.extras.as_deref()?.layout_listener.as_ref()?;
-		Some(reports_to(self.text.clone(), Rc::clone(listener)))
-	}
-
-	pub(crate) fn reports_layout(&self) -> bool {
-		self.extras
+	/// What the reports of the text's layout go to, or `None` if the host has to report none.
+	pub(crate) fn layout_reports_to(&self) -> Option<LayoutReportsTo> {
+		let listener = self
+			.extras
 			.as_deref()
-			.is_some_and(|extras| extras.layout_listener.is_some())
+			.and_then(|extras| extras.layout_listener.clone());
+		let layout = self.layout.get().cloned();
+		(layout.is_some() || listener.is_some()).then_some(LayoutReportsTo { layout, listener })
 	}
 
 	fn compute_runs(
@@ -356,6 +392,35 @@ impl StyledText {
 			runs = Some(Self::with_families(whole, &overrides));
 		}
 		(self.text, runs, inline_images)
+	}
+}
+
+impl Clone for StyledText {
+	fn clone(&self) -> Self {
+		Self {
+			text: self.text.clone(),
+			extras: self.extras.clone(),
+			selectable: self.selectable,
+			layout: OnceCell::new(),
+		}
+	}
+}
+
+impl From<SharedString> for StyledText {
+	fn from(text: SharedString) -> Self {
+		Self::new(text)
+	}
+}
+
+impl From<&'static str> for StyledText {
+	fn from(text: &'static str) -> Self {
+		Self::new(text)
+	}
+}
+
+impl From<String> for StyledText {
+	fn from(text: String) -> Self {
+		Self::new(text)
 	}
 }
 

@@ -60,8 +60,8 @@ pub enum HostEvent {
 		seq: BatchSeq,
 		node: NodeId,
 		source: ClickSource,
-		/// Where the finger came down, in dp from the left of the host's view, if `source` is a
-		/// touch.
+		/// Where the finger came down, in dp from the edge of the host's view that a line of text
+		/// starts at, if `source` is a touch.
 		x: f32,
 		/// Where the finger came down, in dp from the top of the host's view, if `source` is a
 		/// touch.
@@ -74,7 +74,8 @@ pub enum HostEvent {
 		attachment: AttachmentId,
 		seq: BatchSeq,
 		node: NodeId,
-		/// Where the second tap came down, in dp from the left of the host's view.
+		/// Where the second tap came down, in dp from the edge of the host's view that a line of text
+		/// starts at.
 		x: f32,
 		/// Where the second tap came down, in dp from the top of the host's view.
 		y: f32,
@@ -227,6 +228,10 @@ pub enum HostEvent {
 	/// UTF-16 code units into the text, and `truncated` says that a line clamp or an ellipsis hides
 	/// some of it, which can be before that end.
 	///
+	/// `node_width` is the width of the node in device pixels, and `image_widths` that of each inline
+	/// image that its image gives its width, in the order they are in the text: with them the host's
+	/// [`TextLayouts`](crate::android::TextLayouts) lays the text out in the same way.
+	///
 	/// A host reports the layout of a text whose `ReportsTextLayout` prop is set once it lays the
 	/// text out after a batch that changes the text or how it is laid out, and again whenever that
 	/// changes. The app is not told of a report that another for the same node follows at once,
@@ -240,6 +245,8 @@ pub enum HostEvent {
 		lines: u32,
 		visible_end: u32,
 		truncated: bool,
+		node_width: u32,
+		image_widths: Vec<u32>,
 	},
 	/// The host took back for `node` when `seq` was the last batch the host had applied, or 0 if
 	/// it had applied none: of the nodes whose `BackHandler` prop is set and that are not hidden
@@ -267,7 +274,7 @@ pub enum HostEvent {
 		seq: BatchSeq,
 		node: Option<NodeId>,
 		phase: PointerPhase,
-		/// In dp from the left of the host's view.
+		/// In dp from the edge of the host's view that a line of text starts at.
 		x: f32,
 		/// In dp from the top of the host's view.
 		y: f32,

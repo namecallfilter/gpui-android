@@ -1652,6 +1652,149 @@ internal object Wire {
 		return AnimatedValues(size, entries.slice())
 	}
 
+	/**
+	 * Asks how the text that the props after it describe is laid out: [width] device pixels wide, or if
+	 * that is null as wide as it is in the room of [maxWidth] dp.
+	 */
+	data class TextLayoutRequest(
+		val scaleFactor: Float,
+		val fontScale: Float,
+		val rightToLeft: Boolean,
+		val width: Int?,
+		val maxWidth: Float?,
+		val imageWidths: IntArray,
+		val line: Int?,
+	)
+
+	internal fun readTextLayoutRequest(buffer: ByteBuffer) =
+		TextLayoutRequest(
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.get().toInt() != 0,
+			if (buffer.get().toInt() != 0) buffer.getInt() else null,
+			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
+			IntArray(buffer.getInt()) { buffer.getInt() },
+			if (buffer.get().toInt() != 0) buffer.getInt() else null,
+		)
+
+	/** A line of a text, in dp from the top and the start of the text. */
+	class LaidLine(
+		val start: Int,
+		val end: Int,
+		val x: Float,
+		val y: Float,
+		val width: Float,
+		val height: Float,
+		val baseline: Float,
+	) {
+		val size: Int get() = 4 + 4 + 4 + 4 + 4 + 4 + 4
+
+		fun write(buffer: ByteBuffer) {
+			buffer.putInt(start)
+			buffer.putInt(end)
+			buffer.putFloat(x)
+			buffer.putFloat(y)
+			buffer.putFloat(width)
+			buffer.putFloat(height)
+			buffer.putFloat(baseline)
+		}
+	}
+
+	/** A character of a text, read from the edge at [from] dp to the one at [to]. */
+	class LaidCharacter(
+		val start: Int,
+		val end: Int,
+		val from: Float,
+		val to: Float,
+	) {
+		val size: Int get() = 4 + 4 + 4 + 4
+
+		fun write(buffer: ByteBuffer) {
+			buffer.putInt(start)
+			buffer.putInt(end)
+			buffer.putFloat(from)
+			buffer.putFloat(to)
+		}
+	}
+
+	/** How a text is laid out, [width] device pixels wide, with its other lengths in dp. */
+	class TextLayout(
+		val width: Int,
+		val textWidth: Float,
+		val height: Float,
+		val lineHeight: Float,
+		val visibleEnd: Int,
+		val truncated: Boolean,
+		val lines: List<LaidLine>,
+		val characters: List<LaidCharacter>,
+	) {
+		val size: Int get() = 4 + 4 + 4 + 4 + 4 + 1 + 4 + lines.sumOf { it.size } + 4 + characters.sumOf { it.size }
+
+		fun write(buffer: ByteBuffer) {
+			buffer.putInt(width)
+			buffer.putFloat(textWidth)
+			buffer.putFloat(height)
+			buffer.putFloat(lineHeight)
+			buffer.putInt(visibleEnd)
+			buffer.put(if (truncated) 1 else 0)
+			buffer.putInt(lines.size)
+			for (one in lines) one.write(buffer)
+			buffer.putInt(characters.size)
+			for (one in characters) one.write(buffer)
+		}
+	}
+
+	/** Is given the value of each prop that lays a text out, as [PropReader] is. */
+	abstract class TextLayoutPropReader {
+		abstract fun text(value: String)
+		abstract fun textSize(value: Float)
+		abstract fun fontWeight(value: Float)
+		abstract fun fontItalic(value: Boolean)
+		abstract fun fontFamily(value: String)
+		abstract fun lineHeight(value: Float)
+		abstract fun textAlign(value: Int)
+		abstract fun textWrap(value: Boolean)
+		abstract fun textEllipsis(value: Boolean)
+		abstract fun lineClamp(value: Int?)
+		abstract fun textRuns(value: List<TextRun>)
+		abstract fun letterSpacing(value: Float)
+		abstract fun ellipsisPlace(value: Int)
+		abstract fun fontFeatureSettings(value: String)
+		abstract fun fontVariationSettings(value: String)
+		abstract fun ellipsisText(value: String)
+
+		/** Reads the props that [buffer], which is little-endian, has next, and passes them on. */
+		fun readAll(buffer: ByteBuffer) {
+			while (true) {
+				val id = buffer.getShort().toInt() and 0xFFFF
+				if (id == PROP_END) return
+				read(id, buffer)
+			}
+		}
+
+		private fun read(id: Int, buffer: ByteBuffer) {
+			when (id) {
+				PropId.TEXT -> text(readString(buffer))
+				PropId.TEXT_SIZE -> textSize(buffer.getFloat())
+				PropId.FONT_WEIGHT -> fontWeight(buffer.getFloat())
+				PropId.FONT_ITALIC -> fontItalic(buffer.get().toInt() != 0)
+				PropId.FONT_FAMILY -> fontFamily(readString(buffer))
+				PropId.LINE_HEIGHT -> lineHeight(buffer.getFloat())
+				PropId.TEXT_ALIGN -> textAlign(buffer.get().toInt())
+				PropId.TEXT_WRAP -> textWrap(buffer.get().toInt() != 0)
+				PropId.TEXT_ELLIPSIS -> textEllipsis(buffer.get().toInt() != 0)
+				PropId.LINE_CLAMP -> lineClamp(if (buffer.get().toInt() != 0) buffer.getInt() else null)
+				PropId.TEXT_RUNS -> textRuns(readTextRuns(buffer))
+				PropId.LETTER_SPACING -> letterSpacing(buffer.getFloat())
+				PropId.ELLIPSIS_PLACE -> ellipsisPlace(buffer.get().toInt())
+				PropId.FONT_FEATURE_SETTINGS -> fontFeatureSettings(readString(buffer))
+				PropId.FONT_VARIATION_SETTINGS -> fontVariationSettings(readString(buffer))
+				PropId.ELLIPSIS_TEXT -> ellipsisText(readString(buffer))
+				else -> throw IllegalArgumentException("prop $id is not one that lays a text out")
+			}
+		}
+	}
+
 	object Defaults {
 		const val TEXT_COLOR = 255
 		const val TEXT_SIZE = 16.0f

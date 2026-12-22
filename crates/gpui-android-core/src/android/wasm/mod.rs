@@ -44,6 +44,9 @@
 //! host_log(level: u32, target: *const u8, target_len: usize, message: *const u8, len: usize)
 //!                                                             a record of the `log` crate, from 1 for an error to 5 for a trace
 //! host_add_fonts(fonts: *const u8, len: usize) -> bool        Fonts::add, of the fonts as the codec encodes them: false if it failed
+//! host_text_layout(request: *const u8, len: usize, into: *mut u8, cap: usize) -> usize
+//!                                                             TextLayouts::lay_out: the length of the layout, which the host
+//!                                                             writes at `into` if `cap` holds it
 //! host_clipboard_read(into: *mut u8, cap: usize) -> usize     Clipboard::read: the length of the item as encode_clipboard_item
 //!                                                             encodes it, which the host writes at `into` if `cap` holds it, or 0
 //!                                                             if there is none
@@ -61,9 +64,8 @@
 //!
 //! In WebAssembly a pointer, a `usize`, a `u32` and a `bool`, 0 or 1, are an `i32`, and a `u64` is
 //! an `i64`. Text is UTF-8. A pointer and its length are of the guest's memory, which the host
-//! reads before the import returns, and writes only for `host_clipboard_read` and
-//! `host_clipboard_mime_types`. A panic logs its
-//! message as an error, and then traps.
+//! reads before the import returns, and writes only for `host_text_layout`, `host_clipboard_read`
+//! and `host_clipboard_mime_types`. A panic logs its message as an error, and then traps.
 //!
 //! A guest has none of the device's content files, but the default of
 //! [`Host`](super::Host).

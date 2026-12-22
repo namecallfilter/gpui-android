@@ -1,13 +1,10 @@
-use std::rc::Rc;
-
 use super::text_input::byte_at;
 use crate::element::index;
-use crate::listeners::ElementListener;
-use crate::{Pixels, SharedString, Size};
+use crate::{Pixels, Size};
 
 /// How the host laid a text out, as
 /// [`StyledTextExt::on_text_layout`](super::StyledTextExt::on_text_layout) reports it.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[non_exhaustive]
 pub struct TextMetrics {
 	/// The width of the widest line that is shown and the height of all of them. The element of the
@@ -24,26 +21,28 @@ pub struct TextMetrics {
 	pub truncated: bool,
 }
 
-/// What a host reports [`TextMetrics`] as: with the end in UTF-16 code units, as it counts a text.
-#[derive(Clone, Copy, Debug)]
+/// What a host reports of how it laid a text out: the [`TextMetrics`], with the end in UTF-16 code
+/// units, as it counts a text, and what it takes to lay the text out in the same way again.
+#[derive(Clone, Debug)]
 pub(crate) struct ReportedMetrics {
 	pub(crate) size: Size<Pixels>,
 	pub(crate) line_count: u32,
 	pub(crate) visible_end: u32,
 	pub(crate) truncated: bool,
+	/// The width of the text's node, in device pixels.
+	pub(crate) width: u32,
+	/// The width in device pixels of each inline image that has none of its own.
+	pub(crate) image_widths: Vec<u32>,
 }
 
-/// The listener of the reports of the layout of `text`, which tells `listener` of them.
-pub(crate) fn reports_to(
-	text: SharedString, listener: Rc<ElementListener<TextMetrics>>,
-) -> ElementListener<ReportedMetrics> {
-	ElementListener::new(move |reported: &ReportedMetrics, window, cx| {
-		let metrics = TextMetrics {
-			size: reported.size,
-			line_count: index(reported.line_count),
-			visible_end: byte_at(&text, reported.visible_end),
-			truncated: reported.truncated,
-		};
-		listener.call(&metrics, window, cx);
-	})
+impl ReportedMetrics {
+	/// The metrics of the layout of `text` that this reports.
+	pub(crate) fn of(&self, text: &str) -> TextMetrics {
+		TextMetrics {
+			size: self.size,
+			line_count: index(self.line_count),
+			visible_end: byte_at(text, self.visible_end),
+			truncated: self.truncated,
+		}
+	}
 }

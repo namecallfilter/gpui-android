@@ -133,7 +133,13 @@ internal object Bridge {
 		lines: Int,
 		visibleEnd: Int,
 		truncated: Boolean,
+		nodeWidth: Int,
+		imageWidths: IntArray,
 	)
+
+	// Invoked on the app's thread, with a Wire.TextLayoutRequest and the props of its text.
+	@JvmStatic
+	fun layOutText(request: ByteArray): ByteArray = TextLayouts.layOut(SystemServices.context, request)
 
 	// (x, y) in host dp; node is -1 when no target owns the event.
 	@JvmStatic
@@ -367,8 +373,8 @@ internal object Bridge {
 	@JvmStatic
 	fun openContent(uri: String, mode: String): Int = SystemServices.openContent(uri, mode)
 
-	// Validates/builds fonts synchronously on caller thread so errors return immediately, then posts
-	// registration to the main thread ahead of subsequent batches.
+	// Adds the fonts on the caller's thread, so that errors return at once and the texts that the app measures next are
+	// in them, and then has the main thread lay out again those that it shows.
 	@JvmStatic
 	fun addFonts(files: Array<ByteArray>): String? {
 		val fonts = try {
@@ -376,10 +382,8 @@ internal object Bridge {
 		} catch (e: UnreadableFont) {
 			return e.message
 		}
-		mainThread.post {
-			Fonts.add(fonts)
-			GpuiView.fontsAdded(fonts.mapTo(HashSet()) { it.first.family })
-		}
+		Fonts.add(fonts)
+		mainThread.post { GpuiView.fontsAdded(fonts.mapTo(HashSet()) { it.first.family }) }
 		return null
 	}
 

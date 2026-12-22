@@ -319,8 +319,13 @@ impl App {
 		state.slot = WindowSlot::Leased;
 		state.opened = state.opened.wrapping_add(1);
 		let handle = AnyWindowHandle::new(id, state.opened, TypeId::of::<V>());
-		let images = Rc::clone(&self.embedded_images);
-		let mut window = Window::new(handle, state.active, state.environment.clone(), images);
+		let mut window = Window::new(
+			handle,
+			state.active,
+			state.environment.clone(),
+			Arc::clone(&self.text_system),
+			Rc::clone(&self.embedded_images),
+		);
 		window.activity = state.activity;
 		let root_view = build_root_view(&mut window, self);
 		self.entities.assert_valid_context(&root_view);

@@ -899,12 +899,21 @@ pub fn native_laid_out_in_window<'local>(
 
 /// Tells the app that the text `node` is laid out in the `lines` lines that are shown of it, which
 /// are `width` by `height` dp, up to `visible_end` of the text, in UTF-16 code units, with some of
-/// it hidden if `truncated`, when `seq` was the last batch applied.
+/// it hidden if `truncated`, when `seq` was the last batch applied. The node is `node_width` device
+/// pixels wide, and the inline images that their images give their widths are `image_widths` wide.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_text_laid_out<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
 	width: jfloat, height: jfloat, lines: jint, visible_end: jint, truncated: jboolean,
+	node_width: jint, image_widths: JIntArray<'local>,
 ) {
+	let image_widths = env
+		.with_env_no_catch(|env| -> Result<Vec<jint>> {
+			let mut widths = vec![0; image_widths.len(env)?];
+			image_widths.get_region(env, 0, &mut widths)?;
+			Ok(widths)
+		})
+		.resolve::<ThrowRuntimeExAndDefault>();
 	MAIN_THREAD.with_borrow_mut(|main| {
 		let attachment = main.attached(attachment).id;
 		main.send(HostEvent::TextLayout {
@@ -916,6 +925,8 @@ pub fn native_text_laid_out<'local>(
 			lines: lines.cast_unsigned(),
 			visible_end: visible_end.cast_unsigned(),
 			truncated,
+			node_width: node_width.cast_unsigned(),
+			image_widths: image_widths.into_iter().map(jint::cast_unsigned).collect(),
 		});
 	});
 }

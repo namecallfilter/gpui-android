@@ -2121,6 +2121,20 @@ impl NodeProps {
 		props
 	}
 
+	/// The text of these props, and those of them that it is laid out by, as a request for its layout
+	/// has them.
+	pub(crate) fn laid_out_text(&self) -> (SharedString, Vec<u8>) {
+		let mut props = Vec::new();
+		for &id in PropId::LAYS_OUT_TEXT {
+			let prop = self.prop(id, &self.style);
+			if prop != id.default_value() {
+				prop.write_entry(&mut props);
+			}
+		}
+		let text = self.text.as_ref().map(|text| text.text.clone());
+		(text.unwrap_or_default(), props)
+	}
+
 	/// The entries of the `SetProps` that takes a node from `old` to these props, in prop id
 	/// order, or `None` if no wire prop changes, as where only what decides how the node shows
 	/// focus does. A prop that is back at its value in `default` is reset.
@@ -3422,7 +3436,7 @@ impl TextProps {
 		let selection_actions = text
 			.selection()
 			.map_or_else(String::new, SelectionConfig::labels);
-		let reports_layout = text.reports_layout();
+		let reports_layout = text.layout_reports_to().is_some();
 		let (text, runs, images) = text.into_runs(style);
 		let clickable = ranges_to_utf16(&text, presses.clickable());
 		let long_pressable = ranges_to_utf16(&text, presses.long_pressable());

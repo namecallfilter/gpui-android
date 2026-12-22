@@ -22,6 +22,7 @@
 #[non_exhaustive] pub enum gpui::android::ScreenOrientation
 #[non_exhaustive] pub enum gpui::android::TextInputEvent
 #[non_exhaustive] pub enum gpui::android::wasm::DecodeError
+#[non_exhaustive] pub struct gpui::TextLine
 #[non_exhaustive] pub struct gpui::android::BackEvent
 #[non_exhaustive] pub struct gpui::android::ContentInfo
 #[non_exhaustive] pub struct gpui::android::CreateNotificationChannel<'a>
@@ -163,6 +164,8 @@ impl core::clone::Clone for gpui::Style
 impl core::clone::Clone for gpui::StyleRefinement
 impl core::clone::Clone for gpui::StyledText
 impl core::clone::Clone for gpui::TextAlign
+impl core::clone::Clone for gpui::TextLayout
+impl core::clone::Clone for gpui::TextLine
 impl core::clone::Clone for gpui::TextOverflow
 impl core::clone::Clone for gpui::TextRun
 impl core::clone::Clone for gpui::TextStyle
@@ -527,6 +530,7 @@ impl core::cmp::PartialEq for gpui::StrikethroughStyle
 impl core::cmp::PartialEq for gpui::StrokeOptions
 impl core::cmp::PartialEq for gpui::StyleRefinement
 impl core::cmp::PartialEq for gpui::TextAlign
+impl core::cmp::PartialEq for gpui::TextLine
 impl core::cmp::PartialEq for gpui::TextOverflow
 impl core::cmp::PartialEq for gpui::TextRun
 impl core::cmp::PartialEq for gpui::TextStyle
@@ -659,6 +663,7 @@ impl core::cmp::PartialOrd for gpui::ScaledPixels
 impl core::cmp::PartialOrd for gpui::android::Animated
 impl core::cmp::PartialOrd for gpui::android::MemoryTrim
 impl core::convert::From<&'static str> for gpui::ElementId
+impl core::convert::From<&'static str> for gpui::StyledText
 impl core::convert::From<&gpui::Pixels> for f32
 impl core::convert::From<&gpui::Pixels> for u32
 impl core::convert::From<&gpui::TextStyle> for gpui::HighlightStyle
@@ -679,6 +684,7 @@ impl core::convert::From<alloc::string::String> for gpui::ClipboardItem
 impl core::convert::From<alloc::string::String> for gpui::ClipboardString
 impl core::convert::From<alloc::string::String> for gpui::ElementId
 impl core::convert::From<alloc::string::String> for gpui::ImageSource
+impl core::convert::From<alloc::string::String> for gpui::StyledText
 impl core::convert::From<core::ops::range::RangeInclusive<f32>> for gpui::android::MovementRange
 impl core::convert::From<f32> for gpui::Corners<gpui::Pixels>
 impl core::convert::From<f32> for gpui::Edges<gpui::Pixels>
@@ -742,6 +748,7 @@ impl core::convert::From<gpui::android::Brush> for gpui::Fill
 impl core::convert::From<gpui::android::FrameLength> for gpui::android::MovementRange
 impl core::convert::From<gpui_shared_string::SharedString> for gpui::ElementId
 impl core::convert::From<gpui_shared_string::SharedString> for gpui::ImageSource
+impl core::convert::From<gpui_shared_string::SharedString> for gpui::StyledText
 impl core::convert::From<i32> for gpui::DevicePixels
 impl core::convert::From<i32> for gpui::ElementId
 impl core::convert::From<slotmap::KeyData> for gpui::EntityId
@@ -857,6 +864,7 @@ impl core::default::Default for gpui::android::SelectionConfig
 impl core::default::Default for gpui::android::SystemBarIcons
 impl core::default::Default for gpui::android::SystemBarsStyle
 impl core::default::Default for gpui::android::TestApp
+impl core::default::Default for gpui::android::TextMetrics
 impl core::default::Default for gpui::android::TextShadow
 impl core::default::Default for gpui::android::TileMode
 impl core::default::Default for gpui::android::TimedContent
@@ -979,6 +987,8 @@ impl core::fmt::Debug for gpui::StyledText
 impl core::fmt::Debug for gpui::Subscription
 impl core::fmt::Debug for gpui::Svg
 impl core::fmt::Debug for gpui::TextAlign
+impl core::fmt::Debug for gpui::TextLayout
+impl core::fmt::Debug for gpui::TextLine
 impl core::fmt::Debug for gpui::TextOverflow
 impl core::fmt::Debug for gpui::TextRun
 impl core::fmt::Debug for gpui::TextStyle
@@ -1429,6 +1439,7 @@ impl core::marker::StructuralPartialEq for gpui::StrikethroughStyle
 impl core::marker::StructuralPartialEq for gpui::StrokeOptions
 impl core::marker::StructuralPartialEq for gpui::StyleRefinement
 impl core::marker::StructuralPartialEq for gpui::TextAlign
+impl core::marker::StructuralPartialEq for gpui::TextLine
 impl core::marker::StructuralPartialEq for gpui::TextOverflow
 impl core::marker::StructuralPartialEq for gpui::TextRun
 impl core::marker::StructuralPartialEq for gpui::TextStyle
@@ -1747,6 +1758,7 @@ impl gpui::StyledImage for gpui::Stateful<gpui::Img>
 impl gpui::StyledText
 impl gpui::Subscription
 impl gpui::Svg
+impl gpui::TextLayout
 impl gpui::TextStyle
 impl gpui::TextStyleRefinement where core::option::Option<gpui::Hsla>: core::clone::Clone, core::option::Option<gpui_shared_string::SharedString>: core::clone::Clone, core::option::Option<gpui::FontFeatures>: core::clone::Clone, core::option::Option<gpui::android::FontVariations>: core::clone::Clone, core::option::Option<gpui::FontFallbacks>: core::clone::Clone, core::option::Option<gpui::AbsoluteLength>: core::clone::Clone, core::option::Option<gpui::DefiniteLength>: core::clone::Clone, core::option::Option<gpui::FontWeight>: core::clone::Clone, core::option::Option<gpui::FontStyle>: core::clone::Clone, core::option::Option<gpui::UnderlineStyle>: core::clone::Clone, core::option::Option<gpui::StrikethroughStyle>: core::clone::Clone, core::option::Option<gpui::WhiteSpace>: core::clone::Clone, core::option::Option<gpui::TextOverflow>: core::clone::Clone, core::option::Option<gpui::TextAlign>: core::clone::Clone, core::option::Option<usize>: core::clone::Clone, core::option::Option<core::option::Option<gpui::android::Brush>>: core::clone::Clone
 impl gpui::TextSystem
@@ -6210,6 +6222,7 @@ pub fn gpui::StyledImage::image_style(&mut self) -> &mut gpui::ImageStyle
 pub fn gpui::StyledImage::object_fit(self, gpui::ObjectFit) -> Self
 pub fn gpui::StyledImage::with_fallback(self, impl core::ops::function::Fn() -> gpui::AnyElement + 'static) -> Self
 pub fn gpui::StyledImage::with_loading(self, impl core::ops::function::Fn() -> gpui::AnyElement + 'static) -> Self
+pub fn gpui::StyledText::layout(&self) -> &gpui::TextLayout
 pub fn gpui::StyledText::new(impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn gpui::StyledText::with_default_highlights(self, &gpui::TextStyle, impl core::iter::traits::collect::IntoIterator<Item = (core::ops::range::Range<usize>, gpui::HighlightStyle)>) -> Self
 pub fn gpui::StyledText::with_font_family_overrides(self, impl core::iter::traits::collect::IntoIterator<Item = (core::ops::range::Range<usize>, gpui_shared_string::SharedString)>) -> Self
@@ -6224,6 +6237,16 @@ pub fn gpui::Task<T>::detach(self)
 pub fn gpui::Task<T>::ready(T) -> Self
 pub fn gpui::TaskExt::detach_and_log_err(self, &gpui::App)
 pub fn gpui::TaskExt::detach_and_log_err_with_backtrace(self, &gpui::App)
+pub fn gpui::TextLayout::bounds(&self) -> gpui::Bounds<gpui::Pixels>
+pub fn gpui::TextLayout::bounds_for_range(&self, core::ops::range::Range<usize>) -> alloc::vec::Vec<gpui::Bounds<gpui::Pixels>>
+pub fn gpui::TextLayout::index_for_position(&self, gpui::Point<gpui::Pixels>) -> core::result::Result<usize, usize>
+pub fn gpui::TextLayout::len(&self) -> usize
+pub fn gpui::TextLayout::line_height(&self) -> gpui::Pixels
+pub fn gpui::TextLayout::lines(&self) -> alloc::vec::Vec<gpui::TextLine>
+pub fn gpui::TextLayout::metrics(&self) -> gpui::android::TextMetrics
+pub fn gpui::TextLayout::position_for_index(&self, usize) -> core::option::Option<gpui::Point<gpui::Pixels>>
+pub fn gpui::TextLayout::text(&self) -> alloc::string::String
+pub fn gpui::TextLayout::wrapped_text(&self) -> alloc::string::String
 pub fn gpui::TextStyle::font(&self) -> gpui::Font
 pub fn gpui::TextStyle::highlight(self, impl core::convert::Into<gpui::HighlightStyle>) -> Self
 pub fn gpui::TextStyle::line_height_in_pixels(&self, gpui::Pixels) -> gpui::Pixels
@@ -6441,6 +6464,7 @@ pub fn gpui::android::Host::fonts(&self) -> alloc::rcs::arc::Arc<dyn gpui::andro
 pub fn gpui::android::Host::key_answered(&mut self, gpui::android::KeyId, bool)
 pub fn gpui::android::Host::request(&mut self, gpui::android::HostRequest)
 pub fn gpui::android::Host::submit(&mut self, alloc::vec::Vec<u8>)
+pub fn gpui::android::Host::text_layouts(&self) -> alloc::rcs::arc::Arc<dyn gpui::android::TextLayouts>
 pub fn gpui::android::Host::turn_took(&mut self, core::time::Duration)
 pub fn gpui::android::HostCommandDrawing::paint_host_command(&mut self, &str, gpui::Bounds<gpui::Pixels>, &[f32], &impl serde_core::ser::Serialize)
 pub fn gpui::android::HostStrings::get(&self, &str) -> core::option::Option<&gpui_shared_string::SharedString>
@@ -6674,6 +6698,7 @@ pub fn gpui::android::TextInputState::selection(&self) -> core::ops::range::Rang
 pub fn gpui::android::TextInputState::set_selection(&mut self, core::ops::range::Range<usize>, &mut gpui::Context<'_, Self>)
 pub fn gpui::android::TextInputState::set_text(&mut self, impl core::convert::Into<gpui_shared_string::SharedString>, &mut gpui::Context<'_, Self>)
 pub fn gpui::android::TextInputState::text(&self) -> &gpui_shared_string::SharedString
+pub fn gpui::android::TextLayouts::lay_out(&self, &[u8]) -> alloc::vec::Vec<u8>
 pub fn gpui::android::Timing::delayed(self, core::time::Duration) -> Self
 pub fn gpui::android::Timing::spring(f32, f32) -> Self
 pub fn gpui::android::Timing::tween(core::time::Duration, gpui::android::CubicBezier) -> Self
@@ -6703,6 +6728,7 @@ pub fn gpui::android::WindowExt::is_touch_exploration_enabled(&self) -> bool
 pub fn gpui::android::WindowExt::keyboard_inset(&self) -> gpui::Pixels
 pub fn gpui::android::WindowExt::layout_direction(&self) -> gpui::android::LayoutDirection
 pub fn gpui::android::WindowExt::locales(&self) -> &[gpui_shared_string::SharedString]
+pub fn gpui::android::WindowExt::measure_text(&self, impl core::convert::Into<gpui::StyledText>, &gpui::TextStyle, core::option::Option<gpui::Pixels>) -> gpui::TextLayout
 pub fn gpui::android::WindowExt::preferred_dialog_width(&self) -> gpui::Pixels
 pub fn gpui::android::WindowExt::recommended_timeout(&self, core::time::Duration, gpui::android::TimedContent) -> core::time::Duration
 pub fn gpui::android::WindowExt::safe_area_insets(&self) -> gpui::Edges<gpui::Pixels>
@@ -6787,6 +6813,7 @@ pub fn gpui::android::prelude::_::layout_direction(&self) -> gpui::android::Layo
 pub fn gpui::android::prelude::_::letter_spacing(self, impl core::convert::Into<gpui::DefiniteLength>) -> Self
 pub fn gpui::android::prelude::_::locales(&self) -> &[gpui_shared_string::SharedString]
 pub fn gpui::android::prelude::_::log_renders(&mut self, bool)
+pub fn gpui::android::prelude::_::measure_text(&self, impl core::convert::Into<gpui::StyledText>, &gpui::TextStyle, core::option::Option<gpui::Pixels>) -> gpui::TextLayout
 pub fn gpui::android::prelude::_::media_actions(&self) -> gpui::android::HostItems<gpui::android::MediaAction>
 pub fn gpui::android::prelude::_::move_item(&self, usize, usize)
 pub fn gpui::android::prelude::_::name_nodes(&mut self, bool)
@@ -10605,6 +10632,9 @@ pub gpui::StyleRefinement::visibility: core::option::Option<gpui::Visibility>
 pub gpui::TextAlign::Center
 pub gpui::TextAlign::Left
 pub gpui::TextAlign::Right
+pub gpui::TextLine::baseline: gpui::Pixels
+pub gpui::TextLine::bounds: gpui::Bounds<gpui::Pixels>
+pub gpui::TextLine::range: core::ops::range::Range<usize>
 pub gpui::TextOverflow::Truncate(gpui_shared_string::SharedString)
 pub gpui::TextOverflow::TruncateMiddle(gpui_shared_string::SharedString)
 pub gpui::TextOverflow::TruncateStart(gpui_shared_string::SharedString)
@@ -11082,8 +11112,10 @@ pub gpui::android::HostEvent::TextClick::seq: gpui_android_wire::batch::BatchSeq
 pub gpui::android::HostEvent::TextLayout
 pub gpui::android::HostEvent::TextLayout::attachment: gpui_android_wire::batch::AttachmentId
 pub gpui::android::HostEvent::TextLayout::height: f32
+pub gpui::android::HostEvent::TextLayout::image_widths: alloc::vec::Vec<u32>
 pub gpui::android::HostEvent::TextLayout::lines: u32
 pub gpui::android::HostEvent::TextLayout::node: gpui_android_wire::batch::NodeId
+pub gpui::android::HostEvent::TextLayout::node_width: u32
 pub gpui::android::HostEvent::TextLayout::seq: gpui_android_wire::batch::BatchSeq
 pub gpui::android::HostEvent::TextLayout::truncated: bool
 pub gpui::android::HostEvent::TextLayout::visible_end: u32
@@ -11476,6 +11508,7 @@ pub struct gpui::StyledText
 pub struct gpui::Subscription
 pub struct gpui::Svg
 pub struct gpui::Task<T>(_)
+pub struct gpui::TextLayout(_)
 pub struct gpui::TextRun
 pub struct gpui::TextStyle
 pub struct gpui::TextStyleRefinement
@@ -11632,6 +11665,7 @@ pub trait gpui::android::StyledExt: gpui::Styled
 pub trait gpui::android::StyledTextExt: gpui::element::seal::Sealed
 pub trait gpui::android::SvgElement: gpui::element::seal::Sealed
 pub trait gpui::android::TextDrawing
+pub trait gpui::android::TextLayouts: core::marker::Send + core::marker::Sync
 pub trait gpui::android::TouchTargetElement: gpui::InteractiveElement
 pub trait gpui::android::TransformedDrawing
 pub trait gpui::android::TransitionElement: gpui::InteractiveElement + core::marker::Sized

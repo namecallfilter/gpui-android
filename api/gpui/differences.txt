@@ -290,6 +290,9 @@ different: Android shapes, wraps and draws text, so its fonts, glyphs and runs a
 	gpui::Boundary
 	gpui::DecorationRun
 	gpui::FallbackFontClass
+	gpui::FontFamilyId
+	gpui::FontId
+	gpui::FontMetrics
 	gpui::FontRun
 	gpui::GlyphId
 	gpui::GlyphRasterData
@@ -308,9 +311,26 @@ different: Android shapes, wraps and draws text, so its fonts, glyphs and runs a
 	gpui::ShapedGlyphs
 	gpui::ShapedLineCursor
 	gpui::ShapedRun
+	gpui::TextLayout::paint_background
+	gpui::TextLayout::paint_foreground
 	gpui::TextRenderingMode
+	gpui::TextSystem::advance
+	gpui::TextSystem::ascent
+	gpui::TextSystem::baseline_offset
+	gpui::TextSystem::bounding_box
+	gpui::TextSystem::cap_height
+	gpui::TextSystem::ch_advance
+	gpui::TextSystem::ch_width
+	gpui::TextSystem::descent
+	gpui::TextSystem::em_advance
+	gpui::TextSystem::em_width
+	gpui::TextSystem::get_font_for_id
 	gpui::TextSystem::line_wrapper
 	gpui::TextSystem::prewarm_fonts
+	gpui::TextSystem::resolve_font
+	gpui::TextSystem::typographic_bounds
+	gpui::TextSystem::units_per_em
+	gpui::TextSystem::x_height
 	gpui::TruncateFrom
 	gpui::WrapBoundary
 	gpui::font_name_with_fallbacks
@@ -629,6 +649,17 @@ replaced by gpui::android::TextInput: an Android text field, which shows the key
 	gpui::Window::notify_text_selection_changed
 	gpui::Window::request_virtual_keyboard
 
+replaced by gpui::android::WindowExt::measure_text: the host lays a whole text out, and `gpui::TextLayout` has its lines and where its letters are
+	gpui::LineLayout
+	gpui::ShapedLine
+	gpui::TextLayout::line_layout_for_index
+	gpui::TextLayout::line_layouts
+	gpui::TextSystem::layout_width
+	gpui::Window::text_system
+	gpui::WindowTextSystem
+	gpui::WrappedLine
+	gpui::WrappedLineLayout
+
 replaced by gpui::android::native_view: an Android view of the app's own, such as a video's surface
 	gpui::NativeView
 	gpui::NativeViewId
@@ -771,35 +802,6 @@ not ported: #881
 	gpui::ScrollHandle::logical_scroll_top
 	gpui::ScrollHandle::max_offset
 	gpui::ScrollHandle::top_item
-
-not ported: #882
-	gpui::FontFamilyId
-	gpui::FontId
-	gpui::FontMetrics
-	gpui::LineLayout
-	gpui::ShapedLine
-	gpui::StyledText::layout
-	gpui::TextLayout
-	gpui::TextSystem::advance
-	gpui::TextSystem::ascent
-	gpui::TextSystem::baseline_offset
-	gpui::TextSystem::bounding_box
-	gpui::TextSystem::cap_height
-	gpui::TextSystem::ch_advance
-	gpui::TextSystem::ch_width
-	gpui::TextSystem::descent
-	gpui::TextSystem::em_advance
-	gpui::TextSystem::em_width
-	gpui::TextSystem::get_font_for_id
-	gpui::TextSystem::layout_width
-	gpui::TextSystem::resolve_font
-	gpui::TextSystem::typographic_bounds
-	gpui::TextSystem::units_per_em
-	gpui::TextSystem::x_height
-	gpui::Window::text_system
-	gpui::WindowTextSystem
-	gpui::WrappedLine
-	gpui::WrappedLineLayout
 
 not ported: #885
 	gpui::ClickEvent::click_count

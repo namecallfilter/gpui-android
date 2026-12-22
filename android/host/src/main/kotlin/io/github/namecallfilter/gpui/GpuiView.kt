@@ -18,7 +18,6 @@ import android.graphics.Point
 import android.graphics.PointF
 import android.graphics.Rect
 import android.graphics.RectF
-import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
@@ -33,7 +32,6 @@ import android.util.AttributeSet
 import android.util.SparseArray
 import android.util.SparseBooleanArray
 import android.util.SparseIntArray
-import android.util.TypedValue
 import android.view.Choreographer
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
@@ -120,15 +118,7 @@ class GpuiView private constructor(
 
 	internal val touchSlop: Int = ViewConfiguration.get(context).scaledTouchSlop
 
-	internal var defaultTextSizePx: Float = TypedValue.applyDimension(
-		TypedValue.COMPLEX_UNIT_SP,
-		Wire.Defaults.TEXT_SIZE,
-		resources.displayMetrics,
-	)
-		private set
-
-	internal var defaultTypeface: Typeface = Fonts.resolve(Wire.Defaults.FONT_FAMILY, Wire.Defaults.FONT_WEIGHT, false)
-		private set
+	internal val textSetting = TextSetting(resources)
 
 	internal val textHighlightPaint: Paint = Paint().apply { color = resolveTextHighlightColor() }
 
@@ -864,8 +854,7 @@ class GpuiView private constructor(
 		attachesAtLayout = false
 		applied = 0
 		reportedFocus = NO_NODE
-		defaultTextSizePx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, Wire.Defaults.TEXT_SIZE, resources.displayMetrics)
-		defaultTypeface = Fonts.resolve(Wire.Defaults.FONT_FAMILY, Wire.Defaults.FONT_WEIGHT, false)
+		textSetting.update()
 		mainLayoutDirty = true
 		mainPlaceDirty = false
 		otherRequestLayout = false
@@ -2409,7 +2398,7 @@ class GpuiView private constructor(
 		flatNodes[node]?.let { return it }
 		val created = when (nodeKinds[node].toInt()) {
 			Wire.NodeKind.CONTAINER -> FlatContainer(node)
-			Wire.NodeKind.TEXT -> FlatText(node, TextRenderer(this, rtl) { invalidateFlat(node) })
+			Wire.NodeKind.TEXT -> FlatText(node, TextRenderer(textSetting, rtl) { invalidateFlat(node) })
 			Wire.NodeKind.SVG -> FlatSvg(node, SvgRenderer(resources.displayMetrics.density) { invalidateFlat(node) })
 			Wire.NodeKind.IMAGE -> FlatImage(
 				node,
@@ -2590,7 +2579,7 @@ class GpuiView private constructor(
 		nodeKinds[node] = kind.toByte()
 		when (kind) {
 			Wire.NodeKind.CONTAINER -> Unit
-			Wire.NodeKind.TEXT -> flatNodes[node] = FlatText(node, TextRenderer(this, rtl) { invalidateFlat(node) })
+			Wire.NodeKind.TEXT -> flatNodes[node] = FlatText(node, TextRenderer(textSetting, rtl) { invalidateFlat(node) })
 			Wire.NodeKind.SVG -> flatNodes[node] = FlatSvg(node, SvgRenderer(resources.displayMetrics.density) { invalidateFlat(node) })
 			Wire.NodeKind.IMAGE -> flatNodes[node] = FlatImage(
 				node,
@@ -2816,28 +2805,23 @@ class GpuiView private constructor(
 					keepView(node)
 					transitions.stop(node, prop)
 					drivenValues.bind(node, prop, buffer)
-					if (RELAYOUT_PROPS[prop]) laysOutAnew(node)
+					if (RELAYOUT_PROPS[prop]) dirtyInBatch.put(node, true)
 				}
 				entry and Wire.PROP_RESET != 0 -> {
 					val prop = entry xor Wire.PROP_RESET
 					drivenValues.unbind(node, prop)
 					props.reset(prop)
-					if (RELAYOUT_PROPS[prop]) laysOutAnew(node)
+					if (RELAYOUT_PROPS[prop]) dirtyInBatch.put(node, true)
 				}
 				else -> {
 					if (!LAYOUT_PROPS[entry] && !isFlatProp(node, entry)) keepView(node)
 					drivenValues.unbind(node, entry)
 					props.read(entry, buffer)
-					if (RELAYOUT_PROPS[entry]) laysOutAnew(node)
+					if (RELAYOUT_PROPS[entry]) dirtyInBatch.put(node, true)
 					if (entry == Wire.PropId.EXIT) inParent = true
 				}
 			}
 		}
-	}
-
-	private fun laysOutAnew(node: Int) {
-		dirtyInBatch.put(node, true)
-		reportedTexts[node]?.stale = true
 	}
 
 	private fun isFlatProp(node: Int, prop: Int): Boolean =
@@ -2882,7 +2866,7 @@ class GpuiView private constructor(
 	}
 
 	private fun fontsAdded(families: Set<String>) {
-		defaultTypeface = Fonts.resolve(Wire.Defaults.FONT_FAMILY, Wire.Defaults.FONT_WEIGHT, false)
+		textSetting.update()
 		textPool.clear()
 		for ((node, view) in nodes.withIndex()) {
 			if (view is CanvasNodeView) view.invalidate()
@@ -3601,17 +3585,17 @@ class GpuiView private constructor(
 		val reported = reportedTexts[node] ?: return
 		// A text in an element that is not displayed has an empty frame.
 		if (width == 0 && height == 0) return
+		// A layout is made anew when anything that it depends on changes.
 		val layout = renderer.layoutFor(width)
-		if (layout === reported.layout && !reported.stale) return
+		if (layout === reported.layout && width == reported.width) return
 		reported.layout = layout
+		reported.width = width
 		val metrics = renderer.metrics(layout)
-		if (metrics == reported.metrics && !reported.stale) return
-		reported.metrics = metrics
-		reported.stale = false
 		val density = resources.displayMetrics.density
 		Bridge.nativeTextLaidOut(
 			attachmentId, applied, node,
 			metrics.width / density, metrics.height / density, metrics.lines, metrics.visibleEnd, metrics.truncated,
+			width, renderer.imageWidths(),
 		)
 	}
 
@@ -4518,6 +4502,8 @@ class GpuiView private constructor(
 				is TextInputView -> target.align(value)
 				null -> (flatOrNull as? FlatText)?.renderer?.align(value)
 			}
+			// The place of its letters is all that changes, which no node is laid out again for but one that reports it.
+			if (reportedTexts.indexOfKey(node) >= 0) dirtyInBatch.put(node, true)
 		}
 
 		override fun textWrap(value: Boolean) {
@@ -4715,7 +4701,7 @@ class GpuiView private constructor(
 		override fun reportsTextLayout(value: Boolean) {
 			if (value) {
 				reportedTexts.put(node, TextReport())
-				laysOutAnew(node)
+				dirtyInBatch.put(node, true)
 			} else {
 				reportedTexts.remove(node)
 			}

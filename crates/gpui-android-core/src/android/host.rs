@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use crate::ClipboardItem;
 use crate::android::content::NoContentFiles;
+use crate::android::monospaced::Monospaced;
 use crate::android::{ContentFiles, HostRequest, KeyClaims, KeyId};
 
 /// Whatever shows the app: it owns the native views and receives every change to them.
@@ -49,6 +50,13 @@ pub trait Host {
 		Arc::new(NoFonts)
 	}
 
+	/// Returns what lays texts out for the app as the host does, which the app asks for once, as it
+	/// starts. By default each character is as wide as every other, as on upstream GPUI's test
+	/// platform, which is right for a host that draws no text.
+	fn text_layouts(&self) -> Arc<dyn TextLayouts> {
+		Arc::new(Monospaced)
+	}
+
 	/// Returns the clipboard that the app reads and writes, which the app asks for once, as it starts. A
 	/// host that has none gives the app one of its own, as upstream GPUI's test platform does.
 	fn clipboard(&self) -> Box<dyn Clipboard> {
@@ -73,6 +81,15 @@ pub trait Fonts: Send + Sync {
 	///
 	/// Returns an error, and adds none of `fonts`, if any is not a font the host can read.
 	fn add(&self, fonts: Vec<Cow<'static, [u8]>>) -> anyhow::Result<()>;
+}
+
+/// Lays texts out for the app as its host lays out those it shows, without the thread that the host
+/// shows them on.
+pub trait TextLayouts: Send + Sync {
+	/// Returns how the host lays out the text that `request` asks for, as an encoded
+	/// `gpui_android_wire::TextLayout`. The request is an encoded
+	/// `gpui_android_wire::TextLayoutRequest`.
+	fn lay_out(&self, request: &[u8]) -> Vec<u8>;
 }
 
 struct NoFonts;

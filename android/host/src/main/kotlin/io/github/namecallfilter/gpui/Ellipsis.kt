@@ -22,8 +22,11 @@ internal class Ellipsis(private val letters: String) : ReplacementSpan() {
 	// Spans the letters that are cut.
 	private val hidden = Any()
 
-	// Where the letters that this hides start in `shown`, or -1 if it hides none there.
-	fun startIn(shown: Spanned): Int = shown.getSpanStart(hidden)
+	// The letters that this hides in `shown`, if it does any.
+	fun hiddenIn(shown: Spanned): IntRange? {
+		val start = shown.getSpanStart(hidden)
+		return if (start < 0) null else start until shown.getSpanEnd(hidden)
+	}
 
 	override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, metrics: Paint.FontMetricsInt?): Int =
 		ceil(paint.measureText(letters)).toInt()

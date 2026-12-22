@@ -16,6 +16,7 @@ use crate::android::wasm::{
 };
 use crate::android::{
 	self, Clipboard, Engine, EventQueue, EventSender, Fonts, Host, HostRequest, KeyClaims, KeyId,
+	TextLayouts,
 };
 use crate::application::DEFER_DELETE_DELAY;
 use crate::image_location::ImageData;
@@ -24,7 +25,8 @@ use crate::{ClipboardItem, executor};
 #[link(wasm_import_module = "gpui_android")]
 // SAFETY: these are the imports that the module documents. A host reads the guest's memory only
 // where a pointer and its length say, before the import returns, and writes it only where
-// `host_clipboard_read` and `host_clipboard_mime_types` are given to, which are therefore unsafe.
+// `host_text_layout`, `host_clipboard_read` and `host_clipboard_mime_types` are given to, which are
+// therefore unsafe.
 unsafe extern "C" {
 	safe fn host_submit(batch: *const u8, len: usize);
 	safe fn host_call(
@@ -47,6 +49,7 @@ unsafe extern "C" {
 	/// # Safety
 	///
 	/// `into` is where `cap` bytes of the guest's memory may be written.
+	fn host_text_layout(request: *const u8, len: usize, into: *mut u8, cap: usize) -> usize;
 	fn host_clipboard_read(into: *mut u8, cap: usize) -> usize;
 	safe fn host_clipboard_write(item: *const u8, len: usize, sensitive: bool);
 	/// # Safety
@@ -227,8 +230,24 @@ impl Host for GuestHost {
 		Arc::new(Self)
 	}
 
+	fn text_layouts(&self) -> Arc<dyn TextLayouts> {
+		Arc::new(Self)
+	}
+
 	fn clipboard(&self) -> Box<dyn Clipboard> {
 		Box::new(Self)
+	}
+}
+
+impl TextLayouts for GuestHost {
+	fn lay_out(&self, request: &[u8]) -> Vec<u8> {
+		/// The bytes that hold the layout of a text of some 100 lines, which is then laid out once.
+		const MOST_LAYOUTS: usize = 4096;
+
+		read_from_host(MOST_LAYOUTS, |into, cap| {
+			// SAFETY: `read_from_host` passes a buffer of as many bytes as it says.
+			unsafe { host_text_layout(request.as_ptr(), request.len(), into, cap) }
+		})
 	}
 }
 
@@ -247,8 +266,8 @@ impl Fonts for GuestHost {
 
 impl Clipboard for GuestHost {
 	fn read(&self) -> Option<ClipboardItem> {
-		// SAFETY: `read_clipboard` passes a buffer of as many bytes as it says.
-		let item = read_clipboard(|into, cap| unsafe { host_clipboard_read(into, cap) });
+		// SAFETY: `read_from_host` passes a buffer of as many bytes as it says.
+		let item = read_from_host(0, |into, cap| unsafe { host_clipboard_read(into, cap) });
 		if item.is_empty() {
 			return None;
 		}
@@ -268,17 +287,19 @@ impl Clipboard for GuestHost {
 	}
 
 	fn mime_types(&self) -> Vec<String> {
-		// SAFETY: `read_clipboard` passes a buffer of as many bytes as it says.
-		let types = read_clipboard(|into, cap| unsafe { host_clipboard_mime_types(into, cap) });
+		// SAFETY: `read_from_host` passes a buffer of as many bytes as it says.
+		let types = read_from_host(0, |into, cap| unsafe {
+			host_clipboard_mime_types(into, cap)
+		});
 		let types = String::from_utf8(types).expect("the host writes the MIME types as UTF-8");
 		types.lines().map(str::to_owned).collect()
 	}
 }
 
-/// Reads what `read` writes into a buffer of the guest's, which returns how long it is and writes it
-/// only if the buffer holds it, or returns 0 for nothing.
-fn read_clipboard(read: impl Fn(*mut u8, usize) -> usize) -> Vec<u8> {
-	let mut bytes = Vec::new();
+/// Reads what `read` writes into a buffer of the guest's, of `cap` bytes at first, which returns how
+/// long it is and writes it only if the buffer holds it, or returns 0 for nothing.
+fn read_from_host(cap: usize, read: impl Fn(*mut u8, usize) -> usize) -> Vec<u8> {
+	let mut bytes = vec![0; cap];
 	loop {
 		let len = read(bytes.as_mut_ptr(), bytes.len());
 		// The clipboard can change between two reads, so it is read until the buffer holds it.

@@ -12,7 +12,9 @@ use gpui::android::wasm::{
 	ABI_VERSION, DecodeError, HeldImage, decode_clipboard_item, decode_fonts, decode_image,
 	decode_key_claims, encode_clipboard_item, encode_event,
 };
-use gpui::android::{AppCallId, Clipboard, Fonts, Host, HostEvent, KeyClaims, KeyId, RequestId};
+use gpui::android::{
+	AppCallId, Clipboard, Fonts, Host, HostEvent, KeyClaims, KeyId, RequestId, TextLayouts,
+};
 use log::Level;
 use thiserror::Error;
 use wasmi::errors::LinkerError;
@@ -61,6 +63,7 @@ pub struct Imports {
 	/// What the guest asked since the host last took it.
 	asked: Vec<Asked>,
 	fonts: Arc<dyn Fonts>,
+	text_layouts: Arc<dyn TextLayouts>,
 	clipboard: Rc<dyn Clipboard>,
 	/// The images that the guest has in memory, by their URIs.
 	images: HashMap<String, HeldImage>,
@@ -86,13 +89,14 @@ pub(crate) enum LoadError {
 	Imports(LinkerError),
 }
 
-/// Makes guests of modules, each in an interpreter of its own, on the host's clock, fonts and
-/// clipboard.
+/// Makes guests of modules, each in an interpreter of its own, on the host's clock, fonts, text
+/// layouts and clipboard.
 pub(crate) struct Loader {
 	config: Config,
 	imports: Option<Box<DefineImports>>,
 	epoch: Instant,
 	fonts: Arc<dyn Fonts>,
+	text_layouts: Arc<dyn TextLayouts>,
 	clipboard: Rc<dyn Clipboard>,
 }
 
@@ -107,6 +111,7 @@ impl Loader {
 			imports,
 			epoch: Instant::now(),
 			fonts: host.fonts(),
+			text_layouts: host.text_layouts(),
 			clipboard: Rc::from(host.clipboard()),
 		}
 	}
@@ -122,6 +127,7 @@ impl Loader {
 			epoch: self.epoch,
 			asked: Vec::new(),
 			fonts: Arc::clone(&self.fonts),
+			text_layouts: Arc::clone(&self.text_layouts),
 			clipboard: Rc::clone(&self.clipboard),
 			images: HashMap::new(),
 		});
@@ -215,7 +221,8 @@ impl Guest {
 }
 
 /// Defines the imports of the module `gpui_android`, as the ABI has them, each of which keeps what
-/// the guest asks with it in the guest's [`Imports`], or reaches the host's fonts and clipboard.
+/// the guest asks with it in the guest's [`Imports`], or reaches the host's fonts, text layouts and
+/// clipboard.
 fn define_imports(linker: &mut Linker<Imports>) -> Result<(), LinkerError> {
 	const MODULE: &str = "gpui_android";
 	linker
@@ -231,6 +238,7 @@ fn define_imports(linker: &mut Linker<Imports>) -> Result<(), LinkerError> {
 		.func_wrap(MODULE, "host_now", host_now)?
 		.func_wrap(MODULE, "host_log", host_log)?
 		.func_wrap(MODULE, "host_add_fonts", host_add_fonts)?
+		.func_wrap(MODULE, "host_text_layout", host_text_layout)?
 		.func_wrap(MODULE, "host_clipboard_read", host_clipboard_read)?
 		.func_wrap(MODULE, "host_clipboard_write", host_clipboard_write)?
 		.func_wrap(
@@ -369,13 +377,23 @@ fn host_add_fonts(caller: Caller<'_, Imports>, fonts: u32, len: u32) -> Result<u
 	Ok(u32::from(added.is_ok()))
 }
 
+fn host_text_layout(
+	caller: Caller<'_, Imports>, request: u32, len: u32, into: u32, cap: u32,
+) -> Result<u32, Trap> {
+	let layout = caller
+		.data()
+		.text_layouts
+		.lay_out(&read(&caller, request, len)?);
+	give(caller, into, cap, &layout)
+}
+
 fn host_clipboard_read(caller: Caller<'_, Imports>, into: u32, cap: u32) -> Result<u32, Trap> {
 	let item = caller
 		.data()
 		.clipboard
 		.read()
 		.map(|item| encode_clipboard_item(&item));
-	give_clipboard(caller, into, cap, &item.unwrap_or_default())
+	give(caller, into, cap, &item.unwrap_or_default())
 }
 
 #[expect(
@@ -400,14 +418,12 @@ fn host_clipboard_mime_types(
 	caller: Caller<'_, Imports>, into: u32, cap: u32,
 ) -> Result<u32, Trap> {
 	let types = caller.data().clipboard.mime_types().join("\n");
-	give_clipboard(caller, into, cap, types.as_bytes())
+	give(caller, into, cap, types.as_bytes())
 }
 
 /// Writes `bytes` at `into` if `cap` holds them, and returns how many there are.
-fn give_clipboard(
-	mut caller: Caller<'_, Imports>, into: u32, cap: u32, bytes: &[u8],
-) -> Result<u32, Trap> {
-	let len = u32::try_from(bytes.len()).expect("Android's clipboard holds less than 4 GiB");
+fn give(mut caller: Caller<'_, Imports>, into: u32, cap: u32, bytes: &[u8]) -> Result<u32, Trap> {
+	let len = u32::try_from(bytes.len()).expect("a host gives a guest less than 4 GiB");
 	if len <= cap {
 		let into = usize::try_from(into).expect("a `u32` fits in a `usize` here");
 		memory(&caller)?.write(&mut caller, into, bytes)?;

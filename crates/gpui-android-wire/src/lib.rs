@@ -81,7 +81,8 @@
 //!
 //! What the host tells the engine does not cross as bytes and is not defined here, apart from the
 //! codes it carries, such as a [`ClickSource`] or a [`PointerPhase`], so that both sides are built
-//! from one table.
+//! from one table. What the app's thread asks the host of a text's layout, and the answer, do cross as
+//! bytes, as a [`TextLayoutRequest`] and a [`TextLayout`].
 //!
 //! # Examples
 //!
@@ -140,6 +141,7 @@ mod source_rect;
 mod stream;
 mod svg_path;
 mod system_bar_icons;
+mod text_layout;
 mod text_runs;
 mod text_shadow;
 mod timing;
@@ -190,6 +192,10 @@ pub use source_rect::SourceRect;
 pub use stream::{BatchReader, PropHeader, PropReader, StreamOp};
 pub use svg_path::SvgPath;
 pub use system_bar_icons::SystemBarIcons;
+pub use text_layout::{
+	LaidCharacter, LaidCharacters, LaidCharactersBuf, LaidLine, LaidLines, LaidLinesBuf,
+	TextLayout, TextLayoutRequest,
+};
 pub use text_runs::{
 	InlineImage, TextDecoration, TextRange, TextRanges, TextRangesBuf, TextRun, TextRuns,
 	TextRunsBuf,

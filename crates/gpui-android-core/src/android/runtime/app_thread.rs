@@ -28,7 +28,7 @@ use crate::android::runtime::performance_hint::{
 use crate::android::runtime::turn_times::TurnTimes;
 use crate::android::{
 	self, Clipboard, ContentFiles, ContentMode, EventSender, Fonts, Host, HostRequest, KeyClaims,
-	KeyId,
+	KeyId, TextLayouts,
 };
 
 // SAFETY: `#[gpui::android::main]` is what defines this symbol, as a safe function of this signature.
@@ -52,6 +52,7 @@ struct BridgeMethods {
 	write_clipboard: JStaticMethodID,
 	clipboard_mime_types: JStaticMethodID,
 	add_fonts: JStaticMethodID,
+	lay_out_text: JStaticMethodID,
 }
 
 impl BridgeMethods {
@@ -104,12 +105,17 @@ impl BridgeMethods {
 				jni_str!("addFonts"),
 				jni_sig!("([[B)Ljava/lang/String;"),
 			)?,
+			lay_out_text: env.get_static_method_id(
+				class,
+				jni_str!("layOutText"),
+				jni_sig!("([B)[B"),
+			)?,
 		})
 	}
 }
 
-/// The Kotlin `Bridge` class, as the app's text system, clipboard and content files reach it from
-/// any thread.
+/// The Kotlin `Bridge` class, as the app's text system, text layouts, clipboard and content files
+/// reach it from any thread.
 #[derive(Clone)]
 struct Bridge {
 	vm: JavaVM,
@@ -321,6 +327,10 @@ impl Host for AppHost {
 		Box::new(self.bridge.clone())
 	}
 
+	fn text_layouts(&self) -> Arc<dyn TextLayouts> {
+		Arc::new(self.bridge.clone())
+	}
+
 	fn content_files(&self) -> Arc<dyn ContentFiles> {
 		Arc::new(self.bridge.clone())
 	}
@@ -465,6 +475,29 @@ impl Bridge {
 				.map(drop)
 			})
 			.unwrap_or_else(|error: Error| log::error!("the clipboard took no text: {error}"));
+	}
+}
+
+impl TextLayouts for Bridge {
+	fn lay_out(&self, request: &[u8]) -> Vec<u8> {
+		self.vm
+			.attach_current_thread(|env| {
+				let request = env.byte_array_from_slice(request)?;
+				let args = [JValue::Object(&request).as_jni()];
+				// SAFETY: `lay_out_text` matches `([B)[B` on `Bridge`.
+				let layout = unsafe {
+					env.call_static_method_unchecked(
+						&*self.class,
+						self.methods.lay_out_text,
+						ReturnType::Array,
+						&args,
+					)?
+				}
+				.l()?;
+				let layout = env.cast_local::<JByteArray>(layout)?;
+				env.convert_byte_array(&layout)
+			})
+			.unwrap_or_else(|error: Error| panic!("the host could not lay a text out: {error}"))
 	}
 }
 

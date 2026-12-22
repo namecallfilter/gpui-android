@@ -142,14 +142,14 @@
 //! - **Replaced:** an overlay ([`android::overlay`]) takes the place of `anchored` and `deferred`,
 //!   [`android::AccessibleElement`] of the `aria_` methods, [`android::Timing::spring`] of
 //!   `with_spring`, [`android::PointerEventElement`] of the scroll wheel and touch events,
-//!   [`android::TextInput`] of `EntityInputHandler`, and the host's services, such as
-//!   [`android::Clipboard`] and [`android::PostNotification`], of GPUI's platform services.
+//!   [`android::TextInput`] of `EntityInputHandler`, [`android::WindowExt::measure_text`] of
+//!   `text_system`, and the host's services, such as [`android::Clipboard`] and
+//!   [`android::PostNotification`], of GPUI's platform services.
 //! - **Not ported yet:** among the most used, focus listeners, focus styles and the details of a
 //!   click ([#885](https://github.com/namecallfilter/gpui-android/issues/885)), window-bound tasks
 //!   and the rem size ([#886](https://github.com/namecallfilter/gpui-android/issues/886)), assets
-//!   and image caches ([#889](https://github.com/namecallfilter/gpui-android/issues/889)), text
-//!   layout ([#882](https://github.com/namecallfilter/gpui-android/issues/882)), drag and drop
-//!   ([#904](https://github.com/namecallfilter/gpui-android/issues/904)), tooltips
+//!   and image caches ([#889](https://github.com/namecallfilter/gpui-android/issues/889)), drag
+//!   and drop ([#904](https://github.com/namecallfilter/gpui-android/issues/904)), tooltips
 //!   ([#905](https://github.com/namecallfilter/gpui-android/issues/905)), and cached views and
 //!   task priorities ([#907](https://github.com/namecallfilter/gpui-android/issues/907)).
 //! - **Desktop only, so absent:** windows that the user moves, resizes and decorates, menus,

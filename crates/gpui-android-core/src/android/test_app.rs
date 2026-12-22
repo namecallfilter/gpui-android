@@ -20,6 +20,7 @@ use crate::android::{
 	RangeAction, Settled,
 };
 use crate::executor::send_task;
+use crate::text_layout::whole_device_pixels;
 use crate::tree::ListScrolled;
 use crate::{
 	App, AssetSource, Bounds, DevicePixels, ForegroundExecutor, KeyDownEvent, KeyUpEvent,
@@ -61,6 +62,7 @@ pub struct TestApp {
 struct Attached {
 	id: AttachmentId,
 	window: Option<SharedString>,
+	scale_factor: f32,
 	tree: LayoutTree,
 	last_seq: Option<BatchSeq>,
 	outstanding: Option<BatchSeq>,
@@ -542,6 +544,8 @@ impl TestApp {
 	/// Reports the text `node`, as the host has it, which is as the last batch reported applied left
 	/// it, laid out in the `lines` lines that are shown of it, which are `size` large, up to
 	/// `visible_end` of the text, in UTF-16 code units, with some of the text hidden if `truncated`.
+	/// The node is as wide as the lines, and each inline image that has no width of its own is not
+	/// loaded.
 	///
 	/// # Panics
 	///
@@ -562,6 +566,8 @@ impl TestApp {
 			lines,
 			visible_end,
 			truncated,
+			node_width: whole_device_pixels(size.width.as_f32() * attached.scale_factor),
+			image_widths: Vec::new(),
 		});
 	}
 
@@ -1333,6 +1339,7 @@ impl TestApp {
 				self.attached.push(Attached {
 					id: attachment,
 					window: window.clone(),
+					scale_factor: environment.scale_factor,
 					tree: LayoutTree::new(environment.scale_factor),
 					last_seq: None,
 					outstanding: None,

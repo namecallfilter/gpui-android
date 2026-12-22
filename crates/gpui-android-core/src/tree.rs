@@ -28,8 +28,8 @@ use values::HostValues;
 
 use crate::android::{
 	Base, DrivenValue, FrameHandle, InputNode, ListLayout, LiveText, NamedValues, NodeBinding,
-	Notification, Overlay as OverlayElement, RenderCause, ScrollSnap, TextBinding, TextInputState,
-	Timing, ViewRender,
+	Notification, Overlay as OverlayElement, RenderCause, ReportedMetrics, ScrollSnap, TextBinding,
+	TextInputState, Timing, ViewRender,
 };
 use crate::element::{
 	CanvasNodeElement, ElementKind, ImgNodeElement, ListNodeElement, NativeViewNodeElement,
@@ -37,14 +37,15 @@ use crate::element::{
 };
 use crate::elements::{InteractivityExtras, PressedRanges, ScrollItem, SvgSource, TextPresses};
 use crate::event_targets::{AddedFocus, EventTarget, EventTargets};
-use crate::listeners::Listeners;
+use crate::listeners::{ElementListener, Listeners};
 use crate::node_props::{NodeProps, SvgContent};
 use crate::tab_order::{Stacking, TabOrder};
+use crate::text_layout::LaidText;
 use crate::window::ElementStates;
 use crate::{
-	AnyElement, AnyView, App, ElementId, Entity, EntityId, FocusHandle, ImageSource, ImageStyle,
-	Interactivity, ListScrollEvent, ListState, Pixels, Point, ScrollAnchor, ScrollHandle,
-	SharedString, Size, Style, StyleRefinement, StyledText, Window,
+	AnyElement, AnyView, App, Bounds, ElementId, Entity, EntityId, FocusHandle, ImageSource,
+	ImageStyle, Interactivity, ListScrollEvent, ListState, Pixels, Point, ScrollAnchor,
+	ScrollHandle, SharedString, Size, Style, StyleRefinement, StyledText, Window,
 };
 
 /// Pending row-release deletes accumulate until the next batch, or flush once this many nodes
@@ -134,6 +135,8 @@ struct Node {
 	input: Option<InputNode>,
 	/// Present on a text that shows a live text.
 	live_text: Option<TextBinding>,
+	/// Present on a text whose layout the host reports.
+	laid_text: Option<Rc<LaidText>>,
 	/// Present on an overlay.
 	overlay: Option<Overlay>,
 	/// The handle that the element is focused by if it can be focused and tracks none.
@@ -1777,9 +1780,40 @@ impl Commit<'_> {
 		presses: TextPresses, text: Cow<'update, InheritedText>, mut around: Around<'update>,
 	) -> Made<'update> {
 		let selection_action = styled.selection_listener();
-		let text_layout = styled.layout_listener();
-		let props = self.text_props(styled, &presses, &text);
+		let reports_to = styled.layout_reports_to();
+		let mut props = self.text_props(styled, &presses, &text);
+		let laid_text = reports_to.is_some().then(|| {
+			let before = existing.and_then(|id| self.nodes.get(id).laid_text.as_ref());
+			let (shown, laid_out_by) = props.laid_out_text();
+			let host = self.window.text_layouts();
+			LaidText::after(before, shown, laid_out_by, host, self.window.environment())
+		});
+		let mut listeners = Listeners::default();
+		if let Some((laid, reports_to)) = laid_text.as_ref().zip(reports_to) {
+			if let Some(layout) = reports_to.layout {
+				layout.shows(Rc::clone(laid));
+				props = props.with_reports_layout_in_window(true);
+				let laid = Rc::clone(laid);
+				let placed = move |bounds: &Bounds<Pixels>, _: &mut Window, _: &mut App| {
+					laid.placed(*bounds);
+				};
+				listeners
+					.layout_in_window
+					.push(ElementListener::new(placed));
+			}
+			let laid = Rc::clone(laid);
+			let listener = reports_to.listener;
+			let laid_out = move |reported: &ReportedMetrics, window: &mut Window, cx: &mut App| {
+				if let Some(metrics) = laid.report(reported)
+					&& let Some(listener) = &listener
+				{
+					listener.call(&metrics, window, cx);
+				}
+			};
+			listeners.text_layout = Some(ElementListener::new(laid_out));
+		}
 		let id = self.node(existing, NodeKind::Text, element_id, props);
+		self.nodes.get_mut(id).laid_text = laid_text;
 		let TextPresses {
 			clicks,
 			long_presses,
@@ -1787,7 +1821,7 @@ impl Commit<'_> {
 		if clicks.is_some()
 			|| long_presses.is_some()
 			|| selection_action.is_some()
-			|| text_layout.is_some()
+			|| listeners.text_layout.is_some()
 		{
 			let listener = |pressed: Option<PressedRanges>| pressed.map(|pressed| pressed.listener);
 			let target = EventTarget {
@@ -1795,8 +1829,7 @@ impl Commit<'_> {
 					text_click: listener(clicks),
 					text_long_press: listener(long_presses),
 					selection_action,
-					text_layout,
-					..Listeners::default()
+					..listeners
 				},
 				clickable: false,
 				focus: None,
@@ -2627,6 +2660,7 @@ impl Commit<'_> {
 			image_load: None,
 			input: None,
 			live_text: None,
+			laid_text: None,
 			overlay: None,
 			focus_handle: None,
 			scroll_anchor: None,
