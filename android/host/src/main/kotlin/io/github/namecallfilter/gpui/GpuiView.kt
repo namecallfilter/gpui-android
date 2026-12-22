@@ -713,7 +713,26 @@ class GpuiView private constructor(
 			return at
 		}
 
-		override fun click(node: Int, source: Int) = Bridge.nativeClick(attachmentId, applied, node, source)
+		override fun click(node: Int, source: Int, finger: Taps.Finger?) {
+			val density = resources.displayMetrics.density
+			if (finger != null) {
+				val x = fromStart(finger.lastX) / density
+				Bridge.nativeClick(attachmentId, applied, node, source, x, finger.lastY / density, finger.meta, finger.count)
+				return
+			}
+			val view = nodes[node] ?: return
+			val at = IntArray(2).also(view::getLocationInWindow)
+			val own = IntArray(2).also(::getLocationInWindow)
+			val x = fromStart((at[0] - own[0] + if (rtl) view.width else 0).toFloat()) / density
+			val y = (at[1] - own[1] + view.height) / density
+			Bridge.nativeClick(attachmentId, applied, node, source, x, y, 0, 1)
+		}
+
+		override fun clickOutside(node: Int, finger: Taps.Finger) {
+			val density = resources.displayMetrics.density
+			val x = fromStart(finger.lastX) / density
+			Bridge.nativeOutsideClick(attachmentId, applied, node, finger.source, x, finger.lastY / density, finger.meta)
+		}
 
 		override fun longPress(node: Int, source: Int, x: Float, y: Float) {
 			val density = resources.displayMetrics.density
@@ -749,7 +768,8 @@ class GpuiView private constructor(
 			val node = pointerTarget(x, y, moved = true)
 			if (node == NO_NODE) return
 			val density = resources.displayMetrics.density
-			Bridge.nativePointer(attachmentId, applied, node, Wire.PointerPhase.HOVER, fromStart(x) / density, y / density)
+			val phase = Wire.PointerPhase.HOVER
+			Bridge.nativePointer(attachmentId, applied, node, phase, NONE_UNDER, fromStart(x) / density, y / density)
 		}
 	})
 
@@ -1282,8 +1302,8 @@ class GpuiView private constructor(
 			reportPointer(event)
 			rawPointers.touch(event)
 		}
-		if (event.actionMasked == MotionEvent.ACTION_DOWN) overlays.wentDown(event.x, event.y)
 		taps.follow(event)
+		if (event.actionMasked == MotionEvent.ACTION_DOWN) overlays.wentDown(event.x, event.y)
 		pinches.follow(event)
 		holds.follow(event)
 		val action = event.actionMasked
@@ -1387,11 +1407,36 @@ class GpuiView private constructor(
 		val lifted = phase == Wire.PointerPhase.UP || phase == Wire.PointerPhase.CANCEL
 		if (lifted) pointer = MotionEvent.INVALID_POINTER_ID
 
-		// Always deliver UP/CANCEL even outside targets so elements waiting on pointer-up are notified.
-		val node = pointerTarget(pointerAt.x, pointerAt.y, phase == Wire.PointerPhase.MOVE)
-		if (node == NO_NODE && !lifted) return
+		// Always deliver DOWN/UP/CANCEL even outside targets, for the elements that listen for them outside.
+		val moved = phase == Wire.PointerPhase.MOVE
+		val node = pointerTarget(pointerAt.x, pointerAt.y, moved)
+		if (node == NO_NODE && moved) return
+		val under = if (phase == Wire.PointerPhase.DOWN) nodesUnder(pointerAt.x, pointerAt.y) else NONE_UNDER
 		val density = resources.displayMetrics.density
-		Bridge.nativePointer(attachmentId, applied, node, phase, fromStart(pointerAt.x) / density, pointerAt.y / density)
+		Bridge.nativePointer(attachmentId, applied, node, phase, under, fromStart(pointerAt.x) / density, pointerAt.y / density)
+	}
+
+	// The nodes told of the pointer whose bounds (x, y) is in, whatever is over them.
+	private fun nodesUnder(x: Float, y: Float): IntArray {
+		val under = ArrayList<Int>()
+		pointIn[0] = x
+		pointIn[1] = y
+		addNodesUnder(this, pointIn, under)
+		return under.toIntArray()
+	}
+
+	private fun addNodesUnder(parent: ViewGroup, point: FloatArray, under: ArrayList<Int>) {
+		val x = point[0]
+		val y = point[1]
+		for (index in 0 until parent.childCount) {
+			val child = parent.getChildAt(index)
+			if (isOn(parent, child, point)) {
+				if (child is InteractiveView && child.pointerEvents >= Wire.PointerEvents.EDGES) under.add(child.node)
+				if (child is ViewGroup) addNodesUnder(child, point, under)
+			}
+			point[0] = x
+			point[1] = y
+		}
 	}
 
 	private fun fromStart(x: Float) = if (rtl) width - x else x
@@ -1415,7 +1460,8 @@ class GpuiView private constructor(
 		if (pointer == MotionEvent.INVALID_POINTER_ID) return
 		pointer = MotionEvent.INVALID_POINTER_ID
 		val density = resources.displayMetrics.density
-		Bridge.nativePointer(attachmentId, applied, NO_NODE, Wire.PointerPhase.CANCEL, fromStart(pointerAt.x) / density, pointerAt.y / density)
+		val x = fromStart(pointerAt.x) / density
+		Bridge.nativePointer(attachmentId, applied, NO_NODE, Wire.PointerPhase.CANCEL, NONE_UNDER, x, pointerAt.y / density)
 	}
 
 	private fun pointerTarget(x: Float, y: Float, moved: Boolean): Int {
@@ -1617,7 +1663,7 @@ class GpuiView private constructor(
 		}
 	}
 
-	internal fun outsideClick(node: Int) = Bridge.nativeOutsideClick(attachmentId, applied, node)
+	internal fun outsideClick(node: Int) = taps.clickOutside(node)
 
 	internal fun scrolled() = overlays.follow()
 
@@ -5659,6 +5705,7 @@ class GpuiView private constructor(
 
 	companion object {
 		private const val NO_NODE = -1
+		private val NONE_UNDER = IntArray(0)
 
 		private const val INITIAL_NODE_KINDS = 64
 

@@ -209,6 +209,77 @@ fn a_finger_over_an_element_that_occludes_is_over_none_of_the_elements_around_it
 	assert_eq!(logged(&mut app, &touches), ["card up out", "pad up"]);
 }
 
+/// A menu that is node 1 with an item in it that is node 2, and a field beside the menu that is
+/// node 3.
+fn menu_and_a_field(cx: &mut Context<Touches>) -> AnyElement {
+	let item = div().on_mouse_down(MouseButton::Left, log("item down", cx));
+	let menu = div()
+		.on_mouse_down(MouseButton::Left, log("menu down", cx))
+		.on_mouse_down_out(log("menu down out", cx))
+		.child(item);
+	let field = div()
+		.on_mouse_down(MouseButton::Left, log("field down", cx))
+		.on_mouse_down_out(log("field down out", cx));
+	div().child(menu).child(field).into_any_element()
+}
+
+#[test]
+fn a_finger_that_goes_down_is_first_down_outside_of_the_elements_it_is_not_in() {
+	let mut app = TestApp::new();
+	let touches = open(&mut app, menu_and_a_field);
+
+	app.pointer(Some(NodeId(3)), PointerPhase::Down, 0., 0.);
+	assert_eq!(logged(&mut app, &touches), ["menu down out", "field down"]);
+
+	app.pointer(Some(NodeId(2)), PointerPhase::Down, 0., 0.);
+	assert_eq!(logged(&mut app, &touches), [
+		"field down out",
+		"item down",
+		"menu down"
+	]);
+
+	app.pointer(None, PointerPhase::Down, 0., 0.);
+	assert_eq!(logged(&mut app, &touches), [
+		"menu down out",
+		"field down out"
+	]);
+
+	app.pointer(None, PointerPhase::Up, 0., 0.);
+	assert_eq!(logged(&mut app, &touches), [""; 0]);
+}
+
+#[test]
+fn a_finger_that_goes_down_on_something_over_an_element_is_not_outside_of_the_element() {
+	let mut app = TestApp::new();
+	let touches = open(&mut app, menu_and_a_field);
+
+	app.send(HostEvent::Pointer {
+		attachment: AttachmentId(1),
+		seq: BatchSeq(1),
+		node: Some(NodeId(3)),
+		phase: PointerPhase::Down,
+		under: vec![NodeId(1), NodeId(3)],
+		x: 0.,
+		y: 0.,
+	});
+	assert_eq!(logged(&mut app, &touches), ["field down"]);
+}
+
+#[test]
+fn a_mouse_down_outside_that_stops_the_propagation_reaches_no_other_listener() {
+	let mut app = TestApp::new();
+	let touches = open(&mut app, |cx| {
+		let menu = div().on_mouse_down_out(stop("menu down out", cx));
+		let field = div()
+			.on_mouse_down(MouseButton::Left, log("field down", cx))
+			.child("Name");
+		div().child(menu).child(field).into_any_element()
+	});
+
+	app.pointer(Some(NodeId(2)), PointerPhase::Down, 0., 0.);
+	assert_eq!(logged(&mut app, &touches), ["menu down out"]);
+}
+
 #[test]
 fn a_finger_that_lifts_over_no_element_with_a_listener_is_up_outside_of_every_one() {
 	let mut app = TestApp::new();
@@ -511,6 +582,7 @@ fn an_app_that_is_behind_is_told_of_the_last_of_the_moves_it_missed_and_of_every
 			seq: BatchSeq(1),
 			node: Some(NodeId(0)),
 			phase,
+			under: Vec::new(),
 			x,
 			y: 0.,
 		});

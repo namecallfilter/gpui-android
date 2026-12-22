@@ -1448,6 +1448,7 @@ fn an_app_that_is_behind_is_told_of_the_last_number_of_a_value_that_it_missed() 
 		seq: BatchSeq(1),
 		node: Some(NodeId(0)),
 		phase: PointerPhase::Down,
+		under: Vec::new(),
 		x: 0.,
 		y: 0.,
 	});

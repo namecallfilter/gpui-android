@@ -544,11 +544,12 @@ pub fn native_release_batch<'local>(_env: EnvUnowned<'local>, _class: JClass<'lo
 }
 
 /// Tells the app that `source`, the code of a [`ClickSource`], clicked the view of `node` when
-/// `seq` was the last batch applied.
+/// `seq` was the last batch applied, at (`x`, `y`) in the host's view, in dp, with Android's `meta`
+/// state, as the last of `count` clicks in a row.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_click<'local>(
 	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
-	source: jint,
+	source: jint, x: jfloat, y: jfloat, meta: jint, count: jint,
 ) {
 	let source = click_source(source);
 	MAIN_THREAD.with_borrow_mut(|main| {
@@ -558,13 +559,17 @@ pub fn native_click<'local>(
 			seq: BatchSeq(seq.cast_unsigned()),
 			node: NodeId(node.cast_unsigned()),
 			source,
+			x,
+			y,
+			modifiers: modifiers(meta),
+			click_count: count.cast_unsigned(),
 		});
 	});
 }
 
 /// Tells the app that `source`, the code of a [`ClickSource`], made a long press on the view of
-/// `node` when `seq` was the last batch applied, with a finger that came down at (`x`, `y`) in the
-/// host's view, in dp, if it is a touch.
+/// `node` when `seq` was the last batch applied, with a finger or a mouse that came down at (`x`,
+/// `y`) in the host's view, in dp, if it is one of them.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_long_press<'local>(
 	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
@@ -758,17 +763,24 @@ fn click_source(code: jint) -> ClickSource {
 
 /// Tells the app that a touch went down and came up on the overlay `node` that blocks what is
 /// beneath it and on none of its children, or went down outside the overlay `node` that does not,
-/// when `seq` was the last batch applied.
+/// when `seq` was the last batch applied. `source` is the code of the [`ClickSource`] that touched,
+/// and (`x`, `y`) where it was in the host's view, in dp, with Android's `meta` state.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_outside_click<'local>(
 	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
+	source: jint, x: jfloat, y: jfloat, meta: jint,
 ) {
+	let source = click_source(source);
 	MAIN_THREAD.with_borrow_mut(|main| {
 		let attachment = main.attached(attachment).id;
 		main.send(HostEvent::OutsideClick {
 			attachment,
 			seq: BatchSeq(seq.cast_unsigned()),
 			node: NodeId(node.cast_unsigned()),
+			source,
+			x,
+			y,
+			modifiers: modifiers(meta),
 		});
 	});
 }
@@ -971,27 +983,36 @@ pub fn native_selection_laid_out<'local>(
 
 /// Tells the app that the pointer went through `phase`, the code of a [`PointerPhase`], at
 /// (`x`, `y`) dp in the host's view when `seq` was the last batch applied. `node` is the node
-/// the phase is reported on, or -1 for none.
+/// the phase is reported on, or -1 for none, and `under` the nodes that a pointer that goes down is in
+/// the bounds of.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_pointer<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
-	phase: jint, x: jfloat, y: jfloat,
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, seq: jint, node: jint,
+	phase: jint, under: JIntArray<'local>, x: jfloat, y: jfloat,
 ) {
 	let phase = u8::try_from(phase)
 		.ok()
 		.and_then(PointerPhase::from_code)
 		.expect("the host has the pointer phases of the wire version it checked when it loaded");
-	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached(attachment).id;
-		main.send(HostEvent::Pointer {
-			attachment,
-			seq: BatchSeq(seq.cast_unsigned()),
-			node: (node != -1).then(|| NodeId(node.cast_unsigned())),
-			phase,
-			x,
-			y,
+	env.with_env_no_catch(|env| -> Result<()> {
+		let mut nodes = vec![0; under.len(env)?];
+		under.get_region(env, 0, &mut nodes)?;
+		let under = nodes.into_iter().map(|node| NodeId(node.cast_unsigned()));
+		MAIN_THREAD.with_borrow_mut(|main| {
+			let attachment = main.attached(attachment).id;
+			main.send(HostEvent::Pointer {
+				attachment,
+				seq: BatchSeq(seq.cast_unsigned()),
+				node: (node != -1).then(|| NodeId(node.cast_unsigned())),
+				phase,
+				under: under.collect(),
+				x,
+				y,
+			});
 		});
-	});
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
 }
 
 /// Tells the app that a pointer over the view of `node` did `action`, the code of a

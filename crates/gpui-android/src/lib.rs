@@ -153,16 +153,23 @@
 //!   [`Window::prompt`] shows Android's `AlertDialog` over the `Activity` that shows the window, again
 //!   in the one that Android makes in its place, and Android's back and a touch outside it answer
 //!   with the first [`PromptButton::Cancel`]. The view of [`App::set_prompt_builder`] is shown over
-//!   everything else in the window, which takes no input meanwhile.
+//!   everything else in the window, which takes no input meanwhile. A click is made by a tap, a
+//!   mouse's left button, a key or an accessibility service, never by a mouse's other buttons,
+//!   which [`android::PointerEventElement`] tells of, and a listener of
+//!   [`on_mouse_down_out`](InteractiveElement::on_mouse_down_out) runs as a finger comes down,
+//!   where GPUI's runs once the finger has tapped. The styles of
+//!   [`focus`](InteractiveElement::focus) are drawn under the highlight that Android gives the view
+//!   that a keyboard focuses, unless the element has
+//!   [`focus_visible`](InteractiveElement::focus_visible) styles too. Android moves focus to
+//!   another view when the one that has it goes away, such as with a list's row that is scrolled
+//!   out of sight, if no listener of [`Context::on_focus_lost`] has.
 //! - **Replaced:** an overlay ([`android::overlay`]) takes the place of `anchored` and `deferred`,
 //!   [`android::AccessibleElement`] of the `aria_` methods, [`android::Timing::spring`] of
 //!   `with_spring`, [`android::PointerEventElement`] of the scroll wheel and touch events,
 //!   [`android::TextInput`] of `EntityInputHandler`, [`android::WindowExt::measure_text`] of
 //!   `text_system`, and the host's services, such as [`android::Clipboard`] and
 //!   [`android::PostNotification`], of GPUI's platform services.
-//! - **Not ported yet:** among the most used, focus listeners, focus styles and the details of a
-//!   click ([#885](https://github.com/namecallfilter/gpui-android/issues/885)), assets
-//!   and image caches ([#889](https://github.com/namecallfilter/gpui-android/issues/889)), drag
+//! - **Not ported yet:** among the most used, assets and image caches ([#889](https://github.com/namecallfilter/gpui-android/issues/889)), drag
 //!   and drop ([#904](https://github.com/namecallfilter/gpui-android/issues/904)), tooltips
 //!   ([#905](https://github.com/namecallfilter/gpui-android/issues/905)), and cached views and
 //!   task priorities ([#907](https://github.com/namecallfilter/gpui-android/issues/907)).

@@ -33,16 +33,16 @@ use crate::android::{
 use crate::app::{RenderState, WindowId};
 use crate::elements::{AnimationState, RenderAnimation};
 use crate::event_targets::EventTargets;
-use crate::focus::{ActivationObserver, WindowFocus};
+use crate::focus::{ActivationObserver, FocusEvent, FocusMove, WindowFocus};
 use crate::image_location::{EmbeddedImages, ImageLocation};
 use crate::node_props::{rgba, solid};
 use crate::subscription::SubscriberSet;
 use crate::tree::{ListScrolled, Tree};
 use crate::{
 	Action, AnyElement, AnyView, App, AsyncWindowContext, Background, BorderStyle, Bounds, Context,
-	Corners, Edges, ElementId, Entity, EntityId, FocusHandle, Hsla, ImageSource, Path, Pixels,
-	Point, PromptButton, PromptLevel, SharedString, Size, Task, TextSystem, WeakFocusHandle,
-	transparent_black,
+	Corners, Edges, ElementId, Entity, EntityId, FocusHandle, FocusOutEvent, Hsla, ImageSource,
+	Path, Pixels, Point, PromptButton, PromptLevel, SharedString, Size, Subscription, Task,
+	TextSystem, WeakFocusHandle, transparent_black,
 };
 
 /// The variables that can be configured when creating a new window.
@@ -629,6 +629,71 @@ impl Window {
 		self.focus.blur();
 	}
 
+	/// Blur the window and don't allow anything in it to be focused again.
+	///
+	/// That is for the app: Android still focuses a view as the user acts, such as with a key or a
+	/// tap on a text input, and the window follows what the host says has focus.
+	pub fn disable_focus(&mut self, _cx: &mut App) {
+		self.focus.disable();
+	}
+
+	/// While focus-lost listeners are being dispatched, returns the closest ancestor of the
+	/// previously focused element that can still receive focus, making it a suitable target
+	/// for focus restoration. Returns `None` at all other times, or when no such ancestor exists.
+	#[must_use]
+	pub fn focus_lost_restore_target(&self, _cx: &App) -> Option<FocusHandle> {
+		self.focus.restore_target()
+	}
+
+	/// Register a listener to be called when the given focus handle or one of its descendants
+	/// receives focus. This does not fire if the given focus handle - or one of its descendants -
+	/// was previously focused.
+	/// Returns a subscription and persists until the subscription is dropped.
+	///
+	/// It is called when [`Context::on_focus_in`](crate::Context::on_focus_in) says.
+	pub fn on_focus_in(
+		&mut self, handle: &FocusHandle, cx: &mut App,
+		mut listener: impl FnMut(&mut Window, &mut App) + 'static,
+	) -> Subscription {
+		let handle = handle.downgrade();
+		self.new_focus_listener(cx, move |event, window, cx| {
+			if event.is_focus_in(&handle) {
+				listener(window, cx);
+			}
+			true
+		})
+	}
+
+	/// Register a listener to be called when the given focus handle or one of its descendants loses
+	/// focus.
+	/// Returns a subscription and persists until the subscription is dropped.
+	///
+	/// It is called when [`Context::on_focus_out`](crate::Context::on_focus_out) says.
+	pub fn on_focus_out(
+		&mut self, handle: &FocusHandle, cx: &mut App,
+		mut listener: impl FnMut(FocusOutEvent, &mut Window, &mut App) + 'static,
+	) -> Subscription {
+		let handle = handle.downgrade();
+		self.new_focus_listener(cx, move |event, window, cx| {
+			if let Some(event) = event.focus_out(&handle) {
+				listener(event, window, cx);
+			}
+			true
+		})
+	}
+
+	/// Has `listener` told how focus moves from the end of the effects that are pending on, for as
+	/// long as it returns `true`.
+	pub(crate) fn new_focus_listener(
+		&self, cx: &mut App,
+		listener: impl FnMut(&FocusEvent, &mut Window, &mut App) -> bool + 'static,
+	) -> Subscription {
+		let listeners = self.focus.listeners();
+		let (subscription, activate) = listeners.insert_pending((), Box::new(listener));
+		cx.defer(|_| activate());
+		subscription
+	}
+
 	/// Move focus to next tab stop.
 	///
 	/// The tab stops are the elements that [`tab_index`](crate::InteractiveElement::tab_index)
@@ -957,9 +1022,14 @@ impl Window {
 	/// Tells the focus listeners how focus moved since they were last told, and returns whether
 	/// it had moved.
 	pub(crate) fn dispatch_focus_event(&mut self, cx: &mut App) -> bool {
-		let Some(event) = self.focus.take_event() else {
+		let Some(FocusMove { event, lost }) = self.focus.take_move() else {
 			return false;
 		};
+		if lost {
+			let listeners = self.focus.lost_listeners().clone();
+			listeners.retain((), |listener| listener(self, cx));
+			self.focus.told_of_loss();
+		}
 		let listeners = self.focus.listeners().clone();
 		listeners.retain((), |listener| listener(&event, self, cx));
 		true
@@ -1176,12 +1246,10 @@ impl Presentation {
 		(&mut self.window, self.tree.event_targets())
 	}
 
-	/// Has the app take another turn, which renders the window again, if a view gave it another rem
-	/// size or prompt as it was rendered.
-	pub(crate) fn render_again_if_changed(&self, cx: &mut App) {
-		if self.window.rem_size.has_changed() || self.window.prompts.has_changed() {
-			cx.defer(|_| {});
-		}
+	/// Whether the window is to be rendered again, as a view gave it another rem size or prompt as it
+	/// was rendered.
+	pub(crate) fn renders_again(&self) -> bool {
+		self.window.rem_size.has_changed() || self.window.prompts.has_changed()
 	}
 
 	/// Whether focus, window activation, the rem size or the prompt that the app renders changed

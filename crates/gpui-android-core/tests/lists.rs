@@ -1051,6 +1051,7 @@ fn an_app_that_is_behind_is_told_of_the_last_rows_that_the_host_asked_for() {
 		seq: BatchSeq(1),
 		node: Some(NodeId(1)),
 		phase: PointerPhase::Down,
+		under: Vec::new(),
 		x: 0.,
 		y: 0.,
 	});

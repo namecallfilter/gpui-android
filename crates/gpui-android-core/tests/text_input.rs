@@ -952,6 +952,7 @@ fn an_app_that_is_behind_is_told_of_the_last_of_the_edits_of_an_input_that_it_mi
 		seq: BatchSeq(1),
 		node: Some(NodeId(1)),
 		phase: PointerPhase::Down,
+		under: Vec::new(),
 		x: 0.,
 		y: 0.,
 	});

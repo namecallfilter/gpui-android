@@ -11,8 +11,8 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyWindowHandle, App, Entity, EventEmitter, FocusHandle, KeyBinding, SharedString, Window,
-	WindowHandle, WindowOptions, actions, div, px, size,
+	AnyWindowHandle, App, Entity, EventEmitter, FocusHandle, KeyBinding, Modifiers, SharedString,
+	Window, WindowHandle, WindowOptions, actions, div, px, size,
 };
 use gpui_android_wire::Batch;
 
@@ -360,6 +360,10 @@ fn a_host_that_attaches_replaces_only_the_one_that_showed_its_window() {
 		seq: BatchSeq(1),
 		node: PANE,
 		source: ClickSource::Touch,
+		x: 0.,
+		y: 0.,
+		modifiers: Modifiers::none(),
+		click_count: 1,
 	});
 	assert_eq!(windows.log.take(), [""; 0], "its host is gone");
 

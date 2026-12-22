@@ -14,7 +14,7 @@ use gpui::android::{
 	NodeId, Role, Settled, TestApp,
 };
 use gpui::prelude::*;
-use gpui::{AnyElement, Context, Entity};
+use gpui::{AnyElement, Context, Entity, Modifiers};
 use gpui_android_components::{TimeInput, TimePicker, TimePickerSelectionMode, TimePickerState};
 use gpui_android_wire::{
 	Batch, FlexDirection, Length, LiveRegion, Op, Prop, PropChange, Toggled, ValueId,
@@ -108,6 +108,10 @@ impl Shown {
 			seq: BatchSeq(applied),
 			node,
 			source,
+			x: 0.,
+			y: 0.,
+			modifiers: Modifiers::none(),
+			click_count: 1,
 		});
 	}
 

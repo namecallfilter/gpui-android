@@ -384,6 +384,7 @@ mod tests {
 			seq: BatchSeq(1),
 			node: None,
 			phase: PointerPhase::Move,
+			under: Vec::new(),
 			x,
 			y: 0.,
 		};
@@ -438,6 +439,7 @@ mod tests {
 			seq: BatchSeq(1),
 			node: None,
 			phase: PointerPhase::Move,
+			under: Vec::new(),
 			x,
 			y: 0.,
 		};

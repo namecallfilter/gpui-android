@@ -70,10 +70,11 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeReleaseBatch(slot: Int)
 
+	// (x, y) are in host dp, meta is Android's meta state, and count says which click in a row this is there.
 	@JvmStatic
-	external fun nativeClick(attachment: Int, seq: Int, node: Int, source: Int)
+	external fun nativeClick(attachment: Int, seq: Int, node: Int, source: Int, x: Float, y: Float, meta: Int, count: Int)
 
-	// (x, y) are in host dp when source is touch.
+	// (x, y) are in host dp when source is a touch or a mouse.
 	@JvmStatic
 	external fun nativeLongPress(attachment: Int, seq: Int, node: Int, source: Int, x: Float, y: Float)
 
@@ -102,8 +103,9 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeListReorder(attachment: Int, seq: Int, node: Int, version: Int, from: Int, to: Int)
 
+	// (x, y) are in host dp, and meta is Android's meta state.
 	@JvmStatic
-	external fun nativeOutsideClick(attachment: Int, seq: Int, node: Int)
+	external fun nativeOutsideClick(attachment: Int, seq: Int, node: Int, source: Int, x: Float, y: Float, meta: Int)
 
 	@JvmStatic
 	external fun nativeBack(attachment: Int, seq: Int, node: Int, gesture: Boolean, settled: Boolean)
@@ -145,9 +147,10 @@ internal object Bridge {
 	@JvmStatic
 	fun layOutText(request: ByteArray): ByteArray = TextLayouts.layOut(SystemServices.context, request)
 
-	// (x, y) in host dp; node is -1 when no target owns the event.
+	// (x, y) in host dp; node is -1 when no target owns the event. A pointer that goes down has under it the nodes whose
+	// bounds it is in.
 	@JvmStatic
-	external fun nativePointer(attachment: Int, seq: Int, node: Int, phase: Int, x: Float, y: Float)
+	external fun nativePointer(attachment: Int, seq: Int, node: Int, phase: Int, under: IntArray, x: Float, y: Float)
 
 	// For each pointer, ids holds its id and MotionEvent tool type, and values its (x, y) in host dp, pressure, tilt and
 	// orientation. After those, values holds the same of every pointer at each time of history, the oldest first. Times are

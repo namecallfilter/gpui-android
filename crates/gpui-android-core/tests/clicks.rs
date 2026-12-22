@@ -11,7 +11,10 @@ use gpui::android::{
 	TouchTargetElement,
 };
 use gpui::prelude::*;
-use gpui::{AnyElement, App, ClickEvent, Edges, Entity, Window, WindowOptions, div, px, rgb, rgba};
+use gpui::{
+	AnyElement, App, ClickEvent, Edges, Entity, Modifiers, Window, WindowOptions, div, point, px,
+	rgb, rgba,
+};
 
 /// Renders whatever `build` returns and keeps what its listeners log.
 struct Clicks {
@@ -220,6 +223,10 @@ fn a_click_that_names_a_batch_the_host_has_not_reported_applied_is_a_host_bug() 
 		seq: BatchSeq(2),
 		node: NodeId(1),
 		source: ClickSource::Touch,
+		x: 0.,
+		y: 0.,
+		modifiers: Modifiers::none(),
+		click_count: 1,
 	});
 }
 
@@ -238,6 +245,10 @@ fn a_click_from_a_host_that_is_no_longer_attached_is_dropped() {
 		seq: BatchSeq(1),
 		node: NodeId(1),
 		source: ClickSource::Touch,
+		x: 0.,
+		y: 0.,
+		modifiers: Modifiers::none(),
+		click_count: 1,
 	});
 	assert!(
 		logged(&mut app, &clicks).is_empty(),
@@ -660,6 +671,7 @@ fn a_click_event_says_what_made_the_click() {
 				ClickSource::Touch => "touch",
 				ClickSource::Keyboard => "keyboard",
 				ClickSource::Accessibility => "accessibility",
+				ClickSource::Mouse => "mouse",
 			});
 			if event.is_keyboard() {
 				clicks.log.push("is_keyboard");
@@ -677,6 +689,7 @@ fn a_click_event_says_what_made_the_click() {
 		ClickSource::Touch,
 		ClickSource::Keyboard,
 		ClickSource::Accessibility,
+		ClickSource::Mouse,
 	];
 	for source in sources {
 		app.send(HostEvent::Click {
@@ -684,6 +697,10 @@ fn a_click_event_says_what_made_the_click() {
 			seq: BatchSeq(1),
 			node: NodeId(1),
 			source,
+			x: 0.,
+			y: 0.,
+			modifiers: Modifiers::none(),
+			click_count: 1,
 		});
 	}
 
@@ -691,8 +708,67 @@ fn a_click_event_says_what_made_the_click() {
 		"touch",
 		"keyboard",
 		"is_keyboard",
-		"accessibility"
+		"accessibility",
+		"mouse"
 	]);
+}
+
+#[test]
+fn a_click_event_says_where_and_how_often_the_click_was_made_and_with_which_keys_held() {
+	struct Page {
+		events: Vec<ClickEvent>,
+	}
+
+	impl Render for Page {
+		fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+			div()
+				.id("button")
+				.on_click(cx.listener(|page: &mut Self, event: &ClickEvent, _, _| {
+					page.events.push(event.clone());
+				}))
+		}
+	}
+
+	let mut app = TestApp::new();
+	let page = app.update(|cx| {
+		let page = cx.new(|_| Page { events: Vec::new() });
+		let root = page.clone();
+		cx.open_window(WindowOptions::default(), |_, _| root)
+			.expect("the app has no window yet");
+		page
+	});
+	for (source, modifiers) in [
+		(ClickSource::Mouse, Modifiers::shift()),
+		(ClickSource::Touch, Modifiers::none()),
+	] {
+		app.send(HostEvent::Click {
+			attachment: AttachmentId(1),
+			seq: BatchSeq(1),
+			node: NodeId(0),
+			source,
+			x: 3.,
+			y: 4.,
+			modifiers,
+			click_count: 2,
+		});
+	}
+
+	let at = point(px(3.), px(4.));
+	let events = app.update(|cx| page.read(cx).events.clone());
+	let [mouse, touch] = events.as_slice() else {
+		panic!("two clicks were made: {events:?}");
+	};
+	assert_eq!((mouse.position(), mouse.mouse_position()), (at, Some(at)));
+	assert_eq!(
+		(mouse.modifiers(), mouse.click_count()),
+		(Modifiers::shift(), 2)
+	);
+	assert_eq!((touch.position(), touch.mouse_position()), (at, None));
+	for click in [mouse, touch] {
+		assert!(click.standard_click());
+		assert!(!click.is_right_click() && !click.is_middle_click() && !click.is_secondary());
+		assert!(!click.first_focus());
+	}
 }
 
 #[test]

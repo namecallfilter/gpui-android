@@ -338,6 +338,36 @@ pub trait InteractiveElement: Sized {
 		self
 	}
 
+	/// Set the given styles to be applied when this element, specifically, is focused.
+	/// Requires that the element is focusable. Elements can be made focusable using
+	/// [`InteractiveElement::track_focus`].
+	///
+	/// They refine the element's own styles, those of [`in_focus`](Self::in_focus) included, while
+	/// its handle [is focused](FocusHandle::is_focused), and the view the element is in is rendered
+	/// again when focus moves. Any style can be given, as it can to the element itself. While a
+	/// keyboard is in use Android still draws its own focus highlight over the element, unless it
+	/// has [`focus_visible`](Self::focus_visible) styles.
+	#[must_use]
+	fn focus(mut self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
+		self.interactivity().extras_mut().focus.style =
+			Some(Box::new(f(StyleRefinement::default())));
+		self
+	}
+
+	/// Set the given styles to be applied when this element is inside another element that is
+	/// focused.
+	/// Requires that the element is focusable. Elements can be made focusable using
+	/// [`InteractiveElement::track_focus`].
+	///
+	/// They are applied as those of [`focus`](Self::focus) are, while the element is focused itself
+	/// or an element around it that tracks a handle is.
+	#[must_use]
+	fn in_focus(mut self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
+		self.interactivity().extras_mut().focus.in_style =
+			Some(Box::new(f(StyleRefinement::default())));
+		self
+	}
+
 	/// Set the given styles to be applied when this element is focused via keyboard navigation.
 	///
 	/// They are shown while the element's view has focus out of touch mode, as after a keyboard
@@ -413,6 +443,31 @@ pub trait InteractiveElement: Sized {
 			}
 		});
 		self.interactivity().listeners_mut().mouse_up.push(listener);
+		self
+	}
+
+	/// Bind the given callback to the mouse down event, on any button, during the capture phase,
+	/// when the mouse is outside of the bounds of this element.
+	///
+	/// The mouse is the first finger of a touch, so the callback runs as a finger comes down
+	/// outside the element, whatever the touch turns out to be. What is drawn over the element does
+	/// not make the mouse outside of it. Nothing runs while the window
+	/// [has a prompt](Window::has_active_prompt).
+	///
+	/// The callbacks for a mouse down outside run before those for a mouse down over an element, in
+	/// the order their elements are painted: those of an element before those of the elements in
+	/// it and after it. One that stops the propagation is the last to run.
+	///
+	/// See [`Context::listener`](crate::Context::listener) to get access to a view's state from
+	/// this callback.
+	#[must_use]
+	fn on_mouse_down_out(
+		mut self, listener: impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static,
+	) -> Self {
+		self.interactivity()
+			.listeners_mut()
+			.mouse_down_out
+			.push(ElementListener::new(listener));
 		self
 	}
 

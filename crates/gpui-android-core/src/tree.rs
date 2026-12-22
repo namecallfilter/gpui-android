@@ -40,7 +40,7 @@ use crate::elements::{
 };
 use crate::event_targets::{AddedFocus, EventTarget, EventTargets};
 use crate::listeners::{ElementListener, Listeners};
-use crate::node_props::{NodeProps, SvgContent};
+use crate::node_props::{Focus, NodeProps, SvgContent};
 use crate::tab_order::{Stacking, TabOrder};
 use crate::text_layout::LaidText;
 use crate::window::ElementStates;
@@ -57,7 +57,8 @@ const DEFERRED_DELETE_HIGH_WATER: usize = 256;
 /// What a list-only delta update changed that affects window focus, keys, or in-flight events.
 #[derive(Debug, Default)]
 pub(crate) struct ListDelta {
-	/// Event targets before the delta update, only when a new row added a `mouse_up_out` target.
+	/// Event targets before the delta update, only when a new row added a target
+	/// with listeners for a mouse outside it.
 	pub(crate) shown: Option<EventTargets>,
 	pub(crate) focus_changed: bool,
 	pub(crate) keys_changed: bool,
@@ -644,7 +645,7 @@ impl Tree {
 			}
 			let added = self.event_targets.tail_summary(before_targets);
 			if self.event_targets.len() > before_targets
-				&& (self.event_targets.has_mouse_up_out() || added.focus == AddedFocus::Duplicate)
+				&& (self.event_targets.has_outside() || added.focus == AddedFocus::Duplicate)
 			{
 				self.reorder_event_targets();
 			}
@@ -689,10 +690,10 @@ impl Tree {
 
 		let added = self.event_targets.tail_summary(before_targets);
 		let shown = added
-			.has_mouse_up_out
+			.has_outside
 			.then(|| self.event_targets.clone_prefix(before_targets));
 		if self.event_targets.len() > before_targets
-			&& (self.event_targets.has_mouse_up_out() || added.focus == AddedFocus::Duplicate)
+			&& (self.event_targets.has_outside() || added.focus == AddedFocus::Duplicate)
 		{
 			self.reorder_event_targets();
 		}
@@ -2191,7 +2192,7 @@ impl Commit<'_> {
 	) -> Made<'update> {
 		let Interactivity {
 			element_id,
-			base_style,
+			mut base_style,
 			extras,
 		} = interactivity;
 		let Some(extras) = extras else {
@@ -2234,10 +2235,21 @@ impl Commit<'_> {
 			drag,
 			pinch,
 			back_value,
-			focus,
+			mut focus,
 			tracked_frame,
 			frame_lengths,
 		} = *extras;
+		let own_focus_handle = (focusable && tracked_focus_handle.is_none()).then(|| {
+			let kept = existing.and_then(|id| self.nodes.get(id).focus_handle.clone());
+			kept.unwrap_or_else(FocusHandle::new)
+		});
+		let focus_handle = tracked_focus_handle.as_ref().or(own_focus_handle.as_ref());
+		if let Some(handle) = focus_handle {
+			self.focus_styles(handle, &mut focus, around.event_target)
+				.into_iter()
+				.flatten()
+				.for_each(|shown| base_style.get_or_insert_default().refine(&shown));
+		}
 		let rem_size = self.window.rem_size();
 		let (drawing, drawn_around) = self
 			.draw_around(existing, drawings, base_style.as_deref())
@@ -2325,11 +2337,6 @@ impl Commit<'_> {
 			"only an element that scrolls sideways and not up and down has snap offsets"
 		);
 		let props = props.with_scroll_snap(&snap_offsets);
-		let own_focus_handle = (focusable && tracked_focus_handle.is_none()).then(|| {
-			let kept = existing.and_then(|id| self.nodes.get(id).focus_handle.clone());
-			kept.unwrap_or_else(FocusHandle::new)
-		});
-		let focus_handle = tracked_focus_handle.as_ref().or(own_focus_handle.as_ref());
 		let tab_place = focus_handle.map_or(tab_place, |handle| handle.tab_place().or(tab_place));
 		let holds_events = kind == NodeKind::Overlay || occludes;
 		let props = of_kind(props, &text)
@@ -2424,6 +2431,25 @@ impl Commit<'_> {
 		let list = DrawingAround::record(drawings, size, self.window, self.cx);
 		canvas.drawn(styled, size, self.window.take_canvas_images());
 		Some((list, canvas))
+	}
+
+	/// The styles of `focus` that the element that tracks `handle` has now, inside `around`, the
+	/// nearest target around it, in the order they refine its own.
+	fn focus_styles(
+		&self, handle: &FocusHandle, focus: &mut Focus, around: Option<NodeId>,
+	) -> [Option<Box<StyleRefinement>>; 2] {
+		if focus.style.is_none() && focus.in_style.is_none() {
+			return [None, None];
+		}
+		let Some(focused) = self.window.focus_state().focused() else {
+			return [None, None];
+		};
+		let is_focused = handle == focused;
+		let in_focus = is_focused || self.event_targets.tracked_around(around, focused);
+		[
+			focus.in_style.take().filter(|_| in_focus),
+			focus.style.take().filter(|_| is_focused),
+		]
 	}
 
 	/// Fast path for [`interactive`](Self::interactive) when the element has no cold interactivity

@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui
 
 import android.util.SparseBooleanArray
+import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -12,7 +13,10 @@ internal class Taps(private val view: View, private val host: Host) {
 	interface Host {
 		fun isAt(node: Int, x: Float, y: Float): Boolean
 
-		fun click(node: Int, source: Int)
+		// `finger` is null for a click that no finger or mouse made.
+		fun click(node: Int, source: Int, finger: Finger?)
+
+		fun clickOutside(node: Int, finger: Finger)
 
 		fun longPress(node: Int, source: Int, x: Float, y: Float)
 
@@ -35,6 +39,8 @@ internal class Taps(private val view: View, private val host: Host) {
 
 	private var first: Click? = null
 
+	private var lastClick: Click? = null
+
 	private val timeout = Runnable(::settle)
 
 	fun declare(node: Int, takes: Boolean) = if (takes) declared.put(node, true) else declared.delete(node)
@@ -50,6 +56,7 @@ internal class Taps(private val view: View, private val host: Host) {
 	fun forget(node: Int) {
 		declared.delete(node)
 		longPressed.delete(node)
+		if (lastClick?.node == node) lastClick = null
 		drop(node)
 	}
 
@@ -58,6 +65,7 @@ internal class Taps(private val view: View, private val host: Host) {
 		longPressed.clear()
 		down.clear()
 		lifted.clear()
+		lastClick = null
 		forgetFirst()
 	}
 
@@ -72,7 +80,7 @@ internal class Taps(private val view: View, private val host: Host) {
 			MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
 				val finger = down.find { it.id == id }
 				down.remove(finger)
-				finger?.upTime = event.eventTime
+				finger?.lift(event)
 				lifted.addLast(finger)
 			}
 			MotionEvent.ACTION_CANCEL -> {
@@ -83,10 +91,10 @@ internal class Taps(private val view: View, private val host: Host) {
 	}
 
 	private fun comeDown(event: MotionEvent, id: Int) {
-		val finger = Finger(id, event.getX(event.actionIndex), event.getY(event.actionIndex))
+		val finger = Finger(id, event)
 		down.add(finger)
 		val first = first ?: return
-		if (makesSecondTap(first, finger, event.eventTime)) {
+		if (makesSecondTap(first, finger)) {
 			first.second = finger
 			view.removeCallbacks(timeout)
 		} else {
@@ -94,12 +102,13 @@ internal class Taps(private val view: View, private val host: Host) {
 		}
 	}
 
+	private fun makesSecondTap(click: Click, finger: Finger) =
+		click.second == null && follows(click.finger, finger) && host.isAt(click.node, finger.x, finger.y)
+
 	// Matches Android GestureDetector's double-tap window, including the min-time bounce filter.
-	private fun makesSecondTap(click: Click, finger: Finger, time: Long): Boolean {
-		val tap = click.finger
-		return click.second == null && time - tap.upTime in DOUBLE_TAP_MIN_TIME..ViewConfiguration.getDoubleTapTimeout() &&
-			hypot(finger.x - tap.x, finger.y - tap.y) < slop && host.isAt(click.node, finger.x, finger.y)
-	}
+	private fun follows(tap: Finger, finger: Finger) =
+		finger.downTime - tap.upTime in DOUBLE_TAP_MIN_TIME..ViewConfiguration.getDoubleTapTimeout() &&
+			hypot(finger.x - tap.x, finger.y - tap.y) < slop
 
 	fun clicked(pointerId: Int) {
 		val index = lifted.indexOfFirst { it?.id == pointerId }.takeIf { it >= 0 } ?: lifted.indexOfFirst { it == null }
@@ -110,21 +119,31 @@ internal class Taps(private val view: View, private val host: Host) {
 	fun settle() {
 		val click = first ?: return
 		forgetFirst()
-		host.click(click.node, Wire.ClickSource.TOUCH)
+		host.click(click.node, click.finger.source, click.finger)
 	}
 
 	fun click(node: Int, source: Int) {
 		// A click that the host app's own code makes counts as a touch, with no finger that has lifted.
-		val finger = if (source == Wire.ClickSource.TOUCH && declared[node]) lifted.firstOrNull() else null
+		val finger = if (source == Wire.ClickSource.TOUCH) lifted.firstOrNull() else null
+		if (finger?.primary == false) return
+		if (finger != null) {
+			lastClick?.let { if (it.node == node && follows(it.finger, finger)) finger.count = it.finger.count + 1 }
+			lastClick = Click(node, finger)
+		}
 		if (finger != null && first?.node == node && first?.second === finger) {
 			forgetFirst()
 			host.doubleTap(node, finger.x, finger.y)
 			return
 		}
 		settle()
-		if (finger == null) return host.click(node, source)
+		if (finger == null || !declared[node]) return host.click(node, finger?.source ?: source, finger)
 		first = Click(node, finger)
 		view.postDelayed(timeout, ViewConfiguration.getDoubleTapTimeout().toLong())
+	}
+
+	// For the touch that goes down or lifts now.
+	fun clickOutside(node: Int) {
+		host.clickOutside(node, down.lastOrNull() ?: lifted.lastOrNull() ?: return)
 	}
 
 	fun longPress(node: Int, source: Int) {
@@ -132,8 +151,8 @@ internal class Taps(private val view: View, private val host: Host) {
 		// The node can have moved from under the finger since it came down.
 		val finger = down.findLast { host.isAt(node, it.x, it.y) } ?: down.lastOrNull()
 		// Android fires key long-presses asynchronously after the key event, so no pointer is down.
-		val key = source == Wire.ClickSource.TOUCH && finger == null
-		host.longPress(node, if (key) Wire.ClickSource.KEYBOARD else source, finger?.x ?: 0f, finger?.y ?: 0f)
+		val pressedBy = if (source == Wire.ClickSource.TOUCH) finger?.source ?: Wire.ClickSource.KEYBOARD else source
+		host.longPress(node, pressedBy, finger?.x ?: 0f, finger?.y ?: 0f)
 	}
 
 	private fun forgetFirst() {
@@ -141,8 +160,41 @@ internal class Taps(private val view: View, private val host: Host) {
 		view.removeCallbacks(timeout)
 	}
 
-	private class Finger(val id: Int, val x: Float, val y: Float) {
+	// A finger, a stylus or a mouse whose button is down.
+	class Finger(val id: Int, event: MotionEvent) {
+		// Where it came down, and where it was last.
+		val x = event.getX(event.actionIndex)
+		val y = event.getY(event.actionIndex)
+		var lastX = x
+			private set
+		var lastY = y
+			private set
+
+		val downTime = event.eventTime
 		var upTime = 0L
+			private set
+
+		// How many clicks in a row its node has with the one it makes.
+		var count = 1
+
+		private val mouse = event.isFromSource(InputDevice.SOURCE_MOUSE)
+		val source = if (mouse) Wire.ClickSource.MOUSE else Wire.ClickSource.TOUCH
+
+		// Android clicks a view with any button of a mouse but the secondary one.
+		val primary = !mouse || event.buttonState == 0 || event.buttonState and MotionEvent.BUTTON_PRIMARY != 0
+
+		// The modifier keys held with a mouse, as a touch has none.
+		var meta = metaOf(event)
+			private set
+
+		fun lift(event: MotionEvent) {
+			lastX = event.getX(event.actionIndex)
+			lastY = event.getY(event.actionIndex)
+			upTime = event.eventTime
+			meta = metaOf(event)
+		}
+
+		private fun metaOf(event: MotionEvent) = if (mouse) event.metaState else 0
 	}
 
 	private class Click(val node: Int, val finger: Finger) {

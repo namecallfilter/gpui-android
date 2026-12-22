@@ -771,19 +771,19 @@ variants!(HostEvent {
 	1 => Environment { attachment, environment },
 	2 => Detached { attachment },
 	3 => Applied { attachment, seq },
-	4 => Click { attachment, seq, node, source },
+	4 => Click { attachment, seq, node, source, x, y, modifiers, click_count },
 	5 => LongPress { attachment, seq, node, source, x, y },
 	6 => DoubleTap { attachment, seq, node, x, y },
 	7 => TextClick { attachment, seq, node, range },
 	8 => ListRefresh { attachment, seq, node },
 	9 => ListReorder { attachment, seq, node, version, from, to },
-	10 => OutsideClick { attachment, seq, node },
+	10 => OutsideClick { attachment, seq, node, source, x, y, modifiers },
 	11 => RangeAction { attachment, seq, node, action },
 	12 => DismissAction { attachment, seq, node },
 	13 => Layout { attachment, seq, node, x, y, width, height },
 	14 => LayoutInWindow { attachment, seq, node, x, y, width, height },
 	15 => Back { attachment, seq, node, gesture, settled },
-	16 => Pointer { attachment, seq, node, phase, x, y },
+	16 => Pointer { attachment, seq, node, phase, under, x, y },
 	17 => Hover { attachment, seq, node, hovered },
 	18 => Scroll { attachment, node, x, y },
 	19 => CanvasSize { attachment, node, width, height },
@@ -840,14 +840,19 @@ mod tests {
 			attachment: AttachmentId(1),
 			seq: BatchSeq(0x0302),
 			node: NodeId(4),
-			source: ClickSource::Keyboard,
+			source: ClickSource::Mouse,
+			x: 0.,
+			y: 2.,
+			modifiers: Modifiers::alt(),
+			click_count: 5,
 		}
 	}
 
 	#[test]
 	fn an_event_is_the_code_of_its_variant_and_then_its_fields_in_little_endian() {
 		assert_eq!(encode_event(&click()), [
-			4, 1, 0, 0, 0, 2, 3, 0, 0, 4, 0, 0, 0, 1
+			4, 1, 0, 0, 0, 2, 3, 0, 0, 4, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0x40, 0, 1, 0, 0, 0, 5,
+			0, 0, 0
 		]);
 	}
 
@@ -917,6 +922,7 @@ mod tests {
 				seq,
 				node: None,
 				phase: PointerPhase::Hover,
+				under: vec![node],
 				x: -1.5,
 				y: f32::MAX,
 			},
@@ -1122,8 +1128,8 @@ mod tests {
 		assert_eq!(
 			decode_event(&click[..click.len() - 1]),
 			Err(DecodeError::Invalid {
-				what: "u8",
-				offset: 13
+				what: "u32",
+				offset: 27
 			})
 		);
 		assert_eq!(
@@ -1135,7 +1141,7 @@ mod tests {
 		);
 		assert_eq!(
 			decode_event(&[click.as_slice(), &[0]].concat()),
-			Err(DecodeError::Trailing { offset: 14 })
+			Err(DecodeError::Trailing { offset: 31 })
 		);
 	}
 

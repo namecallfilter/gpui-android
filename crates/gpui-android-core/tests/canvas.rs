@@ -1246,6 +1246,7 @@ fn an_app_that_is_behind_draws_a_canvas_only_at_the_last_of_the_sizes_it_missed(
 		seq: BatchSeq(1),
 		node: Some(NodeId(1)),
 		phase: PointerPhase::Down,
+		under: Vec::new(),
 		x: 0.,
 		y: 0.,
 	});

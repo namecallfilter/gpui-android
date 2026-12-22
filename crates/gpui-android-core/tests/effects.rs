@@ -9,7 +9,9 @@ use std::time::Duration;
 
 use gpui::android::{self, AttachmentId, ClickSource, Host, HostEvent, NodeId, TestApp};
 use gpui::prelude::*;
-use gpui::{App, Application, Entity, EventEmitter, Subscription, Window, WindowOptions, div};
+use gpui::{
+	App, Application, Entity, EventEmitter, Modifiers, Subscription, Window, WindowOptions, div,
+};
 use gpui_android_wire::Batch;
 
 struct Counter {
@@ -632,6 +634,10 @@ fn effects_that_cause_effects_without_end_leave_room_for_the_hosts_events() {
 		seq,
 		node: ROOT,
 		source: ClickSource::Touch,
+		x: 0.,
+		y: 0.,
+		modifiers: Modifiers::none(),
+		click_count: 1,
 	});
 	loop {
 		let (seq, stopped) = next_batch();

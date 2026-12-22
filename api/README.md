@@ -29,6 +29,6 @@ What an app can build from the public API alone, by area. Bring it up to date be
 | Drawing | One `Brush` for backgrounds, borders, text and canvas paths, masks, blend modes, and drawing around an element's content; some styles do nothing | #899 |
 | Transforms and animation | 2D about the center; per element, not across layouts | #890, #893, #896 |
 | Images | Good | #878, #889 |
-| Focus and keys | Good | #885 |
+| Focus and keys | Good | |
 | Platform services | Good through the host's Kotlin | #898 |
 | Design-system neutrality | Material's looks in the host's lists | #879 |
