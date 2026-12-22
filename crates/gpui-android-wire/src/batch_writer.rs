@@ -75,6 +75,10 @@ impl BatchWriter {
 		self.op(OpCode::SetRoot, node.0);
 	}
 
+	pub fn show_overlay(&mut self, node: NodeId) {
+		self.op(OpCode::ShowOverlay, node.0);
+	}
+
 	pub fn focus(&mut self, node: NodeId) {
 		self.op(OpCode::Focus, node.0);
 	}

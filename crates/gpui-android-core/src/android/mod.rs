@@ -78,6 +78,7 @@ mod picture_in_picture;
 mod pinch;
 mod pointer_event;
 pub mod prelude;
+mod prompt;
 mod queue;
 mod render_cause;
 mod ripple;
@@ -242,6 +243,7 @@ pub use pointer_event::{
 	Pointer, PointerButtons, PointerClaim, PointerEvent, PointerEventElement, PointerOptions,
 	PointerSample,
 };
+pub(crate) use prompt::ShowPrompt;
 pub(crate) use queue::Message;
 pub use queue::{AppGone, EventQueue, EventSender, Received, event_queue};
 pub(crate) use render_cause::Notifier;

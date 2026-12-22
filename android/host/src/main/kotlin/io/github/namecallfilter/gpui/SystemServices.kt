@@ -74,6 +74,7 @@ internal object SystemServices {
 		SystemIntents.register()
 		Notifications(app).registerMethods()
 		Passkeys.registerMethods()
+		Prompts.registerMethods()
 		SavedState.registerMethods()
 		Storage(app).registerMethods()
 	}

@@ -148,6 +148,38 @@ fn what_a_node_scrolls_leaves_out_an_overlay_declared_in_it() {
 }
 
 #[test]
+fn an_overlay_in_no_node_is_laid_out_after_the_root_until_it_is_deleted() {
+	let mut tree = declared();
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(4), NodeKind::Overlay);
+		writer.show_overlay(NodeId(4));
+	});
+	tree.compute(SCREEN, no_text);
+	assert_eq!(laid_out(&tree), [0, 1, 2, 3, 4]);
+	assert_eq!(frames(&tree)[4], [0., 0., 400., 800.]);
+
+	apply(&mut tree, |writer| writer.delete(NodeId(4)));
+	tree.compute(SCREEN, no_text);
+	assert_eq!(laid_out(&tree), [0, 1, 2, 3]);
+}
+
+#[test]
+fn only_an_overlay_that_is_nowhere_is_shown_over_the_tree() {
+	let refused = |node| try_apply(&mut declared(), |writer| writer.show_overlay(NodeId(node)));
+	assert_eq!(
+		refused(1),
+		Err(ApplyError::NotAnOverlay {
+			node: NodeId(1),
+			kind: NodeKind::Container
+		})
+	);
+	assert_eq!(
+		refused(2),
+		Err(ApplyError::ShownOverlayInUse { node: NodeId(2) })
+	);
+}
+
+#[test]
 fn a_node_cannot_be_put_in_an_overlay_inside_it() {
 	let mut tree = declared();
 	let refused = try_apply(&mut tree, |writer| {

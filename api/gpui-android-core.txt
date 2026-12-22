@@ -150,6 +150,8 @@ impl core::clone::Clone for gpui::Pixels
 impl core::clone::Clone for gpui::PlatformInfo
 impl core::clone::Clone for gpui::PlatformTarget
 impl core::clone::Clone for gpui::Position
+impl core::clone::Clone for gpui::PromptButton
+impl core::clone::Clone for gpui::PromptLevel
 impl core::clone::Clone for gpui::Radians
 impl core::clone::Clone for gpui::Rems
 impl core::clone::Clone for gpui::Resource
@@ -348,6 +350,8 @@ impl core::cmp::Eq for gpui::Pixels
 impl core::cmp::Eq for gpui::PlatformInfo
 impl core::cmp::Eq for gpui::PlatformTarget
 impl core::cmp::Eq for gpui::Position
+impl core::cmp::Eq for gpui::PromptButton
+impl core::cmp::Eq for gpui::PromptLevel
 impl core::cmp::Eq for gpui::RenderImage
 impl core::cmp::Eq for gpui::Resource
 impl core::cmp::Eq for gpui::ScaledPixels
@@ -522,6 +526,8 @@ impl core::cmp::PartialEq for gpui::Pixels
 impl core::cmp::PartialEq for gpui::PlatformInfo
 impl core::cmp::PartialEq for gpui::PlatformTarget
 impl core::cmp::PartialEq for gpui::Position
+impl core::cmp::PartialEq for gpui::PromptButton
+impl core::cmp::PartialEq for gpui::PromptLevel
 impl core::cmp::PartialEq for gpui::Radians
 impl core::cmp::PartialEq for gpui::Rems
 impl core::cmp::PartialEq for gpui::RenderImage
@@ -674,6 +680,7 @@ impl core::convert::From<&gpui::Pixels> for f32
 impl core::convert::From<&gpui::Pixels> for u32
 impl core::convert::From<&gpui::TextStyle> for gpui::HighlightStyle
 impl core::convert::From<&std::path::Path> for gpui::ImageSource
+impl core::convert::From<&str> for gpui::PromptButton
 impl core::convert::From<(&'static str, gpui::EntityId)> for gpui::ElementId
 impl core::convert::From<(&'static str, u32)> for gpui::ElementId
 impl core::convert::From<(&'static str, u64)> for gpui::ElementId
@@ -918,6 +925,7 @@ impl core::fmt::Debug for gpui::Div
 impl core::fmt::Debug for gpui::ElementId
 impl core::fmt::Debug for gpui::Empty
 impl core::fmt::Debug for gpui::EntityId
+impl core::fmt::Debug for gpui::FallbackPromptRenderer
 impl core::fmt::Debug for gpui::Fill
 impl core::fmt::Debug for gpui::FillOptions
 impl core::fmt::Debug for gpui::FlexDirection
@@ -978,9 +986,14 @@ impl core::fmt::Debug for gpui::Pixels
 impl core::fmt::Debug for gpui::PlatformInfo
 impl core::fmt::Debug for gpui::PlatformTarget
 impl core::fmt::Debug for gpui::Position
+impl core::fmt::Debug for gpui::PromptButton
+impl core::fmt::Debug for gpui::PromptHandle
+impl core::fmt::Debug for gpui::PromptLevel
+impl core::fmt::Debug for gpui::PromptResponse
 impl core::fmt::Debug for gpui::Radians
 impl core::fmt::Debug for gpui::Rems
 impl core::fmt::Debug for gpui::RenderImage
+impl core::fmt::Debug for gpui::RenderablePromptHandle
 impl core::fmt::Debug for gpui::Resource
 impl core::fmt::Debug for gpui::Rgba
 impl core::fmt::Debug for gpui::ScaledPixels
@@ -1288,6 +1301,7 @@ impl core::marker::Copy for gpui::Pixels
 impl core::marker::Copy for gpui::PlatformInfo
 impl core::marker::Copy for gpui::PlatformTarget
 impl core::marker::Copy for gpui::Position
+impl core::marker::Copy for gpui::PromptLevel
 impl core::marker::Copy for gpui::Radians
 impl core::marker::Copy for gpui::Rems
 impl core::marker::Copy for gpui::Rgba
@@ -1440,6 +1454,8 @@ impl core::marker::StructuralPartialEq for gpui::Pixels
 impl core::marker::StructuralPartialEq for gpui::PlatformInfo
 impl core::marker::StructuralPartialEq for gpui::PlatformTarget
 impl core::marker::StructuralPartialEq for gpui::Position
+impl core::marker::StructuralPartialEq for gpui::PromptButton
+impl core::marker::StructuralPartialEq for gpui::PromptLevel
 impl core::marker::StructuralPartialEq for gpui::Radians
 impl core::marker::StructuralPartialEq for gpui::Rems
 impl core::marker::StructuralPartialEq for gpui::Resource
@@ -1688,12 +1704,14 @@ impl gpui::Element for gpui::android::TextInput
 impl gpui::Element for gpui_shared_string::SharedString
 impl gpui::ElementId
 impl gpui::EntityId
+impl gpui::EventEmitter<gpui::PromptResponse> for gpui::FallbackPromptRenderer
 impl gpui::EventEmitter<gpui::android::DragEnded> for gpui::android::DrivenValue
 impl gpui::EventEmitter<gpui::android::DragReleased> for gpui::android::DrivenValue
 impl gpui::EventEmitter<gpui::android::DragStarted> for gpui::android::DrivenValue
 impl gpui::EventEmitter<gpui::android::TextInputEvent> for gpui::android::TextInputState
 impl gpui::Fill
 impl gpui::FocusHandle
+impl gpui::Focusable for gpui::FallbackPromptRenderer
 impl gpui::Font
 impl gpui::FontFallbacks
 impl gpui::FontFeatures
@@ -1748,8 +1766,11 @@ impl gpui::PathBuilder
 impl gpui::Pixels
 impl gpui::PlatformInfo
 impl gpui::Point<gpui::Pixels>
+impl gpui::PromptButton
+impl gpui::PromptHandle
 impl gpui::Rems
 impl gpui::Render for gpui::Empty
+impl gpui::Render for gpui::FallbackPromptRenderer
 impl gpui::RenderImage
 impl gpui::Rgba
 impl gpui::ScaledPixels
@@ -2410,6 +2431,7 @@ impl<T> serde_core::ser::Serialize for gpui::PointRefinement<T> where T: serde_c
 impl<T> serde_core::ser::Serialize for gpui::Size<T> where T: serde_core::ser::Serialize + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
 impl<T> serde_core::ser::Serialize for gpui::SizeRefinement<T> where T: serde_core::ser::Serialize + core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
 impl<V: 'static> gpui::WindowHandle<V>
+impl<V: gpui::EventEmitter<gpui::PromptResponse> + gpui::Focusable> gpui::Prompt for V
 impl<V: gpui::Focusable> gpui::Focusable for gpui::Entity<V>
 impl<V: gpui::Render> core::convert::From<gpui::Entity<V>> for gpui::AnyView
 impl<V: gpui::Render> gpui::Element for gpui::Entity<V>
@@ -2561,6 +2583,8 @@ pub enum gpui::PathError
 pub enum gpui::PathStyle
 pub enum gpui::PlatformTarget
 pub enum gpui::Position
+pub enum gpui::PromptButton
+pub enum gpui::PromptLevel
 pub enum gpui::Resource
 pub enum gpui::ScrollStrategy
 pub enum gpui::TextAlign
@@ -2655,7 +2679,9 @@ pub fn gpui::App::propagate(&mut self)
 pub fn gpui::App::read_from_clipboard(&self) -> core::option::Option<gpui::ClipboardItem>
 pub fn gpui::App::refresh_windows(&mut self)
 pub fn gpui::App::remove_global<G: gpui::Global>(&mut self) -> G
+pub fn gpui::App::reset_prompt_builder(&mut self)
 pub fn gpui::App::set_global<G: gpui::Global>(&mut self, G)
+pub fn gpui::App::set_prompt_builder(&mut self, impl core::ops::function::Fn(gpui::PromptLevel, &str, core::option::Option<&str>, &[gpui::PromptButton], gpui::PromptHandle, &mut gpui::Window, &mut Self) -> gpui::RenderablePromptHandle + 'static)
 pub fn gpui::App::spawn<AsyncFn, R>(&self, AsyncFn) -> gpui::Task<R> where AsyncFn: core::ops::async_function::AsyncFnOnce(&mut gpui::AsyncApp) -> R + 'static, R: 'static
 pub fn gpui::App::stop_propagation(&mut self)
 pub fn gpui::App::subscribe<T, Event>(&mut self, &gpui::Entity<T>, impl core::ops::function::FnMut(gpui::Entity<T>, &Event, &mut gpui::App) + 'static) -> gpui::Subscription where T: 'static + gpui::EventEmitter<Event>, Event: 'static
@@ -2690,6 +2716,7 @@ pub fn gpui::AsyncApp::try_read_global<G: gpui::Global, R>(&self, impl core::ops
 pub fn gpui::AsyncApp::update<R>(&self, impl core::ops::function::FnOnce(&mut gpui::App) -> R) -> R
 pub fn gpui::AsyncApp::update_global<G: gpui::Global, R>(&self, impl core::ops::function::FnOnce(&mut G, &mut gpui::App) -> R) -> R
 pub fn gpui::AsyncWindowContext::on_next_frame(&mut self, impl core::ops::function::FnOnce(&mut gpui::Window, &mut gpui::App) + 'static)
+pub fn gpui::AsyncWindowContext::prompt<T>(&mut self, gpui::PromptLevel, &str, core::option::Option<&str>, &[T]) -> futures_channel::oneshot::Receiver<usize> where T: core::clone::Clone + core::convert::Into<gpui::PromptButton>
 pub fn gpui::AsyncWindowContext::read_global<G: gpui::Global, R>(&mut self, impl core::ops::function::FnOnce(&G, &gpui::Window, &gpui::App) -> R) -> anyhow::Result<R>
 pub fn gpui::AsyncWindowContext::spawn<AsyncFn, R>(&self, AsyncFn) -> gpui::Task<R> where AsyncFn: core::ops::async_function::AsyncFnOnce(&mut gpui::AsyncWindowContext) -> R + 'static, R: 'static
 pub fn gpui::AsyncWindowContext::update<R>(&mut self, impl core::ops::function::FnOnce(&mut gpui::Window, &mut gpui::App) -> R) -> anyhow::Result<R>
@@ -2992,6 +3019,12 @@ pub fn gpui::Point<T>::relative_to(&self, &gpui::Point<T>) -> gpui::Point<T>
 pub fn gpui::Point<gpui::Pixels>::magnitude(&self) -> f64
 pub fn gpui::Point<gpui::Pixels>::scale(&self, f32) -> gpui::Point<gpui::ScaledPixels>
 pub fn gpui::PointRefinement<T>::is_some(&self) -> bool
+pub fn gpui::PromptButton::cancel(impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui::PromptButton::is_cancel(&self) -> bool
+pub fn gpui::PromptButton::label(&self) -> &gpui_shared_string::SharedString
+pub fn gpui::PromptButton::new(impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui::PromptButton::ok(impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn gpui::PromptHandle::with_view<V: gpui::Prompt + gpui::Render>(self, gpui::Entity<V>, &mut gpui::Window, &mut gpui::App) -> gpui::RenderablePromptHandle
 pub fn gpui::ReadGlobal::global(&gpui::App) -> &Self
 pub fn gpui::Rems::from_pixels(gpui::Pixels, &gpui::Window) -> Self
 pub fn gpui::Rems::to_pixels(self, gpui::Pixels) -> gpui::Pixels
@@ -6281,6 +6314,7 @@ pub fn gpui::Subscription::new(impl 'static + core::ops::function::FnOnce()) -> 
 pub fn gpui::Svg::data(self, &[u8]) -> Self
 pub fn gpui::Svg::path(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn gpui::Task<T>::detach(self)
+pub fn gpui::Task<T>::is_ready(&self) -> bool
 pub fn gpui::Task<T>::ready(T) -> Self
 pub fn gpui::TaskExt::detach_and_log_err(self, &gpui::App)
 pub fn gpui::TaskExt::detach_and_log_err_with_backtrace(self, &gpui::App)
@@ -6327,11 +6361,13 @@ pub fn gpui::Window::focus(&mut self, &gpui::FocusHandle, &mut gpui::App)
 pub fn gpui::Window::focus_next(&mut self, &mut gpui::App)
 pub fn gpui::Window::focus_prev(&mut self, &mut gpui::App)
 pub fn gpui::Window::focused(&self, &gpui::App) -> core::option::Option<gpui::FocusHandle>
+pub fn gpui::Window::has_active_prompt(&self) -> bool
 pub fn gpui::Window::is_fullscreen(&self) -> bool
 pub fn gpui::Window::is_window_active(&self) -> bool
 pub fn gpui::Window::on_next_frame(&self, impl core::ops::function::FnOnce(&mut gpui::Window, &mut gpui::App) + 'static)
 pub fn gpui::Window::paint_path(&mut self, gpui::Path, impl core::convert::Into<gpui::Background>)
 pub fn gpui::Window::paint_quad(&mut self, gpui::PaintQuad)
+pub fn gpui::Window::prompt<T>(&mut self, gpui::PromptLevel, &str, core::option::Option<&str>, &[T], &mut gpui::App) -> futures_channel::oneshot::Receiver<usize> where T: core::clone::Clone + core::convert::Into<gpui::PromptButton>
 pub fn gpui::Window::rem_size(&self) -> gpui::Pixels
 pub fn gpui::Window::remove_window(&mut self)
 pub fn gpui::Window::request_animation_frame(&mut self)
@@ -7010,6 +7046,7 @@ pub fn gpui::combine_highlights(impl core::iter::traits::collect::IntoIterator<I
 pub fn gpui::div() -> gpui::Div
 pub fn gpui::ease_in_out(f32) -> f32
 pub fn gpui::ease_out_quint() -> impl core::ops::function::Fn(f32) -> f32
+pub fn gpui::fallback_prompt_renderer(gpui::PromptLevel, &str, core::option::Option<&str>, &[gpui::PromptButton], gpui::PromptHandle, &mut gpui::Window, &mut gpui::App) -> gpui::RenderablePromptHandle
 pub fn gpui::fill(impl core::convert::Into<gpui::Bounds<gpui::Pixels>>, impl core::convert::Into<gpui::Background>) -> gpui::PaintQuad
 pub fn gpui::font(impl core::convert::Into<gpui_shared_string::SharedString>) -> gpui::Font
 pub fn gpui::heartbeat(f32) -> f32
@@ -10571,6 +10608,12 @@ pub gpui::PointRefinement::x: core::option::Option<T>
 pub gpui::PointRefinement::y: core::option::Option<T>
 pub gpui::Position::Absolute
 pub gpui::Position::Relative
+pub gpui::PromptButton::Cancel(gpui_shared_string::SharedString)
+pub gpui::PromptButton::Ok(gpui_shared_string::SharedString)
+pub gpui::PromptButton::Other(gpui_shared_string::SharedString)
+pub gpui::PromptLevel::Critical
+pub gpui::PromptLevel::Info
+pub gpui::PromptLevel::Warning
 pub gpui::RenderImage::id: gpui::ImageId
 pub gpui::Resource::Embedded(gpui_shared_string::SharedString)
 pub gpui::Resource::Path(alloc::rcs::arc::Arc<std::path::Path>)
@@ -11545,6 +11588,7 @@ pub struct gpui::Div
 pub struct gpui::EdgesRefinement<T: core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq>
 pub struct gpui::Empty
 pub struct gpui::Entity<T>
+pub struct gpui::FallbackPromptRenderer
 pub struct gpui::FillOptions
 pub struct gpui::FocusHandle
 pub struct gpui::Font
@@ -11583,8 +11627,11 @@ pub struct gpui::Path
 pub struct gpui::PathBuilder
 pub struct gpui::PlatformInfo
 pub struct gpui::PointRefinement<T: core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq>
+pub struct gpui::PromptHandle
+pub struct gpui::PromptResponse(pub usize)
 pub struct gpui::Rems(pub f32)
 pub struct gpui::RenderImage
+pub struct gpui::RenderablePromptHandle
 pub struct gpui::ScrollAnchor
 pub struct gpui::ScrollHandle(_)
 pub struct gpui::SharedUri(_)
@@ -11707,6 +11754,7 @@ pub trait gpui::InteractiveElement: core::marker::Sized
 pub trait gpui::IntoElement: core::marker::Sized
 pub trait gpui::IsZero
 pub trait gpui::ParentElement
+pub trait gpui::Prompt: gpui::EventEmitter<gpui::PromptResponse> + gpui::Focusable
 pub trait gpui::ReadGlobal
 pub trait gpui::Render: 'static + core::marker::Sized
 pub trait gpui::RenderOnce: 'static

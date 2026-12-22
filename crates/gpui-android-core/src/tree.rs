@@ -79,7 +79,7 @@ pub(crate) struct Tree {
 	pending_deletes: Vec<NodeId>,
 	/// Whether `pending_deletes` must flush in this turn rather than waiting for the next batch.
 	urgent_deletes: bool,
-	root: Option<NodeId>,
+	roots: Roots,
 	default_props: NodeProps,
 	/// The text style the root inherits.
 	text: InheritedText,
@@ -93,6 +93,15 @@ pub(crate) struct Tree {
 	/// Incremented whenever `update_lists` or `row_released` mutates a list's rows so cached
 	/// subtrees containing lists know to refresh on the next `Commit::keep`.
 	list_generation: u64,
+}
+
+/// The nodes that no node is around.
+#[derive(Debug, Clone, Copy, Default)]
+struct Roots {
+	/// The place of the window's root view.
+	view: Option<NodeId>,
+	/// The overlay that holds the view of the window's prompt over everything else.
+	prompt: Option<NodeId>,
 }
 
 #[derive(Debug, Default)]
@@ -499,6 +508,12 @@ struct Renumber<'snapshot> {
 	cx: &'snapshot App,
 }
 
+impl Roots {
+	fn iter(self) -> impl DoubleEndedIterator<Item = NodeId> {
+		self.view.into_iter().chain(self.prompt)
+	}
+}
+
 impl Tree {
 	pub(crate) fn new() -> Self {
 		Self {
@@ -507,7 +522,7 @@ impl Tree {
 			dirty_lists: Vec::new(),
 			pending_deletes: Vec::new(),
 			urgent_deletes: false,
-			root: None,
+			roots: Roots::default(),
 			default_props: NodeProps::default(),
 			text: InheritedText::default(),
 			event_targets: EventTargets::default(),
@@ -542,8 +557,8 @@ impl Tree {
 		self.nodes.free.append(&mut self.pending_deletes);
 	}
 
-	/// Makes the tree show `root` as it now renders, and writes the ops that do the same to the
-	/// host's tree.
+	/// Makes the tree show `root`, and the window's prompt over it, as they now render, and writes
+	/// the ops that do the same to the host's tree.
 	///
 	/// A view that the tree already shows in its place is rendered only if an entity that its
 	/// last render read or updated has notified since, its last render asked about focus or the
@@ -565,6 +580,7 @@ impl Tree {
 	) -> EventTargets {
 		let mut event_targets = EventTargets::with_capacity(self.event_targets.len());
 		let mut focus_moves = FocusMoves::default();
+		let prompt = window.prompts().element();
 		let mut commit = Commit {
 			nodes: &mut self.nodes,
 			removed: &mut self.removed,
@@ -586,11 +602,23 @@ impl Tree {
 			keep_frames: Vec::new(),
 		};
 		let root = Content::Element(Lowered::View(root), &self.text);
-		let root = commit.open(self.root, root, Around::default());
-		let new_root = commit.place(root);
-		if self.root != Some(new_root) {
-			self.root = Some(new_root);
-			writer.set_root(new_root);
+		let root = commit.open(self.roots.view, root, Around::default());
+		let root = commit.place(root);
+		let prompt = prompt.map(|prompt| {
+			let content = Content::Element(commit.lower(prompt), &self.text);
+			let prompt = commit.open(self.roots.prompt, content, Around::default());
+			commit.place(prompt)
+		});
+		if self.roots.view != Some(root) {
+			self.roots.view = Some(root);
+			writer.set_root(root);
+		}
+		if self.roots.prompt != prompt {
+			match prompt {
+				Some(prompt) => writer.show_overlay(prompt),
+				None => self.removed.extend(self.roots.prompt),
+			}
+			self.roots.prompt = prompt;
 		}
 		self.nodes.teardown(
 			&mut self.removed,
@@ -622,7 +650,7 @@ impl Tree {
 		cx.windows[window.id()].set_read_entities(self.nodes.read_entities());
 		focus_moves.apply(
 			&mut self.nodes,
-			new_root,
+			self.roots.iter(),
 			&shown,
 			&self.event_targets,
 			window,
@@ -669,10 +697,9 @@ impl Tree {
 
 		let added_overlay = self.nodes.overlays.len() > before_overlays;
 		if added_overlay || !focus_moves.is_empty() {
-			let root = self.root.expect("a tree with a list has a root");
 			focus_moves.apply(
 				&mut self.nodes,
-				root,
+				self.roots.iter(),
 				&empty_targets,
 				&self.event_targets,
 				window,
@@ -798,11 +825,8 @@ impl Tree {
 	}
 
 	fn reorder_event_targets(&mut self) {
-		let Some(root) = self.root else {
-			return;
-		};
 		let mut order = Vec::with_capacity(self.event_targets.len());
-		let mut stack = vec![root];
+		let mut stack = Vec::from_iter(self.roots.iter().rev());
 		while let Some(id) = stack.pop() {
 			if self.event_targets.contains(id) {
 				order.push(id);
@@ -817,8 +841,7 @@ impl Tree {
 
 	/// The order that the app moves focus in through the elements that the last update placed.
 	pub(crate) fn tab_order(&self) -> TabOrder {
-		self.root
-			.map_or_default(|root| tab_stops::tab_order(&self.nodes, root, &self.event_targets))
+		tab_stops::tab_order(&self.nodes, self.roots.iter(), &self.event_targets)
 	}
 
 	pub(crate) fn event_targets(&self) -> &EventTargets {
@@ -826,7 +849,7 @@ impl Tree {
 	}
 
 	pub(crate) fn root(&self) -> Option<NodeId> {
-		self.root
+		self.roots.view
 	}
 
 	/// The driven values that the host has.
@@ -999,10 +1022,9 @@ impl Tree {
 			}
 		}
 		if let Some(before) = before_targets {
-			let root = self.root.expect("a tree with a released row has a root");
 			focus_moves.apply(
 				&mut self.nodes,
-				root,
+				self.roots.iter(),
 				&before,
 				&self.event_targets,
 				window,
@@ -1136,8 +1158,7 @@ impl Tree {
 	/// Returns `None` if `target` is in a row that the host let go of, which no view renders:
 	/// the next update deletes it.
 	fn rendered_by(&self, target: NodeId) -> Option<EntityId> {
-		let root = self.root.expect("a tree that has a node has a root");
-		let mut inside = vec![(root, None)];
+		let mut inside = Vec::from_iter(self.roots.iter().map(|root| (root, None)));
 		loop {
 			let (id, around) = inside.pop()?;
 			let node = self.nodes.get(id);
@@ -1257,7 +1278,7 @@ impl Tree {
 		self.urgent_deletes = false;
 		self.dirty_lists.clear();
 		self.values.snapshot(writer, cx);
-		let Some(root) = self.root else {
+		let Some(root) = self.roots.view else {
 			return;
 		};
 		let numbered_before = mem::take(&mut self.nodes).slots;
@@ -1271,8 +1292,16 @@ impl Tree {
 			cx,
 		};
 		let root = renumber.subtree(root, None, None);
-		self.root = Some(root);
+		let prompt = self.roots.prompt;
+		let prompt = prompt.map(|prompt| renumber.subtree(prompt, None, None));
+		self.roots = Roots {
+			view: Some(root),
+			prompt,
+		};
 		writer.set_root(root);
+		if let Some(prompt) = prompt {
+			writer.show_overlay(prompt);
+		}
 	}
 }
 

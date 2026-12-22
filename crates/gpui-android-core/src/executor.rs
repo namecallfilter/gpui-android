@@ -470,6 +470,14 @@ impl<T> Task<T> {
 			Self(TaskState::Spawned(task)) => task.detach(),
 		}
 	}
+
+	/// Whether the task has finished, so that awaiting it returns at once.
+	pub fn is_ready(&self) -> bool {
+		match &self.0 {
+			TaskState::Ready(_) => true,
+			TaskState::Spawned(task) => task.is_finished(),
+		}
+	}
 }
 
 /// Extension trait for `Task<Result<T, E>>` that adds `detach_and_log_err` with an `&App` context.

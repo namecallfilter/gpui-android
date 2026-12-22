@@ -147,6 +147,10 @@
 //!   [`Window::with_rem_size`] is for what its closure itself reads and paints: the elements that it
 //!   returns are laid out later, in the window's rem size. The host draws no frame of a window that
 //!   nothing shows, so what [`Window::on_next_frame`] is given waits until a `GpuiView` shows it.
+//!   [`Window::prompt`] shows Android's `AlertDialog` over the `Activity` that shows the window, again
+//!   in the one that Android makes in its place, and Android's back and a touch outside it answer
+//!   with the first [`PromptButton::Cancel`]. The view of [`App::set_prompt_builder`] is shown over
+//!   everything else in the window, which takes no input meanwhile.
 //! - **Replaced:** an overlay ([`android::overlay`]) takes the place of `anchored` and `deferred`,
 //!   [`android::AccessibleElement`] of the `aria_` methods, [`android::Timing::spring`] of
 //!   `with_spring`, [`android::PointerEventElement`] of the scroll wheel and touch events,
@@ -154,8 +158,7 @@
 //!   `text_system`, and the host's services, such as [`android::Clipboard`] and
 //!   [`android::PostNotification`], of GPUI's platform services.
 //! - **Not ported yet:** among the most used, focus listeners, focus styles and the details of a
-//!   click ([#885](https://github.com/namecallfilter/gpui-android/issues/885)), prompts
-//!   ([#886](https://github.com/namecallfilter/gpui-android/issues/886)), assets
+//!   click ([#885](https://github.com/namecallfilter/gpui-android/issues/885)), assets
 //!   and image caches ([#889](https://github.com/namecallfilter/gpui-android/issues/889)), drag
 //!   and drop ([#904](https://github.com/namecallfilter/gpui-android/issues/904)), tooltips
 //!   ([#905](https://github.com/namecallfilter/gpui-android/issues/905)), and cached views and

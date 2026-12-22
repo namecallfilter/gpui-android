@@ -2,6 +2,7 @@
 //! public API of `gpui-android` alone, without its components. Each new building block of the
 //! engine adds a use of it here.
 
+mod action_sheet;
 mod brew_timer;
 mod day_strip;
 mod lit_words;
@@ -13,21 +14,22 @@ use std::iter;
 use std::ops::RangeInclusive;
 use std::rc::Rc;
 
+pub use action_sheet::ActionSheet;
 pub use brew_timer::BrewTimer;
 pub use day_strip::DayStrip;
 use gpui::android::{
 	Accessibility, AccessibleElement, BlendMode, BlendedDrawing, Bound, Brush, BrushDrawing,
 	BrushStop, ColorFilter, Drag, DragReleased, DrivenElement, DrivenValue, Layer, LayeredDrawing,
 	MeasuredElement, PointerAction, PointerClaim, PointerEvent, PointerEventElement,
-	PointerOptions, Role, SafeAreaElement, StrokeTrim, StyledExt, StyledTextExt, TextMetrics,
-	Timing, WindowExt,
+	PointerOptions, Role, SafeAreaElement, StrokeTrim, StyledExt, StyledTextExt, TextInputState,
+	TextMetrics, Timing, WindowExt, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Axis, Bounds, ClickEvent, Entity, FontWeight, LinearColorStop, Path,
-	PathBuilder, Pixels, Point, Result, SharedString, StyledText, Subscription, TextStyle, Window,
-	WindowHandle, WindowOptions, black, canvas, div, linear_color_stop, point, px, rgb, size,
-	white,
+	PathBuilder, Pixels, Point, PromptLevel, Result, SharedString, StyledText, Subscription,
+	TextStyle, Window, WindowHandle, WindowOptions, black, canvas, div, linear_color_stop, point,
+	px, rgb, size, white,
 };
 pub use lit_words::LitWords;
 pub use mentions::Mentions;
@@ -80,6 +82,7 @@ pub struct Blocks {
 	slide: Entity<SlideToConfirm>,
 	photos: Entity<PhotoGrid>,
 	sticker: Entity<Sticker>,
+	own_prompts: bool,
 	signature: Entity<Signature>,
 	days: Entity<DayStrip>,
 	rows: Entity<PagedList>,
@@ -93,6 +96,19 @@ impl Blocks {
 			blocks.height = Some(blocks.laid_out);
 			cx.notify();
 		});
+	}
+
+	fn show_own_prompts(&mut self, own: bool, cx: &mut Context<Self>) {
+		self.own_prompts = own;
+		if own {
+			cx.set_prompt_builder(|_, message, _, answers, prompt, window, cx| {
+				let sheet = cx.new(|cx| ActionSheet::new(message, answers, cx));
+				prompt.with_view(sheet, window, cx)
+			});
+		} else {
+			cx.reset_prompt_builder();
+		}
+		cx.notify();
 	}
 }
 
@@ -135,6 +151,11 @@ impl Render for Blocks {
 				Self::measure(window, cx);
 				cx.notify();
 			}),
+		);
+		let own_prompts = Switch::new(
+			"own-prompts",
+			self.own_prompts,
+			cx.listener(|blocks: &mut Self, own: &bool, _, cx| blocks.show_own_prompts(*own, cx)),
 		);
 		let level = f32::from(u8::try_from(self.cups).expect("the stepper stops at 3 cups")) / 3.;
 		let wifi_state = if self.wifi { "on" } else { "off" };
@@ -182,6 +203,7 @@ impl Render for Blocks {
 			.child(self.slide.clone())
 			.child(self.photos.clone())
 			.child(labelled("Hold to move", self.sticker.clone()))
+			.child(labelled("Prompts of its own", own_prompts))
 			.child(self.signature.clone())
 			.child(self.days.clone())
 			.child(self.rows.clone());
@@ -919,8 +941,9 @@ impl Render for Sticker {
 
 /// A place to sign with a finger or a stylus. Its line goes through every place that the screen
 /// sensed the pointer at, and not only where it was at each frame, so that a fast one stays round.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Signature {
+	name: Entity<TextInputState>,
 	origin: Point<Pixels>,
 	/// The first finger of the touch, which writes.
 	pen: u32,
@@ -928,6 +951,15 @@ pub struct Signature {
 }
 
 impl Signature {
+	fn new(cx: &mut Context<Self>) -> Self {
+		Self {
+			name: cx.new(TextInputState::new),
+			origin: Point::default(),
+			pen: 0,
+			strokes: Vec::new(),
+		}
+	}
+
 	fn touched(&mut self, event: &PointerEvent, cx: &mut Context<Self>) {
 		match event.action {
 			PointerAction::Down if event.pointers.len() == 1 => {
@@ -945,6 +977,22 @@ impl Signature {
 		stroke.extend(sensed.map(|position| position - self.origin));
 		stroke.push(pen.position - self.origin);
 		cx.notify();
+	}
+
+	/// Asks the user first, as a signature is not undone.
+	fn clear(window: &mut Window, cx: &mut Context<Self>) {
+		let message = "Clear your signature?";
+		let answer = window.prompt(PromptLevel::Info, message, None, &["Clear", "Cancel"], cx);
+		cx.spawn(async move |signature, cx| {
+			if answer.await != Ok(0) {
+				return;
+			}
+			_ = signature.update(cx, |signature, cx| {
+				signature.strokes.clear();
+				cx.notify();
+			});
+		})
+		.detach();
 	}
 }
 
@@ -966,7 +1014,7 @@ impl Render for Signature {
 			format!("Signed in {points} points")
 		};
 		let ink = ink(&self.strokes);
-		div()
+		let pad = div()
 			.test_tag("signature")
 			.relative()
 			.h(px(96.))
@@ -981,7 +1029,21 @@ impl Render for Signature {
 				)
 				.absolute()
 				.inset_0(),
+			);
+		let clear = cx.listener(|_, _: &ClickEvent, window, cx| Self::clear(window, cx));
+		let name = text_input(&self.name).hint("Your name").p_2();
+		div().child(name).child(pad).when(points > 0, |signature| {
+			signature.child(
+				div()
+					.id("clear")
+					.test_tag("clear")
+					.py_2()
+					.text_color(rgb(BLUE))
+					.accessibility(|a| a.role(Role::Button))
+					.on_click(clear)
+					.child("Clear"),
 			)
+		})
 	}
 }
 
@@ -1018,7 +1080,8 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Blocks>> {
 				slide: cx.new(SlideToConfirm::new),
 				photos: cx.new(|_| PhotoGrid::new()),
 				sticker: cx.new(Sticker::new),
-				signature: cx.new(|_| Signature::default()),
+				own_prompts: false,
+				signature: cx.new(Signature::new),
 				days: cx.new(|_| DayStrip::new()),
 				rows: cx.new(PagedList::new),
 				message: cx.new(Mentions::new),

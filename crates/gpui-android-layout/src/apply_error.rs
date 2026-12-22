@@ -51,6 +51,10 @@ pub enum ApplyError {
 	Cycle { parent: NodeId, child: NodeId },
 	#[error("{node:?} is made the root, but it has a parent or shows a row")]
 	RootHasParent { node: NodeId },
+	#[error("{node:?} is shown over the tree, but it is a {kind:?}")]
+	NotAnOverlay { node: NodeId, kind: NodeKind },
+	#[error("{node:?} is shown over the tree, but it is the root, has a parent or shows a row")]
+	ShownOverlayInUse { node: NodeId },
 	#[error("{node:?} is deleted while it is the root, a child or a row")]
 	DeletedInUse { node: NodeId },
 	#[error("{node:?} is left neither the root, a child nor a row")]

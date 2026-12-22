@@ -46,6 +46,10 @@ name = "window_tasks"
 required-features = ["test-support"]
 
 [[test]]
+name = "prompts"
+required-features = ["test-support"]
+
+[[test]]
 name = "rem_size"
 required-features = ["test-support"]
 

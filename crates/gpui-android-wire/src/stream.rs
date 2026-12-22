@@ -50,6 +50,9 @@ pub enum StreamOp<'a, 'batch> {
 	SetRoot {
 		node: NodeId,
 	},
+	ShowOverlay {
+		node: NodeId,
+	},
 	Focus {
 		node: NodeId,
 	},
@@ -258,6 +261,7 @@ impl<'batch> BatchReader<'batch> {
 				children: NodeIds::read(&mut self.reader)?,
 			},
 			OpCode::SetRoot => StreamOp::SetRoot { node },
+			OpCode::ShowOverlay => StreamOp::ShowOverlay { node },
 			OpCode::Focus => StreamOp::Focus { node },
 			OpCode::Blur => StreamOp::Blur { node },
 			OpCode::FinishActivity => StreamOp::FinishActivity { node },

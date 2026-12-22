@@ -103,7 +103,7 @@ impl FocusMoves {
 	}
 
 	/// Moves focus as the update recorded here does, once it is done, and as it showed and hid
-	/// the overlays that trap focus in the tree under `root`: `before` is the event targets of the tree as
+	/// the overlays that trap focus in the trees under `roots`: `before` is the event targets of the tree as
 	/// it was and `after` those of the tree as it is.
 	///
 	/// The overlays that trap focus and are shown stack by their z-index, and then in the order
@@ -114,14 +114,14 @@ impl FocusMoves {
 	/// focus goes back to what had it in that one. Then each one that is shown and was not joins
 	/// the stack, again from the topmost down, and takes focus if it is the topmost.
 	pub(super) fn apply(
-		mut self, nodes: &mut Nodes, root: NodeId, before: &EventTargets, after: &EventTargets,
-		window: &mut Window, cx: &mut App,
+		mut self, nodes: &mut Nodes, roots: impl Iterator<Item = NodeId>, before: &EventTargets,
+		after: &EventTargets, window: &mut Window, cx: &mut App,
 	) {
 		// The overlays that stay shown, and those that are shown and were not, with where they are
 		// stacked.
 		let mut stack = Vec::new();
 		let mut showing = Vec::new();
-		for (id, shown) in focus_traps(nodes, root) {
+		for (id, shown) in focus_traps(nodes, roots) {
 			let overlay = nodes.get_mut(id).overlay.as_mut();
 			let overlay = overlay.expect("the node of an overlay keeps its state");
 			let stacking = overlay.stacking;
@@ -258,12 +258,14 @@ fn trap_mut(nodes: &mut Nodes, id: NodeId) -> &mut FocusTrap {
 	trap.expect("an overlay in the stack traps focus until the update ends")
 }
 
-/// Each overlay that traps focus in the tree under `root`, with whether it is shown. The tree is
-/// walked only while it has one.
-fn focus_traps(nodes: &Nodes, root: NodeId) -> Vec<(NodeId, bool)> {
+/// Each overlay that traps focus in the trees under `roots`, with whether it is shown. The trees are
+/// walked only while they have one.
+fn focus_traps(nodes: &Nodes, roots: impl Iterator<Item = NodeId>) -> Vec<(NodeId, bool)> {
 	let mut found = Vec::new();
 	if nodes.overlays.iter().any(|&id| traps_focus(nodes.get(id))) {
-		walk(nodes, root, false, &mut found);
+		for root in roots {
+			walk(nodes, root, false, &mut found);
+		}
 	}
 	found
 }
