@@ -197,6 +197,7 @@ impl core::clone::Clone for gpui::android::DoubleTapEvent
 impl core::clone::Clone for gpui::android::Drag
 impl core::clone::Clone for gpui::android::DragBound
 impl core::clone::Clone for gpui::android::DragEnded
+impl core::clone::Clone for gpui::android::DragReleased
 impl core::clone::Clone for gpui::android::DragStarted
 impl core::clone::Clone for gpui::android::Edge
 impl core::clone::Clone for gpui::android::Environment
@@ -550,6 +551,7 @@ impl core::cmp::PartialEq for gpui::android::DismissEvent
 impl core::cmp::PartialEq for gpui::android::DoubleTapEvent
 impl core::cmp::PartialEq for gpui::android::DragBound
 impl core::cmp::PartialEq for gpui::android::DragEnded
+impl core::cmp::PartialEq for gpui::android::DragReleased
 impl core::cmp::PartialEq for gpui::android::DragStarted
 impl core::cmp::PartialEq for gpui::android::Edge
 impl core::cmp::PartialEq for gpui::android::Environment
@@ -999,6 +1001,7 @@ impl core::fmt::Debug for gpui::android::DoubleTapEvent
 impl core::fmt::Debug for gpui::android::Drag
 impl core::fmt::Debug for gpui::android::DragBound
 impl core::fmt::Debug for gpui::android::DragEnded
+impl core::fmt::Debug for gpui::android::DragReleased
 impl core::fmt::Debug for gpui::android::DragStarted
 impl core::fmt::Debug for gpui::android::DrivenValue
 impl core::fmt::Debug for gpui::android::Edge
@@ -1269,6 +1272,7 @@ impl core::marker::Copy for gpui::android::DismissEvent
 impl core::marker::Copy for gpui::android::DoubleTapEvent
 impl core::marker::Copy for gpui::android::DragBound
 impl core::marker::Copy for gpui::android::DragEnded
+impl core::marker::Copy for gpui::android::DragReleased
 impl core::marker::Copy for gpui::android::DragStarted
 impl core::marker::Copy for gpui::android::Edge
 impl core::marker::Copy for gpui::android::FrameHandle
@@ -1431,6 +1435,7 @@ impl core::marker::StructuralPartialEq for gpui::android::DismissEvent
 impl core::marker::StructuralPartialEq for gpui::android::DoubleTapEvent
 impl core::marker::StructuralPartialEq for gpui::android::DragBound
 impl core::marker::StructuralPartialEq for gpui::android::DragEnded
+impl core::marker::StructuralPartialEq for gpui::android::DragReleased
 impl core::marker::StructuralPartialEq for gpui::android::DragStarted
 impl core::marker::StructuralPartialEq for gpui::android::Edge
 impl core::marker::StructuralPartialEq for gpui::android::Environment
@@ -1624,6 +1629,7 @@ impl gpui::Element for gpui_shared_string::SharedString
 impl gpui::ElementId
 impl gpui::EntityId
 impl gpui::EventEmitter<gpui::android::DragEnded> for gpui::android::DrivenValue
+impl gpui::EventEmitter<gpui::android::DragReleased> for gpui::android::DrivenValue
 impl gpui::EventEmitter<gpui::android::DragStarted> for gpui::android::DrivenValue
 impl gpui::EventEmitter<gpui::android::TextInputEvent> for gpui::android::TextInputState
 impl gpui::Fill
@@ -6516,6 +6522,7 @@ pub fn gpui::android::TestApp::custom_action(&mut self, gpui_android_wire::batch
 pub fn gpui::android::TestApp::dismiss_action(&mut self, gpui_android_wire::batch::NodeId)
 pub fn gpui::android::TestApp::double_tap(&mut self, gpui_android_wire::batch::NodeId, f32, f32)
 pub fn gpui::android::TestApp::drag_ended(&mut self, gpui_android_wire::batch::ValueId, gpui::android::DragEnded)
+pub fn gpui::android::TestApp::drag_released(&mut self, gpui_android_wire::batch::ValueId, gpui::android::DragReleased)
 pub fn gpui::android::TestApp::drag_started(&mut self, gpui_android_wire::batch::ValueId)
 pub fn gpui::android::TestApp::edit_text(&mut self, gpui_android_wire::batch::NodeId, u32, &str)
 pub fn gpui::android::TestApp::environment_changed(&mut self, gpui::android::Environment)
@@ -10637,6 +10644,10 @@ pub gpui::android::DragEnded::Cancelled(f32)
 pub gpui::android::DragEnded::Settled
 pub gpui::android::DragEnded::Settled::number: f32
 pub gpui::android::DragEnded::Settled::snap: core::option::Option<usize>
+pub gpui::android::DragReleased::cancelled: bool
+pub gpui::android::DragReleased::snap: core::option::Option<usize>
+pub gpui::android::DragReleased::target: f32
+pub gpui::android::DragReleased::velocity: f32
 pub gpui::android::Edge::Bottom
 pub gpui::android::Edge::Left
 pub gpui::android::Edge::Right
@@ -10756,6 +10767,10 @@ pub gpui::android::HostEvent::DragEnded::attachment: gpui_android_wire::batch::A
 pub gpui::android::HostEvent::DragEnded::ended: gpui::android::DragEnded
 pub gpui::android::HostEvent::DragEnded::seq: gpui_android_wire::batch::BatchSeq
 pub gpui::android::HostEvent::DragEnded::value: gpui_android_wire::batch::ValueId
+pub gpui::android::HostEvent::DragReleased
+pub gpui::android::HostEvent::DragReleased::attachment: gpui_android_wire::batch::AttachmentId
+pub gpui::android::HostEvent::DragReleased::released: gpui::android::DragReleased
+pub gpui::android::HostEvent::DragReleased::value: gpui_android_wire::batch::ValueId
 pub gpui::android::HostEvent::DragStarted
 pub gpui::android::HostEvent::DragStarted::attachment: gpui_android_wire::batch::AttachmentId
 pub gpui::android::HostEvent::DragStarted::value: gpui_android_wire::batch::ValueId
@@ -11333,6 +11348,7 @@ pub struct gpui::android::Connection
 pub struct gpui::android::CubicBezier
 pub struct gpui::android::DeleteNotificationChannel<'a>
 pub struct gpui::android::Drag
+pub struct gpui::android::DragReleased
 pub struct gpui::android::DragStarted
 pub struct gpui::android::DrawingStops<S>
 pub struct gpui::android::DrivenValue

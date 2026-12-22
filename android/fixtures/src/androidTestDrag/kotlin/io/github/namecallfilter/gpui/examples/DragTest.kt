@@ -76,6 +76,40 @@ class DragTest {
 	}
 
 	@Test
+	fun aSheetTellsWhereItSettlesAsTheFingerLetsGoBeforeItGetsThere() {
+		show { scenario ->
+			animations(scenario, on = true)
+			onActivity(scenario) { click(it, "Slow") }
+			text(scenario, "Fast")
+			val ends = ends(scenario)
+			val releases = releases(scenario)
+			val finger = Finger(text(scenario, "Sheet"))
+			finger.moveBy(0f, -SLOP)
+			finger.moveBy(0f, -160f * DP)
+			finger.rest()
+			finger.lift()
+
+			awaitReleased(scenario, releases + 1, "Sheet to 1 at 1.00")
+			// The sheet glides the rest of the way open over four seconds.
+			assertEquals("the sheet has yet to settle", ends, ends(scenario))
+			assertTrue("the sheet is still on its way", sheetY(scenario) > 0f)
+			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
+		}
+	}
+
+	@Test
+	fun aSheetWhoseTouchTheSystemCancelsSettlesWithNoSpeedAndTellsThatNoFingerLetItGo() {
+		show { scenario ->
+			val ends = ends(scenario)
+			val finger = Finger(text(scenario, "Sheet"))
+			finger.moveBy(0f, -SLOP)
+			finger.moveBy(0f, -travel(scenario) * 0.4f)
+			finger.cancel()
+			awaitEnded(scenario, ends + 1, "Sheet settled on 0 at 0.00", cancelled = true)
+		}
+	}
+
+	@Test
 	fun aSheetLetGoAtRestSettlesOnTheNearestSnapPointThoughItIsPastItsPositionalThreshold() {
 		show { scenario ->
 			val ends = ends(scenario)
@@ -631,7 +665,7 @@ class DragTest {
 			// The host lets go of the sheet as it goes, nearer open than closed, and settles it before the app hears it
 			// is gone.
 			scenario.recreate()
-			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
+			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00", cancelled = true)
 			until(scenario, "the new host shows the sheet open") { sheetY(it) == 0f }
 			finger.cancel()
 		}
@@ -648,7 +682,7 @@ class DragTest {
 				finger.moveBy(0f, -travel(scenario) * 0.7f)
 				// The activity takes a new font scale itself, so the host goes and comes back with no cancel of the touch.
 				shell("settings put system font_scale 1.15")
-				awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
+				awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00", cancelled = true)
 				until(scenario, "the host shows the sheet open") { sheetY(it) == 0f }
 				finger.cancel()
 			}
@@ -1325,7 +1359,7 @@ class DragTest {
 			assertTrue("the list holds the sheet away from open", sheetY(scenario) > 0f)
 			// Content ends its nested scrolls between events as it leaves its window.
 			scenario.onActivity { items(it).stopNestedScroll(ViewCompat.TYPE_TOUCH) }
-			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
+			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00", cancelled = true)
 			send(MotionEvent.ACTION_CANCEL, down, 1 to other)
 		}
 	}
@@ -1341,7 +1375,7 @@ class DragTest {
 			assertTrue("the list closes the sheet", sheetY(scenario) > 50f * DP)
 			onActivity(scenario) { click(it, "Lock") }
 			texts(scenario) { texts -> texts.any { it.text == "Unlock" } }
-			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
+			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00", cancelled = true)
 
 			until(scenario, "the sheet is open") { sheetY(it) == 0f }
 			finger.moveBy(0f, 40f * DP)
@@ -1645,14 +1679,29 @@ class DragTest {
 
 	private fun line(scenario: ActivityScenario<GpuiActivity>, prefix: String): String = texts(scenario) { true }.first { it.text.startsWith(prefix) }.text
 
-	private fun ends(scenario: ActivityScenario<GpuiActivity>): Int = line(scenario, "Ended ").removePrefix("Ended ").substringBefore(':').toInt()
+	private fun ends(scenario: ActivityScenario<GpuiActivity>): Int = count(scenario, "Ended ")
 
-	private fun awaitEnded(scenario: ActivityScenario<GpuiActivity>, count: Int, ended: String) {
-		val awaited = "Ended $count: $ended"
+	private fun releases(scenario: ActivityScenario<GpuiActivity>): Int = count(scenario, "Released ")
+
+	private fun count(scenario: ActivityScenario<GpuiActivity>, prefix: String): Int =
+		line(scenario, prefix).removePrefix(prefix).substringBefore(':').toInt()
+
+	private fun awaitEnded(scenario: ActivityScenario<GpuiActivity>, count: Int, ended: String, cancelled: Boolean = false) {
+		awaitLine(scenario, "Ended ", "Ended $count: $ended")
+		if (ended.substringBefore(' ') !in RELEASED || " settled " !in ended) return
+		val told = line(scenario, "Released ").substringAfter(": ")
+		val released = ended.replace(" settled on ", " to ").replace(" settled at ", " at ") + if (cancelled) ", cancelled" else ""
+		assertEquals("the value told where it settles as it was let go", released, told)
+	}
+
+	private fun awaitReleased(scenario: ActivityScenario<GpuiActivity>, count: Int, released: String) =
+		awaitLine(scenario, "Released ", "Released $count: $released")
+
+	private fun awaitLine(scenario: ActivityScenario<GpuiActivity>, prefix: String, awaited: String) {
 		val shown = LinkedHashSet<String>()
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (true) {
-			val line = texts(scenario) { true }.firstOrNull { it.text.startsWith("Ended ") }?.text
+			val line = texts(scenario) { true }.firstOrNull { it.text.startsWith(prefix) }?.text
 			if (line == awaited) return
 			line?.let(shown::add)
 			check(SystemClock.uptimeMillis() < deadline) { "the app showed $shown where it should show \"$awaited\"" }
@@ -1872,6 +1921,9 @@ class DragTest {
 	}
 
 	private companion object {
+		// The values whose releases the screen shows.
+		val RELEASED = listOf("Sheet", "Note", "Level", "Volume", "Brightness", "Zoom")
+
 		val SLOP = ViewConfiguration.get(InstrumentationRegistry.getInstrumentation().targetContext).scaledTouchSlop * 1.5f
 
 		val DP = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density

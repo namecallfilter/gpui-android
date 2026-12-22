@@ -630,6 +630,13 @@ impl Engine {
 			HostEvent::DragStarted { attachment, value } => {
 				self.told_by(attachment, |app, window| app.drag_started(window, value));
 			}
+			HostEvent::DragReleased {
+				attachment,
+				value,
+				released,
+			} => self.told_by(attachment, |app, window| {
+				app.drag_released(window, value, released);
+			}),
 			HostEvent::DragEnded {
 				attachment,
 				seq,

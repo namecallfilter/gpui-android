@@ -5,17 +5,24 @@
 use std::ops::RangeInclusive;
 use std::rc::Rc;
 
-use gpui::android::{Accessibility, AccessibleElement, Brush, BrushDrawing, Role, SafeAreaElement};
+use gpui::android::{
+	Accessibility, AccessibleElement, Bound, Brush, BrushDrawing, Drag, DragReleased,
+	DrivenElement, DrivenValue, Role, SafeAreaElement,
+};
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Bounds, Path, PathBuilder, Pixels, Result, SharedString, Window,
-	WindowHandle, WindowOptions, canvas, div, linear_color_stop, px, rgb, size, white,
+	App, Application, Axis, Bounds, Entity, Path, PathBuilder, Pixels, Result, SharedString,
+	Subscription, Window, WindowHandle, WindowOptions, canvas, div, linear_color_stop, px, rgb,
+	size, white,
 };
 
 const GREEN: u32 = 0x34_c759;
 const RED: u32 = 0xff_3b30;
 const TRACK: u32 = 0xe9_e9ea;
 const PERIODS: [&str; 3] = ["Day", "Week", "Month"];
+const SLIDE_WIDTH: f32 = 280.;
+const KNOB: f32 = 40.;
+const KNOB_INSET: f32 = 2.;
 
 /// What a control calls with the value that a tap asks for.
 type Handler<T> = Rc<dyn Fn(&T, &mut Window, &mut App)>;
@@ -28,12 +35,13 @@ fn main() {
 }
 
 /// The app's one screen: a switch, a segmented control, a stepper and a meter of what it counts,
-/// and what they are set to.
+/// and what they are set to, and a slide to confirm.
 #[derive(Debug)]
 pub struct Blocks {
 	wifi: bool,
 	period: usize,
 	cups: u32,
+	slide: Entity<SlideToConfirm>,
 }
 
 impl Render for Blocks {
@@ -82,6 +90,7 @@ impl Render for Blocks {
 				"Wi-Fi {wifi_state}, {}, {} cups",
 				PERIODS[self.period], self.cups
 			)))
+			.child(self.slide.clone())
 	}
 }
 
@@ -308,6 +317,69 @@ fn bar(bounds: Bounds<Pixels>) -> Path {
 	builder.build().expect("a meter's bounds are finite")
 }
 
+/// A slide to confirm in the style of iOS: a knob that the finger drags along a track to its end,
+/// and that springs back if it is let go short of it. It confirms as the finger lets the knob go
+/// toward the end, before the knob gets there.
+#[derive(Debug)]
+pub struct SlideToConfirm {
+	knob: Entity<DrivenValue>,
+	confirmed: bool,
+	_released: Subscription,
+}
+
+impl SlideToConfirm {
+	fn new(cx: &mut Context<Self>) -> Self {
+		let knob = cx.new(|cx| DrivenValue::free(0., cx));
+		let released = cx.subscribe(&knob, |slide: &mut Self, _, released: &DragReleased, cx| {
+			slide.confirmed = released.snap == Some(1) && !released.cancelled;
+			cx.notify();
+		});
+		Self {
+			knob,
+			confirmed: false,
+			_released: released,
+		}
+	}
+}
+
+impl Render for SlideToConfirm {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		let travel = px(SLIDE_WIDTH - KNOB - 2. * KNOB_INSET);
+		let label = if self.confirmed {
+			"Confirmed"
+		} else {
+			"Slide to confirm"
+		};
+		div()
+			.test_tag("slide")
+			.relative()
+			.flex()
+			.items_center()
+			.justify_center()
+			.w(px(SLIDE_WIDTH))
+			.h(px(KNOB + 2. * KNOB_INSET))
+			.rounded_full()
+			.bg(rgb(if self.confirmed { GREEN } else { TRACK }))
+			.accessibility(|a| a.label(label))
+			.child(label)
+			.child(
+				div()
+					.absolute()
+					.left(px(KNOB_INSET))
+					.size(px(KNOB))
+					.rounded_full()
+					.bg(white())
+					.shadow_sm()
+					.bind(&self.knob, Bound::translate_x([(0., px(0.)), (1., travel)])),
+			)
+			.drag(
+				Drag::new(Axis::Horizontal, &self.knob)
+					.travel(travel)
+					.snap_points([0., 1.]),
+			)
+	}
+}
+
 /// Opens the app's window, with Wi-Fi off, a week chosen and two cups.
 ///
 /// # Errors
@@ -315,10 +387,11 @@ fn bar(bounds: Bounds<Pixels>) -> Path {
 /// Returns an error if the app already has a window.
 pub fn open(cx: &mut App) -> Result<WindowHandle<Blocks>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
-		cx.new(|_| Blocks {
+		cx.new(|cx| Blocks {
 			wifi: false,
 			period: 1,
 			cups: 2,
+			slide: cx.new(SlideToConfirm::new),
 		})
 	})
 }

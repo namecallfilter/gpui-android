@@ -131,7 +131,7 @@ pub use content::{
 	ReleaseContentAccess,
 };
 pub(crate) use drag::NodeDrag;
-pub use drag::{Drag, DragBound, DragEnded, DragStarted};
+pub use drag::{Drag, DragBound, DragEnded, DragReleased, DragStarted};
 pub use drag_handle::DragHandleElement;
 pub use drawing::{
 	BrushDrawing, ClippedDrawing, ColorFilter, DashPhase, HostCommandDrawing, ImageDrawing, Layer,

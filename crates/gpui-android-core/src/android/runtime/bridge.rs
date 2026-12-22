@@ -22,8 +22,8 @@ use crate::android::environment::PackedLocaleStrings;
 use crate::android::runtime::app_thread::{self, AppThread};
 use crate::android::runtime::buffers::DirectBuffer;
 use crate::android::{
-	AppCallId, CustomAction, DragEnded, Environment, HostError, HostEvent, KeyClaims, KeyId,
-	LayoutDirection, ListScrollState, Pointer, PointerButtons, PointerEvent, RangeAction,
+	AppCallId, CustomAction, DragEnded, DragReleased, Environment, HostError, HostEvent, KeyClaims,
+	KeyId, LayoutDirection, ListScrollState, Pointer, PointerButtons, PointerEvent, RangeAction,
 	RequestId, Settled, SystemPalette, WindowInsets,
 };
 use crate::{
@@ -1245,6 +1245,29 @@ pub fn native_drag_started<'local>(
 		main.send(HostEvent::DragStarted {
 			attachment,
 			value: ValueId(value.cast_unsigned()),
+		});
+	});
+}
+
+/// Tells the app that the finger let go of the driven value `value` at `velocity`, in its numbers
+/// a second, for it to settle at `target`, on the snap point at `snap` if it is not -1, or that its
+/// drag was cancelled with the finger down.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_drag_released<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, value: jint, snap: jint,
+	target: jfloat, velocity: jfloat, cancelled: jboolean,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached(attachment).id;
+		main.send(HostEvent::DragReleased {
+			attachment,
+			value: ValueId(value.cast_unsigned()),
+			released: DragReleased {
+				snap: usize::try_from(snap).ok(),
+				target,
+				velocity,
+				cancelled,
+			},
 		});
 	});
 }

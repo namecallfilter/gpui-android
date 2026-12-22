@@ -6,8 +6,8 @@ use gpui_android_wire::{
 };
 
 use crate::android::{
-	AppCallId, CustomAction, DragEnded, Environment, HostError, KeyId, ListScrollState,
-	PointerEvent, RangeAction, RequestId, Settled,
+	AppCallId, CustomAction, DragEnded, DragReleased, Environment, HostError, KeyId,
+	ListScrollState, PointerEvent, RangeAction, RequestId, Settled,
 };
 use crate::{KeyDownEvent, KeyUpEvent, SharedString};
 
@@ -491,6 +491,14 @@ pub enum HostEvent {
 	DragStarted {
 		attachment: AttachmentId,
 		value: ValueId,
+	},
+	/// The finger let go of the driven value `value` as `released` says, which the host tells of
+	/// once for each drag or pinch that lets the value go, after its
+	/// [`DragStarted`](Self::DragStarted) and before its [`DragEnded`](Self::DragEnded).
+	DragReleased {
+		attachment: AttachmentId,
+		value: ValueId,
+		released: DragReleased,
 	},
 	/// A drag or a pinch of the driven value `value` ended as `ended` says, which the host tells of
 	/// once, when the value comes to rest after the finger lifts or something else moves it. `seq`

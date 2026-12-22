@@ -15,9 +15,9 @@ use gpui_android_wire::{
 };
 
 use crate::android::{
-	AppExt as _, BackEvent, CustomAction, DragEnded, Engine, Environment, Host, HostEvent,
-	HostRequest, ImageLoadEvent, KeyClaims, KeyId, ListScrollState, Pointer, PointerButtons,
-	PointerEvent, RangeAction, Settled,
+	AppExt as _, BackEvent, CustomAction, DragEnded, DragReleased, Engine, Environment, Host,
+	HostEvent, HostRequest, ImageLoadEvent, KeyClaims, KeyId, ListScrollState, Pointer,
+	PointerButtons, PointerEvent, RangeAction, Settled,
 };
 use crate::executor::send_task;
 use crate::tree::ListScrolled;
@@ -1054,6 +1054,24 @@ impl TestApp {
 		});
 	}
 
+	/// Reports that the finger let go of the driven value `value` as `released` says, as the host
+	/// does as a drag or a pinch of it lets it go.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn drag_released(&mut self, value: ValueId, released: DragReleased) {
+		let attached = self
+			.attached
+			.last()
+			.expect("the host that is attached runs its drags");
+		self.send(HostEvent::DragReleased {
+			attachment: attached.id,
+			value,
+			released,
+		});
+	}
+
 	/// Reports that a drag of the driven value `value` ended as `ended` says, as the host has it,
 	/// which is as the last batch reported applied left it.
 	///
@@ -1327,6 +1345,7 @@ impl TestApp {
 			| HostEvent::ValueChanged { .. }
 			| HostEvent::ValueSettled { .. }
 			| HostEvent::DragStarted { .. }
+			| HostEvent::DragReleased { .. }
 			| HostEvent::DragEnded { .. }
 			| HostEvent::Environment { .. }
 			| HostEvent::Reply { .. }

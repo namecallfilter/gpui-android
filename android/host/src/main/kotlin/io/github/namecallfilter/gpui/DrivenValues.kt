@@ -30,6 +30,8 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 
 		fun dragStarted(value: Int)
 
+		fun dragReleased(value: Int, snap: Int, target: Float, velocity: Float, cancelled: Boolean)
+
 		fun dragEnded(value: Int, cancelled: Boolean, snap: Int, number: Float)
 	}
 
@@ -159,28 +161,31 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		wake()
 	}
 
-	fun release(value: Int, snap: Int, target: Float, velocity: Float, timing: Wire.Timing) {
-		if (snap == NO_SNAP) return leave(value)
+	fun release(value: Int, snap: Int, target: Float, velocity: Float, cancelled: Boolean, timing: Wire.Timing) {
+		if (snap == NO_SNAP) return leave(value, velocity, cancelled)
 		val released = values[value]!!
 		released.holder = null
+		host.dragReleased(value, snap, target, velocity, cancelled)
 		run(value, released, null, target, timing, snap, velocity)
 	}
 
-	fun coast(value: Int, velocity: Float, friction: Float, min: Float, max: Float) {
+	fun coast(value: Int, velocity: Float, friction: Float, min: Float, max: Float, cancelled: Boolean) {
 		val coasting = values[value]!!
 		coasting.holder = null
 		val motion = Motion(1, PRECISION)
 		motion.value[0] = coasting.number
 		motion.velocity[0] = velocity
 		motion.coast(friction, min, max, AnimationUtils.currentAnimationTimeMillis())
+		host.dragReleased(value, NO_SNAP, motion.target[0], velocity, cancelled)
 		coasting.animation = Animation(null, motion, NO_SNAP, null)
 		if (!posted) post()
 	}
 
-	fun leave(value: Int) {
+	fun leave(value: Int, velocity: Float, cancelled: Boolean) {
 		val left = values[value]!!
 		left.holder = null
 		left.told = left.number
+		host.dragReleased(value, NO_SNAP, left.number, velocity, cancelled)
 		host.dragEnded(value, false, NO_SNAP, left.number)
 	}
 
