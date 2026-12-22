@@ -55,7 +55,8 @@ class RevealTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			scrolls(scenario, ::formScrolled, "To field 0" to 0f)
 			scrolls(scenario, ::formScrolled, "Banner" to BANNER + 4 * FIELD)
-			scrolls(scenario, ::formScrolled, "Banner" to 4 * FIELD)
+			scrolls(scenario, ::formScrolled, "To field 0" to BANNER)
+			scrolls(scenario, ::formScrolled, "Banner" to 5 * FIELD - FORM)
 		}
 	}
 

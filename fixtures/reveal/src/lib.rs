@@ -1,8 +1,8 @@
 //! A gpui-android app with a form that scrolls up and down and a strip that scrolls sideways.
 //! Buttons scroll each to a child of it, one of which is longer than the form or the strip is, the
-//! form to an element deeper in it, and the form to a field that the same click adds. One shows or
-//! hides a banner over the form, which starts its fields below that, and scrolls to a field in the
-//! same click. The app shows how many scrolls it has asked for.
+//! form to an element deeper in it, and the form to a field that the same click adds. One shows a
+//! banner over the form, which starts its fields below that, or hides it, and scrolls to a field in
+//! the same click. The app shows how many scrolls it has asked for.
 
 use gpui::android::{FrameElement, FrameHandle, SafeAreaElement};
 use gpui::prelude::*;
@@ -112,7 +112,11 @@ impl Render for Reveal {
 		};
 		let toggle_banner = |reveal: &mut Self, _: &mut Window, _: &mut Context<Self>| {
 			reveal.has_banner = !reveal.has_banner;
-			reveal.form.scroll_to_top_of_item(4);
+			if reveal.has_banner {
+				reveal.form.scroll_to_top_of_item(4);
+			} else {
+				reveal.form.scroll_to_item(4);
+			}
 		};
 		let fields = (0..self.fields).map(|field| {
 			let anchored = || {
