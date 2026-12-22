@@ -187,17 +187,22 @@ internal fun linearShader(angle: Float, tile: Int, stops: GradientStops, width: 
 // A pattern of the `Wire.PatternShape` `shape` from the origin, where a pixel is `pixel` wide, or null if it repeats
 // nothing.
 internal fun patternShader(shape: Int, color: Int, size: Float, gap: Float, pixel: Float): Shader? {
-	val clear = color and 0xffffff
 	if (shape == Wire.PatternShape.SLASH) {
 		// A stripe is in the middle of each line where x + y is a multiple of the period, which is one repeat of a
-		// gradient to (half the period, half the period). It fades out over a pixel across it.
+		// gradient to (half the period, half the period). It fades out over a pixel across its edge.
 		val period = size + gap
 		if (period <= 0f) return null
 		val edge = size / period / 2
 		val fade = pixel / sqrt(2f) / period
-		val at = floatArrayOf(0f, edge - fade, edge + fade, 1 - edge - fade, 1 - edge + fade, 1f)
-		for (index in 1 until at.size) at[index] = at[index].coerceIn(at[index - 1], 1f)
-		return LinearGradient(0f, 0f, period / 2, period / 2, intArrayOf(color, color, clear, clear, color, color), at, Shader.TileMode.REPEAT)
+		val from = (edge - fade).coerceIn(0f, 0.5f)
+		val to = (edge + fade).coerceIn(0f, 0.5f)
+		val colors = floatArrayOf(0f, from, to, to, from, 0f).map { at ->
+			val shown = ((edge + fade - at) / (2 * fade)).coerceIn(0f, 1f)
+			color and 0xffffff or ((color ushr 24) * shown).roundToInt().shl(24)
+		}
+		return LinearGradient(
+			0f, 0f, period / 2, period / 2, colors.toIntArray(), floatArrayOf(0f, from, to, 1 - to, 1 - from, 1f), Shader.TileMode.REPEAT,
+		)
 	}
 	if (size <= 0f) return null
 	val opaque = color or 0xff.shl(24)

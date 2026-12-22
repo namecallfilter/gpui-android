@@ -665,6 +665,7 @@ internal object Wire {
 		const val CUSTOM = 10
 		const val BLEND = 11
 		const val CONTENT = 12
+		const val STYLED_QUAD = 13
 	}
 
 	object FillRule {

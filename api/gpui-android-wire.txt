@@ -1090,6 +1090,7 @@ pub fn gpui_android_wire::DisplayListBuf::layer(&mut self, f32, core::option::Op
 pub fn gpui_android_wire::DisplayListBuf::new(f32, f32) -> Self
 pub fn gpui_android_wire::DisplayListBuf::quad(&mut self, &gpui_android_wire::Quad)
 pub fn gpui_android_wire::DisplayListBuf::stroke(&mut self, &gpui_android_wire::Stroke, &[f32], gpui_android_wire::Brush<'_>, &[gpui_android_wire::Segment])
+pub fn gpui_android_wire::DisplayListBuf::styled_quad(&mut self, gpui_android_wire::Brush<'_>, &gpui_android_wire::Quad)
 pub fn gpui_android_wire::DisplayListBuf::text(&mut self, &gpui_android_wire::TextLine, &str, &str)
 pub fn gpui_android_wire::DisplayListBuf::transform(&mut self, &gpui_android_wire::Transform)
 pub fn gpui_android_wire::DrawingGrid<'text>::across_stops(&self) -> gpui_android_wire::GridStops<'text>
@@ -1335,6 +1336,9 @@ pub gpui_android_wire::Command::Stroke::brush: gpui_android_wire::Brush<'list>
 pub gpui_android_wire::Command::Stroke::dashes: gpui_android_wire::Floats<'list>
 pub gpui_android_wire::Command::Stroke::segments: gpui_android_wire::Segments<'list>
 pub gpui_android_wire::Command::Stroke::stroke: gpui_android_wire::Stroke
+pub gpui_android_wire::Command::StyledQuad
+pub gpui_android_wire::Command::StyledQuad::brush: gpui_android_wire::Brush<'list>
+pub gpui_android_wire::Command::StyledQuad::quad: gpui_android_wire::Quad
 pub gpui_android_wire::Command::Text
 pub gpui_android_wire::Command::Text::family: &'list str
 pub gpui_android_wire::Command::Text::line: gpui_android_wire::TextLine

@@ -40,9 +40,9 @@ use crate::subscription::SubscriberSet;
 use crate::tree::{ListScrolled, Tree};
 use crate::{
 	Action, AnyElement, AnyView, App, AsyncWindowContext, Background, BorderStyle, Bounds, Context,
-	Corners, Edges, ElementId, Entity, EntityId, FocusHandle, Hsla, ImageSource, Path, PathBuilder,
-	Pixels, Point, PromptButton, PromptLevel, SharedString, Size, Task, TextSystem,
-	WeakFocusHandle, transparent_black,
+	Corners, Edges, ElementId, Entity, EntityId, FocusHandle, Hsla, ImageSource, Path, Pixels,
+	Point, PromptButton, PromptLevel, SharedString, Size, Task, TextSystem, WeakFocusHandle,
+	transparent_black,
 };
 
 /// The variables that can be configured when creating a new window.
@@ -702,14 +702,7 @@ impl Window {
 			border_color,
 			border_style: _,
 		} = quad;
-		if background.as_solid().is_none() {
-			let mut shape = PathBuilder::fill();
-			shape.add_rounded_rect(bounds, corner_radii);
-			if let Ok(shape) = shape.build() {
-				self.paint_path(shape, background);
-			}
-		}
-		self.drawing().quad(&wire::Quad {
+		let quad = wire::Quad {
 			x: bounds.origin.x.into(),
 			y: bounds.origin.y.into(),
 			width: bounds.size.width.into(),
@@ -724,7 +717,14 @@ impl Window {
 			border_bottom_width: border_widths.bottom.into(),
 			border_left_width: border_widths.left.into(),
 			border_color: rgba(border_color),
-		});
+		};
+		let within = Bounds::new(Point::default(), bounds.size);
+		match Brush::from(background).to_wire("", Some(&within)) {
+			Some(brush) if background.as_solid().is_none() => {
+				self.drawing().styled_quad(brush, &quad);
+			}
+			_ => self.drawing().quad(&quad),
+		}
 	}
 
 	/// Toggle full screen status on the current window at the platform level.

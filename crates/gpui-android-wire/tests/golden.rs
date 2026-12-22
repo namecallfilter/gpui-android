@@ -818,6 +818,23 @@ const AREA: BrushArea = BrushArea {
 	height: 4.,
 };
 
+const QUAD: Quad = Quad {
+	x: 1.,
+	y: 2.,
+	width: 3.,
+	height: 4.,
+	top_left_radius: 5.,
+	top_right_radius: 6.,
+	bottom_right_radius: 7.,
+	bottom_left_radius: 8.,
+	background: Rgba(0x7788_99ff),
+	border_top_width: 9.,
+	border_right_width: 10.,
+	border_bottom_width: 11.,
+	border_left_width: 12.,
+	border_color: Rgba(0xaabb_ccff),
+};
+
 #[test]
 fn each_number_and_color_of_a_command_is_read_back() {
 	let stroke = Stroke {
@@ -865,27 +882,11 @@ fn each_number_and_color_of_a_command_is_read_back() {
 			y: 11.,
 		},
 	];
-	let quad = Quad {
-		x: 1.,
-		y: 2.,
-		width: 3.,
-		height: 4.,
-		top_left_radius: 5.,
-		top_right_radius: 6.,
-		bottom_right_radius: 7.,
-		bottom_left_radius: 8.,
-		background: Rgba(0x7788_99ff),
-		border_top_width: 9.,
-		border_right_width: 10.,
-		border_bottom_width: 11.,
-		border_left_width: 12.,
-		border_color: Rgba(0xaabb_ccff),
-	};
 	let mut list = DisplayListBuf::new(20., 30.);
 	list.transform(&transform);
 	list.stroke(&stroke, &[3., 1.], gradient, &segments);
 	list.end();
-	list.quad(&quad);
+	list.quad(&QUAD);
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(NodeId(0), [PropChange::Set(Prop::DisplayList(
 		list.as_list(),
@@ -919,7 +920,7 @@ fn each_number_and_color_of_a_command_is_read_back() {
 	assert_eq!(dashes.iter().collect::<Vec<_>>(), [3., 1.]);
 	assert_eq!(*brush, gradient);
 	assert_eq!(read_segments.iter().collect::<Vec<_>>(), segments);
-	assert_eq!(*read_quad, quad);
+	assert_eq!(*read_quad, QUAD);
 }
 
 #[test]
@@ -981,6 +982,24 @@ fn an_image_a_gradient_between_two_points_a_sweep_and_a_pattern_are_each_read_ba
 		};
 		assert_eq!(*read, brush);
 	}
+}
+
+#[test]
+fn a_quad_with_a_brush_is_the_brush_and_then_the_quad() {
+	let brush = Brush::Pattern {
+		pattern: BrushPattern {
+			shape: PatternShape::Checkerboard,
+			color: Rgba(0x1122_33ff),
+			size: 4.,
+			gap: 0.,
+		},
+		area: Some(AREA),
+	};
+	let mut list = DisplayListBuf::new(20., 30.);
+	list.styled_quad(brush, &QUAD);
+	let read = list.as_list();
+	let commands: Vec<Command<'_>> = read.commands().collect();
+	assert_eq!(commands, [Command::StyledQuad { brush, quad: QUAD }]);
 }
 
 #[test]

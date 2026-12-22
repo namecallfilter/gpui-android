@@ -104,6 +104,7 @@ internal class Drawing(val list: Wire.DisplayList) {
 				is Step.Image -> step.image
 				is Step.Fill -> (step.paint as? CompiledPaint.Image)?.image
 				is Step.Stroke -> (step.paint as? CompiledPaint.Image)?.image
+				is Step.Quad -> (step.fill as? CompiledPaint.Image)?.image
 				else -> null
 			}
 		}
@@ -171,7 +172,7 @@ internal class Drawing(val list: Wire.DisplayList) {
 					content(canvas)
 					canvas.restoreToCount(unscaled)
 				}
-				is Step.Quad -> step.draw(canvas)
+				is Step.Quad -> step.draw(canvas, display.density, image)
 				is Step.Text -> step.draw(canvas, display, mirrored)
 				is Step.Image -> image(step.image)?.let { step.draw(canvas, display.density, it) }
 				is Step.Custom -> step.draw(canvas)
@@ -579,7 +580,7 @@ private sealed interface Step {
 		override fun update(cursor: ChannelCursor) = Unit
 	}
 
-	class Quad(quad: Wire.Quad, private val box: Box, blend: BlendMode?) : Step {
+	class Quad(quad: Wire.Quad, val fill: CompiledPaint?, private val box: Box, blend: BlendMode?) : Step {
 		private var x = quad.x
 		private var y = quad.y
 		private var width = quad.width
@@ -587,6 +588,7 @@ private sealed interface Step {
 		private val layer = layerPaint(blend)
 
 		override fun update(cursor: ChannelCursor) {
+			fill?.update(cursor)
 			x = cursor.number()
 			y = cursor.number()
 			width = cursor.atLeastZero()
@@ -603,7 +605,7 @@ private sealed interface Step {
 			box.borderColor = cursor.color()
 		}
 
-		fun draw(canvas: Canvas) {
+		fun draw(canvas: Canvas, density: Float, image: (CanvasImage) -> Drawable?) {
 			val saved = canvas.save()
 			canvas.translate(x, y)
 			if (layer != null) {
@@ -611,7 +613,11 @@ private sealed interface Step {
 				box.clipFlat(canvas, width, height)
 				canvas.saveLayer(null, layer)
 			}
-			box.drawFill(canvas, width, height)
+			if (fill == null) {
+				box.drawFill(canvas, width, height)
+			} else {
+				fill.ready(density, image)?.let { box.drawShape(canvas, width, height, it) }
+			}
 			box.drawBorder(canvas, width, height)
 			canvas.restoreToCount(saved)
 		}
@@ -857,7 +863,8 @@ private class StepReader(commands: ByteArray, private val places: Places) {
 		Wire.DrawCommand.BLEND -> Step.Blend(blendMode(buffer.get().toInt()))
 		Wire.DrawCommand.CONTENT -> Step.Content(blend)
 		Wire.DrawCommand.END -> Step.End((open.last() as? Step.Layer)?.saves ?: 1)
-		Wire.DrawCommand.QUAD -> {
+		Wire.DrawCommand.QUAD, Wire.DrawCommand.STYLED_QUAD -> {
+			val fill = if (command == Wire.DrawCommand.STYLED_QUAD) readPaint() else null
 			val quad = struct(Wire.Fields.QUAD) { Wire.readQuad(it) }
 			val box = Box()
 			box.color = argb(quad.background)
@@ -870,7 +877,7 @@ private class StepReader(commands: ByteArray, private val places: Places) {
 			box.setBorderWidth(Box.RIGHT, quad.borderRightWidth)
 			box.setBorderWidth(Box.BOTTOM, quad.borderBottomWidth)
 			box.setBorderWidth(Box.LEFT, quad.borderLeftWidth)
-			Step.Quad(quad, box, blend)
+			Step.Quad(quad, fill, box, blend)
 		}
 		Wire.DrawCommand.TEXT -> {
 			val line = struct(Wire.Fields.TEXT_LINE) { Wire.readTextLine(it) }

@@ -815,7 +815,7 @@ fn a_quad_is_drawn_with_its_bounds_corners_background_and_border() {
 }
 
 #[test]
-fn a_quad_with_a_gradient_or_a_pattern_is_a_filled_path_under_a_clear_quad() {
+fn a_quad_with_a_gradient_or_a_pattern_is_one_command_also_while_it_has_no_width() {
 	let mut app = TestApp::new();
 	let lists = opened(&mut app, || {
 		let painted = canvas(
@@ -828,16 +828,17 @@ fn a_quad_with_a_gradient_or_a_pattern_is_a_filled_path_under_a_clear_quad() {
 					linear_color_stop(rgb(0x00_00ff), 1.),
 				);
 				window.paint_quad(fill(area, rgb(0x00_ff00)).background(gradient));
-				window.paint_quad(fill(area, pattern_slash(rgb(0xff_0000), 1., 2.)));
+				let empty = bounds(area.origin, size(px(0.), px(20.)));
+				window.paint_quad(fill(empty, pattern_slash(rgb(0xff_0000), 1., 2.)));
 			},
 		);
 		painted.w(px(40.)).h(px(30.)).into_any_element()
 	});
 
-	let filled = BrushArea {
-		x: 1.,
-		y: 2.,
-		width: 30.,
+	let within = |width| BrushArea {
+		x: 0.,
+		y: 0.,
+		width,
 		height: 20.,
 	};
 	let ends = stops(&[(0., 0xff00_00ff), (1., 0x0000_ffff)]);
@@ -847,7 +848,7 @@ fn a_quad_with_a_gradient_or_a_pattern_is_a_filled_path_under_a_clear_quad() {
 			tile: TileMode::Clamp,
 			stops: ends.as_records(),
 			offsets: StopOffsets::NONE,
-			area: Some(filled),
+			area: Some(within(30.)),
 		},
 	};
 	let pattern = wire::Brush::Pattern {
@@ -857,32 +858,12 @@ fn a_quad_with_a_gradient_or_a_pattern_is_a_filled_path_under_a_clear_quad() {
 			size: 1.,
 			gap: 2.,
 		},
-		area: Some(filled),
+		area: Some(within(0.)),
 	};
-	let line = |x, y| Segment::LineTo { x, y };
-	let turn = |x, y| Segment::CubicTo {
-		control_a_x: x,
-		control_a_y: y,
-		control_b_x: x,
-		control_b_y: y,
-		x,
-		y,
-	};
-	let rectangle = [
-		Segment::MoveTo { x: 1., y: 2. },
-		turn(1., 2.),
-		line(31., 2.),
-		turn(31., 2.),
-		line(31., 22.),
-		turn(31., 22.),
-		line(1., 22.),
-		turn(1., 22.),
-		Segment::Close,
-	];
-	let clear = Quad {
+	let clear = |width| Quad {
 		x: 1.,
 		y: 2.,
-		width: 30.,
+		width,
 		height: 20.,
 		top_left_radius: 0.,
 		top_right_radius: 0.,
@@ -896,10 +877,8 @@ fn a_quad_with_a_gradient_or_a_pattern_is_a_filled_path_under_a_clear_quad() {
 		border_color: Rgba(0),
 	};
 	let mut list = DisplayListBuf::new(40., 30.);
-	for brush in [gradient, pattern] {
-		list.fill(FillRule::EvenOdd, brush, &rectangle);
-		list.quad(&clear);
-	}
+	list.styled_quad(gradient, &clear(30.));
+	list.styled_quad(pattern, &clear(0.));
 	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
 }
 

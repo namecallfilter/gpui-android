@@ -92,7 +92,9 @@
 //!   ([#899](https://github.com/namecallfilter/gpui-android/issues/899)).
 //! - **Different:** an element becomes an Android view, not painted quads, so there is no
 //!   `paint` or `Scene`, and [`canvas`] (or [`android::driven_canvas`]) is the only custom drawing.
-//!   Its [`Window::paint_quad`] draws a dashed border solid.
+//!   Its [`Window::paint_quad`] draws a dashed border solid. The lengths of a [`pattern_slash`]
+//!   and of a [`checkerboard`] are in dp, as every length is, where GPUI's are in the screen's own
+//!   pixels.
 //!   A canvas is an [`InteractiveElement`], which GPUI's is not, so it takes listeners as a div
 //!   does. [`Element`] is sealed: an app composes with [`RenderOnce`] and views rather than writing an
 //!   element. [`Application::new`] takes no platform, as it builds the app for the host that the

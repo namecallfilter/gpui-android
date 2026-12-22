@@ -207,7 +207,7 @@ internal class Box : Drawable(), Drawable.Callback {
 		drawShape(canvas, width, height, paint)
 	}
 
-	private fun drawShape(canvas: Canvas, width: Float, height: Float, paint: Paint) {
+	fun drawShape(canvas: Canvas, width: Float, height: Float, paint: Paint) {
 		when {
 			!hasRadius -> canvas.drawRect(0f, 0f, width, height, paint)
 			uniformRadius -> {
