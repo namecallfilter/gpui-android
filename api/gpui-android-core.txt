@@ -191,6 +191,7 @@ impl core::clone::Clone for gpui::android::BackEvent
 impl core::clone::Clone for gpui::android::BlendMode
 impl core::clone::Clone for gpui::android::Bound
 impl core::clone::Clone for gpui::android::Brush
+impl core::clone::Clone for gpui::android::BrushStop
 impl core::clone::Clone for gpui::android::CancelNotification
 impl core::clone::Clone for gpui::android::Capitalization
 impl core::clone::Clone for gpui::android::ColorFilter
@@ -553,6 +554,7 @@ impl core::cmp::PartialEq for gpui::android::BackEvent
 impl core::cmp::PartialEq for gpui::android::BlendMode
 impl core::cmp::PartialEq for gpui::android::Bound
 impl core::cmp::PartialEq for gpui::android::Brush
+impl core::cmp::PartialEq for gpui::android::BrushStop
 impl core::cmp::PartialEq for gpui::android::CancelNotification
 impl core::cmp::PartialEq for gpui::android::Capitalization
 impl core::cmp::PartialEq for gpui::android::ColorFilter
@@ -714,6 +716,7 @@ impl core::convert::From<gpui::Hsla> for gpui::Fill
 impl core::convert::From<gpui::Hsla> for gpui::HighlightStyle
 impl core::convert::From<gpui::Hsla> for gpui::Rgba
 impl core::convert::From<gpui::Hsla> for gpui::android::Brush
+impl core::convert::From<gpui::LinearColorStop> for gpui::android::BrushStop
 impl core::convert::From<gpui::Percentage> for gpui::Radians
 impl core::convert::From<gpui::Pixels> for f32
 impl core::convert::From<gpui::Pixels> for f64
@@ -1017,6 +1020,7 @@ impl core::fmt::Debug for gpui::android::BackEvent
 impl core::fmt::Debug for gpui::android::BlendMode
 impl core::fmt::Debug for gpui::android::Bound
 impl core::fmt::Debug for gpui::android::Brush
+impl core::fmt::Debug for gpui::android::BrushStop
 impl core::fmt::Debug for gpui::android::CancelNotification
 impl core::fmt::Debug for gpui::android::Capitalization
 impl core::fmt::Debug for gpui::android::ColorFilter
@@ -1298,6 +1302,7 @@ impl core::marker::Copy for gpui::android::AppDirs
 impl core::marker::Copy for gpui::android::AppGone
 impl core::marker::Copy for gpui::android::BackEvent
 impl core::marker::Copy for gpui::android::BlendMode
+impl core::marker::Copy for gpui::android::BrushStop
 impl core::marker::Copy for gpui::android::CancelNotification
 impl core::marker::Copy for gpui::android::Capitalization
 impl core::marker::Copy for gpui::android::ColorFilter
@@ -1462,6 +1467,7 @@ impl core::marker::StructuralPartialEq for gpui::android::BackEvent
 impl core::marker::StructuralPartialEq for gpui::android::BlendMode
 impl core::marker::StructuralPartialEq for gpui::android::Bound
 impl core::marker::StructuralPartialEq for gpui::android::Brush
+impl core::marker::StructuralPartialEq for gpui::android::BrushStop
 impl core::marker::StructuralPartialEq for gpui::android::CancelNotification
 impl core::marker::StructuralPartialEq for gpui::android::Capitalization
 impl core::marker::StructuralPartialEq for gpui::android::ColorFilter
@@ -1780,6 +1786,7 @@ impl gpui::android::BlendedDrawing for gpui::Window
 impl gpui::android::Bound
 impl gpui::android::Brush
 impl gpui::android::BrushDrawing for gpui::Window
+impl gpui::android::BrushStop
 impl gpui::android::ClippedDrawing for gpui::Window
 impl gpui::android::ColorFilter
 impl gpui::android::CubicBezier
@@ -6407,17 +6414,19 @@ pub fn gpui::android::Brush::farthest_corner(self) -> Self
 pub fn gpui::android::Brush::fit(self, gpui::ObjectFit) -> Self
 pub fn gpui::android::Brush::image(impl core::convert::Into<gpui::ImageSource>) -> Self
 pub fn gpui::android::Brush::in_pixels(self) -> Self
-pub fn gpui::android::Brush::linear_gradient(f32, impl core::iter::traits::collect::IntoIterator<Item = gpui::LinearColorStop>) -> Self
-pub fn gpui::android::Brush::linear_gradient_between(gpui::Point<f32>, gpui::Point<f32>, impl core::iter::traits::collect::IntoIterator<Item = gpui::LinearColorStop>) -> Self
+pub fn gpui::android::Brush::linear_gradient(f32, impl core::iter::traits::collect::IntoIterator<Item = impl core::convert::Into<gpui::android::BrushStop>>) -> Self
+pub fn gpui::android::Brush::linear_gradient_between(gpui::Point<f32>, gpui::Point<f32>, impl core::iter::traits::collect::IntoIterator<Item = impl core::convert::Into<gpui::android::BrushStop>>) -> Self
 pub fn gpui::android::Brush::opacity(&self, f32) -> Self
-pub fn gpui::android::Brush::radial_gradient(gpui::Point<f32>, f32, impl core::iter::traits::collect::IntoIterator<Item = gpui::LinearColorStop>) -> Self
+pub fn gpui::android::Brush::radial_gradient(gpui::Point<f32>, f32, impl core::iter::traits::collect::IntoIterator<Item = impl core::convert::Into<gpui::android::BrushStop>>) -> Self
 pub fn gpui::android::Brush::radial_shape(self, gpui::android::RadialShape) -> Self
 pub fn gpui::android::Brush::radial_size(self, gpui::android::RadialSize) -> Self
 pub fn gpui::android::Brush::relative_to(self, gpui::Bounds<gpui::Pixels>) -> Self
 pub fn gpui::android::Brush::repeating(self) -> Self
-pub fn gpui::android::Brush::sweep_gradient(gpui::Point<f32>, f32, impl core::iter::traits::collect::IntoIterator<Item = gpui::LinearColorStop>) -> Self
+pub fn gpui::android::Brush::sweep_gradient(gpui::Point<f32>, f32, impl core::iter::traits::collect::IntoIterator<Item = impl core::convert::Into<gpui::android::BrushStop>>) -> Self
 pub fn gpui::android::Brush::tile(self, gpui::android::TileMode) -> Self
 pub fn gpui::android::BrushDrawing::paint_path_brush(&mut self, gpui::Path, &gpui::android::Brush)
+pub fn gpui::android::BrushStop::from_end(impl core::convert::Into<gpui::Hsla>, gpui::Pixels) -> Self
+pub fn gpui::android::BrushStop::from_start(impl core::convert::Into<gpui::Hsla>, gpui::Pixels) -> Self
 pub fn gpui::android::Clipboard::mime_types(&self) -> alloc::vec::Vec<alloc::string::String>
 pub fn gpui::android::Clipboard::read(&self) -> core::option::Option<gpui::ClipboardItem>
 pub fn gpui::android::Clipboard::write(&self, gpui::ClipboardItem)
@@ -6631,6 +6640,7 @@ pub fn gpui::android::StyledExt::elevation(self, gpui::Pixels) -> Self
 pub fn gpui::android::StyledExt::font_variations(self, gpui::android::FontVariations) -> Self
 pub fn gpui::android::StyledExt::layer(self) -> Self
 pub fn gpui::android::StyledExt::letter_spacing(self, impl core::convert::Into<gpui::DefiniteLength>) -> Self
+pub fn gpui::android::StyledExt::mask_brush(self, impl core::convert::Into<gpui::android::Brush>) -> Self
 pub fn gpui::android::StyledExt::rotate(self, f32) -> Self
 pub fn gpui::android::StyledExt::scale(self, f32) -> Self
 pub fn gpui::android::StyledExt::scale_x(self, f32) -> Self
@@ -6850,6 +6860,7 @@ pub fn gpui::android::prelude::_::layout_direction(&self) -> gpui::android::Layo
 pub fn gpui::android::prelude::_::letter_spacing(self, impl core::convert::Into<gpui::DefiniteLength>) -> Self
 pub fn gpui::android::prelude::_::locales(&self) -> &[gpui_shared_string::SharedString]
 pub fn gpui::android::prelude::_::log_renders(&mut self, bool)
+pub fn gpui::android::prelude::_::mask_brush(self, impl core::convert::Into<gpui::android::Brush>) -> Self
 pub fn gpui::android::prelude::_::measure_text(&self, impl core::convert::Into<gpui::StyledText>, &gpui::TextStyle, core::option::Option<gpui::Pixels>) -> gpui::TextLayout
 pub fn gpui::android::prelude::_::media_actions(&self) -> gpui::android::HostItems<gpui::android::MediaAction>
 pub fn gpui::android::prelude::_::move_item(&self, usize, usize)
@@ -10603,6 +10614,7 @@ pub gpui::Style::inset: gpui::Edges<gpui::Length>
 pub gpui::Style::justify_content: core::option::Option<gpui::JustifyContent>
 pub gpui::Style::layer: bool
 pub gpui::Style::margin: gpui::Edges<gpui::Length>
+pub gpui::Style::mask_brush: core::option::Option<gpui::android::Brush>
 pub gpui::Style::max_size: gpui::Size<gpui::Length>
 pub gpui::Style::min_size: gpui::Size<gpui::Length>
 pub gpui::Style::mouse_cursor: core::option::Option<gpui::CursorStyle>
@@ -10655,6 +10667,7 @@ pub gpui::StyleRefinement::inset: gpui::EdgesRefinement<gpui::Length>
 pub gpui::StyleRefinement::justify_content: core::option::Option<gpui::JustifyContent>
 pub gpui::StyleRefinement::layer: core::option::Option<bool>
 pub gpui::StyleRefinement::margin: gpui::EdgesRefinement<gpui::Length>
+pub gpui::StyleRefinement::mask_brush: core::option::Option<gpui::android::Brush>
 pub gpui::StyleRefinement::max_size: gpui::SizeRefinement<gpui::Length>
 pub gpui::StyleRefinement::min_size: gpui::SizeRefinement<gpui::Length>
 pub gpui::StyleRefinement::mouse_cursor: core::option::Option<gpui::CursorStyle>
@@ -10804,6 +10817,9 @@ pub gpui::android::BlendMode::SourceIn
 pub gpui::android::BlendMode::SourceOut
 pub gpui::android::BlendMode::SourceOver
 pub gpui::android::BlendMode::Xor
+pub gpui::android::BrushStop::color: gpui::Hsla
+pub gpui::android::BrushStop::fraction: f32
+pub gpui::android::BrushStop::offset: core::option::Option<gpui::Pixels>
 pub gpui::android::CancelNotification::id: i32
 pub gpui::android::Capitalization::Characters
 pub gpui::android::Capitalization::None
@@ -11575,6 +11591,7 @@ pub struct gpui::android::AppDirs
 pub struct gpui::android::AppGone
 pub struct gpui::android::Bound
 pub struct gpui::android::Brush
+pub struct gpui::android::BrushStop
 pub struct gpui::android::CancelNotification
 pub struct gpui::android::CheckPermissions<'a>
 pub struct gpui::android::ColorFilter

@@ -16,7 +16,7 @@ pub use brew_timer::BrewTimer;
 pub use day_strip::DayStrip;
 use gpui::android::{
 	Accessibility, AccessibleElement, BlendMode, BlendedDrawing, Bound, Brush, BrushDrawing,
-	ColorFilter, Drag, DragReleased, DrivenElement, DrivenValue, Layer, LayeredDrawing,
+	BrushStop, ColorFilter, Drag, DragReleased, DrivenElement, DrivenValue, Layer, LayeredDrawing,
 	MeasuredElement, PointerAction, PointerClaim, PointerEvent, PointerEventElement,
 	PointerOptions, Role, SafeAreaElement, StrokeTrim, StyledExt, StyledTextExt, TextMetrics,
 	Timing, WindowExt,
@@ -604,7 +604,8 @@ impl RenderOnce for FittedText {
 	}
 }
 
-/// A text of a few lines at most, under which a "Show more" shows the rest of it if there is any.
+/// A text of a few lines at most, of which the last fades out if there are more, under which a "Show
+/// more" then shows the rest.
 #[derive(IntoElement)]
 pub struct Excerpt {
 	id: SharedString,
@@ -647,10 +648,15 @@ impl RenderOnce for Excerpt {
 				});
 			}
 		};
+		let fade_out = Brush::linear_gradient(180., [
+			BrushStop::from_end(black(), px(24.)),
+			BrushStop::from_end(black().opacity(0.2), px(0.)),
+		]);
 		div()
 			.child(
 				div()
 					.when(!expanded, |text| text.line_clamp(lines).text_ellipsis())
+					.when(cut && !expanded, |text| text.mask_brush(fade_out))
 					.child(StyledText::new(text).on_text_layout(laid_out)),
 			)
 			.when(cut && !expanded, |excerpt| {

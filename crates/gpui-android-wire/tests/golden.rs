@@ -12,11 +12,11 @@ use gpui_android_wire::{
 	ImageLoad, ImageRect, InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin,
 	LiveRegion, LongPress, Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, Pinch,
 	PointerPhase, Position, Prop, PropChange, PropId, Quad, RadialShape, RadialSize, Repeat,
-	RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment, Sides, SnapPointsBuf, SourceRect, StopsBuf,
-	Stroke, SvgPath, SystemBarIcons, TextDecoration, TextLine, TextRange, TextRangesBuf, TextRun,
-	TextRunsBuf, TextShadow, TextShadowsBuf, TileMode, Timing, TimingKind, Toggled, Transform,
-	Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource,
-	WIRE_VERSION,
+	RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment, Sides, SnapPointsBuf, SourceRect,
+	StopOffsets, StopOffsetsBuf, StopsBuf, Stroke, SvgPath, SystemBarIcons, TextDecoration,
+	TextLine, TextRange, TextRangesBuf, TextRun, TextRunsBuf, TextShadow, TextShadowsBuf, TileMode,
+	Timing, TimingKind, Toggled, Transform, Transition, TransitionsBuf, TravelUnit, ValueId,
+	ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -492,6 +492,62 @@ fn the_shadows_of_a_box_are_their_number_and_then_each_shadow_field_by_field() {
 }
 
 #[test]
+fn the_offsets_of_a_gradients_stops_are_in_front_of_its_kind_and_as_many_as_the_stops() {
+	let stops = color_stops(&[(0., 0x1122_33ff), (1., 0x4455_66ff)]);
+	let offsets = |all: &[f32]| {
+		let mut offsets = StopOffsetsBuf::default();
+		for offset in all {
+			offsets.push(offset);
+		}
+		offsets
+	};
+	let mask = |offsets: &StopOffsetsBuf| {
+		let gradient = BrushGradient {
+			tile: TileMode::Clamp,
+			stops: stops.as_records(),
+			offsets: offsets.as_records(),
+			area: None,
+		};
+		let mask = Prop::MaskBrush(Some(Brush::Linear {
+			angle: 180.,
+			gradient,
+		}));
+		let mut writer = BatchWriter::new(Vec::new(), HEADER);
+		writer.set_props(NodeId(3), [PropChange::Set(mask)]);
+		writer.finish()
+	};
+	let bytes = mask(&offsets(&[24., -24.]));
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		0x0c, 0x03, 1,                      // a mask
+		6, 2, 0, 0, 0,                      // the offsets of two stops
+		0x00, 0x00, 0xc0, 0x41,             // 24.0
+		0x00, 0x00, 0xc0, 0xc1,             // -24.0
+		1, 0x00, 0x00, 0x34, 0x43,          // a linear gradient at 180.0
+		1, 2, 0, 0, 0,                      // clamped, of two stops
+		0x00, 0x00, 0x00, 0x00, 0xff, 0x33, 0x22, 0x11,
+		0x00, 0x00, 0x80, 0x3f, 0xff, 0x66, 0x55, 0x44,
+		0, 0, 0,
+	]);
+	let batch = Batch::parse(&bytes).expect("the test wrote a well-formed batch");
+	let Some(Op::SetProps { props, .. }) = batch.ops().next() else {
+		panic!("the batch sets props");
+	};
+	let read = props.collect::<Vec<_>>();
+	let [PropChange::Set(Prop::MaskBrush(Some(Brush::Linear { gradient, .. })))] = read.as_slice()
+	else {
+		panic!("the batch sets a linear mask");
+	};
+	assert_eq!(gradient.offsets.iter().collect::<Vec<_>>(), [24., -24.]);
+
+	let error = Batch::parse(&mask(&offsets(&[24.]))).expect_err("one of two stops has an offset");
+	assert_eq!(error.kind, DecodeErrorKind::Malformed {
+		type_name: "Brush"
+	});
+}
+
+#[test]
 fn a_layer_and_how_it_is_drawn_have_the_pinned_bytes() {
 	let matrix = ColorMatrixBuf::new(&[2.; 20]);
 	let props = [
@@ -529,6 +585,7 @@ fn the_brushes_of_a_box_its_clip_shape_and_its_blur_have_the_pinned_bytes() {
 		gradient: BrushGradient {
 			tile: TileMode::Clamp,
 			stops: stops.as_records(),
+			offsets: StopOffsets::NONE,
 			area: None,
 		},
 	};
@@ -733,6 +790,7 @@ fn each_number_and_color_of_a_command_is_read_back() {
 		gradient: BrushGradient {
 			tile: TileMode::Repeat,
 			stops: stops.as_records(),
+			offsets: StopOffsets::NONE,
 			area: Some(AREA),
 		},
 	};
@@ -825,6 +883,7 @@ fn an_image_a_gradient_between_two_points_and_a_sweep_are_each_read_back_as_they
 	let gradient = BrushGradient {
 		tile: TileMode::Decal,
 		stops: stops.as_records(),
+		offsets: StopOffsets::NONE,
 		area: Some(AREA),
 	};
 	let brushes = [
@@ -1024,6 +1083,7 @@ fn a_radial_gradient_in_a_clip_path_and_layers_with_a_color_matrix_and_with_a_bl
 		gradient: BrushGradient {
 			tile: TileMode::Clamp,
 			stops: stops.as_records(),
+			offsets: StopOffsets::NONE,
 			area: Some(AREA),
 		},
 	};
@@ -1370,6 +1430,7 @@ fn the_brush_of_a_run_is_its_kind_place_tile_stops_and_area_and_a_shadow_a_color
 			gradient: BrushGradient {
 				tile: TileMode::Repeat,
 				stops: stops.as_records(),
+				offsets: StopOffsets::NONE,
 				area: None,
 			},
 		}),

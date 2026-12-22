@@ -20,6 +20,7 @@ import java.nio.ByteBuffer
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sign
@@ -29,15 +30,37 @@ import kotlin.math.sqrt
 internal sealed interface Brush {
 	data class Solid(val color: Int) : Brush
 
-	data class Linear(val angle: Float, val gradient: Wire.BrushGradient) : Brush
+	data class Linear(val angle: Float, val gradient: BrushGradient) : Brush
 
-	data class Radial(val circle: Wire.BrushCircle, val gradient: Wire.BrushGradient) : Brush
+	data class Radial(val circle: Wire.BrushCircle, val gradient: BrushGradient) : Brush
 
-	data class LinearBetween(val line: Wire.BrushLine, val gradient: Wire.BrushGradient) : Brush
+	data class LinearBetween(val line: Wire.BrushLine, val gradient: BrushGradient) : Brush
 
-	data class Sweep(val sweep: Wire.BrushSweep, val gradient: Wire.BrushGradient) : Brush
+	data class Sweep(val sweep: Wire.BrushSweep, val gradient: BrushGradient) : Brush
 
 	data class Image(val image: Wire.BrushImage, val source: String, val area: Wire.BrushArea?) : Brush
+}
+
+// What a gradient goes through, tiled as the `Wire.TileMode` `tile` says, over its own area or, if that is null, the box
+// of what it is drawn in. `offsets` is how far past its place each stop is, in dp, or empty if each is at its place.
+internal data class BrushGradient(
+	val tile: Int,
+	val stops: List<Wire.ColorStop>,
+	val offsets: List<Float>,
+	val area: Wire.BrushArea?,
+)
+
+// The stops of a gradient, with [offsets] in the units of the box that it fills, or none.
+internal class GradientStops(val positions: FloatArray, val offsets: FloatArray, val colors: IntArray) {
+	constructor(gradient: BrushGradient, scale: Float) : this(
+		FloatArray(gradient.stops.size) { gradient.stops[it].at },
+		FloatArray(gradient.offsets.size) { gradient.offsets[it] * scale },
+		IntArray(gradient.stops.size) { argb(gradient.stops[it].color) },
+	)
+
+	// Where each stop is along a gradient that is `length` long.
+	fun along(length: Float): FloatArray =
+		if (offsets.isEmpty()) positions else FloatArray(positions.size) { positions[it] + offsets[it] / length }
 }
 
 // The brush's own box, which it fills in the place of the box of what it is drawn in.
@@ -69,13 +92,20 @@ internal fun readBrush(buffer: ByteBuffer, places: Places? = null): Brush {
 		return Wire.readBrushArea(buffer)
 	}
 
-	fun gradient(): Wire.BrushGradient {
-		val tile = buffer.get().toInt()
-		val stops = List(buffer.getInt()) { Wire.ColorStop(number(), color()) }
-		return Wire.BrushGradient(tile, stops, area())
+	var kind = buffer.get().toInt()
+	val offsets = if (kind == Wire.BrushKind.OFFSETS) {
+		List(buffer.getInt()) { number() }.also { kind = buffer.get().toInt() }
+	} else {
+		emptyList()
 	}
 
-	return when (val kind = buffer.get().toInt()) {
+	fun gradient(): BrushGradient {
+		val tile = buffer.get().toInt()
+		val stops = List(buffer.getInt()) { Wire.ColorStop(number(), color()) }
+		return BrushGradient(tile, stops, offsets, area())
+	}
+
+	return when (kind) {
 		Wire.BrushKind.SOLID -> Brush.Solid(color())
 		Wire.BrushKind.LINEAR -> Brush.Linear(number(), gradient())
 		Wire.BrushKind.RADIAL -> {
@@ -99,27 +129,25 @@ internal fun readBrush(buffer: ByteBuffer, places: Places? = null): Brush {
 	}
 }
 
-// What fills the box at (`left`, `top`), `width` by `height`, with a gradient brush, in the coordinates the box is in, or
-// null for another brush.
-internal fun shader(brush: Brush, left: Float, top: Float, width: Float, height: Float): Shader? = when (brush) {
+// What fills the box at (`left`, `top`), `width` by `height`, with a gradient brush, in the coordinates the box is in,
+// `density` of them to a dp, or null for another brush.
+internal fun shader(brush: Brush, left: Float, top: Float, width: Float, height: Float, density: Float): Shader? = when (brush) {
 	is Brush.Linear -> boxed(left, top, width, height) { w, h ->
-		val stops = brush.gradient.stops
-		linearShader(brush.angle, brush.gradient.tile, positions(stops), colors(stops), w, h)
+		linearShader(brush.angle, brush.gradient.tile, GradientStops(brush.gradient, density), w, h)
 	}
 	is Brush.Radial -> boxed(left, top, width, height) { w, h ->
 		val circle = brush.circle
-		val stops = brush.gradient.stops
-		radialShader(circle.centerX, circle.centerY, circle.radius, circle.shape, circle.size, brush.gradient.tile, positions(stops), colors(stops), w, h)
+		val stops = GradientStops(brush.gradient, density)
+		radialShader(circle.centerX, circle.centerY, circle.radius, circle.shape, circle.size, brush.gradient.tile, stops, w, h)
 	}
 	is Brush.LinearBetween -> boxed(left, top, width, height) { w, h ->
 		val line = brush.line
-		val stops = brush.gradient.stops
-		lineShader(line.startX * w, line.startY * h, line.endX * w, line.endY * h, brush.gradient.tile, positions(stops), colors(stops))
+		val stops = GradientStops(brush.gradient, density)
+		lineShader(line.startX * w, line.startY * h, line.endX * w, line.endY * h, brush.gradient.tile, stops)
 	}
 	is Brush.Sweep -> boxed(left, top, width, height) { w, h ->
 		val sweep = brush.sweep
-		val stops = brush.gradient.stops
-		sweepShader(sweep.centerX * w, sweep.centerY * h, sweep.startAngle, brush.gradient.tile, positions(stops), colors(stops))
+		sweepShader(sweep.centerX * w, sweep.centerY * h, sweep.startAngle, brush.gradient.tile, GradientStops(brush.gradient, density))
 	}
 	is Brush.Solid, is Brush.Image -> null
 }
@@ -138,23 +166,20 @@ internal inline fun boxed(left: Float, top: Float, width: Float, height: Float, 
 	return shader
 }
 
-internal fun positions(stops: List<Wire.ColorStop>) = FloatArray(stops.size) { stops[it].at }
-
-internal fun colors(stops: List<Wire.ColorStop>) = IntArray(stops.size) { argb(stops[it].color) }
-
-internal fun linearShader(angle: Float, tile: Int, stops: FloatArray, colors: IntArray, width: Float, height: Float): Shader {
+internal fun linearShader(angle: Float, tile: Int, stops: GradientStops, width: Float, height: Float): Shader {
 	val (startX, startY, endX, endY) = gradientLine(angle, width, height)
-	return lineShader(startX, startY, endX, endY, tile, stops, colors)
+	return lineShader(startX, startY, endX, endY, tile, stops)
 }
 
 // The gradient along the line from (`startX`, `startY`) at 0 to (`endX`, `endY`) at 1, or its last stop's color if the
 // line has no length. Skia pins stops to 0..1 and starts a repeat at the line's start, so the line is cut to the first
 // and last stops.
-internal fun lineShader(startX: Float, startY: Float, endX: Float, endY: Float, tile: Int, stops: FloatArray, colors: IntArray): Shader {
+internal fun lineShader(startX: Float, startY: Float, endX: Float, endY: Float, tile: Int, stops: GradientStops): Shader {
 	val dx = endX - startX
 	val dy = endY - startY
+	val colors = stops.colors
 	if (dx == 0f && dy == 0f) return LinearGradient(0f, 0f, 1f, 0f, colors.last(), colors.last(), Shader.TileMode.CLAMP)
-	val positions = inOrder(stops)
+	val positions = inOrder(stops.along(hypot(dx, dy)))
 	val first = positions.first()
 	val last = positions.last()
 	val span = last - first
@@ -172,17 +197,17 @@ internal fun radialShader(
 	shape: Int,
 	size: Int,
 	tile: Int,
-	stops: FloatArray,
-	colors: IntArray,
+	stops: GradientStops,
 	width: Float,
 	height: Float,
 ): Shader? {
+	val colors = stops.colors
 	val (rx, ry) = radialRadii(width, height, centerX, centerY, radius, shape, size)
 	val cx = width * centerX
 	val cy = height * centerY
 	if (!rx.isFinite() || !ry.isFinite() || !cx.isFinite() || !cy.isFinite()) return null
 	if (rx <= 0f || ry <= 0f) return LinearGradient(0f, 0f, 1f, 0f, colors.last(), colors.last(), Shader.TileMode.CLAMP)
-	val positions = inOrder(stops)
+	val positions = inOrder(stops.along(rx))
 	val first = positions.first()
 	val last = positions.last()
 	val span = last - first
@@ -210,8 +235,8 @@ internal fun radialShader(
 }
 
 // The gradient round (`centerX`, `centerY`), clockwise from `startAngle` degrees clockwise from up.
-internal fun sweepShader(centerX: Float, centerY: Float, startAngle: Float, tile: Int, stops: FloatArray, colors: IntArray): Shader {
-	val (at, shown) = sweepStops(tile, stops, colors)
+internal fun sweepShader(centerX: Float, centerY: Float, startAngle: Float, tile: Int, stops: GradientStops): Shader {
+	val (at, shown) = sweepStops(tile, stops.positions, stops.colors)
 	return SweepGradient(centerX, centerY, shown, at).apply {
 		// A SweepGradient starts at 3 o'clock.
 		setLocalMatrix(Matrix().apply { setRotate(startAngle - 90f, centerX, centerY) })
@@ -351,7 +376,7 @@ internal class BrushFill(
 		}
 		if (fills != filled) {
 			filled.set(fills)
-			gradient = shader(brush, fills.left, fills.top, fills.width(), fills.height())
+			gradient = shader(brush, fills.left, fills.top, fills.width(), fills.height(), density)
 		}
 		return gradient
 	}

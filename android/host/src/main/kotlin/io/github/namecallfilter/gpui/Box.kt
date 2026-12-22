@@ -99,13 +99,19 @@ internal class Box : Drawable(), Drawable.Callback {
 
 	var blurTileMode = Wire.TileMode.DECAL
 
+	var mask: BrushFill? = null
+		set(value) {
+			replaceFill(field, value)
+			field = value
+		}
+
 	var layer = false
 
 	var blendMode: BlendMode? = null
 
 	var colorFilter: ColorMatrixColorFilter? = null
 
-	val isLayer: Boolean get() = layer || blendMode != null || colorFilter != null
+	val isLayer: Boolean get() = layer || mask != null || blendMode != null || colorFilter != null
 
 	val castsShadows: Boolean get() = shadows.isNotEmpty() || raised
 
@@ -244,15 +250,34 @@ internal class Box : Drawable(), Drawable.Callback {
 		}
 	}
 
-	// Android gives a view that is larger than a texture no layer. A layer's paint filters its colors after it fades
-	// them, so they are filtered in a layer of their own.
-	fun openLayers(canvas: Canvas, width: Float, height: Float) {
-		val tooLarge = canvas.isHardwareAccelerated && isLayer &&
-			(width > canvas.maximumBitmapWidth || height > canvas.maximumBitmapHeight)
-		if (!tooLarge && colorFilter == null) return
+	// Android gives a view that is larger than a texture no layer, nor one that is drawn into a bitmap.
+	fun openLayer(canvas: Canvas, width: Float, height: Float) {
+		if (!isLayer) return
 		canvas.clipRect(0f, 0f, width, height)
-		if (tooLarge) canvas.saveLayer(null, layerPaint(blendMode))
-		colorFilter?.let { filter -> canvas.saveLayer(null, Paint().apply { colorFilter = filter }) }
+		if (!canvas.isHardwareAccelerated) {
+			if (mask != null) canvas.saveLayer(null, null)
+		} else if (width > canvas.maximumBitmapWidth || height > canvas.maximumBitmapHeight) {
+			canvas.saveLayer(null, layerPaint(blendMode))
+		}
+	}
+
+	// A layer's paint filters its colors after it fades them, so they are filtered in a layer of their own.
+	fun openFilter(canvas: Canvas) {
+		val filter = colorFilter ?: return
+		canvas.saveLayer(null, Paint().apply { colorFilter = filter })
+	}
+
+	// A mask whose image is not loaded hides all.
+	fun drawMask(canvas: Canvas, width: Float, height: Float) {
+		if (mask == null) return
+		val paint = brushed(mask, width, height, 1f)
+		if (paint == null) {
+			canvas.drawColor(Color.TRANSPARENT, BlendMode.CLEAR)
+			return
+		}
+		paint.blendMode = BlendMode.DST_IN
+		canvas.drawRect(0f, 0f, width, height, paint)
+		paint.blendMode = null
 	}
 
 	fun clip(canvas: Canvas, width: Float, height: Float) {
@@ -460,22 +485,22 @@ internal inline fun View.drawBox(canvas: Canvas, drawView: (Canvas) -> Unit) {
 		return
 	}
 	val saved = canvas.save()
-	// Undo scroll offset so clip and border stay pinned to the view frame rather than scrolling content.
+	// Undo scroll offset so clip, border and mask stay pinned to the view frame rather than scrolling content.
 	val x = scrollX.toFloat()
 	val y = scrollY.toFloat()
 	val width = this.width.toFloat()
 	val height = this.height.toFloat()
-	if (box.needsClip || box.isLayer) {
-		if (x != 0f || y != 0f) canvas.translate(x, y)
-		box.openLayers(canvas, width, height)
-		box.clip(canvas, width, height)
-		if (x != 0f || y != 0f) canvas.translate(-x, -y)
-	}
+	if (x != 0f || y != 0f) canvas.translate(x, y)
+	box.openLayer(canvas, width, height)
+	val content = canvas.save()
+	box.openFilter(canvas)
+	box.clip(canvas, width, height)
+	if (x != 0f || y != 0f) canvas.translate(-x, -y)
 	drawView(canvas)
-	if (box.needsBorder) {
-		if (x != 0f || y != 0f) canvas.translate(x, y)
-		box.drawBorder(canvas, width, height)
-	}
+	if (x != 0f || y != 0f) canvas.translate(x, y)
+	box.drawBorder(canvas, width, height)
+	canvas.restoreToCount(content)
+	box.drawMask(canvas, width, height)
 	canvas.restoreToCount(saved)
 }
 

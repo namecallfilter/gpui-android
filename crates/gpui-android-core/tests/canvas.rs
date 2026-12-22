@@ -29,7 +29,8 @@ use gpui::{
 use gpui_android_wire::{
 	self as wire, Batch, BrushArea, BrushCircle, BrushGradient, BrushImage, BrushLine, BrushSweep,
 	ClipRect, ColorStop, ColorStopsBuf, CommandRect, DisplayListBuf, FillRule, ImageRect, Op, Prop,
-	PropChange, Quad, RadialShape, RadialSize, Rgba, Segment, Stroke, TextLine, TileMode,
+	PropChange, Quad, RadialShape, RadialSize, Rgba, Segment, StopOffsets, Stroke, TextLine,
+	TileMode,
 };
 use image::{Frame, RgbaImage};
 use serde_json::json;
@@ -334,6 +335,7 @@ fn a_gpui_gradient_is_sent_as_a_brush_over_the_bounds_of_the_path_it_paints() {
 		gradient: BrushGradient {
 			tile: TileMode::Clamp,
 			stops: linear_stops.as_records(),
+			offsets: StopOffsets::NONE,
 			area,
 		},
 	};
@@ -349,6 +351,7 @@ fn a_gpui_gradient_is_sent_as_a_brush_over_the_bounds_of_the_path_it_paints() {
 		gradient: BrushGradient {
 			tile: TileMode::Clamp,
 			stops: radial_stops.as_records(),
+			offsets: StopOffsets::NONE,
 			area,
 		},
 	};
@@ -424,6 +427,7 @@ fn a_brush_spans_the_path_it_paints_unless_a_number_of_it_is_not_finite() {
 		gradient: BrushGradient {
 			tile: TileMode::Repeat,
 			stops: three.as_records(),
+			offsets: StopOffsets::NONE,
 			area,
 		},
 	};
@@ -439,6 +443,7 @@ fn a_brush_spans_the_path_it_paints_unless_a_number_of_it_is_not_finite() {
 		gradient: BrushGradient {
 			tile: TileMode::Clamp,
 			stops: three.as_records(),
+			offsets: StopOffsets::NONE,
 			area,
 		},
 	};
@@ -501,6 +506,7 @@ fn a_gradient_between_two_points_and_a_sweep_are_sent_their_points_and_angle_if_
 	let gradient = |tile| BrushGradient {
 		tile,
 		stops: two.as_records(),
+		offsets: StopOffsets::NONE,
 		area: Some(BrushArea {
 			x: 0.,
 			y: 0.,
@@ -577,6 +583,7 @@ fn a_brush_of_a_box_of_its_own_fills_it_as_its_fit_its_tile_and_its_opacity_say(
 		gradient: BrushGradient {
 			tile: TileMode::Mirror,
 			stops: faded.as_records(),
+			offsets: StopOffsets::NONE,
 			area: Some(BrushArea {
 				x: -10.,
 				y: 5.,

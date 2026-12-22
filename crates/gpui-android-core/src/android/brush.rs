@@ -1,16 +1,16 @@
 use std::hash::{Hash, Hasher};
-use std::mem;
 use std::sync::Arc;
+use std::{iter, mem};
 
 use gpui_android_wire as wire;
 use serde::{Deserialize, Serialize};
 
-use super::TileMode;
+use super::{BrushStop, TileMode};
 use crate::color::BackgroundTag;
 use crate::node_props::{channel, object_fit, rgba, tile_mode};
 use crate::{
-	Background, Bounds, Hsla, ImageSource, LinearColorStop, ObjectFit, Pixels, Point, Rgba, px,
-	size, transparent_black,
+	Background, Bounds, Hsla, ImageSource, ObjectFit, Pixels, Point, Rgba, px, size,
+	transparent_black,
 };
 
 /// What a background, a border, a text or a path is filled with: a color, a gradient or an image, as
@@ -20,7 +20,8 @@ use crate::{
 ///
 /// - [`bg`](crate::Styled::bg) fills an element, and
 ///   [`StyledExt::border_brush`](super::StyledExt::border_brush) its border, each over the
-///   element's box with its border.
+///   element's box with its border. [`StyledExt::mask_brush`](super::StyledExt::mask_brush) keeps
+///   an element only as opaque as the brush is over that box.
 /// - [`HighlightStyle::brush`](crate::HighlightStyle::brush) and
 ///   [`TextRun::brush`](crate::TextRun::brush) fill the letters of a part of a text, as CSS's
 ///   `background-clip: text` fills them, over the box that the part takes on its lines, which is
@@ -96,8 +97,40 @@ struct Gradient {
 	shape: GradientShape,
 	tile: TileMode,
 	#[serde(with = "serde_stops")]
-	stops: wire::ColorStopsBuf,
+	stops: Stops,
 	area: Option<Bounds<Pixels>>,
+}
+
+/// The stops of a gradient, as the wire has them.
+#[derive(Debug, Clone, PartialEq)]
+struct Stops {
+	places: wire::ColorStopsBuf,
+	/// Empty if no stop has an offset.
+	offsets: wire::StopOffsetsBuf,
+}
+
+impl Stops {
+	fn new(stops: impl IntoIterator<Item = (wire::ColorStop, Option<f32>)>) -> Self {
+		let mut places = wire::ColorStopsBuf::default();
+		let mut offsets = wire::StopOffsetsBuf::default();
+		let mut any_offset = false;
+		for (stop, offset) in stops {
+			places.push(&stop);
+			offsets.push(&offset.unwrap_or_default());
+			any_offset |= offset.is_some();
+		}
+		if !any_offset {
+			offsets = wire::StopOffsetsBuf::default();
+		}
+		Self { places, offsets }
+	}
+
+	/// Each stop, with its offset.
+	fn to_vec(&self) -> Vec<(wire::ColorStop, Option<f32>)> {
+		let offsets = self.offsets.as_records();
+		let offsets = offsets.iter().map(Some).chain(iter::repeat(None));
+		self.places.as_records().iter().zip(offsets).collect()
+	}
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -137,15 +170,18 @@ impl Brush {
 	/// is turned as the box is stretched from a square, and the gradient spans the box along
 	/// whichever of its sides the direction is then closer to, as GPUI's are.
 	///
-	/// It goes through `stops`, whose percentages are fractions of the way from its start, at 0,
-	/// to its end, at 1, or before or past them, and has the nearer end stop's color before the
-	/// first and past the last. A stop before the one before it is where that one is.
+	/// It goes through `stops`, each a [`BrushStop`] or GPUI's
+	/// [`LinearColorStop`](crate::LinearColorStop), whose percentage is a fraction of the way from
+	/// its start, at 0, to its end, at 1, or before or past them, and has the nearer end stop's color
+	/// before the first and past the last. A stop before the one before it is where that one is.
 	///
 	/// # Panics
 	///
 	/// Panics if there are fewer than two stops.
 	#[must_use]
-	pub fn linear_gradient(angle: f32, stops: impl IntoIterator<Item = LinearColorStop>) -> Self {
+	pub fn linear_gradient(
+		angle: f32, stops: impl IntoIterator<Item = impl Into<BrushStop>>,
+	) -> Self {
 		Self::gradient(GradientShape::Linear { angle }, stops)
 	}
 
@@ -161,7 +197,7 @@ impl Brush {
 	/// Panics if there are fewer than two stops.
 	#[must_use]
 	pub fn linear_gradient_between(
-		start: Point<f32>, end: Point<f32>, stops: impl IntoIterator<Item = LinearColorStop>,
+		start: Point<f32>, end: Point<f32>, stops: impl IntoIterator<Item = impl Into<BrushStop>>,
 	) -> Self {
 		Self::gradient(GradientShape::LinearBetween { start, end }, stops)
 	}
@@ -180,7 +216,7 @@ impl Brush {
 	/// Panics if there are fewer than two stops.
 	#[must_use]
 	pub fn sweep_gradient(
-		center: Point<f32>, start_angle: f32, stops: impl IntoIterator<Item = LinearColorStop>,
+		center: Point<f32>, start_angle: f32, stops: impl IntoIterator<Item = impl Into<BrushStop>>,
 	) -> Self {
 		Self::gradient(
 			GradientShape::Sweep {
@@ -206,7 +242,7 @@ impl Brush {
 	/// Panics if there are fewer than two stops.
 	#[must_use]
 	pub fn radial_gradient(
-		center: Point<f32>, radius: f32, stops: impl IntoIterator<Item = LinearColorStop>,
+		center: Point<f32>, radius: f32, stops: impl IntoIterator<Item = impl Into<BrushStop>>,
 	) -> Self {
 		let shape = GradientShape::Radial {
 			center,
@@ -335,16 +371,13 @@ impl Brush {
 			Fill::Solid(color) => *color = color.opacity(factor),
 			Fill::Gradient(gradient) => {
 				let gradient = Arc::make_mut(gradient);
-				let mut stops = wire::ColorStopsBuf::default();
-				for stop in gradient.stops.as_records().iter() {
+				let stops = gradient.stops.to_vec().into_iter();
+				gradient.stops = Stops::new(stops.map(|(stop, offset)| {
 					let [r, g, b, a] = stop.color.0.to_be_bytes();
 					let a = channel(f32::from(a) / 255. * factor.clamp(0., 1.));
-					stops.push(&wire::ColorStop {
-						at: stop.at,
-						color: wire::Rgba(u32::from_be_bytes([r, g, b, a])),
-					});
-				}
-				gradient.stops = stops;
+					let color = wire::Rgba(u32::from_be_bytes([r, g, b, a]));
+					(wire::ColorStop { color, ..stop }, offset)
+				}));
 			}
 			Fill::Image(image) => Arc::make_mut(image).opacity *= factor.clamp(0., 1.),
 		}
@@ -392,14 +425,19 @@ impl Brush {
 			}
 			Fill::Gradient(gradient) => gradient,
 		};
-		let stops = gradient.stops.as_records();
 		let area = gradient.area.as_ref().or(area).map(brush_area);
-		if !stops.iter().all(|stop| stop.at.is_finite()) || !area.is_none_or(finite) {
+		let stops = gradient.stops.places.as_records();
+		let offsets = gradient.stops.offsets.as_records();
+		if !stops.iter().all(|stop| stop.at.is_finite())
+			|| !offsets.iter().all(f32::is_finite)
+			|| !area.is_none_or(finite)
+		{
 			return None;
 		}
 		let sent = wire::BrushGradient {
 			tile: tile_mode(gradient.tile),
 			stops,
+			offsets,
 			area,
 		};
 		match gradient.shape {
@@ -469,20 +507,23 @@ impl Brush {
 		}
 	}
 
-	fn gradient(shape: GradientShape, stops: impl IntoIterator<Item = LinearColorStop>) -> Self {
-		let mut sent = wire::ColorStopsBuf::default();
-		for stop in stops {
-			sent.push(&wire::ColorStop {
-				at: stop.percentage,
+	fn gradient(
+		shape: GradientShape, stops: impl IntoIterator<Item = impl Into<BrushStop>>,
+	) -> Self {
+		let stops = Stops::new(stops.into_iter().map(|stop| {
+			let stop: BrushStop = stop.into();
+			let place = wire::ColorStop {
+				at: stop.fraction,
 				color: rgba(stop.color),
-			});
-		}
-		let count = sent.as_records().iter().len();
+			};
+			(place, stop.offset.map(f32::from))
+		}));
+		let count = stops.places.as_records().iter().len();
 		assert!(count >= 2, "a gradient has at least two stops, not {count}");
 		let gradient = Gradient {
 			shape,
 			tile: TileMode::Clamp,
-			stops: sent,
+			stops,
 			area: None,
 		};
 		Self {
@@ -587,9 +628,10 @@ impl Hash for Brush {
 					}
 				}
 				gradient.tile.hash(state);
-				for stop in gradient.stops.as_records().iter() {
+				for (stop, offset) in gradient.stops.to_vec() {
 					stop.at.to_bits().hash(state);
 					stop.color.hash(state);
+					offset.map(f32::to_bits).hash(state);
 				}
 				gradient.area.hash(state);
 			}
@@ -605,36 +647,30 @@ impl Hash for Brush {
 }
 
 mod serde_stops {
-	use gpui_android_wire::{ColorStop, ColorStopsBuf, Rgba};
+	use gpui_android_wire::{ColorStop, Rgba};
 	use serde::de::Error;
 	use serde::{Deserialize, Deserializer, Serializer};
 
+	use super::Stops;
+
 	pub(super) fn serialize<S: Serializer>(
-		stops: &ColorStopsBuf, serializer: S,
+		stops: &Stops, serializer: S,
 	) -> Result<S::Ok, S::Error> {
-		serializer.collect_seq(
-			stops
-				.as_records()
-				.iter()
-				.map(|stop| (stop.at, stop.color.0)),
-		)
+		let stops = stops.to_vec().into_iter();
+		serializer.collect_seq(stops.map(|(stop, offset)| (stop.at, offset, stop.color.0)))
 	}
 
 	pub(super) fn deserialize<'de, D: Deserializer<'de>>(
 		deserializer: D,
-	) -> Result<ColorStopsBuf, D::Error> {
-		let stops = Vec::<(f32, u32)>::deserialize(deserializer)?;
+	) -> Result<Stops, D::Error> {
+		let stops = Vec::<(f32, Option<f32>, u32)>::deserialize(deserializer)?;
 		if stops.len() < 2 {
 			return Err(D::Error::invalid_length(stops.len(), &"at least two stops"));
 		}
-		let mut read = ColorStopsBuf::default();
-		for (at, color) in stops {
-			read.push(&ColorStop {
-				at,
-				color: Rgba(color),
-			});
-		}
-		Ok(read)
+		Ok(Stops::new(stops.into_iter().map(|(at, offset, color)| {
+			let color = Rgba(color);
+			(ColorStop { at, color }, offset)
+		})))
 	}
 }
 

@@ -526,6 +526,11 @@ props! {
 	/// What a node's border is filled with, over the node's box, under its
 	/// [`BorderColor`](Self::BorderColor).
 	BorderBrush = 702 => Option<Brush<'text>> = None,
+	/// Has the node, with everything in it, only as opaque as the brush is at each point of the box
+	/// that a [`BackgroundBrush`](Self::BackgroundBrush) fills, whatever the brush's colors are, or
+	/// not at all while the brush's image is not loaded. A mask has the node drawn as one picture, as
+	/// [`Layer`](Self::Layer) does.
+	MaskBrush = 780 => Option<Brush<'text>> = None,
 	/// Draws the node with everything in it, but not the shadows of its box, as one picture as large as
 	/// the node's view, which is then drawn where the node is. What is past the view's edges is cut off.
 	Layer = 781 => bool = false,
@@ -534,7 +539,7 @@ props! {
 	/// `SourceOver` has the node drawn as one picture, as [`Layer`](Self::Layer) does.
 	BlendMode = 782 => BlendMode = BlendMode::SourceOver,
 	/// What each color of the node, with everything in it, is multiplied by, before the node's
-	/// `Opacity` fades it. A matrix has the node drawn as one picture, as [`Layer`](Self::Layer) does.
+	/// [`MaskBrush`](Self::MaskBrush) and its `Opacity` fade it. A matrix has the node drawn as one picture, as [`Layer`](Self::Layer) does.
 	ColorMatrix = 783 => ColorMatrix<'text> = ColorMatrix::NONE,
 	/// The shape that everything the node's view shows is cut to, its box and its border too, if it
 	/// is. It does not cut the shadows of the box, nor where the view takes touches.

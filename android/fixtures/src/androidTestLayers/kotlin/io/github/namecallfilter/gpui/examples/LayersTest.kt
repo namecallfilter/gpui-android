@@ -64,6 +64,30 @@ class LayersTest {
 	}
 
 	@Test
+	fun aMaskAndTheOpacityAroundItEachFadeAnElementOnce() {
+		show { scenario ->
+			awaitShownNode(scenario, Color.rgb(191, 0, 0), 60, 30, tolerance = 2) { box(it, "Masked") }
+		}
+	}
+
+	@Test
+	fun anImageMasksAnElementOnceItIsLoaded() {
+		show { scenario ->
+			awaitShownNode(scenario, GREEN, 10, 30) { box(it, "Pictured") }
+			awaitShownNode(scenario, Color.WHITE, 110, 30) { box(it, "Pictured") }
+		}
+	}
+
+	@Test
+	fun theEdgesOfAListFadeOverThePictureBehindItWhereverItIsScrolled() {
+		show { scenario ->
+			awaitFadedEdges(scenario)
+			onActivity(scenario) { list(it).scrollBy(0, 100) }
+			awaitFadedEdges(scenario)
+		}
+	}
+
+	@Test
 	fun anElementThatIsNoLongerALayerIsDrawnAsItIsAndBecomesOneAgain() {
 		show { scenario ->
 			toggle(scenario, "Filtered", "Plain")
@@ -74,6 +98,17 @@ class LayersTest {
 			awaitShownNode(scenario, HALF_BLUE, 60, 30, tolerance = 2) { box(it, "Filtered") }
 			awaitShownNode(scenario, Color.RED, 60, 30) { box(it, "Overlay") }
 		}
+	}
+
+	private fun awaitFadedEdges(scenario: ActivityScenario<GpuiActivity>) {
+		val half = Color.rgb(0x18, 0x50, 0xa8)
+		awaitShownNode(scenario, Color.BLUE, 60, 0, tolerance = 8) { box(it, "List") }
+		awaitShownNode(scenario, half, 60, 12, tolerance = 8) { box(it, "List") }
+		awaitShownNode(scenario, GREEN, 60, 26) { box(it, "List") }
+		awaitShownNode(scenario, GREEN, 60, 60) { box(it, "List") }
+		awaitShownNode(scenario, GREEN, 60, 93) { box(it, "List") }
+		awaitShownNode(scenario, half, 60, 107, tolerance = 8) { box(it, "List") }
+		awaitShownNode(scenario, Color.BLUE, 60, 119, tolerance = 8) { box(it, "List") }
 	}
 
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
@@ -90,7 +125,7 @@ class LayersTest {
 	}
 
 	private companion object {
-		const val TEXTS = 8
+		const val TEXTS = 11
 		val FOG = Color.rgb(102, 0, 0)
 		val THIN_FOG = Color.rgb(179, 0, 0)
 		val GREEN = 0xff30a050.toInt()

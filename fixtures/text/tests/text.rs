@@ -330,7 +330,7 @@ fn the_button_gives_texts_another_style_other_words_or_other_runs_and_takes_them
 		"SetProps { node: NodeId(96), props: [Reset(Text)] }",
 		"SetProps { node: NodeId(160), props: [Set(TextBrush(Some(Linear { angle: 90.0, gradient: \
 		 BrushGradient { tile: Clamp, stops: [ColorStop { at: 0.0, color: Rgba(0x00ff00ff) }, \
-		 ColorStop { at: 1.0, color: Rgba(0x00ff00ff) }], area: None } })))] }",
+		 ColorStop { at: 1.0, color: Rgba(0x00ff00ff) }], offsets: [], area: None } })))] }",
 	]);
 	assert_eq!(restyle(), [
 		"SetProps { node: NodeId(36), props: [Reset(FontWeight)] }",

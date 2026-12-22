@@ -11,6 +11,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 gpui = { package = "gpui-android", path = "../../crates/gpui-android" }
+image.workspace = true
 
 [dev-dependencies]
 gpui = { package = "gpui-android", path = "../../crates/gpui-android", features = ["test-support"] }

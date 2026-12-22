@@ -523,6 +523,7 @@ pub(crate) fn classify(id: PropId) -> StreamProp {
 		| PropId::BackgroundBrush
 		| PropId::BorderBrush
 		| PropId::ClipShape
+		| PropId::MaskBrush
 		| PropId::Layer
 		| PropId::BlendMode
 		| PropId::ColorMatrix
@@ -793,6 +794,7 @@ macro_rules! non_layout_props {
 			| Prop::BackgroundBrush(_)
 			| Prop::BorderBrush(_)
 			| Prop::ClipShape(_)
+			| Prop::MaskBrush(_)
 			| Prop::Layer(_)
 			| Prop::BlendMode(_)
 			| Prop::ColorMatrix(_)
