@@ -314,9 +314,19 @@ internal class TextInputView(context: Context, override val node: Int, private v
 		lineHeightChanged()
 	}
 
+	fun direction(value: Int) {
+		textDirection = when (value) {
+			Wire.TextDirection.CONTENT -> TEXT_DIRECTION_FIRST_STRONG
+			Wire.TextDirection.LEFT_TO_RIGHT -> TEXT_DIRECTION_LTR
+			Wire.TextDirection.RIGHT_TO_LEFT -> TEXT_DIRECTION_RTL
+			Wire.TextDirection.LAYOUT -> if (host.rtl) TEXT_DIRECTION_RTL else TEXT_DIRECTION_LTR
+			else -> throw IllegalArgumentException("unknown text direction $value")
+		}
+	}
+
 	fun align(value: Int) {
 		horizontalGravity = when (value) {
-			Wire.TextAlign.START -> Gravity.START
+			Wire.TextAlign.START, Wire.TextAlign.JUSTIFY -> Gravity.START
 			Wire.TextAlign.CENTER -> Gravity.CENTER_HORIZONTAL
 			Wire.TextAlign.END -> Gravity.END
 			else -> throw IllegalArgumentException("unknown text alignment $value")

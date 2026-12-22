@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Picture
 import android.graphics.Point
+import android.text.Layout
 import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -56,6 +57,67 @@ class LettersTest {
 		}
 	}
 
+	@Test
+	fun aTextStartsAtTheSideOfItsDirection() = assertDirections(Side.LEFT)
+
+	@Test
+	fun aTextStartsAtTheSideOfItsDirectionInAnAppShownFromRightToLeft() = assertDirections(Side.RIGHT, rtl = true)
+
+	@Test
+	fun eachLineOfAJustifiedTextButTheLastIsAsWideAsTheText() = show(rtl = false) { scenario ->
+		val (width, lines) = onActivity(scenario) { Red(described(it, "Text $JUSTIFIED")).run { width to lines() } }
+		assertTrue("the text has several lines, and not $lines", lines.size > 2)
+		for (line in lines.dropLast(1)) assertTrue("$line is from side to side", line.first <= 1 && line.last >= width - 2)
+		assertTrue("${lines.last()} is not widened", lines.last().last < width * 2 / 3)
+	}
+
+	@Test
+	fun theLinesOfABalancedTextAreAboutAsLongAsEachOther() = show(rtl = false) { scenario ->
+		val (simple, balanced) = onActivity(scenario) { activity ->
+			listOf(SIMPLE, BALANCED).map { Red(described(activity, "Text $it")).lines().map(IntRange::count) }
+		}
+		assertTrue("the last line of $simple is short", simple.last() < simple.first() / 2)
+		assertTrue("the last line of $balanced is not", balanced.last() > balanced.first() / 2)
+	}
+
+	@Test
+	fun onlyATextWithHyphensHasALineThatEndsWithinAWord() = show(rtl = false) { scenario ->
+		val lines = onActivity(scenario) { activity ->
+			listOf(UNHYPHENATED, HYPHENATED).map { Red(described(activity, "Text $it")).lines().size }
+		}
+		assertEquals("the lines that the long word is on", listOf(1, 2), lines)
+	}
+
+	@Test
+	fun theHyphenAfterALineHasTheShadowOfTheLettersBeforeIt() = show(rtl = false) { scenario ->
+		val (shadow, boxes) = onActivity(scenario) { activity ->
+			listOf("Text", "Boxes").map { Red(described(activity, "$it $SHADOWED")).lines().first().last }
+		}
+		// A hyphen is 4 dp wide, with some room around it.
+		val room = onActivity(scenario) { 2 * it.resources.displayMetrics.density }
+		assertTrue("the shadow ends at $shadow, and the line's box at $boxes", boxes - shadow in 0..room.toInt())
+	}
+
+	private fun assertDirections(layout: Side, rtl: Boolean = false) = show(rtl) { scenario ->
+		// The sides of a text that starts with a Latin letter and of one that starts with a Hebrew one, in each direction.
+		val expected = listOf(Side.LEFT, Side.RIGHT, Side.LEFT, Side.LEFT, Side.RIGHT, Side.RIGHT, layout, layout)
+		val drawn = onActivity(scenario) { activity ->
+			expected.indices.map { index ->
+				val red = Red(described(activity, "Text ${DIRECTED + index}"))
+				if (red.lines().single().run { first + last } < red.width) Side.LEFT else Side.RIGHT
+			}
+		}
+		assertEquals(expected, drawn)
+		val inputs = onActivity(scenario) { activity ->
+			inputs(activity).drop(3).map { input ->
+				assertEquals(Layout.BREAK_STRATEGY_BALANCED, input.breakStrategy)
+				assertEquals(Layout.HYPHENATION_FREQUENCY_FULL, input.hyphenationFrequency)
+				if (input.layout.getParagraphDirection(0) == Layout.DIR_LEFT_TO_RIGHT) Side.LEFT else Side.RIGHT
+			}
+		}
+		assertEquals(expected.filterIndexed { index, _ -> index % 2 == 0 }, inputs)
+	}
+
 	private fun assertSelectionAsDrawn(rtl: Boolean = false) = show(rtl) { scenario ->
 		for (scrolled in listOf(0, 10)) {
 			scenario.onActivity { activity ->
@@ -103,10 +165,13 @@ class LettersTest {
 			test(scenario)
 		}
 
+	private enum class Side { LEFT, RIGHT }
+
 	private class Red(view: View) {
 		val width = view.width
 		val height = view.height
 		val dp = ceil(view.resources.displayMetrics.density).toInt()
+		private val lineHeight = (LINE * view.resources.displayMetrics.density).roundToInt()
 		private val red = IntArray(width * height).also { pixels ->
 			// Only a hardware bitmap can have the images that a text loads drawn into it.
 			val picture = Picture()
@@ -120,6 +185,9 @@ class LettersTest {
 
 		fun pixels(): List<Point> = (0 until height).flatMap { y -> (0 until width).filter { at(it, y) }.map { Point(it, y) } }
 
+		// The columns from the first red pixel to the last of each line that has any, in a text whose lines are LINE dp high.
+		fun lines(): List<IntRange> = pixels().groupBy({ it.y / lineHeight }, Point::x).values.map { it.min()..it.max() }
+
 		// The red pixels that have no red one in `other` as near as a pixel, as boxes are on whole pixels, or `across` pixels to
 		// a side.
 		fun missingFrom(other: Red, across: Int = 1): List<Point> =
@@ -128,8 +196,17 @@ class LettersTest {
 
 	private companion object {
 		const val FIRST = "One two three four five six seven eight nine"
-		val MEASURED = 0..6
+		// The image of text 7 has its width only on screen.
+		val MEASURED = (0..6) + (8..21)
 		const val SPACED = 5
+		const val LINE = 24
+		const val JUSTIFIED = 9
+		const val DIRECTED = 10
+		const val SIMPLE = 18
+		const val BALANCED = 19
+		const val UNHYPHENATED = 20
+		const val HYPHENATED = 21
+		const val SHADOWED = 22
 
 		// The texts that have one letter on red, and the byte that it starts at.
 		val ONE_LETTER = listOf(6 to 3, 7 to 6)

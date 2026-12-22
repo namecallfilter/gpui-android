@@ -1,7 +1,9 @@
 use serde::{Deserialize, Serialize};
 
-use super::{BlendMode, Brush, ColorFilter, Edge, FontVariations};
-use crate::{AbsoluteLength, DefiniteLength, Hsla, Pixels, Styled, transparent_black};
+use super::{
+	BlendMode, Brush, ColorFilter, Edge, FontVariations, Hyphens, LineBreak, TextDirection,
+};
+use crate::{AbsoluteLength, DefiniteLength, Hsla, Pixels, Styled, TextAlign, transparent_black};
 
 /// What this engine adds to [`Styled`]: transforms, which move, scale and turn where an element is
 /// drawn without changing its layout, elevation, which casts a shadow under it, a border that
@@ -275,6 +277,49 @@ pub trait StyledExt: Styled {
 	#[must_use]
 	fn letter_spacing(mut self, spacing: impl Into<DefiniteLength>) -> Self {
 		self.text_style().letter_spacing = Some(spacing.into());
+		self
+	}
+
+	/// Aligns this element's text to where its lines start and widens the spaces of each line but
+	/// the last of a paragraph, so that it ends where the element does. A
+	/// [`text_input`](super::text_input) is not justified, as Android would draw its cursor where it
+	/// is with narrow spaces.
+	///
+	/// This value cascades to its child elements.
+	#[must_use]
+	fn text_justify(self) -> Self {
+		self.text_align(TextAlign::Justify)
+	}
+
+	/// Sets which way the paragraphs of this element's text are read. Without it, each is read as its
+	/// first letter is. A password and a phone number in a [`text_input`](super::text_input) are read
+	/// from left to right whatever this says.
+	///
+	/// This value cascades to its child elements.
+	#[must_use]
+	fn text_direction(mut self, direction: TextDirection) -> Self {
+		self.text_style().text_direction = Some(direction);
+		self
+	}
+
+	/// Sets whether a line of this element's text can end within a word.
+	///
+	/// This value cascades to its child elements.
+	#[must_use]
+	fn hyphens(mut self, hyphens: Hyphens) -> Self {
+		self.text_style().hyphens = Some(hyphens);
+		self
+	}
+
+	/// Sets how the lines of the paragraphs of this element's text are chosen, which every version of
+	/// Android from 10 on can do. Which characters a line can end after is up to Android and the
+	/// language of the text: Android 10 to 12 do not support a choice of it, so there is no style for
+	/// it.
+	///
+	/// This value cascades to its child elements.
+	#[must_use]
+	fn line_break(mut self, line_break: LineBreak) -> Self {
+		self.text_style().line_break = Some(line_break);
 		self
 	}
 

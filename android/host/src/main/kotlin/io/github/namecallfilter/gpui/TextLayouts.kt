@@ -3,8 +3,6 @@ package io.github.namecallfilter.gpui
 import android.content.Context
 import android.content.res.Configuration
 import android.content.res.Resources
-import android.graphics.Path
-import android.graphics.RectF
 import android.text.Layout
 import android.util.DisplayMetrics
 import java.nio.ByteBuffer
@@ -67,6 +65,12 @@ internal object TextLayouts {
 		override fun lineHeight(value: Float) = renderer.lineHeight(value)
 
 		override fun textAlign(value: Int) = renderer.align(value)
+
+		override fun textDirection(value: Int) = renderer.direction(value)
+
+		override fun textHyphens(value: Boolean) = renderer.hyphens(value)
+
+		override fun textLineBreak(value: Int) = renderer.lineBreak(value)
 
 		override fun textWrap(value: Boolean) = renderer.wrap(value)
 
@@ -134,17 +138,8 @@ private class LaidText(private val renderer: TextRenderer, private val request: 
 		val start = layout.getLineStart(line)
 		val text = renderer.content().substring(start, shownEndOf(line))
 		val cutOut = renderer.cutOut(layout)
-		val bounds = Path().apply {
-			addRect(
-				layout.getLineLeft(line),
-				layout.getLineTop(line).toFloat(),
-				layout.getLineRight(line),
-				layout.getLineBottom(line).toFloat(),
-				Path.Direction.CW,
-			)
-		}
-		val area = Path()
-		val box = RectF()
+		val letters = LettersOfLine()
+		val box = letters.bounds
 		var edge = if (layout.getParagraphDirection(line) == Layout.DIR_RIGHT_TO_LEFT) layout.getLineRight(line) else layout.getLineLeft(line)
 		val characters = ArrayList<Wire.LaidCharacter>()
 		val boundaries = BreakIterator.getCharacterInstance()
@@ -153,15 +148,11 @@ private class LaidText(private val renderer: TextRenderer, private val request: 
 		while (boundaries.next() != BreakIterator.DONE) {
 			val to = start + boundaries.current()
 			if (cutOut == null || from !in cutOut) {
-				area.rewind()
-				layout.getSelectionPath(from, to, area)
-				// A selection that ends where the next line starts reaches past its line to the layout's edges.
-				area.op(bounds, Path.Op.INTERSECT)
-				area.computeBounds(box, true)
+				val takesRoom = letters.select(layout, line, from, to)
 				val backwards = layout.isRtlCharAt(from)
 				// A line break and the spaces that a line ends in take no room, and are where the letter before them ends.
-				val first = if (box.isEmpty) edge else if (backwards) box.right else box.left
-				if (!box.isEmpty) edge = if (backwards) box.left else box.right
+				val first = if (!takesRoom) edge else if (backwards) box.right else box.left
+				if (takesRoom) edge = if (backwards) box.left else box.right
 				characters.add(
 					Wire.LaidCharacter(textOffset(renderer.runs, from), textOffset(renderer.runs, to), fromStart(first), fromStart(edge)),
 				)

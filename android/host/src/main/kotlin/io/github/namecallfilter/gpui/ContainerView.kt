@@ -47,7 +47,7 @@ internal object AppliedProps {
 	const val FONT = 1L shl 23
 	const val LINE_HEIGHT = 1L shl 24
 	const val LETTER_SPACING = 1L shl 25
-	const val TEXT_ALIGN = 1L shl 26
+	const val PARAGRAPH = 1L shl 26
 	const val TEXT_WRAP = 1L shl 27
 	const val TEXT_ELLIPSIS = 1L shl 28
 	const val LINE_CLAMP = 1L shl 29

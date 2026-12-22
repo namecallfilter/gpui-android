@@ -4577,8 +4577,37 @@ class GpuiView private constructor(
 				is TextInputView -> target.align(value)
 				null -> (flatOrNull as? FlatText)?.renderer?.align(value)
 			}
-			// The place of its letters is all that changes, which no node is laid out again for but one that reports it.
+			lettersMoved()
+		}
+
+		override fun textDirection(value: Int) {
+			when (val target = viewOrNull) {
+				is TextNodeView -> target.direction(value)
+				is TextInputView -> target.direction(value)
+				null -> (flatOrNull as? FlatText)?.renderer?.direction(value)
+			}
+			lettersMoved()
+		}
+
+		// The place of a text's letters is all that changed, which no node is laid out again for but one that reports it.
+		private fun lettersMoved() {
 			if (reportedTexts.indexOfKey(node) >= 0) dirtyInBatch.put(node, true)
+		}
+
+		override fun textHyphens(value: Boolean) {
+			when (val target = viewOrNull) {
+				is TextNodeView -> target.hyphens(value)
+				is TextInputView -> target.hyphenationFrequency = hyphenationFrequency(value)
+				null -> (flatOrNull as? FlatText)?.renderer?.hyphens(value)
+			}
+		}
+
+		override fun textLineBreak(value: Int) {
+			when (val target = viewOrNull) {
+				is TextNodeView -> target.lineBreak(value)
+				is TextInputView -> target.breakStrategy = breakStrategy(value)
+				null -> (flatOrNull as? FlatText)?.renderer?.lineBreak(value)
+			}
 		}
 
 		override fun textWrap(value: Boolean) {
@@ -5621,7 +5650,7 @@ class GpuiView private constructor(
 		private const val VIEW_POOL_CAPACITY = 64
 
 		private const val ALL_TEXT_PROPS = AppliedProps.TEXT or AppliedProps.TEXT_COLOR or AppliedProps.TEXT_SIZE or
-			AppliedProps.FONT or AppliedProps.LINE_HEIGHT or AppliedProps.LETTER_SPACING or AppliedProps.TEXT_ALIGN or
+			AppliedProps.FONT or AppliedProps.LINE_HEIGHT or AppliedProps.LETTER_SPACING or AppliedProps.PARAGRAPH or
 			AppliedProps.TEXT_WRAP or AppliedProps.TEXT_ELLIPSIS or AppliedProps.LINE_CLAMP or AppliedProps.UNDERLINE or
 			AppliedProps.STRIKETHROUGH or AppliedProps.TEXT_BACKGROUND or AppliedProps.TEXT_RUNS or AppliedProps.TEXT_LABEL
 
@@ -5673,6 +5702,9 @@ class GpuiView private constructor(
 			set(Wire.PropId.FONT_WEIGHT, Wire.PropId.TEXT_RUNS + 1)
 			set(Wire.PropId.LETTER_SPACING)
 			set(Wire.PropId.ELLIPSIS_TEXT)
+			set(Wire.PropId.TEXT_DIRECTION)
+			set(Wire.PropId.TEXT_HYPHENS)
+			set(Wire.PropId.TEXT_LINE_BREAK)
 			set(Wire.PropId.UNDERLINE)
 			set(Wire.PropId.STRIKETHROUGH)
 			set(Wire.PropId.REPORTS_TEXT_LAYOUT)
@@ -5709,6 +5741,8 @@ class GpuiView private constructor(
 			set(Wire.PropId.LETTER_SPACING)
 			set(Wire.PropId.ELLIPSIS_PLACE, Wire.PropId.FONT_VARIATION_SETTINGS + 1)
 			set(Wire.PropId.ELLIPSIS_TEXT)
+			set(Wire.PropId.TEXT_HYPHENS)
+			set(Wire.PropId.TEXT_LINE_BREAK)
 			set(Wire.PropId.TRACKED_FRAME, Wire.PropId.FRAME_LENGTHS + 1)
 			set(Wire.PropId.NATIVE_VIEW_KEY)
 		}

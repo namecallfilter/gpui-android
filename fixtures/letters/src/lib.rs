@@ -2,13 +2,14 @@
 //! are red boxes where `measure_text` says that those letters are, which are to look the same. A tap
 //! on a text says which of its bytes is under it. The letters on red of an input are selected, and it
 //! has its boxes from the host. After it are inputs that end in more spaces than fit on a line, each
-//! beside a red line where the host says that its cursor is.
+//! beside a red line where the host says that its cursor is, and then texts of which each has another
+//! direction, justification, line breaks or hyphens, and an input in each direction.
 
 use std::ops::Range;
 
 use gpui::android::{
-	AccessibleElement, InlineImage, SafeAreaElement, SelectionLayout, StyledTextExt,
-	TextInputState, WindowExt, text_input,
+	AccessibleElement, Hyphens, InlineImage, LineBreak, SafeAreaElement, SelectionLayout,
+	StyledExt, StyledTextExt, TextDirection, TextInputState, TextShadow, WindowExt, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -21,6 +22,9 @@ use gpui::{
 /// A whole number of pixels on a phone's screen, so that both columns are rounded alike.
 const ROOM: Pixels = px(152.);
 
+/// How high a line of each of the [`paragraphs`] is.
+const LINE: Pixels = px(24.);
+
 // "Hello world" in Hebrew, among words that are read the other way.
 const INPUT: &str = "One two \u{5e9}\u{5dc}\u{5d5}\u{5dd} 42 \u{5e2}\u{5d5}\u{5dc}\u{5dd} three four five six \
                      seven eight nine ten";
@@ -31,6 +35,20 @@ const SPACED: [&str; 2] = ["One", "\u{5d0}\u{5d7}\u{5d3}"];
 
 const SQUARE: &str = "data:image/png;base64,\
                       iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOISP0EAALIAbDfJSJbAAAAAElFTkSuQmCC";
+
+const RED_SQUARE: &str = "data:image/png;base64,\
+                          iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+
+const DIRECTIONS: [TextDirection; 4] = [
+	TextDirection::Content,
+	TextDirection::LeftToRight,
+	TextDirection::RightToLeft,
+	TextDirection::Layout,
+];
+
+// "Hello" in Hebrew, after and before words that are read the other way, over two lines.
+const LATIN_FIRST: &str = "Say \u{5e9}\u{5dc}\u{5d5}\u{5dd} to everyone at home";
+const HEBREW_FIRST: &str = "\u{5e9}\u{5dc}\u{5d5}\u{5dd} say all of us at home";
 
 #[gpui::android::main]
 fn main() {
@@ -47,12 +65,14 @@ pub struct Letters {
 	selected: Vec<Bounds<Pixels>>,
 	spaced: [Entity<TextInputState>; 2],
 	cursors: [Option<Bounds<Pixels>>; 2],
+	directed: Entity<TextInputState>,
 }
 
-/// A text of which the letters in `marked` are on red.
+/// A text of which the letters in `marked` are on red, or as `mark` says.
 struct Sample {
 	text: &'static str,
 	marked: Range<usize>,
+	mark: HighlightStyle,
 	image: Option<(Range<usize>, InlineImage)>,
 	style: TextStyleRefinement,
 }
@@ -62,6 +82,7 @@ impl Sample {
 		Self {
 			text,
 			marked,
+			mark: on_red(),
 			image: None,
 			style: TextStyleRefinement {
 				color: Some(transparent_black()),
@@ -82,7 +103,7 @@ impl Sample {
 
 	fn text(&self) -> StyledText {
 		StyledText::new(self.text)
-			.with_highlights([(self.marked.clone(), on_red())])
+			.with_highlights([(self.marked.clone(), self.mark.clone())])
 			.with_inline_images(self.image.clone())
 	}
 }
@@ -144,10 +165,59 @@ fn samples() -> [Sample; 8] {
 	]
 }
 
+/// The texts of each way to lay a paragraph out.
+fn paragraphs() -> Vec<Sample> {
+	let mut paragraphs = vec![
+		Sample::new("Tea or milk :box: or some juice for everyone", 12..17)
+			.image(12..17, InlineImage::new(RED_SQUARE, size(LINE, LINE)))
+			.style(|style| style.text_align = Some(TextAlign::Justify)),
+		Sample::new("One two three four five six seven eight nine ten", 0..48)
+			.style(|style| style.text_align = Some(TextAlign::Justify)),
+	];
+	for direction in DIRECTIONS {
+		for (text, first_word) in [(LATIN_FIRST, 0..3), (HEBREW_FIRST, 0..8)] {
+			paragraphs.push(
+				Sample::new(text, first_word).style(|style| style.text_direction = Some(direction)),
+			);
+		}
+	}
+	for line_break in [LineBreak::Simple, LineBreak::Balanced] {
+		paragraphs.push(
+			Sample::new("One two three four five six", 0..27)
+				.style(|style| style.line_break = Some(line_break)),
+		);
+	}
+	// Android divides no word before the last line if it can choose.
+	let divided = |hyphens: Hyphens| {
+		Sample::new(
+			"Something ex\u{ad}tra\u{ad}or\u{ad}di\u{ad}nar\u{ad}i\u{ad}ly long day at the sea",
+			10..37,
+		)
+		.style(|style| {
+			style.hyphens = Some(hyphens);
+			style.line_break = Some(LineBreak::HighQuality);
+		})
+	};
+	let mut shadowed = divided(Hyphens::Auto);
+	shadowed.mark = HighlightStyle {
+		shadows: vec![TextShadow {
+			color: red(),
+			..TextShadow::default()
+		}],
+		..HighlightStyle::default()
+	};
+	paragraphs.extend([divided(Hyphens::None), divided(Hyphens::Auto), shadowed]);
+	for paragraph in &mut paragraphs {
+		paragraph.style.line_height = Some(LINE.into());
+	}
+	paragraphs
+}
+
 impl Render for Letters {
 	fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let all = samples().into_iter().chain(paragraphs());
 		let rows =
-			samples().into_iter().enumerate().map(|(index, sample)| {
+			all.enumerate().map(|(index, sample)| {
 				let measured = window.measure_text(
 					sample.text(),
 					&TextStyle::default().refined(sample.style.clone()),
@@ -173,7 +243,15 @@ impl Render for Letters {
 					boxes(format!("Boxes {index}"), marked).h(measured.metrics().size.height),
 				)
 			});
-		let rows: Vec<_> = rows.collect();
+		let mut rows: Vec<_> = rows.collect();
+		let paragraphs = rows.split_off(samples().len());
+		let directed = DIRECTIONS.map(|direction| {
+			text_input(&self.directed)
+				.w(ROOM)
+				.text_direction(direction)
+				.line_break(LineBreak::Balanced)
+				.hyphens(Hyphens::Auto)
+		});
 		let selected = cx.listener(|letters: &mut Self, layout: &SelectionLayout, _, cx| {
 			letters.selected.clone_from(&layout.selection);
 			cx.notify();
@@ -224,6 +302,8 @@ impl Render for Letters {
 					.child(boxes("Selected".into(), self.selected.clone())),
 			)
 			.children(spaced)
+			.children(paragraphs)
+			.children(directed)
 	}
 }
 
@@ -253,6 +333,11 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Letters>> {
 				})
 			}),
 			cursors: [None; 2],
+			directed: cx.new(|cx| {
+				let mut directed = TextInputState::new(cx);
+				directed.set_text(LATIN_FIRST, cx);
+				directed
+			}),
 		})
 	})
 }

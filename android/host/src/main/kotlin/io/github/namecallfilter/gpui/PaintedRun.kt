@@ -7,6 +7,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.text.Layout
+import android.text.Spanned
 import android.text.TextPaint
 import android.text.style.CharacterStyle
 import android.view.View
@@ -33,9 +34,7 @@ internal class PaintedRun(
 
 	private val density = view.resources.displayMetrics.density
 	private val area = Path()
-	private val part = Path()
-	private val line = Path()
-	private val partBounds = RectF()
+	private val part = LettersOfLine()
 	private val bounds = RectF()
 	private val parts = ArrayList<Part>()
 	private val backgroundPaint = Paint()
@@ -50,7 +49,17 @@ internal class PaintedRun(
 		private set
 
 	// The part of the run on a line, which starts at `left` and is shaped among the rest of the line, from `start` to `end`.
-	private class Part(val from: Int, val to: Int, val start: Int, val end: Int, val left: Float, val baseline: Float, val rtl: Boolean)
+	private class Part(
+		val from: Int,
+		val to: Int,
+		val start: Int,
+		val end: Int,
+		val left: Float,
+		val baseline: Float,
+		val rtl: Boolean,
+		val wordSpacing: Float,
+		val hyphen: Boolean,
+	)
 
 	fun laidOut(layout: Layout, shownEnd: Int) {
 		area.rewind()
@@ -61,24 +70,13 @@ internal class PaintedRun(
 			val lineEnd = min(end, layout.getLineVisibleEnd(index))
 			val to = min(lineEnd, shownEnd)
 			// The letters that an ellipsis stands for have no width beside it, and it has their background.
-			if (measured(layout, index, from, lineEnd)) area.addPath(part)
-			if (!measured(layout, index, from, to)) continue
-			bounds.union(partBounds)
+			if (part.select(layout, index, from, lineEnd)) area.addPath(part.area)
+			if (!part.select(layout, index, from, to)) continue
+			bounds.union(part.bounds)
 			val baseline = layout.getLineBaseline(index).toFloat()
-			parts.add(Part(from, to, layout.getLineStart(index), layout.getLineEnd(index), partBounds.left, baseline, layout.isRtlCharAt(from)))
+			val wide = (layout.text as? Spanned)?.getSpans(from, to, WideSpaces::class.java)?.firstOrNull()
+			parts.add(Part(from, to, layout.getLineStart(index), layout.getLineEnd(index), part.bounds.left, baseline, layout.isRtlCharAt(from), wide?.by ?: 0f, part.hyphen))
 		}
-	}
-
-	// Whether `part` and `partBounds` are where the line has anything from `from` to `to`.
-	private fun measured(layout: Layout, index: Int, from: Int, to: Int): Boolean {
-		if (from >= to) return false
-		layout.getSelectionPath(from, to, part)
-		// A selection that ends where the next line starts reaches past its line to the layout's edges.
-		line.rewind()
-		line.addRect(layout.getLineLeft(index), layout.getLineTop(index).toFloat(), layout.getLineRight(index), layout.getLineBottom(index).toFloat(), Path.Direction.CW)
-		part.op(line, Path.Op.INTERSECT)
-		part.computeBounds(partBounds, true)
-		return !partBounds.isEmpty
 	}
 
 	fun drawUnder(canvas: Canvas, text: CharSequence, letters: TextPaint) {
@@ -107,11 +105,54 @@ internal class PaintedRun(
 			shadowPaint.color = argb(shadow.color)
 			shadowPaint.maskFilter = blurs[index]
 			for (part in parts) {
+				shadowPaint.wordSpacing = part.wordSpacing
+				shadowPaint.endHyphenEdit = if (part.hyphen) Paint.END_HYPHEN_EDIT_INSERT_HYPHEN else Paint.END_HYPHEN_EDIT_NO_EDIT
 				val x = part.left + shadow.offsetX * density
 				val y = part.baseline + shadow.offsetY * density
 				canvas.drawTextRun(text, part.from, part.to, part.start, part.end, x, y, part.rtl, shadowPaint)
 			}
 		}
+	}
+}
+
+// Where some of the letters of a line are.
+internal class LettersOfLine {
+	val area = Path()
+	val bounds = RectF()
+
+	// Whether the line has a hyphen after the last of the letters, which is then a part of `area` and `bounds`.
+	var hyphen = false
+		private set
+	private val line = Path()
+
+	// Whether the letters from `from` to `to` take any room.
+	fun select(layout: Layout, index: Int, from: Int, to: Int): Boolean {
+		hyphen = false
+		if (from >= to) return false
+		val left = layout.getLineLeft(index)
+		val top = layout.getLineTop(index).toFloat()
+		val right = layout.getLineRight(index)
+		val bottom = layout.getLineBottom(index).toFloat()
+		layout.getSelectionPath(from, to, area)
+		// A selection that ends where the next line starts reaches past its line to the layout's edges.
+		line.rewind()
+		line.addRect(left, top, right, bottom, Path.Direction.CW)
+		area.op(line, Path.Op.INTERSECT)
+		area.computeBounds(bounds, true)
+		val text = layout.text
+		if (to == layout.getLineEnd(index) && to < text.length && !text[to - 1].isWhitespace()) {
+			val backwards = layout.isRtlCharAt(to - 1)
+			// A soft hyphen takes no room of its own.
+			val end = if (bounds.isEmpty) layout.getPrimaryHorizontal(to - 1) else if (backwards) bounds.left else bounds.right
+			val room = if (backwards) end - left else right - end
+			// A hyphen is wider than what sums of widths are off by, and than half of a letter's spacing.
+			hyphen = backwards == (layout.getParagraphDirection(index) == Layout.DIR_RIGHT_TO_LEFT) && room > layout.paint.measureText("-") / 2
+			if (hyphen) {
+				if (backwards) area.addRect(left, top, end, bottom, Path.Direction.CW) else area.addRect(end, top, right, bottom, Path.Direction.CW)
+				area.computeBounds(bounds, true)
+			}
+		}
+		return !bounds.isEmpty
 	}
 }
 

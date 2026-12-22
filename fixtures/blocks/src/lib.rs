@@ -19,10 +19,10 @@ pub use brew_timer::BrewTimer;
 pub use day_strip::DayStrip;
 use gpui::android::{
 	Accessibility, AccessibleElement, BlendMode, BlendedDrawing, Bound, Brush, BrushDrawing,
-	BrushStop, ColorFilter, Drag, DragReleased, DrivenElement, DrivenValue, Layer, LayeredDrawing,
-	MeasuredElement, PointerAction, PointerClaim, PointerEvent, PointerEventElement,
-	PointerOptions, Role, SafeAreaElement, StrokeTrim, StyledExt, StyledTextExt, TextInputState,
-	TextMetrics, Timing, WindowExt, text_input,
+	BrushStop, ColorFilter, Drag, DragReleased, DrivenElement, DrivenValue, Hyphens, Layer,
+	LayeredDrawing, LineBreak, MeasuredElement, PointerAction, PointerClaim, PointerEvent,
+	PointerEventElement, PointerOptions, Role, SafeAreaElement, StrokeTrim, StyledExt,
+	StyledTextExt, TextDirection, TextInputState, TextMetrics, Timing, WindowExt, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -630,8 +630,8 @@ impl RenderOnce for FittedText {
 	}
 }
 
-/// A text of a few lines at most, of which the last fades out if there are more, under which a "Show
-/// more" then shows the rest.
+/// A text of a few lines at most, set as a page of a book is, of which the last fades out if there are
+/// more, under which a "Show more" then shows the rest.
 #[derive(IntoElement)]
 pub struct Excerpt {
 	id: SharedString,
@@ -681,6 +681,10 @@ impl RenderOnce for Excerpt {
 		div()
 			.child(
 				div()
+					.text_direction(TextDirection::Layout)
+					.text_justify()
+					.hyphens(Hyphens::Auto)
+					.line_break(LineBreak::HighQuality)
 					.when(!expanded, |text| text.line_clamp(lines).text_ellipsis())
 					.when(cut && !expanded, |text| text.mask_brush(fade_out))
 					.child(StyledText::new(text).on_text_layout(laid_out)),

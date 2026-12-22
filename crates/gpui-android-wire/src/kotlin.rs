@@ -45,8 +45,8 @@ use crate::transition::Transition;
 use crate::value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, Display, Edge, EllipsisPlace, FlexDirection,
 	FlexWrap, GridPlacementTag, ImageCachePolicy, ImeAction, InlineAlignment, InputType,
-	KeyboardFlag, LengthTag, ListAlignment, ListSnap, ObjectFit, Overflow, PointerEvents, Position,
-	RevealAt, TextAlign, TileMode,
+	KeyboardFlag, LengthTag, LineBreak, ListAlignment, ListSnap, ObjectFit, Overflow,
+	PointerEvents, Position, RevealAt, TextAlign, TextDirection, TileMode,
 };
 use crate::value_source::{Axis, Repeat, ValueSourceKind};
 
@@ -80,6 +80,8 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("ListSnap", ListSnap::VARIANTS),
 	("RevealAt", RevealAt::VARIANTS),
 	("TextAlign", TextAlign::VARIANTS),
+	("TextDirection", TextDirection::VARIANTS),
+	("LineBreak", LineBreak::VARIANTS),
 	("ObjectFit", ObjectFit::VARIANTS),
 	("EllipsisPlace", EllipsisPlace::VARIANTS),
 	("TileMode", TileMode::VARIANTS),
@@ -259,12 +261,12 @@ impl One {
 			"bool" => Kind::Bool,
 			"Display" | "FlexDirection" | "FlexWrap" | "AlignItems" | "AlignContent"
 			| "Position" | "Overflow" | "Edge" | "PointerEvents" | "ListAlignment"
-			| "TextAlign" | "ObjectFit" | "InputType" | "ImeAction" | "Role" | "Toggled"
-			| "LiveRegion" | "LineCap" | "LineJoin" | "TimingKind" | "AnchorSide"
-			| "AnchorAlign" | "FrameQuantity" | "Axis" | "TravelUnit" | "DragKind"
-			| "ContentScroll" | "Sides" | "ImageCachePolicy" | "FillRule" | "RadialShape"
-			| "RadialSize" | "RawPointer" | "LongPress" | "EllipsisPlace" | "InlineAlignment"
-			| "TileMode" | "ListSnap" | "BlendMode" => Kind::Code,
+			| "TextAlign" | "TextDirection" | "LineBreak" | "ObjectFit" | "InputType"
+			| "ImeAction" | "Role" | "Toggled" | "LiveRegion" | "LineCap" | "LineJoin"
+			| "TimingKind" | "AnchorSide" | "AnchorAlign" | "FrameQuantity" | "Axis"
+			| "TravelUnit" | "DragKind" | "ContentScroll" | "Sides" | "ImageCachePolicy"
+			| "FillRule" | "RadialShape" | "RadialSize" | "RawPointer" | "LongPress"
+			| "EllipsisPlace" | "InlineAlignment" | "TileMode" | "ListSnap" | "BlendMode" => Kind::Code,
 			"u32" | "i32" | "ValueId" | "FrameId" => Kind::Count,
 			"f32" | "NonNegative" => Kind::Float,
 			"Rgba" => Kind::Rgba,

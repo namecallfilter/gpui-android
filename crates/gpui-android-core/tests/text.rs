@@ -9,8 +9,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 use gpui::android::{
-	Brush, FontVariations, InlineAlignment, InlineImage, RadialShape, RadialSize, SelectionConfig,
-	StyledExt, StyledTextExt, TestApp, TextShadow, TileMode,
+	Brush, FontVariations, Hyphens, InlineAlignment, InlineImage, LineBreak, RadialShape,
+	RadialSize, SelectionConfig, StyledExt, StyledTextExt, TestApp, TextDirection, TextShadow,
+	TileMode,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -252,6 +253,27 @@ fn text_aligned_to_the_right_is_sent_as_aligned_to_its_end() {
 		props,
 		"SetProps { node: NodeId(1), props: [Set(Text(\"right\")), Set(TextAlign(End))] }"
 	);
+}
+
+#[test]
+fn a_text_is_sent_how_its_paragraphs_are_read_filled_and_broken() {
+	let props = text_props(|| {
+		div()
+			.text_justify()
+			.text_direction(TextDirection::RightToLeft)
+			.hyphens(Hyphens::Auto)
+			.line_break(LineBreak::Balanced)
+			.child("paragraph")
+			.into_any_element()
+	});
+	for prop in [
+		"Set(TextAlign(Justify))",
+		"Set(TextDirection(RightToLeft))",
+		"Set(TextHyphens(true))",
+		"Set(TextLineBreak(Balanced))",
+	] {
+		assert!(props.contains(prop), "{prop} is not in {props}");
+	}
 }
 
 #[test]

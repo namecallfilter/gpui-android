@@ -24,6 +24,7 @@
 #[repr(u8)] pub enum gpui_android_wire::InlineAlignment
 #[repr(u8)] pub enum gpui_android_wire::InputType
 #[repr(u8)] pub enum gpui_android_wire::KeyboardFlag
+#[repr(u8)] pub enum gpui_android_wire::LineBreak
 #[repr(u8)] pub enum gpui_android_wire::LineCap
 #[repr(u8)] pub enum gpui_android_wire::LineJoin
 #[repr(u8)] pub enum gpui_android_wire::ListAlignment
@@ -44,6 +45,7 @@
 #[repr(u8)] pub enum gpui_android_wire::RevealAt
 #[repr(u8)] pub enum gpui_android_wire::SystemBarIcons
 #[repr(u8)] pub enum gpui_android_wire::TextAlign
+#[repr(u8)] pub enum gpui_android_wire::TextDirection
 #[repr(u8)] pub enum gpui_android_wire::TileMode
 #[repr(u8)] pub enum gpui_android_wire::TimingKind
 #[repr(u8)] pub enum gpui_android_wire::Toggled
@@ -103,6 +105,7 @@ impl core::clone::Clone for gpui_android_wire::KeyboardFlag
 impl core::clone::Clone for gpui_android_wire::LaidCharacter
 impl core::clone::Clone for gpui_android_wire::LaidLine
 impl core::clone::Clone for gpui_android_wire::Length
+impl core::clone::Clone for gpui_android_wire::LineBreak
 impl core::clone::Clone for gpui_android_wire::LineCap
 impl core::clone::Clone for gpui_android_wire::LineJoin
 impl core::clone::Clone for gpui_android_wire::ListAlignment
@@ -140,6 +143,7 @@ impl core::clone::Clone for gpui_android_wire::Stroke
 impl core::clone::Clone for gpui_android_wire::SystemBarIcons
 impl core::clone::Clone for gpui_android_wire::TextAlign
 impl core::clone::Clone for gpui_android_wire::TextDecoration
+impl core::clone::Clone for gpui_android_wire::TextDirection
 impl core::clone::Clone for gpui_android_wire::TextLine
 impl core::clone::Clone for gpui_android_wire::TextRange
 impl core::clone::Clone for gpui_android_wire::TextRunsBuf
@@ -184,6 +188,7 @@ impl core::cmp::Eq for gpui_android_wire::ImeAction
 impl core::cmp::Eq for gpui_android_wire::InlineAlignment
 impl core::cmp::Eq for gpui_android_wire::InputType
 impl core::cmp::Eq for gpui_android_wire::KeyboardFlag
+impl core::cmp::Eq for gpui_android_wire::LineBreak
 impl core::cmp::Eq for gpui_android_wire::LineCap
 impl core::cmp::Eq for gpui_android_wire::LineJoin
 impl core::cmp::Eq for gpui_android_wire::ListAlignment
@@ -212,6 +217,7 @@ impl core::cmp::Eq for gpui_android_wire::Rows
 impl core::cmp::Eq for gpui_android_wire::Sides
 impl core::cmp::Eq for gpui_android_wire::SystemBarIcons
 impl core::cmp::Eq for gpui_android_wire::TextAlign
+impl core::cmp::Eq for gpui_android_wire::TextDirection
 impl core::cmp::Eq for gpui_android_wire::TileMode
 impl core::cmp::Eq for gpui_android_wire::TimingKind
 impl core::cmp::Eq for gpui_android_wire::Toggled
@@ -274,6 +280,7 @@ impl core::cmp::PartialEq for gpui_android_wire::KeyboardFlag
 impl core::cmp::PartialEq for gpui_android_wire::LaidCharacter
 impl core::cmp::PartialEq for gpui_android_wire::LaidLine
 impl core::cmp::PartialEq for gpui_android_wire::Length
+impl core::cmp::PartialEq for gpui_android_wire::LineBreak
 impl core::cmp::PartialEq for gpui_android_wire::LineCap
 impl core::cmp::PartialEq for gpui_android_wire::LineJoin
 impl core::cmp::PartialEq for gpui_android_wire::ListAlignment
@@ -312,6 +319,7 @@ impl core::cmp::PartialEq for gpui_android_wire::Stroke
 impl core::cmp::PartialEq for gpui_android_wire::SystemBarIcons
 impl core::cmp::PartialEq for gpui_android_wire::TextAlign
 impl core::cmp::PartialEq for gpui_android_wire::TextDecoration
+impl core::cmp::PartialEq for gpui_android_wire::TextDirection
 impl core::cmp::PartialEq for gpui_android_wire::TextLine
 impl core::cmp::PartialEq for gpui_android_wire::TextRange
 impl core::cmp::PartialEq for gpui_android_wire::TextRunsBuf
@@ -401,6 +409,7 @@ impl core::fmt::Debug for gpui_android_wire::KeyboardFlag
 impl core::fmt::Debug for gpui_android_wire::LaidCharacter
 impl core::fmt::Debug for gpui_android_wire::LaidLine
 impl core::fmt::Debug for gpui_android_wire::Length
+impl core::fmt::Debug for gpui_android_wire::LineBreak
 impl core::fmt::Debug for gpui_android_wire::LineCap
 impl core::fmt::Debug for gpui_android_wire::LineJoin
 impl core::fmt::Debug for gpui_android_wire::ListAlignment
@@ -467,6 +476,7 @@ impl core::fmt::Debug for gpui_android_wire::Stroke
 impl core::fmt::Debug for gpui_android_wire::SystemBarIcons
 impl core::fmt::Debug for gpui_android_wire::TextAlign
 impl core::fmt::Debug for gpui_android_wire::TextDecoration
+impl core::fmt::Debug for gpui_android_wire::TextDirection
 impl core::fmt::Debug for gpui_android_wire::TextLine
 impl core::fmt::Debug for gpui_android_wire::TextRange
 impl core::fmt::Debug for gpui_android_wire::TextRuns<'_>
@@ -511,6 +521,7 @@ impl core::hash::Hash for gpui_android_wire::ImeAction
 impl core::hash::Hash for gpui_android_wire::InlineAlignment
 impl core::hash::Hash for gpui_android_wire::InputType
 impl core::hash::Hash for gpui_android_wire::KeyboardFlag
+impl core::hash::Hash for gpui_android_wire::LineBreak
 impl core::hash::Hash for gpui_android_wire::LineCap
 impl core::hash::Hash for gpui_android_wire::LineJoin
 impl core::hash::Hash for gpui_android_wire::ListAlignment
@@ -537,6 +548,7 @@ impl core::hash::Hash for gpui_android_wire::Role
 impl core::hash::Hash for gpui_android_wire::Sides
 impl core::hash::Hash for gpui_android_wire::SystemBarIcons
 impl core::hash::Hash for gpui_android_wire::TextAlign
+impl core::hash::Hash for gpui_android_wire::TextDirection
 impl core::hash::Hash for gpui_android_wire::TileMode
 impl core::hash::Hash for gpui_android_wire::TimingKind
 impl core::hash::Hash for gpui_android_wire::Toggled
@@ -593,6 +605,7 @@ impl core::marker::Copy for gpui_android_wire::KeyboardFlag
 impl core::marker::Copy for gpui_android_wire::LaidCharacter
 impl core::marker::Copy for gpui_android_wire::LaidLine
 impl core::marker::Copy for gpui_android_wire::Length
+impl core::marker::Copy for gpui_android_wire::LineBreak
 impl core::marker::Copy for gpui_android_wire::LineCap
 impl core::marker::Copy for gpui_android_wire::LineJoin
 impl core::marker::Copy for gpui_android_wire::ListAlignment
@@ -626,6 +639,7 @@ impl core::marker::Copy for gpui_android_wire::Stroke
 impl core::marker::Copy for gpui_android_wire::SystemBarIcons
 impl core::marker::Copy for gpui_android_wire::TextAlign
 impl core::marker::Copy for gpui_android_wire::TextDecoration
+impl core::marker::Copy for gpui_android_wire::TextDirection
 impl core::marker::Copy for gpui_android_wire::TextLine
 impl core::marker::Copy for gpui_android_wire::TextRange
 impl core::marker::Copy for gpui_android_wire::TextShadow
@@ -693,6 +707,7 @@ impl core::marker::StructuralPartialEq for gpui_android_wire::KeyboardFlag
 impl core::marker::StructuralPartialEq for gpui_android_wire::LaidCharacter
 impl core::marker::StructuralPartialEq for gpui_android_wire::LaidLine
 impl core::marker::StructuralPartialEq for gpui_android_wire::Length
+impl core::marker::StructuralPartialEq for gpui_android_wire::LineBreak
 impl core::marker::StructuralPartialEq for gpui_android_wire::LineCap
 impl core::marker::StructuralPartialEq for gpui_android_wire::LineJoin
 impl core::marker::StructuralPartialEq for gpui_android_wire::ListAlignment
@@ -730,6 +745,7 @@ impl core::marker::StructuralPartialEq for gpui_android_wire::Stroke
 impl core::marker::StructuralPartialEq for gpui_android_wire::SystemBarIcons
 impl core::marker::StructuralPartialEq for gpui_android_wire::TextAlign
 impl core::marker::StructuralPartialEq for gpui_android_wire::TextDecoration
+impl core::marker::StructuralPartialEq for gpui_android_wire::TextDirection
 impl core::marker::StructuralPartialEq for gpui_android_wire::TextLine
 impl core::marker::StructuralPartialEq for gpui_android_wire::TextRange
 impl core::marker::StructuralPartialEq for gpui_android_wire::TextRunsBuf
@@ -1447,6 +1463,9 @@ pub gpui_android_wire::LaidLine::y: f32
 pub gpui_android_wire::Length::Auto
 pub gpui_android_wire::Length::Dp(f32)
 pub gpui_android_wire::Length::Fraction(f32)
+pub gpui_android_wire::LineBreak::Balanced = 2
+pub gpui_android_wire::LineBreak::HighQuality = 1
+pub gpui_android_wire::LineBreak::Simple = 0
 pub gpui_android_wire::LineCap::Butt = 0
 pub gpui_android_wire::LineCap::Round = 2
 pub gpui_android_wire::LineCap::Square = 1
@@ -1878,8 +1897,11 @@ pub gpui_android_wire::Prop::TextAlign(gpui_android_wire::TextAlign)
 pub gpui_android_wire::Prop::TextBackground(gpui_android_wire::Rgba)
 pub gpui_android_wire::Prop::TextBrush(core::option::Option<gpui_android_wire::Brush<'text>>)
 pub gpui_android_wire::Prop::TextColor(gpui_android_wire::Rgba)
+pub gpui_android_wire::Prop::TextDirection(gpui_android_wire::TextDirection)
 pub gpui_android_wire::Prop::TextEllipsis(bool)
+pub gpui_android_wire::Prop::TextHyphens(bool)
 pub gpui_android_wire::Prop::TextInputCustomizers(&'text str)
+pub gpui_android_wire::Prop::TextLineBreak(gpui_android_wire::LineBreak)
 pub gpui_android_wire::Prop::TextRuns(gpui_android_wire::TextRuns<'text>)
 pub gpui_android_wire::Prop::TextSize(f32)
 pub gpui_android_wire::Prop::TextWrap(bool)
@@ -2129,8 +2151,11 @@ pub gpui_android_wire::PropId::TextAlign = 23
 pub gpui_android_wire::PropId::TextBackground = 29
 pub gpui_android_wire::PropId::TextBrush = 700
 pub gpui_android_wire::PropId::TextColor = 12
+pub gpui_android_wire::PropId::TextDirection = 725
 pub gpui_android_wire::PropId::TextEllipsis = 25
+pub gpui_android_wire::PropId::TextHyphens = 726
 pub gpui_android_wire::PropId::TextInputCustomizers = 268
+pub gpui_android_wire::PropId::TextLineBreak = 727
 pub gpui_android_wire::PropId::TextRuns = 30
 pub gpui_android_wire::PropId::TextSize = 13
 pub gpui_android_wire::PropId::TextWrap = 24
@@ -2317,10 +2342,15 @@ pub gpui_android_wire::SystemBarIcons::Dark = 0
 pub gpui_android_wire::SystemBarIcons::Light = 1
 pub gpui_android_wire::TextAlign::Center = 1
 pub gpui_android_wire::TextAlign::End = 2
+pub gpui_android_wire::TextAlign::Justify = 3
 pub gpui_android_wire::TextAlign::Start = 0
 pub gpui_android_wire::TextDecoration::color: core::option::Option<gpui_android_wire::Rgba>
 pub gpui_android_wire::TextDecoration::thickness: f32
 pub gpui_android_wire::TextDecoration::wavy: bool
+pub gpui_android_wire::TextDirection::Content = 0
+pub gpui_android_wire::TextDirection::Layout = 3
+pub gpui_android_wire::TextDirection::LeftToRight = 1
+pub gpui_android_wire::TextDirection::RightToLeft = 2
 pub gpui_android_wire::TextLayout::characters: gpui_android_wire::LaidCharacters<'text>
 pub gpui_android_wire::TextLayout::height: f32
 pub gpui_android_wire::TextLayout::line_height: f32
