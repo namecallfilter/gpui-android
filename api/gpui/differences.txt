@@ -178,6 +178,8 @@ desktop: screen capture, file previews, revealing a file, the character palette 
 	gpui::ScreenCaptureSource
 	gpui::ScreenCaptureStream
 	gpui::SourceMetadata
+	gpui::TestScreenCaptureSource
+	gpui::TestScreenCaptureStream
 	gpui::Window::can_preview_files
 	gpui::Window::play_system_bell
 	gpui::Window::preview_file
@@ -219,6 +221,7 @@ different: an element is an Android view that the host lays out and draws, so th
 	gpui::PathPaint
 	gpui::PathTile
 	gpui::PlatformAtlas
+	gpui::PlatformHeadlessRenderer
 	gpui::PolychromeSprite
 	gpui::Primitive
 	gpui::PrimitiveBatch
@@ -248,6 +251,8 @@ different: an element is an Android view that the host lays out and draws, so th
 	gpui::Window::draw
 	gpui::Window::element_offset
 	gpui::Window::gpu_specs
+	gpui::Window::has_image_atlas_entry
+	gpui::Window::has_image_frame_atlas_entry
 	gpui::Window::insert_hitbox
 	gpui::Window::layout_bounds
 	gpui::Window::paint_drop_shadows
@@ -260,10 +265,13 @@ different: an element is an Android view that the host lays out and draws, so th
 	gpui::Window::paint_svg
 	gpui::Window::paint_underline
 	gpui::Window::paint_underline_with_exclusions
+	gpui::Window::painted_quads
+	gpui::Window::painted_underlines
 	gpui::Window::pixel_snap
 	gpui::Window::pixel_snap_bounds
 	gpui::Window::pixel_snap_f64
 	gpui::Window::pixel_snap_point
+	gpui::Window::render_to_image
 	gpui::Window::request_keyed_measured_layout
 	gpui::Window::request_layout
 	gpui::Window::request_measured_layout
@@ -333,6 +341,7 @@ different: GPUI's platform layer is the host's Kotlin, which starts the app and 
 	gpui::PlatformWindow
 	gpui::RequestFrameOptions
 	gpui::TextSystem::new
+	gpui::ThreadedDispatcher
 	gpui::WindowParams
 
 different: the host's RecyclerView measures a list's rows and draws its scroll bar
@@ -362,6 +371,16 @@ different: a click is one struct for a tap, a mouse click and a key, and `ClickE
 
 different: `App::open_window` gives the window at once, as the host shows it in a view that already exists
 	gpui::App::open_window
+
+different: tests are plain #[test] functions, and benchmarks/ measures an app against Compose on a phone, so GPUI's property tests and benchmark harness are absent
+	gpui::Hsla::opaque_strategy
+	gpui::apply_seed_to_proptest_config
+	gpui::bench
+	gpui::bench_group
+	gpui::bench_main
+	gpui::property_test
+	gpui::proptest
+	gpui::seed_strategy
 
 replaced by gpui::RenderOnce: `Element` is sealed, as an app composes elements rather than writing one, so what writing an element takes is not public
 	gpui::AnyElement::downcast_mut
@@ -448,13 +467,10 @@ replaced by gpui::RenderOnce: `Element` is sealed, as an app composes elements r
 	gpui::UniformListFrameState
 	gpui::UniformListScrollState
 	gpui::Window::context_stack
-	gpui::Window::current_view
 	gpui::Window::dispatch_event
 	gpui::Window::handle_input
-	gpui::Window::handler_for
 	gpui::Window::invalidate_character_coordinates
 	gpui::Window::line_height
-	gpui::Window::listener_for
 	gpui::Window::request_autoscroll
 	gpui::Window::set_focus_handle
 	gpui::Window::set_key_context
@@ -494,7 +510,10 @@ replaced by gpui::android::overlay: an overlay is placed beside the element it i
 replaced by gpui::android::AccessibleElement: Android's accessibility nodes
 	gpui::A11yCallbacks
 	gpui::A11ySubtreeBuilder
+	gpui::AccessibleAction
 	gpui::InteractiveElement::debug_selector
+	gpui::Orientation
+	gpui::Role
 	gpui::StatefulInteractiveElement::a11y_synthetic_children
 	gpui::StatefulInteractiveElement::accessibility_id
 	gpui::StatefulInteractiveElement::aria_active_descendant
@@ -520,8 +539,10 @@ replaced by gpui::android::AccessibleElement: Android's accessibility nodes
 	gpui::StatefulInteractiveElement::aria_value
 	gpui::StatefulInteractiveElement::on_a11y_action
 	gpui::StatefulInteractiveElement::role
+	gpui::Toggled
 	gpui::Window::debug_a11y_tree_json
 	gpui::Window::on_a11y_action
+	gpui::accesskit
 
 replaced by gpui::android::WindowExt::is_touch_exploration_enabled
 	gpui::Window::is_a11y_active
@@ -675,9 +696,47 @@ replaced by gpui::Context::observe_window_appearance
 	gpui::Window::observe_window_appearance
 
 replaced by gpui::android::TestApp: a headless app for tests
+	gpui::AnyWeakEntity::assert_released
+	gpui::AnyWindowHandle::build_entity
+	gpui::App::assert_no_new_leaks
+	gpui::App::clear_globals
+	gpui::App::has_asset
 	gpui::App::is_test
+	gpui::App::leak_detector_snapshot
 	gpui::AsyncApp::is_test
+	gpui::BackgroundExecutor::advance_clock
+	gpui::BackgroundExecutor::allow_parking
+	gpui::BackgroundExecutor::forbid_parking
 	gpui::BackgroundExecutor::is_test
+	gpui::BackgroundExecutor::rng
+	gpui::BackgroundExecutor::run_until_parked
+	gpui::BackgroundExecutor::set_block_on_ticks
+	gpui::BackgroundExecutor::set_num_cpus
+	gpui::BackgroundExecutor::simulate_random_delay
+	gpui::BackgroundExecutor::tick
+	gpui::Entity::condition
+	gpui::Entity::next_event
+	gpui::Entity::next_notification
+	gpui::ForegroundExecutor::block_test
+	gpui::HeadlessAppContext
+	gpui::Image::is_asset_cached
+	gpui::ImageSource::is_asset_cached
+	gpui::LeakDetectorSnapshot
+	gpui::Observation
+	gpui::TestApp
+	gpui::TestAppContext
+	gpui::TestAppWindow
+	gpui::UniformListScrollHandle::logical_scroll_top_index
+	gpui::VisualTestContext
+	gpui::Window::set_modifiers
+	gpui::Window::set_scale_factor
+	gpui::Window::simulate_mouse_move
+	gpui::Window::simulate_next_frame
+	gpui::WindowHandle::root
+	gpui::observe
+	gpui::run_test
+	gpui::run_test_once
+	gpui::test
 
 replaced by gpui::android::StyledExt::rotate: transforms of any element
 	gpui::Svg::with_transformation
@@ -695,6 +754,9 @@ replaced by gpui::Keystroke: Android maps keys to characters itself
 
 replaced by gpui::PathError: lyon's error is not part of the API
 	gpui::PathBuilder::build
+
+replaced by gpui::SharedString: the one item of the crate that GPUI re-exports whole
+	gpui::<<gpui_shared_string::*>>
 
 not ported: #874
 	gpui::FollowMode
@@ -975,6 +1037,7 @@ not ported: #907
 	gpui::App::set_http_client
 	gpui::App::spawn_with_priority
 	gpui::App::with_window
+	gpui::AppContext
 	gpui::AppContext::as_mut
 	gpui::AppContext::insert_entity
 	gpui::AppContext::read_global
@@ -993,10 +1056,12 @@ not ported: #907
 	gpui::BackgroundExecutor::scoped_priority
 	gpui::BackgroundExecutor::spawn_with_priority
 	gpui::Context::on_drop
+	gpui::DedicatedExecutor
 	gpui::DismissEvent
 	gpui::EmptyView
 	gpui::Entity::as_mut
 	gpui::Entity::cached
+	gpui::FallibleTask
 	gpui::ForegroundExecutor::block_on
 	gpui::ForegroundExecutor::block_with_timeout
 	gpui::ForegroundExecutor::idle_time_remaining
@@ -1006,15 +1071,25 @@ not ported: #907
 	gpui::FutureExt
 	gpui::GpuiBorrow
 	gpui::ManagedView
+	gpui::Priority
 	gpui::Reservation
+	gpui::RunnableMeta
+	gpui::SchedulerLocalExecutor
 	gpui::Scope
 	gpui::SendForegroundExecutor
 	gpui::SerializedLocation
 	gpui::SerializedTaskTiming
 	gpui::SerializedThreadTaskTimings
+	gpui::Task::downcast
+	gpui::Task::fallible
+	gpui::Task::from_async_task
+	gpui::Task::is_ready
 	gpui::Timeout
 	gpui::View
 	gpui::VisualContext
+	gpui::Window::current_view
+	gpui::Window::handler_for
+	gpui::Window::listener_for
 	gpui::Window::observe
 	gpui::Window::observe_global
 	gpui::Window::observe_release
@@ -1028,6 +1103,8 @@ not ported: #907
 	gpui::WindowHandle::new
 	gpui::WindowHandle::read
 	gpui::WindowHandle::read_with
+	gpui::block_on
+	gpui::http_client
 	gpui::profiler
 	gpui::queue
 	gpui::set_trace_enabled
@@ -1083,6 +1160,7 @@ not ported: #909
 	gpui::PathBuilder::transform
 	gpui::Svg::external_path
 	gpui::Text
+	gpui::Transform
 	gpui::UniformList::y_flipped
 	gpui::UniformListScrollHandle::scroll_to_item_strict
 	gpui::UniformListScrollHandle::scroll_to_item_strict_with_offset
@@ -1091,4 +1169,4 @@ not ported: #909
 	gpui::Window::request_animation_frame
 	gpui::WindowId::as_u64
 	gpui::colors
-	gpui::text!
+	gpui::text

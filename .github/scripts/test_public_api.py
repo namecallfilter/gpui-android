@@ -47,6 +47,12 @@ class WithoutImplMethodsTest(unittest.TestCase):
 
 GPUI_API = """pub mod gpui
 pub mod gpui::prelude
+pub enum gpui::ArcCow<'a, T: ?core::marker::Sized>
+pub gpui::ArcCow::Borrowed(&'a T)
+pub trait gpui::AppContext
+pub use gpui::AppContext
+pub use gpui::bench
+pub use gpui::register_action
 pub enum gpui::ClickEvent
 pub gpui::ClickEvent::Mouse(gpui::MouseClickEvent)
 pub fn gpui::ClickEvent::modifiers(&self) -> gpui::Modifiers
@@ -65,6 +71,9 @@ pub fn gpui::Window::play_system_bell(&self)
 
 OUR_API = """pub mod gpui
 pub mod gpui::prelude
+pub use gpui::ArcCow
+pub trait gpui::AppContext
+pub macro gpui::register_action!
 pub struct gpui::ClickEvent
 pub fn gpui::ClickEvent::modifiers(&self) -> gpui::Modifiers
 pub fn gpui::Context<T>::notify(&mut self)
@@ -76,6 +85,10 @@ pub fn gpui::Window::appearance(&self) -> gpui::WindowAppearance
 
 LISTED = """desktop: the system bell
 \tgpui::Window::play_system_bell
+different: tests are plain #[test] functions
+\tgpui::bench
+not ported: #907
+\tgpui::AppContext
 different: a click is one struct for a tap, a mouse click and a key
 \tgpui::ClickEvent
 \tgpui::ClickEvent::Mouse
@@ -91,11 +104,13 @@ class DifferencesFromGpuiTest(unittest.TestCase):
         self.assertEqual(
             public_api.differences(GPUI_API, OUR_API),
             {
+                "gpui::AppContext": "is `pub trait AppContext / pub use` in GPUI",
                 "gpui::ClickEvent": "is `pub enum ClickEvent` in GPUI",
                 "gpui::ClickEvent::Mouse": "is missing",
                 "gpui::FluentBuilder": "is missing",
                 "gpui::FollowMode": "is missing",
                 "gpui::Window::play_system_bell": "is missing",
+                "gpui::bench": "is missing",
             },
         )
 
@@ -119,10 +134,58 @@ class DifferencesFromGpuiTest(unittest.TestCase):
             public_api.unlisted_differences(GPUI_API, OUR_API, listed),
             [
                 "line 1: `gpui::Div::id` has no reason above it",
-                "line 7: `gpui::Window::theme` is not in gpui-android-core's API",
-                "line 9: `later` is not `desktop: …`, `different: …`, `replaced by …` or `not ported: #…`",
+                "line 11: `gpui::Window::theme` is not in gpui-android-core's API",
+                "line 13: `later` is not `desktop: …`, `different: …`, `replaced by …` or `not ported: #…`",
                 "`gpui::Div::id` is no longer missing or different: remove it from the list",
                 "`gpui::Nope` is not in GPUI's API: remove it from the list",
+            ],
+        )
+
+
+class ReexportedItemsTest(unittest.TestCase):
+    def test_lists_the_items_that_gpui_re_exports_from_its_crates_under_gpuis_paths(self) -> None:
+        def use(source: str, target: int, glob: bool = False) -> dict:
+            name = source.rpartition("::")[2]
+            return {"visibility": "public", "inner": {"use": {"source": source, "name": name, "id": target, "is_glob": glob}}}
+
+        rustdoc = {
+            "root": 0,
+            "index": {
+                "0": {"id": 0, "name": "gpui", "visibility": "public", "inner": {"module": {"items": [1, 2, 3, 4]}}},
+                "1": {"id": 1, "name": "executor", "visibility": "default", "inner": {"module": {"items": [5]}}},
+                "2": use("executor", 1, glob=True),
+                "3": use("gpui_macros::test", 21),
+                "4": use("gpui_util::arc_cow::ArcCow", 22),
+                "5": use("gpui_scheduler::Task", 20),
+            },
+            "paths": {
+                "20": {"crate_id": 1, "path": ["gpui_scheduler", "executor", "Task"], "kind": "struct"},
+                "21": {"crate_id": 2, "path": ["gpui_macros", "test"], "kind": "proc_attribute"},
+                "22": {"crate_id": 3, "path": ["gpui_util", "arc_cow", "ArcCow"], "kind": "enum"},
+            },
+        }
+        reexports = public_api.external_reexports(rustdoc)
+        self.assertEqual(
+            reexports,
+            {
+                "gpui::Task": ["gpui_scheduler::executor::Task", "gpui_scheduler::Task"],
+                "gpui::ArcCow": ["gpui_util::arc_cow::ArcCow", "gpui_util::ArcCow"],
+            },
+        )
+
+        listing = "pub use gpui::Task\npub use gpui::ArcCow\npub use gpui::test\npub struct gpui::Div\n"
+        scheduler = (
+            "pub struct gpui_scheduler::Task<T>(_)\npub fn gpui_scheduler::Task<T>::is_ready(&self) -> bool\n"
+            "pub struct gpui_scheduler::TaskLabel\n"
+        )
+        self.assertEqual(
+            public_api.with_reexported_items(listing, reexports, {"gpui_scheduler": scheduler}).splitlines(),
+            [
+                "pub fn gpui::Task<T>::is_ready(&self) -> bool",
+                "pub struct gpui::Div",
+                "pub struct gpui::Task<T>(_)",
+                "pub use gpui::ArcCow",
+                "pub use gpui::test",
             ],
         )
 

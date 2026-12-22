@@ -45,6 +45,9 @@ ITEM_RE = re.compile(
     r"^(?:#\[[^\]]*\] )*pub (?:(?P<kind>(?:(?:const|async|unsafe|extern \"\w+\") )*fn|struct|enum|union"
     r"|(?:unsafe |auto )?trait|type|const|static|mod|macro|proc macro) )?(?P<rest>\w+::.+)$"
 )
+# A re-export that cargo-public-api cannot follow into the crate it names: a macro's, a glob's or a crate's.
+REEXPORT_RE = re.compile(r"^pub (?:use|extern crate) (?P<path>\S+)$")
+REEXPORT = "pub use"
 REASON_RE = re.compile(r"^(?:desktop: .+|different: .+|replaced by (?P<replacement>.+?)(?:: .+)?|not ported: #\d+)$")
 # A module is named only as a path's segment, `module::`, and the other items as words.
 RUST_ITEM_RE = re.compile(
@@ -108,7 +111,7 @@ def without_impl_methods(lines: Iterable[str]) -> Iterator[str]:
 
 
 def item_path(rest: str) -> str:
-    """The path that `rest` starts with, without its generic arguments."""
+    """The path that `rest` starts with, without its generic arguments or a macro's `!`."""
     path = []
     depth = 0
     for index, char in enumerate(rest):
@@ -120,7 +123,7 @@ def item_path(rest: str) -> str:
             if char in " (=,{" or (char == ":" and ":" not in (rest[index - 1], rest[index + 1 : index + 2])):
                 break
             path.append(char)
-    return "".join(path)
+    return "".join(path).removesuffix("!")
 
 
 def without_generic_parameters(line: str) -> str:
@@ -157,7 +160,9 @@ def items(listing: str) -> dict[str, frozenset[str]]:
     """Each item of an API listing by path, with its signatures."""
     parsed = []
     for line in listing.splitlines():
-        if item := ITEM_RE.match(line):
+        if reexport := REEXPORT_RE.match(line):
+            parsed.append(("use", reexport["path"], REEXPORT))
+        elif item := ITEM_RE.match(line):
             parsed.append((item["kind"] or "", item_path(item["rest"]), line))
     parents = set(re.findall(r"^pub mod (\S+)$", listing, re.MULTILINE))
     parents.update(path for kind, path, _ in parsed if kind.endswith("trait"))
@@ -166,22 +171,29 @@ def items(listing: str) -> dict[str, frozenset[str]]:
         # An anonymous re-export, `use Trait as _`, names nothing, and a trait impl's associated type is the impl's.
         if "_" in path.split("::") or (kind == "type" and path.rpartition("::")[0] not in parents):
             continue
-        found.setdefault(path, set()).add(signature(line, path))
+        found.setdefault(path, set()).add(line if kind == "use" else signature(line, path))
     return {path: frozenset(signatures) for path, signatures in found.items()}
 
 
 def differences(theirs: str, ours: str) -> dict[str, str]:
     """GPUI's items that `ours` lacks or has with another signature, by path, as what is wrong with each.
 
-    An item inside one that `ours` lacks is left out, as is a re-export of one that is reported.
+    A re-export that only names an item needs only an item at its path. An item inside one that `ours` lacks or
+    re-exports is left out, as is a re-export of one that is reported.
     """
     their_items = items(theirs)
     our_items = items(ours)
     modules = set(re.findall(r"^pub mod (\S+)$", theirs, re.MULTILINE))
+    reexported = {path for path, signatures in our_items.items() if signatures == {REEXPORT}}
+
+    def same(path: str, signatures: frozenset[str]) -> bool:
+        ours = our_items.get(path)
+        return ours is not None and (ours == signatures or {REEXPORT} in (ours, signatures))
+
     wrong = {
         path: "is missing" if path not in our_items else f"is `{' / '.join(sorted(signatures))}` in GPUI"
         for path, signatures in their_items.items()
-        if our_items.get(path) != signatures
+        if not same(path, signatures) and not any(path.startswith(f"{reexport}::") for reexport in reexported)
     }
 
     def reported(path: str) -> bool:
@@ -344,8 +356,57 @@ def public_apis() -> dict[Path, str]:
     return {API / f"{package}.txt": render(doc / f"{library}.json") for package, library in libraries}
 
 
+def external_reexports(rustdoc: dict) -> dict[str, list[str]]:
+    """Each re-export of another crate's item other than a macro, by the path that it gives the item, with the paths in
+    that crate that its item may have in the crate's own API: the path where it is defined, or its name at the root."""
+    index = rustdoc["index"]
+    found = {}
+
+    def visit(module: int, path: str) -> None:
+        for item in map(index.get, map(str, index[str(module)]["inner"]["module"]["items"])):
+            if not item or item["visibility"] != "public":
+                continue
+            if "module" in item["inner"]:
+                visit(item["id"], f"{path}::{item['name']}")
+            if "use" not in item["inner"] or (target := item["inner"]["use"]["id"]) is None:
+                continue
+            use = item["inner"]["use"]
+            if str(target) in index:
+                if use["is_glob"] and "module" in index[str(target)]["inner"]:
+                    visit(target, path)
+            elif not use["is_glob"] and (summary := rustdoc["paths"].get(str(target))):
+                if summary["kind"] not in ("macro", "proc_attribute", "proc_derive", "module"):
+                    defined = summary["path"]
+                    found[f"{path}::{use['name']}"] = ["::".join(defined), f"{defined[0]}::{defined[-1]}"]
+
+    visit(rustdoc["root"], index[str(rustdoc["root"])]["name"])
+    return found
+
+
+def with_reexported_items(listing: str, reexports: dict[str, list[str]], sources: dict[str, str]) -> str:
+    """`listing` with the items of each crate that it re-exports from, by `sources`, in place of their re-exports.
+
+    cargo-public-api names an item that another crate defines only as `pub use`, so its methods, fields and variants
+    would be left out.
+    """
+    lines = set(listing.splitlines())
+    for path, candidates in reexports.items():
+        source = sources.get(candidates[0].split("::")[0], "")
+        for defined in candidates:
+            moved = {
+                line.replace(defined, path, 1)
+                for line in source.splitlines()
+                if (item := ITEM_RE.match(line)) and re.fullmatch(rf"{re.escape(defined)}(?:::.+)?", item_path(item["rest"]))
+            }
+            if moved:
+                lines.discard(f"pub use {path}")
+                lines |= moved
+                break
+    return "".join(f"{line}\n" for line in sorted(lines))
+
+
 def gpui_api(version: str) -> str:
-    """GPUI's public API at `version`, as crates.io has it."""
+    """GPUI's public API at `version`, as crates.io has it, with the items that it re-exports from its own crates."""
     install_tools()
     run(["rustup", "target", "add", "--toolchain", NIGHTLY, GPUI_TARGET])
     project = target_directory() / "gpui-api"
@@ -353,12 +414,28 @@ def gpui_api(version: str) -> str:
     (project / "src" / "lib.rs").write_text("", encoding="utf-8")
     (project / "Cargo.toml").write_text(
         f'[package]\nname = "gpui-api"\nversion = "0.0.0"\nedition = "2024"\npublish = false\n\n'
-        f'[dependencies]\ngpui = "={version}"\n\n[workspace]\n',
+        f'[dependencies]\ngpui = {{ version = "={version}", features = ["test-support"] }}\n\n[workspace]\n',
         encoding="utf-8",
     )
     manifest = ["--manifest-path", str(project / "Cargo.toml"), "--target-dir", str(project / "target")]
     rustdoc_json(*manifest, "--package", "gpui", "--target", GPUI_TARGET)
-    return render(project / "target" / GPUI_TARGET / "doc" / "gpui.json")
+    doc = project / "target" / GPUI_TARGET / "doc"
+    reexports = external_reexports(json.loads((doc / "gpui.json").read_text(encoding="utf-8")))
+
+    metadata = run(["cargo", "metadata", "--format-version", "1", *manifest[:2]], capture_output=True, text=True, encoding="utf-8")
+    metadata = json.loads(metadata.stdout)
+    packages = {package["id"]: package for package in metadata["packages"]}
+    gpui = next(node for node in metadata["resolve"]["nodes"] if packages[node["id"]]["name"] == "gpui")
+    libraries = {
+        target["name"].replace("-", "_"): f"{package['name']}@{package['version']}"
+        for package in (packages[dependency["pkg"]] for dependency in gpui["deps"])
+        for target in package["targets"]
+        if "lib" in target["kind"]
+    }
+    crates = sorted({candidates[0].split("::")[0] for candidates in reexports.values()} & set(libraries))
+    rustdoc_json(*manifest, *(arg for crate in crates for arg in ("--package", libraries[crate])), "--target", GPUI_TARGET)
+    sources = {crate: render(doc / f"{crate}.json") for crate in crates}
+    return with_reexported_items(render(doc / "gpui.json"), reexports, sources)
 
 
 def gpui_failures(core_api: str) -> list[str]:
@@ -394,11 +471,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.gpui:
         version = synced_version()
+        api = gpui_api(version)
         for path in GPUI.glob("*.txt"):
             if path != GPUI_DIFFERENCES:
                 path.unlink()
         GPUI.mkdir(parents=True, exist_ok=True)
-        (GPUI / f"{version}.txt").write_text(gpui_api(version), encoding="utf-8", newline="\n")
+        (GPUI / f"{version}.txt").write_text(api, encoding="utf-8", newline="\n")
         print(f"wrote api/gpui/{version}.txt")
         return 0
 

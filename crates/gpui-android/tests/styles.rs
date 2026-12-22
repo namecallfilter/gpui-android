@@ -206,6 +206,12 @@ fn cases_with_arguments() -> Vec<Case> {
 		Case::new("text_overflow", |d| {
 			d.text_overflow(TextOverflow::Truncate("…".into()))
 		}),
+		Case::from(
+			"text_overflow",
+			"TextOverflow::Truncate",
+			|d| d.text_overflow(TextOverflow::Truncate("…".into())),
+			|d| d.text_overflow(TextOverflow::Truncate("more".into())),
+		),
 		Case::new("text_size", |d| d.text_size(px(30.))),
 		Case::new("top", |d| d.top(px(2.))),
 		Case::new("w", |d| d.w(px(20.))),
@@ -303,7 +309,12 @@ fn each_style_method_sends_the_host_something_or_is_listed_as_having_no_effect()
 		.map(|method| Case {
 			method: method.name,
 			name: method.name,
-			base: Rc::new(|div| div),
+			// A text decoration's thickness and wave change an underline, which a bare div lacks.
+			base: if method.name.starts_with("text_decoration_") {
+				Rc::new(Div::underline)
+			} else {
+				Rc::new(|div| div)
+			},
 			styled: Rc::new(move |div| method.invoke(div)),
 		})
 		.collect();
@@ -350,10 +361,11 @@ fn each_style_method_sends_the_host_something_or_is_listed_as_having_no_effect()
 	// effect if it changes what another style sends.
 	for case in silent {
 		let overrides = sent.values().any(|other| {
-			let styled = Rc::clone(&case.styled);
-			let first = Rc::clone(other);
+			let (base, first) = (Rc::clone(&case.base), Rc::clone(other));
+			let other: Style = Rc::new(move |div| first(base(div)));
+			let (styled, first) = (Rc::clone(&case.styled), Rc::clone(&other));
 			let both: Style = Rc::new(move |div| styled(first(div)));
-			!probe.sends(other, &both).is_empty()
+			!probe.sends(&other, &both).is_empty()
 		});
 		if overrides {
 			effective.insert(case.name);
