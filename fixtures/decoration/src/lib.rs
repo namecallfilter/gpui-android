@@ -26,6 +26,10 @@ const ROWS: [&str; 2] = ["Top row", "Next row"];
 
 /// The app's one screen.
 #[derive(Debug)]
+#[expect(
+	clippy::struct_excessive_bools,
+	reason = "each is what one box toggles, apart from the others"
+)]
 pub struct Boxes {
 	faded: bool,
 	outlined: bool,
