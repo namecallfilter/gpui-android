@@ -16,7 +16,7 @@ pub struct PointerEvent {
 	/// When it happened, since an arbitrary point that stays the same while the app's process runs.
 	/// It is to compare with the times of the pointer's other events and
 	/// [samples](Pointer::history), as for a speed. From one of a touch to the next, it never goes
-	/// back.
+	/// back, but it can stay the same.
 	pub time: Duration,
 	/// The [`id`](Pointer::id) of the pointer that `action` is of.
 	pub pointer_id: u32,
@@ -111,7 +111,8 @@ impl Pointer {
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[non_exhaustive]
 pub struct PointerSample {
-	/// When the screen sensed it, on the clock of [`PointerEvent::time`].
+	/// When the screen sensed it, on the clock of [`PointerEvent::time`], or the time of the event
+	/// before, if that is later.
 	pub time: Duration,
 	/// Where the pointer was in the window.
 	pub position: Point<Pixels>,
