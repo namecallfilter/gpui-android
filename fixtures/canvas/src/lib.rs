@@ -115,7 +115,7 @@ impl Render for Drawing {
 						.w(px(160.))
 						.h(px(40.)),
 					)
-					.child(canvas(|_, _, _| (), quads).w(px(200.)).h(px(40.))),
+					.child(canvas(|_, _, _| (), quads).w(px(220.)).h(px(40.))),
 			)
 	}
 }
@@ -413,7 +413,8 @@ fn blends(swatch: &Arc<RenderImage>, window: &mut Window) {
 
 /// Four quads, 40 px wide: one round and bordered with a gradient from red to blue, one of red
 /// squares over a green shadow 20 px wide, one of blue stripes, and one with a dashed border around a
-/// red shadow 6 px wide. The fifth has such a border too, and is narrower than it.
+/// red shadow 6 px wide. The fifth has such a border too, and is narrower than it. The last has
+/// only a shadow inside its top edge, and ends half way down a pixel.
 fn quads(_: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 	let square = |left: f32| Bounds::new(point(px(left), px(0.)), size(px(40.), px(40.)));
 	let across = linear_gradient(
@@ -445,6 +446,9 @@ fn quads(_: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 	}
 	let within = BoxShadow::new(px(0.), px(0.), rgb(0xff_0000).into()).spread_radius(px(6.));
 	window.paint_inset_shadows(square(150.).inset(px(4.)), corners, &[within.inset()]);
+	let halfway = Bounds::new(point(px(205.), px(0.)), size(px(10.), px(20.5)));
+	let from_top = BoxShadow::new(px(0.), px(4.), black()).inset();
+	window.paint_inset_shadows(halfway, corners, &[from_top]);
 }
 
 fn swatch() -> RenderImage {

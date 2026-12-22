@@ -480,10 +480,10 @@ internal class Box : Drawable(), Drawable.Callback {
 }
 
 internal class Shadow(
-	private val color: Int,
+	val color: Int,
 	val dx: Float,
 	val dy: Float,
-	private val blur: Float,
+	val blur: Float,
 	val spread: Float,
 	blend: BlendMode? = null,
 ) {
@@ -500,15 +500,19 @@ internal class Shadow(
 		if (!rect.isEmpty) path.addRoundRect(rect, corners, Path.Direction.CW)
 	}
 
-	// What is around the shadow's box in `box`, and as far past it as the blur of its edge reaches back in.
+	// What is around the shadow's box in `box`, and as far past both as the blur of its edge reaches back in.
 	fun shapeInside(box: RectF, corners: FloatArray) {
 		path.rewind()
 		path.fillType = Path.FillType.EVEN_ODD
-		val reach = 3 * blur
-		path.addRect(box.left - reach, box.top - reach, box.right + reach, box.bottom + reach, Path.Direction.CW)
-		box.offset(dx, dy)
-		box.inset(spread, spread)
-		if (!box.isEmpty) path.addRoundRect(box, FloatArray(8) { max(corners[it] - spread, 0f) }, Path.Direction.CW)
+		val hole = RectF(box)
+		hole.offset(dx, dy)
+		hole.inset(spread, spread)
+		if (!hole.isEmpty) {
+			path.addRoundRect(hole, FloatArray(8) { max(corners[it] - spread, 0f) }, Path.Direction.CW)
+			box.union(hole)
+		}
+		box.inset(-3 * blur, -3 * blur)
+		path.addRect(box, Path.Direction.CW)
 	}
 
 	fun draw(canvas: Canvas, alpha: Float) {

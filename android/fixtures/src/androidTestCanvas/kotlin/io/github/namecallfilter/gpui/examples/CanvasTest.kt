@@ -225,6 +225,8 @@ class CanvasTest {
 			assertEquals("the shadow under a clear square", GREEN, drawn.at(65f, 15f))
 			assertEquals("the shadow inside the border", RED, drawn.at(157f, 20f))
 			assertEquals("in the middle of that shadow", Color.WHITE, drawn.at(170f, 20f))
+			assertEquals("the shadow inside the top edge", BLACK, drawn.at(210f, 2f))
+			assertEquals("across from it, at an edge half way down a pixel", Color.TRANSPARENT, drawn.at(210f, 20f))
 		}
 	}
 
