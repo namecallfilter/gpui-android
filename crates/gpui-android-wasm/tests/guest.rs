@@ -15,7 +15,7 @@ use gpui::android::{
 	Host, HostEvent, HostMethod, HostRequest, KeyClaims, KeyId, NodeId, RequestId, RestoredState,
 	SaveState,
 };
-use gpui::{ClipboardItem, KeyDownEvent, Keystroke};
+use gpui::{ClipboardItem, KeyDownEvent, Keystroke, Modifiers};
 use gpui_android_wasm::LoadModule;
 use gpui_android_wire::{Batch, Op, Prop, PropChange};
 
@@ -239,6 +239,10 @@ impl App {
 			seq: self.seq,
 			node: self.tags[tag],
 			source: ClickSource::Touch,
+			x: 0.,
+			y: 0.,
+			modifiers: Modifiers::none(),
+			click_count: 1,
 		});
 	}
 

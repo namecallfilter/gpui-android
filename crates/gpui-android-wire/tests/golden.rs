@@ -1850,7 +1850,8 @@ fn a_click_source_is_one_of_three_codes() {
 	assert_eq!(ClickSource::from_code(0), Some(ClickSource::Touch));
 	assert_eq!(ClickSource::from_code(1), Some(ClickSource::Keyboard));
 	assert_eq!(ClickSource::from_code(2), Some(ClickSource::Accessibility));
-	assert_eq!(ClickSource::from_code(3), None);
+	assert_eq!(ClickSource::from_code(3), Some(ClickSource::Mouse));
+	assert_eq!(ClickSource::from_code(4), None);
 }
 
 #[test]

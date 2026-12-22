@@ -684,6 +684,10 @@ pub(crate) struct Press {
 /// it has while its group's is.
 #[derive(Debug, Default)]
 pub(crate) struct Focus {
+	/// The style the element has while its handle is focused.
+	pub(crate) style: Option<Box<StyleRefinement>>,
+	/// The style the element has while its handle or that of an element around it is focused.
+	pub(crate) in_style: Option<Box<StyleRefinement>>,
 	pub(crate) visible_style: Option<Box<StyleRefinement>>,
 	pub(crate) group: Option<GroupFeedback<Box<StyleRefinement>>>,
 }
@@ -692,9 +696,13 @@ impl Focus {
 	/// Has the styles of `other` that it gives in place of these.
 	pub(crate) fn merge(&mut self, other: Self) {
 		let Self {
+			style,
+			in_style,
 			visible_style,
 			group,
 		} = other;
+		self.style = style.or(self.style.take());
+		self.in_style = in_style.or(self.in_style.take());
 		self.visible_style = visible_style.or(self.visible_style.take());
 		self.group = group.or(self.group.take());
 	}
@@ -715,6 +723,7 @@ impl Focus {
 		let Self {
 			visible_style,
 			group,
+			..
 		} = self;
 		if target {
 			return (visible_style, None);

@@ -100,6 +100,7 @@ impl core::clone::Clone for gpui::FillOptions
 impl core::clone::Clone for gpui::FlexDirection
 impl core::clone::Clone for gpui::FlexWrap
 impl core::clone::Clone for gpui::FocusHandle
+impl core::clone::Clone for gpui::FocusOutEvent
 impl core::clone::Clone for gpui::FollowMode
 impl core::clone::Clone for gpui::Font
 impl core::clone::Clone for gpui::FontFallbacks
@@ -945,6 +946,7 @@ impl core::fmt::Debug for gpui::FillOptions
 impl core::fmt::Debug for gpui::FlexDirection
 impl core::fmt::Debug for gpui::FlexWrap
 impl core::fmt::Debug for gpui::FocusHandle
+impl core::fmt::Debug for gpui::FocusOutEvent
 impl core::fmt::Debug for gpui::FollowMode
 impl core::fmt::Debug for gpui::Font
 impl core::fmt::Debug for gpui::FontFallbacks
@@ -2815,8 +2817,17 @@ pub fn gpui::BoxShadow::blur_radius(self, gpui::Pixels) -> Self
 pub fn gpui::BoxShadow::inset(self) -> Self
 pub fn gpui::BoxShadow::new(gpui::Pixels, gpui::Pixels, gpui::Hsla) -> Self
 pub fn gpui::BoxShadow::spread_radius(self, gpui::Pixels) -> Self
+pub fn gpui::ClickEvent::click_count(&self) -> usize
+pub fn gpui::ClickEvent::first_focus(&self) -> bool
 pub fn gpui::ClickEvent::is_keyboard(&self) -> bool
+pub fn gpui::ClickEvent::is_middle_click(&self) -> bool
+pub fn gpui::ClickEvent::is_right_click(&self) -> bool
+pub fn gpui::ClickEvent::is_secondary(&self) -> bool
+pub fn gpui::ClickEvent::modifiers(&self) -> gpui::Modifiers
+pub fn gpui::ClickEvent::mouse_position(&self) -> core::option::Option<gpui::Point<gpui::Pixels>>
+pub fn gpui::ClickEvent::position(&self) -> gpui::Point<gpui::Pixels>
 pub fn gpui::ClickEvent::source(&self) -> gpui_android_wire::click_source::ClickSource
+pub fn gpui::ClickEvent::standard_click(&self) -> bool
 pub fn gpui::ClipboardItem::entries(&self) -> &[gpui::ClipboardEntry]
 pub fn gpui::ClipboardItem::into_entries(self) -> impl core::iter::traits::iterator::Iterator<Item = gpui::ClipboardEntry>
 pub fn gpui::ClipboardItem::metadata(&self) -> core::option::Option<&alloc::string::String>
@@ -2833,6 +2844,8 @@ pub fn gpui::Context<'app, T>::defer_in(&mut self, &gpui::Window, impl core::ops
 pub fn gpui::Context<'app, T>::emit<Evt>(&mut self, Evt) where T: gpui::EventEmitter<Evt>, Evt: 'static
 pub fn gpui::Context<'app, T>::entity(&self) -> gpui::Entity<T>
 pub fn gpui::Context<'app, T>::entity_id(&self) -> gpui::EntityId
+pub fn gpui::Context<'app, T>::focus_self(&mut self, &mut gpui::Window) where T: gpui::Focusable
+pub fn gpui::Context<'app, T>::focus_view<W: gpui::Focusable>(&mut self, &gpui::Entity<W>, &mut gpui::Window)
 pub fn gpui::Context<'app, T>::listener<E: ?core::marker::Sized>(&self, impl core::ops::function::Fn(&mut T, &E, &mut gpui::Window, &mut gpui::Context<'_, T>) + 'static) -> impl core::ops::function::Fn(&E, &mut gpui::Window, &mut gpui::App) + 'static
 pub fn gpui::Context<'app, T>::notify(&mut self)
 pub fn gpui::Context<'app, T>::observe<W>(&mut self, &gpui::Entity<W>, impl core::ops::function::FnMut(&mut T, gpui::Entity<W>, &mut gpui::Context<'_, T>) + 'static) -> gpui::Subscription where W: 'static
@@ -2846,6 +2859,9 @@ pub fn gpui::Context<'app, T>::observe_window_activation(&self, &mut gpui::Windo
 pub fn gpui::Context<'app, T>::observe_window_appearance(&self, &mut gpui::Window, impl core::ops::function::FnMut(&mut T, &mut gpui::Window, &mut gpui::Context<'_, T>) + 'static) -> gpui::Subscription
 pub fn gpui::Context<'app, T>::on_blur(&mut self, &gpui::FocusHandle, &mut gpui::Window, impl core::ops::function::FnMut(&mut T, &mut gpui::Window, &mut gpui::Context<'_, T>) + 'static) -> gpui::Subscription
 pub fn gpui::Context<'app, T>::on_focus(&mut self, &gpui::FocusHandle, &mut gpui::Window, impl core::ops::function::FnMut(&mut T, &mut gpui::Window, &mut gpui::Context<'_, T>) + 'static) -> gpui::Subscription
+pub fn gpui::Context<'app, T>::on_focus_in(&mut self, &gpui::FocusHandle, &mut gpui::Window, impl core::ops::function::FnMut(&mut T, &mut gpui::Window, &mut gpui::Context<'_, T>) + 'static) -> gpui::Subscription
+pub fn gpui::Context<'app, T>::on_focus_lost(&mut self, &mut gpui::Window, impl core::ops::function::FnMut(&mut T, &mut gpui::Window, &mut gpui::Context<'_, T>) + 'static) -> gpui::Subscription
+pub fn gpui::Context<'app, T>::on_focus_out(&mut self, &gpui::FocusHandle, &mut gpui::Window, impl core::ops::function::FnMut(&mut T, gpui::FocusOutEvent, &mut gpui::Window, &mut gpui::Context<'_, T>) + 'static) -> gpui::Subscription
 pub fn gpui::Context<'app, T>::on_next_frame(&self, &mut gpui::Window, impl core::ops::function::FnOnce(&mut T, &mut gpui::Window, &mut gpui::Context<'_, T>) + 'static)
 pub fn gpui::Context<'app, T>::on_release(&self, impl core::ops::function::FnOnce(&mut T, &mut gpui::App) + 'static) -> gpui::Subscription
 pub fn gpui::Context<'app, T>::on_release_in(&mut self, &gpui::Window, impl core::ops::function::FnOnce(&mut T, &mut gpui::Window, &mut gpui::App) + 'static) -> gpui::Subscription
@@ -2927,10 +2943,12 @@ pub fn gpui::ImageFormat::from_mime_type(&str) -> core::option::Option<Self>
 pub fn gpui::InteractiveElement::capture_action<A: gpui::Action>(self, impl core::ops::function::Fn(&A, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
 pub fn gpui::InteractiveElement::capture_key_down(self, impl core::ops::function::Fn(&gpui::KeyDownEvent, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
 pub fn gpui::InteractiveElement::capture_key_up(self, impl core::ops::function::Fn(&gpui::KeyUpEvent, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
+pub fn gpui::InteractiveElement::focus(self, impl core::ops::function::FnOnce(gpui::StyleRefinement) -> gpui::StyleRefinement) -> Self
 pub fn gpui::InteractiveElement::focus_visible(self, impl core::ops::function::FnOnce(gpui::StyleRefinement) -> gpui::StyleRefinement) -> Self
 pub fn gpui::InteractiveElement::group(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn gpui::InteractiveElement::hover(self, impl core::ops::function::FnOnce(gpui::StyleRefinement) -> gpui::StyleRefinement) -> Self
 pub fn gpui::InteractiveElement::id(self, impl core::convert::Into<gpui::ElementId>) -> gpui::Stateful<Self>
+pub fn gpui::InteractiveElement::in_focus(self, impl core::ops::function::FnOnce(gpui::StyleRefinement) -> gpui::StyleRefinement) -> Self
 pub fn gpui::InteractiveElement::interactivity(&mut self) -> &mut gpui::Interactivity
 pub fn gpui::InteractiveElement::key_context<C, E>(self, C) -> Self where C: core::convert::TryInto<gpui::KeyContext, Error = E>, E: core::fmt::Debug
 pub fn gpui::InteractiveElement::occlude(self) -> Self
@@ -2939,6 +2957,7 @@ pub fn gpui::InteractiveElement::on_boxed_action(self, &dyn gpui::Action, impl c
 pub fn gpui::InteractiveElement::on_key_down(self, impl core::ops::function::Fn(&gpui::KeyDownEvent, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
 pub fn gpui::InteractiveElement::on_key_up(self, impl core::ops::function::Fn(&gpui::KeyUpEvent, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
 pub fn gpui::InteractiveElement::on_mouse_down(self, gpui::MouseButton, impl core::ops::function::Fn(&gpui::MouseDownEvent, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
+pub fn gpui::InteractiveElement::on_mouse_down_out(self, impl core::ops::function::Fn(&gpui::MouseDownEvent, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
 pub fn gpui::InteractiveElement::on_mouse_move(self, impl core::ops::function::Fn(&gpui::MouseMoveEvent, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
 pub fn gpui::InteractiveElement::on_mouse_up(self, gpui::MouseButton, impl core::ops::function::Fn(&gpui::MouseUpEvent, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
 pub fn gpui::InteractiveElement::on_mouse_up_out(self, gpui::MouseButton, impl core::ops::function::Fn(&gpui::MouseUpEvent, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
@@ -6397,14 +6416,18 @@ pub fn gpui::WeakFocusHandle::upgrade(&self) -> core::option::Option<gpui::Focus
 pub fn gpui::Window::appearance(&self) -> gpui::WindowAppearance
 pub fn gpui::Window::blur(&mut self, &mut gpui::App)
 pub fn gpui::Window::defer(&self, &mut gpui::App, impl core::ops::function::FnOnce(&mut gpui::Window, &mut gpui::App) + 'static)
+pub fn gpui::Window::disable_focus(&mut self, &mut gpui::App)
 pub fn gpui::Window::dispatch_action(&mut self, alloc::boxed::Box<dyn gpui::Action>, &mut gpui::App)
 pub fn gpui::Window::focus(&mut self, &gpui::FocusHandle, &mut gpui::App)
+pub fn gpui::Window::focus_lost_restore_target(&self, &gpui::App) -> core::option::Option<gpui::FocusHandle>
 pub fn gpui::Window::focus_next(&mut self, &mut gpui::App)
 pub fn gpui::Window::focus_prev(&mut self, &mut gpui::App)
 pub fn gpui::Window::focused(&self, &gpui::App) -> core::option::Option<gpui::FocusHandle>
 pub fn gpui::Window::has_active_prompt(&self) -> bool
 pub fn gpui::Window::is_fullscreen(&self) -> bool
 pub fn gpui::Window::is_window_active(&self) -> bool
+pub fn gpui::Window::on_focus_in(&mut self, &gpui::FocusHandle, &mut gpui::App, impl core::ops::function::FnMut(&mut gpui::Window, &mut gpui::App) + 'static) -> gpui::Subscription
+pub fn gpui::Window::on_focus_out(&mut self, &gpui::FocusHandle, &mut gpui::App, impl core::ops::function::FnMut(gpui::FocusOutEvent, &mut gpui::Window, &mut gpui::App) + 'static) -> gpui::Subscription
 pub fn gpui::Window::on_next_frame(&self, impl core::ops::function::FnOnce(&mut gpui::Window, &mut gpui::App) + 'static)
 pub fn gpui::Window::paint_path(&mut self, gpui::Path, impl core::convert::Into<gpui::Background>)
 pub fn gpui::Window::paint_quad(&mut self, gpui::PaintQuad)
@@ -7136,10 +7159,12 @@ pub fn gpui::prelude::FluentBuilder::when_some<T>(self, core::option::Option<T>,
 pub fn gpui::prelude::InteractiveElement::capture_action<A: gpui::Action>(self, impl core::ops::function::Fn(&A, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
 pub fn gpui::prelude::InteractiveElement::capture_key_down(self, impl core::ops::function::Fn(&gpui::KeyDownEvent, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
 pub fn gpui::prelude::InteractiveElement::capture_key_up(self, impl core::ops::function::Fn(&gpui::KeyUpEvent, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
+pub fn gpui::prelude::InteractiveElement::focus(self, impl core::ops::function::FnOnce(gpui::StyleRefinement) -> gpui::StyleRefinement) -> Self
 pub fn gpui::prelude::InteractiveElement::focus_visible(self, impl core::ops::function::FnOnce(gpui::StyleRefinement) -> gpui::StyleRefinement) -> Self
 pub fn gpui::prelude::InteractiveElement::group(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn gpui::prelude::InteractiveElement::hover(self, impl core::ops::function::FnOnce(gpui::StyleRefinement) -> gpui::StyleRefinement) -> Self
 pub fn gpui::prelude::InteractiveElement::id(self, impl core::convert::Into<gpui::ElementId>) -> gpui::Stateful<Self>
+pub fn gpui::prelude::InteractiveElement::in_focus(self, impl core::ops::function::FnOnce(gpui::StyleRefinement) -> gpui::StyleRefinement) -> Self
 pub fn gpui::prelude::InteractiveElement::interactivity(&mut self) -> &mut gpui::Interactivity
 pub fn gpui::prelude::InteractiveElement::key_context<C, E>(self, C) -> Self where C: core::convert::TryInto<gpui::KeyContext, Error = E>, E: core::fmt::Debug
 pub fn gpui::prelude::InteractiveElement::occlude(self) -> Self
@@ -7148,6 +7173,7 @@ pub fn gpui::prelude::InteractiveElement::on_boxed_action(self, &dyn gpui::Actio
 pub fn gpui::prelude::InteractiveElement::on_key_down(self, impl core::ops::function::Fn(&gpui::KeyDownEvent, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
 pub fn gpui::prelude::InteractiveElement::on_key_up(self, impl core::ops::function::Fn(&gpui::KeyUpEvent, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
 pub fn gpui::prelude::InteractiveElement::on_mouse_down(self, gpui::MouseButton, impl core::ops::function::Fn(&gpui::MouseDownEvent, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
+pub fn gpui::prelude::InteractiveElement::on_mouse_down_out(self, impl core::ops::function::Fn(&gpui::MouseDownEvent, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
 pub fn gpui::prelude::InteractiveElement::on_mouse_move(self, impl core::ops::function::Fn(&gpui::MouseMoveEvent, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
 pub fn gpui::prelude::InteractiveElement::on_mouse_up(self, gpui::MouseButton, impl core::ops::function::Fn(&gpui::MouseUpEvent, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
 pub fn gpui::prelude::InteractiveElement::on_mouse_up_out(self, gpui::MouseButton, impl core::ops::function::Fn(&gpui::MouseUpEvent, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
@@ -10532,6 +10558,7 @@ pub gpui::FlexDirection::RowReverse
 pub gpui::FlexWrap::NoWrap
 pub gpui::FlexWrap::Wrap
 pub gpui::FlexWrap::WrapReverse
+pub gpui::FocusOutEvent::blurred: gpui::WeakFocusHandle
 pub gpui::FollowMode::Normal
 pub gpui::FollowMode::Tail
 pub gpui::Font::fallbacks: core::option::Option<gpui::FontFallbacks>
@@ -11088,9 +11115,13 @@ pub gpui::android::HostEvent::CanvasSize::node: gpui_android_wire::batch::NodeId
 pub gpui::android::HostEvent::CanvasSize::width: f32
 pub gpui::android::HostEvent::Click
 pub gpui::android::HostEvent::Click::attachment: gpui_android_wire::batch::AttachmentId
+pub gpui::android::HostEvent::Click::click_count: u32
+pub gpui::android::HostEvent::Click::modifiers: gpui::Modifiers
 pub gpui::android::HostEvent::Click::node: gpui_android_wire::batch::NodeId
 pub gpui::android::HostEvent::Click::seq: gpui_android_wire::batch::BatchSeq
 pub gpui::android::HostEvent::Click::source: gpui_android_wire::click_source::ClickSource
+pub gpui::android::HostEvent::Click::x: f32
+pub gpui::android::HostEvent::Click::y: f32
 pub gpui::android::HostEvent::CustomAction
 pub gpui::android::HostEvent::CustomAction::action: gpui::android::CustomAction
 pub gpui::android::HostEvent::CustomAction::attachment: gpui_android_wire::batch::AttachmentId
@@ -11127,6 +11158,7 @@ pub gpui::android::HostEvent::Environment::attachment: gpui_android_wire::batch:
 pub gpui::android::HostEvent::Environment::environment: alloc::boxed::Box<gpui::android::Environment>
 pub gpui::android::HostEvent::FocusChanged
 pub gpui::android::HostEvent::FocusChanged::attachment: gpui_android_wire::batch::AttachmentId
+pub gpui::android::HostEvent::FocusChanged::elsewhere: bool
 pub gpui::android::HostEvent::FocusChanged::node: core::option::Option<gpui_android_wire::batch::NodeId>
 pub gpui::android::HostEvent::FocusChanged::seq: gpui_android_wire::batch::BatchSeq
 pub gpui::android::HostEvent::Frame
@@ -11215,8 +11247,12 @@ pub gpui::android::HostEvent::MethodCalled::call: gpui::android::AppCallId
 pub gpui::android::HostEvent::MethodCalled::name: alloc::string::String
 pub gpui::android::HostEvent::OutsideClick
 pub gpui::android::HostEvent::OutsideClick::attachment: gpui_android_wire::batch::AttachmentId
+pub gpui::android::HostEvent::OutsideClick::modifiers: gpui::Modifiers
 pub gpui::android::HostEvent::OutsideClick::node: gpui_android_wire::batch::NodeId
 pub gpui::android::HostEvent::OutsideClick::seq: gpui_android_wire::batch::BatchSeq
+pub gpui::android::HostEvent::OutsideClick::source: gpui_android_wire::click_source::ClickSource
+pub gpui::android::HostEvent::OutsideClick::x: f32
+pub gpui::android::HostEvent::OutsideClick::y: f32
 pub gpui::android::HostEvent::Paused
 pub gpui::android::HostEvent::Paused::attachment: gpui_android_wire::batch::AttachmentId
 pub gpui::android::HostEvent::Pointer
@@ -11224,6 +11260,7 @@ pub gpui::android::HostEvent::Pointer::attachment: gpui_android_wire::batch::Att
 pub gpui::android::HostEvent::Pointer::node: core::option::Option<gpui_android_wire::batch::NodeId>
 pub gpui::android::HostEvent::Pointer::phase: gpui_android_wire::pointer_phase::PointerPhase
 pub gpui::android::HostEvent::Pointer::seq: gpui_android_wire::batch::BatchSeq
+pub gpui::android::HostEvent::Pointer::under: alloc::vec::Vec<gpui_android_wire::batch::NodeId>
 pub gpui::android::HostEvent::Pointer::x: f32
 pub gpui::android::HostEvent::Pointer::y: f32
 pub gpui::android::HostEvent::RangeAction
@@ -11670,6 +11707,7 @@ pub struct gpui::Entity<T>
 pub struct gpui::FallbackPromptRenderer
 pub struct gpui::FillOptions
 pub struct gpui::FocusHandle
+pub struct gpui::FocusOutEvent
 pub struct gpui::Font
 pub struct gpui::FontFallbacks(pub alloc::rcs::arc::Arc<alloc::vec::Vec<alloc::string::String>>)
 pub struct gpui::FontFeatures(pub alloc::rcs::arc::Arc<alloc::vec::Vec<(alloc::string::String, u32)>>)

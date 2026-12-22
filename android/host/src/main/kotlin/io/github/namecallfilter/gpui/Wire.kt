@@ -574,6 +574,7 @@ internal object Wire {
 		const val TOUCH = 0
 		const val KEYBOARD = 1
 		const val ACCESSIBILITY = 2
+		const val MOUSE = 3
 	}
 
 	object PointerPhase {

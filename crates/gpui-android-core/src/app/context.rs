@@ -11,7 +11,8 @@ use super::Effect;
 use crate::focus::FocusEvent;
 use crate::{
 	AnyView, AnyWindowHandle, App, AppContext, AsyncApp, AsyncWindowContext, Entity, EntityId,
-	EventEmitter, FocusHandle, Global, Result, Subscription, Task, WeakEntity, Window,
+	EventEmitter, FocusHandle, FocusOutEvent, Focusable, Global, Result, Subscription, Task,
+	WeakEntity, Window,
 };
 
 /// The app context, with specialized behavior for the given entity.
@@ -282,6 +283,11 @@ impl<'app, T: 'static> Context<'app, T> {
 		window.on_next_frame(move |window, cx| view.update(cx, |view, cx| f(view, window, cx)));
 	}
 
+	/// Focus the given view in the given window. View type is required to implement Focusable.
+	pub fn focus_view<W: Focusable>(&mut self, view: &Entity<W>, window: &mut Window) {
+		window.focus(&view.focus_handle(self), self);
+	}
+
 	/// Schedules the given function to be run at the end of the current effect cycle, allowing
 	/// entities that are currently on the stack to be returned to the app.
 	///
@@ -335,59 +341,129 @@ impl<'app, T: 'static> Context<'app, T> {
 	/// Register a listener to be called when the given focus handle receives focus.
 	/// Returns a subscription and persists until the subscription is dropped.
 	///
-	/// It is called at the end of the turn in which the handle was focused. A window that is not
-	/// active has nothing focused, so the listener is also called when the window is activated
+	/// It is called at the end of the turn in which the handle was focused, or once the window is
+	/// rendered with an element that tracks it if there was none. A window that is not active has
+	/// nothing focused, so the listener is also called when the window is activated
 	/// with the handle focused.
 	pub fn on_focus(
 		&mut self, handle: &FocusHandle, window: &mut Window,
 		mut listener: impl FnMut(&mut T, &mut Window, &mut Context<T>) + 'static,
 	) -> Subscription {
-		let view = self.weak_entity();
 		let handle = handle.downgrade();
-		let (subscription, activate) = window.focus_state().listeners().insert_pending(
+		self.new_focus_listener(window, move |view, event, window, cx| {
+			if event.is_focus(&handle) {
+				listener(view, window, cx);
+			}
+		})
+	}
+
+	/// Register a listener to be called when the given focus handle or one of its descendants
+	/// receives focus. This does not fire if the given focus handle - or one of its descendants -
+	/// was previously focused.
+	/// Returns a subscription and persists until the subscription is dropped.
+	///
+	/// Its descendants are the handles of the elements inside its element. It is called when
+	/// [`on_focus`](Self::on_focus) says a listener for the one that got focus is, and also when
+	/// the element that has focus is rendered inside the handle's element and was not before.
+	pub fn on_focus_in(
+		&mut self, handle: &FocusHandle, window: &mut Window,
+		mut listener: impl FnMut(&mut T, &mut Window, &mut Context<T>) + 'static,
+	) -> Subscription {
+		let handle = handle.downgrade();
+		self.new_focus_listener(window, move |view, event, window, cx| {
+			if event.is_focus_in(&handle) {
+				listener(view, window, cx);
+			}
+		})
+	}
+
+	/// Register a listener to be called when the given focus handle loses focus.
+	/// Returns a subscription and persists until the subscription is dropped.
+	///
+	/// It is called at the end of the turn in which the handle lost focus, as it does when the
+	/// window is rendered with no element that tracks it. A window that is not active has nothing
+	/// focused, so the listener is also called when the window is deactivated
+	/// with the handle focused.
+	pub fn on_blur(
+		&mut self, handle: &FocusHandle, window: &mut Window,
+		mut listener: impl FnMut(&mut T, &mut Window, &mut Context<T>) + 'static,
+	) -> Subscription {
+		let handle = handle.downgrade();
+		self.new_focus_listener(window, move |view, event, window, cx| {
+			if event.is_blur(&handle) {
+				listener(view, window, cx);
+			}
+		})
+	}
+
+	/// Register a listener to be called when nothing in the window has focus.
+	/// This typically happens when the node that was focused is removed from the tree,
+	/// and this callback lets you chose a default place to restore the users focus.
+	/// Returns a subscription and persists until the subscription is dropped.
+	///
+	/// It is called before the other focus listeners, when something had focus before, whether or
+	/// not the window is active. [`Window::focus_lost_restore_target`] is a place to restore focus
+	/// to. If the listener focuses nothing, Android can still move focus to another view.
+	///
+	/// It is not called when a keyboard moves on to an element that tracks no handle, such as a
+	/// button, or to a view that is not the app's, nor when Android does not focus the element that
+	/// the app did.
+	pub fn on_focus_lost(
+		&mut self, window: &mut Window,
+		mut listener: impl FnMut(&mut T, &mut Window, &mut Context<T>) + 'static,
+	) -> Subscription {
+		let view = self.weak_entity();
+		let (subscription, activate) = window.focus_state().lost_listeners().insert_pending(
 			(),
-			Box::new(move |event: &FocusEvent, window, cx| {
-				view.update(cx, |view, cx| {
-					if event.previous.as_ref() != Some(&handle)
-						&& event.current.as_ref() == Some(&handle)
-					{
-						listener(view, window, cx);
-					}
-				})
-				.is_ok()
+			Box::new(move |window, cx| {
+				view.update(cx, |view, cx| listener(view, window, cx))
+					.is_ok()
 			}),
 		);
 		self.defer(|_| activate());
 		subscription
 	}
 
-	/// Register a listener to be called when the given focus handle loses focus.
+	/// Register a listener to be called when the given focus handle or one of its descendants loses
+	/// focus.
 	/// Returns a subscription and persists until the subscription is dropped.
 	///
-	/// It is called at the end of the turn in which the handle lost focus. A window that is not
-	/// active has nothing focused, so the listener is also called when the window is deactivated
-	/// with the handle focused.
-	pub fn on_blur(
+	/// It is not called when focus moves from one of them to another. It is called when
+	/// [`on_blur`](Self::on_blur) says a listener for the one that lost focus is, and also when the
+	/// element that has focus is no longer rendered inside the handle's element.
+	pub fn on_focus_out(
 		&mut self, handle: &FocusHandle, window: &mut Window,
-		mut listener: impl FnMut(&mut T, &mut Window, &mut Context<T>) + 'static,
+		mut listener: impl FnMut(&mut T, FocusOutEvent, &mut Window, &mut Context<T>) + 'static,
+	) -> Subscription {
+		let handle = handle.downgrade();
+		self.new_focus_listener(window, move |view, event, window, cx| {
+			if let Some(event) = event.focus_out(&handle) {
+				listener(view, event, window, cx);
+			}
+		})
+	}
+
+	/// Has `listener` told how focus moves in `window` until this entity is released.
+	fn new_focus_listener(
+		&mut self, window: &Window,
+		mut listener: impl FnMut(&mut T, &FocusEvent, &mut Window, &mut Context<T>) + 'static,
 	) -> Subscription {
 		let view = self.weak_entity();
-		let handle = handle.downgrade();
-		let (subscription, activate) = window.focus_state().listeners().insert_pending(
-			(),
-			Box::new(move |event: &FocusEvent, window, cx| {
-				view.update(cx, |view, cx| {
-					if event.previous.as_ref() == Some(&handle)
-						&& event.current.as_ref() != Some(&handle)
-					{
-						listener(view, window, cx);
-					}
-				})
+		window.new_focus_listener(self, move |event, window, cx| {
+			view.update(cx, |view, cx| listener(view, event, window, cx))
 				.is_ok()
-			}),
-		);
-		self.defer(|_| activate());
-		subscription
+		})
+	}
+
+	/// Move focus to the current view, assuming it implements [`Focusable`].
+	pub fn focus_self(&mut self, window: &mut Window)
+	where
+		T: Focusable,
+	{
+		let view = self.entity();
+		window.defer(self, move |window, cx| {
+			view.focus_handle(cx).focus(window, cx);
+		});
 	}
 
 	/// Tell GPUI that this entity has changed and observers of it should be notified.

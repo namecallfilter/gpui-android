@@ -136,6 +136,7 @@ pub(crate) struct Listeners {
 	pub(crate) mouse_move: Vec<ElementListener<MouseMoveEvent>>,
 	pub(crate) mouse_up: Vec<ElementListener<MouseUpEvent>>,
 	/// Those for a mouse that comes up when it is not over the element.
+	pub(crate) mouse_down_out: Vec<ElementListener<MouseDownEvent>>,
 	pub(crate) mouse_up_out: Vec<ElementListener<MouseUpEvent>>,
 	/// Those for every pointer over the element, each with how it takes them.
 	pub(crate) pointer: Vec<(PointerOptions, ElementListener<PointerEvent>)>,
@@ -174,6 +175,7 @@ impl Listeners {
 			mouse_down,
 			mouse_move,
 			mouse_up,
+			mouse_down_out,
 			mouse_up_out,
 			pointer,
 			hover,
@@ -201,6 +203,7 @@ impl Listeners {
 			&& mouse_down.is_empty()
 			&& mouse_move.is_empty()
 			&& mouse_up.is_empty()
+			&& mouse_down_out.is_empty()
 			&& mouse_up_out.is_empty()
 			&& pointer.is_empty()
 			&& hover.is_empty()
@@ -233,6 +236,7 @@ impl Listeners {
 			mouse_down,
 			mouse_move,
 			mouse_up,
+			mouse_down_out,
 			mouse_up_out,
 			pointer,
 			hover,
@@ -270,6 +274,7 @@ impl Listeners {
 		self.mouse_down.extend(mouse_down);
 		self.mouse_move.extend(mouse_move);
 		self.mouse_up.extend(mouse_up);
+		self.mouse_down_out.extend(mouse_down_out);
 		self.mouse_up_out.extend(mouse_up_out);
 		self.pointer.extend(pointer);
 		self.hover.extend(hover);
@@ -328,14 +333,16 @@ impl Listeners {
 		}
 	}
 
+	/// Whether any of these listeners is for a mouse down or up outside the element.
+	pub(crate) fn listen_outside(&self) -> bool {
+		!(self.mouse_down_out.is_empty() && self.mouse_up_out.is_empty())
+	}
+
 	/// The events of a pointer over the element's view that these listeners are for.
 	pub(crate) fn pointer_events(&self) -> PointerEvents {
 		if !self.mouse_move.is_empty() {
 			PointerEvents::All
-		} else if self.mouse_down.is_empty()
-			&& self.mouse_up.is_empty()
-			&& self.mouse_up_out.is_empty()
-		{
+		} else if self.mouse_down.is_empty() && self.mouse_up.is_empty() && !self.listen_outside() {
 			PointerEvents::None
 		} else {
 			PointerEvents::Edges

@@ -364,7 +364,7 @@ different: GPUI's platform layer is the host's Kotlin, which starts the app and 
 	gpui::ThreadedDispatcher
 	gpui::WindowParams
 
-different: the host's RecyclerView measures a list's rows and draws its scroll bar
+different: the host's RecyclerView measures a list's rows, draws its scroll bar and keeps no row that is out of sight, focused or not
 	gpui::ListMeasuringBehavior
 	gpui::ListState::is_scrollbar_dragging
 	gpui::ListState::max_offset_for_scrollbar
@@ -377,6 +377,7 @@ different: the host's RecyclerView measures a list's rows and draws its scroll b
 	gpui::ListState::scrollbar_drag_started
 	gpui::ListState::set_item_measurement_readiness
 	gpui::ListState::set_offset_from_scrollbar
+	gpui::ListState::splice_focusable
 	gpui::ListState::with_uniform_item_height
 
 different: a click is one struct for a tap, a mouse click and a key, and `ClickEvent::source` tells which
@@ -774,6 +775,9 @@ replaced by gpui::android::DrivenValue: a value that the host animates, such as 
 	gpui::Svg::with_timed_transformation
 	gpui::TimedTransformation
 
+replaced by gpui::FocusHandle: the id of a handle is not public, and the handle has the id's methods
+	gpui::FocusId
+
 replaced by gpui::Keystroke: Android maps keys to characters itself
 	gpui::KeyBinding::keystrokes
 	gpui::KeybindingKeystroke
@@ -792,32 +796,6 @@ not ported: #880
 	gpui::UniformList::with_horizontal_sizing_behavior
 	gpui::UniformList::with_sizing_behavior
 	gpui::UniformList::with_width_from_item
-
-not ported: #885
-	gpui::ClickEvent::click_count
-	gpui::ClickEvent::first_focus
-	gpui::ClickEvent::is_middle_click
-	gpui::ClickEvent::is_right_click
-	gpui::ClickEvent::is_secondary
-	gpui::ClickEvent::modifiers
-	gpui::ClickEvent::mouse_position
-	gpui::ClickEvent::position
-	gpui::ClickEvent::standard_click
-	gpui::Context::focus_self
-	gpui::Context::focus_view
-	gpui::Context::on_focus_in
-	gpui::Context::on_focus_lost
-	gpui::Context::on_focus_out
-	gpui::FocusId
-	gpui::FocusOutEvent
-	gpui::InteractiveElement::focus
-	gpui::InteractiveElement::in_focus
-	gpui::InteractiveElement::on_mouse_down_out
-	gpui::ListState::splice_focusable
-	gpui::Window::disable_focus
-	gpui::Window::focus_lost_restore_target
-	gpui::Window::on_focus_in
-	gpui::Window::on_focus_out
 
 not ported: #889
 	gpui::AnyImageCache

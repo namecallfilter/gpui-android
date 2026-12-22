@@ -263,6 +263,7 @@ fn a_touch_outside_a_modal_overlay_runs_the_listeners_it_had_when_the_host_was_t
 				ClickSource::Touch => "touch",
 				ClickSource::Keyboard => "keyboard",
 				ClickSource::Accessibility => "accessibility",
+				ClickSource::Mouse => "mouse",
 			});
 		});
 		overlay()

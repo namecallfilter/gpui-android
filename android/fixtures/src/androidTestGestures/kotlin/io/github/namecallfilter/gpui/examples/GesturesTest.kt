@@ -46,6 +46,19 @@ class GesturesTest {
 	}
 
 	@Test
+	fun twoTapsAreTwoClicksOnACardThatTakesNoDoubleTapOnceTheSecondIsDown() {
+		showInPage("Slide") { scenario, slide ->
+			tap(slide)
+			SystemClock.sleep(BETWEEN_TAPS)
+			val down = SystemClock.uptimeMillis()
+			touch(slide, MotionEvent.ACTION_DOWN, down)
+			made(scenario, "Slide pressed, Slide pressed")
+			touch(slide, MotionEvent.ACTION_UP, down)
+			madeAndNoMore(scenario, "Slide pressed, Slide pressed, Slide opened, Slide opened")
+		}
+	}
+
+	@Test
 	fun aThirdTapIsAClickAfterTheDoubleTap() {
 		show { scenario, photo, _ ->
 			doubleTap(photo)
@@ -612,15 +625,17 @@ class GesturesTest {
 		}
 	}
 
-	private fun showFilm(test: (ActivityScenario<GpuiActivity>, Text) -> Unit) {
+	private fun showFilm(test: (ActivityScenario<GpuiActivity>, Text) -> Unit) = showInPage("Film", test)
+
+	private fun showInPage(label: String, test: (ActivityScenario<GpuiActivity>, Text) -> Unit) {
 		show { scenario, _, _ ->
 			onActivity(scenario) {
-				val film = described(it, "Film")
-				val bounds = Rect(0, 0, film.width, film.height)
-				page(it).offsetDescendantRectToMyCoords(film, bounds)
+				val view = described(it, label)
+				val bounds = Rect(0, 0, view.width, view.height)
+				page(it).offsetDescendantRectToMyCoords(view, bounds)
 				page(it).scrollTo(0, bounds.top)
 			}
-			test(scenario, middle(scenario, "Film"))
+			test(scenario, middle(scenario, label))
 		}
 	}
 

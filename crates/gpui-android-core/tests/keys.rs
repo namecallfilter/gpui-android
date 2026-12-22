@@ -333,6 +333,7 @@ fn a_key_reaches_what_the_host_has_focused_or_else_only_the_outermost_element() 
 			attachment: AttachmentId(1),
 			seq: BatchSeq(1),
 			node,
+			elsewhere: false,
 		});
 		press(app, &log, "a").1
 	};

@@ -24,7 +24,7 @@ use crate::text_layout::whole_device_pixels;
 use crate::tree::ListScrolled;
 use crate::{
 	App, AssetSource, Bounds, DevicePixels, ForegroundExecutor, KeyDownEvent, KeyUpEvent,
-	Keystroke, OperatingSystem, Pixels, Point, SharedString, Size, px,
+	Keystroke, Modifiers, OperatingSystem, Pixels, Point, SharedString, Size, px,
 };
 
 /// How long [`TestApp::block_on`] waits for another thread before it gives the test up.
@@ -218,6 +218,10 @@ impl TestApp {
 			seq: attached.applied,
 			node,
 			source: ClickSource::Touch,
+			x: 0.,
+			y: 0.,
+			modifiers: Modifiers::none(),
+			click_count: 1,
 		});
 	}
 
@@ -424,6 +428,10 @@ impl TestApp {
 			attachment: attached.id,
 			seq: attached.applied,
 			node,
+			source: ClickSource::Touch,
+			x: 0.,
+			y: 0.,
+			modifiers: Modifiers::none(),
 		});
 	}
 
@@ -640,7 +648,8 @@ impl TestApp {
 
 	/// Takes the pointer through `phase` at (`x`, `y`) over the view of `node` as the host has
 	/// it, which is as the last batch reported applied left it. `None` is a pointer over no node
-	/// that has a listener for that phase.
+	/// that has a listener for that phase. A pointer that goes down is in the bounds of `node` and
+	/// of the elements around it, and of no other.
 	///
 	/// # Panics
 	///
@@ -655,6 +664,7 @@ impl TestApp {
 			seq: attached.applied,
 			node,
 			phase,
+			under: node.into_iter().collect(),
 			x,
 			y,
 		});
@@ -988,6 +998,7 @@ impl TestApp {
 			attachment: attached.id,
 			seq: attached.applied,
 			node,
+			elsewhere: false,
 		});
 	}
 

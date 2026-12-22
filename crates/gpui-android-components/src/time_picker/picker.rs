@@ -192,7 +192,7 @@ fn face(
 			.accessibility(|a| a.label(label).selected(selected))
 			.on_click(move |event: &ClickEvent, _, cx| {
 				let auto_switch = match event.source() {
-					ClickSource::Touch => return,
+					ClickSource::Touch | ClickSource::Mouse => return,
 					ClickSource::Keyboard => false,
 					ClickSource::Accessibility => dial.read(cx).auto_switch,
 				};

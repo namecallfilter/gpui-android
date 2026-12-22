@@ -6,9 +6,7 @@ import android.text.Layout
 import android.text.TextPaint
 import android.util.TypedValue
 import android.view.MotionEvent
-import android.view.View
 import android.widget.EditText
-import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -101,15 +99,6 @@ class BlocksTest {
 
 	private fun tapText(scenario: ActivityScenario<GpuiActivity>, text: String) =
 		tap(texts(scenario) { texts -> texts.any { it.text == text } }.first { it.text == text })
-
-	private fun scrollTo(scenario: ActivityScenario<GpuiActivity>, tag: String) = await("$tag to be laid out") {
-		onActivity(scenario) { activity ->
-			val view = activity.window.decorView.findViewWithTag<View>(tag)?.takeIf { it.isLaidOut } ?: return@onActivity false
-			val page = generateSequence(view.parent) { it.parent }.first { it is NestedScrollView } as NestedScrollView
-			page.scrollTo(0, Rect().also { page.offsetDescendantRectToMyCoords(view, it) }.top)
-			true
-		}
-	}
 
 	@Test
 	fun theNamesThatCompleteOneAreUnderTheCursorAndATapWritesOne() {

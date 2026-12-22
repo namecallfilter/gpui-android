@@ -39,6 +39,7 @@ impl Render for Counter {
 			Some(ClickSource::Touch) => "touch",
 			Some(ClickSource::Keyboard) => "keyboard",
 			Some(ClickSource::Accessibility) => "accessibility",
+			Some(ClickSource::Mouse) => "mouse",
 		};
 		div()
 			.flex()

@@ -31,9 +31,7 @@ pub use async_context::{AsyncApp, AsyncWindowContext};
 pub use context::Context;
 use entity_map::{Accessed, EntityMap};
 pub use entity_map::{AnyEntity, AnyWeakEntity, Entity, EntityId, WeakEntity};
-use gpui_android_wire::{
-	BatchSeq, BatchWriter, ClickSource, Header, ImageLoad, NodeId, PointerPhase, ValueId,
-};
+use gpui_android_wire::{BatchSeq, BatchWriter, Header, ImageLoad, NodeId, PointerPhase, ValueId};
 use gpui_util::collections::{FxHashMap, FxHashSet};
 use slotmap::SecondaryMap;
 pub use visual_context::VisualContext;
@@ -988,7 +986,7 @@ impl App {
 			.expect("a key waits only in an app that has its window");
 	}
 
-	/// Runs the listeners a click on `node` by `source` reaches: the node's own, then those of
+	/// Runs the listeners that `event`, a click on `node`, reaches: the node's own, then those of
 	/// each element around it that has any, from the nearest out, until one of them stops the
 	/// click's propagation.
 	///
@@ -1000,16 +998,14 @@ impl App {
 	/// Panics if `node` is not clickable there, which is a bug in the host: it reports
 	/// clicks only on the nodes it was told are clickable.
 	pub(crate) fn click(
-		&mut self, window: WindowId, node: NodeId, source: ClickSource,
-		shown: Option<&EventTargets>,
+		&mut self, window: WindowId, node: NodeId, event: &ClickEvent, shown: Option<&EventTargets>,
 	) {
-		let event = ClickEvent { source };
 		self.propagate_event = true;
 		self.with_presentation(window, |presentation, cx| {
 			let (window, rendered) = presentation.window_and_event_targets();
 			for listeners in shown.unwrap_or(rendered).click_path(node) {
 				for listener in &listeners.click {
-					listener.call(&event, window, cx);
+					listener.call(event, window, cx);
 				}
 				if !cx.propagate_event {
 					break;
@@ -1307,22 +1303,19 @@ impl App {
 		.expect("a host has views to point at only once the app has opened its window");
 	}
 
-	/// Runs the listeners of the overlay `node` for a touch outside it, from the first added to
+	/// Runs the listeners of the overlay `node` for `event`, a touch outside it, from the first added to
 	/// the last, until one of them stops the propagation. An overlay with none has nothing run.
 	///
 	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
 	/// was last rendered.
 	pub(crate) fn outside_click(
-		&mut self, window: WindowId, node: NodeId, shown: Option<&EventTargets>,
+		&mut self, window: WindowId, node: NodeId, event: &ClickEvent, shown: Option<&EventTargets>,
 	) {
-		let event = ClickEvent {
-			source: ClickSource::Touch,
-		};
 		self.propagate_event = true;
 		self.with_presentation(window, |presentation, cx| {
 			let (window, rendered) = presentation.window_and_event_targets();
 			if let Some(listeners) = shown.unwrap_or(rendered).clicked_outside(node) {
-				dispatch(listeners.click_outside.iter(), &event, window, cx);
+				dispatch(listeners.click_outside.iter(), event, window, cx);
 			}
 		})
 		.expect("a host has views to touch only once the app has opened its window");
@@ -1447,10 +1440,12 @@ impl App {
 	/// `node` is the innermost node under the pointer that the host reports that phase on, if
 	/// there is one. Going down and moving reach its listeners and then those of each element
 	/// around it that has any, from the nearest out, and those of one element from the last added
-	/// to the first. Coming up reaches the listeners for a mouse up outside of every element the
-	/// pointer is not over, in the order the elements are painted, and then those of the elements
-	/// it is over. A cancelled pointer comes up over no element, whatever `node` is. A listener
-	/// that stops the propagation is the last to run.
+	/// to the first. Going down first reaches the listeners for a mouse down outside of every
+	/// element that none of the nodes `under` is of or in, in the order the elements are painted,
+	/// unless a prompt is shown. Coming up reaches the listeners for a mouse up outside of every
+	/// element the pointer is not over, in that order too, and then those of the elements it is
+	/// over. A cancelled pointer comes up over no element, whatever `node` is. A listener that stops
+	/// the propagation is the last to run.
 	///
 	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
 	/// was last rendered.
@@ -1460,7 +1455,7 @@ impl App {
 	/// Panics if `node` has no listener for the mouse there, which is a bug in the host: it
 	/// reports a pointer only on the nodes it was told to.
 	pub(crate) fn pointer(
-		&mut self, window: WindowId, node: Option<NodeId>, phase: PointerPhase,
+		&mut self, window: WindowId, node: Option<NodeId>, phase: PointerPhase, under: &[NodeId],
 		position: Point<Pixels>, shown: Option<&EventTargets>,
 	) {
 		let button = MouseButton::Left;
@@ -1478,9 +1473,17 @@ impl App {
 						click_count: 1,
 						first_mouse: false,
 					};
-					let reached = targets
-						.pointer_path(node)
-						.flat_map(|listeners| listeners.mouse_down.iter().rev());
+					let outside = (!window.has_active_prompt())
+						.then(|| targets.outside(under.iter().copied()));
+					let reached = outside
+						.into_iter()
+						.flatten()
+						.flat_map(|listeners| &listeners.mouse_down_out)
+						.chain(
+							targets
+								.pointer_path(node)
+								.flat_map(|listeners| listeners.mouse_down.iter().rev()),
+						);
 					dispatch(reached, &event, window, cx);
 				}
 				PointerPhase::Move | PointerPhase::Hover => {
@@ -1554,16 +1557,17 @@ impl App {
 		}
 	}
 
-	/// Records that the host has input focus on the view of `node`, or on none of its views, and
-	/// runs the focus-within listeners of the elements that focus moved into or out of.
+	/// Records that the host has input focus on the view of `node`, or on none of its views, as it is
+	/// `elsewhere` or nothing has it, and runs the focus-within listeners of the elements that focus moved into or out of.
 	///
 	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
 	/// was last rendered.
 	pub(crate) fn focus_moved_on_host(
-		&mut self, window: WindowId, node: Option<NodeId>, shown: Option<&EventTargets>,
+		&mut self, window: WindowId, node: Option<NodeId>, elsewhere: bool,
+		shown: Option<&EventTargets>,
 	) {
 		self.with_presentation(window, |presentation, cx| {
-			presentation.focus_moved_on_host(node, shown, cx);
+			presentation.focus_moved_on_host(node, elsewhere, shown, cx);
 		})
 		.expect("a host has views to focus only once the app has opened its window");
 	}
@@ -1755,7 +1759,12 @@ impl App {
 		}
 		self.with_presentation(window, |presentation, cx| {
 			let rendered = presentation.batch(cx, header, base, flush_deletes);
-			presentation.render_again_if_changed(cx);
+			// The elements that focus is inside are known once they are rendered.
+			let told = presentation.window_mut().dispatch_focus_event(cx);
+			if told || presentation.renders_again() {
+				// Has the app take another turn.
+				cx.defer(|_| {});
+			}
 			rendered
 		})
 		.flatten()

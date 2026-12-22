@@ -894,6 +894,7 @@ fn an_app_that_is_behind_is_told_only_of_where_the_host_last_had_the_list() {
 		seq: BatchSeq(1),
 		node: Some(NodeId(1)),
 		phase: PointerPhase::Down,
+		under: Vec::new(),
 		x: 0.,
 		y: 0.,
 	});

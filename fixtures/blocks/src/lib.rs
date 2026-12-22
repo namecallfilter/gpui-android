@@ -6,6 +6,8 @@ mod action_sheet;
 mod appointment;
 mod brew_timer;
 mod day_strip;
+mod extras_menu;
+mod fader;
 mod lit_words;
 mod mentions;
 mod paged_list;
@@ -19,6 +21,8 @@ pub use action_sheet::ActionSheet;
 pub use appointment::Appointment;
 pub use brew_timer::BrewTimer;
 pub use day_strip::DayStrip;
+pub use extras_menu::ExtrasMenu;
+pub use fader::Fader;
 use gpui::android::{
 	Accessibility, AccessibleElement, BlendMode, BlendedDrawing, Bound, Brush, BrushDrawing,
 	BrushStop, ColorFilter, Drag, DragReleased, DrawnElement, DrivenElement, DrivenValue, Hyphens,
@@ -88,6 +92,8 @@ pub struct Blocks {
 	sticker: Entity<Sticker>,
 	own_prompts: bool,
 	signature: Entity<Signature>,
+	extras: Entity<ExtrasMenu>,
+	fader: Entity<Fader>,
 	days: Entity<DayStrip>,
 	rows: Entity<PagedList>,
 	message: Entity<Mentions>,
@@ -100,6 +106,22 @@ impl Blocks {
 			blocks.height = Some(blocks.laid_out);
 			cx.notify();
 		});
+	}
+
+	/// Sets how big a rem is, which the page's lengths in rems follow, and its texts, which are a rem
+	/// big unless they say otherwise.
+	fn size_picker(&self, cx: &Context<Self>) -> Segmented {
+		Segmented::new(
+			"size",
+			SIZES.map(|(name, _)| name),
+			self.size,
+			cx.listener(|blocks: &mut Self, index: &usize, window, cx| {
+				blocks.size = *index;
+				window.set_rem_size(px(SIZES[*index].1));
+				Self::measure(window, cx);
+				cx.notify();
+			}),
+		)
 	}
 
 	fn show_own_prompts(&mut self, own: bool, cx: &mut Context<Self>) {
@@ -141,18 +163,6 @@ impl Render for Blocks {
 			0..=3,
 			cx.listener(|blocks: &mut Self, cups: &u32, _, cx| {
 				blocks.cups = *cups;
-				cx.notify();
-			}),
-		);
-		// Its lengths in rems and its texts, which are a rem big unless they say otherwise, follow.
-		let size = Segmented::new(
-			"size",
-			SIZES.map(|(name, _)| name),
-			self.size,
-			cx.listener(|blocks: &mut Self, index: &usize, window, cx| {
-				blocks.size = *index;
-				window.set_rem_size(px(SIZES[*index].1));
-				Self::measure(window, cx);
 				cx.notify();
 			}),
 		);
@@ -199,7 +209,7 @@ impl Render for Blocks {
 			.child(Excerpt::new("short-note", SHORT_NOTE, 2))
 			.child(self.words.clone())
 			.child(self.message.clone())
-			.child(size)
+			.child(self.size_picker(cx))
 			.child(match self.height {
 				Some(height) => format!("The page is {:.0} high", f32::from(height)),
 				None => "Measuring the page".to_owned(),
@@ -210,6 +220,8 @@ impl Render for Blocks {
 			.child(labelled("Hold to move", self.sticker.clone()))
 			.child(labelled("Prompts of its own", own_prompts))
 			.child(self.signature.clone())
+			.child(self.extras.clone())
+			.child(self.fader.clone())
 			.child(self.days.clone())
 			.child(self.rows.clone());
 		div()
@@ -1112,6 +1124,8 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Blocks>> {
 				sticker: cx.new(Sticker::new),
 				own_prompts: false,
 				signature: cx.new(Signature::new),
+				extras: cx.new(|cx| ExtrasMenu::new(window, cx)),
+				fader: cx.new(|_| Fader::new()),
 				days: cx.new(|_| DayStrip::new()),
 				rows: cx.new(PagedList::new),
 				message: cx.new(Mentions::new),

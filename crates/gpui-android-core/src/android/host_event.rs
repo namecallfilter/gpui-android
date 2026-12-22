@@ -9,7 +9,7 @@ use crate::android::{
 	AppCallId, CustomAction, DragEnded, DragReleased, Environment, HostError, KeyId,
 	ListScrollState, PointerEvent, RangeAction, RequestId, SelectionLayout, Settled,
 };
-use crate::{Bounds, KeyDownEvent, KeyUpEvent, Pixels, Point, SharedString};
+use crate::{Bounds, KeyDownEvent, KeyUpEvent, Modifiers, Pixels, Point, SharedString};
 
 /// What a host tells the engine. Each event starts a turn on the app thread.
 ///
@@ -51,6 +51,16 @@ pub enum HostEvent {
 		seq: BatchSeq,
 		node: NodeId,
 		source: ClickSource,
+		/// Where the finger or the mouse was as it lifted, or the bottom left corner of the view if
+		/// neither made the click, in dp from the edge of the host's view that a line of text starts
+		/// at.
+		x: f32,
+		/// As `x`, in dp from the top of the host's view.
+		y: f32,
+		/// The modifiers that were held, if `source` is a mouse.
+		modifiers: Modifiers,
+		/// How many clicks in a row this is there, or 1 if neither a finger nor a mouse made it.
+		click_count: u32,
 	},
 	/// `source` pressed the view of `node` for as long as Android's long press takes when `seq`
 	/// was the last batch the host had applied, or 0 if it had applied none. Only a node whose
@@ -60,11 +70,11 @@ pub enum HostEvent {
 		seq: BatchSeq,
 		node: NodeId,
 		source: ClickSource,
-		/// Where the finger came down, in dp from the edge of the host's view that a line of text
-		/// starts at, if `source` is a touch.
+		/// Where the finger or the mouse came down, in dp from the edge of the host's view that a
+		/// line of text starts at, if `source` is one of them.
 		x: f32,
-		/// Where the finger came down, in dp from the top of the host's view, if `source` is a
-		/// touch.
+		/// Where the finger or the mouse came down, in dp from the top of the host's view, if
+		/// `source` is one of them.
 		y: f32,
 	},
 	/// A touch tapped the view of `node` twice when `seq` was the last batch the host had applied,
@@ -161,6 +171,14 @@ pub enum HostEvent {
 		attachment: AttachmentId,
 		seq: BatchSeq,
 		node: NodeId,
+		/// Whether it was a finger or a mouse.
+		source: ClickSource,
+		/// Where it was, in dp from the edge of the host's view that a line of text starts at.
+		x: f32,
+		/// Where it was, in dp from the top of the host's view.
+		y: f32,
+		/// The modifiers that were held, if `source` is a mouse.
+		modifiers: Modifiers,
 	},
 	/// An accessibility service asked for `action` on the range of the view of `node` when `seq`
 	/// was the last batch the host had applied, or 0 if it had applied none. Only a node whose
@@ -278,14 +296,16 @@ pub enum HostEvent {
 	/// of no other, or a mouse or a stylus, which also hovers.
 	///
 	/// `node` is the innermost node under the pointer whose `PointerEvents` prop asks for that
-	/// phase, if there is one. Only a pointer that comes up or is cancelled is reported over no
-	/// such node. The app is not told of a move that another move follows before it has handled
-	/// the first.
+	/// phase, if there is one. A pointer that moves over no such node is not reported. The app is not
+	/// told of a move that another move follows before it has handled the first.
 	Pointer {
 		attachment: AttachmentId,
 		seq: BatchSeq,
 		node: Option<NodeId>,
 		phase: PointerPhase,
+		/// The nodes with a `PointerEvents` prop whose views a pointer that goes down is in the
+		/// bounds of, whatever is over them, and none in another phase.
+		under: Vec<NodeId>,
 		/// In dp from the edge of the host's view that a line of text starts at.
 		x: f32,
 		/// In dp from the top of the host's view.
@@ -422,7 +442,8 @@ pub enum HostEvent {
 	/// Input focus moved to the view of `node`, or to none of the host's views, when `seq` was the
 	/// last batch the host had applied, or 0 if it had applied none. A host reports it when focus
 	/// moves to another view, and after it applies a batch that has a `Focus` or `Blur` op,
-	/// whether or not that moved focus.
+	/// whether or not that moved focus. When focus left a view that is gone, a host reports that first,
+	/// also if another view has focus by then.
 	///
 	/// The app drops a report made before the host applied a batch that moves focus, and one made
 	/// after the app moved focus and before it sent the batch that moves it. A report on a view
@@ -431,6 +452,8 @@ pub enum HostEvent {
 		attachment: AttachmentId,
 		seq: BatchSeq,
 		node: Option<NodeId>,
+		/// Whether focus moved to a view around the host's or beside it.
+		elsewhere: bool,
 	},
 	/// The host's window gained input focus, or lost it. A host reports it when that changes,
 	/// and once it attaches if its window has focus then. Until then, and once the host

@@ -23,7 +23,9 @@ use crate::key_dispatch::OfferedKey;
 use crate::listeners::LayoutSpace;
 use crate::tree::ListScrolled;
 use crate::window::FlushDeletes;
-use crate::{App, AssetSource, Bounds, ForegroundExecutor, TextSystem, point, px, size};
+use crate::{
+	App, AssetSource, Bounds, ClickEvent, ForegroundExecutor, TextSystem, point, px, size,
+};
 
 /// How long a host that draws 60 frames a second waits for its next frame.
 const FRAME: Duration = Duration::from_nanos(1_000_000_000 / 60);
@@ -240,9 +242,21 @@ impl Engine {
 				seq,
 				node,
 				source,
-			} => self.on_views(attachment, seq, |app, window, shown| {
-				app.click(window, node, source, shown);
-			}),
+				x,
+				y,
+				modifiers,
+				click_count,
+			} => {
+				let event = ClickEvent {
+					source,
+					position: point(px(x), px(y)),
+					modifiers,
+					click_count: usize::try_from(click_count).expect("a count of clicks fits"),
+				};
+				self.on_views(attachment, seq, |app, window, shown| {
+					app.click(window, node, &event, shown);
+				});
+			}
 			HostEvent::LongPress {
 				attachment,
 				seq,
@@ -253,7 +267,8 @@ impl Engine {
 			} => {
 				let event = LongPressEvent {
 					source,
-					position: (source == ClickSource::Touch).then(|| point(px(x), px(y))),
+					position: matches!(source, ClickSource::Touch | ClickSource::Mouse)
+						.then(|| point(px(x), px(y))),
 				};
 				self.on_views(attachment, seq, |app, window, shown| {
 					app.long_press(window, node, event, shown);
@@ -353,9 +368,21 @@ impl Engine {
 				attachment,
 				seq,
 				node,
-			} => self.on_views(attachment, seq, |app, window, shown| {
-				app.outside_click(window, node, shown);
-			}),
+				source,
+				x,
+				y,
+				modifiers,
+			} => {
+				let event = ClickEvent {
+					source,
+					position: point(px(x), px(y)),
+					modifiers,
+					click_count: 1,
+				};
+				self.on_views(attachment, seq, |app, window, shown| {
+					app.outside_click(window, node, &event, shown);
+				});
+			}
 			HostEvent::RangeAction {
 				attachment,
 				seq,
@@ -453,12 +480,13 @@ impl Engine {
 				seq,
 				node,
 				phase,
+				under,
 				x,
 				y,
 			} => {
 				let position = point(px(x), px(y));
 				self.on_views(attachment, seq, |app, window, shown| {
-					app.pointer(window, node, phase, position, shown);
+					app.pointer(window, node, phase, &under, position, shown);
 				});
 			}
 			HostEvent::RawPointer {
@@ -569,7 +597,8 @@ impl Engine {
 				attachment,
 				seq,
 				node,
-			} => self.focus_changed(attachment, seq, node),
+				elsewhere,
+			} => self.focus_changed(attachment, seq, node, elsewhere),
 			HostEvent::KeyDown {
 				attachment,
 				key,
@@ -752,16 +781,21 @@ impl Engine {
 		}
 	}
 
-	/// Records that the host `attachment` has input focus on the view of `node`, or on none, unless
-	/// the host is no longer attached, shows a window that the app removed, or was sent a batch
-	/// after `seq` that moves focus.
-	fn focus_changed(&self, attachment: AttachmentId, seq: BatchSeq, node: Option<NodeId>) {
+	/// Records that the host `attachment` has input focus on the view of `node`, or on none, as it is
+	/// `elsewhere` or nothing has it, unless the host is no longer attached, shows a window that the
+	/// app removed, or was sent a batch after `seq` that moves focus.
+	fn focus_changed(
+		&self, attachment: AttachmentId, seq: BatchSeq, node: Option<NodeId>, elsewhere: bool,
+	) {
 		if let Some(current) = self.attached(attachment)
 			&& !current.moved_focus_after(seq)
 		{
-			self.app
-				.borrow_mut()
-				.focus_moved_on_host(current.window(), node, current.shown(seq));
+			self.app.borrow_mut().focus_moved_on_host(
+				current.window(),
+				node,
+				elsewhere,
+				current.shown(seq),
+			);
 		}
 	}
 
@@ -878,8 +912,8 @@ mod tests {
 	use crate::android::{EventSender, KeyId, event_queue};
 	use crate::prelude::*;
 	use crate::{
-		ClickEvent, Entity, FocusHandle, KeyDownEvent, Keystroke, OperatingSystem, ScrollHandle,
-		Window, WindowOptions, div,
+		ClickEvent, Entity, FocusHandle, KeyDownEvent, Keystroke, Modifiers, OperatingSystem,
+		ScrollHandle, Window, WindowOptions, div,
 	};
 
 	struct RecordingHost {
@@ -1020,6 +1054,7 @@ mod tests {
 				seq: BatchSeq(1),
 				node: None,
 				phase: PointerPhase::Up,
+				under: Vec::new(),
 				x: 0.,
 				y: 0.,
 			},
@@ -1028,12 +1063,20 @@ mod tests {
 				seq: BatchSeq(1),
 				node: NodeId(1),
 				source: ClickSource::Touch,
+				x: 0.,
+				y: 0.,
+				modifiers: Modifiers::none(),
+				click_count: 1,
 			},
 			HostEvent::Click {
 				attachment: AttachmentId(1),
 				seq: BatchSeq(1),
 				node: NodeId(1),
 				source: ClickSource::Touch,
+				x: 0.,
+				y: 0.,
+				modifiers: Modifiers::none(),
+				click_count: 1,
 			},
 		] {
 			h.sender.send(event).unwrap();
@@ -1079,6 +1122,10 @@ mod tests {
 				seq: BatchSeq(1),
 				node: NodeId(1),
 				source: ClickSource::Touch,
+				x: 0.,
+				y: 0.,
+				modifiers: Modifiers::none(),
+				click_count: 1,
 			})
 			.unwrap();
 		executor
@@ -1092,6 +1139,10 @@ mod tests {
 				seq: BatchSeq(1),
 				node: NodeId(1),
 				source: ClickSource::Touch,
+				x: 0.,
+				y: 0.,
+				modifiers: Modifiers::none(),
+				click_count: 1,
 			})
 			.unwrap();
 
@@ -1251,6 +1302,10 @@ mod tests {
 				seq: BatchSeq(1),
 				node: NodeId(1),
 				source: ClickSource::Touch,
+				x: 0.,
+				y: 0.,
+				modifiers: Modifiers::none(),
+				click_count: 1,
 			},
 			HostEvent::Scroll {
 				attachment: AttachmentId(1),
@@ -1300,6 +1355,10 @@ mod tests {
 				seq: BatchSeq(2),
 				node: NodeId(1),
 				source: ClickSource::Touch,
+				x: 0.,
+				y: 0.,
+				modifiers: Modifiers::none(),
+				click_count: 1,
 			},
 			HostEvent::Scroll {
 				attachment: AttachmentId(1),
@@ -1368,6 +1427,10 @@ mod tests {
 				seq: BatchSeq(1),
 				node: NodeId(1),
 				source: ClickSource::Touch,
+				x: 0.,
+				y: 0.,
+				modifiers: Modifiers::none(),
+				click_count: 1,
 			},
 			HostEvent::KeyDown {
 				attachment: AttachmentId(1),

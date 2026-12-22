@@ -1311,6 +1311,7 @@ pub gpui_android_wire::BrushSweep::center_y: f32
 pub gpui_android_wire::BrushSweep::start_angle: f32
 pub gpui_android_wire::ClickSource::Accessibility = 2
 pub gpui_android_wire::ClickSource::Keyboard = 1
+pub gpui_android_wire::ClickSource::Mouse = 3
 pub gpui_android_wire::ClickSource::Touch = 0
 pub gpui_android_wire::ClipRect::height: gpui_android_wire::NonNegative
 pub gpui_android_wire::ClipRect::width: gpui_android_wire::NonNegative

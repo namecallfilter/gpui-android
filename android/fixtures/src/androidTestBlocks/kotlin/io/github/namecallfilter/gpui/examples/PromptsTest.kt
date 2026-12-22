@@ -7,7 +7,6 @@ import android.view.ViewGroup
 import android.view.inspector.WindowInspector
 import android.widget.EditText
 import android.widget.TextView
-import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -103,15 +102,7 @@ class PromptsTest {
 	}
 
 	// The switch of the prompts is directly above it.
-	private fun toTheSignature(scenario: ActivityScenario<GpuiActivity>) = await("the signature to be in view") {
-		onActivity(scenario) { activity ->
-			val page = find(content(activity)) { it is NestedScrollView } as? NestedScrollView ?: return@onActivity false
-			val switch = page.findViewWithTag<View>(OWN_PROMPTS)?.takeIf { it.isLaidOut } ?: return@onActivity false
-			val at = Rect().also { page.offsetDescendantRectToMyCoords(switch, it) }
-			page.scrollTo(0, at.top)
-			true
-		}
-	}
+	private fun toTheSignature(scenario: ActivityScenario<GpuiActivity>) = scrollTo(scenario, OWN_PROMPTS)
 
 	private fun askToClear(scenario: ActivityScenario<GpuiActivity>) = scenario.onActivity { click(it, CLEAR) }
 
