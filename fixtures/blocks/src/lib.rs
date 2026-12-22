@@ -46,9 +46,9 @@ fn main() {
 	});
 }
 
-/// The app's one screen: a headline beside an avatar, a switch, a segmented control, a stepper and a
-/// meter and a ring of what it counts, and what they are set to, a slide to confirm, photos to pick
-/// from, a sticker to move, a place to sign and two notes.
+/// The app's one screen, which scrolls: a headline beside an avatar, a switch, a segmented control, a
+/// stepper and a meter and a ring of what it counts, and what they are set to, two notes, a slide to
+/// confirm, photos to pick from, a sticker to move and a place to sign.
 #[derive(Debug)]
 pub struct Blocks {
 	wifi: bool,
@@ -90,14 +90,11 @@ impl Render for Blocks {
 		);
 		let level = f32::from(u8::try_from(self.cups).expect("the stepper stops at 3 cups")) / 3.;
 		let wifi_state = if self.wifi { "on" } else { "off" };
-		div()
+		let blocks = div()
 			.flex()
 			.flex_col()
 			.gap_4()
-			.size_full()
-			.safe_area_padding()
 			.p_4()
-			.bg(white())
 			.child(
 				div()
 					.flex()
@@ -115,12 +112,19 @@ impl Render for Blocks {
 				"Wi-Fi {wifi_state}, {}, {} cups",
 				PERIODS[self.period], self.cups
 			)))
+			.child(Excerpt::new("long-note", LONG_NOTE, 2))
+			.child(Excerpt::new("short-note", SHORT_NOTE, 2))
 			.child(self.slide.clone())
 			.child(self.photos.clone())
 			.child(labelled("Hold to move", self.sticker.clone()))
-			.child(self.signature.clone())
-			.child(Excerpt::new("long-note", LONG_NOTE, 2))
-			.child(Excerpt::new("short-note", SHORT_NOTE, 2))
+			.child(self.signature.clone());
+		div()
+			.id("page")
+			.size_full()
+			.overflow_y_scroll()
+			.safe_area_padding()
+			.bg(white())
+			.child(blocks)
 	}
 }
 

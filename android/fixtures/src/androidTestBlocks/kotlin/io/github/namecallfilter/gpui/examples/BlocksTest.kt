@@ -4,7 +4,6 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -18,8 +17,9 @@ class BlocksTest {
 			val note = cut.first { it.text.startsWith(NOTE) }
 
 			tap(cut.first { it.text == MORE })
-			val whole = texts(scenario) { texts -> texts.none { it.text == MORE } }.first { it.text.startsWith(NOTE) }
-			assertTrue("$whole is higher than $note", whole.bounds.height() > note.bounds.height())
+			texts(scenario) { texts ->
+				texts.none { it.text == MORE } && texts.first { it.text.startsWith(NOTE) }.bounds.height() > note.bounds.height()
+			}
 		}
 	}
 
