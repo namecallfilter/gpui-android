@@ -120,7 +120,7 @@ class BlocksTest {
 				val input = inputs(activity).single()
 				val (left, top) = IntArray(2).also(input::getLocationOnScreen)
 				val layout = input.layout
-				val cursor = left + input.totalPaddingLeft + layout.getPrimaryHorizontal(input.selectionEnd)
+				val cursor = left + input.totalPaddingLeft - input.scrollX + layout.getPrimaryHorizontal(input.selectionEnd)
 				val below = top + input.totalPaddingTop + layout.getLineBottom(0)
 				abs(name.bounds.left - cursor) <= 1 && abs(name.bounds.top - below) <= 1
 			}
@@ -130,6 +130,16 @@ class BlocksTest {
 			tap(names.first { it.text == NAME })
 			await("the name in the message") { onActivity(scenario) { inputs(it).single().text.toString() } == "Tea with @$NAME " }
 			texts(scenario) { texts -> texts.none { it.text == NAME } }
+
+			scenario.onActivity { commit(inputs(it).single(), "and with everyone else who is at home today and @al") }
+			texts(scenario) { texts -> texts.any { it.text == NAME && underTheCursor(it) } }
+			scenario.onActivity { inputs(it).single().scrollTo(0, 0) }
+			texts(scenario) { texts -> texts.none { it.text == NAME } }
+			scenario.onActivity { activity ->
+				val input = inputs(activity).single()
+				input.selectAll()
+				commit(input, "")
+			}
 		}
 	}
 

@@ -509,9 +509,10 @@ internal class TextInputView(context: Context, override val node: Int, private v
 
 		// Android draws the cursor within the lines, where it can be past them after spaces that hang over the end of one. It
 		// always shows the cursor of an empty input, which can be scrolled to a hint that is read the other way.
-		val lastX = (width - totalPaddingRight - originX).toFloat()
-		var cursor = min(max(layout.getPrimaryHorizontal(selectionEnd), 0f), lastX)
+		val x = layout.getPrimaryHorizontal(selectionEnd)
+		var cursor = max(x, 0f)
 		if (length() == 0 || cursor >= scrollX - 1) cursor = max(cursor, scrollX.toFloat())
+		if (length() == 0 || x < 0 || x > layout.width) cursor = min(cursor, (width - totalPaddingRight - originX).toFloat())
 		val hasCursor = add(layout.getLineForOffset(selectionEnd), cursor, cursor)
 		if (start == end) return SelectionLayout(hasCursor, boxes)
 		val lines = max(layout.getLineForOffset(start), layout.getLineForVertical(top - originY))..
