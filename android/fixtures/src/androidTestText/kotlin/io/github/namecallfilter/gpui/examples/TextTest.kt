@@ -235,10 +235,37 @@ class TextTest {
 	}
 
 	@Test
-	fun anInputDrawsTheLinesOfAHighlight() {
-		val underline = readInputs { inputs -> Ink(inputs[DECORATED_INPUT]).box(Color.RED) }
-		assertTrue("the input's highlight is underlined in red", underline != null)
+	fun anUnderlineIsDrawnOverTheBackgroundOfItsLetters() {
+		val (text, run) = read { views ->
+			assertNull("a text underlined on a background is drawn without a view of its own", views[UNDERLINED_ON_YELLOW].view)
+			listOf(UNDERLINED_ON_YELLOW, RUN_UNDERLINED_ON_YELLOW).map { Ink(views[it]).run { box(Color.RED) to box(Color.YELLOW) } }
+		}
+		for ((underline, background) in listOf(text, run)) assertUnderlinedOnYellow(underline, background)
+	}
+
+	private fun assertUnderlinedOnYellow(underline: Rect?, background: Rect?) {
+		assertTrue("the letters are on yellow and underlined in red", underline != null && background != null)
 		assertTrue("the underline is ${underline!!.height()} pixels high, not ${dp(4)}", underline.height() in dp(4) - 1..dp(4) + 1)
+		assertEquals("the underline starts where the background does", background!!.left, underline.left)
+		assertEquals("the underline ends where the background does", background.right, underline.right)
+	}
+
+	@Test
+	fun aGradientFillsTheUnderlineOfItsLettersToo() {
+		val (first, last) = read { views ->
+			val ink = Ink(views[UNDERLINED_PAINT])
+			val rows = ink.ruled()
+			val columns = ink.columns(0 until ink.width, 0 until ink.height)
+			ink.pixel(columns.first + 1, rows[rows.size / 2]) to ink.pixel(columns.last - 1, rows[rows.size / 2])
+		}
+		assertTrue("the underline starts red, not #${Integer.toHexString(first)}", Color.red(first) > 200 && Color.blue(first) < 80)
+		assertTrue("the underline ends blue, not #${Integer.toHexString(last)}", Color.blue(last) > 200 && Color.red(last) < 80)
+	}
+
+	@Test
+	fun anInputDrawsTheLinesOfAHighlightOverItsBackground() {
+		val (underline, background) = readInputs { inputs -> Ink(inputs[DECORATED_INPUT]).run { box(Color.RED) to box(Color.YELLOW) } }
+		assertUnderlinedOnYellow(underline, background)
 	}
 
 	@Test
@@ -1189,7 +1216,7 @@ class TextTest {
 	}
 
 	private companion object {
-		const val TEXTS = 68
+		const val TEXTS = 71
 
 		const val RESTYLE = 0
 		const val REGULAR = 1
@@ -1259,6 +1286,9 @@ class TextTest {
 		const val THICK_UNDERLINE = 65
 		const val WAVY_UNDERLINE = 66
 		const val DECORATED_RUN = 67
+		const val UNDERLINED_ON_YELLOW = 68
+		const val RUN_UNDERLINED_ON_YELLOW = 69
+		const val UNDERLINED_PAINT = 70
 
 		const val INPUTS = 5
 		const val LINEAR_INPUT = 0

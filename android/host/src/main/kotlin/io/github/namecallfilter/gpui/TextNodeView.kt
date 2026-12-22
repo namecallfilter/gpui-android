@@ -256,9 +256,11 @@ internal class TextRenderer(
 
 	fun underline(value: Wire.TextDecoration?) {
 		if (underline == value) return
+		// The text draws its background itself only while it has no underline.
+		val moves = background != 0 && (underline == null) != (value == null)
 		underline = value
 		decorated = null
-		onInvalidate()
+		if (moves) textChanged() else onInvalidate()
 	}
 
 	fun strikethrough(value: Wire.TextDecoration?) {
@@ -326,6 +328,7 @@ internal class TextRenderer(
 		if (mask and AppliedProps.UNDERLINE != 0L) {
 			underline = null
 			decorated = null
+			if (background != 0) resetText = true
 		}
 		if (mask and AppliedProps.STRIKETHROUGH != 0L) {
 			strikethrough = null
@@ -395,7 +398,7 @@ internal class TextRenderer(
 		if (decorated !== layout) {
 			// The ellipsis of a cut text is in the place of the first of the letters it cuts, so it has their lines.
 			val drawnEnd = layout.getLineEnd(min(layout.lineCount, maxLines) - 1)
-			decorations.laidOut(layout, content(), paint, drawnEnd, underline, strikethrough)
+			decorations.laidOut(layout, content(), paint, drawnEnd, underline, strikethrough, background)
 			decorated = layout
 		}
 		return decorations
@@ -411,11 +414,17 @@ internal class TextRenderer(
 
 	fun content(): SpannableString = content ?: (richContentBuilder?.invoke() ?: buildSimpleContent()).also { content = it }
 
-	private fun buildSimpleContent(): SpannableString {
-		val spanned = SpannableString(text)
+	// `shown` with the spans that all of the text has.
+	fun spanned(shown: CharSequence): SpannableString {
+		val spanned = SpannableString(shown)
 		spanned.setSpan(lines, 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
 		// StaticLayout only paints paint.bgColor behind text styled by a span.
-		if (background != 0) spanned.setSpan(BackgroundColorSpan(background), 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+		if (background != 0 && underline == null) spanned.setSpan(BackgroundColorSpan(background), 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+		return spanned
+	}
+
+	private fun buildSimpleContent(): SpannableString {
+		val spanned = spanned(text)
 		for (run in runs) {
 			spanned.setSpan(runSpan(run, this, host.resources.displayMetrics), run.start, run.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 		}
@@ -1103,12 +1112,8 @@ internal class TextNodeView(
 				for (run in painted) run.loaded?.detach()
 				painted = emptyList()
 			}
-			val spanned = SpannableString(text)
-			spanned.setSpan(renderer.lines, 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
-			// StaticLayout only paints paint.bgColor behind text styled by a span.
-			if (background != 0) spanned.setSpan(BackgroundColorSpan(background), 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
 			building = false
-			return spanned
+			return renderer.spanned(text)
 		}
 		// Replace each image run with a single U+FFFC so StaticLayout never splits it across lines.
 		val shown: CharSequence = if (runs.any { it.image != null }) {
@@ -1118,10 +1123,7 @@ internal class TextNodeView(
 		} else {
 			text
 		}
-		val spanned = SpannableString(shown)
-		spanned.setSpan(renderer.lines, 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
-		// StaticLayout only paints paint.bgColor behind text styled by a span.
-		if (background != 0) spanned.setSpan(BackgroundColorSpan(background), 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+		val spanned = renderer.spanned(shown)
 		var images: ArrayList<InlineImage>? = null
 		var painted: ArrayList<PaintedRun>? = null
 		// Reuse unchanged inline images and paints so animated drawables keep playing without reloading.
@@ -1147,7 +1149,7 @@ internal class TextNodeView(
 			}
 			val style = image ?: runSpan(run, this, resources.displayMetrics)
 			spanned.setSpan(style, start, run.end - taken, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-			if (image == null && (run.brush != null || run.shadows.isNotEmpty())) {
+			if (image == null && run.painted) {
 				val paint = paintedRun(this, host.animatedImages, run, paintedBefore)
 				paint.style = style
 				paint.start = start
@@ -1325,5 +1327,6 @@ private class RunFont(override val run: Wire.TextRun, private val font: TextFont
 
 private fun restyle(paint: TextPaint, run: Wire.TextRun) {
 	run.textColor?.let { paint.color = argb(it) }
-	run.textBackground?.let { paint.bgColor = argb(it) }
+	// Decorations draws the background of letters that have an underline.
+	if (run.underline != null) paint.bgColor = 0 else run.textBackground?.let { paint.bgColor = argb(it) }
 }

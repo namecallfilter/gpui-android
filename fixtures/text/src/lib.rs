@@ -100,8 +100,10 @@ impl Render for Text {
 }
 
 /// A thick red underline, a wavy one, a highlight that is struck through thick and green and
-/// underlined wavy and blue, and an input whose highlight is underlined thick and red.
-fn decorated(input: &Entity<TextInputState>, cx: &App) -> [Div; 4] {
+/// underlined wavy and blue, thick red underlines of a text and of a highlight on yellow, a
+/// highlight whose gradient fills its underline too, and an input whose highlight is on yellow and
+/// underlined thick and red.
+fn decorated(input: &Entity<TextInputState>, cx: &App) -> [Div; 7] {
 	let highlight = HighlightStyle {
 		strikethrough: Some(StrikethroughStyle {
 			thickness: px(4.),
@@ -120,10 +122,22 @@ fn decorated(input: &Entity<TextInputState>, cx: &App) -> [Div; 4] {
 			color: Some(red()),
 			wavy: false,
 		}),
+		background_color: Some(yellow()),
+		..HighlightStyle::default()
+	};
+	let filled = HighlightStyle {
+		brush: Some(Brush::linear_gradient(90., [
+			linear_color_stop(red(), 0.),
+			linear_color_stop(blue(), 1.),
+		])),
+		underline: Some(UnderlineStyle {
+			thickness: px(4.),
+			..UnderlineStyle::default()
+		}),
 		..HighlightStyle::default()
 	};
 	let start = input.read(cx).text().find(PAINTED);
-	let highlights = start.map(|start| (start..start + PAINTED.len(), underlined));
+	let highlights = start.map(|start| (start..start + PAINTED.len(), underlined.clone()));
 	[
 		as_wide_as_it_is()
 			.underline()
@@ -139,6 +153,14 @@ fn decorated(input: &Entity<TextInputState>, cx: &App) -> [Div; 4] {
 		as_wide_as_it_is()
 			.text_size(px(32.))
 			.child(highlighted("Plain struck", 6..12, highlight)),
+		as_wide_as_it_is()
+			.text_bg(yellow())
+			.underline()
+			.text_decoration_4()
+			.text_decoration_color(red())
+			.child("Marked"),
+		as_wide_as_it_is().child(highlighted("Plain marked", 6..12, underlined)),
+		as_wide_as_it_is().child(highlighted(PAINTED, 0..PAINTED.len(), filled)),
 		as_wide_as_it_is().child(text_input(input).highlights(highlights).w(px(320.))),
 	]
 }

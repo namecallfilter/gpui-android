@@ -18,9 +18,14 @@ import kotlin.math.roundToInt
 
 // The lines of a text's decorations, which a text draws itself, as Android's own underline and strikethrough are only as
 // thick as the font makes them and in the letters' color. The underlines go under the letters and the strikethroughs
-// over them, as CSS draws them.
+// over them, as CSS draws them. A background goes under both, so that of letters that have an underline is drawn here
+// too: TextLine draws it just before the letters.
 internal class Decorations(private val density: Float) {
-	// A line from `left` to `right`, `thickness` px thick, whose middle is at `y`, in `color`, or the text's if it is null.
+	// Letters in `color`, or the text's if it is null, that `painted` draws the background of if it is not null.
+	private class Letters(val color: Int?, val background: Int, val painted: PaintedRun?)
+
+	// A line from `left` to `right`, `thickness` px thick, whose middle is at `y`, in `color`, or what `letters` are
+	// drawn in if it is null.
 	private class Line(
 		val left: Float,
 		val right: Float,
@@ -28,8 +33,12 @@ internal class Decorations(private val density: Float) {
 		val thickness: Float,
 		val color: Int?,
 		val wavy: Boolean,
+		val letters: Letters,
 	)
 
+	private class Background(val area: Rect, val color: Int)
+
+	private val backgrounds = ArrayList<Background>()
 	private val underlines = ArrayList<Line>()
 	private val strikethroughs = ArrayList<Line>()
 	private val metrics = TextPaint()
@@ -37,11 +46,11 @@ internal class Decorations(private val density: Float) {
 	private val lineBounds = Region()
 	private val covered = Region()
 	private val part = Rect()
-	private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+	private val fill = TextPaint(Paint.ANTI_ALIAS_FLAG)
 	private val wave = Path()
 
-	// The lines of `text` as `layout` places its letters up to `drawnEnd`: `underline` and `strikethrough` under and
-	// through all of it, and those of each run that `text`'s spans style.
+	// The lines of `text`, which is on `background`, as `layout` places its letters up to `drawnEnd`: `underline` and
+	// `strikethrough` under and through all of it, and those of each run that `text`'s spans style.
 	fun laidOut(
 		layout: Layout,
 		text: Spanned,
@@ -49,15 +58,22 @@ internal class Decorations(private val density: Float) {
 		drawnEnd: Int,
 		underline: Wire.TextDecoration?,
 		strikethrough: Wire.TextDecoration?,
+		background: Int,
 	) {
+		backgrounds.clear()
 		underlines.clear()
 		strikethroughs.clear()
-		if (underline != null || strikethrough != null) add(layout, text, paint, 0, drawnEnd, underline, strikethrough, null)
+		if (underline != null || strikethrough != null) {
+			add(layout, text, paint, 0, drawnEnd, underline, strikethrough, Letters(null, background, null))
+		}
 		for (style in text.getSpans(0, text.length, RunStyle::class.java)) {
 			val run = style.run
 			if (run.underline == null && run.strikethrough == null) continue
-			val end = min(text.getSpanEnd(style), drawnEnd)
-			add(layout, text, paint, text.getSpanStart(style), end, run.underline, run.strikethrough, run.textColor?.let(::argb))
+			val start = text.getSpanStart(style)
+			val end = text.getSpanEnd(style)
+			val painted = if (run.painted) text.getSpans(start, end, PaintedRun::class.java).find { it.style === style } else null
+			val letters = Letters(run.textColor?.let(::argb), run.textBackground?.let(::argb) ?: background, painted)
+			add(layout, text, paint, start, min(end, drawnEnd), run.underline, run.strikethrough, letters)
 		}
 	}
 
@@ -69,7 +85,7 @@ internal class Decorations(private val density: Float) {
 		end: Int,
 		underline: Wire.TextDecoration?,
 		strikethrough: Wire.TextDecoration?,
-		color: Int?,
+		letters: Letters,
 	) {
 		if (start >= end) return
 		for (index in layout.getLineForOffset(start)..layout.getLineForOffset(end)) {
@@ -87,33 +103,45 @@ internal class Decorations(private val density: Float) {
 			val parts = RegionIterator(covered)
 			while (parts.next(part)) {
 				if (underline != null) {
+					if (letters.background != 0 && letters.painted == null) backgrounds.add(Background(Rect(part), letters.background))
 					val thickness = pixels(underline.thickness)
 					// A thicker line grows down from where the font puts its underline, and a wave fills three times its thickness.
 					val middle = baseline + metrics.underlinePosition + if (underline.wavy) 1.5f * thickness else thickness / 2
-					underlines.add(line(part, middle, thickness, underline, color))
+					underlines.add(line(part, middle, thickness, underline, letters))
 				}
 				if (strikethrough != null) {
 					val middle = baseline + metrics.strikeThruPosition + metrics.strikeThruThickness / 2
-					strikethroughs.add(line(part, middle, pixels(strikethrough.thickness), strikethrough, color))
+					strikethroughs.add(line(part, middle, pixels(strikethrough.thickness), strikethrough, letters))
 				}
 			}
 		}
 	}
 
-	private fun line(part: Rect, middle: Float, thickness: Float, style: Wire.TextDecoration, color: Int?) =
-		Line(part.left.toFloat(), part.right.toFloat(), middle, thickness, style.color?.let(::argb) ?: color, style.wavy)
+	private fun line(part: Rect, middle: Float, thickness: Float, style: Wire.TextDecoration, letters: Letters) =
+		Line(part.left.toFloat(), part.right.toFloat(), middle, thickness, style.color?.let(::argb), style.wavy, letters)
 
 	// As GPUI snaps a stroke: to whole pixels, and a line thinner than a pixel to one.
 	private fun pixels(dp: Float): Float = max(1f, (dp * density).roundToInt().toFloat())
 
-	fun drawUnder(canvas: Canvas, color: Int, alpha: Float) = draw(canvas, underlines, color, alpha)
+	fun drawUnder(canvas: Canvas, color: Int, alpha: Float) {
+		for (background in backgrounds) {
+			fill.shader = null
+			fill.style = Paint.Style.FILL
+			fill.color = background.color
+			fade(alpha)
+			canvas.drawRect(background.area, fill)
+		}
+		draw(canvas, underlines, color, alpha)
+	}
 
 	fun drawOver(canvas: Canvas, color: Int, alpha: Float) = draw(canvas, strikethroughs, color, alpha)
 
 	private fun draw(canvas: Canvas, lines: List<Line>, color: Int, alpha: Float) {
 		for (line in lines) {
-			fill.color = line.color ?: color
-			if (alpha < 1f) fill.alpha = (fill.alpha * alpha).roundToInt()
+			fill.shader = null
+			fill.color = line.color ?: line.letters.color ?: color
+			if (line.color == null) line.letters.painted?.updateDrawState(fill)
+			fade(alpha)
 			if (!line.wavy) {
 				fill.style = Paint.Style.FILL
 				canvas.drawRect(line.left, line.y - line.thickness / 2, line.right, line.y + line.thickness / 2, fill)
@@ -137,5 +165,9 @@ internal class Decorations(private val density: Float) {
 			canvas.drawPath(wave, fill)
 			canvas.restoreToCount(saved)
 		}
+	}
+
+	private fun fade(alpha: Float) {
+		if (alpha < 1f) fill.alpha = (fill.alpha * alpha).roundToInt()
 	}
 }

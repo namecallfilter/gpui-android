@@ -132,6 +132,9 @@ internal class PaintedRun(
 	}
 }
 
+// Whether a PaintedRun draws a part of the run.
+internal val Wire.TextRun.painted: Boolean get() = brush != null || shadows.isNotEmpty()
+
 // Takes the run of `before` that paints as `run` does, so that an animated image goes on playing without loading again.
 internal fun paintedRun(view: View, animatedImages: AnimatedImages, run: Wire.TextRun, before: MutableList<PaintedRun>?): PaintedRun =
 	before?.find { it.brush == run.brush && it.shadows == run.shadows }?.also(before::remove)

@@ -225,7 +225,7 @@ internal class TextInputView(context: Context, override val node: Int, private v
 			if (run.start >= end) return@mapNotNull null
 			val style = runSpan(run, this, resources.displayMetrics)
 			text.setSpan(style, run.start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-			if (run.brush == null && run.shadows.isEmpty()) return@mapNotNull null
+			if (!run.painted) return@mapNotNull null
 			paintedRun(this, host.animatedImages, run, before).also { paint ->
 				paint.style = style
 				paint.background = run.textBackground?.let(::argb) ?: 0
@@ -448,7 +448,7 @@ internal class TextInputView(context: Context, override val node: Int, private v
 		val layout = layout
 		val decorations = decorations
 		// The input's text moves under its runs as it is edited, so their lines are laid out each time it is drawn.
-		if (layout != null && decorations != null) decorations.laidOut(layout, text, paint, text.length, null, null)
+		if (layout != null && decorations != null) decorations.laidOut(layout, text, paint, text.length, null, null, 0)
 		if (layout != null && (painted.isNotEmpty() || decorations != null)) {
 			inLayout(canvas, layout, painted.maxOfOrNull { it.reach } ?: 0f) {
 				drawUnderPainted(canvas, layout)

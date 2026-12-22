@@ -1840,12 +1840,22 @@ impl NodeProps {
 
 	/// These props for a text input that `input` describes, whose state has `text` and whose text
 	/// is in `style`. The input's text itself reaches the host by `SetText`, and only its runs by
-	/// these props.
+	/// these props, so it has no underline or strikethrough but those of its highlights: the user
+	/// types text that is in no run yet.
 	pub(crate) fn with_text_input(
 		mut self, input: &TextInput, text: StyledText, style: &TextStyle,
 	) -> Self {
-		let mut lowered =
-			TextProps::lower_with_mask(text, &TextPresses::default(), style, &mut self.non_default);
+		let undecorated = TextStyle {
+			underline: None,
+			strikethrough: None,
+			..style.clone()
+		};
+		let mut lowered = TextProps::lower_with_mask(
+			text,
+			&TextPresses::default(),
+			&undecorated,
+			&mut self.non_default,
+		);
 		lowered.text = SharedString::default();
 		lowered.line_clamp = input.max_lines.map(host_lines);
 		if lowered.line_clamp.is_some() {

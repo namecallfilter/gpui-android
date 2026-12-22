@@ -43,7 +43,7 @@ fn texts(bytes: &[u8]) -> Vec<Vec<Prop<'_>>> {
 			texts.push(style.collect::<Vec<_>>());
 		}
 	}
-	assert_eq!(texts.len(), 68, "the screen has sixty-eight texts");
+	assert_eq!(texts.len(), 71, "the screen has seventy-one texts");
 	texts
 }
 
