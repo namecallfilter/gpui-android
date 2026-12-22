@@ -42,7 +42,10 @@ internal class CanvasNodeView(context: Context, override val node: Int, private 
 		}
 
 	var drawing = Drawing(Wire.DisplayList.NONE)
-		private set
+		private set(value) {
+			field = value
+			showLayer(this)
+		}
 
 	private var reportedWidth = Float.NaN
 	private var reportedHeight = Float.NaN
@@ -155,10 +158,17 @@ internal class Drawing(val list: Wire.DisplayList) {
 
 	val images: Set<CanvasImage>
 
+	private val blends: Boolean
+
+	// Whether it combines only what it draws in layers of its own, so that what it shows can be faded as one.
+	val isLayer: Boolean
+
 	init {
 		val places = Places()
 		val reader = StepReader(list.commands, places)
 		steps = List(list.count) { reader.step() }
+		blends = reader.blendsInLayers || reader.blendsOutsideOfLayers
+		isLayer = reader.blendsInLayers && !reader.blendsOutsideOfLayers
 		structure = places.structure(list.commands)
 		values = FloatArray(places.channelCount).also { places.read(list.commands, it) }
 		shown = FloatArray(values.size)
@@ -201,6 +211,7 @@ internal class Drawing(val list: Wire.DisplayList) {
 		if (steps.isEmpty() || list.width <= 0f || list.height <= 0f) return
 		val saved = canvas.save()
 		canvas.scale(width / list.width, height / list.height)
+		if (blends) canvas.clipRect(0f, 0f, list.width, list.height)
 		for (step in steps) {
 			when (step) {
 				is Step.Fill -> step.paint.ready(display.density, image)?.let { canvas.drawPath(step.path.path, it) }
@@ -567,21 +578,28 @@ private sealed interface Step {
 		}
 	}
 
-	class Layer(opacity: Float, private val matrix: FloatArray?, blend: BlendMode?) : Step {
+	class Layer(private var opacity: Float, private val matrix: FloatArray?, blend: BlendMode?) : Step {
 		val paint = Paint().apply { blendMode = blend }
 
 		init {
-			show(opacity)
-			if (matrix != null) paint.colorFilter = ColorMatrixColorFilter(matrix)
+			show()
 		}
 
 		override fun update(cursor: ChannelCursor) {
-			show(cursor.number())
-			if (matrix != null && cursor.numbers(matrix)) paint.colorFilter = ColorMatrixColorFilter(matrix)
+			val next = cursor.number()
+			val changed = next != opacity
+			opacity = next
+			if (matrix != null && cursor.numbers(matrix) || changed) show()
 		}
 
-		private fun show(opacity: Float) {
-			paint.alpha = (opacity.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
+		// A paint fades a layer before it filters its colors, so the filter fades the layer that it filters.
+		private fun show() {
+			val alpha = opacity.coerceIn(0f, 1f)
+			if (matrix == null) {
+				paint.alpha = (alpha * 255f + 0.5f).toInt()
+			} else {
+				paint.colorFilter = ColorMatrixColorFilter(FloatArray(20) { if (it < 15) matrix[it] else matrix[it] * alpha })
+			}
 		}
 	}
 
@@ -598,7 +616,7 @@ private sealed interface Step {
 		private var y = quad.y
 		private var width = quad.width
 		private var height = quad.height
-		private val layer = layer(blend)
+		private val layer = layerPaint(blend)
 
 		override fun update(cursor: ChannelCursor) {
 			x = cursor.number()
@@ -712,7 +730,7 @@ private sealed interface Step {
 		private val cutRect = RectF()
 		private val cutRadii = FloatArray(8)
 		private val placement = Matrix()
-		private val layer = layer(blend)
+		private val layer = layerPaint(blend)
 
 		override fun update(cursor: ChannelCursor) {
 			x = cursor.number()
@@ -798,7 +816,7 @@ private sealed interface Step {
 		blend: BlendMode?,
 	) : Step {
 		private val bounds = RectF(rect.x, rect.y, rect.x + rect.width, rect.y + rect.height)
-		private val layer = layer(blend)
+		private val layer = layerPaint(blend)
 
 		override fun update(cursor: ChannelCursor) {
 			val x = cursor.number()
@@ -815,22 +833,26 @@ private sealed interface Step {
 	}
 }
 
-private fun layer(blend: BlendMode?): Paint? = blend?.let { Paint().apply { blendMode = it } }
-
 private class StepReader(commands: ByteArray, private val places: Places) {
 	private val buffer = ByteBuffer.wrap(commands).order(ByteOrder.LITTLE_ENDIAN)
 
-	// The blend mode in each open command, the innermost last.
-	private val blends = ArrayList<BlendMode?>()
+	// The commands that are not at their end yet, the innermost last.
+	private val open = ArrayList<Step>()
+
+	var blendsInLayers = false
+		private set
+	var blendsOutsideOfLayers = false
+		private set
 
 	fun step(): Step {
-		val blend = blends.lastOrNull()
-		val step = step(blend)
+		val blend = open.lastOrNull { it is Step.Blend || it is Step.Layer } as? Step.Blend
+		val step = step(blend?.mode)
+		if (step is Step.Blend && step.mode != null) {
+			if (open.any { it is Step.Layer }) blendsInLayers = true else blendsOutsideOfLayers = true
+		}
 		when (step) {
-			is Step.Clip, is Step.Transform, is Step.ClipPath -> blends += blend
-			is Step.Layer -> blends += null
-			is Step.Blend -> blends += step.mode
-			Step.End -> blends.removeAt(blends.lastIndex)
+			is Step.Clip, is Step.Transform, is Step.ClipPath, is Step.Layer, is Step.Blend -> open += step
+			Step.End -> open.removeAt(open.lastIndex)
 			else -> Unit
 		}
 		return step

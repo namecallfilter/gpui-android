@@ -5,15 +5,15 @@ use gpui_android_wire::{
 	AccessibilityAction, AlignContent, AlignItems, AnimatedProp, AnimatedValuesBuf, AttachmentId,
 	Axis, Batch, BatchSeq, BatchWriter, Binding, BlendMode, BoxShadow, BoxShadowsBuf, Brush,
 	BrushArea, BrushCircle, BrushGradient, BrushImage, BrushLine, BrushSweep, ClickSource,
-	ClipRect, CollectionInfo, CollectionItemInfo, ColorStop, ColorStopsBuf, Command, CommandRect,
-	ContentScroll, DecodeError, DecodeErrorKind, DefiniteLength, Display, DisplayListBuf, Drag,
-	DragKind, DrawingGridBuf, DrawingsBuf, Easing, FillRule, FlexWrap, FrameId, FrameLength,
-	FrameLengthsBuf, FrameQuantity, GridPlacement, GridStopsBuf, Header, ImageLoad, ImageRect,
-	InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin, LiveRegion, LongPress,
-	Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, Pinch, PointerPhase,
-	Position, Prop, PropChange, PropId, Quad, RadialShape, RadialSize, Repeat, RevealAt, Rgba,
-	Role, RowIndicesBuf, Rows, Segment, Sides, SnapPointsBuf, SourceRect, StopsBuf, Stroke,
-	SvgPath, SystemBarIcons, TextDecoration, TextLine, TextRange, TextRangesBuf, TextRun,
+	ClipRect, CollectionInfo, CollectionItemInfo, ColorMatrixBuf, ColorStop, ColorStopsBuf,
+	Command, CommandRect, ContentScroll, DecodeError, DecodeErrorKind, DefiniteLength, Display,
+	DisplayListBuf, Drag, DragKind, DrawingGridBuf, DrawingsBuf, Easing, FillRule, FlexWrap,
+	FrameId, FrameLength, FrameLengthsBuf, FrameQuantity, GridPlacement, GridStopsBuf, Header,
+	ImageLoad, ImageRect, InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin,
+	LiveRegion, LongPress, Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, Pinch,
+	PointerPhase, Position, Prop, PropChange, PropId, Quad, RadialShape, RadialSize, Repeat,
+	RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment, Sides, SnapPointsBuf, SourceRect, StopsBuf,
+	Stroke, SvgPath, SystemBarIcons, TextDecoration, TextLine, TextRange, TextRangesBuf, TextRun,
 	TextRunsBuf, TextShadow, TextShadowsBuf, TileMode, Timing, TimingKind, Toggled, Transform,
 	Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource,
 	WIRE_VERSION,
@@ -489,6 +489,36 @@ fn the_shadows_of_a_box_are_their_number_and_then_each_shadow_field_by_field() {
 	};
 	assert_eq!(read, shadows.as_records());
 	assert_eq!(read.iter().collect::<Vec<_>>(), written);
+}
+
+#[test]
+fn a_layer_and_how_it_is_drawn_have_the_pinned_bytes() {
+	let mut matrix = ColorMatrixBuf::default();
+	matrix.push(&0.5);
+	matrix.push(&2.);
+	let props = [
+		Prop::Layer(true),
+		Prop::BlendMode(BlendMode::Multiply),
+		Prop::ColorMatrix(matrix.as_records()),
+	];
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), props.map(PropChange::Set));
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		0x0d, 0x03, 1,                      // a layer
+		0x0e, 0x03, 24,                     // multiplied
+		0x0f, 0x03, 2, 0, 0, 0,             // two numbers of a color matrix
+		0x00, 0x00, 0x00, 0x3f,             // 0.5
+		0x00, 0x00, 0x00, 0x40,             // 2.0
+		0, 0,
+	]);
+	let batch = Batch::parse(&bytes).expect("the test wrote a well-formed batch");
+	let Some(Op::SetProps { props: read, .. }) = batch.ops().next() else {
+		panic!("the batch sets props");
+	};
+	assert_eq!(read.collect::<Vec<_>>(), props.map(PropChange::Set));
 }
 
 #[test]

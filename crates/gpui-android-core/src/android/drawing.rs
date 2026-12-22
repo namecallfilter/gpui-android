@@ -1,5 +1,5 @@
 use gpui_android_wire as wire;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::{BlendMode, Brush, host_view};
 use crate::node_props::{dp, object_fit, rgba, times_size};
@@ -64,12 +64,16 @@ pub trait BlendedDrawing {
 	/// `mode`: a path, a quad, a line of text or an image where it is drawn, and a
 	/// [layer](LayeredDrawing::with_layer) or a host command as one picture, over all of the clip
 	/// around it. What a layer in it paints is over what is under it in that layer again, unless a
-	/// blend mode in the layer says otherwise.
+	/// blend mode in the layer says otherwise. A canvas that uses a mode is cut to its bounds.
 	///
 	/// What is under a thing is what was drawn before it in the layer it is in, or else in the
 	/// window: a mode that takes away from what is under it, such as [`BlendMode::Clear`] or
 	/// [`BlendMode::DestinationIn`], leaves the window black there. Paint in a layer to combine only
 	/// what the layer paints.
+	///
+	/// An element around the canvas that is faded fades each thing that the canvas paints on its
+	/// own, a hole too, unless every mode of the canvas is in one of its layers. Give an element that
+	/// fades a canvas that also blends outside of its layers a [`layer`](super::StyledExt::layer).
 	///
 	/// The mode is part of the display list the canvas sends, and not one of its numbers, so lists
 	/// that differ in it do not have the same commands.
@@ -185,10 +189,10 @@ impl Default for Layer {
 	}
 }
 
-/// A change of each color that a [`Layer`] draws, as Android's `ColorMatrix` makes it: a 4 by 5
+/// A change of each color that a [`Layer`] or an [element](super::StyledExt::color_filter) draws, as Android's `ColorMatrix` makes it: a 4 by 5
 /// matrix, row by row, that a color's red, green, blue and alpha, each from 0 to 255, and 1 are
 /// multiplied by to get its new red, green, blue and alpha, each held to that range.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct ColorFilter {
 	matrix: [f32; 20],
 }
@@ -199,6 +203,14 @@ impl ColorFilter {
 	#[must_use]
 	pub const fn matrix(matrix: [f32; 20]) -> Self {
 		Self { matrix }
+	}
+
+	pub(crate) fn to_wire(self) -> wire::ColorMatrixBuf {
+		let mut matrix = wire::ColorMatrixBuf::default();
+		for number in &self.matrix {
+			matrix.push(number);
+		}
+		matrix
 	}
 
 	/// Each color changed to `color`, at its alpha times that of `color`: what is drawn keeps its

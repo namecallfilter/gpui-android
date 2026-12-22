@@ -226,6 +226,9 @@ internal object Wire {
 		const val AUTO_MIRRORED = 226
 		const val BACKGROUND_BRUSH = 701
 		const val BORDER_BRUSH = 702
+		const val LAYER = 781
+		const val BLEND_MODE = 782
+		const val COLOR_MATRIX = 783
 		const val CLIP_SHAPE = 231
 		const val BLUR = 232
 		const val AUTOFILL_HINTS = 233
@@ -1663,6 +1666,7 @@ internal object Wire {
 		const val TAB_STOP = true
 		const val SCALE_X = 1.0f
 		const val SCALE_Y = 1.0f
+		const val BLEND_MODE = 3
 		const val ROW_HEIGHT_ESTIMATE = 48.0f
 		const val LIST_AXIS = 1
 		const val LIST_LANES = 1
@@ -1819,6 +1823,9 @@ internal object Wire {
 		abstract fun autoMirrored(value: Boolean)
 		abstract fun backgroundBrush(value: Brush?)
 		abstract fun borderBrush(value: Brush?)
+		abstract fun layer(value: Boolean)
+		abstract fun blendMode(value: Int)
+		abstract fun colorMatrix(value: FloatArray)
 		abstract fun clipShape(value: Outline?)
 		abstract fun blur(value: Float)
 		abstract fun autofillHints(value: String)
@@ -2060,6 +2067,9 @@ internal object Wire {
 				PropId.AUTO_MIRRORED -> autoMirrored(buffer.get().toInt() != 0)
 				PropId.BACKGROUND_BRUSH -> backgroundBrush(if (buffer.get().toInt() != 0) readBrush(buffer) else null)
 				PropId.BORDER_BRUSH -> borderBrush(if (buffer.get().toInt() != 0) readBrush(buffer) else null)
+				PropId.LAYER -> layer(buffer.get().toInt() != 0)
+				PropId.BLEND_MODE -> blendMode(buffer.get().toInt())
+				PropId.COLOR_MATRIX -> colorMatrix(FloatArray(buffer.getInt()) { buffer.getFloat() })
 				PropId.CLIP_SHAPE -> clipShape(if (buffer.get().toInt() != 0) readOutline(buffer) else null)
 				PropId.BLUR -> blur(buffer.getFloat())
 				PropId.AUTOFILL_HINTS -> autofillHints(readString(buffer))
@@ -2304,6 +2314,9 @@ internal object Wire {
 				PropId.AUTO_MIRRORED -> autoMirrored(false)
 				PropId.BACKGROUND_BRUSH -> backgroundBrush(null)
 				PropId.BORDER_BRUSH -> borderBrush(null)
+				PropId.LAYER -> layer(false)
+				PropId.BLEND_MODE -> blendMode(3)
+				PropId.COLOR_MATRIX -> colorMatrix(FloatArray(0))
 				PropId.CLIP_SHAPE -> clipShape(null)
 				PropId.BLUR -> blur(0.0f)
 				PropId.AUTOFILL_HINTS -> autofillHints("")

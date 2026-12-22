@@ -59,6 +59,7 @@ internal object AppliedProps {
 	const val LONG_PRESS_RANGES = 1L shl 35
 	const val SELECTABLE = 1L shl 36
 	const val TEXT_LABEL = 1L shl 37
+	const val LAYER = 1L shl 38
 }
 
 internal interface InteractiveView : NodeView {

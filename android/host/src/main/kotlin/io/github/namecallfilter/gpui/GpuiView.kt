@@ -10,6 +10,7 @@ import android.content.res.Configuration
 import android.content.res.Resources
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Insets
 import android.graphics.Matrix
 import android.graphics.Paint
@@ -2731,6 +2732,7 @@ class GpuiView private constructor(
 			if (view.translationY != 0f) view.translationY = 0f
 		}
 		if (mask and AppliedProps.BLUR != 0L && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) hostRenderEffect(view, "")
+		if (mask and AppliedProps.LAYER != 0L) view.setLayerType(LAYER_TYPE_NONE, null)
 		if (mask and AppliedProps.CLICKABLE != 0L) {
 			view.setOnClickListener(null)
 			view.isClickable = false
@@ -3876,6 +3878,22 @@ class GpuiView private constructor(
 		override fun blurTileMode(value: Int) {
 			box { it.blurTileMode = value }
 			showRenderEffect(view)
+		}
+
+		override fun layer(value: Boolean) = layer { it.layer = value }
+
+		override fun blendMode(value: Int) = layer { it.blendMode = blendMode(code = value) }
+
+		override fun colorMatrix(value: FloatArray) = layer { box ->
+			box.colorFilter = if (value.isEmpty()) null else ColorMatrixColorFilter(value)
+		}
+
+		private inline fun layer(change: (Box) -> Unit) {
+			box(change)
+			val target = view
+			markApplied(target, AppliedProps.LAYER)
+			showLayer(target)
+			fadeShadows(target)
 		}
 
 		override fun renderEffect(value: String) {

@@ -7,9 +7,9 @@ use gpui_android_wire::{self as wire, Prop, PropChange, PropId};
 use refineable::Refineable;
 
 use crate::android::{
-	Accessibility, Anchor, AnchorOffset, Animated, Brush, DrivenValue, Edge, HostView, InlineImage,
-	ListLayout, NamedValues, NodeBinding, NodeDrag, NodePinch, OverlayBehavior, RefreshIndicator,
-	SelectionConfig, TextInput, TileMode, Timing, wire_shadows,
+	Accessibility, Anchor, AnchorOffset, Animated, Brush, ColorFilter, DrivenValue, Edge, HostView,
+	InlineImage, ListLayout, NamedValues, NodeBinding, NodeDrag, NodePinch, OverlayBehavior,
+	RefreshIndicator, SelectionConfig, TextInput, TileMode, Timing, wire_shadows,
 };
 use crate::color::BackgroundTag;
 use crate::elements::{SvgFit, SvgPathData, TextPresses};
@@ -324,6 +324,10 @@ impl OverlayProps {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+#[expect(
+	clippy::struct_excessive_bools,
+	reason = "each is the value of a wire prop that is a bool"
+)]
 struct StyleProps {
 	display: wire::Display,
 	flex_direction: wire::FlexDirection,
@@ -384,6 +388,9 @@ struct StyleProps {
 	elevation: f32,
 	blur: f32,
 	blur_tile_mode: wire::TileMode,
+	layer: bool,
+	color_matrix: wire::ColorMatrixBuf,
+	blend_mode: wire::BlendMode,
 	scrollbar_color: Option<wire::Rgba>,
 	overflow_x: wire::Overflow,
 	overflow_y: wire::Overflow,
@@ -2450,6 +2457,9 @@ impl NodeProps {
 			),
 			PropId::Blur => Prop::Blur(style.blur),
 			PropId::BlurTileMode => Prop::BlurTileMode(style.blur_tile_mode),
+			PropId::Layer => Prop::Layer(style.layer),
+			PropId::ColorMatrix => Prop::ColorMatrix(style.color_matrix.as_records()),
+			PropId::BlendMode => Prop::BlendMode(style.blend_mode),
 			PropId::AutofillHints => {
 				Prop::AutofillHints(cold.map_or("", |c| c.input.autofill_hints.as_str()))
 			}
@@ -2748,6 +2758,9 @@ impl Default for StyleProps {
 			elevation: 0.,
 			blur: 0.,
 			blur_tile_mode: wire::TileMode::Decal,
+			layer: false,
+			color_matrix: wire::ColorMatrixBuf::default(),
+			blend_mode: wire::BlendMode::SourceOver,
 			scrollbar_color: None,
 			overflow_x: wire::Overflow::Visible,
 			overflow_y: wire::Overflow::Visible,
@@ -3027,6 +3040,18 @@ impl StyleProps {
 			s.blur_tile_mode = tile_mode(mode);
 			mask.set(PropId::BlurTileMode);
 		}
+		if let Some(layer) = r.layer {
+			s.layer = layer;
+			mask.set(PropId::Layer);
+		}
+		if let Some(filter) = r.color_filter {
+			s.color_matrix = filter.to_wire();
+			mask.set(PropId::ColorMatrix);
+		}
+		if let Some(mode) = r.blend_mode {
+			s.blend_mode = mode.to_wire();
+			mask.set(PropId::BlendMode);
+		}
 		if let Some(color) = r.scrollbar_color {
 			s.scrollbar_color = Some(rgba(color));
 			mask.set(PropId::ScrollbarColor);
@@ -3251,6 +3276,15 @@ impl StyleProps {
 		if s.blur_tile_mode != wire::TileMode::Decal {
 			mask.set(PropId::BlurTileMode);
 		}
+		if s.layer {
+			mask.set(PropId::Layer);
+		}
+		if s.color_matrix != wire::ColorMatrixBuf::default() {
+			mask.set(PropId::ColorMatrix);
+		}
+		if s.blend_mode != wire::BlendMode::SourceOver {
+			mask.set(PropId::BlendMode);
+		}
 		if s.scrollbar_color.is_some() {
 			mask.set(PropId::ScrollbarColor);
 		}
@@ -3364,6 +3398,9 @@ impl StyleProps {
 			elevation: style.elevation.into(),
 			blur: style.blur.into(),
 			blur_tile_mode: tile_mode(style.blur_tile_mode),
+			layer: style.layer,
+			color_matrix: style.color_filter.map_or_default(ColorFilter::to_wire),
+			blend_mode: style.blend_mode.to_wire(),
 			scrollbar_color: style.scrollbar_color.map(rgba),
 			overflow_x: overflow(style.overflow.x),
 			overflow_y: overflow(style.overflow.y),
@@ -3957,6 +3994,7 @@ mod tests {
 	use std::iter;
 
 	use super::*;
+	use crate::android::BlendMode;
 
 	#[test]
 	fn the_default_style_lowers_to_the_wire_defaults() {
@@ -4188,6 +4226,9 @@ mod tests {
 		r.elevation = Some(px(6.));
 		r.blur = Some(px(8.));
 		r.blur_tile_mode = Some(TileMode::Mirror);
+		r.layer = Some(true);
+		r.color_filter = Some(ColorFilter::tint(red()));
+		r.blend_mode = Some(BlendMode::Multiply);
 		r.scrollbar_color = Some(red());
 		r.border_overlay = Some(true);
 		r.border_gap_edge = Some(Edge::Bottom);

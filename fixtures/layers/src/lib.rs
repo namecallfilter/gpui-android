@@ -1,0 +1,207 @@
+//! Exercises elements that are drawn as one picture: an overlay with a hole in it, alone and in an
+//! element that is faded, a picture kept where another element is, colors filtered before they are
+//! faded, and a layer larger than the GPU's textures, with the same in a canvas's own layers.
+
+use gpui::android::prelude::*;
+use gpui::android::{BlendMode, ColorFilter, Layer, SafeAreaElement};
+use gpui::prelude::*;
+use gpui::{
+	App, Application, Bounds, ClickEvent, Div, Pixels, Result, Window, WindowHandle, WindowOptions,
+	black, canvas, div, fill, point, px, rgb, size, transparent_black, white,
+};
+
+const RED: u32 = 0xff_0000;
+const GREEN: u32 = 0x30_a050;
+
+#[gpui::android::main]
+fn main() {
+	Application::new().run(|cx| {
+		open(cx).expect("the app has no window yet");
+	});
+}
+
+/// The app's one screen.
+#[derive(Debug)]
+pub struct Layers {
+	plain: bool,
+}
+
+impl Layers {
+	/// A fog with a round hole in it, until it is plain.
+	fn fog(&self) -> Div {
+		let hole = div()
+			.absolute()
+			.left(px(40.))
+			.top(px(10.))
+			.size(px(40.))
+			.rounded_full()
+			.bg(black());
+		if self.plain {
+			return over().bg(fog_color()).child(hole);
+		}
+		over()
+			.bg(fog_color())
+			.layer()
+			.child(hole.blend_mode(BlendMode::DestinationOut))
+	}
+}
+
+impl Render for Layers {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let toggle = cx.listener(|layers: &mut Self, _: &ClickEvent, _, cx| {
+			layers.plain = !layers.plain;
+			cx.notify();
+		});
+		let kept = over().rounded(px(20.)).bg(black());
+		let filtered = over().bg(rgb(RED)).opacity(0.5);
+		div()
+			.flex()
+			.flex_col()
+			.gap_y(px(16.))
+			.size_full()
+			.safe_area_padding()
+			.p(px(16.))
+			.bg(white())
+			.child(
+				row()
+					.child(boxed("Overlay").bg(rgb(RED)).child(self.fog()))
+					.child(
+						boxed("Fading")
+							.bg(rgb(RED))
+							.child(over().opacity(0.5).child(self.fog())),
+					),
+			)
+			.child(
+				row()
+					.child(
+						boxed("Kept").child(
+							over()
+								.layer()
+								.bg(rgb(GREEN))
+								.child(kept.blend_mode(BlendMode::DestinationIn)),
+						),
+					)
+					.child(
+						boxed(if self.plain { "Plain" } else { "Filtered" })
+							.id("filtered")
+							.on_click(toggle)
+							.child(if self.plain {
+								filtered
+							} else {
+								filtered.color_filter(red_to_blue())
+							}),
+					),
+			)
+			.child(
+				row()
+					.child(
+						boxed("Fogged")
+							.bg(rgb(RED))
+							.child(over().opacity(0.5).child(drawn(fogged))),
+					)
+					.child(boxed("Faded").child(drawn(faded))),
+			)
+			.child(
+				row()
+					.child(
+						boxed("Half")
+							.child(over().layer().bg(rgb(GREEN)).child(drawn(half).w(px(60.)))),
+					)
+					.child(
+						boxed("Long")
+							.bg(rgb(RED))
+							.overflow_hidden()
+							.child(self.fog().bottom_auto().h(px(40_000.))),
+					),
+			)
+	}
+}
+
+fn row() -> Div {
+	div().flex().gap_x(px(16.))
+}
+
+fn boxed(label: &'static str) -> Div {
+	div()
+		.relative()
+		.w(px(120.))
+		.h(px(60.))
+		.bg(white())
+		.text_xs()
+		// Transparent label lets UI tests locate the box without covering what is in it.
+		.text_color(transparent_black())
+		.child(label)
+}
+
+fn over() -> Div {
+	div().absolute().inset_0()
+}
+
+fn fog_color() -> gpui::Hsla {
+	black().opacity(0.6)
+}
+
+/// Each color made blue, as opaque as it is red.
+fn red_to_blue() -> ColorFilter {
+	#[rustfmt::skip]
+	let matrix = [
+		0., 0., 0., 0., 0.,
+		0., 0., 0., 0., 0.,
+		0., 0., 0., 0., 255.,
+		1., 0., 0., 0., 0.,
+	];
+	ColorFilter::matrix(matrix)
+}
+
+fn drawn(paint: fn(Bounds<Pixels>, &mut Window)) -> gpui::Canvas<()> {
+	canvas(
+		|_, _, _| (),
+		move |bounds, (), window, _| paint(bounds, window),
+	)
+	.absolute()
+	.top_0()
+	.left_0()
+	.w(px(120.))
+	.h(px(60.))
+}
+
+/// The fog with a round hole in it, in a layer of the canvas.
+fn fogged(bounds: Bounds<Pixels>, window: &mut Window) {
+	window.with_layer(Layer::default(), |window| {
+		window.paint_quad(fill(bounds, fog_color()));
+		window.with_blend_mode(BlendMode::DestinationOut, |window| {
+			let hole = Bounds::new(point(px(40.), px(10.)), size(px(40.), px(40.)));
+			window.paint_quad(fill(hole, black()).corner_radii(px(20.)));
+		});
+	});
+}
+
+/// Red, which is made blue and then faded.
+fn faded(bounds: Bounds<Pixels>, window: &mut Window) {
+	let layer = Layer {
+		opacity: 0.5,
+		color_filter: Some(red_to_blue()),
+	};
+	window.with_layer(layer, |window| window.paint_quad(fill(bounds, rgb(RED))));
+}
+
+/// What is under the canvas, kept only in its left half.
+fn half(bounds: Bounds<Pixels>, window: &mut Window) {
+	window.with_blend_mode(BlendMode::DestinationIn, |window| {
+		window.with_layer(Layer::default(), |window| {
+			let left = Bounds::new(bounds.origin, size(px(30.), bounds.size.height));
+			window.paint_quad(fill(left, black()));
+		});
+	});
+}
+
+/// Opens the app's window, with its layers.
+///
+/// # Errors
+///
+/// Returns an error if the app already has a window.
+pub fn open(cx: &mut App) -> Result<WindowHandle<Layers>> {
+	cx.open_window(WindowOptions::default(), |_, cx| {
+		cx.new(|_| Layers { plain: false })
+	})
+}

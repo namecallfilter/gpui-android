@@ -263,7 +263,7 @@ impl One {
 			| "AnchorAlign" | "FrameQuantity" | "Axis" | "TravelUnit" | "DragKind"
 			| "ContentScroll" | "Sides" | "ImageCachePolicy" | "FillRule" | "RadialShape"
 			| "RadialSize" | "RawPointer" | "LongPress" | "EllipsisPlace" | "InlineAlignment"
-			| "TileMode" | "ListSnap" => Kind::Code,
+			| "TileMode" | "ListSnap" | "BlendMode" => Kind::Code,
 			"u32" | "i32" | "ValueId" | "FrameId" => Kind::Count,
 			"f32" | "NonNegative" => Kind::Float,
 			"Rgba" => Kind::Rgba,
@@ -287,7 +287,7 @@ impl One {
 			"DisplayList<'text>" => Kind::DisplayList,
 			"Outline<'text>" => Kind::Outline,
 			"Segments<'text>" => Kind::Path,
-			"SnapPoints<'text>" => Kind::Floats,
+			"SnapPoints<'text>" | "ColorMatrix<'text>" => Kind::Floats,
 			"Drag<'text>" => Kind::Drag,
 			"Pinch" => Kind::Pinch,
 			"SourceRect" => Kind::SourceRect,

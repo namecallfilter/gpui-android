@@ -11,7 +11,7 @@ use std::rc::Rc;
 
 pub use day_strip::DayStrip;
 use gpui::android::{
-	Accessibility, AccessibleElement, Bound, Brush, BrushDrawing, Drag, DragReleased,
+	Accessibility, AccessibleElement, BlendMode, Bound, Brush, BrushDrawing, Drag, DragReleased,
 	DrivenElement, DrivenValue, MeasuredElement, PointerAction, PointerClaim, PointerEvent,
 	PointerEventElement, PointerOptions, Role, SafeAreaElement, StrokeTrim, StyledExt,
 	StyledTextExt, TextMetrics, Timing,
@@ -20,7 +20,8 @@ use gpui::prelude::*;
 use gpui::{
 	App, Application, Axis, Bounds, ClickEvent, Entity, FontWeight, LinearColorStop, Path,
 	PathBuilder, Pixels, Point, Result, SharedString, StyledText, Subscription, Window,
-	WindowHandle, WindowOptions, canvas, div, linear_color_stop, point, px, rgb, size, white,
+	WindowHandle, WindowOptions, black, canvas, div, linear_color_stop, point, px, rgb, size,
+	white,
 };
 pub use paged_list::{PageButtons, PagedList};
 
@@ -172,7 +173,8 @@ impl RenderOnce for Headline {
 	}
 }
 
-/// Initials on a gradient, in a ring that another goes round, as apps mark who has a new story.
+/// Initials on a gradient, in a ring that another goes round, as apps mark who has a new story, with
+/// a dot for who is online in a gap cut out of both, whatever the avatar is on.
 #[derive(IntoElement)]
 pub struct Avatar {
 	initials: SharedString,
@@ -199,7 +201,19 @@ impl RenderOnce for Avatar {
 			},
 			linear_color_stop(rgb(RED), 1.),
 		];
-		div()
+		let round_corner = |reach: f32, across: f32| {
+			div()
+				.absolute()
+				.right(px(-reach))
+				.bottom(px(-reach))
+				.size(px(across))
+				.rounded_full()
+		};
+		let gap = round_corner(5., 20.)
+			.bg(black())
+			.blend_mode(BlendMode::DestinationOut);
+		let initials = div()
+			.layer()
 			.flex()
 			.items_center()
 			.justify_center()
@@ -209,6 +223,11 @@ impl RenderOnce for Avatar {
 			.border(px(3.))
 			.border_brush(Brush::sweep_gradient(point(0.5, 0.5), 0., round))
 			.child(self.initials)
+			.child(gap);
+		div()
+			.relative()
+			.child(initials)
+			.child(round_corner(-1., 14.).bg(rgb(GREEN)))
 	}
 }
 

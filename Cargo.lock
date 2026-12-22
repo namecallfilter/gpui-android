@@ -511,6 +511,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "fixture_layers"
+version = "0.0.0"
+dependencies = [
+ "gpui-android",
+ "gpui-android-wire",
+]
+
+[[package]]
 name = "fixture_layout"
 version = "0.0.0"
 dependencies = [

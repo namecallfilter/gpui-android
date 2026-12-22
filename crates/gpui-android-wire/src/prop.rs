@@ -7,8 +7,10 @@ use crate::accessibility::{
 use crate::animated_prop::AnimatedValues;
 use crate::batch::ValueId;
 use crate::binding::Binding;
+use crate::blend_mode::BlendMode;
 use crate::box_shadows::BoxShadows;
 use crate::brush::Brush;
+use crate::color_matrix::ColorMatrix;
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::display_list::DisplayList;
 use crate::drag::{Drag, SnapPoints};
@@ -524,6 +526,16 @@ props! {
 	/// What a node's border is filled with, over the node's box, under its
 	/// [`BorderColor`](Self::BorderColor).
 	BorderBrush = 702 => Option<Brush<'text>> = None,
+	/// Draws the node with everything in it, but not the shadows of its box, as one picture as large as
+	/// the node's view, which is then drawn where the node is. What is past the view's edges is cut off.
+	Layer = 781 => bool = false,
+	/// How the node is combined with what is under it in the picture that it is in: that of the
+	/// nearest node around it that has one of its own, or else the window's. Any mode but
+	/// `SourceOver` has the node drawn as one picture, as [`Layer`](Self::Layer) does.
+	BlendMode = 782 => BlendMode = BlendMode::SourceOver,
+	/// What each color of the node, with everything in it, is multiplied by, before the node's
+	/// `Opacity` fades it. A matrix has the node drawn as one picture, as [`Layer`](Self::Layer) does.
+	ColorMatrix = 783 => ColorMatrix<'text> = ColorMatrix::NONE,
 	/// The shape that everything the node's view shows is cut to, its box and its border too, if it
 	/// is. It does not cut the shadows of the box, nor where the view takes touches.
 	ClipShape = 231 => Option<Outline<'text>> = None,

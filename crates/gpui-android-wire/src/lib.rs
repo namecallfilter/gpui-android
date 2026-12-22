@@ -119,6 +119,7 @@ mod blend_mode;
 mod box_shadows;
 mod brush;
 mod click_source;
+mod color_matrix;
 mod decode_error;
 mod display_list;
 mod drag;
@@ -168,6 +169,7 @@ pub use brush::{
 	ColorStops, ColorStopsBuf, RadialShape, RadialSize,
 };
 pub use click_source::ClickSource;
+pub use color_matrix::{ColorMatrix, ColorMatrixBuf};
 pub use decode_error::{DecodeError, DecodeErrorKind};
 pub use display_list::{
 	ClipRect, Command, CommandRect, DisplayList, DisplayListBuf, FillRule, Floats, ImageRect,
