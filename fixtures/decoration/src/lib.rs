@@ -28,6 +28,7 @@ const ROWS: [&str; 2] = ["Top row", "Next row"];
 #[derive(Debug)]
 pub struct Boxes {
 	faded: bool,
+	outlined: bool,
 	raised: bool,
 	slid: bool,
 }
@@ -64,7 +65,7 @@ impl Render for Boxes {
 					.rounded(px(16.))
 					.bg(rgb(GRAY)),
 			)
-			.child(over_and_gapped(self.slid, slide))
+			.child(over_and_gapped(self.slid, slide).child(self.outline(cx)))
 			.child(
 				div()
 					.flex()
@@ -127,6 +128,24 @@ impl Render for Boxes {
 }
 
 impl Boxes {
+	// A border around an element that Android has a view for. No label changes with it, as that would lay the box out.
+	fn outline(&self, cx: &mut Context<Self>) -> Div {
+		let outline = cx.listener(|boxes: &mut Self, _: &ClickEvent, _, cx| {
+			boxes.outlined = !boxes.outlined;
+			cx.notify();
+		});
+		div()
+			.border(px(4.))
+			.when(self.outlined, |outlined| outlined.border_color(rgb(BLUE)))
+			.child(
+				labelled("Outline")
+					.id("outline")
+					.size(px(32.))
+					.text_color(transparent_black())
+					.on_click(outline),
+			)
+	}
+
 	fn shadows(&self, cx: &mut Context<Self>) -> Div {
 		let fade = cx.listener(|boxes: &mut Self, _: &ClickEvent, _, cx| {
 			boxes.faded = !boxes.faded;
@@ -254,6 +273,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Boxes>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
 		cx.new(|_| Boxes {
 			faded: true,
+			outlined: false,
 			raised: true,
 			slid: false,
 		})

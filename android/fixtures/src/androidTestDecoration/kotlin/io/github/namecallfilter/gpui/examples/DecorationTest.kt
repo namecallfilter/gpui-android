@@ -55,6 +55,21 @@ class DecorationTest {
 	}
 
 	@Test
+	fun aBorderAroundAViewComesAndGoesWithTheRenderThatSetsIt() {
+		show { scenario ->
+			fun click() = onActivity(scenario) { click(it, "Outline") }
+			val outline = { activity: GpuiActivity -> parentBox(activity, box(activity, "Outline")) }
+			awaitShownNode(scenario, WHITE, 20, 1, node = outline)
+
+			click()
+			awaitShownNode(scenario, BLUE, 20, 1, node = outline)
+
+			click()
+			awaitShownNode(scenario, WHITE, 20, 1, node = outline)
+		}
+	}
+
+	@Test
 	fun aGapInABorderTakesItsEdgeAndTheArcOfACornerItReachesButNotTheOtherEdge() {
 		show { scenario ->
 			awaitShownNode(scenario, WHITE, 38, 16) { box(it, "Right gap") }
@@ -285,7 +300,7 @@ class DecorationTest {
 		}
 
 	private companion object {
-		const val BOXES = 19
+		const val BOXES = 20
 
 		const val ANTIALIASED = 2
 
