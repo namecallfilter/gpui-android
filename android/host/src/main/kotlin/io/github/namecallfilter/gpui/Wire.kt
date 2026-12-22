@@ -235,6 +235,8 @@ internal object Wire {
 		const val CONTENT_DRAWING = 784
 		const val BORDER_DASHED = 785
 		const val INSET_SHADOWS = 786
+		const val POINTER_ICON = 787
+		const val SCROLLBAR_WIDTH = 788
 		const val CLIP_SHAPE = 231
 		const val BLUR = 232
 		const val AUTOFILL_HINTS = 233
@@ -401,6 +403,7 @@ internal object Wire {
 		const val VISIBLE = 0
 		const val CLIP = 1
 		const val HIDDEN = 2
+		const val SCROLL = 3
 	}
 
 	object Edge {
@@ -575,6 +578,24 @@ internal object Wire {
 		const val TOUCH = 0
 		const val KEYBOARD = 1
 		const val ACCESSIBILITY = 2
+	}
+
+	object PointerIcon {
+		const val ARROW = 0
+		const val CONTEXT_MENU = 1
+		const val HAND = 2
+		const val CROSSHAIR = 7
+		const val TEXT = 8
+		const val VERTICAL_TEXT = 9
+		const val ALIAS = 10
+		const val COPY = 11
+		const val NO_DROP = 12
+		const val HORIZONTAL_DOUBLE_ARROW = 14
+		const val VERTICAL_DOUBLE_ARROW = 15
+		const val TOP_RIGHT_DIAGONAL_DOUBLE_ARROW = 16
+		const val TOP_LEFT_DIAGONAL_DOUBLE_ARROW = 17
+		const val GRAB = 20
+		const val GRABBING = 21
 	}
 
 	object PointerPhase {
@@ -2101,6 +2122,8 @@ internal object Wire {
 		abstract fun contentDrawing(value: DisplayList?)
 		abstract fun borderDashed(value: Boolean)
 		abstract fun insetShadows(value: List<BoxShadow>)
+		abstract fun pointerIcon(value: Int?)
+		abstract fun scrollbarWidth(value: Float)
 		abstract fun clipShape(value: Outline?)
 		abstract fun blur(value: Float)
 		abstract fun autofillHints(value: String)
@@ -2354,6 +2377,8 @@ internal object Wire {
 				PropId.CONTENT_DRAWING -> contentDrawing(if (buffer.get().toInt() != 0) readDisplayList(buffer) else null)
 				PropId.BORDER_DASHED -> borderDashed(buffer.get().toInt() != 0)
 				PropId.INSET_SHADOWS -> insetShadows(readBoxShadows(buffer))
+				PropId.POINTER_ICON -> pointerIcon(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
+				PropId.SCROLLBAR_WIDTH -> scrollbarWidth(buffer.getFloat())
 				PropId.CLIP_SHAPE -> clipShape(if (buffer.get().toInt() != 0) readOutline(buffer) else null)
 				PropId.BLUR -> blur(buffer.getFloat())
 				PropId.AUTOFILL_HINTS -> autofillHints(readString(buffer))
@@ -2610,6 +2635,8 @@ internal object Wire {
 				PropId.CONTENT_DRAWING -> contentDrawing(null)
 				PropId.BORDER_DASHED -> borderDashed(false)
 				PropId.INSET_SHADOWS -> insetShadows(emptyList())
+				PropId.POINTER_ICON -> pointerIcon(null)
+				PropId.SCROLLBAR_WIDTH -> scrollbarWidth(0.0f)
 				PropId.CLIP_SHAPE -> clipShape(null)
 				PropId.BLUR -> blur(0.0f)
 				PropId.AUTOFILL_HINTS -> autofillHints("")

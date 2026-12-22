@@ -4,8 +4,10 @@ import android.graphics.Point
 import android.graphics.Rect
 import android.os.Build
 import android.os.SystemClock
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.PointerIcon
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
@@ -103,6 +105,16 @@ class DesktopTest {
 	}
 
 	@Test
+	fun aMousePointerHasTheIconOfTheInnermostElementUnderItThatSetsOne() = unfocused { scenario ->
+		assertIcon(scenario, PointerIcon.TYPE_HAND, middleOf(scenario, "Draft 1"))
+		assertIcon(scenario, PointerIcon.TYPE_TEXT, middleOf(scenario, "Subject"))
+		val pastDraft = middleOf(scenario, "Draft 1").apply { x += onActivity(scenario) { element(it, "Draft 1").width } }
+		assertIcon(scenario, PointerIcon.TYPE_GRAB, pastDraft)
+		val note = onActivity(scenario) { middleOf(it, checkNotNull(note(it.window.decorView))) }
+		assertIcon(scenario, PointerIcon.TYPE_CROSSHAIR, note)
+	}
+
+	@Test
 	fun aStylusHoversAsAMouseDoes() = unfocused { scenario ->
 		val help = middleOf(scenario, "Help")
 		hover(scenario, MotionEvent.ACTION_HOVER_ENTER, help.x, help.y, MotionEvent.TOOL_TYPE_STYLUS)
@@ -158,10 +170,30 @@ class DesktopTest {
 		}
 	}
 
-	private fun middleOf(scenario: ActivityScenario<GpuiActivity>, label: String): Point = onActivity(scenario) {
-		val at = Rect().also { rect -> element(it, label).getGlobalVisibleRect(rect) }
-		val window = IntArray(2).also { window -> it.window.decorView.getLocationOnScreen(window) }
-		Point(at.centerX() + window[0], at.centerY() + window[1])
+	private fun middleOf(scenario: ActivityScenario<GpuiActivity>, label: String): Point =
+		onActivity(scenario) { middleOf(it, element(it, label)) }
+
+	private fun middleOf(activity: GpuiActivity, view: View): Point {
+		val at = Rect().also(view::getGlobalVisibleRect)
+		val window = IntArray(2).also(activity.window.decorView::getLocationOnScreen)
+		return Point(at.centerX() + window[0], at.centerY() + window[1])
+	}
+
+	private fun assertIcon(scenario: ActivityScenario<GpuiActivity>, type: Int, at: Point) = scenario.onActivity {
+		val window = IntArray(2).also(it.window.decorView::getLocationOnScreen)
+		val time = SystemClock.uptimeMillis()
+		val event = MotionEvent.obtain(
+			time,
+			time,
+			MotionEvent.ACTION_HOVER_MOVE,
+			(at.x - window[0]).toFloat(),
+			(at.y - window[1]).toFloat(),
+			0,
+		)
+		event.source = InputDevice.SOURCE_MOUSE
+		val shown = it.window.decorView.onResolvePointerIcon(event, 0)
+		event.recycle()
+		assertEquals(PointerIcon.getSystemIcon(it, type), shown)
 	}
 
 	private fun hovered(scenario: ActivityScenario<GpuiActivity>, label: String) =

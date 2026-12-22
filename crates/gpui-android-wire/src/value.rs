@@ -511,7 +511,7 @@ wire_enum! {
 
 wire_enum! {
 	/// What a node does along an axis with what is in it past its bounds, as GPUI's `Overflow`
-	/// does, but for scrolling, which is a node kind of its own.
+	/// does.
 	pub enum Overflow {
 		/// Draws it, and the node is no smaller than its children along the axis as a flex item.
 		Visible = 0,
@@ -521,6 +521,9 @@ wire_enum! {
 		/// Cuts it off where the node ends, and the node can be smaller than its children along the
 		/// axis as a flex item.
 		Hidden = 2,
+		/// Does what `Hidden` does, and leaves the node's [`ScrollbarWidth`](crate::Prop::ScrollbarWidth)
+		/// free for a bar along the axis. The node's kind is what has it scroll.
+		Scroll = 3,
 	}
 }
 

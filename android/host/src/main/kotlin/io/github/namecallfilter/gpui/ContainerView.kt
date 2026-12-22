@@ -60,6 +60,7 @@ internal object AppliedProps {
 	const val SELECTABLE = 1L shl 36
 	const val TEXT_LABEL = 1L shl 37
 	const val LAYER = 1L shl 38
+	const val POINTER_ICON = 1L shl 39
 }
 
 internal interface InteractiveView : NodeView {

@@ -230,7 +230,7 @@ fn another_host_has_a_movement_value_at_the_last_number_the_app_had_and_the_scro
 		"Create { node: NodeId(0), kind: Container }",
 		"Create { node: NodeId(1), kind: ScrollY }",
 		"SetProps { node: NodeId(1), props: [Set(Height(Dp(100.0))), \
-		 Set(ScrollValues([ValueId(0), ValueId(1)])), Set(OverflowY(Hidden)), \
+		 Set(ScrollValues([ValueId(0), ValueId(1)])), Set(OverflowY(Scroll)), \
 		 Set(ReportsScrollLayout(true))] }",
 		"ScrollTo { node: NodeId(1), x: 0.0, y: 80.0 }",
 		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",

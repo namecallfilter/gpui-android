@@ -31,6 +31,7 @@ use crate::frame_length::{FrameLength, FrameQuantity};
 use crate::image_load::ImageLoad;
 use crate::outline::Outline;
 use crate::pinch::Pinch;
+use crate::pointer_icon::PointerIcon;
 use crate::pointer_phase::PointerPhase;
 use crate::prop::{self, PropChange, PropId};
 use crate::raw_pointer::{HitSlop, LongPress, PointerAction, PointerTool, RawPointer};
@@ -92,6 +93,7 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("ImeAction", ImeAction::VARIANTS),
 	("KeyboardFlag", KeyboardFlag::VARIANTS),
 	("ClickSource", ClickSource::VARIANTS),
+	("PointerIcon", PointerIcon::VARIANTS),
 	("PointerPhase", PointerPhase::VARIANTS),
 	("RawPointer", RawPointer::VARIANTS),
 	("LongPress", LongPress::VARIANTS),
@@ -272,7 +274,7 @@ impl One {
 			| "TravelUnit" | "DragKind" | "ContentScroll" | "Sides" | "ImageCachePolicy"
 			| "FillRule" | "RadialShape" | "RadialSize" | "RawPointer" | "LongPress"
 			| "EllipsisPlace" | "InlineAlignment" | "TileMode" | "ListSnap" | "BlendMode"
-			| "PatternShape" => Kind::Code,
+			| "PatternShape" | "PointerIcon" => Kind::Code,
 			"u32" | "i32" | "ValueId" | "FrameId" => Kind::Count,
 			"f32" | "NonNegative" => Kind::Float,
 			"Rgba" => Kind::Rgba,

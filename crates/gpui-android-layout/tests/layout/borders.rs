@@ -1,7 +1,8 @@
-//! A border takes room in a node as its padding does, unless it is an overlay.
+//! A border takes room in a node as its padding does, unless it is an overlay, and so does a scroll
+//! bar.
 
 use gpui_android_layout::LayoutTree;
-use gpui_android_wire::{DefiniteLength, Length, NodeId, NodeKind, Prop};
+use gpui_android_wire::{DefiniteLength, Length, NodeId, NodeKind, Overflow, Prop};
 
 use crate::support::{SCREEN, apply, children, content_sizes, frames, no_text, set};
 
@@ -40,6 +41,34 @@ fn a_border_is_inside_a_node_and_outside_its_padding() {
 		"the child is inside the border and the padding, and the node is as tall as the child and \
 		 both, in pixels of the density"
 	);
+}
+
+#[test]
+fn a_scroll_bar_takes_room_inside_the_border_at_the_end_of_the_axis_across_the_one_that_scrolls() {
+	let children_in = |x, y| {
+		let mut tree = LayoutTree::new(2.);
+		apply(&mut tree, |writer| {
+			writer.create(NodeId(0), NodeKind::ScrollY);
+			set(writer, 0, [
+				Prop::Width(Length::Dp(100.)),
+				Prop::Height(Length::Dp(60.)),
+				Prop::OverflowX(x),
+				Prop::OverflowY(y),
+				Prop::ScrollbarWidth(8.),
+			]);
+			set(writer, 0, bordered());
+			writer.create(NodeId(1), NodeKind::Container);
+			set(writer, 1, [Prop::Height(Length::Fraction(1.))]);
+			children(writer, 0, [1]);
+			writer.set_root(NodeId(0));
+		});
+		tree.compute(SCREEN, no_text);
+		frames(&tree)[1]
+	};
+	let (hidden, scroll) = (Overflow::Hidden, Overflow::Scroll);
+	assert_eq!(children_in(hidden, hidden), [28., 22., 148., 72.]);
+	assert_eq!(children_in(hidden, scroll), [28., 22., 132., 72.]);
+	assert_eq!(children_in(scroll, scroll), [28., 22., 132., 56.]);
 }
 
 #[test]

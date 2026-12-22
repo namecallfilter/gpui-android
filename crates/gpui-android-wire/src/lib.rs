@@ -130,6 +130,7 @@ mod image_load;
 mod kotlin;
 mod outline;
 mod pinch;
+mod pointer_icon;
 mod pointer_phase;
 mod prop;
 mod raw_pointer;
@@ -184,6 +185,7 @@ pub use frame_length::{FrameId, FrameLength, FrameLengths, FrameLengthsBuf, Fram
 pub use image_load::ImageLoad;
 pub use outline::{Outline, OutlineBuf};
 pub use pinch::Pinch;
+pub use pointer_icon::PointerIcon;
 pub use pointer_phase::PointerPhase;
 pub use prop::{Prop, PropChange, PropId, Props};
 pub use raw_pointer::{HitSlop, LongPress, PointerAction, PointerTool, RawPointer};

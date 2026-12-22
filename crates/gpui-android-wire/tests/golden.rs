@@ -11,13 +11,13 @@ use gpui_android_wire::{
 	FillRule, FlexWrap, FrameId, FrameLength, FrameLengthsBuf, FrameQuantity, GridPlacement,
 	GridStopsBuf, Header, ImageLayer, ImageLayersBuf, ImageLoad, ImageRect, ImageStack,
 	InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin, LiveRegion, LongPress,
-	Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, PatternShape, Pinch,
-	PointerPhase, Position, Prop, PropChange, PropId, Quad, QuadShadow, RadialShape, RadialSize,
-	Repeat, RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment, Sides, SnapPointsBuf, SourceRect,
-	StopOffsets, StopOffsetsBuf, StopsBuf, Stroke, SvgPath, SystemBarIcons, TextDecoration,
-	TextLine, TextRange, TextRangesBuf, TextRun, TextRunsBuf, TextShadow, TextShadowsBuf, TileMode,
-	Timing, TimingKind, Toggled, Transform, Transition, TransitionsBuf, TravelUnit, ValueId,
-	ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
+	Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, Overflow, PatternShape,
+	Pinch, PointerIcon, PointerPhase, Position, Prop, PropChange, PropId, Quad, QuadShadow,
+	RadialShape, RadialSize, Repeat, RevealAt, Rgba, Role, RowIndicesBuf, Rows, Segment, Sides,
+	SnapPointsBuf, SourceRect, StopOffsets, StopOffsetsBuf, StopsBuf, Stroke, SvgPath,
+	SystemBarIcons, TextDecoration, TextLine, TextRange, TextRangesBuf, TextRun, TextRunsBuf,
+	TextShadow, TextShadowsBuf, TileMode, Timing, TimingKind, Toggled, Transform, Transition,
+	TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -576,6 +576,26 @@ fn a_layer_and_how_it_is_drawn_have_the_pinned_bytes() {
 		panic!("the batch sets props");
 	};
 	assert_eq!(read.collect::<Vec<_>>(), props.map(PropChange::Set));
+}
+
+#[test]
+fn a_pointer_icon_and_the_room_for_a_scroll_bar_have_the_pinned_bytes() {
+	let props = [
+		Prop::OverflowY(Overflow::Scroll),
+		Prop::ScrollbarWidth(2.),
+		Prop::PointerIcon(Some(PointerIcon::Grabbing)),
+	];
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), props.map(PropChange::Set));
+	#[rustfmt::skip]
+	let expected = [
+		3, 3, 0, 0, 0,
+		216, 0, 3,                          // scrolls up and down
+		0x14, 0x03, 0x00, 0x00, 0x00, 0x40, // past a bar 2 dp wide
+		0x13, 0x03, 1, 21,                  // the icon 21 after the arrow
+		0, 0,
+	];
+	assert_eq!(writer.finish()[HEADER_BYTES.len()..], expected);
 }
 
 #[test]

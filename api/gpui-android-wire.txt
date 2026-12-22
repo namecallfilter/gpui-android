@@ -36,6 +36,7 @@
 #[repr(u8)] pub enum gpui_android_wire::Overflow
 #[repr(u8)] pub enum gpui_android_wire::PatternShape
 #[repr(u8)] pub enum gpui_android_wire::PointerEvents
+#[repr(u8)] pub enum gpui_android_wire::PointerIcon
 #[repr(u8)] pub enum gpui_android_wire::PointerPhase
 #[repr(u8)] pub enum gpui_android_wire::PointerTool
 #[repr(u8)] pub enum gpui_android_wire::Position
@@ -124,6 +125,7 @@ impl core::clone::Clone for gpui_android_wire::PatternShape
 impl core::clone::Clone for gpui_android_wire::Pinch
 impl core::clone::Clone for gpui_android_wire::PointerAction
 impl core::clone::Clone for gpui_android_wire::PointerEvents
+impl core::clone::Clone for gpui_android_wire::PointerIcon
 impl core::clone::Clone for gpui_android_wire::PointerPhase
 impl core::clone::Clone for gpui_android_wire::PointerTool
 impl core::clone::Clone for gpui_android_wire::Position
@@ -206,6 +208,7 @@ impl core::cmp::Eq for gpui_android_wire::Overflow
 impl core::cmp::Eq for gpui_android_wire::PatternShape
 impl core::cmp::Eq for gpui_android_wire::PointerAction
 impl core::cmp::Eq for gpui_android_wire::PointerEvents
+impl core::cmp::Eq for gpui_android_wire::PointerIcon
 impl core::cmp::Eq for gpui_android_wire::PointerPhase
 impl core::cmp::Eq for gpui_android_wire::PointerTool
 impl core::cmp::Eq for gpui_android_wire::Position
@@ -303,6 +306,7 @@ impl core::cmp::PartialEq for gpui_android_wire::PatternShape
 impl core::cmp::PartialEq for gpui_android_wire::Pinch
 impl core::cmp::PartialEq for gpui_android_wire::PointerAction
 impl core::cmp::PartialEq for gpui_android_wire::PointerEvents
+impl core::cmp::PartialEq for gpui_android_wire::PointerIcon
 impl core::cmp::PartialEq for gpui_android_wire::PointerPhase
 impl core::cmp::PartialEq for gpui_android_wire::PointerTool
 impl core::cmp::PartialEq for gpui_android_wire::Position
@@ -437,6 +441,7 @@ impl core::fmt::Debug for gpui_android_wire::PatternShape
 impl core::fmt::Debug for gpui_android_wire::Pinch
 impl core::fmt::Debug for gpui_android_wire::PointerAction
 impl core::fmt::Debug for gpui_android_wire::PointerEvents
+impl core::fmt::Debug for gpui_android_wire::PointerIcon
 impl core::fmt::Debug for gpui_android_wire::PointerPhase
 impl core::fmt::Debug for gpui_android_wire::PointerTool
 impl core::fmt::Debug for gpui_android_wire::Position
@@ -548,6 +553,7 @@ impl core::hash::Hash for gpui_android_wire::Overflow
 impl core::hash::Hash for gpui_android_wire::PatternShape
 impl core::hash::Hash for gpui_android_wire::PointerAction
 impl core::hash::Hash for gpui_android_wire::PointerEvents
+impl core::hash::Hash for gpui_android_wire::PointerIcon
 impl core::hash::Hash for gpui_android_wire::PointerPhase
 impl core::hash::Hash for gpui_android_wire::PointerTool
 impl core::hash::Hash for gpui_android_wire::Position
@@ -635,6 +641,7 @@ impl core::marker::Copy for gpui_android_wire::PatternShape
 impl core::marker::Copy for gpui_android_wire::Pinch
 impl core::marker::Copy for gpui_android_wire::PointerAction
 impl core::marker::Copy for gpui_android_wire::PointerEvents
+impl core::marker::Copy for gpui_android_wire::PointerIcon
 impl core::marker::Copy for gpui_android_wire::PointerPhase
 impl core::marker::Copy for gpui_android_wire::PointerTool
 impl core::marker::Copy for gpui_android_wire::Position
@@ -742,6 +749,7 @@ impl core::marker::StructuralPartialEq for gpui_android_wire::PatternShape
 impl core::marker::StructuralPartialEq for gpui_android_wire::Pinch
 impl core::marker::StructuralPartialEq for gpui_android_wire::PointerAction
 impl core::marker::StructuralPartialEq for gpui_android_wire::PointerEvents
+impl core::marker::StructuralPartialEq for gpui_android_wire::PointerIcon
 impl core::marker::StructuralPartialEq for gpui_android_wire::PointerPhase
 impl core::marker::StructuralPartialEq for gpui_android_wire::PointerTool
 impl core::marker::StructuralPartialEq for gpui_android_wire::Position
@@ -1706,6 +1714,7 @@ pub gpui_android_wire::Outline::segments: gpui_android_wire::Segments<'text>
 pub gpui_android_wire::Outline::width: f32
 pub gpui_android_wire::Overflow::Clip = 1
 pub gpui_android_wire::Overflow::Hidden = 2
+pub gpui_android_wire::Overflow::Scroll = 3
 pub gpui_android_wire::Overflow::Visible = 0
 pub gpui_android_wire::PatternShape::Checkerboard = 1
 pub gpui_android_wire::PatternShape::Slash = 0
@@ -1730,6 +1739,21 @@ pub gpui_android_wire::PointerAction::Up = 2
 pub gpui_android_wire::PointerEvents::All = 2
 pub gpui_android_wire::PointerEvents::Edges = 1
 pub gpui_android_wire::PointerEvents::None = 0
+pub gpui_android_wire::PointerIcon::Alias = 10
+pub gpui_android_wire::PointerIcon::Arrow = 0
+pub gpui_android_wire::PointerIcon::ContextMenu = 1
+pub gpui_android_wire::PointerIcon::Copy = 11
+pub gpui_android_wire::PointerIcon::Crosshair = 7
+pub gpui_android_wire::PointerIcon::Grab = 20
+pub gpui_android_wire::PointerIcon::Grabbing = 21
+pub gpui_android_wire::PointerIcon::Hand = 2
+pub gpui_android_wire::PointerIcon::HorizontalDoubleArrow = 14
+pub gpui_android_wire::PointerIcon::NoDrop = 12
+pub gpui_android_wire::PointerIcon::Text = 8
+pub gpui_android_wire::PointerIcon::TopLeftDiagonalDoubleArrow = 17
+pub gpui_android_wire::PointerIcon::TopRightDiagonalDoubleArrow = 16
+pub gpui_android_wire::PointerIcon::VerticalDoubleArrow = 15
+pub gpui_android_wire::PointerIcon::VerticalText = 9
 pub gpui_android_wire::PointerPhase::Cancel = 3
 pub gpui_android_wire::PointerPhase::Down = 0
 pub gpui_android_wire::PointerPhase::Hover = 4
@@ -1922,6 +1946,7 @@ pub gpui_android_wire::Prop::PaddingTop(gpui_android_wire::DefiniteLength)
 pub gpui_android_wire::Prop::PaneTitle(&'text str)
 pub gpui_android_wire::Prop::Pinch(core::option::Option<gpui_android_wire::Pinch>)
 pub gpui_android_wire::Prop::PointerEvents(gpui_android_wire::PointerEvents)
+pub gpui_android_wire::Prop::PointerIcon(core::option::Option<gpui_android_wire::PointerIcon>)
 pub gpui_android_wire::Prop::Position(gpui_android_wire::Position)
 pub gpui_android_wire::Prop::PressValues(gpui_android_wire::ValueIds<'text>)
 pub gpui_android_wire::Prop::Pressed(gpui_android_wire::AnimatedValues<'text>)
@@ -1948,6 +1973,7 @@ pub gpui_android_wire::Prop::ScaleY(f32)
 pub gpui_android_wire::Prop::ScrollSnapOffsets(gpui_android_wire::SnapPoints<'text>)
 pub gpui_android_wire::Prop::ScrollValues(gpui_android_wire::ValueIds<'text>)
 pub gpui_android_wire::Prop::ScrollbarColor(core::option::Option<gpui_android_wire::Rgba>)
+pub gpui_android_wire::Prop::ScrollbarWidth(f32)
 pub gpui_android_wire::Prop::Selectable(bool)
 pub gpui_android_wire::Prop::SelectableGroup(bool)
 pub gpui_android_wire::Prop::Selected(core::option::Option<bool>)
@@ -2179,6 +2205,7 @@ pub gpui_android_wire::PropId::PaddingTop = 6
 pub gpui_android_wire::PropId::PaneTitle = 612
 pub gpui_android_wire::PropId::Pinch = 97
 pub gpui_android_wire::PropId::PointerEvents = 16
+pub gpui_android_wire::PropId::PointerIcon = 787
 pub gpui_android_wire::PropId::Position = 57
 pub gpui_android_wire::PropId::PressValues = 82
 pub gpui_android_wire::PropId::Pressed = 211
@@ -2205,6 +2232,7 @@ pub gpui_android_wire::PropId::ScaleY = 208
 pub gpui_android_wire::PropId::ScrollSnapOffsets = 626
 pub gpui_android_wire::PropId::ScrollValues = 81
 pub gpui_android_wire::PropId::ScrollbarColor = 255
+pub gpui_android_wire::PropId::ScrollbarWidth = 788
 pub gpui_android_wire::PropId::Selectable = 235
 pub gpui_android_wire::PropId::SelectableGroup = 86
 pub gpui_android_wire::PropId::Selected = 603

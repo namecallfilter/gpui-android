@@ -95,6 +95,28 @@ fn an_element_tells_the_host_what_it_shows_hovered_over_and_whether_to_report_th
 }
 
 #[test]
+fn a_cursor_is_the_elements_pointer_icon_also_from_its_hover_style() {
+	let mut app = TestApp::new();
+	let screen = open(&mut app, |_| {
+		div()
+			.child(div().cursor_default())
+			.child(div().cursor_pointer())
+			.into_any_element()
+	});
+
+	show(&mut app, &screen, |_| {
+		div()
+			.child(div())
+			.child(div().cursor_pointer().hover(Styled::cursor_grab))
+			.into_any_element()
+	});
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Reset(PointerIcon)] }",
+		"SetProps { node: NodeId(2), props: [Set(PointerIcon(Some(Grab)))] }",
+	]]);
+}
+
+#[test]
 fn the_hover_listeners_of_an_element_are_told_when_the_hover_starts_and_ends() {
 	fn card(cx: &mut Context<Screen>) -> AnyElement {
 		div()
