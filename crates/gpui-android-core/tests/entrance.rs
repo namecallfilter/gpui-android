@@ -75,6 +75,7 @@ fn an_entrance_leaves_each_prop_it_does_not_set_where_the_element_has_it() {
 }
 
 #[test]
+#[expect(deprecated, reason = "a gap is drawn until it is removed")]
 fn an_entrance_starts_the_gap_in_a_border_from_where_it_has_it_and_leaves_its_widths() {
 	let mut app = TestApp::new();
 	let screen = support::open(&mut app, empty);

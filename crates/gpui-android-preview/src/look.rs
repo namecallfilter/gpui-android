@@ -1,7 +1,7 @@
 use std::fmt::{self, Formatter, Write};
 
 use gpui_android_layout::Frame;
-use gpui_android_wire::{Display, NodeId, Prop, PropId, Rgba};
+use gpui_android_wire::{BlendMode, Display, NodeId, Prop, PropId, Rgba};
 
 /// About the average advance of a character of Roboto, Android's default font, as a share of its
 /// size.
@@ -10,6 +10,7 @@ const ADVANCE: f32 = 0.55;
 pub(crate) struct Look {
 	displayed: bool,
 	hidden: bool,
+	blend_mode: BlendMode,
 	opacity: f32,
 	background: Rgba,
 	/// Top, right, bottom and left.
@@ -34,6 +35,7 @@ impl Default for Look {
 		let mut look = Self {
 			displayed: true,
 			hidden: false,
+			blend_mode: BlendMode::SourceOver,
 			opacity: 1.,
 			background: Rgba(0),
 			border_widths: [0.; 4],
@@ -61,6 +63,7 @@ impl Look {
 		match prop {
 			Prop::Display(display) => self.displayed = !matches!(display, Display::None),
 			Prop::Hidden(hidden) => self.hidden = hidden,
+			Prop::BlendMode(mode) => self.blend_mode = mode,
 			Prop::Opacity(opacity) => self.opacity = opacity,
 			Prop::Background(color) => self.background = color,
 			Prop::BorderTopWidth(width) => self.border_widths[0] = width,
@@ -92,6 +95,14 @@ impl Look {
 
 	pub(crate) fn is_drawn(&self) -> bool {
 		self.displayed && !self.hidden
+	}
+
+	/// Whether its blend mode has it show none of its own colors, but only cut what is under it.
+	pub(crate) fn only_cuts(&self) -> bool {
+		matches!(
+			self.blend_mode,
+			BlendMode::Clear | BlendMode::DestinationIn | BlendMode::DestinationOut
+		)
 	}
 
 	pub(crate) fn text(&self) -> &str {

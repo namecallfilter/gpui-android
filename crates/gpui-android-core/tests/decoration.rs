@@ -322,6 +322,7 @@ fn an_element_sends_whether_its_border_is_an_overlay_and_resets_it_once_it_is_no
 }
 
 #[test]
+#[expect(deprecated, reason = "a gap is drawn until it is removed")]
 fn an_element_sends_the_gap_in_its_border() {
 	let props = set_props(|| {
 		div()
@@ -335,6 +336,7 @@ fn an_element_sends_the_gap_in_its_border() {
 }
 
 #[test]
+#[expect(deprecated, reason = "a gap is drawn until it is removed")]
 fn an_element_sends_each_edge_that_the_gap_in_its_border_can_be_along() {
 	let props = set_props(|| {
 		let edges = [Edge::Top, Edge::Right, Edge::Bottom, Edge::Left];

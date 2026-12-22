@@ -3,10 +3,10 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
-use gpui::android::{Environment, SafeAreaElement, SvgElement, overlay};
+use gpui::android::{BlendMode, Environment, SafeAreaElement, StyledExt, SvgElement, overlay};
 use gpui::prelude::*;
 use gpui::{
-	App, AssetSource, Edges, SharedString, Window, WindowOptions, div, px, rgb, size, svg,
+	App, AssetSource, Edges, SharedString, Window, WindowOptions, black, div, px, rgb, size, svg,
 	uniform_list,
 };
 use gpui_android_preview::{Preview, Query};
@@ -35,6 +35,12 @@ impl Render for Card {
 					.child("Fish & <chips>"),
 			)
 			.child(div().hidden().bg(rgb(0x00_ff00)).child("Not shown"))
+			.child(
+				div()
+					.size(px(8.))
+					.bg(black())
+					.blend_mode(BlendMode::DestinationOut),
+			)
 	}
 }
 

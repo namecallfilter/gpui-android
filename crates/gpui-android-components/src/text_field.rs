@@ -19,13 +19,13 @@
 use std::fmt;
 
 use gpui::android::{
-	Accessibility, AccessibleElement, Animated, Edge, FrameElement, FrameHandle, ImeAction,
+	Accessibility, AccessibleElement, Animated, BlendMode, FrameElement, FrameHandle, ImeAction,
 	InputType, StyledExt, TextInput, TextInputState, TransitionElement, WindowExt, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Div, Edges, ElementId, Entity, Hsla, Interactivity, Pixels, Point, ReadGlobal,
-	SharedString, Stateful, StyleRefinement, Window, div, point, px, relative,
+	SharedString, Stateful, StyleRefinement, Window, black, div, point, px, relative,
 };
 
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, MergedElement, interactive_box};
@@ -411,7 +411,7 @@ impl RenderOnce for TextField {
 				Kind::Outlined => container.child(
 					outline(focused, look, colors.outline, theme)
 						.when_some(label_frame, |outline, label| {
-							notch(outline, label, minimized, theme)
+							with_notch(outline, label, minimized, theme)
 						}),
 				),
 			})
@@ -627,19 +627,28 @@ fn outline(focused: bool, look: Look, color: Hsla, theme: &Theme) -> Div {
 		})
 }
 
-/// Cuts the gap for an outlined field's label in the top of `outline`, which is open around the
-/// label while it is `minimized`, as long as the label laid out in `body_large`, whose frame
-/// `label` names, is once it is shrunk.
-fn notch(outline: Div, label: FrameHandle, minimized: bool, theme: &Theme) -> Div {
-	let length = label.width().times(shrunk(&theme.typography)) + px(2. * OUTLINED_LABEL_PADDING);
-	outline
-		.border_gap(
-			Edge::Top,
-			px(TEXT_FIELD_PADDING - OUTLINED_LABEL_PADDING),
-			px(0.),
-		)
-		.when(minimized, |outline| outline.border_gap_length_frame(length))
-		.transition(Animated::BorderGap, theme.motion.fast_spatial)
+/// `outline` with a hole for an outlined field's label in its top, which is open around the label
+/// while it is `minimized`, as wide as the label laid out in `body_large`, whose frame `label` names,
+/// is once it is shrunk.
+fn with_notch(outline: Div, label: FrameHandle, minimized: bool, theme: &Theme) -> Div {
+	let width = label.width().times(shrunk(&theme.typography)) + px(2. * OUTLINED_LABEL_PADDING);
+	let hole = div()
+		.absolute()
+		.top_0()
+		.left(px(TEXT_FIELD_PADDING - OUTLINED_LABEL_PADDING))
+		.w(px(0.))
+		// The outline is this deep here if the theme rounds a field to half of its height.
+		.h(px(8.))
+		.bg(black())
+		.blend_mode(BlendMode::DestinationOut)
+		.when(minimized, |hole| hole.w_frame(width))
+		.transition(Animated::Size, theme.motion.fast_spatial);
+	div()
+		.absolute()
+		.inset_0()
+		.layer()
+		.child(outline)
+		.child(hole)
 }
 
 /// The box that `icon` is centered in, as wide as the least interactive size and as tall as the

@@ -278,7 +278,7 @@ impl Scene {
 			look,
 			..
 		} = &self.nodes[&node];
-		if !look.is_drawn() {
+		if !look.is_drawn() || look.only_cuts() {
 			return Ok(());
 		}
 		let frame = frames[&node];

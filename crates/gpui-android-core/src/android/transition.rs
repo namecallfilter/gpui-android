@@ -46,6 +46,9 @@ pub enum Animated {
 	BorderWidths,
 	/// Where the [gap](super::StyledExt::border_gap) in the element's border starts and how long
 	/// it is, which never go below 0 while a spring overshoots.
+	#[deprecated(
+		note = "move a hole that `BlendMode::DestinationOut` cuts in a `layer` with `Animated::Size` or `Animated::Translate`"
+	)]
 	BorderGap,
 	/// The element's width and height, which never go below 0 while a spring overshoots. What is
 	/// laid out around the element moves with it. A change from `auto` to a length in pixels or
@@ -100,6 +103,7 @@ impl Animated {
 				PropId::BorderBottomWidth,
 				PropId::BorderLeftWidth,
 			],
+			#[expect(deprecated, reason = "a gap moves until it is removed")]
 			Self::BorderGap => &[PropId::BorderGapStart, PropId::BorderGapLength],
 			Self::Size => &[PropId::Width, PropId::Height],
 			Self::Padding => &[

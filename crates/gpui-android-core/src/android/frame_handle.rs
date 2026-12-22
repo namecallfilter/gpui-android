@@ -14,8 +14,7 @@ use crate::{App, InteractiveElement, Interactivity, Pixels};
 /// paddings, [`translate_x_frame`](FrameElement::translate_x_frame),
 /// [`translate_y_frame`](FrameElement::translate_y_frame),
 /// [`translate_x_relative_to`](FrameElement::translate_x_relative_to),
-/// [`translate_y_relative_to`](FrameElement::translate_y_relative_to),
-/// [`border_gap_length_frame`](FrameElement::border_gap_length_frame) or a list's
+/// [`translate_y_relative_to`](FrameElement::translate_y_relative_to) or a list's
 /// [`refresh_offset_frame`](super::ListElement::refresh_offset_frame). A
 /// [`list_movement`](super::DrivenValue::list_movement) or a
 /// [`scroll_movement`](super::DrivenValue::scroll_movement) can range up to such a length too.
@@ -142,6 +141,9 @@ pub trait FrameElement: InteractiveElement {
 
 	/// Has how long the [gap](super::StyledExt::border_gap) in the element's border is be
 	/// `length`.
+	#[deprecated(
+		note = "give `w_frame` to a hole that `BlendMode::DestinationOut` cuts in a `layer`"
+	)]
 	#[must_use]
 	fn border_gap_length_frame(self, length: FrameLength) -> Self {
 		follow(self, PropId::BorderGapLength, length)

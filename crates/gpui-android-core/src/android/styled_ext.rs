@@ -232,10 +232,36 @@ pub trait StyledExt: Styled {
 	}
 
 	/// Leave a gap `length` long in the element's border along `edge`, which starts `start` from
-	/// the edge's left or top end, whichever way the element's text runs, as the notch of an
-	/// outlined text field's label does. The gap cuts the border across that edge's width, and
-	/// across the arc of a corner it reaches, but never across the straight part of another edge.
-	/// A start or a length below 0 is 0. An element has one gap, which a later call moves.
+	/// the edge's left or top end, whichever way the element's text runs. The gap cuts the border
+	/// across that edge's width, and across the arc of a corner it reaches, but never across the
+	/// straight part of another edge. A start or a length below 0 is 0. An element has one gap,
+	/// which a later call moves.
+	///
+	/// A [`layer`](Self::layer) with the border in it takes holes of any shape, on any edge, which
+	/// move as elements do:
+	///
+	/// ```
+	/// use gpui::android::BlendMode;
+	/// use gpui::android::prelude::*;
+	/// use gpui::prelude::*;
+	/// use gpui::{black, div, px};
+	///
+	/// let hole = div()
+	/// 	.absolute()
+	/// 	.top_0()
+	/// 	.left(px(12.))
+	/// 	.w(px(40.))
+	/// 	.h(px(2.))
+	/// 	.bg(black())
+	/// 	.blend_mode(BlendMode::DestinationOut);
+	/// let notched = div()
+	/// 	.absolute()
+	/// 	.inset_0()
+	/// 	.layer()
+	/// 	.child(div().absolute().inset_0().rounded_lg().border_1())
+	/// 	.child(hole);
+	/// ```
+	#[deprecated(note = "cut a hole in a `layer` with `BlendMode::DestinationOut`")]
 	#[must_use]
 	fn border_gap(
 		mut self, edge: Edge, start: impl Into<AbsoluteLength>, length: impl Into<AbsoluteLength>,
@@ -251,6 +277,7 @@ pub trait StyledExt: Styled {
 	/// otherwise, for a gap whose start and length are [bound](super::Bound::border_gap_start) to a
 	/// value. Bind both, since [`border_gap`](Self::border_gap) would give both a value: one that
 	/// stays where it is is bound with one stop.
+	#[deprecated(note = "cut a hole in a `layer` with `BlendMode::DestinationOut`")]
 	#[must_use]
 	fn border_gap_edge(mut self, edge: Edge) -> Self {
 		self.style().border_gap_edge = Some(edge);
