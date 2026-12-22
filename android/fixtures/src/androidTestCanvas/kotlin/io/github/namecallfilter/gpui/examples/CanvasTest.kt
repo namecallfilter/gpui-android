@@ -184,6 +184,24 @@ class CanvasTest {
 	}
 
 	@Test
+	fun blendModesCombineWhatIsDrawnWithWhatIsUnderItInItsLayer() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val drawn = waitFor("the blended canvas's image loaded") {
+				onActivity(scenario) { activity -> canvases(activity).getOrNull(8)?.takeIf { it.width > 0 }?.let(::Drawn) }
+					?.takeIf { Color.red(it.at(90f, 20f)) > 0xc0 }
+			}
+			assertEquals("around the hole", BLUE, drawn.at(5f, 20f))
+			assertEquals("in the hole", Color.TRANSPARENT, drawn.at(20f, 20f))
+			assertEquals("the cyan quad on yellow", Color.GREEN, drawn.at(60f, 20f))
+			val added = listOf(drawn.at(90f, 20f), drawn.at(110f, 20f))
+			assertTrue("the swatch's red on green is ${Integer.toHexString(added[0])}", Color.green(added[0]) == 0xff && Color.blue(added[0]) < 0x40)
+			assertTrue("the swatch's blue on green is ${Integer.toHexString(added[1])}", Color.green(added[1]) == 0xff && Color.blue(added[1]) > 0xc0)
+			assertEquals("under the layer's square", RED, drawn.at(130f, 20f))
+			assertEquals("where the layer draws nothing", Color.TRANSPARENT, drawn.at(150f, 20f))
+		}
+	}
+
+	@Test
 	fun pathsAreFilledWithAnImageTiledEachWayAndWithAGradientAcrossABoxOfItsOwn() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val drawn = waitFor("the brushed canvas's image loaded") {

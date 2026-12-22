@@ -467,6 +467,38 @@ internal object Wire {
 		const val MIRROR = 3
 	}
 
+	object BlendMode {
+		const val CLEAR = 0
+		const val SOURCE = 1
+		const val DESTINATION = 2
+		const val SOURCE_OVER = 3
+		const val DESTINATION_OVER = 4
+		const val SOURCE_IN = 5
+		const val DESTINATION_IN = 6
+		const val SOURCE_OUT = 7
+		const val DESTINATION_OUT = 8
+		const val SOURCE_ATOP = 9
+		const val DESTINATION_ATOP = 10
+		const val XOR = 11
+		const val PLUS = 12
+		const val MODULATE = 13
+		const val SCREEN = 14
+		const val OVERLAY = 15
+		const val DARKEN = 16
+		const val LIGHTEN = 17
+		const val COLOR_DODGE = 18
+		const val COLOR_BURN = 19
+		const val HARD_LIGHT = 20
+		const val SOFT_LIGHT = 21
+		const val DIFFERENCE = 22
+		const val EXCLUSION = 23
+		const val MULTIPLY = 24
+		const val HUE = 25
+		const val SATURATION = 26
+		const val COLOR = 27
+		const val LUMINOSITY = 28
+	}
+
 	object InlineAlignment {
 		const val CENTER = 0
 		const val BASELINE = 1
@@ -605,6 +637,7 @@ internal object Wire {
 		const val CLIP_PATH = 8
 		const val LAYER = 9
 		const val CUSTOM = 10
+		const val BLEND = 11
 	}
 
 	object FillRule {

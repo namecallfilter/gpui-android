@@ -26,8 +26,8 @@
 )]
 pub use super::GradientDrawing as _;
 pub use super::{
-	AccessibleElement as _, AppExt as _, BackHandlingElement as _, BrushDrawing as _,
-	ClippedDrawing as _, ClippedElement as _, ContextExt as _, DashPhase as _,
+	AccessibleElement as _, AppExt as _, BackHandlingElement as _, BlendedDrawing as _,
+	BrushDrawing as _, ClippedDrawing as _, ClippedElement as _, ContextExt as _, DashPhase as _,
 	DragHandleElement as _, DrivenElement as _, FocusWithinElement as _, FrameElement as _,
 	GestureElement as _, GroupFocusElement as _, HostCommandDrawing as _, HostViewElement as _,
 	ImageDrawing as _, ImageElement as _, InteractiveTextExt as _, KeyboardAvoidingElement as _,

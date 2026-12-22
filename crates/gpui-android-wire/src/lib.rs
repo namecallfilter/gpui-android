@@ -115,6 +115,7 @@ mod animated_prop;
 mod batch;
 mod batch_writer;
 mod binding;
+mod blend_mode;
 mod box_shadows;
 mod brush;
 mod click_source;
@@ -160,6 +161,7 @@ pub use binding::{
 	Binding, DrawingGrid, DrawingGridBuf, Drawings, DrawingsBuf, Easing, GridStops, GridStopsBuf,
 	Interval, Mapping, MappingBuf, Stops, StopsBuf,
 };
+pub use blend_mode::BlendMode;
 pub use box_shadows::{BoxShadow, BoxShadows, BoxShadowsBuf};
 pub use brush::{
 	Brush, BrushArea, BrushCircle, BrushGradient, BrushImage, BrushLine, BrushSweep, ColorStop,

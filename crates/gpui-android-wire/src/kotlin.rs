@@ -15,6 +15,7 @@ use crate::accessibility::{
 use crate::animated_prop::AnimatedProp;
 use crate::batch::{NodeKind, OpCode, WIRE_VERSION};
 use crate::binding::Easing;
+use crate::blend_mode::BlendMode;
 use crate::box_shadows::BoxShadow;
 use crate::brush::{
 	BrushArea, BrushCircle, BrushGradient, BrushImage, BrushLine, BrushSweep, BrushTag, ColorStop,
@@ -81,6 +82,7 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("ObjectFit", ObjectFit::VARIANTS),
 	("EllipsisPlace", EllipsisPlace::VARIANTS),
 	("TileMode", TileMode::VARIANTS),
+	("BlendMode", BlendMode::VARIANTS),
 	("InlineAlignment", InlineAlignment::VARIANTS),
 	("ImageCachePolicy", ImageCachePolicy::VARIANTS),
 	("InputType", InputType::VARIANTS),

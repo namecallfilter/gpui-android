@@ -1,5 +1,6 @@
 use std::fmt::{self, Debug, Formatter};
 
+use crate::blend_mode::BlendMode;
 use crate::brush::Brush;
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::reader::Reader;
@@ -19,6 +20,7 @@ wire_enum! {
 		ClipPath = 8,
 		Layer = 9,
 		Custom = 10,
+		Blend = 11,
 	}
 }
 
@@ -261,7 +263,10 @@ pub enum Command<'list> {
 		opacity: f32,
 		color_matrix: Floats<'list>,
 	},
-	/// Ends the innermost clip, transform or layer.
+	/// Combines each thing drawn up to the matching [`End`](Self::End) with what is under it by the
+	/// mode: a layer as one picture, inside of which the mode is `SourceOver` again.
+	Blend(BlendMode),
+	/// Ends the innermost clip, transform, layer or blend.
 	End,
 	/// Draws the quad.
 	Quad(Quad),
@@ -292,9 +297,9 @@ pub enum Command<'list> {
 /// coordinates of the outline's points.
 ///
 /// Two lists match when their commands are of the same variants, with the same rules, caps,
-/// joins, fits, flags, kinds of brush, tile modes, numbers of dashes and stops, numbers in a color
-/// matrix and in a command the host registered, variants of segments and strings: each number
-/// and each color of one is then where a number or a color of the other is.
+/// joins, fits, flags, blend modes, kinds of brush, tile modes, numbers of dashes and stops,
+/// numbers in a color matrix and in a command the host registered, variants of segments and
+/// strings: each number and each color of one is then where a number or a color of the other is.
 #[derive(Clone, Copy, PartialEq)]
 pub struct DisplayList<'list> {
 	width: f32,
@@ -378,7 +383,8 @@ impl<'list> Value<'list> for DisplayList<'list> {
 				Command::Clip(_)
 				| Command::Transform(_)
 				| Command::ClipPath { .. }
-				| Command::Layer { .. } => open += 1,
+				| Command::Layer { .. }
+				| Command::Blend(_) => open += 1,
 				Command::End => {
 					open = open
 						.checked_sub(1)
@@ -417,7 +423,7 @@ pub struct DisplayListBuf {
 	height: f32,
 	count: u32,
 	encoded: Vec<u8>,
-	/// How many clips, transforms and layers are not ended yet.
+	/// How many clips, transforms, layers and blends are not ended yet.
 	open: u32,
 }
 
@@ -535,16 +541,25 @@ impl DisplayListBuf {
 		self.open += 1;
 	}
 
-	/// Adds the command that ends the innermost clip, transform or layer.
+	/// Adds a command that combines each thing added until [`end`](Self::end) with what is under it
+	/// by `mode`, as [`Command::Blend`] has it.
+	pub fn blend(&mut self, mode: BlendMode) {
+		CommandTag::Blend.write(&mut self.encoded);
+		mode.write(&mut self.encoded);
+		self.count += 1;
+		self.open += 1;
+	}
+
+	/// Adds the command that ends the innermost clip, transform, layer or blend.
 	///
 	/// # Panics
 	///
-	/// Panics if every clip, transform and layer is ended.
+	/// Panics if every clip, transform, layer and blend is ended.
 	pub fn end(&mut self) {
 		self.open = self
 			.open
 			.checked_sub(1)
-			.expect("a list ends only a clip, a transform or a layer that it has");
+			.expect("a list ends only a clip, a transform, a layer or a blend that it has");
 		CommandTag::End.write(&mut self.encoded);
 		self.count += 1;
 	}
@@ -553,12 +568,12 @@ impl DisplayListBuf {
 	///
 	/// # Panics
 	///
-	/// Panics if a clip, a transform or a layer is not ended.
+	/// Panics if a clip, a transform, a layer or a blend is not ended.
 	#[must_use]
 	pub fn as_list(&self) -> DisplayList<'_> {
 		assert_eq!(
 			self.open, 0,
-			"a list is sent with each clip, transform and layer ended"
+			"a list is sent with each clip, transform, layer and blend ended"
 		);
 		self.list()
 	}
@@ -730,6 +745,10 @@ impl<'list> Value<'list> for Command<'list> {
 				opacity.write(out);
 				color_matrix.write(out);
 			}
+			Self::Blend(mode) => {
+				CommandTag::Blend.write(out);
+				mode.write(out);
+			}
 			Self::End => CommandTag::End.write(out),
 			Self::Quad(quad) => {
 				CommandTag::Quad.write(out);
@@ -792,6 +811,7 @@ impl<'list> Value<'list> for Command<'list> {
 					color_matrix,
 				}
 			}
+			CommandTag::Blend => Self::Blend(Value::read(reader)?),
 			CommandTag::End => Self::End,
 			CommandTag::Quad => Self::Quad(Value::read(reader)?),
 			CommandTag::Text => Self::Text {
@@ -835,6 +855,7 @@ impl<'list> Value<'list> for Command<'list> {
 				f32::skip(reader)?;
 				Floats::skip(reader)
 			}
+			CommandTag::Blend => BlendMode::skip(reader),
 			CommandTag::End => Ok(()),
 			CommandTag::Quad => Quad::skip(reader),
 			CommandTag::Text => {

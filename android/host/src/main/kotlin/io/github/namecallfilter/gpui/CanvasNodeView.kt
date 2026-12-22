@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui
 
 import android.content.Context
+import android.graphics.BlendMode
 import android.graphics.Canvas
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.DashPathEffect
@@ -10,6 +11,7 @@ import android.graphics.Path
 import android.graphics.PathMeasure
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.util.DisplayMetrics
 import android.util.TypedValue
@@ -219,14 +221,9 @@ internal class Drawing(val list: Wire.DisplayList) {
 					canvas.clipPath(step.path.path)
 				}
 				is Step.Layer -> canvas.saveLayer(null, step.paint)
+				is Step.Blend -> canvas.save()
 				Step.End -> canvas.restore()
-				is Step.Quad -> {
-					canvas.save()
-					canvas.translate(step.x, step.y)
-					step.box.drawFill(canvas, step.width, step.height)
-					step.box.drawBorder(canvas, step.width, step.height)
-					canvas.restore()
-				}
+				is Step.Quad -> step.draw(canvas)
 				is Step.Text -> step.draw(canvas, display, mirrored)
 				is Step.Image -> image(step.image)?.let { step.draw(canvas, display.density, it) }
 				is Step.Custom -> step.draw(canvas)
@@ -570,8 +567,8 @@ private sealed interface Step {
 		}
 	}
 
-	class Layer(opacity: Float, private val matrix: FloatArray?) : Step {
-		val paint = Paint()
+	class Layer(opacity: Float, private val matrix: FloatArray?, blend: BlendMode?) : Step {
+		val paint = Paint().apply { blendMode = blend }
 
 		init {
 			show(opacity)
@@ -588,19 +585,20 @@ private sealed interface Step {
 		}
 	}
 
+	class Blend(val mode: BlendMode?) : Step {
+		override fun update(cursor: ChannelCursor) = Unit
+	}
+
 	data object End : Step {
 		override fun update(cursor: ChannelCursor) = Unit
 	}
 
-	class Quad(quad: Wire.Quad, val box: Box) : Step {
-		var x = quad.x
-			private set
-		var y = quad.y
-			private set
-		var width = quad.width
-			private set
-		var height = quad.height
-			private set
+	class Quad(quad: Wire.Quad, private val box: Box, blend: BlendMode?) : Step {
+		private var x = quad.x
+		private var y = quad.y
+		private var width = quad.width
+		private var height = quad.height
+		private val layer = layer(blend)
 
 		override fun update(cursor: ChannelCursor) {
 			x = cursor.number()
@@ -618,9 +616,22 @@ private sealed interface Step {
 			box.setBorderWidth(Box.LEFT, cursor.atLeastZero())
 			box.borderColor = cursor.color()
 		}
+
+		fun draw(canvas: Canvas) {
+			val saved = canvas.save()
+			canvas.translate(x, y)
+			if (layer != null) {
+				canvas.clipRect(0f, 0f, width, height)
+				box.clipFlat(canvas, width, height)
+				canvas.saveLayer(null, layer)
+			}
+			box.drawFill(canvas, width, height)
+			box.drawBorder(canvas, width, height)
+			canvas.restoreToCount(saved)
+		}
 	}
 
-	class Text(line: Wire.TextLine, private val family: String, private val text: String) : Step {
+	class Text(line: Wire.TextLine, private val family: String, private val text: String, blend: BlendMode?) : Step {
 		private var x = line.x
 		private var y = line.y
 		private var anchor = line.anchor
@@ -634,6 +645,7 @@ private sealed interface Step {
 			letterSpacing = line.letterSpacing
 			isUnderlineText = line.underline
 			isStrikeThruText = line.strikethrough
+			blendMode = blend
 		}
 		private val metrics = Paint.FontMetrics()
 		private var cachedWeight = Float.NaN
@@ -683,7 +695,7 @@ private sealed interface Step {
 		}
 	}
 
-	class Image(rect: Wire.ImageRect, val image: CanvasImage) : Step {
+	class Image(rect: Wire.ImageRect, val image: CanvasImage, private val blend: BlendMode?) : Step {
 		private var x = rect.x
 		private var y = rect.y
 		private var width = rect.width
@@ -700,6 +712,7 @@ private sealed interface Step {
 		private val cutRect = RectF()
 		private val cutRadii = FloatArray(8)
 		private val placement = Matrix()
+		private val layer = layer(blend)
 
 		override fun update(cursor: ChannelCursor) {
 			x = cursor.number()
@@ -759,7 +772,20 @@ private sealed interface Step {
 			val pixelHeight = (height * density).roundToInt()
 			place(drawable, fit, pixelWidth.toFloat(), pixelHeight.toFloat(), density, fromRight = false, placement)
 			canvas.concat(placement)
-			drawable.draw(canvas)
+			when {
+				layer == null -> drawable.draw(canvas)
+				// A layer for each of many sprites would be slow.
+				drawable is BitmapDrawable -> {
+					drawable.paint.blendMode = blend
+					drawable.draw(canvas)
+					drawable.paint.blendMode = null
+				}
+				else -> {
+					canvas.clipRect(drawable.bounds)
+					canvas.saveLayer(null, layer)
+					drawable.draw(canvas)
+				}
+			}
 			canvas.restoreToCount(saved)
 		}
 	}
@@ -769,8 +795,10 @@ private sealed interface Step {
 		private val numbers: FloatArray,
 		private val command: (Canvas, RectF, FloatArray, JSONObject) -> Unit,
 		private val arguments: JSONObject,
+		blend: BlendMode?,
 	) : Step {
 		private val bounds = RectF(rect.x, rect.y, rect.x + rect.width, rect.y + rect.height)
+		private val layer = layer(blend)
 
 		override fun update(cursor: ChannelCursor) {
 			val x = cursor.number()
@@ -780,27 +808,45 @@ private sealed interface Step {
 		}
 
 		fun draw(canvas: Canvas) {
-			val saved = canvas.save()
+			val saved = if (layer == null) canvas.save() else canvas.saveLayer(null, layer)
 			command(canvas, bounds, numbers, arguments)
 			canvas.restoreToCount(saved)
 		}
 	}
 }
 
+private fun layer(blend: BlendMode?): Paint? = blend?.let { Paint().apply { blendMode = it } }
+
 private class StepReader(commands: ByteArray, private val places: Places) {
 	private val buffer = ByteBuffer.wrap(commands).order(ByteOrder.LITTLE_ENDIAN)
 
-	fun step(): Step = when (val command = buffer.get().toInt()) {
+	// The blend mode in each open command, the innermost last.
+	private val blends = ArrayList<BlendMode?>()
+
+	fun step(): Step {
+		val blend = blends.lastOrNull()
+		val step = step(blend)
+		when (step) {
+			is Step.Clip, is Step.Transform, is Step.ClipPath -> blends += blend
+			is Step.Layer -> blends += null
+			is Step.Blend -> blends += step.mode
+			Step.End -> blends.removeAt(blends.lastIndex)
+			else -> Unit
+		}
+		return step
+	}
+
+	private fun step(blend: BlendMode?): Step = when (val command = buffer.get().toInt()) {
 		Wire.DrawCommand.FILL -> {
 			val rule = buffer.get().toInt()
-			val paint = paint()
+			val paint = paint(blend)
 			val path = readCompiledPath(buffer, places, fillType(rule))
 			Step.Fill(path, paint)
 		}
 		Wire.DrawCommand.STROKE -> {
 			val stroke = struct(Wire.Fields.STROKE) { Wire.readStroke(it) }
 			val dashes = FloatArray(buffer.getInt()) { dash() }
-			val paint = paint()
+			val paint = paint(blend)
 			val path = readCompiledPath(buffer, places)
 			Step.Stroke(stroke, dashes, paint, path)
 		}
@@ -816,8 +862,9 @@ private class StepReader(commands: ByteArray, private val places: Places) {
 		Wire.DrawCommand.LAYER -> {
 			val opacity = number()
 			val count = buffer.getInt()
-			Step.Layer(opacity, if (count == 0) null else FloatArray(count) { number() })
+			Step.Layer(opacity, if (count == 0) null else FloatArray(count) { number() }, blend)
 		}
+		Wire.DrawCommand.BLEND -> Step.Blend(blendMode(buffer.get().toInt()))
 		Wire.DrawCommand.END -> Step.End
 		Wire.DrawCommand.QUAD -> {
 			val quad = struct(Wire.Fields.QUAD) { Wire.readQuad(it) }
@@ -832,21 +879,21 @@ private class StepReader(commands: ByteArray, private val places: Places) {
 			box.setBorderWidth(Box.RIGHT, quad.borderRightWidth)
 			box.setBorderWidth(Box.BOTTOM, quad.borderBottomWidth)
 			box.setBorderWidth(Box.LEFT, quad.borderLeftWidth)
-			Step.Quad(quad, box)
+			Step.Quad(quad, box, blend)
 		}
 		Wire.DrawCommand.TEXT -> {
 			val line = struct(Wire.Fields.TEXT_LINE) { Wire.readTextLine(it) }
-			Step.Text(line, Wire.readString(buffer), Wire.readString(buffer))
+			Step.Text(line, Wire.readString(buffer), Wire.readString(buffer), blend)
 		}
 		Wire.DrawCommand.IMAGE -> {
 			val rect = struct(Wire.Fields.IMAGE_RECT) { Wire.readImageRect(it) }
-			Step.Image(rect, CanvasImage(Wire.readString(buffer), rect.grayscale))
+			Step.Image(rect, CanvasImage(Wire.readString(buffer), rect.grayscale), blend)
 		}
 		Wire.DrawCommand.CUSTOM -> {
 			val rect = struct(Wire.Fields.COMMAND_RECT) { Wire.readCommandRect(it) }
 			val numbers = FloatArray(buffer.getInt()) { number() }
 			val command = GpuiHost.canvasCommand(Wire.readString(buffer))
-			Step.Custom(rect, numbers, command, JSONObject(Wire.readString(buffer)))
+			Step.Custom(rect, numbers, command, JSONObject(Wire.readString(buffer)), blend)
 		}
 		else -> throw IllegalArgumentException("unknown draw command $command")
 	}
@@ -866,7 +913,9 @@ private class StepReader(commands: ByteArray, private val places: Places) {
 		return read(buffer)
 	}
 
-	private fun paint(): CompiledPaint = when (val brush = readBrush(buffer, places)) {
+	private fun paint(blend: BlendMode?): CompiledPaint = readPaint().also { it.paint.blendMode = blend }
+
+	private fun readPaint(): CompiledPaint = when (val brush = readBrush(buffer, places)) {
 		is Brush.Solid -> CompiledPaint.Solid(argb(brush.color))
 		is Brush.Linear -> gradient(floatArrayOf(brush.angle), null, brush.gradient) { shape, tile, stops, width, height ->
 			linearShader(shape[0], tile, stops.positions, stops.colors, width, height)
@@ -951,6 +1000,11 @@ private fun readCompiledPath(buffer: ByteBuffer, places: Places, fillType: Path.
 	}
 	return CompiledPath(ops, if (coordSize == coords.size) coords else coords.copyOf(coordSize), fillType)
 }
+
+// Null for drawing over what is under, as a paint has it. The codes are in the order of Android's modes.
+internal fun blendMode(code: Int): BlendMode? = if (code == Wire.BlendMode.SOURCE_OVER) null else BLEND_MODES[code]
+
+private val BLEND_MODES = BlendMode.values()
 
 internal fun fillType(rule: Int): Path.FillType =
 	if (rule == Wire.FillRule.EVEN_ODD) Path.FillType.EVEN_ODD else Path.FillType.WINDING

@@ -1,8 +1,8 @@
 use gpui_android_wire::{
 	AnimatedProp, AnimatedValuesBuf, AttachmentId, Axis, Batch, BatchReader, BatchSeq, BatchWriter,
-	Binding, BoxShadow, BoxShadowsBuf, Brush, BrushArea, BrushCircle, BrushGradient, ClipRect,
-	ColorStop, ColorStopsBuf, CommandRect, ContentScroll, Display, DisplayListBuf, Drag, DragKind,
-	DrawingGridBuf, DrawingsBuf, Easing, FillRule, FlexDirection, FrameId, FrameLength,
+	Binding, BlendMode, BoxShadow, BoxShadowsBuf, Brush, BrushArea, BrushCircle, BrushGradient,
+	ClipRect, ColorStop, ColorStopsBuf, CommandRect, ContentScroll, Display, DisplayListBuf, Drag,
+	DragKind, DrawingGridBuf, DrawingsBuf, Easing, FillRule, FlexDirection, FrameId, FrameLength,
 	FrameLengthsBuf, FrameQuantity, GridPlacement, GridStopsBuf, Header, ImageRect,
 	InlineAlignment, InlineImage, Interval, Length, LineCap, LineJoin, Mapping, NodeId, NodeKind,
 	ObjectFit, OutlineBuf, Pinch, Prop, PropChange, PropHeader, PropId, Quad, RadialShape,
@@ -71,6 +71,7 @@ fn sample_display_list() -> DisplayListBuf {
 	});
 	dl.clip_path(FillRule::NonZero, &segs);
 	dl.layer(0.5, None);
+	dl.blend(BlendMode::Screen);
 	add_brushed_fill_and_stroke(&mut dl, &segs);
 	add_quad_text_image(&mut dl);
 	dl.custom(
@@ -84,6 +85,7 @@ fn sample_display_list() -> DisplayListBuf {
 		"wave",
 		r#"{"crests":3}"#,
 	);
+	dl.end();
 	dl.end();
 	dl.end();
 	dl.end();

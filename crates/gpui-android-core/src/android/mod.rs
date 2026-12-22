@@ -32,6 +32,7 @@ mod app_ext;
 mod app_method;
 mod attachment;
 mod back;
+mod blend_mode;
 mod brush;
 mod clipped_element;
 pub(crate) mod connection;
@@ -119,6 +120,7 @@ pub(crate) use app_method::AppMethods;
 pub use app_method::{AppCallId, AppMethod};
 pub(crate) use attachment::Base;
 pub use back::{BackEvent, BackHandlingElement};
+pub use blend_mode::BlendMode;
 #[expect(
 	deprecated,
 	reason = "the deprecated alias stays exported for the apps that name it"
@@ -135,8 +137,9 @@ pub(crate) use drag::NodeDrag;
 pub use drag::{Drag, DragBound, DragEnded, DragReleased, DragStarted};
 pub use drag_handle::DragHandleElement;
 pub use drawing::{
-	BrushDrawing, ClippedDrawing, ColorFilter, DashPhase, HostCommandDrawing, ImageDrawing, Layer,
-	LayeredDrawing, StrokeTrim, TextDrawing, Transform, TransformedDrawing, radial_gradient,
+	BlendedDrawing, BrushDrawing, ClippedDrawing, ColorFilter, DashPhase, HostCommandDrawing,
+	ImageDrawing, Layer, LayeredDrawing, StrokeTrim, TextDrawing, Transform, TransformedDrawing,
+	radial_gradient,
 };
 #[expect(
 	deprecated,

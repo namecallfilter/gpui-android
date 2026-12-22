@@ -3,9 +3,9 @@
 
 use gpui_android_wire::{
 	AccessibilityAction, AlignContent, AlignItems, AnimatedProp, AnimatedValuesBuf, AttachmentId,
-	Axis, Batch, BatchSeq, BatchWriter, Binding, BoxShadow, BoxShadowsBuf, Brush, BrushArea,
-	BrushCircle, BrushGradient, BrushImage, BrushLine, BrushSweep, ClickSource, ClipRect,
-	CollectionInfo, CollectionItemInfo, ColorStop, ColorStopsBuf, Command, CommandRect,
+	Axis, Batch, BatchSeq, BatchWriter, Binding, BlendMode, BoxShadow, BoxShadowsBuf, Brush,
+	BrushArea, BrushCircle, BrushGradient, BrushImage, BrushLine, BrushSweep, ClickSource,
+	ClipRect, CollectionInfo, CollectionItemInfo, ColorStop, ColorStopsBuf, Command, CommandRect,
 	ContentScroll, DecodeError, DecodeErrorKind, DefiniteLength, Display, DisplayListBuf, Drag,
 	DragKind, DrawingGridBuf, DrawingsBuf, Easing, FillRule, FlexWrap, FrameId, FrameLength,
 	FrameLengthsBuf, FrameQuantity, GridPlacement, GridStopsBuf, Header, ImageLoad, ImageRect,
@@ -980,7 +980,8 @@ fn a_command_the_host_registered_is_its_rect_its_numbers_its_name_and_its_argume
 }
 
 #[test]
-fn a_radial_gradient_in_a_clip_path_and_layers_with_a_color_matrix_and_without_is_read_back() {
+fn a_radial_gradient_in_a_clip_path_and_layers_with_a_color_matrix_and_with_a_blend_mode_is_read_back()
+ {
 	let stops = color_stops(&[(0.25, 0x1122_33ff), (0.75, 0x4455_66ff)]);
 	let gradient = Brush::Radial {
 		circle: BrushCircle {
@@ -1009,9 +1010,11 @@ fn a_radial_gradient_in_a_clip_path_and_layers_with_a_color_matrix_and_without_i
 	}];
 	let mut list = DisplayListBuf::new(20., 30.);
 	list.layer(0.5, Some(&matrix));
+	list.blend(BlendMode::Multiply);
 	list.layer(1., None);
 	list.clip_path(FillRule::NonZero, &outline);
 	list.fill(FillRule::EvenOdd, gradient, &[]);
+	list.end();
 	list.end();
 	list.end();
 	list.end();
@@ -1022,6 +1025,7 @@ fn a_radial_gradient_in_a_clip_path_and_layers_with_a_color_matrix_and_without_i
 			opacity: 0.5,
 			color_matrix: filtered,
 		},
+		Command::Blend(BlendMode::Multiply),
 		Command::Layer {
 			opacity: 1.,
 			color_matrix: unfiltered,
@@ -1034,9 +1038,12 @@ fn a_radial_gradient_in_a_clip_path_and_layers_with_a_color_matrix_and_without_i
 		Command::End,
 		Command::End,
 		Command::End,
+		Command::End,
 	] = commands.as_slice()
 	else {
-		panic!("the list is a fill in a clip path in two layers, and not {commands:?}");
+		panic!(
+			"the list is a fill in a clip path in two layers, the inner one blended, and not {commands:?}"
+		);
 	};
 	assert_eq!(filtered.iter().collect::<Vec<_>>(), matrix);
 	assert_eq!(unfiltered.iter().len(), 0);

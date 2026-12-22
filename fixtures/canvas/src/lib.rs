@@ -3,15 +3,15 @@
 //! radii and per-edge borders, images (`ObjectFit`, grayscale, rounded clip), aligned text, clip
 //! paths, layers with a color filter, gradients of three stops out of order, a transform about an
 //! origin, dashes that start part of the way into their lengths, paths filled with an image tiled
-//! each way and with a gradient that spans a box of its own, and sweeps and a gradient between two
-//! points.
+//! each way and with a gradient that spans a box of its own, sweeps and a gradient between two
+//! points, and blend modes.
 
 use std::sync::Arc;
 
 use gpui::android::{
-	Brush, BrushDrawing, ClippedDrawing, ColorFilter, DashPhase, ImageDrawing, Layer,
-	LayeredDrawing, SafeAreaElement, StrokeTrim, TextDrawing, TileMode, Transform,
-	TransformedDrawing,
+	BlendMode, BlendedDrawing, Brush, BrushDrawing, ClippedDrawing, ColorFilter, DashPhase,
+	ImageDrawing, Layer, LayeredDrawing, SafeAreaElement, StrokeTrim, TextDrawing, TileMode,
+	Transform, TransformedDrawing,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -43,6 +43,7 @@ impl Render for Drawing {
 		let width = if self.wide { 200. } else { 100. };
 		let swatch = Arc::clone(&self.swatch);
 		let tiled = Arc::clone(&self.swatch);
+		let added = Arc::clone(&self.swatch);
 		div()
 			.flex()
 			.flex_col()
@@ -97,6 +98,16 @@ impl Render for Drawing {
 				.h(px(80.)),
 			)
 			.child(canvas(|_, _, _| (), kinds).w(px(200.)).h(px(60.)))
+			.child(
+				canvas(
+					|_, _, _| (),
+					move |_, (), window, _| {
+						window.with_layer(Layer::default(), |window| blends(&added, window));
+					},
+				)
+				.w(px(160.))
+				.h(px(40.)),
+			)
 	}
 }
 
@@ -349,6 +360,46 @@ fn kinds(_: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 		Brush::linear_gradient_between(point(150., 0.), point(190., 0.), stops).in_pixels();
 	let bar = Bounds::new(point(px(140.), px(0.)), size(px(60.), px(60.)));
 	window.paint_path_brush(rectangle(bar), &across);
+}
+
+/// Four squares, 40 px wide, each with something combined with it: a hole 20 px wide cut in blue, a
+/// cyan quad multiplied with yellow, the swatch added to green, and red kept only where a layer
+/// draws, which is the left half.
+fn blends(swatch: &Arc<RenderImage>, window: &mut Window) {
+	let square = |left: f32| Bounds::new(point(px(left), px(0.)), size(px(40.), px(40.)));
+	for (left, color) in [
+		(0., 0x00_00ff),
+		(40., 0xff_ff00),
+		(80., 0x00_ff00),
+		(120., 0xff_0000),
+	] {
+		window.paint_path(rectangle(square(left)), rgb(color));
+	}
+	window.with_blend_mode(BlendMode::DestinationOut, |window| {
+		window.paint_path(rectangle(square(0.).inset(px(10.))), black());
+	});
+	window.with_blend_mode(BlendMode::Multiply, |window| {
+		window.paint_quad(fill(square(40.), rgb(0x00_ffff)));
+	});
+	window.with_blend_mode(BlendMode::Plus, |window| {
+		let corners = Corners::default();
+		window.paint_image_source(
+			square(80.),
+			corners,
+			Arc::clone(swatch),
+			ObjectFit::Fill,
+			false,
+		);
+	});
+	let kept = square(120.);
+	window.with_content_mask(Some(ContentMask { bounds: kept }), |window| {
+		window.with_blend_mode(BlendMode::DestinationIn, |window| {
+			window.with_layer(Layer::default(), |window| {
+				let half = Bounds::new(kept.origin, size(px(20.), px(40.)));
+				window.paint_path(rectangle(half), black());
+			});
+		});
+	});
 }
 
 fn swatch() -> RenderImage {
