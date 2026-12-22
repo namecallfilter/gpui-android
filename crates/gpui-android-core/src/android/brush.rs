@@ -159,7 +159,8 @@ impl Brush {
 	}
 
 	/// The image loaded from `source`, as [`img`](crate::img) loads one, covering the box it
-	/// fills, keeping its ratio, with its middle at the box's middle, and nothing past its edges.
+	/// fills, keeping its ratio, with its middle at the box's middle, and the colors of its edges
+	/// past them, where a letter or the tip of a stroke reaches past the box.
 	/// [`fit`](Self::fit) and [`tile`](Self::tile) change these. An animated image plays. Until
 	/// the image is loaded, and if it cannot be, a text is drawn in its color and a path is not
 	/// painted.
@@ -168,7 +169,7 @@ impl Brush {
 		let image = Image {
 			source: source.into(),
 			fit: ObjectFit::Cover,
-			tile: TileMode::Decal,
+			tile: TileMode::Clamp,
 			opacity: 1.,
 			area: None,
 		};
@@ -223,9 +224,8 @@ impl Brush {
 	}
 
 	/// Sets what a gradient has before its first stop and past its last, or an image past its
-	/// edges: [`TileMode::Clamp`] for a gradient and [`TileMode::Decal`] for an image unless this
-	/// says otherwise. A gradient repeats its stops from the first to the last, and an image
-	/// itself as it is fitted. Has no effect on a color.
+	/// edges: [`TileMode::Clamp`] unless this says otherwise. A gradient repeats its stops from
+	/// the first to the last, and an image itself as it is fitted. Has no effect on a color.
 	#[must_use]
 	pub fn tile(mut self, mode: TileMode) -> Self {
 		match &mut self.fill {
@@ -247,7 +247,7 @@ impl Brush {
 	/// Fills `bounds` in the place of the box that what the brush is drawn in gives it. `bounds`
 	/// is in the coordinates of that: a canvas's, as the points of a path are, or a text's, from
 	/// its top left. A negative width or height mirrors the brush in it, and no width or height
-	/// draws nothing. Has no effect on a color.
+	/// paints a path with nothing and draws a text in its color. Has no effect on a color.
 	#[must_use]
 	pub fn relative_to(mut self, bounds: Bounds<Pixels>) -> Self {
 		match &mut self.fill {

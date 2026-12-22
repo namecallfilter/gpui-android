@@ -451,7 +451,7 @@ fn a_brush_spans_the_path_it_paints_unless_a_number_of_it_is_not_finite() {
 	let image = wire::Brush::Image {
 		image: BrushImage {
 			fit: wire::ObjectFit::Cover,
-			tile: TileMode::Decal,
+			tile: TileMode::Clamp,
 			opacity: 1.,
 		},
 		source: "https://example.com/a.png",

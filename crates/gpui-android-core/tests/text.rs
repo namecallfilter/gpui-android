@@ -948,7 +948,7 @@ fn image_sent(source: &str) -> wire::Brush<'_> {
 	wire::Brush::Image {
 		image: wire::BrushImage {
 			fit: wire::ObjectFit::Cover,
-			tile: wire::TileMode::Decal,
+			tile: wire::TileMode::Clamp,
 			opacity: 1.,
 		},
 		source,

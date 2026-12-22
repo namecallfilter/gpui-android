@@ -280,8 +280,9 @@ fn effects(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 }
 
 /// Three strips, 60 by 20 px, of the swatch stretched over 20 px squares: repeated, mirrored, and
-/// only in the middle one at half opacity. Right of them, two bars apart with a gradient from red
-/// to blue across the 50 px left of the gap between them, mirrored past it.
+/// only in the middle one at half opacity. Right of them, a strip 30 px wide of the swatch at its
+/// own size, 2 by 1 px, repeated from the canvas's top left. Right of that, two bars apart with a
+/// gradient from red to blue across the 50 px left of the gap between them, mirrored past it.
 fn brushed(swatch: &Arc<RenderImage>, window: &mut Window) {
 	let strip = |top: f32| Bounds::new(point(px(0.), px(top)), size(px(60.), px(20.)));
 	let tiles = |left: f32, top: f32, mode| {
@@ -295,6 +296,12 @@ fn brushed(swatch: &Arc<RenderImage>, window: &mut Window) {
 	window.paint_path_brush(rectangle(strip(20.)), &tiles(0., 20., TileMode::Mirror));
 	let middle = tiles(20., 40., TileMode::Decal).opacity(0.5);
 	window.paint_path_brush(rectangle(strip(40.)), &middle);
+	let natural = Brush::image(Arc::clone(swatch))
+		.fit(ObjectFit::None)
+		.repeating()
+		.in_pixels();
+	let column = Bounds::new(point(px(64.), px(0.)), size(px(30.), px(60.)));
+	window.paint_path_brush(rectangle(column), &natural);
 
 	let stops = [
 		linear_color_stop(rgb(0xff_0000), 0.),

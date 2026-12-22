@@ -306,7 +306,7 @@ fn an_input_s_highlights_reach_the_host_with_their_brushes_and_shadows() {
 		 {{ start: 4, end: 9, {unstyled}, brush: Some(Radial {{ circle: BrushCircle {{ center_x: \
 		 0.25, center_y: 0.75, radius: 0.5, shape: Circle, size: Box }}, {gradient} }}), shadows: \
 		 [], {font} }}, TextRun {{ start: 10, end: 15, {unstyled}, brush: Some(Image {{ image: \
-		 BrushImage {{ fit: Cover, tile: Decal, opacity: 1.0 }}, source: \
+		 BrushImage {{ fit: Cover, tile: Clamp, opacity: 1.0 }}, source: \
 		 \"https://example.com/wave.png\", area: None }}), shadows: [], {font} }}]))] }}"
 	)]]);
 }

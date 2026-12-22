@@ -14,8 +14,10 @@ import java.nio.ByteBuffer
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sign
+import kotlin.math.sqrt
 
 // What a run's letters or a canvas's path are filled with, as the wire has it, with colors as 0xRRGGBBAA.
 internal sealed interface Brush {
@@ -198,76 +200,106 @@ private fun tileMode(tile: Int, span: Float) = when {
 }
 
 // What fills a box with an image brush's image, fitted to the box and tiled as the brush says. It draws the image into a
-// frame of its own, again whenever the box or the image changes or the image is animated.
+// frame of its own, again whenever the image, the box's size or what can be seen of it changes, or the image is animated.
 internal class ImageShading(private val image: Wire.BrushImage) {
 	// A decal is clamped to a clear edge around the frame, which Android 10's bitmaps have no tile mode for.
 	private val margin = if (image.tile == Wire.TileMode.DECAL) 1 else 0
+	private val tiles = image.tile == Wire.TileMode.REPEAT || image.tile == Wire.TileMode.MIRROR
+	private val mode = when (image.tile) {
+		Wire.TileMode.REPEAT -> Shader.TileMode.REPEAT
+		Wire.TileMode.MIRROR -> Shader.TileMode.MIRROR
+		else -> Shader.TileMode.CLAMP
+	}
 	private var frame: Bitmap? = null
+	private var framed = false
 	private val framing = Canvas()
 	private val placement = Matrix()
 	private val placed = RectF()
+
+	// The part of the fitted image that the frame holds, in px of the box from its top left: all of it if it tiles, or
+	// else what can be seen of it, past which it is clamped or clear as it is past its own edges.
+	private val shown = RectF()
+	private val seen = RectF()
 	private val local = Matrix()
 	private var drawn: Drawable? = null
 	private var drawnWidth = 0
 	private var drawnHeight = 0
+	private val drawnSeen = RectF()
+	private val drawnLocal = Matrix()
 	private var shader: Shader? = null
 
-	// Fills the box at (`left`, `top`), `width` by `height`, in coordinates `scale` px each, with `drawable`, whose
-	// natural size is `density` px to its px. A negative width or height mirrors it in the box, and no width or height
-	// has it fill nothing.
-	fun shader(drawable: Drawable, left: Float, top: Float, width: Float, height: Float, scale: Float, density: Float): Shader? {
+	// Fills the box at (`left`, `top`), `width` by `height`, in coordinates `scale` px each, of which `visible` can be seen,
+	// with `drawable`, whose natural size is `density` px to its px. A negative width or height mirrors it in the box, and
+	// no width or height has it fill nothing. The shader is a new one whenever it fills another place.
+	fun shader(drawable: Drawable, left: Float, top: Float, width: Float, height: Float, scale: Float, density: Float, visible: RectF): Shader? {
 		if (width == 0f || height == 0f) return null
 		val pixelWidth = (abs(width) * scale).roundToInt().coerceAtLeast(1)
 		val pixelHeight = (abs(height) * scale).roundToInt().coerceAtLeast(1)
-		if (drawable !== drawn || pixelWidth != drawnWidth || pixelHeight != drawnHeight) {
+		if (!tiles) {
+			val across = sign(width) * scale
+			val down = sign(height) * scale
+			seen.set((visible.left - left) * across, (visible.top - top) * down, (visible.right - left) * across, (visible.bottom - top) * down)
+			seen.sort()
+			// A pixel at the edge of what can be seen keeps the image's color, not the clear edge of a decal's frame.
+			seen.inset(-1f, -1f)
+		}
+		if (drawable !== drawn || pixelWidth != drawnWidth || pixelHeight != drawnHeight || (!tiles && seen != drawnSeen)) {
 			drawn = drawable
 			drawnWidth = pixelWidth
 			drawnHeight = pixelHeight
-			shader = frame(drawable, pixelWidth, pixelHeight, density)
-		} else if (drawable is Animatable) {
-			draw(drawable, pixelWidth, pixelHeight, density)
+			drawnSeen.set(seen)
+			shader = null
+			framed = frame(drawable, pixelWidth, pixelHeight, density)
+		} else if (framed && drawable is Animatable) {
+			place(drawable, image.fit, pixelWidth, pixelHeight, density, fromRight = false, placement)
+			paint(drawable)
 		}
-		val shader = shader ?: return null
-		local.setTranslate(placed.left - margin, placed.top - margin)
+		val frame = frame?.takeIf { framed } ?: return null
+		local.setTranslate(-margin.toFloat(), -margin.toFloat())
+		local.postScale(shown.width() / (frame.width - 2 * margin), shown.height() / (frame.height - 2 * margin))
+		local.postTranslate(shown.left, shown.top)
 		local.postScale(sign(width) / scale, sign(height) / scale)
 		local.postTranslate(left, top)
-		shader.setLocalMatrix(local)
+		if (shader == null || local != drawnLocal) {
+			shader = BitmapShader(frame, mode, mode).apply { setLocalMatrix(local) }
+			drawnLocal.set(local)
+		}
 		return shader
 	}
 
-	private fun frame(drawable: Drawable, width: Int, height: Int, density: Float): Shader? {
+	// Draws the part of the fitted image that is shown into a frame of whole pixels, at most MAX_FRAME_PIXELS of them,
+	// which the shader stretches back to it, or returns false if none of it is shown.
+	private fun frame(drawable: Drawable, width: Int, height: Int, density: Float): Boolean {
 		place(drawable, image.fit, width, height, density, fromRight = false, placement)
 		placed.set(drawable.bounds)
 		placement.mapRect(placed)
-		val frameWidth = ceil(placed.width()).toInt() + 2 * margin
-		val frameHeight = ceil(placed.height()).toInt() + 2 * margin
-		if (frameWidth <= 2 * margin || frameHeight <= 2 * margin) return null
-		val frame = frame?.takeIf { it.width == frameWidth && it.height == frameHeight }
-			?: Bitmap.createBitmap(frameWidth, frameHeight, Bitmap.Config.ARGB_8888).also {
-				frame = it
-				framing.setBitmap(it)
-			}
-		paint(drawable, frame)
-		val mode = when (image.tile) {
-			Wire.TileMode.REPEAT -> Shader.TileMode.REPEAT
-			Wire.TileMode.MIRROR -> Shader.TileMode.MIRROR
-			else -> Shader.TileMode.CLAMP
+		shown.set(placed)
+		if (!tiles && !shown.intersect(seen)) return false
+		if (shown.isEmpty) return false
+		val shrink = min(1f, sqrt(MAX_FRAME_PIXELS / (shown.width() * shown.height())))
+		val frameWidth = ceil(shown.width() * shrink).toInt() + 2 * margin
+		val frameHeight = ceil(shown.height() * shrink).toInt() + 2 * margin
+		if (frame?.let { it.width == frameWidth && it.height == frameHeight } != true) {
+			frame = Bitmap.createBitmap(frameWidth, frameHeight, Bitmap.Config.ARGB_8888).also(framing::setBitmap)
 		}
-		return BitmapShader(frame, mode, mode)
+		paint(drawable)
+		return true
 	}
 
-	private fun draw(drawable: Drawable, width: Int, height: Int, density: Float) {
+	private fun paint(drawable: Drawable) {
 		val frame = frame ?: return
-		place(drawable, image.fit, width, height, density, fromRight = false, placement)
-		paint(drawable, frame)
-	}
-
-	private fun paint(drawable: Drawable, frame: Bitmap) {
 		frame.eraseColor(0)
 		val saved = framing.save()
-		framing.translate(margin - placed.left, margin - placed.top)
+		framing.translate(margin.toFloat(), margin.toFloat())
+		framing.scale((frame.width - 2 * margin) / shown.width(), (frame.height - 2 * margin) / shown.height())
+		framing.translate(-shown.left, -shown.top)
 		framing.concat(placement)
 		drawable.draw(framing)
 		framing.restoreToCount(saved)
+	}
+
+	private companion object {
+		// 16 MB of ARGB_8888, past which a frame holds the image at a lower resolution.
+		const val MAX_FRAME_PIXELS = 4_000_000f
 	}
 }

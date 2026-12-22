@@ -209,6 +209,13 @@ class CanvasTest {
 					Color.alpha(color) in 0x70..0x90 && if (red) Color.red(color) > Color.blue(color) else Color.blue(color) > Color.red(color),
 				)
 			}
+			// A pixel of the swatch at its own size is a dp, which is no whole number of px, but its repeats leave no gap.
+			for (x in kotlin.math.ceil(64 * drawn.density).toInt() until (94 * drawn.density).toInt()) {
+				val color = drawn.bitmap.getPixel(x, (30 * drawn.density).toInt())
+				assertEquals("the swatch's repeats at $x px are ${Integer.toHexString(color)}", 0xff, Color.alpha(color))
+			}
+			assertTrue("its red pixel", drawn.at(64.5f, 30f).let { Color.red(it) > Color.blue(it) })
+			assertTrue("its blue pixel", drawn.at(65.5f, 30f).let { Color.blue(it) > Color.red(it) })
 			// The gradient goes from red at 100 dp to blue at 150 dp, and back to red at 200 dp.
 			assertTrue("near its red start", drawn.at(105f, 30f).let { Color.red(it) > 2 * Color.blue(it) })
 			assertEquals("in the gap between the bars", Color.TRANSPARENT, drawn.at(150f, 30f))

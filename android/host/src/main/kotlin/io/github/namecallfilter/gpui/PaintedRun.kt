@@ -104,7 +104,7 @@ internal class PaintedRun(
 		drawShadows(canvas, text, letters)
 		val image = brush as? Brush.Image ?: return
 		val drawable = loaded?.drawable ?: return
-		shader = fill(image) { left, top, width, height -> shading?.shader(drawable, left, top, width, height, 1f, density) }
+		shader = fill(image) { left, top, width, height -> shading?.shader(drawable, left, top, width, height, 1f, density, bounds) }
 	}
 
 	override fun updateDrawState(letters: TextPaint) {
