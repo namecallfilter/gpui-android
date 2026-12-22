@@ -80,9 +80,9 @@ pub(crate) struct FocusMove {
 /// What a window knows of input focus: which handle has it, whether the host has yet to be told,
 /// and whether the window itself has it.
 pub(crate) struct WindowFocus {
-	/// The handle that has focus as far as the app knows: the one the app last focused, or the
-	/// one the host last said has it.
-	focused: Option<WeakFocusHandle>,
+	/// What has focus as far as the app knows: what the app last focused, or what the host last
+	/// said has it.
+	focused: Focused,
 	/// That the app moved focus since the last batch was written. The next one moves it on the
 	/// host, and until then what the host says of its focus is older than the app's.
 	request: Option<FocusRequest>,
@@ -107,6 +107,26 @@ pub(crate) struct WindowFocus {
 	listeners: SubscriberSet<(), FocusListener>,
 	lost_listeners: SubscriberSet<(), FocusLostListener>,
 	activation_observers: SubscriberSet<(), ActivationObserver>,
+}
+
+/// What has focus in a window.
+#[derive(Debug, PartialEq)]
+pub(crate) enum Focused {
+	/// The element that tracks the handle.
+	Tracked(WeakFocusHandle),
+	/// No element that tracks a handle, though none lost focus: the host focused one that tracks
+	/// none, or did not focus the one that the app moved focus to.
+	Untracked,
+	Nothing,
+}
+
+impl Focused {
+	fn handle(&self) -> Option<&WeakFocusHandle> {
+		match self {
+			Self::Tracked(handle) => Some(handle),
+			Self::Untracked | Self::Nothing => None,
+		}
+	}
 }
 
 struct FocusRequest {
@@ -311,7 +331,7 @@ impl FocusEvent {
 impl WindowFocus {
 	pub(crate) fn new(active: bool) -> Self {
 		Self {
-			focused: None,
+			focused: Focused::Nothing,
 			request: None,
 			active,
 			changed: false,
@@ -332,12 +352,12 @@ impl WindowFocus {
 
 	pub(crate) fn is_focused(&self, handle: &WeakFocusHandle) -> bool {
 		self.read.set(true);
-		self.focused.as_ref() == Some(handle)
+		self.focused.handle() == Some(handle)
 	}
 
 	pub(crate) fn focused(&self) -> Option<&WeakFocusHandle> {
 		self.read.set(true);
-		self.focused.as_ref()
+		self.focused.handle()
 	}
 
 	/// Whether `ancestor` is `descendant`, or was tracked by an element around the one that
@@ -376,19 +396,20 @@ impl WindowFocus {
 
 	/// Moves focus to `handle`, unless it has it already or the window lets nothing be focused.
 	pub(crate) fn focus(&mut self, handle: &FocusHandle) {
-		let focused = self.focused.as_ref();
+		let focused = self.focused.handle();
 		if !self.enabled || focused.is_some_and(|focused| handle == focused) {
 			return;
 		}
 		self.start_request();
-		self.focused = Some(handle.downgrade());
+		self.focused = Focused::Tracked(handle.downgrade());
 		self.changed = true;
 	}
 
 	/// Takes focus from whatever has it.
 	pub(crate) fn blur(&mut self) {
 		self.start_request();
-		self.changed |= self.focused.take().is_some();
+		self.changed |= self.focused.handle().is_some();
+		self.focused = Focused::Nothing;
 	}
 
 	/// Takes focus from whatever has it, and lets the app focus nothing from now on.
@@ -401,18 +422,18 @@ impl WindowFocus {
 	/// the last batch was written.
 	fn start_request(&mut self) {
 		self.request.get_or_insert_with(|| FocusRequest {
-			before: self.focused.clone(),
+			before: self.focused.handle().cloned(),
 		});
 	}
 
-	/// Records that the host has input focus on the element that tracks `handle`, or on none that
-	/// tracks one, unless the app has moved focus since and has yet to tell the host.
-	pub(crate) fn moved_on_host(&mut self, handle: Option<WeakFocusHandle>) {
-		if self.request.is_some() || self.focused == handle {
+	/// Records what the host says has input focus, unless the app has moved focus since and has yet
+	/// to tell the host.
+	pub(crate) fn moved_on_host(&mut self, focused: Focused) {
+		if self.request.is_some() {
 			return;
 		}
-		self.focused = handle;
-		self.changed = true;
+		self.changed |= self.focused.handle() != focused.handle();
+		self.focused = focused;
 	}
 
 	/// Records whether the host's window has input focus, and returns whether that is a change.
@@ -425,7 +446,7 @@ impl WindowFocus {
 
 	/// The handle that is focused, without recording a read.
 	pub(crate) fn target(&self) -> Option<&WeakFocusHandle> {
-		self.focused.as_ref()
+		self.focused.handle()
 	}
 
 	/// The handle that the host has focused as far as the app knows, without recording a read:
@@ -434,7 +455,7 @@ impl WindowFocus {
 	pub(crate) fn shown(&self) -> Option<&WeakFocusHandle> {
 		match &self.request {
 			Some(request) => request.before.as_ref(),
-			None => self.focused.as_ref(),
+			None => self.focused.handle(),
 		}
 	}
 
@@ -479,11 +500,11 @@ impl WindowFocus {
 	}
 
 	pub(crate) fn next_tab_stop(&self) -> Option<FocusHandle> {
-		self.tab_order.next(self.focused.as_ref())
+		self.tab_order.next(self.focused.handle())
 	}
 
 	pub(crate) fn prev_tab_stop(&self) -> Option<FocusHandle> {
-		self.tab_order.prev(self.focused.as_ref())
+		self.tab_order.prev(self.focused.handle())
 	}
 
 	/// The path to what has focus, as the window was last rendered. It is empty if nothing has
@@ -492,7 +513,7 @@ impl WindowFocus {
 		let rendered = &self.rendered;
 		let focused =
 			|focused: &WeakFocusHandle| rendered.iter().rposition(|at| at.handle == *focused);
-		let innermost = self.focused.as_ref().and_then(focused);
+		let innermost = self.focused.handle().and_then(focused);
 		let outwards = iter::successors(innermost, |&at| rendered[at].parent);
 		let mut path: FocusPath = outwards.map(|at| rendered[at].handle.clone()).collect();
 		path.reverse();
@@ -504,7 +525,7 @@ impl WindowFocus {
 	/// Of focus on an element that the next render can add, they are told once it has.
 	pub(crate) fn take_move(&mut self) -> Option<FocusMove> {
 		let waits_for_render = self.changed
-			&& (self.focused.as_ref()).is_some_and(|focused| !self.is_rendered(focused));
+			&& (self.focused.handle()).is_some_and(|focused| !self.is_rendered(focused));
 		let path = if waits_for_render {
 			self.told.path.clone()
 		} else {
@@ -519,7 +540,8 @@ impl WindowFocus {
 			active,
 		};
 		let previous = mem::replace(&mut self.told, told);
-		let lost = !previous.path.is_empty() && path.is_empty();
+		let lost =
+			!previous.path.is_empty() && path.is_empty() && self.focused != Focused::Untracked;
 		if lost {
 			self.lost.clone_from(&previous.path);
 		}

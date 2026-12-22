@@ -721,11 +721,10 @@ class GpuiView private constructor(
 				return
 			}
 			val view = nodes[node] ?: return
-			val at = IntArray(2).also(view::getLocationInWindow)
-			val own = IntArray(2).also(::getLocationInWindow)
-			val x = fromStart((at[0] - own[0] + if (rtl) view.width else 0).toFloat()) / density
-			val y = (at[1] - own[1] + view.height) / density
-			Bridge.nativeClick(attachmentId, applied, node, source, x, y, 0, 1)
+			val drawn = RectF()
+			drawnBounds(view, this@GpuiView, drawn)
+			val x = fromStart(if (rtl) drawn.right else drawn.left) / density
+			Bridge.nativeClick(attachmentId, applied, node, source, x, drawn.bottom / density, 0, 1)
 		}
 
 		override fun clickOutside(node: Int, finger: Taps.Finger) {

@@ -13,8 +13,9 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Axis, Div, Entity, MouseMoveEvent, Pixels, Point, Result, SharedString,
-	Stateful, Window, WindowHandle, WindowOptions, div, px, rgb, white,
+	App, Application, Axis, Div, Entity, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels,
+	Point, Result, SharedString, Stateful, Window, WindowHandle, WindowOptions, div, px, rgb,
+	white,
 };
 
 #[gpui::android::main]
@@ -58,6 +59,7 @@ pub struct Gestures {
 	pad: Pad,
 	film: Entity<DrivenValue>,
 	film_scale: Entity<DrivenValue>,
+	slide_presses: usize,
 }
 
 /// The fingers of a pad's touch: how many were down at once, when and where the first came down, and
@@ -139,6 +141,7 @@ impl Gestures {
 			pad: Pad::default(),
 			film: Self::value(0., "Film across", cx),
 			film_scale: Self::value(1., "Film scaled", cx),
+			slide_presses: 0,
 		}
 	}
 
@@ -322,6 +325,26 @@ impl Gestures {
 			.on_long_press(hold)
 	}
 
+	/// A card that takes double taps until a finger comes down on it a second time.
+	fn slide(&self, cx: &Context<Self>) -> Stateful<Div> {
+		let pressed = cx.listener(|gestures: &mut Self, _: &MouseDownEvent, _, cx| {
+			gestures.slide_presses += 1;
+			gestures.made.push("Slide pressed".into());
+			cx.notify();
+		});
+		div()
+			.id("slide")
+			.flex_none()
+			.h(px(96.))
+			.bg(rgb(0xe0_e0e0))
+			.accessibility(|a| a.label("Slide"))
+			.on_mouse_down(MouseButton::Left, pressed)
+			.on_click(Self::show("Slide opened", cx))
+			.when(self.slide_presses < 2, |slide| {
+				slide.on_double_tap(Self::show("Slide liked", cx))
+			})
+	}
+
 	fn film(&self, cx: &Context<Self>) -> Div {
 		let hovered = cx.listener(|gestures: &mut Self, hovered: &bool, _, cx| {
 			if *hovered {
@@ -419,6 +442,7 @@ impl Render for Gestures {
 		let clear = cx.listener(|gestures: &mut Self, _, _, cx| {
 			gestures.made.clear();
 			gestures.locked = false;
+			gestures.slide_presses = 0;
 			let Self {
 				x,
 				y,
@@ -489,6 +513,7 @@ impl Render for Gestures {
 					.child(Self::pad("Pad", PointerClaim::OnDown, cx))
 					.child(Self::pad("Held pad", PointerClaim::AfterLongPress, cx))
 					.child(self.film(cx))
+					.child(self.slide(cx))
 					.child(div().flex_none().h(px(800.))),
 			)
 	}

@@ -33,7 +33,7 @@ use crate::android::{
 use crate::app::{RenderState, WindowId};
 use crate::elements::{AnimationState, RenderAnimation};
 use crate::event_targets::EventTargets;
-use crate::focus::{ActivationObserver, FocusEvent, FocusMove, WindowFocus};
+use crate::focus::{ActivationObserver, FocusEvent, FocusMove, Focused, WindowFocus};
 use crate::image_location::{EmbeddedImages, ImageLocation};
 use crate::node_props::{rgba, solid};
 use crate::subscription::SubscriberSet;
@@ -1307,9 +1307,16 @@ impl Presentation {
 			focused_node,
 			focus_within,
 		} = self;
-		*focused_node = node;
-		let handle = node.and_then(|node| tree.event_targets().focus_handle(node));
-		window.focus.moved_on_host(handle);
+		let rendered = tree.event_targets();
+		let had_focus = mem::replace(focused_node, node).is_some_and(|had| rendered.contains(had));
+		let focused = match node {
+			Some(node) => {
+				(rendered.focus_handle(node)).map_or(Focused::Untracked, Focused::Tracked)
+			}
+			None if had_focus => Focused::Nothing,
+			None => Focused::Untracked,
+		};
+		window.focus.moved_on_host(focused);
 		let targets = shown.unwrap_or(tree.event_targets());
 		move_focus_within(
 			focus_within,
@@ -1457,7 +1464,7 @@ impl Presentation {
 				true
 			}
 			None if base == Base::Nothing => {
-				window.focus.moved_on_host(None);
+				window.focus.moved_on_host(Focused::Nothing);
 				false
 			}
 			_ => false,

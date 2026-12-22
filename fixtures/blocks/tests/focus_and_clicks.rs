@@ -39,6 +39,19 @@ fn last(app: &mut TestApp, start: &str) -> (Option<String>, BatchSeq) {
 	last
 }
 
+/// What the app focused since the last call.
+fn focused(app: &mut TestApp) -> Vec<NodeId> {
+	let mut focused = Vec::new();
+	for bytes in app.take_batches() {
+		let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+		focused.extend(batch.ops().filter_map(|op| match op {
+			Op::Focus { node } => Some(node),
+			_ => None,
+		}));
+	}
+	focused
+}
+
 /// Clicks the view of `node` with a mouse, as the batch `seq` left it.
 fn click_with_mouse(app: &mut TestApp, seq: BatchSeq, node: NodeId, modifiers: Modifiers) {
 	let attachment = app.host().expect("the app has a host");
@@ -100,8 +113,10 @@ fn the_menu_closes_as_a_keyboard_moves_on_from_it() {
 	app.focus_changed(Some(tagged(&app, "extra-2")));
 	assert!(app.find_tag("extra-0").is_some());
 
+	app.take_batches();
 	app.focus_changed(Some(tagged(&app, "wifi")));
 	assert_eq!(app.find_tag("extra-0"), None);
+	assert_eq!(focused(&mut app), [], "focus stays where it moved to");
 }
 
 #[test]
@@ -114,15 +129,7 @@ fn a_keyboard_goes_on_from_the_menu_that_escape_closed() {
 
 	app.key_down("escape");
 	assert_eq!(app.find_tag("extra-0"), None);
-	let mut focused = Vec::new();
-	for bytes in app.take_batches() {
-		let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
-		focused.extend(batch.ops().filter_map(|op| match op {
-			Op::Focus { node } => Some(node),
-			_ => None,
-		}));
-	}
-	assert_eq!(focused, [menu]);
+	assert_eq!(focused(&mut app), [menu]);
 }
 
 #[test]

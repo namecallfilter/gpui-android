@@ -130,7 +130,7 @@ internal class Taps(private val view: View, private val host: Host) {
 			lastClick?.let { if (it.node == node && follows(it.finger, finger)) finger.count = it.finger.count + 1 }
 			lastClick = Click(node, finger)
 		}
-		if (finger != null && first?.node == node && first?.second === finger) {
+		if (finger != null && declared[node] && first?.node == node && first?.second === finger) {
 			forgetFirst()
 			host.doubleTap(node, finger.x, finger.y)
 			return

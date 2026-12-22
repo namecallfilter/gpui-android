@@ -6,7 +6,7 @@ mod batches;
 use std::mem;
 
 use batches::batches;
-use gpui::android::{NodeId, TestApp};
+use gpui::android::{AccessibleElement, NodeId, TestApp};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Entity, FocusHandle, Focusable, StyleRefinement, Subscription, Window,
@@ -238,6 +238,64 @@ fn focus_lost_with_its_element_can_go_to_the_nearest_element_around_it_that_is_l
 		window.focus_lost_restore_target(cx)
 	});
 	assert_eq!(target, None, "no focus-lost listener is running");
+}
+
+#[test]
+fn focus_that_a_keyboard_moves_to_an_element_that_tracks_no_handle_is_not_lost() {
+	let mut app = TestApp::new();
+	let form = open(&mut app);
+	update(&mut app, &form, |form, _, cx| {
+		form.restores = true;
+		form.fields = |form| {
+			let button = div().id("button").test_tag("button").on_click(|_, _, _| {});
+			vec![field(&form.a), button.into_any_element()]
+		};
+		cx.notify();
+	});
+	app.focus_changed(Some(A));
+	heard(&mut app, &form);
+	app.take_batches();
+
+	let button = app.find_tag("button").expect("the button is tagged");
+	app.focus_changed(Some(button));
+	assert_eq!(heard(&mut app, &form), ["out of a", "a blurred"]);
+	assert!(batches(&mut app).is_empty(), "the button keeps focus");
+}
+
+#[test]
+fn focus_that_the_host_does_not_give_an_element_is_not_lost_again() {
+	let mut app = TestApp::new();
+	let form = open(&mut app);
+	update(&mut app, &form, |form, _, _| form.restores = true);
+	app.focus_changed(Some(A));
+	heard(&mut app, &form);
+
+	app.focus_changed(None);
+	assert_eq!(heard(&mut app, &form), [
+		"lost",
+		"out of a",
+		"a blurred",
+		"in"
+	]);
+	app.take_batches();
+	app.focus_changed(None);
+	assert_eq!(heard(&mut app, &form), ["out of another"]);
+	assert!(batches(&mut app).is_empty(), "it is not asked for again");
+
+	app.focus_changed(Some(A));
+	update(&mut app, &form, |form, _, cx| {
+		form.fields = |_| Vec::new();
+		cx.notify();
+	});
+	heard(&mut app, &form);
+	app.take_batches();
+	app.focus_changed(None);
+	assert_eq!(
+		heard(&mut app, &form),
+		["out of another"],
+		"the element that had focus on the host is gone"
+	);
+	assert!(batches(&mut app).is_empty(), "it is not asked for again");
 }
 
 #[test]

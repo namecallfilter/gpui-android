@@ -84,6 +84,7 @@ class FocusAndClicksTest {
 			shows(scenario, "Milk")
 			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
 			closed(scenario)
+			focused(scenario, FADER)
 
 			openMenuByKeyboard(scenario)
 			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
