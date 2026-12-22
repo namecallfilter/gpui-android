@@ -574,16 +574,16 @@ wire_enum! {
 
 wire_enum! {
 	/// Where a `ListReveal` or `ListAnimateReveal` op has a list put the row that it brings into
-	/// full sight.
+	/// full sight, and a `ScrollToNode` op has a node that scrolls put the node inside it.
 	pub enum RevealAt {
-		/// At the start of the list if the row comes before the rows in sight, is cut off at the
-		/// start or is longer than the list, and at the end otherwise.
+		/// At the start if what is brought into sight comes before what is there, is cut off at
+		/// the start or is longer than what scrolls, and at the end otherwise.
 		Nearest = 0,
-		/// At the start of the list.
+		/// At the start of what scrolls.
 		Start = 1,
-		/// In the middle of the list.
+		/// In the middle of what scrolls.
 		Center = 2,
-		/// At the end of the list.
+		/// At the end of what scrolls.
 		End = 3,
 	}
 }

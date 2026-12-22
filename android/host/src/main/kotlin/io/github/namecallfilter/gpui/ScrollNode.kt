@@ -29,6 +29,8 @@ internal interface ScrollNode : ParentView {
 
 	var target: ScrollTarget?
 
+	var reveal: Reveal?
+
 	val glide: Glide<*>
 
 	// Suppresses movement values while the host repositions or glides the view.
@@ -83,6 +85,7 @@ internal class ScrollYView(context: Context, override val node: Int, override va
 	override var occludes = false
 	override val content = ScrollContent(context).also { addView(it) }
 	override var target: ScrollTarget? = null
+	override var reveal: Reveal? = null
 	override val glide = Glide(this)
 	override var placing = false
 	override val offsetX get() = scrollX
@@ -201,6 +204,7 @@ internal class ScrollXView(context: Context, override val node: Int, override va
 	override var occludes = false
 	override val content = ScrollContent(context).also { addView(it) }
 	override var target: ScrollTarget? = null
+	override var reveal: Reveal? = null
 	override val glide = Glide(this)
 	override var placing = false
 	override var offsetX = 0
@@ -362,6 +366,8 @@ internal class ScrollXView(context: Context, override val node: Int, override va
 
 internal class ScrollTarget(val x: Float, val y: Float, val timing: Wire.Timing?)
 
+internal class Reveal(val node: Int, val x: Int, val y: Int)
+
 internal class Glide<V>(private val view: V) : Choreographer.FrameCallback where V : View, V : ScrollNode {
 	private val motion = Motion(2, PRECISION)
 
@@ -442,8 +448,31 @@ private fun <V> placeScroll(view: V, left: Int, top: Int, width: Int, height: In
 	)
 	view.layout(left, top, left + width, top + height)
 
-	val target = view.target ?: return
+	view.target?.let { scrollTo(view, it) }
 	view.target = null
+	view.reveal?.let { reveal(view, it) }
+	view.reveal = null
+}
+
+private fun <V> reveal(view: V, reveal: Reveal) where V : View, V : ScrollNode {
+	val place = view.host.frameIn(view.node, reveal.node) ?: return
+	view.glide.stop()
+	if (view is ScrollXView) {
+		view.scrollFromStart(revealed(reveal.x, place.left, place.right, view.offsetX, view.width), view.scrollY)
+	} else {
+		view.scrollFromStart(view.offsetX, revealed(reveal.y, place.top, place.bottom, view.scrollY, view.height))
+	}
+	view.stopFling()
+}
+
+private fun revealed(at: Int, start: Int, end: Int, scrolled: Int, length: Int): Int = when (at) {
+	Wire.RevealAt.START -> start
+	Wire.RevealAt.CENTER -> (start + end - length) / 2
+	Wire.RevealAt.END -> end - length
+	else -> if (start < scrolled || end - start > length) start else max(scrolled, end - length)
+}
+
+private fun <V> scrollTo(view: V, target: ScrollTarget) where V : View, V : ScrollNode {
 	val timing = target.timing
 	if (timing != null && Motion.moves(timing)) {
 		// A fling that is under way would scroll on from where it was.

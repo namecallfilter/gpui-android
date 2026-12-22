@@ -974,6 +974,7 @@ pub fn gpui_android_wire::BatchWriter::new(alloc::vec::Vec<u8>, gpui_android_wir
 pub fn gpui_android_wire::BatchWriter::observe_value(&mut self, gpui_android_wire::ValueId, bool)
 pub fn gpui_android_wire::BatchWriter::request_frame(&mut self, gpui_android_wire::NodeId)
 pub fn gpui_android_wire::BatchWriter::scroll_to(&mut self, gpui_android_wire::NodeId, f32, f32)
+pub fn gpui_android_wire::BatchWriter::scroll_to_node(&mut self, gpui_android_wire::NodeId, gpui_android_wire::NodeId, gpui_android_wire::RevealAt, gpui_android_wire::RevealAt)
 pub fn gpui_android_wire::BatchWriter::set_children(&mut self, gpui_android_wire::NodeId, &[gpui_android_wire::NodeId])
 pub fn gpui_android_wire::BatchWriter::set_props<'text>(&mut self, gpui_android_wire::NodeId, impl core::iter::traits::collect::IntoIterator<Item = gpui_android_wire::PropChange<'text>>)
 pub fn gpui_android_wire::BatchWriter::set_root(&mut self, gpui_android_wire::NodeId)
@@ -1470,6 +1471,11 @@ pub gpui_android_wire::Op::ScrollTo
 pub gpui_android_wire::Op::ScrollTo::node: gpui_android_wire::NodeId
 pub gpui_android_wire::Op::ScrollTo::x: f32
 pub gpui_android_wire::Op::ScrollTo::y: f32
+pub gpui_android_wire::Op::ScrollToNode
+pub gpui_android_wire::Op::ScrollToNode::node: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::ScrollToNode::target: gpui_android_wire::NodeId
+pub gpui_android_wire::Op::ScrollToNode::x: gpui_android_wire::RevealAt
+pub gpui_android_wire::Op::ScrollToNode::y: gpui_android_wire::RevealAt
 pub gpui_android_wire::Op::SetChildren
 pub gpui_android_wire::Op::SetChildren::children: gpui_android_wire::NodeIds<'batch>
 pub gpui_android_wire::Op::SetChildren::node: gpui_android_wire::NodeId
@@ -2142,6 +2148,9 @@ pub gpui_android_wire::StreamOp::RequestFrame
 pub gpui_android_wire::StreamOp::RequestFrame::node: gpui_android_wire::NodeId
 pub gpui_android_wire::StreamOp::ScrollTo
 pub gpui_android_wire::StreamOp::ScrollTo::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::ScrollToNode
+pub gpui_android_wire::StreamOp::ScrollToNode::node: gpui_android_wire::NodeId
+pub gpui_android_wire::StreamOp::ScrollToNode::target: gpui_android_wire::NodeId
 pub gpui_android_wire::StreamOp::SetChildren
 pub gpui_android_wire::StreamOp::SetChildren::children: gpui_android_wire::NodeIds<'batch>
 pub gpui_android_wire::StreamOp::SetChildren::node: gpui_android_wire::NodeId

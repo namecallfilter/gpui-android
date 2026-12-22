@@ -152,6 +152,7 @@ impl core::clone::Clone for gpui::Rems
 impl core::clone::Clone for gpui::Resource
 impl core::clone::Clone for gpui::Rgba
 impl core::clone::Clone for gpui::ScaledPixels
+impl core::clone::Clone for gpui::ScrollAnchor
 impl core::clone::Clone for gpui::ScrollHandle
 impl core::clone::Clone for gpui::ScrollStrategy
 impl core::clone::Clone for gpui::SharedUri
@@ -962,6 +963,7 @@ impl core::fmt::Debug for gpui::RenderImage
 impl core::fmt::Debug for gpui::Resource
 impl core::fmt::Debug for gpui::Rgba
 impl core::fmt::Debug for gpui::ScaledPixels
+impl core::fmt::Debug for gpui::ScrollAnchor
 impl core::fmt::Debug for gpui::ScrollHandle
 impl core::fmt::Debug for gpui::ScrollStrategy
 impl core::fmt::Debug for gpui::SharedUri
@@ -1714,6 +1716,7 @@ impl gpui::Render for gpui::Empty
 impl gpui::RenderImage
 impl gpui::Rgba
 impl gpui::ScaledPixels
+impl gpui::ScrollAnchor
 impl gpui::ScrollHandle
 impl gpui::Size<gpui::DevicePixels>
 impl gpui::Size<gpui::Length>
@@ -2935,9 +2938,13 @@ pub fn gpui::ScaledPixels::as_f32(self) -> f32
 pub fn gpui::ScaledPixels::ceil(&self) -> Self
 pub fn gpui::ScaledPixels::floor(&self) -> Self
 pub fn gpui::ScaledPixels::round(&self) -> Self
+pub fn gpui::ScrollAnchor::for_handle(gpui::ScrollHandle) -> Self
+pub fn gpui::ScrollAnchor::scroll_to(&self, &mut gpui::Window, &mut gpui::App)
 pub fn gpui::ScrollHandle::new() -> Self
 pub fn gpui::ScrollHandle::offset(&self) -> gpui::Point<gpui::Pixels>
 pub fn gpui::ScrollHandle::scroll_to_bottom(&self)
+pub fn gpui::ScrollHandle::scroll_to_item(&self, usize)
+pub fn gpui::ScrollHandle::scroll_to_top_of_item(&self, usize)
 pub fn gpui::ScrollHandle::set_offset(&self, gpui::Point<gpui::Pixels>)
 pub fn gpui::Size<T>::center(&self) -> gpui::Point<T>
 pub fn gpui::Size<T>::map<U>(&self, impl core::ops::function::Fn(T) -> U) -> gpui::Size<U> where U: core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq
@@ -2951,6 +2958,7 @@ pub fn gpui::Size<gpui::Pixels>::scale(&self, f32) -> gpui::Size<gpui::ScaledPix
 pub fn gpui::Size<gpui::Pixels>::to_device_pixels(self, f32) -> gpui::Size<gpui::DevicePixels>
 pub fn gpui::SizeRefinement<T>::is_some(&self) -> bool
 pub fn gpui::StatefulInteractiveElement::active(self, impl core::ops::function::FnOnce(gpui::StyleRefinement) -> gpui::StyleRefinement) -> Self
+pub fn gpui::StatefulInteractiveElement::anchor_scroll(self, core::option::Option<gpui::ScrollAnchor>) -> Self
 pub fn gpui::StatefulInteractiveElement::focusable(self) -> Self
 pub fn gpui::StatefulInteractiveElement::group_active(self, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::ops::function::FnOnce(gpui::StyleRefinement) -> gpui::StyleRefinement) -> Self
 pub fn gpui::StatefulInteractiveElement::on_click(self, impl core::ops::function::Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
@@ -6932,6 +6940,7 @@ pub fn gpui::prelude::ParentElement::extend(&mut self, impl core::iter::traits::
 pub fn gpui::prelude::Render::render(&mut self, &mut gpui::Window, &mut gpui::Context<'_, Self>) -> impl gpui::IntoElement
 pub fn gpui::prelude::RenderOnce::render(self, &mut gpui::Window, &mut gpui::App) -> impl gpui::IntoElement
 pub fn gpui::prelude::StatefulInteractiveElement::active(self, impl core::ops::function::FnOnce(gpui::StyleRefinement) -> gpui::StyleRefinement) -> Self
+pub fn gpui::prelude::StatefulInteractiveElement::anchor_scroll(self, core::option::Option<gpui::ScrollAnchor>) -> Self
 pub fn gpui::prelude::StatefulInteractiveElement::focusable(self) -> Self
 pub fn gpui::prelude::StatefulInteractiveElement::group_active(self, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::ops::function::FnOnce(gpui::StyleRefinement) -> gpui::StyleRefinement) -> Self
 pub fn gpui::prelude::StatefulInteractiveElement::on_click(self, impl core::ops::function::Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static) -> Self
@@ -11384,6 +11393,7 @@ pub struct gpui::PlatformInfo
 pub struct gpui::PointRefinement<T: core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq>
 pub struct gpui::Rems(pub f32)
 pub struct gpui::RenderImage
+pub struct gpui::ScrollAnchor
 pub struct gpui::ScrollHandle(_)
 pub struct gpui::SharedUri(_)
 pub struct gpui::SizeRefinement<T: core::clone::Clone + core::fmt::Debug + core::default::Default + core::cmp::PartialEq>

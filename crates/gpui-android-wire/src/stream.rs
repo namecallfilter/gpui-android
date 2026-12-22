@@ -80,6 +80,10 @@ pub enum StreamOp<'a, 'batch> {
 	AnimateScrollTo {
 		node: NodeId,
 	},
+	ScrollToNode {
+		node: NodeId,
+		target: NodeId,
+	},
 	ListSplice {
 		node: NodeId,
 		start: u32,
@@ -271,6 +275,11 @@ impl<'batch> BatchReader<'batch> {
 				self.reader.skip(8)?;
 				Timing::skip(&mut self.reader)?;
 				StreamOp::AnimateScrollTo { node }
+			}
+			OpCode::ScrollToNode => {
+				let target = NodeId(self.reader.u32()?);
+				self.reader.skip(2)?;
+				StreamOp::ScrollToNode { node, target }
 			}
 			OpCode::ListSplice => {
 				self.reader.skip(4)?;

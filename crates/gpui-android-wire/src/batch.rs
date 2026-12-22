@@ -126,6 +126,7 @@ wire_enum! {
 		ListAnimateScrollTo = 55,
 		ListAnimateReveal = 56,
 		ListPauseFollowing = 57,
+		ScrollToNode = 85,
 		CreateValue = 70,
 		DeleteValue = 71,
 		SetValue = 72,
@@ -221,6 +222,19 @@ pub enum Op<'batch> {
 		x: f32,
 		y: f32,
 		timing: Timing,
+	},
+	/// Scrolls the node to where it shows `target`, a node inside it that is laid out with it, or
+	/// as near there as its children go. Of the node's two directions, it scrolls those that the
+	/// user can scroll it in: sideways to where `x` says and up and down to where `y` says. In a
+	/// direction whose place is [`Nearest`](RevealAt::Nearest) it stays where it is if `target`
+	/// is all in sight there already. A command, which the host runs once it has laid the batch
+	/// out, and after a `ScrollTo` or `AnimateScrollTo` of the same batch. A later op that scrolls
+	/// the node, or a batch that takes `target` out of it, before then takes its place.
+	ScrollToNode {
+		node: NodeId,
+		target: NodeId,
+		x: RevealAt,
+		y: RevealAt,
 	},
 	/// Replaces `removed` rows of the list, from the row at `start` on, with `inserted` rows that
 	/// the host has no node for, and makes `version` the list's version. The nodes that showed the
@@ -433,6 +447,12 @@ impl<'batch> Op<'batch> {
 				x: reader.f32()?,
 				y: reader.f32()?,
 				timing: Timing::read(reader)?,
+			},
+			OpCode::ScrollToNode => Self::ScrollToNode {
+				node,
+				target: NodeId(reader.u32()?),
+				x: RevealAt::read(reader)?,
+				y: RevealAt::read(reader)?,
 			},
 			OpCode::ListSplice => Self::ListSplice {
 				node,

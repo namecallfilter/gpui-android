@@ -2310,6 +2310,24 @@ fn list_wanted_is_its_code_the_node_and_the_rows() {
 }
 
 #[test]
+fn scroll_to_node_is_its_code_the_node_its_target_and_where_along_each_axis() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.scroll_to_node(
+		NodeId(9),
+		NodeId(0x0102),
+		RevealAt::Nearest,
+		RevealAt::Start,
+	);
+	let bytes = writer.finish();
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		85, 9, 0, 0, 0, 2, 1, 0, 0, 0, 1
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"ScrollToNode { node: NodeId(9), target: NodeId(258), x: Nearest, y: Start }"
+	]);
+}
+
+#[test]
 fn list_reveal_is_its_code_the_node_the_version_the_row_and_where() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.list_reveal(NodeId(9), 7, 0x0102, RevealAt::Center);

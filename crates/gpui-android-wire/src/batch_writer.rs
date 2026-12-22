@@ -128,6 +128,13 @@ impl BatchWriter {
 		timing.write(&mut self.bytes);
 	}
 
+	pub fn scroll_to_node(&mut self, node: NodeId, target: NodeId, x: RevealAt, y: RevealAt) {
+		self.op(OpCode::ScrollToNode, node.0);
+		self.bytes.extend_from_slice(&target.0.to_le_bytes());
+		x.write(&mut self.bytes);
+		y.write(&mut self.bytes);
+	}
+
 	pub fn list_splice(
 		&mut self, node: NodeId, version: u32, start: u32, removed: u32, inserted: u32,
 	) {

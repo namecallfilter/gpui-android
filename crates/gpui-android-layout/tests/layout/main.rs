@@ -21,7 +21,7 @@ mod values;
 use gpui_android_layout::{ApplyError, Constraint, Frame, LayoutTree, Size};
 use gpui_android_wire::{
 	DefiniteLength, Display, FlexDirection, Length, NodeId, NodeKind, Overflow, Prop, PropChange,
-	PropId, Rgba, TextAlign, TextRun, TextRunsBuf,
+	PropId, RevealAt, Rgba, TextAlign, TextRun, TextRunsBuf,
 };
 use support::{
 	DECORATION, LINE, SCREEN, Write, apply, children, content_sizes, frames, no_text, set, spring,
@@ -568,7 +568,7 @@ fn an_empty_tree_has_no_frames() {
 #[test]
 fn a_batch_that_would_break_the_tree_is_refused() {
 	let node = NodeId;
-	let cases: [(Write, ApplyError); 12] = [
+	let cases: [(Write, ApplyError); 13] = [
 		(
 			|writer| writer.create(NodeId(1), NodeKind::Text),
 			ApplyError::Exists { node: node(1) },
@@ -599,6 +599,17 @@ fn a_batch_that_would_break_the_tree_is_refused() {
 			ApplyError::NotAScroll {
 				node: node(1),
 				kind: NodeKind::Container,
+			},
+		),
+		(
+			|writer| {
+				writer.create(NodeId(3), NodeKind::ScrollY);
+				children(writer, 0, [1, 2, 3]);
+				writer.scroll_to_node(NodeId(3), NodeId(2), RevealAt::Nearest, RevealAt::Nearest);
+			},
+			ApplyError::NotInScroll {
+				node: node(3),
+				target: node(2),
 			},
 		),
 		(
