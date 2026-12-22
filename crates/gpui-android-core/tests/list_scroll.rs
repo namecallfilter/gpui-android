@@ -16,8 +16,8 @@ use gpui::android::{
 };
 use gpui::prelude::*;
 use gpui::{
-	Application, Entity, ListAlignment, ListOffset, ListScrollEvent, ListState, MouseButton,
-	Window, WindowOptions, div, list, px,
+	Application, Bounds, Entity, ListAlignment, ListOffset, ListScrollEvent, ListState,
+	MouseButton, Window, WindowOptions, div, list, px,
 };
 
 /// The list of every [`Log`].
@@ -868,7 +868,10 @@ fn an_app_that_is_behind_is_told_only_of_where_the_host_last_had_the_list() {
 			end: first + 12,
 			offset: 0.,
 			at_start: false,
+			at_end: None,
 			following: false,
+			bounds: Bounds::default(),
+			rows: vec![None; 12],
 		});
 	};
 	let logged = || log.recv_timeout(WAIT).expect("the app handles every event");

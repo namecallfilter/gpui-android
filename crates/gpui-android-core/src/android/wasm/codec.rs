@@ -36,7 +36,7 @@ use crate::android::{
 };
 use crate::image_location::{ImageData, ImageLocation};
 use crate::{
-	ClipboardEntry, ClipboardItem, ClipboardString, Corners, Edges, Image, ImageFormat,
+	Bounds, ClipboardEntry, ClipboardItem, ClipboardString, Corners, Edges, Image, ImageFormat,
 	KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, Pixels, Point, RenderImage, Rgba, SharedString,
 	Size, WindowAppearance,
 };
@@ -538,6 +538,7 @@ impl Value for Arc<RenderImage> {
 
 record!(Range<u32> { start, end });
 record!(Size<Pixels> { width, height });
+record!(Bounds<Pixels> { origin, size });
 record!(Point<Pixels> { x, y });
 record!(Point<f32> { x, y });
 record!(Pointer {
@@ -787,7 +788,7 @@ variants!(HostEvent {
 	19 => CanvasSize { attachment, node, width, height },
 	20 => ImageLoad { attachment, node, source, load, width, height, error },
 	21 => ListRange { attachment, node, version, start, end },
-	22 => ListScroll { attachment, node, version, first, end, offset, at_start, following },
+	22 => ListScroll { attachment, node, version, first, end, offset, at_start, at_end, following, bounds, rows },
 	23 => FocusChanged { attachment, seq, node },
 	24 => WindowActive { attachment, active },
 	25 => Resumed { attachment },

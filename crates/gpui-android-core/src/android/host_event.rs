@@ -9,7 +9,7 @@ use crate::android::{
 	AppCallId, CustomAction, DragEnded, DragReleased, Environment, HostError, KeyId,
 	ListScrollState, PointerEvent, RangeAction, RequestId, Settled,
 };
-use crate::{KeyDownEvent, KeyUpEvent, SharedString};
+use crate::{Bounds, KeyDownEvent, KeyUpEvent, Pixels, SharedString};
 
 /// What a host tells the engine. Each event starts a turn on the app thread.
 ///
@@ -355,8 +355,13 @@ pub enum HostEvent {
 	/// to `end` in sight, and the top of the row `first` is `offset` dp above the top of the list.
 	/// `at_start` says that the list is at its start: its first row is at its top or, if the
 	/// list is aligned to its bottom, its last row is at its bottom. A list that has no rows is
-	/// at its start. `following` says that the list follows its end, as its `ListFollowsEnd`
-	/// prop has it do while it is there.
+	/// at its start. `at_end` says whether the end of the list's last row is at the end of the
+	/// list, past its padding there, and is `None` while all its rows fit in it. `following` says
+	/// that the list follows its end, as its `ListFollowsEnd` prop has it do while it is there.
+	/// `bounds` are where the list is laid out in the window, in dp, and `rows` where each of the
+	/// rows from `first` up to `end` is, or `None` for one that the host has yet to lay out, each
+	/// from the left of the window, or its right in a right-to-left layout, and without what a
+	/// transform of the row, the list or an element around it moves or scales.
 	///
 	/// A host reports it when any of that changes, but not of a list that it has yet to scroll
 	/// to where a `ListScrollTo` op said, as the splices since moved that, and that has not been
@@ -372,7 +377,10 @@ pub enum HostEvent {
 		end: u32,
 		offset: f32,
 		at_start: bool,
+		at_end: Option<bool>,
 		following: bool,
+		bounds: Bounds<Pixels>,
+		rows: Vec<Option<Bounds<Pixels>>>,
 	},
 	/// Input focus moved to the view of `node`, or to none of the host's views, when `seq` was the
 	/// last batch the host had applied, or 0 if it had applied none. A host reports it when focus

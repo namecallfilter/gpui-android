@@ -2297,6 +2297,17 @@ fn list_pause_following_is_its_code_the_node_and_the_version() {
 }
 
 #[test]
+fn list_scroll_by_is_its_code_the_node_and_a_float() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.list_scroll_by(NodeId(9), -2.);
+	let bytes = writer.finish();
+	assert_eq!(bytes[HEADER_BYTES.len()..], [86, 9, 0, 0, 0, 0, 0, 0, 0xc0]);
+	assert_eq!(debug_ops(&bytes), [
+		"ListScrollBy { node: NodeId(9), distance: -2.0 }"
+	]);
+}
+
+#[test]
 fn list_wanted_is_its_code_the_node_and_the_rows() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.list_wanted(NodeId(9), 0x0102, 0x0304);

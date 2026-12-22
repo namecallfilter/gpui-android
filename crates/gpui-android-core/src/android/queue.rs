@@ -369,6 +369,7 @@ mod tests {
 	use gpui_android_wire::BatchSeq;
 
 	use super::*;
+	use crate::Bounds;
 
 	#[test]
 	fn only_a_move_of_the_same_hosts_pointer_replaces_the_one_before_it() {
@@ -475,7 +476,10 @@ mod tests {
 			end,
 			offset: 0.,
 			at_start: false,
+			at_end: None,
 			following: false,
+			bounds: Bounds::default(),
+			rows: Vec::new(),
 		};
 		let applied = HostEvent::Applied {
 			attachment: AttachmentId(1),

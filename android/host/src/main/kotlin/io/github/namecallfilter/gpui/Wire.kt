@@ -41,6 +41,7 @@ internal object Wire {
 		const val LIST_ANIMATE_REVEAL = 56
 		const val LIST_PAUSE_FOLLOWING = 57
 		const val SCROLL_TO_NODE = 85
+		const val LIST_SCROLL_BY = 86
 		const val CREATE_VALUE = 70
 		const val DELETE_VALUE = 71
 		const val SET_VALUE = 72

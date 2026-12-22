@@ -782,11 +782,41 @@ impl TestApp {
 	/// Panics if no host is attached.
 	pub fn list_scroll(&mut self, node: NodeId, version: u32, in_sight: Range<u32>, offset: f32) {
 		self.send_list_scroll(node, ListScrolled {
+			row_bounds: vec![None; in_sight.len()],
 			version,
 			in_sight,
 			offset: px(offset),
 			at_start: false,
+			at_end: None,
 			following: false,
+			viewport: Bounds::default(),
+		});
+	}
+
+	/// Reports that the list `node`, which the host has as it is after the splice that gave it
+	/// `version`, is laid out at `viewport` in the window with the rows from `first` in sight at
+	/// `rows`, and with the end of its last row at its end if `at_end`, or all its rows in it if
+	/// `None`. It is at its start if `first` is its first row and that row's top is at its top.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, or `rows` is empty.
+	pub fn list_laid_out(
+		&mut self, node: NodeId, version: u32, first: u32, viewport: Bounds<Pixels>,
+		rows: &[Bounds<Pixels>], at_end: Option<bool>,
+	) {
+		let top = rows.first().expect("a list has a row in sight").top();
+		let offset = viewport.top() - top;
+		let in_sight = u32::try_from(rows.len()).expect("a list has fewer than 2^32 rows");
+		self.send_list_scroll(node, ListScrolled {
+			version,
+			in_sight: first..first + in_sight,
+			offset,
+			at_start: first == 0 && offset == Pixels::ZERO,
+			at_end,
+			following: false,
+			viewport,
+			row_bounds: rows.iter().copied().map(Some).collect(),
 		});
 	}
 
@@ -798,11 +828,14 @@ impl TestApp {
 	/// Panics if no host is attached.
 	pub fn list_at_start(&mut self, node: NodeId, version: u32, in_sight: Range<u32>) {
 		self.send_list_scroll(node, ListScrolled {
+			row_bounds: vec![None; in_sight.len()],
 			version,
 			in_sight,
 			offset: Pixels::ZERO,
 			at_start: true,
+			at_end: None,
 			following: false,
+			viewport: Bounds::default(),
 		});
 	}
 
@@ -818,11 +851,14 @@ impl TestApp {
 		&mut self, node: NodeId, version: u32, in_sight: Range<u32>, offset: f32,
 	) {
 		self.send_list_scroll(node, ListScrolled {
+			row_bounds: vec![None; in_sight.len()],
 			version,
 			in_sight,
 			offset: px(offset),
 			at_start: false,
+			at_end: Some(true),
 			following: true,
+			viewport: Bounds::default(),
 		});
 	}
 
@@ -832,7 +868,10 @@ impl TestApp {
 			in_sight,
 			offset,
 			at_start,
+			at_end,
 			following,
+			viewport,
+			row_bounds,
 		} = scrolled;
 		let attached = self
 			.attached
@@ -846,7 +885,10 @@ impl TestApp {
 			end: in_sight.end,
 			offset: offset.into(),
 			at_start,
+			at_end,
 			following,
+			bounds: viewport,
+			rows: row_bounds,
 		});
 	}
 

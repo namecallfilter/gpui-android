@@ -27,7 +27,8 @@ use crate::android::{
 	RangeAction, RequestId, Settled, SystemPalette, WindowInsets,
 };
 use crate::{
-	Corners, Edges, KeyDownEvent, KeyUpEvent, WindowAppearance, image_location, point, px,
+	Bounds, Corners, Edges, KeyDownEvent, KeyUpEvent, WindowAppearance, image_location, point, px,
+	size,
 };
 
 thread_local! {
@@ -1131,29 +1132,55 @@ pub fn native_list_range<'local>(
 
 /// Tells the app that the list `node`, which the host has as it is after the splice that gave it
 /// `version`, has the rows from `first` up to `end` in sight with the top of the row `first`
-/// `offset` dp above the top of the list, whether the list is at its start and whether it follows
-/// its end. Tells it nothing of rows before the first, as `RecyclerView.NO_POSITION` is.
+/// `offset` dp above the top of the list, whether the list is at its start, whether its rows are
+/// longer than it and whether the end of the last is at its end, and whether it follows its end.
+/// Tells it nothing of rows before the first, as `RecyclerView.NO_POSITION` is.
+///
+/// `frames` holds the left, top, width and height in dp of the list in the window, and then of
+/// each row from `first` up to `end`, NaN for a row that the host has yet to lay out. The left is
+/// from the right of the window in a right-to-left layout.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_list_scroll<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, node: jint, version: jint,
-	first: jint, end: jint, offset: jfloat, at_start: jboolean, following: jboolean,
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, attachment: jint, node: jint,
+	version: jint, first: jint, end: jint, offset: jfloat, at_start: jboolean,
+	scrollable: jboolean, at_end: jboolean, following: jboolean, frames: JFloatArray<'local>,
 ) {
 	let (Ok(first), Ok(end)) = (u32::try_from(first), u32::try_from(end)) else {
 		return;
 	};
-	MAIN_THREAD.with_borrow_mut(|main| {
-		let attachment = main.attached(attachment).id;
-		main.send(HostEvent::ListScroll {
-			attachment,
-			node: NodeId(node.cast_unsigned()),
-			version: version.cast_unsigned(),
-			first,
-			end,
-			offset,
-			at_start,
-			following,
+	env.with_env_no_catch(|env| -> Result<()> {
+		let in_sight = end
+			.checked_sub(first)
+			.expect("the rows the host has in sight end no earlier than they start");
+		let in_sight = usize::try_from(in_sight).expect("a list has fewer than 2^31 rows");
+		let mut numbers = vec![0.; 4 * (1 + in_sight)];
+		frames.get_region(env, 0, &mut numbers)?;
+		let (frames, _) = numbers.as_chunks::<4>();
+		let (&list, rows) = frames
+			.split_first()
+			.expect("the numbers hold the list's bounds");
+		let laid_out = |&[x, y, width, height]: &[f32; 4]| {
+			(!x.is_nan()).then(|| Bounds::new(point(px(x), px(y)), size(px(width), px(height))))
+		};
+		MAIN_THREAD.with_borrow_mut(|main| {
+			let attachment = main.attached(attachment).id;
+			main.send(HostEvent::ListScroll {
+				attachment,
+				node: NodeId(node.cast_unsigned()),
+				version: version.cast_unsigned(),
+				first,
+				end,
+				offset,
+				at_start,
+				at_end: scrollable.then_some(at_end),
+				following,
+				bounds: laid_out(&list).expect("the host has laid the list out"),
+				rows: rows.iter().map(laid_out).collect(),
+			});
 		});
-	});
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
 }
 
 /// Tells the app that input focus moved to the view of `node`, or to none of the host's views if

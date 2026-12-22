@@ -563,6 +563,7 @@ fn streaming_skips_complex_variable_length_props_bindings_and_all_ops() {
 	writer.list_animate_scroll_to(NodeId(2), 3, 4, 16.);
 	writer.list_scroll_to_start(NodeId(2), 4);
 	writer.list_pause_following(NodeId(2), 4);
+	writer.list_scroll_by(NodeId(2), 8.);
 	writer.list_wanted(NodeId(2), 0, 5);
 	writer.list_reveal(NodeId(2), 5, 2, RevealAt::Center);
 	writer.list_animate_reveal(NodeId(2), 6, 3, RevealAt::Nearest);

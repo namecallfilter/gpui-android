@@ -1846,6 +1846,11 @@ class GpuiView private constructor(
 						list.pauseFollowing(buffer.getInt())
 						markListNeedsLayout(list)
 					}
+					Wire.OpCode.LIST_SCROLL_BY -> {
+						val list = nodes[node] as ListView
+						list.jump(buffer.getFloat())
+						markListNeedsLayout(list)
+					}
 					Wire.OpCode.LIST_WANTED -> (nodes[node] as ListView).want(buffer.getInt(), buffer.getInt())
 					Wire.OpCode.LIST_REVEAL, Wire.OpCode.LIST_ANIMATE_REVEAL -> {
 						val version = buffer.getInt()
@@ -2853,9 +2858,12 @@ class GpuiView private constructor(
 
 	internal fun refreshPulled(values: IntArray, number: Float) = drivenValues.pull(values, number)
 
+	// The views stay for a while after the host is detached or their nodes are deleted.
+	internal fun shows(view: NodeView): Boolean = attachment != null && nodes.getOrNull(view.node) === view
+
 	internal fun scrollStateChanged(list: ListView, state: Int) {
 		// Detaching removes the views after the host is detached, which stops a list that scrolls.
-		if (attachment == null || !list.reportsScrollState || nodes.getOrNull(list.node) !== list) return
+		if (!shows(list) || !list.reportsScrollState) return
 		// Deferred as text edits are, and asked again then, as the batch may remove the list or stop its reports.
 		if (applying) {
 			reportedInBatch.add { scrollStateChanged(list, state) }

@@ -1,7 +1,8 @@
 // `list`, `List`, `ListState`, `ListAlignment`, `FollowMode`, `ListOffset` and `ListScrollEvent`
 // take their names, their signatures and parts of their doc comments from gpui 0.3.0,
-// `src/elements/list.rs`, and `ScrollTop::after_splice` does what `ListState::splice` does there to
-// where a list is scrolled to.
+// `src/elements/list.rs`, `ScrollTop::after_splice` does what `ListState::splice` does there to
+// where a list is scrolled to, and `ListState::item_is_above_viewport` and
+// `ListState::item_is_below_viewport` answer as they do there.
 // The rest is written for this engine.
 
 use std::cell::RefCell;
@@ -25,7 +26,7 @@ use crate::element::{
 };
 use crate::listeners::ElementListener;
 use crate::{
-	AnyElement, App, Element, ElementId, Entity, Hsla, Interactivity, Pixels, SharedString,
+	AnyElement, App, Bounds, Element, ElementId, Entity, Hsla, Interactivity, Pixels, SharedString,
 	StyleRefinement, Styled, Window,
 };
 
@@ -277,6 +278,9 @@ struct StateInner {
 	/// A list that starts to show the state meanwhile reveals it.
 	reveal: Option<u32>,
 	follow: FollowState,
+	/// Where a host last laid out a list that shows this state, as each change of the items since
+	/// left that. `None` until a host lays one out with length.
+	laid_out: Option<LaidOut>,
 	scroll_handler: Option<ScrollHandler>,
 	/// What each list that shows this state has yet to make of what was asked of the state.
 	/// Nothing is kept for a state that no list shows: a list that starts to show one takes all
@@ -294,6 +298,42 @@ struct Changes {
 	rows: Vec<RowChange>,
 	/// Where the list was last asked to scroll to, as each change of its rows since left that.
 	scroll: Option<ScrollRequest>,
+	/// How far the list was asked to scroll toward its end from there, or from where it is.
+	by: Pixels,
+	/// Where the list was before that, if it was at an end that it [stays at](StateInner::held).
+	from: Option<ScrollTop>,
+}
+
+impl Changes {
+	fn scroll_to(&mut self, request: ScrollRequest) {
+		self.scroll = Some(request);
+		self.take_distance();
+	}
+
+	fn take_distance(&mut self) -> Pixels {
+		self.from = None;
+		mem::take(&mut self.by)
+	}
+
+	/// Adds `change` of the list's rows.
+	///
+	/// The host changes the rows before it scrolls the list by a distance. A list at an end that
+	/// it stays at would then start from the rows that come there, so it is asked to scroll to
+	/// where the distance takes it from the rows it has.
+	fn change_rows(&mut self, change: RowChange) {
+		if let (Some(from), None | Some(ScrollRequest::Hold)) = (self.from, self.scroll) {
+			let top = ScrollTop {
+				offset: from.offset + self.by,
+				..from
+			};
+			self.scroll_to(ScrollRequest::To {
+				top,
+				animated: false,
+			});
+		}
+		self.rows.push(change);
+		self.scroll = self.scroll.map(|scroll| scroll.after(change));
+	}
 }
 
 /// Where a list is asked to scroll to.
@@ -358,10 +398,35 @@ impl StateInner {
 	fn change_rows(&mut self, change: RowChange) {
 		self.scroll_top = self.scroll_top.map(|top| top.after(change));
 		self.reveal = self.reveal.map(|row| row_after(row, change));
-		self.each_list(|changes| {
-			changes.rows.push(change);
-			changes.scroll = changes.scroll.map(|scroll| scroll.after(change));
-		});
+		if let Some(laid_out) = &mut self.laid_out {
+			laid_out.first = laid_out.first.after(change);
+			laid_out.rows = None;
+		}
+		self.each_list(|changes| changes.change_rows(change));
+	}
+
+	/// Where the host last had a list that is at an end that it stays at as its rows change: the
+	/// one it is aligned to, or the one it follows. `None` for a list that is not, or whose rows
+	/// have changed since.
+	fn held(&self) -> Option<ScrollTop> {
+		let laid_out = self.laid_out.as_ref()?;
+		let stays = self.scroll_top.is_none() || self.follow.is_following();
+		let is_current = laid_out.rows.as_ref().is_some_and(|rows| !rows.is_empty());
+		(stays && is_current).then_some(laid_out.first)
+	}
+
+	fn logical_scroll_top(&self) -> ListOffset {
+		match (self.scroll_top, self.alignment) {
+			(Some(top), _) => ListOffset {
+				item_ix: index(top.row),
+				offset_in_item: top.offset,
+			},
+			(None, ListAlignment::Top) => ListOffset::default(),
+			(None, ListAlignment::Bottom) => ListOffset {
+				item_ix: self.item_count,
+				offset_in_item: Pixels::ZERO,
+			},
+		}
 	}
 
 	fn each_list(&mut self, change: impl Fn(&mut Changes)) {
@@ -451,6 +516,46 @@ pub struct ListScrollEvent {
 	pub is_following_tail: bool,
 }
 
+/// Where a host last laid out a list that shows a state.
+#[derive(Debug)]
+struct LaidOut {
+	/// The list's bounds in the window.
+	viewport: Bounds<Pixels>,
+	/// Whether the end of the list's last item is at the end of the list, or `None` while all its
+	/// items fit in it.
+	at_end: Option<bool>,
+	/// The first row in sight past the padding at the start of the list, and how far its top is
+	/// above the top of the list.
+	first: ScrollTop,
+	/// The bounds in the window of the rows in sight from `first` on, each `None` if the host had
+	/// yet to lay it out. `None` once the rows have changed since.
+	rows: Option<Vec<Option<Bounds<Pixels>>>>,
+}
+
+impl LaidOut {
+	/// Where `row` is: before the rows in sight, after them, or among them with its bounds if the
+	/// host laid it out. `None` where that is not known.
+	fn place(&self, row: u32) -> Option<RowPlace> {
+		if row < self.first.row {
+			return Some(RowPlace::Before);
+		}
+		let rows = self.rows.as_ref()?;
+		let ix = index(row - self.first.row);
+		match rows.get(ix) {
+			Some(bounds) => bounds.map(RowPlace::InSight),
+			None => Some(RowPlace::After),
+		}
+	}
+}
+
+/// Where a row is among the rows in sight of a list.
+#[derive(Clone, Copy, Debug)]
+enum RowPlace {
+	Before,
+	InSight(Bounds<Pixels>),
+	After,
+}
+
 /// An offset into the list's items, in terms of the item index and the number
 /// of pixels off the top left of the item.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -522,6 +627,7 @@ impl ListState {
 			scroll_top: None,
 			reveal: None,
 			follow: FollowState::default(),
+			laid_out: None,
 			scroll_handler: None,
 			lists: Vec::new(),
 			link: NamedValues::default(),
@@ -548,7 +654,7 @@ impl ListState {
 		let mut state = self.0.borrow_mut();
 		state.scroll_top = None;
 		state.reveal = None;
-		state.each_list(|changes| changes.scroll = Some(ScrollRequest::Start));
+		state.each_list(|changes| changes.scroll_to(ScrollRequest::Start));
 	}
 
 	/// The number of items in this list.
@@ -628,7 +734,7 @@ impl ListState {
 		};
 		state.scroll_top = Some(top);
 		state.reveal = None;
-		state.each_list(|changes| changes.scroll = Some(ScrollRequest::To { top, animated }));
+		state.each_list(|changes| changes.scroll_to(ScrollRequest::To { top, animated }));
 	}
 
 	/// Scroll the list to the very end (past the last item).
@@ -717,7 +823,7 @@ impl ListState {
 		}
 		let row = row_count(ix.min(state.item_count));
 		state.reveal = Some(row);
-		state.each_list(|changes| changes.scroll = Some(Self::reveal(row, animated)));
+		state.each_list(|changes| changes.scroll_to(Self::reveal(row, animated)));
 	}
 
 	/// Get the current scroll offset, in terms of the list's items.
@@ -728,18 +834,140 @@ impl ListState {
 	/// is [aligned](ListAlignment::Bottom) to its bottom.
 	#[must_use]
 	pub fn logical_scroll_top(&self) -> ListOffset {
-		let state = self.0.borrow();
-		match (state.scroll_top, state.alignment) {
-			(Some(top), _) => ListOffset {
-				item_ix: index(top.row),
-				offset_in_item: top.offset,
-			},
-			(None, ListAlignment::Top) => ListOffset::default(),
-			(None, ListAlignment::Bottom) => ListOffset {
-				item_ix: state.item_count,
-				offset_in_item: Pixels::ZERO,
-			},
+		self.0.borrow().logical_scroll_top()
+	}
+
+	/// Scroll the list by the given offset.
+	///
+	/// The host scrolls each list that shows this state `distance` toward its end, or toward its
+	/// start if `distance` is less than zero, with the next update of the screen, as far as the
+	/// items go. It scrolls from where it has the list then, or from where the list was asked to
+	/// [scroll to](Self::scroll_to) before this. Until the host tells where that took the list,
+	/// [`logical_scroll_top`](Self::logical_scroll_top) is `distance` past where it was, with an
+	/// offset that can be above the item or past its end. A distance less than zero stops a list
+	/// in [`FollowMode::Tail`] following its end, and a list that follows its end stays there.
+	pub fn scroll_by(&self, distance: Pixels) {
+		let mut state = self.0.borrow_mut();
+		if distance == Pixels::ZERO || distance > Pixels::ZERO && state.follow.is_following() {
+			return;
 		}
+		let held = state.held();
+		state.follow.set_following(false);
+		let from = match (state.scroll_top, &state.laid_out, state.alignment) {
+			(Some(top), ..) => top,
+			(None, Some(laid_out), ListAlignment::Bottom) => laid_out.first,
+			(None, ..) => ScrollTop {
+				row: row_count(state.logical_scroll_top().item_ix),
+				offset: Pixels::ZERO,
+			},
+		};
+		state.scroll_top = Some(ScrollTop {
+			offset: from.offset + distance,
+			..from
+		});
+		state.each_list(|changes| {
+			if changes.by == Pixels::ZERO {
+				changes.from = held;
+			}
+			changes.by += distance;
+		});
+	}
+
+	/// Whether the list is scrolled to the end, or `None` if the list is
+	/// not scrollable or the total content height is not yet known.
+	///
+	/// This is what the host last told of a list that shows this state: whether the end of its
+	/// last item is at the end of the list, past the list's padding there. It is `None` until a
+	/// host has laid out such a list with length, and while all the list's items fit in it.
+	#[must_use]
+	pub fn is_scrolled_to_end(&self) -> Option<bool> {
+		self.0.borrow().laid_out.as_ref()?.at_end
+	}
+
+	/// Get the bounds for the given item in window coordinates, if it's
+	/// been rendered.
+	///
+	/// These are where the host last told an item in sight of a list that shows this state is,
+	/// until the items change. Their left is from the left of the window, or from its right in a
+	/// right-to-left layout. They are where the item is laid out: a transform that moves or scales
+	/// what is drawn, as that of an item that slides to its place, does not change them, and nor
+	/// does where an [overlay](crate::android::overlay) around the list is anchored. The
+	/// host tells that each time it scrolls the list or lays it out, and not as an element that
+	/// the list is in is scrolled. While an animation lays the list out in every frame, as one
+	/// of an item's size does, it tells that as the items start to move and once they are at rest.
+	///
+	/// `None` for an item out of sight, all in the
+	/// [padding](crate::android::ListElement::content_padding_along) at the start of the list or
+	/// yet to be laid out with its views, and after a splice until the host tells where the items
+	/// are. While the user drags an item to [reorder](crate::android::ListElement::on_reorder)
+	/// the list, `None` too for the items before it that it passed at the start of the list.
+	#[must_use]
+	pub fn bounds_for_item(&self, ix: usize) -> Option<Bounds<Pixels>> {
+		match self.place(ix)? {
+			(RowPlace::InSight(bounds), _) => Some(bounds),
+			(RowPlace::Before | RowPlace::After, _) => None,
+		}
+	}
+
+	/// Return the bounds of the viewport in pixels.
+	///
+	/// These are the bounds in the window of a list that shows this state, as
+	/// [`bounds_for_item`](Self::bounds_for_item) has them, or empty bounds until a host has laid
+	/// such a list out with length.
+	#[must_use]
+	pub fn viewport_bounds(&self) -> Bounds<Pixels> {
+		let state = self.0.borrow();
+		state
+			.laid_out
+			.as_ref()
+			.map_or_else(Bounds::default, |laid_out| laid_out.viewport)
+	}
+
+	/// Returns whether the item is entirely above the viewport, or `None` if
+	/// the list has not measured enough layout to know.
+	///
+	/// Items before the first in sight are above it, as items all in the
+	/// [padding](crate::android::ListElement::content_padding_along) at the start of the list are,
+	/// and items after the last in sight are not. Of the items in sight, as the host last told
+	/// them, those whose [bounds](Self::bounds_for_item) end above the list's are above it, which
+	/// none of a [horizontal](crate::android::ListElement::horizontal) list is. `None` for an item
+	/// that the list does not have, until a host has laid out a list that shows this state with
+	/// length, and after a splice until the host tells where the items are. A list laid out with
+	/// no length, as a hidden one is, keeps the answers it had.
+	#[must_use]
+	pub fn item_is_above_viewport(&self, ix: usize) -> Option<bool> {
+		Some(match self.place(ix)? {
+			(RowPlace::Before, _) => true,
+			(RowPlace::After, _) => false,
+			(RowPlace::InSight(bounds), viewport) => bounds.bottom() <= viewport.top(),
+		})
+	}
+
+	/// Returns whether the item is entirely below the viewport, or `None` if
+	/// the list has not measured enough layout to know.
+	///
+	/// Items after the last in sight are below it, and items before the first in sight are not.
+	/// Of the items in sight, those whose [bounds](Self::bounds_for_item) start below the list's
+	/// are below it, which none of a [horizontal](crate::android::ListElement::horizontal) list
+	/// is. It is `None` where [`item_is_above_viewport`](Self::item_is_above_viewport) is.
+	#[must_use]
+	pub fn item_is_below_viewport(&self, ix: usize) -> Option<bool> {
+		Some(match self.place(ix)? {
+			(RowPlace::Before, _) => false,
+			(RowPlace::After, _) => true,
+			(RowPlace::InSight(bounds), viewport) => bounds.top() >= viewport.bottom(),
+		})
+	}
+
+	/// Where the item `ix` is among the items in sight of a list that shows this state, as the host
+	/// last told, and the list's bounds.
+	fn place(&self, ix: usize) -> Option<(RowPlace, Bounds<Pixels>)> {
+		let state = self.0.borrow();
+		if ix >= state.item_count {
+			return None;
+		}
+		let laid_out = state.laid_out.as_ref()?;
+		Some((laid_out.place(row_count(ix))?, laid_out.viewport))
 	}
 
 	fn element_id(&self) -> ElementId {
@@ -806,7 +1034,6 @@ impl ListState {
 			state.scroll_top
 		};
 		let changes = Rc::new(RefCell::new(Changes {
-			rows: Vec::new(),
 			scroll: state
 				.reveal
 				.map(|row| Self::reveal(row, /* animated= */ false))
@@ -814,6 +1041,7 @@ impl ListState {
 					top,
 					animated: false,
 				})),
+			..Changes::default()
 		}));
 		state.lists.push(Rc::downgrade(&changes));
 		drop(state);
@@ -905,13 +1133,25 @@ impl Shown {
 		self.changes.borrow_mut().scroll.take()
 	}
 
+	/// Whether the list was asked to scroll by a distance that it has yet to.
+	pub(crate) fn has_scroll_distance(&self) -> bool {
+		self.changes.borrow().by != Pixels::ZERO
+	}
+
+	/// How far the list was asked to scroll toward its end and has yet to, and where that takes
+	/// it as far as the state knows.
+	pub(crate) fn take_scroll_distance(&self) -> Option<(Pixels, Option<ScrollTop>)> {
+		let by = self.changes.borrow_mut().take_distance();
+		(by != Pixels::ZERO).then(|| (by, self.state.0.borrow().scroll_top))
+	}
+
 	/// Records in the state that the host has the list where `sight` says, as the splices that the
 	/// list has yet to make leave that. Returns what the state's scroll handler is told.
 	///
 	/// Returns `None`, and records nothing, for a list that has yet to be asked to scroll to
 	/// where the state was: the host says where the list is once it has scrolled it there.
 	pub(crate) fn scrolled(&self, sight: Sight) -> Option<ListScrollEvent> {
-		let changes = self.changes.borrow();
+		let mut changes = self.changes.borrow_mut();
 		if changes.scroll.is_some() {
 			return None;
 		}
@@ -922,6 +1162,13 @@ impl Shown {
 		state.scroll_top = (!sight.at_start).then_some(first);
 		state.follow.set_following(sight.following);
 		let start = index(first.row);
+		state.laid_out = Some(LaidOut {
+			viewport: sight.viewport,
+			at_end: sight.at_end,
+			first,
+			rows: sight.row_bounds.filter(|_| changes.rows.is_empty()),
+		});
+		changes.from = state.held().filter(|_| changes.by != Pixels::ZERO);
 		Some(ListScrollEvent {
 			visible_range: start..state.item_count.min(start + sight.rows),
 			count: state.item_count,
@@ -932,14 +1179,22 @@ impl Shown {
 }
 
 /// Where the host has a list that shows a state.
-#[derive(Clone, Copy, Debug)]
+#[derive(Debug)]
 pub(crate) struct Sight {
 	/// The first row in sight, and how far its top is above the top of the list.
 	pub(crate) first: ScrollTop,
 	/// How many rows are in sight.
 	pub(crate) rows: usize,
+	/// The bounds in the window of each row in sight, `None` for one the host has yet to lay out,
+	/// or `None` if they are not known by the rows' numbers in the state.
+	pub(crate) row_bounds: Option<Vec<Option<Bounds<Pixels>>>>,
 	/// Whether the list is at its start, which is its end if it is aligned to its bottom.
 	pub(crate) at_start: bool,
+	/// Whether the end of the list's last row is at the end of the list, or `None` while all its
+	/// rows fit in it.
+	pub(crate) at_end: Option<bool>,
 	/// Whether the list follows its end.
 	pub(crate) following: bool,
+	/// The list's bounds in the window.
+	pub(crate) viewport: Bounds<Pixels>,
 }

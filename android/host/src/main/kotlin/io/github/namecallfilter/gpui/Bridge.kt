@@ -176,9 +176,22 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeListRange(attachment: Int, node: Int, version: Int, start: Int, end: Int)
 
-	// offset is in dp above the list start for row `first`.
+	// offset is in dp above the list start for row `first`. frames holds the left, top, width and height in dp of the list in
+	// the window and then of each row from `first` up to `end`, NaN for one not laid out.
 	@JvmStatic
-	external fun nativeListScroll(attachment: Int, node: Int, version: Int, first: Int, end: Int, offset: Float, atStart: Boolean, following: Boolean)
+	external fun nativeListScroll(
+		attachment: Int,
+		node: Int,
+		version: Int,
+		first: Int,
+		end: Int,
+		offset: Float,
+		atStart: Boolean,
+		scrollable: Boolean,
+		atEnd: Boolean,
+		following: Boolean,
+		frames: FloatArray,
+	)
 
 	// node is -1 when focus leaves all host views.
 	@JvmStatic

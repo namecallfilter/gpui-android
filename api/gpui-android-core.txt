@@ -2848,18 +2848,24 @@ pub fn gpui::Keystroke::parse_with_os(&str, gpui::OperatingSystem) -> core::resu
 pub fn gpui::Keystroke::should_match(&self, &gpui::Keystroke) -> bool
 pub fn gpui::Keystroke::unparse(&self, gpui::OperatingSystem) -> alloc::string::String
 pub fn gpui::LinearColorStop::opacity(&self, f32) -> Self
+pub fn gpui::ListState::bounds_for_item(&self, usize) -> core::option::Option<gpui::Bounds<gpui::Pixels>>
 pub fn gpui::ListState::is_following_tail(&self) -> bool
+pub fn gpui::ListState::is_scrolled_to_end(&self) -> core::option::Option<bool>
 pub fn gpui::ListState::item_count(&self) -> usize
+pub fn gpui::ListState::item_is_above_viewport(&self, usize) -> core::option::Option<bool>
+pub fn gpui::ListState::item_is_below_viewport(&self, usize) -> core::option::Option<bool>
 pub fn gpui::ListState::logical_scroll_top(&self) -> gpui::ListOffset
 pub fn gpui::ListState::new(usize, gpui::ListAlignment, gpui::Pixels) -> Self
 pub fn gpui::ListState::pause_following_tail(&self)
 pub fn gpui::ListState::reset(&self, usize)
+pub fn gpui::ListState::scroll_by(&self, gpui::Pixels)
 pub fn gpui::ListState::scroll_to(&self, gpui::ListOffset)
 pub fn gpui::ListState::scroll_to_end(&self)
 pub fn gpui::ListState::scroll_to_reveal_item(&self, usize)
 pub fn gpui::ListState::set_follow_mode(&self, gpui::FollowMode)
 pub fn gpui::ListState::set_scroll_handler(&self, impl core::ops::function::FnMut(&gpui::ListScrollEvent, &mut gpui::Window, &mut gpui::App) + 'static)
 pub fn gpui::ListState::splice(&self, core::ops::range::Range<usize>, usize)
+pub fn gpui::ListState::viewport_bounds(&self) -> gpui::Bounds<gpui::Pixels>
 pub fn gpui::Modifiers::alt() -> gpui::Modifiers
 pub fn gpui::Modifiers::command() -> gpui::Modifiers
 pub fn gpui::Modifiers::command_shift() -> gpui::Modifiers
@@ -6212,6 +6218,8 @@ pub fn gpui::TextStyleRefinement::is_some(&self) -> bool
 pub fn gpui::TextSystem::add_fonts(&self, alloc::vec::Vec<alloc::borrow::Cow<'static, [u8]>>) -> anyhow::Result<()>
 pub fn gpui::UnderlineStyleRefinement::is_some(&self) -> bool
 pub fn gpui::UniformList::track_scroll(self, &gpui::UniformListScrollHandle) -> Self
+pub fn gpui::UniformListScrollHandle::is_scrollable(&self) -> bool
+pub fn gpui::UniformListScrollHandle::is_scrolled_to_end(&self) -> core::option::Option<bool>
 pub fn gpui::UniformListScrollHandle::new() -> Self
 pub fn gpui::UniformListScrollHandle::scroll_to_bottom(&self)
 pub fn gpui::UniformListScrollHandle::scroll_to_item(&self, usize, gpui::ScrollStrategy)
@@ -6593,6 +6601,7 @@ pub fn gpui::android::TestApp::laid_out(&mut self, gpui_android_wire::batch::Nod
 pub fn gpui::android::TestApp::laid_out_in_window(&mut self, gpui_android_wire::batch::NodeId, gpui::Bounds<gpui::Pixels>)
 pub fn gpui::android::TestApp::list_at_start(&mut self, gpui_android_wire::batch::NodeId, u32, core::ops::range::Range<u32>)
 pub fn gpui::android::TestApp::list_following(&mut self, gpui_android_wire::batch::NodeId, u32, core::ops::range::Range<u32>, f32)
+pub fn gpui::android::TestApp::list_laid_out(&mut self, gpui_android_wire::batch::NodeId, u32, u32, gpui::Bounds<gpui::Pixels>, &[gpui::Bounds<gpui::Pixels>], core::option::Option<bool>)
 pub fn gpui::android::TestApp::list_range(&mut self, gpui_android_wire::batch::NodeId, u32, core::ops::range::Range<u32>)
 pub fn gpui::android::TestApp::list_scroll(&mut self, gpui_android_wire::batch::NodeId, u32, core::ops::range::Range<u32>, f32)
 pub fn gpui::android::TestApp::long_press(&mut self, gpui_android_wire::batch::NodeId, f32, f32)
@@ -10900,13 +10909,16 @@ pub gpui::android::HostEvent::ListReorder::seq: gpui_android_wire::batch::BatchS
 pub gpui::android::HostEvent::ListReorder::to: u32
 pub gpui::android::HostEvent::ListReorder::version: u32
 pub gpui::android::HostEvent::ListScroll
+pub gpui::android::HostEvent::ListScroll::at_end: core::option::Option<bool>
 pub gpui::android::HostEvent::ListScroll::at_start: bool
 pub gpui::android::HostEvent::ListScroll::attachment: gpui_android_wire::batch::AttachmentId
+pub gpui::android::HostEvent::ListScroll::bounds: gpui::Bounds<gpui::Pixels>
 pub gpui::android::HostEvent::ListScroll::end: u32
 pub gpui::android::HostEvent::ListScroll::first: u32
 pub gpui::android::HostEvent::ListScroll::following: bool
 pub gpui::android::HostEvent::ListScroll::node: gpui_android_wire::batch::NodeId
 pub gpui::android::HostEvent::ListScroll::offset: f32
+pub gpui::android::HostEvent::ListScroll::rows: alloc::vec::Vec<core::option::Option<gpui::Bounds<gpui::Pixels>>>
 pub gpui::android::HostEvent::ListScroll::version: u32
 pub gpui::android::HostEvent::ListScrollState
 pub gpui::android::HostEvent::ListScrollState::attachment: gpui_android_wire::batch::AttachmentId

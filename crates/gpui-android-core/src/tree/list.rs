@@ -9,19 +9,25 @@ use crate::elements::{ScrollRequest, ScrollTop, Shown, Sight};
 use crate::node_props::ListProps;
 use crate::tree::inherited_text::InheritedText;
 use crate::{
-	ElementId, ListScrollEvent, ListState, Pixels, SharedString, Size, UniformListScrollHandle,
+	Bounds, ElementId, ListScrollEvent, ListState, Pixels, SharedString, Size,
+	UniformListScrollHandle,
 };
 
 /// Where a host has a list, as of `version`: at its start if `at_start`, and otherwise scrolled
-/// until the top of the first of the rows `in_sight` is `offset` above its own, and whether it
-/// follows its end.
+/// until the top of the first of the rows `in_sight` is `offset` above its own, whether the end
+/// of its last row is at its end, `None` while its rows fit in it, whether it follows its end,
+/// and where in the window it and each of the rows `in_sight` are, `None` for a row it has yet to
+/// lay out.
 #[derive(Debug)]
 pub(crate) struct ListScrolled {
 	pub(crate) version: u32,
 	pub(crate) in_sight: Range<u32>,
 	pub(crate) offset: Pixels,
 	pub(crate) at_start: bool,
+	pub(crate) at_end: Option<bool>,
 	pub(crate) following: bool,
+	pub(crate) viewport: Bounds<Pixels>,
+	pub(crate) row_bounds: Vec<Option<Bounds<Pixels>>>,
 }
 
 /// Owned counterpart of [`super::Around`] stored on a list for delta row rendering.
@@ -169,11 +175,13 @@ impl List {
 		}
 	}
 
-	/// Records where the host has the list. Returns the state that the list shows, if it shows
-	/// one, and what the state's scroll handler is told.
+	/// Records where the host has the list, in the state that it shows or the handle that it
+	/// tracks. Returns the state that the list shows, if it shows one, and what the state's scroll
+	/// handler is told.
 	///
 	/// Of a list that the last batch splices, a host that has yet to apply that batch is taken
-	/// to be where those splices [leave](ScrollTop::after) it, with as many rows in sight. Where
+	/// to be where those splices [leave](ScrollTop::after) it, with as many rows in sight, whose
+	/// bounds are not known by their numbers in the state. Where
 	/// a host had the list before it ran the last ask to scroll it is not recorded: the host says
 	/// where the list is once it has scrolled it as asked, or once the list is scrolled otherwise.
 	///
@@ -188,7 +196,10 @@ impl List {
 			in_sight,
 			offset,
 			at_start,
+			at_end,
 			following,
+			viewport,
+			row_bounds,
 		} = scrolled;
 		// A host has the list as of its last version or the one it had before its last batch, so a
 		// version from the ask on is one from the ask up to the last.
@@ -202,8 +213,11 @@ impl List {
 			row: in_sight.start,
 			offset,
 		};
-		let spliced = self.unapplied(version).iter();
-		let first = spliced.fold(first, |first, &change| first.after(change));
+		let spliced = self.unapplied(version);
+		let row_bounds = spliced.is_empty().then_some(row_bounds);
+		let first = spliced
+			.iter()
+			.fold(first, |first, &change| first.after(change));
 		assert!(
 			first.row <= self.count,
 			"the host has the row {} in sight of a list that has {} rows",
@@ -211,12 +225,18 @@ impl List {
 			self.count
 		);
 		self.scroll_top = (!at_start).then_some(first);
+		if let Some(handle) = &self.handle {
+			handle.scrolled(at_end);
+		}
 		let shown = self.shown.as_ref()?;
 		let event = shown.scrolled(Sight {
 			first,
 			rows: in_sight.len(),
+			row_bounds,
 			at_start,
+			at_end,
 			following,
+			viewport,
 		})?;
 		Some((shown.state(), event))
 	}
@@ -410,12 +430,15 @@ impl List {
 		shown.or(self.handle_request).or_else(handle)
 	}
 
-	/// Whether the list was asked to scroll to somewhere that the host has not been sent.
+	/// Whether the list was asked to scroll to somewhere, or by a distance, that the host has not
+	/// been sent.
 	pub(super) fn has_scroll_request(&self) -> bool {
-		self.scroll_request().is_some()
+		let scrolls_by = self.shown.as_ref().is_some_and(Shown::has_scroll_distance);
+		scrolls_by || self.scroll_request().is_some()
 	}
 
-	/// Writes the op that scrolls the list `id` to where it was asked to scroll to, if it was.
+	/// Writes the op that scrolls the list `id` to where it was asked to scroll to, if it was, and
+	/// then the one that scrolls it by the distance that it was asked to scroll from there.
 	pub(super) fn take_scroll_request(&mut self, id: NodeId, writer: &mut BatchWriter) {
 		let shown = self.shown.as_ref().and_then(Shown::take_scroll_request);
 		let handle = || self.handle.as_ref()?.take_request(self.count);
@@ -453,6 +476,11 @@ impl List {
 				writer.list_pause_following(id, version);
 			}
 			None => {}
+		}
+		let distance = self.shown.as_ref().and_then(Shown::take_scroll_distance);
+		if let Some((distance, top)) = distance {
+			self.scroll_top = top;
+			writer.list_scroll_by(id, distance.into());
 		}
 	}
 

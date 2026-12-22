@@ -275,7 +275,9 @@ internal open class ContainerView(context: Context, node: Int, protected val hos
 		dyUnconsumed: Int,
 		type: Int,
 		consumed: IntArray,
-	) = drags.scrollNested(this, dxUnconsumed, dyUnconsumed, consumed)
+	) {
+		if ((target as? ListView)?.jumping != true) drags.scrollNested(this, dxUnconsumed, dyUnconsumed, consumed)
+	}
 
 	override fun onNestedScroll(target: View, dxConsumed: Int, dyConsumed: Int, dxUnconsumed: Int, dyUnconsumed: Int, type: Int) =
 		drags.scrollNested(this, dxUnconsumed, dyUnconsumed, null)

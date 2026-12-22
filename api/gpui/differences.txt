@@ -758,17 +758,9 @@ not ported: #880
 	gpui::List::with_sizing_behavior
 	gpui::ListHorizontalSizingBehavior
 	gpui::ListSizingBehavior
-	gpui::ListState::bounds_for_item
-	gpui::ListState::is_scrolled_to_end
-	gpui::ListState::item_is_above_viewport
-	gpui::ListState::item_is_below_viewport
-	gpui::ListState::scroll_by
-	gpui::ListState::viewport_bounds
 	gpui::UniformList::with_horizontal_sizing_behavior
 	gpui::UniformList::with_sizing_behavior
 	gpui::UniformList::with_width_from_item
-	gpui::UniformListScrollHandle::is_scrollable
-	gpui::UniformListScrollHandle::is_scrolled_to_end
 
 not ported: #881
 	gpui::ScrollHandle::bottom_item

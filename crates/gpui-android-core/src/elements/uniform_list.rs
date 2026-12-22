@@ -90,7 +90,16 @@ pub struct UniformList {
 /// A handle for controlling the scroll position of a uniform list.
 /// This should be stored in your view and passed to the `uniform_list` on each frame.
 #[derive(Clone, Debug, Default)]
-pub struct UniformListScrollHandle(Rc<RefCell<Option<ItemRequest>>>);
+pub struct UniformListScrollHandle(Rc<RefCell<HandleState>>);
+
+#[derive(Debug, Default)]
+struct HandleState {
+	/// What a list that tracks the handle was last asked to scroll to and has yet to take.
+	request: Option<ItemRequest>,
+	/// Whether the end of the last item of a list that tracks the handle is at the list's end, as
+	/// the host last told, or `None` while all its items fit in it.
+	at_end: Option<bool>,
+}
 
 /// Where to place the element scrolled to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -138,11 +147,29 @@ impl UniformListScrollHandle {
 	/// An index past the last item scrolls to the last. A request that no list has taken yet is
 	/// taken by the first that is rendered tracking the handle.
 	pub fn scroll_to_item(&self, ix: usize, strategy: ScrollStrategy) {
-		*self.0.borrow_mut() = Some(ItemRequest {
+		self.0.borrow_mut().request = Some(ItemRequest {
 			ix,
 			strategy,
 			animated: false,
 		});
+	}
+
+	/// Whether the list's items are longer than the list, as the host last told of a list that
+	/// tracks this handle. It is `false` until a host has laid out such a list with length.
+	#[must_use]
+	pub fn is_scrollable(&self) -> bool {
+		self.0.borrow().at_end.is_some()
+	}
+
+	/// Whether the list is scrolled to the end, or `None` if the list is
+	/// not scrollable.
+	///
+	/// This is what the host last told of a list that tracks this handle: whether the end of its
+	/// last item is at the end of the list, past the list's padding there. It is `None` until a
+	/// host has laid out such a list with length, and while all the list's items fit in it.
+	#[must_use]
+	pub fn is_scrolled_to_end(&self) -> Option<bool> {
+		self.0.borrow().at_end
 	}
 
 	/// Scroll to the bottom of the list.
@@ -152,14 +179,20 @@ impl UniformListScrollHandle {
 
 	/// What the list, of `rows` rows, was last asked to scroll to and has yet to be sent.
 	pub(crate) fn request(&self, rows: u32) -> Option<ScrollRequest> {
-		let request = *self.0.borrow();
+		let request = self.0.borrow().request;
 		request.map(|request| request.reveal(rows))
 	}
 
 	/// Takes what the list, of `rows` rows, was last asked to scroll to.
 	pub(crate) fn take_request(&self, rows: u32) -> Option<ScrollRequest> {
-		let request = self.0.borrow_mut().take();
+		let request = self.0.borrow_mut().request.take();
 		request.map(|request| request.reveal(rows))
+	}
+
+	/// Records whether the end of the last item of a list that tracks the handle is at its end,
+	/// as the host told.
+	pub(crate) fn scrolled(&self, at_end: Option<bool>) {
+		self.0.borrow_mut().at_end = at_end;
 	}
 }
 
@@ -184,7 +217,7 @@ impl Sealed for UniformListScrollHandle {}
 
 impl UniformListScrollHandleExt for UniformListScrollHandle {
 	fn animate_scroll_to_item(&self, ix: usize, strategy: ScrollStrategy) {
-		*self.0.borrow_mut() = Some(ItemRequest {
+		self.0.borrow_mut().request = Some(ItemRequest {
 			ix,
 			strategy,
 			animated: true,

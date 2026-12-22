@@ -3,6 +3,7 @@
 //! engine adds a use of it here.
 
 mod day_strip;
+mod paged_list;
 
 use std::iter;
 use std::ops::RangeInclusive;
@@ -21,6 +22,7 @@ use gpui::{
 	PathBuilder, Pixels, Point, Result, SharedString, StyledText, Subscription, Window,
 	WindowHandle, WindowOptions, canvas, div, linear_color_stop, point, px, rgb, size, white,
 };
+pub use paged_list::{PageButtons, PagedList};
 
 const GREEN: u32 = 0x34_c759;
 const RED: u32 = 0xff_3b30;
@@ -60,6 +62,7 @@ pub struct Blocks {
 	sticker: Entity<Sticker>,
 	signature: Entity<Signature>,
 	days: Entity<DayStrip>,
+	rows: Entity<PagedList>,
 }
 
 impl Render for Blocks {
@@ -120,7 +123,8 @@ impl Render for Blocks {
 			.child(self.photos.clone())
 			.child(labelled("Hold to move", self.sticker.clone()))
 			.child(self.signature.clone())
-			.child(self.days.clone());
+			.child(self.days.clone())
+			.child(self.rows.clone());
 		div()
 			.id("page")
 			.size_full()
@@ -863,6 +867,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Blocks>> {
 			sticker: cx.new(Sticker::new),
 			signature: cx.new(|_| Signature::default()),
 			days: cx.new(|_| DayStrip::new()),
+			rows: cx.new(PagedList::new),
 		})
 	})
 }
